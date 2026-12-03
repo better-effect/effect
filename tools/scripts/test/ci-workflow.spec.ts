@@ -22,8 +22,8 @@ Feature: CI workflow runs the pnpm check gates
       "--output-style" flag, in a step and a job without "if:" or "continue-on-error:":
       "pnpm nx sync:check"
       "pnpm nx run-many -t build -p lint"
-      "pnpm nx affected -t lint,typecheck,test,build,size,dist-scan --base=origin/main"
-      "pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words -p tools"
+      "pnpm nx affected -t lint,typecheck,test,build,size,dist-scan,api-report --base=origin/main"
+      "pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,api-changeset -p tools"
 
   Scenario: [CI-03] a gate dropped from the workflow is reported (invalid)
     Given a copy of .github/workflows/ci.yml without the "banned-words" target
@@ -92,11 +92,11 @@ const WORKFLOW_FILE = '.github/workflows/ci.yml';
 const PROCESS_FILE = 'docs/process.md';
 const SYNC_COMMAND = 'pnpm nx sync:check';
 const TOOLS_COMMAND =
-  'pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words -p tools';
+  'pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,api-changeset -p tools';
 const GATE_COMMANDS: readonly string[] = [
   SYNC_COMMAND,
   'pnpm nx run-many -t build -p lint',
-  'pnpm nx affected -t lint,typecheck,test,build,size,dist-scan --base=origin/main',
+  'pnpm nx affected -t lint,typecheck,test,build,size,dist-scan,api-report --base=origin/main',
   TOOLS_COMMAND,
 ];
 /** The `-t` list of a whole affected command, or of a whole run-many command on the tools project. */

@@ -15,8 +15,10 @@ Feature: Package skeleton generator
 
   Scenario: [NP-03] Nx project carries tags and explicit targets
     Then project.json has name "core", tags ["scope:lib","type:core"] and targets build, test, lint, size,
-    dist-scan
+    api-report, api-report-write, dist-scan
     And the size target runs "node tools/scripts/size-check.ts core"
+    And the api-report target runs "node tools/scripts/api-report.ts core" and the api-report-write target
+    "node tools/scripts/api-report.ts core --write", both with the executor "nx:run-commands"
     And the dist-scan target is the executor "nx:run-commands" with the one option
     "command": "node packages/cli/scripts/dist-scan-gate.ts core"
 
@@ -29,7 +31,9 @@ Feature: Package skeleton generator
     When renderPackage runs for name "@better-effect/lint", kind "plugin"
     Then package.json name is "@better-effect/lint"
     And project.json tags are ["scope:tooling","type:plugin"] and there is no size target
-    And its targets are build, test, lint, dist-scan
+    And its targets are build, test, lint, api-report, api-report-write, dist-scan
+    And its api-report targets run "node tools/scripts/api-report.ts @better-effect/lint", the write one
+    with "--write"
     And its dist-scan target is the executor "nx:run-commands" with the one option
     "command": "node packages/cli/scripts/dist-scan-gate.ts @better-effect/lint", the folder it renders
     And tsconfig.lib.json compilerOptions.types is ["node"]
@@ -120,6 +124,19 @@ const distScanTarget = (folder: string): unknown => ({
   executor: 'nx:run-commands',
   options: { command: `node packages/cli/scripts/dist-scan-gate.ts ${folder}` },
 });
+
+/** Both report targets of a rendered project, with their commands. */
+function expectReportTargets(targets: ReturnType<typeof child>, folder: string): void {
+  const command = `node tools/scripts/api-report.ts ${folder}`;
+  expect(child(targets, 'api-report')).toEqual({
+    executor: 'nx:run-commands',
+    options: { command },
+  });
+  expect(child(targets, 'api-report-write')).toEqual({
+    executor: 'nx:run-commands',
+    options: { command: `${command} --write` },
+  });
+}
 
 function render(overrides: Partial<PackageOptions> = {}): ReadonlyMap<string, string> {
   const name = overrides.name ?? 'core';
@@ -231,7 +248,16 @@ describe('new-package', () => {
     expect(project['name']).toBe('core');
     expect(project['tags']).toEqual(['scope:lib', 'type:core']);
     const targets = child(project, 'targets');
-    expect(Object.keys(targets)).toEqual(['build', 'test', 'lint', 'size', 'dist-scan']);
+    expect(Object.keys(targets)).toEqual([
+      'build',
+      'test',
+      'lint',
+      'size',
+      'api-report',
+      'api-report-write',
+      'dist-scan',
+    ]);
+    expectReportTargets(targets, 'core');
     expect(child(targets, 'size')['options']).toEqual({
       command: 'node tools/scripts/size-check.ts core',
     });
@@ -271,7 +297,15 @@ describe('new-package', () => {
     expect(json(files, 'package.json')['name']).toBe('@better-effect/lint');
     const project = json(files, 'project.json');
     expect(project['tags']).toEqual(['scope:tooling', 'type:plugin']);
-    expect(Object.keys(child(project, 'targets'))).toEqual(['build', 'test', 'lint', 'dist-scan']);
+    expect(Object.keys(child(project, 'targets'))).toEqual([
+      'build',
+      'test',
+      'lint',
+      'api-report',
+      'api-report-write',
+      'dist-scan',
+    ]);
+    expectReportTargets(child(project, 'targets'), '@better-effect/lint');
     expect(child(child(project, 'targets'), 'dist-scan')).toEqual(
       distScanTarget('@better-effect/lint'),
     );

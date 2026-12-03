@@ -14,8 +14,10 @@ Feature: Package skeleton generator
 
   Scenario: [NP-03] Nx project carries tags and explicit targets
     Then project.json has name "core", tags ["scope:lib","type:core"] and targets build, test, lint, size,
-    dist-scan
+    api-report, api-report-write, dist-scan
     And the size target runs "node tools/scripts/size-check.ts core"
+    And the api-report target runs "node tools/scripts/api-report.ts core" and the api-report-write target
+    "node tools/scripts/api-report.ts core --write", both with the executor "nx:run-commands"
     And the dist-scan target is the executor "nx:run-commands" with the one option
     "command": "node packages/cli/scripts/dist-scan-gate.ts core"
 
@@ -28,7 +30,9 @@ Feature: Package skeleton generator
     When renderPackage runs for name "@better-effect/lint", kind "plugin"
     Then package.json name is "@better-effect/lint"
     And project.json tags are ["scope:tooling","type:plugin"] and there is no size target
-    And its targets are build, test, lint, dist-scan
+    And its targets are build, test, lint, api-report, api-report-write, dist-scan
+    And its api-report targets run "node tools/scripts/api-report.ts @better-effect/lint", the write one
+    with "--write"
     And its dist-scan target is the executor "nx:run-commands" with the one option
     "command": "node packages/cli/scripts/dist-scan-gate.ts @better-effect/lint", the folder it renders
     And tsconfig.lib.json compilerOptions.types is ["node"]
