@@ -46,6 +46,11 @@ export interface SpecEntry {
   readonly spec: string;
   readonly pkg?: string;
   readonly subpath?: string;
+  /**
+   * Key of the spec that covers the whole package entry; names on main that this spec does not
+   * list are counted on that page.
+   */
+  readonly partOf?: string;
 }
 
 export interface Row {

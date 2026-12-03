@@ -67,12 +67,110 @@ Feature: API map per package (T-1602, tools/scripts/api-map.ts)
 
   Scenario: [AM-11] the output is deterministic and main writes the files
     When it runs twice Then the files are identical, and main writes README.md and one file per spec
+
+  @Q83 @DL-166
+  Scenario: [AM-16] SPEC_MAP maps core-types to the core root as part of core, and no entry uses ./types (valid)
+    Given the spec map of the tool
+    Then no entry has the subpath "./types"
+    And the core-types entry is the spec core-types.d.ts of @better-effect/core at the subpath "." with partOf "core"
+
+  @Q83 @DL-166
+  Scenario: [AM-16] a part lists built and missing names and no extras (valid)
+    Given a spec entry with partOf, and exports on main that its spec does not list
+    When the report is built
+    Then its rows are only the built and the missing names of the spec, sorted missing first, then built
+
+  @Q83 @DL-166
+  Scenario: [AM-16] the page of a part names the whole spec and has no upgrade section (edge)
+    Given the report of a part of alpha at the root of @x/alpha, and mapping rows that target @x/alpha
+    When its page is rendered
+    Then the Main line reads "Main: `@x/alpha` `.` (part of [alpha](alpha.md), which counts the names this spec does not list)."
+    And the page says nothing about an upgrade from Effect
+
+  @Q83 @DL-166
+  Scenario: [AM-16] the README marks the part and leaves it out of the total (valid)
+    Given the fixture workspace and one more spec, a part of alpha that lists run and gone
+    When the map is generated with and without the part
+    Then the State cell of the part's row is "part of alpha"
+    And the total row equals the total row of the map without the part
+    And the list of terms explains "part of"
+
+  @Q83 @DL-166
+  Scenario: [AM-16] on the repository, core-types is compared with the core root and nothing promises ./types (valid)
+    Given the repository and the spec map of the tool
+    When the map is generated
+    Then core-types.md says that its Main entry is @better-effect/core "." and a part of core.md, with built names and 0 extra
+    And no generated file contains "./types"
+    And core-types.md does not contain "subpath planned"
+
+  @Q83 @DL-166
+  Scenario: [AM-16] the repository tracking has no core-types section and no #469 link (valid)
+    Given docs/api-map/tracking.json of the repository
+    When it is parsed
+    Then it has no core-types section
+    And no entry of any section lists the issue 469
+
+  @Q83 @DL-166
+  Scenario: [AM-17] a part of itself is an error (invalid)
+    Given an entry alpha-part whose partOf is alpha-part
+    When the map is generated
+    Then it throws: spec "alpha-part" is part of itself; set partOf to the key of the spec that covers the whole entry
+
+  @Q83 @DL-166
+  Scenario: [AM-17] a part whose own key two entries share is an error (invalid)
+    Given the whole alpha, an independent entry keyed beta with no package, and a part of alpha that is also keyed beta
+      and lists only names of alpha
+    When the map is generated
+    Then it throws: spec "beta" is part of "alpha", but 2 spec entries share the key "beta"; give every entry its own key
+
+  @Q83 @DL-166
+  Scenario: [AM-17] a part of a key that two entries share is an error (invalid)
+    Given two entries keyed alpha for the root of @x/alpha, the first listing every name of the part and the second none,
+      and a part of alpha
+    When the map is generated
+    Then it throws: spec "alpha-part" is part of "alpha", a key that 2 spec entries share; give every entry its own key
+
+  @Q83 @DL-166
+  Scenario Outline: [AM-17] a part of <what> is not a part of the same package entry (invalid)
+    Given the fixture workspace and a part alpha-part that is <how>
+    When the map is generated
+    Then it throws: spec "alpha-part" is part of "<partOf>", which is not a spec entry of the same package entry
+
+    Examples:
+      | what                                      | how                                          | partOf |
+      | an unknown spec                           | part of nope, which no entry has as key      | nope   |
+      | a spec of another package                 | an entry of @x/other and part of alpha       | alpha  |
+      | a spec of another subpath                 | an entry at "./extra" and part of alpha      | alpha  |
+      | a package entry while it names no package | an entry without a package and part of alpha | alpha  |
+
+  @Q83 @DL-166
+  Scenario: [AM-17] a part of a part is an error that names the whole spec (invalid)
+    Given alpha-part is a part of alpha, and alpha-sub is a part of alpha-part
+    When the map is generated
+    Then it throws: spec "alpha-sub" is part of "alpha-part", which is itself part of "alpha"; set partOf to "alpha"
+
+  @Q83 @DL-166
+  Scenario: [AM-17] a part that lists a name the whole spec does not list is an error (exceptional)
+    Given a part of alpha whose spec lists run and onlyHere, and alpha.d.ts does not list onlyHere
+    When the map is generated
+    Then it throws: spec "alpha-part" lists onlyHere, which spec "alpha" does not list; add it to alpha.d.ts or remove partOf
+
+  @Q83 @DL-166
+  Scenario: [AM-17] main prints the relation error, exits 2 and writes nothing (exceptional)
+    Given a workspace with no packages in which every spec of the default map is empty,
+      except that core-types.d.ts declares onlyTypes
+    When main runs there
+    Then it returns 2
+    And the only error printed is: spec "core-types" lists onlyTypes, which spec "core" does not list; add it to core.d.ts or remove partOf
+    And the folder docs/api-map does not exist
+
+Unit tests are generated from this BDD description.
 */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import type { ExportInfo } from '../api-map.ts';
+import type { ExportInfo, SpecEntry } from '../api-map.ts';
 import { parseBundle } from '../render-export-migration.ts';
 import { buildLinks } from '../api-map-links.ts';
 import {
@@ -87,6 +185,7 @@ import {
   renderPackage,
   renderUpgrade,
   resolveMainEntry,
+  SPEC_MAP,
 } from '../api-map.ts';
 
 let root = '';
@@ -564,5 +663,200 @@ describe('From Effect from the conversion bundles', () => {
     expect(refs.map((r) => r.label)).toEqual(['Effect.succeed', 'Effect.succeedLegacy']);
     expect(refsOf('nothing', '@better-effect/core', { ...migration, docs, links })).toEqual([]);
     expect(refsOf('ok', undefined, { ...migration, docs, links })).toEqual([]);
+  });
+});
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+/** The repository case builds a TypeScript program over every published package. */
+const REPOSITORY_TIMEOUT_MS = 60_000;
+
+describe('part of another spec', () => {
+  const info = (name: string): ExportInfo => ({ name, kinds: ['const'], file: 'x.ts', line: 1 });
+  const part: SpecEntry = {
+    key: 'alpha-part',
+    spec: 'alpha-part.d.ts',
+    pkg: '@x/alpha',
+    subpath: '.',
+    partOf: 'alpha',
+  };
+  const whole: SpecEntry = { key: 'alpha', spec: 'alpha.d.ts', pkg: '@x/alpha', subpath: '.' };
+
+  /** The fixture workspace plus the spec of the part. */
+  function partWorkspace(content = 'export declare function run(): void;\n'): void {
+    workspace();
+    write(`${SPECS}/alpha-part.d.ts`, content);
+  }
+
+  function messageOf(entries: readonly SpecEntry[]): string {
+    try {
+      generate(root, entries);
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+    return 'generate did not throw';
+  }
+
+  const totalRow = (readme: string): string =>
+    readme.split('\n').find((line) => line.startsWith('| **total**')) ?? 'no total row';
+
+  it('[AM-16] SPEC_MAP maps core-types to the core root as part of core, and no entry uses ./types (valid)', () => {
+    expect(SPEC_MAP.filter((e) => e.subpath === './types')).toEqual([]);
+    expect(SPEC_MAP.find((e) => e.key === 'core-types')).toEqual({
+      key: 'core-types',
+      spec: 'core-types.d.ts',
+      pkg: '@better-effect/core',
+      subpath: '.',
+      partOf: 'core',
+    });
+  });
+
+  it('[AM-16] a part lists built and missing names and no extras (valid)', () => {
+    const report = buildReport(
+      part,
+      [info('c'), info('b'), info('a')],
+      [info('z'), info('c'), info('a'), info('d')],
+      {},
+    );
+    expect(report.rows.map((r) => `${r.status}:${r.name}`)).toEqual([
+      'missing:b',
+      'built:a',
+      'built:c',
+    ]);
+  });
+
+  it('[AM-16] the page of a part names the whole spec and has no upgrade section (edge)', () => {
+    workspace();
+    const report = buildReport(part, [info('run')], [info('run')], {});
+    const page = renderPackage(report, root, migration);
+    expect(page).toContain(
+      'Main: `@x/alpha` `.` (part of [alpha](alpha.md), which counts the names this spec does not list).\n',
+    );
+    expect(page).not.toContain('Upgrade from Effect');
+  });
+
+  it('[AM-16] the README marks the part and leaves it out of the total (valid)', () => {
+    workspace();
+    const without = generate(root, map).get('README.md') ?? '';
+    write(
+      `${SPECS}/alpha-part.d.ts`,
+      'export declare function run(): void;\nexport declare const gone: number;\n',
+    );
+    const readme = generate(root, [...map, part]).get('README.md') ?? '';
+    expect(readme).toContain(
+      '| [alpha-part](alpha-part.md) | `@x/alpha` `.` | part of alpha | 1 | 1 | 0 |',
+    );
+    expect(totalRow(without)).toBe('| **total** | | | 2 | 2 | 1 |');
+    expect(totalRow(readme)).toBe(totalRow(without));
+    expect(readme).toMatch(/^- part of\b/m);
+  });
+
+  it(
+    '[AM-16] on the repository, core-types is compared with the core root and nothing promises ./types (valid)',
+    () => {
+      const out = generate(REPO_ROOT, SPEC_MAP);
+      const page = out.get('core-types.md') ?? '';
+      expect(page).toContain(
+        'Main: `@better-effect/core` `.` (part of [core](core.md), which counts the names this spec does not list).\n',
+      );
+      expect(page).toMatch(/^Built [1-9]\d*, missing \d+, extra 0\.$/m);
+      expect([...out].filter(([, text]) => text.includes('./types')).map(([name]) => name)).toEqual(
+        [],
+      );
+      expect(page).not.toContain('subpath planned');
+    },
+    REPOSITORY_TIMEOUT_MS,
+  );
+
+  it('[AM-16] the repository tracking has no core-types section and no #469 link (valid)', () => {
+    const tracking = parseTracking(
+      readFileSync(path.join(REPO_ROOT, 'docs/api-map/tracking.json'), 'utf8'),
+    );
+    expect(Object.keys(tracking)).toContain('core');
+    expect(Object.keys(tracking)).not.toContain('core-types');
+    const linked = Object.entries(tracking).flatMap(([key, entries]) =>
+      Object.entries(entries)
+        .filter(([, value]) => value.issues?.includes(469) === true)
+        .map(([name]) => `${key}: ${name}`),
+    );
+    expect(linked).toEqual([]);
+  });
+
+  it('[AM-17] a part of itself is an error (invalid)', () => {
+    partWorkspace();
+    expect(messageOf([...map, { ...part, partOf: 'alpha-part' }])).toBe(
+      'spec "alpha-part" is part of itself; set partOf to the key of the spec that covers the whole entry',
+    );
+  });
+
+  it('[AM-17] a part whose own key two entries share is an error (invalid)', () => {
+    partWorkspace();
+    expect(messageOf([whole, beta, { ...part, key: 'beta' }])).toBe(
+      'spec "beta" is part of "alpha", but 2 spec entries share the key "beta"; give every entry its own key',
+    );
+  });
+
+  it('[AM-17] a part of a key that two entries share is an error (invalid)', () => {
+    partWorkspace();
+    write(`${SPECS}/alpha-empty.d.ts`, 'export {};\n');
+    expect(messageOf([...map, { ...whole, spec: 'alpha-empty.d.ts' }, part])).toBe(
+      'spec "alpha-part" is part of "alpha", a key that 2 spec entries share; give every entry its own key',
+    );
+  });
+
+  const strangers: readonly (readonly [string, SpecEntry])[] = [
+    ['an unknown spec', { ...part, partOf: 'nope' }],
+    ['a spec of another package', { ...part, pkg: '@x/other' }],
+    ['a spec of another subpath', { ...part, subpath: './extra' }],
+    [
+      'a package entry while it names no package',
+      { key: 'alpha-part', spec: 'alpha-part.d.ts', subpath: '.', partOf: 'alpha' },
+    ],
+  ];
+  it.each(strangers)(
+    '[AM-17] a part of %s is not a part of the same package entry (invalid)',
+    (_what, stranger) => {
+      partWorkspace();
+      expect(messageOf([...map, stranger])).toBe(
+        `spec "alpha-part" is part of "${stranger.partOf ?? ''}", which is not a spec entry of the same package entry`,
+      );
+    },
+  );
+
+  it('[AM-17] a part of a part is an error that names the whole spec (invalid)', () => {
+    partWorkspace();
+    write(`${SPECS}/alpha-sub.d.ts`, 'export declare function run(): void;\n');
+    const sub = { ...part, key: 'alpha-sub', spec: 'alpha-sub.d.ts', partOf: 'alpha-part' };
+    expect(messageOf([...map, part, sub])).toBe(
+      'spec "alpha-sub" is part of "alpha-part", which is itself part of "alpha"; set partOf to "alpha"',
+    );
+  });
+
+  it('[AM-17] a part that lists a name the whole spec does not list is an error (exceptional)', () => {
+    partWorkspace('export declare function run(): void;\nexport declare const onlyHere: number;\n');
+    expect(messageOf([...map, part])).toBe(
+      'spec "alpha-part" lists onlyHere, which spec "alpha" does not list; add it to alpha.d.ts or remove partOf',
+    );
+  });
+
+  it('[AM-17] main prints the relation error, exits 2 and writes nothing (exceptional)', async () => {
+    for (const { spec } of SPEC_MAP) {
+      write(`${SPECS}/${spec}`, 'export {};\n');
+    }
+    write(`${SPECS}/core-types.d.ts`, 'export declare const onlyTypes: number;\n');
+    const errors = rs.spyOn(console, 'error').mockImplementation(() => undefined);
+    const logs = rs.spyOn(console, 'log').mockImplementation(() => undefined);
+    errors.mockClear();
+    try {
+      expect(await main([], root)).toBe(2);
+      expect(errors.mock.calls).toEqual([
+        [
+          'spec "core-types" lists onlyTypes, which spec "core" does not list; add it to core.d.ts or remove partOf',
+        ],
+      ]);
+      expect(existsSync(path.join(root, 'docs/api-map'))).toBe(false);
+    } finally {
+      errors.mockRestore();
+      logs.mockRestore();
+    }
   });
 });
