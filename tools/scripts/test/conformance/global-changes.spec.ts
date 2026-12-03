@@ -129,6 +129,13 @@ Feature: conformance PC-056: importing an entry changes no global
     Then an error named "GlobalProbeError" is thrown
     And its message says "cannot probe" with the file "exits-early.ts" and "bad probe output"
 
+  Scenario Outline: [PC-056:23] a deadline that cannot bound the probe is refused
+    Given the fixture "clean.ts"
+    When it is probed with a timeout of <value> ms
+    Then an error named "GlobalProbeError" is thrown
+    And its message says "cannot probe" with the file "clean.ts" and "timeoutMs must be a positive whole number of milliseconds, got <value>"
+    Examples: 0, -1, 1.5, NaN, Infinity
+
 Unit tests are generated from this BDD description.
 */
 
@@ -319,4 +326,16 @@ describe('PC-056 importing an entry changes no global', () => {
       /cannot probe .*exits-early\.ts: bad probe output/,
     );
   });
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    '[PC-056:23] a deadline that cannot bound the probe is refused: %s',
+    (timeoutMs) => {
+      expectProbeError(
+        () => globalChanges(fixture('clean.ts'), { timeoutMs }),
+        new RegExp(
+          `cannot probe .*clean\\.ts: timeoutMs must be a positive whole number of milliseconds, got ${String(timeoutMs)}`,
+        ),
+      );
+    },
+  );
 });

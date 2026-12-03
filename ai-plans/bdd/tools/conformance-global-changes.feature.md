@@ -127,3 +127,10 @@ Feature: conformance PC-056: importing an entry changes no global
     When it is probed
     Then an error named "GlobalProbeError" is thrown
     And its message says "cannot probe" with the file "exits-early.ts" and "bad probe output"
+
+  Scenario Outline: [PC-056:23] a deadline that cannot bound the probe is refused
+    Given the fixture "clean.ts"
+    When it is probed with a timeout of <value> ms
+    Then an error named "GlobalProbeError" is thrown
+    And its message says "cannot probe" with the file "clean.ts" and "timeoutMs must be a positive whole number of milliseconds, got <value>"
+    Examples: 0, -1, 1.5, NaN, Infinity
