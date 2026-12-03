@@ -319,9 +319,11 @@ describe('[polish]', () => {
     expect(PUBLIC_DEFAULTS.polishMaxRounds).toBe(5);
     expect(MIGRATION_DEFAULTS.polishMaxRounds).toBe(5);
     expect(Object.isFrozen(MIGRATION_DEFAULTS)).toBe(true);
-    expect(() => {
-      Reflect.set(MIGRATION_DEFAULTS, 'polishMaxRounds', 1);
-    }).toThrow();
+    expect(Reflect.set(MIGRATION_DEFAULTS, 'polishMaxRounds', 1)).toBe(false);
+    expect(() => Object.assign(MIGRATION_DEFAULTS, { polishMaxRounds: 1 })).toThrow(TypeError);
+    expect(Reflect.defineProperty(MIGRATION_DEFAULTS, 'polishMaxRounds', { value: 1 })).toBe(false);
+    expect(Reflect.deleteProperty(MIGRATION_DEFAULTS, 'polishMaxRounds')).toBe(false);
+    expect(MIGRATION_DEFAULTS.polishMaxRounds).toBe(5);
   });
 
   it('[DL-31] the loop is off by default and never runs the harness', async () => {
