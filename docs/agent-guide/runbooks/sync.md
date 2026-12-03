@@ -13,7 +13,7 @@ Claim `claim/sync-0`. Only one sync runs at a time.
 ## Steps
 
 1. Start at the Drive doc "G0 Index" and the newest H-numbered handoff. Compare them with the first line of `docs/architecture/README.md`. If the handoff number is the same and no doc is newer, release the claim: this pass found no work (see "No work").
-2. Create the branch `sync/<handoff>-<date>` in a worktree. Regenerate `docs/architecture/**` from the Drive sources, one Markdown file per doc, exactly as the README of that folder describes. Do not hand-edit a synced file.
+2. Create the branch `sync/<handoff>-<date>` in a worktree. Regenerate `docs/architecture/**` from the Drive sources, one Markdown file per doc, exactly as the README of that folder describes. Do not hand-edit a synced file. When a file under `docs/architecture/specs/api-sources` changed, run `pnpm nx run tools:api-map` and commit `docs/api-map` in the same pull request.
 3. Update the first line and the state paragraph of `docs/architecture/README.md` (handoff, date, highest `DL-<n>`).
 4. Run the preflight. Open a PR titled `docs: sync architecture docs from Drive <handoff>` with the list of changed docs and, for each, the headings that changed. Label it `risk-path` (open item O-3).
 5. For each open issue whose "Dependencies" or "Links" section names a changed doc, heading or `DL-<n>`: post `SYNC <handoff>: <doc> § <heading> changed — <one sentence>`. If the change contradicts the plan, move the issue back to `stage:plan` and say why. Do not touch issues in `stage:merge`.
