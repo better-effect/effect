@@ -157,12 +157,20 @@ function isOutside(node: NodeRecord, fn: NodeRecord): boolean {
   return at < start || at >= end;
 }
 
+const hasRestProperty = (param: unknown): boolean =>
+  isRecord(param) &&
+  Array.isArray(param['properties']) &&
+  (param['properties'] as readonly NodeRecord[]).some(
+    (property) => property['type'] === 'RestElement',
+  );
+
 function bindsFailParameter(context: Context, statement: NodeRecord, fn: NodeRecord): boolean {
   const existing = accessOfParam(firstParamOf(fn), 'fail');
   const found = definitionOf(variableAt(scopeOf(context, statement), existing?.name ?? 'fail'));
   if (existing !== undefined) {
     return found?.type === 'Parameter' && rangeOf(found.node)[0] === rangeOf(fn)[0];
   }
+  if (hasRestProperty(firstParamOf(fn))) return false;
   const captured = scopeOf(context, fn)?.through.some((use) => use.identifier.name === 'fail');
   return captured === false && (found === undefined || isOutside(found.node, fn));
 }
