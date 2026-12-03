@@ -35,6 +35,7 @@ export interface PolicyInfo<E = unknown, A = unknown> {
 /**
  * Returns the milliseconds to wait before the next run, or `undefined` to stop. A `retryAfter`
  * on the failure replaces a returned wait. A policy that throws ends the retry with that defect.
+ * A result that is negative, `NaN` or infinite ends the retry with a `RangeError` defect.
  */
 export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
 
@@ -88,6 +89,8 @@ export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
 
 export const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
 export const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
+export const INVALID_POLICY_RESULT_MESSAGE =
+  'retry needs a policy result of 0 or more milliseconds, or undefined to stop';
 
 // Reads the run's own sleep, clock and random source through core's context.
 const environment = op('environment')(function environment(c) {
@@ -96,6 +99,11 @@ const environment = op('environment')(function environment(c) {
 
 function wholeNumber(n: number | undefined): boolean {
   return n === undefined || (Number.isInteger(n) && n >= 0);
+}
+
+// What a policy may ask to wait; untyped code can return anything.
+function usableWait(ms: number): boolean {
+  return Number.isFinite(ms) && ms >= 0;
 }
 
 function tagOf(error: unknown): unknown {
@@ -141,6 +149,10 @@ function waitOf<A, E>(
 ): number | undefined {
   const planned = policy === undefined ? delay : policy(info);
   if (planned === undefined) return policy === undefined ? 0 : undefined;
+  // Checked before the hint is read, so a hint never hides a bad result.
+  if (policy !== undefined && !usableWait(planned)) {
+    throw new RangeError(INVALID_POLICY_RESULT_MESSAGE);
+  }
   const asked = result.kind === 'ok' ? undefined : hint(result.error);
   return asked ?? (planned > 0 ? Math.ceil(planned) : 0);
 }
