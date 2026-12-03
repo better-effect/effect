@@ -8,6 +8,7 @@ Feature: packages/cli/src has no duplicated block
   jscpd scans only the `.ts` files below `cli/src`, with the settings of the repository file `.jscpd.json`. Its report is read as JSON, and it names files relative to `packages/`.
   The scan depends on no git ref: it runs with a temporary copy of the settings without the baseline fields `baselineFromRef` and `failOnNewClones` (#907).
   A run that does not start, exits with a failure, writes no report or a malformed one, or analyses no file is an error that shows the exit status and the output of jscpd. It is never an empty list of clones.
+  The number of analysed sources must be a whole number of at least one: zero means no file was analysed, and any other value makes the report malformed.
   No `@B-` tag applies, because no ledger row covers a refactor of the repository.
 
   Scenario: [CL-01] no clone pair lies inside packages/cli/src
@@ -83,6 +84,11 @@ function parsedReport(file: string, run: SpawnSyncReturns<string>): unknown {
   }
 }
 
+/** A count of files: a whole number that is not negative. */
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
 function side(value: unknown): string {
   if (!isRecord(value)) return 'unknown';
   return `${String(value['name'])}:${String(value['start'])}-${String(value['end'])}`;
@@ -97,7 +103,7 @@ function pairsOf(run: SpawnSyncReturns<string>, reportFile: string): readonly st
   const total = isRecord(statistics) ? statistics['total'] : undefined;
   const sources = isRecord(total) ? total['sources'] : undefined;
   const duplicates: unknown = isRecord(report) ? report['duplicates'] : undefined;
-  if (typeof sources !== 'number' || !Array.isArray(duplicates)) {
+  if (!isCount(sources) || !Array.isArray(duplicates)) {
     throw failure('jscpd wrote a malformed report', run);
   }
   if (sources === 0) throw failure(`jscpd analysed no file for ${CLI_PATTERN}`, run);

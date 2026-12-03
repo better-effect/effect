@@ -7,6 +7,7 @@ Feature: packages/cli/src has no duplicated block
   jscpd scans only the `.ts` files below `cli/src`, with the settings of the repository file `.jscpd.json`. Its report is read as JSON, and it names files relative to `packages/`.
   The scan depends on no git ref: it runs with a temporary copy of the settings without the baseline fields `baselineFromRef` and `failOnNewClones` (#907).
   A run that does not start, exits with a failure, writes no report or a malformed one, or analyses no file is an error that shows the exit status and the output of jscpd. It is never an empty list of clones.
+  The number of analysed sources must be a whole number of at least one: zero means no file was analysed, and any other value makes the report malformed.
   No `@B-` tag applies, because no ledger row covers a refactor of the repository.
 
   Scenario: [CL-01] no clone pair lies inside packages/cli/src
