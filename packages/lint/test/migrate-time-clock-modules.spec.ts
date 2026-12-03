@@ -42,7 +42,8 @@ Feature: lint/migrate-time-clock-modules
       a re-export of "./clock.js", a type re-export of "./clock.js", a dynamic import of "./clock.js",
       a dynamic import of "./clock.js" written as a template literal, a dynamic import whose literal stands in
       parentheses with "satisfies" and "as", one with an angle-bracket type assertion, one with a non-null mark,
-      and the type "import('./clock.js').ClockContext"
+      one whose literal stands in parentheses that carry a non-null mark, a namespace re-export of "./clock.js",
+      a type namespace re-export of "./clock.js", and the type "import('./clock.js').ClockContext"
     And each of the three modules behind the entry exists
     And none of them depends on the entry
 
@@ -106,6 +107,12 @@ const ENTRY_SPELLINGS: ReadonlyArray<readonly [string, string]> = [
     'a dynamic import with parentheses and casts',
     "export const load = () => import(('./clock.js' satisfies string) as string);",
   ],
+  [
+    'a dynamic import with a non-null mark on parentheses',
+    "export const load = () => import(('./clock.js')!);",
+  ],
+  ['a namespace re-export', "export * as clock from './clock.js';"],
+  ['a type namespace re-export', "export type * as clock from './clock.js';"],
   ['an import type', "export type Context = import('./clock.js').ClockContext;"],
 ];
 
