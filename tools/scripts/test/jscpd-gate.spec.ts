@@ -62,7 +62,7 @@ Unit tests are generated from this BDD description.
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { devNull, tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 
@@ -143,11 +143,22 @@ function smallSource(): Files {
   return { 'packages/demo/src/index.ts': 'export const answer = 42;' };
 }
 
-/** The environment without `GIT_*`, so a run inside a git hook cannot write into this repository. */
+/**
+ * The environment of every fixture process: no inherited `GIT_*` variable (a run inside a git hook
+ * cannot write into this repository), and no global or system git config. jscpd reads the global
+ * ignore file from the home folders itself, so those point nowhere too.
+ */
 function gitEnv(): NodeJS.ProcessEnv {
-  return Object.fromEntries(
+  const inherited = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
   );
+  return {
+    ...inherited,
+    GIT_CONFIG_GLOBAL: devNull,
+    GIT_CONFIG_NOSYSTEM: '1',
+    HOME: devNull,
+    XDG_CONFIG_HOME: devNull,
+  };
 }
 
 function git(cwd: string, args: readonly string[]): void {
