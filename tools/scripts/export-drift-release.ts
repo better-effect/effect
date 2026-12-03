@@ -1,5 +1,3 @@
-// The export names of every module of a pinned tree, resolved by the rules of ES modules from the
-// syntax of its sources: no type checker and no installed dependency is needed.
 import ts from 'typescript';
 import type { ModuleFile, PinnedTree } from './export-drift-tree.ts';
 
@@ -11,13 +9,11 @@ export interface ModuleExports {
   readonly outside: boolean;
 }
 
-/** The thing an exported name stands for. Two routes to one `id` are one export. */
 interface Binding {
   readonly id: string;
   readonly internal: boolean;
 }
 
-/** How one module spells a name: its own declaration, a namespace or a name of another module. */
 type Source =
   | { readonly kind: 'own'; readonly binding: Binding }
   | { readonly kind: 'namespace'; readonly specifier: string }
@@ -28,7 +24,6 @@ interface Surface {
   readonly stars: readonly string[];
 }
 
-/** The names a module declares or imports, by their local name. */
 type Locals = ReadonlyMap<string, Source>;
 
 type Resolution = Binding | 'ambiguous' | undefined;
@@ -71,7 +66,6 @@ const isNamed = (node: ts.Statement): node is Named =>
   ts.isModuleDeclaration(node) ||
   ts.isImportEqualsDeclaration(node);
 
-/** The local names a statement declares; an anonymous default declaration is named `default`. */
 function declaredNames(statement: ts.Statement): readonly string[] {
   if (ts.isVariableStatement(statement)) {
     return statement.declarationList.declarations.flatMap((item) => boundNames(item.name));
@@ -86,7 +80,6 @@ function own(file: string, local: string, internal: boolean): Source {
   return { kind: 'own', binding: { id: `${file}#${local}`, internal } };
 }
 
-/** The declarations of a module; a name is internal when any of its declarations is tagged. */
 function declarations(file: string, statements: readonly ts.Statement[]): Locals {
   const internal = new Map<string, boolean>();
   for (const statement of statements) {
@@ -120,7 +113,6 @@ function imported(statement: ts.Statement): readonly (readonly [string, Source])
   ];
 }
 
-/** What `export ... ` with a clause or a namespace name adds. */
 function reexported(
   file: string,
   statement: ts.ExportDeclaration,
@@ -145,7 +137,6 @@ function reexported(
   });
 }
 
-/** What a declaration with the `export` modifier, or an `export default` value, adds. */
 function declaredExports(
   file: string,
   statement: ts.Statement,
@@ -196,19 +187,16 @@ function follow(release: Release, file: string, source: Source, seen: Set<string
   return resolveExport(release, target, source.name, seen);
 }
 
-/** One answer from the answers of several stars. */
 function combined(results: readonly Resolution[]): Resolution {
   if (results.includes('ambiguous')) return 'ambiguous';
   const found = results.filter((result) => typeof result === 'object');
   return new Set(found.map((binding) => binding.id)).size > 1 ? 'ambiguous' : found[0];
 }
 
-/** The files of the release that a module stars. */
 function starTargets(release: Release, file: string): readonly (string | undefined)[] {
   return release.surfaceOf(file).stars.map((star) => release.tree.resolveSpecifier(file, star));
 }
 
-/** What `name` means in `file`; a pair already in `seen` is a cycle and means nothing. */
 function resolveExport(
   release: Release,
   file: string,
@@ -228,7 +216,6 @@ function resolveExport(
   );
 }
 
-/** The names a module may export: its own, and all but `default` of what it stars. */
 function candidates(release: Release, file: string, visited: Set<string>): readonly string[] {
   if (visited.has(file)) return [];
   visited.add(file);

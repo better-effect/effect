@@ -1,6 +1,3 @@
-// Reads one commit of a checkout from its Git object store: the packages under `packages/`, their
-// TypeScript sources and what an import specifier of one of them means. The working tree is never
-// read, nothing is fetched and nothing is written.
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -14,7 +11,6 @@ const MANIFEST = '/package.json';
 const SOURCE: RegExp = /(?:\.d)?\.tsx?$/u;
 const VENDOR = 'node_modules';
 const PRIVATE = 'internal';
-/** The conditions of an `exports` entry that give a source path, in order of preference. */
 const CONDITIONS = ['types', 'import', 'default'] as const;
 
 /** A problem with the input of a run; `checkout` marks one that a fresh checkout of the pin solves. */
@@ -61,12 +57,21 @@ interface Package {
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+function childEnvironment(): NodeJS.ProcessEnv {
+  const bound = execFileSync('git', ['rev-parse', '--local-env-vars'], {
+    encoding: 'utf8',
+    stdio: 'pipe',
+  }).split('\n');
+  const inherited = Object.entries(process.env).filter(([name]) => !bound.includes(name));
+  return { ...Object.fromEntries(inherited), GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1' };
+}
+
 function git(dir: string, args: readonly string[], input = ''): Buffer {
   return execFileSync('git', ['-C', dir, ...args], {
     input,
     maxBuffer: GIT_OUTPUT_LIMIT,
     stdio: 'pipe',
-    env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1' },
+    env: childEnvironment(),
   });
 }
 
@@ -87,7 +92,6 @@ function checkCheckout(dir: string, pin: string): void {
   if (head !== pin) throw new TreeError(`${dir} is at ${head}, not at the pin ${pin}`, true);
 }
 
-/** The files under `packages/` of the commit. */
 function listed(dir: string, pin: string): readonly Entry[] {
   const out = git(dir, ['ls-tree', '-r', '-z', '--full-tree', pin, '--', 'packages']);
   return out
@@ -102,7 +106,6 @@ function listed(dir: string, pin: string): readonly Entry[] {
     });
 }
 
-/** The text of every entry, read by one `cat-file --batch` call. */
 function blobs(dir: string, entries: readonly Entry[]): ReadonlyMap<string, string> {
   const input = entries.map((entry) => `${entry.object}\n`).join('');
   const out = git(dir, ['cat-file', '--batch'], input);
@@ -123,14 +126,12 @@ function blobs(dir: string, entries: readonly Entry[]): ReadonlyMap<string, stri
 
 const isVendored = (file: string): boolean => file.split('/').includes(VENDOR);
 
-/** The folder of the deepest package that holds `file`. */
 function holderOf(file: string, folders: ReadonlySet<string>): string | undefined {
   let folder = path.posix.dirname(file);
   while (folder !== '.' && !folders.has(folder)) folder = path.posix.dirname(folder);
   return folder === '.' ? undefined : folder;
 }
 
-/** The path of a source under the `src` folder of its package; `undefined` for any other file. */
 function underSource(file: string, folders: ReadonlySet<string>): string | undefined {
   if (!SOURCE.test(file) || isVendored(file)) return undefined;
   const folder = holderOf(file, folders);
@@ -155,14 +156,12 @@ function packageOf(file: string, text: string): Package {
   };
 }
 
-/** An `exports` field as a map from subpath to target; a bare target or condition object is `.`. */
 function subpaths(exports: unknown): Readonly<Record<string, unknown>> {
   if (typeof exports === 'string') return { '.': exports };
   if (!isRecord(exports)) return {};
   return Object.keys(exports).some((key) => key.startsWith('.')) ? exports : { '.': exports };
 }
 
-/** What a pattern key's `*` stands for in `subpath`; `undefined` when the key does not match. */
 function matched(key: string, subpath: string): string | undefined {
   const [head, tail, more] = key.split('*');
   if (head === undefined || tail === undefined || more !== undefined) return undefined;
@@ -170,7 +169,6 @@ function matched(key: string, subpath: string): string | undefined {
   return fits ? subpath.slice(head.length, subpath.length - tail.length) : undefined;
 }
 
-/** Node's order of two pattern keys: the longer part before `*` first, then the longer key. */
 const byPrecedence = (a: string, b: string): number =>
   b.indexOf('*') - a.indexOf('*') || b.length - a.length;
 
@@ -182,7 +180,6 @@ function targetString(target: unknown): string | undefined {
   );
 }
 
-/** The target that an `exports` field gives for `subpath`. */
 function exported(exports: unknown, subpath: string): string | undefined {
   const map = subpaths(exports);
   if (Object.hasOwn(map, subpath) && !subpath.includes('*')) return targetString(map[subpath]);
@@ -196,12 +193,10 @@ function exported(exports: unknown, subpath: string): string | undefined {
 
 const isRelative = (specifier: string): boolean => /^\.\.?(?:\/|$)/u.test(specifier);
 
-/** The files a relative specifier may mean, in the order they are tried. */
 function spellings(base: string): readonly string[] {
   return [base, base.replace(/\.js$/u, '.ts'), `${base}.ts`, `${base}.d.ts`, `${base}/index.ts`];
 }
 
-/** The package a bare specifier names: the longest name that is it or a folder prefix of it. */
 function named(packages: readonly Package[], specifier: string): Package | undefined {
   return packages
     .filter(({ name }) => name !== '' && (specifier === name || specifier.startsWith(`${name}/`)))

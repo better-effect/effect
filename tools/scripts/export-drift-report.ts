@@ -1,5 +1,3 @@
-// Compares the export names of the pinned release with the rows of the conversion tables and prints
-// the differences (DL-205). A report: drift never fails a run. This module only defines `main`.
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { releaseExports } from './export-drift-release.ts';
@@ -15,6 +13,7 @@ export const DEFAULT_UPSTREAM_DIR = 'ai-plans/upstream/effect-4.2.0';
 const UPSTREAM_URL = 'https://github.com/Effect-TS/effect.git';
 const EXIT_REPORT = 0;
 const EXIT_TOOL_ERROR = 2;
+const PLAIN_WORD: RegExp = /^[\w%+,./:=@-]+$/u;
 
 interface Options {
   readonly root: string;
@@ -22,10 +21,8 @@ interface Options {
   readonly pin: string;
 }
 
-/** The rows of one module id, from every bundle that has a table for it. */
 interface Table {
   readonly names: ReadonlySet<string>;
-  /** A grouping row (`*...`) stands for names that the table does not list. */
   readonly grouped: boolean;
 }
 
@@ -47,7 +44,6 @@ function options(args: readonly string[], cwd: string): Options {
   return { root, upstream, pin: values.pin ?? EFFECT_PIN };
 }
 
-/** The export names a name cell stands for: a destructuring names its members. */
 function cellNames(cell: string): readonly string[] {
   const head = cell.split('`')[0] ?? '';
   if (!head.startsWith('{')) return [head];
@@ -86,7 +82,6 @@ function untabled(release: Release, tables: Tables): readonly string[] {
   });
 }
 
-/** The tables that list their names one by one, each with its module of the release. */
 function described(
   release: Release,
   tables: Tables,
@@ -135,15 +130,21 @@ function report({ root, upstream, pin }: Options): string {
   ].join('\n');
 }
 
-/** The text of a tool error; a problem with the checkout adds the command that makes a good one. */
+const shellWord = (word: string): string =>
+  PLAIN_WORD.test(word) ? word : `'${word.replaceAll("'", String.raw`'\''`)}'`;
+
 function problem(error: unknown, args: readonly string[], cwd: string): string {
   const message = `export-drift: ${error instanceof Error ? error.message : String(error)}`;
   if (!(error instanceof TreeError) || !error.checkout) return message;
   const { upstream, pin } = options(args, cwd);
-  return `${message}\ngit clone --filter=blob:none ${UPSTREAM_URL} ${upstream} && git -C ${upstream} checkout ${pin}`;
+  const folder = shellWord(upstream);
+  return `${message}\ngit clone --filter=blob:none ${UPSTREAM_URL} ${folder} && git -C ${folder} checkout ${shellWord(pin)}`;
 }
 
-/** Prints how the export names of the pinned release differ from the conversion tables; returns the exit code. */
+/**
+ * Prints how the export names of the pinned release differ from the conversion tables; returns the
+ * exit code. Usage: `node tools/scripts/export-drift.ts [--root <dir>] [--upstream <dir>] [--pin <commit>]`
+ */
 export function main(args: readonly string[], cwd: string): number {
   try {
     console.log(report(options(args, cwd)));
