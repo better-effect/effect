@@ -15,6 +15,7 @@ Feature: the merged kit readers keep their answers
     Given a file with type-only, foreign, side-effect, named and namespace imports from both "@better-effect/" and "@better-effect/kit/"
     When betterEffectNames and betterEffectNamespaces read it
     Then only the value names and the value namespaces of the better-effect packages are listed
+    And a null specifier, a missing specifier list and a declaration without a source list nothing and throw nothing
 
   Scenario: [SR-03] [regression] memberName on a plain, a computed and a private member, and on null
     Given the reads "a.b", a computed read, a private read and null

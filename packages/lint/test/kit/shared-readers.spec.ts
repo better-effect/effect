@@ -16,6 +16,7 @@ Feature: the merged kit readers keep their answers
     Given a file with type-only, foreign, side-effect, named and namespace imports from both "@better-effect/" and "@better-effect/kit/"
     When betterEffectNames and betterEffectNamespaces read it
     Then only the value names and the value namespaces of the better-effect packages are listed
+    And a null specifier, a missing specifier list and a declaration without a source list nothing and throw nothing
 
   Scenario: [SR-03] [regression] memberName on a plain, a computed and a private member, and on null
     Given the reads "a.b", a computed read, a private read and null
@@ -26,7 +27,7 @@ Unit tests are generated from this BDD description.
 */
 
 import { describe, expect, it } from '@rstest/core';
-import { asRecord } from '../../src/kit/ast.ts';
+import { asNode, asRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../../src/kit/better-effect-imports.ts';
 import { hasOpaqueKey, hasSpread, objectProperty, propertyKeyName } from '../../src/kit/options.ts';
@@ -77,6 +78,17 @@ describe('the merged kit readers', () => {
       ['core', 'core'],
       ['wire', 'wire'],
     ]);
+    const namespace = { type: 'ImportNamespaceSpecifier', local: { name: 'x' } };
+    const source = { value: '@better-effect/core' };
+    const malformed = asNode({
+      body: [
+        { type: 'ImportDeclaration', source, specifiers: [null] },
+        { type: 'ImportDeclaration', source },
+        { type: 'ImportDeclaration', specifiers: [namespace] },
+      ],
+    });
+    expect([...betterEffectNames(malformed)]).toEqual([]);
+    expect([...betterEffectNamespaces(malformed)]).toEqual([]);
   });
 
   it('[SR-03] [regression] memberName on a plain, a computed and a private member, and on null', () => {
