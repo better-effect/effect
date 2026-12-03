@@ -1,24 +1,16 @@
-// The names `lint:api/casing` judges: the export names of every entry and the member names of what they
-// export, one level deep, each once per written declaration, with the forms each name may take.
 import ts from 'typescript';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
 import type { PublicApi } from './lint-api.ts';
 import type { Casing } from './lint-api-casing-spelling.ts';
 
-/** One public name: an export of an entry, or a member of an exported type or value. */
 export interface PublicName {
   readonly name: string;
-  /** The part of the name that is cased: the export name, or the member without its owner. */
   readonly written: string;
-  /** The forms that part may take. */
   readonly casing: Casing;
-  /** Path of the declaring file, relative to the root, with `/` separators. */
   readonly file: string;
-  /** 1-based line of the declared name. */
   readonly line: number;
 }
 
-/** A name that is cased; any other key is data, such as a rule id or a sentence. */
 const IDENTIFIER = /^[$A-Z_a-z][$\w]*$/;
 
 const SOURCE_PREFIX = 'packages/';
@@ -35,7 +27,6 @@ interface Reader {
   readonly checker: ts.TypeChecker;
 }
 
-/** One name and the key that makes it one: a written declaration under a public name. */
 interface Listed {
   readonly key: string;
   readonly found: PublicName;
@@ -48,7 +39,6 @@ function isOurs(root: string, declaration: ts.Declaration): boolean {
   return file.startsWith(SOURCE_PREFIX) && !file.includes(DEPENDENCY_SEGMENT);
 }
 
-/** The name at the place of `declaration`, made one by the position of `identity`. */
 function listedAt(
   reader: Reader,
   declaration: ts.Declaration,
@@ -73,7 +63,8 @@ function typeOf(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Type {
 }
 
 function isConstant(declaration: ts.Declaration | undefined): boolean {
-  if (declaration === undefined || !ts.isVariableDeclaration(declaration)) return false;
+  if (declaration === undefined) return false;
+  if (!ts.isVariableDeclaration(declaration) && !ts.isBindingElement(declaration)) return false;
   return (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
 }
 
@@ -92,14 +83,12 @@ function exportCasing(checker: ts.TypeChecker, target: ts.Symbol): Casing {
   };
 }
 
-/** True for an import or export specifier that hands a name on unchanged. */
 function passesOn(declaration: ts.Declaration): boolean {
   if (!ts.isImportSpecifier(declaration) && !ts.isExportSpecifier(declaration)) return false;
   const { propertyName, name } = declaration;
   return propertyName === undefined || propertyName.text === name.text;
 }
 
-/** The written alias that gives a renamed export its public name. */
 function introducingAlias(
   checker: ts.TypeChecker,
   exported: ts.Symbol,
@@ -115,7 +104,6 @@ function introducingAlias(
   return undefined;
 }
 
-/** The export name itself: at our declaration of the target, else at the statement that renames it. */
 function exportName(reader: Reader, exported: ts.Symbol, target: ts.Symbol): readonly Listed[] {
   if (exported.name === DEFAULT_EXPORT) return [];
   const own = target.declarations?.find((node) => isOurs(reader.root, node));
@@ -138,7 +126,6 @@ function isNamedOwner(node: ts.Node): node is NamedOwner {
   return owns && node.name !== undefined && ts.isIdentifier(node.name);
 }
 
-/** True for data of a value: a `static` class property, or a member written inside a variable. */
 function isValueData(declaration: ts.Declaration): boolean {
   const isStatic = (ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Static) !== 0;
   if (isStatic && ts.isPropertyDeclaration(declaration)) return true;
@@ -154,7 +141,6 @@ function isValueData(declaration: ts.Declaration): boolean {
   return holder !== undefined && ts.isVariableDeclaration(holder);
 }
 
-/** True for a property of an object literal asserted `as const`, which makes it readonly. */
 function isConstAsserted(declaration: ts.Declaration): boolean {
   const literal = declaration.parent;
   if (!ts.isObjectLiteralExpression(literal) || !ts.isAsExpression(literal.parent)) return false;
@@ -177,14 +163,12 @@ function memberCasing(declaration: ts.Declaration, type: ts.Type): Casing {
   };
 }
 
-/** True for a declaration whose member name is ours to case. */
 function isJudged(root: string, declaration: ts.Declaration): boolean {
   if (!isOurs(root, declaration) || isHidden(declaration)) return false;
   const name = ts.getNameOfDeclaration(declaration);
   return name === undefined || !(ts.isPrivateIdentifier(name) || ts.isComputedPropertyName(name));
 }
 
-/** One name for every written declaration of a property. */
 function memberNames(reader: Reader, member: ts.Symbol): readonly Listed[] {
   const written = member.name;
   if (!IDENTIFIER.test(written)) return [];
@@ -197,7 +181,6 @@ function memberNames(reader: Reader, member: ts.Symbol): readonly Listed[] {
   });
 }
 
-/** The types whose properties are the members of an export; a union gives each of its parts. */
 function memberTypes(checker: ts.TypeChecker, target: ts.Symbol): readonly ts.Type[] {
   const declared =
     (target.flags & TYPE_FLAGS) === 0 ? [] : [checker.getDeclaredTypeOfSymbol(target)];
@@ -224,7 +207,6 @@ function namesOfEntry(reader: Reader, source: ts.SourceFile | undefined): readon
     .flatMap((exported) => namesOfExport(reader, exported));
 }
 
-/** The public names of every entry, each once per written declaration. */
 export function publicNames(api: PublicApi): readonly PublicName[] {
   const reader: Reader = { root: api.root, checker: api.program.getTypeChecker() };
   const once = new Map<string, PublicName>();
