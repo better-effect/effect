@@ -26,7 +26,7 @@ Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait fo
 6. Boy scout rule: bring every file you touch up to G8. A bigger clean-up is a new issue.
 7. For review findings: fix each one, reply on its thread with the commit sha and resolve the thread (owner, 3 Dec 2026 12:31); or answer it once with a 5W1H counter-proposal and leave the thread open for the next reviewer.
 8. Run the full local preflight, including `check-tests-frozen.ts <RED-SHA, or `$(git merge-base origin/main HEAD)` without one> --committed`. Fix until green. A flake listed in `docs/process.md` is re-run alone before you report it.
-9. Commit with explicit paths (`feat(<pkg>): …`, `fix(...)`, or `docs(...)`/`chore(...)` for a plan with no RED files), push, row P03 (or P10 when there is no PR yet or the adopted PR has no `RED-SHA`). An adopted PR that already does what the plan says needs no new commit: run the preflight and go straight to P10 or P03. If the PR touches a risk path, add `risk-path` to the PR and the issue.
+9. Commit with explicit paths (`feat(<pkg>): …`, `fix(...)`, or `docs(...)`/`chore(...)` for a plan with no RED files), push, row P03 (or P10 when there is no PR yet or the adopted PR has no `RED-SHA`). An adopted PR that already does what the plan says needs no new commit: run the preflight and go straight to P10 or P03.
 
 ## Done
 

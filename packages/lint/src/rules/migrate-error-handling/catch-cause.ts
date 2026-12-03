@@ -4,6 +4,7 @@ import { asNode, childNodes, entityPath, isRecord, parentOf, rangeOf } from '../
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { soleArgument } from '../../kit/call-shapes.ts';
 import { contextAccessOf, localNameOf } from '../../kit/core-ops.ts';
 import { canIntroduceName } from '../../kit/names.ts';
 import { indentBefore } from '../../kit/text.ts';
@@ -61,13 +62,6 @@ function memberOf(call: unknown, bindings: Bindings): string | undefined {
   if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return undefined;
   const used = resolveEffectMember(asNode(callee), bindings);
   return used === undefined ? undefined : `${used.module}.${used.member}`;
-}
-
-function soleArgument(call: NodeRecord): NodeRecord | undefined {
-  const args = call['arguments'];
-  if (!Array.isArray(args) || args.length !== 1) return undefined;
-  const first: unknown = args[0];
-  return isRecord(first) ? first : undefined;
 }
 
 /** Every node below `root`, not entering nested functions. */

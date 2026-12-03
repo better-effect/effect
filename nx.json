@@ -72,6 +72,10 @@
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
     },
+    "dist-scan": {
+      "cache": false,
+      "dependsOn": ["build"]
+    },
     "format-check": {
       "cache": false
     },

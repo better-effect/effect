@@ -128,13 +128,17 @@ function project(options: PackageOptions): string {
     executor: 'nx:run-commands',
     options: { command: `node tools/scripts/size-check.ts ${options.name}` },
   };
+  const distScan = {
+    executor: 'nx:run-commands',
+    options: { command: `node packages/cli/scripts/dist-scan-gate.ts ${options.name}` },
+  };
   return toJson({
     name: options.name,
     $schema: '../../node_modules/nx/schemas/project-schema.json',
     projectType: 'library',
     sourceRoot: `packages/${options.name}/src`,
     tags,
-    targets: plugin ? base : { ...base, size },
+    targets: { ...base, ...(plugin ? {} : { size }), 'dist-scan': distScan },
   });
 }
 

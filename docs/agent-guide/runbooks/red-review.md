@@ -25,4 +25,4 @@ One verdict comment on the PR with `stage=red-review` and `sha=<RED commit>`.
 
 ## Handoff
 
-`APPROVED`: rows I14 and P02 (also for a test repair, where GREEN only runs the gates). `CHANGES_REQUESTED`: rows I10, I11, I12. Only this activity writes `RED-SHA`. Release the claim.
+`APPROVED`: rows I14 and P02 (also for a test repair, where GREEN only runs the gates). `CHANGES_REQUESTED`: rows I10, I11, I12. Critical or not: `docs/process.md`, "Reviews and verdicts" (DL-213); non-critical findings go to one follow-up issue and do not block `APPROVED`. Only this activity writes `RED-SHA`. Release the claim.

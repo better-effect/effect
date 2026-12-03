@@ -280,6 +280,19 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
       context.report({ node: asNode(node), messageId: 'autoAny', fix: replaceCall(node, text) });
     };
 
+    /** Reports the `timeout` rewrite of `node`: the call of the operand, followed by `rest`. */
+    const reportTimeout = (node: NodeRecord, operand: NodeRecord, rest: string): void => {
+      const code = context.sourceCode;
+      context.report({
+        node: asNode(node),
+        messageId: 'autoTimeout',
+        fix: replaceCall(
+          node,
+          `${emittedName(code, 'timeout')}(${code.getText(asNode(operand))}, ${rest})`,
+        ),
+      });
+    };
+
     const migrateTimeout = (node: NodeRecord): void => {
       const code = context.sourceCode;
       const args = node['arguments'] as readonly NodeRecord[];
@@ -291,14 +304,7 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
         return;
       }
       if (pending(node, [operand])) return;
-      context.report({
-        node: asNode(node),
-        messageId: 'autoTimeout',
-        fix: replaceCall(
-          node,
-          `${emittedName(code, 'timeout')}(${code.getText(asNode(operand))}, ${ms})`,
-        ),
-      });
+      reportTimeout(node, operand, ms);
     };
 
     const migrateTimeoutOrElse = (node: NodeRecord): void => {
@@ -319,14 +325,7 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
         return;
       }
       if (pending(node, [operand])) return;
-      context.report({
-        node: asNode(node),
-        messageId: 'autoTimeout',
-        fix: replaceCall(
-          node,
-          `${emittedName(code, 'timeout')}(${code.getText(asNode(operand))}, ${ms}, { orElse: ${value} })`,
-        ),
-      });
+      reportTimeout(node, operand, `${ms}, { orElse: ${value} }`);
     };
 
     const migrateFork = (node: NodeRecord): void => {

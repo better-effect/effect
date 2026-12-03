@@ -7,7 +7,7 @@ import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
 import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
-import { effectMemberOf } from '../../kit/call-shapes.ts';
+import { calleeOfCall, effectMemberOf } from '../../kit/call-shapes.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import { cacheFlatMapQueryAt } from '../migrate-gen/cache-read.ts';
@@ -82,10 +82,8 @@ function curriedHeadMember(head: NodeRecord, bindings: Bindings): string | undef
 
 /** Member of `Layer` called by `node`, or undefined. */
 export function layerCallMember(node: unknown, bindings: Bindings): string | undefined {
-  if (!isRecord(node) || node['type'] !== 'CallExpression' || !isRecord(node['callee'])) {
-    return undefined;
-  }
-  const callee = node['callee'];
+  const callee = calleeOfCall(node);
+  if (callee === undefined) return undefined;
   if (callee['type'] === 'CallExpression') return curriedHeadMember(callee, bindings);
   if (callee['type'] !== 'MemberExpression') return undefined;
   const use = resolveEffectMember(asNode(callee), bindings);
@@ -497,7 +495,9 @@ function heldRuntimeFix(
     if (holderName === undefined || handled.has(holderName)) continue;
     handled.add(holderName);
     const own = new Set(
-      holders.filter((h) => identifierName(h['id']) === holderName).map((h) => h['id']),
+      holders
+        .filter((candidate) => identifierName(candidate['id']) === holderName)
+        .map((candidate) => candidate['id']),
     );
     const used = runtimeUseEdits(sourceCode, filename, program, holderName, own);
     if (used !== undefined) edits.push(...used);
