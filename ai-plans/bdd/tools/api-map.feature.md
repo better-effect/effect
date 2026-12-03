@@ -88,7 +88,8 @@ Feature: API map per package (T-1602, tools/scripts/api-map.ts)
 
   @Q83 @DL-166
   Scenario: [AM-16] the README marks the part and leaves it out of the total (valid)
-    Given the fixture workspace and one more spec, a part of alpha that lists run and gone
+    Given the fixture workspace with an alpha entry that names no subpath, which means ".",
+      and one more spec, a part of alpha at the subpath "." that lists run and gone
     When the map is generated with and without the part
     Then the State cell of the part's row is "part of alpha"
     And the total row equals the total row of the map without the part
@@ -147,6 +148,13 @@ Feature: API map per package (T-1602, tools/scripts/api-map.ts)
     Given alpha-part is a part of alpha, and alpha-sub is a part of alpha-part
     When the map is generated
     Then it throws: spec "alpha-sub" is part of "alpha-part", which is itself part of "alpha"; set partOf to "alpha"
+
+  @Q83 @DL-166
+  Scenario: [AM-17] of two broken parts the one with the earlier key is named (invalid)
+    Given two entries that are each a part of themselves, keyed zeta and delta, with a spec file each,
+      and zeta given before delta
+    When the map is generated
+    Then it throws: spec "delta" is part of itself; set partOf to the key of the spec that covers the whole entry
 
   @Q83 @DL-166
   Scenario: [AM-17] a part that lists a name the whole spec does not list is an error (exceptional)

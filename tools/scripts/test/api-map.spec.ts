@@ -89,7 +89,8 @@ Feature: API map per package (T-1602, tools/scripts/api-map.ts)
 
   @Q83 @DL-166
   Scenario: [AM-16] the README marks the part and leaves it out of the total (valid)
-    Given the fixture workspace and one more spec, a part of alpha that lists run and gone
+    Given the fixture workspace with an alpha entry that names no subpath, which means ".",
+      and one more spec, a part of alpha at the subpath "." that lists run and gone
     When the map is generated with and without the part
     Then the State cell of the part's row is "part of alpha"
     And the total row equals the total row of the map without the part
@@ -148,6 +149,13 @@ Feature: API map per package (T-1602, tools/scripts/api-map.ts)
     Given alpha-part is a part of alpha, and alpha-sub is a part of alpha-part
     When the map is generated
     Then it throws: spec "alpha-sub" is part of "alpha-part", which is itself part of "alpha"; set partOf to "alpha"
+
+  @Q83 @DL-166
+  Scenario: [AM-17] of two broken parts the one with the earlier key is named (invalid)
+    Given two entries that are each a part of themselves, keyed zeta and delta, with a spec file each,
+      and zeta given before delta
+    When the map is generated
+    Then it throws: spec "delta" is part of itself; set partOf to the key of the spec that covers the whole entry
 
   @Q83 @DL-166
   Scenario: [AM-17] a part that lists a name the whole spec does not list is an error (exceptional)
@@ -736,12 +744,13 @@ describe('part of another spec', () => {
 
   it('[AM-16] the README marks the part and leaves it out of the total (valid)', () => {
     workspace();
-    const without = generate(root, map).get('README.md') ?? '';
+    const rootless: SpecEntry = { key: 'alpha', spec: 'alpha.d.ts', pkg: '@x/alpha' };
+    const without = generate(root, [rootless, beta]).get('README.md') ?? '';
     write(
       `${SPECS}/alpha-part.d.ts`,
       'export declare function run(): void;\nexport declare const gone: number;\n',
     );
-    const readme = generate(root, [...map, part]).get('README.md') ?? '';
+    const readme = generate(root, [rootless, beta, part]).get('README.md') ?? '';
     expect(readme).toContain(
       '| [alpha-part](alpha-part.md) | `@x/alpha` `.` | part of alpha | 1 | 1 | 0 |',
     );
@@ -828,6 +837,17 @@ describe('part of another spec', () => {
     const sub = { ...part, key: 'alpha-sub', spec: 'alpha-sub.d.ts', partOf: 'alpha-part' };
     expect(messageOf([...map, part, sub])).toBe(
       'spec "alpha-sub" is part of "alpha-part", which is itself part of "alpha"; set partOf to "alpha"',
+    );
+  });
+
+  it('[AM-17] of two broken parts the one with the earlier key is named (invalid)', () => {
+    workspace();
+    const itself = (key: string): SpecEntry => {
+      write(`${SPECS}/${key}.d.ts`, 'export {};\n');
+      return { key, spec: `${key}.d.ts`, pkg: '@x/alpha', subpath: '.', partOf: key };
+    };
+    expect(messageOf([...map, itself('zeta'), itself('delta')])).toBe(
+      'spec "delta" is part of itself; set partOf to the key of the spec that covers the whole entry',
     );
   });
 
