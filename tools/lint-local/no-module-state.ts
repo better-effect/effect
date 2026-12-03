@@ -214,7 +214,8 @@ function judgeParts(literal: ESTree.ObjectExpression | ESTree.ArrayExpression, w
 }
 
 /**
- * Reports an unfrozen literal once. What it holds is judged when it is frozen, but a class inside it
+ * Reports an unfrozen literal once. Of what it holds, only what a freeze of the literal would not
+ * mend is reported with it: a collection, and a regular expression with `g` or `y`. A class inside it
  * is a module-level class already.
  */
 function judgeUnfrozen(
@@ -222,7 +223,12 @@ function judgeUnfrozen(
   walk: Walk,
 ): void {
   walk.report(literal, 'unfrozenLiteral');
-  const covered: Walk = { ...walk, report: () => undefined };
+  const covered: Walk = {
+    ...walk,
+    report: (node, messageId) => {
+      if (messageId === 'statefulRegex' || isCollectionNamed(node)) walk.emit(node, messageId);
+    },
+  };
   for (const part of partsOf(literal)) judge(part, covered, false);
 }
 
