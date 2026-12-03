@@ -36,6 +36,7 @@ import { noFailWithoutReturnRule } from './no-fail-without-return.ts';
 import { noFloatingOpRule } from './no-floating-op.ts';
 import { noFloatingSpawnRule } from './no-floating-spawn.ts';
 import { noGeneratorOpsRule } from './no-generator-ops.ts';
+import { noGenericErrorRule } from './no-generic-error.ts';
 import { noHandleInOpBodyRule } from './no-handle-in-op-body.ts';
 import { noIgnoredOutcomeRule } from './no-ignored-outcome.ts';
 import { noInstanceofFailureRule } from './no-instanceof-failure.ts';
@@ -116,6 +117,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-floating-op': noFloatingOpRule,
   'no-floating-spawn': noFloatingSpawnRule,
   'no-generator-ops': noGeneratorOpsRule,
+  'no-generic-error': noGenericErrorRule,
   'no-handle-in-op-body': noHandleInOpBodyRule,
   'no-ignored-outcome': noIgnoredOutcomeRule,
   'no-instanceof-failure': noInstanceofFailureRule,

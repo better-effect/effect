@@ -1401,6 +1401,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
+    id: 'no-generic-error',
+    docRow: 'lint-and-tooling-plan §3.2 #39',
+    goal: 'A created error carries a name to recover by (G1, DL-122)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'flag',
+    messages: {
+      genericError: [
+        'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
+        "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
     id: 'no-catch-all-in-op',
     docRow: 'lint-and-tooling-plan §3.2 #40',
     goal: 'Defects stay defects (G6)',

@@ -3,13 +3,44 @@ import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
 
-/** The rule wrapped the way ESLint loads it, so a test sees what a real host sees. */
-function eslintRuleOf(name: string, rule: YagniRule): Rule.RuleModule {
+/** The rules wrapped the way ESLint loads them, as one plugin, so a test sees what a real host sees. */
+function eslintRulesOf(
+  rulesByName: Readonly<Record<string, YagniRule>>,
+): Record<string, Rule.RuleModule> {
   const plugin = eslintCompatPlugin({
     meta: { name: 'better-effect-lint-options' },
-    rules: { [name]: rule },
+    rules: { ...rulesByName },
   });
-  return plugin.rules[name] as unknown as Rule.RuleModule;
+  return plugin.rules as unknown as Record<string, Rule.RuleModule>;
+}
+
+/**
+ * The message of the error ESLint throws while it loads a configuration that gives `rule` these `options`, or
+ * `undefined` when it accepts the configuration. Lets a scenario tell a schema rejection from any other throw.
+ */
+export function optionsError(
+  name: string,
+  rule: YagniRule,
+  options: readonly unknown[],
+): string | undefined {
+  const eslintRules = eslintRulesOf({ [name]: rule });
+  const linter = new Linter();
+  try {
+    linter.verify(
+      '',
+      [
+        {
+          files: ['**/*.ts'],
+          plugins: { h: { rules: eslintRules } },
+          rules: { [`h/${name}`]: ['warn', ...options] },
+        },
+      ],
+      'sample.ts',
+    );
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 }
 
 /**
@@ -21,24 +52,33 @@ export function acceptsOptions(
   rule: YagniRule,
   options: readonly unknown[],
 ): boolean {
-  const eslintRule = eslintRuleOf(name, rule);
-  const linter = new Linter();
-  try {
-    linter.verify(
-      '',
-      [
-        {
-          files: ['**/*.ts'],
-          plugins: { h: { rules: { [name]: eslintRule } } },
-          rules: { [`h/${name}`]: ['warn', ...options] },
-        },
-      ],
-      'sample.ts',
-    );
-    return true;
-  } catch {
-    return false;
-  }
+  return optionsError(name, rule, options) === undefined;
+}
+
+/**
+ * Runs ESLint on `code` with every given rule at `error` under the plugin prefix `h`, and returns all messages
+ * unfiltered, so a caller can also assert that none of them is fatal. `languageOptions` picks another parser or
+ * source type than the ESLint default.
+ */
+export function eslintMessages(
+  rulesByName: Readonly<Record<string, YagniRule>>,
+  code: string,
+  filename: string,
+  languageOptions: Linter.LanguageOptions = {},
+): readonly Linter.LintMessage[] {
+  const levels = Object.keys(rulesByName).map((name): [string, 'error'] => [`h/${name}`, 'error']);
+  return new Linter().verify(
+    code,
+    [
+      {
+        files: ['**/*.ts', '**/*.js'],
+        languageOptions,
+        plugins: { h: { rules: eslintRulesOf(rulesByName) } },
+        rules: Object.fromEntries(levels),
+      },
+    ],
+    filename,
+  );
 }
 
 /** One diagnostic of a real ESLint run, with the text a user reads and the span it covers. */
@@ -62,13 +102,12 @@ export function reportedDiagnostics(
   code: string,
   filename: string,
 ): readonly ReportedDiagnostic[] {
-  const eslintRule = eslintRuleOf(name, rule);
   const messages = new Linter().verify(
     code,
     [
       {
         files: ['**/*.js'],
-        plugins: { h: { rules: { [name]: eslintRule } } },
+        plugins: { h: { rules: eslintRulesOf({ [name]: rule }) } },
         rules: { [`h/${name}`]: 'warn' },
       },
     ],
