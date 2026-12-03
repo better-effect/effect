@@ -146,6 +146,7 @@ Feature: report-only drift between the pinned release and the conversion tables
     Then it prints the same report as main with those arguments and exits 0
 
   Scenario: [ED-22] [regression] importing the report module runs nothing (valid)
-    Given a Node process in eval mode whose first positional argument is a missing path
+    Given a Node process in eval mode, with the experimental warnings of Node off, whose first positional argument
+    is a missing path
     When it imports tools/scripts/export-drift-report.ts
     Then the import succeeds, the process exits 0 and nothing is printed
