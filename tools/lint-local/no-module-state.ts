@@ -342,6 +342,16 @@ function declarationOf(statement: ESTree.Node): ESTree.Node {
   return exported ?? statement;
 }
 
+/** Declarations whose `id` binds a name that can shadow a value; interfaces and type aliases do not. */
+const NAMED_DECLARATIONS: readonly string[] = Object.freeze([
+  'FunctionDeclaration',
+  'TSDeclareFunction',
+  'ClassDeclaration',
+  'TSEnumDeclaration',
+  'TSModuleDeclaration',
+  'TSImportEqualsDeclaration',
+]);
+
 /** The names one top-level statement binds, without the `var` names of nested statements. */
 function boundNamesOf(statement: ESTree.Node): readonly string[] {
   const node = declarationOf(statement);
@@ -349,8 +359,7 @@ function boundNamesOf(statement: ESTree.Node): readonly string[] {
     return node.specifiers.map((specifier) => specifier.local.name);
   }
   if (node.type === 'VariableDeclaration') return declaratorNames(node);
-  // functions, classes, enums, namespaces and `import x = …` all carry their name in `id`
-  return namesOf(Reflect.get(node, 'id'));
+  return NAMED_DECLARATIONS.includes(node.type) ? namesOf(Reflect.get(node, 'id')) : [];
 }
 
 /** Reports every top-level `let` and module-scoped `var`, and gives the names the module binds. */
