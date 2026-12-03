@@ -1,9 +1,9 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { localNameOf } from '../../kit/core-ops.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
-import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { resolveEffectMember } from '../../kit/effect-bindings.ts';
+import { calledEffectMember } from '../../kit/call-shapes.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
@@ -35,16 +35,6 @@ function nameOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
 }
 
-function effectMember(node: unknown, bindings: Bindings): string | undefined {
-  if (!isRecord(node) || node['type'] !== 'CallExpression' || !isRecord(node['callee'])) {
-    return undefined;
-  }
-  const callee = node['callee'];
-  if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return undefined;
-  const used = resolveEffectMember(asNode(callee), bindings);
-  return used?.module === 'Effect' ? used.member : undefined;
-}
-
 /** `await <use>(<call>)` as an expression: the inner call, when its callee is the body's local `use` name. */
 function awaitedUse(node: unknown, useName: string): NodeRecord | undefined {
   if (!isRecord(node) || node['type'] !== 'AwaitExpression') return undefined;
@@ -74,7 +64,7 @@ function acquireSiteOf(
   const call = declarator === undefined ? undefined : awaitedUse(declarator['init'], useName);
   const binding = nameOf(declarator?.['id']);
   if (declarations.length !== 1 || call === undefined || binding === undefined) return undefined;
-  return effectMember(call, bindings) === 'acquireRelease'
+  return calledEffectMember(call, bindings) === 'acquireRelease'
     ? { kind: 'acquire', statement, call, binding }
     : undefined;
 }
@@ -85,7 +75,7 @@ function siteOf(statement: NodeRecord, bindings: Bindings, useName: string): Sit
   }
   if (statement['type'] !== 'ExpressionStatement') return undefined;
   const call = awaitedUse(statement['expression'], useName);
-  return call !== undefined && effectMember(call, bindings) === 'addFinalizer'
+  return call !== undefined && calledEffectMember(call, bindings) === 'addFinalizer'
     ? { kind: 'finalizer', statement, call, binding: undefined }
     : undefined;
 }

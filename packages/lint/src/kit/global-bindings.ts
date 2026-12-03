@@ -1,4 +1,4 @@
-import type { ESTree, SourceCode } from '@oxlint/plugins';
+import type { ESTree, Node, SourceCode } from '@oxlint/plugins';
 import { BARE_IMPORT_MODULES, MAPPING, MODULE_FATES } from '../mapping.ts';
 import { collectEffectBindings } from './effect-bindings.ts';
 import type { EffectBinding } from './effect-bindings.ts';
@@ -7,6 +7,14 @@ const EFFECT_MODULES: ReadonlySet<string> = new Set([
   ...MAPPING.map((entry) => entry.module).filter((module) => !BARE_IMPORT_MODULES.has(module)),
   ...MODULE_FATES.map((fate) => fate.module),
 ]);
+
+/** The bindings of `collectBindingsWithGlobals` for the node that a `Program` visitor receives. */
+export function bindingsOfProgram(
+  sourceCode: SourceCode,
+  root: Node,
+): ReadonlyMap<string, EffectBinding> {
+  return collectBindingsWithGlobals(sourceCode, root as unknown as ESTree.Program);
+}
 
 /**
  * Bindings of `effect` imports plus a synthetic namespace binding for every unresolved identifier that is the name
