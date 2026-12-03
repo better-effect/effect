@@ -97,7 +97,7 @@ Every owner decision, and every piece of deferred, follow-up or tech-debt work, 
 
 ## 8. Merging
 
-Every PR merges the normal way: once it is merge-ready (`docs/process.md`, "Checks and merge-ready"), the code reviewer merges it under the merge lock ([owner decision DL-211](https://github.com/better-effect/effect/issues/1057), which removed the risk-path list). The owner merges only the named exceptions in that section. Agents never change repository settings, rulesets or secrets (section 9).
+Every PR merges the normal way: once it is merge-ready (`docs/process.md`, "Checks and merge-ready"), the code reviewer merges it under the merge lock ([owner decision DL-211](https://github.com/better-effect/effect/issues/1057)). The owner merges only the named exceptions in that section. Agents never change repository settings, rulesets or secrets (section 9).
 
 ## 9. Safety
 
