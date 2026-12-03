@@ -13,6 +13,7 @@ Feature: cli holds no module-level state that a caller can change (QG-04.2, owne
     When "Reflect.set" writes 99 to "ExitCode.OK" and to the first entry of "EXIT_PRIORITY"
     Then both calls return false
     And "ExitCode.OK" is still 0 and the first entry is still "ExitCode.INTERNAL"
+    And a write that did succeed is undone, so no later case reads it
 
   Scenario: [CMS-03] [regression] a cold start runs the same child program (valid)
     Given an exec port that records its calls and answers with a cold start time

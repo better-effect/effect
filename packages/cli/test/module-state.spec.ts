@@ -14,6 +14,7 @@ Feature: cli holds no module-level state that a caller can change (QG-04.2, owne
     When "Reflect.set" writes 99 to "ExitCode.OK" and to the first entry of "EXIT_PRIORITY"
     Then both calls return false
     And "ExitCode.OK" is still 0 and the first entry is still "ExitCode.INTERNAL"
+    And a write that did succeed is undone, so no later case reads it
 
   Scenario: [CMS-03] [regression] a cold start runs the same child program (valid)
     Given an exec port that records its calls and answers with a cold start time
@@ -104,13 +105,18 @@ describe('[module state]', () => {
   });
 
   it('[CMS-02] a write to an exported constant changes nothing (invalid)', () => {
-    const written = [
-      Reflect.set(ExitCode, 'OK', STRAY_VALUE),
-      Reflect.set(EXIT_PRIORITY, 0, STRAY_VALUE),
-    ];
-    expect(written).toEqual([false, false]);
-    expect(ExitCode.OK).toBe(0);
-    expect(EXIT_PRIORITY[0]).toBe(ExitCode.INTERNAL);
+    const [code, first] = [ExitCode.OK, EXIT_PRIORITY[0]];
+    const wroteCode = Reflect.set(ExitCode, 'OK', STRAY_VALUE);
+    const wroteFirst = Reflect.set(EXIT_PRIORITY, 0, STRAY_VALUE);
+    try {
+      expect([wroteCode, wroteFirst]).toEqual([false, false]);
+      expect(ExitCode.OK).toBe(0);
+      expect(EXIT_PRIORITY[0]).toBe(ExitCode.INTERNAL);
+    } finally {
+      // an unfrozen constant took the write: put back only what changed
+      if (wroteCode) Reflect.set(ExitCode, 'OK', code);
+      if (wroteFirst) Reflect.set(EXIT_PRIORITY, 0, first);
+    }
   });
 
   it('[CMS-03] [regression] a cold start runs the same child program (valid)', async () => {
