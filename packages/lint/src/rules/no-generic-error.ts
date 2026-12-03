@@ -1,4 +1,4 @@
-import type { Definition, Node, Reference, SourceCode } from '@oxlint/plugins';
+import type { Definition, Node, Reference, Scope, SourceCode } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
 import { asNode, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -18,6 +18,20 @@ const TYPE_DEFINITION = 'Type';
 /** True when the definition creates a runtime binding; an `interface` or `type` alias creates none. */
 const bindsValue = (definition: Definition): boolean =>
   (definition.type as string) !== TYPE_DEFINITION;
+
+/**
+ * The reference the scope analysis made for this identifier. It can sit outside the innermost scope of the node: a
+ * `switch` discriminant and a decorator are read before the scope of their statement or class opens.
+ */
+function referenceTo(identifier: unknown, innermost: Scope): Reference | undefined {
+  for (let scope: Scope | null = innermost; scope !== null; scope = scope.upper) {
+    const found = scope.references.find(
+      (candidate: Reference) => (candidate.identifier as unknown) === identifier,
+    );
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
 
 /** Reports a bare `Error` that non-test code builds, so that app errors get a class with a name (DL-122). */
 export const noGenericErrorRule: YagniRule = defineYagniRule({
@@ -42,9 +56,7 @@ export const noGenericErrorRule: YagniRule = defineYagniRule({
       const scope = context.sourceCode.getScope(
         asNode(callee) as Parameters<SourceCode['getScope']>[0],
       );
-      const reference = scope.references.find(
-        (candidate: Reference) => (candidate.identifier as unknown) === callee,
-      );
+      const reference = referenceTo(callee, scope);
       if (reference === undefined) return false;
       // An unresolved reference is the global itself. A resolved one is shadowed only by a definition that binds a value.
       return reference.resolved === null || !reference.resolved.defs.some(bindsValue);
