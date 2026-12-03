@@ -24,7 +24,7 @@ Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait fo
 4. Replace every `notImplemented()` stub RED left (Q42, Q43; until #703 lands, search for `not implemented` yourself).
 5. No special-casing of test inputs, no reading test state from `src`, no weakening of a gate, budget or allow-list. Reviewers look for exactly these.
 6. Boy scout rule: bring every file you touch up to G8. A bigger clean-up is a new issue.
-7. For review findings: fix each one, or answer it once with a 5W1H counter-proposal. Reply to each finding with the commit sha.
+7. For review findings: fix each one, reply on its thread with the commit sha and resolve the thread (owner, 3 Dec 2026 12:31); or answer it once with a 5W1H counter-proposal and leave the thread open for the next reviewer.
 8. Run the full local preflight, including `check-tests-frozen.ts <RED-SHA or GREEN BASE sha> --committed`. Fix until green. A flake listed in `docs/process.md` is re-run alone before you report it.
 9. Commit with explicit paths (`feat(<pkg>): …`, `fix(...)`, or `docs(...)`/`chore(...)` for a plan with no RED files), push, row P03 (or P10 when there is no PR yet). If the PR touches a risk path, add `risk-path` to the PR and the issue.
 

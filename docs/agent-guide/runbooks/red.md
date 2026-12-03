@@ -26,6 +26,7 @@ Claim: if the branch `issue-<n>` does not exist, create it through the claim com
 7. Push. First round: row P01 (also for an adopted PR, I30: push to its branch and convert it to draft).
 8. **Test repair (Q75).** When the plan says "test repair (Q75)": commit 1 (`test(<pkg>): <what> red`) adds the failing case that shows the bug, proven as in step 5; commit 2 (`test(<pkg>): <what>`) is the fix, and every case passes. If the plan says the bug cannot be reproduced, make one commit. In `RED READY`, `sha=` is the last commit; name commit 1 too.
 9. **A `DISPUTE`**: read GREEN's 5W1H. Row I16 if the test is wrong, row I17 if it is right.
+10. Review findings on your RED commit: fix each one, reply on its thread with the commit sha and resolve it (owner, 3 Dec 2026 12:31), or answer once with a 5W1H counter-proposal and leave it open.
 
 ## Done
 

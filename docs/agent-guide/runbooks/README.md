@@ -11,7 +11,7 @@ One file per activity. A session reads `AGENTS.md` and the one runbook its brief
 | RED         | `red.md`         | pickable `stage:red`                        | I03, I13, I16, I17, P01                        |
 | RED review  | `red-review.md`  | pickable `stage:red-review`                 | I03, I10–I12, I14, P02                         |
 | GREEN       | `green.md`       | pickable `stage:green`                      | I03, I15, I18, P03, P10                        |
-| Code review | `code-review.md` | pickable `stage:code-review`, `stage:merge` | I03, I10–I12, I19–I22, I24, P04–P06, P09       |
+| Code review | `code-review.md` | pickable `stage:code-review`, `stage:merge` | I03, I10–I12, I19–I22, I24, I35, P04–P06, P09  |
 | Owner desk  | `owner-desk.md`  | issues with `wait:owner` the owner answered | I04, I05                                       |
 
 Shared conventions:
