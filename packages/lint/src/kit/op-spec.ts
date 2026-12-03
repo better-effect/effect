@@ -117,14 +117,7 @@ function literalErrorEdits(literal: NodeRecord, className: string): readonly Edi
     : errorsAppendEdits(errors, className);
 }
 
-/**
- * Edits that add `className` to the `errors` of the spec of an op builder call such as `op<Spec>('name')`:
- * none when the spec names it already, `undefined` when the spec cannot be edited safely.
- */
-export function declareErrorEdits(
-  builder: NodeRecord,
-  className: string,
-): readonly Edit[] | undefined {
+function declareErrorEdits(builder: NodeRecord, className: string): readonly Edit[] | undefined {
   const [spec, ...more] = typeArgsOf(builder);
   if (spec !== undefined) {
     return more.length === 0 ? literalErrorEdits(spec, className) : undefined;
@@ -174,8 +167,7 @@ function bindsFailParameter(context: Context, statement: NodeRecord, fn: NodeRec
   return captured === false && (found === undefined || isOutside(found.node, fn));
 }
 
-/** A `throw new X()` of an op body `fn`, with the class declaration that `X` is expected to mean. */
-export interface ThrownClass {
+interface ThrownClass {
   readonly statement: NodeRecord;
   readonly callee: NodeRecord;
   readonly fn: NodeRecord;
@@ -189,7 +181,6 @@ function namesTheClass(context: Context, thrown: ThrownClass, builderName: NodeR
   );
 }
 
-/** The spec edits that declare a thrown same-file class, none unless the suggested code is sure to compile. */
 export function declarationEdits(context: Context, thrown: ThrownClass): readonly Edit[] {
   const builder = parentOf(thrown.fn)?.['callee'] as NodeRecord;
   const builderName = builder['callee'] as NodeRecord;
