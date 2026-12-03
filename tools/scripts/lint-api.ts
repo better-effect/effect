@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { isHidden, isTypeOnly, relativeFile } from './lint-api-symbols.ts';
+import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
 
 /** The export condition that names the source file behind a shipped export. */
 export const SOURCE_CONDITION = '@better-effect/source';
@@ -79,7 +80,7 @@ export interface ApiCheckReport {
 }
 
 /** The rules of a run that names none. */
-export const API_RULES: readonly ApiRule[] = [];
+export const API_RULES: readonly ApiRule[] = [syncTwinNaming];
 
 /** The repository cannot be checked; the message says what is missing and where. */
 export class ApiCheckError extends Error {
