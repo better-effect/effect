@@ -1,11 +1,8 @@
 import ts from 'typescript';
 import type { ModuleFile, PinnedTree } from './export-drift-tree.ts';
 
-/** What a module of the release exports. */
 export interface ModuleExports {
-  /** Each exported name, and whether its declaration is tagged `@internal`. */
   readonly names: ReadonlyMap<string, boolean>;
-  /** The module itself stars a package outside the release, so some of its names are unknown. */
   readonly outside: boolean;
 }
 
@@ -237,7 +234,6 @@ function exportsOf(release: Release, file: string): ModuleExports {
   return { names: new Map(resolved), outside: starTargets(release, file).includes(undefined) };
 }
 
-/** The exports of every public module of the tree, by module id. */
 export function releaseExports(tree: PinnedTree): ReadonlyMap<string, ModuleExports> {
   const parsed = new Map<string, Surface>();
   const surfaceOf = (file: string): Surface => {

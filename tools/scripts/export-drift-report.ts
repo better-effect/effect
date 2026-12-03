@@ -5,9 +5,7 @@ import type { ModuleExports } from './export-drift-release.ts';
 import { readPinnedTree, TreeError } from './export-drift-tree.ts';
 import { parseBundle, readBundles } from './render-export-migration.ts';
 
-/** The commit of the release that the conversion tables describe (Effect 4.2.0). */
 export const EFFECT_PIN = '713030eef4e7151d84fde7cdd122917988b2bae9';
-/** Where the checkout of that commit is expected, relative to the repository root. */
 export const DEFAULT_UPSTREAM_DIR = 'ai-plans/upstream/effect-4.2.0';
 
 const UPSTREAM_URL = 'https://github.com/Effect-TS/effect.git';
@@ -141,10 +139,6 @@ function problem(error: unknown, args: readonly string[], cwd: string): string {
   return `${message}\ngit clone --filter=blob:none ${UPSTREAM_URL} ${folder} && git -C ${folder} checkout ${shellWord(pin)}`;
 }
 
-/**
- * Prints how the export names of the pinned release differ from the conversion tables; returns the
- * exit code. Usage: `node tools/scripts/export-drift.ts [--root <dir>] [--upstream <dir>] [--pin <commit>]`
- */
 export function main(args: readonly string[], cwd: string): number {
   try {
     console.log(report(options(args, cwd)));

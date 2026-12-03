@@ -3,7 +3,6 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
-/** The most bytes one Git call may answer with. */
 export const GIT_OUTPUT_LIMIT: number = 256 * 1024 * 1024;
 
 const PACKAGES = 'packages/';
@@ -13,7 +12,6 @@ const VENDOR = 'node_modules';
 const PRIVATE = 'internal';
 const CONDITIONS = ['types', 'import', 'default'] as const;
 
-/** A problem with the input of a run; `checkout` marks one that a fresh checkout of the pin solves. */
 export class TreeError extends Error {
   override readonly name = 'TreeError';
   readonly checkout: boolean;
@@ -24,22 +22,14 @@ export class TreeError extends Error {
   }
 }
 
-/** A source file that is a public module of the release. */
 export interface ModuleFile {
   readonly path: string;
-  /** The package path under `packages/`, then the path under `src` without the extension. */
   readonly id: string;
 }
 
-/** The sources of one commit. */
 export interface PinnedTree {
   readonly modules: readonly ModuleFile[];
-  /** The text of a source file, public or internal. */
   readonly textOf: (file: string) => string;
-  /**
-   * The source file that `specifier`, written in `from`, means; `undefined` when it names a package
-   * outside the release. A relative or workspace specifier without a file throws.
-   */
   readonly resolveSpecifier: (from: string, specifier: string) => string | undefined;
 }
 
@@ -229,7 +219,6 @@ function resolver(
   };
 }
 
-/** Checks that `dir` is a checkout at `pin` and reads the sources of that commit. */
 export function readPinnedTree(dir: string, pin: string): PinnedTree {
   checkCheckout(dir, pin);
   const entries = listed(dir, pin).filter((entry) => !isVendored(entry.path));
