@@ -19,8 +19,9 @@ Feature: sync/package
 
   Scenario: the public entry resolves by package name and loads
     Then the file packages/sync/src/index.ts exists
-    When a child Node process in packages/sync, with the "@better-effect/source" condition, imports "@better-effect/sync"
-    Then it exits 0 and prints "object"
+    When a child Node process in packages/sync, with the "@better-effect/source" condition, resolves and imports "@better-effect/sync"
+    Then the name resolves to the file URL of packages/sync/src/index.ts, never to the built entry
+    And it exits 0 and the import gives an "object"
 
   Scenario: a subpath that is not exported does not resolve
     Then the directory packages/sync exists
@@ -35,8 +36,9 @@ Unit tests are generated from this BDD description.
 */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -108,12 +110,16 @@ describe('sync/package', () => {
   });
 
   it('[sync-package:2] the public entry resolves by package name and loads', () => {
-    expectExists(path.join(SYNC_DIR, 'src/index.ts'));
+    const entry = path.join(SYNC_DIR, 'src/index.ts');
+    expectExists(entry);
     const result = child(
-      "const m = await import('@better-effect/sync'); process.stdout.write(typeof m);",
+      "const url = import.meta.resolve('@better-effect/sync'); const m = await import('@better-effect/sync'); process.stdout.write(url + ' ' + typeof m);",
       ['--conditions=@better-effect/source'],
     );
-    expect(result).toMatchObject({ status: 0, stdout: 'object' });
+    expect(result).toMatchObject({
+      status: 0,
+      stdout: `${pathToFileURL(realpathSync(entry)).href} object`,
+    });
   });
 
   it('[sync-package:3] a subpath that is not exported does not resolve', () => {

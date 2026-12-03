@@ -18,8 +18,9 @@ Feature: sync/package
 
   Scenario: the public entry resolves by package name and loads
     Then the file packages/sync/src/index.ts exists
-    When a child Node process in packages/sync, with the "@better-effect/source" condition, imports "@better-effect/sync"
-    Then it exits 0 and prints "object"
+    When a child Node process in packages/sync, with the "@better-effect/source" condition, resolves and imports "@better-effect/sync"
+    Then the name resolves to the file URL of packages/sync/src/index.ts, never to the built entry
+    And it exits 0 and the import gives an "object"
 
   Scenario: a subpath that is not exported does not resolve
     Then the directory packages/sync exists
