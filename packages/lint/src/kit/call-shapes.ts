@@ -28,6 +28,33 @@ export function effectMemberOf(
   return isRecord(node) ? resolveEffectMember(asNode(node), bindings) : undefined;
 }
 
+/** The callee node of a call, or undefined for anything that is not a call. */
+export function calleeOfCall(node: unknown): NodeRecord | undefined {
+  if (!isRecord(node) || node['type'] !== 'CallExpression') return undefined;
+  const callee = node['callee'];
+  return isRecord(callee) ? callee : undefined;
+}
+
+/** The argument of a call that passes exactly one, or undefined. */
+export function soleArgument(call: NodeRecord): NodeRecord | undefined {
+  const args = call['arguments'];
+  if (!Array.isArray(args) || args.length !== 1) return undefined;
+  const first: unknown = args[0];
+  return isRecord(first) ? first : undefined;
+}
+
+/** The name of the member of the `Effect` module that `node` calls, or undefined for any other node. */
+export function calledEffectMember(
+  node: unknown,
+  bindings: ReadonlyMap<string, EffectBinding>,
+): string | undefined {
+  const callee = calleeOfCall(node);
+  if (callee?.['type'] !== 'MemberExpression' && callee?.['type'] !== 'Identifier')
+    return undefined;
+  const used = effectMemberOf(callee, bindings);
+  return used?.module === 'Effect' ? used.member : undefined;
+}
+
 /** True when `used` is the member `member` of the `effect` module `module`. */
 export function isMember(used: EffectMember | undefined, module: string, member: string): boolean {
   return used?.module === module && used.member === member;

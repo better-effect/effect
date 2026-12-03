@@ -6,6 +6,7 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { emittedName } from '../kit/emitted-names.ts';
+import { reportExitRewrite } from '../kit/exit-report.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { withTestingBindings } from './migrate-time/testing-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
@@ -178,7 +179,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
       if (
         operand === undefined ||
         args.length > 2 ||
-        args.some((a) => a['type'] === 'SpreadElement')
+        args.some((argument) => argument['type'] === 'SpreadElement')
       ) {
         return undefined;
       }
@@ -348,17 +349,7 @@ export const migrateRunRule: YagniRule = defineYagniRule({
         ...edits.map((edit) => fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text)),
       ];
       const unrecognised = usage === undefined ? [call] : usage.unrecognised;
-      if (unrecognised.length === 0) {
-        context.report({ node, messageId: 'autoRunExit', fix });
-        return;
-      }
-      unrecognised.forEach((use, index) => {
-        context.report({
-          node: asNode(use),
-          messageId: 'fallbackExitUsage',
-          ...(index === 0 ? { fix } : {}),
-        });
-      });
+      reportExitRewrite(context, { node, messageId: 'autoRunExit', fix }, unrecognised);
     };
 
     /** A call of the core function `name`: a plain identifier callee that is not an Effect import. */

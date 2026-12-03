@@ -3,6 +3,7 @@ import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { enclosingFunction, localNameOf } from '../kit/core-ops.ts';
+import { reportExitRewrite } from '../kit/exit-report.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isInsideEffectGenerator, resolveEffectMember } from '../kit/effect-bindings.ts';
@@ -176,7 +177,7 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
       const [start, end] = rangeOf(call);
       let out = '';
       let position = start;
-      for (const edit of [...edits].sort((a, b) => a.range[0] - b.range[0])) {
+      for (const edit of [...edits].sort((left, right) => left.range[0] - right.range[0])) {
         out += text.slice(position, edit.range[0]) + edit.text;
         position = edit.range[1];
       }
@@ -220,17 +221,7 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
           fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text),
         ),
       ];
-      if (usage.unrecognised.length === 0) {
-        context.report({ node, messageId: 'autoSettleExit', fix });
-        return;
-      }
-      usage.unrecognised.forEach((use, index) => {
-        context.report({
-          node: asNode(use),
-          messageId: 'fallbackExitUsage',
-          ...(index === 0 ? { fix } : {}),
-        });
-      });
+      reportExitRewrite(context, { node, messageId: 'autoSettleExit', fix }, usage.unrecognised);
     };
 
     const checkCatchIf = (node: Node, call: NodeRecord, args: readonly NodeRecord[]): void => {
@@ -321,9 +312,9 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
     };
 
     const checkCatchTag = ({ node, call, args }: CallSite): void => {
-      const [a] = args;
+      const [operand] = args;
       const handlerNode = args[args.length - 1];
-      if (a === undefined || args.length < 3 || handlerNode === undefined) return;
+      if (operand === undefined || args.length < 3 || handlerNode === undefined) return;
       const tags = args.slice(1, -1);
       const failing: Edit[] = [];
       const edit = handlerEdit(handlerNode, failing, keyName(tags[0]));
@@ -332,16 +323,16 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
       reportRecover(
         node,
         failing.length > 0,
-        `${emittedName(context.sourceCode, 'recover')}(${context.sourceCode.getText(asNode(a))}, { ${keys.map((key) => `${key}: ${handler}`).join(', ')} })`,
+        `${emittedName(context.sourceCode, 'recover')}(${context.sourceCode.getText(asNode(operand))}, { ${keys.map((key) => `${key}: ${handler}`).join(', ')} })`,
         call,
       );
     };
 
     const checkCatchTags = ({ node, call, args, calleeRange }: CallSite): void => {
-      const [a, b] = args;
-      if (a === undefined || args.length !== 2) return;
+      const [operand, handlers] = args;
+      if (operand === undefined || args.length !== 2) return;
       const failing: Edit[] = [];
-      const edits = [...handlerEdits(b, failing), ...failing];
+      const edits = [...handlerEdits(handlers, failing), ...failing];
       const swapCallee: Edit = {
         range: [calleeRange[0], calleeRange[1]],
         text: emittedName(context.sourceCode, 'recover'),
