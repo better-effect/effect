@@ -65,7 +65,7 @@ export type RetryOptions<A, E> = RetryBase<A, E> &
         readonly policy?: Policy<E, A>;
       }
     | {
-        /** The most runs added after the first one; only the policy stops the retry when absent. */
+        /** The most runs added after the first one. When omitted, retries have no count limit. */
         readonly times?: number;
         /** Chooses each wait, or stops the retry. */
         readonly policy: Policy<E, A>;
