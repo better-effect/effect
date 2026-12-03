@@ -22,7 +22,7 @@ Feature: CI workflow runs the pnpm check gates
       "pnpm nx sync:check"
       "pnpm nx run-many -t build -p lint"
       "pnpm nx affected -t lint,typecheck,test,build,size,dist-scan --base=origin/main"
-      "pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words -p tools"
+      "pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,built-globals -p tools"
 
   Scenario: [CI-03] a gate dropped from the workflow is reported (invalid)
     Given a copy of .github/workflows/ci.yml without the "banned-words" target
