@@ -5,6 +5,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { isHidden, isTypeOnly, relativeFile } from './lint-api-symbols.ts';
+import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
 
 /** The export condition that names the source file behind a shipped export. */
 export const SOURCE_CONDITION = '@better-effect/source';
@@ -78,7 +80,7 @@ export interface ApiCheckReport {
 }
 
 /** The rules of a run that names none. */
-export const API_RULES: readonly ApiRule[] = [];
+export const API_RULES: readonly ApiRule[] = [syncTwinNaming];
 
 /** The repository cannot be checked; the message says what is missing and where. */
 export class ApiCheckError extends Error {
@@ -97,10 +99,6 @@ interface Reader {
 
 function isRecord(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function relativeFile(root: string, file: string): string {
-  return path.relative(root, file).split(path.sep).join('/');
 }
 
 function compareText(left: string, right: string): number {
@@ -232,11 +230,6 @@ function toParameter(
   };
 }
 
-function isHidden(declaration: ts.Declaration | ts.JSDocSignature): boolean {
-  const flags = ts.getCombinedModifierFlags(declaration);
-  return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
-}
-
 /** Where a signature is reported: where we wrote it, else `fallback`, the declaration of the export. */
 function placeOf(program: ts.Program, signature: ts.Signature, fallback?: ts.Declaration) {
   const source = signature.declaration?.getSourceFile();
@@ -310,18 +303,6 @@ function methodSignatures(
     const name = `${typeName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
     return signaturesOf(reader, name, 'method', member);
   });
-}
-
-/** True when a step of the alias chain says `type`: the name is no value for a consumer. */
-function isTypeOnly(checker: ts.TypeChecker, exported: ts.Symbol): boolean {
-  const chain = new Set<ts.Symbol>();
-  let step: ts.Symbol | undefined = exported;
-  while (step !== undefined && (step.flags & ts.SymbolFlags.Alias) !== 0 && !chain.has(step)) {
-    chain.add(step);
-    step = checker.getImmediateAliasedSymbol(step);
-  }
-  const declarations = [...chain].flatMap((alias) => alias.declarations ?? []);
-  return declarations.some((node) => ts.isTypeOnlyImportOrExportDeclaration(node));
 }
 
 function exportSignatures(reader: Reader, exported: ts.Symbol): readonly PublicSignature[] {
