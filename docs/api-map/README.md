@@ -30,13 +30,13 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [core-types](core-types.md) | `@better-effect/core` `./types` | package.json "exports" has no "./types" entry | 0 | 26 | 0 |
 | [lint](lint.md) | `@better-effect/lint` `.` | compared | 12 | 1 | 43 |
 | [otel](otel.md) |  | no package yet | 0 | 7 | 0 |
-| [schedule](schedule.md) | `@better-effect/schedule` `.` | compared | 5 | 26 | 3 |
+| [schedule](schedule.md) | `@better-effect/schedule` `.` | compared | 6 | 25 | 0 |
 | [schema](schema.md) | `@better-effect/schema` `.` | compared | 20 | 2 | 1 |
 | [stream](stream.md) |  | no package yet | 0 | 37 | 0 |
-| [sync](sync.md) |  | no package yet | 0 | 23 | 0 |
+| [sync](sync.md) | `@better-effect/sync` `.` | compared | 0 | 23 | 0 |
 | [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 1 |
 | [wire](wire.md) | `@better-effect/wire` `.` | compared | 12 | 16 | 2 |
-| **total** | | | 125 | 395 | 58 |
+| **total** | | | 126 | 394 | 55 |
 
 Packages on main without a spec file: `@better-effect/cli`.
 

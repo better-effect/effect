@@ -195,6 +195,14 @@ Feature: Rule catalogue
     And it is in recommended, strict and migrate-from-effect and is registered
     And its message id is renamedApi, and the fix says to write the new name
 
+  @Q17 @Q87
+  Scenario: no-retry-if is a built type-aware row with a fix (#326)
+    Given the row no-retry-if
+    Then it is an error of kind enforce that needs types, offers a fix, runs in L2 and has status built
+    And it is in recommended, strict, migrate-from-effect and typed and is registered
+    And its goal says failures are retried through retryOnError and values through retryIf, and it cites lint-and-tooling-plan §3.1 #21
+    And its message ids are retryIfTakesError, retryIfDoesNotFitRetryOnError and retryOnErrorAlreadySet
+
   @DL-58 @G8-EA-07
   Scenario: the plan ids are counted again
     Given the 54 plan ids and the flagged rows race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names and no-unused-deps
