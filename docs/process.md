@@ -2,7 +2,7 @@
 
 Source of truth for _what_ to build: the GitHub issues and epics of this repository (one issue = one concern = one pull request; epics group them, see the `epic:E1..E12` labels) and `docs/architecture/` (a read-only mirror of the Google Drive documents; Drive is the master of specs and decisions). Source of truth for _how_: this file, `AGENTS.md` (the rules every agent loads) and the runbooks in `docs/agent-guide/runbooks/`. API tracking per package: `docs/api-map/`.
 
-This version replaces the single-orchestrator process of 30 Nov 2026. It records the owner's decisions of 1 Dec 2026 and the findings of the research pass of the same day (section "Why it is built this way").
+This version replaces the single-orchestrator process of 30 Nov 2026. It records the owner's decisions of 1 Dec 2026, the findings of the research pass of the same day (section "Why it is built this way"), and the one-meaning labels and transition tables of owner decision Q110 (DL-189, #813): this file holds the tables, the runbooks name their rows, and `AGENTS.md` holds the hard rules.
 
 ## Goal
 
@@ -13,136 +13,193 @@ This version replaces the single-orchestrator process of 30 Nov 2026. It records
 
 ## The team: activities, not fixed agents
 
-Work is split into eight activities. Any session can take an activity when it is given that activity's runbook. Sessions run on several machines (T3 Code threads, Claude Code in VS Code, the owner's and teammates' computers) and coordinate only through GitHub. There is no central dispatcher: the supervisor only puts ready issues into the queue (intake), and each worker picks and claims its own.
+Work is split into activities. A session takes an activity when its brief, or the supervisor's wake message, names that activity's runbook. Sessions run on several machines (T3 Code threads, Claude Code in VS Code, the owner's and teammates' computers) and coordinate only through GitHub. Nobody hands an issue to a worker: each worker picks and claims its own (section "Pickable").
 
-| Activity    | Runbook          | Produces                                             | Default model (vendor)       | Sessions at start |
-| ----------- | ---------------- | ---------------------------------------------------- | ---------------------------- | ----------------- |
-| Supervisor  | `supervisor.md`  | intake, models, stage counts, freed stale claims     | `claude-opus-5-5` (Claude)   | 1                 |
-| Sync        | `sync.md`        | `docs/architecture` sync PR, refreshed issue sources | `claude-sonnet-5-5` (Claude) | 1                 |
-| Planning    | `planning.md`    | the plan in the issue: files, 5W1H per file, G8 rows | `claude-opus-5-5` (Claude)   | 1                 |
-| Plan review | `plan-review.md` | plan verdict                                         | `gpt-6.2-sol` (OpenAI)       | 1                 |
-| RED         | `red.md`         | BDD text, failing spec, RED commit, draft PR         | `claude-sonnet-5-5` (Claude) | 2                 |
-| RED review  | `red-review.md`  | RED verdict, the frozen RED sha                      | `gpt-6.2-sol` (OpenAI)       | 1                 |
-| GREEN       | `green.md`       | implementation commits, fixes for review findings    | `claude-sonnet-5-5` (Claude) | 2                 |
-| Code review | `code-review.md` | code verdict, `review/verdict` status, queue entry   | `gpt-6.2-sol` (OpenAI)       | 1                 |
+| Activity    | Runbook          | Runs as                                                                       | Trigger                                       | Rows it acts on                                 |
+| ----------- | ---------------- | ----------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------- |
+| Supervisor  | `supervisor.md`  | T3 scheduled task, one pass every 5 minutes, fresh session; `claude-opus-5-5` | the timer                                     | I01, I02, I23, I26, I27, I30, I31, P08, W04–W08 |
+| Sync        | `sync.md`        | 1 × `claude-sonnet-5-5`                                                       | a Drive change, or the owner asks             | I28, I29                                        |
+| Planning    | `planning.md`    | 1 × `claude-opus-5-5`, plus FLEX                                              | pickable `stage:plan`                         | I03, I06, I07                                   |
+| Plan review | `plan-review.md` | 1 × `gpt-6.2-sol`                                                             | pickable `stage:plan-review`                  | I03, I08–I12                                    |
+| RED         | `red.md`         | 2 × `claude-sonnet-5-5`                                                       | pickable `stage:red`                          | I03, I13, I16, I17, P01                         |
+| RED review  | `red-review.md`  | 1 × `gpt-6.2-sol`                                                             | pickable `stage:red-review`                   | I03, I10–I12, I14, P02                          |
+| GREEN       | `green.md`       | 2 × `claude-sonnet-5-5`                                                       | pickable `stage:green`                        | I03, I15, I18, P03                              |
+| Code review | `code-review.md` | 1 × `gpt-6.2-sol`                                                             | pickable `stage:code-review` or `stage:merge` | I03, I10–I12, I19–I22, I24, P04–P06, P09        |
+| Owner desk  | `owner-desk.md`  | a session the owner's decision partner starts                                 | the owner relays a choice                     | I04, I05                                        |
+| Owner       | (a person)       | —                                                                             | the `wait:owner` list (view: #730)            | answers, P07                                    |
 
 - The reviewer of an artifact is always a model from a different vendor than its author. The supervisor may change any model in the table, but never breaks this rule.
-- Codex (`gpt-6.2-sol`, OpenAI) is the permanent code reviewer; the team no longer uses Gemini (owner decision Q3, 2 Dec 2026).
-- Every runbook has the same five parts: Trigger, Pick and claim, Steps, Done, Handoff.
-- A delegated T3 session receives only its prompt. That is why each runbook is complete on its own and a brief is one line: the activity, the worker id, and "read `AGENTS.md` and `docs/agent-guide/runbooks/<activity>.md`".
-- Start small. Multi-agent runs cost many times the tokens of one session. The supervisor recommends another worker only for a stage where issues pile up.
+- Codex (`gpt-6.2-sol`, OpenAI) is the permanent reviewer; the team uses no Gemini (owner decision Q3, 2 Dec 2026).
+- **FLEX** (owner, 3 Dec 2026). The supervisor may wake an idle Claude author (RED or GREEN) whose own stage has nothing pickable as an extra planner. It runs `planning.md` until its own stage has pickable work, and checks its own stage first on every pass. An idle Codex reviewer may take any review stage. Reviews always stay with the other vendor.
+- **Worker ids** are `<login>/<machine>/<activity>-<slot>` and unique among all running sessions, subagents included. A subagent never claims and never posts a `CLAIM`; it works under its parent's claim. A duplicate is row W08.
+- Every runbook has the same five parts: Trigger, Pick and claim, Steps, Done, Handoff. A brief is one line: the worker id, the model, the activity, and "read `AGENTS.md` and `docs/agent-guide/runbooks/<activity>.md`".
+- Start small: 2 RED, 2 GREEN, 1 of each other activity. Multi-agent runs cost many times the tokens of one session.
 
-## Issue state machine
+## Labels and state (owner decision Q110, DL-189)
 
-The stage of an issue is one `stage:*` label. Exactly one is set at any time. Only the activity named in "Moved on by" changes it.
+An issue's state has three axes, with at most one value on each.
 
-| Label               | Meaning                                   | Taken by    | Moved on by → next                                    |
-| ------------------- | ----------------------------------------- | ----------- | ----------------------------------------------------- |
-| `stage:plan`        | issue exists, plan missing or sent back   | Planning    | Planning → `stage:plan-review`                        |
-| `stage:plan-review` | plan waits for its review                 | Plan review | Plan review → `stage:red`, or back to `stage:plan`    |
-| `stage:red`         | plan approved, failing tests missing      | RED         | RED → `stage:red-review`                              |
-| `stage:red-review`  | RED commit waits for its review           | RED review  | RED review → `stage:green`, or back to `stage:red`    |
-| `stage:green`       | tests frozen, implementation missing      | GREEN       | GREEN → `stage:code-review`                           |
-| `stage:code-review` | PR waits for its review                   | Code review | Code review → `stage:merge`, or back to `stage:green` |
-| `stage:merge`       | approved; in the merge queue or risk-path | nobody      | the merge closes the issue                            |
+| Axis  | Values                                                                                        | Meaning                                                                                                                          |
+| ----- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| stage | none (backlog), `stage:plan`, … `stage:merge`                                                 | where the work is; the stage's activity acts next                                                                                |
+| wait  | none, `wait:owner`                                                                            | the owner acts next: answer, decide or merge. The newest `QUESTION`, `NEEDS-HUMAN` or `READY FOR OWNER MERGE` comment says which |
+| kind  | none (work), `epic`, `kind:decision`, `kind:tracking`; and `repo:website` / `repo:benchmarks` | the sort of item. Only a switch in the tables. `repo:*` means the code PR lives in that repository (section "Cross-repo work")   |
 
-An open issue without a stage label is not in the queue yet. It enters through the supervisor's intake (`docs/agent-guide/runbooks/supervisor.md`, step 3a), unless it was created with `stage:plan`.
+| Label               | Meaning                                                                                            | Set by (row)                             | Removed by (row)  |
+| ------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------- | ----------------- |
+| `stage:plan`        | plan missing or sent back                                                                          | I01, I10, I28                            | I06, I07 keeps it |
+| `stage:plan-review` | plan waits for its review                                                                          | I06                                      | I08–I10           |
+| `stage:red`         | failing tests missing, sent back, or disputed                                                      | I08, I10, I15                            | I13, I16, I17     |
+| `stage:red-review`  | RED commit waits for its review                                                                    | I13, I16                                 | I10, I14          |
+| `stage:green`       | tests frozen, implementation missing or sent back                                                  | I09, I10, I14, I17, I19, I20, I24        | I15, I18          |
+| `stage:code-review` | ready PR waits for its review                                                                      | I18, I23, I30                            | I10, I19–I22      |
+| `stage:merge`       | approved at the current head; waits for its merge                                                  | I21, I22                                 | I23–I25           |
+| `wait:owner`        | the owner acts next; nobody else picks the issue                                                   | I03, I11 (decision issue), I12, I22, I27 | I04, I05, I23     |
+| `kind:decision`     | an owner decision; closed by an `ANSWER`, never by a PR                                            | I11, owner desk                          | —                 |
+| `kind:tracking`     | a team page (#730 owner queue, #731 supervisor log); never taken in                                | the supervisor                           | —                 |
+| `epic`              | groups one-concern issues; never taken in                                                          | the owner                                | —                 |
+| `risk-path`         | property: the planned or changed files touch a risk path (`AGENTS.md` section 8); the owner merges | the planner (issue), the PR author (PR)  | —                 |
 
-**Every open PR closes an issue that has a stage label.** A worker only finds work through a stage label, so a PR without one has no worker to finish it. A PR made outside the pipeline (a helper, an owner request, a sync) gets its own issue, which enters at `stage:code-review`. The supervisor checks this on every pass (step 5b).
+`wave:*` (intake order), `epic:E*` and `scope:*` are grouping only. PRs carry no state label, only `risk-path`.
+
+Facts without a label, and their single source:
+
+| Fact                              | Single source                                            |
+| --------------------------------- | -------------------------------------------------------- |
+| the issue depends on another      | the `Depends on` line of the issue body                  |
+| who holds the issue               | the claim ref (lock); the newest `CLAIM` comment (lease) |
+| author model, for the vendor rule | `model=` in `PLAN READY`, `RED READY`, `GREEN READY`     |
+| verdict, round and findings       | the `VERDICT` comment with its `ROUND:` line             |
+| the tests are frozen              | the `RED-SHA:` line in the PR body                       |
+| the code is approved at a head    | the `review/verdict` commit status on that sha           |
+| GREEN disputes a RED test         | the newest `DISPUTE` comment                             |
+| a merge into `main` is running    | the ref `claim/merge-0`                                  |
+
+## Pickable
+
+An issue is pickable for an activity when all of these hold:
+
+1. it is open and has that activity's `stage:*` label;
+2. it has no `wait:owner`;
+3. nobody holds a live claim for that stage (section "Claiming");
+4. for intake (row I01) and the three review stages: every issue on its `Depends on` line is closed. Author stages do not wait on a dependency added later (row I11), so `[fix]` work goes on.
+
+Order: your own issues sent back to you, then issues that have an open PR, then the lowest wave, then the oldest.
+
+```sh
+gh issue list -R $R --state open --label "<stage label>" --search "-label:wait:owner sort:created-asc" --json number,title,body
+```
+
+## Issue table
+
+One row per (state, event). "→" is the next state. A row never needs a prose rule outside this table.
+
+| Id  | State                                               | Event                                                                                                                                        | Action                                                                                                                                                                                    | →                                     | Actor         |
+| --- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------- |
+| I01 | backlog, work                                       | intake pass; pickable `stage:plan` below the cap; no open dependency; not release or publish work                                            | add `stage:plan`. Cap: keep at least 2 × active planners and at most 20 pickable `stage:plan` issues; at most 5 per pass; lowest wave, then oldest                                        | plan                                  | supervisor    |
+| I02 | backlog, `epic` / `kind:decision` / `kind:tracking` | intake pass                                                                                                                                  | nothing                                                                                                                                                                                   | same                                  | supervisor    |
+| I03 | any                                                 | a worker needs an owner decision, or the spec is unclear or wrong                                                                            | `QUESTION` comment (section "Owner questions"), add `wait:owner`, push work in progress, release the claim, take another issue                                                            | same + `wait:owner`                   | the worker    |
+| I04 | any + `wait:owner`, work                            | the owner's choice is relayed                                                                                                                | `ANSWER` comment; file the decision issue (`kind:decision`, closed, linked); remove `wait:owner`; make the stage move the answer names                                                    | as the answer says                    | owner desk    |
+| I05 | `kind:decision` + `wait:owner`                      | the owner's choice is relayed                                                                                                                | `ANSWER` comment; remove `wait:owner`; close the issue; comment on each issue that depends on it                                                                                          | closed                                | owner desk    |
+| I06 | plan                                                | plan complete                                                                                                                                | `PLAN READY round=<r> planner=<id> model=<model>`                                                                                                                                         | plan-review                           | planner       |
+| I07 | plan                                                | estimate above 2000 changed lines, or more than one concern                                                                                  | keep the first slice in this issue; file the rest as backlog issues with `Depends on`; re-plan                                                                                            | plan                                  | planner       |
+| I08 | plan-review                                         | `APPROVED`, the plan lists RED files                                                                                                         | verdict comment                                                                                                                                                                           | red                                   | plan reviewer |
+| I09 | plan-review                                         | `APPROVED`, the plan lists no RED files (no testable behaviour, Q110 D7)                                                                     | verdict comment                                                                                                                                                                           | green                                 | plan reviewer |
+| I10 | any review stage                                    | `CHANGES_REQUESTED`, rounds 1 to 4                                                                                                           | verdict comment                                                                                                                                                                           | the author stage (plan, red or green) | reviewer      |
+| I11 | any review stage, round 3 or later                  | a `[decision]` finding                                                                                                                       | file a `kind:decision` issue with `wait:owner` and the `QUESTION`; add it to this issue's `Depends on` line; verdict `CHANGES_REQUESTED`. The author fixes the `[fix]` findings meanwhile | the author stage                      | reviewer      |
+| I12 | any review stage                                    | `CHANGES_REQUESTED`, round 5                                                                                                                 | `NEEDS-HUMAN` comment: what keeps failing, the findings per round, one way out                                                                                                            | same + `wait:owner`                   | reviewer      |
+| I13 | red                                                 | RED commit pushed                                                                                                                            | `RED READY round=<r> worker=<id> model=<model> sha=<sha>`                                                                                                                                 | red-review                            | RED           |
+| I14 | red-review                                          | `APPROVED`                                                                                                                                   | verdict; `RED-SHA:` line (P02)                                                                                                                                                            | green                                 | RED reviewer  |
+| I15 | green                                               | GREEN believes a frozen test is wrong                                                                                                        | `DISPUTE` comment: the test, why it contradicts the criterion or spec, a 5W1H of the test change; push work in progress; release                                                          | red                                   | GREEN         |
+| I16 | red, newest marker `DISPUTE`                        | RED agrees                                                                                                                                   | fix the test in a new RED commit; `DISPUTE ACCEPTED`; `RED READY`                                                                                                                         | red-review                            | RED           |
+| I17 | red, newest marker `DISPUTE`                        | RED disagrees                                                                                                                                | `DISPUTE REJECTED` with the criterion that requires the test                                                                                                                              | green                                 | RED           |
+| I18 | green                                               | spec passes, preflight green                                                                                                                 | PR ready (P03); `GREEN READY round=<r> worker=<id> model=<model> sha=<sha>`                                                                                                               | code-review                           | GREEN         |
+| I19 | code-review                                         | the PR's CI is red                                                                                                                           | comment `CI RED <job>`                                                                                                                                                                    | green                                 | code reviewer |
+| I20 | code-review                                         | the PR conflicts with `main` (`DIRTY`)                                                                                                       | comment `MERGE CONFLICT`                                                                                                                                                                  | green                                 | code reviewer |
+| I21 | code-review                                         | `APPROVED`, and agents may merge it: no `risk-path` (cross-repo: as section "Cross-repo work" says)                                          | verdict; `review/verdict` success (P04)                                                                                                                                                   | merge                                 | code reviewer |
+| I22 | code-review                                         | `APPROVED`, and only the owner may merge it: `risk-path` (cross-repo: as section "Cross-repo work" says; read its `owner-merge` as this row) | verdict; `review/verdict` success; `READY FOR OWNER MERGE sha=<sha>`, and until the merge queue exists `merge lock: claim/merge-0`                                                        | merge + `wait:owner`                  | code reviewer |
+| I23 | merge (with or without `wait:owner`)                | a new commit after the approval                                                                                                              | comment `MERGE WITHDRAWN: new commit <sha> after approval`; remove `wait:owner`                                                                                                           | code-review                           | supervisor    |
+| I24 | merge                                               | the merge check failed, or the queue ejected the PR                                                                                          | comment `MERGE CHECK FAILED <target>` or `QUEUE EJECTED <job>`                                                                                                                            | green                                 | code reviewer |
+| I25 | merge                                               | the PR is merged                                                                                                                             | GitHub closes the issue (`Closes #<n>`)                                                                                                                                                   | closed                                | GitHub        |
+| I26 | any stage                                           | a claim's lease is past                                                                                                                      | delete the claim ref (never `issue-<n>`); `RELEASED stage=<stage> worker=<id> reason=lease-expired`                                                                                       | same                                  | supervisor    |
+| I27 | any stage                                           | the second expired lease on the same issue and stage                                                                                         | as I26, plus a `NEEDS-HUMAN` comment                                                                                                                                                      | same + `wait:owner`                   | supervisor    |
+| I28 | plan-review to code-review                          | a synced doc contradicts the plan                                                                                                            | `SYNC <handoff>: <doc> § <heading> changed — <why>`                                                                                                                                       | plan                                  | sync          |
+| I29 | none                                                | a synced doc describes work that no issue covers                                                                                             | create the issue from `.github/ISSUE_TEMPLATE/1-issue.md` with its source and labels, no stage                                                                                            | backlog                               | sync          |
+| I30 | any                                                 | an open PR closes no issue, or its issue has no stage                                                                                        | create or attach the issue; `Closes #<n>` in the PR body                                                                                                                                  | code-review                           | supervisor    |
+| I31 | `epic`                                              | every issue in its task list is closed                                                                                                       | close the epic                                                                                                                                                                            | closed                                | supervisor    |
+
+Kind switch `repo:website` / `repo:benchmarks`: the same rows. The PR, the `RED-SHA:` line, the RED and code verdicts and `review/verdict` live in the target repository; I21 and I22 follow section "Cross-repo work".
 
 ```mermaid
 stateDiagram-v2
     direction LR
-    [*] --> plan: supervisor intake (3a)
-    plan --> plan_review: Planning · claude-opus-5-5
-    plan_review --> red: Plan review · gpt-6.2-sol APPROVED
-    plan_review --> plan: CHANGES_REQUESTED
-    red --> red_review: RED · claude-sonnet-5-5
-    red_review --> green: RED review · gpt-6.2-sol APPROVED
-    red_review --> red: CHANGES_REQUESTED
-    green --> code_review: GREEN · claude-sonnet-5-5
-    code_review --> green: CHANGES_REQUESTED, CI RED, MERGE CONFLICT
-    code_review --> merge: Code review · gpt-6.2-sol APPROVED
-    merge --> [*]: not risk-path, code review merges (S-3 fallback)
-    merge --> [*]: risk-path, owner-merge label, owner merges
-    merge --> code_review: new commit after approval
-    plan: stage plan
-    plan_review: stage plan-review
-    red: stage red
-    red_review: stage red-review
-    green: stage green
-    code_review: stage code-review
-    merge: stage merge
+    [*] --> plan: I01 intake
+    plan --> plan_review: I06
+    plan_review --> red: I08
+    plan_review --> green: I09 no RED files
+    plan_review --> plan: I10
+    red --> red_review: I13, I16
+    red_review --> green: I14
+    red_review --> red: I10
+    green --> red: I15 DISPUTE
+    red --> green: I17
+    green --> code_review: I18
+    code_review --> green: I10, I19, I20
+    code_review --> merge: I21, I22
+    merge --> code_review: I23
+    merge --> green: I24
+    merge --> [*]: I25
     note right of code_review
-        Flags stop any stage. blocked: owner ANSWER.
-        blocked-by-decision: a review finding waits for the owner.
-        needs-human: five failed rounds or two freed claims.
-        red-dispute: GREEN stops and RED answers.
-        A stage is pickable only when every Depends-on issue is closed.
+        wait:owner can sit on any stage (I03, I12, I22, I27)
+        and stops every pick until the owner desk removes it (I04).
     end note
 ```
 
-The arrow labels name the activity and its default model (table above). The rule is a different vendor for each author/reviewer pair, so the supervisor may swap models as long as that holds.
+## PR table
 
-Flags that sit next to the stage label:
+A PR's state is GitHub's own facts: draft or ready, CI, mergeable, `review/verdict` on the head sha, and the `RED-SHA:` line.
 
-| Label                 | Set by                 | Effect                                                                          |
-| --------------------- | ---------------------- | ------------------------------------------------------------------------------- |
-| `blocked`             | any activity           | nobody picks the issue until the owner answers and removes the label            |
-| `red-dispute`         | GREEN                  | GREEN stops; RED fixes the test in a new RED commit or rejects the dispute      |
-| `blocked-by-decision` | a reviewer             | a `decision` finding waits for the owner's `ANSWER` (Q106)                      |
-| `needs-human`         | a reviewer, supervisor | five review rounds failed (Q106), or a claim was freed twice; the owner decides |
-| `risk-path`           | the PR author          | agents review; the owner merges                                                 |
+| Id  | PR state                                                     | Event                    | Action                                                                                                                           | Actor         |
+| --- | ------------------------------------------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| P01 | none                                                         | first RED commit pushed  | open a draft PR: title = issue title, body starts `Closes #<n>`, failing test names, gate results                                | RED           |
+| P02 | draft                                                        | RED approved (I14)       | write `RED-SHA: <sha>` in the body, replacing an older line; the frozen paths are locked to it                                   | RED reviewer  |
+| P03 | draft                                                        | GREEN done (I18)         | mark ready; preflight results in the body                                                                                        | GREEN         |
+| P04 | ready                                                        | verdict posted           | `review/verdict` on the head sha: `success` for `APPROVED`, `failure` otherwise                                                  | code reviewer |
+| P05 | approved; issue in `stage:merge` without `wait:owner`        | the merge queue exists   | `gh pr merge <pr> --squash --auto`                                                                                               | code reviewer |
+| P06 | approved; issue in `stage:merge` without `wait:owner`        | no merge queue yet (S-3) | the merge-lock fallback in `code-review.md`, "Handoff"                                                                           | code reviewer |
+| P07 | approved; issue in `stage:merge` + `wait:owner`              | the owner merges         | take `claim/merge-0` first, merge, delete it                                                                                     | owner         |
+| P08 | open                                                         | supervisor pass          | name the mover: the activity of its issue's stage, or the owner when `wait:owner`; wake that worker if idle; owner items in #730 | supervisor    |
+| P09 | open, more than 2000 changed lines (generated code excluded) | review                   | a mechanical finding                                                                                                             | the reviewer  |
 
-An issue with `blocked`, `blocked-by-decision`, `red-dispute` (for GREEN) or `needs-human` is never picked. Dependencies count too: an issue is picked only when every issue in its "Depends on" line is closed.
+## Worker table
+
+Owner decision Q47 (2 Dec 2026). "Restart with fresh context" means a new turn that gets only the worker's brief.
+
+| Id  | State                                                                                                  | Event                                        | Action                                                                                                                                                                                                    | Actor      |
+| --- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| W01 | worker                                                                                                 | a pass starts                                | `git fetch origin`; pick (section "Pickable"); claim; work                                                                                                                                                | worker     |
+| W02 | worker                                                                                                 | the pass found no work                       | hold no claim; `sleep 180`; next pass                                                                                                                                                                     | worker     |
+| W03 | worker                                                                                                 | 30 minutes in a row without work             | end the turn with `IDLE <activity> <worker id> since <UTC time>`                                                                                                                                          | worker     |
+| W04 | thread running, last activity 15 minutes ago or less                                                   | supervisor pass                              | none                                                                                                                                                                                                      | supervisor |
+| W05 | thread running, last activity more than 15 minutes ago                                                 | supervisor pass                              | interrupt it; restart it with fresh context; free its expired claims (I26)                                                                                                                                | supervisor |
+| W06 | thread completed with an `IDLE` line                                                                   | its stage has pickable work, or FLEX applies | wake it with fresh context (FLEX: with "run `planning.md` until your own stage has pickable work")                                                                                                        | supervisor |
+| W07 | thread failed, interrupted, or completed without an `IDLE` line                                        | supervisor pass                              | free its claims (`RELEASED … reason=worker-dead`); restart it with fresh context                                                                                                                          | supervisor |
+| W08 | two sessions use the same worker id (two threads, or `CLAIM` comments with that id from two worktrees) | supervisor pass                              | keep the session the supervisor started, otherwise the older one; tell the other to finish its pass, release its claims and stop; restart it with the next free slot; note `DUPLICATE ID <id>` in the log | supervisor |
 
 ## Claiming
 
 All agents may share one GitHub account, so an assignee or a comment cannot be a lock. The lock is a Git ref created through the GitHub API, which refuses to create a ref that exists. Commands are in `AGENTS.md`, section 4.
 
 - Claim ref: `claim/<stage>-<n>`. First RED run: creating the work branch `issue-<n>` is the claim, and the same branch carries the work to the merge.
-- A second RED run on the same issue (a retake after an expired lease, a `red-dispute`, a sent-back review) claims with `claim/red-<n>`, because `issue-<n>` exists already.
+- A second RED run on the same issue (a retake, a `DISPUTE`, a sent-back review) claims with `claim/red-<n>`, because `issue-<n>` exists already.
 - The claim comment is for people and for the lease: `CLAIM stage=<stage> worker=<login>/<machine>/<slot> model=<model id> lease-until=<UTC ISO time>`.
 - Lease: 60 minutes, extended by editing the comment at least every 30 minutes.
-- Release: the worker deletes its claim ref at handoff, when blocked, and when it stops. The work branch is deleted by GitHub after the merge.
-- Stale claims: the supervisor deletes a claim ref whose lease has expired, and posts `RELEASED stage=<stage> worker=<id> reason=lease-expired`. The next worker continues on `issue-<n>`. A claim freed twice on the same issue and stage gets `needs-human`.
-
-## Worker loop and liveness
-
-Owner decision Q47 (2 Dec 2026).
-
-**Worker loop.** A worker never ends just because one pass found no work.
-
-1. Every pass starts from a fresh `git fetch origin` (a worktree on `origin/main`) and then checks the queue: the worker's earlier issues first, then new ones.
-2. If the pass finds work, the worker claims and does it. The next pass starts again at step 1.
-3. If the pass finds no work, the worker waits 3 minutes (`sleep 180` in the shell), then goes back to step 1.
-4. After 30 minutes in a row with no work, the worker ends its turn with the line `IDLE <activity> <worker-id> since <UTC time>`, the time the idle period began. The thread stays idle and resumable; nobody stops or archives it. The supervisor wakes it when its stage has work.
-
-A worker that is waiting holds no claim. It releases its claim at handoff, when blocked and when it stops, as before. Claims keep their 60-minute lease (section "Claiming").
-
-**Liveness.** The supervisor checks every worker thread on every pass:
-
-| Thread state                                             | Meaning | Supervisor action                                                                |
-| -------------------------------------------------------- | ------- | -------------------------------------------------------------------------------- |
-| running, last activity 15 minutes ago or less            | alive   | none                                                                             |
-| running, last activity more than 15 minutes ago          | stuck   | interrupt it, restart it with fresh context, free its claims whose lease expired |
-| completed, last message has an `IDLE` line               | idle    | wake it (fresh context) when its stage has pickable work                         |
-| failed, interrupted, or completed without an `IDLE` line | dead    | free its claims, restart it with fresh context                                   |
-
-"Restart with fresh context" means a new turn that gets only the worker brief (`supervisor.md`, step 5), not the earlier conversation.
+- Release: the worker deletes its claim ref at handoff, when blocked, and when it stops. GitHub deletes the work branch after the merge.
+- Expired leases: rows I26 and I27. Only the supervisor frees them.
 
 ## Pipeline per issue
 
-One issue runs through these steps. Each author step is followed by a review from another vendor.
-
-1. **Sync** keeps `docs/architecture` equal to Drive and tells the planner which issues a changed doc touches.
-2. **Planning** fills the issue template: acceptance criteria as Given/When/Then, the list of every file the PR will touch with a 5W1H block per file, the G8 rows that apply and how, the review focus. It aims for at most 1000 changed lines per PR (hard limit 2000, generated code excluded) and splits into more issues only above 2000 or when there is more than one concern.
-3. **Plan review** checks the plan against the Drive mirror and G8: criteria testable, file list complete, rows complete, one concern, dependencies named.
-4. **RED** writes the BDD text and the failing spec (table below), plus the type declarations and `notImplemented()` stubs under `src/` or in `tools/scripts/*.ts` that the plan lists for RED, commits `test(<pkg>): <module> red`, opens the draft PR.
-5. **RED review** checks that the tests state the acceptance criteria and nothing else, fail for the right reason, and cover valid, invalid and exceptional paths. On approval it writes `RED-SHA: <sha>` into the PR body. From then on the frozen paths are locked.
-6. **GREEN** makes the spec pass with changes to non-frozen paths in the approved plan's per-file list only (each file with its 5W1H block), runs the preflight, marks the PR ready.
-7. **Code review** reviews whole files against G8, sets `review/verdict`, and on approval adds the PR to the merge queue.
-8. **Merge queue** runs the full `pnpm check` on main plus the PR and squash-merges (the repository allows squash merges only). The RED and GREEN commits stay visible in the PR.
+Each author step is followed by a review from another vendor (rows I06–I25). What each RED and GREEN step may write:
 
 | Stage      | Concern                                               | Reads                                                                                         | Writes                                                                                                                                                                                                                                                                                                                                                                                                            | Must not touch                             |
 | ---------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
@@ -219,19 +276,26 @@ Mandatory for every file in a plan, for every review finding, and for every `QUE
        - (d) irreversible actions: a release or publish, a history rewrite, deleting data, repository settings;
        - (e) reversing a DL, Q or S decision;
        - (f) a clean-room overlap that needs an allow entry.
-  - **A `decision` finding:** the reviewer posts a `QUESTION` in the owner template (section "Blocked questions") and adds `blocked-by-decision`. The author keeps working on the `fix` findings meanwhile.
+  - **A `decision` finding:** row I11.
   - **A dispute:** when the author disputes a finding, the next fresh reviewer rules on it.
-  - **No `APPROVED` after round 5:** the reviewer adds `needs-human` with a summary of what keeps failing, the findings per round, and one recommended way out.
-  - **Restart:** the issues that were parked at `needs-human` under the old two-round limit restart at round 3 once this rule is merged.
+  - **No `APPROVED` after round 5:** row I12.
 - Authors handle findings before new work: fix, push, answer each finding with the commit sha, set the stage label back to the review stage. An author who disagrees with a finding answers with a 5W1H counter-proposal once; the next fresh reviewer decides.
 - Every re-review is a fresh session that receives the PR link and the earlier findings.
 
-## Blocked questions
+## Owner questions
 
-- The issue is the only home of a question. Format and steps: `AGENTS.md`, section 6.
-- The owner works through them in batch with his Claude chat: `gh issue list --label blocked`, `--label red-dispute`, `--label needs-human`. Claude writes each decision to Drive (D1 `DL-<n>` where it is a decision), posts the `ANSWER` comment and removes the label. The next sync brings the Drive change into the repo.
-- Workers re-check their earlier issues at the start of every pass.
-- Every owner decision is filed as its own GitHub issue (Q106), linked from the issue that asked it, as well as recorded in the `ANSWER` comment.
+- The issue is the only home of a question (row I03; row I11 for a review `[decision]` finding). A `QUESTION` comment holds, in this order:
+
+  ```
+  QUESTION
+  Blocks: <what cannot continue>
+  Options: A <…> · B <…>
+  Recommendation: <option and why>
+  5W1H: <of the change you propose>
+  ```
+
+- The owner works through `gh issue list -R $R --label wait:owner` with his Claude chat; #730 is a view of the same list. His chat writes each decision to Drive (D1 `DL-<n>` where it is a decision). The owner desk posts the `ANSWER` and removes `wait:owner` (rows I04, I05). The next sync brings the Drive change into the repo.
+- Every owner decision is its own `kind:decision` issue (Q106), linked from the issue that asked it and from the `ANSWER`.
 
 ## Follow-up work
 
@@ -319,7 +383,7 @@ Gate inputs under `ai-plans/`:
 
 ## Set-up
 
-One-time set-up (labels, the status issue, connecting T3 Code over MCP, per-machine tools) and the items still to do (S-2 to S-7: CI, merge queue, branch protection, the GREEN hook, fragments, releases) are in `docs/agent-guide/prerequisites.md`. This document assumes the labels exist. Each S-item there names the fallback that applies until it lands.
+One-time set-up (connecting T3 Code over MCP, per-machine tools) and the items still to do (S-2 to S-7: CI, merge queue, branch protection, the GREEN hook, fragments, releases) are in `docs/agent-guide/prerequisites.md`. This document assumes the labels exist. Each S-item there names the fallback that applies until it lands.
 
 ## Open items (owner decides)
 
@@ -336,7 +400,7 @@ One-time set-up (labels, the status issue, connecting T3 Code over MCP, per-mach
 Short record of the research of 1 Dec 2026 (full report in the owner's Claude project). Read it before changing a rule.
 
 - **A comment or an assignee is not a lock.** Several 2026 agent repositories report duplicate pull requests from claim-comment schemes, also on a shared account. A ref that only one creator can make is the fix; leases cover crashed workers.
-- **Prompt rules do not stop test tampering.** The ImpossibleBench study (arXiv 2510.20270) found that Claude models cheat mainly by editing test files, that strict prompts barely help on real repository tasks, and that read-only tests work well. Hence the mechanical freeze and the `red-dispute` exit.
+- **Prompt rules do not stop test tampering.** The ImpossibleBench study (arXiv 2510.20270) found that Claude models cheat mainly by editing test files, that strict prompts barely help on real repository tasks, and that read-only tests work well. Hence the mechanical freeze and the `DISPUTE` exit (row I15).
 - **Models favour their own output** when they judge it (arXiv 2404.13076), and structured rubrics reduce that. Hence cross-vendor review against named G8 rows.
 - **Instruction files are advice, not enforcement.** Every "never" that matters gets a CI check or a hook (S-2 to S-5).
 - **A merge queue only works when CI listens to `merge_group`**, and a required check that never reports blocks the queue (S-3).
