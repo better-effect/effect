@@ -8,6 +8,7 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 - built: the same name is in the TypeScript export list of main (not a grep). A kind difference (spec type, main const) is noted in Notes.
 - missing: in the spec, not on main (all exports of a spec without a package or entry).
 - extra: on main, not in the spec: needs a decision or a spec update.
+- part of: the spec lists some names of an entry that another spec covers. Its page lists no extras and the total leaves its row out, because the other spec counts those names.
 
 | Spec | Package entry | State | Built | Missing | Extra |
 | --- | --- | --- | --- | --- | --- |
@@ -27,7 +28,7 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [config](config.md) |  | no package yet | 0 | 19 | 0 |
 | [core](core.md) | `@better-effect/core` `.` | compared | 66 | 16 | 4 |
 | [core-shim](core-shim.md) | `@better-effect/core` `./shim` | package.json "exports" has no "./shim" entry | 0 | 1 | 0 |
-| [core-types](core-types.md) | `@better-effect/core` `./types` | package.json "exports" has no "./types" entry | 0 | 26 | 0 |
+| [core-types](core-types.md) | `@better-effect/core` `.` | part of core | 22 | 4 | 0 |
 | [lint](lint.md) | `@better-effect/lint` `.` | compared | 12 | 1 | 43 |
 | [otel](otel.md) |  | no package yet | 0 | 7 | 0 |
 | [schedule](schedule.md) | `@better-effect/schedule` `.` | compared | 6 | 25 | 0 |
@@ -36,7 +37,7 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [sync](sync.md) | `@better-effect/sync` `.` | compared | 0 | 23 | 0 |
 | [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 1 |
 | [wire](wire.md) | `@better-effect/wire` `.` | compared | 12 | 16 | 2 |
-| **total** | | | 126 | 394 | 55 |
+| **total** | | | 126 | 368 | 55 |
 
 Packages on main without a spec file: `@better-effect/cli`.
 
