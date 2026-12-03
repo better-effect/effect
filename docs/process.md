@@ -260,13 +260,17 @@ Owner decision of 3 Dec 2026, filed with [Q106](https://github.com/better-effect
 - **`review/verdict`** is set on the PR head in the target repository: `gh api repos/better-effect/<repo>/statuses/<sha> …`.
 - **Frozen paths** use the same globs as here (section "Worktree and pull request flow").
   - Until the target repository has its own frozen-tests job, the code reviewer runs `git diff <RED-SHA>..HEAD --name-only` and treats any frozen path in the output as a finding.
-- **Merging.**
-  - Until the target repository has a `main` ruleset that requires `review/verdict` and CI, every PR there gets `owner-merge`. Agents never merge it.
-  - After that, the merge rules of `AGENTS.md` sections 5 and 8 apply there too.
-- **Risk paths in the target repository** (label `risk-path`, the owner merges):
-  - in both repositories: `.github/**`, `AGENTS.md`, `CLAUDE.md`, the `package.json` scripts, the gate scripts with their allow-lists;
-  - in website: the deploy configuration (Zephyr Cloud);
-  - in benchmarks: the workflow that publishes results.
+- **Merging during bootstrap** ([owner decision DL-186, 3 Dec 2026](https://github.com/better-effect/effect/issues/779)). Until the target repository has a `main` ruleset:
+  - The code reviewer merges an approved PR there after its gate passes, with `gh pr merge --squash`. The gate is format-check plus build, then whatever that repository's `AGENTS.md` defines.
+  - This works like effect before the merge queue, without the merge lock. These PRs get no `owner-merge`.
+  - **The owner still merges these** (label `risk-path`):
+    - the Zephyr Cloud deploy configuration on website;
+    - the workflow that publishes benchmark results;
+    - anything that touches secrets or repository settings.
+- **Merging once a `main` ruleset exists:** the merge rules of `AGENTS.md` sections 5 and 8 apply there too.
+- **Risk paths in the target repository once it has a ruleset** (label `risk-path`, the owner merges):
+  - the three items above;
+  - in both repositories: `.github/**`, `AGENTS.md`, `CLAUDE.md`, the `package.json` scripts, the gate scripts with their allow-lists.
 - **Gates.** The bootstrap issue of each repository (#412 for website, #753 for benchmarks) defines its preflight in that repository's `AGENTS.md`. Until that merges, its gate is format-check plus build.
 - **DL-175 constraints:**
   - **benchmarks** is public. It holds only open sample apps and micro-benchmarks, and never Zephyr or other internal code; the internal pilots stay in private repositories.
