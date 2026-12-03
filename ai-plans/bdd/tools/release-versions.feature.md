@@ -46,9 +46,11 @@ Feature: one version for every package, moved by changesets (tools/scripts/relea
 
   @RV-05 @D-Q102
   Scenario: [RV-05] a pending major changeset is named (invalid)
-    Given a temp tree with a patch changeset, a README.md in .changeset and a changeset with a major entry among its packages
+    Given a temp tree with a patch changeset whose comment says major, a README.md in .changeset and a changeset
+      with a major entry among its packages
     When majorChangesets reads it
-    Then it returns exactly that one file, for single, double or no quotes around the package name
+    Then it returns exactly that one file, for single, double or no quotes around the package name,
+      and for the bump written bare, in double quotes, in single quotes or followed by a comment
 
   @RV-06 @D-Q93
   Scenario: [RV-06] packages with different versions have no group version (invalid)
@@ -97,7 +99,7 @@ Feature: one version for every package, moved by changesets (tools/scripts/relea
   @RV-10 @D-Q102
   Scenario: [RV-10] a release run refuses an unmet precondition before the runner (invalid)
     Given that tree with one precondition broken: no config.json, a config.json that is not JSON, commit true, commit absent,
-      no pre.json, another prerelease mode, another tag, a pending major, differing group versions,
+      no pre.json, another prerelease mode, another tag, a pending major written bare or in quotes, differing group versions,
       everything at 0.1.0 with a pending patch, a group at 0.1.1-alpha.0 or at 0.2.0, a literal missing,
       or a literal that differs from the group version
     When releaseVersion runs

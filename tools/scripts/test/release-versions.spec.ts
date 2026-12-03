@@ -47,9 +47,11 @@ Feature: one version for every package, moved by changesets (tools/scripts/relea
 
   @RV-05 @D-Q102
   Scenario: [RV-05] a pending major changeset is named (invalid)
-    Given a temp tree with a patch changeset, a README.md in .changeset and a changeset with a major entry among its packages
+    Given a temp tree with a patch changeset whose comment says major, a README.md in .changeset and a changeset
+      with a major entry among its packages
     When majorChangesets reads it
-    Then it returns exactly that one file, for single, double or no quotes around the package name
+    Then it returns exactly that one file, for single, double or no quotes around the package name,
+      and for the bump written bare, in double quotes, in single quotes or followed by a comment
 
   @RV-06 @D-Q93
   Scenario: [RV-06] packages with different versions have no group version (invalid)
@@ -98,7 +100,7 @@ Feature: one version for every package, moved by changesets (tools/scripts/relea
   @RV-10 @D-Q102
   Scenario: [RV-10] a release run refuses an unmet precondition before the runner (invalid)
     Given that tree with one precondition broken: no config.json, a config.json that is not JSON, commit true, commit absent,
-      no pre.json, another prerelease mode, another tag, a pending major, differing group versions,
+      no pre.json, another prerelease mode, another tag, a pending major written bare or in quotes, differing group versions,
       everything at 0.1.0 with a pending patch, a group at 0.1.1-alpha.0 or at 0.2.0, a literal missing,
       or a literal that differs from the group version
     When releaseVersion runs
@@ -538,21 +540,24 @@ describe('release-versions: the real changeset version', () => {
 });
 
 describe('release-versions: reading', () => {
-  const quoted: readonly (readonly [string, string])[] = [
-    ['single quotes', "'@better-effect/wire'"],
-    ['double quotes', '"@better-effect/wire"'],
-    ['no quotes', 'plain-package'],
+  const spellings: readonly (readonly [string, string])[] = [
+    ['single quotes around the package', "'@better-effect/wire': major"],
+    ['double quotes around the package', '"@better-effect/wire": major'],
+    ['no quotes', 'plain-package: major'],
+    ['a double-quoted bump', `'@better-effect/wire': "major"`],
+    ['a single-quoted bump', "'@better-effect/wire': 'major'"],
+    ['a bump followed by a comment', "'@better-effect/wire': major # breaking"],
   ];
-  for (const [label, name] of quoted) {
+  for (const [label, entry] of spellings) {
     it(`[RV-05] names the changeset with a major entry written with ${label}`, () => {
       const root = makeTree({
         [CONFIG]: json(VALID_CONFIG),
         '.changeset/README.md': changeset("'@better-effect/core': major", 'Documentation only.'),
-        '.changeset/small-cat.md': changeset("'@better-effect/core': patch", 'Not a major: major.'),
-        '.changeset/big-owl.md': changeset(
-          `'@better-effect/core': patch\n${name}: major`,
-          'Large.',
+        '.changeset/small-cat.md': changeset(
+          "'@better-effect/core': patch # not a major",
+          'Not a major: major.',
         ),
+        '.changeset/big-owl.md': changeset(`'@better-effect/core': patch\n${entry}`, 'Large.'),
       });
       const found = majorChangesets(root);
       expect(found).toHaveLength(1);
@@ -694,6 +699,13 @@ describe('release-versions: a release run', () => {
         '.changeset/big-owl.md': changeset("'@better-effect/core': major", 'Large.'),
       }),
       reason: /big-owl/,
+    },
+    {
+      label: 'a pending major written as a quoted value',
+      files: releaseTree(OLD, {
+        '.changeset/big-elk.md': changeset(`'@better-effect/core': "major"`, 'Large.'),
+      }),
+      reason: /big-elk/,
     },
     {
       label: 'differing group versions',
