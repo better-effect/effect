@@ -7,7 +7,7 @@ Feature: wire/wire-inputs
   So that a missing or mistyped dep never reaches a run
 
   Background: how it is checked
-    Given the consumer files accepted.ts, refused.ts and unions.ts, that import the public entry of the package
+    Given the consumer files accepted.ts, refused.ts, unions.ts, inferred.ts, indexed.ts and errors.ts, that import the public entry of the package
     And each is compiled by `tsc` with the strict flags of the repository, from a scratch folder inside the package's `node_modules`, which repository-wide scans such as the formatter skip
     And every refused use stands on its own line of refused.ts, ending in the marker comment `// refuse:<id>`
     And a diagnostic that names `WireInputError<…>` is accepted only when the key argument holds exactly the keys the scenario names, and no other
@@ -100,5 +100,33 @@ Feature: wire/wire-inputs
   Scenario: [regression] unions that every branch satisfies compile clean
     Given unions.ts wires `db`, `clock` and a `users` factory typed as either of the two reading factories, and runs the wiring
     And it wires a map typed as either of two sound maps, and runs the wiring
+    When it is compiled
+    Then it has no diagnostics
+
+  Scenario: an inferred union of sound maps compiles clean
+    Given inferred.ts wires the result of a conditional expression between a map with `ping` and a map with `pong`, held in a constant and written inline, and runs both wirings
+    When it is compiled
+    Then it has no diagnostics
+
+  Scenario: an inferred union of maps names only the key with a missing dep
+    Given refused.ts wires a conditional expression between a map whose `users` factory reads `db`, with no `db` key, and a map with `ping`
+    When it is compiled
+    Then the `wire` call line has no diagnostic
+    And the line that reads `.deps` has exactly one TS2339 naming `WireInputError<"users">`
+
+  Scenario: the reserved key background is refused behind a string index signature
+    Given refused.ts wires a map typed as a string-indexed record of factories that also requires the key `background`
+    When it is compiled
+    Then the `wire` call line has no diagnostic
+    And the line that reads `.deps` has exactly one TS2339 naming `WireInputError<"background">`
+
+  Scenario: [regression] a bare string-indexed map compiles clean
+    Given indexed.ts wires a map typed as a string-indexed record of factories, and runs the wiring
+    When it is compiled
+    Then it has no diagnostics
+
+  Scenario: the wiring of a union of maps keeps the typed failure of a key that only one map holds
+    Given errors.ts wires a map typed as either a map whose `remote` factory returns an op that fails with `'unavailable'`, or a map with `local`
+    And it checks that the error type of the `.deps` op is exactly `'unavailable'`
     When it is compiled
     Then it has no diagnostics
