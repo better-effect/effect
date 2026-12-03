@@ -50,6 +50,13 @@ Feature: no-retry-if
     Given the options also hold a spread element, or a bracketed key that is not a string literal
     Then it reports `retryIfTakesError` with no fix and no suggestion
 
+  Scenario: [regression] typed: a retryIf key written twice is reported without a fix
+    Given `retryIf` over every error of the op, and after it a second bare `retryIf` whose predicate takes the value
+    Given the same with the second key written in quotes, as `'retryIf'`
+    Given the same with the second key bracketed as a string literal, as `['retryIf']`
+    Then it reports `retryIfTakesError` once, on the first `retryIf` key, with no fix and no suggestion
+    And no fix is offered because JavaScript keeps the last key, so renaming the first would revive an overwritten predicate
+
   Scenario: typed valid: the predicate takes the value, or the types do not prove the channel
     Given a predicate whose parameter is typed by its context, or is the value type
     Or the value and the error are the same class, even on an op whose value is HttpError
@@ -166,6 +173,14 @@ const FORMS = 'typed: the fix keeps the form of the key';
 const NO_FIT = 'typed: a predicate that does not fit retryOnError is reported without a fix';
 const ALREADY = 'typed: retryOnError is already set';
 const HIDDEN = 'typed: the options may hold retryOnError out of sight';
+const TWICE = '[regression] typed: a retryIf key written twice is reported without a fix';
+
+/** The ways to write the second `retryIf` key of an options object, by name. */
+const SECOND_KEYS: readonly (readonly [string, string])[] = [
+  ['bare', 'retryIf'],
+  ['quoted', "'retryIf'"],
+  ['bracketed', "['retryIf']"],
+];
 
 const invalid: readonly InvalidCase[] = [
   renamed(`${RENAME} (C2)`, source(retried(`retryIf: ${TAKES_ERRORS}`)), 'retryIf', 'retryOnError'),
@@ -294,6 +309,15 @@ const invalid: readonly InvalidCase[] = [
     source("declare const key: 'delay';", retried(`[key]: 1, retryIf: ${TAKES_ERRORS}`)),
     'retryIf',
     null,
+  ),
+  ...SECOND_KEYS.map(([form, second]) =>
+    reported(
+      `${TWICE} (${form})`,
+      'retryIfTakesError',
+      source(retried(`retryIf: ${TAKES_ERRORS}, ${second}: (page: Page) => page.title === ''`)),
+      'retryIf',
+      null,
+    ),
   ),
 ];
 
