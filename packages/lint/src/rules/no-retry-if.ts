@@ -12,7 +12,13 @@ import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isImportedCallee } from '../kit/imports.ts';
-import { hasOpaqueKey, hasSpread, objectProperty, optionsArgument } from '../kit/options.ts';
+import {
+  hasOpaqueKey,
+  hasSpread,
+  objectProperty,
+  optionsArgument,
+  propertyKeyName,
+} from '../kit/options.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
 
@@ -133,6 +139,16 @@ function judge(services: TypedServices, call: Node, holder: NodeRecord): boolean
   return checker.isTypeAssignableTo(predicate, channels.errorCallback);
 }
 
+/**
+ * True when the literal shows that renaming this one key changes nothing else: no spread or opaque
+ * key can hold either option, and no second `retryIf` replaces or is replaced by this one.
+ */
+function isOnlySpelling(options: NodeRecord): boolean {
+  if (hasSpread(options) || hasOpaqueKey(options)) return false;
+  const properties = options['properties'] as readonly NodeRecord[];
+  return properties.filter((property) => propertyKeyName(property) === VALUE_KEY).length === 1;
+}
+
 /** Renames the key and keeps its form; a shorthand keeps its value. */
 function renameKey(fixer: Fixer, found: Predicate, keyText: string): Fix {
   if (found.property['shorthand'] === true) {
@@ -174,8 +190,7 @@ export const noRetryIfRule: YagniRule = defineYagniRule({
         context.report({ node, messageId: 'retryOnErrorAlreadySet' });
       } else if (!fits) {
         context.report({ node, messageId: 'retryIfDoesNotFitRetryOnError' });
-      } else if (hasSpread(found.options) || hasOpaqueKey(found.options)) {
-        // The hidden part of the object may already hold `retryOnError`.
+      } else if (!isOnlySpelling(found.options)) {
         context.report({ node, messageId: 'retryIfTakesError' });
       } else {
         const keyText = context.sourceCode.getText(node);

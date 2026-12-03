@@ -1303,7 +1303,7 @@ Factories return the dependency itself (G2). Severity: error. Fix: Return the va
 
 ### rule-no-retry-if
 
-Failures are retried through `retryOnError`, values through `retryIf` (QG-12). The rule reads the types, so it runs only in ESLint with typescript-eslint and a project service; oxlint and rslint skip it. It renames the key only when the predicate accepts every error of the op and returns a boolean; otherwise it reports without a fix. Severity: error. Fix: Rename the key to `retryOnError`.
+Failures are retried through `retryOnError`, values through `retryIf` (QG-12). The rule reads the types, so it runs only in ESLint with typescript-eslint and a project service; oxlint and rslint skip it. It renames the key only when the predicate accepts every error of the op and returns a boolean or a promise of one, and the options object writes `retryIf` once with no spread or computed key; otherwise it reports without a fix. Severity: error. Fix: Rename the key to `retryOnError`.
 
 ### rule-no-shared-op-state
 
