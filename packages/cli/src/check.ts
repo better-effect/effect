@@ -19,9 +19,9 @@ export { PROBE_SUFFIX };
 export interface CheckOptions {
   /** Treat lockfile findings (CK-03) as errors. */
   readonly strict: boolean;
-  /** Print the findings as one JSON array. */
+  /** Print the findings as one JSON array (`--format=json`). */
   readonly json: boolean;
-  /** Print one batch of findings and the number left (DL-49). */
+  /** Print one batch of findings and what to run next (`--format=agent`, DL-49). */
   readonly agent?: boolean;
   /** Findings per batch in agent mode; default `CHECK_DEFAULTS.agentBatchSize`. */
   readonly batchSize?: number;
@@ -147,66 +147,126 @@ export function agentBatch(findings: readonly CheckFinding[], size: number): Age
   };
 }
 
-const USAGE_TEXT = 'Usage: better-effect check [--strict] [--json | --agent [--batch-size <n>]]';
+const USAGE_TEXT =
+  'Usage: better-effect check [--strict] [--format=text|json|agent] [--batch-size <n>]';
 
-type BooleanFlag = 'strict' | 'json' | 'agent';
+type CheckFormat = 'text' | 'json' | 'agent';
+
+const CHECK_FORMATS: readonly CheckFormat[] = Object.freeze(['text', 'json', 'agent']);
+
+/** The output format of `better-effect check` when no `--format` is given. */
+export const DEFAULT_CHECK_FORMAT = 'text';
+
+const FORMAT_FLAG = '--format';
+
+// Removed options and what to write instead; neither of them runs the check.
+const REPLACED_FLAGS: ReadonlyMap<string, string> = new Map([
+  ['--agent', '--format=agent'],
+  ['--json', '--format=json'],
+]);
 
 interface ScannedArgs {
-  readonly flags: Record<BooleanFlag, boolean>;
+  readonly strict: boolean;
+  readonly format: CheckFormat | undefined;
   readonly batchSize: number | undefined;
 }
 
-const BOOLEAN_FLAGS: ReadonlyMap<string, BooleanFlag> = new Map([
-  ['--strict', 'strict'],
-  ['--json', 'json'],
-  ['--agent', 'agent'],
-]);
+type ReadFormat = { readonly format: CheckFormat } | { readonly message: string };
 
-function batchSizeError(value: string | undefined): string {
-  return `--batch-size needs a whole number of 1 or more, got ${value ?? 'nothing'}. ${USAGE_TEXT}`;
+// A size that Number cannot hold exactly is refused, so it is never rounded.
+function isBatchSize(value: string): boolean {
+  return /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value));
 }
 
-/** Walks the arguments; returns the scanned flags or the first usage error message. */
+function batchSizeError(value: string | undefined): string {
+  return `--batch-size needs a whole number from 1 to ${String(Number.MAX_SAFE_INTEGER)}, got ${value ?? 'nothing'}. ${USAGE_TEXT}`;
+}
+
+function isFormatArg(arg: string): boolean {
+  return arg === FORMAT_FLAG || arg.startsWith(`${FORMAT_FLAG}=`);
+}
+
+/** Reads one `--format` argument; `current` is the format an earlier argument gave. */
+function readFormat(arg: string, current: CheckFormat | undefined): ReadFormat {
+  if (current !== undefined) return { message: `${FORMAT_FLAG} is given twice. ${USAGE_TEXT}` };
+  const value = arg === FORMAT_FLAG ? undefined : arg.slice(FORMAT_FLAG.length + 1);
+  const format = CHECK_FORMATS.find((candidate) => candidate === value);
+  if (format !== undefined) return { format };
+  const got = value === undefined ? 'nothing' : `"${value}"`;
+  return {
+    message: `${FORMAT_FLAG} must be one of ${CHECK_FORMATS.join(', ')}, got ${got}. ${USAGE_TEXT}`,
+  };
+}
+
+function unknownArgError(arg: string): string {
+  const replacement = REPLACED_FLAGS.get(arg);
+  const problem =
+    replacement === undefined ? `Unknown option: ${arg}` : `${arg} is now ${replacement}`;
+  return `${problem}. ${USAGE_TEXT}`;
+}
+
+/** Walks the arguments; returns what they say or the first usage error message. */
 function scanCheckArgs(args: readonly string[]): ScannedArgs | string {
-  const flags: Record<BooleanFlag, boolean> = { strict: false, json: false, agent: false };
+  let strict = false;
+  let format: CheckFormat | undefined;
   let batchSize: number | undefined;
   for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index];
-    const flag = arg === undefined ? undefined : BOOLEAN_FLAGS.get(arg);
-    if (flag !== undefined) {
-      flags[flag] = true;
+    const arg = String(args[index]);
+    if (arg === '--strict') {
+      strict = true;
     } else if (arg === '--batch-size') {
       const value = args[index + 1];
       index += 1;
-      if (value === undefined || !/^[1-9][0-9]*$/.test(value)) return batchSizeError(value);
+      if (value === undefined || !isBatchSize(value)) return batchSizeError(value);
       batchSize = Number(value);
+    } else if (isFormatArg(arg)) {
+      const read = readFormat(arg, format);
+      if ('message' in read) return read.message;
+      format = read.format;
     } else {
-      return `Unknown option: ${String(arg)}. ${USAGE_TEXT}`;
+      return unknownArgError(arg);
     }
   }
-  return { flags, batchSize };
+  return { strict, format, batchSize };
 }
 
-/** Reads `--strict`, `--json`, `--agent` and `--batch-size <n>`; any other argument is a usage error. */
+/** Reads `--strict`, `--format=text|json|agent` and `--batch-size <n>`; any other argument is a usage error. */
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   const scanned = scanCheckArgs(args);
   if (typeof scanned === 'string') return { ok: false, message: scanned };
-  const { flags, batchSize } = scanned;
-  if (batchSize !== undefined && !flags.agent) {
-    return { ok: false, message: `--batch-size needs --agent. ${USAGE_TEXT}` };
-  }
-  if (flags.agent && flags.json) {
-    return { ok: false, message: `--agent cannot be combined with --json. ${USAGE_TEXT}` };
+  const { strict, batchSize } = scanned;
+  const format = scanned.format ?? DEFAULT_CHECK_FORMAT;
+  if (batchSize !== undefined && format !== 'agent') {
+    return { ok: false, message: `--batch-size needs --format=agent. ${USAGE_TEXT}` };
   }
   return {
     ok: true,
     options: {
-      strict: flags.strict,
-      json: flags.json,
-      ...(flags.agent ? { agent: true } : {}),
+      strict,
+      json: format === 'json',
+      ...(format === 'agent' ? { agent: true } : {}),
       ...(batchSize === undefined ? {} : { batchSize }),
     },
   };
+}
+
+/** The command that repeats an agent-mode run with the options it was given. */
+function rerunCommand(options: CheckOptions): string {
+  const strict = options.strict ? ' --strict' : '';
+  const size = options.batchSize === undefined ? '' : ` --batch-size ${String(options.batchSize)}`;
+  return `better-effect check${strict} --format=agent${size}`;
+}
+
+/** The last line of agent mode. Only a run with no findings does not ask for another run. */
+function agentLastLine(batch: AgentBatch, options: CheckOptions): string {
+  if (batch.total === 0) return 'No findings remain.';
+  const command = rerunCommand(options);
+  if (batch.left > 0) {
+    const remain = batch.left === 1 ? 'more finding remains' : 'more findings remain';
+    return `${String(batch.left)} ${remain}; fix this batch, commit, then run \`${command}\` again.`;
+  }
+  const last = batch.total === 1 ? 'finding; fix it' : `${String(batch.total)} findings; fix them`;
+  return `This batch holds the last ${last}, commit, then run \`${command}\` again to confirm that none remain.`;
 }
 
 /** The whole command: parse arguments, run `check`, print, map to an exit code (exceptions become 7). */
@@ -229,7 +289,7 @@ export async function runCheckCommand(
       );
       return {
         exitCode: result.exitCode,
-        lines: [...batch.shown.map(formatFinding), batch.summary],
+        lines: [...batch.shown.map(formatFinding), agentLastLine(batch, parsed.options)],
       };
     }
     const { files, filesWithEffect } = result.progress;
