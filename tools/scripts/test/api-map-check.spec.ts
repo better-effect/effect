@@ -11,37 +11,39 @@ Feature: the committed API map is the generated one
     And it holds a package "@better-effect/core" whose src/index.ts is an exported function "run"
     And "generate" is the command with "--root <fixture>" and "check" is the command with "--check --root <fixture>",
       each run from the fixture root
+    And a file is untouched when it keeps its bytes and its modification time, which is dated long ago
+      before the command runs, so that a rewrite with the same text shows too
 
   Scenario: [MC-01] a generated map passes the check (valid)
     Given a generated fixture
     When check runs
     Then it returns 0 and prints only "api-map: <n> files in docs/api-map are current", where n is the number of pages
-    And every file keeps its bytes
+    And every file is untouched
 
   Scenario: [MC-02] a new export makes pages stale (invalid)
     Given a generated fixture whose package gets a second export "export const extra = 1;"
     When check runs
-    Then it returns 1 and writes nothing
+    Then it returns 1 and every file is untouched
     And the error lines are exactly "api-map: docs/api-map/README.md is stale; run pnpm nx run tools:api-map"
       and the same line for core.md
 
   Scenario: [MC-03] an export that moves inside its file leaves the map current (valid)
     Given a generated fixture whose export moves two lines down in the same file
     When check runs
-    Then it returns 0
+    Then it returns 0 and every file is untouched
     And core.md links main as "[index.ts](../../packages/core/src/index.ts)" and the spec still as "core.d.ts#L1"
 
   Scenario: [MC-04] a missing page and a page that is not generated any more are named (invalid)
     Given a generated fixture with core.md deleted, an extra docs/api-map/old.md and a tracking.json holding "{}"
     When check runs
-    Then it returns 1 and writes nothing
+    Then it returns 1 and every file is untouched
     And the error lines are exactly "api-map: docs/api-map/core.md is missing; run pnpm nx run tools:api-map"
       and "api-map: docs/api-map/old.md is not generated any more; delete it"
 
   Scenario Outline: [MC-05] a wrong argument list writes nothing (invalid)
     Given the fixture and the arguments <arguments>, run from the fixture root
     When the command runs
-    Then it returns 2 and the bytes of the fixture folder are unchanged
+    Then it returns 2 and every file of the fixture is untouched
     And the one error line is "api-map: <problem>; usage: api-map.ts [--check] [--root <dir>]"
 
     Examples:
@@ -66,7 +68,7 @@ Feature: the committed API map is the generated one
     When check runs
     Then it returns 2 and standard output is empty
     And standard error is one line that starts with "api-map: docs/api-map/core.md cannot be read:"
-    And every other file of docs/api-map keeps its bytes
+    And every other file of docs/api-map is untouched
 
 Unit tests are generated from this BDD description.
 */
@@ -78,6 +80,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -93,6 +96,8 @@ const MAIN_FILE = 'packages/core/src/index.ts';
 const MAIN_SOURCE = 'export function run(): void {}\n';
 const CORE_PAGE = `${OUT_DIR}/core.md`;
 const USAGE = 'usage: api-map.ts [--check] [--root <dir>]';
+/** The date every file gets before a command runs: a later write moves it, also with the same text. */
+const LONG_AGO = new Date('2000-01-01T00:00:00Z');
 
 const stale = (page: string): string =>
   `api-map: ${OUT_DIR}/${page} is stale; run pnpm nx run tools:api-map`;
@@ -123,15 +128,28 @@ function writeFixture(): void {
   write(MAIN_FILE, MAIN_SOURCE);
 }
 
-/** Every entry below the fixture root by relative path: the text of a file, or a mark for a folder. */
-function bytes(): Readonly<Record<string, string>> {
-  const names = readdirSync(root, { recursive: true, encoding: 'utf8' }).sort();
+const entries = (): readonly string[] =>
+  readdirSync(root, { recursive: true, encoding: 'utf8' }).sort();
+
+/** Every entry below the fixture root by relative path: time and text of a file, or a mark for a folder. */
+function snapshot(): Readonly<Record<string, string>> {
   return Object.fromEntries(
-    names.map((name) => {
+    entries().map((name) => {
       const full = path.join(root, name);
-      return [name, statSync(full).isDirectory() ? '<folder>' : readFileSync(full, 'utf8')];
+      const found = statSync(full);
+      if (found.isDirectory()) return [name, '<folder>'];
+      return [name, `${String(found.mtimeMs)}\n${readFileSync(full, 'utf8')}`];
     }),
   );
+}
+
+/** Dates every file below the fixture root long ago, then takes the snapshot. */
+function agedSnapshot(): Readonly<Record<string, string>> {
+  for (const name of entries()) {
+    const full = path.join(root, name);
+    if (statSync(full).isFile()) utimesSync(full, LONG_AGO, LONG_AGO);
+  }
+  return snapshot();
 }
 
 interface Outcome {
@@ -166,32 +184,34 @@ async function generatedFixture(): Promise<void> {
 describe('tools/api-map-check', () => {
   it('[MC-01] a generated map passes the check (valid)', async () => {
     await generatedFixture();
-    const before = bytes();
+    const before = agedSnapshot();
     const pages = readdirSync(path.join(root, OUT_DIR)).filter((name) => name.endsWith('.md'));
     expect(await check()).toEqual({
       code: 0,
       out: [`api-map: ${String(pages.length)} files in ${OUT_DIR} are current`],
       err: [],
     });
-    expect(bytes()).toEqual(before);
+    expect(snapshot()).toEqual(before);
   });
 
   it('[MC-02] a new export makes pages stale (invalid)', async () => {
     await generatedFixture();
     write(MAIN_FILE, `${MAIN_SOURCE}export const extra = 1;\n`);
-    const before = bytes();
+    const before = agedSnapshot();
     const result = await check();
     expect(result.code).toBe(1);
     expect(result.err).toEqual([stale('README.md'), stale('core.md')]);
-    expect(bytes()).toEqual(before);
+    expect(snapshot()).toEqual(before);
   });
 
   it('[MC-03] an export that moves inside its file leaves the map current (valid)', async () => {
     await generatedFixture();
     write(MAIN_FILE, `\n\n${MAIN_SOURCE}`);
+    const before = agedSnapshot();
     const result = await check();
     expect(result.code).toBe(0);
     expect(result.err).toEqual([]);
+    expect(snapshot()).toEqual(before);
     const page = readFileSync(path.join(root, CORE_PAGE), 'utf8');
     expect(page).toContain('[index.ts](../../packages/core/src/index.ts)');
     expect(page).toContain('core.d.ts#L1');
@@ -202,14 +222,14 @@ describe('tools/api-map-check', () => {
     rmSync(path.join(root, CORE_PAGE));
     write(`${OUT_DIR}/old.md`, '# old\n');
     write(`${OUT_DIR}/tracking.json`, '{}');
-    const before = bytes();
+    const before = agedSnapshot();
     const result = await check();
     expect(result.code).toBe(1);
     expect(result.err).toEqual([
       `api-map: ${CORE_PAGE} is missing; run pnpm nx run tools:api-map`,
       `api-map: ${OUT_DIR}/old.md is not generated any more; delete it`,
     ]);
-    expect(bytes()).toEqual(before);
+    expect(snapshot()).toEqual(before);
   });
 
   it.each([
@@ -220,10 +240,10 @@ describe('tools/api-map-check', () => {
     '[MC-05] a wrong argument list writes nothing (invalid): %s',
     async (_title, args, problem) => {
       writeFixture();
-      const before = bytes();
+      const before = agedSnapshot();
       const result = await command(...args.map((arg) => (arg === '<root>' ? root : arg)));
       expect(result).toEqual({ code: 2, out: [], err: [`api-map: ${problem}; ${USAGE}`] });
-      expect(bytes()).toEqual(before);
+      expect(snapshot()).toEqual(before);
     },
   );
 
@@ -231,7 +251,7 @@ describe('tools/api-map-check', () => {
     const result = await check();
     expect(result.code).toBe(2);
     expect(result.err).toEqual([`${SPECS_DIR} not found`]);
-    expect(bytes()).toEqual({});
+    expect(snapshot()).toEqual({});
   });
 
   it(
@@ -247,13 +267,13 @@ describe('tools/api-map-check', () => {
     await generatedFixture();
     rmSync(path.join(root, CORE_PAGE));
     mkdirSync(path.join(root, CORE_PAGE));
-    const before = bytes();
+    const before = agedSnapshot();
     const result = await check();
     expect(result.code).toBe(2);
     expect(result.out).toEqual([]);
     expect(result.err).toHaveLength(1);
     expect(result.err[0]?.startsWith(`api-map: ${CORE_PAGE} cannot be read: `)).toBe(true);
     expect(result.err[0]).not.toContain('\n');
-    expect(bytes()).toEqual(before);
+    expect(snapshot()).toEqual(before);
   });
 });
