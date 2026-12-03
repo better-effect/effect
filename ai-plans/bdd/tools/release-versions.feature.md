@@ -145,3 +145,52 @@ Feature: one version for every package, moved by changesets (tools/scripts/relea
     When the runner moves the whole group to 0.1.1-alpha.0 and consumes the changeset
     Then releaseVersion throws "changeset version produced 0.1.1-alpha.0, which is off the 0.1.0-alpha.N line; the tree is restored"
     And the tree is byte for byte what it was before the call
+
+  @RV-15 @D-Q102
+  Scenario: [RV-15] [regression] a major bump on one indented line below its package is named (invalid)
+    Given a changeset whose major stands alone on an indented line below its package,
+      written bare, in double quotes, in single quotes or after a comment line
+    When majorChangesets reads it
+    Then it returns exactly that file
+
+  @RV-16 @D-Q102
+  Scenario: [RV-16] [regression] front matter that cannot be judged line by line stops the run (invalid)
+    Given a changeset that spells major as a flow map, a block scalar, an anchor with an alias, a tag, an escape,
+      a question mark key or an indented map, or that has text before its first fence
+    When majorChangesets reads it
+    Then it throws and the message names the file
+
+  @RV-17
+  Scenario: [RV-17] [regression] an empty front matter declares nothing (valid)
+    Given a changeset with an empty front matter
+    When majorChangesets reads it
+    Then it returns an empty list
+
+  @RV-18
+  Scenario: [RV-18] [regression] a path whose bytes did not change is not written by the restore (exceptional)
+    Given a tree that meets every precondition, with one literal file that is read-only, dated in the past
+      and left unchanged
+    When releaseVersion runs with a runner that changes other files and throws
+    Then it throws the runner's own error, every path has its bytes again
+    And the read-only file keeps its date
+
+  @RV-19
+  Scenario: [RV-19] [regression] a path that cannot be restored is named and the others are still restored (exceptional)
+    Given a tree that meets every precondition
+    When releaseVersion runs with a runner that replaces one literal file with a folder,
+      changes the literal files listed after it and throws
+    Then the error names that file and its cause is the runner's error
+    And the later files have their bytes again
+
+  @RV-20
+  Scenario: [RV-20] [regression] an import from a process whose first argument is no file runs nothing (valid)
+    Given a copy of the script in a temp tree
+    When a Node process reads from standard input, or evaluates code with a missing path as its first argument,
+      and imports the copy
+    Then it exits 0 and both its standard output and its standard error are empty
+
+  @RV-21
+  Scenario: [RV-21] [regression] a direct start with an unknown argument is a usage error (invalid)
+    Given a copy of the script in a temp tree and a linked folder that leads to it
+    When the copy is started with an unknown argument by its own path and through the linked folder
+    Then each start exits 2 and prints the usage line

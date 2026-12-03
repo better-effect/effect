@@ -147,10 +147,61 @@ Feature: one version for every package, moved by changesets (tools/scripts/relea
     Then releaseVersion throws "changeset version produced 0.1.1-alpha.0, which is off the 0.1.0-alpha.N line; the tree is restored"
     And the tree is byte for byte what it was before the call
 
+  @RV-15 @D-Q102
+  Scenario: [RV-15] [regression] a major bump on one indented line below its package is named (invalid)
+    Given a changeset whose major stands alone on an indented line below its package,
+      written bare, in double quotes, in single quotes or after a comment line
+    When majorChangesets reads it
+    Then it returns exactly that file
+
+  @RV-16 @D-Q102
+  Scenario: [RV-16] [regression] front matter that cannot be judged line by line stops the run (invalid)
+    Given a changeset that spells major as a flow map, a block scalar, an anchor with an alias, a tag, an escape,
+      a question mark key or an indented map, or that has text before its first fence
+    When majorChangesets reads it
+    Then it throws and the message names the file
+
+  @RV-17
+  Scenario: [RV-17] [regression] an empty front matter declares nothing (valid)
+    Given a changeset with an empty front matter
+    When majorChangesets reads it
+    Then it returns an empty list
+
+  @RV-18
+  Scenario: [RV-18] [regression] a path whose bytes did not change is not written by the restore (exceptional)
+    Given a tree that meets every precondition, with one literal file that is read-only, dated in the past
+      and left unchanged
+    When releaseVersion runs with a runner that changes other files and throws
+    Then it throws the runner's own error, every path has its bytes again
+    And the read-only file keeps its date
+
+  @RV-19
+  Scenario: [RV-19] [regression] a path that cannot be restored is named and the others are still restored (exceptional)
+    Given a tree that meets every precondition
+    When releaseVersion runs with a runner that replaces one literal file with a folder,
+      changes the literal files listed after it and throws
+    Then the error names that file and its cause is the runner's error
+    And the later files have their bytes again
+
+  @RV-20
+  Scenario: [RV-20] [regression] an import from a process whose first argument is no file runs nothing (valid)
+    Given a copy of the script in a temp tree
+    When a Node process reads from standard input, or evaluates code with a missing path as its first argument,
+      and imports the copy
+    Then it exits 0 and both its standard output and its standard error are empty
+
+  @RV-21
+  Scenario: [RV-21] [regression] a direct start with an unknown argument is a usage error (invalid)
+    Given a copy of the script in a temp tree and a linked folder that leads to it
+    When the copy is started with an unknown argument by its own path and through the linked folder
+    Then each start exits 2 and prints the usage line
+
 Unit tests are generated from this BDD description.
 */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -159,11 +210,14 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { renderPackage } from '../new-package.ts';
 import {
@@ -179,6 +233,12 @@ import type { VersionRunner } from '../release-version.ts';
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHANGESET_BIN = path.join(REPO_ROOT, 'node_modules/@changesets/cli/bin.js');
 const ALPHA_LINE = /^0\.1\.0-alpha\.(\d+)$/;
+const SCRIPT = 'tools/scripts/release-version.ts';
+const USAGE = 'usage: node tools/scripts/release-version.ts';
+const MAJOR_FILE = '.changeset/big-owl.md';
+const PAST = new Date('2000-01-02T03:04:05Z');
+const READ_ONLY = 0o444;
+const COMMAND_TIMEOUT_MS = 30_000;
 
 const DEPS = 'packages/cli/src/deps.ts';
 const RUN = 'packages/cli/src/upgrade/run.ts';
@@ -850,5 +910,147 @@ describe('release-versions: the bootstrap', () => {
     const before = snapshot(root);
     expect(errorOf(() => bootstrapAlpha(root))).toMatch(/0\.1\.0/);
     expect(snapshot(root)).toEqual(before);
+  });
+});
+
+/** The value `action` throws, whatever it is. */
+function caughtFrom(action: () => unknown): unknown {
+  try {
+    action();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('expected the call to throw');
+}
+
+/** A temp tree that holds nothing but a copy of the script, so a broken guard releases nothing. */
+function scriptCopy(): string {
+  const root = makeTree({ 'package.json': json({ type: 'module' }) });
+  mkdirSync(path.join(root, path.dirname(SCRIPT)), { recursive: true });
+  copyFileSync(path.join(REPO_ROOT, SCRIPT), path.join(root, SCRIPT));
+  return root;
+}
+
+function runNode(root: string, args: readonly string[], input = '') {
+  return spawnSync(process.execPath, args, {
+    cwd: root,
+    input,
+    encoding: 'utf8',
+    timeout: COMMAND_TIMEOUT_MS,
+  });
+}
+
+describe('release-versions: bump forms', () => {
+  const indented: readonly (readonly [string, string])[] = [
+    ['bare', '  major'],
+    ['in double quotes', '  "major"'],
+    ['in single quotes', "  'major'"],
+    ['after a comment line', '  # why\n  major'],
+  ];
+  for (const [label, bump] of indented) {
+    it(`[RV-15] [regression] names a major written ${label} on an indented line`, () => {
+      const bumps = `'@better-effect/wire':\n${bump}`;
+      const root = makeTree({ [MAJOR_FILE]: changeset(bumps, 'Large.') });
+      expect(majorChangesets(root)).toEqual([MAJOR_FILE]);
+    });
+  }
+
+  const major = (bumps: string): string => changeset(bumps, 'Large.');
+  const unjudged: readonly (readonly [string, string])[] = [
+    ['a flow map', major("{'@better-effect/core': major}")],
+    ['a block scalar', major("'@better-effect/core': |-\n  major")],
+    [
+      'an anchor with an alias',
+      major("'@better-effect/core': &bump major\n'@better-effect/wire': *bump"),
+    ],
+    ['a tag', major("'@better-effect/core': !!str major")],
+    ['an escape', major(String.raw`'@better-effect/core': "maj\x6Fr"`)],
+    ['a question mark key', major("? '@better-effect/core'\n: major")],
+    ['an indented map', major("  '@better-effect/core': major\n  '@better-effect/wire': major")],
+    ['text before the first fence', `A note.\n${major("'@better-effect/core': major")}`],
+  ];
+  for (const [label, content] of unjudged) {
+    it(`[RV-16] [regression] stops on ${label} and names the file`, () => {
+      const root = makeTree({ [MAJOR_FILE]: content });
+      expect(errorOf(() => majorChangesets(root))).toContain(MAJOR_FILE);
+    });
+  }
+
+  it('[RV-17] [regression] reads an empty front matter as no release', () => {
+    const root = makeTree({ [MAJOR_FILE]: '---\n---\n\nNothing to release.\n' });
+    expect(majorChangesets(root)).toEqual([]);
+  });
+});
+
+describe('release-versions: the restore', () => {
+  it('[RV-18] [regression] does not write a path whose bytes did not change', () => {
+    const root = makeTree(releaseTree(OLD));
+    const unchanged = path.join(root, DEPS);
+    chmodSync(unchanged, READ_ONLY);
+    utimesSync(unchanged, PAST, PAST);
+    const before = snapshot(root);
+    const failure = new Error('runner exploded');
+    const caught = caughtFrom(() =>
+      releaseVersion(root, () => {
+        consume(root, NEXT);
+        throw failure;
+      }),
+    );
+    expect(caught).toBe(failure);
+    expect(snapshot(root)).toEqual(before);
+    expect(statSync(unchanged).mtimeMs).toBe(PAST.getTime());
+  });
+
+  it('[RV-19] [regression] names a path it cannot restore and still restores the later ones', () => {
+    const root = makeTree(releaseTree(OLD));
+    const failure = new Error('runner exploded');
+    const caught = caughtFrom(() =>
+      releaseVersion(root, () => {
+        rmSync(path.join(root, RUN));
+        write(root, `${RUN}/occupied.txt`, 'a folder now\n');
+        write(root, PRESETS, 'export const overwritten = 1;\n');
+        write(root, SCAFFOLD, 'export const overwritten = 2;\n');
+        throw failure;
+      }),
+    );
+    expect(caught).toBeInstanceOf(AggregateError);
+    expect(caught instanceof Error ? caught.message : '').toContain(RUN);
+    expect(caught instanceof Error ? caught.cause : undefined).toBe(failure);
+    const sites = literalSites(OLD, OLD);
+    expect(read(root, PRESETS)).toBe(sites[PRESETS]);
+    expect(read(root, SCAFFOLD)).toBe(sites[SCAFFOLD]);
+  });
+});
+
+describe('release-versions: how the script starts', () => {
+  const imports = (root: string): string =>
+    `await import(${JSON.stringify(pathToFileURL(path.join(root, SCRIPT)).href)});`;
+  const starts: readonly (readonly [string, (root: string) => ReturnType<typeof runNode>])[] = [
+    ['standard input', (root) => runNode(root, ['--input-type=module', '-'], imports(root))],
+    [
+      'eval mode with a missing path',
+      (root) =>
+        runNode(root, ['--input-type=module', '-e', imports(root), path.join(root, 'missing')]),
+    ],
+  ];
+  for (const [label, start] of starts) {
+    it(`[RV-20] [regression] runs nothing when imported from ${label}`, () => {
+      const result = start(scriptCopy());
+      expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual({
+        status: 0,
+        stdout: '',
+        stderr: '',
+      });
+    });
+  }
+
+  it('[RV-21] [regression] reports an unknown argument by its own path and through a link', () => {
+    const root = scriptCopy();
+    symlinkSync(path.join(root, path.dirname(SCRIPT)), path.join(root, 'linked'), 'dir');
+    for (const script of [SCRIPT, path.join('linked', path.basename(SCRIPT))]) {
+      const result = runNode(root, [path.join(root, script), '--nope']);
+      expect({ script, status: result.status }).toEqual({ script, status: 2 });
+      expect(result.stderr).toContain(USAGE);
+    }
   });
 });
