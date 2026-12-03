@@ -1,0 +1,73 @@
+name: frozen-tests
+
+# Frozen paths (AGENTS.md section 3) may not differ from the RED commit that RED review recorded as
+# `RED-SHA:` in the pull request body. The gate logic comes from the base commit, never from the pull
+# request under test. Pull request data reaches the script only through `env`.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frozen-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  frozen-tests:
+    name: frozen-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # The full history holds the base commit, the RED commit and their merge bases.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      # Both gate scripts use only `node:` modules, so nothing is installed.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Frozen paths unchanged since RED-SHA (gate from the base branch)
+        id: frozen-gate
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          gate="$RUNNER_TEMP/gate"
+          mkdir -p "$gate"
+
+          # An unavailable base is an error, never a bootstrap.
+          if ! git cat-file -e "$BASE_SHA^{commit}"; then
+            git fetch --no-tags --quiet origin "$BASE_SHA" || true
+            if ! git cat-file -e "$BASE_SHA^{commit}"; then
+              echo "::error::base commit $BASE_SHA is not available after fetch"
+              exit 1
+            fi
+          fi
+
+          # Bootstrap: only while the base branch itself has no gate and this pull request adds it.
+          on_base="$(git ls-tree --name-only "$BASE_SHA" -- tools/scripts/check-pr-frozen.ts)"
+          if [ -z "$on_base" ]; then
+            on_branch="$(git ls-tree --name-only "origin/$BASE_REF" -- tools/scripts/check-pr-frozen.ts)"
+            if [ -z "$on_branch" ] &&
+              git cat-file -e HEAD:tools/scripts/check-pr-frozen.ts &&
+              git cat-file -e HEAD:.github/workflows/frozen-tests.yml; then
+              echo "::notice::frozen-tests gate is not on the base branch yet (bootstrap)"
+              exit 0
+            fi
+            echo "::error::base commit $BASE_SHA predates the frozen-tests gate and this pull request does not add it; push a commit, or edit or reopen the pull request, so the check gets the current base"
+            exit 1
+          fi
+
+          git show "$BASE_SHA:tools/scripts/check-pr-frozen.ts" > "$gate/check-pr-frozen.ts"
+          git show "$BASE_SHA:tools/scripts/check-tests-frozen.ts" > "$gate/check-tests-frozen.ts"
+          node "$gate/check-pr-frozen.ts"
