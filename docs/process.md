@@ -261,8 +261,11 @@ Owner decision of 3 Dec 2026, filed with [Q106](https://github.com/better-effect
 - **Frozen paths** use the same globs as here (section "Worktree and pull request flow").
   - Until the target repository has its own frozen-tests job, the code reviewer runs `git diff <RED-SHA>..HEAD --name-only` and treats any frozen path in the output as a finding.
 - **Merging during bootstrap** ([owner decision DL-186, 3 Dec 2026](https://github.com/better-effect/effect/issues/779)). Until the target repository has a `main` ruleset:
-  - The code reviewer merges an approved PR there after its gate passes, with `gh pr merge --squash`. The gate is format-check plus build, then whatever that repository's `AGENTS.md` defines.
-  - This works like effect before the merge queue, without the merge lock. These PRs get no `owner-merge`.
+  - The code reviewer merges an approved PR there after its gate passes. The gate is format-check plus build, then whatever that repository's `AGENTS.md` defines. These PRs get no `owner-merge`.
+  - The merge follows effect's procedure from before the merge queue: the S-3 fallback in the code-review runbook, "Handoff", steps 1 to 7. Two things differ in the target repository:
+    - **The lock.** Create the ref `claim/merge-0` in the target repository itself (`gh api repos/better-effect/<repo>/git/refs …`), pointing at the approved head. Only one merge per repository runs at a time.
+    - **The gate.** The check in step 3 is that repository's gate, run on the approved head merged with the current `main`. Recheck the base before merging (step 4).
+  - Merge with `gh pr merge <pr> -R better-effect/<repo> --squash --match-head-commit <approved head sha>`. A head pushed after approval is never merged. Release the lock in every case.
   - **The owner still merges these** (label `risk-path`):
     - the Zephyr Cloud deploy configuration on website;
     - the workflow that publishes benchmark results;
