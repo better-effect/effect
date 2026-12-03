@@ -123,6 +123,32 @@ Feature: lint:api reader and runner: the public signatures of every published pa
       | on the whole declaration   | "export type { Factory, make } from './factory.ts';"   |
       | on each specifier          | "export { type Factory, type make } from './factory.ts';" |
 
+  Scenario: [LA-11] [regression] a signature a library gives is placed at our declaration (valid)
+    Given a temporary root whose package "demo" has in src/index.ts line 1 "export class Derived extends Error {}"
+    And line 2 "export const parse: typeof parseInt = parseInt;"
+    When the check runs
+    Then the signatures, sorted by name and then by number of parameters, are exactly these three
+    And "Derived.constructor", kind "constructor", at line 1 with message (string, optional)
+    And "Derived.constructor", kind "constructor", at line 1 with message (string, optional) and options (ErrorOptions, optional)
+    And "parse", kind "function", at line 2 with string (string, required) and radix (number, optional)
+    And every signature has the file "packages/demo/src/index.ts" and there is no finding
+
+  Scenario: [LA-12] [regression] a private or protected constructor is not public (valid)
+    Given a temporary root whose package "demo" has in src/index.ts line 1 "export class Locked { private constructor() {} }"
+    And line 2 "export class Guarded { protected constructor(seed: number) {} }"
+    And line 3 "export function open(): void {}"
+    When the check runs
+    Then the only signature is "open", kind "function", at line 3
+
+  Scenario: [LA-13] [regression] a leading default with a function type is written as the declaration emit writes it (valid)
+    Given a temporary root whose package "demo" has in src/index.ts line 1 "export function after(callback: () => void = () => {}, label: string): void {}"
+    When the check runs
+    Then the only signature is "after" with callback ((() => void) | undefined, required) and label (string, required)
+    And the TypeScript declaration emit of the same text, with the repository's compiler options, writes exactly the line
+      """
+      export declare function after(callback: (() => void) | undefined, label: string): void;
+      """
+
   Scenario: [LA-09] the repository passes the check with the default rules (valid)
     Given the repository at the head of the branch
     And the expected entries are read by the scenario itself from the export maps of every published package.json under packages/
@@ -686,6 +712,89 @@ describe('lint-api', () => {
         report.signatures.map(({ name, kind, file, line }) => ({ name, kind, file, line })),
       ).toEqual([
         { name: 'Factory.build', kind: 'method', file: 'packages/demo/src/factory.ts', line: 1 },
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-11] [regression] a signature a library gives is placed at our declaration (valid)',
+    () => {
+      const root = createFixtureRoot({
+        demo: lines(
+          'export class Derived extends Error {}',
+          'export const parse: typeof parseInt = parseInt;',
+        ),
+      });
+      const report = checkRepository(root, []);
+      const shared = { packageName: '@better-effect/demo', file: INDEX_FILE };
+      const inherited = { ...shared, name: 'Derived.constructor', kind: 'constructor', line: 1 };
+      const message = { name: 'message', typeText: 'string', optional: true, rest: false };
+      const sorted = report.signatures.toSorted(
+        (left, right) =>
+          left.name.localeCompare(right.name) || left.parameters.length - right.parameters.length,
+      );
+      expect(sorted.map(brief)).toEqual([
+        { ...inherited, parameters: [message] },
+        {
+          ...inherited,
+          parameters: [
+            message,
+            { name: 'options', typeText: 'ErrorOptions', optional: true, rest: false },
+          ],
+        },
+        {
+          ...shared,
+          name: 'parse',
+          kind: 'function',
+          line: 2,
+          parameters: [
+            required('string', 'string'),
+            { name: 'radix', typeText: 'number', optional: true, rest: false },
+          ],
+        },
+      ]);
+      expect(report.findings).toEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-12] [regression] a private or protected constructor is not public (valid)',
+    () => {
+      const root = createFixtureRoot({
+        demo: lines(
+          'export class Locked { private constructor() {} }',
+          'export class Guarded { protected constructor(seed: number) {} }',
+          'export function open(): void {}',
+        ),
+      });
+      const report = checkRepository(root, []);
+      expect(report.signatures.map(({ name, kind, line }) => ({ name, kind, line }))).toEqual([
+        { name: 'open', kind: 'function', line: 3 },
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-13] [regression] a leading default with a function type is written as the declaration emit writes it (valid)',
+    () => {
+      const source = lines(
+        'export function after(callback: () => void = () => {}, label: string): void {}',
+      );
+      const report = checkRepository(createFixtureRoot({ demo: source }), []);
+      expect(report.signatures.map(parameterView)).toEqual([
+        {
+          name: 'after',
+          parameters: [
+            { name: 'callback', typeText: '(() => void) | undefined', optional: false },
+            { name: 'label', typeText: 'string', optional: false },
+          ],
+        },
+      ]);
+      expect(emittedFunctions(source)).toEqual([
+        'export declare function after(callback: (() => void) | undefined, label: string): void;',
       ]);
     },
     CHECK_TIMEOUT_MS,

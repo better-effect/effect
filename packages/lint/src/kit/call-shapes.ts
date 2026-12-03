@@ -32,3 +32,18 @@ export function effectMemberOf(
 export function isMember(used: EffectMember | undefined, module: string, member: string): boolean {
   return used?.module === module && used.member === member;
 }
+
+/** A call whose result a statement throws away: the statement's expression and the call in it. */
+export interface DroppedCall {
+  readonly expression: NodeRecord;
+  readonly call: NodeRecord;
+}
+
+/** The call an expression statement drops, looking through `void`, or undefined when it drops none. */
+export function droppedCallOf(statement: NodeRecord): DroppedCall | undefined {
+  const expression = statement['expression'];
+  if (!isRecord(expression)) return undefined;
+  const voided = expression['type'] === 'UnaryExpression' && expression['operator'] === 'void';
+  const call = voided ? expression['argument'] : expression;
+  return isRecord(call) && call['type'] === 'CallExpression' ? { expression, call } : undefined;
+}

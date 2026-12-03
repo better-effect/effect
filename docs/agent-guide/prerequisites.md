@@ -4,15 +4,13 @@ Everything here is done once, not per run. `docs/process.md` describes the runni
 
 ## Done
 
-| #   | Item                                                                                                                                                                                   | State                                                        |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| S-1 | The labels `stage:plan`, `stage:plan-review`, `stage:red`, `stage:red-review`, `stage:green`, `stage:code-review`, `stage:merge`, `blocked`, `red-dispute`, `needs-human`, `risk-path` | created 1 Dec 2026                                           |
-| S-8 | The issue "Agent team status" that the supervisor keeps current                                                                                                                        | created 1 Dec 2026 as #534 (pin it by hand in the GitHub UI) |
-| S-9 | Gate inputs `ai-plans/bdd` and `ai-plans/rows` tracked in git                                                                                                                          | merged in #533                                               |
+| #   | Item                                                                                                                                                           | State                                             |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| S-1 | The process labels; the current list, with meaning, setter and remover, is in `docs/process.md`, section "Labels and state" (Q110 migration: #814)             | created 1 Dec 2026                                |
+| S-8 | The team pages the supervisor keeps current: owner queue #730, supervisor log #731 (`kind:tracking`; the old status issue #534 closes with the Q110 migration) | #534 created 1 Dec 2026; #730, #731 on 2 Dec 2026 |
+| S-9 | Gate inputs `ai-plans/bdd` and `ai-plans/rows` tracked in git                                                                                                  | merged in #533                                    |
 
 Repository settings found on 1 Dec 2026: only squash merging is allowed, auto-merge is allowed, head branches are deleted after merge. The process is written for that: a merge squashes the PR into one commit on `main`, and the RED and GREEN commits stay visible in the PR.
-
-The label `blocked-by-decision` is set by a reviewer from round 3 when a finding needs an owner decision ([owner decision Q106](https://github.com/better-effect/effect/issues/762), DL-184). It is separate from `blocked`, which an author sets with a `QUESTION`.
 
 ## Per machine (every person who runs sessions)
 

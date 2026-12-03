@@ -1,6 +1,6 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, childNodes, isRecord, parentOf, rangeOf, entityPath } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { durationToMs } from '../../kit/duration.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
@@ -219,18 +219,7 @@ export function topYields(node: NodeRecord): NodeRecord[] {
   };
   if (isYield(node)) out.push(node);
   else walk(node);
-  return out.sort((a, b) => rangeOf(a)[0] - rangeOf(b)[0]);
-}
-
-/** Dotted path of an identifier or non-computed member chain. */
-export function entityPath(node: unknown): string | undefined {
-  if (!isRecord(node)) return undefined;
-  const name = nameOf(node);
-  if (name !== undefined) return name;
-  if (node['type'] !== 'MemberExpression' || node['computed'] === true) return undefined;
-  const object = entityPath(node['object']);
-  const property = nameOf(node['property']);
-  return object === undefined || property === undefined ? undefined : `${object}.${property}`;
+  return out.sort((leftNode, rightNode) => rangeOf(leftNode)[0] - rangeOf(rightNode)[0]);
 }
 
 function memberTypeText(source: SourceCode, node: unknown): string | undefined {
@@ -379,11 +368,11 @@ class Renderer {
     const source = this.env.sourceCode.text;
     let out = '';
     let position = start;
-    for (const y of topYields(node)) {
-      const statement = failureStatementRange(y, this.env);
-      const [from, to] = statement ?? rangeOf(y);
+    for (const yieldNode of topYields(node)) {
+      const statement = failureStatementRange(yieldNode, this.env);
+      const [from, to] = statement ?? rangeOf(yieldNode);
       out += source.slice(position, from) + (statement === undefined ? '' : 'return ');
-      out += this.yielded(y);
+      out += this.yielded(yieldNode);
       position = to;
     }
     return out + source.slice(position, end);
@@ -402,13 +391,13 @@ class Renderer {
     return depKey(klass);
   }
 
-  private yielded(y: NodeRecord): string {
-    const operand = y['argument'] as NodeRecord;
-    const parent = parentOf(y);
+  private yielded(yieldNode: NodeRecord): string {
+    const operand = yieldNode['argument'] as NodeRecord;
+    const parent = parentOf(yieldNode);
     const out = this.operand(operand, parent);
     if (out !== undefined) return out;
-    this.rejected.push(y);
-    return this.text(y);
+    this.rejected.push(yieldNode);
+    return this.text(yieldNode);
   }
 
   /** A memo read is the memoised function itself (not an op): the plain name, no spec ref (T-1261). */

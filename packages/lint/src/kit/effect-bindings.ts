@@ -1,5 +1,5 @@
 import type { ESTree, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf } from './ast.ts';
+import { asNode, asRecord, isRecord, nameOrValueOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 
 type Program = ESTree.Program;
@@ -25,12 +25,6 @@ export interface EffectMember {
 const ROOT_SOURCE = 'effect';
 const SUBPATH_PREFIX = 'effect/';
 
-function nameOf(value: unknown): string | undefined {
-  if (!isRecord(value)) return undefined;
-  if (typeof value['name'] === 'string') return value['name'];
-  return typeof value['value'] === 'string' ? value['value'] : undefined;
-}
-
 function bindingOf(
   specifier: NodeRecord,
   local: string,
@@ -39,7 +33,7 @@ function bindingOf(
 ): EffectBinding | undefined {
   const type = specifier['type'];
   if (type === 'ImportSpecifier') {
-    const imported = nameOf(specifier['imported']) ?? local;
+    const imported = nameOrValueOf(specifier['imported']) ?? local;
     return { local, module: subpath === '' ? imported : subpath, source, shape: 'named' };
   }
   const shape = type === 'ImportNamespaceSpecifier' ? 'namespace' : 'default';
@@ -48,7 +42,7 @@ function bindingOf(
 }
 
 function importBindings(statement: NodeRecord): readonly EffectBinding[] {
-  const source = nameOf(statement['source']);
+  const source = nameOrValueOf(statement['source']);
   if (source === undefined) return [];
   const subpath = source.startsWith(SUBPATH_PREFIX) ? source.slice(SUBPATH_PREFIX.length) : '';
   if (source !== ROOT_SOURCE && subpath === '') return [];
@@ -57,7 +51,7 @@ function importBindings(statement: NodeRecord): readonly EffectBinding[] {
     : [];
   const found: EffectBinding[] = [];
   for (const specifier of specifiers) {
-    const local = nameOf(specifier['local']);
+    const local = nameOrValueOf(specifier['local']);
     const binding = local === undefined ? undefined : bindingOf(specifier, local, source, subpath);
     if (binding !== undefined) found.push(binding);
   }
@@ -182,8 +176,8 @@ function importedName(identifier: NodeRecord, local: string): string {
   for (const statement of program['body'] as readonly NodeRecord[]) {
     if (statement['type'] !== 'ImportDeclaration') continue;
     for (const specifier of statement['specifiers'] as readonly NodeRecord[]) {
-      if (specifier['type'] === 'ImportSpecifier' && nameOf(specifier['local']) === local) {
-        return nameOf(specifier['imported']) ?? local;
+      if (specifier['type'] === 'ImportSpecifier' && nameOrValueOf(specifier['local']) === local) {
+        return nameOrValueOf(specifier['imported']) ?? local;
       }
     }
   }
@@ -198,7 +192,7 @@ function resolveRoot(
   identifier: NodeRecord,
   bindings: ReadonlyMap<string, EffectBinding>,
 ): EffectBinding | undefined {
-  const name = nameOf(identifier);
+  const name = nameOrValueOf(identifier);
   if (name === undefined) return undefined;
   const binding = bindings.get(name);
   if (binding === undefined || isShadowed(identifier, name)) return undefined;
@@ -225,12 +219,12 @@ function resolveQualified(
   bindings: ReadonlyMap<string, EffectBinding>,
 ): EffectMember | undefined {
   if (node['type'] === 'MemberExpression' && node['computed'] !== true) {
-    const member = nameOf(node['property']);
+    const member = nameOrValueOf(node['property']);
     if (member === undefined || !isRecord(node['object'])) return undefined;
     return resolvePair(node['object'], member, bindings);
   }
   if (node['type'] === 'TSQualifiedName') {
-    const member = nameOf(node['right']);
+    const member = nameOrValueOf(node['right']);
     if (member === undefined || !isRecord(node['left'])) return undefined;
     return resolvePair(node['left'], member, bindings);
   }
@@ -295,4 +289,9 @@ export function isInsideEffectGenerator(
     current = parentOf(current);
   }
   return false;
+}
+
+/** The Effect bindings of the program node a visitor receives. */
+export function effectBindingsOf(program: Node): ReadonlyMap<string, EffectBinding> {
+  return collectEffectBindings(program as Program);
 }
