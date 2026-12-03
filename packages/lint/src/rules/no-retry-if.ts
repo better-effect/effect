@@ -4,9 +4,9 @@ import { messagesOf } from '../catalogue.ts';
 import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
-  beCallee,
   betterEffectNames,
   betterEffectNamespaces,
+  isBeCall,
 } from '../kit/better-effect-imports.ts';
 import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -164,8 +164,7 @@ export const noRetryIfRule: YagniRule = defineYagniRule({
     /** The call is schedule's `retry`, through an import binding. */
     const isScheduleRetry = (call: NodeRecord): boolean => {
       const callee = call['callee'];
-      const found = beCallee(callee, names, namespaces);
-      if (found?.pkg !== 'schedule' || found.name !== 'retry') return false;
+      if (!isBeCall(call, names, namespaces, 'schedule', 'retry')) return false;
       return isRecord(callee) && isImportedCallee(context, callee);
     };
 
