@@ -13,8 +13,10 @@ Feature: Package skeleton generator
     And publishConfig.exports["."] has no "@better-effect/source" key
 
   Scenario: [NP-03] Nx project carries tags and explicit targets
-    Then project.json has name "core", tags ["scope:lib","type:core"] and targets build, test, lint, size
+    Then project.json has name "core", tags ["scope:lib","type:core"] and targets build, test, lint, size,
+    dist-scan
     And the size target runs "node tools/scripts/size-check.ts core"
+    And the dist-scan target runs "node packages/cli/scripts/dist-scan-gate.ts core"
 
   Scenario: [NP-04] peers become peerDependencies and devDependencies
     When renderPackage runs for name "wire", kind "package", peers ["core"]
@@ -25,6 +27,7 @@ Feature: Package skeleton generator
     When renderPackage runs for name "@better-effect/lint", kind "plugin"
     Then package.json name is "@better-effect/lint"
     And project.json tags are ["scope:tooling","type:plugin"] and there is no size target
+    And its targets are build, test, lint, dist-scan
     And tsconfig.lib.json compilerOptions.types is ["node"]
 
   Scenario: [NP-06] the entry point is an empty named-export module
