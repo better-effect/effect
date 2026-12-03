@@ -245,14 +245,21 @@ Feature: core/typetest
     Given an op typed by hand as (deps: {}, ctx?: RunContext) => Promise<Result<number, never>>
     Then it is assignable to Op<number, never, {}> and usable inside all, race, timeout and use without a cast
     # no brand, so a second copy of the package is compatible
+
+  @typetest:0
+  Scenario: a scratch compile writes outside the folders that repository scans walk
+    Given a source text with one type error
+    When it is compiled in a scratch folder
+    Then the compiler reports that one error in a file of a ".work-" folder directly in the package node_modules
+    And the folder is removed afterwards
 ```
 
 Unit tests are generated from this BDD description.
 */
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 
@@ -646,6 +653,20 @@ describe('core/typetest', () => {
     '[new] two structurally identical op types from different declarations interoperate',
     () => {
       expectRegionClean('interop', 0);
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[new] a scratch compile writes its folder under the package node_modules and removes it',
+    () => {
+      const compiled = compileSource('scratch-root.ts', "export const count: number = 'one';\n");
+      expect(compiled.diagnostics.map((d) => d.code)).toEqual(['TS2322']);
+      const file = resolve(compiled.diagnostics[0]?.file ?? '');
+      expect(basename(file)).toBe('scratch-root.ts');
+      expect(basename(dirname(file))).toMatch(/^\.work-/);
+      expect(dirname(dirname(file))).toBe(join(TEST_DIR, '..', 'node_modules'));
+      expect(existsSync(dirname(file))).toBe(false);
     },
     COMPILE_TIMEOUT_MS,
   );
