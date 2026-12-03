@@ -11,7 +11,8 @@
         "^production",
         "{workspaceRoot}/packages/**/*",
         "{workspaceRoot}/docs/**/*",
-        "{workspaceRoot}/pnpm-lock.yaml"
+        "{workspaceRoot}/pnpm-lock.yaml",
+        "{workspaceRoot}/.changeset/**/*"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -93,6 +94,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/banned-words.ts"
+      }
+    },
+    "module-state": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/module-state-report.ts"
       }
     }
   }

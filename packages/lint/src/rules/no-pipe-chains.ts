@@ -1,11 +1,11 @@
-import type { Context, Node, Scope } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord } from '../kit/ast.ts';
+import type { Node } from '@oxlint/plugins';
+import { asNode, asRecord, isRecord, rootIdentifier } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { collectEffectBindings, resolveEffectMember } from '../kit/effect-bindings.ts';
+import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
-import { importedNames, resolvesToImport } from '../kit/imports.ts';
+import { importedNames, isImportedCallee, resolvesToImport, scopeOf } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -32,11 +32,6 @@ export const noPipeChainsRule: YagniRule = defineYagniRule({
     let bindings: ReadonlyMap<string, EffectBinding> = new Map();
     let imports: ReadonlyMap<string, ImportedName> = new Map();
 
-    const scopeOf = (node: NodeRecord): Scope | null =>
-      context.sourceCode.getScope(
-        node as unknown as Parameters<Context['sourceCode']['getScope']>[0],
-      );
-
     /** True when the identifier resolves to an import of effect or better-effect (nearer declarations shadow it). */
     const isEffectImport = (identifier: NodeRecord): boolean => {
       const name = String(identifier['name']);
@@ -44,24 +39,12 @@ export const noPipeChainsRule: YagniRule = defineYagniRule({
       return (
         entry !== undefined &&
         isChainSource(entry.source) &&
-        resolvesToImport(scopeOf(identifier), name)
+        resolvesToImport(scopeOf(context, identifier), name)
       );
     };
 
-    /** Root identifier of a receiver or call chain (`a.b(c).d` -> `a`). */
-    const rootOf = (node: unknown): NodeRecord | undefined => {
-      let current: unknown = node;
-      while (isRecord(current)) {
-        if (current['type'] === 'Identifier') return current;
-        if (current['type'] === 'CallExpression') current = current['callee'];
-        else if (current['type'] === 'MemberExpression') current = current['object'];
-        else return undefined;
-      }
-      return undefined;
-    };
-
     const isRooted = (node: unknown): boolean => {
-      const root = rootOf(node);
+      const root = rootIdentifier(node);
       return root !== undefined && isEffectImport(root);
     };
 
@@ -69,9 +52,7 @@ export const noPipeChainsRule: YagniRule = defineYagniRule({
     const isFreeChainHelper = (callee: NodeRecord): boolean => {
       if (callee['type'] === 'Identifier') {
         const entry = imports.get(String(callee['name']));
-        if (entry === undefined || !resolvesToImport(scopeOf(callee), String(callee['name']))) {
-          return false;
-        }
+        if (entry === undefined || !isImportedCallee(context, callee)) return false;
         if (entry.source === 'effect') return CHAIN_HELPERS.has(entry.imported);
         const resolved = resolveEffectMember(asNode(callee), bindings);
         return (
@@ -90,7 +71,7 @@ export const noPipeChainsRule: YagniRule = defineYagniRule({
 
     return {
       Program(program: Node): void {
-        bindings = collectEffectBindings(program as Parameters<typeof collectEffectBindings>[0]);
+        bindings = effectBindingsOf(program);
         imports = importedNames(program);
       },
       CallExpression(node: Node): void {

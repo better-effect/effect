@@ -1,6 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord } from '../kit/ast.ts';
-import type { NodeRecord } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, stringTextOf } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -39,30 +38,10 @@ export function isEffectSpecifier(specifier: string, aliases: readonly string[])
   return matchesRoot(bare, 'effect') || bare.startsWith('@effect/');
 }
 
-/** Cooked text of a substitution-free template literal. */
-function plainTemplateText(node: NodeRecord): string | undefined {
-  const quasis = node['quasis'];
-  const expressions = node['expressions'];
-  if (!Array.isArray(quasis) || quasis.length !== 1) return undefined;
-  if (Array.isArray(expressions) && expressions.length > 0) return undefined;
-  const quasi: unknown = quasis[0];
-  const value = isRecord(quasi) ? quasi['value'] : undefined;
-  const cooked = isRecord(value) ? value['cooked'] : undefined;
-  return typeof cooked === 'string' ? cooked : undefined;
-}
-
-/** Specifier text of a string literal or a substitution-free template literal. */
-function specifierOf(node: unknown): string | undefined {
-  if (!isRecord(node)) return undefined;
-  if (node['type'] === 'Literal')
-    return typeof node['value'] === 'string' ? node['value'] : undefined;
-  if (node['type'] !== 'TemplateLiteral') return undefined;
-  return plainTemplateText(node);
-}
-
 /** Specifier node of a type-position `import('x')`, whose argument is wrapped in a literal type. */
-function importTypeSource(node: NodeRecord): unknown {
-  const argument = node['argument'] ?? node['source'];
+function importTypeSource(node: Node): unknown {
+  const record = asRecord(node);
+  const argument = record['argument'] ?? record['source'];
   return isRecord(argument) && argument['type'] === 'TSLiteralType'
     ? argument['literal']
     : argument;
@@ -88,7 +67,7 @@ export const noEffectImportRule: YagniRule = defineYagniRule({
     let aliases: readonly string[] = DEFAULT_ALIASES;
 
     const check = (specifierNode: unknown): void => {
-      const source = specifierOf(specifierNode);
+      const source = stringTextOf(specifierNode);
       if (source === undefined || !isRecord(specifierNode)) return;
       if (!isEffectSpecifier(source, aliases)) return;
       context.report({ node: asNode(specifierNode), messageId: 'effectImport', data: { source } });
@@ -109,7 +88,7 @@ export const noEffectImportRule: YagniRule = defineYagniRule({
       ExportAllDeclaration: fromSource,
       ImportExpression: fromSource,
       TSImportType: (node: Node): void => {
-        check(importTypeSource(asRecord(node)));
+        check(importTypeSource(node));
       },
       TSExternalModuleReference: (node: Node): void => {
         check(asRecord(node)['expression']);

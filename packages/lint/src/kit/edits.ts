@@ -1,4 +1,6 @@
-import type { SourceCode } from '@oxlint/plugins';
+import type { Fix, Fixer, SourceCode } from '@oxlint/plugins';
+import { span } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
 
 /** Edit of one source range, in absolute offsets. */
 export interface Edit {
@@ -18,4 +20,15 @@ export function applyEdits(
     text = `${text.slice(0, edit.range[0] - outer[0])}${edit.text}${text.slice(edit.range[1] - outer[0])}`;
   }
   return text;
+}
+
+/** Adds `name` to an object pattern: as its only property, before a rest element, or after the last property. */
+export function addToObjectPattern(fixer: Fixer, pattern: NodeRecord, name: string): Fix {
+  const properties = Array.isArray(pattern['properties'])
+    ? (pattern['properties'] as readonly NodeRecord[])
+    : [];
+  const last = properties.at(-1);
+  if (last === undefined) return fixer.replaceTextRange(span(pattern), `{ ${name} }`);
+  if (last['type'] === 'RestElement') return fixer.insertTextBeforeRange(span(last), `${name}, `);
+  return fixer.insertTextAfterRange(span(last), `, ${name}`);
 }

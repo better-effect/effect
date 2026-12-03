@@ -1,12 +1,12 @@
 import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { accessOfParam, coreNames, opBodyAt } from '../kit/core-ops.ts';
+import { accessOfParam, coreNames, namesContextMember, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { durationTextToMs, formatMilliseconds } from '../kit/duration-grammar.ts';
-import { collectEffectBindings, resolveEffectMember } from '../kit/effect-bindings.ts';
+import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { importedNames } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
@@ -92,19 +92,7 @@ export const noDurationStringRule: YagniRule = defineYagniRule({
         Array.isArray(params) ? (params[0] as unknown) : undefined,
         'sleep',
       );
-      if (access === undefined) return false;
-      if (access.kind === 'destructured') {
-        return callee['type'] === 'Identifier' && callee['name'] === access.name;
-      }
-      const object = callee['object'];
-      const property = callee['property'];
-      return (
-        callee['type'] === 'MemberExpression' &&
-        isRecord(object) &&
-        object['name'] === access.name &&
-        isRecord(property) &&
-        property['name'] === 'sleep'
-      );
+      return access !== undefined && namesContextMember(callee, access, 'sleep');
     };
 
     const reportTimeKeys = (args: readonly unknown[]): void => {
@@ -152,7 +140,7 @@ export const noDurationStringRule: YagniRule = defineYagniRule({
       Program(program: Node): void {
         names = coreNames(program);
         imports = importedNames(program);
-        bindings = collectEffectBindings(program as Parameters<typeof collectEffectBindings>[0]);
+        bindings = effectBindingsOf(program);
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);

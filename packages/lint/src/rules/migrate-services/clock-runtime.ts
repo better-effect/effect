@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { identifierName, parentOf, rangeOf } from '../../kit/ast.ts';
+import { boundNameOf, identifierName, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
 import { enclosingFunction } from './edits.ts';
@@ -12,15 +12,6 @@ export const RUN_OPTIONS_NAME = 'runOptions';
 export interface ClockRuntimePlan {
   readonly name: string;
   readonly edit: Edit;
-}
-
-/** Name the function `fn` is declared or bound under. */
-function functionName(fn: NodeRecord): string | undefined {
-  if (fn['type'] === 'FunctionDeclaration') return identifierName(fn['id']);
-  const holder = parentOf(fn);
-  return holder?.['type'] === 'VariableDeclarator' && holder['init'] === fn
-    ? identifierName(holder['id'])
-    : undefined;
 }
 
 /** The parameter name of an Identifier parameter, with or without a type annotation. */
@@ -41,7 +32,7 @@ export function clockRuntimePlan(
   const args = make['arguments'] as readonly NodeRecord[];
   const layer = identifierName(args[0]);
   const fn = enclosingFunction(make);
-  const name = fn === undefined ? undefined : functionName(fn);
+  const name = fn === undefined ? undefined : boundNameOf(fn);
   if (layer === undefined || fn === undefined || name === undefined || !clockExports.has(name)) {
     return undefined;
   }

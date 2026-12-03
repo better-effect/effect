@@ -77,7 +77,7 @@ Feature: Rule catalogue
     And no-conflicting-dep-names is letter R at error with engine L1+L3 and needs types, so it lists recommended, strict, migrate-from-effect and typed, and it stays backlog
 
   Scenario: borrowed rows
-    Given the borrowed rows no-floating-promises, no-misused-promises and no-namespace, and the core borrowed rows no-empty, no-eval and no-new-func
+    Given the borrowed rows consistent-type-imports, no-floating-promises, no-misused-promises and no-namespace, and the core borrowed rows no-empty, no-eval and no-new-func
     Then they have the status built (config only) and their kind stays borrowed
     And every built borrowed row has its third-party id in borrowed.recommended or borrowed.typed: a core row under its own id, the others under @typescript-eslint/<id>
 
@@ -400,6 +400,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-name-class-mismatch': 'lint-and-tooling-plan §3.1 #9',
   'no-tag-on-data': 'lint-and-tooling-plan §3.1 #10',
   'no-unfiltered-retry': 'lint-and-tooling-plan §3.1 #22',
+  'consistent-type-imports': 'lint-and-tooling-plan §4.1',
   'no-empty': 'lint-and-tooling-plan §4.1',
   'no-ambient-deps': 'lint-and-tooling-plan §3.2 #32',
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
@@ -1099,6 +1100,7 @@ describe('catalogue and the registered rules', () => {
       (row) => row.kind === 'borrowed' && row.status === 'built',
     );
     expect(builtBorrowed.map((row) => row.id).sort()).toEqual([
+      'consistent-type-imports',
       'no-empty',
       'no-eval',
       'no-floating-promises',
@@ -1476,7 +1478,12 @@ describe('catalogue row attributes', () => {
   });
 
   it('[catalogue] borrowed rows are built config-only rows and keep their kind', () => {
-    for (const id of ['no-floating-promises', 'no-misused-promises', 'no-namespace']) {
+    for (const id of [
+      'consistent-type-imports',
+      'no-floating-promises',
+      'no-misused-promises',
+      'no-namespace',
+    ]) {
       expect(rowOf(id)?.kind, id).toBe('borrowed');
       expect(rowOf(id)?.status, id).toBe('built');
     }
