@@ -3,6 +3,10 @@
 // with it; `--bootstrap-alpha` is the one-time move to the first alpha version. Both check every
 // precondition before the first write and restore the tree when a write fails. Nothing publishes,
 // commits or tags.
+//
+// A pending changeset is judged line by line, without a YAML parser: each release is one unindented
+// `package: bump` line, or its bump alone on one indented line below. YAML has many more ways to
+// spell `major`, so every other form fails the run and names the file.
 import { execFileSync } from 'node:child_process';
 import {
   existsSync,
@@ -62,8 +66,13 @@ const PRE_FILE = '.changeset/pre.json';
 const PACKAGES_DIR = 'packages';
 const MANIFEST = 'package.json';
 const CHANGELOG = 'CHANGELOG.md';
-const README = 'README.md';
-const MAJOR_BUMP: RegExp = /:\s*(["']?)major\1\s*(?:[,}]|$)/u;
+/** The markdown files of the changeset folders that Changesets itself never reads. */
+const NOT_A_CHANGESET: RegExp =
+  /^(?:\..*|[Rr][Ee][Aa][Dd][Mm][Ee]\.md|(?:AGENTS|CLAUDE|GEMINI)\.md)$/u;
+const FENCE = '---';
+const ENTRY_LINE: RegExp =
+  /^(?:'[^']*'|"[^"\\]*"|\w[\w.~/-]*)[ \t]*:(?:[ \t]+(["']?)(major|minor|patch|none)\1)?[ \t]*$/u;
+const CONTINUATION_LINE: RegExp = /^ [ \t]*(["']?)(major|minor|patch|none)\1[ \t]*$/u;
 const YAML_COMMENT: RegExp = /(?:^|\s)#.*$/u;
 const RECORD_ENTRY: RegExp = /(:[ \t]*')([^']*)(')/gu;
 const MANIFEST_VERSION: RegExp = /("version"[ \t]*:[ \t]*")[^"]*(")/u;
@@ -205,22 +214,46 @@ function markdownFiles(root: string, folder: string): readonly string[] {
   const full = path.join(root, folder);
   if (!existsSync(full)) return [];
   return readdirSync(full)
-    .filter((name) => name.endsWith('.md') && name !== README)
+    .filter((name) => name.endsWith('.md') && !NOT_A_CHANGESET.test(name))
     .map((name) => `${folder}/${name}`);
 }
 
-/** The lines between the two `---` fences of a changeset, without comments. */
-function frontMatter(text: string): readonly string[] {
-  const [first, ...rest] = text.split(/\r?\n/u);
-  if (first?.trim() !== '---') return [];
-  const end = rest.findIndex((line) => line.trim() === '---');
-  return rest.slice(0, Math.max(end, 0)).map((line) => line.replace(YAML_COMMENT, ''));
+function unsupportedChangeset(file: string): Error {
+  return new Error(
+    `${file}: unsupported front matter; between two --- lines, write each release as 'package': patch`,
+  );
 }
 
-/** The pending changeset files that declare a major bump. */
+/** The lines between the two fences, without comments and blank lines. */
+function frontMatter(file: string, text: string): readonly string[] {
+  const [first, ...rest] = text.trimStart().split(/\r?\n/u);
+  const end = rest.findIndex((line) => line.trim() === FENCE);
+  if (first?.trimEnd() !== FENCE || end < 0) throw unsupportedChangeset(file);
+  return rest
+    .slice(0, end)
+    .map((line) => line.replace(YAML_COMMENT, ''))
+    .filter((line) => line.trim() !== '');
+}
+
+/** The bump of every release a changeset declares; throws for a form that cannot be judged. */
+function declaredBumps(file: string, text: string): readonly string[] {
+  const bumps: string[] = [];
+  let awaitsBump = false;
+  for (const line of frontMatter(file, text)) {
+    const match: RegExpExecArray | null = (awaitsBump ? CONTINUATION_LINE : ENTRY_LINE).exec(line);
+    if (match === null) throw unsupportedChangeset(file);
+    const bump: string | undefined = match[2];
+    awaitsBump = bump === undefined;
+    if (bump !== undefined) bumps.push(bump);
+  }
+  if (awaitsBump) throw unsupportedChangeset(file);
+  return bumps;
+}
+
+/** The pending changeset files that declare a major bump; throws for unsupported front matter. */
 export const majorChangesets: (root: string) => readonly string[] = (root) =>
   markdownFiles(root, CHANGESET_DIR).filter((file) =>
-    frontMatter(readText(root, file)).some((line) => MAJOR_BUMP.test(line)),
+    declaredBumps(file, readText(root, file)).includes('major'),
   );
 
 /** Runs `changeset version` in `root`. */
@@ -265,16 +298,50 @@ function takeSnapshot(root: string): Snapshot {
   return { directories: changesets.directories, files };
 }
 
-function restore(root: string, snapshot: Snapshot): void {
-  // The changeset folder is rebuilt, so that files and folders a run created are gone.
-  rmSync(path.join(root, CHANGESET_DIR), { recursive: true, force: true });
-  for (const folder of snapshot.directories)
-    mkdirSync(path.join(root, folder), { recursive: true });
-  for (const [file, bytes] of snapshot.files) {
-    const full = path.join(root, file);
-    if (bytes === undefined) rmSync(full, { force: true });
-    else writeFileSync(full, bytes);
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Gives one path its saved state back; a path that already has it is not written. */
+function restoreFile(full: string, bytes: Buffer | undefined): void {
+  if (bytes === undefined) rmSync(full, { force: true });
+  else if (!existsSync(full) || !readFileSync(full).equals(bytes)) writeFileSync(full, bytes);
+}
+
+/** Restores every path of the snapshot it can; returns one error for each step that failed. */
+function restore(root: string, snapshot: Snapshot): readonly Error[] {
+  const failures: Error[] = [];
+  const attempt = (target: string, step: () => void): void => {
+    try {
+      step();
+    } catch (error) {
+      failures.push(new Error(`${target}: ${messageOf(error)}`, { cause: error }));
+    }
+  };
+  // First what a run created in the changeset folder; a folder is listed before what it holds.
+  attempt(CHANGESET_DIR, () => {
+    const now = listTree(root, CHANGESET_DIR);
+    const created = [
+      ...now.files.filter((file) => !snapshot.files.has(file)),
+      ...now.directories.filter((folder) => !snapshot.directories.includes(folder)).toReversed(),
+    ];
+    for (const entry of created) {
+      attempt(entry, () => {
+        rmSync(path.join(root, entry), { recursive: true, force: true });
+      });
+    }
+  });
+  for (const folder of snapshot.directories) {
+    attempt(folder, () => {
+      mkdirSync(path.join(root, folder), { recursive: true });
+    });
   }
+  for (const [file, bytes] of snapshot.files) {
+    attempt(file, () => {
+      restoreFile(path.join(root, file), bytes);
+    });
+  }
+  return failures;
 }
 
 /** Runs `write`; when it throws, every path of the snapshot gets its bytes back. */
@@ -283,8 +350,14 @@ function restoringOnFailure<Result>(root: string, write: () => Result): Result {
   try {
     return write();
   } catch (error) {
-    restore(root, snapshot);
-    throw error;
+    const failures = restore(root, snapshot);
+    if (failures.length === 0) throw error;
+    const failed = failures.map((failure) => failure.message).join('; ');
+    throw new AggregateError(
+      [error, ...failures],
+      `the tree is NOT fully restored, check ${failed}. The run failed with: ${messageOf(error)}`,
+      { cause: error },
+    );
   }
 }
 
@@ -402,12 +475,19 @@ function runCommand(root: string, args: readonly string[]): number {
     console.log(lines.join('\n'));
     return EXIT_PASS;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(messageOf(error));
     return EXIT_FAILURE;
   }
 }
 
-// The real path: through a linked folder a plain comparison would skip the run and exit 0.
-if (argv[1] !== undefined && realpathSync(argv[1]) === import.meta.filename) {
+/**
+ * Whether `entry` is this file. The real path counts: through a linked folder a plain comparison
+ * would skip the run and exit 0. An entry that is no file (`-` for standard input) is an import.
+ */
+function isThisFile(entry: string | undefined): boolean {
+  return entry !== undefined && existsSync(entry) && realpathSync(entry) === import.meta.filename;
+}
+
+if (isThisFile(argv[1])) {
   process.exitCode = runCommand(path.resolve(import.meta.dirname, '../..'), argv.slice(2));
 }
