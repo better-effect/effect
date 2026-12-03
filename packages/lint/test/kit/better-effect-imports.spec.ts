@@ -20,6 +20,10 @@ Feature: Better-effect import resolution
     Given one import from each of the ten packages (core, schedule, cache, wire, sync, stream, schema, config, otel, test)
     Then every local name is resolved
 
+  Scenario: a given package list
+    Given imports from @better-effect/cli, @better-effect/kit/lint and @better-effect/core, and the list cli, lint
+    Then importedNames and importedNamespaces resolve the cli and lint imports and not core; type-only specifiers are still skipped
+
   Scenario: namespace import
     Given import * as be from '@better-effect/core'
     Then the namespace be maps to package core and be.op() is recognised as the core export op
@@ -57,6 +61,8 @@ import {
   beCallee,
   betterEffectNamespaces,
   betterEffectNames,
+  importedNames,
+  importedNamespaces,
   importsEffect,
   isBeCall,
 } from '../../src/kit/better-effect-imports.ts';
@@ -172,6 +178,35 @@ describe('betterEffectNamespaces', () => {
       `import type * as t from '@better-effect/core';\nimport * as other from 'other';`,
     );
     expect(namespaces.size).toBe(0);
+  });
+});
+
+describe('a given package list', () => {
+  const OWN: readonly string[] = ['cli', 'lint'];
+
+  it('importedNames resolves the listed packages only and skips type-only specifiers', () => {
+    const { program } = parse(
+      [
+        `import { check } from '@better-effect/cli';`,
+        `import { fix as repair } from '@better-effect/kit/lint';`,
+        `import { op } from '@better-effect/core';`,
+        `import type { Options } from '@better-effect/cli';`,
+      ].join('\n'),
+    );
+    expect([...importedNames(program, OWN)]).toEqual([
+      ['check', { pkg: 'cli', name: 'check' }],
+      ['repair', { pkg: 'lint', name: 'fix' }],
+    ]);
+  });
+
+  it('importedNamespaces resolves the listed packages only', () => {
+    const { program } = parse(
+      [
+        `import * as cli from '@better-effect/cli';`,
+        `import * as be from '@better-effect/core';`,
+      ].join('\n'),
+    );
+    expect([...importedNamespaces(program, OWN)]).toEqual([['cli', 'cli']]);
   });
 });
 

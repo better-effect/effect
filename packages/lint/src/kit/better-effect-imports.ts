@@ -103,6 +103,22 @@ export function betterEffectNamespaces(program: Node): ReadonlyMap<string, strin
   return found;
 }
 
+/** Like `betterEffectNames`, for the given package names. */
+export const importedNames: (
+  program: Node,
+  packages: readonly string[],
+) => ReadonlyMap<string, BeName> = () => {
+  throw new Error('not implemented');
+};
+
+/** Like `betterEffectNamespaces`, for the given package names. */
+export const importedNamespaces: (
+  program: Node,
+  packages: readonly string[],
+) => ReadonlyMap<string, string> = () => {
+  throw new Error('not implemented');
+};
+
 /** The better-effect export a callee names: an Identifier or `ns.member`. */
 export function beCallee(
   callee: unknown,

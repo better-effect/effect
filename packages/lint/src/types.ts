@@ -50,6 +50,7 @@ export type RuleName =
   | 'no-instant-network-retry'
   | 'no-leaked-secret'
   | 'no-leaky-failure-body'
+  | 'no-magic-option-values'
   | 'no-manual-release'
   | 'no-nested-run'
   | 'no-nonexhaustive-switch'

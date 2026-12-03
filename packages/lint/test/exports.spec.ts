@@ -134,6 +134,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-instant-network-retry': true,
   'no-leaked-secret': true,
   'no-leaky-failure-body': true,
+  'no-magic-option-values': true,
   'no-manual-release': true,
   'no-nested-run': true,
   'no-nonexhaustive-switch': true,
