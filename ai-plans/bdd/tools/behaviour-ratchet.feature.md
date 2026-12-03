@@ -12,12 +12,14 @@ Feature: pending behaviour rows never increase (behaviour-coverage --base)
 
   "The tree" below is a temporary git repository with the rows folder, the allow-list, the enforced list, the ledger
   and the package test folders at the default paths. "The run" is the tool with "--base main" on a branch off main.
+  The trees are built and run with every inherited git variable and the caller's git configuration switched off.
 
   @RT-01
   Scenario: [RT-01] a tree with pending rows and no change passes and names the merge base (valid)
     Given a tree whose package core has one covered and one pending row, and a branch with no change
     When the run happens
     Then it exits 0 and prints "ratchet: compared with main at <the first 12 characters of the merge base>"
+    And with "--json" it exits 0 and the whole output is one JSON object with no "errors"
 
   @RT-02
   Scenario: [RT-02] a mention is not coverage once the test title is gone (invalid)
@@ -27,6 +29,7 @@ Feature: pending behaviour rows never increase (behaviour-coverage --base)
       or the base title stood in a spec file with a non-ASCII name under git's default path quoting
     Then the run exits 1 and prints "core: pending spec rows rose from 0 to 1 since main", asks for a test titled
       with the id and names B-core-demo
+    And with "--json" the whole output is one JSON object whose "errors" holds that failure with the id
 
   @RT-03
   Scenario: [RT-03] a new spec row without a test is refused (invalid)

@@ -13,12 +13,14 @@ Feature: pending behaviour rows never increase (behaviour-coverage --base)
 
   "The tree" below is a temporary git repository with the rows folder, the allow-list, the enforced list, the ledger
   and the package test folders at the default paths. "The run" is the tool with "--base main" on a branch off main.
+  The trees are built and run with every inherited git variable and the caller's git configuration switched off.
 
   @RT-01
   Scenario: [RT-01] a tree with pending rows and no change passes and names the merge base (valid)
     Given a tree whose package core has one covered and one pending row, and a branch with no change
     When the run happens
     Then it exits 0 and prints "ratchet: compared with main at <the first 12 characters of the merge base>"
+    And with "--json" it exits 0 and the whole output is one JSON object with no "errors"
 
   @RT-02
   Scenario: [RT-02] a mention is not coverage once the test title is gone (invalid)
@@ -28,6 +30,7 @@ Feature: pending behaviour rows never increase (behaviour-coverage --base)
       or the base title stood in a spec file with a non-ASCII name under git's default path quoting
     Then the run exits 1 and prints "core: pending spec rows rose from 0 to 1 since main", asks for a test titled
       with the id and names B-core-demo
+    And with "--json" the whole output is one JSON object whose "errors" holds that failure with the id
 
   @RT-03
   Scenario: [RT-03] a new spec row without a test is refused (invalid)
@@ -151,8 +154,9 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { devNull, tmpdir } from 'node:os';
 import path from 'node:path';
+import { env } from 'node:process';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import {
   DEFAULT_ALLOW_FILE,
@@ -196,6 +200,8 @@ interface Output {
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
 const SHOWN_SHA_LENGTH = 12;
+/** Git reads a repository, an index and configuration from variables with this prefix. */
+const GIT_VARIABLE_PREFIX = 'GIT_';
 const DEFAULT_LAYOUT: Layout = {
   rows: DEFAULT_ROWS_DIR,
   allow: DEFAULT_ALLOW_FILE,
@@ -369,6 +375,15 @@ function expectRise(result: Output, from: number, to: number, ids: readonly stri
   expect(result.code).toBe(1);
 }
 
+/** The "errors" of a "--json" run as text; the whole output must be one object. */
+function jsonErrors(text: string): string {
+  const report: unknown = JSON.parse(text);
+  expect(report).toHaveProperty('packages');
+  return typeof report === 'object' && report !== null && 'errors' in report
+    ? JSON.stringify(report.errors)
+    : '';
+}
+
 /** Rewrites a tree whose rows are all covered by plain titles into the given lines. */
 async function rewritten(
   forms: readonly (readonly [string, (id: string) => string])[],
@@ -382,7 +397,17 @@ async function rewritten(
   return { result: await run(root), root, ids };
 }
 
+/** Fixtures and the ratchet see only their own repositories: no inherited git variable or caller config. */
+function isolateGit(): void {
+  for (const name of Object.keys(env).filter((key) => key.startsWith(GIT_VARIABLE_PREFIX))) {
+    rs.stubEnv(name, undefined);
+  }
+  rs.stubEnv('GIT_CONFIG_GLOBAL', devNull);
+  rs.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+}
+
 beforeEach(() => {
+  isolateGit();
   const capture = (...parts: readonly unknown[]): void => {
     logged.push(parts.map(String).join(' '));
   };
@@ -393,6 +418,7 @@ beforeEach(() => {
 
 afterEach(() => {
   rs.restoreAllMocks();
+  rs.unstubAllEnvs();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -402,6 +428,22 @@ describe('behaviour ratchet: the count of pending rows', () => {
   it('[RT-01] a tree with pending rows and no change passes and names the merge base (valid)', async () => {
     const root = pendingTree();
     expectCompared(await run(root), root);
+  });
+
+  it('[RT-01] a tree with pending rows and no change passes: the JSON report is one object (valid)', async () => {
+    const result = await run(pendingTree(), ['--json']);
+    expect(result.code).toBe(0);
+    expect(jsonErrors(result.text)).toBe('');
+  });
+
+  it('[RT-02] a mention is not coverage once the test title is gone: the JSON report holds it (invalid)', async () => {
+    const root = coveredTree();
+    writeFiles(root, { [DEMO_SPEC_PATH]: NO_TEST });
+    const result = await run(root, ['--json']);
+    expect(result.code).toBe(1);
+    const errors = jsonErrors(result.text);
+    expect(errors).toContain('core: pending spec rows rose from 0 to 1 since main');
+    expect(errors.split('for:')[1]).toContain(DEMO);
   });
 
   it.each([
