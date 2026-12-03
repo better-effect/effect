@@ -12,7 +12,7 @@ An open issue labelled `stage:code-review` whose PR is ready and whose CI is gre
 
 **Merge only.** An issue in `stage:code-review` whose PR head already has `review/verdict` success, with no `risk-path` and with CI green (for example one the supervisor sent back from `owner-merge`), needs no new review. Claim it, then skip straight to the S-3 fallback in "Handoff".
 
-Pick as in the runbooks README. Claim `claim/code-review-<n>`. The round is the number of earlier code verdicts on the PR plus one. Round 2 is a fresh session: read the round-1 findings and the author's answers first.
+Pick as in the runbooks README. Claim `claim/code-review-<n>`. The round is the number of earlier code verdicts on the PR plus one. Every re-review is a fresh session: read the earlier findings and the author's answers first. From round 3, the session is by another vendor than the author, and the rules in `docs/process.md`, section "Reviews and verdicts", apply ([Q106](https://github.com/better-effect/effect/issues/762), DL-184).
 
 ## Steps
 
@@ -45,7 +45,12 @@ The verdict comment and the `review/verdict` status exist for the current head s
   6. If it fails, or `gh` reports a conflict: move the issue back to `stage:green` with the comment `MERGE CHECK FAILED <failing target>` or `MERGE CONFLICT`.
   7. Release `claim/merge-0` in every case, merged or not, then your code-review claim.
 - `APPROVED`, but the AI team may not merge it on its own (a `risk-path` PR, or any PR the rules forbid agents to merge): do not enqueue. The owner merges it by hand. When it is ready to merge, add the label `owner-merge` (`gh pr edit <pr> -R $R --add-label owner-merge`), comment `READY FOR OWNER MERGE sha=<head sha>`, and move the issue to `stage:merge`. Ready means: approved at the current head, not a draft, and checks green, or failing only with known failures the owner accepted. The label shows the owner exactly which PRs wait for his manual merge. A PR that agents may merge themselves never gets it. The label is removed when a new commit lands (see "Pick and claim"). Until the merge queue exists, the comment also says `merge lock: claim/merge-0`: the owner takes the same lock (step 2 above) before merging by hand and deletes it afterwards, so an owner merge never lands between a reviewer's final fetch and its squash.
-- `CHANGES_REQUESTED`, round 1: move back to `stage:green`.
-- `CHANGES_REQUESTED`, round 2: add `needs-human`.
+- `CHANGES_REQUESTED`, rounds 1 to 4: move back to `stage:green`.
+- From round 3 ([owner decision Q106](https://github.com/better-effect/effect/issues/762), DL-184):
+  - mark each finding `[fix]` or `[decision]`, using the list in `docs/process.md`, section "Reviews and verdicts";
+  - for every `[decision]` finding, post a `QUESTION` in the owner template and add `blocked-by-decision`;
+  - raise only earlier findings that are still unfixed, problems introduced by the latest change, and new correctness or security bugs. File anything else as a follow-up issue;
+  - rule on any finding the author disputed.
+- `CHANGES_REQUESTED`, round 5: add `needs-human`, leave the stage label, and post a summary: what keeps failing, the findings per round, and one recommended way out.
 
 Release the claim.

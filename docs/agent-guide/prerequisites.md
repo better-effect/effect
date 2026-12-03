@@ -12,7 +12,7 @@ Everything here is done once, not per run. `docs/process.md` describes the runni
 
 Repository settings found on 1 Dec 2026: only squash merging is allowed, auto-merge is allowed, head branches are deleted after merge. The process is written for that: a merge squashes the PR into one commit on `main`, and the RED and GREEN commits stay visible in the PR.
 
-An existing label `blocked-by-decision` is unrelated to `blocked`. Agents never use it.
+The label `blocked-by-decision` is set by a reviewer from round 3 when a finding needs an owner decision ([owner decision Q106](https://github.com/better-effect/effect/issues/762), DL-184). It is separate from `blocked`, which an author sets with a `QUESTION`.
 
 ## Per machine (every person who runs sessions)
 
