@@ -29,7 +29,8 @@ Feature: the input side of the API-map generator lives in its own modules
   Scenario: [AMM-02] [regression] the command writes the map of a workspace (valid)
     Given a workspace with an empty spec file for every entry of the spec map
     When "node tools/scripts/api-map.ts --root" runs on it
-    Then it exits 0, prints "api-map: wrote <n> files to docs/api-map" and docs/api-map holds those <n> files
+    Then it exits 0 and docs/api-map holds exactly README.md and one "<key>.md" page for every entry of the spec map
+    And it prints "api-map: wrote <n> files to docs/api-map", where <n> is the count of those files
 
   Scenario: [AMM-03] [regression] a tracking file that is not JSON stops the command (invalid)
     Given such a workspace whose docs/api-map/tracking.json is not JSON
@@ -51,3 +52,4 @@ Feature: the input side of the API-map generator lives in its own modules
     Given the four modules of the table
     Then no relative specifier of an import, a type import, a re-export or a dynamic import in any of them
     resolves to the file "tools/scripts/api-map.ts", however the path is spelled
+    And a specifier resolves as TypeScript resolves it with the options of tools/tsconfig.lib.json, so "./api-map.js" counts

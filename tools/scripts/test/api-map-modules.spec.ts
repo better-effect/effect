@@ -30,7 +30,8 @@ Feature: the input side of the API-map generator lives in its own modules
   Scenario: [AMM-02] [regression] the command writes the map of a workspace (valid)
     Given a workspace with an empty spec file for every entry of the spec map
     When "node tools/scripts/api-map.ts --root" runs on it
-    Then it exits 0, prints "api-map: wrote <n> files to docs/api-map" and docs/api-map holds those <n> files
+    Then it exits 0 and docs/api-map holds exactly README.md and one "<key>.md" page for every entry of the spec map
+    And it prints "api-map: wrote <n> files to docs/api-map", where <n> is the count of those files
 
   Scenario: [AMM-03] [regression] a tracking file that is not JSON stops the command (invalid)
     Given such a workspace whose docs/api-map/tracking.json is not JSON
@@ -52,6 +53,7 @@ Feature: the input side of the API-map generator lives in its own modules
     Given the four modules of the table
     Then no relative specifier of an import, a type import, a re-export or a dynamic import in any of them
     resolves to the file "tools/scripts/api-map.ts", however the path is spelled
+    And a specifier resolves as TypeScript resolves it with the options of tools/tsconfig.lib.json, so "./api-map.js" counts
 
 Unit tests are generated from this BDD description.
 */
@@ -67,6 +69,7 @@ import { generate, loadMigration, SPEC_MAP } from '../api-map.ts';
 
 const SCRIPTS_DIR = path.resolve(import.meta.dirname, '..');
 const ENTRY_PATH = path.join(SCRIPTS_DIR, 'api-map.ts');
+const TSCONFIG_PATH = path.resolve(SCRIPTS_DIR, '..', 'tsconfig.lib.json');
 const SPECS = 'docs/architecture/specs/api-sources';
 const OUT = 'docs/api-map';
 const MODULE_LINE_LIMIT = 400;
@@ -273,13 +276,26 @@ async function load(file: string): Promise<Readonly<Record<string, unknown>>> {
   return loaded;
 }
 
+/** The module resolution options that the repository type-checks these scripts with. */
+function compilerOptions(): ts.CompilerOptions {
+  const config = ts.readConfigFile(TSCONFIG_PATH, (file) => ts.sys.readFile(file));
+  return ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(TSCONFIG_PATH)).options;
+}
+
+/** The file a relative specifier names for TypeScript, or the spelled path when it names none. */
+function targetOf(specifier: string, file: string, options: ts.CompilerOptions): string {
+  const resolved = ts.resolveModuleName(specifier, file, options, ts.sys).resolvedModule;
+  return path.resolve(path.dirname(file), resolved?.resolvedFileName ?? specifier);
+}
+
 /** The files that the relative specifiers of a module resolve to. */
 function relativeTargets(file: string): readonly string[] {
+  const options = compilerOptions();
   return ts
     .preProcessFile(readFileSync(file, 'utf8'), true, true)
     .importedFiles.map((imported) => imported.fileName)
     .filter((specifier) => specifier.startsWith('.'))
-    .map((specifier) => path.resolve(path.dirname(file), specifier));
+    .map((specifier) => targetOf(specifier, file, options));
 }
 
 describe('api-map input modules', () => {
@@ -299,9 +315,9 @@ describe('api-map input modules', () => {
       writeEverySpec();
       const result = runCommand();
       expect(result.status).toBe(0);
-      const written = readdirSync(path.join(root, OUT));
-      expect(written).toContain('README.md');
-      expect(result.stdout).toBe(`api-map: wrote ${String(written.length)} files to ${OUT}\n`);
+      const expected = ['README.md', ...SPEC_MAP.map((entry) => `${entry.key}.md`)].sort();
+      expect(readdirSync(path.join(root, OUT)).sort()).toEqual(expected);
+      expect(result.stdout).toBe(`api-map: wrote ${String(expected.length)} files to ${OUT}\n`);
     },
     COMMAND_TIMEOUT_MS,
   );
