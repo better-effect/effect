@@ -65,11 +65,11 @@ Built 12, missing 1, extra 43.
 | MappingEntry | interface |  | interface [mapping.ts:85](../../packages/lint/src/mapping.ts#L85) |  |  |  |  |
 | RuleHints | interface |  | interface [cross-file-hints.ts:3](../../packages/lint/src/kit/cross-file-hints.ts#L3) |  |  |  |  |
 | YagniPlugin | interface |  | interface [presets.ts:47](../../packages/lint/src/presets.ts#L47) |  |  |  |  |
-| BetterEffectLintPlugin | interface | [lint.d.ts:189](../architecture/specs/api-sources/lint.d.ts#L189) | interface [types.ts:191](../../packages/lint/src/types.ts#L191) |  |  |  |  |
+| BetterEffectLintPlugin | interface | [lint.d.ts:189](../architecture/specs/api-sources/lint.d.ts#L189) | interface [types.ts:192](../../packages/lint/src/types.ts#L192) |  |  |  |  |
 | FlatConfigEntry | interface | [lint.d.ts:181](../architecture/specs/api-sources/lint.d.ts#L181) | interface [presets.ts:40](../../packages/lint/src/presets.ts#L40) |  |  |  |  |
-| RuleMeta | interface | [lint.d.ts:69](../architecture/specs/api-sources/lint.d.ts#L69) | interface [types.ts:96](../../packages/lint/src/types.ts#L96) |  | [#318](https://github.com/better-effect/effect/issues/318), [#320](https://github.com/better-effect/effect/issues/320), [#323](https://github.com/better-effect/effect/issues/323), [#325](https://github.com/better-effect/effect/issues/325) |  | issue via catalogue |
-| RuleModule | interface | [lint.d.ts:168](../architecture/specs/api-sources/lint.d.ts#L168) | interface [types.ts:166](../../packages/lint/src/types.ts#L166) |  |  |  |  |
-| RuleOptions | interface | [lint.d.ts:104](../architecture/specs/api-sources/lint.d.ts#L104) | interface [types.ts:116](../../packages/lint/src/types.ts#L116) |  |  |  |  |
+| RuleMeta | interface | [lint.d.ts:69](../architecture/specs/api-sources/lint.d.ts#L69) | interface [types.ts:97](../../packages/lint/src/types.ts#L97) |  | [#318](https://github.com/better-effect/effect/issues/318), [#320](https://github.com/better-effect/effect/issues/320), [#323](https://github.com/better-effect/effect/issues/323), [#325](https://github.com/better-effect/effect/issues/325) |  | issue via catalogue |
+| RuleModule | interface | [lint.d.ts:168](../architecture/specs/api-sources/lint.d.ts#L168) | interface [types.ts:167](../../packages/lint/src/types.ts#L167) |  |  |  |  |
+| RuleOptions | interface | [lint.d.ts:104](../architecture/specs/api-sources/lint.d.ts#L104) | interface [types.ts:117](../../packages/lint/src/types.ts#L117) |  |  |  |  |
 
 ## Types
 
@@ -91,7 +91,7 @@ Built 12, missing 1, extra 43.
 | TargetPackage | type |  | type [mapping.ts:45](../../packages/lint/src/mapping.ts#L45) |  |  |  |  |
 | TextOf | type |  | type [suggest.ts:418](../../packages/lint/src/rules/migrate-combinators/suggest.ts#L418) |  |  |  |  |
 | FixKind | type | [lint.d.ts:66](../architecture/specs/api-sources/lint.d.ts#L66) | type [mapping.ts:7](../../packages/lint/src/mapping.ts#L7) |  |  |  |  |
-| QualifiedRuleName | type | [lint.d.ts:58](../architecture/specs/api-sources/lint.d.ts#L58) | type [types.ts:90](../../packages/lint/src/types.ts#L90) |  |  |  |  |
+| QualifiedRuleName | type | [lint.d.ts:58](../architecture/specs/api-sources/lint.d.ts#L58) | type [types.ts:91](../../packages/lint/src/types.ts#L91) |  |  |  |  |
 | RuleName | type | [lint.d.ts:15](../architecture/specs/api-sources/lint.d.ts#L15) | type [types.ts:9](../../packages/lint/src/types.ts#L9) |  |  |  |  |
 | RuleNeeds | type | [lint.d.ts:63](../architecture/specs/api-sources/lint.d.ts#L63) | type [catalogue.ts:10](../../packages/lint/src/catalogue.ts#L10) |  |  |  |  |
-| Severity | type | [lint.d.ts:60](../architecture/specs/api-sources/lint.d.ts#L60) | type [types.ts:93](../../packages/lint/src/types.ts#L93) |  |  |  |  |
+| Severity | type | [lint.d.ts:60](../architecture/specs/api-sources/lint.d.ts#L60) | type [types.ts:94](../../packages/lint/src/types.ts#L94) |  |  |  |  |
