@@ -54,7 +54,7 @@ export interface YagniPlugin {
 /** Prefix of our rule ids in configs. */
 export const PLUGIN_PREFIX = '@better-effect';
 
-const PLUGIN_VERSION = '0.1.0';
+const PLUGIN_VERSION = '0.1.0-alpha.0';
 const PRESET_NAMES: readonly PresetName[] = [
   'recommended',
   'strict',

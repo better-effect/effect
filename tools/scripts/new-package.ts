@@ -19,7 +19,7 @@ export interface RenderedFile {
 export class UsageError extends Error {}
 
 /** The version a new package starts at; `release:version` keeps it at the group version. */
-const SCAFFOLD_VERSION = '0.1.0';
+const SCAFFOLD_VERSION = '0.1.0-alpha.0';
 const NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 const KINDS: readonly string[] = ['core', 'package', 'plugin'];
 

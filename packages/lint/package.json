@@ -1,6 +1,6 @@
 {
   "name": "@better-effect/lint",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.0",
   "description": "Lint rules and autofixes that migrate Effect code to better-effect and keep it lean.",
   "license": "MIT",
   "files": [
