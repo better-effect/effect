@@ -127,7 +127,7 @@ One row per (state, event); where two rows could match, the row says which wins.
 | I19 | code-review                                                                      | a check failed (section "Checks and merge-ready"), and the PR is not `DIRTY`                                                                                                                                                                             | comment `CI RED <check>`                                                                                                                                                                                                                                             | green                                                               | code reviewer |
 | I20 | code-review                                                                      | the PR conflicts with `main` (`DIRTY`; wins over I19)                                                                                                                                                                                                    | comment `MERGE CONFLICT`                                                                                                                                                                                                                                             | green                                                               | code reviewer |
 | I21 | code-review                                                                      | `APPROVED`, and agents may merge it: no `risk-path` (cross-repo: as section "Cross-repo work" says)                                                                                                                                                      | verdict; P04                                                                                                                                                                                                                                                         | merge                                                               | code reviewer |
-| I22 | code-review                                                                      | `APPROVED`, and only the owner may merge it: `risk-path` (cross-repo: as section "Cross-repo work" says; read its `owner-merge` as this row)                                                                                                             | verdict; P04; once merge-ready (section "Checks and merge-ready"): `READY FOR OWNER MERGE sha=<head>`, and until the merge queue exists `merge lock: claim/merge-0`                                                                                                  | merge + `wait:owner`                                                | code reviewer |
+| I22 | code-review                                                                      | `APPROVED`, and only the owner may merge it: `risk-path` (cross-repo: as section "Cross-repo work" says)                                                                                                                                                 | verdict; P04; once merge-ready (section "Checks and merge-ready"): `READY FOR OWNER MERGE sha=<head>`, and until the merge queue exists `merge lock: claim/merge-0`                                                                                                  | merge + `wait:owner`                                                | code reviewer |
 | I23 | merge (with or without `wait:owner`)                                             | the PR head is not the approved sha (wins over I33 and I34)                                                                                                                                                                                              | comment `MERGE WITHDRAWN: new commit <sha> after approval`; remove `wait:owner` only if the newest marker is `READY FOR OWNER MERGE`                                                                                                                                 | code-review                                                         | supervisor    |
 | I24 | merge                                                                            | the merge check failed, `gh` reports a conflict, or the queue ejected the PR                                                                                                                                                                             | comment `MERGE CHECK FAILED <target>`, `MERGE CONFLICT` or `QUEUE EJECTED <job>`                                                                                                                                                                                     | green                                                               | code reviewer |
 | I25 | merge                                                                            | the PR is merged                                                                                                                                                                                                                                         | GitHub closes the issue (`Closes #<n>`)                                                                                                                                                                                                                              | closed                                                              | GitHub        |
@@ -330,7 +330,7 @@ Owner decision of 3 Dec 2026, filed with [Q106](https://github.com/better-effect
 - **What stays here:**
   - the issue, the plan, the `CLAIM` comment and the claim ref `claim/<stage>-<n>`;
   - every `QUESTION`, `ANSWER` and plan verdict;
-  - the stage labels and the flags.
+  - the stage labels and `wait:owner`.
 - **What goes to the target repository:**
   - the branch `issue-<n>`;
   - the PR, whose title is the issue title and whose body starts with `Closes better-effect/effect#<n>`;
@@ -341,13 +341,26 @@ Owner decision of 3 Dec 2026, filed with [Q106](https://github.com/better-effect
 - **`review/verdict`** is set on the PR head in the target repository: `gh api repos/better-effect/<repo>/statuses/<sha> …`.
 - **Frozen paths** use the same globs as here (section "Worktree and pull request flow").
   - Until the target repository has its own frozen-tests job, the code reviewer runs `git diff <RED-SHA>..HEAD --name-only` and treats any frozen path in the output as a finding.
-- **Merging.**
-  - Until the target repository has a `main` ruleset that requires `review/verdict` and CI, every PR there gets `owner-merge`. Agents never merge it.
-  - After that, the merge rules of `AGENTS.md` sections 5 and 8 apply there too.
-- **Risk paths in the target repository** (label `risk-path`, the owner merges):
-  - in both repositories: `.github/**`, `AGENTS.md`, `CLAUDE.md`, the `package.json` scripts, the gate scripts with their allow-lists;
-  - in website: the deploy configuration (Zephyr Cloud);
-  - in benchmarks: the workflow that publishes results.
+- **Merging during bootstrap** ([owner decision DL-186, 3 Dec 2026](https://github.com/better-effect/effect/issues/779)). Until the target repository has a `main` ruleset:
+  - The code reviewer merges an approved PR there after its gate passes. The gate is format-check plus build, then whatever that repository's `AGENTS.md` defines. They take row I21, never `wait:owner`.
+  - The merge follows effect's procedure from before the merge queue: the S-3 fallback in the code-review runbook, "Handoff", steps 1 to 7. Two things differ in the target repository:
+    - **The lock.** Create the ref `claim/merge-0` in the target repository itself (`gh api repos/better-effect/<repo>/git/refs …`), pointing at the approved head. Only one merge per repository runs at a time.
+    - **The gate.** That repository's gate replaces the full `pnpm check` wherever the fallback names it:
+      - in step 3, it runs on the approved head merged with the current `main`;
+      - in step 5's moved-base recovery, it runs on the new `origin/main`.
+
+      Recheck the base before merging (step 4).
+  - Merge with `gh pr merge <pr> -R better-effect/<repo> --squash --match-head-commit <approved head sha>`. A head pushed after approval is never merged. Release the lock in every case.
+  - **The owner still merges these** (label `risk-path`):
+    - the Zephyr Cloud deploy configuration on website;
+    - the workflow that publishes benchmark results;
+    - anything that touches secrets or repository settings.
+
+    The owner takes the same target-repository lock `claim/merge-0` before merging one of these by hand and deletes it afterwards, as the S-3 owner handoff does in effect. The `READY FOR OWNER MERGE` comment names that lock.
+- **Merging once a `main` ruleset exists:** the merge rules of `AGENTS.md` sections 5 and 8 apply there too.
+- **Risk paths in the target repository once it has a ruleset** (label `risk-path`, the owner merges):
+  - the three items above;
+  - in both repositories: `.github/**`, `AGENTS.md`, `CLAUDE.md`, the `package.json` scripts, the gate scripts with their allow-lists.
 - **Gates.** The bootstrap issue of each repository (#412 for website, #753 for benchmarks) defines its preflight in that repository's `AGENTS.md`. Until that merges, its gate is format-check plus build.
 - **DL-175 constraints:**
   - **benchmarks** is public. It holds only open sample apps and micro-benchmarks, and never Zephyr or other internal code; the internal pilots stay in private repositories.
