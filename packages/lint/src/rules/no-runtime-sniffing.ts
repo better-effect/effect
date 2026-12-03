@@ -80,15 +80,23 @@ function sniffedRead(
   return { member: node, name: `${global}.${key}` };
 }
 
+/** The chain expression that wraps `node` as its whole result (an optional link elsewhere in the chain), or `node`. */
+function chainResult(node: NodeRecord): NodeRecord {
+  const parent = parentOf(node);
+  return parent?.['type'] === 'ChainExpression' && parent['expression'] === node ? parent : node;
+}
+
 /** The access made directly on the root; an optional access is not one (Q89.5), nor is an unknown key. */
 function sniffedAccess({ node, global }: SniffedRoot): SniffedAccess | undefined {
-  const member = parentOf(node);
-  if (member?.['type'] !== 'MemberExpression' || member['object'] !== node) return undefined;
+  const holder = chainResult(node);
+  const member = parentOf(holder);
+  if (member?.['type'] !== 'MemberExpression' || member['object'] !== holder) return undefined;
   return member['optional'] === true ? undefined : sniffedRead(global, keyName(member), member);
 }
 
 /** The object pattern that takes its properties from `node`, in a declaration or a plain assignment. */
-function patternReading(node: NodeRecord): NodeRecord | undefined {
+function patternReading(root: NodeRecord): NodeRecord | undefined {
+  const node = chainResult(root);
   const parent = parentOf(node);
   let pattern: unknown;
   if (parent?.['type'] === 'VariableDeclarator' && parent['init'] === node) pattern = parent['id'];
@@ -116,11 +124,14 @@ function destructuredReads({ node, global }: SniffedRoot): readonly SniffedAcces
     .flatMap((property) => sniffedRead(global, patternKey(property), property) ?? []);
 }
 
-/** The outermost expression that is still `member` once the types around it are erased. */
+/** The outermost expression that is still `member` once the types and the chain around it are erased. */
 function unwrapped(member: NodeRecord): NodeRecord {
   let current = member;
   let parent = parentOf(current);
-  while (parent !== undefined && ERASED_WRAPPERS.has(String(parent['type']))) {
+  while (
+    parent !== undefined &&
+    (ERASED_WRAPPERS.has(String(parent['type'])) || chainResult(current) === parent)
+  ) {
     current = parent;
     parent = parentOf(current);
   }
