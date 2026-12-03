@@ -13,47 +13,49 @@ Feature: Lowered using declarations
   `twoDisposals`: `using` a failing resource labelled "first", then `using` a failing resource labelled "last";
   `twoAsyncDisposals`: the same two with `await using`;
   `bodyAndDisposal`: `using` a failing resource labelled "disposal", then the body throws an `Error` "body";
-  `oneDisposal`: `using` a failing resource labelled "disposal", and nothing else fails;
-  `bodyOnly`: `using` a passing resource, then the body throws an `Error` "body".
+  `oneDisposal`: `using` a resource whose disposal throws the exported `Error` `disposalFailure` (message "disposal"), and nothing else fails;
+  `bodyOnly`: `using` a passing resource, then the body throws the exported `Error` `bodyFailure` (message "body").
+  A call "throws" when the invocation itself throws, and "rejects" when the invocation returns a promise that then rejects.
 
   @tools @build @PC-113 @DL-37
   Scenario: [LU-01] two failing disposals of `using` give both failures (valid)
     Given the probe built with the config of `packages/core`
-    When `twoDisposals` runs
-    Then it throws an instance of the host `SuppressedError` whose `error` is the failure "first" and whose `suppressed` is the failure "last"
+    When `twoDisposals` is called
+    Then the call throws an instance of the host `SuppressedError` whose `error` is the failure "first" and whose `suppressed` is the failure "last"
 
   @tools @build @PC-113 @DL-37
   Scenario: [LU-02] two failing disposals of `await using` give both failures (valid)
     Given the probe built with the config of `packages/core`
-    When the promise of `twoAsyncDisposals` settles
-    Then it rejects with an instance of the host `SuppressedError` whose `error` is the failure "first" and whose `suppressed` is the failure "last"
+    When `twoAsyncDisposals` is called
+    Then the call returns a promise that rejects with an instance of the host `SuppressedError` whose `error` is the failure "first" and whose `suppressed` is the failure "last"
 
   @tools @build @PC-113
   Scenario: [LU-03] a failing body and a failing disposal give both failures (valid)
     Given the probe built with the config of `packages/core`
-    When `bodyAndDisposal` runs
-    Then it throws an instance of the host `SuppressedError` whose `error` is the failure "disposal" and whose `suppressed` is the failure "body"
+    When `bodyAndDisposal` is called
+    Then the call throws an instance of the host `SuppressedError` whose `error` is the failure "disposal" and whose `suppressed` is the failure "body"
 
   @tools @build @PC-113 @Q86
   Scenario: [LU-04] [regression] a single failure stays the original error (edge)
     Given the probe built with the config of `packages/core`
-    When `oneDisposal` runs, and separately `bodyOnly`
-    Then the first throws the `Error` "disposal" and the second the `Error` "body", neither wrapped in another error
+    When `oneDisposal` is called, and separately `bodyOnly`
+    Then the first call throws the object `disposalFailure` itself and the second the object `bodyFailure` itself, neither wrapped in nor replaced by another error
 
   @tools @build @PC-046
   Scenario: [LU-05] a runtime without a global `SuppressedError` gets a plain error of the same shape (exceptional)
     Given the probe built with the config of `packages/core`
     And a child process that deletes the global `SuppressedError` before it imports the built file
-    When `twoDisposals` runs, and the promise of `twoAsyncDisposals` settles
-    Then each failure is an `Error` whose `name` is "SuppressedError", whose `error` is the failure "first" and whose `suppressed` is the failure "last"
+    When `twoDisposals` is called, and separately `twoAsyncDisposals`
+    Then the first call throws and the second returns a promise that rejects
+    And each failure is an `Error` whose `name` is "SuppressedError", whose `error` is the failure "first" and whose `suppressed` is the failure "last"
     And `Object.keys` of it is empty and `JSON.stringify` of it is "{}"
     And `error`, `suppressed` and `name` are own properties that are writable, configurable and not enumerable
 
   @tools @build @PC-113
   Scenario: [LU-06] a generated package lowers `using` the same way (valid)
     Given the probe built with the `rslib.config.ts` that the package generator renders for a new package of kind "package"
-    When `twoDisposals` runs
-    Then it throws an instance of the host `SuppressedError` whose `error` is the failure "first" and whose `suppressed` is the failure "last"
+    When `twoDisposals` is called
+    Then the call throws an instance of the host `SuppressedError` whose `error` is the failure "first" and whose `suppressed` is the failure "last"
 
   @tools @build
   Scenario: [LU-07] every package config uses the one definition file (valid)
@@ -105,6 +107,13 @@ const PROBE = [
   '  [Symbol.asyncDispose]: (): Promise<void> => Promise.reject(new Error(label)),',
   '});',
   'const passing = (): Disposable => ({ [Symbol.dispose](): void {} });',
+  'const throwing = (failure: Error): Disposable => ({',
+  '  [Symbol.dispose](): void {',
+  '    throw failure;',
+  '  },',
+  '});',
+  "export const disposalFailure: Error = new Error('disposal');",
+  "export const bodyFailure: Error = new Error('body');",
   'export function twoDisposals(): void {',
   "  using first = failing('first');",
   "  using last = failing('last');",
@@ -123,13 +132,13 @@ const PROBE = [
   "  throw new Error('body');",
   '}',
   'export function oneDisposal(): void {',
-  "  using resource = failing('disposal');",
+  '  using resource = throwing(disposalFailure);',
   '  void resource;',
   '}',
   'export function bodyOnly(): void {',
   '  using resource = passing();',
   '  void resource;',
-  "  throw new Error('body');",
+  '  throw bodyFailure;',
   '}',
   '',
 ].join('\n');
@@ -140,13 +149,19 @@ type ProbeName =
   | 'bodyAndDisposal'
   | 'oneDisposal'
   | 'bodyOnly';
+/** The invocation threw, or it returned a promise that rejected. */
+type Delivery = 'thrown' | 'rejected';
 type HostClass = 'kept' | 'deleted';
 
 const HIDDEN = { writable: true, configurable: true, enumerable: false };
 
 /** What the host class reports for the failures of two resources or of a body and a resource. */
-const combinedByHost = (error: string, suppressed: string): Readonly<Record<string, unknown>> => ({
-  threw: true,
+const combinedByHost = (
+  delivery: Delivery,
+  error: string,
+  suppressed: string,
+): Readonly<Record<string, unknown>> => ({
+  delivery,
   hostClass: true,
   name: 'SuppressedError',
   error,
@@ -155,7 +170,6 @@ const combinedByHost = (error: string, suppressed: string): Readonly<Record<stri
 
 /** What the stand-in reports in a runtime without the host class. */
 const COMBINED_WITHOUT_HOST = {
-  threw: true,
   hostClass: false,
   constructedBy: 'Error',
   name: 'SuppressedError',
@@ -224,12 +238,16 @@ function call(built: string, name: ProbeName, host: HostClass = 'kept'): unknown
     '  const { writable, configurable, enumerable } = found;',
     '  return { writable, configurable, enumerable };',
     '};',
-    'let outcome = { threw: false };',
+    "let outcome = { delivery: 'returned' };",
+    "let delivery = 'thrown';",
     'try {',
-    `  await probe[${JSON.stringify(name)}]();`,
+    `  const returned = probe[${JSON.stringify(name)}]();`,
+    "  delivery = 'rejected';",
+    '  await returned;',
     '} catch (thrown) {',
     '  outcome = {',
-    '    threw: true,',
+    '    delivery,',
+    '    sameAs: Object.keys(probe).find((key) => probe[key] === thrown) ?? null,',
     '    hostClass: Host !== undefined && thrown instanceof Host,',
     '    constructedBy: thrown.constructor.name,',
     '    name: thrown.name,',
@@ -275,33 +293,43 @@ describe('lowered using declarations, built with the config of packages/core', (
   }, CHILD_TIMEOUT_MS);
 
   it('[LU-01] gives both failures of two failing disposals', () => {
-    expect(call(built, 'twoDisposals')).toMatchObject(combinedByHost('first', 'last'));
+    expect(call(built, 'twoDisposals')).toMatchObject(combinedByHost('thrown', 'first', 'last'));
   });
 
   it('[LU-02] rejects with both failures of two failing asynchronous disposals', () => {
-    expect(call(built, 'twoAsyncDisposals')).toMatchObject(combinedByHost('first', 'last'));
+    expect(call(built, 'twoAsyncDisposals')).toMatchObject(
+      combinedByHost('rejected', 'first', 'last'),
+    );
   });
 
   it('[LU-03] gives both failures of a failing body and a failing disposal', () => {
-    expect(call(built, 'bodyAndDisposal')).toMatchObject(combinedByHost('disposal', 'body'));
+    expect(call(built, 'bodyAndDisposal')).toMatchObject(
+      combinedByHost('thrown', 'disposal', 'body'),
+    );
   });
 
   it('[LU-04] [regression] keeps a single failure as the original error', () => {
-    const original = { threw: true, hostClass: false, constructedBy: 'Error', name: 'Error' };
-    expect(call(built, 'oneDisposal')).toMatchObject({ ...original, message: 'disposal' });
-    expect(call(built, 'bodyOnly')).toMatchObject({ ...original, message: 'body' });
+    const original = { delivery: 'thrown', hostClass: false, name: 'Error' };
+    expect(call(built, 'oneDisposal')).toMatchObject({ ...original, sameAs: 'disposalFailure' });
+    expect(call(built, 'bodyOnly')).toMatchObject({ ...original, sameAs: 'bodyFailure' });
   });
 
   it('[LU-05] gives a plain error of the same shape without a global SuppressedError', () => {
-    expect(call(built, 'twoDisposals', 'deleted')).toMatchObject(COMBINED_WITHOUT_HOST);
-    expect(call(built, 'twoAsyncDisposals', 'deleted')).toMatchObject(COMBINED_WITHOUT_HOST);
+    expect(call(built, 'twoDisposals', 'deleted')).toMatchObject({
+      ...COMBINED_WITHOUT_HOST,
+      delivery: 'thrown',
+    });
+    expect(call(built, 'twoAsyncDisposals', 'deleted')).toMatchObject({
+      ...COMBINED_WITHOUT_HOST,
+      delivery: 'rejected',
+    });
   });
 });
 
 describe('the one definition of the lowered helper name', () => {
   it('[LU-06] lowers using the same way in a generated package', () => {
     const built = buildProbe(renderedConfig());
-    expect(call(built, 'twoDisposals')).toMatchObject(combinedByHost('first', 'last'));
+    expect(call(built, 'twoDisposals')).toMatchObject(combinedByHost('thrown', 'first', 'last'));
   });
 
   it('[LU-07] is passed to the build by every package config', () => {
