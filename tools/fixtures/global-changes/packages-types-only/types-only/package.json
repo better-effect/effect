@@ -1,0 +1,9 @@
+{
+  "name": "types-only",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./index.d.ts"
+    }
+  }
+}

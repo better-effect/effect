@@ -1104,17 +1104,28 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'no-retry-if',
-    goal: 'The retry option has one name (QG-12)',
+    docRow: 'lint-and-tooling-plan §3.1 #21',
+    goal: 'Failures are retried through `retryOnError`, values through `retryIf` (QG-12, type-aware)',
     severity: 'error',
-    needs: 'syntax',
+    needs: 'types',
     fix: 'fix',
+    engine: 'L2',
     letter: 'R',
     messages: {
-      retryIfName: [
-        '`retryIf` is the name from other libraries, but here the option is `retryOnError`',
-        'Rename the key',
+      retryIfTakesError: [
+        '`retryIf` decides on the returned value, but the types show this predicate takes the error',
+        'Rename the key to `retryOnError`',
+      ],
+      retryIfDoesNotFitRetryOnError: [
+        '`retryIf` decides on the returned value, but the types show this predicate takes the error, and as written it does not fit `retryOnError`',
+        'Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a boolean or a promise of one',
+      ],
+      retryOnErrorAlreadySet: [
+        '`retryIf` decides on the returned value, but the types show this predicate takes the error, and `retryOnError` is already set',
+        'Move this check into `retryOnError` and remove `retryIf`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-unfiltered-retry',
@@ -1396,6 +1407,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       throwIfAborted: [
         'Check the run signal at the start of each pass',
         'Add `<signal>.throwIfAborted();` as the first statement of the loop body',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
+    id: 'no-generic-error',
+    docRow: 'lint-and-tooling-plan §3.2 #39',
+    goal: 'A created error carries a name to recover by (G1, DL-122)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'flag',
+    messages: {
+      genericError: [
+        'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
+        "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
       ],
     },
     status: 'built',

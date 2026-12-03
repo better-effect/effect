@@ -1,4 +1,5 @@
 /*
+@tools @generator
 Feature: Package skeleton generator
   The generator writes the standard files of a new workspace package so every package
   has the same exports map, Nx targets, tsconfig layout, build and test config.
@@ -60,6 +61,11 @@ Feature: Package skeleton generator
     When renderPackage runs for kinds "core", "package" and "plugin"
     Then no rendered file mentions "limitBytes" or a size budget number
     And the size target of a library only runs the report command
+
+  Scenario: [NP-14] the build targets ES2022 (PC-113)
+    When renderPackage runs for kinds "core", "package" and "plugin"
+    Then each rslib.config.ts contains "syntax: 'es2022'"
+    And none contains "es2023"
 
 Unit tests are generated from this BDD description.
 */
@@ -228,6 +234,15 @@ describe('new-package', () => {
     }
     const sizeTarget = child(child(json(render(), 'project.json'), 'targets'), 'size');
     expect(Object.keys(child(sizeTarget, 'options'))).toEqual(['command']);
+  });
+
+  it('[NP-14] the build targets ES2022', () => {
+    for (const kind of ['core', 'package', 'plugin'] as const) {
+      const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
+      const config = fileText(files, 'rslib.config.ts');
+      expect(config).toContain("syntax: 'es2022'");
+      expect(config).not.toContain('es2023');
+    }
   });
 
   it('[NP-04] peers become peerDependencies and devDependencies', () => {

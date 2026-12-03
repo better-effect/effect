@@ -193,6 +193,14 @@ Feature: Rule catalogue
     And it is in recommended, strict and migrate-from-effect and is registered
     And its message id is renamedApi, and the fix says to write the new name
 
+  @Q17 @Q87
+  Scenario: no-retry-if is a built type-aware row with a fix (#326)
+    Given the row no-retry-if
+    Then it is an error of kind enforce that needs types, offers a fix, runs in L2 and has status built
+    And it is in recommended, strict, migrate-from-effect and typed and is registered
+    And its goal says failures are retried through retryOnError and values through retryIf, and it cites lint-and-tooling-plan §3.1 #21
+    And its message ids are retryIfTakesError, retryIfDoesNotFitRetryOnError and retryOnErrorAlreadySet
+
   @DL-58 @G8-EA-07
   Scenario: the plan ids are counted again
     Given the 54 plan ids and the flagged rows race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names and no-unused-deps
@@ -384,6 +392,7 @@ const FAILURE_NAME_IDS: readonly string[] = [
 
 /** Row id to the plan citation its docRow must carry. */
 const DOC_ROWS: Readonly<Record<string, string>> = {
+  'no-retry-if': 'lint-and-tooling-plan §3.1 #21',
   'no-throw-in-op': 'lint-and-tooling-plan §3.1 #6',
   'no-nonexhaustive-switch': 'lint-and-tooling-plan §3.1 #3',
   'no-duplicate-error-name': 'lint-and-tooling-plan §3.1 #4',
@@ -394,6 +403,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-empty': 'lint-and-tooling-plan §4.1',
   'no-ambient-deps': 'lint-and-tooling-plan §3.2 #32',
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
+  'no-generic-error': 'lint-and-tooling-plan §3.2 #39',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
   'no-raw-throwing-call': 'lint-and-tooling-plan §3.2 #49',
@@ -530,6 +540,12 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'Spawn only inside the `scope` callback and keep `s` local',
     ],
   },
+  'no-generic-error': {
+    genericError: [
+      'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
+      "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
+    ],
+  },
   'no-handle-in-op-body': {
     handleInOpBody: [
       '`memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache',
@@ -619,9 +635,17 @@ const MESSAGE_CONTRACTS: MessageTable = {
     ],
   },
   'no-retry-if': {
-    retryIfName: [
-      '`retryIf` is the name from other libraries, but here the option is `retryOnError`',
-      'Rename the key',
+    retryIfTakesError: [
+      '`retryIf` decides on the returned value, but the types show this predicate takes the error',
+      'Rename the key to `retryOnError`',
+    ],
+    retryIfDoesNotFitRetryOnError: [
+      '`retryIf` decides on the returned value, but the types show this predicate takes the error, and as written it does not fit `retryOnError`',
+      'Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a boolean or a promise of one',
+    ],
+    retryOnErrorAlreadySet: [
+      '`retryIf` decides on the returned value, but the types show this predicate takes the error, and `retryOnError` is already set',
+      'Move this check into `retryOnError` and remove `retryIf`',
     ],
   },
   'no-shared-op-state': {
@@ -854,6 +878,14 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'no-instant-network-retry': { needs: 'syntax-subset' },
   'name-your-ops': { severity: 'error' },
   'no-catch-all-in-op': { fix: 'suggestion' },
+  'no-generic-error': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+  },
   'core-mcwa-only': {
     severity: 'error',
     needs: 'syntax',
@@ -1323,6 +1355,30 @@ describe('catalogue H7 texts', () => {
       expect(membersOf(preset)).toContain('no-renamed-api');
     }
     expect(registeredNames).toContain('no-renamed-api');
+  });
+
+  it('[Q17 Q87] no-retry-if is a built type-aware row in recommended, strict, migrate-from-effect and typed', () => {
+    const row = rowOf('no-retry-if');
+    expect(row).toMatchObject({
+      status: 'built',
+      kind: 'enforce',
+      severity: 'error',
+      needs: 'types',
+      fix: 'fix',
+      engine: 'L2',
+      presets: ['recommended', 'strict', 'migrate-from-effect', 'typed'],
+      docRow: 'lint-and-tooling-plan §3.1 #21',
+      goal: 'Failures are retried through `retryOnError`, values through `retryIf` (QG-12, type-aware)',
+    });
+    expect(Object.keys(row?.messages ?? {})).toEqual([
+      'retryIfTakesError',
+      'retryIfDoesNotFitRetryOnError',
+      'retryOnErrorAlreadySet',
+    ]);
+    for (const preset of ['recommended', 'strict', 'migrate-from-effect', 'typed'] as const) {
+      expect(membersOf(preset)).toContain('no-retry-if');
+    }
+    expect(registeredNames).toContain('no-retry-if');
   });
 
   it('[texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)', () => {

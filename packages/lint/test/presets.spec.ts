@@ -47,23 +47,23 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: every borrowed rule of every list has a non-empty agent note
 
   T-990 (integration, RED step): the 43 backlog rules are registered, so the members are pinned LITERALLY (a count alone hides a swap):
-  Scenario: recommended holds exactly the 49 listed rules, with the listed 19 at warn and the rest at error (T-1139: plus unwrap-at-edges and no-underscore-tag at error and no-unused-deps at warn; T-1503: plus no-renamed-api at error)
-  Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (55), all at error
-  Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 16 migrate-* rules (67), all at error
-  Scenario: typed holds exactly the four needs-types rows
-  Scenario: internal holds strict plus core-mcwa-only, no-top-level-await and no-runtime-sniffing (58), all at error
+  Scenario: recommended holds exactly the 50 listed rules, with the listed 19 at warn and the rest at error (T-1139: plus unwrap-at-edges and no-underscore-tag at error and no-unused-deps at warn; T-1503: plus no-renamed-api at error; #326: plus no-retry-if at error)
+  Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (56), all at error
+  Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 16 migrate-* rules (68), all at error
+  Scenario: typed holds exactly the five needs-types rows
+  Scenario: internal holds strict plus core-mcwa-only, no-top-level-await and no-runtime-sniffing (59), all at error
   Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entries (no-empty in both; no-eval and no-new-func in recommended only) (50 and 66) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
   Scenario: the dropped no-effect-construct (owner decision Q22) is not registered, has no row and is in no preset
 
-  Scenario: the two backlog rows (no-conflicting-dep-names, no-retry-if) are not registered and in no preset
+  Scenario: the backlog row no-conflicting-dep-names is not registered and in no preset
   Scenario: explicit-return-type stays registered and in no preset (PT-15)
   Scenario: every built plugin row is registered and every registered rule has a built row (no unregistered drift)
 
   T-1139 (H7 presets, RED step): the flagged rows are promoted and `no-unused-deps` is registered. The members stay pinned LITERALLY:
   Scenario: race-semantics is in migrate-from-effect only, never in recommended, strict or internal
   Scenario: no-unused-deps is registered, built, and in recommended, strict and migrate-from-effect
-  Scenario: every built plugin row is in a preset, except explicit-return-type (PT-15)
+  Scenario: every built plugin row is in a preset, except explicit-return-type (PT-15) and the flagged no-generic-error (until #611)
   Scenario: exceptional: no-conflicting-dep-names is letter R in the catalogue but stays backlog, so it is registered nowhere and in no preset
 
   Plan 2026-11-30 (T-991, REPLAN-lint-backlog §2.1, §4.1, §5): the new cases use synthetic rows only, so they stay valid when rows are built.
@@ -250,7 +250,7 @@ describe('[presets] generated presets', () => {
       (r) => r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed',
     );
     expect(Object.keys(presets.typed).sort()).toEqual(typedRows.map((r) => fullId(r.id)).sort());
-    expect(typedRows).toHaveLength(4);
+    expect(typedRows).toHaveLength(5);
   });
 
   it('[presets] borrowed.repo contains the wildcard and type-import rules with their agent notes', () => {
@@ -527,6 +527,7 @@ const RECOMMENDED_IDS: readonly string[] = [
   'no-raw-throwing-call',
   'no-renamed-api',
   'no-result-in-factory',
+  'no-retry-if',
   'no-shared-op-state',
   'no-signal-swallow',
   'no-suspicious-duration',
@@ -607,11 +608,12 @@ const INTERNAL_EXTRA: readonly string[] = [
 const TYPES_ROWS: readonly string[] = [
   'no-leaky-failure-body',
   'no-orphan-promise',
+  'no-retry-if',
   'no-tag-on-data',
   'no-unmapped-failure',
 ];
 
-const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names', 'no-retry-if'];
+const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];
 
 function sorted(ids: readonly string[]): string[] {
   return [...ids].sort();
@@ -622,8 +624,8 @@ function plainIds(rulesOfPreset: PresetRules): string[] {
 }
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] recommended holds exactly the listed rules (49) with the listed warnings', () => {
-    expect(RECOMMENDED_IDS).toHaveLength(49);
+  it('[presets] recommended holds exactly the listed rules (50) with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(50);
     expect(plainIds(presets.recommended)).toEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
@@ -634,7 +636,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 
   it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(55);
+    expect(Object.keys(presets.strict)).toHaveLength(56);
     expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
   });
 
@@ -643,19 +645,19 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets['migrate-from-effect'])).toEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(67);
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(68);
     expect(new Set(Object.values(presets['migrate-from-effect']))).toEqual(new Set(['error']));
   });
 
-  it('[presets] typed holds exactly the four needs-types rows', () => {
+  it('[presets] typed holds exactly the five needs-types rows', () => {
     expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
   });
 
-  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await and no-runtime-sniffing (58), all at error', () => {
+  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await and no-runtime-sniffing (59), all at error', () => {
     expect(plainIds(presets.internal)).toEqual(
       sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA, ...INTERNAL_EXTRA]),
     );
-    expect(Object.keys(presets.internal)).toHaveLength(58);
+    expect(Object.keys(presets.internal)).toHaveLength(59);
     expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
   });
 
@@ -708,14 +710,14 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
   });
 
-  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15)', () => {
+  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15) and the flagged no-generic-error (until #611)', () => {
     const inSome = new Set(
       [...PRESET_NAMES, 'internal' as const].flatMap((name) => Object.keys(presets[name])),
     );
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
-    expect(left).toEqual(['explicit-return-type']);
+    expect(left).toEqual(['explicit-return-type', 'no-generic-error']);
   });
 
   it('[presets] the dropped explicit-concurrency (DL-59) is not registered and in no preset (exceptional)', () => {
