@@ -180,15 +180,21 @@ function scratchConfig(fileName: string): string {
       rewriteRelativeImportExtensions: false,
       types: ['node'],
     },
-    files: [fileName],
+    include: [fileName],
   });
 }
 
 /** Compiles one consumer in a scratch folder under `SCRATCH_ROOT`, and removes the folder. */
-function compileScratch(fileName: string, source: string): CompileResult {
+function compileScratch(
+  fileName: string,
+  source: string,
+  extraFiles: Readonly<Record<string, string>> = {},
+): CompileResult {
   const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
   try {
-    writeFileSync(join(dir, fileName), source);
+    for (const [file, text] of Object.entries({ ...extraFiles, [fileName]: source })) {
+      writeFileSync(join(dir, file), text);
+    }
     const config = join(dir, 'tsconfig.json');
     writeFileSync(config, scratchConfig(fileName));
     const child = spawnSync(process.execPath, [TSC_PATH, '-p', config, '--pretty', 'false'], {
@@ -270,6 +276,23 @@ describe('schedule/policy-info-types', () => {
       const result = compileScratch('union-narrowing.ts', UNION_NARROWING_SOURCE);
       expectOnly(result, 'union-narrowing.ts', ['TS18048']);
       expect(result.diagnostics).toHaveLength(1);
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[policy-info-types:5] a scratch consumer that imports a notImplemented() stub compiles clean',
+    () => {
+      expectClean(
+        compileScratch(
+          'probe.ts',
+          "import { greet } from './stubbed.ts'; export const greeting: string = greet('x');\n",
+          {
+            'stubbed.ts':
+              'export function greet(name: string): string { throw notImplemented(name); }\n',
+          },
+        ),
+      );
     },
     COMPILE_TIMEOUT_MS,
   );

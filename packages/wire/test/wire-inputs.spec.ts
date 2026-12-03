@@ -330,10 +330,16 @@ function parseOutput(output: string): Pick<Compiled, 'diagnostics' | 'unlocated'
 }
 
 /** Compiles one source text as a file of a scratch folder under `SCRATCH_ROOT`. */
-function compileScratch(name: string, source: string): Compiled {
+function compileScratch(
+  name: string,
+  source: string,
+  extraFiles: Readonly<Record<string, string>> = {},
+): Compiled {
   const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
   try {
-    writeFileSync(join(dir, name), source);
+    for (const [file, text] of Object.entries({ ...extraFiles, [name]: source })) {
+      writeFileSync(join(dir, file), text);
+    }
     const config = {
       extends: '../../../../tsconfig.base.json',
       compilerOptions: {
@@ -346,7 +352,7 @@ function compileScratch(name: string, source: string): Compiled {
         rewriteRelativeImportExtensions: false,
         types: ['node'],
       },
-      files: [name],
+      include: [name],
     };
     writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify(config));
     const child = spawnSync(
@@ -624,6 +630,23 @@ describe('wire/wire-inputs', () => {
     '[wire-inputs:20] the wiring of a union of maps keeps the typed failure of a key that only one map holds',
     () => {
       expectClean(errors());
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:21] a scratch consumer that imports a notImplemented() stub compiles clean',
+    () => {
+      expectClean(
+        compileScratch(
+          'probe.ts',
+          "import { greet } from './stubbed.ts'; export const greeting: string = greet('x');\n",
+          {
+            'stubbed.ts':
+              'export function greet(name: string): string { throw notImplemented(name); }\n',
+          },
+        ),
+      );
     },
     COMPILE_TIMEOUT_MS,
   );

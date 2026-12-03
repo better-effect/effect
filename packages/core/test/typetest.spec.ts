@@ -327,12 +327,18 @@ function compileFixture(): Compiled {
 }
 
 /** Compiles one source text as a file of a scratch folder under `SCRATCH_ROOT`, and removes the folder. */
-function compileSource(name: string, source: string): Compiled {
+function compileSource(
+  name: string,
+  source: string,
+  extraFiles: Readonly<Record<string, string>> = {},
+): Compiled {
   // The package has no dependency, so an install does not create its node_modules.
   mkdirSync(SCRATCH_ROOT, { recursive: true });
   const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
   try {
-    writeFileSync(join(dir, name), source);
+    for (const [file, text] of Object.entries({ ...extraFiles, [name]: source })) {
+      writeFileSync(join(dir, file), text);
+    }
     const tsconfig = JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) as {
       compilerOptions: Record<string, unknown>;
     };
@@ -341,7 +347,7 @@ function compileSource(name: string, source: string): Compiled {
       JSON.stringify({
         extends: '../../../../tsconfig.base.json',
         compilerOptions: tsconfig.compilerOptions,
-        files: [name],
+        include: [name],
       }),
     );
     return compileConfig(join(dir, 'tsconfig.json'));
@@ -670,6 +676,23 @@ describe('core/typetest', () => {
       expect(basename(dirname(file))).toMatch(/^\.work-/);
       expect(dirname(dirname(file))).toBe(join(TEST_DIR, '..', 'node_modules'));
       expect(existsSync(dirname(file))).toBe(false);
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[new] a scratch probe that imports a notImplemented() stub compiles clean',
+    () => {
+      const compiled = compileSource(
+        'probe.ts',
+        "import { greet } from './stubbed.ts'; export const greeting: string = greet('x');\n",
+        {
+          'stubbed.ts':
+            'export function greet(name: string): string { throw notImplemented(name); }\n',
+        },
+      );
+      expect(compiled.diagnostics).toEqual([]);
+      expect(compiled.status).toBe(0);
     },
     COMPILE_TIMEOUT_MS,
   );
