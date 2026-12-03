@@ -104,13 +104,25 @@ export function main(args: readonly string[], io: Io): Promise<ExitCode> {
   }
 }
 
+/** The exit code of a run; an unexpected rejection is reported and becomes the internal-error code. */
 export const exitCodeOf: (
   pending: Promise<number>,
   report: (text: string) => void,
-) => Promise<number> = () => {
-  throw new Error('not implemented');
+) => Promise<number> = async (pending, report) => {
+  try {
+    return await pending;
+  } catch (error) {
+    const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    report(`better-effect: internal error: ${detail}\n`);
+    return ExitCode.INTERNAL;
+  }
 };
 
+// A promise chain, because the published build has no top-level await.
 if (argv[1] === import.meta.filename) {
-  process.exitCode = await main(argv.slice(2), nodeIo(process.cwd()));
+  void exitCodeOf(main(argv.slice(2), nodeIo(process.cwd())), (text) => {
+    process.stderr.write(text);
+  }).then((code) => {
+    process.exitCode = code;
+  });
 }
