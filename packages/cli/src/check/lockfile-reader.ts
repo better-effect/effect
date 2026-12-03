@@ -65,7 +65,18 @@ function firstProblem<Item>(
 
 const indentOf = (line: string): number => line.length - line.trimStart().length;
 
-const tabIndented = (line: string): boolean => line.slice(0, indentOf(line)).includes('\t');
+/** Checks a line with content: blank lines and comments hold nothing, and a tab indent is refused. */
+function onContent<Found>(
+  raw: string,
+  line: number,
+  check: (body: string, indent: number) => Found,
+): Found | string | undefined {
+  const body = raw.trim();
+  if (body === '' || body.startsWith('#')) return undefined;
+  const indent = indentOf(raw);
+  if (raw.slice(0, indent).includes('\t')) return `line ${String(line)} is indented with a tab`;
+  return check(body, indent);
+}
 
 // ---- package-lock.json ----
 
@@ -244,14 +255,11 @@ const isBlockText = (scope: PnpmScope, raw: string): boolean =>
   scope.textBelow !== undefined && (raw.trim() === '' || indentOf(raw) > scope.textBelow);
 
 /** A line of a document: the mapping it adds, why it cannot stand, or nothing to check. */
-function pnpmContent(scope: PnpmScope, raw: string, line: number): PnpmLine | string | undefined {
-  const body = raw.trim();
-  if (body === '' || body.startsWith('#')) return undefined;
-  if (tabIndented(raw)) return `line ${String(line)} is indented with a tab`;
-  const indent = indentOf(raw);
-  while (scope.open.some((open) => open.indent >= indent)) scope.open.pop();
-  return isListItem(body) ? pnpmListProblem(scope, line) : pnpmMapping(scope, raw, line);
-}
+const pnpmContent = (scope: PnpmScope, raw: string, line: number): PnpmLine | string | undefined =>
+  onContent(raw, line, (body, indent) => {
+    while (scope.open.some((open) => open.indent >= indent)) scope.open.pop();
+    return isListItem(body) ? pnpmListProblem(scope, line) : pnpmMapping(scope, raw, line);
+  });
 
 /** Reads one line of the file: block text is skipped, and a marker starts the next document. */
 function pnpmLine(scope: PnpmScope, raw: string, line: number): PnpmLine | string | undefined {
@@ -438,11 +446,12 @@ function yarnEntryProblem(scope: YarnScope, body: string, line: number): string 
   return entry || scope.sub ? undefined : `line ${String(line)} is not a field: ${body}`;
 }
 
-function yarnLineProblem(scope: YarnScope, raw: string, line: number): string | undefined {
-  const body = raw.trim();
-  if (body === '' || body.startsWith('#')) return undefined;
-  if (tabIndented(raw)) return `line ${String(line)} is indented with a tab`;
-  const indent = indentOf(raw);
+function yarnIndentProblem(
+  scope: YarnScope,
+  body: string,
+  indent: number,
+  line: number,
+): string | undefined {
   if (!YARN_INDENTS.includes(indent)) return `line ${String(line)} has unexpected indentation`;
   if (indent === 0) return yarnHeaderProblem(scope, body, line);
   if (!scope.block) return `line ${String(line)} is indented but belongs to no block`;
@@ -450,6 +459,9 @@ function yarnLineProblem(scope: YarnScope, raw: string, line: number): string | 
   if (indent === 4) return yarnEntryProblem(scope, body, line);
   return scope.sub ? undefined : `line ${String(line)} has unexpected indentation`;
 }
+
+const yarnLineProblem = (scope: YarnScope, raw: string, line: number): string | undefined =>
+  onContent(raw, line, (body, indent) => yarnIndentProblem(scope, body, indent, line));
 
 /** Positive evidence of the format: the classic header line, or a supported `__metadata` block. */
 function yarnMetadataProblem(text: string): string | undefined {
