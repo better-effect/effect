@@ -139,6 +139,21 @@ function withGenOpImports(
   return entries;
 }
 
+/** The text of every listed file that exists, keyed by its absolute path with `/` separators. */
+async function readListedTexts(
+  cwd: string,
+  files: readonly string[],
+  ports: Ports,
+): Promise<Map<string, string>> {
+  const texts = new Map<string, string>();
+  for (const file of files) {
+    const absolute = resolve(cwd, file);
+    const text = await ports.fs.readText(absolute).catch(() => undefined);
+    if (text !== undefined) texts.set(absolute.split(sep).join('/'), text);
+  }
+  return texts;
+}
+
 /**
  * The hints that are read again before every pass, of every listed file as its current text reads, keyed by relative
  * path: the factory map hint (T-1361) and the op hint (T-1410). Both depend on what earlier passes made of the exporting
@@ -150,12 +165,7 @@ async function readFactoryHints(
   ports: Ports,
   base: ReadonlyMap<string, FileHintOptions> = new Map(),
 ): Promise<ReadonlyMap<string, FileHintOptions>> {
-  const texts = new Map<string, string>();
-  for (const file of files) {
-    const absolute = resolve(cwd, file);
-    const text = await ports.fs.readText(absolute).catch(() => undefined);
-    if (text !== undefined) texts.set(absolute.split(sep).join('/'), text);
-  }
+  const texts = await readListedTexts(cwd, files, ports);
   const found = new Map<string, Record<string, readonly string[]>>();
   const add = (absolute: string, key: string, names: readonly string[]): void => {
     const file = toRelative(cwd, absolute);
@@ -387,12 +397,7 @@ async function readHints(
   files: readonly string[],
   ports: Ports,
 ): Promise<ReadonlyMap<string, FileHintOptions>> {
-  const texts = new Map<string, string>();
-  for (const file of files) {
-    const absolute = resolve(cwd, file);
-    const text = await ports.fs.readText(absolute).catch(() => undefined);
-    if (text !== undefined) texts.set(absolute.split(sep).join('/'), text);
-  }
+  const texts = await readListedTexts(cwd, files, ports);
   const hints = new Map<string, FileHintOptions>();
   for (const [absolute, options] of hintRuleOptions(texts)) {
     hints.set(toRelative(cwd, absolute), options);
