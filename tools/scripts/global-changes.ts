@@ -25,7 +25,7 @@ export type WatchedObjects = ReadonlyMap<object, string>;
 
 /** Options of one probe. */
 export interface GlobalChangesOptions {
-  /** Bound of the child process, in milliseconds. */
+  /** Bound of the child process: a positive whole number of milliseconds. */
   readonly timeoutMs?: number;
 }
 
@@ -271,6 +271,14 @@ export function diffSnapshots(
   return lines;
 }
 
+// `execFileSync` reads 0 as no deadline at all, so only a value that bounds the child may reach it.
+function probeBound(moduleUrl: string, timeoutMs: number): number {
+  if (Number.isSafeInteger(timeoutMs) && timeoutMs >= 1) return timeoutMs;
+  throw new GlobalProbeError(
+    `cannot probe ${moduleUrl}: timeoutMs must be a positive whole number of milliseconds, got ${String(timeoutMs)}`,
+  );
+}
+
 function probeFailure(moduleUrl: string, timeoutMs: number, cause: unknown): GlobalProbeError {
   const details = isRecord(cause) ? cause : {};
   if (details['code'] === 'ETIMEDOUT') {
@@ -322,7 +330,8 @@ export function globalChanges(
   moduleUrl: string,
   options?: GlobalChangesOptions,
 ): readonly string[] {
-  return parseLines(moduleUrl, runProbe(moduleUrl, options?.timeoutMs ?? PROBE_TIMEOUT_MS));
+  const timeoutMs = probeBound(moduleUrl, options?.timeoutMs ?? PROBE_TIMEOUT_MS);
+  return parseLines(moduleUrl, runProbe(moduleUrl, timeoutMs));
 }
 
 // The file an export names: the target itself, or the first string under a known condition.
