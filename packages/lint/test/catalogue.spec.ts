@@ -1202,7 +1202,9 @@ describe('catalogue H7 texts', () => {
     expect(fixOf('migrate-promise-interop', 'autoAirlock')).toContain(
       'inline `airlock({ classify, retryOnError: false })`',
     );
-    expect(fixOf('migrate-promise-interop', 'autoCallback')).not.toContain('retryOnError: undefined');
+    expect(fixOf('migrate-promise-interop', 'autoCallback')).not.toContain(
+      'retryOnError: undefined',
+    );
   });
 
   it('[DL-49] the fix of no-instanceof-failure tells the user what to type', () => {
