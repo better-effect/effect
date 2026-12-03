@@ -30,6 +30,12 @@
         ],
         "parallel": false
       }
+    },
+    "dist-scan": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node packages/cli/scripts/dist-scan-gate.ts lint"
+      }
     }
   }
 }
