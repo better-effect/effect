@@ -6,14 +6,10 @@ import {
   betterEffectNames,
   betterEffectNamespaces,
 } from '../kit/better-effect-imports.ts';
-import { isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import {
-  factoriesOfWireCall,
-  isResultShapedObject,
-  returnedExpressions,
-} from './no-result-in-factory/factories.ts';
+import { returnedExpressions } from '../kit/scan.ts';
+import { factoriesOfWireCall, isResultShapedObject } from './no-result-in-factory/factories.ts';
 
 /** Reports a `wire` factory that returns `ok(...)`, `err(...)` or an object literal in the `Result` shape (`kind`). */
 export const noResultInFactoryRule: YagniRule = defineYagniRule({
@@ -43,7 +39,7 @@ export const noResultInFactoryRule: YagniRule = defineYagniRule({
       };
       const walk = (node: NodeRecord): void => {
         for (const factory of factoriesOfWireCall(node, isWire)) {
-          for (const expression of returnedExpressions(factory, isFunctionNode)) {
+          for (const expression of returnedExpressions(factory)) {
             if (isResultCall(expression) || isResultShapedObject(expression)) {
               context.report({ node: asNode(expression), messageId: 'resultInFactory' });
             }

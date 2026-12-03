@@ -156,6 +156,16 @@ export function groupText(group: ImportGroup): string {
   return `${keyword} { ${names.join(', ')} } from '${group.source}';`;
 }
 
+/** The member access or qualified name that reads from `node`, or undefined. */
+function accessOn(node: NodeRecord): NodeRecord | undefined {
+  const parent = parentOf(node);
+  if (parent === undefined) return undefined;
+  const reads =
+    (parent['type'] === 'MemberExpression' && parent['object'] === node) ||
+    (parent['type'] === 'TSQualifiedName' && parent['left'] === node);
+  return reads ? parent : undefined;
+}
+
 /** Resolves the `<module>.<member>` use that starts at `identifier`, climbing over member accesses. */
 export function useAt(
   identifier: NodeRecord,
@@ -165,16 +175,8 @@ export function useAt(
   for (;;) {
     const resolved = resolveEffectMember(asNode(current), bindings);
     if (resolved !== undefined && resolved.module !== '*') return { node: current, ...resolved };
-    const parent = parentOf(current);
-    if (
-      parent === undefined ||
-      !(
-        (parent['type'] === 'MemberExpression' && parent['object'] === current) ||
-        (parent['type'] === 'TSQualifiedName' && parent['left'] === current)
-      )
-    ) {
-      return undefined;
-    }
+    const parent = accessOn(current);
+    if (parent === undefined) return undefined;
     current = parent;
   }
 }
@@ -182,12 +184,7 @@ export function useAt(
 /** An unbound name that is also an effect module (`Clock`) and is the object of a member access is the module, not the type. */
 export function isNamespaceUse(identifier: NodeRecord, name: string): boolean {
   if (!MODULES_WITH_ENTRIES.has(name) || name in globalThis) return false;
-  const parent = parentOf(identifier);
-  return (
-    parent !== undefined &&
-    ((parent['type'] === 'MemberExpression' && parent['object'] === identifier) ||
-      (parent['type'] === 'TSQualifiedName' && parent['left'] === identifier))
-  );
+  return accessOn(identifier) !== undefined;
 }
 
 export function moduleFate(module: string): string {
@@ -215,10 +212,5 @@ export function reexportFindings(program: NodeRecord, into: Finding[]): void {
 /** An unbound `z` that is the object of a member access (`z.object`, or `z.infer` in a type) stands for the zod namespace. */
 export function isZodNamespaceUse(identifier: NodeRecord, name: string): boolean {
   if (name !== ZOD_NAMESPACE.local) return false;
-  const parent = parentOf(identifier);
-  return (
-    parent !== undefined &&
-    ((parent['type'] === 'MemberExpression' && parent['object'] === identifier) ||
-      (parent['type'] === 'TSQualifiedName' && parent['left'] === identifier))
-  );
+  return accessOn(identifier) !== undefined;
 }

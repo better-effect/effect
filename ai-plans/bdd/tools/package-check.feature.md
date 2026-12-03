@@ -16,6 +16,11 @@ Feature: Package export maps follow the publishing policy (PC-113, DL-37, C-06)
   Node 26.4.0 refuses such targets: an invalid package target or module specifier, a URIError for a
   stray "%", and a deprecation warning for an empty segment in the middle.
 
+  The two maps are also compared (pnpm publishes publishConfig.exports in place of exports):
+  publishConfig.exports has the subpaths of exports, in the same order, and each subpath the same
+  condition keys in the same order, "@better-effect/source" left out on both sides. Targets are not
+  compared.
+
   A finding has the package name, the field, the problem and the fix, and prints as one line:
   "<package> <field>: <problem> | fix: <fix>". Targets in the scenarios are the literal strings.
 
@@ -139,3 +144,62 @@ Feature: Package export maps follow the publishing policy (PC-113, DL-37, C-06)
     Given a packages folder with "c" (@demo/c, the base manifest) and "dangling", whose package.json is a symbolic link to a file that does not exist
     When the folder is checked
     Then an error is thrown that names the dangling package.json
+
+  Scenario Outline: [PKC-11] a subpath that publishConfig.exports lacks is reported (invalid)
+    Given <exports> and no entry for that subpath in publishConfig.exports
+    When the manifest is checked
+    Then the findings are exactly <findings>
+    # "missing": field publishConfig.exports[<subpath>], "is missing: exports has this subpath".
+    # Its fix for a conditions entry:
+    #   "add the subpath here with the allowed conditions of exports in their allowed order, without "@better-effect/source"".
+    # Its fix for a data entry: "add the subpath here as a "./..." string that points at a JSON file in the package".
+    Examples:
+      | exports                                                                 | findings                                |
+      | a valid "./extra" in exports                                            | missing                                 |
+      | "./extra" in exports as @better-effect/source, types, default, import   | out of order in exports, then missing   |
+      | "./data.json" in exports as the string "./data.json"                    | missing, with the data fix              |
+
+  Scenario: [PKC-12] a subpath that only publishConfig.exports has is reported (invalid)
+    Given a valid "./extra" in publishConfig.exports and none in exports
+    When the manifest is checked
+    Then the one finding has field publishConfig.exports["./extra"], problem "has no entry in exports"
+    and the fix "add the subpath to exports, or remove it here"
+
+  Scenario Outline: [PKC-13] a subpath whose condition keys differ is reported (invalid)
+    Given <subpath> with <exports> in exports and <published> in publishConfig.exports, each valid on its own
+    When the manifest is checked
+    Then the one finding is at publishConfig.exports[<subpath>], with the problem <problem> and the <fix> fix
+    # The condition fix: "give it the conditions of exports, in the same order, without "@better-effect/source"".
+    # The data fix: "replace it with a "./..." string that points at a JSON file in the package".
+    Examples:
+      | subpath       | exports                              | published                      | problem                                                                                | fix       |
+      | "./extra"     | types, import, default               | types, default                 | lists "types, default" where exports has "types, import, default"                      | condition |
+      | "./extra"     | a development branch, then the three | types, import, default         | lists "types, import, default" where exports has "development, types, import, default" | condition |
+      | "./data.json" | the string "./data.json"             | types, import, default         | lists "types, import, default" where exports has a single file                         | data      |
+      | "./extra"     | types, import, default               | the string "./dist/extra.json" | lists a single file where exports has "types, import, default"                         | condition |
+
+  Scenario: [PKC-14] [regression] the targets of the two maps are not compared (valid)
+    Given "./extra" with targets under "./src" in exports and under "./dist" in publishConfig.exports, with the same condition keys
+    When the manifest is checked
+    Then there is no finding
+
+  Scenario: [PKC-15] published subpaths in another order are reported (invalid)
+    Given "./a" and "./b" in both maps, published in the order "./b", "./a"
+    When the manifest is checked
+    Then the one finding has field publishConfig.exports["./b"], problem "is out of the order of exports"
+    and the fix "list the subpaths in this order: ".", "./package.json", "./a", "./b""
+
+  Scenario: [PKC-16] every kind of difference is reported at once (exceptional)
+    Given exports with "./a", "./b" and "./c", and publishConfig.exports with "./c", "./a" and "./d"
+    When the manifest is checked
+    Then the findings are exactly, in order: "./b" is missing; "./d" has no entry in exports; "./c" is out of
+    order, with the fix "list the subpaths in this order: ".", "./package.json", "./a", "./c""
+
+  Scenario Outline: [PKC-17] [regression] an entry that breaks its own rule gives no second finding (invalid)
+    Given "./extra" with <exports> in exports and <published> in publishConfig.exports
+    When the manifest is checked
+    Then the one finding is that the conditions of the broken entry are out of order
+    Examples:
+      | exports                                       | published                |
+      | @better-effect/source, types, default, import | types, import, default   |
+      | types, import, default                        | types, default, import   |

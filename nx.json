@@ -10,7 +10,8 @@
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
       "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/package.json"
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/tools/rslib/lowered-using.json"
     ],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": [
@@ -70,6 +71,10 @@
         "{workspaceRoot}/tools/scripts/size-budgets.json",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
+    },
+    "dist-scan": {
+      "cache": false,
+      "dependsOn": ["build"]
     },
     "format-check": {
       "cache": false

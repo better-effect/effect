@@ -39,6 +39,8 @@ export type PluginPresetName = Exclude<PresetName, 'internal'>;
 /** One flat-config object that ESLint and rslint accept. */
 export interface FlatConfigEntry {
   readonly name: string;
+  /** File globs an entry is limited to; unset means every file. */
+  readonly files?: readonly string[];
   readonly plugins: Readonly<Record<string, YagniPlugin>>;
   readonly rules: Readonly<Record<string, RuleEntry>>;
 }
@@ -54,7 +56,7 @@ export interface YagniPlugin {
 /** Prefix of our rule ids in configs. */
 export const PLUGIN_PREFIX = '@better-effect';
 
-const PLUGIN_VERSION = '0.1.0';
+const PLUGIN_VERSION = '0.1.0-alpha.0';
 const PRESET_NAMES: readonly PresetName[] = [
   'recommended',
   'strict',
@@ -104,6 +106,22 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
 
 /** The presets generated from the shipped catalogue. */
 export const presets: Presets = buildPresets(CATALOGUE);
+
+/**
+ * The files of the second flat-config entry, which holds the borrowed TypeScript rules (DL-166). ESLint lints every
+ * file that a `files` pattern matches, so only plain TypeScript sources are listed; a project with more kinds of file
+ * extends this list.
+ */
+export const BORROWED_TYPESCRIPT_FILES: readonly string[] = ['**/*.ts'];
+
+/** The namespaced borrowed rules that an owner decision puts into the user presets (Q83, DL-166). */
+const USER_TYPESCRIPT_RULE_IDS: readonly string[] = ['@typescript-eslint/consistent-type-imports'];
+
+/** The prefix of the typescript-eslint rule ids; a catalogue row carries the id without it. */
+const TYPESCRIPT_ESLINT_PREFIX = '@typescript-eslint/';
+
+/** The name under which oxlint holds its built-in versions of the typescript-eslint rules. */
+const OXLINT_TYPESCRIPT_SCOPE = 'typescript';
 
 /** Borrowed third-party rule lists. */
 export const borrowed: Borrowed = {
@@ -188,6 +206,12 @@ export const borrowed: Borrowed = {
       options: [],
       note: 'Only erasable syntax is allowed, so declare a module or a plain object instead of a namespace.',
     },
+    {
+      id: '@typescript-eslint/consistent-type-imports',
+      level: 'error',
+      options: [{ prefer: 'type-imports', fixStyle: 'separate-type-imports' }],
+      note: 'A type is imported as a value; use a top-level "import type" statement so the import is erased.',
+    },
   ],
   typed: [
     {
@@ -236,23 +260,55 @@ export const plugin: YagniPlugin = {
 };
 
 /**
- * Core rules of the borrowed lists that need no extra plugin (an id without a namespace, such as `no-empty`), for the
- * rows of a preset (`internal` follows `strict`), keyed by rule id with their options (DL-85). The plugin rows of `presets` do not hold them.
+ * The given borrowed rules that a preset switches on, keyed by rule id with their options: those whose catalogue row
+ * is a built borrowed row that lists the preset (`internal` follows `strict`).
  */
-function coreBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
+function switchedOn(
+  name: PresetName,
+  rules: readonly BorrowedRule[],
+): Readonly<Record<string, RuleEntry>> {
+  const listed = name === 'internal' ? 'strict' : name;
   const out: Record<string, RuleEntry> = {};
-  for (const rule of [...borrowed.recommended, ...borrowed.typed]) {
-    if (rule.id.startsWith('@') || rule.id.includes('/')) continue;
-    const row = CATALOGUE.find((candidate) => candidate.id === rule.id);
-    if (
-      row?.kind !== 'borrowed' ||
-      row.status !== 'built' ||
-      !row.presets.includes(name === 'internal' ? 'strict' : name)
-    )
+  for (const rule of rules) {
+    const rowId = rule.id.replace(TYPESCRIPT_ESLINT_PREFIX, '');
+    const row = CATALOGUE.find((candidate) => candidate.id === rowId);
+    if (row?.kind !== 'borrowed' || row.status !== 'built' || !row.presets.includes(listed)) {
       continue;
+    }
     out[rule.id] = rule.options.length === 0 ? rule.level : [rule.level, ...rule.options];
   }
   return out;
+}
+
+/**
+ * Core rules of the borrowed lists that need no extra plugin (an id without a namespace, such as `no-empty`), for the
+ * rows of a preset (DL-85). The plugin rows of `presets` do not hold them.
+ */
+function coreBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
+  const core = [...borrowed.recommended, ...borrowed.typed].filter(
+    (rule) => !rule.id.includes('/'),
+  );
+  return switchedOn(name, core);
+}
+
+/** The typescript-eslint rules of a preset that need no type program (DL-166). */
+function typescriptBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
+  const chosen = borrowed.recommended.filter((rule) => USER_TYPESCRIPT_RULE_IDS.includes(rule.id));
+  return switchedOn(name, chosen);
+}
+
+/** The second entry of a preset: its borrowed TypeScript rules, for TypeScript files only; none when it has none. */
+function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
+  const typescriptRules = typescriptBorrowedRules(name);
+  if (Object.keys(typescriptRules).length === 0) return [];
+  return [
+    {
+      name: `${PLUGIN_PREFIX}/${name}/typescript`,
+      files: BORROWED_TYPESCRIPT_FILES,
+      plugins: { [PLUGIN_PREFIX]: plugin },
+      rules: typescriptRules,
+    },
+  ];
 }
 
 function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
@@ -262,6 +318,7 @@ function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
       plugins: { [PLUGIN_PREFIX]: plugin },
       rules: { ...presets[name], ...coreBorrowedRules(name) },
     },
+    ...typescriptEntries(name),
   ];
 }
 
@@ -286,11 +343,21 @@ function oxlintRules(name: PresetName): PresetRules {
   return Object.fromEntries(Object.entries(presets[name]).filter(([id]) => !typed.has(id)));
 }
 
+/** The borrowed TypeScript rules of a preset under the ids of oxlint's built-in versions. */
+function oxlintTypescriptRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
+  return Object.fromEntries(
+    Object.entries(typescriptBorrowedRules(name)).map(([id, entry]) => [
+      id.replace(TYPESCRIPT_ESLINT_PREFIX, `${OXLINT_TYPESCRIPT_SCOPE}/`),
+      entry,
+    ]),
+  );
+}
+
 /** Renders the oxlint JSON preset text of a preset: our plugin as a jsPlugin plus the rule levels (no `needs: types` rows). */
 export function renderOxlintPreset(name: PresetName): string {
   const json = {
     jsPlugins: [{ name: PLUGIN_PREFIX, specifier: '@better-effect/lint' }],
-    rules: { ...oxlintRules(name), ...coreBorrowedRules(name) },
+    rules: { ...oxlintRules(name), ...coreBorrowedRules(name), ...oxlintTypescriptRules(name) },
   };
   return `${JSON.stringify(json, null, 2)}\n`;
 }

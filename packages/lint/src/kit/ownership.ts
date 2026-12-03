@@ -2,6 +2,7 @@ import type { Node } from '@oxlint/plugins';
 import { lookup } from '../mapping.ts';
 import { asNode, asRecord, childNodes, isRecord, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { enclosingFunction } from './core-ops.ts';
 import { resolveEffectMember } from './effect-bindings.ts';
 import type { EffectBinding } from './effect-bindings.ts';
 
@@ -13,20 +14,6 @@ type Bindings = ReadonlyMap<string, EffectBinding>;
  */
 export function hasPendingAutoDescendant(node: Node, bindings: Bindings): boolean {
   return hasPendingInnerUse(node, bindings);
-}
-
-function isFunction(node: NodeRecord): boolean {
-  return (
-    node['type'] === 'ArrowFunctionExpression' ||
-    node['type'] === 'FunctionExpression' ||
-    node['type'] === 'FunctionDeclaration'
-  );
-}
-
-function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
-  let current = parentOf(from);
-  while (current !== undefined && !isFunction(current)) current = parentOf(current);
-  return current;
 }
 
 /** True when `node` is the returned expression of a callback argument of a call whose entry has `ownsCallbackReturns`. */

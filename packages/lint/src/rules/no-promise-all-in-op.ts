@@ -1,4 +1,4 @@
-import type { Context, Node, Scope } from '@oxlint/plugins';
+import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
@@ -12,6 +12,7 @@ import {
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { scopeOf } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** `Promise` statics that have a core combinator of the same name. */
@@ -60,14 +61,9 @@ export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
     let names: CoreNames = new Map();
     let wrappers: ReadonlySet<string> = new Set();
 
-    const scopeOf = (node: NodeRecord): Scope | null =>
-      context.sourceCode.getScope(
-        node as unknown as Parameters<Context['sourceCode']['getScope']>[0],
-      );
-
     /** True when `Promise` resolves to a declaration of the file (a parameter, a constant, an import). */
     const isShadowed = (node: NodeRecord): boolean => {
-      let current = scopeOf(node);
+      let current = scopeOf(context, node);
       while (current !== null) {
         const variable = current.set.get('Promise');
         if (variable !== undefined && variable.defs.length > 0) return true;
