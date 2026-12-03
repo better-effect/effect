@@ -424,6 +424,7 @@ The built rules of the preset migrate-from-effect.
 | `no-raw-throwing-call` | A third-party call inside an op does not go through an airlock, so its errors arrive untyped | Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))` | warn | recommended, strict, migrate-from-effect |
 | `no-renamed-api` | `{{from}}` is the old name of `{{to}}` | Write `{{to}}` | error | recommended, strict, migrate-from-effect |
 | `no-result-in-factory` | A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself | Return the value, or raise a typed failure through the factory context `fail` | error | recommended, strict, migrate-from-effect |
+| `no-retry-if` | `retryIf` decides on the returned value, but the types show this predicate takes the error<br>`retryIf` decides on the returned value, but the types show this predicate takes the error, and as written it does not fit `retryOnError`<br>`retryIf` decides on the returned value, but the types show this predicate takes the error, and `retryOnError` is already set | Rename the key to `retryOnError`<br>Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a boolean or a promise of one<br>Move this check into `retryOnError` and remove `retryIf` | error | recommended, strict, migrate-from-effect, typed |
 | `no-shared-op-state` | An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data | keep the state inside the op body, or put it in a handle created in a `wire` factory | warn | recommended, strict, migrate-from-effect |
 | `no-signal-swallow` | This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened<br>Rethrow the abort before the catch block handles the error | Rethrow the abort, or move the recovery into `recover` or `orElse`<br>Add a check of the run signal that rethrows the error as the first statement of the catch block | warn | recommended, strict, migrate-from-effect |
 | `no-suspicious-duration` | A number under 50 is passed as milliseconds, which is almost always seconds<br>The number reads as seconds<br>The number is meant in milliseconds | Write the value in ms, for example `30_000`<br>Replace it with the value in milliseconds, for example `30_000`<br>Add the unit comment `/* ms */` right after the number | warn | recommended, strict, migrate-from-effect |
@@ -1299,6 +1300,10 @@ A public name that core has renamed is rewritten to its new name (DL-123). Sever
 ### rule-no-result-in-factory
 
 Factories return the dependency itself (G2). Severity: error. Fix: Return the value, or raise a typed failure through the factory context `fail`.
+
+### rule-no-retry-if
+
+Failures are retried through `retryOnError`, values through `retryIf` (QG-12). The rule reads the types, so it runs only in ESLint with typescript-eslint and a project service; oxlint and rslint skip it. It renames the key only when the predicate accepts every error of the op and returns a boolean or a promise of one, and the options object writes `retryIf` once, has no `retryOnError`, and has no spread and no bracketed key that is not a string literal; otherwise it reports without a fix. A renamed string key keeps its quotes and brackets. Severity: error. Fix: Rename the key to `retryOnError`.
 
 ### rule-no-shared-op-state
 

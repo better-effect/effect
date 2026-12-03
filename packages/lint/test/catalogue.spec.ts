@@ -193,6 +193,14 @@ Feature: Rule catalogue
     And it is in recommended, strict and migrate-from-effect and is registered
     And its message id is renamedApi, and the fix says to write the new name
 
+  @Q17 @Q87
+  Scenario: no-retry-if is a built type-aware row with a fix (#326)
+    Given the row no-retry-if
+    Then it is an error of kind enforce that needs types, offers a fix, runs in L2 and has status built
+    And it is in recommended, strict, migrate-from-effect and typed and is registered
+    And its goal says failures are retried through retryOnError and values through retryIf, and it cites lint-and-tooling-plan §3.1 #21
+    And its message ids are retryIfTakesError, retryIfDoesNotFitRetryOnError and retryOnErrorAlreadySet
+
   @DL-58 @G8-EA-07
   Scenario: the plan ids are counted again
     Given the 54 plan ids and the flagged rows race-semantics, unwrap-at-edges, no-underscore-tag, no-conflicting-dep-names and no-unused-deps
@@ -384,6 +392,7 @@ const FAILURE_NAME_IDS: readonly string[] = [
 
 /** Row id to the plan citation its docRow must carry. */
 const DOC_ROWS: Readonly<Record<string, string>> = {
+  'no-retry-if': 'lint-and-tooling-plan §3.1 #21',
   'no-throw-in-op': 'lint-and-tooling-plan §3.1 #6',
   'no-nonexhaustive-switch': 'lint-and-tooling-plan §3.1 #3',
   'no-duplicate-error-name': 'lint-and-tooling-plan §3.1 #4',
@@ -626,9 +635,17 @@ const MESSAGE_CONTRACTS: MessageTable = {
     ],
   },
   'no-retry-if': {
-    retryIfName: [
-      '`retryIf` is the name from other libraries, but here the option is `retryOnError`',
-      'Rename the key',
+    retryIfTakesError: [
+      '`retryIf` decides on the returned value, but the types show this predicate takes the error',
+      'Rename the key to `retryOnError`',
+    ],
+    retryIfDoesNotFitRetryOnError: [
+      '`retryIf` decides on the returned value, but the types show this predicate takes the error, and as written it does not fit `retryOnError`',
+      'Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a boolean or a promise of one',
+    ],
+    retryOnErrorAlreadySet: [
+      '`retryIf` decides on the returned value, but the types show this predicate takes the error, and `retryOnError` is already set',
+      'Move this check into `retryOnError` and remove `retryIf`',
     ],
   },
   'no-shared-op-state': {
@@ -1338,6 +1355,30 @@ describe('catalogue H7 texts', () => {
       expect(membersOf(preset)).toContain('no-renamed-api');
     }
     expect(registeredNames).toContain('no-renamed-api');
+  });
+
+  it('[Q17 Q87] no-retry-if is a built type-aware row in recommended, strict, migrate-from-effect and typed', () => {
+    const row = rowOf('no-retry-if');
+    expect(row).toMatchObject({
+      status: 'built',
+      kind: 'enforce',
+      severity: 'error',
+      needs: 'types',
+      fix: 'fix',
+      engine: 'L2',
+      presets: ['recommended', 'strict', 'migrate-from-effect', 'typed'],
+      docRow: 'lint-and-tooling-plan §3.1 #21',
+      goal: 'Failures are retried through `retryOnError`, values through `retryIf` (QG-12, type-aware)',
+    });
+    expect(Object.keys(row?.messages ?? {})).toEqual([
+      'retryIfTakesError',
+      'retryIfDoesNotFitRetryOnError',
+      'retryOnErrorAlreadySet',
+    ]);
+    for (const preset of ['recommended', 'strict', 'migrate-from-effect', 'typed'] as const) {
+      expect(membersOf(preset)).toContain('no-retry-if');
+    }
+    expect(registeredNames).toContain('no-retry-if');
   });
 
   it('[texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)', () => {

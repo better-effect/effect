@@ -61,6 +61,7 @@ export type RuleName =
   | 'no-raw-throwing-call'
   | 'no-renamed-api'
   | 'no-result-in-factory'
+  | 'no-retry-if'
   | 'no-runtime-sniffing'
   | 'no-shared-op-state'
   | 'no-signal-swallow'
