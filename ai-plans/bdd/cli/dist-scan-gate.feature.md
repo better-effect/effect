@@ -29,7 +29,7 @@ Feature: the dist scan gate of one package (packages/cli/scripts/dist-scan-gate.
   Scenario: [DG-04] findings in two files are each printed and counted (invalid)
     Given a top-level await in "dist/first.js" and one in "dist/second.js"
     When the runner runs for "demo"
-    Then stderr holds one line for each file
+    Then it exits 1 and stderr holds one line for each file
     And stdout is "dist scan demo: 2 findings"
 
   Scenario: [DG-05] a package without a dist folder fails (invalid)

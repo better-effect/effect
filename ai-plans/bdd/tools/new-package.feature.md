@@ -16,7 +16,8 @@ Feature: Package skeleton generator
     Then project.json has name "core", tags ["scope:lib","type:core"] and targets build, test, lint, size,
     dist-scan
     And the size target runs "node tools/scripts/size-check.ts core"
-    And the dist-scan target runs "node packages/cli/scripts/dist-scan-gate.ts core"
+    And the dist-scan target is the executor "nx:run-commands" with the one option
+    "command": "node packages/cli/scripts/dist-scan-gate.ts core"
 
   Scenario: [NP-04] peers become peerDependencies and devDependencies
     When renderPackage runs for name "wire", kind "package", peers ["core"]
@@ -28,6 +29,8 @@ Feature: Package skeleton generator
     Then package.json name is "@better-effect/lint"
     And project.json tags are ["scope:tooling","type:plugin"] and there is no size target
     And its targets are build, test, lint, dist-scan
+    And its dist-scan target is the executor "nx:run-commands" with the one option
+    "command": "node packages/cli/scripts/dist-scan-gate.ts @better-effect/lint", the folder it renders
     And tsconfig.lib.json compilerOptions.types is ["node"]
 
   Scenario: [NP-06] the entry point is an empty named-export module

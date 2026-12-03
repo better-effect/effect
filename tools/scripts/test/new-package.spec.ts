@@ -17,7 +17,8 @@ Feature: Package skeleton generator
     Then project.json has name "core", tags ["scope:lib","type:core"] and targets build, test, lint, size,
     dist-scan
     And the size target runs "node tools/scripts/size-check.ts core"
-    And the dist-scan target runs "node packages/cli/scripts/dist-scan-gate.ts core"
+    And the dist-scan target is the executor "nx:run-commands" with the one option
+    "command": "node packages/cli/scripts/dist-scan-gate.ts core"
 
   Scenario: [NP-04] peers become peerDependencies and devDependencies
     When renderPackage runs for name "wire", kind "package", peers ["core"]
@@ -29,6 +30,8 @@ Feature: Package skeleton generator
     Then package.json name is "@better-effect/lint"
     And project.json tags are ["scope:tooling","type:plugin"] and there is no size target
     And its targets are build, test, lint, dist-scan
+    And its dist-scan target is the executor "nx:run-commands" with the one option
+    "command": "node packages/cli/scripts/dist-scan-gate.ts @better-effect/lint", the folder it renders
     And tsconfig.lib.json compilerOptions.types is ["node"]
 
   Scenario: [NP-06] the entry point is an empty named-export module
@@ -111,6 +114,12 @@ function child(value: unknown, key: string): Readonly<Record<string, unknown>> {
     ? Object.fromEntries(Object.entries(next))
     : {};
 }
+
+/** The dist-scan target of the package rendered into `packages/<folder>`. */
+const distScanTarget = (folder: string): unknown => ({
+  executor: 'nx:run-commands',
+  options: { command: `node packages/cli/scripts/dist-scan-gate.ts ${folder}` },
+});
 
 function render(overrides: Partial<PackageOptions> = {}): ReadonlyMap<string, string> {
   const name = overrides.name ?? 'core';
@@ -226,9 +235,7 @@ describe('new-package', () => {
     expect(child(targets, 'size')['options']).toEqual({
       command: 'node tools/scripts/size-check.ts core',
     });
-    expect(child(targets, 'dist-scan')['options']).toEqual({
-      command: 'node packages/cli/scripts/dist-scan-gate.ts core',
-    });
+    expect(child(targets, 'dist-scan')).toEqual(distScanTarget('core'));
   });
 
   it('[NP-13] a new package carries no size cap', () => {
@@ -265,6 +272,9 @@ describe('new-package', () => {
     const project = json(files, 'project.json');
     expect(project['tags']).toEqual(['scope:tooling', 'type:plugin']);
     expect(Object.keys(child(project, 'targets'))).toEqual(['build', 'test', 'lint', 'dist-scan']);
+    expect(child(child(project, 'targets'), 'dist-scan')).toEqual(
+      distScanTarget('@better-effect/lint'),
+    );
     expect(child(json(files, 'tsconfig.lib.json'), 'compilerOptions')['types']).toEqual(['node']);
   });
 

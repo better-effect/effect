@@ -1,6 +1,6 @@
 @tools @DL-37
 Feature: every published package builds to ES2022 and runs the dist scan as a gate (owner decision Q8)
-  The cases read files of this repository as text or JSON. This is repository tooling with no upstream
+  The cases read files of this repository as text, JSON or a syntax tree. This is repository tooling with no upstream
   behaviour (ST-46), so no scenario has a @B- or @upstream tag.
 
   Scenario: [DG-11] every published package has the dist-scan target (valid)
@@ -21,8 +21,10 @@ Feature: every published package builds to ES2022 and runs the dist scan as a ga
 
   Scenario: [DG-14] every build and the size measure target ES2022 (valid)
     Given the rslib.config.ts of every folder under "packages", and "tools/scripts/size-check.ts"
-    When their texts are read
-    Then each holds "es2022" and none holds "es2023"
+    When their syntax trees are read, so a comment or another word in a file counts for nothing
+    Then every entry of the "lib" list of each config has the "syntax" "es2022"
+    And size-check exports "SIZE_BUILD_TARGET" with the value "es2022"
+    And its one esbuild "build" call has "SIZE_BUILD_TARGET" as its "target"
 
   Scenario: [DG-15] [regression] the runner is never shipped (valid)
     Given packages/cli/package.json and packages/cli/rslib.config.ts
