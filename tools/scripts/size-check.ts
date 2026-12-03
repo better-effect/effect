@@ -18,6 +18,9 @@ export interface SizeMeasure {
 /** Budgets file, relative to the working directory. */
 export const DEFAULT_BUDGETS_FILE = 'tools/scripts/size-budgets.json';
 
+/** Syntax target of the measured bundle: the one the packages are published with (PC-113). */
+export const SIZE_BUILD_TARGET = 'es2022';
+
 /** gzip level used for the measurement (smallest output). */
 export const GZIP_LEVEL = 9;
 
@@ -65,7 +68,7 @@ export async function measure(entryPath: string): Promise<SizeMeasure> {
     minify: true,
     format: 'esm',
     platform: 'neutral',
-    target: 'es2023',
+    target: SIZE_BUILD_TARGET,
     write: false,
     legalComments: 'none',
     external: [...EXTERNAL_IMPORTS],

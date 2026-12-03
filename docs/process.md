@@ -408,7 +408,7 @@ Local preflight, in the worktree, uncached (the Nx cache once hid a failing `too
 
 ```sh
 pnpm nx run-many -t build -p lint --skip-nx-cache
-pnpm nx run-many -t typecheck lint test format-check build size boundaries banned-words --skip-nx-cache
+pnpm nx run-many -t typecheck lint test format-check build size dist-scan boundaries banned-words --skip-nx-cache
 pnpm nx run tools:jscpd --skip-nx-cache
 node tools/scripts/clean-room-check.ts          # must print "0 shared lines"
 node tools/scripts/render-migration-guide.ts --check
