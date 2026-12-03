@@ -1,11 +1,9 @@
-// The API check rule for PC-102 (a): users pass a signal as `options.signal`.
 import { publicSignatureSites } from '../lint-api-signals.ts';
 import type { SignalParameter, SignatureSite } from '../lint-api-signals.ts';
 import type { ApiFinding, ApiRule } from '../lint-api.ts';
 
 export const SIGNAL_IN_OPTIONS_RULE = 'signal-in-options';
 
-/** An export whose signal is the subject of the call, and the position of that signal. */
 export interface SignalSubject {
   readonly packageName: string;
   readonly subpath: string;
@@ -13,7 +11,6 @@ export interface SignalSubject {
   readonly index: number;
 }
 
-/** The outside-stop operator of the streams takes its signal as its only argument (DL-174). */
 export const SIGNAL_SUBJECTS: readonly SignalSubject[] = [
   { packageName: '@better-effect/stream', subpath: '.', exportName: 'abortWhen', index: 0 },
 ];
@@ -33,7 +30,6 @@ function isSubject(site: SignatureSite, signal: SignalParameter): boolean {
   );
 }
 
-/** We always hand a callback its signal, so an optional one is a signal the caller passes. */
 function isPassedByCaller(site: SignatureSite, signal: SignalParameter): boolean {
   return site.shape === 'callable' || signal.optional;
 }

@@ -1,34 +1,23 @@
-// The signature sites of the public declarations: where a signature is written and which of its parameters
-// is an AbortSignal. The signal rules of the API check share it. The walk reads the written syntax: it
-// starts at every public export, follows type references into our own declarations and never enters a
-// function body or a library.
 import path from 'node:path';
 import ts from 'typescript';
 import type { ApiEntry, PublicApi } from './lint-api.ts';
 
-/** `callable` is something users call; `callback` is something we call. */
 export type SiteShape = 'callable' | 'callback';
 
-/** One parameter of a site whose type is the platform's AbortSignal. */
 export interface SignalParameter {
   readonly name: string;
-  /** 0-based position among the parameters of the signature, a `this` parameter not counted. */
   readonly index: number;
   readonly optional: boolean;
-  /** True when it is the last parameter. */
   readonly last: boolean;
 }
 
-/** One written signature and the public binding that exposes it. */
 export interface SignatureSite {
   readonly packageName: string;
   readonly subpath: string;
   readonly exportName: string;
   readonly name: string;
   readonly shape: SiteShape;
-  /** Path of the declaring file, relative to the root, with `/` separators. */
   readonly file: string;
-  /** 1-based line of the signature. */
   readonly line: number;
   readonly signals: readonly SignalParameter[];
 }
@@ -38,33 +27,25 @@ const PACKAGES_FOLDER = 'packages';
 const DEPENDENCY_FOLDER = 'node_modules';
 const RECEIVER_PARAMETER = 'this';
 
-/** The public export a walk started at. */
 type Binding = Pick<SignatureSite, 'packageName' | 'subpath' | 'exportName'>;
 
-/** One public export and the declarations behind it. */
 interface Exported {
   readonly binding: Binding;
   readonly declarations: readonly ts.Declaration[];
 }
 
-/** What one run of the walk reads and collects. */
 interface Walk {
   readonly root: string;
   readonly program: ts.Program;
   readonly checker: ts.TypeChecker;
-  /** Declarations that are public exports: a reference to one is not walked, it has its own binding. */
   readonly exported: ReadonlySet<ts.Declaration>;
-  /** Per referenced declaration, the bindings it was walked for. */
   readonly visited: Map<ts.Declaration, Set<string>>;
   readonly sites: SignatureSite[];
 }
 
-/** Where the walk stands. */
 interface Place {
   readonly binding: Binding;
-  /** Name of a signature written here. */
   readonly name: string;
-  /** Signatures already listed as callable: not listed again as callbacks. */
   readonly claimed: ReadonlySet<ts.Node>;
 }
 
@@ -81,13 +62,11 @@ function isHidden(declaration: ts.Declaration): boolean {
   return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
-/** True for a node written in one of our packages, not in a dependency or a library. */
 function isOurs(root: string, node: ts.Node): boolean {
   const segments = relativeFile(root, node.getSourceFile().fileName).split('/');
   return segments[0] === PACKAGES_FOLDER && !segments.includes(DEPENDENCY_FOLDER);
 }
 
-/** Class members users cannot reach, and positions that hold no signature of ours. */
 function isSkipped(node: ts.Node): boolean {
   if (ts.isSetAccessorDeclaration(node) || ts.isClassStaticBlockDeclaration(node)) return true;
   if (!ts.isClassElement(node)) return false;
@@ -96,7 +75,6 @@ function isSkipped(node: ts.Node): boolean {
 
 const hasBody = (node: ts.Node): boolean => 'body' in node && node.body !== undefined;
 
-/** What the declarations of one overload set share; undefined for a node that cannot be overloaded. */
 function overloadKey(node: ts.Node): string | undefined {
   const overloadable =
     ts.isFunctionDeclaration(node) ||
@@ -107,7 +85,6 @@ function overloadKey(node: ts.Node): string | undefined {
   return `${String(node.kind)} ${String(isStatic)} ${ts.getNameOfDeclaration(node)?.getText() ?? ''}`;
 }
 
-/** The nodes without the implementation of an overload set: callers cannot use its signature. */
 function withoutImplementations<T extends ts.Node>(nodes: readonly T[]): readonly T[] {
   const overloaded = new Set(nodes.filter((node) => !hasBody(node)).map(overloadKey));
   return nodes.filter((node) => {
@@ -124,7 +101,6 @@ function isPlatformSignal(walk: Walk, type: ts.Type): boolean {
   );
 }
 
-/** True for the platform signal, also as a member of a union or intersection or as a constraint. */
 function isSignal(walk: Walk, type: ts.Type, seen: Set<ts.Type> = new Set()): boolean {
   if (seen.has(type)) return false;
   seen.add(type);
@@ -160,7 +136,6 @@ function addSite(walk: Walk, place: Place, node: ts.SignatureDeclaration, shape:
   });
 }
 
-/** Method syntax, functions and constructors are called by users; a written function type by us. */
 function shapeOf(node: ts.SignatureDeclaration): SiteShape | undefined {
   const callable =
     ts.isFunctionDeclaration(node) ||
@@ -176,7 +151,6 @@ function shapeOf(node: ts.SignatureDeclaration): SiteShape | undefined {
   return callback ? 'callback' : undefined;
 }
 
-/** Lists one signature, if it is a site, and walks its types; never its body. */
 function visitSignature(
   walk: Walk,
   place: Place,
@@ -192,14 +166,12 @@ function visitSignature(
   if (node.type !== undefined) visit(walk, place, node.type);
 }
 
-/** A function written as the value of a declaration without a type: users call it. */
 function visitValue(walk: Walk, place: Place, value: ts.Expression | undefined): void {
   if (value === undefined) return;
   if (!ts.isArrowFunction(value) && !ts.isFunctionExpression(value)) return;
   visitSignature(walk, place, value, 'callable');
 }
 
-/** Lists the call signatures of a variable's declared type, where they are written. */
 function addDeclaredCalls(walk: Walk, place: Place, type: ts.TypeNode): readonly ts.Node[] {
   const declared = walk.checker.getNonNullableType(walk.checker.getTypeFromTypeNode(type));
   const written = walk.checker
@@ -249,7 +221,6 @@ function visitContainer(walk: Walk, place: Place, node: Container): void {
   }
 }
 
-/** The name a type reference, heritage clause, `typeof` query or import type points with. */
 function referenceOf(node: ts.Node): ts.Node | undefined {
   if (ts.isTypeReferenceNode(node)) return node.typeName;
   if (ts.isExpressionWithTypeArguments(node)) return node.expression;
@@ -261,7 +232,6 @@ function resolved(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Symbol {
   return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol);
 }
 
-/** True the first time this declaration is reached for this binding, so cycles end. */
 function isFirstVisit(walk: Walk, declaration: ts.Declaration, binding: Binding): boolean {
   const key = [binding.packageName, binding.subpath, binding.exportName].join(' ');
   const bindings = walk.visited.get(declaration) ?? new Set<string>();
@@ -270,7 +240,6 @@ function isFirstVisit(walk: Walk, declaration: ts.Declaration, binding: Binding)
   return true;
 }
 
-/** Walks a declaration of ours that no export names, for the binding that reaches it. */
 function reach(walk: Walk, place: Place, declaration: ts.Declaration): void {
   if (ts.isTypeParameterDeclaration(declaration) || ts.isParameter(declaration)) return;
   if (ts.isSourceFile(declaration) || walk.exported.has(declaration)) return;
@@ -315,7 +284,6 @@ function exportsOf(program: ts.Program, entry: ApiEntry): readonly Exported[] {
   }));
 }
 
-/** The signature sites of every public binding, sorted by file, line and name. */
 export function publicSignatureSites(api: PublicApi): readonly SignatureSite[] {
   const { root, program } = api;
   const exports = api.entries.flatMap((entry) => exportsOf(program, entry));
