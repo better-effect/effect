@@ -6,9 +6,9 @@ Feature: lint/no-runtime-sniffing (packages/lint, src/rules/no-runtime-sniffing.
   Report: message id `runtimeSniffing`, data `{ name }` = the global and the member joined by a dot, on the member expression. No fix.
   Text: "`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do. Fix: check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it"
   Judged: a read of `process.version`, `process.versions`, `process.release`, `navigator.userAgent`, `navigator.userAgentData`, `Deno.version` or `Bun.version`, written with a dot or with a literal key (a string, or a template without placeholders). A compound assignment and an update read the value, so they count. The global may be reached through a holder, `globalThis` or `self` (`globalThis.process.versions`). An object destructuring straight from the global, or from the global behind a holder, reads each sniffed key it names. Only an optional access of the sniffed member itself is a feature test; an optional link before it (on the holder) or after it does not change that.
-  The real global: a name that resolves to nothing, or to a global variable with no definition in the source (a library type, a configured global). Any binding of the source (parameter, local, module-level `declare const`) is not the global.
+  The real global: a name that resolves to nothing, or to a global variable that no source declaration binds as a value (a library type, a configured global). In a script, a source `interface` or type alias of the same name is erased and leaves the real global. Any value binding of the source (parameter, local, `var`, module-level `declare const`) is not the global.
   Not judged: write-only uses (the target of a plain `=`, the target of a `for…of` or `for…in` head, the operand of `delete`, and a target inside a pattern: the value of an object pattern property, an array pattern element or the rest of either, also behind a default or `...`), while the right side of a default and a computed key inside a pattern are reads; optional access of the sniffed member (owner decision Q89.5); other members such as `process.env` or `navigator.hardwareConcurrency`; a rest element of a destructuring; strings, comments and type queries.
-  Limits, because the rule reads syntax only: an alias of a global, a key held in a variable and a nested pattern from a holder are not judged.
+  Limits, because the rule reads syntax only: an alias of a global, a key held in a variable and a nested pattern from a holder are not judged. A namespace that holds only types is not judged here (#831).
   Report location: the member expression of the sniffed member, which starts at the holder when there is one; for a destructuring, the property of the pattern. `name` is the global and the member, without the holder.
 
   Background:
@@ -162,10 +162,80 @@ Feature: lint/no-runtime-sniffing (packages/lint, src/rules/no-runtime-sniffing.
       """
     Then nothing is reported
 
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: in a script, a source declaration that only declares a type leaves the real global
+    Given the file is linted as a script, not as a module
+    And line 1 of each source is a block comment that declares the global named on line 3 (`global self`, `global self`, `global process`)
+    And lines 2 and 3 of the three sources are:
+      """ts
+      interface self { name: string }
+      const agent = self.navigator.userAgent;
+      """
+      """ts
+      type self = string;
+      const agent = self.navigator.userAgent;
+      """
+      """ts
+      interface process { name: string }
+      const found = process.versions;
+      """
+    When the rule runs on each
+    Then each reports `runtimeSniffing` exactly once, on line 3
+    And the first two name `navigator.userAgent` at column 15, and the third names `process.versions` at column 15
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: [regression] in a script, a source declaration that binds a value is not the real global
+    Given the file is linted as a script, not as a module
+    And line 1 of each source is a block comment that declares the global `self` (`global self`)
+    And the lines after it in the three sources are:
+      """ts
+      function read(): string {
+        const self = { navigator: { userAgent: '' } };
+        return self.navigator.userAgent;
+      }
+      """
+      """ts
+      declare var self: { navigator: { userAgent: string } };
+      const agent = self.navigator.userAgent;
+      """
+      """ts
+      interface self { name: string }
+      var self: self;
+      const agent = self.navigator.userAgent;
+      """
+    When the rule runs on each
+    Then nothing is reported
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: [regression] deleting the member behind an optional holder link only writes
+    Given the source:
+      """ts
+      delete globalThis?.process.versions;
+      delete (globalThis?.process.release);
+      """
+    Then nothing is reported
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: [regression] reads behind an optional holder link are reported
+    Given the source:
+      """ts
+      const { versions } = globalThis?.process;
+      export const grouped = (globalThis?.process).release;
+      delete globalThis?.process.versions.node;
+      export { versions };
+      """
+    When the rule runs
+    Then it reports `runtimeSniffing` at 1:9 naming `process.versions`, at 2:24 naming `process.release` and at 3:8 naming `process.versions`
+
 Unit tests are generated from this BDD description.
 */
 
+import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
+import { RuleTester as EslintRuleTester } from 'eslint';
+import type { Rule } from 'eslint';
+import { RuleTester as OxlintRuleTester } from 'oxlint/plugins-dev';
+import tseslint from 'typescript-eslint';
 import { noRuntimeSniffingRule } from '../../src/rules/no-runtime-sniffing.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
@@ -240,6 +310,13 @@ const valid: readonly ValidCase[] = [
       'declare const self: { navigator: { userAgent: string } };',
       'export const agent = self.navigator.userAgent;',
     ].join('\n'),
+  },
+  {
+    name: `[${NAME}] [regression] deleting the member behind an optional holder link only writes`,
+    filename: FILE,
+    code: ['delete globalThis?.process.versions;', 'delete (globalThis?.process.release);'].join(
+      '\n',
+    ),
   },
 ];
 
@@ -349,9 +426,113 @@ const invalid: readonly InvalidCase[] = [
     ],
     output: null,
   },
+  {
+    name: `[${NAME}] [regression] reads behind an optional holder link are reported`,
+    filename: FILE,
+    code: [
+      'const { versions } = globalThis?.process;',
+      'export const grouped = (globalThis?.process).release;',
+      'delete globalThis?.process.versions.node;',
+      'export { versions };',
+    ].join('\n'),
+    errors: [
+      reportAt('runtimeSniffing', 1, 9, { name: 'process.versions' }),
+      reportAt('runtimeSniffing', 2, 24, { name: 'process.release' }),
+      reportAt('runtimeSniffing', 3, 8, { name: 'process.versions' }),
+    ],
+    output: null,
+  },
 ];
 
 runRuleCases(NAME, noRuntimeSniffingRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+
+const TYPE_ONLY =
+  'in a script, a source declaration that only declares a type leaves the real global';
+const VALUE =
+  '[regression] in a script, a source declaration that binds a value is not the real global';
+
+/** One script source per declaration that only declares a type, with the member its line 3 reads. */
+const TYPE_DECLARED: readonly (readonly [string, string, string, string])[] = [
+  [
+    'self',
+    'interface self { name: string }',
+    'const agent = self.navigator.userAgent;',
+    'navigator.userAgent',
+  ],
+  ['self', 'type self = string;', 'const agent = self.navigator.userAgent;', 'navigator.userAgent'],
+  [
+    'process',
+    'interface process { name: string }',
+    'const found = process.versions;',
+    'process.versions',
+  ],
+];
+
+/** Script sources in which a declaration of the source binds the name as a value. */
+const VALUE_DECLARED: readonly (readonly string[])[] = [
+  [
+    'function read(): string {',
+    "  const self = { navigator: { userAgent: '' } };",
+    '  return self.navigator.userAgent;',
+    '}',
+  ],
+  [
+    'declare var self: { navigator: { userAgent: string } };',
+    'const agent = self.navigator.userAgent;',
+  ],
+  ['interface self { name: string }', 'var self: self;', 'const agent = self.navigator.userAgent;'],
+];
+
+const scriptValid: readonly ValidCase[] = VALUE_DECLARED.map((lines, index) => ({
+  name: `[${NAME}] ${VALUE} (${String(index + 1)})`,
+  filename: FILE,
+  code: ['/* global self */', ...lines].join('\n'),
+}));
+
+const scriptInvalid: readonly InvalidCase[] = TYPE_DECLARED.map(
+  ([global, declaration, read, name], index) => ({
+    name: `[${NAME}] ${TYPE_ONLY} (${String(index + 1)})`,
+    filename: FILE,
+    code: [`/* global ${global} */`, declaration, read].join('\n'),
+    errors: [reportAt('runtimeSniffing', 3, 15, { name })],
+    output: null,
+  }),
+);
+
+/** The shared harness lints every case as a module, so the script cases have testers of their own. */
+function runScriptCases(): void {
+  EslintRuleTester.describe = describe;
+  EslintRuleTester.it = it;
+  EslintRuleTester.itOnly = it;
+  OxlintRuleTester.describe = describe;
+  OxlintRuleTester.it = it;
+  OxlintRuleTester.itOnly = it;
+  const plugin = eslintCompatPlugin({
+    meta: { name: 'better-effect-lint-script' },
+    rules: { [NAME]: noRuntimeSniffingRule },
+  });
+  const eslint = new EslintRuleTester({
+    languageOptions: { parser: tseslint.parser, sourceType: 'script' },
+  });
+  eslint.run(
+    `${NAME} script (eslint)`,
+    plugin.rules[NAME] as unknown as Rule.RuleModule,
+    {
+      valid: [...scriptValid],
+      invalid: [...scriptInvalid],
+    } as Parameters<EslintRuleTester['run']>[2],
+  );
+  const oxlint = new OxlintRuleTester({
+    eslintCompat: true,
+    languageOptions: { sourceType: 'script', parserOptions: { lang: 'ts' } },
+  });
+  oxlint.run(`${NAME} script (oxlint)`, noRuntimeSniffingRule, {
+    valid: [...scriptValid],
+    invalid: [...scriptInvalid],
+  } as Parameters<OxlintRuleTester['run']>[2]);
+}
+
+runScriptCases();
 
 describe('no-runtime-sniffing options', () => {
   it(`[${NAME}] the rule takes no options`, () => {
