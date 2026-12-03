@@ -1,6 +1,6 @@
 // The internal scan of the built files (step 7 of `better-effect check`): no top-level await, no `using`
 // left in the output, one real side-effect file.
-import { isAbsolute, posix, relative, sep } from 'node:path';
+import { isAbsolute, join, posix, relative, sep } from 'node:path';
 import ts from 'typescript';
 import type { Fs } from './ports.ts';
 
@@ -179,7 +179,7 @@ async function attempt<Value>(call: () => Promise<Value>, failure: string): Prom
 
 /** One place in the build tree. */
 interface Place {
-  /** The path the file system is asked about. */
+  /** The path the file system is asked about, in the host's form. */
   readonly path: string;
   /** Where the path must resolve to when no link leads to it. */
   readonly resolved: string;
@@ -189,8 +189,8 @@ interface Place {
 
 function childOf(folder: Place, name: string): Place {
   return {
-    path: posix.join(folder.path, name),
-    resolved: posix.join(folder.resolved, name),
+    path: join(folder.path, name),
+    resolved: join(folder.resolved, name),
     shown: posix.join(folder.shown, name),
   };
 }
@@ -249,7 +249,7 @@ async function checkNamedFile(
     sideEffectsFinding(MANIFEST_FILE, `sideEffects lists ${entry}, ${why}`),
   ];
   const failure = `cannot inspect ${entry}`;
-  const target = posix.join(packageDir, entry);
+  const target = join(packageDir, entry);
   const kind = await attempt(() => fs.entryKind(target), failure);
   if (kind !== 'file') return refused(NOT_A_FILE[kind]);
   const realTarget = await attempt(() => fs.realpath(target), failure);
@@ -259,7 +259,7 @@ async function checkNamedFile(
 
 async function checkManifestFile(packageDir: string, fs: DistFs): Promise<readonly DistFinding[]> {
   const manifest = await attempt(async (): Promise<unknown> => {
-    return JSON.parse(await fs.readText(posix.join(packageDir, MANIFEST_FILE)));
+    return JSON.parse(await fs.readText(join(packageDir, MANIFEST_FILE)));
   }, `cannot read ${MANIFEST_FILE}`);
   const entry = namedFile(declaredSideEffects(manifest));
   return entry === undefined
@@ -279,7 +279,7 @@ export const scanDist: (packageDir: string, fs: DistFs) => Promise<readonly Dist
   packageDir,
   fs,
 ) => {
-  const path = posix.join(packageDir, DIST_DIR);
+  const path = join(packageDir, DIST_DIR);
   const failure = `cannot inspect ${DIST_DIR}`;
   const kind = await attempt(() => fs.entryKind(path), failure);
   if (kind === 'missing') return [noDist('no dist folder; build the package first')];

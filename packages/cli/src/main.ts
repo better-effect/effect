@@ -104,6 +104,19 @@ export function main(args: readonly string[], io: Io): Promise<ExitCode> {
   }
 }
 
+const INTERNAL_ERROR_PREFIX = 'better-effect: internal error: ';
+const UNSHOWABLE_REJECTION = 'the rejection value cannot be turned into text';
+
+/** The report line of a rejection. A value that cannot be turned into text still gets a line. */
+function internalErrorLine(error: unknown): string {
+  try {
+    const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    return `${INTERNAL_ERROR_PREFIX}${detail}\n`;
+  } catch {
+    return `${INTERNAL_ERROR_PREFIX}${UNSHOWABLE_REJECTION}\n`;
+  }
+}
+
 /** The exit code of a run; an unexpected rejection is reported and becomes the internal-error code. */
 export const exitCodeOf: (
   pending: Promise<number>,
@@ -112,8 +125,7 @@ export const exitCodeOf: (
   try {
     return await pending;
   } catch (error) {
-    const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
-    report(`better-effect: internal error: ${detail}\n`);
+    report(internalErrorLine(error));
     return ExitCode.INTERNAL;
   }
 };
