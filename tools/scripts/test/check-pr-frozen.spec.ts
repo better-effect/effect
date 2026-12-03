@@ -192,6 +192,15 @@ Feature: frozen-tests check on pull requests
     and "fetch-depth: 0"
     And that job is named "frozen-tests" and holds the gate step
 
+  Scenario: [WF-07] [regression] the gate cannot be skipped and its failure fails the required check (valid, invalid)
+    Given the workflow ".github/workflows/frozen-tests.yml"
+    Then the job "frozen-tests" has no "if", "needs" or "continue-on-error" key
+    And its gate step has no "if", "shell" or "continue-on-error" key
+    And the script of the gate step does not switch "errexit" off, sets no "trap" and ends with the line
+    that runs the gate copy, with nothing behind the command
+    But a copy of the workflow with one of those keys on the job or the step, with "|| true" behind the
+    run, with a command after the run, with "set +e" or with a "trap" is reported
+
   Scenario: [WF-06a] a RED-SHA that reached the base branch after the fork is refused (invalid)
     Given the two gate scripts of this repository on the base branch
     And a commit "R" that reaches that branch after the head forked, a head that merged it,
@@ -278,6 +287,20 @@ const NO_GATE_ERROR =
   '::error::base branch main does not hold the frozen-tests gate; restore tools/scripts/check-pr-frozen.ts on that branch';
 const STALE_ADVICE = /\b(?:push a commit|edit or reopen)\b/iu;
 const PRINT_BASE_SHA = "process.stdout.write(process.env['BASE_SHA'] ?? 'unset');\n";
+/** The columns of the own keys of the job "frozen-tests" and of its gate step. */
+const JOB_KEY_COLUMN = 4;
+const STEP_KEY_COLUMN = 8;
+/** Keys that can skip the job or the step, or let its failure pass. */
+const JOB_ESCAPES: readonly string[] = ['if', 'needs', 'continue-on-error'];
+const STEP_ESCAPES: readonly string[] = ['if', 'shell', 'continue-on-error'];
+const YAML_KEY = /^\s*(?:- )?["']?(?<key>[\w-]+)["']?\s*:/u;
+const ERREXIT_OFF = /\bset\s+\+(?:[a-z]*e|o\s+errexit)/u;
+const TRAP = /(?:^|[;&|]\s*)\s*trap\s/mu;
+const GATE_RUN_LAST = /(?:^|\n)(?:BASE_SHA="\$base_tip" )?node "[^"\n]*\/check-pr-frozen\.ts"\n$/u;
+const JOB_NAME_LINE = /^ {4}name: frozen-tests$/mu;
+const STEP_ID_LINE = /^ {8}id: frozen-gate$/mu;
+const GATE_RUN_LINE =
+  /^(?<indent> +)(?<run>(?:BASE_SHA="\$base_tip" )?node "[^"\n]*check-pr-frozen\.ts")$/mu;
 
 type Files = Readonly<Record<string, string>>;
 type Variables = Readonly<Record<string, string>>;
@@ -666,13 +689,13 @@ function stepHolding(lines: readonly string[], marker: RegExp): readonly string[
 }
 
 /** The gate step, looked for only in the job whose result is the required check. */
-function gateStepLines(): readonly string[] {
-  return stepHolding(frozenTestsJob(), /^\s*(?:- )?id:\s*frozen-gate\s*$/u);
+function gateStepLines(text?: string): readonly string[] {
+  return stepHolding(frozenTestsJob(text), /^\s*(?:- )?id:\s*frozen-gate\s*$/u);
 }
 
 /** The `run: |` block of the gate step, with its common indent removed. */
-function gateStepScript(): string {
-  const step = gateStepLines();
+function gateStepScript(text?: string): string {
+  const step = gateStepLines(text);
   const run = step.findIndex((line) => /^\s*(?:- )?run:\s*\|[-+]?\s*$/u.test(line));
   const key = step[run];
   if (key === undefined) {
@@ -704,9 +727,54 @@ function listOf(lines: readonly string[], key: string): readonly string[] {
   return entries.map((entry) => entry.trim().replaceAll(/["']/gu, '')).filter(Boolean);
 }
 
-function frozenTestsJob(): readonly string[] {
-  const jobs = entryOf(linesOf(workflowText()), /^jobs:\s*$/u);
+function frozenTestsJob(text: string = workflowText()): readonly string[] {
+  const jobs = entryOf(linesOf(text), /^jobs:\s*$/u);
   return entryOf(jobs, /^ {2}frozen-tests:\s*$/u);
+}
+
+function keysAt(lines: readonly string[], column: number): readonly string[] {
+  return lines
+    .filter((line) => isContent(line) && keyColumn(line) === column)
+    .map((line) => YAML_KEY.exec(line)?.groups?.['key'] ?? '');
+}
+
+/** What would let the required check pass although the gate did not run or did not succeed. */
+function gateWeaknesses(text: string): readonly string[] {
+  const job = keysAt(frozenTestsJob(text), JOB_KEY_COLUMN);
+  const step = keysAt(gateStepLines(text), STEP_KEY_COLUMN);
+  const script = gateStepScript(text);
+  return [
+    ...job.filter((key) => JOB_ESCAPES.includes(key)).map((key) => `job key ${key}`),
+    ...step.filter((key) => STEP_ESCAPES.includes(key)).map((key) => `step key ${key}`),
+    ...(ERREXIT_OFF.test(script) ? ['errexit off'] : []),
+    ...(TRAP.test(script) ? ['trap'] : []),
+    ...(GATE_RUN_LAST.test(script) ? [] : ['the gate run does not end the script']),
+  ];
+}
+
+/** Copies of the workflow, each weakened in one way, with the report each one must get. */
+function weakenedWorkflows(text: string): readonly (readonly [string, string])[] {
+  const onJob = (line: string): string =>
+    text.replace(JOB_NAME_LINE, (name) => `${name}\n    ${line}`);
+  const onStep = (line: string): string =>
+    text.replace(STEP_ID_LINE, (id) => `${id}\n        ${line}`);
+  const onRun = (change: (indent: string, run: string) => string): string =>
+    text.replace(GATE_RUN_LINE, (_line: string, indent: string, run: string) =>
+      change(indent, run),
+    );
+  const unfinished = 'the gate run does not end the script';
+  return [
+    [onJob('if: false'), 'job key if'],
+    [onJob('needs: other'), 'job key needs'],
+    [onJob('continue-on-error: true'), 'job key continue-on-error'],
+    [onStep('if: github.event.pull_request.draft == false'), 'step key if'],
+    [onStep('shell: bash {0}'), 'step key shell'],
+    [onStep('continue-on-error: true'), 'step key continue-on-error'],
+    [onRun((indent, run) => `${indent}${run} || true`), unfinished],
+    [onRun((indent, run) => `${indent}${run}\n${indent}true`), unfinished],
+    [onRun((indent, run) => `${indent}set +e\n${indent}${run}`), 'errexit off'],
+    [onRun((indent, run) => `${indent}trap 'exit 0' EXIT\n${indent}${run}`), 'trap'],
+  ];
 }
 
 function makeClone(): Clone {
@@ -843,6 +911,15 @@ describe('frozen-tests workflow', () => {
     expect(inputs).toEqual(expect.arrayContaining([expect.stringMatching(HEAD_REF)]));
     expect(inputs).toEqual(expect.arrayContaining([expect.stringMatching(FULL_HISTORY)]));
     expect(gateStepScript()).toContain('check-pr-frozen.ts');
+  });
+
+  it('[WF-07] [regression] the gate cannot be skipped and its failure fails the required check (valid, invalid)', () => {
+    const text = workflowText();
+    expect(gateWeaknesses(text)).toEqual([]);
+    for (const [weakened, report] of weakenedWorkflows(text)) {
+      expect(weakened).not.toBe(text);
+      expect(gateWeaknesses(weakened)).toEqual([report]);
+    }
   });
 });
 

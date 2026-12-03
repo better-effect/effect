@@ -191,6 +191,15 @@ Feature: frozen-tests check on pull requests
     and "fetch-depth: 0"
     And that job is named "frozen-tests" and holds the gate step
 
+  Scenario: [WF-07] [regression] the gate cannot be skipped and its failure fails the required check (valid, invalid)
+    Given the workflow ".github/workflows/frozen-tests.yml"
+    Then the job "frozen-tests" has no "if", "needs" or "continue-on-error" key
+    And its gate step has no "if", "shell" or "continue-on-error" key
+    And the script of the gate step does not switch "errexit" off, sets no "trap" and ends with the line
+    that runs the gate copy, with nothing behind the command
+    But a copy of the workflow with one of those keys on the job or the step, with "|| true" behind the
+    run, with a command after the run, with "set +e" or with a "trap" is reported
+
   Scenario: [WF-06a] a RED-SHA that reached the base branch after the fork is refused (invalid)
     Given the two gate scripts of this repository on the base branch
     And a commit "R" that reaches that branch after the head forked, a head that merged it,
