@@ -1,6 +1,8 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
+import ts from 'typescript';
 
 export type RowKind = 'spec' | 'open' | 'na';
 
@@ -150,12 +152,28 @@ export const DEFAULT_PACKAGES_ROOT = 'packages';
 /** Row files with this prefix are deliberately not built. */
 export const OUT_OF_SCOPE_PREFIX = 'out-of-scope-';
 
+const ROWS_SUFFIX = '.jsonl';
+const SPEC_SUFFIX = '.spec.ts';
+const TEST_FOLDER = 'test';
+
+/** The options that take a value. */
+const VALUE_FLAGS: ReadonlySet<string> = new Set([
+  '--rows',
+  '--ledger',
+  '--allow',
+  '--enforced',
+  '--packages-root',
+  '--base',
+]);
+
 interface Options {
   readonly rows: string;
   readonly ledger: string;
   readonly allow: string;
   readonly enforced: string;
   readonly packagesRoot: string;
+  /** The ref the pending rows are compared with; none without `--base`. */
+  readonly base: string | undefined;
   readonly json: boolean;
 }
 
@@ -166,6 +184,7 @@ function optionsFrom(values: ReadonlyMap<string, string>, json: boolean): Option
     allow: values.get('--allow') ?? DEFAULT_ALLOW_FILE,
     enforced: values.get('--enforced') ?? DEFAULT_ENFORCED_FILE,
     packagesRoot: values.get('--packages-root') ?? DEFAULT_PACKAGES_ROOT,
+    base: values.get('--base'),
     json,
   };
 }
@@ -176,7 +195,7 @@ function storeValueFlag(
   arg: string,
   value: string | undefined,
 ): string | undefined {
-  if (!values.has(arg)) {
+  if (!VALUE_FLAGS.has(arg)) {
     return `unknown argument: ${arg}`;
   }
   if (value === undefined) {
@@ -187,13 +206,7 @@ function storeValueFlag(
 }
 
 function parseArgs(args: readonly string[]): Options | string {
-  const values = new Map<string, string>([
-    ['--rows', DEFAULT_ROWS_DIR],
-    ['--ledger', DEFAULT_LEDGER],
-    ['--allow', DEFAULT_ALLOW_FILE],
-    ['--enforced', DEFAULT_ENFORCED_FILE],
-    ['--packages-root', DEFAULT_PACKAGES_ROOT],
-  ]);
+  const values = new Map<string, string>();
   let json = false;
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? '';
@@ -214,27 +227,37 @@ function readJson(file: string): unknown {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
-/** Entries of `key` in the JSON file, mapped by `pick`; undefined entries make it invalid. */
+/** Entries of `key` in parsed JSON, mapped by `pick`; undefined entries make it invalid. */
+function listFrom(
+  data: unknown,
+  source: string,
+  key: string,
+  pick: (entry: unknown) => string | undefined,
+): string[] {
+  const list = isRecord(data) ? data[key] : undefined;
+  if (!Array.isArray(list)) {
+    throw new Error(`${source}: expected a "${key}" array`);
+  }
+  return (list as readonly unknown[]).map((entry) => {
+    const picked = pick(entry);
+    if (picked === undefined) {
+      throw new Error(`${source}: invalid entry in "${key}"`);
+    }
+    return picked;
+  });
+}
+
+/** Entries of `key` in the JSON file; a missing file has none. */
 function readList(
   file: string,
   key: string,
   pick: (entry: unknown) => string | undefined,
 ): string[] {
-  if (!existsSync(file)) {
-    return [];
-  }
-  const data = readJson(file);
-  const list = isRecord(data) ? data[key] : undefined;
-  if (!Array.isArray(list)) {
-    throw new Error(`${file}: expected a "${key}" array`);
-  }
-  return (list as readonly unknown[]).map((entry) => {
-    const picked = pick(entry);
-    if (picked === undefined) {
-      throw new Error(`${file}: invalid entry in "${key}"`);
-    }
-    return picked;
-  });
+  return existsSync(file) ? listFrom(readJson(file), file, key, pick) : [];
+}
+
+function allowedId(entry: unknown): string | undefined {
+  return isRecord(entry) && typeof entry['id'] === 'string' ? entry['id'] : undefined;
 }
 
 function findSpecFiles(dir: string, out: string[]): void {
@@ -245,7 +268,7 @@ function findSpecFiles(dir: string, out: string[]): void {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       findSpecFiles(full, out);
-    } else if (entry.isFile() && entry.name.endsWith('.spec.ts')) {
+    } else if (entry.isFile() && entry.name.endsWith(SPEC_SUFFIX)) {
       out.push(full);
     }
   }
@@ -258,7 +281,7 @@ function discoverSpecFiles(packagesRoot: string): readonly string[] {
   }
   for (const entry of readdirSync(packagesRoot, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      findSpecFiles(path.join(packagesRoot, entry.name, 'test'), files);
+      findSpecFiles(path.join(packagesRoot, entry.name, TEST_FOLDER), files);
     }
   }
   return files.sort();
@@ -300,7 +323,11 @@ function collectSpecIds(
 }
 
 function isRowsFile(name: string): boolean {
-  return name.endsWith('.jsonl') && !name.startsWith(OUT_OF_SCOPE_PREFIX);
+  return name.endsWith(ROWS_SUFFIX) && !name.startsWith(OUT_OF_SCOPE_PREFIX);
+}
+
+function packageOfRows(name: string): string {
+  return name.slice(0, -ROWS_SUFFIX.length);
 }
 
 function loadRowsByPackage(options: Options, paths: Paths): Map<string, readonly LedgerRow[]> {
@@ -313,11 +340,309 @@ function loadRowsByPackage(options: Options, paths: Paths): Map<string, readonly
   for (const name of readdirSync(rowsDir).sort().filter(isRowsFile)) {
     const file = path.join(rowsDir, name);
     rowsByPackage.set(
-      name.slice(0, -'.jsonl'.length),
+      packageOfRows(name),
       parseRows(readFileSync(file, 'utf8'), path.relative(paths.cwd, file)),
     );
   }
   return rowsByPackage;
+}
+
+/** The only modifiers of `it`, `test` and `describe` under which a title still covers its row. */
+const CREDITED_MODIFIERS: ReadonlySet<string> = new Set([
+  'only',
+  'each',
+  'concurrent',
+  'sequential',
+]);
+const TEST_CALLEES: ReadonlySet<string> = new Set(['it', 'test']);
+const SUITE_CALLEE = 'describe';
+/** Stands for a modifier read with brackets; it is never credited. */
+const COMPUTED_MODIFIER = '[]';
+
+/** The names of a callee such as `it.each(table)` or `describe.skip`, the first one first. */
+function calleeNames(node: ts.Expression): readonly string[] {
+  if (ts.isIdentifier(node)) return [node.text];
+  if (ts.isPropertyAccessExpression(node)) {
+    return [...calleeNames(node.expression), node.name.text];
+  }
+  if (ts.isElementAccessExpression(node)) {
+    return [...calleeNames(node.expression), COMPUTED_MODIFIER];
+  }
+  if (ts.isCallExpression(node)) return calleeNames(node.expression);
+  return ts.isTaggedTemplateExpression(node) ? calleeNames(node.tag) : [];
+}
+
+/** True when every name after the first is a modifier that keeps the credit. */
+function creditedChain(names: readonly string[]): boolean {
+  return names.slice(1).every((name) => CREDITED_MODIFIERS.has(name));
+}
+
+/** The decoded literal text of a title; a template gives its literal parts. */
+function titleTexts(node: ts.Expression | undefined): readonly string[] {
+  if (node === undefined) return [];
+  if (ts.isStringLiteralLike(node)) return [node.text];
+  if (!ts.isTemplateExpression(node)) return [];
+  return [node.head.text, ...node.templateSpans.map((span) => span.literal.text)];
+}
+
+/** The `[B-...]` ids in the titles of the tests a spec file registers without a condition. */
+function scanTitleIds(text: string, file: string): readonly string[] {
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node)) {
+      const names = calleeNames(node.expression);
+      const [first = ''] = names;
+      if (first === SUITE_CALLEE && !creditedChain(names)) return;
+      if (TEST_CALLEES.has(first) && creditedChain(names)) {
+        found.push(...titleTexts(node.arguments[0]).flatMap(scanSpecIds));
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS));
+  return found;
+}
+
+/** The most git may print: the spec files of the whole repository in one answer. */
+const GIT_MAX_BUFFER_BYTES = 268_435_456;
+/** How many characters of the merge base are shown. */
+const SHOWN_HASH_LENGTH = 12;
+const REGULAR_FILE_MODES: ReadonlySet<string> = new Set(['100644', '100755']);
+const SYMBOLIC_LINK_MODE = '120000';
+
+/** Runs git in `dir` without a shell; every path argument is taken literally. */
+function git(dir: string, args: readonly string[], input = ''): Buffer {
+  return execFileSync('git', ['-C', dir, '--literal-pathspecs', ...args], {
+    input,
+    stdio: 'pipe',
+    maxBuffer: GIT_MAX_BUFFER_BYTES,
+  });
+}
+
+function gitComplaint(error: unknown): string {
+  const stderr = isRecord(error) ? error['stderr'] : undefined;
+  return Buffer.isBuffer(stderr) ? stderr.toString('utf8').trim() : '';
+}
+
+function mergeBase(cwd: string, ref: string): string {
+  try {
+    return git(cwd, ['merge-base', '--end-of-options', ref, 'HEAD']).toString('utf8').trim();
+  } catch (error) {
+    const problem = `--base ${ref}: no merge base with HEAD; fetch the ref first (git fetch origin main)`;
+    throw new Error([problem, gitComplaint(error)].join('\n').trim(), { cause: error });
+  }
+}
+
+/** The commit the working tree is compared with. */
+interface Base {
+  readonly top: string;
+  readonly sha: string;
+}
+
+interface TreeRecord {
+  readonly mode: string;
+  readonly oid: string;
+  readonly path: string;
+}
+
+/** The records of `git ls-tree -z`: `<mode> <type> <oid>`, a tab and the path, each ended by NUL. */
+function treeRecords(output: string): readonly TreeRecord[] {
+  return output
+    .split('\0')
+    .filter((record) => record !== '')
+    .map((record) => {
+      const tab = record.indexOf('\t');
+      const [mode = '', , oid = ''] = record.slice(0, tab).split(' ');
+      return { mode, oid, path: record.slice(tab + 1) };
+    });
+}
+
+function listTree(base: Base, args: readonly string[]): readonly TreeRecord[] {
+  return treeRecords(git(base.top, ['ls-tree', '-z', base.sha, ...args]).toString('utf8'));
+}
+
+/** The base record of exactly this path; git needs it without a trailing slash to see a link. */
+function treeEntry(base: Base, treePath: string): TreeRecord | undefined {
+  return listTree(base, ['--', treePath]).find((record) => record.path === treePath);
+}
+
+/** The regular files of a base folder, their paths relative to it; the repository root is `''`. */
+function treeListing(base: Base, folder: string, recursive: boolean): readonly TreeRecord[] {
+  const prefix = folder === '' ? '' : `${folder}/`;
+  const pathspec = prefix === '' ? [] : ['--', prefix];
+  return listTree(base, [...(recursive ? ['-r'] : []), ...pathspec])
+    .filter((record) => REGULAR_FILE_MODES.has(record.mode))
+    .map((record) => ({ ...record, path: record.path.slice(prefix.length) }));
+}
+
+/** The text of every record, read by object id in one git process. */
+function readBlobs(
+  base: Base,
+  records: readonly TreeRecord[],
+): readonly (readonly [string, string])[] {
+  const request = records.map((record) => `${record.oid}\n`).join('');
+  const output = git(base.top, ['cat-file', '--batch'], request);
+  let at = 0;
+  return records.map((record) => {
+    const end = output.indexOf('\n', at);
+    const [, type, size] = output.toString('utf8', at, end).split(' ');
+    if (type !== 'blob') {
+      throw new Error(`git cat-file: ${record.path} is no file at the base`);
+    }
+    at = end + 1 + Number(size) + 1;
+    return [record.path, output.toString('utf8', end + 1, at - 1)] as const;
+  });
+}
+
+/** The configured paths of the ratchet, relative to the repository root, with `/` separators. */
+interface TreePaths {
+  readonly rows: string;
+  readonly allow: string;
+  readonly packagesRoot: string;
+}
+
+/** The file-system root first, `target` last. */
+function ancestorsOf(target: string): readonly string[] {
+  const parent = path.dirname(target);
+  return parent === target ? [target] : [...ancestorsOf(parent), target];
+}
+
+interface Inside {
+  /** The repository root as the configured path writes it, which may be through an alias. */
+  readonly root: string;
+  readonly treePath: string;
+}
+
+function insideRepository(top: string, target: string): Inside | undefined {
+  const real = realpathSync(top);
+  const root = ancestorsOf(target).find((dir) => existsSync(dir) && realpathSync(dir) === real);
+  if (root === undefined) return undefined;
+  return { root, treePath: path.relative(root, target).split(path.sep).join('/') };
+}
+
+function prefixesOf(treePath: string): readonly string[] {
+  const parts = treePath === '' ? [] : treePath.split('/');
+  return parts.map((_part, index) => parts.slice(0, index + 1).join('/'));
+}
+
+/** The first component that is a symbolic link, with the side it is one on. */
+function linkOnPath(base: Base, inside: Inside): string | undefined {
+  for (const component of prefixesOf(inside.treePath)) {
+    const here = lstatSync(path.join(inside.root, component), { throwIfNoEntry: false });
+    if (here?.isSymbolicLink() === true) return `${component} (in the working tree)`;
+    if (treeEntry(base, component)?.mode === SYMBOLIC_LINK_MODE)
+      return `${component} (at the base)`;
+  }
+  return undefined;
+}
+
+/** The path of an option inside the repository; both trees must give it the same meaning. */
+function ratchetPath(base: Base, paths: Paths, option: string, value: string): string {
+  const inside = insideRepository(base.top, paths.resolve(value));
+  if (inside === undefined) {
+    throw new Error(`--base: ${option} ${value} is outside the repository; it has no base version`);
+  }
+  const link = linkOnPath(base, inside);
+  if (link !== undefined) {
+    throw new Error(
+      `--base: ${option} ${value} goes through the symbolic link ${link}; ratchet paths must be real paths inside the repository`,
+    );
+  }
+  return inside.treePath;
+}
+
+/** What one side of the comparison is counted from. */
+type Side = Omit<CoverageInput, 'enforced'>;
+
+function titleIds(files: readonly (readonly [string, string])[]): ReadonlySet<string> {
+  return new Set(files.flatMap(([file, text]) => scanTitleIds(text, file)));
+}
+
+function isSpecPath(file: string): boolean {
+  const [, folder, ...rest] = file.split('/');
+  return folder === TEST_FOLDER && rest.length > 0 && file.endsWith(SPEC_SUFFIX);
+}
+
+function baseRows(base: Base, folder: string): Side['rowsByPackage'] {
+  const records = treeListing(base, folder, false).filter((record) => isRowsFile(record.path));
+  const shown = base.sha.slice(0, SHOWN_HASH_LENGTH);
+  return new Map(
+    readBlobs(base, records).map(([name, text]) => [
+      packageOfRows(name),
+      parseRows(text, `${shown}:${path.posix.join(folder, name)}`),
+    ]),
+  );
+}
+
+function baseAllowed(base: Base, file: string): ReadonlySet<string> {
+  const entry = treeEntry(base, file);
+  const records = entry !== undefined && REGULAR_FILE_MODES.has(entry.mode) ? [entry] : [];
+  const source = `${base.sha.slice(0, SHOWN_HASH_LENGTH)}:${file}`;
+  return new Set(
+    readBlobs(base, records).flatMap(([, text]) =>
+      listFrom(JSON.parse(text), source, 'rows', allowedId),
+    ),
+  );
+}
+
+function baseSide(base: Base, tree: TreePaths): Side {
+  const specs = treeListing(base, tree.packagesRoot, true).filter((record) =>
+    isSpecPath(record.path),
+  );
+  return {
+    rowsByPackage: baseRows(base, tree.rows),
+    allowed: baseAllowed(base, tree.allow),
+    specIds: titleIds(readBlobs(base, specs)),
+  };
+}
+
+/** The pending rows of every package: no test title covers them and the allow-list does not name them. */
+function pendingRows(side: Side): ReadonlyMap<string, readonly string[]> {
+  const coverage = computeCoverage({ ...side, enforced: new Set<string>() });
+  return new Map(coverage.map((item) => [item.name, item.uncovered]));
+}
+
+function ratchetErrors(ref: string, base: Side, head: Side): readonly string[] {
+  const now = pendingRows(head);
+  return [...pendingRows(base)].flatMap(([name, before]) => {
+    const after = now.get(name);
+    if (after === undefined) return [`${name}: rows file of the base is missing`];
+    if (after.length <= before.length) return [];
+    const risen = after.filter((id) => !before.includes(id)).join(', ');
+    return [
+      `${name}: pending spec rows rose from ${String(before.length)} to ${String(after.length)} since ${ref}; add a test titled [B-<id>] for: ${risen}`,
+    ];
+  });
+}
+
+interface Comparison {
+  readonly errors: readonly string[];
+  /** The line that ends a text report without errors. */
+  readonly closing: string;
+}
+
+/** Compares the pending rows of the working tree with those of the merge base of `ref` and HEAD. */
+function compareWithBase(
+  ref: string,
+  options: Options,
+  paths: Paths,
+  head: Omit<Side, 'specIds'>,
+): Comparison {
+  const sha = mergeBase(paths.cwd, ref);
+  const top = git(paths.cwd, ['rev-parse', '--show-toplevel']).toString('utf8').trim();
+  const base: Base = { top, sha };
+  const tree: TreePaths = {
+    rows: ratchetPath(base, paths, '--rows', options.rows),
+    allow: ratchetPath(base, paths, '--allow', options.allow),
+    packagesRoot: ratchetPath(base, paths, '--packages-root', options.packagesRoot),
+  };
+  const specs = discoverSpecFiles(paths.resolve(options.packagesRoot)).map(
+    (file) => [file, readFileSync(file, 'utf8')] as const,
+  );
+  return {
+    errors: ratchetErrors(ref, baseSide(base, tree), { ...head, specIds: titleIds(specs) }),
+    closing: `ratchet: compared with ${ref} at ${sha.slice(0, SHOWN_HASH_LENGTH)}`,
+  };
 }
 
 function report(
@@ -348,11 +673,7 @@ function run(options: Options, paths: Paths): number {
       paths.display(options.ledger),
     ).map((row) => row.id),
   );
-  const allowed = new Set(
-    readList(paths.resolve(options.allow), 'rows', (entry) =>
-      isRecord(entry) && typeof entry['id'] === 'string' ? entry['id'] : undefined,
-    ),
-  );
+  const allowed = new Set(readList(paths.resolve(options.allow), 'rows', allowedId));
   const enforced = new Set(
     readList(paths.resolve(options.enforced), 'packages', (entry) =>
       typeof entry === 'string' ? entry : undefined,
@@ -372,7 +693,24 @@ function run(options: Options, paths: Paths): number {
       errors.push(`${item.name}: ${String(item.uncovered.length)} uncovered spec rows`);
     }
   }
+  return finish(options, paths, coverage, errors, { rowsByPackage, allowed });
+}
+
+/** Adds the ratchet of `--base` to the findings of the normal run, then reports. */
+function finish(
+  options: Options,
+  paths: Paths,
+  coverage: readonly PackageCoverage[],
+  found: readonly string[],
+  head: Omit<Side, 'specIds'>,
+): number {
+  const comparison =
+    options.base === undefined ? undefined : compareWithBase(options.base, options, paths, head);
+  const errors = [...found, ...(comparison?.errors ?? [])];
   report(coverage, errors, options.json);
+  if (comparison !== undefined && errors.length === 0 && !options.json) {
+    console.log(comparison.closing);
+  }
   return errors.length > 0 ? 1 : 0;
 }
 
