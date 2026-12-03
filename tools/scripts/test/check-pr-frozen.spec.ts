@@ -74,12 +74,14 @@ Feature: frozen-tests check on pull requests
   Scenario: [PF-10] two different baseline lines are an error (exceptional)
     Given a body with two "RED-SHA:" lines that name different commits
     When the gate runs
-    Then it exits 2 and the message names "RED-SHA"
+    Then it exits 2 and one line of the message names "RED-SHA" and says that the lines conflict
+    ("two", "different", "conflicting", "multiple" or "more than one")
 
   Scenario: [PF-11] a missing base sha is an error (exceptional)
     Given no BASE_SHA in the environment
     When the gate runs
-    Then it exits 2 and the message names "BASE_SHA"
+    Then it exits 2 and one line of the message names "BASE_SHA" and says that it is missing
+    ("missing", "not set", "unset" or "required")
 
   Scenario: [PF-12] a RED test deleted after the RED commit fails (invalid)
     Given a "RED-SHA:" line that names the RED commit, and a later commit that deletes "pkg/test/b.spec.ts"
@@ -119,11 +121,14 @@ Feature: frozen-tests check on pull requests
 
   Scenario: [WF-01] the check runs on every event that can change its answer (valid)
     Given the workflow ".github/workflows/frozen-tests.yml"
-    Then it runs on pull requests to main when they are opened, pushed, reopened, edited, marked ready or converted to draft
+    Then its "on.pull_request" block limits it to the branch "main"
+    And the same block lists the types for opened, pushed, reopened, edited, marked ready and converted to draft
 
   Scenario: [WF-02] pull request data reaches the gate step only through its environment (valid)
     Given the workflow ".github/workflows/frozen-tests.yml"
-    Then the body, draft flag, base sha and base ref appear only on the lines that set PR_BODY, PR_DRAFT, BASE_SHA and BASE_REF
+    Then the "env" block of the step with the id "frozen-gate" sets PR_BODY, PR_DRAFT, BASE_SHA and BASE_REF
+    from the body, draft flag, base sha and base ref
+    And those four expressions appear on no other line of the workflow
     And the script of the gate step holds no workflow expression
 
   Scenario: [WF-03] the gate runs the copies from the base commit (valid)
@@ -157,8 +162,9 @@ Feature: frozen-tests check on pull requests
     Given the workflow ".github/workflows/frozen-tests.yml"
     Then its permissions are "contents: read" only
     And every action is pinned to a 40 character commit sha with a version comment
-    And the checkout takes the head sha of the pull request with the full history
-    And the job is named "frozen-tests"
+    And the checkout step of the job "frozen-tests" takes, under "with", the head sha of the pull request
+    and "fetch-depth: 0"
+    And that job is named "frozen-tests"
 
 Unit tests are generated from this BDD description.
 */
@@ -213,6 +219,10 @@ const NOT_NEEDED_NOTICE = 'no frozen path changed; no RED-SHA needed';
 const NEEDS_BASELINE =
   'a ready pull request that changes frozen paths needs a RED-SHA line from RED review';
 const BOOTSTRAP_NOTICE = '::notice::frozen-tests gate is not on the base branch yet (bootstrap)';
+const CONFLICTING_LINES = /\b(?:two|different|conflicting|multiple|more than one)\b/iu;
+const SAID_MISSING = /\b(?:missing|not set|unset|required)\b/iu;
+const HEAD_REF = /^\s*ref:\s*\$\{\{\s*github\.event\.pull_request\.head\.sha\s*\}\}\s*(?:#.*)?$/u;
+const FULL_HISTORY = /^\s*fetch-depth:\s*0\s*(?:#.*)?$/u;
 const STALE_BASE_TRIGGER =
   'push a commit, or edit or reopen the pull request, so the check gets the current base';
 
@@ -375,6 +385,13 @@ function expectEnding(result: ProcessResult, status: number, message: string): v
   expect(result.status).toBe(status);
 }
 
+/** One line of the output names `subject` and also says what is wrong with it. */
+function expectDiagnosis(result: ProcessResult, subject: string, wrong: RegExp): void {
+  const naming = linesOf(result.output).filter((line) => line.includes(subject));
+  expect(naming).toEqual(expect.arrayContaining([expect.stringMatching(wrong)]));
+  expect(result.status).toBe(2);
+}
+
 function expectListed(result: ProcessResult, paths: readonly string[]): void {
   expect(linesOf(result.output)).toEqual(expect.arrayContaining([...paths]));
 }
@@ -511,13 +528,13 @@ describe('check-pr-frozen paths and baselines', () => {
   it('[PF-10] two different baseline lines are an error (exceptional)', () => {
     const repo = makeRepo();
     const body = `${baseline(repo.redSha)}RED-SHA: ${repo.baseSha}\n`;
-    expectEnding(runGate(repo.cwd, ready(body, repo.baseSha)), 2, 'RED-SHA');
+    expectDiagnosis(runGate(repo.cwd, ready(body, repo.baseSha)), 'RED-SHA', CONFLICTING_LINES);
   });
 
   it('[PF-11] a missing base sha is an error (exceptional)', () => {
     const repo = makeRepo();
     const result = runGate(repo.cwd, { PR_BODY: baseline(repo.redSha), PR_DRAFT: 'false' });
-    expectEnding(result, 2, 'BASE_SHA');
+    expectDiagnosis(result, 'BASE_SHA', SAID_MISSING);
   });
 
   it('[PF-16] paths with non-ASCII names are read, matched and reported as stored (valid, invalid)', () => {
@@ -554,21 +571,44 @@ function indentOf(line: string): number {
   return line.length - line.trimStart().length;
 }
 
-/** The lines up to the first non-blank line that is indented no deeper than `limit`. */
+function isContent(line: string): boolean {
+  return line.trim() !== '' && !line.trimStart().startsWith('#');
+}
+
+/** The lines up to the first YAML content line that is indented no deeper than `limit`. */
 function deeperThan(lines: readonly string[], limit: number): readonly string[] {
-  const end = lines.findIndex((line) => line.trim() !== '' && indentOf(line) <= limit);
+  const end = lines.findIndex((line) => isContent(line) && indentOf(line) <= limit);
   return end < 0 ? lines : lines.slice(0, end);
 }
 
-function gateStepLines(): readonly string[] {
-  const lines = linesOf(workflowText());
-  const id = lines.findIndex((line) => /^\s*(?:- )?id:\s*frozen-gate\s*$/u.test(line));
-  const start = lines.slice(0, id + 1).findLastIndex((line) => line.trimStart().startsWith('- '));
+/** The column where the key of a line starts, behind a list dash if there is one. */
+function keyColumn(line: string): number {
+  return indentOf(line) + (line.trimStart().startsWith('- ') ? 2 : 0);
+}
+
+/** The first line that matches `key` and the lines nested under it. */
+function entryOf(lines: readonly string[], key: RegExp): readonly [string, ...string[]] {
+  const at = lines.findIndex((line) => key.test(line));
+  const head = lines[at];
+  if (head === undefined) {
+    throw new Error(`the workflow has no line that matches ${key.source}`);
+  }
+  return [head, ...deeperThan(lines.slice(at + 1), keyColumn(head))];
+}
+
+/** The list step that holds the first line matching `marker`. */
+function stepHolding(lines: readonly string[], marker: RegExp): readonly string[] {
+  const at = lines.findIndex((line) => marker.test(line));
+  const start = lines.slice(0, at + 1).findLastIndex((line) => line.trimStart().startsWith('- '));
   const first = lines[start];
-  if (id < 0 || first === undefined) {
-    throw new Error('the workflow has no step with the id frozen-gate');
+  if (at < 0 || first === undefined) {
+    throw new Error(`the workflow has no step with a line that matches ${marker.source}`);
   }
   return [first, ...deeperThan(lines.slice(start + 1), indentOf(first))];
+}
+
+function gateStepLines(): readonly string[] {
+  return stepHolding(linesOf(workflowText()), /^\s*(?:- )?id:\s*frozen-gate\s*$/u);
 }
 
 /** The `run: |` block of the gate step, with its common indent removed. */
@@ -594,16 +634,20 @@ function expandGateFolder(script: string): string {
     : script;
 }
 
-function eventTypes(text: string): readonly string[] {
-  const lines = linesOf(text);
-  const at = lines.findIndex((line) => /^\s*types:/u.test(line));
-  const key = lines[at] ?? '';
-  const inline = /\[(?<list>[^\]]*)\]/u.exec(key)?.groups?.['list'];
+/** The entries of the list under `key`, written inline or one per line. */
+function listOf(lines: readonly string[], key: string): readonly string[] {
+  const [head, ...nested] = entryOf(lines, new RegExp(`^\\s*${key}:`, 'u'));
+  const inline = /\[(?<list>[^\]]*)\]/u.exec(head)?.groups?.['list'];
   const entries =
     inline === undefined
-      ? deeperThan(lines.slice(at + 1), indentOf(key)).map((line) => line.replace(/^\s*-/u, ''))
+      ? nested.filter(isContent).map((line) => line.replace(/^\s*-/u, ''))
       : inline.split(',');
-  return entries.map((entry) => entry.trim()).filter((entry) => entry !== '');
+  return entries.map((entry) => entry.trim().replaceAll(/["']/gu, '')).filter(Boolean);
+}
+
+function frozenTestsJob(): readonly string[] {
+  const jobs = entryOf(linesOf(workflowText()), /^jobs:\s*$/u);
+  return entryOf(jobs, /^ {2}frozen-tests:\s*$/u);
 }
 
 function makeClone(): Clone {
@@ -662,17 +706,20 @@ function staleBase(files: Files, mainGainsGate: boolean): void {
 
 describe('frozen-tests workflow', () => {
   it('[WF-01] the check runs on every event that can change its answer (valid)', () => {
-    const text = workflowText();
-    expect(text).toMatch(/^on:\s*\n\s+pull_request:/mu);
-    expect(text).toMatch(/branches:\s*(?:\[\s*main\s*\]|\n\s+-\s*main\b)/u);
-    expect(eventTypes(text)).toEqual(expect.arrayContaining([...EVENT_TYPES]));
+    const events = entryOf(linesOf(workflowText()), /^on:\s*$/u);
+    const pullRequest = entryOf(events, /^\s+pull_request:\s*$/u);
+    expect(listOf(pullRequest, 'branches')).toEqual(['main']);
+    expect(listOf(pullRequest, 'types')).toEqual(expect.arrayContaining([...EVENT_TYPES]));
   });
 
   it('[WF-02] pull request data reaches the gate step only through its environment (valid)', () => {
     const lines = linesOf(workflowText());
+    const environment = entryOf(gateStepLines(), /^\s*(?:- )?env:\s*$/u).map((line) => line.trim());
     for (const [expression, variable] of ENVIRONMENT_ONLY) {
+      const assignment = `${variable}: \${{ ${expression} }}`;
       const using = lines.filter((line) => line.includes(expression)).map((line) => line.trim());
-      expect(using).toEqual([`${variable}: \${{ ${expression} }}`]);
+      expect(environment).toContain(assignment);
+      expect(using).toEqual([assignment]);
     }
     expect(gateStepScript()).not.toContain('${' + '{');
   });
@@ -699,9 +746,12 @@ describe('frozen-tests workflow', () => {
     for (const line of actions) {
       expect(line).toMatch(/uses:\s*\S+@[0-9a-f]{40}\s+#\s*v\d/u);
     }
-    expect(text).toMatch(/ref:\s*\$\{\{\s*github\.event\.pull_request\.head\.sha\s*\}\}/u);
-    expect(text).toMatch(/fetch-depth:\s*0\b/u);
-    expect(text).toMatch(/^ {2}frozen-tests:\n(?:(?: {4}.*)?\n)*? {4}name: frozen-tests$/mu);
+    const job = frozenTestsJob();
+    expect(job.map((line) => line.trimEnd())).toContain('    name: frozen-tests');
+    const checkout = stepHolding(job, /uses:\s*actions\/checkout@/u);
+    const inputs = entryOf(checkout, /^\s*(?:- )?with:\s*$/u);
+    expect(inputs).toEqual(expect.arrayContaining([expect.stringMatching(HEAD_REF)]));
+    expect(inputs).toEqual(expect.arrayContaining([expect.stringMatching(FULL_HISTORY)]));
   });
 });
 
