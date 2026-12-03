@@ -10,7 +10,7 @@ import type { Portable } from './portable.ts';
 import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../upgrade.ts';
 
 /** Version of this CLI as written into reports. */
-export const CLI_VERSION = '0.1.0';
+export const CLI_VERSION = '0.1.0-alpha.0';
 
 /** The exit code for a set of stage outcomes: the first of 7, 2, 6, 3, 1, 4, 5, 0 that occurs. */
 export function exitCodeOf(results: readonly ExitCode[]): ExitCode {

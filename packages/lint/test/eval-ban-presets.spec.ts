@@ -58,7 +58,7 @@ Feature: core no-eval and no-new-func are borrowed into the recommended and stri
     Given the rendered oxlint presets and the shipped files under presets/oxlint
     Then the rendered recommended preset and presets/oxlint/recommended.json set "no-eval" and "no-new-func" to error
     And the rendered migrate-from-effect preset and presets/oxlint/migrate-from-effect.json have neither key
-    And the migrate-from-effect file keeps 66 rule entries
+    And the migrate-from-effect file keeps 67 rule entries
     And each of the two shipped files equals its render
 
   @B-EV-05 @QG-02
@@ -97,7 +97,7 @@ import type { FlatConfigEntry } from '../src/presets.ts';
 const EVAL_RULES = ['no-eval', 'no-new-func'] as const;
 const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed', 'internal'] as const;
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
-const MIGRATE_OXLINT_ENTRIES = 66;
+const MIGRATE_OXLINT_ENTRIES = 67;
 const ROW_SHAPE = {
   kind: 'borrowed',
   status: 'built',

@@ -9,6 +9,7 @@ import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
+import { indentBefore } from '../kit/text.ts';
 import { guideUrl } from '../mapping.ts';
 import {
   hoistEdits,
@@ -46,13 +47,6 @@ function propertyName(property: NodeRecord): string | undefined {
     return undefined;
   }
   return typeof key['name'] === 'string' ? key['name'] : undefined;
-}
-
-function lineIndent(sourceCode: SourceCode, node: NodeRecord): string {
-  const [start] = rangeOf(node);
-  const text = sourceCode.text;
-  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-  return /^[ \t]*/.exec(text.slice(lineStart, start))?.[0] ?? '';
 }
 
 /** Per-file data the cache helpers read. */
@@ -337,7 +331,7 @@ function migrateMake(
     return;
   }
   if (site.hoist !== undefined) {
-    const indent = lineIndent(file.sourceCode, site.hoist.host);
+    const indent = indentBefore(file.sourceCode, site.hoist.host);
     reportHoist(context, file, node, site.hoist, site.around(memoText(file, call, indent)));
     return;
   }
@@ -346,7 +340,7 @@ function migrateMake(
     messageId: 'autoMemo',
     fix: replaceFix(
       site.replaced,
-      site.around(memoText(file, call, lineIndent(file.sourceCode, node))),
+      site.around(memoText(file, call, indentBefore(file.sourceCode, node))),
     ),
   });
 }

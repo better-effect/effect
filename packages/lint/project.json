@@ -17,7 +17,8 @@
       "options": {
         "command": "rstest run",
         "cwd": "{projectRoot}"
-      }
+      },
+      "inputs": ["default", "^production", "{workspaceRoot}/.jscpd.json"]
     },
     "lint": {
       "executor": "nx:run-commands",

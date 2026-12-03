@@ -33,9 +33,9 @@ export interface PolicyInfo<E = unknown, A = unknown> {
 }
 
 /**
- * Returns the milliseconds to wait before the next run, or `undefined` to stop. A `retryAfter`
- * on the failure replaces a returned wait. A policy that throws ends the retry with that defect.
- * A result that is negative, `NaN` or infinite ends the retry with a `RangeError` defect.
+ * Returns the milliseconds to wait before the next run, or `undefined` to stop. The wait is the
+ * larger of the result and a `retryAfter` on the failure. A policy that throws ends the retry with
+ * that defect. A result that is negative, `NaN` or infinite ends the retry with a `RangeError` defect.
  */
 export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
 
@@ -46,7 +46,7 @@ export type RetryOnError<E> =
   | ((error: E) => boolean | Promise<boolean>);
 
 interface RetryBase<A, E> {
-  /** Milliseconds between runs when there is no `policy`; a `retryAfter` on the failure replaces it. */
+  /** Milliseconds between runs when there is no `policy`; a longer `retryAfter` on the failure extends it. */
   readonly delay?: number;
   /** The typed failures that are run again; all of them when absent. */
   readonly retryOnError?: RetryOnError<E>;
@@ -147,14 +147,14 @@ function waitOf<A, E>(
   info: PolicyInfo<E, A>,
   { delay, policy }: RetryOptions<A, E>,
 ): number | undefined {
-  const planned = policy === undefined ? delay : policy(info);
-  if (planned === undefined) return policy === undefined ? 0 : undefined;
+  const planned = policy === undefined ? (delay ?? 0) : policy(info);
+  if (planned === undefined) return undefined;
   // Checked before the hint is read, so a hint never hides a bad result.
   if (policy !== undefined && !usableWait(planned)) {
     throw new RangeError(INVALID_POLICY_RESULT_MESSAGE);
   }
   const asked = result.kind === 'ok' ? undefined : hint(result.error);
-  return asked ?? (planned > 0 ? Math.ceil(planned) : 0);
+  return Math.max(asked ?? 0, Math.ceil(planned));
 }
 
 async function wantsAgain<A, E>(

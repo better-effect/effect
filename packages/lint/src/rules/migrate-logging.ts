@@ -1,4 +1,4 @@
-import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
+import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -22,16 +22,12 @@ import { LAYER_MERGE_MEMBERS, layerCallMember } from './migrate-services/layers.
 import { enclosingFunction, logBodyEdits, LOGGER_TYPE } from './migrate-logging/op-body.ts';
 import type { LogStatement } from './migrate-logging/op-body.ts';
 import { messagesOf } from '../catalogue.ts';
+import { lineIndent } from '../kit/text.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
 function nameOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
-}
-
-function lineIndent(sourceCode: SourceCode, node: NodeRecord): string {
-  const line = (node['loc'] as { start: { line: number } }).start.line;
-  return /^\s*/.exec(sourceCode.lines[line - 1] ?? '')?.[0] ?? '';
 }
 
 /** The statement `await use(<call>);` that holds `call` (`use` under the local name the body binds it to), when it has that shape. */
