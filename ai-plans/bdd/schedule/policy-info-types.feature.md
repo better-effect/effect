@@ -4,8 +4,9 @@ Feature: schedule/policy-info-types
   I want the policy record typed as the API source declares it
   So that a policy written or driven by hand against the spec compiles, and the retired names fail
 
-  Each scenario writes one consumer file next to the tests and compiles it with the repository's strict flags, in a
-  project of that one file that emits nothing. A compile counts only when the compiler ran: it started and did not
+  Each scenario writes one consumer file into a scratch folder of the package, under its node_modules (which scans of
+  the repository skip), and compiles it with the repository's strict flags, in a project of that one file that emits
+  nothing. A compile counts only when the compiler ran: it started and did not
   time out.
 
   Scenario: a consumer written against PolicyInfo compiles clean

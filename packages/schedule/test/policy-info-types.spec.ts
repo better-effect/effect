@@ -5,8 +5,9 @@ Feature: schedule/policy-info-types
   I want the policy record typed as the API source declares it
   So that a policy written or driven by hand against the spec compiles, and the retired names fail
 
-  Each scenario writes one consumer file next to the tests and compiles it with the repository's strict flags, in a
-  project of that one file that emits nothing. A compile counts only when the compiler ran: it started and did not
+  Each scenario writes one consumer file into a scratch folder of the package, under its node_modules (which scans of
+  the repository skip), and compiles it with the repository's strict flags, in a project of that one file that emits
+  nothing. A compile counts only when the compiler ran: it started and did not
   time out.
 
   Scenario: a consumer written against PolicyInfo compiles clean
@@ -46,6 +47,8 @@ import { describe, expect, it } from '@rstest/core';
 
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
 const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
+// Outside the folders that repository-wide scans walk, so a scan running beside the tests never sees a vanishing file.
+const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
 const COMPILE_TIMEOUT_MS = 120_000;
 
 const FILE_DIAGNOSTIC = /^(.+?)\(\d+,\d+\): error (TS\d+): (.*)$/u;
@@ -54,7 +57,7 @@ const PROJECT_DIAGNOSTIC = /^error (TS\d+): (.*)$/u;
 const MISSING_MEMBER = /has no exported member(?: named)? '([^']+)'/u;
 
 const VALID_SOURCE = `import type { Policy, PolicyInfo } from '../../src/index.ts';
-import { expectEqual } from '../support/expect-type.ts';
+import { expectEqual } from '../../test/support/expect-type.ts';
 
 export const linear: Policy = (info) => info.attempt * 100;
 
@@ -181,9 +184,9 @@ function scratchConfig(fileName: string): string {
   });
 }
 
-/** Compiles one consumer in a scratch folder next to the tests, and removes the folder. */
+/** Compiles one consumer in a scratch folder under `SCRATCH_ROOT`, and removes the folder. */
 function compileScratch(fileName: string, source: string): CompileResult {
-  const dir = mkdtempSync(join(TEST_DIR, '.work-'));
+  const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
   try {
     writeFileSync(join(dir, fileName), source);
     const config = join(dir, 'tsconfig.json');
