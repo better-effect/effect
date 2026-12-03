@@ -136,9 +136,9 @@ Feature: Rule catalogue
     And the message ids stay as they are
 
   @T-1179 @DL-54 @D-H7-01
-  Scenario: migrate-promise-interop writes retry false
+  Scenario: migrate-promise-interop writes retryOnError false
     Given the row migrate-promise-interop
-    Then the autoAirlock fix says to wrap the call once in an inline `airlock({ classify, retry: false })` that names the failure
+    Then the autoAirlock fix says to wrap the call once in an inline `airlock({ classify, retryOnError: false })` that names the failure
     And the message ids stay as they are
 
   @DL-62 @DL-49
@@ -1198,11 +1198,11 @@ describe('catalogue H7 texts', () => {
     expect(fixOf('no-catch-all-in-op', 'catchAllToFailure')).toContain('error names');
   });
 
-  it('[T-1179] the autoAirlock fix of migrate-promise-interop writes retry: false', () => {
+  it('[T-1179] the autoAirlock fix of migrate-promise-interop writes retryOnError: false', () => {
     expect(fixOf('migrate-promise-interop', 'autoAirlock')).toContain(
-      'inline `airlock({ classify, retry: false })`',
+      'inline `airlock({ classify, retryOnError: false })`',
     );
-    expect(fixOf('migrate-promise-interop', 'autoCallback')).not.toContain('retry: undefined');
+    expect(fixOf('migrate-promise-interop', 'autoCallback')).not.toContain('retryOnError: undefined');
   });
 
   it('[DL-49] the fix of no-instanceof-failure tells the user what to type', () => {

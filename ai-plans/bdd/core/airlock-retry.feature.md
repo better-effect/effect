@@ -1,125 +1,188 @@
 # core/airlock-retry
 
-Source: T-1107 (DL-54, DV-14, Q-P3-08 / Q-P3-09 / Q-P3-19 closed; D-H7-01 delta: the new option types extend `AirlockBaseOptions`). Compile-time scenarios live in test/typetest-airlock-retry.ts.
-Wait before extra try n (n = 1, 2, ...) = random() * min(maxDelay, base * factor ** (n - 1)), slept on the run's clock with the run's random source. Defaults: 3 extra tries, base 100, factor 2, maxDelay 2000.
-Reading of Q-API-core-13: when the tries are used up the op ends as a defect carrying the last classified object.
-Reading of abort: an abort during a wait ends the run aborted with the signal's reason at once; a transient failure that arrives after an abort is not retried and also ends aborted.
+Source: #740 (owner decision Q89.3, DL-169 amending DL-54; owner decision Q121, DL-201; Q88, DL-168; the written retry contract of `retry()`). Compile-time scenarios live in test/typetest-airlock-retry.ts.
+Options: `classify` plus the retry fields of `retry()`: `retryOnError` (a tag, a list of tags, a predicate that may return any thenable, or `false`), `times`, `delay` and `policy`. When `retryOnError` is omitted, a failure is tried again only when it is flagged transient.
+Bounds: at most `times` extra tries, 3 when omitted, with or without a policy. When the tries are used up, or the policy returns undefined, the outcome is the last classified failure, as a typed failure.
+Wait before extra try n (n = 1, 2, ...): the policy's result, else `delay`, else random() times min(2000, 100 times 2 to the power n - 1). A `retryAfter` hint of 0 or more on the failure makes the wait the larger of the two, rounded up to whole milliseconds. Every wait runs on the run clock.
+Abort: an abort during a wait ends the run aborted with the reason, at once. A failure that would be tried again but arrives after an abort ends aborted too, also when no try is left.
+Harness: a manual clock, a run random source that returns 0.5 unless a scenario says otherwise, and NamedError classes `ConnectionLost` (`transient` is true), `Refused` (`transient` is false) and `QueryFailed` (no flag). A rejection with the message "refused" classifies to Refused, with "bad" to QueryFailed, any other to ConnectionLost.
 
 ```gherkin
-@core @airlock @DL-54
+@core @airlock @DL-169 @DL-54 @Q89.3 @Q121
 Feature: core/airlock-retry
   As an author who wraps a flaky library call
-  I want the failure classes I list as transient to be repeated by the airlock with growing, jittered waits
-  so that short outages do not reach the caller, while I can still switch retry off.
+  I want a failure that says it is transient to be tried again, with the retry options of retry()
+  so that short outages do not reach the caller, and I can still decide otherwise or switch retry off.
 
-  @DL-54 @DV-14
-  Scenario: the named defaults are 3 extra tries, 100 ms base, factor 2, 2000 ms cap
-    Then AIRLOCK_RETRY_TIMES is 3, AIRLOCK_RETRY_BASE_MS is 100, AIRLOCK_RETRY_FACTOR is 2, AIRLOCK_RETRY_MAX_DELAY_MS is 2000
+  # ------------------------------------------------------------ default retry
 
-  @DL-54 @Q-P3-08
-  Scenario: a listed transient failure is retried with the default policy on the run clock
-    Given an airlock with transient [ConnectionLost], a call that always rejects, a manual clock and random fixed at 0.5
-    When I run it
-    Then the call is made once at once, again after 50 ms, again after 100 ms more, and a last time after 200 ms more
-    And after that no further call is made
+  Scenario: [AR-01] a transient failure is tried again with the default backoff until the tries are used up
+    Given airlock({ classify }) and a call that always rejects into ConnectionLost
+    When I run it and let the waits pass
+    Then the call runs at 0, 50, 150 and 350 ms and never again
+    And classify ran 4 times
+    And the outcome is a typed failure with the 4th classified object
 
-  @DL-54
-  Scenario: a retry that succeeds ends ok and classify ran once per failed attempt
-    Given the call rejects twice and then resolves 9
+  Scenario: [AR-02] a retry that succeeds ends ok and classify ran once per failed try
+    Given a call that rejects into ConnectionLost twice and then resolves 9
     When I run it and let the waits pass
     Then the outcome is ok with 9, the call ran 3 times and classify ran 2 times
 
-  @DL-54
-  Scenario: a failure whose class is not listed is not retried and stays in the error type
-    Given transient [ConnectionLost] and a call whose rejection classifies to QueryFailed
+  Scenario Outline: [AR-03] [regression] a failure that is not flagged transient is not tried again
+    Given airlock({ classify }) and a call that rejects with the message <message>
     When I run it
-    Then the outcome is a failure with that QueryFailed and the call ran once
+    Then the call ran once and the outcome is that typed failure
+    Examples: "refused" (Refused), "bad" (QueryFailed)
 
-  @DL-54 @Q-API-core-13
-  Scenario: when the tries are used up the op ends as a defect carrying the last classified object
-    Given a call that always rejects with a transient failure and the default policy
-    When I run it and let every wait pass
-    Then the call ran 4 times and classify ran 4 times
-    And the outcome is a defect whose value is the classify result of the fourth attempt
+  Scenario: [AR-04] the named defaults have unit-free names
+    When the module src/airlock.ts is read
+    Then AIRLOCK_RETRY_TIMES, AIRLOCK_RETRY_BASE, AIRLOCK_RETRY_FACTOR and AIRLOCK_RETRY_MAX_DELAY are 3, 100, 2 and 2000
+    And it has no AIRLOCK_RETRY_BASE_MS and no AIRLOCK_RETRY_MAX_DELAY_MS
 
-  @DL-54 @DL-42
-  Scenario: a policy object sets the times, base, factor and cap, and a wait never exceeds the cap
-    Given retry { times: 3, base: 100, factor: 2, maxDelay: 150 } and random fixed at 1
-    When I run a call that always rejects with a transient failure
-    Then the waits are 100, 150 and 150 ms
+  # ------------------------------------------------------------ retryOnError
 
-  @DL-54
-  Scenario: fields missing from a policy take their defaults
-    Given retry { times: 1 } and random fixed at 1
-    When I run a call that always rejects with a transient failure
-    Then there is one extra try after 100 ms and the op then ends as a defect
+  Scenario: [AR-05] [regression] retryOnError false makes one call and reads no random number
+    Given retryOnError false and a call that rejects into ConnectionLost
+    When I run it
+    Then the call ran once, the outcome is that typed failure and the random source was never read
 
-  @DL-54
-  Scenario: the random source of the run is read once per wait
-    Given a random spy and a call that rejects transiently twice and then resolves
+  Scenario: [AR-06] a predicate decides and receives the classified object
+    Given a predicate that records its argument and returns true for QueryFailed
+    And a call that rejects into QueryFailed and then resolves 4
+    When I run it and let the wait pass
+    Then the outcome is ok with 4 after 2 calls
+    And the predicate ran once and received exactly the classified object
+
+  Scenario: [AR-07] [regression] a predicate that says no beats the transient flag
+    Given a predicate that returns false and a call that rejects into ConnectionLost
+    When I run it
+    Then the call ran once and the outcome is that typed failure
+
+  Scenario Outline: [AR-08] an answer that arrives later is awaited
+    Given a predicate that returns <answer> of true once and then of false
+    And a call that always rejects into QueryFailed
+    When I run it and let the wait pass
+    Then the call ran twice and the outcome is the 2nd typed failure
+    Examples: a promise, a thenable that is no promise
+
+  Scenario Outline: [AR-09] a tag or a list of tags picks the failures and replaces the default
+    Given retryOnError <tags> and a call that rejects into QueryFailed and then resolves 1
+    When I run it and let the wait pass
+    Then the outcome is ok with 1 after 2 calls
+    And with the same options a call that rejects into ConnectionLost runs once
+    Examples: 'QueryFailed', ['QueryFailed', 'Refused']
+
+  # ------------------------------------------------------------ policy fields
+
+  Scenario: [AR-10] times bounds the extra tries
+    Given times 1 and a call that always rejects into ConnectionLost
     When I run it and let the waits pass
-    Then the random spy was called exactly twice
+    Then the call ran twice and the outcome is the 2nd typed failure
 
-  @DL-54
-  Scenario: every attempt gets the run's own signal
-    Given a call spy that fails once transiently and then resolves
-    When I run it with my own AbortSignal
-    Then both calls received that very signal
-
-  @DL-54
-  Scenario: a synchronous throw inside the call is a failure that is retried too
-    Given a call that throws a thrown value once and then resolves 4
-    When I run it and let the wait pass
-    Then the outcome is ok with 4 and the call ran twice
-
-  @DL-54
-  Scenario: times 0 makes one call and the transient failure ends as a defect at once
-    Given retry { times: 0 } and a call that rejects transiently
+  Scenario: [AR-11] [regression] times 0 makes one call and ends with a typed failure
+    Given times 0 and a call that rejects into ConnectionLost
     When I run it
-    Then the call ran once, no timer was set on the clock and the outcome is a defect with the classified object
+    Then the call ran once and the outcome is a typed failure with the classified object
 
-  @DL-56 @DV-14
-  Scenario: retry false makes one call and the listed class stays an ordinary typed failure
-    Given transient [ConnectionLost] with retry: false and a call that rejects transiently
-    When I run it
-    Then the call ran once and the outcome is a failure carrying the ConnectionLost
+  Scenario: [AR-12] a fixed delay spaces the tries and reads no random number
+    Given delay 30, a counting random source and a call that always rejects into ConnectionLost
+    When I run it and let the waits pass
+    Then the call runs at 0, 30, 60 and 90 ms and the random source was never read
 
-  @DL-54 @DV-06
-  Scenario: an abort during a wait ends the run aborted with the reason, at once
-    Given the default policy and a call that rejected transiently, so a wait is pending
-    When I abort the run with a reason during the wait
-    Then the outcome is aborted with that reason, no timer is left on the clock and no further call is made
-    And classify ran once
+  Scenario: [AR-13] a policy chooses each wait, reads a record of the run and can stop it
+    Given a clock whose wall reading is 500, and a policy that records its record and returns attempt times 10 while attempt is below 3, else undefined
+    And the wall clock is set back to 100 while the 2nd wait is pending
+    And a call that always rejects into ConnectionLost
+    When I run it and let the waits pass
+    Then the call runs at 0, 10 and 30 ms on the monotonic reading and the outcome is the 3rd typed failure
+    And the records have attempt 1, 2 and 3, startedAt 500 each time and elapsed 0, 10 and 30
+    And error is the classified object of that try and random() gives the run's value
 
-  @DL-54 @DV-06
-  Scenario: an abort while the call is pending is not classified and not retried
-    Given a call that waits for its signal and rejects with the reason
-    When I abort the run while the call is pending
-    Then the outcome is aborted with the reason and classify did not run
+  Scenario Outline: [AR-14] the count bounds a policy too
+    Given a policy that always returns 5, times <times> and a call whose first <failing> tries reject into ConnectionLost, then resolve 7
+    When I run it and let the waits pass
+    Then the call ran <calls> times and the outcome is <outcome>
+    Examples: omitted, all, 4, the 4th typed failure | 2, all, 3, the 3rd typed failure | 6, 5, 6, ok with 7
 
-  @DL-54 @DV-06
-  Scenario: a transient failure that arrives after an abort is not retried
-    Given a call that rejects transiently only after the signal is aborted
-    When I abort the run and let the call reject
-    Then the outcome is aborted with the reason and the call ran once
-
-  @DL-29 @DL-54
-  Scenario: a classify that throws on a later attempt ends the op as a defect
-    Given classify returns a transient failure the first time and throws k the second time
+  Scenario Outline: [AR-15] a retryAfter hint never shortens the wait
+    Given <planned> and a failure that carries retryAfter <hint>, followed by a success
     When I run it and let the wait pass
-    Then the outcome is a defect with k and the call ran twice
+    Then the 2nd call runs at <at> ms
+    Examples: default backoff, 70.2, 71 | default backoff, 10, 50 | delay 30, 70.2, 71 | delay 30, 0, 30
 
-  @DL-54
-  Scenario Outline: an invalid times is rejected when the airlock is created
-    When I create an airlock with retry { times: <times> }
-    Then it throws a RangeError
+  Scenario: [AR-16] a policy result is rounded up and 0 means no wait
+    Given a policy that returns 2.1 and then 0, and a call that rejects into ConnectionLost twice and then resolves 1
+    When I run it and let the waits pass
+    Then the calls run at 0, 3 and 3 ms
+
+  Scenario Outline: [AR-16a] an unusable policy result is a defect, whatever the hint says
+    Given a failure that carries retryAfter 40 and a policy that returns <result>
+    When I run it
+    Then the outcome is a defect, the RangeError "airlock: policy must return milliseconds of 0 or more, or undefined", after one call and with no pending timer
+    And a policy that returns undefined for such a failure ends with that typed failure after one call
+    Examples: -5, NaN, Infinity
+
+  # ------------------------------------------------------------ invalid input
+
+  Scenario Outline: [AR-17] an invalid times is rejected when the airlock is created
+    When I create an airlock with times <times>, alone, with retryOnError false and with a policy
+    Then each throws the RangeError "airlock: times must be a count"
     Examples: -1, 1.5, NaN, Infinity, 9007199254740992
 
-  @DL-54
-  Scenario: an empty transient list retries nothing
-    Given transient [] and a call that rejects
+  Scenario: [AR-17a] [regression] the largest safe integer is a valid times
+    Given times Number.MAX_SAFE_INTEGER and a call that resolves 1
+    When I create the airlock and run it
+    Then nothing throws and the outcome is ok with 1 after one call
+
+  Scenario Outline: [AR-18] an invalid delay is rejected when the airlock is created
+    When I create an airlock with delay <delay>
+    Then it throws the RangeError "airlock: delay must be whole milliseconds"
+    Examples: -1, 2.5, NaN, Infinity
+
+  Scenario: [AR-18a] delay and policy together are rejected for a caller without types
+    Given an options object, built without its type, that holds delay 5 and a policy
+    When airlock is called with it
+    Then it throws the RangeError "airlock: give delay or policy, not both" and the policy is never asked
+
+  Scenario Outline: [AR-19] a callback of the caller that fails ends the op as a defect
+    Given <callback> that fails with k, and a call that rejects into ConnectionLost
     When I run it
-    Then the outcome is a failure and the call ran once
+    Then the outcome is a defect with k after one call
+    Examples: a predicate that throws, a predicate that rejects, a policy that throws
+
+  Scenario: [AR-20] a classify that throws on a later try ends the op as a defect
+    Given a classify that makes ConnectionLost the first time and throws k the second time
+    When I run it and let the wait pass
+    Then the outcome is a defect with k after 2 calls
+
+  # ------------------------------------------------------------ abort and signal
+
+  Scenario: [AR-21] an abort during a wait ends the run aborted with the reason, at once
+    Given a call that rejected into ConnectionLost, so a wait is pending
+    When I abort the run with a reason
+    Then the outcome is aborted with that reason, no timer is left and no further call is made
+    And classify ran once
+
+  Scenario: [AR-22] [regression] an abort while the call is pending is not classified
+    Given a call that rejects with the reason of its signal once aborted
+    When I abort the run while the call is pending
+    Then the outcome is aborted with the reason, classify never ran and the call ran once
+
+  Scenario Outline: [AR-23] a transient failure that arrives after an abort is not tried again
+    Given <options> and a call that rejects with a plain Error only after the signal is aborted
+    When I abort the run and let the call reject
+    Then the outcome is aborted with the reason, the call ran once and no timer is left
+    Examples: the default options, times 0
+
+  Scenario: [AR-24] an abort while the predicate decides wins over its yes
+    Given a predicate that answers true only after the caller aborted
+    When the call rejects, I abort the run and then the answer arrives
+    Then the outcome is aborted with the reason and the call ran once
+
+  Scenario: [AR-25] a synchronous throw inside the call is tried again, with the run's own signal each time
+    Given a call that throws synchronously once and then resolves 4
+    When I run it with my own AbortSignal and let the wait pass
+    Then the outcome is ok with 4 and both calls received that very signal
 ```
 
 Unit tests are generated from this BDD description.

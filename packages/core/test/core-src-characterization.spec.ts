@@ -5,10 +5,10 @@ Feature: core combinators keep their behaviour while their functions are split (
   So that the refactor changes no ending, no errors list and no start order
 
   Scenario: airlock checks the abort before it checks the retry count
-    Given an airlock whose transient class is Busy, with retry { times: 0 } and a counting random source
+    Given an airlock with times 0, a classify that makes a Busy failure flagged transient and a counting random source
     And a call that rejects with a plain Error("busy") once the caller aborts with "halt"
     When the run starts and the caller aborts during the call
-    Then the run ends aborted with "halt" (not a defect carrying the Busy failure)
+    Then the run ends aborted with "halt" (not a typed failure carrying the Busy failure)
     And the random source is never asked
 
   Scenario: race and any treat a throwing producer as a defect
@@ -98,8 +98,7 @@ describe('core/src characterization (T-1241)', () => {
     };
     const busy = airlock({
       classify: (thrown) => new Busy({ cause: thrown }),
-      transient: [Busy],
-      retry: { times: 0 },
+      times: 0,
     })((signal) => untilAborted(signal).catch(() => Promise.reject(new Error('busy'))));
     const pending = run(busy, {}, { clock: manualClock(), random, signal: controller.signal });
     controller.abort('halt');

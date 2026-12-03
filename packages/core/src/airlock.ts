@@ -3,7 +3,7 @@ import { isAborted, resolveContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { err, ok } from './result.ts';
 import type { OpResult } from './result.ts';
-import type { Op, RunContext } from './types.ts';
+import type { Op, RunContext, TagOf } from './types.ts';
 
 export interface AirlockBaseOptions<E> {
   readonly classify: (thrown: unknown) => E;
@@ -11,9 +11,6 @@ export interface AirlockBaseOptions<E> {
 
 /** A class whose instances an airlock can classify into (any `NamedError` class qualifies). */
 export type FailureClass = abstract new (...args: never[]) => unknown;
-
-/** A failure class that is safe to repeat: its instances carry `transient: true`. */
-export type TransientClass = abstract new (...args: never[]) => { readonly transient: true };
 
 /** Extra tries after a transient failure. */
 export const AIRLOCK_RETRY_TIMES = 3;
@@ -24,34 +21,44 @@ export const AIRLOCK_RETRY_FACTOR = 2;
 /** Upper bound of one wait, in ms. */
 export const AIRLOCK_RETRY_MAX_DELAY_MS = 2000;
 
-/** How transient failures are retried; each wait is `random() * min(maxDelay, base * factor ** (try - 1))`. */
-export interface AirlockRetry {
+/** What a `policy` reads before each wait; a policy written for `retry()` fits. */
+type AirlockPolicyInfo<E> = {
+  /** The 1-based number of the try that failed. */
+  readonly attempt: number;
+  /** Milliseconds on the run clock's monotonic reading since the run started. */
+  readonly elapsed: number;
+  /** What the run clock read when the run started; every record of one run holds the same. */
+  readonly startedAt: number;
+  /** A number in [0, 1) from the run's random source. */
+  readonly random: () => number;
+  /** The classified failure of the try that just ended. */
+  readonly error: E;
+};
+
+/** How the wait before an extra try is chosen: a fixed delay or a policy, never both. */
+type AirlockSpacing<E> =
+  | { readonly delay?: number; readonly policy?: never }
+  | {
+      readonly delay?: never;
+      readonly policy?: (info: AirlockPolicyInfo<E>) => number | undefined;
+    };
+
+/** `classify` plus the retry fields of `retry()`; `retryOnError: false` turns retry off. */
+export type AirlockOptions<E> = AirlockBaseOptions<E> & {
+  /** The failures that are tried again; the ones flagged transient when absent. */
+  readonly retryOnError?:
+    | TagOf<NoInfer<E>>
+    | readonly TagOf<NoInfer<E>>[]
+    | ((failure: NoInfer<E>) => boolean | PromiseLike<boolean>)
+    | false;
+  /** The most tries added after the first one, also when there is a policy. */
   readonly times?: number;
-  readonly base?: number;
-  readonly factor?: number;
-  readonly maxDelay?: number;
-}
+} & AirlockSpacing<NoInfer<E>>;
 
-export interface TransientAirlockOptions<
-  E,
-  T extends readonly TransientClass[],
-> extends AirlockBaseOptions<E> {
-  readonly transient: T;
-  readonly retry?: AirlockRetry;
-}
-
-export interface NoRetryAirlockOptions<
-  E,
-  T extends readonly TransientClass[],
-> extends AirlockBaseOptions<E> {
-  readonly transient: T;
-  readonly retry: false;
-}
-
-// `retry: false` is the explicit "never retry" marker; without a transient list nothing retries either way.
-export interface AirlockOptions<E> extends AirlockBaseOptions<E> {
-  readonly retry?: false;
-}
+/** True only when `failure` is an object whose `transient` property reads exactly `true`. */
+export const isTransient: (failure: unknown) => boolean = () => {
+  throw new Error('not implemented');
+};
 
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
@@ -64,16 +71,17 @@ function isAbortEcho(thrown: unknown, signal: AbortSignal): boolean {
 }
 
 export function airlock<E>(options: AirlockOptions<E>): Airlock<E>;
-export function airlock<E, const T extends readonly TransientClass[]>(
-  options: NoRetryAirlockOptions<E, T>,
-): Airlock<E>;
-export function airlock<E, const T extends readonly TransientClass[]>(
-  options: TransientAirlockOptions<E, T>,
-): Airlock<Exclude<E, InstanceType<T[number]>>>;
 export function airlock(options: {
   readonly classify: (thrown: unknown) => unknown;
-  readonly transient?: readonly TransientClass[];
-  readonly retry?: AirlockRetry | false;
+  readonly transient?: readonly FailureClass[];
+  readonly retry?:
+    | {
+        readonly times?: number;
+        readonly base?: number;
+        readonly factor?: number;
+        readonly maxDelay?: number;
+      }
+    | false;
 }): Airlock<unknown> {
   const { classify, transient, retry } = options;
   // `retry: false` keeps the defaults for validation, but nothing is retried (see below).

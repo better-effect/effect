@@ -16,7 +16,7 @@ Feature: the upgrade report agrees with the files it generated, and says why rep
   Rule 1: a site is reported as generated only when its module was generated (or was already present) in this run
 
   Scenario: tryPromise sites rewritten with an inline classifier are not reported as generated
-    Given the rewritten source writes `airlock({ classify, retry: false })(…)` inline and imports nothing from `airlocks/`
+    Given the rewritten source writes `airlock({ classify, retryOnError: false })(…)` inline and imports nothing from `airlocks/`
     When upgrade runs
     Then report.json summary.byTarget.generated is 0 and the two tryPromise sites have target kind `better-effect`
     And report.json generated.airlocks is empty and no file `airlocks/unknown.ts` exists
@@ -93,16 +93,16 @@ afterAll(async () => {
 
 const INLINE = [
   "import { airlock, op } from '@better-effect/core';",
-  'export const a = airlock({ classify: () => new Error("x"), retry: false })(() => fetch("u"));',
-  'export const b = airlock({ classify: () => new Error("y"), retry: false })(() => fetch("v"));',
+  'export const a = airlock({ classify: () => new Error("x"), retryOnError: false })(() => fetch("u"));',
+  'export const b = airlock({ classify: () => new Error("y"), retryOnError: false })(() => fetch("v"));',
   '',
 ].join('\n');
 
 const IMPORTING = [
   "import { airlock } from '@better-effect/core';",
   "import { UnknownFailure } from '../airlocks/unknown.ts';",
-  'export const a = airlock({ classify: (cause) => new UnknownFailure({ cause }), retry: false })(() => fetch("u"));',
-  'export const b = airlock({ classify: (cause) => new UnknownFailure({ cause }), retry: false })(() => fetch("v"));',
+  'export const a = airlock({ classify: (cause) => new UnknownFailure({ cause }), retryOnError: false })(() => fetch("u"));',
+  'export const b = airlock({ classify: (cause) => new UnknownFailure({ cause }), retryOnError: false })(() => fetch("v"));',
   '',
 ].join('\n');
 

@@ -3,21 +3,21 @@
 Task T-759 (phase 3 re-plan; supersedes T-316/T-317/T-318). Rule kind: migration. Mode: syntax. Fix: automatic everywhere; shapes that cannot be converted are reported as fallbacks and left unchanged. Rule name in configs: `@better-effect/migrate-promise-interop`.
 
 Target (C-AIR, `ai-plans/bdd/core/airlock.feature.md`): the inline form
-`airlock({ classify: (cause) => <mapped> })((signal) => <call>)`.
-`fromPromise` is retired (DL-29); the airlock is applied once, inline, as a one-off. `classify` is required and called once per failure; the call may return a value or a thenable; a synchronous throw is classified too; a `classify` that throws makes the failure a defect. There is no `transient` key (it exists only from core wave B, T-652 to T-654, so omission keeps Effect's no-retry behaviour, DV-14, SP-09).
+`airlock({ classify: (cause) => <mapped>, retryOnError: false })((signal) => <call>)`.
+`fromPromise` is retired (DL-29); the airlock is applied once, inline, as a one-off. `classify` is required and called once per failure; the call may return a value or a thenable; a synchronous throw is classified too; a `classify` that throws makes the failure a defect. Effect's lifters never retry, so every inline airlock is written with `retryOnError: false` (D-H7-01, DL-54, DL-169, DV-14, SP-09, SP-12): without it core tries a failure that is flagged transient again. The key is never written as `retryOnError: undefined` (exactOptionalPropertyTypes).
 
 Rewrites:
-- `Effect.tryPromise({ try, catch })` becomes `airlock({ classify: <catch> })(<try>)`; the `catch` function text is copied as `classify`, the `try` function text is copied as the call. The `signal` parameter exists only when the old `try` declared it (no guessing where to pass it; the lint rule `forward-signal` reports the rest).
+- `Effect.tryPromise({ try, catch })` becomes `airlock({ classify: <catch>, retryOnError: false })(<try>)`; the `catch` function text is copied as `classify`, the `try` function text is copied as the call. The `signal` parameter exists only when the old `try` declared it (no guessing where to pass it; the lint rule `forward-signal` reports the rest).
 - `Effect.tryPromise(f)` (function form, no catch) widens to the typed failure `UnknownFailure`: `classify: (cause) => new UnknownFailure({ cause })`, and the rule adds `import { UnknownFailure } from './airlocks/unknown.ts';` (path relative to the file, generated file `airlocks/unknown.ts`, P-07, F2, Q-MIG-05). `Effect.try(f)` without catch is handled the same.
 - `Effect.try({ try, catch })` is the same airlock with a synchronous thunk (the call may return a plain value).
 - `Effect.promise(f)`: a rejection is a defect, so `classify: (cause) => { throw cause; }`.
-- `Effect.callback((resume, signal) => body)` becomes a Promise executor: `airlock({ classify })((signal) => new Promise<A>((resolve, reject) => body))`. `resume(Effect.succeed(v))` becomes `resolve(v)`, `resume(Effect.fail(e))` and `resume(Effect.die(d))` become `reject(e)` / `reject(d)`. `reject` is a parameter only when used. `classify` returns the cause when its `name` (the failure's tag, as core `NamedError` keys it) equals one of the names of the failure classes constructed in the executor (a tag comparison, never `instanceof`), otherwise it rethrows (defect). A returned `Effect.sync(f)` finalizer becomes `signal.addEventListener('abort', f, { once: true })`; the `signal` parameter is added when the old callback did not declare it.
+- `Effect.callback((resume, signal) => body)` becomes a Promise executor: `airlock({ classify, retryOnError: false })((signal) => new Promise<A>((resolve, reject) => body))`. `resume(Effect.succeed(v))` becomes `resolve(v)`, `resume(Effect.fail(e))` and `resume(Effect.die(d))` become `reject(e)` / `reject(d)`. `reject` is a parameter only when used. `classify` returns the cause when its `name` (the failure's tag, as core `NamedError` keys it) equals one of the names of the failure classes constructed in the executor (a tag comparison, never `instanceof`), otherwise it rethrows (defect). A returned `Effect.sync(f)` finalizer becomes `signal.addEventListener('abort', f, { once: true })`; the `signal` parameter is added when the old callback did not declare it.
 - Generic type arguments of the effect call are dropped (the callback form keeps its type argument on `Promise`).
 - Inside a generator the call that is the operand of `yield*` is rewritten as a whole; migrate-gen later turns `yield*` into `await use(...)` (inner-first).
 - Imports are not edited here except `UnknownFailure` (D-YE-06 otherwise).
 
 Message ids and texts (what is wrong, then Fix):
-- `autoAirlock`: "Effect's promise lifters have no counterpart. Fix: wrap the call once in an inline `airlock({ classify })` that names the failure."
+- `autoAirlock`: "Effect's promise lifters have no counterpart. Fix: wrap the call once in an inline `airlock({ classify, retryOnError: false })` that names the failure."
 - `autoCallback`: "Effect.callback is replaced by a Promise executor inside an airlock. Fix: resolve or reject, and classify tagged failures."
 - `fallbackResumeEffect`: "`resume` receives an effect that is not a plain succeed, fail or die. Fix: resolve the value yourself inside the executor."
 - `fallbackCatchEffect`: "The catch mapping returns an effect, but `classify` must return an error value. Fix: return the error object itself."
@@ -47,7 +47,7 @@ Scenario: object form with a signal
 Effect.tryPromise({ try: (signal) => sdk.send(cmd, { abortSignal: signal }), catch: (cause) => new AwsCallFailed({ cause }) });
 ```
 ```ts
-airlock({ classify: (cause) => new AwsCallFailed({ cause }) })((signal) => sdk.send(cmd, { abortSignal: signal }));
+airlock({ classify: (cause) => new AwsCallFailed({ cause }), retryOnError: false })((signal) => sdk.send(cmd, { abortSignal: signal }));
 ```
 
 ```gherkin
@@ -61,7 +61,7 @@ Scenario: no signal in the old try means no signal parameter
 Effect.tryPromise({ try: () => get(), catch: toErr });
 ```
 ```ts
-airlock({ classify: toErr })(() => get());
+airlock({ classify: toErr, retryOnError: false })(() => get());
 ```
 
 ```gherkin
@@ -75,7 +75,7 @@ Scenario: try and catch given as method shorthand
 Effect.tryPromise({ try(signal) { return f(signal); }, catch(e) { return new E({ e }); } });
 ```
 ```ts
-airlock({ classify: function (e) { return new E({ e }); } })(function (signal) { return f(signal); });
+airlock({ classify: function (e) { return new E({ e }); }, retryOnError: false })(function (signal) { return f(signal); });
 ```
 
 ```gherkin
@@ -89,7 +89,7 @@ Scenario: properties given in the opposite order
 Effect.tryPromise({ catch: (e) => new E({ e }), try: () => f() });
 ```
 ```ts
-airlock({ classify: (e) => new E({ e }) })(() => f());
+airlock({ classify: (e) => new E({ e }), retryOnError: false })(() => f());
 ```
 
 ```gherkin
@@ -103,7 +103,7 @@ Scenario: generic type arguments are dropped
 Effect.tryPromise<Res, Failed>({ try: () => get(), catch: () => new Failed() });
 ```
 ```ts
-airlock({ classify: () => new Failed() })(() => get());
+airlock({ classify: () => new Failed(), retryOnError: false })(() => get());
 ```
 
 ```gherkin
@@ -119,7 +119,7 @@ const call = Effect.tryPromise(() => fetch(url));
 ```
 ```ts
 import { UnknownFailure } from './airlocks/unknown.ts';
-const call = airlock({ classify: (cause) => new UnknownFailure({ cause }) })(() => fetch(url));
+const call = airlock({ classify: (cause) => new UnknownFailure({ cause }), retryOnError: false })(() => fetch(url));
 ```
 
 ```gherkin
@@ -135,7 +135,7 @@ const parsed = Effect.try(() => JSON.parse(text));
 ```
 ```ts
 import { UnknownFailure } from './airlocks/unknown.ts';
-const parsed = airlock({ classify: (cause) => new UnknownFailure({ cause }) })(() => JSON.parse(text));
+const parsed = airlock({ classify: (cause) => new UnknownFailure({ cause }), retryOnError: false })(() => JSON.parse(text));
 ```
 
 ```gherkin
@@ -149,7 +149,7 @@ Scenario: Effect.promise keeps a rejection a defect
 Effect.promise(() => send(r));
 ```
 ```ts
-airlock({ classify: (cause) => { throw cause; } })(() => send(r));
+airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(() => send(r));
 ```
 
 ```gherkin
@@ -169,7 +169,7 @@ Effect.try({
 });
 ```
 ```ts
-airlock({ classify: (cause) => new OperatorCallFailed({ cause }) })(() => {
+airlock({ classify: (cause) => new OperatorCallFailed({ cause }), retryOnError: false })(() => {
     const out = execFileSync('aws', args);
     return String(out);
   });
@@ -192,7 +192,7 @@ Effect.callback<Out>((resume, signal) => {
 });
 ```
 ```ts
-airlock({ classify: (cause) => { throw cause; } })((signal) => new Promise<Out>((resolve) => {
+airlock({ classify: (cause) => { throw cause; }, retryOnError: false })((signal) => new Promise<Out>((resolve) => {
   const req = http.request(url, { signal }, (res) => {
     resolve(read(res));
   });
@@ -214,7 +214,7 @@ Effect.callback<SendOutcome>((resume) => {
 });
 ```
 ```ts
-airlock({ classify: (cause) => { throw cause; } })(() => new Promise<SendOutcome>((resolve) => {
+airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(() => new Promise<SendOutcome>((resolve) => {
   const failed = (e: unknown) => resolve({ status: 0, error: code(e) });
   out.on('error', failed);
 }));
@@ -235,7 +235,7 @@ Effect.callback<string, Closed | Refused>((resume) => {
 });
 ```
 ```ts
-airlock({ classify: (cause) => { if (typeof cause === 'object' && cause !== null && 'name' in cause && (cause.name === 'Closed' || cause.name === 'Refused')) return cause as Closed | Refused; throw cause; } })(() => new Promise<string>((resolve, reject) => {
+airlock({ classify: (cause) => { if (typeof cause === 'object' && cause !== null && 'name' in cause && (cause.name === 'Closed' || cause.name === 'Refused')) return cause as Closed | Refused; throw cause; }, retryOnError: false })(() => new Promise<string>((resolve, reject) => {
   sock.on('close', () => reject(new Closed()));
   sock.on('refused', () => reject(new Refused()));
   sock.on('data', (d) => resolve(String(d)));
@@ -256,7 +256,7 @@ Effect.callback<number>((resume) => {
 });
 ```
 ```ts
-airlock({ classify: (cause) => { throw cause; } })(() => new Promise<number>((resolve, reject) => {
+airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(() => new Promise<number>((resolve, reject) => {
   job.on('crash', (d) => reject(d));
   job.on('done', (n) => resolve(n));
 }));
@@ -276,7 +276,7 @@ Effect.callback<void>((resume, signal) => {
 });
 ```
 ```ts
-airlock({ classify: (cause) => { throw cause; } })((signal) => new Promise<void>((resolve) => {
+airlock({ classify: (cause) => { throw cause; }, retryOnError: false })((signal) => new Promise<void>((resolve) => {
   const t = setTimeout(() => resolve(undefined), ms);
   signal.addEventListener('abort', () => clearTimeout(t), { once: true });
 }));
@@ -293,7 +293,16 @@ Scenario: a call that is the operand of yield star inside a generator
 Effect.gen(function* () { return yield* Effect.tryPromise({ try: () => f(), catch: toErr }); });
 ```
 ```ts
-Effect.gen(function* () { return yield* airlock({ classify: toErr })(() => f()); });
+Effect.gen(function* () { return yield* airlock({ classify: toErr, retryOnError: false })(() => f()); });
+```
+
+```gherkin
+@rule:migrate-promise-interop @fix:auto @DL-54 @DV-14 @SP-12 @D-H7-01
+Scenario: every migrated inline airlock never retries
+  Given any `Effect.tryPromise`, `Effect.try`, `Effect.promise` or `Effect.callback` above
+  When the rule runs with --fix
+  Then the generated `airlock({ ... })` options end with `retryOnError: false`
+  And there is no `transient` key and no `retryOnError: undefined`
 ```
 
 ## Fallback reports (no edit)
@@ -368,7 +377,7 @@ Scenario: Idempotent second pass
 Scenario Outline: Same output in oxlint, ESLint and rslint
   Given the source `Effect.try({ try: () => g(), catch: (e) => new E({ e }) })`
   When the rule runs with --fix in <host>
-  Then the output is `airlock({ classify: (e) => new E({ e }) })(() => g())` byte for byte
+  Then the output is `airlock({ classify: (e) => new E({ e }), retryOnError: false })(() => g())` byte for byte
   Examples:
     | host   |
     | oxlint |
