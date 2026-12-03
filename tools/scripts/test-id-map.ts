@@ -1,3 +1,9 @@
+// The test-id map of DL-69: every test names the rule id it proves in its title, and the map is built from
+// the spec sources on every run. A mention proves only when a test that is registered and runs stands
+// behind it, judged from the syntax of one file.
+import path from 'node:path';
+import ts from 'typescript';
+
 /** One place where a spec file names a rule id, and whether a test that runs stands behind it. */
 export interface TestIdMention {
   readonly id: string;
@@ -7,8 +13,427 @@ export interface TestIdMention {
   readonly proves: boolean;
 }
 
+/** The callees whose first argument is a test title. */
+export const TITLE_CALLEES: readonly string[] = ['it', 'test', 'describe'];
+
+/** The title callee that registers a suite and not a single test. */
+export const SUITE_CALLEE = 'describe';
+
+/** The module the title callees must be imported from. */
+export const RUNNER_MODULE = '@rstest/core';
+
+/** The rule harness: it registers the tests of one rule from its case arrays. */
+export const HARNESS_CALLEE = 'runRuleCases';
+
+/** The only module the harness callee is accepted from, relative to the repository root. */
+export const HARNESS_PATH = 'packages/lint/test/harness.ts';
+
+/** The modifiers a registration may carry and still prove. */
+export const REGISTER_MODIFIERS: readonly string[] = ['only', 'concurrent'];
+
+/** The modifier that focuses a registration, so that the runner skips its unfocused siblings. */
+export const FOCUS_MODIFIER = 'only';
+
+/** The hosts the harness registers tests for. */
+export const ACTIVE_HOSTS: readonly string[] = ['eslint', 'oxlint'];
+
+/** The host the harness leaves out for typed cases. */
+export const UNTYPED_ONLY_HOST = 'oxlint';
+
+/** The keys of the harness cases argument that register one test per entry. */
+export const CASE_KEYS: readonly string[] = ['valid', 'invalid'];
+
+/** What a rule id looks like. */
+export const RULE_ID_PATTERN: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+const BRACKETED = /\[([^\]\s]+)\]/g;
+
+interface Callee {
+  readonly root: string;
+  readonly modifiers: readonly string[];
+}
+
+/** The top-level names of one file that a call may refer to. */
+interface Names {
+  readonly constants: ReadonlyMap<string, ts.Expression>;
+  readonly functions: ReadonlySet<string>;
+}
+
+/** What the registration passes know about one file. */
+interface Facts extends Names {
+  /** The recognized callees that are value imports of the right module and declared nowhere else. */
+  readonly bound: ReadonlySet<string>;
+  /** Per suite call of focus discovery: some registration below it is focused. */
+  readonly focusBelow: Map<ts.CallExpression, boolean>;
+  /** The focused calls that focus discovery has seen. */
+  readonly focused: Set<ts.CallExpression>;
+  readonly proving: Set<ts.CallExpression>;
+}
+
+function nodesOf(root: ts.Node): readonly ts.Node[] {
+  const found: ts.Node[] = [];
+  const visit = (node: ts.Node): void => {
+    found.push(node);
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(root, visit);
+  return found;
+}
+
+function calleeOf(call: ts.CallExpression): Callee | undefined {
+  const modifiers: string[] = [];
+  let target: ts.Expression = call.expression;
+  while (ts.isPropertyAccessExpression(target)) {
+    modifiers.unshift(target.name.text);
+    target = target.expression;
+  }
+  return ts.isIdentifier(target) ? { root: target.text, modifiers } : undefined;
+}
+
+function unwrap(node: ts.Expression): ts.Expression {
+  let inner = node;
+  while (
+    ts.isAsExpression(inner) ||
+    ts.isSatisfiesExpression(inner) ||
+    ts.isParenthesizedExpression(inner)
+  ) {
+    inner = inner.expression;
+  }
+  return inner;
+}
+
+/** The initializer of a top-level constant that the node names, else the node itself, without casts. */
+function resolveLocal(node: ts.Expression, names: Names): ts.Expression {
+  const inner = unwrap(node);
+  return ts.isIdentifier(inner) ? (names.constants.get(inner.text) ?? inner) : inner;
+}
+
+function constantsOf(statement: ts.Statement): readonly (readonly [string, ts.Expression])[] {
+  if (!ts.isVariableStatement(statement)) return [];
+  if ((statement.declarationList.flags & ts.NodeFlags.Const) === 0) return [];
+  return statement.declarationList.declarations.flatMap(({ name, initializer }) =>
+    ts.isIdentifier(name) && initializer !== undefined
+      ? [[name.text, unwrap(initializer)] as const]
+      : [],
+  );
+}
+
+function namesOf(sourceFile: ts.SourceFile): Names {
+  const functions = sourceFile.statements.flatMap((statement) =>
+    ts.isFunctionDeclaration(statement) && statement.name !== undefined
+      ? [statement.name.text]
+      : [],
+  );
+  return {
+    constants: new Map(sourceFile.statements.flatMap(constantsOf)),
+    functions: new Set(functions),
+  };
+}
+
+function isHarnessModule(specifier: string, file: string): boolean {
+  return (
+    specifier.startsWith('.') &&
+    path.posix.join(path.posix.dirname(file), specifier) === HARNESS_PATH
+  );
+}
+
+interface NamedImport {
+  readonly specifier: string;
+  readonly typeOnly: boolean;
+  readonly elements: readonly ts.ImportSpecifier[];
+}
+
+/** The named specifiers of an import declaration; undefined for every other statement. */
+function namedImportOf(statement: ts.Statement): NamedImport | undefined {
+  if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+    return undefined;
+  }
+  const clause = statement.importClause;
+  const bindings = clause?.namedBindings;
+  if (bindings === undefined || !ts.isNamedImports(bindings)) return undefined;
+  return {
+    specifier: statement.moduleSpecifier.text,
+    typeOnly: clause?.phaseModifier === ts.SyntaxKind.TypeKeyword,
+    elements: bindings.elements,
+  };
+}
+
+/** The recognized names one statement imports as values, without an alias. */
+function importedCallees(statement: ts.Statement, file: string): readonly string[] {
+  const found = namedImportOf(statement);
+  if (found === undefined || found.typeOnly) return [];
+  const accepts = (name: string): boolean =>
+    name === HARNESS_CALLEE
+      ? isHarnessModule(found.specifier, file)
+      : found.specifier === RUNNER_MODULE && TITLE_CALLEES.includes(name);
+  return found.elements
+    .filter((element) => !element.isTypeOnly && element.propertyName === undefined)
+    .map((element) => element.name.text)
+    .filter(accepts);
+}
+
+function valueDeclarationName(node: ts.Node): ts.Node | undefined {
+  if (ts.isVariableDeclaration(node) || ts.isParameter(node)) return node.name;
+  return ts.isBindingElement(node) ? node.name : undefined;
+}
+
+function scopeDeclarationName(node: ts.Node): ts.Node | undefined {
+  if (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)) return node.name;
+  return ts.isClassDeclaration(node) || ts.isClassExpression(node) ? node.name : undefined;
+}
+
+function importBindingName(node: ts.Node): ts.Node | undefined {
+  if (ts.isImportSpecifier(node) || ts.isImportClause(node)) return node.name;
+  return ts.isNamespaceImport(node) || ts.isImportEqualsDeclaration(node) ? node.name : undefined;
+}
+
+function declaredName(node: ts.Node): string | undefined {
+  const name = valueDeclarationName(node) ?? scopeDeclarationName(node) ?? importBindingName(node);
+  return name !== undefined && ts.isIdentifier(name) ? name.text : undefined;
+}
+
+/** A stricter check than scope resolution: the name is imported once and declared nowhere else. */
+function boundCallees(
+  sourceFile: ts.SourceFile,
+  file: string,
+  nodes: readonly ts.Node[],
+): ReadonlySet<string> {
+  const imported = sourceFile.statements.flatMap((statement) => importedCallees(statement, file));
+  const declared = nodes.map(declaredName);
+  return new Set(
+    imported.filter((name) => declared.filter((other) => other === name).length === 1),
+  );
+}
+
+/** The calls that stand as statements of their own: only these can register. */
+function statementCalls(statements: readonly ts.Statement[]): readonly ts.CallExpression[] {
+  return statements.flatMap((statement) =>
+    ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression)
+      ? [statement.expression]
+      : [],
+  );
+}
+
+/** The registration statements of the inline callback of a suite. */
+function suiteCalls(call: ts.CallExpression): readonly ts.CallExpression[] {
+  const callback = call.arguments[1];
+  if (callback === undefined) return [];
+  if (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback)) return [];
+  if (ts.isBlock(callback.body)) return statementCalls(callback.body.statements);
+  return ts.isCallExpression(callback.body) ? [callback.body] : [];
+}
+
+/** Focus discovery: walks every bound suite, skipped ones too, and tells whether a focus is among the calls. */
+function discoverFocus(calls: readonly ts.CallExpression[], facts: Facts): boolean {
+  let found = false;
+  for (const call of calls) {
+    const callee = calleeOf(call);
+    if (callee === undefined || !facts.bound.has(callee.root)) continue;
+    if (!TITLE_CALLEES.includes(callee.root)) continue;
+    if (callee.modifiers.includes(FOCUS_MODIFIER)) {
+      facts.focused.add(call);
+      found = true;
+    }
+    if (callee.root !== SUITE_CALLEE) continue;
+    const below = discoverFocus(suiteCalls(call), facts);
+    facts.focusBelow.set(call, below);
+    found = found || below;
+  }
+  return found;
+}
+
+/**
+ * A focused call that discovery did not see (in a branch, a helper, a test body or under an alias) may
+ * skip any test of the file, so the file then proves nothing (Q119, DL-199).
+ */
+function hasUnseenFocus(
+  sourceFile: ts.SourceFile,
+  nodes: readonly ts.Node[],
+  facts: Facts,
+): boolean {
+  const aliases = sourceFile.statements.flatMap((statement) => {
+    const found = namedImportOf(statement);
+    return found?.specifier === RUNNER_MODULE
+      ? found.elements.map((element) => element.name.text)
+      : [];
+  });
+  const runners = new Set([...TITLE_CALLEES, ...aliases]);
+  return nodes.filter(ts.isCallExpression).some((call) => {
+    const callee = calleeOf(call);
+    if (callee === undefined || !runners.has(callee.root)) return false;
+    return callee.modifiers.includes(FOCUS_MODIFIER) && !facts.focused.has(call);
+  });
+}
+
+function isFunctionBody(node: ts.Expression | undefined, names: Names): boolean {
+  if (node === undefined) return false;
+  if (ts.isIdentifier(node) && names.functions.has(node.text)) return true;
+  const body = resolveLocal(node, names);
+  return ts.isArrowFunction(body) || ts.isFunctionExpression(body);
+}
+
+/** True for an array literal with an element of its own, or with a spread of such an array. */
+function isNonEmptyArray(node: ts.Expression, names: Names, seen: ReadonlySet<string>): boolean {
+  const inner = unwrap(node);
+  if (ts.isIdentifier(inner)) {
+    const value = names.constants.get(inner.text);
+    if (value === undefined || seen.has(inner.text)) return false;
+    return isNonEmptyArray(value, names, new Set([...seen, inner.text]));
+  }
+  if (!ts.isArrayLiteralExpression(inner)) return false;
+  return inner.elements.some(
+    (element) => !ts.isSpreadElement(element) || isNonEmptyArray(element.expression, names, seen),
+  );
+}
+
+/** The value of one property of an object literal that the node resolves to. */
+function propertyOf(
+  node: ts.Expression | undefined,
+  key: string,
+  names: Names,
+): ts.Expression | undefined {
+  if (node === undefined) return undefined;
+  const object = resolveLocal(node, names);
+  if (!ts.isObjectLiteralExpression(object)) return undefined;
+  for (const property of object.properties) {
+    if (property.name === undefined || !ts.isIdentifier(property.name)) continue;
+    if (property.name.text !== key) continue;
+    if (ts.isPropertyAssignment(property)) return property.initializer;
+    if (ts.isShorthandPropertyAssignment(property)) return property.name;
+  }
+  return undefined;
+}
+
+function hasActiveHost(options: ts.Expression | undefined, names: Names): boolean {
+  const hosts = propertyOf(options, 'hosts', names);
+  if (hosts === undefined) return false;
+  const list = resolveLocal(hosts, names);
+  if (!ts.isArrayLiteralExpression(list)) return false;
+  const typedValue = propertyOf(options, 'typed', names);
+  const typed =
+    typedValue !== undefined && resolveLocal(typedValue, names).kind === ts.SyntaxKind.TrueKeyword;
+  return list.elements.some(
+    (host) =>
+      ts.isStringLiteral(host) &&
+      ACTIVE_HOSTS.includes(host.text) &&
+      !(typed && host.text === UNTYPED_ONLY_HOST),
+  );
+}
+
+/** The rule id a harness call names: its first argument as a literal that is exactly an id. */
+function harnessId(call: ts.CallExpression): string | undefined {
+  const label = call.arguments[0];
+  if (label === undefined || !ts.isStringLiteral(label)) return undefined;
+  return RULE_ID_PATTERN.test(label.text) ? label.text : undefined;
+}
+
+function harnessProves(call: ts.CallExpression, names: Names): boolean {
+  const [, , cases, options] = call.arguments;
+  if (harnessId(call) === undefined || !hasActiveHost(options, names)) return false;
+  return CASE_KEYS.some((key) => {
+    const entries = propertyOf(cases, key, names);
+    return entries !== undefined && isNonEmptyArray(entries, names, new Set());
+  });
+}
+
+/** The callee of a call in a supported registration form: bound, with supported modifiers only. */
+function supportedCallee(call: ts.CallExpression, facts: Facts): Callee | undefined {
+  const callee = calleeOf(call);
+  if (callee === undefined || !facts.bound.has(callee.root)) return undefined;
+  const supported = callee.modifiers.every((modifier) => REGISTER_MODIFIERS.includes(modifier));
+  return supported ? callee : undefined;
+}
+
+/** A suite runs a test when it is not skipped by focus and its own list registers one. */
+function suiteRegisters(
+  call: ts.CallExpression,
+  focused: boolean,
+  focusMode: boolean,
+  facts: Facts,
+): boolean {
+  const below = facts.focusBelow.get(call) === true;
+  if (focusMode && !focused && !below) return false;
+  return registerAll(suiteCalls(call), focused ? below : focusMode, facts);
+}
+
+/** Whether this registration statement runs a test, in a list that does or does not run in focus mode. */
+function registers(call: ts.CallExpression, focusMode: boolean, facts: Facts): boolean {
+  const callee = supportedCallee(call, facts);
+  if (callee === undefined) return false;
+  if (callee.root === HARNESS_CALLEE) return !focusMode && harnessProves(call, facts);
+  const focused = callee.modifiers.includes(FOCUS_MODIFIER);
+  if (callee.root === SUITE_CALLEE) return suiteRegisters(call, focused, focusMode, facts);
+  return (focused || !focusMode) && isFunctionBody(call.arguments[1], facts);
+}
+
+/** Records every proving call of one registration context; true when there is at least one. */
+function registerAll(
+  calls: readonly ts.CallExpression[],
+  focusMode: boolean,
+  facts: Facts,
+): boolean {
+  const proved = calls.filter((call) => registers(call, focusMode, facts));
+  for (const call of proved) facts.proving.add(call);
+  return proved.length > 0;
+}
+
+function provingCalls(
+  sourceFile: ts.SourceFile,
+  file: string,
+  nodes: readonly ts.Node[],
+): ReadonlySet<ts.CallExpression> {
+  const facts: Facts = {
+    ...namesOf(sourceFile),
+    bound: boundCallees(sourceFile, file, nodes),
+    focusBelow: new Map(),
+    focused: new Set(),
+    proving: new Set(),
+  };
+  const top = statementCalls(sourceFile.statements);
+  const focusMode = discoverFocus(top, facts);
+  if (hasUnseenFocus(sourceFile, nodes, facts)) return new Set();
+  registerAll(top, focusMode, facts);
+  return facts.proving;
+}
+
+/** The text of a title argument; the parts around an interpolation never join into one bracket. */
+function titleText(node: ts.Expression): string {
+  if (ts.isStringLiteralLike(node)) return node.text;
+  if (!ts.isTemplateExpression(node)) return '';
+  return [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join('\n');
+}
+
+function titleIds(node: ts.Expression): readonly string[] {
+  return Array.from(titleText(node).matchAll(BRACKETED), (match) => String(match[1])).filter((id) =>
+    RULE_ID_PATTERN.test(id),
+  );
+}
+
+/** The rule ids one call names, as a title or as a harness label. */
+function namedBy(
+  call: ts.CallExpression,
+): { readonly kind: TestIdMention['kind']; readonly ids: readonly string[] } | undefined {
+  const root = calleeOf(call)?.root;
+  if (root === HARNESS_CALLEE) {
+    const id = harnessId(call);
+    return { kind: 'harness', ids: id === undefined ? [] : [id] };
+  }
+  const title = call.arguments[0];
+  if (root === undefined || title === undefined || !TITLE_CALLEES.includes(root)) return undefined;
+  return { kind: 'title', ids: titleIds(title) };
+}
+
 /** The rule-id mentions of one spec file; `file` is its repository-relative POSIX path. */
-export function scanTestIds(source: string, file: string): readonly TestIdMention[];
-export function scanTestIds(): never {
-  throw new Error('not implemented');
+export function scanTestIds(source: string, file: string): readonly TestIdMention[] {
+  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const nodes = nodesOf(sourceFile);
+  const proving = provingCalls(sourceFile, file, nodes);
+  return nodes.filter(ts.isCallExpression).flatMap((call) => {
+    const named = namedBy(call);
+    const first = call.arguments[0];
+    if (named === undefined || first === undefined) return [];
+    const line = sourceFile.getLineAndCharacterOfPosition(first.getStart(sourceFile)).line + 1;
+    const proves = proving.has(call);
+    return named.ids.map((id) => ({ id, file, line, kind: named.kind, proves }));
+  });
 }
