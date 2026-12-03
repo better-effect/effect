@@ -4,13 +4,19 @@ Feature: frozen-tests check on pull requests
   changed since the RED commit that RED review recorded as a "RED-SHA:" line in the pull request body
   (set-up item S-2, AGENTS.md section 3). The gate is "node tools/scripts/check-pr-frozen.ts". It reads
   PR_BODY, PR_DRAFT and BASE_SHA from the environment and runs inside a checkout of the pull request head.
-  Trust boundary: the workflow runs the copies of the two gate scripts taken from the base commit,
-  never the copies of the pull request under test.
+  Trust boundary: the workflow runs the copies of the two gate scripts taken from the tip of the base
+  branch in its checkout, never the copies of the pull request under test, and gives the gate that tip
+  as BASE_SHA. It does not use the base commit of the event, which can be older than the gate, than a
+  later fix of it, or than base commits the head already holds.
+  Below, "the tip" is the commit of "refs/remotes/origin/<base branch>" in the checkout, and "the event
+  commit" is an older commit of that branch, from which the head forked.
   There is one exemption: a frozen path that RED never touched, that main changed after RED, and whose
   whole tree entry (mode, type and id, or its absence) at HEAD is the one inherited from main.
-  The bootstrap step of the workflow has four outcomes: a notice while the gate is not on main yet
-  [WF-04a], an error for an unavailable base [WF-04b], an error for a base that predates the gate [WF-04c],
-  and otherwise the run of the base copy with its exit code [WF-04d].
+  The gate step of the workflow has these outcomes: the run of the copy from the base branch tip with
+  its exit code and that tip as BASE_SHA [WF-04a] [WF-04b] [WF-04d] [WF-04f], an error for a base branch
+  without the gate [WF-04c], and an error for a base branch that cannot be resolved [WF-04e]. With the
+  real gate scripts it refuses a RED-SHA from the base branch [WF-06a] and judges only what the pull
+  request changed itself [WF-06b] [WF-06c].
   The gate step is the step with the id "frozen-gate" of the job "frozen-tests", the required check; a
   step of any other job does not count as the gate step.
   The gate cases run its command line in throwaway git repositories. The workflow cases read the file
@@ -127,37 +133,55 @@ Feature: frozen-tests check on pull requests
 
   Scenario: [WF-02] pull request data reaches the gate step only through its environment (valid)
     Given the workflow ".github/workflows/frozen-tests.yml"
-    Then the "env" block of the gate step in the job "frozen-tests" sets PR_BODY, PR_DRAFT, BASE_SHA and BASE_REF
-    from the body, draft flag, base sha and base ref
-    And those four expressions appear on no other line of the workflow
+    Then the "env" block of the gate step in the job "frozen-tests" sets PR_BODY, PR_DRAFT and BASE_REF
+    from the body, draft flag and base ref
+    And those three expressions appear on no other line of the workflow
+    And no line of the workflow holds "github.event.pull_request.base.sha"
     And the script of the gate step holds no workflow expression
 
-  Scenario: [WF-03] the gate runs the copies from the base commit (valid)
+  Scenario: [WF-03] the gate and its base come from the tip of the base branch (valid)
     Given the script of the gate step in the job "frozen-tests"
-    Then it writes "tools/scripts/check-pr-frozen.ts" and "tools/scripts/check-tests-frozen.ts" of "$BASE_SHA" into "$RUNNER_TEMP/gate" with "git show"
-    And only then runs "node" on the copy of "check-pr-frozen.ts" in that folder
+    Then it sets "base_tip" from "refs/remotes/origin/$BASE_REF^{commit}" with "git rev-parse --verify"
+    And it then writes "tools/scripts/check-pr-frozen.ts" and "tools/scripts/check-tests-frozen.ts" of "$base_tip"
+    into "$RUNNER_TEMP/gate" with "git show"
+    And only then runs "node" on the copy of "check-pr-frozen.ts" in that folder with BASE_SHA set to "$base_tip"
 
-  Scenario: [WF-04a] bootstrap passes with a notice while the gate is not on main (valid)
-    Given a verified base without the gate script, an "origin/main" without it, and a head that adds the script and the workflow
+  Scenario: [WF-04a] an event base that predates the gate runs the gate of the base branch tip (valid)
+    Given an event commit without the gate script and a tip that holds a gate which prints "tip gate" and sets exit code 3
     When the script of the gate step runs with bash
-    Then it exits 0 and prints "::notice::frozen-tests gate is not on the base branch yet (bootstrap)"
+    Then the output holds "tip gate" and the step exits 3
 
-  Scenario: [WF-04b] an unavailable base is an error, never a bootstrap (exceptional)
-    Given BASE_SHA "ffffffffffffffffffffffffffffffffffffffff", which neither the clone nor origin has
+  Scenario: [WF-04b] the gate receives the tip of the base branch as BASE_SHA (valid)
+    Given a base branch whose gate prints its BASE_SHA, one commit on that branch after the event commit,
+    and an environment whose BASE_SHA names the event commit
     When the script of the gate step runs with bash
-    Then it exits 1 and prints "::error::base commit <sha> is not available after fetch"
+    Then the output holds the tip and not the event commit
 
-  Scenario: [WF-04c] a base that predates the gate is an error on any other pull request (invalid)
-    Given a verified base without the gate script
-    And a head that adds neither file, a head that adds only the script, or an "origin/main" that already has the gate
+  Scenario: [WF-04c] a base branch without the gate fails, also for a pull request that adds it (invalid)
+    Given a base branch without the gate script
+    And a head that adds neither file, or a head that adds the script and the workflow
     When the script of the gate step runs with bash
-    Then it exits 1 and prints "::error::base commit <sha> predates the frozen-tests gate and this pull request does not add it"
-    And it says "push a commit, or edit or reopen the pull request, so the check gets the current base"
+    Then it exits 1 and prints "::error::base branch main does not hold the frozen-tests gate; restore tools/scripts/check-pr-frozen.ts on that branch"
+    And the copy of the head does not run
+    And no line advises a push, an edit or a reopen
 
-  Scenario: [WF-04d] the copy from the base commit runs and its exit code is passed on (valid)
-    Given a base whose gate script prints "base gate" and sets exit code 3, and a head whose script prints "head gate"
+  Scenario: [WF-04d] neither the head copy nor the copy at the event base replaces the tip copy (valid)
+    Given a gate at the event commit that prints "base gate" and sets exit code 3, a gate on the tip that
+    prints "tip gate" and sets exit code 4, and a head whose gate prints "head gate"
     When the script of the gate step runs with bash
-    Then the output holds "base gate" and not "head gate", and the step exits 3
+    Then the step exits 4 and the output holds "tip gate", not "base gate" and not "head gate"
+
+  Scenario: [WF-04e] a base branch that cannot be resolved fails (exceptional)
+    Given BASE_REF "gone", which origin does not have
+    When the script of the gate step runs with bash
+    Then it exits 1 and prints "::error::base branch gone is not available in the checkout; the checkout step needs the full history (fetch-depth: 0)"
+    And no copy of the gate runs
+
+  Scenario: [WF-04f] a tag named like the remote branch does not replace the base branch tip (exceptional)
+    Given a gate at the event commit that sets exit code 2, a gate on the tip that prints "tip gate" and
+    sets exit code 3, a head whose gate prints "head gate", and a tag "origin/main" on the head commit
+    When the script of the gate step runs with bash
+    Then the step exits 3 and the output holds "tip gate", not "base gate" and not "head gate"
 
   Scenario: [WF-05] the workflow is locked down and has the required check name (valid)
     Given the workflow ".github/workflows/frozen-tests.yml"
@@ -166,3 +190,25 @@ Feature: frozen-tests check on pull requests
     And the checkout step of the job "frozen-tests" takes, under "with", the head sha of the pull request
     and "fetch-depth: 0"
     And that job is named "frozen-tests" and holds the gate step
+
+  Scenario: [WF-06a] a RED-SHA that reached the base branch after the fork is refused (invalid)
+    Given the two gate scripts of this repository on the base branch
+    And a commit "R" that reaches that branch after the head forked, a head that merged it,
+    and a ready body with "RED-SHA:" naming "R"
+    When the script of the gate step runs with bash
+    Then it exits 1 and prints "RED-SHA <R> is in the history of the base branch; it must name the RED commit of this pull request"
+
+  Scenario: [WF-06b] frozen files that a merge of the base branch brought need no RED-SHA (valid)
+    Given the two gate scripts of this repository on the base branch
+    And a spec that reaches that branch after the head forked, and a head that merged it and changes
+    no frozen path of its own, ready without a "RED-SHA:" line
+    When the script of the gate step runs with bash
+    Then it exits 0 and prints "no frozen path changed; no RED-SHA needed"
+
+  Scenario: [WF-06c] after a merge of the base branch only the own frozen change is reported (exceptional)
+    Given the two gate scripts of this repository on the base branch
+    And a RED commit of the head that adds a spec, another spec that then reaches the base branch,
+    a head that merged it and afterwards edited its own spec, and a body with "RED-SHA:" naming the RED commit
+    When the script of the gate step runs with bash
+    Then it exits 1, prints "frozen paths changed since" with the short sha and lists the own spec
+    And it does not list the spec of the base branch

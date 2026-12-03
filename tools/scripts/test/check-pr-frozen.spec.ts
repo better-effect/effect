@@ -5,13 +5,19 @@ Feature: frozen-tests check on pull requests
   changed since the RED commit that RED review recorded as a "RED-SHA:" line in the pull request body
   (set-up item S-2, AGENTS.md section 3). The gate is "node tools/scripts/check-pr-frozen.ts". It reads
   PR_BODY, PR_DRAFT and BASE_SHA from the environment and runs inside a checkout of the pull request head.
-  Trust boundary: the workflow runs the copies of the two gate scripts taken from the base commit,
-  never the copies of the pull request under test.
+  Trust boundary: the workflow runs the copies of the two gate scripts taken from the tip of the base
+  branch in its checkout, never the copies of the pull request under test, and gives the gate that tip
+  as BASE_SHA. It does not use the base commit of the event, which can be older than the gate, than a
+  later fix of it, or than base commits the head already holds.
+  Below, "the tip" is the commit of "refs/remotes/origin/<base branch>" in the checkout, and "the event
+  commit" is an older commit of that branch, from which the head forked.
   There is one exemption: a frozen path that RED never touched, that main changed after RED, and whose
   whole tree entry (mode, type and id, or its absence) at HEAD is the one inherited from main.
-  The bootstrap step of the workflow has four outcomes: a notice while the gate is not on main yet
-  [WF-04a], an error for an unavailable base [WF-04b], an error for a base that predates the gate [WF-04c],
-  and otherwise the run of the base copy with its exit code [WF-04d].
+  The gate step of the workflow has these outcomes: the run of the copy from the base branch tip with
+  its exit code and that tip as BASE_SHA [WF-04a] [WF-04b] [WF-04d] [WF-04f], an error for a base branch
+  without the gate [WF-04c], and an error for a base branch that cannot be resolved [WF-04e]. With the
+  real gate scripts it refuses a RED-SHA from the base branch [WF-06a] and judges only what the pull
+  request changed itself [WF-06b] [WF-06c].
   The gate step is the step with the id "frozen-gate" of the job "frozen-tests", the required check; a
   step of any other job does not count as the gate step.
   The gate cases run its command line in throwaway git repositories. The workflow cases read the file
@@ -128,37 +134,55 @@ Feature: frozen-tests check on pull requests
 
   Scenario: [WF-02] pull request data reaches the gate step only through its environment (valid)
     Given the workflow ".github/workflows/frozen-tests.yml"
-    Then the "env" block of the gate step in the job "frozen-tests" sets PR_BODY, PR_DRAFT, BASE_SHA and BASE_REF
-    from the body, draft flag, base sha and base ref
-    And those four expressions appear on no other line of the workflow
+    Then the "env" block of the gate step in the job "frozen-tests" sets PR_BODY, PR_DRAFT and BASE_REF
+    from the body, draft flag and base ref
+    And those three expressions appear on no other line of the workflow
+    And no line of the workflow holds "github.event.pull_request.base.sha"
     And the script of the gate step holds no workflow expression
 
-  Scenario: [WF-03] the gate runs the copies from the base commit (valid)
+  Scenario: [WF-03] the gate and its base come from the tip of the base branch (valid)
     Given the script of the gate step in the job "frozen-tests"
-    Then it writes "tools/scripts/check-pr-frozen.ts" and "tools/scripts/check-tests-frozen.ts" of "$BASE_SHA" into "$RUNNER_TEMP/gate" with "git show"
-    And only then runs "node" on the copy of "check-pr-frozen.ts" in that folder
+    Then it sets "base_tip" from "refs/remotes/origin/$BASE_REF^{commit}" with "git rev-parse --verify"
+    And it then writes "tools/scripts/check-pr-frozen.ts" and "tools/scripts/check-tests-frozen.ts" of "$base_tip"
+    into "$RUNNER_TEMP/gate" with "git show"
+    And only then runs "node" on the copy of "check-pr-frozen.ts" in that folder with BASE_SHA set to "$base_tip"
 
-  Scenario: [WF-04a] bootstrap passes with a notice while the gate is not on main (valid)
-    Given a verified base without the gate script, an "origin/main" without it, and a head that adds the script and the workflow
+  Scenario: [WF-04a] an event base that predates the gate runs the gate of the base branch tip (valid)
+    Given an event commit without the gate script and a tip that holds a gate which prints "tip gate" and sets exit code 3
     When the script of the gate step runs with bash
-    Then it exits 0 and prints "::notice::frozen-tests gate is not on the base branch yet (bootstrap)"
+    Then the output holds "tip gate" and the step exits 3
 
-  Scenario: [WF-04b] an unavailable base is an error, never a bootstrap (exceptional)
-    Given BASE_SHA "ffffffffffffffffffffffffffffffffffffffff", which neither the clone nor origin has
+  Scenario: [WF-04b] the gate receives the tip of the base branch as BASE_SHA (valid)
+    Given a base branch whose gate prints its BASE_SHA, one commit on that branch after the event commit,
+    and an environment whose BASE_SHA names the event commit
     When the script of the gate step runs with bash
-    Then it exits 1 and prints "::error::base commit <sha> is not available after fetch"
+    Then the output holds the tip and not the event commit
 
-  Scenario: [WF-04c] a base that predates the gate is an error on any other pull request (invalid)
-    Given a verified base without the gate script
-    And a head that adds neither file, a head that adds only the script, or an "origin/main" that already has the gate
+  Scenario: [WF-04c] a base branch without the gate fails, also for a pull request that adds it (invalid)
+    Given a base branch without the gate script
+    And a head that adds neither file, or a head that adds the script and the workflow
     When the script of the gate step runs with bash
-    Then it exits 1 and prints "::error::base commit <sha> predates the frozen-tests gate and this pull request does not add it"
-    And it says "push a commit, or edit or reopen the pull request, so the check gets the current base"
+    Then it exits 1 and prints "::error::base branch main does not hold the frozen-tests gate; restore tools/scripts/check-pr-frozen.ts on that branch"
+    And the copy of the head does not run
+    And no line advises a push, an edit or a reopen
 
-  Scenario: [WF-04d] the copy from the base commit runs and its exit code is passed on (valid)
-    Given a base whose gate script prints "base gate" and sets exit code 3, and a head whose script prints "head gate"
+  Scenario: [WF-04d] neither the head copy nor the copy at the event base replaces the tip copy (valid)
+    Given a gate at the event commit that prints "base gate" and sets exit code 3, a gate on the tip that
+    prints "tip gate" and sets exit code 4, and a head whose gate prints "head gate"
     When the script of the gate step runs with bash
-    Then the output holds "base gate" and not "head gate", and the step exits 3
+    Then the step exits 4 and the output holds "tip gate", not "base gate" and not "head gate"
+
+  Scenario: [WF-04e] a base branch that cannot be resolved fails (exceptional)
+    Given BASE_REF "gone", which origin does not have
+    When the script of the gate step runs with bash
+    Then it exits 1 and prints "::error::base branch gone is not available in the checkout; the checkout step needs the full history (fetch-depth: 0)"
+    And no copy of the gate runs
+
+  Scenario: [WF-04f] a tag named like the remote branch does not replace the base branch tip (exceptional)
+    Given a gate at the event commit that sets exit code 2, a gate on the tip that prints "tip gate" and
+    sets exit code 3, a head whose gate prints "head gate", and a tag "origin/main" on the head commit
+    When the script of the gate step runs with bash
+    Then the step exits 3 and the output holds "tip gate", not "base gate" and not "head gate"
 
   Scenario: [WF-05] the workflow is locked down and has the required check name (valid)
     Given the workflow ".github/workflows/frozen-tests.yml"
@@ -167,6 +191,28 @@ Feature: frozen-tests check on pull requests
     And the checkout step of the job "frozen-tests" takes, under "with", the head sha of the pull request
     and "fetch-depth: 0"
     And that job is named "frozen-tests" and holds the gate step
+
+  Scenario: [WF-06a] a RED-SHA that reached the base branch after the fork is refused (invalid)
+    Given the two gate scripts of this repository on the base branch
+    And a commit "R" that reaches that branch after the head forked, a head that merged it,
+    and a ready body with "RED-SHA:" naming "R"
+    When the script of the gate step runs with bash
+    Then it exits 1 and prints "RED-SHA <R> is in the history of the base branch; it must name the RED commit of this pull request"
+
+  Scenario: [WF-06b] frozen files that a merge of the base branch brought need no RED-SHA (valid)
+    Given the two gate scripts of this repository on the base branch
+    And a spec that reaches that branch after the head forked, and a head that merged it and changes
+    no frozen path of its own, ready without a "RED-SHA:" line
+    When the script of the gate step runs with bash
+    Then it exits 0 and prints "no frozen path changed; no RED-SHA needed"
+
+  Scenario: [WF-06c] after a merge of the base branch only the own frozen change is reported (exceptional)
+    Given the two gate scripts of this repository on the base branch
+    And a RED commit of the head that adds a spec, another spec that then reaches the base branch,
+    a head that merged it and afterwards edited its own spec, and a body with "RED-SHA:" naming the RED commit
+    When the script of the gate step runs with bash
+    Then it exits 1, prints "frozen paths changed since" with the short sha and lists the own spec
+    And it does not list the spec of the base branch
 
 Unit tests are generated from this BDD description.
 */
@@ -180,6 +226,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
 
 const GATE_SCRIPT = fileURLToPath(new URL('../check-pr-frozen.ts', import.meta.url));
+const HELPER_SCRIPT = fileURLToPath(new URL('../check-tests-frozen.ts', import.meta.url));
 const WORKFLOW_FILE = fileURLToPath(
   new URL('../../../.github/workflows/frozen-tests.yml', import.meta.url),
 );
@@ -196,6 +243,7 @@ const SECOND_RED_SPEC = 'pkg/test/b.spec.ts';
 const ACCENT_FEATURE = 'ai-plans/bdd/x/é.feature.md';
 const ACCENT_SPEC = 'pkg/é.spec.ts';
 const ACCENT_BASE_SPEC = 'other/test/ü.spec.ts';
+const MAIN_SPEC = 'other/test/y.spec.ts';
 
 const UNKNOWN_SHA = 'f'.repeat(40);
 const SHORT_SHA_LENGTH = 7;
@@ -209,10 +257,10 @@ const EVENT_TYPES: readonly string[] = [
   'ready_for_review',
   'converted_to_draft',
 ];
+const EVENT_BASE_SHA = 'github.event.pull_request.base.sha';
 const ENVIRONMENT_ONLY: readonly (readonly [string, string])[] = [
   ['github.event.pull_request.body', 'PR_BODY'],
   ['github.event.pull_request.draft', 'PR_DRAFT'],
-  ['github.event.pull_request.base.sha', 'BASE_SHA'],
   ['github.event.pull_request.base.ref', 'BASE_REF'],
 ];
 
@@ -220,13 +268,16 @@ const DRAFT_NOTICE = 'draft pull request without RED-SHA: frozen paths are not l
 const NOT_NEEDED_NOTICE = 'no frozen path changed; no RED-SHA needed';
 const NEEDS_BASELINE =
   'a ready pull request that changes frozen paths needs a RED-SHA line from RED review';
-const BOOTSTRAP_NOTICE = '::notice::frozen-tests gate is not on the base branch yet (bootstrap)';
 const CONFLICTING_LINES = /\b(?:two|different|conflicting|multiple|more than one)\b/iu;
 const SAID_MISSING = /\b(?:missing|not set|unset|required)\b/iu;
 const HEAD_REF = /^\s*ref:\s*\$\{\{\s*github\.event\.pull_request\.head\.sha\s*\}\}\s*(?:#.*)?$/u;
 const FULL_HISTORY = /^\s*fetch-depth:\s*0\s*(?:#.*)?$/u;
-const STALE_BASE_TRIGGER =
-  'push a commit, or edit or reopen the pull request, so the check gets the current base';
+const TIP_ASSIGNMENT =
+  /\bbase_tip="\$\(git rev-parse --verify(?: --quiet)? "refs\/remotes\/origin\/\$BASE_REF\^\{commit\}"\)"/u;
+const NO_GATE_ERROR =
+  '::error::base branch main does not hold the frozen-tests gate; restore tools/scripts/check-pr-frozen.ts on that branch';
+const STALE_ADVICE = /\b(?:push a commit|edit or reopen)\b/iu;
+const PRINT_BASE_SHA = "process.stdout.write(process.env['BASE_SHA'] ?? 'unset');\n";
 
 type Files = Readonly<Record<string, string>>;
 type Variables = Readonly<Record<string, string>>;
@@ -245,6 +296,11 @@ interface RepoOptions {
 interface Clone {
   readonly cwd: string;
   readonly runnerTemp: string;
+}
+
+interface StepOptions {
+  readonly baseRef?: string;
+  readonly body?: string;
 }
 
 interface ProcessResult {
@@ -376,6 +432,10 @@ function changedSince(sha: string): string {
 
 function unchangedSince(sha: string): string {
   return `frozen paths unchanged since ${sha.slice(0, SHORT_SHA_LENGTH)}`;
+}
+
+function refusedBaseline(sha: string): string {
+  return `RED-SHA ${sha} is in the history of the base branch; it must name the RED commit of this pull request`;
 }
 
 function linesOf(text: string): readonly string[] {
@@ -557,11 +617,7 @@ describe('check-pr-frozen paths and baselines', () => {
   it('[PF-17] a baseline from the history of the base branch fails (invalid)', () => {
     const repo = makeRepo();
     const result = runGate(repo.cwd, ready(baseline(repo.baseSha), repo.baseSha));
-    expectEnding(
-      result,
-      1,
-      `RED-SHA ${repo.baseSha} is in the history of the base branch; it must name the RED commit of this pull request`,
-    );
+    expectEnding(result, 1, refusedBaseline(repo.baseSha));
   });
 });
 
@@ -665,46 +721,74 @@ function makeClone(): Clone {
   return { cwd, runnerTemp };
 }
 
+/** Commits on `main` and pushes it, so that every pull request branch forks from a pushed commit. */
 function pushMain(clone: Clone, files: Files): string {
+  if (git(clone.cwd, ['branch', '--list', 'main']) !== '') {
+    git(clone.cwd, ['checkout', '-q', 'main']);
+  }
   const sha = commit(clone.cwd, 'main', files);
   git(clone.cwd, ['push', '-q', 'origin', 'HEAD:main']);
   return sha;
 }
 
-function branchOff(clone: Clone, start: string, files: Files): void {
+/** Starts the pull request branch at `start` with one commit and returns that commit. */
+function branchOff(clone: Clone, start: string, files: Files): string {
   git(clone.cwd, ['checkout', '-q', '-b', 'issue-1', start]);
-  commit(clone.cwd, 'pull request', files);
+  return commit(clone.cwd, 'pull request', files);
+}
+
+/** Merges the pushed base branch into the pull request branch. */
+function mergeBaseBranch(clone: Clone): void {
+  git(clone.cwd, ['checkout', '-q', 'issue-1']);
+  git(clone.cwd, ['merge', '-q', '--no-ff', '--no-edit', 'origin/main']);
 }
 
 function fakeGate(text: string, code: number): string {
   return `process.stdout.write('${text}'); process.exitCode = ${String(code)};\n`;
 }
 
-function runStep(clone: Clone, baseSha: string): ProcessResult {
+/** The files of a gate that prints `text` and ends with `code`, with the helper script beside it. */
+function gateFiles(text: string, code: number): Files {
+  return { [GATE_PATH]: fakeGate(text, code), [HELPER_PATH]: 'export {};\n' };
+}
+
+/** The two gate scripts of this repository, as the base branch of a fixture holds them. */
+function realGate(): Files {
+  return {
+    [GATE_PATH]: readFileSync(GATE_SCRIPT, 'utf8'),
+    [HELPER_PATH]: readFileSync(HELPER_SCRIPT, 'utf8'),
+  };
+}
+
+/** Runs the gate step. BASE_SHA carries the commit of the event, which the step must not use. */
+function runStep(clone: Clone, eventSha: string, options: StepOptions = {}): ProcessResult {
+  const { baseRef = 'main', body = PLAIN_BODY } = options;
   const script = path.join(clone.runnerTemp, 'step.sh');
   writeFileSync(script, gateStepScript());
   return runProcess('bash', ['-e', script], clone.cwd, {
-    BASE_SHA: baseSha,
-    BASE_REF: 'main',
+    BASE_SHA: eventSha,
+    BASE_REF: baseRef,
+    PR_BODY: body,
+    PR_DRAFT: 'false',
     RUNNER_TEMP: clone.runnerTemp,
   });
 }
 
-function staleBase(files: Files, mainGainsGate: boolean): void {
+function expectOnlyTipGate(result: ProcessResult, status: number): void {
+  expectEnding(result, status, 'tip gate');
+  expect(result.output).not.toContain('base gate');
+  expect(result.output).not.toContain('head gate');
+}
+
+/** A base branch without the gate fails for this head, whatever the head adds. */
+function noGateOnBranch(files: Files): void {
   const clone = makeClone();
   const base = pushMain(clone, { 'README.md': 'base\n' });
-  if (mainGainsGate) {
-    pushMain(clone, { [GATE_PATH]: fakeGate('main gate', 0) });
-  }
   branchOff(clone, base, files);
   const result = runStep(clone, base);
-  expectEnding(
-    result,
-    1,
-    `::error::base commit ${base} predates the frozen-tests gate and this pull request does not add it`,
-  );
-  expect(result.output).toContain(STALE_BASE_TRIGGER);
-  expect(result.output).not.toContain(BOOTSTRAP_NOTICE);
+  expectEnding(result, 1, NO_GATE_ERROR);
+  expect(result.output).not.toContain('head gate');
+  expect(result.output).not.toMatch(STALE_ADVICE);
 }
 
 describe('frozen-tests workflow', () => {
@@ -724,18 +808,21 @@ describe('frozen-tests workflow', () => {
       expect(environment).toContain(assignment);
       expect(using).toEqual([assignment]);
     }
+    expect(lines.filter((line) => line.includes(EVENT_BASE_SHA))).toEqual([]);
     expect(gateStepScript()).not.toContain('${' + '{');
   });
 
-  it('[WF-03] the gate runs the copies from the base commit (valid)', () => {
+  it('[WF-03] the gate and its base come from the tip of the base branch (valid)', () => {
     const script = expandGateFolder(gateStepScript()).replaceAll(/[ \t]*>[ \t]*/gu, ' > ');
-    const run = script.indexOf(`node "${RUNNER_GATE_DIR}/check-pr-frozen.ts"`);
-    expect(run).toBeGreaterThan(-1);
+    const resolved = script.search(TIP_ASSIGNMENT);
+    const run = script.indexOf(`BASE_SHA="$base_tip" node "${RUNNER_GATE_DIR}/check-pr-frozen.ts"`);
+    expect(resolved).toBeGreaterThan(-1);
+    expect(run).toBeGreaterThan(resolved);
     for (const file of [GATE_PATH, HELPER_PATH]) {
       const copy = script.indexOf(
-        `git show "$BASE_SHA:${file}" > "${RUNNER_GATE_DIR}/${path.posix.basename(file)}"`,
+        `git show "$base_tip:${file}" > "${RUNNER_GATE_DIR}/${path.posix.basename(file)}"`,
       );
-      expect(copy).toBeGreaterThan(-1);
+      expect(copy).toBeGreaterThan(resolved);
       expect(copy).toBeLessThan(run);
     }
   });
@@ -759,50 +846,93 @@ describe('frozen-tests workflow', () => {
   });
 });
 
-describe('frozen-tests bootstrap step', () => {
-  it('[WF-04a] bootstrap passes with a notice while the gate is not on main (valid)', () => {
+describe('frozen-tests gate step', () => {
+  it('[WF-04a] an event base that predates the gate runs the gate of the base branch tip (valid)', () => {
     const clone = makeClone();
-    const base = pushMain(clone, { 'README.md': 'base\n' });
-    branchOff(clone, base, {
-      [GATE_PATH]: fakeGate('head gate', 1),
-      [WORKFLOW_PATH]: 'name: frozen-tests\n',
-    });
-    const result = runStep(clone, base);
-    expectEnding(result, 0, BOOTSTRAP_NOTICE);
-    expect(result.output).not.toContain('head gate');
+    const event = pushMain(clone, { 'README.md': 'base\n' });
+    pushMain(clone, gateFiles('tip gate', 3));
+    branchOff(clone, event, { [SOURCE]: 'export const a = 1;\n' });
+    expectEnding(runStep(clone, event), 3, 'tip gate');
   });
 
-  it('[WF-04b] an unavailable base is an error, never a bootstrap (exceptional)', () => {
+  it('[WF-04b] the gate receives the tip of the base branch as BASE_SHA (valid)', () => {
     const clone = makeClone();
-    const base = pushMain(clone, { 'README.md': 'base\n' });
-    branchOff(clone, base, {
+    const event = pushMain(clone, { ...gateFiles('', 0), [GATE_PATH]: PRINT_BASE_SHA });
+    const tip = pushMain(clone, { 'README.md': 'next\n' });
+    branchOff(clone, event, { [SOURCE]: 'export const a = 1;\n' });
+    const result = runStep(clone, event);
+    expectEnding(result, 0, tip);
+    expect(result.output).not.toContain(event);
+  });
+
+  it('[WF-04c] a base branch without the gate fails, also for a pull request that adds it (invalid)', () => {
+    noGateOnBranch({ [SOURCE]: 'export const a = 1;\n' });
+    noGateOnBranch({
       [GATE_PATH]: fakeGate('head gate', 0),
       [WORKFLOW_PATH]: 'name: frozen-tests\n',
     });
-    const result = runStep(clone, UNKNOWN_SHA);
-    expectEnding(result, 1, `::error::base commit ${UNKNOWN_SHA} is not available after fetch`);
-    expect(result.output).not.toContain(BOOTSTRAP_NOTICE);
   });
 
-  it('[WF-04c] a base that predates the gate is an error on any other pull request (invalid)', () => {
-    const both: Files = {
-      [GATE_PATH]: fakeGate('head gate', 0),
-      [WORKFLOW_PATH]: 'name: frozen-tests\n',
-    };
-    staleBase({ [SOURCE]: 'export const a = 1;\n' }, false);
-    staleBase({ [GATE_PATH]: fakeGate('head gate', 0) }, false);
-    staleBase(both, true);
-  });
-
-  it('[WF-04d] the copy from the base commit runs and its exit code is passed on (valid)', () => {
+  it('[WF-04d] neither the head copy nor the copy at the event base replaces the tip copy (valid)', () => {
     const clone = makeClone();
-    const base = pushMain(clone, {
-      [GATE_PATH]: fakeGate('base gate', 3),
-      [HELPER_PATH]: 'export {};\n',
-    });
-    branchOff(clone, base, { [GATE_PATH]: fakeGate('head gate', 0) });
-    const result = runStep(clone, base);
-    expectEnding(result, 3, 'base gate');
+    const event = pushMain(clone, gateFiles('base gate', 3));
+    pushMain(clone, gateFiles('tip gate', 4));
+    branchOff(clone, event, { [GATE_PATH]: fakeGate('head gate', 0) });
+    expectOnlyTipGate(runStep(clone, event), 4);
+  });
+
+  it('[WF-04e] a base branch that cannot be resolved fails (exceptional)', () => {
+    const clone = makeClone();
+    const event = pushMain(clone, gateFiles('base gate', 0));
+    branchOff(clone, event, { [GATE_PATH]: fakeGate('head gate', 0) });
+    const result = runStep(clone, event, { baseRef: 'gone' });
+    expectEnding(
+      result,
+      1,
+      '::error::base branch gone is not available in the checkout; the checkout step needs the full history (fetch-depth: 0)',
+    );
+    expect(result.output).not.toContain('base gate');
     expect(result.output).not.toContain('head gate');
+  });
+
+  it('[WF-04f] a tag named like the remote branch does not replace the base branch tip (exceptional)', () => {
+    const clone = makeClone();
+    const event = pushMain(clone, gateFiles('base gate', 2));
+    pushMain(clone, gateFiles('tip gate', 3));
+    branchOff(clone, event, { [GATE_PATH]: fakeGate('head gate', 0) });
+    git(clone.cwd, ['tag', 'origin/main', 'HEAD']);
+    expectOnlyTipGate(runStep(clone, event), 3);
+  });
+
+  it('[WF-06a] a RED-SHA that reached the base branch after the fork is refused (invalid)', () => {
+    const clone = makeClone();
+    const event = pushMain(clone, realGate());
+    const onBase = pushMain(clone, { 'README.md': 'next\n' });
+    branchOff(clone, event, { [SOURCE]: 'export const a = 1;\n' });
+    mergeBaseBranch(clone);
+    const result = runStep(clone, event, { body: baseline(onBase) });
+    expectEnding(result, 1, refusedBaseline(onBase));
+  });
+
+  it('[WF-06b] frozen files that a merge of the base branch brought need no RED-SHA (valid)', () => {
+    const clone = makeClone();
+    const event = pushMain(clone, realGate());
+    pushMain(clone, { [MAIN_SPEC]: 'main y\n' });
+    branchOff(clone, event, { [SOURCE]: 'export const a = 1;\n' });
+    mergeBaseBranch(clone);
+    expectEnding(runStep(clone, event), 0, NOT_NEEDED_NOTICE);
+  });
+
+  it('[WF-06c] after a merge of the base branch only the own frozen change is reported (exceptional)', () => {
+    const clone = makeClone();
+    const event = pushMain(clone, realGate());
+    const red = branchOff(clone, event, { [RED_SPEC]: 'red a\n' });
+    pushMain(clone, { [MAIN_SPEC]: 'main y\n' });
+    mergeBaseBranch(clone);
+    commit(clone.cwd, 'green', { [RED_SPEC]: 'weakened\n' });
+    const result = runStep(clone, event, { body: baseline(red) });
+    expectEnding(result, 1, changedSince(red));
+    expectListed(result, [RED_SPEC]);
+    expect(linesOf(result.output)).not.toContain(MAIN_SPEC);
   });
 });
