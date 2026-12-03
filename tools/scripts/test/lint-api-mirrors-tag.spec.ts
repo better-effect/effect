@@ -141,20 +141,22 @@ Feature: lint:api/mirrors-tag: a mirrored type names what it mirrors, and only t
     When the check runs with a probe that reports "Kv.set" and "Mine.set", both at line 1
     Then the finding names are exactly "Mine.set"
 
-  Scenario Outline: [MT-15] each entry gets its own result (invalid and valid)
+  Scenario Outline: [MT-15] each entry of each package gets its own result (invalid and valid)
     Given the package "demo" exports "." from src/index.ts and "./extra" from src/extra.ts
     And line 1 is a doc comment holding "@mirrors keyv"
     And lines 2 to 4 are "export interface Kv {", "  set(key: string): void;" and "}"
     And packages/demo/src/extra.ts holds <extra>
+    And <neighbour>
     When the check runs with mirrors-tag and a probe that reports <reported>
     Then there is no mirrors-tag finding
     And the probe findings left are <left>
     And the mirrored exports are <mirrored>
 
     Examples:
-      | case                            | extra                                                          | reported                                                                                          | left                       | mirrored                                                                                |
-      | different types under one name  | the lines "export interface Kv {", "  get(): string;" and "}"  | "Kv.set" of the entry "." at line 3 of the file and "Kv.get" of "./extra" at line 2 of extra.ts   | exactly "Kv.get" of "./extra" | exactly "Kv" of ".", target "keyv", the file, line 2                                  |
-      | one type at two entries         | the line "export type { Kv } from './index.ts';"               | "Kv.set" at line 3 of the file twice, for the entry "." and for the entry "./extra"               | none                       | "Kv" of "." and then "Kv" of "./extra", both with target "keyv", the file and line 2    |
+      | case                               | extra                                                         | neighbour                                                                                                                                | reported                                                                                                                      | left                               | mirrored                                                                             |
+      | different types under one name     | the lines "export interface Kv {", "  get(): string;" and "}" | there is no other package                                                                                                                | "Kv.set" of the entry "." at line 3 of the file and "Kv.get" of "./extra" at line 2 of extra.ts                               | exactly "Kv.get" of "./extra"      | exactly "Kv" of ".", target "keyv", the file, line 2                                 |
+      | one type at two entries            | the line "export type { Kv } from './index.ts';"              | there is no other package                                                                                                                | "Kv.set" at line 3 of the file twice, for the entry "." and for the entry "./extra"                                           | none                               | "Kv" of "." and then "Kv" of "./extra", both with target "keyv", the file and line 2 |
+      | one name and entry in two packages | the line "export type Extra = string;"                        | the package "other", named "@better-effect/other", exports at "." the lines "export interface Kv {", "  set(key: string): void;" and "}" | "Kv.set" of the package "demo" at line 3 of the file and "Kv.set" of the package "other" at line 2 of its entry, both for "." | exactly "Kv.set" of "other" at "." | exactly "Kv" of "demo" at ".", target "keyv", the file, line 2                       |
 
   Scenario: [MT-16] the export name is read from the compiler and never split out of the display name (valid and invalid)
     Given line 1 is a doc comment holding "@mirrors keyv"
@@ -194,6 +196,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
 const PACKAGE = '@better-effect/demo';
 const INDEX_FILE = 'packages/demo/src/index.ts';
+const OTHER_PACKAGE = '@better-effect/other';
 const TAGGED = '/** @mirrors keyv */';
 const EMPTY_TAG = '/** @mirrors */';
 const STANDARD_TARGET = '@standard-schema/spec';
@@ -226,6 +229,7 @@ interface ProbeEntry {
   readonly name: string;
   readonly line: number;
   readonly file?: string;
+  readonly packageName?: string;
   readonly subpath?: string;
   readonly exportName?: string;
 }
@@ -238,8 +242,9 @@ function ownerOf(name: string): string {
 
 function probeFinding(entry: ProbeEntry): ApiFinding {
   const { name, line, file = INDEX_FILE, subpath = '.', exportName = ownerOf(name) } = entry;
+  const { packageName = PACKAGE } = entry;
   const message = 'reported by the probe';
-  return { rule: 'probe', packageName: PACKAGE, subpath, exportName, file, line, name, message };
+  return { rule: 'probe', packageName, subpath, exportName, file, line, name, message };
 }
 
 /** A rule of this spec that reports fixed findings. */
@@ -282,8 +287,10 @@ const mirroredKv = (subpath: string): MirroredDeclaration => ({
 interface EntryRow {
   readonly title: string;
   readonly extra: readonly string[];
+  /** Other packages of the root, by name, as the lines of their only entry. */
+  readonly neighbours: Readonly<Record<string, string>>;
   readonly reported: readonly ProbeEntry[];
-  readonly left: readonly { readonly name: string; readonly subpath: string }[];
+  readonly left: readonly Pick<ApiFinding, 'packageName' | 'name' | 'subpath'>[];
   readonly entries: readonly string[];
 }
 
@@ -291,22 +298,35 @@ const ENTRY_ROWS: readonly EntryRow[] = [
   {
     title: 'different types under one name',
     extra: ['export interface Kv {', '  get(): string;', '}'],
+    neighbours: {},
     reported: [
       { name: 'Kv.set', line: 3 },
       { name: 'Kv.get', line: 2, file: 'packages/demo/src/extra.ts', subpath: './extra' },
     ],
-    left: [{ name: 'Kv.get', subpath: './extra' }],
+    left: [{ packageName: PACKAGE, name: 'Kv.get', subpath: './extra' }],
     entries: ['.'],
   },
   {
     title: 'one type at two entries',
     extra: ["export type { Kv } from './index.ts';"],
+    neighbours: {},
     reported: [
       { name: 'Kv.set', line: 3 },
       { name: 'Kv.set', line: 3, subpath: './extra' },
     ],
     left: [],
     entries: ['.', './extra'],
+  },
+  {
+    title: 'one name and entry in two packages',
+    extra: ['export type Extra = string;'],
+    neighbours: { other: lines('export interface Kv {', '  set(key: string): void;', '}') },
+    reported: [
+      { name: 'Kv.set', line: 3 },
+      { name: 'Kv.set', line: 2, file: 'packages/other/src/index.ts', packageName: OTHER_PACKAGE },
+    ],
+    left: [{ packageName: OTHER_PACKAGE, name: 'Kv.set', subpath: '.' }],
+    entries: ['.'],
   },
 ];
 
@@ -575,8 +595,8 @@ describe('lint:api/mirrors-tag', () => {
   );
 
   it.each(ENTRY_ROWS)(
-    '[MT-15] each entry gets its own result (invalid and valid): $title',
-    ({ extra, reported, left, entries }) => {
+    '[MT-15] each entry of each package gets its own result (invalid and valid): $title',
+    ({ extra, neighbours, reported, left, entries }) => {
       const root = createFixtureRoot({
         demo: {
           files: {
@@ -590,12 +610,16 @@ describe('lint:api/mirrors-tag', () => {
           },
           exports: { '.': './src/index.ts', './extra': './src/extra.ts' },
         },
+        ...neighbours,
       });
       const findings = check(root, mirrorsTag, probe(...reported));
       expect(ofRule(findings, 'mirrors-tag')).toEqual([]);
-      expect(ofRule(findings, 'probe').map(({ name, subpath }) => ({ name, subpath }))).toEqual(
-        left,
-      );
+      const kept = ofRule(findings, 'probe').map(({ packageName, name, subpath }) => ({
+        packageName,
+        name,
+        subpath,
+      }));
+      expect(kept).toEqual(left);
       expect(mirrored(root)).toEqual(entries.map(mirroredKv));
     },
     CHECK_TIMEOUT_MS,

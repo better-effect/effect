@@ -140,20 +140,22 @@ Feature: lint:api/mirrors-tag: a mirrored type names what it mirrors, and only t
     When the check runs with a probe that reports "Kv.set" and "Mine.set", both at line 1
     Then the finding names are exactly "Mine.set"
 
-  Scenario Outline: [MT-15] each entry gets its own result (invalid and valid)
+  Scenario Outline: [MT-15] each entry of each package gets its own result (invalid and valid)
     Given the package "demo" exports "." from src/index.ts and "./extra" from src/extra.ts
     And line 1 is a doc comment holding "@mirrors keyv"
     And lines 2 to 4 are "export interface Kv {", "  set(key: string): void;" and "}"
     And packages/demo/src/extra.ts holds <extra>
+    And <neighbour>
     When the check runs with mirrors-tag and a probe that reports <reported>
     Then there is no mirrors-tag finding
     And the probe findings left are <left>
     And the mirrored exports are <mirrored>
 
     Examples:
-      | case                            | extra                                                          | reported                                                                                          | left                       | mirrored                                                                                |
-      | different types under one name  | the lines "export interface Kv {", "  get(): string;" and "}"  | "Kv.set" of the entry "." at line 3 of the file and "Kv.get" of "./extra" at line 2 of extra.ts   | exactly "Kv.get" of "./extra" | exactly "Kv" of ".", target "keyv", the file, line 2                                  |
-      | one type at two entries         | the line "export type { Kv } from './index.ts';"               | "Kv.set" at line 3 of the file twice, for the entry "." and for the entry "./extra"               | none                       | "Kv" of "." and then "Kv" of "./extra", both with target "keyv", the file and line 2    |
+      | case                               | extra                                                         | neighbour                                                                                                                                | reported                                                                                                                      | left                               | mirrored                                                                             |
+      | different types under one name     | the lines "export interface Kv {", "  get(): string;" and "}" | there is no other package                                                                                                                | "Kv.set" of the entry "." at line 3 of the file and "Kv.get" of "./extra" at line 2 of extra.ts                               | exactly "Kv.get" of "./extra"      | exactly "Kv" of ".", target "keyv", the file, line 2                                 |
+      | one type at two entries            | the line "export type { Kv } from './index.ts';"              | there is no other package                                                                                                                | "Kv.set" at line 3 of the file twice, for the entry "." and for the entry "./extra"                                           | none                               | "Kv" of "." and then "Kv" of "./extra", both with target "keyv", the file and line 2 |
+      | one name and entry in two packages | the line "export type Extra = string;"                        | the package "other", named "@better-effect/other", exports at "." the lines "export interface Kv {", "  set(key: string): void;" and "}" | "Kv.set" of the package "demo" at line 3 of the file and "Kv.set" of the package "other" at line 2 of its entry, both for "." | exactly "Kv.set" of "other" at "." | exactly "Kv" of "demo" at ".", target "keyv", the file, line 2                       |
 
   Scenario: [MT-16] the export name is read from the compiler and never split out of the display name (valid and invalid)
     Given line 1 is a doc comment holding "@mirrors keyv"
