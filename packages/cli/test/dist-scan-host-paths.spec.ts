@@ -83,12 +83,14 @@ function windowsFs(files: Readonly<Record<string, string>>): RecordingFs {
 describe('scanDist under the path rules of Windows', () => {
   it('[HP-01] [regression] the scan builds and compares paths in the form of the host', async () => {
     const fs = windowsFs(FILES);
+    // The matcher is typed as unknown: only the presence of a text matters here.
+    const message: unknown = expect.any(String);
     expect(await scanDist(PKG, fs)).toEqual([
       {
         id: 'be/no-top-level-await',
         file: 'dist/nested/late.js',
         line: 1,
-        message: expect.any(String),
+        message,
       },
     ]);
     expect(fs.asked).toContain('\\pkg\\dist\\nested\\late.js');
