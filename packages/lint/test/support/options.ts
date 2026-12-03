@@ -57,12 +57,14 @@ export function acceptsOptions(
 
 /**
  * Runs ESLint on `code` with every given rule at `error` under the plugin prefix `h`, and returns all messages
- * unfiltered, so a caller can also assert that none of them is fatal.
+ * unfiltered, so a caller can also assert that none of them is fatal. `languageOptions` picks another parser or
+ * source type than the ESLint default.
  */
 export function eslintMessages(
   rulesByName: Readonly<Record<string, YagniRule>>,
   code: string,
   filename: string,
+  languageOptions: Linter.LanguageOptions = {},
 ): readonly Linter.LintMessage[] {
   const levels = Object.keys(rulesByName).map((name): [string, 'error'] => [`h/${name}`, 'error']);
   return new Linter().verify(
@@ -70,6 +72,7 @@ export function eslintMessages(
     [
       {
         files: ['**/*.ts', '**/*.js'],
+        languageOptions,
         plugins: { h: { rules: eslintRulesOf(rulesByName) } },
         rules: Object.fromEntries(levels),
       },
