@@ -27,6 +27,11 @@ function sleepOn(ms: number, options?: SleepOptions): Promise<void> {
   });
 }
 
+/** What is left of a wait of `ms` after `elapsed` ms, in whole milliseconds: `ms` rounded up less `elapsed` rounded down. */
+export const restOfWait: (ms: number, elapsed: number) => bigint = () => {
+  throw new Error('not implemented');
+};
+
 export const REAL_CLOCK: Clock = {
   now: () => Date.now(),
   sleep: sleepOn,
