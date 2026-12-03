@@ -110,6 +110,11 @@ export function boundNameOf(fn: NodeRecord): string | undefined {
     : undefined;
 }
 
+/** The parts of an expression statement whose values are thrown away; a plain expression is its own part. */
+export const droppedValues: (expression: NodeRecord) => readonly NodeRecord[] = () => {
+  throw new Error('not implemented');
+};
+
 /** `[start, end]` offsets of a node, from `range` or, failing that, `start` / `end`. */
 export function rangeOf(node: NodeRecord): readonly [number, number] {
   const range = node['range'];
