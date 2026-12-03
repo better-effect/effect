@@ -64,7 +64,7 @@ Feature: Rule catalogue
   Scenario: row attributes follow the plan
     Given a literal table of the rows the re-plan changes or adds
     Then no-instant-network-retry needs syntax-subset, name-your-ops is an error, no-catch-all-in-op offers no fix
-    And core-mcwa-only, no-top-level-await, no-runtime-sniffing, no-magic-option-values, race-semantics, unwrap-at-edges, no-underscore-tag and no-conflicting-dep-names have their listed severity, needs, fix and engine; the first seven are status built and registered (no-runtime-sniffing since #601, no-magic-option-values since #492, the others since T-990), no-conflicting-dep-names stays backlog
+    And core-mcwa-only, no-top-level-await, no-runtime-sniffing, no-magic-option-values, race-semantics, unwrap-at-edges, no-underscore-tag and no-conflicting-dep-names have their listed severity, needs, fix and engine; the first seven are status built and registered (no-runtime-sniffing since #601, no-magic-option-values since #492, the others since T-990), no-conflicting-dep-names stays backlog; no-magic-option-values is of kind enforce
 
   Scenario: repo-only rows
     Given core-mcwa-only, no-top-level-await, no-runtime-sniffing and no-magic-option-values
@@ -845,6 +845,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
 };
 
 interface Attributes {
+  readonly kind?: string;
   readonly severity?: 'error' | 'warn';
   readonly needs?: string;
   readonly fix?: string;
@@ -883,6 +884,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: ['internal'],
   },
   'no-magic-option-values': {
+    kind: 'enforce',
     severity: 'warn',
     needs: 'syntax',
     fix: 'none',

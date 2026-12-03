@@ -203,10 +203,14 @@ describe('a given package list', () => {
     const { program } = parse(
       [
         `import * as cli from '@better-effect/cli';`,
+        `import * as kitLint from '@better-effect/kit/lint';`,
         `import * as be from '@better-effect/core';`,
       ].join('\n'),
     );
-    expect([...importedNamespaces(program, OWN)]).toEqual([['cli', 'cli']]);
+    expect([...importedNamespaces(program, OWN)]).toEqual([
+      ['cli', 'cli'],
+      ['kitLint', 'lint'],
+    ]);
   });
 });
 

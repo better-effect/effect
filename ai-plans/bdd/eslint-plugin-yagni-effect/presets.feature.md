@@ -40,7 +40,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: a letter-I row (presets: internal) is in internal only; internal also holds every strict row
   Scenario: a borrowed row produces no @better-effect/<id> key in any preset
   Scenario: a flagged row (no presets) is in no preset
-  Scenario: plugin.configs has no internal key, while the named export repoConfigs.internal holds the internal flat config
+  Scenario: plugin.configs has no internal key, while the named export repoConfigs.internal holds the internal flat config, which sets @better-effect/no-magic-option-values to error
   Scenario: borrowed.typed holds @typescript-eslint/no-floating-promises (ignoreVoid false, ignoreIIFE false) and @typescript-eslint/no-misused-promises
   Scenario: borrowed.recommended holds @typescript-eslint/no-namespace
   Scenario: every borrowed rule of every list has a non-empty agent note

@@ -41,7 +41,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: a letter-I row (presets: internal) is in internal only; internal also holds every strict row
   Scenario: a borrowed row produces no @better-effect/<id> key in any preset
   Scenario: a flagged row (no presets) is in no preset
-  Scenario: plugin.configs has no internal key, while the named export repoConfigs.internal holds the internal flat config
+  Scenario: plugin.configs has no internal key, while the named export repoConfigs.internal holds the internal flat config, which sets @better-effect/no-magic-option-values to error
   Scenario: borrowed.typed holds @typescript-eslint/no-floating-promises (ignoreVoid false, ignoreIIFE false) and @typescript-eslint/no-misused-promises
   Scenario: borrowed.recommended holds @typescript-eslint/no-namespace
   Scenario: every borrowed rule of every list has a non-empty agent note
@@ -461,12 +461,25 @@ describe('[presets] strict, internal, borrowed and flagged rows', () => {
     expect('internal' in plugin.configs).toBe(false);
     const loaded: Readonly<Record<string, unknown>> = await import('../src/presets.ts');
     const repoConfigs = loaded['repoConfigs'] as
-      | Readonly<Record<string, readonly { readonly plugins: Readonly<Record<string, unknown>> }[]>>
+      | Readonly<
+          Record<
+            string,
+            readonly {
+              readonly plugins: Readonly<Record<string, unknown>>;
+              readonly rules: Readonly<Record<string, unknown>>;
+            }[]
+          >
+        >
       | undefined;
     expect(repoConfigs).toBeDefined();
     const entries = repoConfigs?.['internal'] ?? [];
     expect(entries.length).toBeGreaterThan(0);
     for (const entry of entries) expect(entry.plugins[PLUGIN_PREFIX]).toBe(plugin);
+    // Flat config: the last entry that sets a rule decides its level.
+    const id = `${PLUGIN_PREFIX}/no-magic-option-values`;
+    expect(entries.map((entry) => entry.rules[id]).findLast((level) => level !== undefined)).toBe(
+      'error',
+    );
   });
 });
 
