@@ -54,8 +54,8 @@ import { generate, main, SPEC_MAP } from '../api-map.ts';
 const SPECS = 'docs/architecture/specs/api-sources';
 const OUT = 'docs/api-map';
 const DRAFTS: readonly string[] = ['adapter-one', 'adapter-two'];
-const MAP_KEYS: readonly string[] = SPEC_MAP.map((e) => e.key);
-const MAP_SPECS: readonly string[] = SPEC_MAP.map((e) => e.spec);
+const MAP_KEYS: readonly string[] = SPEC_MAP.map((entry) => entry.key);
+const MAP_SPECS: readonly string[] = SPEC_MAP.map((entry) => entry.spec);
 
 let root = '';
 const writeSpecs = (files: readonly string[]): void => {
