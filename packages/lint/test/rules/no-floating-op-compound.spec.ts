@@ -546,6 +546,8 @@ runRuleCases(
           reportAt('floatingCall', 19, 31),
         ],
         output: MIXED_SOURCE_FIXED,
+        // The report in the `forEach` callback has no fix, so it stays after the pass.
+        followUp: true,
       },
     ],
   },
