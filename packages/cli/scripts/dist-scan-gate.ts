@@ -1,5 +1,5 @@
 // The `dist-scan` target: scans the built files of one package, named by its folder below `packages/`.
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { scanDist } from '../src/dist-scan.ts';
 import type { DistFinding } from '../src/dist-scan.ts';
@@ -51,6 +51,12 @@ export async function main(args: readonly string[], cwd: string): Promise<number
   }
 }
 
-if (process.argv[1] === import.meta.filename) {
+/** True when `entry`, the script path Node was started with, leads to this file, through links or not. */
+function startedAs(entry: string | undefined): boolean {
+  // Node keeps a linked spelling in `argv`, but resolves `import.meta.filename`.
+  return entry !== undefined && existsSync(entry) && realpathSync(entry) === import.meta.filename;
+}
+
+if (startedAs(process.argv[1])) {
   process.exitCode = await main(process.argv.slice(2), process.cwd());
 }
