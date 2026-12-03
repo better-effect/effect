@@ -94,6 +94,13 @@
       "options": {
         "command": "node tools/scripts/banned-words.ts"
       }
+    },
+    "module-state": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/module-state-report.ts"
+      }
     }
   }
 }
