@@ -264,12 +264,18 @@ Owner decision of 3 Dec 2026, filed with [Q106](https://github.com/better-effect
   - The code reviewer merges an approved PR there after its gate passes. The gate is format-check plus build, then whatever that repository's `AGENTS.md` defines. These PRs get no `owner-merge`.
   - The merge follows effect's procedure from before the merge queue: the S-3 fallback in the code-review runbook, "Handoff", steps 1 to 7. Two things differ in the target repository:
     - **The lock.** Create the ref `claim/merge-0` in the target repository itself (`gh api repos/better-effect/<repo>/git/refs …`), pointing at the approved head. Only one merge per repository runs at a time.
-    - **The gate.** The check in step 3 is that repository's gate, run on the approved head merged with the current `main`. Recheck the base before merging (step 4).
+    - **The gate.** That repository's gate replaces the full `pnpm check` wherever the fallback names it:
+      - in step 3, it runs on the approved head merged with the current `main`;
+      - in step 5's moved-base recovery, it runs on the new `origin/main`.
+
+      Recheck the base before merging (step 4).
   - Merge with `gh pr merge <pr> -R better-effect/<repo> --squash --match-head-commit <approved head sha>`. A head pushed after approval is never merged. Release the lock in every case.
   - **The owner still merges these** (label `risk-path`):
     - the Zephyr Cloud deploy configuration on website;
     - the workflow that publishes benchmark results;
     - anything that touches secrets or repository settings.
+
+    The owner takes the same target-repository lock `claim/merge-0` before merging one of these by hand and deletes it afterwards, as the S-3 owner handoff does in effect. The `READY FOR OWNER MERGE` comment names that lock.
 - **Merging once a `main` ruleset exists:** the merge rules of `AGENTS.md` sections 5 and 8 apply there too.
 - **Risk paths in the target repository once it has a ruleset** (label `risk-path`, the owner merges):
   - the three items above;
