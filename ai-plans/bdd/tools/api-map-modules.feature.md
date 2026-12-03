@@ -67,3 +67,14 @@ Feature: the API-map generator lives in modules with one reason to change each
     And it imports one more module through a variable
     When its relative specifiers are resolved
     Then exactly the six files are listed
+
+  Scenario: [AMM-08] the dependency scan of AMM-06 sees a literal behind type syntax that is erased (invalid)
+    Given a module that names three files by a dynamic import: a literal in an angle-bracket type assertion, one
+    with a non-null mark and one in parentheses that carry a non-null mark
+    When its relative specifiers are resolved
+    Then exactly the three files are listed
+
+  Scenario: [AMM-09] the dependency scan of AMM-06 sees a namespace re-export (invalid)
+    Given a module that names two files by a namespace re-export, a value one and a type one
+    When its relative specifiers are resolved
+    Then exactly the two files are listed
