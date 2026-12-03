@@ -24,7 +24,7 @@ Work is split into activities. A session takes an activity when its brief, or th
 | RED         | `red.md`         | 2 × `claude-sonnet-5-5`                                                       | pickable `stage:red`                          | I03, I13, I16, I17, P01                        |
 | RED review  | `red-review.md`  | 1 × `gpt-6.2-sol`                                                             | pickable `stage:red-review`                   | I03, I10–I12, I14, P02                         |
 | GREEN       | `green.md`       | 2 × `claude-sonnet-5-5`                                                       | pickable `stage:green`                        | I03, I15, I18, P03, P10                        |
-| Code review | `code-review.md` | 1 × `gpt-6.2-sol`                                                             | pickable `stage:code-review` or `stage:merge` | I03, I10–I12, I19–I22, I24, P04–P06, P09       |
+| Code review | `code-review.md` | 4 × `gpt-6.2-sol` (owner, 3 Dec 12:11)                                        | pickable `stage:code-review` or `stage:merge` | I03, I10–I12, I19–I22, I24, P04–P06, P09       |
 | Owner desk  | `owner-desk.md`  | a session the owner's decision partner starts                                 | the owner relays a choice                     | I04, I05                                       |
 | Owner       | (a person)       | —                                                                             | the `wait:owner` list (view: #730)            | answers, P07                                   |
 
@@ -33,7 +33,7 @@ Work is split into activities. A session takes an activity when its brief, or th
 - **FLEX** (owner, 3 Dec 2026). The supervisor may wake an idle Claude author (RED or GREEN) whose own stage has nothing pickable as an extra planner. It runs `planning.md` until its own stage has pickable work, and checks its own stage first on every pass. An idle Codex reviewer may take any review stage. Reviews always stay with the other vendor.
 - **Worker ids** are `<login>/<machine>/<activity>-<slot>`. Each running session has its own. A subagent has no worker id: it never claims and never posts a `CLAIM`, and it works under its parent's claim. A duplicate is row W08.
 - Every runbook has the same five parts: Trigger, Pick and claim, Steps, Done, Handoff. A brief is one line: the worker id, the model, the activity, and "read `AGENTS.md` and `docs/agent-guide/runbooks/<activity>.md`".
-- Start small: 2 RED, 2 GREEN, 1 of each other activity. Multi-agent runs cost many times the tokens of one session.
+- Start small: 2 RED, 2 GREEN, 4 code review (owner, 3 Dec 2026 12:11, Q110), 1 of each other activity. Multi-agent runs cost many times the tokens of one session.
 
 ## Labels and state (owner decision Q110, DL-189)
 
@@ -413,5 +413,5 @@ Short record of the research of 1 Dec 2026 (full report in the owner's Claude pr
 - **Models favour their own output** when they judge it (arXiv 2404.13076), and structured rubrics reduce that. Hence cross-vendor review against named G8 rows.
 - **Instruction files are advice, not enforcement.** Every "never" that matters gets a CI check or a hook (S-2 to S-5).
 - **A merge queue only works when CI listens to `merge_group`**, and a required check that never reports blocks the queue (S-3).
-- **Cost grows fast with the number of agents.** Anthropic measured about 15 times the tokens of a chat for multi-agent runs. Hence two RED, two GREEN, one of everything else, and scaling by stage counts.
+- **Cost grows fast with the number of agents.** Anthropic measured about 15 times the tokens of a chat for multi-agent runs. Hence two RED, two GREEN, four code reviewers (owner, 3 Dec 2026 12:11), one of everything else, and scaling by stage counts.
 - **Durable state lives outside the models.** The systems that last keep the queue in a tracker and separate operational roles. Hence GitHub issues as the only queue and activities instead of personas.
