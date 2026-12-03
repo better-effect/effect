@@ -13,6 +13,9 @@
     "**/*.generated.ts"
   ],
   "reporters": ["console"],
-  "threshold": 2.05,
+  "baselineFromRef": "origin/main",
+  "failOnNewClones": 0,
+  "failOnEmpty": true,
+  "noGitignore": true,
   "noTips": true
 }

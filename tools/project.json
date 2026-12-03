@@ -68,15 +68,10 @@
       }
     },
     "jscpd": {
-      "cache": true,
-      "inputs": [
-        "{workspaceRoot}/.jscpd.json",
-        "{workspaceRoot}/packages/*/src/**/*",
-        "{workspaceRoot}/pnpm-lock.yaml"
-      ],
+      "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "jscpd --config .jscpd.json"
+        "command": "jscpd --config .jscpd.json || { echo 'jscpd gate failed. A [NEW] clone can also be an edit inside a clone that origin/main already has: remove that duplication (extract a shared helper) instead of working around it. Baseline clean-up: #669, #687-#690.' >&2; exit 1; }"
       }
     },
     "api-map": {
