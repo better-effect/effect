@@ -33,7 +33,7 @@ Feature: each published package loads with only its declared dependencies
 
 Unit tests are generated from this BDD description.
 */
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
@@ -55,8 +55,8 @@ const LINKED_SECTIONS: readonly string[] = ['dependencies', 'peerDependencies'];
 const LOADS = 'loads';
 const NOT_FOUND = 'Cannot find package';
 const CATALOG = 'catalog:';
-/** Every case may start one Node process per package. */
-const PROCESS_TIMEOUT_MS = 60_000;
+/** A child that has not exited by then is stopped and reported for its package. */
+const LOAD_TIMEOUT_MS = 30_000;
 
 type Manifest = Readonly<Record<string, unknown>>;
 
@@ -87,6 +87,9 @@ function publishablePackages(): readonly Package[] {
     .map(({ folder, manifest }) => ({ folder, name: String(manifest['name']) }));
 }
 
+/** The child calls block the worker, so a case allows every one of them its full time. */
+const CASE_TIMEOUT_MS = LOAD_TIMEOUT_MS * (publishablePackages().length + 1);
+
 const declaredNames = (manifest: Manifest): readonly string[] =>
   LINKED_SECTIONS.flatMap((section) => Object.keys(record(manifest[section])));
 
@@ -116,26 +119,18 @@ function entryOf(root: string): string {
   return path.join(root, entry);
 }
 
-/** The error output of a failed child process, or the error itself. */
-function outputOf(error: unknown): string {
-  const stderr = record(error)['stderr'];
-  return typeof stderr === 'string' ? stderr : String(error);
-}
-
 /** `loads`, or the line of the error output that names the package that cannot be found. */
 function loadCopy(root: string): string {
   const script = `await import(${JSON.stringify(pathToFileURL(entryOf(root)).href)});`;
-  try {
-    execFileSync(
-      process.execPath,
-      [`--conditions=${SOURCE_CONDITION}`, '--input-type=module', '--eval', script],
-      { cwd: root, encoding: 'utf8', stdio: 'pipe' },
-    );
-    return LOADS;
-  } catch (error) {
-    const output = outputOf(error);
-    return output.split('\n').find((line) => line.includes(NOT_FOUND)) ?? output;
-  }
+  const run = spawnSync(
+    process.execPath,
+    [`--conditions=${SOURCE_CONDITION}`, '--input-type=module', '--eval', script],
+    { cwd: root, encoding: 'utf8', timeout: LOAD_TIMEOUT_MS, killSignal: 'SIGKILL' },
+  );
+  if (run.status === 0) return LOADS;
+  const missing = run.stderr.split('\n').find((line) => line.includes(NOT_FOUND));
+  // a stopped child may have written nothing, so the error of the process is kept
+  return missing ?? [run.error?.message ?? `exit ${String(run.status)}`, run.stderr].join('\n');
 }
 
 const dependenciesOf = (folder: string): Manifest => record(manifestOf(folder)['dependencies']);
@@ -151,7 +146,7 @@ describe('each published package loads with only its declared dependencies', () 
     '[DD-01] loads every publishable package from a declared-only copy',
     () => {
       const found = publishablePackages();
-      expect(found.map((p) => p.name)).toEqual(
+      expect(found.map(({ name }) => name)).toEqual(
         expect.arrayContaining([
           '@better-effect/lint',
           '@better-effect/cli',
@@ -159,11 +154,11 @@ describe('each published package loads with only its declared dependencies', () 
         ]),
       );
       const results = Object.fromEntries(
-        found.map((p) => [p.name, loadCopy(declaredOnlyCopy(p.folder))]),
+        found.map(({ name, folder }) => [name, loadCopy(declaredOnlyCopy(folder))]),
       );
-      expect(results).toEqual(Object.fromEntries(found.map((p) => [p.name, LOADS])));
+      expect(results).toEqual(Object.fromEntries(found.map(({ name }) => [name, LOADS])));
     },
-    PROCESS_TIMEOUT_MS,
+    CASE_TIMEOUT_MS,
   );
 
   it('[DD-02] declares the plugin helper of the lint package', () => {
@@ -181,6 +176,6 @@ describe('each published package loads with only its declared dependencies', () 
       expect(result).not.toBe(LOADS);
       expect(result).toContain(`${NOT_FOUND} '@better-effect/core'`);
     },
-    PROCESS_TIMEOUT_MS,
+    CASE_TIMEOUT_MS,
   );
 });
