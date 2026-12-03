@@ -48,12 +48,18 @@ export const RULE_ID_PATTERN: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 const BRACKETED = /\[([^\]\s]+)\]/g;
 
+/** The value of a property that the syntax of the file does not settle. */
+const UNKNOWN = 'unknown';
+
+/** The last value of one property: an expression, `UNKNOWN`, or undefined when nothing sets it. */
+type PropertyValue = ts.Expression | typeof UNKNOWN | undefined;
+
 interface Callee {
   readonly root: string;
   readonly modifiers: readonly string[];
 }
 
-/** The top-level names of one file that a call may refer to. */
+/** The top-level names of one file that a call may refer to; no other declaration can hide one. */
 interface Names {
   readonly constants: ReadonlyMap<string, ts.Expression>;
   readonly functions: ReadonlySet<string>;
@@ -118,18 +124,6 @@ function constantsOf(statement: ts.Statement): readonly (readonly [string, ts.Ex
   );
 }
 
-function namesOf(sourceFile: ts.SourceFile): Names {
-  const functions = sourceFile.statements.flatMap((statement) =>
-    ts.isFunctionDeclaration(statement) && statement.name !== undefined
-      ? [statement.name.text]
-      : [],
-  );
-  return {
-    constants: new Map(sourceFile.statements.flatMap(constantsOf)),
-    functions: new Set(functions),
-  };
-}
-
 function isHarnessModule(specifier: string, file: string): boolean {
   return (
     specifier.startsWith('.') &&
@@ -192,6 +186,32 @@ function declaredName(node: ts.Node): string | undefined {
   return name !== undefined && ts.isIdentifier(name) ? name.text : undefined;
 }
 
+/**
+ * The names the file declares more than once, at any depth. A function declaration without a body is
+ * erased, so it does not count.
+ */
+function repeatedNames(nodes: readonly ts.Node[]): ReadonlySet<string> {
+  const names = nodes
+    .filter((node) => !ts.isFunctionDeclaration(node) || node.body !== undefined)
+    .flatMap((node) => declaredName(node) ?? []);
+  return new Set(names.filter((name, index) => names.indexOf(name) !== index));
+}
+
+/** Stricter than scope resolution too: a name declared twice may be hidden, so it resolves to nothing. */
+function namesOf(sourceFile: ts.SourceFile, nodes: readonly ts.Node[]): Names {
+  const repeated = repeatedNames(nodes);
+  const constants = sourceFile.statements.flatMap(constantsOf);
+  const functions = sourceFile.statements.flatMap((statement) =>
+    ts.isFunctionDeclaration(statement) && statement.body !== undefined
+      ? (statement.name?.text ?? [])
+      : [],
+  );
+  return {
+    constants: new Map(constants.filter(([name]) => !repeated.has(name))),
+    functions: new Set(functions.filter((name) => !repeated.has(name))),
+  };
+}
+
 /** A stricter check than scope resolution: the name is imported once and declared nowhere else. */
 function boundCallees(
   sourceFile: ts.SourceFile,
@@ -242,26 +262,65 @@ function discoverFocus(calls: readonly ts.CallExpression[], facts: Facts): boole
   return found;
 }
 
+/** The object and the name of a member access whose name the source spells out. */
+function staticMember(
+  node: ts.Node,
+): { readonly object: ts.Expression; readonly name: string } | undefined {
+  if (ts.isPropertyAccessExpression(node)) {
+    return { object: node.expression, name: node.name.text };
+  }
+  if (!ts.isElementAccessExpression(node)) return undefined;
+  const key = node.argumentExpression;
+  return ts.isStringLiteralLike(key) ? { object: node.expression, name: key.text } : undefined;
+}
+
+/** The identifier that a chain of static member accesses starts at. */
+function rootName(node: ts.Expression): string | undefined {
+  const inner = unwrap(node);
+  if (ts.isIdentifier(inner)) return inner.text;
+  const member = staticMember(inner);
+  return member === undefined ? undefined : rootName(member.object);
+}
+
+/** The local names one statement takes from the runner module, a namespace import included. */
+function runnerImports(statement: ts.Statement): readonly string[] {
+  if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+    return [];
+  }
+  const bindings = statement.importClause?.namedBindings;
+  if (statement.moduleSpecifier.text !== RUNNER_MODULE || bindings === undefined) return [];
+  if (ts.isNamespaceImport(bindings)) return [bindings.name.text];
+  return bindings.elements.map((element) => element.name.text);
+}
+
+/** The member accesses along the callee of a call. */
+function calleeLinks(call: ts.CallExpression): readonly ts.Node[] {
+  const links: ts.Node[] = [];
+  let target: ts.Expression = call.expression;
+  while (ts.isPropertyAccessExpression(target)) {
+    links.push(target);
+    target = target.expression;
+  }
+  return links;
+}
+
 /**
- * A focused call that discovery did not see (in a branch, a helper, a test body or under an alias) may
- * skip any test of the file, so the file then proves nothing (Q119, DL-199).
+ * A reference to the focus API outside the focused calls that discovery saw (in a branch, a helper, a
+ * test body, under an alias, a namespace or a bracket key) may skip any test of the file, so the file
+ * then proves nothing (Q119, DL-199).
  */
 function hasUnseenFocus(
   sourceFile: ts.SourceFile,
   nodes: readonly ts.Node[],
   facts: Facts,
 ): boolean {
-  const aliases = sourceFile.statements.flatMap((statement) => {
-    const found = namedImportOf(statement);
-    return found?.specifier === RUNNER_MODULE
-      ? found.elements.map((element) => element.name.text)
-      : [];
-  });
-  const runners = new Set([...TITLE_CALLEES, ...aliases]);
-  return nodes.filter(ts.isCallExpression).some((call) => {
-    const callee = calleeOf(call);
-    if (callee === undefined || !runners.has(callee.root)) return false;
-    return callee.modifiers.includes(FOCUS_MODIFIER) && !facts.focused.has(call);
+  const runners = new Set([...TITLE_CALLEES, ...sourceFile.statements.flatMap(runnerImports)]);
+  const seen = new Set([...facts.focused].flatMap(calleeLinks));
+  return nodes.some((node) => {
+    const member = staticMember(node);
+    if (member?.name !== FOCUS_MODIFIER || seen.has(node)) return false;
+    const root = rootName(member.object);
+    return root !== undefined && runners.has(root);
   });
 }
 
@@ -286,37 +345,56 @@ function isNonEmptyArray(node: ts.Expression, names: Names, seen: ReadonlySet<st
   );
 }
 
-/** The value of one property of an object literal that the node resolves to. */
+/** What one member of an object literal leaves under `key`; undefined when it leaves the key alone. */
+function memberValue(
+  member: ts.ObjectLiteralElementLike,
+  key: string,
+  names: Names,
+  seen: ReadonlySet<ts.Node>,
+): PropertyValue {
+  if (ts.isSpreadAssignment(member)) return propertyOf(member.expression, key, names, seen);
+  const { name } = member;
+  const text = ts.isComputedPropertyName(name) ? undefined : name.text;
+  if (text !== undefined && text !== key) return undefined;
+  if (ts.isShorthandPropertyAssignment(member)) return member.name;
+  return text === key && ts.isPropertyAssignment(member) ? member.initializer : UNKNOWN;
+}
+
+/** The value `key` ends up with in the object literal that the node resolves to: the last one wins. */
 function propertyOf(
   node: ts.Expression | undefined,
   key: string,
   names: Names,
-): ts.Expression | undefined {
+  seen: ReadonlySet<ts.Node> = new Set(),
+): PropertyValue {
   if (node === undefined) return undefined;
   const object = resolveLocal(node, names);
-  if (!ts.isObjectLiteralExpression(object)) return undefined;
-  for (const property of object.properties) {
-    if (property.name === undefined || !ts.isIdentifier(property.name)) continue;
-    if (property.name.text !== key) continue;
-    if (ts.isPropertyAssignment(property)) return property.initializer;
-    if (ts.isShorthandPropertyAssignment(property)) return property.name;
+  if (!ts.isObjectLiteralExpression(object) || seen.has(object)) return UNKNOWN;
+  const inside = new Set([...seen, object]);
+  for (const member of [...object.properties].reverse()) {
+    const value = memberValue(member, key, names, inside);
+    if (value !== undefined) return value;
   }
   return undefined;
 }
 
+/** True when `typed` is left out or is `false`; every other value may turn it on. */
+function isUntyped(typed: PropertyValue, names: Names): boolean {
+  if (typed === undefined) return true;
+  return typed !== UNKNOWN && resolveLocal(typed, names).kind === ts.SyntaxKind.FalseKeyword;
+}
+
 function hasActiveHost(options: ts.Expression | undefined, names: Names): boolean {
   const hosts = propertyOf(options, 'hosts', names);
-  if (hosts === undefined) return false;
+  if (hosts === undefined || hosts === UNKNOWN) return false;
   const list = resolveLocal(hosts, names);
   if (!ts.isArrayLiteralExpression(list)) return false;
-  const typedValue = propertyOf(options, 'typed', names);
-  const typed =
-    typedValue !== undefined && resolveLocal(typedValue, names).kind === ts.SyntaxKind.TrueKeyword;
+  const untyped = isUntyped(propertyOf(options, 'typed', names), names);
   return list.elements.some(
     (host) =>
       ts.isStringLiteral(host) &&
       ACTIVE_HOSTS.includes(host.text) &&
-      !(typed && host.text === UNTYPED_ONLY_HOST),
+      (untyped || host.text !== UNTYPED_ONLY_HOST),
   );
 }
 
@@ -332,7 +410,8 @@ function harnessProves(call: ts.CallExpression, names: Names): boolean {
   if (harnessId(call) === undefined || !hasActiveHost(options, names)) return false;
   return CASE_KEYS.some((key) => {
     const entries = propertyOf(cases, key, names);
-    return entries !== undefined && isNonEmptyArray(entries, names, new Set());
+    if (entries === undefined || entries === UNKNOWN) return false;
+    return isNonEmptyArray(entries, names, new Set());
   });
 }
 
@@ -383,7 +462,7 @@ function provingCalls(
   nodes: readonly ts.Node[],
 ): ReadonlySet<ts.CallExpression> {
   const facts: Facts = {
-    ...namesOf(sourceFile),
+    ...namesOf(sourceFile, nodes),
     bound: boundCallees(sourceFile, file, nodes),
     focusBelow: new Map(),
     focused: new Set(),
