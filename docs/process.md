@@ -241,6 +241,40 @@ Every deferred, follow-up or tech-debt piece of work is filed as its own GitHub 
 - Comment `Follow-up filed: #<n>` on the source issue.
 - Moving work into such an issue is never an owner decision.
 
+## Cross-repo work
+
+Owner decision of 3 Dec 2026, filed with [Q106](https://github.com/better-effect/effect/issues/762): issues and plans stay in `better-effect/effect`, and only the code PRs for the website and the benchmarks go to the other repositories.
+
+- **Marking.** The issue carries `repo:website` or `repo:benchmarks`. Without one of these labels, the code lives in this repository. The scope labels stay as they are (`scope:docs`, `scope:bench`).
+- **What stays here:**
+  - the issue, the plan, the `CLAIM` comment and the claim ref `claim/<stage>-<n>`;
+  - every `QUESTION`, `ANSWER` and plan verdict;
+  - the stage labels and the flags.
+- **What goes to the target repository:**
+  - the branch `issue-<n>`;
+  - the PR, whose title is the issue title and whose body starts with `Closes better-effect/effect#<n>`;
+  - the RED and GREEN commits;
+  - the RED and code verdict comments, posted on that PR;
+  - the line `RED-SHA: <sha>` in that PR's body.
+- **Sessions and worktrees.** A worker opens the target repository as its own project, with worktrees inside that clone. It uses `gh` to read and write the issue in `better-effect/effect`.
+- **`review/verdict`** is set on the PR head in the target repository: `gh api repos/better-effect/<repo>/statuses/<sha> …`.
+- **Frozen paths** use the same globs as here (section "Worktree and pull request flow").
+  - Until the target repository has its own frozen-tests job, the code reviewer runs `git diff <RED-SHA>..HEAD --name-only` and treats any frozen path in the output as a finding.
+- **Merging.**
+  - Until the target repository has a `main` ruleset that requires `review/verdict` and CI, every PR there gets `owner-merge`. Agents never merge it.
+  - After that, the merge rules of `AGENTS.md` sections 5 and 8 apply there too.
+- **Risk paths in the target repository** (label `risk-path`, the owner merges):
+  - in both repositories: `.github/**`, `AGENTS.md`, `CLAUDE.md`, the `package.json` scripts, the gate scripts with their allow-lists;
+  - in website: the deploy configuration (Zephyr Cloud);
+  - in benchmarks: the workflow that publishes results.
+- **Gates.** The bootstrap issue of each repository (#412 for website, #753 for benchmarks) defines its preflight in that repository's `AGENTS.md`. Until that merges, its gate is format-check plus build.
+- **DL-175 constraints:**
+  - **benchmarks** is public. It holds only open sample apps and micro-benchmarks, and never Zephyr or other internal code; the internal pilots stay in private repositories.
+  - **website:**
+    - It quotes Effect v4 doc samples unchanged, but only on the comparison panels. Each quote carries a link to its source page and the note "Example from effect.website (MIT), © Effect contributors".
+    - Our own text and code stay clean-room.
+    - No operator name or address is published. The privacy and conduct pages give a contact email only.
+
 ## Gates
 
 | Where         | What runs                                                                                         | Who waits                                       |
