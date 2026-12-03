@@ -5,8 +5,8 @@ Feature: @better-effect/no-generic-error
   So that each error we create has a name to recover by and typed fields
 
   Governing rules: DL-122; lint plan §3.2 row 39; catalogue error, syntax, fix `none` (owner decision Q36: no fix; the `check --fix` AI step names the class), letter `flag` (in no preset) until #611.
-  Judged: `new Error(...)` and `Error(...)` where `Error` is the global binding, anywhere in a file that is not a test, op bodies included.
-  Not judged: a `NamedError` subclass, declared in the file or imported; platform error types such as `TypeError`, `AggregateError`, `RangeError` and `DOMException`; a local binding named `Error` (a class of the file, an import, a parameter); test files; and uses of `Error` that build nothing (`instanceof`, a type annotation, a static member call, `extends`).
+  Judged: `new Error(...)` and `Error(...)` where `Error` is the global binding, anywhere in a file that is not a test, op bodies included. A declaration that only names a type (a type alias or an interface called `Error`) leaves that binding global.
+  Not judged: a `NamedError` subclass, declared in the file or imported; platform error types such as `TypeError`, `AggregateError`, `RangeError` and `DOMException`; a local value named `Error` (a class of the file, an import, a parameter, a variable); test files; and uses of `Error` that build nothing (`instanceof`, a type annotation, a static member call, `extends`).
   Together with `no-throw-in-op`: this rule has no exemption for op bodies. A `throw new Error(...)` directly in an op body gets one report from each rule, on different nodes, and either fix clears both.
   Report: message id `genericError`, no data, on the `new` or call expression. No fix and no suggestion.
 
@@ -70,6 +70,39 @@ Feature: @better-effect/no-generic-error
   Scenario: valid, a local binding named Error
     Given `new Error('x')` where `Error` is a class declared in the file, an imported `Error`, or a parameter `Error`
     Then nothing is reported
+
+  @DL-122 @PC-045 @fix:none
+  Scenario: a type alias named Error does not hide the global
+    Given line 1 `type Error = { code: string };`
+    And line 2 `export const failure = new Error('x');`
+    Then it reports one `genericError` on `new Error('x')`
+
+  @DL-122 @PC-045 @fix:none
+  Scenario: an interface named Error does not hide the global
+    Given line 1 `interface Error { code: string }`
+    And line 2 `export const failure = Error('x');`
+    Then it reports one `genericError` on the call `Error('x')`
+
+  @DL-122 @PC-045 @fix:none
+  Scenario: an interface named Error in a script does not hide the global
+    Given line 1 `interface Error { code: string }`
+    And line 2 `const failure = Error('x');`
+    When ESLint reads the file as a script, where the interface joins the global name
+    Then there is exactly one message and it is not fatal
+    And it is `genericError` on the call `Error('x')`, at line 2, column 17
+
+  @DL-122 @Q86 @fix:none
+  Scenario: [regression] valid, a local value named Error beside a type of that name
+    Given a type alias `Error` in the file and a function whose own variable `Error` is constructed
+    Or a class `Error` and an interface `Error` declared side by side, and the class constructed
+    Then nothing is reported
+
+  @DL-122 @Q86 @fix:none
+  Scenario: [regression] valid, a variable named Error in a script
+    Given line 1 `var Error = function () {};`
+    And line 2 `const made = new Error('x');`
+    When ESLint reads the file as a script
+    Then there is no message
 
   @DL-122 @fix:none
   Scenario: valid, test files are exempt
