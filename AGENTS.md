@@ -95,11 +95,9 @@ Every owner decision, and every piece of deferred, follow-up or tech-debt work, 
 
 (Codex reads this heading by name.) Follow section 7. Report every finding against a G8 row or an acceptance criterion of the issue. Give each finding as `path:line`, the row id, and a 5W1H fix. Check first: clean room, frozen paths untouched by GREEN, no `notImplemented()` stub left in `packages/*/src` or `tools/scripts` (Q42, Q43), the 2000-line hard limit (aim for at most 1000), one concern only.
 
-## 8. Risk paths
+## 8. Merging
 
-A PR that touches any of these is labelled `risk-path`. Agents review it but never put it in the merge queue; the owner merges it.
-
-`.github/**` · `AGENTS.md` · `CLAUDE.md` · `.gemini/**` · `.claude/**` · `docs/process.md` · `docs/agent-guide/**` · `docs/architecture/**` · the gate scripts in `tools/scripts/` with their allow-lists and budgets · `nx.json` · `package.json` scripts.
+Every PR merges the normal way: once it is merge-ready (`docs/process.md`, "Checks and merge-ready"), the code reviewer merges it under the merge lock ([owner decision DL-211](https://github.com/better-effect/effect/issues/1057), which removed the risk-path list). The owner merges only the named exceptions in that section. Agents never change repository settings, rulesets or secrets (section 9).
 
 ## 9. Safety
 
