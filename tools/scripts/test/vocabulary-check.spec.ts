@@ -186,9 +186,10 @@ Unit tests are generated from this BDD description.
 */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { devNull } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
-import { afterEach, describe, expect, it, rs } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 
 import {
   checkG4,
@@ -405,8 +406,26 @@ AsymmetricAlgorithm: Q74; JwsAlgorithm: Q74; RegisteredClaims: Q74; WorkloadIden
     /;\s+/u,
   );
 
+/**
+ * Keeps every git call of a case, in this process or in a child, in the repository of its working
+ * directory: no inherited `GIT_*` variable (a run inside a git hook cannot stage into or read from the
+ * caller's repository) and no global or system git configuration.
+ */
+function isolateGit(): void {
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith('GIT_')) rs.stubEnv(name, undefined);
+  }
+  rs.stubEnv('GIT_CONFIG_GLOBAL', devNull);
+  rs.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+}
+
+beforeEach(() => {
+  isolateGit();
+});
+
 afterEach(() => {
   rs.restoreAllMocks();
+  rs.unstubAllEnvs();
   removeFixtureRoots();
 });
 
