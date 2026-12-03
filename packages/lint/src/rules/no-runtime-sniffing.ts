@@ -23,6 +23,18 @@ const HOLDERS: ReadonlySet<string> = new Set(['globalThis', 'self']);
  */
 const TYPE_ONLY_DEFINITION: string = 'Type';
 
+/** The scope definition kind of a namespace: it is erased only when its body declares no value. */
+const NAMESPACE_DEFINITION: string = 'TSModuleName';
+
+/** The kind of the scope that holds the top level of a module, below the global scope. */
+const MODULE_SCOPE = 'module';
+
+/** The kind of the scope of a namespace, a `declare module` or a `declare global` block. */
+const NAMESPACE_SCOPE = 'tsModule';
+
+/** The `kind` of the node of a `declare global` block. */
+const GLOBAL_BLOCK = 'global';
+
 /** TypeScript syntax that is erased and leaves its operand the same place to read, write or delete. */
 const ERASED_WRAPPERS: ReadonlySet<string> = new Set([
   'TSAsExpression',
@@ -32,6 +44,9 @@ const ERASED_WRAPPERS: ReadonlySet<string> = new Set([
 ]);
 
 type GlobalScope = NonNullable<Context['sourceCode']['scopeManager']['globalScope']>;
+type Scope = GlobalScope['childScopes'][number];
+type Variable = GlobalScope['variables'][number];
+type Definition = Variable['defs'][number];
 
 /** A read of a sniffed member: the node to report and the `global.member` text that names it. */
 interface SniffedAccess {
@@ -45,18 +60,84 @@ interface SniffedRoot {
   readonly global: string;
 }
 
+/** True when one statement of a namespace body declares only types. */
+function isTypeOnlyStatement(statement: NodeRecord): boolean {
+  switch (statement['type']) {
+    case 'TSInterfaceDeclaration':
+    case 'TSTypeAliasDeclaration':
+      return true;
+    case 'TSModuleDeclaration':
+      return isTypeOnlyNamespace(statement);
+    case 'ExportNamedDeclaration':
+      return isTypeOnlyExport(statement);
+    default:
+      return false;
+  }
+}
+
+/** True for the export of a type declaration, and for a list of names exported as types. */
+function isTypeOnlyExport(statement: NodeRecord): boolean {
+  const { declaration, exportKind } = statement;
+  return isRecord(declaration) ? isTypeOnlyStatement(declaration) : exportKind === 'type';
+}
+
+/** True when the body of the namespace declares no value; an empty body does not. */
+function isTypeOnlyNamespace(namespace: NodeRecord): boolean {
+  const { body } = namespace;
+  return isRecord(body) && nodesOf(body['body']).every(isTypeOnlyStatement);
+}
+
+/** True for the definition of a name by a namespace. */
+function isNamespace(definition: Definition): boolean {
+  const kind: string = definition.type;
+  return kind === NAMESPACE_DEFINITION;
+}
+
+/** True when the declaration leaves nothing at run time, so the name still means what it meant. */
+function isErased(definition: Definition): boolean {
+  const kind: string = definition.type;
+  if (kind === TYPE_ONLY_DEFINITION) return true;
+  return isNamespace(definition) && isTypeOnlyNamespace(definition.node as unknown as NodeRecord);
+}
+
+/** The variables of the top level of the file: those of the global scope and of a module scope. */
+function topLevelVariables(globalScope: GlobalScope): readonly Variable[] {
+  const modules = globalScope.childScopes.filter((scope) => scope.type === MODULE_SCOPE);
+  return [globalScope, ...modules].flatMap((scope) => scope.variables);
+}
+
+/** The names that a `declare global` block below `scope` binds as a value. */
+function augmentedValues(scope: Scope): readonly string[] {
+  return scope.childScopes.flatMap((child) => {
+    const type: string = child.type;
+    if (type !== MODULE_SCOPE && type !== NAMESPACE_SCOPE) return [];
+    const block = child.block as unknown as NodeRecord;
+    const own = block['kind'] === GLOBAL_BLOCK ? child.variables : [];
+    const values = own.filter((variable) => !variable.defs.every(isErased));
+    return [...values.map((variable) => variable.name), ...augmentedValues(child)];
+  });
+}
+
+/**
+ * True when no source declaration binds the top-level variable as a value. A namespace of types takes
+ * the references of its name, so a value that `declare global` gives that name has to be looked up.
+ */
+function meansRealGlobal(variable: Variable, augmented: ReadonlySet<string>): boolean {
+  if (!variable.defs.every(isErased)) return false;
+  return !(variable.defs.some(isNamespace) && augmented.has(variable.name));
+}
+
 /**
  * The identifiers that mean a sniffed global or a holder itself: the reference is unresolved, or it
- * resolves to a global variable that no source declaration binds as a value (a lib or configured
- * global, also when a script adds an interface or a type alias of that name).
+ * resolves to a top-level variable that no source declaration binds as a value (a lib or configured
+ * global, also when the file adds an interface, a type alias or a namespace of types of that name).
  */
 function globalIdentifiers(globalScope: GlobalScope): ReadonlySet<NodeRecord> {
+  const augmented = new Set(augmentedValues(globalScope));
   const references = [
     ...globalScope.through,
-    ...globalScope.variables
-      .filter((variable) =>
-        variable.defs.every((definition) => definition.type === TYPE_ONLY_DEFINITION),
-      )
+    ...topLevelVariables(globalScope)
+      .filter((variable) => meansRealGlobal(variable, augmented))
       .flatMap((variable) => variable.references),
   ];
   return new Set(

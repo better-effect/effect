@@ -60,6 +60,13 @@
       }
     ],
     "no-eval": "error",
-    "no-new-func": "error"
+    "no-new-func": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "prefer": "type-imports",
+        "fixStyle": "separate-type-imports"
+      }
+    ]
   }
 }

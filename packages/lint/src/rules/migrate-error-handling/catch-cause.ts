@@ -1,11 +1,13 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { emittedName } from '../../kit/emitted-names.ts';
-import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, childNodes, entityPath, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { soleArgument } from '../../kit/call-shapes.ts';
 import { contextAccessOf, localNameOf } from '../../kit/core-ops.ts';
 import { canIntroduceName } from '../../kit/names.ts';
+import { indentBefore } from '../../kit/text.ts';
 import { withOpName } from '../../kit/op-naming.ts';
 import { wrapTernary } from '../migrate-run/exit-usage.ts';
 
@@ -36,16 +38,6 @@ function nameOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
 }
 
-function entityPath(node: unknown): string | undefined {
-  if (!isRecord(node)) return undefined;
-  const name = nameOf(node);
-  if (name !== undefined) return name;
-  if (node['type'] !== 'MemberExpression' || node['computed'] === true) return undefined;
-  const object = entityPath(node['object']);
-  const property = nameOf(node['property']);
-  return object === undefined || property === undefined ? undefined : `${object}.${property}`;
-}
-
 /** Type query of an operand: `typeof x` for a path, `ReturnType<typeof f>` for a call of a path. */
 export function queryOf(node: NodeRecord): string | undefined {
   if (node['type'] === 'CallExpression') {
@@ -70,20 +62,6 @@ function memberOf(call: unknown, bindings: Bindings): string | undefined {
   if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return undefined;
   const used = resolveEffectMember(asNode(callee), bindings);
   return used === undefined ? undefined : `${used.module}.${used.member}`;
-}
-
-function soleArgument(call: NodeRecord): NodeRecord | undefined {
-  const args = call['arguments'];
-  if (!Array.isArray(args) || args.length !== 1) return undefined;
-  const first: unknown = args[0];
-  return isRecord(first) ? first : undefined;
-}
-
-function indentOf(sourceCode: SourceCode, node: NodeRecord): string {
-  const [start] = rangeOf(node);
-  const text = sourceCode.text;
-  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-  return /^[ \t]*/.exec(text.slice(lineStart, start))?.[0] ?? '';
 }
 
 /** Every node below `root`, not entering nested functions. */
@@ -111,7 +89,10 @@ function allIdentifierNames(root: NodeRecord, into: Set<string>): void {
 }
 
 function applyEdits(source: string, start: number, end: number, edits: readonly Edit[]): string {
-  const sorted = [...edits].sort((a, b) => a.range[0] - b.range[0] || a.range[1] - b.range[1]);
+  const sorted = [...edits].sort(
+    (leftEdit, rightEdit) =>
+      leftEdit.range[0] - rightEdit.range[0] || leftEdit.range[1] - rightEdit.range[1],
+  );
   let out = '';
   let cursor = start;
   for (const edit of sorted) {
@@ -395,7 +376,7 @@ function bodyLinesOf(
   const [, to] = rangeOf(last);
   return {
     lines: applyEdits(source, from, to, edits).split('\n'),
-    sourceIndent: indentOf(sourceCode, first),
+    sourceIndent: indentBefore(sourceCode, first),
   };
 }
 
@@ -498,7 +479,7 @@ function settleStatements(
     statements[skip],
     edits,
   );
-  const indent = indentOf(sourceCode, site?.statement ?? call);
+  const indent = indentBefore(sourceCode, site?.statement ?? call);
   const bodyIndent = site === undefined ? `${indent}  ` : indent;
   return {
     joined: joinLines(prelude, lines, sourceIndent, bodyIndent, site !== undefined),
@@ -523,7 +504,7 @@ function renderCatch(
       ? undefined
       : { kind: 'fix', range: rangeOf(site.statement), text: joined };
   }
-  const indent = indentOf(sourceCode, call);
+  const indent = indentBefore(sourceCode, call);
   const context = usesFail ? '{ use, fail }' : '{ use }';
   return {
     kind: 'fix',

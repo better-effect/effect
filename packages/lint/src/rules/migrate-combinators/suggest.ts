@@ -1,6 +1,15 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { emittedName } from '../../kit/emitted-names.ts';
-import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  childNodes,
+  entityPath,
+  isMemberPropertyName,
+  isPlainPropertyKey,
+  isRecord,
+  parentOf,
+  rangeOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import type { EffectMember } from '../../kit/effect-bindings.ts';
@@ -9,16 +18,6 @@ import { inScopeAt, isModuleName, typeofRoots } from '../../kit/spec-scope.ts';
 
 function nameOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
-}
-
-function entityPath(node: unknown): string | undefined {
-  if (!isRecord(node)) return undefined;
-  const name = nameOf(node);
-  if (name !== undefined) return name;
-  if (node['type'] !== 'MemberExpression' || node['computed'] === true) return undefined;
-  const object = entityPath(node['object']);
-  const property = nameOf(node['property']);
-  return object === undefined || property === undefined ? undefined : `${object}.${property}`;
 }
 
 /** Core combinators whose result keeps the errors and deps of their first (op) argument. */
@@ -560,16 +559,8 @@ export function opBlock(
 function isRenamedReference(node: NodeRecord, param: string): boolean {
   if (nameOf(node) !== param) return false;
   const parent = parentOf(node);
-  const isMember =
-    parent?.['type'] === 'MemberExpression' &&
-    parent['property'] === node &&
-    parent['computed'] !== true;
-  const isKey =
-    parent?.['type'] === 'Property' &&
-    parent['key'] === node &&
-    parent['computed'] !== true &&
-    parent['shorthand'] !== true;
-  return !isMember && !isKey;
+  const isKey = isPlainPropertyKey(node, parent) && parent?.['shorthand'] !== true;
+  return !isMemberPropertyName(node, parent) && !isKey;
 }
 
 /** Source text of `body` with every reference to parameter `param` renamed to `to`. */
@@ -588,7 +579,7 @@ export function renamed(
   walk(body);
   let out = '';
   let position = start;
-  for (const [from, upTo] of hits.sort((a, b) => a[0] - b[0])) {
+  for (const [from, upTo] of hits.sort((leftHit, rightHit) => leftHit[0] - rightHit[0])) {
     out += sourceCode.text.slice(position, from) + to;
     position = upTo;
   }

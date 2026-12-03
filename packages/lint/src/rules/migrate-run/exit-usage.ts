@@ -1,6 +1,7 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
 import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { soleArgument } from '../../kit/call-shapes.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 
@@ -52,13 +53,6 @@ function memberOf(call: NodeRecord, bindings: Bindings): string | undefined {
   if (!isRecord(callee)) return undefined;
   const use = resolveEffectMember(asNode(callee), bindings);
   return use === undefined ? undefined : `${use.module}.${use.member}`;
-}
-
-function soleArgument(call: NodeRecord): NodeRecord | undefined {
-  const args = call['arguments'];
-  if (!Array.isArray(args) || args.length !== 1) return undefined;
-  const first: unknown = args[0];
-  return isRecord(first) ? first : undefined;
 }
 
 /** Result of reading the uses of an exit variable. */

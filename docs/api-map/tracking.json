@@ -2497,190 +2497,6 @@
    "notes": "subpath planned"
   }
  },
- "core-types": {
-  "AnyOp": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "ValueOf": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "ErrorOf": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "Deps": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "SpecErrors": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "SpecDeps": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "RunArgs": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "FailureClass": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "TransientClass": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "TransientAirlockOptions": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "NoRetryAirlockOptions": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "Airlock": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "NamedErrorConstructor": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "ReturnedValue": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "ReturnedError": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "ReturnedDeps": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "TagOf": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "UnknownTags": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "HandlerReturn": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "Recovered": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "OpCollection": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "MemberOf": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "Intersect": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "DepsOfAll": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "ValuesOf": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  },
-  "ResultsOf": {
-   "issues": [
-    469
-   ],
-   "decisions": [],
-   "notes": "subpath planned"
-  }
- },
  "core": {
   "Ok": {
    "issues": [],
@@ -2872,23 +2688,17 @@
    "notes": ""
   },
   "ValueOf": {
-   "issues": [
-    469
-   ],
+   "issues": [],
    "decisions": [],
    "notes": ""
   },
   "ErrorOf": {
-   "issues": [
-    469
-   ],
+   "issues": [],
    "decisions": [],
    "notes": ""
   },
   "Deps": {
-   "issues": [
-    469
-   ],
+   "issues": [],
    "decisions": [],
    "notes": ""
   },

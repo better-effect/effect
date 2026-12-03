@@ -47,7 +47,7 @@ Unit tests are generated from this BDD description.
 */
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { applyDependencies, planDependencies } from '../src/deps.ts';
+import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
 import type { DepSource, UsedImport } from '../src/deps.ts';
 import { usedImports } from '../src/upgrade/files.ts';
 import {
@@ -69,6 +69,12 @@ function manifest(fields: Readonly<Record<string, Readonly<Record<string, string
   return JSON.stringify({ name: 'router', version: '1.0.0', ...fields });
 }
 
+function releaseVersionOf(name: string): string {
+  const version = RELEASE_VERSIONS[name];
+  if (version === undefined) throw new Error(`no release version for ${name}`);
+  return version;
+}
+
 function changesOf(plan: ReturnType<typeof planDependencies>, name: string) {
   return plan.changes.filter((change) => change.name === name);
 }
@@ -76,23 +82,26 @@ function changesOf(plan: ReturnType<typeof planDependencies>, name: string) {
 afterAll(cleanupProjects);
 
 describe('upgrade-test-package-devdep', () => {
-  it('[devdep] a test-only package that is already a dependency moves to devDependencies', async () => {
+  it('[devdep] [regression] a test-only package that is already a dependency moves to devDependencies', async () => {
+    const spec = releaseVersionOf('@better-effect/test');
     const dir = await makeProject({
       'package.json': manifest({
-        dependencies: { '@better-effect/test': '0.1.0', hono: '^4.0.0' },
+        dependencies: { '@better-effect/test': spec, hono: '^4.0.0' },
       }),
     });
     const used: readonly UsedImport[] = [{ specifier: '@better-effect/test', production: false }];
     const plan = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
     expect(plan.changes).toEqual([
-      { name: '@better-effect/test', field: 'dependencies', action: 'removed', spec: '0.1.0' },
-      { name: '@better-effect/test', field: 'devDependencies', action: 'added', spec: '0.1.0' },
+      { name: '@better-effect/test', field: 'dependencies', action: 'removed', spec },
+      { name: '@better-effect/test', field: 'devDependencies', action: 'added', spec },
     ]);
   });
 
-  it('[devdep] a package that production code imports stays where it is', async () => {
+  it('[devdep] [regression] a package that production code imports stays where it is', async () => {
     const dir = await makeProject({
-      'package.json': manifest({ dependencies: { '@better-effect/core': '0.1.0' } }),
+      'package.json': manifest({
+        dependencies: { '@better-effect/core': releaseVersionOf('@better-effect/core') },
+      }),
     });
     const used: readonly UsedImport[] = [
       { specifier: '@better-effect/core', production: false },
@@ -147,18 +156,22 @@ describe('upgrade-test-package-devdep', () => {
     });
   });
 
-  it('[devdep] a package already in devDependencies stays there', async () => {
+  it('[devdep] [regression] a package already in devDependencies stays there', async () => {
     const dir = await makeProject({
-      'package.json': manifest({ devDependencies: { '@better-effect/test': '0.1.0' } }),
+      'package.json': manifest({
+        devDependencies: { '@better-effect/test': releaseVersionOf('@better-effect/test') },
+      }),
     });
     const used: readonly UsedImport[] = [{ specifier: '@better-effect/test', production: false }];
     const plan = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
     expect(changesOf(plan, '@better-effect/test')).toEqual([]);
   });
 
-  it('[devdep] planning again after the move changes nothing', async () => {
+  it('[devdep] [regression] planning again after the move changes nothing', async () => {
     const dir = await makeProject({
-      'package.json': manifest({ dependencies: { '@better-effect/test': '0.1.0' } }),
+      'package.json': manifest({
+        dependencies: { '@better-effect/test': releaseVersionOf('@better-effect/test') },
+      }),
     });
     const used: readonly UsedImport[] = [{ specifier: '@better-effect/test', production: false }];
     const first = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
