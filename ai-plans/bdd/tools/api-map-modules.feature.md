@@ -1,0 +1,53 @@
+@tools @EA-04
+Feature: the input side of the API-map generator lives in its own modules
+  The generator "tools/scripts/api-map.ts" is split so that each module has one reason to change. This is the
+  first of two steps: shared types and constants, the set of specs, the reading of the workspace and the
+  loading of data move out. What the command writes, prints and returns stays as it was.
+  This is repository tooling with no upstream behaviour (ST-46), so no scenario has a @B- or @upstream tag.
+
+  The four modules and their runtime exports are:
+    | module               | runtime exports                                                                  |
+    | api-map-model.ts     | ADOPT_ISSUES, CATALOGUE_SOURCE, GUIDE_PATH, ISSUES_URL, MAPPING_SOURCE,          |
+    |                      | NO_MIGRATION, OUT_DIR, SPECS_DIR, byName, isRecord                               |
+    | api-map-specs.ts     | SPEC_MAP, checkPartNames, checkParts, discoverEntries                            |
+    | api-map-workspace.ts | listExports, readPackages, resolveMainEntry                                      |
+    | api-map-data.ts      | loadMigration, parseTracking                                                     |
+
+  AMM-01 to AMM-03 already pass before the split. They guard behaviour that moving code could break, so their
+  names carry [regression] (owner decision Q86).
+
+  Scenario: [AMM-01] [regression] the generated files keep their bytes (valid)
+    Given a fixture workspace that reaches every part of a package page, of the README and of upgrade.md:
+    a spec "alpha" of "@better-effect/core" with a function, a type, a constant, a class, an interface, an enum
+    and a namespace; a spec "alpha-types" that is a part of "alpha"; a spec "beta" without a package; a spec
+    "gamma" of a package that is missing; a recipe draft "adapter-x"; a core entry that passes one type on from
+    another file; a package without a spec; a tracking file with issues, a decision with offset and line, a note
+    that holds "|", an unknown name and an unknown key; two mapping rows, one adopt rule and one conversion bundle
+    When the files are generated with that spec map and the loaded migration data
+    Then they equal the files recorded from the generator before the split
+
+  Scenario: [AMM-02] [regression] the command writes the map of a workspace (valid)
+    Given a workspace with an empty spec file for every entry of the spec map
+    When "node tools/scripts/api-map.ts --root" runs on it
+    Then it exits 0, prints "api-map: wrote <n> files to docs/api-map" and docs/api-map holds those <n> files
+
+  Scenario: [AMM-03] [regression] a tracking file that is not JSON stops the command (invalid)
+    Given such a workspace whose docs/api-map/tracking.json is not JSON
+    When the command runs on it
+    Then it exits 2, prints "invalid tracking.json: not valid JSON" and writes no page
+
+  Scenario: [AMM-04] each module exports its own names and the entry passes the public ones on (valid)
+    Given the four modules of the table
+    When they and the entry are loaded
+    Then the runtime exports of each module are exactly the names of the table
+    And SPEC_MAP, discoverEntries, listExports, resolveMainEntry, parseTracking and loadMigration of the entry
+    are the very same values as those of the module that owns them
+
+  Scenario: [AMM-05] each module stays small (valid)
+    Given the four modules of the table
+    Then each has at most 400 lines
+
+  Scenario: [AMM-06] no module depends on the entry (invalid)
+    Given the four modules of the table
+    Then no relative specifier of an import, a type import, a re-export or a dynamic import in any of them
+    resolves to the file "tools/scripts/api-map.ts", however the path is spelled
