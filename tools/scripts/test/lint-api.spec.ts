@@ -3,11 +3,12 @@ Feature: lint:api reader and runner: the public signatures of every published pa
   The CI API check reads what our published packages really expose and hands it to rules.
   1. Every folder under packages/ whose package.json is not "private": true is a published package.
   2. Its shipped code entries are the keys of "publishConfig.exports", or of "exports" when there is none. A string value ending in ".json" is metadata. Each shipped key takes its source file from the "@better-effect/source" condition of the same key in "exports". A key found only in "exports" is workspace-only and is skipped.
-  3. A shipped key without a source condition, a source file that does not exist, and a repository with no entry at all are errors named ApiCheckError.
+  3. A shipped key without a source condition, a source file that does not exist or that the compiler cannot load, and a repository with no entry at all are errors named ApiCheckError.
   4. The compiler options come from tsconfig.base.json in the root; a missing or invalid file is an ApiCheckError.
   5. One TypeScript program is built over all entry files.
   6. The exports of each entry are read under their public names, with re-exports resolved.
   7. Functions and function-typed values give one signature per call signature, so an overload implementation is left out. A class gives its constructors. A class, interface or type alias gives its own declared methods, without private, protected and "#" members.
+     A type-only export gives no function or constructor signature, and keeps the methods of its type.
   8. Each signature has a file relative to the root, a 1-based line and its parameters, shown as the declaration emit would write them.
   9. Signatures are sorted by file, line and name.
   10. Every rule is called once with the same view; the findings of all rules are sorted by file, line and rule.
@@ -107,6 +108,20 @@ Feature: lint:api reader and runner: the public signatures of every published pa
       | string code export                     | "demo" with a valid "." and "./utils" written as the string "./dist/utils.js"             | "./utils", "@better-effect/source"                         |
       | no compiler options                    | a valid "demo" in a root whose tsconfig.base.json was deleted                             | "tsconfig.base.json"                                       |
       | published key with no source mapping   | "demo" whose publishConfig.exports has "." and "./extra" while its exports has "." only   | "packages/demo/package.json", "./extra", "@better-effect/source" |
+      | source that is a directory             | "demo" with a valid "." and a "./missing" export whose "@better-effect/source" is the existing directory "./src" | "packages/demo/package.json", "./missing", "packages/demo/src" |
+
+  Scenario Outline: [LA-10] a type-only export is not callable (invalid)
+    Given src/factory.ts line 1 is "export class Factory { constructor(seed: number) {} build(): void {} }"
+    And line 2 is "export function make(name: string): void {}"
+    And src/index.ts line 1 is <export>
+    When the check runs
+    Then the only signature is the method "Factory.build", with the file "packages/demo/src/factory.ts" and line 1
+    And there is no "Factory.constructor" and no "make"
+
+    Examples:
+      | form                       | export                                                |
+      | on the whole declaration   | "export type { Factory, make } from './factory.ts';"   |
+      | on each specifier          | "export { type Factory, type make } from './factory.ts';" |
 
   Scenario: [LA-09] the repository passes the check with the default rules (valid)
     Given the repository at the head of the branch
@@ -347,6 +362,28 @@ const BROKEN_ROOTS: readonly BrokenRoot[] = [
       }),
     fragments: ['packages/demo/package.json', './extra', '@better-effect/source'],
   },
+  {
+    name: 'source that is a directory',
+    build: () =>
+      createFixtureRoot({
+        demo: rawPackage(
+          'demo',
+          {
+            exports: {
+              '.': sourceShape('index'),
+              './missing': { ...publishedShape('index'), '@better-effect/source': './src' },
+            },
+          },
+          ONE,
+        ),
+      }),
+    fragments: ['packages/demo/package.json', './missing', 'packages/demo/src'],
+  },
+];
+
+const TYPE_ONLY_EXPORTS: readonly (readonly [string, string])[] = [
+  ['on the whole declaration', "export type { Factory, make } from './factory.ts';"],
+  ['on each specifier', "export { type Factory, type make } from './factory.ts';"],
 ];
 
 const byEntry = (
@@ -626,6 +663,30 @@ describe('lint-api', () => {
       const error = thrownBy(() => checkRepository(root, []));
       expect(error.name).toBe('ApiCheckError');
       for (const fragment of fragments) expect(error.message).toContain(fragment);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it.each(TYPE_ONLY_EXPORTS)(
+    '[LA-10] a type-only export is not callable: %s (invalid)',
+    (_form, exportLine) => {
+      const root = createFixtureRoot({
+        demo: {
+          files: {
+            'src/index.ts': lines(exportLine),
+            'src/factory.ts': lines(
+              'export class Factory { constructor(seed: number) {} build(): void {} }',
+              'export function make(name: string): void {}',
+            ),
+          },
+        },
+      });
+      const report = checkRepository(root, []);
+      expect(
+        report.signatures.map(({ name, kind, file, line }) => ({ name, kind, file, line })),
+      ).toEqual([
+        { name: 'Factory.build', kind: 'method', file: 'packages/demo/src/factory.ts', line: 1 },
+      ]);
     },
     CHECK_TIMEOUT_MS,
   );
