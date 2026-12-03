@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
-import type { Ports } from './ports.ts';
+import type { ExecResult, Ports } from './ports.ts';
 import { fixSpecs, fixUnknownFailure } from './repair-fixes.ts';
 import type { FixContext } from './repair-fixes.ts';
 import type { ProjectInfo, TsDiagnostic } from './types.ts';
@@ -64,6 +64,17 @@ export function tscCommand(cwd: string): { command: string; args: readonly strin
   }
   return { command: 'tsc', args: [] };
 }
+
+/** Runs tsc once on the project and parses its diagnostics. RED stub: GREEN writes the body. */
+export const runTsc: (
+  project: Pick<ProjectInfo, 'cwd' | 'tsconfig'>,
+  ports: Pick<Ports, 'exec'>,
+) => Promise<{
+  readonly result: ExecResult;
+  readonly diagnostics: readonly TsDiagnostic[];
+}> = () => {
+  throw new Error('not implemented');
+};
 
 async function typeCheck(project: ProjectInfo, ports: Ports): Promise<readonly TsDiagnostic[]> {
   const { command, args } = tscCommand(project.cwd);
