@@ -33,6 +33,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
     Given the exported plugin
     Then meta has a name and a version, rules equal the registered rules (no aliases, owner decision Q23)
     And configs has the four presets, each a non-empty array of flat-config objects for the non-typed presets, registering the plugin under its prefix
+    And recommended, strict and migrate-from-effect each have a second entry limited to .ts files for the borrowed TypeScript rules (DL-166)
   Scenario: presets are generated from the rows given to buildPresets
     Given a catalogue of two built rows and one backlog row
     Then only the built rows appear, with the severity of their row
@@ -52,7 +53,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 16 migrate-* rules (68), all at error
   Scenario: typed holds exactly the five needs-types rows
   Scenario: internal holds strict plus core-mcwa-only, no-top-level-await and no-runtime-sniffing (59), all at error
-  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entries (no-empty in both; no-eval and no-new-func in recommended only) (50 and 66) with the preset levels, and nothing else
+  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entries (no-empty in both; no-eval and no-new-func in recommended only) and typescript/consistent-type-imports in both (DL-166) (51 and 67) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
   Scenario: the dropped no-effect-construct (owner decision Q22) is not registered, has no row and is in no preset
 
@@ -393,7 +394,8 @@ describe('[presets] generated presets', () => {
       const entries = configs[name];
       expect(plugin.configs[name]).toBe(entries);
       if (name === 'typed') continue;
-      expect(entries.length, name).toBeGreaterThan(0);
+      expect(entries, name).toHaveLength(2);
+      expect(entries[1]?.files, name).toEqual(['**/*.ts']);
       for (const entry of entries) {
         expect(entry.plugins[PLUGIN_PREFIX], name).toBe(plugin);
         for (const id of Object.keys(entry.rules)) {
@@ -682,10 +684,16 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    // 47 and 65 plugin rows, plus the core borrowed entries: no-empty in both; no-eval and
-    // no-new-func in recommended only (50 and 66).
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(50);
-    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(66);
+    // 47 and 65 plugin rows, plus the core borrowed entries (no-empty in both; no-eval and
+    // no-new-func in recommended only) and typescript/consistent-type-imports in both (51 and 67).
+    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(51);
+    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(67);
+    for (const name of ['recommended', 'migrate-from-effect'] as const) {
+      expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toEqual([
+        'error',
+        { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
+      ]);
+    }
     for (const id of ['no-eval', 'no-new-func']) {
       expect(oxlintJson('recommended').rules[id], id).toBe('error');
       expect(oxlintJson('migrate-from-effect').rules[id], id).toBeUndefined();
