@@ -67,6 +67,10 @@ Feature: Package skeleton generator
     Then each rslib.config.ts contains "syntax: 'es2022'"
     And none contains "es2023"
 
+  Scenario: [NP-15] the generated lint target runs rslint through the report script
+    When renderPackage runs for kinds "core", "package" and "plugin"
+    Then the commands of each lint target are, in order, "oxlint --deny-warnings {projectRoot}", "node tools/scripts/run-rslint.ts --quiet {projectRoot}" and "eslint --max-warnings 0 {projectRoot}"
+
 Unit tests are generated from this BDD description.
 */
 
@@ -323,5 +327,17 @@ describe('new-package', () => {
       expect(result.text).toContain(file.path);
     }
     expect(snapshot(tmp)).toEqual(before);
+  });
+
+  it('[NP-15] the generated lint target runs rslint through the report script', () => {
+    for (const kind of ['core', 'package', 'plugin'] as const) {
+      const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
+      const lint = child(child(json(files, 'project.json'), 'targets'), 'lint');
+      expect(child(lint, 'options')['commands']).toEqual([
+        'oxlint --deny-warnings {projectRoot}',
+        'node tools/scripts/run-rslint.ts --quiet {projectRoot}',
+        'eslint --max-warnings 0 {projectRoot}',
+      ]);
+    }
   });
 });
