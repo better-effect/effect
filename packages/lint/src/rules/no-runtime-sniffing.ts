@@ -17,8 +17,11 @@ export const SNIFFED_MEMBERS: ReadonlyMap<string, readonly string[]> = new Map([
 /** The globals that hold the other globals as members. */
 const HOLDERS: ReadonlySet<string> = new Set(['globalThis', 'self']);
 
-/** The scope definition kind of an interface or a type alias: it is erased and binds no value. */
-const TYPE_ONLY_DEFINITION = 'Type';
+/**
+ * The scope definition kind of an interface or a type alias: it is erased and binds no value. Typed as
+ * a string, because the scope types of the plugin API do not list the TypeScript definition kinds.
+ */
+const TYPE_ONLY_DEFINITION: string = 'Type';
 
 /** TypeScript syntax that is erased and leaves its operand the same place to read, write or delete. */
 const ERASED_WRAPPERS: ReadonlySet<string> = new Set([
