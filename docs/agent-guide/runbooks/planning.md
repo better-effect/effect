@@ -19,6 +19,7 @@ Pick as in the runbooks README. Issues sent back by plan review (a `VERDICT: CHA
    - **Standards and patterns**: every G8 row that applies (PC-xx, EA-xx, ST-xx) and how. Always ST-21, ST-22, ST-46, EA-01, PC-121. A deviation is stated with its reason and end condition.
    - **Code review**: the riskiest part for this issue.
    - **Dependencies**: `Depends on` and `Blocks` with issue numbers; the spec and decision ids.
+   - A change that adds, removes or renames a public export, moves it to another file, or edits the lint mapping or catalogue lists `docs/api-map/*.md` (regenerated with `pnpm nx run tools:api-map`) among its files.
    - If the change is an owner-merge exception (`docs/process.md`, "Checks and merge-ready"), say so in the plan.
    - **Code migration rules** (`docs/process.md`, that section): mark each listed file that is not yet converted and plan its whole conversion, counted in the size estimate; if that goes over the limit, name the file's dogfood child issue (epic #855) on the `Depends on` line instead. Plan every `airlock(...)` or `unwrap(...)` call inside `src/airlocks/**` or the kernel package.
 3. Size check: row I07 (aim for at most 1000 changed lines; split only above 2000 or for a second concern).
