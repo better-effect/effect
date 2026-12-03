@@ -9,7 +9,7 @@ Feature: the cli bin entry runs without top-level await (packages/cli)
 
   exitCodeOf(pending, report) resolves to the exit code of pending. When pending rejects, it gives report one text,
   "better-effect: internal error: " followed by the stack or the message, and resolves to the internal-error code 7.
-  It never rejects.
+  It never rejects. A report that throws changes nothing: the promise still resolves to 7.
 
   The [BE-03] case already passes before the change. It guards the exit codes that the rewrite of the bin block could
   break, so its name carries [regression] (owner decision Q86).
@@ -32,3 +32,16 @@ Feature: the cli bin entry runs without top-level await (packages/cli)
     Given the bin started as a Node process
     When it runs with --help, and with check --frobnicate
     Then the exit codes are 0 and 2
+
+  Scenario: [BE-04] [regression] a rejection value that cannot be turned into text still gets one report line
+    Given a promise that rejects with an object that has no prototype, so it cannot be turned into text
+    When exitCodeOf runs
+    Then it resolves to 7
+    And report gets exactly one text, one line that starts with "better-effect: internal error: "
+
+  Scenario: [BE-05] [regression] a report that throws changes nothing
+    Given a report that throws
+    When exitCodeOf gets a promise that rejects with an error
+    Then it resolves to 7 and report was called once
+    When exitCodeOf gets a promise that rejects with the object that cannot be turned into text
+    Then it resolves to 7 and report was called once more
