@@ -11,6 +11,8 @@ Feature: frozen-tests check on pull requests
   The bootstrap step of the workflow has four outcomes: a notice while the gate is not on main yet
   [WF-04a], an error for an unavailable base [WF-04b], an error for a base that predates the gate [WF-04c],
   and otherwise the run of the base copy with its exit code [WF-04d].
+  The gate step is the step with the id "frozen-gate" of the job "frozen-tests", the required check; a
+  step of any other job does not count as the gate step.
   The gate cases run its command line in throwaway git repositories. The workflow cases read the file
   as text or run its gate step with bash. This is repository tooling with no upstream behaviour
   (ST-46), so no scenario has a @B- or @upstream tag.
@@ -125,13 +127,13 @@ Feature: frozen-tests check on pull requests
 
   Scenario: [WF-02] pull request data reaches the gate step only through its environment (valid)
     Given the workflow ".github/workflows/frozen-tests.yml"
-    Then the "env" block of the step with the id "frozen-gate" sets PR_BODY, PR_DRAFT, BASE_SHA and BASE_REF
+    Then the "env" block of the gate step in the job "frozen-tests" sets PR_BODY, PR_DRAFT, BASE_SHA and BASE_REF
     from the body, draft flag, base sha and base ref
     And those four expressions appear on no other line of the workflow
     And the script of the gate step holds no workflow expression
 
   Scenario: [WF-03] the gate runs the copies from the base commit (valid)
-    Given the script of the step with the id "frozen-gate"
+    Given the script of the gate step in the job "frozen-tests"
     Then it writes "tools/scripts/check-pr-frozen.ts" and "tools/scripts/check-tests-frozen.ts" of "$BASE_SHA" into "$RUNNER_TEMP/gate" with "git show"
     And only then runs "node" on the copy of "check-pr-frozen.ts" in that folder
 
@@ -163,4 +165,4 @@ Feature: frozen-tests check on pull requests
     And every action is pinned to a 40 character commit sha with a version comment
     And the checkout step of the job "frozen-tests" takes, under "with", the head sha of the pull request
     and "fetch-depth: 0"
-    And that job is named "frozen-tests"
+    And that job is named "frozen-tests" and holds the gate step
