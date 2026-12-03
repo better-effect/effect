@@ -4,7 +4,7 @@ Code review is the last check before the merge, and the code reviewer is the one
 
 ## Trigger
 
-- A pickable `stage:code-review` issue: the PR is ready and every check on its head except `review/verdict` has finished (`docs/process.md`, "Pickable", rule 5; pending checks: not yet pickable). Check in this order: a `DIRTY` merge state (`gh pr view <pr> -R $R --json mergeStateStatus`) is row I20; a failed check, required or not, is row I19 (`docs/process.md`, "Checks and merge-ready"); otherwise review. For a sync PR, I19 and I20 post the same comment but remove the stage label instead of moving the issue to green; the sync activity repairs it (`sync.md`).
+- A pickable `stage:code-review` issue: the PR is ready and every check on its head except `review/verdict` has finished (`docs/process.md`, "Pickable", rule 5; pending checks: not yet pickable). Check in this order: a `DIRTY` merge state (`gh pr view <pr> -R $R --json mergeStateStatus`) is row I20; a failed check, required or not, is row I19 (`docs/process.md`, "Checks and merge-ready"); otherwise review. For a sync PR, every row that would move it to green (I10, I19, I20, I24, I35) posts its comment but removes the stage label instead; the sync activity repairs it (`docs/process.md`, "Kind switch, sync PR").
 - A pickable `stage:merge` issue (no `wait:owner`, not an owner-merge exception) whose PR is merge-ready: merge only (rows P05, P06), go straight to "Handoff".
 
 ## Pick and claim

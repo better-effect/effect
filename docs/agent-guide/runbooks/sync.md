@@ -4,11 +4,11 @@ Sync copies the Drive master into the repository mirror and tells the issues wha
 
 ## Trigger
 
-A new handoff (H-number) or a changed doc in the Drive folder "Better-effect", or the owner's request.
+A returned sync PR: a sync tracking issue (`kind:tracking`, title `docs: sync architecture docs from Drive …`) without a stage whose newest marker is `CI RED`, `MERGE CONFLICT`, `MERGE CHECK FAILED`, `QUEUE EJECTED`, `NOT READY` or a `VERDICT: CHANGES_REQUESTED`. Or a new handoff (H-number), a changed doc in the Drive folder "Better-effect", or the owner's request.
 
 ## Pick and claim
 
-Claim `claim/sync-0`. Only one sync runs at a time. First repair your own sync PR if code review sent it back: a sync tracking issue without a stage whose newest marker is `CI RED` or `MERGE CONFLICT`. In its existing branch, `git merge origin/main` (never rebase or force push), regenerate the docs if Drive changed, run the preflight, push, and put `stage:code-review` back on the issue.
+Claim `claim/sync-0`. Only one sync runs at a time. A returned sync PR comes first. In its existing branch: `git merge origin/main` (never rebase or force push); regenerate the docs if Drive changed; answer each review finding (fix it and reply with the commit sha, then resolve the thread) and each unanswered PR comment; run the preflight; push; put `stage:code-review` back on the issue.
 
 ## Steps
 
