@@ -231,7 +231,12 @@ describe('lint:api/sync-twin-naming', () => {
         demoRoot('export function readSync(path: string): string { return path; }'),
       );
       const message = messageOf(findings, 'readSync');
-      expect(findings).toEqual([
+      // The five fields of AC 1 only, so fields that a later issue adds do not break this case.
+      const reported = findings.map((finding) => {
+        const { rule, file, line, name } = finding;
+        return { rule, file, line, name, message: finding.message };
+      });
+      expect(reported).toEqual([
         { rule: 'sync-twin-naming', file: INDEX_FILE, line: 1, name: 'readSync', message },
       ]);
       expect(message).toContain('tryRead');
