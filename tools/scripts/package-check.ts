@@ -1,4 +1,5 @@
-// Checks the export maps of the published workspace packages (PC-113, DL-37). A gate of `tools:test`.
+// Checks the export maps of the published workspace packages (PC-113, DL-37): each entry on its own,
+// and `publishConfig.exports` against `exports`. A gate of `tools:test`.
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { SOURCE_CONDITION } from './pack-offline.ts';
@@ -29,6 +30,17 @@ export const INVALID_TARGET_SEGMENTS: readonly string[] = ['', '.', '..', 'node_
 /** An escaped `/` or `\`, which Node refuses in a target. */
 const ENCODED_SEPARATOR = /%2f|%5c/i;
 
+/** The texts of the findings that hold `publishConfig.exports` against `exports`. */
+const SUBPATH_MISSING = 'is missing: exports has this subpath';
+const SUBPATH_UNKNOWN = 'has no entry in exports';
+const SUBPATH_MISPLACED = 'is out of the order of exports';
+const ADD_CONDITIONS = `add the subpath here with the allowed conditions of exports in their allowed order, without "${SOURCE_CONDITION}"`;
+const ADD_DATA =
+  'add the subpath here as a "./..." string that points at a JSON file in the package';
+const ADD_OR_REMOVE = 'add the subpath to exports, or remove it here';
+const MATCH_CONDITIONS = `give it the conditions of exports, in the same order, without "${SOURCE_CONDITION}"`;
+const MATCH_DATA = 'replace it with a "./..." string that points at a JSON file in the package';
+
 /** One broken rule of one manifest field. */
 export interface PackageFinding {
   readonly packageName: string;
@@ -52,6 +64,13 @@ interface Entry {
 }
 
 type ObjectRecord = Readonly<Record<string, unknown>>;
+
+/** The two export maps of one package. */
+interface ExportMaps {
+  readonly packageName: string;
+  readonly dev: ObjectRecord;
+  readonly published: ObjectRecord;
+}
 
 function isObjectRecord(value: unknown): value is ObjectRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -88,7 +107,12 @@ function withoutTypes(entry: Entry): PackageFinding {
   );
 }
 
-/** A string entry that ends in `.json` is data and needs no conditions, only a package path. */
+/** A string entry that ends in `.json` is data. */
+function isDataEntry(value: unknown): value is string {
+  return typeof value === 'string' && value.endsWith('.json');
+}
+
+/** A data entry needs no conditions, only a package path. */
 function checkDataEntry(entry: Entry, target: string): readonly PackageFinding[] {
   if (isPackagePath(target)) return [];
   const fix = 'point the entry at a file in the package, as a "./..." string';
@@ -153,7 +177,7 @@ function targetFindings(
 }
 
 function checkEntry(entry: Entry, value: unknown): readonly PackageFinding[] {
-  if (typeof value === 'string' && value.endsWith('.json')) return checkDataEntry(entry, value);
+  if (isDataEntry(value)) return checkDataEntry(entry, value);
   if (!isObjectRecord(value)) return [withoutTypes(entry)];
   const keys = Object.keys(value);
   const known = keys.filter((key) => entry.allowed.includes(key));
@@ -177,13 +201,96 @@ function checkMap(
   );
 }
 
-function publishedFindings(packageName: string, publish: unknown): readonly PackageFinding[] {
+/** The `exports` map of `publishConfig`; undefined when there is none. */
+function publishedMap(publish: unknown): ObjectRecord | undefined {
   const map = isObjectRecord(publish) ? publish['exports'] : undefined;
-  if (isObjectRecord(map)) {
+  return isObjectRecord(map) ? map : undefined;
+}
+
+function publishedFindings(
+  packageName: string,
+  map: ObjectRecord | undefined,
+): readonly PackageFinding[] {
+  if (map !== undefined) {
     return checkMap(packageName, 'publishConfig.exports', map, PUBLISH_MAP_CONDITIONS);
   }
   const fix = `add publishConfig.exports with the entries of exports, without "${SOURCE_CONDITION}"`;
   return [{ packageName, field: 'publishConfig.exports', problem: 'is missing', fix }];
+}
+
+function publishedAt(
+  maps: ExportMaps,
+  subpath: string,
+  problem: string,
+  fix: string,
+): PackageFinding {
+  const field = `publishConfig.exports["${subpath}"]`;
+  return { packageName: maps.packageName, field, problem, fix };
+}
+
+function missingSubpaths(maps: ExportMaps): readonly PackageFinding[] {
+  return Object.entries(maps.dev)
+    .filter(([subpath]) => !Object.hasOwn(maps.published, subpath))
+    .map(([subpath, value]) =>
+      publishedAt(maps, subpath, SUBPATH_MISSING, isDataEntry(value) ? ADD_DATA : ADD_CONDITIONS),
+    );
+}
+
+function unknownSubpaths(maps: ExportMaps): readonly PackageFinding[] {
+  return Object.keys(maps.published)
+    .filter((subpath) => !Object.hasOwn(maps.dev, subpath))
+    .map((subpath) => publishedAt(maps, subpath, SUBPATH_UNKNOWN, ADD_OR_REMOVE));
+}
+
+/** Whether both entries of a subpath pass the rules for one entry. */
+function bothPass(maps: ExportMaps, subpath: string): boolean {
+  const { packageName, dev, published } = maps;
+  const passes = (value: unknown, allowed: readonly string[]): boolean =>
+    checkEntry({ packageName, field: subpath, allowed }, value).length === 0;
+  return (
+    passes(dev[subpath], DEV_MAP_CONDITIONS) && passes(published[subpath], PUBLISH_MAP_CONDITIONS)
+  );
+}
+
+/** A passing entry as a finding names it: its conditions without the source one, or a single file. */
+function shapeOf(value: unknown): string {
+  if (!isObjectRecord(value)) return 'a single file';
+  return `"${Object.keys(value)
+    .filter((key) => key !== SOURCE_CONDITION)
+    .join(', ')}"`;
+}
+
+function differingEntry(maps: ExportMaps, subpath: string): readonly PackageFinding[] {
+  const dev = maps.dev[subpath];
+  const expected = shapeOf(dev);
+  const listed = shapeOf(maps.published[subpath]);
+  if (listed === expected) return [];
+  const fix = isDataEntry(dev) ? MATCH_DATA : MATCH_CONDITIONS;
+  return [publishedAt(maps, subpath, `lists ${listed} where exports has ${expected}`, fix)];
+}
+
+/** At most one finding: the first published subpath that is not where `exports` has it. */
+function subpathOrder(maps: ExportMaps, shared: readonly string[]): readonly PackageFinding[] {
+  const misplaced = Object.keys(maps.published)
+    .filter((subpath) => Object.hasOwn(maps.dev, subpath))
+    .find((subpath, index) => subpath !== shared[index]);
+  if (misplaced === undefined) return [];
+  const order = shared.map((subpath) => `"${subpath}"`).join(', ');
+  const fix = `list the subpaths in this order: ${order}`;
+  return [publishedAt(maps, misplaced, SUBPATH_MISPLACED, fix)];
+}
+
+/** What `publishConfig.exports` holds differently from `exports`; target paths are not compared. */
+function mirrorFindings(maps: ExportMaps): readonly PackageFinding[] {
+  const shared = Object.keys(maps.dev).filter((subpath) => Object.hasOwn(maps.published, subpath));
+  return [
+    ...missingSubpaths(maps),
+    ...unknownSubpaths(maps),
+    ...shared
+      .filter((subpath) => bothPass(maps, subpath))
+      .flatMap((subpath) => differingEntry(maps, subpath)),
+    ...subpathOrder(maps, shared),
+  ];
 }
 
 /** The findings of one parsed manifest. */
@@ -194,9 +301,11 @@ export function checkManifest(manifest: unknown, packageName: string): readonly 
     const fix = 'add an exports map whose entries put "types" first';
     return [{ packageName, field: 'exports', problem: 'is missing or is not an object', fix }];
   }
+  const published = publishedMap(fields['publishConfig']);
   return [
     ...checkMap(packageName, 'exports', map, DEV_MAP_CONDITIONS),
-    ...publishedFindings(packageName, fields['publishConfig']),
+    ...publishedFindings(packageName, published),
+    ...(published === undefined ? [] : mirrorFindings({ packageName, dev: map, published })),
   ];
 }
 

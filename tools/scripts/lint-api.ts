@@ -2,7 +2,9 @@
 // every published package, and a runner that hands them to the registered rules.
 // A rule is a module `lint-api/<rule-id>.ts` that takes its types from here with `import type` and exports
 // one `ApiRule`. List it in `API_RULES`; the repository case in `tools:test` then fails on its findings.
+// The one program over all packages loads the Node types, so that a Node name is never read as `any`.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript';
 import { isHidden, isTypeOnly, relativeFile } from './lint-api-symbols.ts';
@@ -16,6 +18,14 @@ export const METADATA_EXPORT: RegExp = /\.json$/;
 
 /** What a printed finding puts in front of the rule id. */
 export const RULE_PREFIX = 'lint:api/';
+
+/** The type packages the program loads, whatever the checked root lists in its own `types`. */
+export const AMBIENT_TYPES: readonly string[] = ['node'];
+
+/** Where they are found: beside the `@types/node` of this module, from any working directory. */
+export const AMBIENT_TYPE_ROOT: string = path.dirname(
+  path.dirname(createRequire(import.meta.url).resolve('@types/node/package.json')),
+);
 
 /** One shipped code export of a published package. */
 export interface ApiEntry {
@@ -188,6 +198,8 @@ function compilerOptions(root: string): ts.CompilerOptions {
   }
   return {
     ...converted.options,
+    types: [...AMBIENT_TYPES],
+    typeRoots: [AMBIENT_TYPE_ROOT],
     noEmit: true,
     composite: false,
     declaration: false,
