@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { staleMessages } from './api-map-check.ts';
 import { loadMigration, parseTracking } from './api-map-data.ts';
 import { renderIndex, renderUpgrade } from './api-map-index.ts';
 import { buildLinks } from './api-map-links.ts';
@@ -118,20 +119,62 @@ export function generate(
   return out;
 }
 
+const USAGE = 'usage: api-map.ts [--check] [--root <dir>]';
+const EXIT_OK = 0;
+const EXIT_STALE = 1;
+const EXIT_ERROR = 2;
+
+interface Options {
+  readonly check: boolean;
+  readonly root: string;
+}
+
+const usageError = (problem: string): Error => new Error(`api-map: ${problem}; ${USAGE}`);
+
+/** A token that starts with `--` is an option, never the directory. */
+function rootValue(value: string | undefined): string {
+  if (value === undefined || value.startsWith('--')) throw usageError('--root needs a directory');
+  return value;
+}
+
+/** The options of the command line. Anything unknown stops, so a mistyped flag never writes. */
+function readOptions(args: readonly string[], cwd: string): Options {
+  const rest = [...args];
+  let check = false;
+  let root = cwd;
+  for (let arg = rest.shift(); arg !== undefined; arg = rest.shift()) {
+    if (arg === '--check') check = true;
+    else if (arg === '--root') root = path.resolve(cwd, rootValue(rest.shift()));
+    else throw usageError(`unknown argument ${arg}`);
+  }
+  return { check, root };
+}
+
+function writePages(root: string, pages: ReadonlyMap<string, string>): number {
+  mkdirSync(path.join(root, OUT_DIR), { recursive: true });
+  for (const [name, content] of pages) {
+    writeFileSync(path.join(root, OUT_DIR, name), content);
+  }
+  console.log(`api-map: wrote ${String(pages.size)} files to ${OUT_DIR}`);
+  return EXIT_OK;
+}
+
+function checkPages(root: string, pages: ReadonlyMap<string, string>): number {
+  const messages = staleMessages(root, OUT_DIR, pages);
+  for (const message of messages) console.error(message);
+  if (messages.length > 0) return EXIT_STALE;
+  console.log(`api-map: ${String(pages.size)} files in ${OUT_DIR} are current`);
+  return EXIT_OK;
+}
+
 export async function main(args: readonly string[], cwd: string): Promise<number> {
-  const rootArg = args.indexOf('--root');
-  const root = rootArg === -1 ? cwd : path.resolve(cwd, args[rootArg + 1] ?? '');
   try {
-    const out = generate(root, SPEC_MAP, await loadMigration(root));
-    mkdirSync(path.join(root, OUT_DIR), { recursive: true });
-    for (const [name, content] of out) {
-      writeFileSync(path.join(root, OUT_DIR, name), content);
-    }
-    console.log(`api-map: wrote ${String(out.size)} files to ${OUT_DIR}`);
-    return 0;
+    const { check, root } = readOptions(args, cwd);
+    const pages = generate(root, SPEC_MAP, await loadMigration(root));
+    return check ? checkPages(root, pages) : writePages(root, pages);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
-    return 2;
+    return EXIT_ERROR;
   }
 }
 
