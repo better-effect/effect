@@ -14,7 +14,7 @@ Nothing to claim. The schedule runs one pass at a time.
 
 Start: `git fetch origin && git checkout --detach origin/main`. Work in `better-effect/effect`, and for PRs also in `better-effect/website` and `better-effect/benchmarks` (their code runs in the T3 projects "website" and "benchmarks"; issues and plans stay here). Steps run in this order; steps 3 and 6 start new work, so they run only after every open PR has a mover (step 1).
 
-1. **Open PRs first** (owner, 3 Dec 2026; row P08). For every open PR in the three repositories, first settle its state: rows I30 (a PR without a staged issue), I23 (new commit after approval), I34 (a merge hand-off whose checks fail or which conflicts) and I33 (an owner merge that agents may do). Then:
+1. **Open PRs first** (owner, 3 Dec 2026; row P08). For every open PR in the three repositories, first settle its state: rows I30 (a PR without a staged issue), I23 (new commit after approval), I34 (a merge hand-off that is no longer merge-ready), I33 (an owner merge that agents may do) and P11 (a second open PR that changes process docs). Then:
    - Name its mover and what it waits on (author fix, verdict, CI, conflict, owner merge, owner decision). The mover is the activity of its issue's stage; a red or `DIRTY` PR still in `stage:code-review` is the code reviewer's (rows I19, I20), and an issue with `wait:owner` is the owner's.
    - If the mover is idle, wake it now (step 2). If no session of that activity runs, start one, within the targets of step 4, before anything else. A missing verdict always gets a fresh reviewer session of the other vendor.
    - Reviews of open PRs come before plan reviews; GREEN fixes on open PRs come before new GREEN work. Tell a woken worker which PR to take.

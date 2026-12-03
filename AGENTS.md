@@ -35,6 +35,7 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
 ## 3. One issue, one branch, one pull request
 
 - One issue is one concern and is closed by one PR. Aim for at most 1000 changed lines; the hard limit is 2000 (generated code excluded).
+- **One process PR at a time (owner, 3 Dec 2026 12:32).** At most one open PR changes process docs (`AGENTS.md`, `CLAUDE.md`, `docs/process.md`, `docs/agent-guide/**`, `.claude/**`, `.gemini/**`). A new process change goes into that PR, or waits until it merges (row P11).
 - The branch is always `issue-<n>`. The PR title is the issue title (Conventional Commits, ST-22). The PR body starts with `Closes #<n>`.
 - Tests first: a RED commit (`test(...)`), then GREEN commits. RED and GREEN are written by different workers.
 - **RED scope (Q42, Q43):** test files, plus type declarations and stubs that throw `notImplemented()` in plan-listed `src/` or `tools/scripts/*.ts` files. No real logic. GREEN replaces every stub; none may remain at merge (#703). A case that already passes needs `[regression]` in its name (Q86). Detail: `docs/process.md`, "RED scope".
