@@ -60,6 +60,19 @@ function nameOf(value: unknown): string | undefined {
   return typeof name === 'string' ? name : undefined;
 }
 
+/** Every specifier of a value import declaration of a listed package, with that package. */
+function valueImports(
+  program: Node,
+  packages: readonly string[],
+): readonly (readonly [NodeRecord, string])[] {
+  return importDeclarations(program).flatMap((declaration) => {
+    const source = sourceOf(declaration);
+    const pkg = source === undefined ? undefined : packageOfSource(source, packages);
+    if (pkg === undefined || declaration['importKind'] === 'type') return [];
+    return specifiersOf(declaration).map((specifier) => [specifier, pkg] as const);
+  });
+}
+
 /** Local name to the better-effect export it imports: value imports of both specifier styles, alias aware, type-only skipped. */
 export function betterEffectNames(program: Node): ReadonlyMap<string, BeName> {
   return importedNames(program, BE_PACKAGES);
@@ -71,15 +84,10 @@ export function importedNames(
   packages: readonly string[],
 ): ReadonlyMap<string, BeName> {
   const found = new Map<string, BeName>();
-  for (const declaration of importDeclarations(program)) {
-    const source = sourceOf(declaration);
-    const pkg = source === undefined ? undefined : packageOfSource(source, packages);
-    if (pkg === undefined || declaration['importKind'] === 'type') continue;
-    for (const specifier of specifiersOf(declaration)) {
-      if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type') continue;
-      const entry = valueSpecifierName(specifier, pkg);
-      if (entry !== undefined) found.set(entry[0], entry[1]);
-    }
+  for (const [specifier, pkg] of valueImports(program, packages)) {
+    if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type') continue;
+    const entry = valueSpecifierName(specifier, pkg);
+    if (entry !== undefined) found.set(entry[0], entry[1]);
   }
   return found;
 }
@@ -106,15 +114,10 @@ export function importedNamespaces(
   packages: readonly string[],
 ): ReadonlyMap<string, string> {
   const found = new Map<string, string>();
-  for (const declaration of importDeclarations(program)) {
-    const source = sourceOf(declaration);
-    const pkg = source === undefined ? undefined : packageOfSource(source, packages);
-    if (pkg === undefined || declaration['importKind'] === 'type') continue;
-    for (const specifier of specifiersOf(declaration)) {
-      if (specifier['type'] !== 'ImportNamespaceSpecifier') continue;
-      const local = nameOf(specifier['local']);
-      if (local !== undefined) found.set(local, pkg);
-    }
+  for (const [specifier, pkg] of valueImports(program, packages)) {
+    if (specifier['type'] !== 'ImportNamespaceSpecifier') continue;
+    const local = nameOf(specifier['local']);
+    if (local !== undefined) found.set(local, pkg);
   }
   return found;
 }
