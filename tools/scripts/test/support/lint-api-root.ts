@@ -13,7 +13,6 @@ export interface FixturePackage {
   readonly publishExports?: readonly string[];
   /** A whole `package.json` written as given, for private packages and broken export maps. */
   readonly packageJson?: Readonly<Record<string, unknown>>;
-  /** Top-level `package.json` fields set on the generated manifest, such as `version` and `description`. */
   readonly fields?: Readonly<Record<string, unknown>>;
 }
 
