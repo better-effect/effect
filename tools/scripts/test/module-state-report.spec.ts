@@ -15,9 +15,9 @@ Feature: tools/scripts/module-state-report, the module state report (QG-04.2, ow
     Then it exits 0 and prints exactly the five finding lines, then `alpha: 3`, `beta: 2` and `total: 5`
     And every finding message contains "Fix:"
 
-  Scenario: [MR-02] a clean tree
+  Scenario: [MR-02] a clean tree, with the root taken from the current folder
     Given the fixture tree `tools/fixtures/module-state/clean`
-    When the script runs with that folder as `--root`
+    When the script runs in that folder without any argument, as the Nx target runs it in the workspace root
     Then it prints exactly `total: 0` and exits 0
 
   Scenario: [MR-03] a tree where nothing matches is not a clean run (exceptional)
@@ -65,12 +65,17 @@ interface Run {
 
 const tempDirs: string[] = [];
 
-function report(root: string): Run {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, '--root', root], {
-    cwd: WORKSPACE,
+function runScript(args: readonly string[], cwd: string): Run {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, ...args], {
+    cwd,
     encoding: 'utf8',
   });
   return { status, stdout, stderr };
+}
+
+/** Runs the report on `root`, named with `--root`, from the workspace root. */
+function report(root: string): Run {
+  return runScript(['--root', root], WORKSPACE);
 }
 
 function linesOf(output: string): readonly string[] {
@@ -124,8 +129,8 @@ describe('module-state-report', () => {
     expect(lines.slice(-3)).toEqual(['alpha: 3', 'beta: 2', 'total: 5']);
   });
 
-  it('[MR-02] a clean tree', () => {
-    const result = report(path.join(FIXTURES, 'clean'));
+  it('[MR-02] a clean tree, with the root taken from the current folder', () => {
+    const result = runScript([], path.join(FIXTURES, 'clean'));
     expect(result.status, result.stderr).toBe(0);
     expect(linesOf(result.stdout)).toEqual(['total: 0']);
   });

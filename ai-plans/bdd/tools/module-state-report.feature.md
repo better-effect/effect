@@ -14,9 +14,9 @@ Feature: tools/scripts/module-state-report, the module state report (QG-04.2, ow
     Then it exits 0 and prints exactly the five finding lines, then `alpha: 3`, `beta: 2` and `total: 5`
     And every finding message contains "Fix:"
 
-  Scenario: [MR-02] a clean tree
+  Scenario: [MR-02] a clean tree, with the root taken from the current folder
     Given the fixture tree `tools/fixtures/module-state/clean`
-    When the script runs with that folder as `--root`
+    When the script runs in that folder without any argument, as the Nx target runs it in the workspace root
     Then it prints exactly `total: 0` and exits 0
 
   Scenario: [MR-03] a tree where nothing matches is not a clean run (exceptional)

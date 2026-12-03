@@ -73,8 +73,8 @@ Feature: tools/lint-local/no-module-state, module-level values are immutable (QG
     Then `opaqueValue` is reported
     Given `` Object.freeze(tag`value`) ``, `Object.freeze(defineRule({}))`, `Object.freeze(new TextEncoder())`, `Symbol('id')` or `Symbol.for('x')`
     Then nothing is reported
-    Given `Object.freeze(...parts)`
-    Then `opaqueValue` is reported on the call
+    Given `Object.freeze(...parts)`, `const copy = Object.freeze({}, {})` or `const none = Object.freeze()`: any call without exactly one argument that is not a spread
+    Then `opaqueValue` is reported on the call, once
 
   Scenario: [MS-08] a shadowed built-in name is not accepted
     Given a module that imports `Object` with `export const LIMITS = Object.freeze({ max: 3 })`, a `const Symbol` with `export const ID = Symbol('id')`, or a `class Map` with `const byKey: ReadonlyMap<string, number> = new Map()`
