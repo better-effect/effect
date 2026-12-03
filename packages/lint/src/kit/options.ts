@@ -32,40 +32,30 @@ export function propertyKeyName(property: NodeRecord): string | undefined {
   return undefined;
 }
 
+/** The record entries of an object literal's `properties`; empty when there is no list. */
+function entriesOf(object: NodeRecord): readonly NodeRecord[] {
+  const properties = object['properties'];
+  return Array.isArray(properties) ? (properties as readonly unknown[]).filter(isRecord) : [];
+}
+
 /** The property named `key` (identifier, string-literal or bracketed string-literal key) of an object literal. */
 export function objectProperty(object: NodeRecord, key: string): NodeRecord | undefined {
-  const properties = object['properties'];
-  if (!Array.isArray(properties)) return undefined;
-  for (const property of properties as readonly unknown[]) {
-    if (isRecord(property) && propertyKeyName(property) === key) return property;
-  }
-  return undefined;
+  return entriesOf(object).find((property) => propertyKeyName(property) === key);
 }
 
 /** True when the object literal has a bracketed key that is not a string literal (`[k]`, `[f()]`): it may name any key. */
 export function hasOpaqueKey(object: NodeRecord): boolean {
-  const properties = object['properties'];
-  return (
-    Array.isArray(properties) &&
-    (properties as readonly unknown[]).some(
-      (property) =>
-        isRecord(property) &&
-        property['type'] === 'Property' &&
-        property['computed'] === true &&
-        propertyKeyName(property) === undefined,
-    )
+  return entriesOf(object).some(
+    (property) =>
+      property['type'] === 'Property' &&
+      property['computed'] === true &&
+      propertyKeyName(property) === undefined,
   );
 }
 
 /** True when the object literal contains a spread element. */
 export function hasSpread(object: NodeRecord): boolean {
-  const properties = object['properties'];
-  return (
-    Array.isArray(properties) &&
-    (properties as readonly unknown[]).some(
-      (property) => isRecord(property) && property['type'] === 'SpreadElement',
-    )
-  );
+  return entriesOf(object).some((property) => property['type'] === 'SpreadElement');
 }
 
 /**
@@ -105,9 +95,8 @@ function numberConstantValue(node: NodeRecord): number | undefined {
   return property['name'] === 'NEGATIVE_INFINITY' ? -Infinity : undefined;
 }
 
-/** Callee name of a call: the identifier name or the member property name. */
-export function calleeName(call: NodeRecord): string | undefined {
-  const callee = call['callee'];
+/** Name a callee expression stands for: the identifier name or the non-computed member property name. */
+export function nameOfCallee(callee: unknown): string | undefined {
   if (!isRecord(callee)) return undefined;
   if (callee['type'] === 'Identifier') return String(callee['name']);
   if (callee['type'] !== 'MemberExpression' || callee['computed'] === true) return undefined;
@@ -115,4 +104,9 @@ export function calleeName(call: NodeRecord): string | undefined {
   return isRecord(property) && property['type'] === 'Identifier'
     ? String(property['name'])
     : undefined;
+}
+
+/** Callee name of a call: the identifier name or the member property name. */
+export function calleeName(call: NodeRecord): string | undefined {
+  return nameOfCallee(call['callee']);
 }
