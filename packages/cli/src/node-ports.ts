@@ -10,6 +10,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import type { DistFs } from './dist-scan.ts';
 import type { Clock, Exec, Fs, Git, Io } from './ports.ts';
 
 export const nodeExec: Exec = {
@@ -37,6 +38,21 @@ export const nodeFs: Fs = {
   rename: (from, to) => rename(from, to),
   remove: (path) => rm(path, { force: true, recursive: true }),
   realpath: (path) => realpath(path),
+};
+
+export const nodeDistFs: DistFs = {
+  list: () => {
+    throw new Error('not implemented');
+  },
+  readText: () => {
+    throw new Error('not implemented');
+  },
+  realpath: () => {
+    throw new Error('not implemented');
+  },
+  entryKind: () => {
+    throw new Error('not implemented');
+  },
 };
 
 export const nodeGit: Git = {

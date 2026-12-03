@@ -104,6 +104,13 @@ export function main(args: readonly string[], io: Io): Promise<ExitCode> {
   }
 }
 
+export const exitCodeOf: (
+  pending: Promise<number>,
+  report: (text: string) => void,
+) => Promise<number> = () => {
+  throw new Error('not implemented');
+};
+
 if (argv[1] === import.meta.filename) {
   process.exitCode = await main(argv.slice(2), nodeIo(process.cwd()));
 }
