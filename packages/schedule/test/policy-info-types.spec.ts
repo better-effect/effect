@@ -21,7 +21,8 @@ Feature: schedule/policy-info-types
     When it is compiled
     Then the compiler ran and exited with a non-zero status
     And every printed line is a diagnostic in that consumer with code TS2305 or TS2724
-    And each of the three names is in one of the messages
+    And the members the diagnostics call missing ("has no exported member") are the three names, one each;
+    a name that the compiler only suggests does not count
 
   Scenario: [regression] a callback that checks for the optional fields compiles before and after
     Given a consumer that retries an Op<string, Fail> with a policy that reads info.value only after checking that
@@ -49,6 +50,8 @@ const COMPILE_TIMEOUT_MS = 120_000;
 
 const FILE_DIAGNOSTIC = /^(.+?)\(\d+,\d+\): error (TS\d+): (.*)$/u;
 const PROJECT_DIAGNOSTIC = /^error (TS\d+): (.*)$/u;
+/** The member a TS2305 or TS2724 message calls missing, not the one it may suggest instead. */
+const MISSING_MEMBER = /has no exported member(?: named)? '([^']+)'/u;
 
 const VALID_SOURCE = `import type { Policy, PolicyInfo } from '../../src/index.ts';
 import { expectEqual } from '../support/expect-type.ts';
@@ -224,6 +227,13 @@ function expectOnly(result: CompileResult, fileName: string, codes: readonly str
   expect(strays).toEqual([]);
 }
 
+/** What each diagnostic calls missing, sorted; a message without that clause stays whole. */
+function missingMembers(result: CompileResult): readonly string[] {
+  return result.diagnostics
+    .map(({ message }) => MISSING_MEMBER.exec(message)?.[1] ?? message)
+    .toSorted((left, right) => left.localeCompare(right));
+}
+
 describe('schedule/policy-info-types', () => {
   it(
     '[policy-info-types:1] a consumer written against PolicyInfo compiles clean',
@@ -238,9 +248,7 @@ describe('schedule/policy-info-types', () => {
     () => {
       const result = compileScratch('retired.ts', RETIRED_SOURCE);
       expectOnly(result, 'retired.ts', ['TS2305', 'TS2724']);
-      for (const name of ['RetryFailureInfo', 'RetryInfo', 'RetryValueInfo']) {
-        expect(result.diagnostics.map(({ message }) => message).join('\n')).toContain(`'${name}'`);
-      }
+      expect(missingMembers(result)).toEqual(['RetryFailureInfo', 'RetryInfo', 'RetryValueInfo']);
     },
     COMPILE_TIMEOUT_MS,
   );

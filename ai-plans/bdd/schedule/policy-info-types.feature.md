@@ -20,7 +20,8 @@ Feature: schedule/policy-info-types
     When it is compiled
     Then the compiler ran and exited with a non-zero status
     And every printed line is a diagnostic in that consumer with code TS2305 or TS2724
-    And each of the three names is in one of the messages
+    And the members the diagnostics call missing ("has no exported member") are the three names, one each;
+    a name that the compiler only suggests does not count
 
   Scenario: [regression] a callback that checks for the optional fields compiles before and after
     Given a consumer that retries an Op<string, Fail> with a policy that reads info.value only after checking that
