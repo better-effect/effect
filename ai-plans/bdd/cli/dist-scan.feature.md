@@ -169,7 +169,8 @@ Feature: dist scan of the built files (packages/cli)
     Then the scan rejects with the same message for dist/loop, and dist/loop is never listed
     When dist holds a file dist/linked.js that resolves outside dist
     Then the scan rejects with the same message for dist/linked.js, and it is never read
-    And a linked entry that would be neither listed nor read, such as dist/README.md, is skipped
+    And a linked entry that would be neither listed nor read, such as dist/README.md, is skipped:
+    neither the entry nor its target is read or listed
 
   Scenario: [DS-18] real build folders with and without links
     Given real packages with sideEffects false, scanned with the Node port

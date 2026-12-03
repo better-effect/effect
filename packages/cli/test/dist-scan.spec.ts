@@ -170,7 +170,8 @@ Feature: dist scan of the built files (packages/cli)
     Then the scan rejects with the same message for dist/loop, and dist/loop is never listed
     When dist holds a file dist/linked.js that resolves outside dist
     Then the scan rejects with the same message for dist/linked.js, and it is never read
-    And a linked entry that would be neither listed nor read, such as dist/README.md, is skipped
+    And a linked entry that would be neither listed nor read, such as dist/README.md, is skipped:
+    neither the entry nor its target is read or listed
 
   Scenario: [DS-18] real build folders with and without links
     Given real packages with sideEffects false, scanned with the Node port
@@ -327,6 +328,11 @@ async function rejectionOf(pending: Promise<unknown>): Promise<Error> {
     throw new Error('rejected with a value that is not an Error', { cause: error });
   }
   throw new Error('expected a rejection');
+}
+
+/** Every path read or listed that ends in `name`: the linked entry itself or its target. */
+function touched(fs: MemoryFs, name: string): readonly string[] {
+  return [...fs.reads, ...fs.lists].filter((path) => path.endsWith(`/${name}`));
 }
 
 /** The scan of the fake package rejects with this message and keeps the injected fault as its cause. */
@@ -583,7 +589,7 @@ describe('scanDist', () => {
       realpaths: { [`${PKG}/dist/vendor`]: '/elsewhere/vendor' },
     });
     expect((await rejectionOf(scanDist(PKG, folderOut))).message).toBe(linkMessage('dist/vendor'));
-    expect(folderOut.lists).not.toContain(`${PKG}/dist/vendor`);
+    expect(touched(folderOut, 'vendor')).toEqual([]);
 
     const cycle = memoryFs(builtPackage({ 'dist/loop/index.js': CLEAN }), {
       realpaths: { [`${PKG}/dist/loop`]: `${PKG}/dist` },
@@ -595,12 +601,13 @@ describe('scanDist', () => {
       realpaths: { [`${PKG}/dist/linked.js`]: '/elsewhere/linked.js' },
     });
     expect((await rejectionOf(scanDist(PKG, fileOut))).message).toBe(linkMessage('dist/linked.js'));
-    expect(fileOut.reads).not.toContain(`${PKG}/dist/linked.js`);
+    expect(touched(fileOut, 'linked.js')).toEqual([]);
 
     const readme = memoryFs(builtPackage({ 'dist/README.md': CLEAN }), {
       realpaths: { [`${PKG}/dist/README.md`]: '/elsewhere/README.md' },
     });
     expect(await scanDist(PKG, readme)).toEqual([]);
+    expect(touched(readme, 'README.md')).toEqual([]);
   });
 });
 
