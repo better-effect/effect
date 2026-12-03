@@ -39,10 +39,13 @@ export type WiredDeps<F> = {
   readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R ? ReturnedValue<R> : never;
 };
 
-/** The union of the typed failures of every factory in the map. */
-export type WireErrors<F> = {
-  [K in keyof F]: F[K] extends (...args: never[]) => infer R ? ReturnedError<R> : never;
-}[keyof F];
+// The typed failures of one map member; an absent member of an inferred union has none.
+type FailureOf<Fn> = Fn extends (...args: never[]) => infer R ? ReturnedError<R> : never;
+
+/** The union of the typed failures of every factory in the map, taken from each map of a union. */
+export type WireErrors<F> = F extends unknown
+  ? { [K in keyof F]-?: FailureOf<F[K]> }[keyof F]
+  : never;
 
 /** The keys whose declared input the built map does not satisfy: a dep is missing or has the wrong type. */
 export type BadInputs<F> = {
@@ -50,7 +53,12 @@ export type BadInputs<F> = {
 }[keyof F];
 
 // True when the deps `D` do not satisfy the input of one of the signatures a factory `Fn` may have.
-type RejectsInput<D, Fn> = Fn extends unknown ? ([D] extends [InputOf<Fn>] ? never : true) : never;
+// An inferred union of maps types a key its other map lacks as `undefined`, which reads no deps.
+type RejectsInput<D, Fn> = Fn extends (...args: never[]) => unknown
+  ? [D] extends [InputOf<Fn>]
+    ? never
+    : true
+  : never;
 
 // True when one of those signatures may return an op that needs deps `D` does not provide.
 type RejectsOp<D, Fn> = Fn extends (...args: never[]) => infer R
@@ -72,8 +80,12 @@ type MapProblems<F> =
 
 // A union of maps is judged shape by shape, so a key that only one of them holds is not lost.
 // The remapped keys make the compiler print every bad key instead of the name of an alias.
+// A string index signature absorbs `background` into `keyof F`, so a required one is also found
+// by the shape of the map.
 type WireProblems<F> = F extends unknown
-  ? keyof { [K in keyof F as K extends MapProblems<F> ? K : never]: K }
+  ?
+      | keyof { [K in keyof F as K extends MapProblems<F> ? K : never]: K }
+      | (F extends { readonly background: unknown } ? 'background' : never)
   : never;
 
 /** What `wire` returns for a map it refuses; using it is a type error that names the bad keys `K`. */
@@ -296,10 +308,9 @@ export function wire<const F extends FactoryRecord>(
   factories: F,
   options?: WireOptions,
 ): WireResult<F>;
-export function wire(
-  factories: FactoryRecord,
-  options?: WireOptions,
-): Wired<Readonly<Record<string, unknown>>, unknown> {
+// The overload's `WireResult<F>` cannot be compared with a concrete wiring type for a generic `F`,
+// so the implementation promises nothing; its object is checked at the `return`.
+export function wire(factories: FactoryRecord, options?: WireOptions): unknown {
   for (const factory of Object.values(factories)) {
     if (typeof factory !== 'function') throw new TypeError(INVALID_INPUT_MESSAGE);
   }
@@ -356,7 +367,7 @@ export function wire(
     return conclude(ctx, final);
   };
 
-  return {
+  const wiring: Wired<Readonly<Record<string, unknown>>, unknown> = {
     deps: deps as unknown as Wired<Readonly<Record<string, unknown>>, unknown>['deps'],
     [Symbol.asyncDispose]: () => {
       const build = current;
@@ -372,4 +383,5 @@ export function wire(
       return disposing;
     },
   };
+  return wiring;
 }
