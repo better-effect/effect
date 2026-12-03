@@ -1,252 +1,40 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
-import type { EffectRef, Links } from './api-map-links.ts';
+import { loadMigration, parseTracking } from './api-map-data.ts';
+import type { EffectRef } from './api-map-links.ts';
 import { buildLinks } from './api-map-links.ts';
-import type { ModuleDoc } from './render-export-migration.ts';
-import { parseBundle, readBundles } from './render-export-migration.ts';
+import {
+  ADOPT_ISSUES,
+  GUIDE_PATH,
+  ISSUES_URL,
+  MAPPING_SOURCE,
+  NO_MIGRATION,
+  OUT_DIR,
+  SPECS_DIR,
+  byName,
+} from './api-map-model.ts';
+import type {
+  Decision,
+  ExportInfo,
+  ExportKind,
+  Migration,
+  PackageReport,
+  Row,
+  RowStatus,
+  SpecEntry,
+  Tracking,
+  UpgradeRow,
+} from './api-map-model.ts';
+import { checkPartNames, checkParts, discoverEntries, SPEC_MAP } from './api-map-specs.ts';
+import { listExports, readPackages, resolveMainEntry } from './api-map-workspace.ts';
 
-export type ExportKind =
-  | 'class'
-  | 'function'
-  | 'const'
-  | 'namespace'
-  | 'enum'
-  | 'interface'
-  | 'type'
-  | 'other';
-export type RowStatus = 'built' | 'missing' | 'extra';
-
-export interface ExportInfo {
-  readonly name: string;
-  readonly kinds: readonly ExportKind[];
-  /** Declaration site: workspace-relative file and 1-based line. */
-  readonly file: string;
-  readonly line: number;
-}
-
-export interface Decision {
-  readonly id: string;
-  readonly url: string;
-  readonly offset?: number;
-  readonly line?: number;
-}
-export interface TrackingEntry {
-  readonly issues?: readonly number[];
-  readonly decisions?: readonly Decision[];
-  readonly notes?: string;
-}
-export type Tracking = Readonly<Record<string, Readonly<Record<string, TrackingEntry>>>>;
-
-/** A spec file and the package entry it describes; `pkg` is undefined when no package exists yet. */
-export interface SpecEntry {
-  readonly key: string;
-  readonly spec: string;
-  readonly pkg?: string;
-  readonly subpath?: string;
-  /**
-   * Key of the spec that covers the whole package entry; names on main that this spec does not
-   * list are counted on that page.
-   */
-  readonly partOf?: string;
-}
-
-export interface Row {
-  readonly name: string;
-  readonly status: RowStatus;
-  readonly spec?: ExportInfo;
-  readonly main?: ExportInfo;
-  readonly tracking: TrackingEntry;
-}
-export interface PackageReport {
-  readonly entry: SpecEntry;
-  /** Why nothing is compared although a package is named (missing package or subpath not in "exports"). */
-  readonly absent?: string;
-  readonly rows: readonly Row[];
-  readonly unknownTracking: readonly string[];
-}
-
-/** One Effect API and what the upgrade writes for it (structurally the lint plugin's `MappingEntry`). */
-export interface UpgradeRow {
-  readonly key: string;
-  readonly target: string;
-  readonly replacement: string;
-  readonly introduces: readonly string[];
-  readonly outcome: string;
-  readonly confidence: string;
-  readonly fix: string;
-  readonly group: string;
-  readonly anchor: string;
-  readonly deviations: readonly string[];
-  readonly decisions: readonly string[];
-}
-
-/** What the adopt path (plain TypeScript to better-effect) has today: rules of the adopt preset in the lint catalogue. */
-export interface AdoptInfo {
-  readonly rules: readonly string[];
-}
-
-/** Migration data: upgrade rows (Effect to better-effect) and the adopt preset. */
-export interface Migration {
-  readonly upgrade: readonly UpgradeRow[];
-  readonly adopt: AdoptInfo;
-  /** Modules of the conversion bundles: every Effect export and its replacement text. */
-  readonly docs: readonly ModuleDoc[];
-  /** Effect exports per better-effect export; built by `generate` from `docs` and the export lists. */
-  readonly links: Links;
-}
-
-export const NO_MIGRATION: Migration = {
-  upgrade: [],
-  adopt: { rules: [] },
-  docs: [],
-  links: new Map(),
-};
+export { discoverEntries, listExports, loadMigration, parseTracking, resolveMainEntry, SPEC_MAP };
+export type { ExportInfo, SpecEntry } from './api-map-model.ts';
 
 const hasFromEffect = (m: Migration): boolean => m.upgrade.length > 0 || m.docs.length > 0;
 
-export const SPECS_DIR = 'docs/architecture/specs/api-sources';
-export const OUT_DIR = 'docs/api-map';
-export const ISSUES_URL = 'https://github.com/better-effect/effect/issues';
-export const MAPPING_SOURCE = 'packages/lint/src/mapping.ts';
-export const CATALOGUE_SOURCE = 'packages/lint/src/catalogue.ts';
-/** Conversion bundles (mirror of the Drive folder), relative to the repository root. */
-const BUNDLES_DIR = 'docs/architecture/conversion';
-export const GUIDE_PATH = '../migration/effect-to-better-effect.md';
-/** Adopt issues: the preset, the command, the release eval. */
-export const ADOPT_ISSUES: readonly number[] = [320, 321, 369, 397];
-
-const entry = (key: string, pkg: string, subpath = '.'): SpecEntry => ({
-  key,
-  spec: `${key}.d.ts`,
-  pkg,
-  subpath,
-});
-/**
- * Read from each package.json "exports": on main only the "." entry of core exists, so core/shim
- * resolves to "no entry". core-types lists part of the root entry, which has no subpath of its own
- * (DL-166). codemod, config, stream and otel have no package at all.
- */
-export const SPEC_MAP: readonly SpecEntry[] = [
-  entry('core', '@better-effect/core'),
-  entry('core-shim', '@better-effect/core', './shim'),
-  { ...entry('core-types', '@better-effect/core'), partOf: 'core' },
-  ...['schedule', 'cache', 'wire', 'test', 'schema', 'sync', 'lint'].map((name) =>
-    entry(name, `@better-effect/${name}`),
-  ),
-  ...['codemod', 'config', 'stream', 'otel'].map((key) => ({ key, spec: `${key}.d.ts` })),
-];
-
-const COMPILER_OPTIONS: ts.CompilerOptions = {
-  target: ts.ScriptTarget.ES2023,
-  module: ts.ModuleKind.NodeNext,
-  moduleResolution: ts.ModuleResolutionKind.NodeNext,
-  customConditions: ['@better-effect/source'],
-  allowImportingTsExtensions: true,
-  noEmit: true,
-  skipLibCheck: true,
-  types: [],
-};
-
-const KIND_FLAGS: readonly (readonly [ExportKind, ts.SymbolFlags])[] = [
-  ['class', ts.SymbolFlags.Class],
-  ['function', ts.SymbolFlags.Function],
-  ['const', ts.SymbolFlags.Variable],
-  ['namespace', ts.SymbolFlags.Module],
-  ['enum', ts.SymbolFlags.Enum],
-  ['interface', ts.SymbolFlags.Interface],
-  ['type', ts.SymbolFlags.TypeAlias],
-];
-
-/** Exports of each file from the TypeScript program: re-exports and `export type` are resolved, nothing is grepped. */
-export function listExports(
-  files: readonly string[],
-  root: string,
-): ReadonlyMap<string, readonly ExportInfo[]> {
-  const program = ts.createProgram([...files], COMPILER_OPTIONS);
-  const checker = program.getTypeChecker();
-  const result = new Map<string, readonly ExportInfo[]>();
-  for (const file of files) {
-    const source = program.getSourceFile(file);
-    if (source === undefined) {
-      throw new Error(`cannot read ${path.relative(root, file)}`);
-    }
-    const moduleSymbol = checker.getSymbolAtLocation(source);
-    const exported = moduleSymbol === undefined ? [] : checker.getExportsOfModule(moduleSymbol);
-    result.set(
-      file,
-      exported.map((symbol): ExportInfo => {
-        const resolved =
-          symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-        const kinds = KIND_FLAGS.filter(([, flag]) => resolved.flags & flag).map(([kind]) => kind);
-        const node = resolved.declarations?.[0] ?? symbol.declarations?.[0];
-        const where = node?.getSourceFile();
-        return {
-          name: symbol.name,
-          kinds: kinds.length > 0 ? kinds : ['other'],
-          file: where === undefined ? '' : path.relative(root, where.fileName),
-          line:
-            node === undefined || where === undefined
-              ? 0
-              : where.getLineAndCharacterOfPosition(node.getStart()).line + 1,
-        };
-      }),
-    );
-  }
-  return result;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** Parses tracking.json: an empty file is an empty map, a malformed one is rejected. */
-export function parseTracking(text: string): Tracking {
-  if (text.trim() === '') {
-    return {};
-  }
-  let data: unknown;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error('invalid tracking.json: not valid JSON');
-  }
-  if (!isRecord(data)) {
-    throw new Error('invalid tracking.json: expected an object');
-  }
-  const result: Record<string, Record<string, TrackingEntry>> = {};
-  for (const [key, exported] of Object.entries(data)) {
-    if (!isRecord(exported) || Object.values(exported).some((value) => !isRecord(value))) {
-      throw new Error(`invalid tracking.json: "${key}" must map export names to objects`);
-    }
-    result[key] = exported as Record<string, TrackingEntry>;
-  }
-  return result;
-}
-
-/** The source file of a package entry from package.json "exports", or why there is none. */
-export function resolveMainEntry(
-  packageDir: string,
-  subpath: string,
-): { readonly file?: string; readonly absent?: string } {
-  const manifest: unknown = JSON.parse(readFileSync(path.join(packageDir, 'package.json'), 'utf8'));
-  const exportsField = isRecord(manifest) ? manifest['exports'] : undefined;
-  const target = isRecord(exportsField) ? exportsField[subpath] : undefined;
-  const file = isRecord(target)
-    ? [target['@better-effect/source'], target['types'], target['default']].find(
-        (value) => typeof value === 'string',
-      )
-    : target;
-  if (typeof file !== 'string') {
-    return { absent: `package.json "exports" has no "${subpath}" entry` };
-  }
-  return { file: path.resolve(packageDir, file) };
-}
-
 const kindText = (info: ExportInfo): string => info.kinds.join('+');
-const byName = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 export function buildReport(
   spec: SpecEntry,
@@ -723,95 +511,6 @@ export function renderIndex(
   ].join('\n');
 }
 
-/** Spec entries of the folder: the map plus the adapter-* recipe drafts (DL-05); any other unmapped file is an error. */
-export function discoverEntries(
-  specFiles: readonly string[],
-  map: readonly SpecEntry[] = SPEC_MAP,
-): readonly SpecEntry[] {
-  const mapped = new Set(map.map((e) => e.spec));
-  const found = specFiles
-    .filter((f) => f.endsWith('.d.ts') && !mapped.has(f))
-    .map((f): SpecEntry => {
-      if (!f.startsWith('adapter-')) {
-        throw new Error(`unmapped spec file ${f}: add it to SPEC_MAP`);
-      }
-      return { key: f.slice(0, -'.d.ts'.length), spec: f };
-    });
-  return [...map, ...found].sort((a, b) => byName(a.key, b.key));
-}
-
-const countOf = (entries: readonly SpecEntry[], key: string): number =>
-  entries.filter((e) => e.key === key).length;
-
-const samePackageEntry = (part: SpecEntry, whole: SpecEntry): boolean =>
-  part.pkg !== undefined &&
-  part.pkg === whole.pkg &&
-  (part.subpath ?? '.') === (whole.subpath ?? '.');
-
-/** Why `part` cannot be a part of the spec it names; undefined for a sound relation or no relation. */
-function relationError(part: SpecEntry, entries: readonly SpecEntry[]): string | undefined {
-  const { key, partOf } = part;
-  if (partOf === undefined) return undefined;
-  if (partOf === key) {
-    return `spec "${key}" is part of itself; set partOf to the key of the spec that covers the whole entry`;
-  }
-  const subject = `spec "${key}" is part of "${partOf}"`;
-  const own = countOf(entries, key);
-  if (own > 1) {
-    return `${subject}, but ${String(own)} spec entries share the key "${key}"; give every entry its own key`;
-  }
-  const shared = countOf(entries, partOf);
-  if (shared > 1) {
-    return `${subject}, a key that ${String(shared)} spec entries share; give every entry its own key`;
-  }
-  const whole = entries.find((e) => e.key === partOf);
-  if (whole === undefined || !samePackageEntry(part, whole)) {
-    return `${subject}, which is not a spec entry of the same package entry`;
-  }
-  return whole.partOf === undefined
-    ? undefined
-    : `${subject}, which is itself part of "${whole.partOf}"; set partOf to "${whole.partOf}"`;
-}
-
-/** Rejects the first broken part relation, in the order of the entries. */
-function checkParts(entries: readonly SpecEntry[]): void {
-  const error = entries.map((e) => relationError(e, entries)).find((found) => found !== undefined);
-  if (error !== undefined) throw new Error(error);
-}
-
-/** Rejects a part that lists a name its whole does not: no page would count that name. */
-function checkPartNames(
-  entries: readonly SpecEntry[],
-  exportsOf: (entry: SpecEntry) => readonly ExportInfo[],
-): void {
-  for (const part of entries) {
-    const whole = entries.find((e) => e.key === part.partOf);
-    if (whole === undefined) continue;
-    const listed = new Set(exportsOf(whole).map((info) => info.name));
-    const unlisted = exportsOf(part).find((info) => !listed.has(info.name));
-    if (unlisted !== undefined) {
-      throw new Error(
-        `spec "${part.key}" lists ${unlisted.name}, which spec "${whole.key}" does not list; add it to ${whole.spec} or remove partOf`,
-      );
-    }
-  }
-}
-
-function readPackages(root: string): ReadonlyMap<string, string> {
-  const dir = path.join(root, 'packages');
-  const result = new Map<string, string>();
-  for (const name of existsSync(dir) ? readdirSync(dir) : []) {
-    const manifest = path.join(dir, name, 'package.json');
-    if (existsSync(manifest)) {
-      const data: unknown = JSON.parse(readFileSync(manifest, 'utf8'));
-      if (isRecord(data) && typeof data['name'] === 'string') {
-        result.set(data['name'], path.join(dir, name));
-      }
-    }
-  }
-  return result;
-}
-
 /** Export names of each better-effect package: spec and main of every page of the package. */
 function exportListsOf(
   reports: readonly PackageReport[],
@@ -823,6 +522,23 @@ function exportListsOf(
     lists.set(report.entry.pkg ?? '', names);
   }
   return lists;
+}
+
+/** Rejects a key that two entries share: they would write one page, and all but one would be lost. */
+function checkKeys(entries: readonly SpecEntry[]): void {
+  const specsByKey = new Map<string, string[]>();
+  for (const { key, spec } of entries) {
+    specsByKey.set(key, [...(specsByKey.get(key) ?? []), spec]);
+  }
+  const [shared] = [...specsByKey]
+    .filter(([, specs]) => specs.length > 1)
+    .sort(([left], [right]) => byName(left, right));
+  if (shared === undefined) return;
+  const [key, specs] = shared;
+  const files = specs.toSorted(byName).join(', ');
+  throw new Error(
+    `spec key "${key}" is shared by ${String(specs.length)} spec entries (${files}); give every entry its own key`,
+  );
 }
 
 /** All generated files, name to content: README.md plus one file per spec. */
@@ -841,6 +557,7 @@ export function generate(
     : {};
   const entries = discoverEntries(readdirSync(specsDir), map);
   checkParts(entries);
+  checkKeys(entries);
   const missingSpec = entries.find((e) => !existsSync(path.join(specsDir, e.spec)));
   if (missingSpec !== undefined) {
     throw new Error(`${SPECS_DIR}/${missingSpec.spec} not found`);
@@ -900,63 +617,6 @@ export function generate(
     out.set('upgrade.md', renderUpgrade(migration.upgrade));
   }
   return out;
-}
-
-const strings = (value: unknown): readonly string[] =>
-  Array.isArray(value)
-    ? (value as readonly unknown[]).filter((v): v is string => typeof v === 'string')
-    : [];
-const text = (value: unknown): string => (typeof value === 'string' ? value : '');
-
-async function loadArray(file: string, name: string): Promise<readonly unknown[]> {
-  const loaded: unknown = await import(pathToFileURL(file).href);
-  const value = isRecord(loaded) ? loaded[name] : undefined;
-  if (!Array.isArray(value)) {
-    throw new Error(`${file} does not export an array "${name}"`);
-  }
-  return value as readonly unknown[];
-}
-
-/** Reads the mapping table and the catalogue of the lint package; nothing is read when the files are absent (a fixture workspace). */
-export async function loadMigration(root: string): Promise<Migration> {
-  const mapping = path.join(root, MAPPING_SOURCE);
-  const catalogue = path.join(root, CATALOGUE_SOURCE);
-  const upgrade = existsSync(mapping)
-    ? (await loadArray(mapping, 'MAPPING')).flatMap((entry): UpgradeRow[] =>
-        isRecord(entry)
-          ? [
-              {
-                key: text(entry['key']),
-                target: text(entry['target']),
-                replacement: text(entry['replacement']),
-                introduces: strings(entry['introduces']),
-                outcome: text(entry['outcome']),
-                confidence: text(entry['confidence']),
-                fix: text(entry['fix']),
-                group: text(entry['group']),
-                anchor: text(entry['anchor']),
-                deviations: strings(entry['deviations']),
-                decisions: strings(entry['decisions']),
-              },
-            ]
-          : [],
-      )
-    : [];
-  const rules = existsSync(catalogue)
-    ? (await loadArray(catalogue, 'CATALOGUE')).flatMap((row) =>
-        isRecord(row) &&
-        row['status'] === 'built' &&
-        strings(row['presets']).includes('adopt') &&
-        typeof row['id'] === 'string'
-          ? [row['id']]
-          : [],
-      )
-    : [];
-  const bundlesDir = path.join(root, BUNDLES_DIR);
-  const docs = existsSync(bundlesDir)
-    ? [...readBundles(root)].flatMap(([name, text]) => parseBundle(name, text))
-    : [];
-  return { upgrade, adopt: { rules: rules.sort(byName) }, docs, links: new Map() };
 }
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {

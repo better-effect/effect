@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
-import type { Ports } from './ports.ts';
+import type { ExecResult, Ports } from './ports.ts';
 import { fixSpecs, fixUnknownFailure } from './repair-fixes.ts';
 import type { FixContext } from './repair-fixes.ts';
 import type { ProjectInfo, TsDiagnostic } from './types.ts';
@@ -65,14 +65,25 @@ export function tscCommand(cwd: string): { command: string; args: readonly strin
   return { command: 'tsc', args: [] };
 }
 
-async function typeCheck(project: ProjectInfo, ports: Ports): Promise<readonly TsDiagnostic[]> {
+/** Runs tsc once on the project and parses its diagnostics. */
+export const runTsc: (
+  project: Pick<ProjectInfo, 'cwd' | 'tsconfig'>,
+  ports: Pick<Ports, 'exec'>,
+) => Promise<{
+  readonly result: ExecResult;
+  readonly diagnostics: readonly TsDiagnostic[];
+}> = async (project, ports) => {
   const { command, args } = tscCommand(project.cwd);
   const result = await ports.exec.run(
     command,
     [...args, '--noEmit', '--pretty', 'false', '-p', project.tsconfig],
     project.cwd,
   );
-  const diagnostics = parseTscOutput(`${result.stdout}\n${result.stderr}`);
+  return { result, diagnostics: parseTscOutput(`${result.stdout}\n${result.stderr}`) };
+};
+
+async function typeCheck(project: ProjectInfo, ports: Ports): Promise<readonly TsDiagnostic[]> {
+  const { result, diagnostics } = await runTsc(project, ports);
   if (result.code !== 0 && diagnostics.length === 0) {
     throw new Error(
       `tsc failed with exit code ${String(result.code)}: ${`${result.stdout}${result.stderr}`.trim()}`,
