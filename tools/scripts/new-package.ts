@@ -115,7 +115,7 @@ function project(options: PackageOptions): string {
       options: {
         commands: [
           'oxlint --deny-warnings {projectRoot}',
-          'rslint --quiet {projectRoot}',
+          'node tools/scripts/run-rslint.ts --quiet {projectRoot}',
           'eslint --max-warnings 0 {projectRoot}',
         ],
         parallel: false,
