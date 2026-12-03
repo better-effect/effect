@@ -9,8 +9,11 @@ export type CoreCallee = (callee: unknown) => string | undefined;
 
 type DefinitionOf = { readonly type?: unknown };
 
+/** A variable of a file, as the scope analysis of the host gives it. */
+export type ScopeVariable = Scope['variables'][number];
+
 /** The nearest variable of that name visible from `scope`, if the file declares one. */
-function lookup(scope: Scope | null, name: string): Scope['variables'][number] | undefined {
+export function visibleVariable(scope: Scope | null, name: string): ScopeVariable | undefined {
   let current = scope;
   while (current !== null) {
     const variable = current.set.get(name);
@@ -42,18 +45,18 @@ function build(sourceCode: SourceCode): CoreCallee {
   const namespaces = coreNamespaces(sourceCode.ast);
   const scopeAt = (node: NodeRecord): Scope | null =>
     sourceCode.getScope(asNode(node) as Parameters<SourceCode['getScope']>[0]);
-  const isImport = (variable: Scope['variables'][number]): boolean =>
+  const isImport = (variable: ScopeVariable): boolean =>
     (variable.defs[0] as DefinitionOf | undefined)?.type === 'ImportBinding';
   const identifier = (callee: NodeRecord): string | undefined => {
     const name = String(callee['name']);
-    const variable = lookup(scopeAt(callee), name);
+    const variable = visibleVariable(scopeAt(callee), name);
     if (variable === undefined) return aliasBase(name) ?? name;
     return isImport(variable) ? names.get(name) : undefined;
   };
   const member = (callee: NodeRecord): string | undefined => {
     const parts = namespaceMember(callee, namespaces);
     if (parts === undefined) return undefined;
-    const variable = lookup(scopeAt(callee), parts.namespace);
+    const variable = visibleVariable(scopeAt(callee), parts.namespace);
     return variable !== undefined && isImport(variable) ? parts.member : undefined;
   };
   return (callee) => {
