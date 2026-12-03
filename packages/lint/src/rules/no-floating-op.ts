@@ -1,9 +1,17 @@
 import type { Fixer, Node } from '@oxlint/plugins';
+import type {
+  Node as TsNode,
+  SubstitutionType,
+  Symbol as TsSymbol,
+  Type,
+  TypeChecker,
+} from 'typescript';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { getTypedServices } from '../kit/typed.ts';
+import type { TypedServices } from '../kit/typed.ts';
 import { messagesOf } from '../catalogue.ts';
 import {
   coreExportOf,
@@ -19,6 +27,84 @@ export const RESULT_FUNCTIONS: ReadonlySet<string> = new Set(['run', 'settle', '
 
 /** Core functions that return an op, which only `use` or `run` can run. */
 const OP_RETURNING: ReadonlySet<string> = new Set(['settle', 'asResult']);
+
+// TypeFlags and SymbolFlags values, read without importing `typescript` at run time.
+const FLAG_TYPE_PARAMETER = 262144;
+const FLAG_SUBSTITUTION = 33554432;
+const FLAG_ALIAS = 2097152;
+
+/** How many wrappers around an op type are opened, so that a self-referencing type ends the search. */
+const MAX_OP_UNWRAP_DEPTH = 4;
+
+const CORE_MODULE = '@better-effect/core';
+const OP_TYPE = 'Op';
+
+/** The `Op` symbols of core, found once for each program. */
+type CoreOpCache = WeakMap<object, ReadonlySet<TsSymbol>>;
+
+/** The types behind `NoInfer`, an intersection or a type parameter; undefined for any other type. */
+function wrappedTypes(checker: TypeChecker, type: Type): readonly Type[] | undefined {
+  if ((type.flags & FLAG_SUBSTITUTION) !== 0) return [(type as SubstitutionType).baseType];
+  if (type.isIntersection()) return type.types;
+  if ((type.flags & FLAG_TYPE_PARAMETER) === 0) return undefined;
+  const constraint = checker.getBaseConstraintOfType(type);
+  return constraint === undefined || constraint === type ? [] : [constraint];
+}
+
+/** A type reached directly is an op by its name; behind a wrapper only an `Op` of core counts. */
+function isOpType(
+  checker: TypeChecker,
+  type: Type,
+  depth: number,
+  coreOps: ReadonlySet<TsSymbol>,
+): boolean {
+  const wrapped = wrappedTypes(checker, type);
+  if (wrapped !== undefined) {
+    return (
+      depth < MAX_OP_UNWRAP_DEPTH &&
+      wrapped.some((inner) => isOpType(checker, inner, depth + 1, coreOps))
+    );
+  }
+  const symbol = type.getSymbol();
+  if (depth === 0) return symbol?.getName() === OP_TYPE;
+  return symbol !== undefined && coreOps.has(symbol);
+}
+
+const isCoreSpecifier = (node: unknown): node is TsNode =>
+  isRecord(node) && node['text'] === CORE_MODULE;
+
+/** The `Op` that the module at `specifier` exports and, for a re-export, the symbol it aliases. */
+function opExportOf(checker: TypeChecker, specifier: TsNode): readonly TsSymbol[] {
+  const core = checker.getSymbolAtLocation(specifier);
+  if (core === undefined) return [];
+  const exported = checker.getExportsOfModule(core).find((symbol) => symbol.getName() === OP_TYPE);
+  if (exported === undefined) return [];
+  const aliased = (exported.flags & FLAG_ALIAS) !== 0;
+  return aliased ? [exported, checker.getAliasedSymbol(exported)] : [exported];
+}
+
+/** Every `Op` of core that an import or export of the program's own files reaches, one per installation. */
+function findCoreOps({ program, checker }: TypedServices): ReadonlySet<TsSymbol> {
+  const specifiers = program
+    .getSourceFiles()
+    .filter(
+      (file) =>
+        !program.isSourceFileDefaultLibrary(file) && !program.isSourceFileFromExternalLibrary(file),
+    )
+    .flatMap((file) =>
+      file.statements.map((statement) =>
+        'moduleSpecifier' in statement ? statement.moduleSpecifier : undefined,
+      ),
+    )
+    .filter(isCoreSpecifier);
+  return new Set(specifiers.flatMap((specifier) => opExportOf(checker, specifier)));
+}
+
+function coreOpsOf(cache: CoreOpCache, services: TypedServices): ReadonlySet<TsSymbol> {
+  const found = cache.get(services.program) ?? findCoreOps(services);
+  cache.set(services.program, found);
+  return found;
+}
 
 /** Reports a dropped result of `use`, `settle` or `run`, or an op that is built and never run. */
 export const noFloatingOpRule: YagniRule = defineYagniRule({
@@ -36,6 +122,7 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
   defaultOptions: [],
   createOnce: (context) => {
     let names: CoreNames = new Map();
+    const coreOps: CoreOpCache = new WeakMap();
 
     const textOf = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
 
@@ -108,7 +195,11 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
       });
     };
 
-    /** Typed branch: an expression statement whose type is `Op<...>`; silent without type information. */
+    /**
+     * Typed branch: an expression statement whose type is `Op<...>`, also behind `NoInfer`, as a
+     * member of an intersection or as the constraint of a type parameter; silent without type
+     * information.
+     */
     const reportTypedOp = (
       statement: NodeRecord,
       expression: NodeRecord,
@@ -117,11 +208,8 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
     ): void => {
       const services = getTypedServices(context);
       if (services === undefined) return;
-      const symbolName = services.checker
-        .getTypeAtLocation(services.toTsNode(asNode(call)))
-        .getSymbol()
-        ?.getName();
-      if (symbolName !== 'Op') return;
+      const type = services.checker.getTypeAtLocation(services.toTsNode(asNode(call)));
+      if (!isOpType(services.checker, type, 0, coreOpsOf(coreOps, services))) return;
       const [start, end] = rangeOf(expression);
       const suggestible = access !== undefined && canAwait(statement);
       context.report({

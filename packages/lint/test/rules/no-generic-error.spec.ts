@@ -6,7 +6,7 @@ Feature: @better-effect/no-generic-error
   So that each error we create has a name to recover by and typed fields
 
   Governing rules: DL-122; lint plan §3.2 row 39; catalogue error, syntax, fix `none` (owner decision Q36: no fix; the `check --fix` AI step names the class), letter `flag` (in no preset) until #611.
-  Judged: `new Error(...)` and `Error(...)` where `Error` is the global binding, anywhere in a file that is not a test, op bodies included. A declaration that only names a type (a type alias or an interface called `Error`) leaves that binding global.
+  Judged: `new Error(...)` and `Error(...)` where `Error` is the global binding, anywhere in a file that is not a test, op bodies included. A declaration that only names a type (a type alias or an interface called `Error`) leaves that binding global. The global binding is found also where its reference sits outside the innermost scope of the node, as in a `switch` discriminant or a decorator.
   Not judged: a `NamedError` subclass, declared in the file or imported; platform error types such as `TypeError`, `AggregateError`, `RangeError` and `DOMException`; a local value named `Error` (a class of the file, an import, a parameter, a variable); test files; and uses of `Error` that build nothing (`instanceof`, a type annotation, a static member call, `extends`).
   Together with `no-throw-in-op`: this rule has no exemption for op bodies. A `throw new Error(...)` directly in an op body gets one report from each rule, on different nodes, and either fix clears both.
   Report: message id `genericError`, no data, on the `new` or call expression. No fix and no suggestion.
@@ -34,6 +34,23 @@ Feature: @better-effect/no-generic-error
   @DL-122 @fix:none
   Scenario: a throw in a callback nested in an op body is reported
     Given `items.map(() => { throw new Error('x') })` inside an op body
+    Then it reports one `genericError` on the `new Error('x')` expression
+
+  @DL-122 @Q86 @fix:none
+  Scenario: [regression] a bare Error in a switch discriminant is reported
+    Given `switch (new Error('x').message) { default: break; }` inside an exported function
+    Then it reports one `genericError` on the `new Error('x')` expression
+
+  @DL-122 @Q86 @fix:none
+  Scenario: [regression] a bare Error in a class decorator is reported
+    Given `declare const dec: (value: unknown) => (...args: unknown[]) => void;`
+    And `@dec(new Error('x'))` on an exported class
+    Then it reports one `genericError` on the `new Error('x')` expression
+
+  @DL-122 @Q86 @fix:none
+  Scenario: [regression] a bare Error in a parameter decorator is reported
+    Given the same `dec`
+    And an exported class with the method `run(@dec(new Error('x')) p: string) { return p; }`
     Then it reports one `genericError` on the `new Error('x')` expression
 
   @DL-122 @fix:none
@@ -70,6 +87,12 @@ Feature: @better-effect/no-generic-error
   @DL-122 @fix:none
   Scenario: valid, a local binding named Error
     Given `new Error('x')` where `Error` is a class declared in the file, an imported `Error`, or a parameter `Error`
+    Then nothing is reported
+
+  @DL-122 @Q86 @fix:none
+  Scenario: [regression] valid, a local Error in a switch discriminant and in decorators
+    Given a file that declares its own `class Error`
+    And builds it with `new Error()` in a `switch` discriminant, a class decorator and a parameter decorator
     Then nothing is reported
 
   @DL-122 @PC-045 @fix:none
@@ -174,6 +197,9 @@ const OP_BODY_THROW = lines(
   "export const check = op()(async () => { throw new Error('x'); });",
 );
 
+/** The `declare` line of the decorator factory that the decorator scenarios use. */
+const DEC = 'declare const dec: (value: unknown) => (...args: unknown[]) => void;';
+
 /** The probe of the options scenario. Spread before any host adds `create` to the real rule. */
 const schemaProbe: YagniRule = { ...noGenericErrorRule, createOnce: () => ({}) };
 
@@ -232,6 +258,28 @@ const invalid: readonly InvalidCase[] = [
     ),
     4,
     11,
+  ),
+  reported(
+    '[regression] a bare Error in a switch discriminant is reported',
+    lines(
+      'export function check() {',
+      "  switch (new Error('x').message) { default: break; }",
+      '}',
+    ),
+    2,
+    11,
+  ),
+  reported(
+    '[regression] a bare Error in a class decorator is reported',
+    lines(DEC, "@dec(new Error('x')) export class Sample {}"),
+    2,
+    6,
+  ),
+  reported(
+    '[regression] a bare Error in a parameter decorator is reported',
+    lines(DEC, 'export class Sample {', "  run(@dec(new Error('x')) p: string) { return p; }", '}'),
+    3,
+    12,
   ),
   reported(
     'a bare Error thrown directly in an op body is reported when the rule runs alone',
@@ -314,6 +362,19 @@ const valid: readonly ValidCase[] = [
   accepted(
     'valid, a local binding named Error (a parameter)',
     lines('export function make(Error) {', "  return new Error('x');", '}'),
+  ),
+  accepted(
+    '[regression] valid, a local Error in a switch discriminant and in decorators',
+    lines(
+      DEC,
+      'class Error {}',
+      'export function check() {',
+      '  switch (new Error()) { default: break; }',
+      '}',
+      '@dec(new Error()) export class Sample {',
+      '  run(@dec(new Error()) p: string) { return p; }',
+      '}',
+    ),
   ),
   accepted(
     '[regression] valid, a local value named Error beside a type of that name (a variable)',

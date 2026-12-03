@@ -4,7 +4,7 @@ import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.t
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { localNameOf } from '../../kit/core-ops.ts';
+import { enclosingFunction, localNameOf } from '../../kit/core-ops.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
 import { fallbackClock } from './plan.ts';
@@ -477,20 +477,6 @@ interface MoverSite {
   readonly wrapper: NodeRecord;
   readonly text: string;
   readonly rewritable: boolean;
-}
-
-function isFunction(node: NodeRecord): boolean {
-  return (
-    node['type'] === 'ArrowFunctionExpression' ||
-    node['type'] === 'FunctionExpression' ||
-    node['type'] === 'FunctionDeclaration'
-  );
-}
-
-function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
-  let current = parentOf(from);
-  while (current !== undefined && !isFunction(current)) current = parentOf(current);
-  return current;
 }
 
 function moverMember(call: NodeRecord, context: ClockContext): string | undefined {

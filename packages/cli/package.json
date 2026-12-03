@@ -34,7 +34,9 @@
   "dependencies": {
     "@better-effect/lint": "workspace:*",
     "@rslib/core": "catalog:",
-    "typescript": "catalog:"
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
   },
   "engines": {
     "node": ">=24"

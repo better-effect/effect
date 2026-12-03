@@ -11,6 +11,7 @@ import {
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { importDeclarations } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `taggedModules` option: an imported class is not judged because nothing is known about it. */
@@ -50,14 +51,9 @@ function importLocals(statement: NodeRecord, modules: ReadonlySet<string>): read
 
 /** Local names of classes imported from a module listed in `modules`. */
 function importedFrom(program: Node, modules: ReadonlySet<string>): ReadonlySet<string> {
-  const found = new Set<string>();
-  const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return found;
-  for (const statement of body as readonly unknown[]) {
-    if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') continue;
-    for (const local of importLocals(statement, modules)) found.add(local);
-  }
-  return found;
+  return new Set(
+    importDeclarations(program).flatMap((statement) => importLocals(statement, modules)),
+  );
 }
 
 /** The base class expression of a class, looking through an instantiation wrapper. */

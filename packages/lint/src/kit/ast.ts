@@ -104,3 +104,10 @@ export function literalOf(node: unknown): string | undefined {
   }
   return stringTextOf(node);
 }
+
+/** The string `name` of a node (identifier), else its string `value` (literal), else undefined. */
+export function nameOrValueOf(node: unknown): string | undefined {
+  if (!isRecord(node)) return undefined;
+  if (typeof node['name'] === 'string') return node['name'];
+  return typeof node['value'] === 'string' ? node['value'] : undefined;
+}
