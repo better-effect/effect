@@ -49,6 +49,7 @@ Feature: user presets enforce type-only imports with consistent-type-imports (DL
     Given the flat configs recommended, strict and migrate-from-effect, and the repository config internal
     Then each has exactly two entries
     And the first entry holds the rules of the preset map plus the core borrowed rules: "no-empty" in all four, "no-eval" and "no-new-func" in recommended, strict and internal
+    And the first entry has no file filter, so its rules keep applying to JavaScript files
     And the second entry is named "@better-effect/<preset>/typescript", is limited to ".ts" files and registers the plugin under "@better-effect"
     And its only rule is "@typescript-eslint/consistent-type-imports" with the value above
     And no flat config has the key "@typescript-eslint/no-namespace"
@@ -89,8 +90,8 @@ Feature: user presets enforce type-only imports with consistent-type-imports (DL
     Given ESLint in memory with the flat config recommended and no typescript-eslint plugin registered
     When it lints a ".ts" file
     Then it fails with a message that names the plugin "@typescript-eslint"
-    When it lints a ".js" file
-    Then it does not fail and reports nothing
+    When it lints a ".js" file that calls "eval"
+    Then it does not fail, and the only report comes from the rule "no-eval" of the first entry
 
   Scenario: the package entry exports the file filter
     Given the package entry of the lint package
@@ -153,6 +154,7 @@ const CORE_BORROWED: Readonly<
 const TYPE_ONLY = "import { Foo } from './b.ts';\nexport const x: Foo = 1;\n";
 const TYPED = "import type { Foo } from './b.ts';\nexport const x: Foo = 1;\n";
 const VALUE_USE = "import { Foo } from './b.ts';\nexport const x = new Foo();\n";
+const JS_EVAL = 'export const run = (source) => eval(source);\n';
 const SOURCES = { 'a.ts': TYPE_ONLY, 'b.ts': 'export type Foo = number;\n', 'c.ts': TYPED };
 const TSCONFIG = {
   compilerOptions: {
@@ -274,6 +276,7 @@ describe('DL-166 generated presets', () => {
   it('[DL-166] the user presets and the repository preset gain a second entry for TypeScript files', () => {
     for (const name of [...USER_PRESETS, 'internal'] as const) {
       const entries = flatEntries(name);
+      expect(entries[0]?.files, name).toBeUndefined();
       expect(entries, name).toHaveLength(2);
       expect(entries[0]?.rules, name).toEqual({ ...presets[name], ...CORE_BORROWED[name] });
       const second = entries[1];
@@ -367,7 +370,8 @@ describe('DL-166 hosts', () => {
     expect(() => linter.verify(TYPE_ONLY, config, { filename: 'a.ts' })).toThrow(
       /Could not find plugin "@typescript-eslint"/,
     );
-    expect(linter.verify('export const x = 1;\n', config, { filename: 'a.js' })).toEqual([]);
+    const inJavaScript = linter.verify(JS_EVAL, config, { filename: 'a.js' });
+    expect(inJavaScript.map((message) => message.ruleId ?? message.message)).toEqual(['no-eval']);
   });
 });
 

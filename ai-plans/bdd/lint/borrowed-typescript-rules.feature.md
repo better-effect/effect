@@ -48,6 +48,7 @@ Feature: user presets enforce type-only imports with consistent-type-imports (DL
     Given the flat configs recommended, strict and migrate-from-effect, and the repository config internal
     Then each has exactly two entries
     And the first entry holds the rules of the preset map plus the core borrowed rules: "no-empty" in all four, "no-eval" and "no-new-func" in recommended, strict and internal
+    And the first entry has no file filter, so its rules keep applying to JavaScript files
     And the second entry is named "@better-effect/<preset>/typescript", is limited to ".ts" files and registers the plugin under "@better-effect"
     And its only rule is "@typescript-eslint/consistent-type-imports" with the value above
     And no flat config has the key "@typescript-eslint/no-namespace"
@@ -88,8 +89,8 @@ Feature: user presets enforce type-only imports with consistent-type-imports (DL
     Given ESLint in memory with the flat config recommended and no typescript-eslint plugin registered
     When it lints a ".ts" file
     Then it fails with a message that names the plugin "@typescript-eslint"
-    When it lints a ".js" file
-    Then it does not fail and reports nothing
+    When it lints a ".js" file that calls "eval"
+    Then it does not fail, and the only report comes from the rule "no-eval" of the first entry
 
   Scenario: the package entry exports the file filter
     Given the package entry of the lint package
