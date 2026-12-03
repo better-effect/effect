@@ -6,6 +6,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { canIntroduceName } from '../../kit/names.ts';
+import { indentBefore } from '../../kit/text.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
@@ -112,13 +113,6 @@ function holderOf(awaited: NodeRecord): Holder | undefined {
     return { kind: 'declared', statement: declaration, awaited, declarator: parent };
   }
   return undefined;
-}
-
-function indentOf(sourceCode: SourceCode, node: NodeRecord): string {
-  const [start] = rangeOf(node);
-  const text = sourceCode.text;
-  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-  return /^[ \t]*/.exec(text.slice(lineStart, start))?.[0] ?? '';
 }
 
 /** True when the statements hold a `return <value>` that is not inside a nested function. */
@@ -246,9 +240,9 @@ function rewrittenBody(
   const start = rangeOf(holder.statement)[0];
   const lastStatement = statements[statements.length - 1] ?? holder.statement;
   const end = rangeOf(lastStatement)[1];
-  const ordered = [...edits].sort((a, b) => a.range[0] - b.range[0]);
+  const ordered = [...edits].sort((leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0]);
   let cursor = start;
-  let body = indentOf(sourceCode, holder.statement);
+  let body = indentBefore(sourceCode, holder.statement);
   for (const edit of ordered) {
     if (edit.range[0] < cursor) return undefined;
     body += sourceCode.text.slice(cursor, edit.range[0]) + edit.text;
@@ -282,7 +276,7 @@ export function planFork(env: ForkEnv, call: NodeRecord): ForkPlan | undefined {
     .split('\n')
     .map((line) => (line === '' ? line : `  ${line}`))
     .join('\n');
-  const closing = indentOf(sourceCode, holder.statement);
+  const closing = indentBefore(sourceCode, holder.statement);
   const rest = statements.slice(statements.indexOf(holder.statement));
   const lead = returnsValue(rest) ? 'return await' : 'await';
   const useName = localNameOf(site.fn, 'use');
@@ -318,7 +312,7 @@ function fiberEdits(
   const holder = awaited === undefined ? undefined : holderOf(awaited);
   if (holder === undefined) return undefined;
   const name = String(identifier['name']);
-  const indent = indentOf(sourceCode, holder.statement);
+  const indent = indentBefore(sourceCode, holder.statement);
   if (member === 'Fiber.interrupt') {
     return holder.kind === 'bare'
       ? [

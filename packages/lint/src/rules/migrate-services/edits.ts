@@ -1,4 +1,4 @@
-import { childNodes, parentOf, rangeOf } from '../../kit/ast.ts';
+import { descendantNodes, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 /** One text replacement over absolute source offsets. */
@@ -12,7 +12,7 @@ export function spanningReplacement(
   source: string,
   edits: readonly Edit[],
 ): { readonly range: readonly [number, number]; readonly text: string } | undefined {
-  const sorted = [...edits].sort((a, b) => a.range[0] - b.range[0]);
+  const sorted = [...edits].sort((leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0]);
   const first = sorted[0];
   if (first === undefined) return undefined;
   const start = first.range[0];
@@ -26,17 +26,11 @@ export function spanningReplacement(
   return { range: [start, cursor], text: out };
 }
 
-/** Every descendant of `root` (depth first, iterative). */
+/** Every descendant of `root`, ordered by start offset. */
 export function descendantsOf(root: NodeRecord): readonly NodeRecord[] {
-  const out: NodeRecord[] = [];
-  const stack: NodeRecord[] = [...childNodes(root)];
-  while (stack.length > 0) {
-    const current = stack.pop();
-    if (current === undefined) break;
-    out.push(current);
-    stack.push(...childNodes(current));
-  }
-  return out.sort((a, b) => rangeOf(a)[0] - rangeOf(b)[0]);
+  return [...descendantNodes(root)].sort(
+    (leftNode, rightNode) => rangeOf(leftNode)[0] - rangeOf(rightNode)[0],
+  );
 }
 
 /** Closest function (arrow, expression or declaration) around `node`. */

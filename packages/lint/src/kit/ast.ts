@@ -62,6 +62,54 @@ export function parentOf(node: NodeRecord): NodeRecord | undefined {
   return isNode(parent) ? parent : undefined;
 }
 
+/** True when `node` is the property name of the non-computed member read `parent`. */
+export function isMemberPropertyName(node: NodeRecord, parent: NodeRecord | undefined): boolean {
+  return (
+    parent?.['type'] === 'MemberExpression' &&
+    parent['property'] === node &&
+    parent['computed'] !== true
+  );
+}
+
+/** True when `node` is the written (non-computed) key of the object property `parent`, a shorthand included. */
+export function isPlainPropertyKey(node: NodeRecord, parent: NodeRecord | undefined): boolean {
+  return parent?.['type'] === 'Property' && parent['key'] === node && parent['computed'] !== true;
+}
+
+/** Dotted path of an identifier or of a chain of plain property reads, or undefined for any other value. */
+export function entityPath(node: unknown): string | undefined {
+  const name = identifierName(node);
+  if (name !== undefined) return name;
+  if (!isRecord(node) || node['type'] !== 'MemberExpression' || node['computed'] === true) {
+    return undefined;
+  }
+  const object = entityPath(node['object']);
+  const property = identifierName(node['property']);
+  return object === undefined || property === undefined ? undefined : `${object}.${property}`;
+}
+
+/** Every node below `root`, the root left out. Parent links are not followed and no order is promised. */
+export function descendantNodes(root: NodeRecord): readonly NodeRecord[] {
+  const found: NodeRecord[] = [];
+  const stack: NodeRecord[] = [...childNodes(root)];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) break;
+    found.push(current);
+    stack.push(...childNodes(current));
+  }
+  return found;
+}
+
+/** Name a function declaration has, or the name of the variable a function initialises; undefined for any other. */
+export function boundNameOf(fn: NodeRecord): string | undefined {
+  if (fn['type'] === 'FunctionDeclaration') return identifierName(fn['id']);
+  const holder = parentOf(fn);
+  return holder?.['type'] === 'VariableDeclarator' && holder['init'] === fn
+    ? identifierName(holder['id'])
+    : undefined;
+}
+
 /** `[start, end]` offsets of a node, from `range` or, failing that, `start` / `end`. */
 export function rangeOf(node: NodeRecord): readonly [number, number] {
   const range = node['range'];
