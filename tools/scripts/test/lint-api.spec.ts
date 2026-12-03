@@ -169,7 +169,7 @@ const required = (name: string, typeText: string): PublicSignature['parameters']
 
 function at<T>(list: readonly T[], index: number): T {
   const found = list[index];
-  if (found === undefined) throw new Error(`no item at ${index}`);
+  if (found === undefined) throw new Error(`no item at ${String(index)}`);
   return found;
 }
 
