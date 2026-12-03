@@ -355,24 +355,32 @@ function targetOf(specifier: string, file: string, options: ts.CompilerOptions):
   return path.resolve(path.dirname(file), resolved?.resolvedFileName ?? specifier);
 }
 
-/** The expression inside parentheses and type casts, which change nothing about what is loaded. */
+/** The expression inside parentheses and the type syntax that is erased, which change nothing about what is loaded. */
 function unwrapped(expression: ts.Expression): ts.Expression {
   return ts.isParenthesizedExpression(expression) ||
-    ts.isAsExpression(expression) ||
-    ts.isSatisfiesExpression(expression)
+    ts.isAssertionExpression(expression) ||
+    ts.isSatisfiesExpression(expression) ||
+    ts.isNonNullExpression(expression)
     ? unwrapped(expression.expression)
     : expression;
 }
 
-/** The literal specifiers of the dynamic imports of a module, however the literal is wrapped. */
-function dynamicSpecifiers(file: string, text: string): readonly string[] {
+/** The expression that names the module of an `export ... from` declaration or of a dynamic import. */
+function namedModule(node: ts.Node): ts.Expression | undefined {
+  if (ts.isExportDeclaration(node)) return node.moduleSpecifier;
+  if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword) {
+    return undefined;
+  }
+  const [argument] = node.arguments;
+  return argument === undefined ? undefined : unwrapped(argument);
+}
+
+/** The specifiers that the pre-processing of TypeScript misses (a namespace re-export) or cannot read (a wrapped literal). */
+function treeSpecifiers(file: string, text: string): readonly string[] {
   const found: string[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      const [argument] = node.arguments;
-      const literal = argument === undefined ? undefined : unwrapped(argument);
-      if (literal !== undefined && ts.isStringLiteralLike(literal)) found.push(literal.text);
-    }
+    const named = namedModule(node);
+    if (named !== undefined && ts.isStringLiteralLike(named)) found.push(named.text);
     ts.forEachChild(node, visit);
   };
   visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest));
@@ -384,7 +392,7 @@ function relativeTargets(file: string): readonly string[] {
   const options = compilerOptions();
   const text = readFileSync(file, 'utf8');
   const scanned = ts.preProcessFile(text, true, true).importedFiles.map((found) => found.fileName);
-  const targets = [...scanned, ...dynamicSpecifiers(file, text)]
+  const targets = [...scanned, ...treeSpecifiers(file, text)]
     .filter((specifier) => specifier.startsWith('.'))
     .map((specifier) => targetOf(specifier, file, options));
   return [...new Set(targets)];
