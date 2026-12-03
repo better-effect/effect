@@ -39,14 +39,19 @@ Feature: core/clock-long-wait
   @S-core-44 @PC-042
   Scenario: [LW-05] a wait without a reachable end lasts until its signal aborts
     Given a sleep of Infinity, or of Number.MAX_VALUE, on a run with a signal
+    And the abort listeners of the signal are counted while the first timer is live
     When three timers have fired on time
     Then the sleep is still pending and every armed timer was L
+    And after each of them the signal holds as many abort listeners as at the first count
     When the signal aborts
     Then the run ends aborted with the reason, the live timer is cleared and no abort listener stays on the signal
 
   @S-core-44
   Scenario: [LW-06] an abort during a later part ends the wait
-    Given a sleep of 2 × L + 5 whose first timer has fired on time
+    Given a sleep of 2 × L + 5 on a run with a signal
+    And the abort listeners of the signal are counted while the first timer is live
+    When the first timer has fired on time
+    Then the signal holds as many abort listeners as at the first count
     When the signal aborts
     Then the run ends aborted with the reason and the second timer is cleared
     And no further timer is armed and no abort listener stays on the signal
@@ -315,9 +320,12 @@ describe('core/clock-long-wait', () => {
       const host = useHost();
       const controller = new AbortController();
       const sleep = await started(sleeping(ms), controller.signal);
-      await host.fireOnTime();
-      await host.fireOnTime();
-      await host.fireOnTime();
+      const listening = abortListenerCount(controller.signal);
+      expect(listening).toBeGreaterThan(0);
+      for (let part = 1; part <= 3; part += 1) {
+        await host.fireOnTime();
+        expect(abortListenerCount(controller.signal)).toBe(listening);
+      }
       expect(sleep.isDone()).toBe(false);
       expect(host.delays()).toEqual([LIMIT, LIMIT, LIMIT, LIMIT]);
       controller.abort('halt');
@@ -333,7 +341,10 @@ describe('core/clock-long-wait', () => {
     const host = useHost();
     const controller = new AbortController();
     const sleep = await started(sleeping(2 * LIMIT + 5), controller.signal);
+    const listening = abortListenerCount(controller.signal);
+    expect(listening).toBeGreaterThan(0);
     await host.fireOnTime();
+    expect(abortListenerCount(controller.signal)).toBe(listening);
     expect(sleep.isDone()).toBe(false);
     expect(host.delays()).toEqual([LIMIT, LIMIT]);
     controller.abort('halt');
