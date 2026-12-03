@@ -17,7 +17,7 @@ Claim `claim/sync-0`. Only one sync runs at a time.
 3. Update the first line and the state paragraph of `docs/architecture/README.md` (handoff, date, highest `DL-<n>`).
 4. Run the preflight. Open a PR titled `docs: sync architecture docs from Drive <handoff>` with the list of changed docs and, for each, the headings that changed. Label it `risk-path` (open item O-3).
 5. For each open issue whose "Dependencies" or "Links" section names a changed doc, heading or `DL-<n>`: post `SYNC <handoff>: <doc> § <heading> changed — <one sentence>`. If the change contradicts the plan: row I28. Do not touch issues in `stage:merge`.
-6. New work that a changed doc describes and no issue covers: row I29 (What, Why, the Drive source with a quote of at most two lines, its `epic:E<n>`; no stage, intake decides).
+6. New work that a changed doc describes and no issue covers: row I29 (What, Why, the Drive source with a quote of at most two lines, added as a sub-issue of its epic; no stage, intake decides).
 
 ## Done
 

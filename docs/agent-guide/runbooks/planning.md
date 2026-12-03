@@ -20,6 +20,7 @@ Pick as in the runbooks README. Issues sent back by plan review (a `VERDICT: CHA
    - **Code review**: the riskiest part for this issue.
    - **Dependencies**: `Depends on` and `Blocks` with issue numbers; the spec and decision ids.
    - If a file is a risk path (`AGENTS.md` section 8), add `risk-path` to the issue.
+   - **Code migration rules** (`docs/process.md`, that section): mark each listed file that is not yet converted and plan its whole conversion, counted in the size estimate; if that goes over the limit, name the file's dogfood child issue (epic #855) on the `Depends on` line instead. Plan every `airlock(...)` or `unwrap(...)` call inside `src/airlocks/**` or the kernel package.
 3. Size check: row I07 (aim for at most 1000 changed lines; split only above 2000 or for a second concern).
 4. If a reviewer sent the plan back, answer each finding in a comment (done, or a 5W1H counter-proposal) and fix the body.
 5. A missing decision or an unclear spec: row I03. Breaking existing callers is not a question (`AGENTS.md` section 3, Q102): plan the break, add no shim, list a changeset when an API report changes.
