@@ -40,7 +40,9 @@ Feature: lint/migrate-time-clock-modules
     Then a module of the folder that holds only one of the following depends on exactly the entry:
       a type import of "./clock.js", a type import of "./clock.ts", a value import of "./clock.js",
       a re-export of "./clock.js", a type re-export of "./clock.js", a dynamic import of "./clock.js",
-      a dynamic import whose literal stands in parentheses with type casts, and the type "import('./clock.js').ClockContext"
+      a dynamic import of "./clock.js" written as a template literal, a dynamic import whose literal stands in
+      parentheses with "satisfies" and "as", one with an angle-bracket type assertion, one with a non-null mark,
+      and the type "import('./clock.js').ClockContext"
     And each of the three modules behind the entry exists
     And none of them depends on the entry
 
@@ -94,6 +96,12 @@ const ENTRY_SPELLINGS: ReadonlyArray<readonly [string, string]> = [
   ['a re-export', "export { planMovers } from './clock.js';"],
   ['a type re-export', "export type { ClockContext } from './clock.js';"],
   ['a dynamic import', "export const load = () => import('./clock.js');"],
+  ['a dynamic import of a template literal', 'export const load = () => import(`./clock.js`);'],
+  [
+    'a dynamic import with an angle-bracket assertion',
+    "export const load = () => import(<string>'./clock.js');",
+  ],
+  ['a dynamic import with a non-null mark', "export const load = () => import('./clock.js'!);"],
   [
     'a dynamic import with parentheses and casts',
     "export const load = () => import(('./clock.js' satisfies string) as string);",
@@ -129,11 +137,12 @@ function compilerOptions(): ts.CompilerOptions {
   return ts.parseJsonConfigFileContent(config.config, ts.sys, dirname(TSCONFIG_PATH)).options;
 }
 
-/** The expression inside parentheses and type casts, which change nothing about what is loaded. */
+/** The expression inside parentheses and the type syntax that is erased, which change nothing about what is loaded. */
 function unwrapped(expression: ts.Expression): ts.Expression {
   return ts.isParenthesizedExpression(expression) ||
-    ts.isAsExpression(expression) ||
-    ts.isSatisfiesExpression(expression)
+    ts.isAssertionExpression(expression) ||
+    ts.isSatisfiesExpression(expression) ||
+    ts.isNonNullExpression(expression)
     ? unwrapped(expression.expression)
     : expression;
 }

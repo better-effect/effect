@@ -39,6 +39,8 @@ Feature: lint/migrate-time-clock-modules
     Then a module of the folder that holds only one of the following depends on exactly the entry:
       a type import of "./clock.js", a type import of "./clock.ts", a value import of "./clock.js",
       a re-export of "./clock.js", a type re-export of "./clock.js", a dynamic import of "./clock.js",
-      a dynamic import whose literal stands in parentheses with type casts, and the type "import('./clock.js').ClockContext"
+      a dynamic import of "./clock.js" written as a template literal, a dynamic import whose literal stands in
+      parentheses with "satisfies" and "as", one with an angle-bracket type assertion, one with a non-null mark,
+      and the type "import('./clock.js').ClockContext"
     And each of the three modules behind the entry exists
     And none of them depends on the entry
