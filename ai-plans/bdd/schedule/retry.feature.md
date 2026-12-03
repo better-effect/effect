@@ -1,6 +1,6 @@
 # Feature: retry (packages/schedule, src/retry.ts)
 
-`retry(op, options)` re-runs an op. Options: `times`, `delay` or `policy`, `retryIf(value)`, `retryOnError(tag | tags | predicate)`, `onAttempt(info)`. `policy` is a plain function `(info) => ms | stop` (constructors such as `exponential` arrive in T-720).
+`retry(op, options)` re-runs an op. Options: `times`, `delay` or `policy`, `retryIf(value)`, `retryOnError(tag | tags | predicate)`, `onAttempt(info)`. `policy` is a plain function `(info) => ms | stop` (constructors such as `exponential` arrive in T-720), where `info` is `PolicyInfo`: `attempt`, `elapsed`, `startedAt`, `random()`, and `error` or `value`.
 Semantics fixed by this feature (phase 3, DL-33 matches Effect; rows are ledger pre-propagation where they say "rejects"):
 - `times` or `policy` is required (type error otherwise, Q-RP-04). There is NO default `times` and NO default wait: without `delay` or `policy` the next attempt starts at once (DL-33, DV-15). `DEFAULT_RETRY_TIMES` and `DEFAULT_RETRY_POLICY` no longer exist.
 - Under DL-27 an op never rejects: where older text said "rejects with X" a defect now settles as a defect outcome carrying X (`run` never rejects).
@@ -77,7 +77,7 @@ Scenario: one retry with a fixed delay waits exactly that delay
   And after `advance(1)` the count is 2, the retry has resolved with the failure, and `clock.pending` is empty
 
 @B-Schedule-coreconc03-02 @upstream:Schedule.test.ts:106 @D-s2-03
-Scenario: policy and onAttempt receive a full decision record
+Scenario: [regression] policy and onAttempt receive a full decision record
   Given a virtual clock, a policy `(i) => 250` recording records, and an `onAttempt` recording records
   And an op that fails with failure F1 then F2 then F3
   When retried with `times: 2` and that policy
@@ -86,8 +86,26 @@ Scenario: policy and onAttempt receive a full decision record
   And records for `retryIf` decisions carry `value` instead of `error`
   And onAttempt sees the same records in the same order
 
+@D-52 @S-schedule-03
+Scenario: startedAt is the clock reading when the first run starts and does not move
+  Given a virtual clock at 5000, `times: 2`, a recording policy that returns 250, and an op whose first run waits for a gate before it fails while later runs fail at once
+  When the clock advances by 40 during the first run, the gate opens, and the clock advances by 250 twice
+  Then the policy saw attempt, elapsed and startedAt as 1, 40, 5000 and then 2, 290, 5000
+
+@EA-11
+Scenario: [regression] each record retry builds has the failure or the value, never both
+  Given a recording policy
+  When retry decides after a typed failure, and when it decides after a `retryIf` value
+  Then the first record has an `error` key and no `value` key, and the second has a `value` key and no `error` key
+
+@DL-27
+Scenario: [regression] a throwing policy is a defect after one run
+  Given a policy that throws `new Error('policy broke')` on its first call, `times: 3` and a recording `onAttempt`
+  When the retry runs
+  Then the op ran once, `onAttempt` saw one record, and the outcome is a defect carrying that error
+
 @B-Schedule-coreconc03-06 @upstream:Schedule.test.ts:459 @D-s2-02
-Scenario: count limit and elapsed limit, whichever first, inclusive
+Scenario: [regression] count limit and elapsed limit, whichever first, inclusive
   Given a virtual clock and an always failing op
   When retried with `times: 2` and `delay: 0`, the op ran 3 times
   And with a plain `policy` function that returns 500 while `info.elapsed <= 1000` and stops after, the decision at elapsed 1000 still waits and the one at 1001 stops

@@ -121,16 +121,16 @@ const entry = (key: string, pkg: string, subpath = '.'): SpecEntry => ({
 });
 /**
  * Read from each package.json "exports": on main only the "." entry of core exists, so core/shim and
- * core/types resolve to "no entry". codemod, config, stream, sync and otel have no package at all.
+ * core/types resolve to "no entry". codemod, config, stream and otel have no package at all.
  */
 export const SPEC_MAP: readonly SpecEntry[] = [
   entry('core', '@better-effect/core'),
   entry('core-shim', '@better-effect/core', './shim'),
   entry('core-types', '@better-effect/core', './types'),
-  ...['schedule', 'cache', 'wire', 'test', 'schema', 'lint'].map((name) =>
+  ...['schedule', 'cache', 'wire', 'test', 'schema', 'sync', 'lint'].map((name) =>
     entry(name, `@better-effect/${name}`),
   ),
-  ...['codemod', 'config', 'stream', 'sync', 'otel'].map((key) => ({ key, spec: `${key}.d.ts` })),
+  ...['codemod', 'config', 'stream', 'otel'].map((key) => ({ key, spec: `${key}.d.ts` })),
 ];
 
 const COMPILER_OPTIONS: ts.CompilerOptions = {
