@@ -2,7 +2,7 @@
 
 `retry(op, options)` re-runs an op. Options: `times`, `delay` or `policy`, `retryIf(value)`, `retryOnError(tag | tags | predicate)`, `onAttempt(info)`. `policy` is a plain function `(info) => ms | stop` (constructors such as `exponential` arrive in T-720), where `info` is `PolicyInfo`: `attempt`, `elapsed`, `startedAt`, `random()`, and `error` or `value`.
 Semantics fixed by this feature (phase 3, DL-33 matches Effect; rows are ledger pre-propagation where they say "rejects"):
-- `times` or `policy` is required (type error otherwise, Q-RP-04). There is NO default `times` and NO default wait: without `delay` or `policy` the next attempt starts at once (DL-33, DV-15). `DEFAULT_RETRY_TIMES` and `DEFAULT_RETRY_POLICY` no longer exist.
+- `times` or `policy` is required (type error otherwise, Q-RP-04). There is NO default `times` and NO default wait: without `delay` or `policy` no wait is planned, so the next attempt starts at once unless the failure carries a `retryAfter` hint above 0 (DL-33, DV-15, S-schedule-04). `DEFAULT_RETRY_TIMES` and `DEFAULT_RETRY_POLICY` no longer exist.
 - Under DL-27 an op never rejects: where older text said "rejects with X" a defect now settles as a defect outcome carrying X (`run` never rejects).
 - A failure value carrying a numeric `retryAfter` (ms) makes the next wait at least that long, with or without `delay` or `policy` (DV-16, S-schedule-04); waits are integer milliseconds.
 - `retryIf` is evaluated only on successful values; `retryOnError` only on typed failures. Neither is consulted for defects or aborts.
