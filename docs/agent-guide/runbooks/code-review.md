@@ -4,8 +4,8 @@ Code review is the last check before the merge, and the code reviewer is the one
 
 ## Trigger
 
-- A pickable `stage:code-review` issue whose PR is ready. A PR with red CI is not reviewed: row I19. A PR whose merge state is `DIRTY` (`gh pr view <pr> -R $R --json mergeStateStatus`) is not reviewed either: row I20.
-- A pickable `stage:merge` issue (no `wait:owner`) whose PR head has `review/verdict` success: merge only, go straight to "Handoff".
+- A pickable `stage:code-review` issue: the PR is ready and every required check has finished (pending checks: not yet pickable). Check in this order: a `DIRTY` merge state (`gh pr view <pr> -R $R --json mergeStateStatus`) is row I20; a failed required check is row I19; otherwise review.
+- A pickable `stage:merge` issue (no `wait:owner`, no `risk-path`) whose PR head has `review/verdict` success and green checks: merge only (rows P05, P06), go straight to "Handoff".
 
 ## Pick and claim
 
@@ -31,14 +31,14 @@ The verdict comment and the `review/verdict` status exist for the current head s
 - `CHANGES_REQUESTED`: rows I10, I11, I12.
 - A merge check fails or the queue ejects the PR: row I24.
 
-**Merge fallback (row P06, until the merge queue exists).** Never `--auto`, never for an issue with `wait:owner`:
+**Merge fallback (row P06, until the merge queue exists).** Never `--auto`; only for an issue in `stage:merge` without `wait:owner` whose PR has no `risk-path`:
 
 1. Check that the head sha has `review/verdict` success and green CI.
 2. Take the merge lock: create the ref `claim/merge-0` pointing at the PR head sha (`gh api repos/$R/git/refs -f ref=refs/heads/claim/merge-0 -f sha=<head sha>`), so the ref names the PR that holds it. A 422 means someone else is merging: release your claim and pick again later. Keep your `CLAIM stage=code-review` lease current until step 7; it is the lock's lease.
 3. `git fetch origin` and note `<base sha>` = `origin/main`. In a fresh worktree on the PR head, merge `<base sha>` locally (do not push it), then run the full `pnpm check` uncached.
 4. `git fetch origin` again. If `origin/main` moved, go back to step 3 with the new base.
 5. If the check passed: `gh pr merge <pr> -R $R --squash --match-head-commit <head sha>`, and comment `MERGED (S-3 fallback) sha=<head sha> base=<base sha>`. Then check that the landed commit's first parent is `<base sha>`. If not, comment `MERGE BASE MOVED`, run the full `pnpm check` uncached on the new `origin/main`, and if it fails open a P0 `fix(ci)` issue that names both PRs.
-6. If it fails, or `gh` reports a conflict: row I24 or I20.
+6. If it fails, or `gh` reports a conflict: row I24.
 7. Release `claim/merge-0` in every case, then your code-review claim.
 
 Release the claim.

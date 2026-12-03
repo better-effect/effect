@@ -14,7 +14,7 @@ Each pass, in this order. Finish what exists before starting new work.
 2. **Your issues that are free again**: `wait:owner` gone, or a `DISPUTE REJECTED`.
 3. **New issues**, picked as in the runbooks README.
 
-Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait for it.
+Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait for it. A plan with no RED files (row I09) has no branch and no PR yet: after the claim, create `issue-<n>` from `origin/main` (row P10).
 
 ## Steps
 
@@ -26,7 +26,7 @@ Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait fo
 6. Boy scout rule: bring every file you touch up to G8. A bigger clean-up is a new issue.
 7. For review findings: fix each one, or answer it once with a 5W1H counter-proposal. Reply to each finding with the commit sha.
 8. Run the full local preflight, including `check-tests-frozen.ts <RED-SHA> --committed`. Fix until green. A flake listed in `docs/process.md` is re-run alone before you report it.
-9. Commit with explicit paths (`feat(<pkg>): …` or `fix(...)`), push, row P03. If the PR touches a risk path, add `risk-path` to the PR and the issue.
+9. Commit with explicit paths (`feat(<pkg>): …`, `fix(...)`, or `docs(...)`/`chore(...)` for a plan with no RED files), push, row P03 (or P10 when there is no PR yet). If the PR touches a risk path, add `risk-path` to the PR and the issue.
 
 ## Done
 

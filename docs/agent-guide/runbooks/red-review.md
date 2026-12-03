@@ -8,7 +8,7 @@ A pickable `stage:red-review` issue (every `Depends on` issue closed).
 
 ## Pick and claim
 
-Pick as in the runbooks README. Claim `claim/red-review-<n>`. Round: the earlier RED verdicts for the current plan plus one.
+Pick as in the runbooks README. Claim `claim/red-review-<n>`. Round: runbooks README.
 
 ## Steps
 

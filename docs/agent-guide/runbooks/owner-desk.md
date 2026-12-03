@@ -13,16 +13,15 @@ Take only the issues the relayed answer names. They carry `wait:owner`. No claim
 ## Steps
 
 1. **Prepare** (when asked): for each `wait:owner` issue, check that its newest `QUESTION`, `NEEDS-HUMAN` or `READY FOR OWNER MERGE` comment follows the template in `docs/process.md`, section "Owner questions". Send the owner's partner one line per item: link, question, options, recommendation, what it blocks.
-2. **Record a decision** (rows I04, I05):
-   - File the decision issue `Owner decision Q<n> (DL-<n>): <topic>` with `kind:decision`, the owner's words with date and time, and one row per point decided. Close it.
-   - On each work issue the answer covers: comment `ANSWER (owner, <date>): <decision> (DL-<n>, #<decision issue>)`, remove `wait:owner`, and make the stage move the answer names.
-   - An open `kind:decision` issue the answer settles: `ANSWER` comment, close it, comment on each issue whose `Depends on` names it.
-3. **Follow-ups.** Work the answer promises becomes its own issue (section "Follow-up work" of `docs/process.md`).
-4. **Owner merge** (row P07) and Drive edits are the owner's own; the desk never does them.
+2. **Find the record first.** Search for a `kind:decision` issue for this decision id (open or closed). Reuse it; never file a second one.
+3. **An open `kind:decision` issue the answer settles** (row I05): `ANSWER` comment on it, remove `wait:owner`, close it, and comment the `ANSWER` link on each issue whose `Depends on` names it.
+4. **A work issue whose question the answer settles** (row I04): if step 2 found no record, file `Owner decision Q<n> (DL-<n>): <topic>` with `kind:decision`, the owner's words with date and time, and one row per point decided, then close it. On the work issue: `ANSWER (owner, <date>): <decision> (DL-<n>, #<decision issue>)`, remove `wait:owner`, and make the stage move the answer names (`stage:merge` goes to `stage:code-review`).
+5. **Follow-ups.** Work the answer promises becomes its own issue (section "Follow-up work" of `docs/process.md`).
+6. **Owner merge** (row P07) and Drive edits are the owner's own; the desk never does them.
 
 ## Done
 
-Each relayed answer has its `ANSWER` comment, its closed decision issue, and no `wait:owner` left on the issues it settles.
+Each relayed answer has its `ANSWER` comment, exactly one closed decision record, and no `wait:owner` left on the issues it settles.
 
 ## Handoff
 

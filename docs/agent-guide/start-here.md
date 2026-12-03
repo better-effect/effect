@@ -23,6 +23,8 @@ End with the PASS line the runbook defines.
 
 The supervisor assigns models and starts the T3 sessions for Sync, Planning, Plan review, RED (2), RED review and Code review. It does not start the GREEN sessions.
 
+Q110 cutover (once): after the PR of #814 merges and you say go, run the label migration listed in that PR, then switch the scheduled prompt to the text above. Until the migration runs, workers treat the old owner-wait labels like `wait:owner` (`docs/process.md`, "Pickable").
+
 ## 3. Run GREEN implementers (owner and teammates, VS Code)
 
 Open the repository in VS Code, start a Claude Code session on Claude Sonnet, and paste:
