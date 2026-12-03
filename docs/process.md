@@ -290,7 +290,7 @@ Mandatory for every file in a plan, for every review finding, and for every `QUE
   1. a correctness bug in behaviour the change adds or touches;
   2. security: secrets, permissions, untrusted input, supply chain;
   3. failing CI or tests, or a weakened gate. A new comment (other than a `// workaround: <link>` or a tool directive with a reason) or a new feature file weakens the DL-216 gate, until its lint rule lands ([owner decision DL-216](https://github.com/better-effect/effect/issues/1089));
-  4. an acceptance criterion not met;
+  4. an acceptance criterion not met. A new public export without its doc page and runnable sample (in the same PR or a linked issue), or a broken sample, is one ([owner decision DL-217](https://github.com/better-effect/effect/issues/1121));
   5. a `[decision]` finding (list below; row I11 or I12).
 
   Everything else is non-critical: style, naming nits, refactors, edge-case hardening no acceptance criterion asks for, docs wording, test polish, performance ideas. The reviewer files ONE follow-up issue that lists them (section "Follow-up work": scope labels, no stage, linked from the PR and the issue), marks each `[follow-up #<n>]` in the verdict, and gives `APPROVED` when no critical finding is left. The approved work then goes on by the normal rows (I08 or I09, I14, I21 or I22).

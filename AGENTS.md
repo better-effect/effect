@@ -29,7 +29,7 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
   3. Else Rust's name, when it is clearer than both.
   4. A new name only with a written reason: Scala/FP vocabulary (`flatMap`, `Layer`, `Fiber`…), different semantics, a shape change (a function became an option), or a clash with a platform name (`TimeoutLimitError`).
 - Tests use rstest: one `it('[B-id] …')` per behaviour with a plain-words title, no BDD text. Cover valid, invalid and exceptional paths.
-- **No comments in code, tests or tools ([owner decision DL-216](https://github.com/better-effect/effect/issues/1089)),** except a `// workaround: <link>` to the issue or upstream bug, and tool directives (lint disables, `@ts-expect-error`) with a reason. Doc comments on public exports: pending Q136.
+- **No comments in code, tests or tools ([owner decision DL-216](https://github.com/better-effect/effect/issues/1089)),** except a `// workaround: <link>` to the issue or upstream bug, and tool directives (lint disables, `@ts-expect-error`) with a reason. Public exports may carry one `/** */` block: a summary sentence, `@deprecated` / `@internal` tags, and `@see` linking the API's doc page; no `@example` ([owner decision DL-217](https://github.com/better-effect/effect/issues/1121)). Examples live only in doc pages and recipes, and every code sample there is type-checked and executed in CI.
 - Commands go through Nx: `pnpm nx <target> <project>`. Never `npx`; use `pnpm dlx` when needed.
 - No secrets in code, issues, comments or logs.
 
