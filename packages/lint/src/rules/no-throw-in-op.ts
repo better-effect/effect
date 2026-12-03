@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, span } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, nameOrValueOf, parentOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   accessOfParam,
@@ -11,7 +11,8 @@ import {
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { importDeclarations } from '../kit/imports.ts';
+import { addToObjectPattern } from '../kit/edits.ts';
+import { importDeclarations, importedLocalNames } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `taggedModules` option: an imported class is not judged because nothing is known about it. */
@@ -38,15 +39,8 @@ function classDeclarations(program: Node): ReadonlyMap<string, NodeRecord> {
 
 /** Local names bound by an import declaration whose module is listed in `modules`. */
 function importLocals(statement: NodeRecord, modules: ReadonlySet<string>): readonly string[] {
-  const source = statement['source'];
-  if (!isRecord(source) || typeof source['value'] !== 'string') return [];
-  if (!modules.has(source['value']) || !Array.isArray(statement['specifiers'])) return [];
-  const locals: string[] = [];
-  for (const specifier of statement['specifiers'] as readonly unknown[]) {
-    const local = isRecord(specifier) ? specifier['local'] : undefined;
-    if (isRecord(local) && typeof local['name'] === 'string') locals.push(local['name']);
-  }
-  return locals;
+  const source = nameOrValueOf(statement['source']);
+  return source !== undefined && modules.has(source) ? importedLocalNames(statement) : [];
 }
 
 /** Local names of classes imported from a module listed in `modules`. */
@@ -225,26 +219,7 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
       const existing = accessOfParam(first, 'fail');
       if (existing !== undefined) return { text: existing.text, edits: [] };
       if (!isRecord(first) || first['type'] !== 'ObjectPattern') return undefined;
-      const properties = Array.isArray(first['properties'])
-        ? (first['properties'] as readonly NodeRecord[])
-        : [];
-      const last = properties[properties.length - 1];
-      if (last === undefined) {
-        return {
-          text: 'fail',
-          edits: [fixer.replaceTextRange(span(first), '{ fail }')],
-        };
-      }
-      if (last['type'] === 'RestElement') {
-        return {
-          text: 'fail',
-          edits: [fixer.insertTextBeforeRange(span(last), 'fail, ')],
-        };
-      }
-      return {
-        text: 'fail',
-        edits: [fixer.insertTextAfterRange(span(last), ', fail')],
-      };
+      return { text: 'fail', edits: [addToObjectPattern(fixer, first, 'fail')] };
     };
 
     /** Edits for `callUnreachable`: the local name of `unreachable` and the import edit when it is missing. */

@@ -1,14 +1,7 @@
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import {
-  airlockWrappers,
-  coreMemberOf,
-  coreNames,
-  coreNamespaces,
-  isFunctionNode,
-} from '../kit/core-ops.ts';
-import type { CoreNames } from '../kit/core-ops.ts';
+import { airlockWrappers, createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames } from '../kit/imports.ts';
@@ -39,8 +32,7 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
   defaultOptions: [{ networkCalls: DEFAULT_NETWORK_CALLS }],
   createOnce: (context) => {
     let networkCalls: readonly string[] = DEFAULT_NETWORK_CALLS;
-    let names: CoreNames = new Map();
-    let namespaces: ReadonlySet<string> = new Set();
+    const core = createCoreImports(context);
     let imports: ReadonlyMap<string, ImportedName> = new Map();
     let wrappers: ReadonlySet<string> = new Set();
     /** Same-file constants and function declarations by name. */
@@ -81,7 +73,7 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
       node['type'] === 'CallExpression' &&
       isRecord(node['callee']) &&
       node['callee']['type'] === 'CallExpression' &&
-      coreMemberOf(node['callee']['callee'], names, namespaces) === 'op';
+      core.memberOf(node['callee']['callee']) === 'op';
 
     /** True when the subtree builds an op whose body calls a network function. */
     const buildsNetworkOp = (node: NodeRecord): boolean => {
@@ -94,13 +86,9 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
     };
 
     const isAirlockCallee = (callee: NodeRecord): boolean => {
-      if (callee['type'] === 'CallExpression') {
-        return coreMemberOf(callee['callee'], names, namespaces) === 'airlock';
-      }
+      if (core.isLocalAirlock(callee, wrappers)) return true;
       if (callee['type'] !== 'Identifier') return false;
-      const name = String(callee['name']);
-      if (wrappers.has(name)) return true;
-      const entry = imports.get(name);
+      const entry = imports.get(String(callee['name']));
       return entry !== undefined && entry.source.split('/').includes(AIRLOCK_DIR);
     };
 
@@ -157,17 +145,16 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
         networkCalls = options.networkCalls;
       },
       Program(program: Node): void {
-        names = coreNames(program);
-        namespaces = coreNamespaces(program);
+        core.read(program);
         imports = importedNames(program);
-        wrappers = airlockWrappers(program, names);
+        wrappers = airlockWrappers(program, core.names());
         const found = new Map<string, NodeRecord>();
         collectBindings(asRecord(program), found);
         bindings = found;
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
-        if (coreMemberOf(call['callee'], names, namespaces) !== 'retry') return;
+        if (core.memberOf(call['callee']) !== 'retry') return;
         const args = Array.isArray(call['arguments'])
           ? (call['arguments'] as readonly unknown[])
           : [];

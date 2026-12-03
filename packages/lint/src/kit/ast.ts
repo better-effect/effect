@@ -111,3 +111,15 @@ export function nameOrValueOf(node: unknown): string | undefined {
   if (typeof node['name'] === 'string') return node['name'];
   return typeof node['value'] === 'string' ? node['value'] : undefined;
 }
+
+/** The identifier a chain starts with (`a.b(c).d` gives `a`), or undefined when it starts with something else. */
+export function rootIdentifier(node: unknown): NodeRecord | undefined {
+  let current = node;
+  while (isRecord(current)) {
+    if (current['type'] === 'Identifier') return current;
+    if (current['type'] === 'CallExpression') current = current['callee'];
+    else if (current['type'] === 'MemberExpression') current = current['object'];
+    else return undefined;
+  }
+  return undefined;
+}
