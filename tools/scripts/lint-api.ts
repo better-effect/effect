@@ -87,11 +87,6 @@ export class ApiCheckError extends Error {
 
 type Json = Readonly<Record<string, unknown>>;
 
-interface Position {
-  readonly file: string;
-  readonly line: number;
-}
-
 /** What the signatures of one entry are read with. */
 interface Reader {
   readonly root: string;
@@ -104,11 +99,6 @@ function isRecord(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function readJson(file: string): Json {
-  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  return isRecord(parsed) ? parsed : {};
-}
-
 function relativeFile(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/');
 }
@@ -117,7 +107,7 @@ function compareText(left: string, right: string): number {
   return left.localeCompare(right, 'en');
 }
 
-function byPosition(left: Position, right: Position): number {
+function byPosition(left: Pick<ApiFinding, 'file' | 'line'>, right: typeof left): number {
   return compareText(left.file, right.file) || left.line - right.line;
 }
 
@@ -144,8 +134,13 @@ function sourceOf(manifest: Json, subpath: string): string | undefined {
   return typeof source === 'string' ? source : undefined;
 }
 
+/** How an error names one export of the manifest in `folder`. */
+function subjectOf(root: string, folder: string, subpath: string): string {
+  return `${relativeFile(root, folder)}/package.json: export "${subpath}"`;
+}
+
 function toEntry(root: string, folder: string, manifest: Json, subpath: string): ApiEntry {
-  const subject = `${relativeFile(root, folder)}/package.json: export "${subpath}"`;
+  const subject = subjectOf(root, folder, subpath);
   const source = sourceOf(manifest, subpath);
   if (source === undefined) {
     throw new ApiCheckError(
@@ -163,8 +158,8 @@ function toEntry(root: string, folder: string, manifest: Json, subpath: string):
 }
 
 function codeEntries(root: string, folder: string): readonly ApiEntry[] {
-  const manifest = readJson(path.join(folder, 'package.json'));
-  if (manifest['private'] === true) return [];
+  const manifest: unknown = JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8'));
+  if (!isRecord(manifest) || manifest['private'] === true) return [];
   return Object.entries(shippedMap(manifest))
     .filter(([, target]) => !(typeof target === 'string' && METADATA_EXPORT.test(target)))
     .map(([subpath]) => toEntry(root, folder, manifest, subpath));
@@ -207,13 +202,6 @@ function hasUndefined(type: ts.Type): boolean {
   return members.some((member) => (member.flags & ts.TypeFlags.Undefined) !== 0);
 }
 
-/** A type that has to stand in parentheses as a member of a union. */
-function bindsLoosely(node: ts.TypeNode): boolean {
-  return (
-    ts.isFunctionTypeNode(node) || ts.isConstructorTypeNode(node) || ts.isConditionalTypeNode(node)
-  );
-}
-
 /** The type as the declaration emit writes it: a default that cannot be left out admits `undefined`. */
 function typeTextOf(
   checker: ts.TypeChecker,
@@ -226,9 +214,9 @@ function typeTextOf(
     checker.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation);
   if (declaration.initializer === undefined || optional || hasUndefined(type)) return written;
   const node = declaration.type ?? checker.typeToTypeNode(type, undefined, undefined);
-  return node !== undefined && bindsLoosely(node)
-    ? `(${written}) | undefined`
-    : `${written} | undefined`;
+  const loose =
+    node && (ts.isFunctionOrConstructorTypeNode(node) || ts.isConditionalTypeNode(node));
+  return loose === true ? `(${written}) | undefined` : `${written} | undefined`;
 }
 
 function toParameter(
@@ -249,21 +237,11 @@ function isHidden(declaration: ts.Declaration | ts.JSDocSignature): boolean {
   return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
-/**
- * Where a signature is reported: its own declaration, or `fallback` (the export's) when we did not write it,
- * as with the constructor of a class that has none or takes one from a library class.
- */
-function placeOf(
-  program: ts.Program,
-  signature: ts.Signature,
-  fallback: ts.Declaration | undefined,
-): ts.Node | undefined {
-  const written = signature.declaration;
-  if (written === undefined) return fallback;
-  const source = written.getSourceFile();
-  const foreign =
-    program.isSourceFileDefaultLibrary(source) || program.isSourceFileFromExternalLibrary(source);
-  return foreign ? fallback : written;
+/** Where a signature is reported: where we wrote it, else `fallback`, the declaration of the export. */
+function placeOf(program: ts.Program, signature: ts.Signature, fallback?: ts.Declaration) {
+  const source = signature.declaration?.getSourceFile();
+  if (source === undefined || program.isSourceFileDefaultLibrary(source)) return fallback;
+  return program.isSourceFileFromExternalLibrary(source) ? fallback : signature.declaration;
 }
 
 function toSignature(
@@ -334,6 +312,18 @@ function methodSignatures(
   });
 }
 
+/** True when a step of the alias chain says `type`: the name is no value for a consumer. */
+function isTypeOnly(checker: ts.TypeChecker, exported: ts.Symbol): boolean {
+  const chain = new Set<ts.Symbol>();
+  let step: ts.Symbol | undefined = exported;
+  while (step !== undefined && (step.flags & ts.SymbolFlags.Alias) !== 0 && !chain.has(step)) {
+    chain.add(step);
+    step = checker.getImmediateAliasedSymbol(step);
+  }
+  const declarations = [...chain].flatMap((alias) => alias.declarations ?? []);
+  return declarations.some((node) => ts.isTypeOnlyImportOrExportDeclaration(node));
+}
+
 function exportSignatures(reader: Reader, exported: ts.Symbol): readonly PublicSignature[] {
   const symbol =
     (exported.flags & ts.SymbolFlags.Alias) === 0
@@ -342,11 +332,25 @@ function exportSignatures(reader: Reader, exported: ts.Symbol): readonly PublicS
   const is = (flags: ts.SymbolFlags): boolean => (symbol.flags & flags) !== 0;
   const { name } = exported;
   const { Function: Func, Variable, Class, Interface, TypeAlias } = ts.SymbolFlags;
+  const value = !isTypeOnly(reader.checker, exported);
   return [
-    ...(is(Func | Variable) ? signaturesOf(reader, name, 'function', symbol) : []),
-    ...(is(Class) ? signaturesOf(reader, `${name}.constructor`, 'constructor', symbol) : []),
+    ...(value && is(Func | Variable) ? signaturesOf(reader, name, 'function', symbol) : []),
+    ...(value && is(Class)
+      ? signaturesOf(reader, `${name}.constructor`, 'constructor', symbol)
+      : []),
     ...(is(Class | Interface | TypeAlias) ? methodSignatures(reader, name, symbol) : []),
   ];
+}
+
+/** The compiled source behind an entry; one the compiler cannot load fails the check. */
+function sourceFileOf(root: string, program: ts.Program, entry: ApiEntry): ts.SourceFile {
+  const source = program.getSourceFile(entry.file);
+  if (source !== undefined) return source;
+  const packages = path.join(root, 'packages');
+  const folder = path.join(packages, ...path.relative(packages, entry.file).split(path.sep, 1));
+  throw new ApiCheckError(
+    `${subjectOf(root, folder, entry.subpath)} points at ${relativeFile(root, entry.file)}, which the compiler cannot load: point it at a TypeScript source file`,
+  );
 }
 
 function entrySignatures(
@@ -355,8 +359,7 @@ function entrySignatures(
   entry: ApiEntry,
 ): readonly PublicSignature[] {
   const checker = program.getTypeChecker();
-  const source = program.getSourceFile(entry.file);
-  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
+  const moduleSymbol = checker.getSymbolAtLocation(sourceFileOf(root, program, entry));
   if (moduleSymbol === undefined) return [];
   const reader: Reader = { root, program, checker, packageName: entry.packageName };
   return checker
