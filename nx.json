@@ -10,7 +10,8 @@
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
       "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/package.json"
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/tools/rslib/lowered-using.json"
     ],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": [
