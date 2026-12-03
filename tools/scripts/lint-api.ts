@@ -54,9 +54,17 @@ export interface PublicApi {
   readonly signatures: readonly PublicSignature[];
 }
 
-/** One broken rule at one declaration. */
+/**
+ * One broken rule at one declaration. `packageName`, `subpath` and `exportName` identify the public
+ * binding the finding is about; `name` is only what is displayed.
+ */
 export interface ApiFinding {
   readonly rule: string;
+  readonly packageName: string;
+  /** The entry the export is reached through, as its key in the export map. */
+  readonly subpath: string;
+  /** The export name exactly as the entry exports it. */
+  readonly exportName: string;
   readonly file: string;
   readonly line: number;
   readonly name: string;

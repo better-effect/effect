@@ -237,6 +237,9 @@ function reporting(rule: string, name: string, message: string): ApiRule {
         .filter((signature) => signature.name === name)
         .map((signature) => ({
           rule,
+          packageName: signature.packageName,
+          subpath: '.',
+          exportName: name,
           file: signature.file,
           line: signature.line,
           name,
