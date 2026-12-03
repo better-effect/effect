@@ -6,6 +6,12 @@ import { isEffectPackage } from './package-json.ts';
 /** Lockfiles the check reads, in the order they are looked up. */
 export const LOCKFILES: readonly string[] = ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock'];
 
+/** An installed Effect package: its real name and the parent chain that brings it in. */
+export interface EffectChain {
+  readonly name: string;
+  readonly chain: string;
+}
+
 /** One installed package in a dependency graph. */
 interface GraphNode {
   readonly name: string;
