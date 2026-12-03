@@ -1,5 +1,5 @@
 // Checks the export maps of the published workspace packages (PC-113, DL-37). A gate of `tools:test`.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { SOURCE_CONDITION } from './pack-offline.ts';
 
@@ -200,11 +200,29 @@ export function checkManifest(manifest: unknown, packageName: string): readonly 
   ];
 }
 
-/** The names of the folders under the root that hold a manifest, sorted. */
+/** The error codes that mean "there is no manifest slot here", as opposed to "it cannot be read". */
+const ABSENT_MANIFEST_CODES: readonly string[] = ['ENOENT', 'ENOTDIR'];
+
+/**
+ * Whether the folder has a manifest entry. The entry is looked at without following a link, so a
+ * dangling link counts as present and the later read fails the run. Only an absent slot is skipped.
+ */
+function hasManifestEntry(manifestPath: string): boolean {
+  try {
+    lstatSync(manifestPath);
+    return true;
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? error.code : undefined;
+    if (typeof code === 'string' && ABSENT_MANIFEST_CODES.includes(code)) return false;
+    throw error;
+  }
+}
+
+/** The names of the folders under the root that hold a manifest entry, sorted. */
 function manifestFolders(root: string): readonly string[] {
   if (!existsSync(root)) return [];
   return readdirSync(root)
-    .filter((folder) => existsSync(path.join(root, folder, 'package.json')))
+    .filter((folder) => hasManifestEntry(path.join(root, folder, 'package.json')))
     .toSorted();
 }
 
