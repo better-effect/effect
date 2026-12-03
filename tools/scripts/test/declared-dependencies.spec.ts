@@ -119,6 +119,9 @@ function entryOf(root: string): string {
   return path.join(root, entry);
 }
 
+/** Output of a child process; one that never started has none, whatever the declared type says. */
+const textOf = (output: unknown): string => (typeof output === 'string' ? output : '');
+
 /** `loads`, or the line of the error output that names the package that cannot be found. */
 function loadCopy(root: string): string {
   const script = `await import(${JSON.stringify(pathToFileURL(entryOf(root)).href)});`;
@@ -128,9 +131,10 @@ function loadCopy(root: string): string {
     { cwd: root, encoding: 'utf8', timeout: LOAD_TIMEOUT_MS, killSignal: 'SIGKILL' },
   );
   if (run.status === 0) return LOADS;
-  const missing = run.stderr.split('\n').find((line) => line.includes(NOT_FOUND));
-  // a stopped child may have written nothing, so the error of the process is kept
-  return missing ?? [run.error?.message ?? `exit ${String(run.status)}`, run.stderr].join('\n');
+  const stderr = textOf(run.stderr);
+  const missing = stderr.split('\n').find((line) => line.includes(NOT_FOUND));
+  // a child that was stopped or never started may have written nothing, so its process error is kept
+  return missing ?? [run.error?.message ?? `exit ${String(run.status)}`, stderr].join('\n');
 }
 
 const dependenciesOf = (folder: string): Manifest => record(manifestOf(folder)['dependencies']);
