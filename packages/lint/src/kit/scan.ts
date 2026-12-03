@@ -15,6 +15,20 @@ export function someOutsideFunctions(
   return false;
 }
 
+/** What a function returns, in source order: its expression body, or each `return` value outside nested functions. */
+export function returnedExpressions(fn: NodeRecord): readonly NodeRecord[] {
+  const body = fn['body'];
+  if (!isRecord(body)) return [];
+  if (body['type'] !== 'BlockStatement') return [body];
+  const found: NodeRecord[] = [];
+  someOutsideFunctions(body, (node) => {
+    const argument = node['argument'];
+    if (node['type'] === 'ReturnStatement' && isRecord(argument)) found.push(argument);
+    return false;
+  });
+  return found;
+}
+
 /** The property node of a non-computed member expression, or undefined. */
 function memberProperty(node: unknown): NodeRecord | undefined {
   if (!isRecord(node) || node['type'] !== 'MemberExpression' || node['computed'] === true) {

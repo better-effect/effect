@@ -79,7 +79,7 @@ You are never allowed to wait. When you cannot continue: row I03 — a `QUESTION
 
 `wait:owner` is the only "someone else must act" label: the owner answers, decides or merges, and the owner desk posts the `ANSWER` and removes it (rows I04, I05). On every pass, first look for issues you worked on that are free again.
 
-**Review rounds ([owner decision Q106](https://github.com/better-effect/effect/issues/762), DL-184).** From round 3 every finding is marked `fix` or `decision` (list in `docs/process.md`, "Reviews and verdicts"). A `decision` finding is row I11; no `APPROVED` after round 5 is row I12.
+**Review rounds ([owner decision Q106](https://github.com/better-effect/effect/issues/762), DL-184).** From round 3 every finding is marked `fix` or `decision` (list in `docs/process.md`, "Reviews and verdicts"). A `decision` finding is row I11, or row I12 from round 5. Only critical findings block approval (section 7).
 
 Every owner decision, and every piece of deferred, follow-up or tech-debt work, is filed as its own GitHub issue and linked from where it came from. A comment alone is not enough.
 
@@ -87,6 +87,7 @@ Every owner decision, and every piece of deferred, follow-up or tech-debt work, 
 
 - Every artifact (plan, RED tests, GREEN code) is reviewed by a model from a different vendor than its author. If your brief would have you review your own vendor's work, stop and tell the supervisor.
 - A review covers every modified file as a whole against G8 and the rows listed in the issue, not only the changed lines (boy scout rule).
+- Only a critical finding blocks approval; non-critical findings go to one follow-up issue and the review approves ([owner decision DL-213](https://github.com/better-effect/effect/issues/1063), `docs/process.md`, "Reviews and verdicts").
 - Every finding carries a proposed fix in 5W1H form. A finding without a fix is not valid, and the author may send it back.
 - A verdict is one comment that starts with `VERDICT: APPROVED` or `VERDICT: CHANGES_REQUESTED`, followed by the line `ROUND: <n>`. The code reviewer also sets the commit status `review/verdict`.
 - A re-review is always a fresh reviewer session that gets the PR link and the earlier findings. From round 3 it raises only unfixed earlier findings, problems the latest change introduced, and new correctness or security bugs; anything else becomes a follow-up issue (Q106, DL-184).
@@ -95,11 +96,9 @@ Every owner decision, and every piece of deferred, follow-up or tech-debt work, 
 
 (Codex reads this heading by name.) Follow section 7. Report every finding against a G8 row or an acceptance criterion of the issue. Give each finding as `path:line`, the row id, and a 5W1H fix. Check first: clean room, frozen paths untouched by GREEN, no `notImplemented()` stub left in `packages/*/src` or `tools/scripts` (Q42, Q43), the 2000-line hard limit (aim for at most 1000), one concern only.
 
-## 8. Risk paths
+## 8. Merging
 
-A PR that touches any of these is labelled `risk-path`. Agents review it but never put it in the merge queue; the owner merges it.
-
-`.github/**` · `AGENTS.md` · `CLAUDE.md` · `.gemini/**` · `.claude/**` · `docs/process.md` · `docs/agent-guide/**` · `docs/architecture/**` · the gate scripts in `tools/scripts/` with their allow-lists and budgets · `nx.json` · `package.json` scripts.
+Every PR merges the normal way: once it is merge-ready (`docs/process.md`, "Checks and merge-ready"), the code reviewer merges it under the merge lock ([owner decision DL-211](https://github.com/better-effect/effect/issues/1057)). The owner merges only the named exceptions in that section. Agents never change repository settings, rulesets or secrets (section 9).
 
 ## 9. Safety
 
