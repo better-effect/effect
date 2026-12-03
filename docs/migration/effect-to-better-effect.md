@@ -803,7 +803,7 @@ The run of `scenario()` gives this log: `attempts:3`, `value:ok`, `attempts:3`, 
 
 ## cache-memo
 
-Caching and memoising. `memo(factory, { key })` keeps the result of an op per key. One primitive argument is the key; a factory with more arguments, or a non-primitive argument, names `key`. With no arguments the key is `undefined`, and a `ttl` callback receives `undefined` as its key: let its type infer, or write `MemoKey`. A repeated key runs the function once, concurrent callers share one load, and a new key loads again. Options for time to live and capacity are in `MemoOptions`.
+Caching and memoising. `memo(factory, { key })` keeps the result of an op per key. Without `key`, one primitive argument is the key, and a factory with no arguments has the key `undefined`: its `ttl` callback receives `undefined`, so let that parameter's type infer, or write `MemoKey`. A factory with more arguments, or a non-primitive argument, names `key`. An explicit `key` also works on a factory with no arguments, and a `ttl` callback receives what `key` returned. A repeated key runs the function once, concurrent callers share one load, and a new key loads again. Options for time to live and capacity are in `MemoOptions`.
 
 Before (Effect style, a sketch in plain text, not compiled):
 

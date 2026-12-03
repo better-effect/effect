@@ -96,10 +96,22 @@ function loadContext(ctx: RunContext | undefined, signal: AbortSignal): RunConte
   };
 }
 
+// `undefined` is matched by value, not only by `typeof`: the browser object `document.all` also
+// answers 'undefined' there. Keep that comparison apart from the `null` one, because the build
+// merges the two into `== null`, which the same object passes.
 function isMemoKey(value: unknown): value is MemoKey {
-  if (value === null) return true;
   const kind = typeof value;
-  return kind !== 'object' && kind !== 'function' && kind !== 'symbol';
+  if (kind === 'undefined') return value === undefined;
+  if (kind === 'string' || kind === 'number' || kind === 'bigint' || kind === 'boolean') {
+    return true;
+  }
+  return value === null;
+}
+
+// The type a rejected key is reported as; only that browser object can arrive as 'undefined'.
+function rejectedKind(key: unknown): string {
+  const kind = typeof key;
+  return kind === 'undefined' ? 'object' : kind;
 }
 
 /**
@@ -136,7 +148,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   // The key of one call: the `key` callback captured at the call, else the first argument.
   const keyFor = (args: Args): MemoKey => {
     const key: unknown = keyOf === undefined ? args[0] : keyOf(...args);
-    if (!isMemoKey(key)) throw new TypeError(`${INVALID_MEMO_KEY_MESSAGE}${typeof key}`);
+    if (!isMemoKey(key)) throw new TypeError(`${INVALID_MEMO_KEY_MESSAGE}${rejectedKind(key)}`);
     return key;
   };
 
