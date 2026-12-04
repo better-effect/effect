@@ -34,10 +34,10 @@ export type FormatIssuesOptions = {
 };
 
 // @public
-export type InferInput<S extends StandardSchema | StandardJsonSchema> = NonNullable<S['~standard']['types']>['input'];
+export type InferInput<S extends StandardSchema | StandardJSONSchema> = NonNullable<S['~standard']['types']>['input'];
 
 // @public
-export type InferOutput<S extends StandardSchema | StandardJsonSchema> = NonNullable<S['~standard']['types']>['output'];
+export type InferOutput<S extends StandardSchema | StandardJSONSchema> = NonNullable<S['~standard']['types']>['output'];
 
 // @public
 export interface Issue {
@@ -48,22 +48,22 @@ export interface Issue {
 }
 
 // @public (undocumented)
-export function jsonSchema(schema: StandardJsonSchema, options?: JsonSchemaOptions): JsonSchemaDocument;
+export function jsonSchema(schema: StandardJSONSchema, options?: JSONSchemaOptions): JSONSchemaDocument;
 
 // @public
-export type JsonSchemaDocument = {
+export type JSONSchemaDocument = {
     readonly $schema: string;
     readonly [keyword: string]: unknown;
 };
 
 // @public
-export interface JsonSchemaOptions {
+export interface JSONSchemaOptions {
     readonly strict?: boolean;
-    readonly target?: JsonSchemaTarget;
+    readonly target?: JSONSchemaTarget;
 }
 
 // @public
-export type JsonSchemaTarget = 'draft-2020-12' | 'draft-07';
+export type JSONSchemaTarget = 'draft-2020-12' | 'draft-07';
 
 // Warning: (ae-forgotten-export) The symbol "ParseErrorBase" needs to be exported by the entry point index.d.ts
 //
@@ -83,7 +83,7 @@ export interface StandardIssue {
 }
 
 // @public
-export interface StandardJsonSchema<In = unknown, Out = In> {
+export interface StandardJSONSchema<In = unknown, Out = In> {
     // (undocumented)
     readonly '~standard': {
         readonly version: 1;
@@ -93,14 +93,14 @@ export interface StandardJsonSchema<In = unknown, Out = In> {
             readonly output: Out;
         } | undefined;
         readonly jsonSchema: {
-            readonly input: (options: StandardJsonSchemaOptions) => Record<string, unknown>;
-            readonly output: (options: StandardJsonSchemaOptions) => Record<string, unknown>;
+            readonly input: (options: StandardJSONSchemaOptions) => Record<string, unknown>;
+            readonly output: (options: StandardJSONSchemaOptions) => Record<string, unknown>;
         };
     };
 }
 
 // @public
-export interface StandardJsonSchemaOptions {
+export interface StandardJSONSchemaOptions {
     // (undocumented)
     readonly libraryOptions?: Record<string, unknown> | undefined;
     // (undocumented)

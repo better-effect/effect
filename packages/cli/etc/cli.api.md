@@ -100,8 +100,12 @@ export interface CheckOptions {
     readonly agent?: boolean;
     readonly batchSize?: number;
     readonly duplicates?: boolean;
+    // (undocumented)
+    readonly fix?: boolean;
     readonly json: boolean;
     readonly strict: boolean;
+    // (undocumented)
+    readonly yes?: boolean;
 }
 
 // @public
@@ -110,6 +114,8 @@ export interface CheckResult {
     readonly exitCode: 0 | 1;
     // (undocumented)
     readonly findings: readonly CheckFinding[];
+    // (undocumented)
+    readonly notes?: readonly CheckFinding[];
     readonly progress: {
         readonly files: number;
         readonly filesWithEffect: number;
@@ -430,6 +436,10 @@ export function formatFinding(finding: CheckFinding): string;
 // @public (undocumented)
 export interface Fs {
     // (undocumented)
+    readonly createText?: ((path: string, content: string) => Promise<void>) | undefined;
+    // (undocumented)
+    readonly entryExists?: ((path: string) => Promise<boolean>) | undefined;
+    // (undocumented)
     exists(path: string): Promise<boolean>;
     // (undocumented)
     list(dir: string): Promise<readonly string[]>;
@@ -589,6 +599,8 @@ export type Invoke = (event: unknown) => Promise<unknown>;
 // @public (undocumented)
 export interface Io {
     // (undocumented)
+    readonly ask?: (question: string) => Promise<string>;
+    // (undocumented)
     readonly clock: Clock;
     // (undocumented)
     readonly cwd: string;
@@ -600,6 +612,8 @@ export interface Io {
     readonly fs: Fs;
     // (undocumented)
     readonly git: Git;
+    // (undocumented)
+    readonly interactive?: boolean;
     // (undocumented)
     readonly out: (text: string) => void;
 }
@@ -677,7 +691,7 @@ export function measureTypecheck(side: Worktree, runs: number, ports: Ports): Pr
 
 // @public
 export const MIGRATION_DEFAULTS: Readonly<{
-    readonly polishMaxRounds: number;
+    readonly polishStallLimit: number;
 }>;
 
 // @public
@@ -772,7 +786,7 @@ export const NOISE_CV = 0.05;
 // @public
 export function parseBenchArgs(args: readonly string[]): ParsedBenchArgs;
 
-// @public
+// @public (undocumented)
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs;
 
 // @public
@@ -869,8 +883,6 @@ export interface PolishOptions {
     // (undocumented)
     readonly harness?: 'off' | 'auto' | HarnessName;
     // (undocumented)
-    readonly maxRounds?: number;
-    // (undocumented)
     readonly reportDir?: string;
 }
 
@@ -913,7 +925,7 @@ export interface PolishResult {
     // (undocumented)
     readonly rounds: readonly PolishRound[];
     // (undocumented)
-    readonly stoppedBecause: 'zero-findings' | 'max-rounds' | 'no-progress' | 'harness-failed' | 'fence-violated';
+    readonly stoppedBecause: 'zero-findings' | 'no-progress' | 'harness-failed' | 'fence-violated';
 }
 
 // @public
@@ -1063,8 +1075,10 @@ export function resolveSite(draft: SiteDraft, fate: DraftFate, table: MappingTab
 // @public
 export function runBenchCommand(args: readonly string[], io: Io): Promise<ExitCode>;
 
+// Warning: (ae-forgotten-export) The symbol "CheckFixHooks" needs to be exported by the entry point index.d.ts
+//
 // @public
-export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports): Promise<CheckCommandOutcome>;
+export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckFixHooks): Promise<CheckCommandOutcome>;
 
 // @public
 export function runCodemod(options: CodemodOptions, ports: Ports): Promise<CodemodResult>;

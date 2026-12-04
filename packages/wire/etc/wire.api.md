@@ -4,11 +4,7 @@
 
 ```ts
 
-import type { AnyOp } from '@better-effect/core';
-import type { Deps } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import type { ReturnedError } from '@better-effect/core';
-import type { ReturnedValue } from '@better-effect/core';
 
 // @public
 export type BadInputs<F> = {
@@ -16,23 +12,27 @@ export type BadInputs<F> = {
 }[keyof F];
 
 // @public
-export type Factories<D> = {
-    readonly [K in keyof D]: (deps: D, context: FactoryContext) => FactoryResult<D[K], unknown>;
+export type Factories<D, E = never> = {
+    readonly [K in keyof D]: (deps: D, context: FactoryContext<E>) => D[K] | PromiseLike<D[K]>;
 };
 
 // @public
-export interface FactoryContext {
+export interface FactoryContext<E = never> {
+    // (undocumented)
+    fail(this: void, error: E): never;
     // (undocumented)
     readonly signal: AbortSignal;
+    // (undocumented)
+    use<A>(this: void, sub: Op<A, E>): Promise<A>;
 }
+
+// @public
+export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unknown ? unknown extends C ? never : C extends FactoryContext<infer E> ? E : never : never;
 
 // @public
 export type FactoryRecord = {
     readonly [key: string]: (deps: never, context: FactoryContext) => unknown;
 };
-
-// @public
-export type FactoryResult<V, E> = V | PromiseLike<V> | Op<V, E, never>;
 
 // @public
 export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;
@@ -53,14 +53,12 @@ export interface Wired<D, E = never> extends AsyncDisposable {
 
 // @public
 export type WiredDeps<F> = {
-    readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R ? ReturnedValue<R> : never;
+    readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R ? Awaited<R> : never;
 };
 
-// Warning: (ae-forgotten-export) The symbol "FailureOf" needs to be exported by the entry point index.d.ts
-//
 // @public
 export type WireErrors<F> = F extends unknown ? {
-    [K in keyof F]-?: FailureOf<F[K]>;
+    [K in keyof F]-?: FactoryError<F[K]>;
 }[keyof F] : never;
 
 // @public

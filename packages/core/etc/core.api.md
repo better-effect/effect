@@ -4,34 +4,51 @@
 
 ```ts
 
-// @public (undocumented)
+// @public
+export class AbandonedWork extends Error {
+    constructor(fields: {
+        readonly names: readonly string[];
+        readonly ms: number;
+    });
+    // (undocumented)
+    readonly ms: number;
+    // (undocumented)
+    readonly name: "AbandonedWork";
+    // (undocumented)
+    readonly names: readonly string[];
+}
+
+// @public
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
-// @public (undocumented)
+// @public
 export function airlock<E>(options: AirlockOptions<E>): Airlock<E>;
 
-// Warning: (ae-forgotten-export) The symbol "TransientClass" needs to be exported by the entry point index.d.ts
-// Warning: (ae-forgotten-export) The symbol "NoRetryAirlockOptions" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-export function airlock<E, const T extends readonly TransientClass[]>(options: NoRetryAirlockOptions<E, T>): Airlock<E>;
+// @public
+export const AIRLOCK_RETRY_BASE = 100;
 
-// Warning: (ae-forgotten-export) The symbol "TransientAirlockOptions" needs to be exported by the entry point index.d.ts
-//
-// @public (undocumented)
-export function airlock<E, const T extends readonly TransientClass[]>(options: TransientAirlockOptions<E, T>): Airlock<Exclude<E, InstanceType<T[number]>>>;
+// @public
+export const AIRLOCK_RETRY_FACTOR = 2;
 
-// @public (undocumented)
+// @public
+export const AIRLOCK_RETRY_MAX_DELAY = 2000;
+
+// @public
+export const AIRLOCK_RETRY_TIMES = 3;
+
+// @public
 export interface AirlockBaseOptions<E> {
     // (undocumented)
     readonly classify: (thrown: unknown) => E;
 }
 
-// @public (undocumented)
-export interface AirlockOptions<E> extends AirlockBaseOptions<E> {
-    // (undocumented)
-    readonly retry?: false;
-}
+// Warning: (ae-forgotten-export) The symbol "AirlockSpacing" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type AirlockOptions<E> = AirlockBaseOptions<E> & {
+    readonly retryOnError?: RetryChoice<NoInfer<E>>;
+    readonly times?: number;
+} & AirlockSpacing<NoInfer<E>>;
 
 // @public (undocumented)
 export function all<const T extends OpCollection>(ops: T, options?: AllOptions): NoInfer<Op<ValuesOf<T>, ErrorOf<MemberOf<T>>, DepsOfAll<T>>>;
@@ -73,6 +90,12 @@ export interface Clock {
     sleep(ms: number, options?: SleepOptions): Promise<void>;
 }
 
+// @public
+export const DEFAULT_ABANDON_AFTER: number;
+
+// @public
+export const DEFAULT_ON_EXIT = "abort";
+
 // @public (undocumented)
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
 
@@ -94,6 +117,9 @@ export function err<E>(error: E): Err<E>;
 
 // @public (undocumented)
 export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
+
+// @public
+export type FailureClass = abstract new (...args: never[]) => unknown;
 
 // @public (undocumented)
 export type HandlerReturn<H> = {
@@ -118,6 +144,9 @@ export function idempotent<A, E, R>(op: Op<A, E, R>): Op<A, E, R> & Idempotent;
 
 // @public (undocumented)
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
+
+// @public
+export const isTransient: (failure: unknown) => boolean;
 
 // @public (undocumented)
 export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): NoInfer<Op<B, E, R>>;
@@ -292,6 +321,17 @@ export interface Scope<E, R> {
     spawn<A>(op: Op<A, E, R>, options?: SpawnOptions): Task<A, E>;
 }
 
+// @public
+export function scope<A, E = never, R = {}>(body: (s: Scope<E, R>) => Promise<A>, options?: ScopeOptions): Op<A, E, R>;
+
+// @public
+export interface ScopeOptions {
+    // (undocumented)
+    readonly abandonAfter?: number;
+    // (undocumented)
+    readonly onExit?: 'abort' | 'join';
+}
+
 // @public (undocumented)
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
@@ -383,6 +423,10 @@ export type ValuesOf<T> = {
 
 // @public
 export function yieldNow(): Promise<void>;
+
+// Warnings were encountered during analysis:
+//
+// dist/airlock.d.ts:33:5 - (ae-forgotten-export) The symbol "RetryChoice" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
