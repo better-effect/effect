@@ -1,20 +1,31 @@
 import { describe, expect, it } from '@rstest/core';
-import { NamedError, err, map, mapError, ok, orElse, recover, tap } from '../src/index.ts';
+import { NamedError, err, map, mapError, ok, op, orElse, recover, run, tap } from '../src/index.ts';
 import type { Op, Result, RunContext } from '../src/index.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 
 class NotFound extends NamedError('NotFound') {}
 
-interface Deps {
-  readonly tag: string;
+async function kernelSignal(): Promise<AbortSignal> {
+  const seen = deferred<AbortSignal>();
+  await run(
+    op('call-through-signal')((ctx) => {
+      seen.resolve(ctx.signal);
+      return Promise.resolve();
+    }),
+    {},
+  );
+  return seen.promise;
 }
+
+type Wiring = { readonly tag: string };
 
 interface Row {
   readonly name: string;
   readonly fails: boolean;
   readonly wrap: (
-    inner: Op<number, NotFound, Deps>,
-  ) => (deps: Deps, ctx?: RunContext) => Promise<unknown>;
+    inner: Op<number, NotFound, { readonly tag: string }>,
+  ) => (deps: Wiring, ctx?: RunContext) => Promise<unknown>;
 }
 
 const ROWS: readonly Row[] = [
@@ -29,19 +40,19 @@ describe('core/call-through', () => {
   it.each(ROWS)(
     "[regression] $name hands its caller's deps and context to the inner op unchanged",
     async (row) => {
-      const seen: { deps: Deps; ctx: RunContext | undefined }[] = [];
-      const inner = (deps: Deps, ctx?: RunContext): Promise<Result<number, NotFound>> => {
+      const seen: { deps: Wiring; ctx: RunContext | undefined }[] = [];
+      const inner = (deps: Wiring, ctx?: RunContext): Promise<Result<number, NotFound>> => {
         seen.push({ deps, ctx });
         return Promise.resolve(row.fails ? err(new NotFound()) : ok(1));
       };
-      const deps: Deps = { tag: 'deps' };
+      const deps: Wiring = { tag: 'deps' };
       const ctx: RunContext = {
-        signal: new AbortController().signal,
+        signal: await kernelSignal(),
         clock: manualClock(),
         random: () => 0.5,
         attempt: 3,
         waitUntil: () => undefined,
-        shutdown: new AbortController().signal,
+        shutdown: await kernelSignal(),
         detachGraceMs: 5,
       };
       await row.wrap(inner)(deps, ctx);
