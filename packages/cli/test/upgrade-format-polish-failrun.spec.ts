@@ -99,7 +99,8 @@ import type {
 import { fakeWorld } from './support/fake-ports.ts';
 import type { ExecCall, FakeWorld } from './support/fake-ports.ts';
 import {
-  PACKAGES_DIR,
+  OXFMT_WRAPPER,
+  REAL_OXFMT_TEST_TIMEOUT_MS,
   cleanupProjects,
   makeProject,
   readFileText,
@@ -396,9 +397,6 @@ describe('[upgrade-format-failrun] a failed run with fake ports', () => {
   });
 });
 
-/** The workspace's own oxfmt, run through a wrapper so the project finds it in node_modules/.bin. */
-const WORKSPACE_OXFMT = join(PACKAGES_DIR, '..', 'node_modules', '.bin', 'oxfmt');
-
 const OXFMT_CONFIG = `${JSON.stringify(
   { printWidth: 100, singleQuote: true, ignorePatterns: ['pnpm-lock.yaml'] },
   null,
@@ -418,7 +416,7 @@ async function oxfmtProject(): Promise<string> {
     'pnpm-lock.yaml': 'lockfileVersion: 9\n',
     '.oxfmtrc.json': OXFMT_CONFIG,
     'src/index.ts': "import { Effect } from 'effect';\n\nexport const x = Effect.succeed(1);\n",
-    'node_modules/.bin/oxfmt': `#!/bin/sh\nexec "${WORKSPACE_OXFMT}" "$@"\n`,
+    'node_modules/.bin/oxfmt': OXFMT_WRAPPER,
   });
   await chmod(join(dir, 'node_modules', '.bin', 'oxfmt'), 0o755);
   // Given: the original tree passes its own format check.
@@ -513,43 +511,59 @@ async function expectFormatCheckPasses(dir: string): Promise<void> {
 }
 
 describe('[upgrade-format-polish] with the real oxfmt', () => {
-  it('[upgrade-format-polish] the format check passes after a polish round', async () => {
-    const dir = await oxfmtProject();
-    expect((await formatCheck(dir)).code).toBe(0);
-    const ports = projectPorts();
-    expect(await upgrade(polishOptions(dir, ports), ports)).toBe(ExitCode.OK);
-    expect(await readFileText(dir, 'src/polished.ts')).toContain('Polished');
-    await expectFormatCheckPasses(dir);
-  }, 60_000);
+  it(
+    '[upgrade-format-polish] the format check passes after a polish round',
+    async () => {
+      const dir = await oxfmtProject();
+      expect((await formatCheck(dir)).code).toBe(0);
+      const ports = projectPorts();
+      expect(await upgrade(polishOptions(dir, ports), ports)).toBe(ExitCode.OK);
+      expect(await readFileText(dir, 'src/polished.ts')).toContain('Polished');
+      await expectFormatCheckPasses(dir);
+    },
+    REAL_OXFMT_TEST_TIMEOUT_MS,
+  );
 
-  it('[upgrade-format-polish] a second upgrade after a polish run changes nothing', async () => {
-    const dir = await oxfmtProject();
-    const ports = projectPorts();
-    await upgrade(polishOptions(dir, ports), ports);
-    const first = await sourceTree(dir);
-    expect(await upgrade(polishOptions(dir, ports), ports)).toBe(ExitCode.OK);
-    expect(await sourceTree(dir)).toEqual(first);
-    await expectFormatCheckPasses(dir);
-  }, 60_000);
+  it(
+    '[upgrade-format-polish] a second upgrade after a polish run changes nothing',
+    async () => {
+      const dir = await oxfmtProject();
+      const ports = projectPorts();
+      await upgrade(polishOptions(dir, ports), ports);
+      const first = await sourceTree(dir);
+      expect(await upgrade(polishOptions(dir, ports), ports)).toBe(ExitCode.OK);
+      expect(await sourceTree(dir)).toEqual(first);
+      await expectFormatCheckPasses(dir);
+    },
+    REAL_OXFMT_TEST_TIMEOUT_MS,
+  );
 });
 
 describe('[upgrade-format-failrun] with the real oxfmt', () => {
-  it('[upgrade-format-failrun] the format check passes after a failed run', async () => {
-    const dir = await oxfmtProject();
-    expect((await formatCheck(dir)).code).toBe(0);
-    const ports = projectPorts();
-    expect(await upgrade(failingOptions(dir, ports), ports)).toBe(ExitCode.INTERNAL);
-    expect(await readFileText(dir, 'src/migrated/log.ts')).toContain('consoleLogger');
-    await expectFormatCheckPasses(dir);
-  }, 60_000);
+  it(
+    '[upgrade-format-failrun] the format check passes after a failed run',
+    async () => {
+      const dir = await oxfmtProject();
+      expect((await formatCheck(dir)).code).toBe(0);
+      const ports = projectPorts();
+      expect(await upgrade(failingOptions(dir, ports), ports)).toBe(ExitCode.INTERNAL);
+      expect(await readFileText(dir, 'src/migrated/log.ts')).toContain('consoleLogger');
+      await expectFormatCheckPasses(dir);
+    },
+    REAL_OXFMT_TEST_TIMEOUT_MS,
+  );
 
-  it('[upgrade-format-failrun] a second failed run changes nothing', async () => {
-    const dir = await oxfmtProject();
-    const ports = projectPorts();
-    await upgrade(failingOptions(dir, ports), ports);
-    const first = await sourceTree(dir);
-    expect(await upgrade(failingOptions(dir, ports), ports)).toBe(ExitCode.INTERNAL);
-    expect(await sourceTree(dir)).toEqual(first);
-    await expectFormatCheckPasses(dir);
-  }, 60_000);
+  it(
+    '[upgrade-format-failrun] a second failed run changes nothing',
+    async () => {
+      const dir = await oxfmtProject();
+      const ports = projectPorts();
+      await upgrade(failingOptions(dir, ports), ports);
+      const first = await sourceTree(dir);
+      expect(await upgrade(failingOptions(dir, ports), ports)).toBe(ExitCode.INTERNAL);
+      expect(await sourceTree(dir)).toEqual(first);
+      await expectFormatCheckPasses(dir);
+    },
+    REAL_OXFMT_TEST_TIMEOUT_MS,
+  );
 });

@@ -71,7 +71,8 @@ import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../src/upgrad
 import { fakeWorld } from './support/fake-ports.ts';
 import type { ExecCall, FakeWorld } from './support/fake-ports.ts';
 import {
-  PACKAGES_DIR,
+  OXFMT_WRAPPER,
+  REAL_OXFMT_TEST_TIMEOUT_MS,
   cleanupProjects,
   makeProject,
   readFileText,
@@ -298,9 +299,6 @@ describe('[upgrade-format] with fake ports', () => {
   });
 });
 
-/** The workspace's own oxfmt, run through a wrapper so the project finds it in node_modules/.bin. */
-const WORKSPACE_OXFMT = join(PACKAGES_DIR, '..', 'node_modules', '.bin', 'oxfmt');
-
 const OXFMT_CONFIG = `${JSON.stringify(
   { printWidth: 100, singleQuote: true, ignorePatterns: ['pnpm-lock.yaml'] },
   null,
@@ -340,7 +338,7 @@ async function oxfmtProject(): Promise<string> {
     'pnpm-lock.yaml': 'lockfileVersion: 9\n',
     '.oxfmtrc.json': OXFMT_CONFIG,
     'src/index.ts': "import { Effect } from 'effect';\n\nexport const x = Effect.succeed(1);\n",
-    'node_modules/.bin/oxfmt': `#!/bin/sh\nexec "${WORKSPACE_OXFMT}" "$@"\n`,
+    'node_modules/.bin/oxfmt': OXFMT_WRAPPER,
   });
   await chmod(join(dir, 'node_modules', '.bin', 'oxfmt'), 0o755);
   // Given: the original tree passes its own format check.
@@ -376,25 +374,33 @@ function realOptions(dir: string, ports: Ports): UpgradeOptions {
 }
 
 describe('[upgrade-format] with the real oxfmt', () => {
-  it('[upgrade-format] the format check passes after an upgrade that repaired and generated', async () => {
-    const dir = await oxfmtProject();
-    expect((await formatCheck(dir)).code).toBe(0);
-    const ports = projectPorts();
-    expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
-    expect(await readFileText(dir, 'src/migrated/log.ts')).toContain('consoleLogger');
-    expect(await readFileText(dir, 'src/index.ts')).toContain('Logged');
-    const checked = await formatCheck(dir);
-    expect(`${checked.stdout}${checked.stderr}`).not.toMatch(/src\/|be-migration\//);
-    expect(checked.code).toBe(0);
-  }, 60_000);
+  it(
+    '[upgrade-format] the format check passes after an upgrade that repaired and generated',
+    async () => {
+      const dir = await oxfmtProject();
+      expect((await formatCheck(dir)).code).toBe(0);
+      const ports = projectPorts();
+      expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
+      expect(await readFileText(dir, 'src/migrated/log.ts')).toContain('consoleLogger');
+      expect(await readFileText(dir, 'src/index.ts')).toContain('Logged');
+      const checked = await formatCheck(dir);
+      expect(`${checked.stdout}${checked.stderr}`).not.toMatch(/src\/|be-migration\//);
+      expect(checked.code).toBe(0);
+    },
+    REAL_OXFMT_TEST_TIMEOUT_MS,
+  );
 
-  it('[upgrade-format] a second upgrade changes no source file and still passes the format check', async () => {
-    const dir = await oxfmtProject();
-    const ports = projectPorts();
-    await upgrade(realOptions(dir, ports), ports);
-    const first = await sourceTree(dir);
-    expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
-    expect(await sourceTree(dir)).toEqual(first);
-    expect((await formatCheck(dir)).code).toBe(0);
-  }, 60_000);
+  it(
+    '[upgrade-format] a second upgrade changes no source file and still passes the format check',
+    async () => {
+      const dir = await oxfmtProject();
+      const ports = projectPorts();
+      await upgrade(realOptions(dir, ports), ports);
+      const first = await sourceTree(dir);
+      expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
+      expect(await sourceTree(dir)).toEqual(first);
+      expect((await formatCheck(dir)).code).toBe(0);
+    },
+    REAL_OXFMT_TEST_TIMEOUT_MS,
+  );
 });
