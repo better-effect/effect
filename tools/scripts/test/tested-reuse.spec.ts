@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -66,6 +66,19 @@ const BROKEN_SPEC = [
   "import { it } from '@rstest/core';",
   "import { gone } from './gone.ts';",
   "it('never collected', () => gone());",
+].join('\n');
+
+const REGISTRY_SOURCE = [
+  "const text = () => '';",
+  'export const TEMPLATES = {',
+  "  'airlocks/named.ts': { path: 'airlocks/named.ts', text },",
+  "  'airlocks/forgotten.ts': { path: 'airlocks/forgotten.ts', text },",
+  '};',
+].join('\n');
+
+const NAMING_SPEC = [
+  "import { it } from '@rstest/core';",
+  "it('writes airlocks/named.ts', () => {});",
 ].join('\n');
 
 const tempDirs: string[] = [];
@@ -270,6 +283,28 @@ describe('tested-reuse command', () => {
     expect(run.status).toBe(2);
     expect(run.stdout).toBe('');
   });
+
+  it(
+    '[TR-14] the shipped command reads the cli registry and fails on a recipe no case names',
+    { timeout: REPOSITORY_TIMEOUT_MS },
+    () => {
+      const root = temporaryRoot({
+        'packages/cli/package.json': manifest('@sample/cli', { type: 'module' }),
+        'packages/cli/src/generate.ts': REGISTRY_SOURCE,
+        'packages/cli/test/cli.spec.ts': NAMING_SPEC,
+      });
+      symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
+      const run = spawnSync(process.execPath, [SCRIPT], {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: REPOSITORY_TIMEOUT_MS,
+      });
+      expect(run.stdout).toBe('tested-reuse: 1 packages, 2 recipes, 1 without tests\n');
+      expect(run.stderr.split('\n')).toContain(noTitleFor('airlocks/forgotten.ts'));
+      expect(run.stderr).not.toContain(noTitleFor('airlocks/named.ts'));
+      expect(run.status).toBe(1);
+    },
+  );
 });
 
 describe('tested-reuse runner', () => {
