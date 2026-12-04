@@ -23,6 +23,7 @@ typeOnly(() => {
   op<{ errors: Gone | Lost | NotFound }>('find')(async ({ fail }) => {
     return fail(new NotFound({ id }));
   });
+  // workaround: https://github.com/better-effect/effect/issues/597#issuecomment-7397718948
   // prettier-ignore
   op<{ 'errors': Gone | NotFound }>('find')(async ({ fail }) => {
     return fail(new NotFound({ id }));
