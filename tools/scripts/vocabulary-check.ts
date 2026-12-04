@@ -114,8 +114,13 @@ const GLOB_SPECIALS: RegExp = /[.+?^${}()|[\]\\]/gu;
 const G4_SECTION_END: RegExp = /^ {0,3}#{1,3}(?:\s|$)/u;
 const HEADING_INDENT: RegExp = /^ {0,3}(?=#)/u;
 const TABLE_ROW: RegExp = /^ {0,3}\|/u;
-const FENCE_OPEN: RegExp = /^\s*(`{3,}|~{3,})\s*([\w-]*)/u;
-const FENCE_CLOSE: RegExp = /^\s*(`{3,}|~{3,})\s*$/u;
+const FENCE_OPEN: RegExp = /^([ \t]*)(`{3,}|~{3,})\s*([\w-]*)/u;
+const FENCE_CLOSE: RegExp = /^([ \t]*)(`{3,}|~{3,})\s*$/u;
+const LIST_ITEM: RegExp = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)\S/u;
+const SETEXT_UNDERLINE: RegExp = /^ {0,3}(?:=+|-+)\s*$/u;
+const BLOCK_START: RegExp = /^ {0,3}(?:>|\||#|[-+*]\s|\d{1,9}[.)]\s)/u;
+const MAX_FENCE_INDENT = 3;
+const TAB_WIDTH = 4;
 const LLMS_FILE: RegExp = /(^|\/)llms[^/]*\.txt$/u;
 const DOC_FILE: RegExp = /^docs\/.*\.md$/u;
 const GLOB_CHARACTERS: RegExp = /[*?[{]/u;
@@ -507,12 +512,19 @@ function normalisedRows(lines: readonly string[]): readonly string[] {
     );
 }
 
+function endsSection(lines: readonly string[], index: number): boolean {
+  const line = lines[index] ?? '';
+  if (G4_SECTION_END.test(line)) return true;
+  const isHeadingText = line.trim() !== '' && /^ {0,3}\S/u.test(line) && !BLOCK_START.test(line);
+  return isHeadingText && SETEXT_UNDERLINE.test(lines[index + 1] ?? '');
+}
+
 function sectionUnder(text: string, heading: string): readonly string[] | undefined {
   const lines = proseLines(text);
   const start = lines.findIndex((line) => line.replace(HEADING_INDENT, '').trimEnd() === heading);
   if (start < 0) return undefined;
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => G4_SECTION_END.test(line));
+  const end = rest.findIndex((_line, index) => endsSection(rest, index));
   return end < 0 ? rest : rest.slice(0, end);
 }
 
@@ -909,20 +921,47 @@ interface Fence {
   readonly language: string;
 }
 
-function closesFence(line: string, fence: string): boolean {
-  const close = FENCE_CLOSE.exec(line)?.[1];
+function widthOf(space: string): number {
+  return space.replaceAll('\t', ' '.repeat(TAB_WIDTH)).length;
+}
+
+function containerIndents(lines: readonly string[]): readonly number[] {
+  let container = 0;
+  return lines.map((line) => {
+    if (line.trim() === '') return container;
+    const item = LIST_ITEM.exec(line);
+    if (item !== null) {
+      container = widthOf(item[1] ?? '') + (item[2]?.length ?? 0) + widthOf(item[3] ?? '');
+    } else if (widthOf(/^[ \t]*/u.exec(line)?.[0] ?? '') < container) {
+      container = 0;
+    }
+    return container;
+  });
+}
+
+function fenceIn(pattern: RegExp, line: string, container: number): RegExpExecArray | null {
+  const found = pattern.exec(line);
+  const indent = widthOf(found?.[1] ?? '');
+  return found !== null && indent - container <= MAX_FENCE_INDENT ? found : null;
+}
+
+function closesFence(line: string, fence: string, container: number): boolean {
+  const close = fenceIn(FENCE_CLOSE, line, container)?.[2];
   return close !== undefined && close.startsWith(fence.charAt(0)) && close.length >= fence.length;
 }
 
 function fences(lines: readonly string[]): readonly Fence[] {
   const found: Fence[] = [];
+  const containers = containerIndents(lines);
   for (let index = 0; index < lines.length; index += 1) {
-    const open = FENCE_OPEN.exec(lines[index] ?? '');
-    const fence = open?.[1];
+    const open = fenceIn(FENCE_OPEN, lines[index] ?? '', containers[index] ?? 0);
+    const fence = open?.[2];
     if (open === null || fence === undefined) continue;
-    const end = lines.findIndex((line, at) => at > index && closesFence(line, fence));
+    const end = lines.findIndex(
+      (line, at) => at > index && closesFence(line, fence, containers[at] ?? 0),
+    );
     const stop = end < 0 ? lines.length : end;
-    found.push({ start: index, stop, language: open[2] ?? '' });
+    found.push({ start: index, stop, language: open[3] ?? '' });
     index = stop;
   }
   return found;
