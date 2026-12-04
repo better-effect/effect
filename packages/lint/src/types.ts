@@ -75,6 +75,7 @@ export type RuleName =
   | 'no-throwing-parse'
   | 'no-top-level-await'
   | 'kernel-boundary'
+  | 'no-weakmap-side-table'
   | 'no-unannotated-factory'
   | 'no-unbounded-capacity'
   | 'no-unbounded-repeat'
