@@ -1,61 +1,70 @@
-// airlock: classifies every failure of a call that throws untyped errors; the call gets the run's own signal and is waited for after an abort.
-import { isAborted, resolveContext } from './internal/context.ts';
+import { isAborted, monotonicNow, resolveContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { err, ok } from './result.ts';
 import type { OpResult } from './result.ts';
-import type { Op, RunContext } from './types.ts';
+import type { Clock, Op, RunContext, TagOf } from './types.ts';
 
+/** The part of the airlock options that turns an untyped thrown value into a typed failure. */
 export interface AirlockBaseOptions<E> {
   readonly classify: (thrown: unknown) => E;
 }
 
-/** A class whose instances an airlock can classify into (any `NamedError` class qualifies). */
 export type FailureClass = abstract new (...args: never[]) => unknown;
 
-/** A failure class that is safe to repeat: its instances carry `transient: true`. */
-export type TransientClass = abstract new (...args: never[]) => { readonly transient: true };
-
-/** Extra tries after a transient failure. */
 export const AIRLOCK_RETRY_TIMES = 3;
-/** Wait before the first extra try, in ms. */
-export const AIRLOCK_RETRY_BASE_MS = 100;
-/** Growth of the wait per extra try. */
+export const AIRLOCK_RETRY_BASE = 100;
 export const AIRLOCK_RETRY_FACTOR = 2;
-/** Upper bound of one wait, in ms. */
-export const AIRLOCK_RETRY_MAX_DELAY_MS = 2000;
+export const AIRLOCK_RETRY_MAX_DELAY = 2000;
 
-/** How transient failures are retried; each wait is `random() * min(maxDelay, base * factor ** (try - 1))`. */
-export interface AirlockRetry {
+const TIMES_MESSAGE = 'airlock: times must be a count';
+const DELAY_MESSAGE = 'airlock: delay must be whole milliseconds';
+const SPACING_MESSAGE = 'airlock: give delay or policy, not both';
+const POLICY_MESSAGE = 'airlock: policy must return milliseconds of 0 or more, or undefined';
+
+type AirlockPolicyInfo<E> = {
+  readonly attempt: number;
+  readonly elapsed: number;
+  readonly startedAt: number;
+  readonly random: () => number;
+  readonly error: E;
+};
+
+type AirlockSpacing<E> =
+  | { readonly delay?: number; readonly policy?: never }
+  | {
+      readonly delay?: never;
+      readonly policy?: (info: AirlockPolicyInfo<E>) => number | undefined;
+    };
+
+type RetryChoice<E> =
+  | TagOf<E>
+  | readonly TagOf<E>[]
+  | ((failure: E) => boolean | PromiseLike<boolean>)
+  | false;
+
+/** `classify` plus the retry fields of `retry()`; `retryOnError: false` turns retry off. */
+export type AirlockOptions<E> = AirlockBaseOptions<E> & {
+  readonly retryOnError?: RetryChoice<NoInfer<E>>;
   readonly times?: number;
-  readonly base?: number;
-  readonly factor?: number;
-  readonly maxDelay?: number;
+} & AirlockSpacing<NoInfer<E>>;
+
+interface RetryRules<E> {
+  readonly retryOnError: RetryChoice<E>;
+  readonly times: number;
+  readonly delay: number | undefined;
+  readonly policy: ((info: AirlockPolicyInfo<E>) => number | undefined) | undefined;
 }
 
-export interface TransientAirlockOptions<
-  E,
-  T extends readonly TransientClass[],
-> extends AirlockBaseOptions<E> {
-  readonly transient: T;
-  readonly retry?: AirlockRetry;
+function propertyOf(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 }
 
-export interface NoRetryAirlockOptions<
-  E,
-  T extends readonly TransientClass[],
-> extends AirlockBaseOptions<E> {
-  readonly transient: T;
-  readonly retry: false;
-}
+/** True only when `failure` is an object whose `transient` property reads exactly `true`. */
+export const isTransient = (failure: unknown): boolean => propertyOf(failure, 'transient') === true;
 
-// `retry: false` is the explicit "never retry" marker; without a transient list nothing retries either way.
-export interface AirlockOptions<E> extends AirlockBaseOptions<E> {
-  readonly retry?: false;
-}
-
+/** Runs a call that throws untyped errors as an op with typed failures. */
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
-// A rejection that is the abort itself (the reason, or a library's own AbortError after the abort) is not a failure.
 function isAbortEcho(thrown: unknown, signal: AbortSignal): boolean {
   return (
     isAborted(signal) &&
@@ -63,39 +72,110 @@ function isAbortEcho(thrown: unknown, signal: AbortSignal): boolean {
   );
 }
 
-export function airlock<E>(options: AirlockOptions<E>): Airlock<E>;
-export function airlock<E, const T extends readonly TransientClass[]>(
-  options: NoRetryAirlockOptions<E, T>,
-): Airlock<E>;
-export function airlock<E, const T extends readonly TransientClass[]>(
-  options: TransientAirlockOptions<E, T>,
-): Airlock<Exclude<E, InstanceType<T[number]>>>;
-export function airlock(options: {
-  readonly classify: (thrown: unknown) => unknown;
-  readonly transient?: readonly TransientClass[];
-  readonly retry?: AirlockRetry | false;
-}): Airlock<unknown> {
-  const { classify, transient, retry } = options;
-  // `retry: false` keeps the defaults for validation, but nothing is retried (see below).
-  const policy = retry || {};
-  const times = policy.times ?? AIRLOCK_RETRY_TIMES;
+function checkTimes(times: number): void {
   if (!Number.isSafeInteger(times) || times < 0) {
-    throw new RangeError('airlock: times must be a count');
+    throw new RangeError(TIMES_MESSAGE);
   }
-  const base = policy.base ?? AIRLOCK_RETRY_BASE_MS;
-  const factor = policy.factor ?? AIRLOCK_RETRY_FACTOR;
-  const maxDelay = policy.maxDelay ?? AIRLOCK_RETRY_MAX_DELAY_MS;
-  // The wait before the next try; past the last try the transient failure itself is thrown.
-  const backoff = (attempt: number, error: unknown): number => {
-    if (attempt >= times) {
-      throw error;
-    }
-    return Math.min(maxDelay, base * factor ** attempt);
+}
+
+function checkSpacing(delay: number | undefined, policy: unknown): void {
+  if (delay === undefined) return;
+  if (policy !== undefined) {
+    throw new RangeError(SPACING_MESSAGE);
+  }
+  if (!Number.isInteger(delay) || delay < 0) {
+    throw new RangeError(DELAY_MESSAGE);
+  }
+}
+
+function selects<E>(choice: RetryChoice<E>, error: E): boolean | PromiseLike<boolean> {
+  if (choice === false) return false;
+  if (typeof choice === 'function') return choice(error);
+  const tags: readonly unknown[] = typeof choice === 'string' ? [choice] : choice;
+  return tags.includes(propertyOf(error, 'name'));
+}
+
+function backoffWait(attempt: number, random: () => number): number {
+  const ceiling = Math.min(
+    AIRLOCK_RETRY_MAX_DELAY,
+    AIRLOCK_RETRY_BASE * AIRLOCK_RETRY_FACTOR ** (attempt - 1),
+  );
+  return random() * ceiling;
+}
+
+function plannedWait<E>(rules: RetryRules<E>, info: AirlockPolicyInfo<E>): number | undefined {
+  if (rules.policy === undefined) return rules.delay ?? backoffWait(info.attempt, info.random);
+  const asked = rules.policy(info);
+  if (asked !== undefined && !(Number.isFinite(asked) && asked >= 0)) {
+    throw new RangeError(POLICY_MESSAGE);
+  }
+  return asked;
+}
+
+function hintedWait(error: unknown): number {
+  const hint = propertyOf(error, 'retryAfter');
+  return typeof hint === 'number' && Number.isFinite(hint) && hint > 0 ? hint : 0;
+}
+
+function waitOf<E>(rules: RetryRules<E>, info: AirlockPolicyInfo<E>): number | undefined {
+  const planned = plannedWait(rules, info);
+  return planned === undefined ? undefined : Math.ceil(Math.max(planned, hintedWait(info.error)));
+}
+
+interface AirlockRun {
+  readonly signal: AbortSignal;
+  readonly clock: Clock;
+  readonly infoOf: <E>(attempt: number, error: E) => AirlockPolicyInfo<E>;
+}
+
+function startRun(ctx: RunContext | undefined): AirlockRun {
+  const { signal, clock, random } = resolveContext(ctx);
+  const startedAt = clock.now();
+  const begun = monotonicNow(clock);
+  return {
+    signal,
+    clock,
+    infoOf: <E>(attempt: number, error: E) => ({
+      attempt,
+      elapsed: monotonicNow(clock) - begun,
+      startedAt,
+      random,
+      error,
+    }),
   };
-  return <A>(call: (signal: AbortSignal) => PromiseLike<A> | A): Op<A, unknown> =>
-    async (_deps: object, ctx?: RunContext): Promise<OpResult<A, unknown>> => {
-      const { signal, clock, random } = resolveContext(ctx);
-      for (let attempt = 0; ; attempt += 1) {
+}
+
+async function waitedForRetry<E>(
+  rules: RetryRules<E>,
+  { signal, clock, infoOf }: AirlockRun,
+  attempt: number,
+  error: E,
+): Promise<boolean> {
+  if (!(await selects(rules.retryOnError, error))) return false;
+  signal.throwIfAborted();
+  if (attempt > rules.times) return false;
+  const wait = waitOf(rules, infoOf(attempt, error));
+  if (wait === undefined) return false;
+  if (wait > 0) await clock.sleep(wait, { signal });
+  return true;
+}
+
+/** Builds an airlock: every failure of a call is classified, and the ones to retry are tried again. */
+export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
+  const { classify, retryOnError = isTransient, times = AIRLOCK_RETRY_TIMES } = options;
+  const rules: RetryRules<E> = {
+    retryOnError,
+    times,
+    delay: options.delay,
+    policy: options.policy,
+  };
+  checkTimes(rules.times);
+  checkSpacing(rules.delay, rules.policy);
+  return <A>(call: (signal: AbortSignal) => PromiseLike<A> | A): Op<A, E> =>
+    async (_deps: object, ctx?: RunContext): Promise<OpResult<A, E>> => {
+      const current = startRun(ctx);
+      const { signal } = current;
+      for (let attempt = 1; ; attempt += 1) {
         signal.throwIfAborted();
         let value: A;
         try {
@@ -105,12 +185,7 @@ export function airlock(options: {
             throw signal.reason;
           }
           const error = classify(thrown);
-          if (retry !== false && transient?.some((each) => error instanceof each) === true) {
-            signal.throwIfAborted();
-            const wait = backoff(attempt, error) * random();
-            await clock.sleep(wait, { signal });
-            continue;
-          }
+          if (await waitedForRetry(rules, current, attempt, error)) continue;
           if (isAborted(signal)) {
             reportEnding(ctx, { kind: 'failure', value: error, errors: [signal.reason] });
           }

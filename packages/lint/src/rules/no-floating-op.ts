@@ -6,7 +6,7 @@ import type {
   Type,
   TypeChecker,
 } from 'typescript';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, droppedValues, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { droppedCallOf } from '../kit/call-shapes.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -15,17 +15,16 @@ import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
 import { messagesOf } from '../catalogue.ts';
 import {
+  FLOATING_RESULT_EXPORTS,
   coreExportOf,
   coreNames,
-  enclosingFunction,
   isContextCallee,
+  isFunctionNode,
   isOpBuild,
   opContextAt,
 } from '../kit/core-ops.ts';
 import type { CoreNames, OpContextAccess } from '../kit/core-ops.ts';
-
-/** Core functions whose result carries a failure and must not be dropped. */
-export const RESULT_FUNCTIONS: ReadonlySet<string> = new Set(['run', 'settle', 'asResult']);
+import { floatingOwnedCall, stableOpContext } from '../kit/core-callee.ts';
 
 /** Core functions that return an op, which only `use` or `run` can run. */
 const OP_RETURNING: ReadonlySet<string> = new Set(['settle', 'asResult']);
@@ -117,7 +116,8 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
     hasSuggestions: true,
     schema: [],
     docs: {
-      description: 'Report a dropped result of use, settle or run, or an op that is never run.',
+      description:
+        'Report a dropped result of use, settle or run, also in a compound statement, or an op that is never run.',
     },
     messages: messagesOf('no-floating-op'),
   },
@@ -128,16 +128,37 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
 
     const textOf = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
 
-    /** `await` may be written here: module top level, or the nearest function is async. */
     const canAwait = (statement: NodeRecord): boolean => {
-      const fn = enclosingFunction(statement);
-      return fn === undefined || fn['async'] === true;
+      let current = parentOf(statement);
+      while (current !== undefined) {
+        if (current['type'] === 'StaticBlock') return false;
+        if (isFunctionNode(current)) return current['async'] === true;
+        current = parentOf(current);
+      }
+      return true;
+    };
+
+    const checkCompound = (statement: NodeRecord): void => {
+      const expression = statement['expression'];
+      if (!isRecord(expression)) return;
+      const voided = expression['type'] === 'UnaryExpression' && expression['operator'] === 'void';
+      const dropped = voided ? expression['argument'] : expression;
+      if (!isRecord(dropped)) return;
+      const access = stableOpContext(context.sourceCode, statement, names)?.access;
+      for (const value of droppedValues(dropped)) {
+        if (value['type'] !== 'CallExpression') continue;
+        const owned = floatingOwnedCall(context.sourceCode, value, names);
+        if (owned !== undefined) reportCall(statement, value, value, access, owned);
+      }
     };
 
     const checkStatement = (node: Node): void => {
       const statement = asRecord(node);
       const found = droppedCallOf(statement);
-      if (found === undefined) return;
+      if (found === undefined) {
+        checkCompound(statement);
+        return;
+      }
       const { expression, call: dropped } = found;
       if (isOpBuild(dropped, names)) {
         context.report({ node: asNode(expression), messageId: 'floatingOp' });
@@ -146,7 +167,7 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
       const access = opContextAt(statement, names);
       const callee = dropped['callee'];
       const exported = coreExportOf(callee, names);
-      const isResult = exported !== undefined && RESULT_FUNCTIONS.has(exported);
+      const isResult = exported !== undefined && FLOATING_RESULT_EXPORTS.has(exported);
       if (isResult || (access !== undefined && isContextCallee(callee, access, 'use'))) {
         reportCall(statement, expression, dropped, access, exported);
         return;
