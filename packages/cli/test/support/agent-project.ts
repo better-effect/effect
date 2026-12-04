@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { appendFileSync, existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { expect } from '@rstest/core';
 import { check, runCheckCommand } from '../../src/check.ts';
@@ -8,6 +8,11 @@ import { nodeExec } from '../../src/node-ports.ts';
 import type { HarnessName, PolishHarness, PolishRequest } from '../../src/polish.ts';
 import type { ExecResult, Fs, Ports } from '../../src/ports.ts';
 import { makeProject, projectInfo, readFileText, realPorts, writeTree } from './project.ts';
+
+export const AGENT_TEST_TIMEOUT_MS = 300_000;
+
+const FIXTURE_GIT_CONFIG =
+  '[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n';
 
 export const AGENT_PACKAGE = JSON.stringify({
   name: 'fixture',
@@ -37,9 +42,16 @@ export const TEST_SOURCE = [
   '',
 ].join('\n');
 
+export const USER_SOURCE = 'export const user = 1;\n';
+
+export const USER_LATE = `${LATE_SOURCE}${USER_SOURCE}`;
+
 export const IGNORED_OUTPUT = 'node_modules/\nbe-check.jsonl\n';
 
 export const lateName = (n: number): string => `src/f${String(n).padStart(2, '0')}.ts`;
+
+export const userTextFor = (file: string): string =>
+  file === lateName(1) ? USER_LATE : USER_SOURCE;
 
 export function lateFiles(count: number): Record<string, string> {
   const files: Record<string, string> = {};
@@ -53,9 +65,7 @@ export function git(dir: string, ...args: readonly string[]): string {
 
 export function commitAll(dir: string): void {
   git(dir, 'init', '-q', '-b', 'main');
-  git(dir, 'config', 'user.name', 'Fixture');
-  git(dir, 'config', 'user.email', 'fixture@example.invalid');
-  git(dir, 'config', 'commit.gpgsign', 'false');
+  appendFileSync(join(dir, '.git', 'config'), FIXTURE_GIT_CONFIG);
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'base');
 }
@@ -131,7 +141,7 @@ export async function runAgent(
   dir: string,
   args: readonly string[],
   hooks: CheckAgentHooks,
-  ports: Ports = realPorts,
+  ports: Ports = quickPorts,
 ): ReturnType<typeof runCheckCommand> {
   return runCheckCommand(args, await projectInfo(dir), ports, hooks);
 }
@@ -156,15 +166,21 @@ export function interceptingPorts(
   return {
     ...realPorts,
     exec: {
-      run: async (command, args, cwd) =>
-        (await intercept({ command, args, cwd })) ?? nodeExec.run(command, args, cwd),
+      run: async (command, args, cwd) => {
+        if (args[0]?.endsWith('run-jscpd.js')) return NO_DUPLICATE_SCAN;
+        return (await intercept({ command, args, cwd })) ?? nodeExec.run(command, args, cwd);
+      },
     },
   };
 }
 
+const NO_DUPLICATE_SCAN: ExecResult = { code: 127, stdout: '', stderr: '' };
+
+export const quickPorts: Ports = interceptingPorts(() => Promise.resolve(undefined));
+
 export const withoutMember = (member: 'realpath' | 'link'): Ports => ({
-  ...realPorts,
-  fs: { ...realPorts.fs, [member]: undefined } satisfies Fs,
+  ...quickPorts,
+  fs: { ...quickPorts.fs, [member]: undefined } satisfies Fs,
 });
 
 export function agentPrograms(): { readonly calls: Process[]; readonly ports: Ports } {

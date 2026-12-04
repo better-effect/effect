@@ -14,6 +14,7 @@ import {
   LATE_SOURCE,
   NAPPED_SOURCE,
   TEST_SOURCE,
+  USER_SOURCE,
   agentHooks,
   agentPrograms,
   checkAfter,
@@ -39,18 +40,13 @@ import {
   staged,
   status,
   subjects,
+  userTextFor,
+  AGENT_TEST_TIMEOUT_MS,
 } from './support/agent-project.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-import {
-  FIXTURE_TSCONFIG,
-  PIPELINE_TEST_TIMEOUT_MS,
-  cleanupProjects,
-  makeProject,
-  writeTree,
-} from './support/project.ts';
+import { FIXTURE_TSCONFIG, cleanupProjects, makeProject, writeTree } from './support/project.ts';
 
 const OTHER_SOURCE = 'export const other = 1;\n';
-const USER_SOURCE = 'export const user = 1;\n';
 const TEST_FILE = 'test/a.spec.ts';
 const WEAKENED = TEST_SOURCE.replace('toEqual(2)', 'toBeTruthy()');
 const FENCED = { ...lateFiles(1), 'src/other.ts': OTHER_SOURCE, [TEST_FILE]: TEST_SOURCE };
@@ -65,7 +61,7 @@ const duringLine = (batch: number): string =>
 const batchSubject = (batch: number, before: number, after: number): string =>
   `check --fix agent batch ${String(batch)}: ${String(before)} to ${String(after)} findings`;
 
-rs.setConfig({ testTimeout: PIPELINE_TEST_TIMEOUT_MS });
+rs.setConfig({ testTimeout: AGENT_TEST_TIMEOUT_MS });
 
 afterAll(cleanupProjects);
 
@@ -513,7 +509,7 @@ describe('check --fix: a tree that changes under the loop', () => {
       hooks: (root, requests) => ({
         check: checkAfter(async (cwd) => {
           if (!isCheckout(cwd) || requests.length === 0 || seen !== undefined) return;
-          await writeTree(root, { [file]: USER_SOURCE });
+          await writeTree(root, { [file]: userTextFor(file) });
           if (stage) git(root, 'add', file);
           seen = [status(root), staged(root)];
         }),
@@ -521,7 +517,7 @@ describe('check --fix: a tree that changes under the loop', () => {
     });
     expect([status(run.dir), staged(run.dir)]).toEqual(seen);
     expect(head(run.dir)).toBe(run.base);
-    await expectBytes(run.dir, { [file]: USER_SOURCE });
+    await expectBytes(run.dir, { [file]: userTextFor(file) });
     expectNoCheckout(run.dir, run.requests);
     return run.outcome;
   }

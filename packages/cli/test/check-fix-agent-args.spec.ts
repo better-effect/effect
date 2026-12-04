@@ -17,19 +17,15 @@ import {
   runAgent,
   scriptedHarness,
   withoutMember,
+  AGENT_TEST_TIMEOUT_MS,
 } from './support/agent-project.ts';
-import {
-  PIPELINE_TEST_TIMEOUT_MS,
-  cleanupProjects,
-  makeProject,
-  realPorts,
-} from './support/project.ts';
+import { cleanupProjects, makeProject, realPorts } from './support/project.ts';
 
 const NEEDS_FIX = 'needs --fix';
 const NO_REALPATH = 'cannot confirm that paths stay inside the project';
 const NO_LINK = "cannot get the project's dependencies";
 
-rs.setConfig({ testTimeout: PIPELINE_TEST_TIMEOUT_MS });
+rs.setConfig({ testTimeout: AGENT_TEST_TIMEOUT_MS });
 
 afterAll(cleanupProjects);
 

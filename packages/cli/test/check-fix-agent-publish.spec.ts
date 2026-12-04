@@ -8,6 +8,8 @@ import type { CheckResult } from '../src/types.ts';
 import {
   FIXED_SOURCE,
   LATE_SOURCE,
+  USER_LATE,
+  USER_SOURCE,
   committedFiles,
   drive,
   expectBytes,
@@ -24,11 +26,12 @@ import {
   staged,
   status,
   subjects,
+  userTextFor,
+  AGENT_TEST_TIMEOUT_MS,
 } from './support/agent-project.ts';
-import { PIPELINE_TEST_TIMEOUT_MS, cleanupProjects, writeTree } from './support/project.ts';
+import { cleanupProjects, writeTree } from './support/project.ts';
 
 const FILES = { ...lateFiles(1), 'src/other.ts': 'export const other = 1;\n' };
-const USER_SOURCE = 'export const user = 1;\n';
 const SUBJECT = 'check --fix agent batch 1: 1 to 0 findings';
 const REFUSED: ExecResult = { code: 128, stdout: '', stderr: 'fatal: boom\nhint: more\n' };
 const COULD_NOT_APPLY = /^check --fix: could not apply batch 1: .+; the batch was not applied$/;
@@ -38,7 +41,7 @@ const MARKER_SOURCE = 'export const marker = 1;\n';
 const failureLine = (start: string, end: string): string =>
   `check --fix: ${start}: fatal: boom; ${end}`;
 
-rs.setConfig({ testTimeout: PIPELINE_TEST_TIMEOUT_MS });
+rs.setConfig({ testTimeout: AGENT_TEST_TIMEOUT_MS });
 
 afterAll(cleanupProjects);
 
@@ -63,7 +66,7 @@ const failing: Step = () => Promise.resolve(REFUSED);
 const editing =
   (file: string, stage: boolean, then: Step = passing): Step =>
   async (dir) => {
-    await writeTree(dir, { [file]: USER_SOURCE });
+    await writeTree(dir, { [file]: userTextFor(file) });
     if (stage) git(dir, 'add', file);
     return then(dir);
   };
@@ -108,7 +111,7 @@ describe('check --fix: publishing a batch beside user changes', () => {
     });
     expect(outcome.lines.filter((line) => COULD_NOT_APPLY.test(line))).toHaveLength(1);
     expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toEqual([1, base, ...seen]);
-    await expectBytes(dir, { [file]: USER_SOURCE });
+    await expectBytes(dir, { [file]: userTextFor(file) });
     expectNoCheckout(dir, requests);
   });
 });
@@ -133,7 +136,7 @@ describe('check --fix: a publication command that fails', () => {
       failureLine('batch 1 is in the working tree but not committed', 'see git status'),
     );
     expect([outcome.exitCode, head(dir)]).toEqual([1, base]);
-    await expectBytes(dir, { [lateName(1)]: USER_SOURCE });
+    await expectBytes(dir, { [lateName(1)]: USER_LATE });
     expectNoCheckout(dir, requests);
   });
 });
