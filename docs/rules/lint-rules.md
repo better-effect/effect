@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 88 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 89 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 ## airlock-at-edges
 
@@ -499,6 +499,21 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 - This catch handles every error
   - Fix: add a check on `name` and rethrow the rest
 
+## no-comments
+
+Severity: error. Autofix: none. Presets: none.
+
+- This comment is not a workaround link or a tool directive, and our code carries no other comments
+  - Fix: Delete it and say the same in a name, a type or a test title; keep only a "// workaround: \<https URL or #issue>" line for a known bug
+- This workaround comment is not exactly "workaround: \<https URL or #issue>"
+  - Fix: Write "// workaround: \<https URL or #issue>" and nothing else on the line
+- This tool directive gives no reason
+  - Fix: Add " -- \<why the rule or the type error does not apply here>" after it, or remove the directive
+- This doc comment is not on an exported declaration of the public entry
+  - Fix: Delete it; internal code, members and bodies carry no doc comments (DL-217)
+- This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}
+  - Fix: Write one summary sentence and "@see \<https link to the doc page>"; move examples and other prose to the doc page
+
 ## no-detached-work
 
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -969,5 +984,7 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 - `unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost
   - Fix: write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test
+- `unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border
+  - Fix: return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there
 - This `unwrap` wraps `await run(...)` inside an op
   - Fix: write `await use(sub)` instead
