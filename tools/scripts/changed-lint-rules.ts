@@ -8,7 +8,10 @@ export const TOOLING_PACKAGES: readonly string[] = Object.freeze([
   'packages/lint/**',
 ]);
 export const KERNEL_FILES: readonly string[] = Object.freeze(['packages/kernel/**']);
-export const SOURCE_RULES: readonly string[] = Object.freeze(['no-top-level-await']);
+export const SOURCE_RULES: readonly string[] = Object.freeze([
+  'no-top-level-await',
+  'no-weakmap-side-table',
+]);
 export const RUNTIME_RULES: readonly string[] = Object.freeze([
   'core-mcwa-only',
   'no-runtime-sniffing',

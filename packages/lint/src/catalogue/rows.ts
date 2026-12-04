@@ -1838,6 +1838,26 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
+    id: 'no-weakmap-side-table',
+    goal: 'Data a module attaches to objects lives under a `Symbol.for` property, not in a module-level side table (DL-226)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'D1 DL-226',
+    messages: {
+      sideTable: [
+        'a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)',
+        "put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first",
+      ],
+      disableWithoutDecision: [
+        'this directive turns `no-weakmap-side-table` off without an owner decision id',
+        'add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
     id: 'airlock-at-edges',
     goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
     severity: 'error',

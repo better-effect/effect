@@ -28,7 +28,7 @@ const VOCABULARY = 'tools/scripts/vocabulary.json';
 const ALLOW = 'tools/scripts/vocabulary-allow.json';
 const TABLE = 'docs/naming/vocabulary-table.md';
 const G4 = 'docs/architecture/arc42/G4-glossary.md';
-const SPECS = 'docs/architecture/specs/api-sources';
+const SPECS = 'docs/specs/api-sources';
 const INDEX = 'packages/demo/src/index.ts';
 const TABLE_HEADER = '| Meaning | Name | Banned | Where | Decision |';
 

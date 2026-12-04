@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { generate, main, SPEC_MAP } from '../api-map.ts';
 
-const SPECS = 'docs/architecture/specs/api-sources';
+const SPECS = 'docs/specs/api-sources';
 const OUT = 'docs/api-map';
 const DRAFTS: readonly string[] = ['adapter-one', 'adapter-two'];
 const MAP_KEYS: readonly string[] = SPEC_MAP.map((entry) => entry.key);
