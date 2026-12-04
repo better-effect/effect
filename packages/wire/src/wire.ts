@@ -3,27 +3,23 @@
 // its first such read may run twice). Entries are adopted into a native AsyncDisposableStack in completion order.
 /* eslint-disable @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- failures, defects and abort reasons are arbitrary values thrown as-is by design */
 import { err, ok, unwrap } from '@better-effect/core';
-import type {
-  AnyOp,
-  Deps,
-  Op,
-  Result,
-  ReturnedError,
-  ReturnedValue,
-  RunContext,
-} from '@better-effect/core';
+import type { AnyOp, Deps, Op, Result, RunContext } from '@better-effect/core';
 
-/** Context handed to every factory: the build signal. */
-export interface FactoryContext {
+/** Context handed to every factory: the build signal and the typed failures `E` it may end the build with. */
+export interface FactoryContext<E = never> {
   readonly signal: AbortSignal;
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- `this: void` lets a factory destructure the method without an unbound-method report
+  fail(this: void, error: E): never;
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- `this: void` lets a factory destructure the method without an unbound-method report
+  use<A>(this: void, sub: Op<A, E>): Promise<A>;
 }
 
 /** What a factory may return: a value, a promise of it, or an op that yields it. */
 export type FactoryResult<V, E> = V | PromiseLike<V> | Op<V, E, never>;
 
 /** Explicit factory map for a known deps type: one factory per key. */
-export type Factories<D> = {
-  readonly [K in keyof D]: (deps: D, context: FactoryContext) => FactoryResult<D[K], unknown>;
+export type Factories<D, E = never> = {
+  readonly [K in keyof D]: (deps: D, context: FactoryContext<E>) => D[K] | PromiseLike<D[K]>;
 };
 
 /** What a factory map may hold under each key; the first parameter of a factory says which keys it reads. */
@@ -36,15 +32,21 @@ export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unkno
 
 /** The plain deps object that a factory map builds. */
 export type WiredDeps<F> = {
-  readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R ? ReturnedValue<R> : never;
+  readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R ? Awaited<R> : never;
 };
 
-// The typed failures of one map member; an absent member of an inferred union has none.
-type FailureOf<Fn> = Fn extends (...args: never[]) => infer R ? ReturnedError<R> : never;
+/** The typed failures one factory declares through its `FactoryContext<E>` annotation. */
+export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unknown
+  ? unknown extends C
+    ? never
+    : C extends FactoryContext<infer E>
+      ? E
+      : never
+  : never;
 
 /** The union of the typed failures of every factory in the map, taken from each map of a union. */
 export type WireErrors<F> = F extends unknown
-  ? { [K in keyof F]-?: FailureOf<F[K]> }[keyof F]
+  ? { [K in keyof F]-?: FactoryError<F[K]> }[keyof F]
   : never;
 
 /** The keys whose declared input the built map does not satisfy: a dep is missing or has the wrong type. */
@@ -147,7 +149,7 @@ interface Build {
   readonly abort: (reason: unknown) => void;
   waiters: number;
 }
-type Factory = (deps: object, context: FactoryContext) => unknown;
+type Factory = (deps: object, context: { readonly signal: AbortSignal }) => unknown;
 
 function startBuild(
   factories: Readonly<Record<string, Factory>>,

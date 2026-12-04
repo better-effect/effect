@@ -4,6 +4,7 @@ export type {
   BadInputs,
   Factories,
   FactoryContext,
+  FactoryError,
   FactoryRecord,
   FactoryResult,
   InputOf,

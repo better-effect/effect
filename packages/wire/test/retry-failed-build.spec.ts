@@ -73,7 +73,7 @@ Unit tests are generated from this BDD description.
 import { describe, expect, it } from '@rstest/core';
 import { op, run, NamedError } from '@better-effect/core';
 import { WIRE_DEFAULTS, wire } from '../src/index.ts';
-import type { WireOptions } from '../src/index.ts';
+import type { FactoryContext, WireOptions } from '../src/index.ts';
 import { early, flushAll, gate, untilAborted } from './support/async.ts';
 import { defectOf, failureOf, reasonOf, valueOf } from './support/outcomes.ts';
 import { acquire } from './support/resources.ts';
@@ -86,12 +86,12 @@ class RetryConfigInvalid extends NamedError('RetryConfigInvalid')<{
 function flaky() {
   const counter = { attempts: 0 };
   const failure = new RetryConfigInvalid({ field: 'URL' });
-  const config = () =>
-    op<{ errors: RetryConfigInvalid }>('config')((ctx) => {
-      counter.attempts += 1;
-      if (counter.attempts === 1) return ctx.fail(failure);
-      return Promise.resolve({ url: 'https://x' });
-    });
+  const parse = op<{ errors: RetryConfigInvalid }>('config')((ctx) => {
+    counter.attempts += 1;
+    if (counter.attempts === 1) return ctx.fail(failure);
+    return Promise.resolve({ url: 'https://x' });
+  });
+  const config = (_deps: object, { use }: FactoryContext<RetryConfigInvalid>) => use(parse);
   return { counter, failure, config };
 }
 
@@ -196,12 +196,14 @@ describe('wire/retry-failed-build', () => {
       let attempts = 0;
       const app = wire(
         {
-          config: () =>
-            op<{ errors: RetryConfigInvalid }>('config')(async (ctx) => {
-              attempts += 1;
-              await slow.promise;
-              return ctx.fail(failure);
-            }),
+          config: (_deps: object, { use }: FactoryContext<RetryConfigInvalid>) =>
+            use(
+              op<{ errors: RetryConfigInvalid }>('config')(async (ctx) => {
+                attempts += 1;
+                await slow.promise;
+                return ctx.fail(failure);
+              }),
+            ),
         },
         { retryFailedBuild },
       );
