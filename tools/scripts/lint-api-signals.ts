@@ -22,7 +22,7 @@ export interface SignatureSite {
   readonly signals: readonly SignalParameter[];
 }
 
-export const MAX_NON_SHRINKING_EXPANSIONS = 3;
+export const MAX_INSTANTIATED_TYPES = 2000;
 
 const SIGNAL_TYPE = 'AbortSignal';
 const PACKAGES_FOLDER = 'packages';
@@ -52,15 +52,9 @@ interface Place {
   readonly claimed: ReadonlySet<ts.Node>;
 }
 
-interface Expansion {
-  readonly declaration: ts.Declaration;
-  readonly size: number;
-}
-
-interface Exposure {
-  readonly at: ts.Node;
-  readonly path: readonly Expansion[];
-  readonly seen: Set<ts.Type>;
+interface Shown {
+  readonly place: Place;
+  readonly type: ts.Type;
 }
 
 function relativeFile(root: string, file: string): string {
@@ -287,54 +281,32 @@ function innerTypes(walk: Walk, name: string, type: ts.Type, at: ts.Node): reado
   ];
 }
 
-function expansionOf(walk: Walk, type: ts.Type): Expansion | undefined {
-  const declaration = (type.aliasSymbol ?? type.getSymbol())?.declarations?.[0];
-  if (declaration === undefined || !isOurs(walk.root, declaration)) return undefined;
-  const written = walk.checker.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation);
-  return { declaration, size: written.length };
-}
-
-function expandedPath(
-  walk: Walk,
-  type: ts.Type,
-  path: readonly Expansion[],
-): readonly Expansion[] | undefined {
-  const next = expansionOf(walk, type);
-  if (next === undefined) return path;
-  const earlier = path.filter(
-    (found) => found.declaration === next.declaration && found.size <= next.size,
-  );
-  return earlier.length < MAX_NON_SHRINKING_EXPANSIONS ? [...path, next] : undefined;
-}
-
-function addInstantiated(
-  walk: Walk,
-  place: Place,
-  shown: ts.Type,
-  outer: Exposure,
-): readonly ts.Node[] {
-  const type = walk.checker.getNonNullableType(shown);
-  if (outer.seen.has(type) || bindsNothing(walk, type)) return [];
-  const calls = type.isUnion() ? [] : addTypeCalls(walk, place, type, undefined);
-  const path = expandedPath(walk, type, outer.path);
-  if (path === undefined) return calls;
-  outer.seen.add(type);
+function innerShown(walk: Walk, { place, type }: Shown, at: ts.Node): readonly Shown[] {
   const inner = type.isUnion()
     ? type.types.map((member): Inner => [place.name, member])
-    : innerTypes(walk, place.name, type, outer.at);
-  const exposure = { ...outer, path };
-  return [
-    ...calls,
-    ...inner.flatMap(([name, found]) => addInstantiated(walk, { ...place, name }, found, exposure)),
-  ];
+    : innerTypes(walk, place.name, type, at);
+  return inner.map(([name, found]) => ({ place: { ...place, name }, type: found }));
+}
+
+function addInstantiated(walk: Walk, place: Place, at: ts.TypeNode): readonly ts.Node[] {
+  const seen = new Set<ts.Type>();
+  const queue: Shown[] = [{ place, type: walk.checker.getTypeFromTypeNode(at) }];
+  const calls: ts.Node[] = [];
+  for (const next of queue) {
+    const type = walk.checker.getNonNullableType(next.type);
+    if (seen.has(type) || bindsNothing(walk, type)) continue;
+    seen.add(type);
+    if (!type.isUnion()) calls.push(...addTypeCalls(walk, next.place, type, undefined));
+    if (seen.size > MAX_INSTANTIATED_TYPES) continue;
+    queue.push(...innerShown(walk, { place: next.place, type }, at));
+  }
+  return calls;
 }
 
 function withInstantiated(walk: Walk, place: Place, node: ts.Node): Place {
   const generic = ts.isTypeReferenceNode(node) || ts.isExpressionWithTypeArguments(node);
   if (!generic || node.typeArguments === undefined) return place;
-  const exposure = { at: node, path: [], seen: new Set<ts.Type>() };
-  const shown = walk.checker.getTypeFromTypeNode(node);
-  const claimed = new Set([...place.claimed, ...addInstantiated(walk, place, shown, exposure)]);
+  const claimed = new Set([...place.claimed, ...addInstantiated(walk, place, node)]);
   return { ...place, claimed };
 }
 
