@@ -769,6 +769,8 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 - A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself
   - Fix: Return the value, or raise a typed failure through the factory context `fail`
+- A `wire` factory returns an op, which would be stored as the dependency and never run
+  - Fix: Run it with `await use(op)` of the factory context and return its value
 
 ## no-retry-if
 
