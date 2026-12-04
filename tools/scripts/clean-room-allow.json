@@ -135,6 +135,10 @@
     {
       "text": "return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol)",
       "reason": "generic TS-API idiom; Q137 rule; #631"
+    },
+    {
+      "text": "const symbol = source === undefined ? undefined : checker.getSymbolAtLocation(source)",
+      "reason": "generic TS-API idiom; Q137 rule; #529"
     }
   ]
 }
