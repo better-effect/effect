@@ -128,6 +128,14 @@ function project(options: PackageOptions): string {
     executor: 'nx:run-commands',
     options: { command: `node tools/scripts/size-check.ts ${options.name}` },
   };
+  const apiReport = `node tools/scripts/api-report.ts ${options.name}`;
+  const reportTargets = {
+    'api-report': { executor: 'nx:run-commands', options: { command: apiReport } },
+    'api-report-write': {
+      executor: 'nx:run-commands',
+      options: { command: `${apiReport} --write` },
+    },
+  };
   const distScan = {
     executor: 'nx:run-commands',
     options: { command: `node packages/cli/scripts/dist-scan-gate.ts ${options.name}` },
@@ -138,7 +146,7 @@ function project(options: PackageOptions): string {
     projectType: 'library',
     sourceRoot: `packages/${options.name}/src`,
     tags,
-    targets: { ...base, ...(plugin ? {} : { size }), 'dist-scan': distScan },
+    targets: { ...base, ...(plugin ? {} : { size }), ...reportTargets, 'dist-scan': distScan },
   });
 }
 
