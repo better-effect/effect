@@ -413,6 +413,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-underscore-tag': 'lint-and-tooling-plan §3.2c #58',
   'no-unused-deps': 'lint-and-tooling-plan §3.2c #59',
   'no-runtime-sniffing': 'G8-platform-conventions PC-011',
+  'kernel-boundary': 'D1 DL-191',
   'airlock-at-edges': 'D1 DL-196',
 };
 
@@ -433,6 +434,7 @@ const REPO_ONLY_IDS: readonly string[] = [
   'core-mcwa-only',
   'no-top-level-await',
   'no-runtime-sniffing',
+  'kernel-boundary',
   'airlock-at-edges',
 ];
 
@@ -440,6 +442,28 @@ type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [st
 
 /** Rule id to message id to [what, fix]; copied from the BDD feature contracts and the committed rule stubs. */
 const MESSAGE_CONTRACTS: MessageTable = {
+  'kernel-boundary': {
+    rawThrow: [
+      'a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+      'return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`',
+    ],
+    rawCatch: [
+      'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+      'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+    ],
+    promiseCatch: [
+      '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
+      'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
+    ],
+    cancellationGraph: [
+      '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+      'use `ctx.signal`, or bound the work with `timeout`',
+    ],
+    hostScheduler: [
+      '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
+      'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+    ],
+  },
   'no-conflicting-dep-names': {
     inconsistentDepName: [
       'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
@@ -880,10 +904,20 @@ interface Attributes {
   readonly engine?: string;
   readonly status?: string;
   readonly presets?: readonly string[];
+  readonly goal?: string;
 }
 
 /** Rows the re-plan changes or adds (REPLAN-lint-backlog §1.2 and §1.3). */
 const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
+  'kernel-boundary': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['internal'],
+    goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
+  },
   'no-throw-in-op': {
     severity: 'error',
     needs: 'syntax-subset',
