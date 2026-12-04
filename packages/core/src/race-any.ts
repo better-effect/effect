@@ -1,11 +1,11 @@
 // race / any: first to settle, first to succeed; losers are aborted and awaited.
-import { endWith } from './internal/combine.ts';
-import type { ObservedEnding } from './internal/combine.ts';
-import { isAborted, linkAbort } from './internal/context.ts';
-import { invoke } from './internal/invoke.ts';
-import { ok } from './result.ts';
-import type { OpResult } from './result.ts';
-import type { AnyOp, DepsOfAll, ErrorOf, Op, RunContext, ValueOf } from './types.ts';
+import { endWith } from '@better-effect/kernel';
+import type { ObservedEnding } from '@better-effect/kernel';
+import { isAborted, linkAbort } from '@better-effect/kernel';
+import { invoke } from '@better-effect/kernel';
+import { ok } from '@better-effect/kernel';
+import type { OpResult } from '@better-effect/kernel';
+import type { AnyOp, DepsOfAll, ErrorOf, Op, RunContext, ValueOf } from '@better-effect/kernel';
 
 export const LOSER_ABORT_MESSAGE = 'a competing op has already decided the race';
 export const EMPTY_RACE_MESSAGE = 'race and any need at least one op';

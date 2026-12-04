@@ -18,6 +18,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@better-effect/core': source('core'),
+      '@better-effect/kernel': source('kernel'),
       '@better-effect/schedule': source('schedule'),
       '@better-effect/cache': source('cache'),
       '@better-effect/wire': source('wire'),

@@ -1,9 +1,9 @@
 // shield: lets an op finish although the caller aborted, then ends the caller aborted.
-import { NEVER_ABORTED_SIGNAL } from './internal/context.ts';
-import { rethrowDefect } from './internal/ending.ts';
-import { invoke } from './internal/invoke.ts';
-import type { OpResult } from './result.ts';
-import type { Op, RunContext } from './types.ts';
+import { NEVER_ABORTED_SIGNAL } from '@better-effect/kernel';
+import { rethrowDefect } from '@better-effect/kernel';
+import { invoke } from '@better-effect/kernel';
+import type { OpResult } from '@better-effect/kernel';
+import type { Op, RunContext } from '@better-effect/kernel';
 
 export function shield<A, E, R>(target: Op<A, E, R>): NoInfer<Op<A, E, R>> {
   return async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {

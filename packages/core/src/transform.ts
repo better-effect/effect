@@ -1,9 +1,15 @@
 // transform: map, mapError, tap and orElse over ops.
-import { runReturned } from './internal/returned.ts';
-import { invoke } from './internal/invoke.ts';
-import { err, ok } from './result.ts';
-import type { OpResult } from './result.ts';
-import type { Op, ReturnedDeps, ReturnedError, ReturnedValue, RunContext } from './types.ts';
+import { runReturned } from '@better-effect/kernel';
+import { invoke } from '@better-effect/kernel';
+import { err, ok } from '@better-effect/kernel';
+import type { OpResult } from '@better-effect/kernel';
+import type {
+  Op,
+  ReturnedDeps,
+  ReturnedError,
+  ReturnedValue,
+  RunContext,
+} from '@better-effect/kernel';
 
 // Runs before every user callback so an aborted run never reaches one.
 function checkAbort(ctx: RunContext | undefined): void {

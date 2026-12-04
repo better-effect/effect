@@ -57,7 +57,7 @@ export default defineConfig([
     rules: { complexity: ['error', 10], 'max-depth': ['error', 3] },
   },
   {
-    files: ['packages/core/src/**/*.ts'],
+    files: ['packages/core/src/**/*.ts', 'packages/kernel/src/**/*.ts'],
     rules: { complexity: ['error', 8] },
   },
   {
@@ -107,8 +107,8 @@ export default defineConfig([
       'packages/cli/src/repair.ts',
       'packages/cli/src/worktree.ts',
       'packages/core/src/resource.ts',
-      'packages/core/src/result.ts',
-      'packages/core/src/unreachable.ts',
+      'packages/kernel/src/result.ts',
+      'packages/kernel/src/unreachable.ts',
       'packages/lint/src/catalogue.ts',
       'packages/lint/src/catalogue/rows.ts',
       'packages/lint/src/kit/create-rule.ts',
@@ -137,7 +137,7 @@ export default defineConfig([
   // Tagged itself, the test assertion error, the CLI and repo scripts define plain Error subclasses.
   {
     files: [
-      'packages/core/src/named-error.ts',
+      'packages/kernel/src/named-error.ts',
       'packages/test/src/expect.ts',
       'packages/cli/src/**',
       'tools/scripts/**',

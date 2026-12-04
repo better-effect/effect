@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { restOfWait } from '../src/internal/context.ts';
-import { TimeoutLimitError } from '../src/named-error.ts';
-import { op } from '../src/op.ts';
-import type { Result } from '../src/result.ts';
-import { run } from '../src/run.ts';
+import { restOfWait } from '../../kernel/src/internal/context.ts';
+import { TimeoutLimitError } from '../../kernel/src/named-error.ts';
+import { op } from '../../kernel/src/op.ts';
+import type { Result } from '../../kernel/src/result.ts';
+import { run } from '../../kernel/src/run.ts';
 import { timeout } from '../src/timeout.ts';
-import type { Op } from '../src/types.ts';
-import { abortListenerCount } from './support/listeners.ts';
-import { early, untilAborted } from './support/ops.ts';
+import type { Op } from '../../kernel/src/types.ts';
+import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
+import { early, untilAborted } from '../../kernel/test/support/ops.ts';
 import { watch } from './support/started.ts';
 
 /** The longest delay one host timer holds. */

@@ -1,10 +1,10 @@
 // Starts an op under a manual clock and a controller, and lets the test watch it.
 // Test code only; frozen once committed.
-import type { Result } from '../../src/result.ts';
-import type { Op } from '../../src/types.ts';
-import { early, flush, settledPlain } from './ops.ts';
-import { manualClock } from './manual-clock.ts';
-import type { ManualClock } from './manual-clock.ts';
+import type { Result } from '../../../kernel/src/result.ts';
+import type { Op } from '../../../kernel/src/types.ts';
+import { early, flush, settledPlain } from '../../../kernel/test/support/ops.ts';
+import { manualClock } from '../../../kernel/test/support/manual-clock.ts';
+import type { ManualClock } from '../../../kernel/test/support/manual-clock.ts';
 
 export interface Started<A, E> {
   readonly pending: Promise<Result<A, E>>;

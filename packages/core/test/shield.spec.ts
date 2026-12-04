@@ -1,16 +1,16 @@
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../src/op.ts';
+import { op } from '../../kernel/src/op.ts';
 import { recover } from '../src/recover.ts';
-import { run } from '../src/run.ts';
+import { run } from '../../kernel/src/run.ts';
 import { shield } from '../src/shield.ts';
-import { NamedError } from '../src/named-error.ts';
+import { NamedError } from '../../kernel/src/named-error.ts';
 import { orElse } from '../src/transform.ts';
-import type { Result } from '../src/result.ts';
-import type { Op } from '../src/types.ts';
-import { deferred } from './support/deferred.ts';
-import type { Deferred } from './support/deferred.ts';
-import { abortListenerCount } from './support/listeners.ts';
-import { manualClock } from './support/manual-clock.ts';
+import type { Result } from '../../kernel/src/result.ts';
+import type { Op } from '../../kernel/src/types.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import type { Deferred } from '../../kernel/test/support/deferred.ts';
+import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import {
   defectOf,
   early,
@@ -24,7 +24,7 @@ import {
   suppressedOf,
   throwNow,
   throwing,
-} from './support/ops.ts';
+} from '../../kernel/test/support/ops.ts';
 
 // ---------------------------------------------------------------- fixtures
 

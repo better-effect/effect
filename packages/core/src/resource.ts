@@ -1,11 +1,11 @@
 // resource: pairs an acquisition with its release; the value is handed out as an async disposable.
-import { NEVER_ABORTED_SIGNAL, checkMs, isAborted, resolveContext } from './internal/context.ts';
-import type { ResolvedContext } from './internal/context.ts';
-import { rethrowDefect } from './internal/ending.ts';
-import { invoke } from './internal/invoke.ts';
-import { ok } from './result.ts';
-import type { OpResult } from './result.ts';
-import type { Op, Resource, ResourceOptions, RunContext } from './types.ts';
+import { NEVER_ABORTED_SIGNAL, checkMs, isAborted, resolveContext } from '@better-effect/kernel';
+import type { ResolvedContext } from '@better-effect/kernel';
+import { rethrowDefect } from '@better-effect/kernel';
+import { invoke } from '@better-effect/kernel';
+import { ok } from '@better-effect/kernel';
+import type { OpResult } from '@better-effect/kernel';
+import type { Op, Resource, ResourceOptions, RunContext } from '@better-effect/kernel';
 
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
 export const INVALID_RELEASE_DEADLINE_MESSAGE =
