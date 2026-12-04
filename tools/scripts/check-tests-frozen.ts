@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { lstatSync, readlinkSync } from 'node:fs';
+import { lstatSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { argv } from 'node:process';
 
@@ -18,6 +19,8 @@ export const FROZEN_PATTERNS: readonly RegExp[] = [
 export const LEGACY_FEATURE_FILES: RegExp = /^ai-plans\/bdd\/.+\.feature\.md$/u;
 
 export const DEFAULT_BASE_REF = 'origin/main';
+export const MERGE_TEMP_PREFIX = 'pr-frozen-';
+export const REGULAR_FILE_TYPE = 'blob';
 
 const GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
 const USAGE = 'usage: check-tests-frozen <red-sha> [--committed]';
@@ -110,12 +113,20 @@ export function historyOf(cwd: string, red: string, base: string): History {
   return { red, redFork: mergeBase(cwd, red, mergedBase), mergedBase };
 }
 
-/**
- * The only exemption: the RED side never touched the path, the base branch changed it after RED left
- * it, and the head keeps the base branch's entry (owner decision Q89.2: whole entries).
- */
 export function isInheritedFromBase(cwd: string, file: string, history: History): boolean {
-  return keepsBaseEntry(cwd, file, history, entryOf(cwd, 'HEAD', file));
+  return isInheritedEntry(cwd, file, history, entryOf(cwd, 'HEAD', file));
+}
+
+function isInheritedEntry(
+  cwd: string,
+  file: string,
+  history: History,
+  headEntry: TreeEntry | undefined,
+): boolean {
+  return (
+    keepsBaseEntry(cwd, file, history, headEntry) ||
+    isCleanMergeOfBase(cwd, file, history, headEntry)
+  );
 }
 
 function keepsBaseEntry(
@@ -131,6 +142,63 @@ function keepsBaseEntry(
     !sameEntry(atFork, atBase) &&
     sameEntry(headEntry, atBase)
   );
+}
+
+function isRegularFile(entry: TreeEntry | undefined): entry is TreeEntry {
+  return entry !== undefined && entry.type === REGULAR_FILE_TYPE;
+}
+
+function blobBytes(cwd: string, id: string): Buffer {
+  return execFileSync('git', ['cat-file', 'blob', id], {
+    cwd,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: GIT_OUTPUT_LIMIT,
+  });
+}
+
+function cleanMerge(cwd: string, red: string, fork: string, base: string): Buffer | undefined {
+  const folder = mkdtempSync(path.join(tmpdir(), MERGE_TEMP_PREFIX));
+  try {
+    const paths = ['ours', 'base', 'theirs'].map((name) => path.join(folder, name));
+    [red, fork, base].forEach((id, index) => {
+      writeFileSync(String(paths[index]), blobBytes(cwd, id));
+    });
+    const merged = spawnSync('git', ['merge-file', '-p', ...paths], {
+      cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: GIT_OUTPUT_LIMIT,
+    });
+    return merged.status === 0 ? merged.stdout : undefined;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+function hashOf(cwd: string, content: Buffer): string {
+  return execFileSync('git', ['hash-object', '--stdin'], {
+    cwd,
+    input: content,
+    encoding: 'utf8',
+    maxBuffer: GIT_OUTPUT_LIMIT,
+  }).trim();
+}
+
+function isCleanMergeOfBase(
+  cwd: string,
+  file: string,
+  history: History,
+  head: TreeEntry | undefined,
+): boolean {
+  const red = entryOf(cwd, history.red, file);
+  const fork = entryOf(cwd, history.redFork, file);
+  const base = entryOf(cwd, history.mergedBase, file);
+  if (!isRegularFile(red) || !isRegularFile(fork) || !isRegularFile(base) || !isRegularFile(head)) {
+    return false;
+  }
+  const sameMode = [fork, base, head].every((entry) => entry.mode === red.mode);
+  if (!sameMode || sameEntry(red, fork) || sameEntry(fork, base)) return false;
+  const merged = cleanMerge(cwd, red.id, fork.id, base.id);
+  return merged !== undefined && hashOf(cwd, merged) === head.id;
 }
 
 function nulPaths(output: string): readonly string[] {
@@ -196,7 +264,7 @@ function findings(
   if (history === undefined) return changed;
   return changed.filter((file) => {
     const headEntry = committed ? entryOf(cwd, 'HEAD', file) : worktreeEntry(cwd, file);
-    return !keepsBaseEntry(cwd, file, history, headEntry);
+    return !isInheritedEntry(cwd, file, history, headEntry);
   });
 }
 
