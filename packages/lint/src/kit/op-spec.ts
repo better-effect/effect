@@ -173,10 +173,13 @@ const hasRestProperty = (param: unknown): boolean =>
     (property) => property['type'] === 'RestElement',
   );
 
+const isThisParameter = (param: unknown): boolean => isRecord(param) && param['name'] === 'this';
+
 function isUnassignedParameter(variable: Variable | undefined, fn: NodeRecord): boolean {
   const definition = definitionOf(variable);
   if (variable === undefined || definition?.type !== 'Parameter') return false;
   if (rangeOf(definition.node)[0] !== rangeOf(fn)[0]) return false;
+  if (variable.defs.some((other) => other.type === 'FunctionName')) return false;
   const declared = rangeOf(definition.name)[0];
   return variable.references.every(
     (reference) => !reference.isWrite() || rangeOf(asRecord(reference.identifier))[0] === declared,
@@ -188,11 +191,13 @@ export function reachesContextFail(
   statement: NodeRecord,
   fn: NodeRecord,
 ): boolean {
-  const existing = accessOfParam(firstParamOf(fn), 'fail');
+  const first = firstParamOf(fn);
+  if (isThisParameter(first)) return false;
+  const existing = accessOfParam(first, 'fail');
   const variable = variableAt(scopeOf(context, statement), existing?.name ?? 'fail');
   if (existing !== undefined) return isUnassignedParameter(variable, fn);
   const found = definitionOf(variable);
-  if (hasRestProperty(firstParamOf(fn))) return false;
+  if (hasRestProperty(first)) return false;
   const captured = scopeOf(context, fn)?.through.some((use) => use.identifier.name === 'fail');
   return captured === false && (found === undefined || isOutside(found.node, fn));
 }
