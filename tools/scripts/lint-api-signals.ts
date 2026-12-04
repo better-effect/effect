@@ -22,7 +22,7 @@ export interface SignatureSite {
   readonly signals: readonly SignalParameter[];
 }
 
-export const MAX_INSTANTIATED_TYPES = 2000;
+export const MAX_RECURSIVE_EXPANSIONS = 2000;
 
 const SIGNAL_TYPE = 'AbortSignal';
 const PACKAGES_FOLDER = 'packages';
@@ -52,9 +52,15 @@ interface Place {
   readonly claimed: ReadonlySet<ts.Node>;
 }
 
+interface Lineage {
+  readonly firsts: ReadonlyMap<ts.Symbol, ts.Type>;
+  readonly origin: ts.Type | undefined;
+}
+
 interface Shown {
   readonly place: Place;
   readonly type: ts.Type;
+  readonly lineage: Lineage;
 }
 
 function relativeFile(root: string, file: string): string {
@@ -281,24 +287,58 @@ function innerTypes(walk: Walk, name: string, type: ts.Type, at: ts.Node): reado
   ];
 }
 
-function innerShown(walk: Walk, { place, type }: Shown, at: ts.Node): readonly Shown[] {
+function innerShown(walk: Walk, { place, type, lineage }: Shown, at: ts.Node): readonly Shown[] {
   const inner = type.isUnion()
     ? type.types.map((member): Inner => [place.name, member])
     : innerTypes(walk, place.name, type, at);
-  return inner.map(([name, found]) => ({ place: { ...place, name }, type: found }));
+  return inner.map(([name, found]) => ({ place: { ...place, name }, type: found, lineage }));
+}
+
+function passedWithin(walk: Walk, whole: ts.Type): ReadonlySet<ts.Type> {
+  const parts = new Set(typeArgumentsOf(walk, whole));
+  for (const part of parts) {
+    for (const inner of typeArgumentsOf(walk, part)) parts.add(inner);
+  }
+  return parts;
+}
+
+function spend(spent: Map<ts.Type, number>, origin: ts.Type | undefined): boolean {
+  if (origin === undefined) return true;
+  const used = spent.get(origin) ?? 0;
+  if (used >= MAX_RECURSIVE_EXPANSIONS) return false;
+  spent.set(origin, used + 1);
+  return true;
+}
+
+function descend(
+  walk: Walk,
+  spent: Map<ts.Type, number>,
+  lineage: Lineage,
+  type: ts.Type,
+): Lineage | undefined {
+  const declared = type.aliasSymbol ?? type.getSymbol();
+  const first = declared === undefined ? undefined : lineage.firsts.get(declared);
+  const recurs = first !== undefined && !passedWithin(walk, first).has(type);
+  const origin = lineage.origin ?? (recurs ? first : undefined);
+  if (!spend(spent, origin)) return undefined;
+  if (declared === undefined || first !== undefined) return { ...lineage, origin };
+  return { origin, firsts: new Map([...lineage.firsts, [declared, type]]) };
 }
 
 function addInstantiated(walk: Walk, place: Place, at: ts.TypeNode): readonly ts.Node[] {
   const seen = new Set<ts.Type>();
-  const queue: Shown[] = [{ place, type: walk.checker.getTypeFromTypeNode(at) }];
+  const spent = new Map<ts.Type, number>();
+  const root: Lineage = { firsts: new Map(), origin: undefined };
+  const queue: Shown[] = [{ place, type: walk.checker.getTypeFromTypeNode(at), lineage: root }];
   const calls: ts.Node[] = [];
   for (const next of queue) {
     const type = walk.checker.getNonNullableType(next.type);
     if (seen.has(type) || bindsNothing(walk, type)) continue;
-    seen.add(type);
     if (!type.isUnion()) calls.push(...addTypeCalls(walk, next.place, type, undefined));
-    if (seen.size > MAX_INSTANTIATED_TYPES) continue;
-    queue.push(...innerShown(walk, { place: next.place, type }, at));
+    const lineage = descend(walk, spent, next.lineage, type);
+    if (lineage === undefined) continue;
+    seen.add(type);
+    queue.push(...innerShown(walk, { place: next.place, type, lineage }, at));
   }
   return calls;
 }
