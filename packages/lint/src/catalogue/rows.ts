@@ -1748,6 +1748,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
+    id: 'airlock-at-edges',
+    goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'D1 DL-196',
+    messages: {
+      airlockOutsideEdge: [
+        '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+        'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
     id: 'race-semantics',
     goal: 'Every `race` is confirmed as first-to-settle (⚑ LB-01, DV-11)',
     severity: 'warn',
