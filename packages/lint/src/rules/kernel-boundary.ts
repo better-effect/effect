@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, nodesOf, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { coreNames } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
@@ -11,7 +11,6 @@ import {
   globalRoots,
   isWriteOnly,
   memberOn,
-  nodesOf,
   unwrapped,
 } from '../kit/platform-globals.ts';
 import type { GlobalRoot } from '../kit/platform-globals.ts';
