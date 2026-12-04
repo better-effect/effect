@@ -167,14 +167,15 @@ function exportListOf(list: readonly NodeRecord[]): ExportList | undefined {
   return exported;
 }
 
-function isExported(
+function spellingsOf(
   statement: NodeRecord,
   name: string,
   ambient: boolean,
   listed: ExportList | undefined,
-): boolean {
-  if (statement['type'] === 'ExportNamedDeclaration') return true;
-  return ambient && (listed === undefined || listed.has(name));
+): readonly string[] {
+  if (statement['type'] === 'ExportNamedDeclaration') return [name];
+  if (!ambient) return [];
+  return listed === undefined ? [name] : (listed.get(name) ?? []);
 }
 
 function sharedNames(
@@ -202,6 +203,24 @@ function dottedIndex(program: NodeRecord, globalRoot: readonly string[]): Dotted
     marks.set(block, mark);
     return mark;
   };
+  const share = (
+    path: readonly string[],
+    statement: NodeRecord,
+    node: NodeRecord,
+    spellings: readonly string[],
+    listed: ExportList | undefined,
+  ): void => {
+    const [first = ''] = namesOfId(node['id']);
+    const root = isTypeOnlyNamespace(node) ? undefined : dottedRoot(node['id']);
+    for (const name of sharedNames(
+      statement,
+      first,
+      spellings.length > 0 ? root : undefined,
+      listed,
+    )) {
+      addName(index.shared, path.join('.'), name);
+    }
+  };
   const visit = (
     statement: NodeRecord,
     node: NodeRecord,
@@ -209,36 +228,53 @@ function dottedIndex(program: NodeRecord, globalRoot: readonly string[]): Dotted
     path: readonly string[],
     ambient: boolean,
     listed: ExportList | undefined,
+    record: boolean,
   ): void => {
     const [first = '', ...rest] = namesOfId(node['id']);
-    const exported = isExported(statement, first, ambient, listed);
+    const spellings = spellingsOf(statement, first, ambient, listed);
     const root = isTypeOnlyNamespace(node) ? undefined : dottedRoot(node['id']);
-    if (root !== undefined) addName(index.local, block, root);
-    for (const name of sharedNames(statement, first, exported ? root : undefined, listed)) {
-      addName(index.shared, path.join('.'), name);
-    }
-    const head = path.length === 0 || exported ? first : `${first}#${String(markOf(block))}`;
+    if (record && root !== undefined) addName(index.local, block, root);
+    share(path, statement, node, spellings, listed);
+    const merges = path.length === 0 || spellings.includes(first);
+    const head = merges ? first : `${first}#${String(markOf(block))}`;
     const inner = [...path, head, ...rest];
     const body = node['body'];
     if (!isRecord(body)) return;
-    index.paths.set(body, inner);
-    scan(nodesOf(body['body']), body, inner, ambient || node['declare'] === true);
+    const items = nodesOf(body['body']);
+    const nested = ambient || node['declare'] === true;
+    if (record) index.paths.set(body, inner);
+    scan(items, body, inner, nested, record);
+    scanAliases(
+      items,
+      body,
+      nested,
+      spellings.filter((spelling) => spelling !== first).map((alias) => [...path, alias, ...rest]),
+    );
+  };
+  const scanAliases = (
+    items: readonly NodeRecord[],
+    body: NodeRecord,
+    ambient: boolean,
+    paths: readonly (readonly string[])[],
+  ): void => {
+    for (const path of paths) scan(items, body, path, ambient, false);
   };
   const scan = (
     list: readonly NodeRecord[],
     block: NodeRecord,
     path: readonly string[],
     ambient: boolean,
+    record: boolean,
   ): void => {
     const listed = exportListOf(list);
     for (const statement of list) {
       const node = namespaceOf(statement);
       if (node === undefined) continue;
-      if (node['kind'] === GLOBAL_BLOCK) scan(itemsOf(node), program, globalRoot, true);
-      else visit(statement, node, block, path, ambient, listed);
+      if (node['kind'] === GLOBAL_BLOCK) scan(itemsOf(node), program, globalRoot, true, record);
+      else visit(statement, node, block, path, ambient, listed, record);
     }
   };
-  scan(nodesOf(program['body']), program, [], false);
+  scan(nodesOf(program['body']), program, [], false, true);
   return index;
 }
 
