@@ -184,6 +184,8 @@ function isMemberWrite(member: NodeRecord): boolean {
     case 'ForOfStatement':
     case 'ForInStatement':
       return parent['left'] === member;
+    case 'ChainExpression':
+      return parent['expression'] === member && isMemberWrite(outermostWrapper(parent));
     default:
       return isPatternTarget(member);
   }
