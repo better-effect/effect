@@ -1,35 +1,24 @@
-// `lint:api/mirrors-tag` (PC-107): a `@mirrors` doc tag names the package or host whose shape a type
-// keeps. A tag without such a target is a finding; a public type whose tag has one is exempt from the
-// other API rules.
 import ts from 'typescript';
 import { relativeFile } from '../lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
 
-/** The id of the rule. */
 export const MIRRORS_TAG_RULE = 'mirrors-tag';
 
-/** The doc tag the rule reads. */
 export const MIRRORS_TAG = 'mirrors';
 
-/** A whole target at the start of a tag's text: `@scope/name`, or a plain package or host name. */
 export const MIRRORS_TARGET: RegExp =
   /^(?:@[a-z0-9~-][a-z0-9._~-]*\/[a-z0-9~-][a-z0-9._~-]*|[A-Za-z0-9][A-Za-z0-9._:/-]*)(?=\s|$)/;
 
-/** What a finding says (PC-050). */
 const MESSAGE =
   'has a @mirrors tag without a target: write @mirrors <package or host>, or remove the tag (PC-107)';
 
-/** How a finding names a member that has no name of its own: a call, construct or index signature. */
 const UNNAMED_MEMBER = '(signature)';
 
 const COMMENT_END = '*/';
 
-/** One public type whose `@mirrors` tag names what it mirrors, under one export of one entry. */
 export interface MirroredDeclaration {
   readonly packageName: string;
-  /** The entry the export is reached through, as its key in the export map. */
   readonly subpath: string;
-  /** The export name. */
   readonly name: string;
   readonly target: string;
   readonly file: string;
@@ -38,14 +27,12 @@ export interface MirroredDeclaration {
 
 type TypeDeclaration = ts.InterfaceDeclaration | ts.TypeAliasDeclaration | ts.ClassDeclaration;
 
-/** One export of one entry, with the type declarations of ours behind it. */
 interface ExportedType {
   readonly entry: ApiEntry;
   readonly exportName: string;
   readonly declarations: readonly TypeDeclaration[];
 }
 
-/** One node that may carry the tag, with the name a finding shows for it. */
 interface NamedNode {
   readonly node: ts.Node;
   readonly name: string;
@@ -59,7 +46,6 @@ function isTypeDeclaration(node: ts.Declaration): node is TypeDeclaration {
   );
 }
 
-/** False for declarations of the compiler's libraries and of installed packages. */
 function isOurs(program: ts.Program, node: ts.Node): boolean {
   const source = node.getSourceFile();
   return !program.isSourceFileDefaultLibrary(source) && !source.fileName.includes('/node_modules/');
@@ -90,7 +76,6 @@ function exportedTypes(api: PublicApi): readonly ExportedType[] {
   return api.entries.flatMap((entry) => typesOfEntry(api, entry));
 }
 
-/** The rest of the tag's source line after the tag name, up to the end of the comment. */
 function textOf(tag: ts.JSDocTag): string {
   const rest = tag.getSourceFile().text.slice(tag.tagName.end);
   const [line = ''] = rest.split('\n', 1);
@@ -98,7 +83,6 @@ function textOf(tag: ts.JSDocTag): string {
   return text.trim();
 }
 
-/** The target each `@mirrors` tag of a node names; `undefined` for a tag that names none. */
 function targetsOf(node: ts.Node): readonly (string | undefined)[] {
   return ts
     .getJSDocTags(node)
@@ -106,7 +90,6 @@ function targetsOf(node: ts.Node): readonly (string | undefined)[] {
     .map((tag) => MIRRORS_TARGET.exec(textOf(tag))?.[0]);
 }
 
-/** The line of a node, its doc comment left out. */
 function placeOf(root: string, node: ts.Node): Pick<ApiFinding, 'file' | 'line'> {
   const source = node.getSourceFile();
   return {
@@ -125,7 +108,6 @@ function memberName(member: ts.TypeElement | ts.ClassElement): string {
   return member.name?.getText() ?? UNNAMED_MEMBER;
 }
 
-/** The declarations of an export and their own members. */
 function namedNodes({ exportName, declarations }: ExportedType): readonly NamedNode[] {
   return declarations.flatMap((declaration) => [
     { node: declaration, name: exportName },
@@ -149,7 +131,6 @@ function toFinding(root: string, type: ExportedType, { node, name }: NamedNode):
   };
 }
 
-/** One finding per node with a tag that names no target, under the first export that reaches it. */
 function findingsOf(api: PublicApi): readonly ApiFinding[] {
   const findings = new Map<ts.Node, ApiFinding>();
   for (const type of exportedTypes(api)) {
@@ -161,7 +142,6 @@ function findingsOf(api: PublicApi): readonly ApiFinding[] {
   return [...findings.values()];
 }
 
-/** The export as a mirrored one, by its first declaration with a tag that names a target. */
 function mirroredExport(root: string, type: ExportedType): readonly MirroredDeclaration[] {
   const tagged = type.declarations.flatMap((declaration) => {
     const target = targetsOf(declaration).find((found) => found !== undefined);
@@ -176,14 +156,9 @@ function mirroredExport(root: string, type: ExportedType): readonly MirroredDecl
   }));
 }
 
-/** The mirrored exports of every entry. */
 export const mirroredDeclarations: (api: PublicApi) => readonly MirroredDeclaration[] = (api) =>
   exportedTypes(api).flatMap((type) => mirroredExport(api.root, type));
 
-/**
- * True when the finding is about one of the mirrored exports: same package, entry and export name.
- * The findings of this rule itself are never exempt.
- */
 export const isExempt: (
   finding: ApiFinding,
   mirrored: readonly MirroredDeclaration[],
@@ -196,5 +171,4 @@ export const isExempt: (
       exported.name === finding.exportName,
   );
 
-/** The rule. */
 export const mirrorsTag: ApiRule = { id: MIRRORS_TAG_RULE, check: findingsOf };
