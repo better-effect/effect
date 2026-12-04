@@ -6,6 +6,15 @@ import { checkDepNames } from './check/dep-names.ts';
 import { fixMessageFindings } from './check/fix-messages.ts';
 import { checkDuplicates } from './check/jscpd.ts';
 import {
+  CHECK_OUTPUT_LIMIT,
+  capOutput,
+  formatFinding,
+  outputEntries,
+  reportText,
+  writeOutputFile,
+  writeWarningLines,
+} from './check/output.ts';
+import {
   CONFIRM_ANSWERS,
   FIX_GENERATORS,
   applyMechanicalFixes,
@@ -16,11 +25,12 @@ import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { checkPackageJson } from './check/package-json.ts';
 import { effectStillImported, listSourceFiles } from './project.ts';
+import type { OutputEntry } from './check/output.ts';
 import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
 
-export { PROBE_SUFFIX };
+export { PROBE_SUFFIX, formatFinding };
 
 /** Options of `better-effect check`. */
 export interface CheckOptions {
@@ -125,13 +135,6 @@ export async function check(
     progress: { files: source.files, filesWithEffect: source.filesWithEffect },
     exitCode: findings.length === 0 ? 0 : 1,
   };
-}
-
-/** Formats one finding as `<file>[:<line>]: <rule>: <message>`. */
-export function formatFinding(finding: CheckFinding): string {
-  const place =
-    finding.line === undefined ? finding.file : `${finding.file}:${String(finding.line)}`;
-  return `${place}: ${finding.rule}: ${finding.message}`;
 }
 
 function byPlace(a: CheckFinding, b: CheckFinding): number {
@@ -333,6 +336,25 @@ async function applyFixes(
   ];
 }
 
+function agentLines(result: CheckResult, options: CheckOptions): readonly string[] {
+  const batch = agentBatch(result.findings, options.batchSize ?? CHECK_DEFAULTS.agentBatchSize);
+  return [...batch.shown.map(formatFinding), agentLastLine(batch, options)];
+}
+
+function textLines(
+  result: CheckResult,
+  entries: readonly OutputEntry[],
+  written: boolean,
+): readonly string[] {
+  const { lines, note } = capOutput(entries, CHECK_OUTPUT_LIMIT, written);
+  const { files, filesWithEffect } = result.progress;
+  return [
+    ...lines,
+    ...(note === undefined ? [] : [note]),
+    `${String(filesWithEffect)} of ${String(files)} files still use Effect; ${String(result.findings.length)} findings, ${String(result.warnings.length)} warnings`,
+  ];
+}
+
 /** The whole command: parse arguments, run `check`, print, map to an exit code (exceptions become 7). */
 export async function runCheckCommand(
   args: readonly string[],
@@ -348,29 +370,16 @@ export async function runCheckCommand(
         ? await applyFixes(project, ports, hooks, parsed.options.yes === true)
         : [];
     const result = await check(project, parsed.options, ports);
+    const entries = outputEntries(result);
+    const failure = await writeOutputFile(ports, project.cwd, reportText(entries));
     if (parsed.options.json) {
       return { exitCode: result.exitCode, lines: [JSON.stringify(result.findings)] };
     }
-    if (parsed.options.agent === true) {
-      const batch = agentBatch(
-        result.findings,
-        parsed.options.batchSize ?? CHECK_DEFAULTS.agentBatchSize,
-      );
-      return {
-        exitCode: result.exitCode,
-        lines: [...batch.shown.map(formatFinding), agentLastLine(batch, parsed.options)],
-      };
-    }
-    const { files, filesWithEffect } = result.progress;
-    return {
-      exitCode: result.exitCode,
-      lines: [
-        ...fixLines,
-        ...result.findings.map(formatFinding),
-        ...result.warnings.map((warning) => `warning: ${formatFinding(warning)}`),
-        `${String(filesWithEffect)} of ${String(files)} files still use Effect; ${String(result.findings.length)} findings, ${String(result.warnings.length)} warnings`,
-      ],
-    };
+    const lines =
+      parsed.options.agent === true
+        ? agentLines(result, parsed.options)
+        : [...fixLines, ...textLines(result, entries, failure === undefined)];
+    return { exitCode: result.exitCode, lines: [...lines, ...writeWarningLines(failure)] };
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };
