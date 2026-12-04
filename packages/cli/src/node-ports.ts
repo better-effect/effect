@@ -139,7 +139,7 @@ export function nodeIo(cwd: string): Io {
     fs: nodeFs,
     git: nodeGit,
     clock: nodeClock,
-    interactive: process.stdin.isTTY === true && process.stdout.isTTY === true,
+    interactive: process.stdin.isTTY && process.stdout.isTTY,
     ask: askOnTerminal,
   };
 }

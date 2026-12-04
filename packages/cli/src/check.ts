@@ -307,7 +307,9 @@ async function confirmed(
 ): Promise<boolean> {
   if (yes || interaction === undefined || !interaction.interactive) return true;
   const files = [...fixes.texts.keys()].sort();
-  const listing = files.map((file) => `  ${file} (${(fixes.producers.get(file) ?? []).join(', ')})`);
+  const listing = files.map(
+    (file) => `  ${file} (${(fixes.producers.get(file) ?? []).join(', ')})`,
+  );
   const answer = await interaction.ask(
     `${listing.join('\n')}\nApply mechanical fixes to ${String(files.length)} files? [y/N] `,
   );
