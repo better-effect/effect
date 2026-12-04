@@ -8,6 +8,8 @@ const PROJECT_FILE = 'tools/project.json';
 const VERSIONS_FILE = '.tool-versions';
 const SMOKE_COMMAND = 'pnpm nx run tools:runtime-smoke';
 const PINNED_ACTION = /^[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/;
+const SMOKE_RUN = new RegExp(`^${SMOKE_COMMAND}( --output-style=static)?$`);
+const BUILD_COMMAND = 'nx run-many -t build';
 const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
 const STEP_INDENT = '      - ';
 
@@ -67,14 +69,18 @@ const smokeProblems = (text: string): readonly string[] => {
   const steps = stepsOf(text);
   const bun = steps.find((step) => step.uses.startsWith('oven-sh/setup-bun@'));
   const deno = steps.find((step) => step.uses.startsWith('denoland/setup-deno@'));
-  const smoke = steps.find((step) => step.run.startsWith(SMOKE_COMMAND));
+  const smoke = steps.find((step) => step.run.includes(SMOKE_COMMAND));
   const checks: readonly (readonly [string, boolean])[] = [
     ['bun setup is not pinned', isPinned(bun)],
     ['deno setup is not pinned', isPinned(deno)],
     ['bun version is not read from .tool-versions', readsVersions(bun, 'bun-version-file')],
     ['deno version is not read from .tool-versions', readsVersions(deno, 'deno-version-file')],
     ['no smoke step named with the command', smoke?.name.includes(SMOKE_COMMAND) ?? false],
-    ['deno setup is not tolerated', deno !== undefined && hasKey(deno, 'continue-on-error')],
+    [
+      'deno setup is not tolerated',
+      deno !== undefined && keyOf(deno.lines, 'continue-on-error') === 'true',
+    ],
+    ['the smoke step runs more than the approved command', SMOKE_RUN.test(smoke?.run ?? '')],
     ['bun setup can be skipped or tolerated', isEnforced(bun)],
     ['the smoke step can be skipped or tolerated', isEnforced(smoke)],
     ['the job can be skipped or tolerated', jobIsEnforced(text)],
@@ -122,6 +128,10 @@ describe('tools/runtime-smoke-workflow', () => {
         line.includes('name: Runtime smoke') ? [line, '        if: false'] : [line],
       ),
       SAMPLE_STEPS.filter((line) => !line.includes('setup-bun') && !line.includes('bun-version')),
+      SAMPLE_STEPS.map((line) =>
+        line.replace('continue-on-error: true', 'continue-on-error: false'),
+      ),
+      SAMPLE_STEPS.map((line) => (line.includes('run:') ? `${line} || true` : line)),
     ];
     for (const steps of weakened) {
       expect(smokeProblems(sampleWorkflow(steps)).length).toBeGreaterThan(0);
@@ -142,7 +152,7 @@ describe('tools/runtime-smoke-workflow', () => {
     const commands = target?.options?.commands;
     expect(commands).toHaveLength(2);
     const [build, smoke] = commands as readonly string[];
-    expect(build).toMatch(/nx run-many -t build$/);
+    expect(build).toBe(BUILD_COMMAND);
     expect(smoke).toBe('node tools/scripts/runtime-smoke.ts bun deno');
   });
 

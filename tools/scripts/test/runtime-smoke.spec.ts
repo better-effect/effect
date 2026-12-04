@@ -222,6 +222,14 @@ describe('tools/runtime-smoke', () => {
     const report = smoke(makeRoot([coreWith(failing), goodPackage('good')]));
     expect(report.exitCode).toBe(1);
     expect(outputOf(report)).toMatch(/op probe/);
+
+    const wrongValue = [
+      'export const op = (...args) => (typeof args[0] === "function" ? args[0] : (body) => body);',
+      'export const run = async () => ({ kind: "ok", value: { unexpected: true } });',
+    ].join('\n');
+    const other = smoke(makeRoot([coreWith(wrongValue), goodPackage('good')]));
+    expect(other.exitCode).toBe(1);
+    expect(outputOf(other)).toMatch(/op probe/);
   });
 
   it('[RS-04] every JavaScript file the conditions name is an entry, once, and nothing else', () => {
