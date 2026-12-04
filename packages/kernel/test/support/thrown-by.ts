@@ -7,5 +7,5 @@ export async function thrownBy(thunk: () => unknown): Promise<unknown> {
 }
 
 export async function rejectionOf(pending: PromiseLike<unknown>): Promise<unknown> {
-  return defectOf(await run(op('rejection-of')(() => pending)));
+  return defectOf(await run(op('rejection-of')(() => Promise.resolve(pending))));
 }
