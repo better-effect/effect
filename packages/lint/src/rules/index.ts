@@ -1,4 +1,5 @@
 import type { YagniRule } from '../kit/create-rule.ts';
+import { keepingComments, MIGRATION_RULE_PREFIX } from '../kit/keep-comments.ts';
 import { noUnsafeTransientRule } from './no-unsafe-transient.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
@@ -27,6 +28,7 @@ import { nameYourOpsRule } from './name-your-ops.ts';
 import { noAmbientClockRule } from './no-ambient-clock.ts';
 import { noAmbientDepsRule } from './no-ambient-deps.ts';
 import { noCatchAllInOpRule } from './no-catch-all-in-op.ts';
+import { noCommentsRule } from './no-comments.ts';
 import { noDetachedWorkRule } from './no-detached-work.ts';
 import { noDurationStringRule } from './no-duration-string.ts';
 import { noDynamicSpanNameRule } from './no-dynamic-span-name.ts';
@@ -81,8 +83,7 @@ import { suggestExtractRule } from './suggest-extract.ts';
 import { noDuplicateErrorNameRule } from './no-duplicate-error-name.ts';
 import { unwrapAtEdgesRule } from './unwrap-at-edges.ts';
 
-/** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
-export const rules: Readonly<Record<string, YagniRule>> = {
+const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unsafe-transient': noUnsafeTransientRule,
   'core-mcwa-only': coreMcwaOnlyRule,
   'explicit-return-type': explicitReturnTypeRule,
@@ -111,6 +112,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-ambient-clock': noAmbientClockRule,
   'no-ambient-deps': noAmbientDepsRule,
   'no-catch-all-in-op': noCatchAllInOpRule,
+  'no-comments': noCommentsRule,
   'no-detached-work': noDetachedWorkRule,
   'no-duration-string': noDurationStringRule,
   'no-dynamic-span-name': noDynamicSpanNameRule,
@@ -164,4 +166,14 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'suggest-extract': suggestExtractRule,
   'no-duplicate-error-name': noDuplicateErrorNameRule,
   'unwrap-at-edges': unwrapAtEdgesRule,
-};
+});
+
+/** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
+export const rules: Readonly<Record<string, YagniRule>> = Object.freeze(
+  Object.fromEntries(
+    Object.entries(written).map(([name, rule]) => [
+      name,
+      name.startsWith(MIGRATION_RULE_PREFIX) ? keepingComments(rule) : rule,
+    ]),
+  ),
+);
