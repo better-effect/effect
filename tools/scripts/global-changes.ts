@@ -392,7 +392,7 @@ function entryFile(
   if (published && !subpath.startsWith('.')) {
     throw exportError(packageName, subpath, 'is not a subpath');
   }
-  if (subpath === MANIFEST_SUBPATH) return undefined;
+  if (!published && subpath === MANIFEST_SUBPATH) return undefined;
   const target = published ? publishedTarget(packageName, subpath, value) : targetOf(value);
   return scriptFile(packageName, subpath, target);
 }
