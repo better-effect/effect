@@ -1,21 +1,44 @@
-// shield: lets an op finish although the caller aborted, then ends the caller aborted.
-import { NEVER_ABORTED_SIGNAL } from '@better-effect/kernel';
-import { rethrowDefect } from '@better-effect/kernel';
-import { invoke } from '@better-effect/kernel';
-import type { OpResult } from '@better-effect/kernel';
-import type { Op, RunContext } from '@better-effect/kernel';
+import { NEVER_ABORTED_SIGNAL, invoke, reportEnding, settle } from '@better-effect/kernel';
+import type { Ok, Op, OpResult, Result, RunContext } from '@better-effect/kernel';
+
+function endingValue<A, E>(outcome: Exclude<Result<A, E>, Ok<A>>): unknown {
+  switch (outcome.kind) {
+    case 'failure':
+      return outcome.error;
+    case 'defect':
+      return outcome.defect;
+    case 'aborted':
+      return outcome.reason;
+    default:
+      return outcome satisfies never;
+  }
+}
+
+function forwardEnding<A, E>(ctx: RunContext | undefined, outcome: Result<A, E>): void {
+  if (outcome.kind === 'ok') {
+    return;
+  }
+  const caller = ctx?.signal;
+  const value = endingValue(outcome);
+  if (outcome.kind !== 'failure' && caller?.aborted === true) {
+    reportEnding(ctx, { kind: 'defect', value, errors: [caller.reason] });
+    return;
+  }
+  if (outcome.errors !== undefined && outcome.errors.length > 0) {
+    reportEnding(ctx, { kind: outcome.kind, value, errors: outcome.errors });
+  }
+}
 
 export function shield<A, E, R>(target: Op<A, E, R>): NoInfer<Op<A, E, R>> {
   return async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {
     const caller = ctx?.signal;
     caller?.throwIfAborted();
-    let result: OpResult<A, E>;
-    try {
-      result = await invoke(target, deps, { ...ctx, signal: NEVER_ABORTED_SIGNAL });
-    } catch (thrown) {
-      rethrowDefect(ctx, thrown);
+    const settled = await invoke(settle(target), deps, { ...ctx, signal: NEVER_ABORTED_SIGNAL });
+    const outcome = (settled as Ok<Result<A, E>>).value;
+    forwardEnding(ctx, outcome);
+    if (outcome.kind === 'ok' || outcome.kind === 'failure') {
+      caller?.throwIfAborted();
     }
-    caller?.throwIfAborted();
-    return result;
+    return invoke(() => Promise.resolve(outcome), deps, ctx);
   };
 }
