@@ -22,7 +22,7 @@ Take only the issues the relayed answer names. They carry `wait:owner`. No claim
 
 ## Done
 
-Each relayed answer has its `ANSWER` comment, exactly one closed decision record that links its enforcing issue, and no `wait:owner` left on the issues it settles.
+Each relayed answer has its `ANSWER` comment and exactly one decision record that links its enforcing issue. The record is closed when the answer settles it or the desk filed it from the answer; an existing open record the answer does not settle stays open with its `wait:owner`. No `wait:owner` is left on the issues the answer settles.
 
 ## Handoff
 

@@ -17,7 +17,7 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
 
 ## 2. Hard rules for code
 
-- **Clean room (ST-46, C-05).** Never copy code, comments or doc text from upstream Effect. Describe behaviour in our own words. Familiar public names for the same concept are fine. `tools/scripts/clean-room-check.ts` fails on any normalised line of 40 or more characters shared with upstream. Never rename an export or rewrite a generic idiom only to dodge that check: post a `QUESTION` (section 6) and the owner decides an allow entry.
+- **Clean room (ST-46, C-05).** Never copy code, comments or doc text from upstream Effect. Describe behaviour in our own words. Familiar public names for the same concept are fine. `tools/scripts/clean-room-check.ts` fails on any normalised line of 40 or more characters shared with upstream. Never rename an export or rewrite a line only to dodge that check. When the shared line is a generic TypeScript-compiler-API or plain-JS idiom, add one exact entry to `tools/scripts/clean-room-allow.json` with the reason `generic TS-API idiom; Q137 rule; #<issue>` (or `generic JS idiom; Q137 rule; #<issue>`); never a pattern ([owner decision DL-220](https://github.com/better-effect/effect/issues/1144)). Any other overlap is a `QUESTION` (section 6), and the owner decides.
 - TypeScript only, ESM, erasable syntax only (no enums, namespaces or parameter properties). Libraries have zero runtime dependencies. Never Python.
 - Strict TypeScript (all flags in `tsconfig.base.json`): no `any`, no non-null `!`, `import type` for type-only imports, no `import * as`, no `export *` (named re-exports only).
 - `AnyOp = Op<unknown, unknown, never>`.
@@ -36,7 +36,7 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
 
 ## 3. One issue, one branch, one pull request
 
-- One issue is one concern and is closed by one PR. Size counts added lines only ([owner decision DL-218](https://github.com/better-effect/effect/issues/1128)): aim for at most 1000 added lines; the hard limit is 2000 added lines (generated code excluded). Deleted lines are free.
+- One issue is one concern and is closed by one PR. Size counts added lines only ([owner decision DL-218](https://github.com/better-effect/effect/issues/1128)): aim for at most 1000 added lines; the hard limit is 2000 added lines (generated code excluded). Deleted lines are free. A PR, or a part of one, that is only formatter re-indentation is sized with `git diff -w`, like generated code; the formatter step is its own commit with the trailer `Formatter-only: true`, and CI verifies it (#1130, [owner decision DL-223](https://github.com/better-effect/effect/issues/1309)).
 - **One process PR at a time (owner, 3 Dec 2026 12:32).** At most one open PR changes process docs (`AGENTS.md`, `CLAUDE.md`, `docs/process.md`, `docs/agent-guide/**`, `.claude/**`, `.gemini/**`). A new process change goes into that PR, or waits until it merges (row P11).
 - The branch is always `issue-<n>`; only an adopted PR (row I30) keeps its own head branch. The PR title is the issue title (Conventional Commits, ST-22). The PR body starts with `Closes #<n>`.
 - Tests first: a RED commit (`test(...)`), then GREEN commits. RED and GREEN are written by different workers.
