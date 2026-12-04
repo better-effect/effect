@@ -340,6 +340,7 @@ const WAVE_A_NAMES = [
   'asResult',
   'err',
   'idempotent',
+  'isTransient',
   'map',
   'mapError',
   'ok',
@@ -464,10 +465,16 @@ function userFixtures() {
 describe('core/index', () => {
   // ------------------------------------------------------------ surface
 
-  it('[new] the entry exports exactly the 27 runtime names', async () => {
+  it('[new] the entry exports exactly the 28 runtime names', async () => {
     const keys = Object.keys(await namespace()).sort();
     expect(keys).toEqual([...WAVE_A_NAMES].sort());
-    expect(keys).toHaveLength(27);
+    expect(keys).toHaveLength(28);
+  });
+
+  it('[new] isTransient is the binding of the airlock module', async () => {
+    const own: unknown = Reflect.get(await import('../src/airlock.ts'), 'isTransient');
+    expect(typeof own).toBe('function');
+    expect(Reflect.get(await namespace(), 'isTransient')).toBe(own);
   });
 
   it.each([
@@ -579,7 +586,7 @@ describe('core/index', () => {
       '-e',
       `const ns = await import(${JSON.stringify(pathToFileURL(ENTRY_PATH).href)}); process.stdout.write(Object.keys(ns).length.toString());`,
     ]);
-    expect(listed.stdout).toBe('27');
+    expect(listed.stdout).toBe('28');
   });
 
   it('[new] the built entry has no side effects either', () => {
