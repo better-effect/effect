@@ -19,7 +19,8 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
 
 - **Clean room (ST-46, C-05).** Never copy code, comments or doc text from upstream Effect. Describe behaviour in our own words. Familiar public names for the same concept are fine. `tools/scripts/clean-room-check.ts` fails on any normalised line of 40 or more characters shared with upstream. Never rename an export or rewrite a line only to dodge that check. When the shared line is a generic TypeScript-compiler-API or plain-JS idiom, add one exact entry to `tools/scripts/clean-room-allow.json` with the reason `generic TS-API idiom; Q137 rule; #<issue>` (or `generic JS idiom; Q137 rule; #<issue>`); never a pattern ([owner decision DL-220](https://github.com/better-effect/effect/issues/1144)). Any other overlap is a `QUESTION` (section 6), and the owner decides.
 - TypeScript only, ESM, erasable syntax only (no enums, namespaces or parameter properties). Libraries have zero runtime dependencies. Never Python.
-- Strict TypeScript (all flags in `tsconfig.base.json`): no `any`, no non-null `!`, `import type` for type-only imports, no `import * as`, no `export *` (named re-exports only).
+- Strict TypeScript (all flags in `tsconfig.base.json`): no `any`, no non-null `!`, `import type` for type-only imports.
+- **No wildcard module syntax anywhere ([owner decision DL-264](https://github.com/better-effect/effect/issues/1492)):** no `import * as`, `export * from`, `export type * from` or `export * as`, in `src`, tests, tools, docs, recipes and code samples (conversion pages show Effect's side as `import { Effect } from 'effect'`). Named imports and exports only. Validators: `import { z } from 'zod/mini'`. Enforced by the lint rule #1493 and the docs check #1494.
 - `AnyOp = Op<unknown, unknown, never>`.
 - Every default is a named exported constant (CC-15).
 - Never say "adapter" for our own things (DL-51, DL-72); say airlock, recipe or recipe package.
