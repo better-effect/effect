@@ -596,6 +596,23 @@ interface Comparison {
   readonly closing: string;
 }
 
+function inRealTestFolder(packagesRoot: string, file: string): boolean {
+  const [name = ''] = path.relative(packagesRoot, file).split(path.sep);
+  return lstatSync(path.join(packagesRoot, name, TEST_FOLDER)).isDirectory();
+}
+
+function workingSide(options: Options, paths: Paths, found: Omit<Side, 'specIds'>): Side {
+  const rowsDir = paths.resolve(options.rows);
+  const packagesRoot = paths.resolve(options.packagesRoot);
+  const rows = [...found.rowsByPackage].filter(([name]) =>
+    lstatSync(path.join(rowsDir, `${name}${ROWS_SUFFIX}`)).isFile(),
+  );
+  const specs = discoverSpecFiles(packagesRoot)
+    .filter((file) => inRealTestFolder(packagesRoot, file))
+    .map((file) => [file, readFileSync(file, 'utf8')] as const);
+  return { rowsByPackage: new Map(rows), allowed: found.allowed, specIds: titleIds(specs) };
+}
+
 function compareWithBase(
   ref: string,
   options: Options,
@@ -610,11 +627,8 @@ function compareWithBase(
     allow: ratchetPath(base, paths, '--allow', options.allow),
     packagesRoot: ratchetPath(base, paths, '--packages-root', options.packagesRoot),
   };
-  const specs = discoverSpecFiles(paths.resolve(options.packagesRoot)).map(
-    (file) => [file, readFileSync(file, 'utf8')] as const,
-  );
   return {
-    errors: ratchetErrors(ref, baseSide(base, tree), { ...head, specIds: titleIds(specs) }),
+    errors: ratchetErrors(ref, baseSide(base, tree), workingSide(options, paths, head)),
     closing: `ratchet: compared with ${ref} at ${sha.slice(0, SHOWN_HASH_LENGTH)}`,
   };
 }
