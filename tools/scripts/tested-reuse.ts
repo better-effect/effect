@@ -170,21 +170,27 @@ function casesIn(output: string): readonly CollectedCase[] {
   return entries.flatMap((entry) => collectedCase(entry) ?? []);
 }
 
-export function rstestLister(bin: string, root: string): CaseLister {
-  return (packageDir) => {
-    const folder = mkdtempSync(path.join(tmpdir(), LIST_FOLDER_PREFIX));
-    const output = path.join(folder, LIST_FILE);
+function readListing(
+  bin: string,
+  root: string,
+  packageDir: string,
+): readonly CollectedCase[] | undefined {
+  const folder = mkdtempSync(path.join(tmpdir(), LIST_FOLDER_PREFIX));
+  const output = path.join(folder, LIST_FILE);
+  try {
     const ran = spawnSync(bin, [...RSTEST_LIST_ARGS, output], {
       cwd: path.join(root, PACKAGES_DIR, packageDir),
       stdio: ['ignore', 'ignore', 'pipe'],
     });
-    const listed =
-      ran.error === undefined && ran.status === 0 && existsSync(output)
-        ? casesIn(readFileSync(output, 'utf8'))
-        : undefined;
+    const ended = ran.error === undefined && ran.status === 0 && existsSync(output);
+    return ended ? casesIn(readFileSync(output, 'utf8')) : undefined;
+  } finally {
     rmSync(folder, { recursive: true, force: true });
-    return listed;
-  };
+  }
+}
+
+export function rstestLister(bin: string, root: string): CaseLister {
+  return (packageDir) => readListing(bin, root, packageDir);
 }
 
 const loadRecipes: RegistryLoader = async (root) => {
