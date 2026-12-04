@@ -41,6 +41,7 @@ interface DeviationLine {
 }
 
 const PIPE = '|';
+const BACKTICK = '`';
 const FIX_IN_DRIVE = '(fix it in the Drive doc, then sync)';
 const HEADER_AND_DELIMITER_LINES = 2;
 
@@ -50,22 +51,36 @@ function unwrapRow(line: string): string {
   return line.slice(start, Math.max(start, end));
 }
 
+function backtickRunLength(body: string, index: number): number {
+  let length = 0;
+  while (body.charAt(index + length) === BACKTICK) length += 1;
+  return length;
+}
+
 export function splitRow(line: string): readonly string[] {
   const body = unwrapRow(line.trim());
   const cells: string[] = [];
   let current = '';
-  let inCode = false;
-  for (let index = 0; index < body.length; index += 1) {
+  let openRun = 0;
+  let index = 0;
+  while (index < body.length) {
     const char = body.charAt(index);
     if (char === '\\' && body.charAt(index + 1) === PIPE) {
       current += PIPE;
-      index += 1;
-    } else if (char === PIPE && !inCode) {
+      index += 2;
+    } else if (char === BACKTICK) {
+      const run = backtickRunLength(body, index);
+      if (openRun === 0) openRun = run;
+      else if (run === openRun) openRun = 0;
+      current += BACKTICK.repeat(run);
+      index += run;
+    } else if (char === PIPE && openRun === 0) {
       cells.push(current);
       current = '';
+      index += 1;
     } else {
-      if (char === '`') inCode = !inCode;
       current += char;
+      index += 1;
     }
   }
   cells.push(current);
