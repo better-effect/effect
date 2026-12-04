@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "nx sync:check && nx run-many -t format-check,lint,typecheck,test,build,size,dist-scan,boundaries,clean-room,jscpd,behaviour-coverage,banned-words --output-style=static",
+    "check": "nx sync:check && nx run-many -t format-check,lint,typecheck,test,build,size,dist-scan,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,vocabulary --output-style=static",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "lint": "nx run-many -t lint",

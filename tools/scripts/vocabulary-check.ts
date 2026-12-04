@@ -1,4 +1,8 @@
-// The vocabulary check (DL-170, Q90, Q109): each meaning has one name, and this check enforces it.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { argv } from 'node:process';
+import ts from 'typescript';
 
 /** The kinds of declared names that a vocabulary entry can ban. */
 export type ScopeKind = 'export' | 'class' | 'member' | 'param' | 'literal' | 'subpath';
@@ -63,61 +67,1098 @@ export interface AllowEntry {
   readonly expires: string;
 }
 
-export const parseVocabulary: (text: string) => Vocabulary = () => {
-  throw new Error('not implemented');
-};
+/** The vocabulary file, relative to the checked root. */
+export const VOCABULARY_FILE = 'tools/scripts/vocabulary.json';
 
-export const parseAllow: (text: string) => readonly AllowEntry[] = () => {
-  throw new Error('not implemented');
-};
+/** The allow file, relative to the checked root. */
+export const ALLOW_FILE = 'tools/scripts/vocabulary-allow.json';
 
-export const surfaceOccurrences: (root: string) => readonly Occurrence[] = () => {
-  throw new Error('not implemented');
-};
+/** The generated table, relative to the checked root. */
+export const TABLE_FILE = 'docs/naming/vocabulary-table.md';
 
-export const specOccurrences: (root: string) => readonly Occurrence[] = () => {
-  throw new Error('not implemented');
-};
+/** The synced glossary, relative to the checked root. */
+export const G4_FILE = 'docs/architecture/arc42/G4-glossary.md';
 
-export const docOccurrences: (file: string, text: string) => readonly Occurrence[] = () => {
-  throw new Error('not implemented');
-};
+/** The heading under which the glossary holds the table. */
+export const G4_HEADING = '### Vocabulary table';
 
-export const subpathOccurrences: (root: string) => readonly Occurrence[] = () => {
-  throw new Error('not implemented');
-};
+/** The folder of the spec sources, relative to the checked root. */
+export const SPEC_FOLDER = 'docs/architecture/specs/api-sources';
 
-export const findBanned: (
+/** The export condition that names the source file behind a published export. */
+export const SOURCE_CONDITION = '@better-effect/source';
+
+/** The prefix of the published package names. */
+export const PACKAGE_PREFIX = '@better-effect/';
+
+/** The info strings of the code fences whose content is parsed. */
+export const CODE_FENCES: readonly string[] = [
+  'ts',
+  'typescript',
+  'tsx',
+  'js',
+  'javascript',
+  'jsx',
+];
+
+/** The places of an entry that has no `where`. */
+export const DEFAULT_WHERE: readonly Scope[] = [
+  { kind: 'export' },
+  { kind: 'class' },
+  { kind: 'member' },
+  { kind: 'param' },
+];
+
+/** The documents that list banned names on purpose. */
+export const EXCLUDED_DOCS: readonly string[] = ['docs/naming-audit/**'];
+
+/** An id of a decision: `DL-<n>` or `Q<n>` with an optional letter. */
+export const DECISION_ID: RegExp = /^(DL-\d+|Q\d+[a-z]?)$/u;
+
+/** Every kind of declared name. */
+export const SCOPE_KINDS: readonly ScopeKind[] = [
+  'export',
+  'class',
+  'member',
+  'param',
+  'literal',
+  'subpath',
+];
+
+/** What the table says for an entry that no check can match. */
+export const REVIEW_ONLY = 'review only';
+
+/** The only `g4Table` settings. */
+export const G4_SETTINGS: readonly string[] = ['pending', 'active'];
+
+/** The issue that tracks the paste of the table into the glossary. */
+export const G4_ISSUE = '#829';
+
+/** The folder pattern of the sources that count as the public surface. */
+export const SURFACE_SOURCE: RegExp = /^packages\/[^/]+\/src\//u;
+
+const ALLOW_DATE: RegExp = /^(\d{4})-(\d{2})-(\d{2})$/u;
+const GLOB_SPECIALS: RegExp = /[.+?^${}()|[\]\\]/gu;
+const FENCE_OPEN: RegExp = /^\s*(`{3,}|~{3,})\s*([\w-]*)/u;
+const FENCE_CLOSE: RegExp = /^\s*(`{3,}|~{3,})\s*$/u;
+const LLMS_FILE: RegExp = /(^|\/)llms[^/]*\.txt$/u;
+const DOC_FILE: RegExp = /^docs\/.*\.md$/u;
+const GLOB_CHARACTERS: RegExp = /[*?[{]/u;
+const QUOTED: RegExp = /^(['"])(.*)\1$/u;
+
+/** The vocabulary or the allow file is malformed; the message says what to change. */
+export class VocabularyError extends Error {
+  override readonly name = 'VocabularyError';
+}
+
+type Json = Readonly<Record<string, unknown>>;
+
+function fail(message: string): never {
+  throw new VocabularyError(message);
+}
+
+function isRecord(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isStringList(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function isScopeKind(value: unknown): value is ScopeKind {
+  return SCOPE_KINDS.some((kind) => kind === value);
+}
+
+function parseJson(text: string, what: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    return fail(`${what} is not valid JSON: ${error instanceof Error ? error.message : ''}`);
+  }
+}
+
+function requireText(source: Json, key: string, at: string): string {
+  const value = source[key];
+  if (typeof value !== 'string' || value.trim() === '') {
+    return fail(`${at}: "${key}" must be a non-empty string`);
+  }
+  return value;
+}
+
+function optionalList(source: Json, key: string, at: string): readonly string[] | undefined {
+  const value = source[key];
+  if (value === undefined) return undefined;
+  if (!isStringList(value)) return fail(`${at}: "${key}" must be a list of strings`);
+  return value;
+}
+
+function parseScope(raw: unknown, at: string): Scope {
+  if (!isRecord(raw)) return fail(`${at} must be an object`);
+  const { kind } = raw;
+  if (!isScopeKind(kind)) {
+    return fail(`${at}: kind ${JSON.stringify(kind)} is not one of ${SCOPE_KINDS.join(', ')}`);
+  }
+  const of = optionalList(raw, 'of', at);
+  const except = optionalList(raw, 'except', at);
+  const packages = optionalList(raw, 'package', at);
+  return {
+    kind,
+    ...(of === undefined ? {} : { of }),
+    ...(except === undefined ? {} : { except }),
+    ...(packages === undefined ? {} : { package: packages }),
+  };
+}
+
+function parseWhere(raw: unknown, at: string): readonly Scope[] {
+  if (raw === undefined) return DEFAULT_WHERE;
+  if (!Array.isArray(raw)) return fail(`${at}: "where" must be a list of places`);
+  return raw.map((item: unknown, index) => parseScope(item, `${at}: where[${String(index)}]`));
+}
+
+function parseDecision(text: string, at: string): readonly string[] {
+  return text.split(',').map((part) => {
+    const id = part.trim();
+    if (!DECISION_ID.test(id)) {
+      return fail(`${at}: decision id "${id}" is not DL-<n> or Q<n> with an optional letter`);
+    }
+    return id;
+  });
+}
+
+function parsePattern(source: Json, at: string): RegExp | undefined {
+  const text = source['bannedPattern'];
+  if (text === undefined) return undefined;
+  if (typeof text !== 'string') return fail(`${at}: "bannedPattern" must be a string`);
+  try {
+    return new RegExp(text, 'u');
+  } catch (error) {
+    return fail(
+      `${at}: "bannedPattern" is not a valid regular expression: ${error instanceof Error ? error.message : text}`,
+    );
+  }
+}
+
+function parseBanned(source: Json, at: string): readonly string[] {
+  const banned = source['banned'];
+  if (!isStringList(banned)) return fail(`${at}: "banned" must be a list of strings`);
+  return banned;
+}
+
+function unquoted(name: string): { readonly text: string; readonly quoted: boolean } {
+  const match = QUOTED.exec(name);
+  return match === null ? { text: name, quoted: false } : { text: match[2] ?? name, quoted: true };
+}
+
+function kindsThatCanMatch(name: string): readonly ScopeKind[] {
+  if (unquoted(name).quoted) return ['literal'];
+  if (name.includes('/')) return ['subpath'];
+  return SCOPE_KINDS.filter((kind) => kind !== 'subpath');
+}
+
+function checkReachable(entry: VocabularyEntry, index: number): void {
+  if (entry.where.length === 0) return;
+  for (const name of entry.banned) {
+    const kinds = kindsThatCanMatch(name);
+    if (!entry.where.some((scope) => kinds.includes(scope.kind))) {
+      fail(
+        `banned name ${name} in entry ${String(index)} can match no scope: add a place of kind ${kinds.join(' or ')}`,
+      );
+    }
+  }
+}
+
+function parseEntry(raw: unknown, index: number): VocabularyEntry {
+  const at = `entry ${String(index)}`;
+  if (!isRecord(raw)) return fail(`${at} must be an object`);
+  const allowed = optionalList(raw, 'allowed', at);
+  const pattern = parsePattern(raw, at);
+  const entry: VocabularyEntry = {
+    meaning: requireText(raw, 'meaning', at),
+    name: requireText(raw, 'name', at),
+    banned: parseBanned(raw, at),
+    ...(pattern === undefined ? {} : { bannedPattern: pattern }),
+    ...(allowed === undefined ? {} : { allowed }),
+    context: requireText(raw, 'context', at),
+    where: parseWhere(raw['where'], at),
+    decision: parseDecision(requireText(raw, 'decision', at), at),
+  };
+  checkReachable(entry, index);
+  return entry;
+}
+
+function parseDecisions(raw: unknown): Readonly<Record<string, string>> {
+  if (!isRecord(raw)) return fail('"decisions" must be an object of id to summary');
+  for (const [id, summary] of Object.entries(raw)) {
+    if (!DECISION_ID.test(id) || typeof summary !== 'string') {
+      fail(`"decisions": ${id} must be a DL-<n> or Q<n> id with a one-line summary`);
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(raw).filter((pair): pair is [string, string] => typeof pair[1] === 'string'),
+  );
+}
+
+function checkMeanings(entries: readonly VocabularyEntry[]): void {
+  const first = new Map<string, number>();
+  entries.forEach((entry, index) => {
+    const key = entry.meaning.trim().toLowerCase();
+    const earlier = first.get(key);
+    if (earlier !== undefined) {
+      fail(`duplicate meaning "${key}" at entries ${String(earlier)} and ${String(index)}`);
+    }
+    first.set(key, index);
+  });
+}
+
+function checkDecisions(
+  entries: readonly VocabularyEntry[],
+  decisions: Readonly<Record<string, string>>,
+): void {
+  entries.forEach((entry, index) => {
+    for (const id of entry.decision) {
+      if (!(id in decisions)) fail(`unknown decision id ${id} in entry ${String(index)}`);
+    }
+  });
+  const cited = new Set(entries.flatMap((entry) => entry.decision));
+  for (const id of Object.keys(decisions)) {
+    if (!cited.has(id)) fail(`unused decision id ${id}: remove it or cite it in an entry`);
+  }
+}
+
+/** Reads the vocabulary file; a defect throws a `VocabularyError` that names it. */
+export function parseVocabulary(text: string): Vocabulary {
+  const raw = parseJson(text, VOCABULARY_FILE);
+  if (!isRecord(raw)) return fail(`${VOCABULARY_FILE} must hold an object`);
+  if (raw['version'] !== 1) return fail('unsupported version: the vocabulary file is version 1');
+  const g4Table = raw['g4Table'];
+  if (g4Table !== 'pending' && g4Table !== 'active') {
+    return fail('"g4Table" must be "pending" or "active"');
+  }
+  const rawEntries = raw['entries'];
+  if (!Array.isArray(rawEntries)) return fail('"entries" must be a list');
+  const entries = rawEntries.map((item: unknown, index) => parseEntry(item, index));
+  const decisions = parseDecisions(raw['decisions']);
+  checkMeanings(entries);
+  checkDecisions(entries, decisions);
+  return { g4Table, decisions, entries };
+}
+
+function isRealDate(text: string): boolean {
+  const match = ALLOW_DATE.exec(text);
+  if (match === null) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
+function parseAllowEntry(raw: unknown, index: number): AllowEntry {
+  const at = `allow entry ${String(index)}`;
+  if (!isRecord(raw)) return fail(`${at} must be an object`);
+  const entryPath = requireText(raw, 'path', at);
+  const names = isStringList(raw['names']) ? raw['names'] : undefined;
+  const expires = requireText(raw, 'expires', at);
+  if (GLOB_CHARACTERS.test(entryPath)) {
+    fail(`${at}: "path" must be one exact file, not a pattern: ${entryPath}`);
+  }
+  if (names === undefined || names.length === 0 || names.some((name) => name.includes('*'))) {
+    fail(`${at}: "names" must be a non-empty list of exact names without "*"`);
+  }
+  if (!isRealDate(expires)) fail(`${at}: "expires" must be a real UTC date written YYYY-MM-DD`);
+  return {
+    path: entryPath,
+    names,
+    reason: requireText(raw, 'reason', at),
+    expires,
+  };
+}
+
+/** Reads the allow file; a defect throws a `VocabularyError` that names the entry and the field. */
+export function parseAllow(text: string): readonly AllowEntry[] {
+  const raw = parseJson(text, ALLOW_FILE);
+  if (!Array.isArray(raw)) return fail(`${ALLOW_FILE} must hold a list`);
+  return raw.map((item: unknown, index) => parseAllowEntry(item, index));
+}
+
+function globRegExp(glob: string): RegExp {
+  return new RegExp(`^${glob.replace(GLOB_SPECIALS, '\\$&').replaceAll('*', '.*')}$`, 'u');
+}
+
+function matchesGlob(globs: readonly string[], text: string): boolean {
+  return globs.some((glob) => globRegExp(glob).test(text));
+}
+
+function ownerAccepted(scope: Scope, owner: string | undefined): boolean {
+  if (scope.of !== undefined && (owner === undefined || !matchesGlob(scope.of, owner)))
+    return false;
+  return !(scope.except !== undefined && owner !== undefined && matchesGlob(scope.except, owner));
+}
+
+function scopeAccepts(scope: Scope, occurrence: Occurrence): boolean {
+  if (scope.kind !== occurrence.kind || !ownerAccepted(scope, occurrence.owner)) return false;
+  const wanted = scope.package;
+  return wanted === undefined || occurrence.packages.some((name) => wanted.includes(name));
+}
+
+function nameBanned(entry: VocabularyEntry, occurrence: Occurrence): boolean {
+  const { name, kind } = occurrence;
+  if (entry.allowed?.includes(name) === true) return false;
+  const listed = entry.banned.some((banned) => {
+    const parts = unquoted(banned);
+    return parts.text === name && (!parts.quoted || kind === 'literal');
+  });
+  return listed || entry.bannedPattern?.test(name) === true;
+}
+
+function comparePlace(left: Finding, right: Finding): number {
+  if (left.file !== right.file) return left.file < right.file ? -1 : 1;
+  if (left.line !== right.line) return left.line - right.line;
+  if (left.name === right.name) return 0;
+  return left.name < right.name ? -1 : 1;
+}
+
+/** The declared names that an entry bans in their place, once per entry and position, sorted by file and line. */
+export function findBanned(
   vocabulary: Vocabulary,
   occurrences: readonly Occurrence[],
-) => readonly Finding[] = () => {
-  throw new Error('not implemented');
-};
+): readonly Finding[] {
+  const found = new Map<string, Finding>();
+  vocabulary.entries.forEach((entry, index) => {
+    for (const occurrence of occurrences) {
+      const key = `${String(index)}|${occurrence.file}|${String(occurrence.line)}|${String(occurrence.column)}|${occurrence.name}`;
+      const matches =
+        !found.has(key) &&
+        nameBanned(entry, occurrence) &&
+        entry.where.some((scope) => scopeAccepts(scope, occurrence));
+      if (matches) {
+        found.set(key, {
+          file: occurrence.file,
+          line: occurrence.line,
+          kind: occurrence.kind,
+          name: occurrence.name,
+          chosen: entry.name,
+          decision: entry.decision,
+        });
+      }
+    }
+  });
+  return [...found.values()].toSorted(comparePlace);
+}
 
-export const applyAllow: (
+function isLive(entry: AllowEntry, today: string): boolean {
+  return entry.expires >= today;
+}
+
+/** Splits the findings into the ones a live allow entry tolerates and the ones to report. */
+export function applyAllow(
   findings: readonly Finding[],
   allow: readonly AllowEntry[],
   today: string,
-) => { readonly reported: readonly Finding[]; readonly tolerated: readonly Finding[] } = () => {
-  throw new Error('not implemented');
-};
+): { readonly reported: readonly Finding[]; readonly tolerated: readonly Finding[] } {
+  const live = allow.filter((entry) => isLive(entry, today));
+  const isTolerated = (finding: Finding): boolean =>
+    live.some((entry) => entry.path === finding.file && entry.names.includes(finding.name));
+  return {
+    reported: findings.filter((finding) => !isTolerated(finding)),
+    tolerated: findings.filter(isTolerated),
+  };
+}
 
-export const renderTable: (vocabulary: Vocabulary) => string = () => {
-  throw new Error('not implemented');
-};
+/** One finding as a line of output. */
+export function formatFinding(finding: Finding): string {
+  const { file, line, name, chosen, decision } = finding;
+  return `${file}:${String(line)}: vocabulary ${name}: use ${chosen} (${decision.join(', ')})`;
+}
 
-export const checkG4: (g4Text: string, table: string) => 'same' | 'differs' | 'absent' = () => {
-  throw new Error('not implemented');
-};
+function cell(text: string): string {
+  return text.replaceAll('|', '\\|');
+}
 
-export const formatFinding: (finding: Finding) => string = () => {
-  throw new Error('not implemented');
-};
+function describeScope(scope: Scope): string {
+  const parts = [
+    scope.kind,
+    ...(scope.of === undefined ? [] : [`of ${scope.of.join(', ')}`]),
+    ...(scope.except === undefined ? [] : [`except ${scope.except.join(', ')}`]),
+    ...(scope.package === undefined ? [] : [`in ${scope.package.join(', ')}`]),
+  ];
+  return parts.join(' ');
+}
 
-export const main: (
+function describeBanned(entry: VocabularyEntry): string {
+  const parts = [
+    ...entry.banned,
+    ...(entry.bannedPattern === undefined ? [] : [`/${entry.bannedPattern.source}/`]),
+  ];
+  return parts.length === 0 ? 'none' : parts.join(', ');
+}
+
+function tableRow(entry: VocabularyEntry): string {
+  const where = entry.where.length === 0 ? REVIEW_ONLY : entry.where.map(describeScope).join('; ');
+  const cells = [
+    entry.meaning,
+    entry.name,
+    describeBanned(entry),
+    where,
+    entry.decision.join(', '),
+  ];
+  return `| ${cells.map(cell).join(' | ')} |`;
+}
+
+/** The G4 vocabulary table, with a first line that says it is generated. */
+export function renderTable(vocabulary: Vocabulary): string {
+  return [
+    `<!-- generated by node tools/scripts/vocabulary-check.ts --write from ${VOCABULARY_FILE}: do not edit -->`,
+    '',
+    '| Meaning | Name | Banned | Where | Decision |',
+    '| --- | --- | --- | --- | --- |',
+    ...vocabulary.entries.map(tableRow),
+    '',
+  ].join('\n');
+}
+
+function normalisedRows(lines: readonly string[]): readonly string[] {
+  return lines
+    .filter((line) => line.trimStart().startsWith('|'))
+    .map((line) =>
+      line
+        .trim()
+        .split(/(?<!\\)\|/u)
+        .slice(1, -1)
+        .map((part) => part.trim())
+        .join(' | '),
+    );
+}
+
+function firstTableUnder(text: string): readonly string[] | undefined {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => line.trim() === G4_HEADING);
+  if (start < 0) return undefined;
+  const rest = lines.slice(start + 1);
+  const first = rest.findIndex((line) => line.trimStart().startsWith('|'));
+  if (first < 0) return [];
+  const table = rest.slice(first);
+  const end = table.findIndex((line) => !line.trimStart().startsWith('|'));
+  return end < 0 ? table : table.slice(0, end);
+}
+
+/** Compares the first table under the glossary heading with the rendered table, ignoring cell spaces. */
+export function checkG4(g4Text: string, table: string): 'same' | 'differs' | 'absent' {
+  const found = firstTableUnder(g4Text);
+  if (found === undefined) return 'absent';
+  const same = normalisedRows(found).join('\n') === normalisedRows(table.split('\n')).join('\n');
+  return same ? 'same' : 'differs';
+}
+
+interface Declared {
+  readonly at: ts.Node;
+  readonly kind: ScopeKind;
+  readonly name: string;
+  readonly owner: string | undefined;
+}
+
+function textOf(name: ts.Node | undefined): string | undefined {
+  if (name !== undefined && (ts.isIdentifier(name) || ts.isStringLiteral(name))) return name.text;
+  return undefined;
+}
+
+function isHidden(node: ts.Declaration): boolean {
+  const flags = ts.getCombinedModifierFlags(node);
+  return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
+}
+
+function ownerNameOf(node: ts.Node): string | undefined {
+  for (let up = node.parent; up !== undefined; up = up.parent) {
+    const named =
+      ts.isClassLike(up) ||
+      ts.isInterfaceDeclaration(up) ||
+      ts.isTypeAliasDeclaration(up) ||
+      ts.isFunctionDeclaration(up) ||
+      ts.isVariableDeclaration(up);
+    const name = named ? textOf(up.name) : undefined;
+    if (name !== undefined) return name;
+  }
+  return undefined;
+}
+
+function isMember(node: ts.Node): node is ts.ClassElement | ts.TypeElement {
+  return (
+    ts.isPropertySignature(node) ||
+    ts.isPropertyDeclaration(node) ||
+    ts.isMethodSignature(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isGetAccessorDeclaration(node) ||
+    ts.isSetAccessorDeclaration(node)
+  );
+}
+
+function namedErrorTag(node: ts.Node): ts.StringLiteral | undefined {
+  if (!ts.isCallExpression(node) || !ts.isExpressionWithTypeArguments(node.parent))
+    return undefined;
+  const callee = node.expression;
+  const called = ts.isIdentifier(callee)
+    ? callee.text
+    : ts.isPropertyAccessExpression(callee)
+      ? callee.name.text
+      : '';
+  const [tag] = node.arguments;
+  return called === 'NamedError' && tag !== undefined && ts.isStringLiteral(tag) ? tag : undefined;
+}
+
+function memberOf(node: ts.ClassElement | ts.TypeElement): Declared | undefined {
+  const name = textOf(node.name);
+  if (name === undefined || isHidden(node)) return undefined;
+  const written = ts.isObjectLiteralExpression(node.parent);
+  return {
+    at: node.name ?? node,
+    kind: 'member',
+    name,
+    owner: written ? undefined : ownerNameOf(node),
+  };
+}
+
+function keyOf(node: ts.ObjectLiteralElementLike): Declared | undefined {
+  const name = textOf(node.name);
+  return name === undefined
+    ? undefined
+    : { at: node.name ?? node, kind: 'member', name, owner: undefined };
+}
+
+function declaredBy(node: ts.Node): Declared | undefined {
+  if (ts.isObjectLiteralExpression(node.parent) && ts.isObjectLiteralElementLike(node)) {
+    return keyOf(node);
+  }
+  if (isMember(node)) return memberOf(node);
+  if (ts.isParameter(node) && ts.isIdentifier(node.name)) {
+    return { at: node.name, kind: 'param', name: node.name.text, owner: ownerNameOf(node) };
+  }
+  if (ts.isLiteralTypeNode(node) && ts.isStringLiteral(node.literal)) {
+    return { at: node.literal, kind: 'literal', name: node.literal.text, owner: ownerNameOf(node) };
+  }
+  const tag = namedErrorTag(node);
+  return tag === undefined
+    ? undefined
+    : { at: tag, kind: 'literal', name: tag.text, owner: ownerNameOf(node) };
+}
+
+function declarationNames(node: ts.Declaration): readonly Declared[] {
+  const name = ts.getNameOfDeclaration(node);
+  const text = textOf(name);
+  if (text === undefined || name === undefined) return [];
+  const root: Declared = { at: name, kind: 'export', name: text, owner: undefined };
+  return ts.isClassDeclaration(node) ? [root, { ...root, kind: 'class' }] : [root];
+}
+
+function statementNames(statement: ts.Statement): readonly Declared[] {
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.flatMap(declarationNames);
+  }
+  const isDeclaration =
+    ts.isClassDeclaration(statement) ||
+    ts.isInterfaceDeclaration(statement) ||
+    ts.isTypeAliasDeclaration(statement) ||
+    ts.isFunctionDeclaration(statement) ||
+    ts.isEnumDeclaration(statement);
+  return isDeclaration ? declarationNames(statement) : [];
+}
+
+function toOccurrence(
+  declared: Declared,
+  root: string,
+  packages: readonly string[],
+  lineOffset = 0,
+  file?: string,
+): Occurrence {
+  const source = declared.at.getSourceFile();
+  const { line, character } = source.getLineAndCharacterOfPosition(declared.at.getStart(source));
+  return {
+    file: file ?? path.relative(root, source.fileName).split(path.sep).join('/'),
+    line: line + 1 + lineOffset,
+    column: character + 1,
+    kind: declared.kind,
+    name: declared.name,
+    ...(declared.owner === undefined ? {} : { owner: declared.owner }),
+    packages,
+  };
+}
+
+interface Reader {
+  readonly root: string;
+  readonly checker: ts.TypeChecker;
+  readonly inScope: (file: string) => boolean;
+  readonly visited: Set<ts.Node>;
+  readonly found: Map<string, Occurrence>;
+  readonly packages: readonly string[];
+}
+
+function identityOf(occurrence: Occurrence): string {
+  const { file, line, column, kind, owner, name } = occurrence;
+  return [file, line, column, kind, owner ?? '', name].join('|');
+}
+
+function record(reader: Reader, declared: Declared): void {
+  const occurrence = toOccurrence(declared, reader.root, reader.packages);
+  reader.found.set(identityOf(occurrence), occurrence);
+}
+
+function relativeFile(reader: Reader, node: ts.Node): string {
+  return path.relative(reader.root, node.getSourceFile().fileName).split(path.sep).join('/');
+}
+
+function referenceName(node: ts.Node): ts.Node | undefined {
+  const target = ts.isTypeReferenceNode(node)
+    ? node.typeName
+    : ts.isExpressionWithTypeArguments(node)
+      ? node.expression
+      : ts.isTypeQueryNode(node)
+        ? node.exprName
+        : undefined;
+  if (target === undefined) return undefined;
+  if (ts.isQualifiedName(target)) return target.right;
+  return ts.isPropertyAccessExpression(target) ? target.name : target;
+}
+
+function isReachable(node: ts.Node): boolean {
+  return (
+    ts.isClassDeclaration(node) ||
+    ts.isInterfaceDeclaration(node) ||
+    ts.isTypeAliasDeclaration(node) ||
+    ts.isFunctionDeclaration(node) ||
+    ts.isVariableDeclaration(node)
+  );
+}
+
+function targetsOf(reader: Reader, node: ts.Node): readonly ts.Node[] {
+  const name = referenceName(node);
+  const symbol = name === undefined ? undefined : reader.checker.getSymbolAtLocation(name);
+  if (symbol === undefined) return [];
+  const resolved =
+    (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : reader.checker.getAliasedSymbol(symbol);
+  return (resolved.declarations ?? []).filter(
+    (declaration) => isReachable(declaration) && reader.inScope(relativeFile(reader, declaration)),
+  );
+}
+
+function isSkipped(child: ts.Node): boolean {
+  const { parent } = child;
+  if (ts.isBlock(child) && ts.isFunctionLike(parent)) return true;
+  if (ts.isFunctionLike(parent) && 'body' in parent && parent.body === child) return true;
+  const holder = ts.isVariableDeclaration(parent) || ts.isPropertyDeclaration(parent);
+  const initialiser = holder && parent.initializer === child;
+  return initialiser && !(ts.isArrowFunction(child) || ts.isFunctionExpression(child));
+}
+
+function scan(reader: Reader, node: ts.Node): void {
+  const declared = declaredBy(node);
+  if (declared !== undefined) record(reader, declared);
+  for (const target of targetsOf(reader, node)) reach(reader, target);
+  ts.forEachChild(node, (child) => {
+    if (!isSkipped(child)) scan(reader, child);
+  });
+}
+
+function reach(reader: Reader, declaration: ts.Node): void {
+  if (reader.visited.has(declaration)) return;
+  reader.visited.add(declaration);
+  scan(reader, declaration);
+}
+
+function nameNodeFor(exported: ts.Symbol, declaration: ts.Declaration): ts.Node {
+  const own = ts.getNameOfDeclaration(declaration);
+  const written = exported.declarations?.[0];
+  return own !== undefined && textOf(own) === exported.name ? own : (written ?? declaration);
+}
+
+function readExports(reader: Reader, file: ts.SourceFile): void {
+  const moduleSymbol = reader.checker.getSymbolAtLocation(file);
+  if (moduleSymbol === undefined) return;
+  for (const exported of reader.checker.getExportsOfModule(moduleSymbol)) {
+    const target =
+      (exported.flags & ts.SymbolFlags.Alias) === 0
+        ? exported
+        : reader.checker.getAliasedSymbol(exported);
+    const own = (target.declarations ?? []).filter((declaration) =>
+      reader.inScope(relativeFile(reader, declaration)),
+    );
+    for (const declaration of exported.name === 'default' ? [] : own) {
+      const at = nameNodeFor(exported, declaration);
+      record(reader, { at, kind: 'export', name: exported.name, owner: undefined });
+      if (ts.isClassDeclaration(declaration)) {
+        record(reader, { at, kind: 'class', name: exported.name, owner: undefined });
+      }
+      reach(reader, declaration);
+    }
+  }
+}
+
+function compilerOptions(root: string): ts.CompilerOptions {
+  const read = ts.readConfigFile(path.join(root, 'tsconfig.base.json'), (file) =>
+    ts.sys.readFile(file),
+  );
+  const config: unknown = read.config;
+  const raw = read.error === undefined && isRecord(config) ? config['compilerOptions'] : undefined;
+  if (!isRecord(raw)) {
+    return fail(
+      `tsconfig.base.json not found or not valid in ${root}: the vocabulary check reads its compilerOptions`,
+    );
+  }
+  const converted = ts.convertCompilerOptionsFromJson(raw, root);
+  return {
+    ...converted.options,
+    types: [],
+    noLib: true,
+    noEmit: true,
+    composite: false,
+    declaration: false,
+    emitDeclarationOnly: false,
+  };
+}
+
+interface Group {
+  readonly files: readonly string[];
+  readonly packages: readonly string[];
+}
+
+function mergeInto(merged: Map<string, Occurrence>, found: Iterable<Occurrence>): void {
+  for (const occurrence of found) {
+    const key = identityOf(occurrence);
+    const earlier = merged.get(key);
+    const packages = [
+      ...new Set([...(earlier?.packages ?? []), ...occurrence.packages]),
+    ].toSorted();
+    merged.set(key, { ...occurrence, packages });
+  }
+}
+
+function walkProgram(
+  root: string,
+  groups: readonly Group[],
+  inScope: (file: string) => boolean,
+): readonly Occurrence[] {
+  const files = groups.flatMap((group) => group.files);
+  if (files.length === 0) return [];
+  const program = ts.createProgram(files, compilerOptions(root));
+  const merged = new Map<string, Occurrence>();
+  for (const group of groups) {
+    const reader: Reader = {
+      root,
+      checker: program.getTypeChecker(),
+      inScope,
+      visited: new Set(),
+      found: new Map(),
+      packages: group.packages,
+    };
+    for (const file of group.files) {
+      const source = program.getSourceFile(file);
+      if (source !== undefined) readExports(reader, source);
+    }
+    mergeInto(merged, reader.found.values());
+  }
+  return [...merged.values()];
+}
+
+interface Published {
+  readonly short: string;
+  readonly name: string;
+  readonly file: string;
+  readonly manifest: Json;
+  readonly text: string;
+}
+
+function publishedPackages(root: string): readonly Published[] {
+  const packages = path.join(root, 'packages');
+  if (!existsSync(packages)) return [];
+  return readdirSync(packages)
+    .toSorted()
+    .flatMap((folder): readonly Published[] => {
+      const file = path.join(packages, folder, 'package.json');
+      if (!existsSync(file)) return [];
+      const text = readFileSync(file, 'utf8');
+      const manifest: unknown = JSON.parse(text);
+      if (!isRecord(manifest) || manifest['private'] === true) return [];
+      const written = manifest['name'];
+      const name = typeof written === 'string' ? written : `${PACKAGE_PREFIX}${folder}`;
+      return [{ short: name.replace(PACKAGE_PREFIX, ''), name, file, manifest, text }];
+    });
+}
+
+function sourceEntries(pkg: Published): readonly string[] {
+  const exportMap = pkg.manifest['exports'];
+  if (!isRecord(exportMap)) return [];
+  return Object.values(exportMap).flatMap((target) => {
+    const source = isRecord(target) ? target[SOURCE_CONDITION] : undefined;
+    return typeof source === 'string' ? [path.resolve(path.dirname(pkg.file), source)] : [];
+  });
+}
+
+/** The declared names reachable from the source entries of every published package, with the packages that reach them. */
+export function surfaceOccurrences(root: string): readonly Occurrence[] {
+  const groups = publishedPackages(root).map((pkg) => ({
+    files: sourceEntries(pkg),
+    packages: [pkg.short],
+  }));
+  return walkProgram(root, groups, (file) => SURFACE_SOURCE.test(file));
+}
+
+/** The declared names reachable from the declaration files of the API spec sources. */
+export function specOccurrences(root: string): readonly Occurrence[] {
+  const folder = path.join(root, SPEC_FOLDER);
+  if (!existsSync(folder)) return [];
+  const files = readdirSync(folder)
+    .filter((name) => name.endsWith('.d.ts'))
+    .toSorted()
+    .map((name) => path.join(folder, name));
+  return walkProgram(root, [{ files, packages: [] }], (file) => file.startsWith(`${SPEC_FOLDER}/`));
+}
+
+interface Block {
+  readonly fenceLine: number;
+  readonly code: string;
+}
+
+function closesFence(line: string, fence: string): boolean {
+  const close = FENCE_CLOSE.exec(line)?.[1];
+  return close !== undefined && close.startsWith(fence.charAt(0)) && close.length >= fence.length;
+}
+
+function fencedBlocks(text: string): readonly Block[] {
+  const blocks: Block[] = [];
+  const lines = text.split('\n');
+  for (let index = 0; index < lines.length; index += 1) {
+    const open = FENCE_OPEN.exec(lines[index] ?? '');
+    const fence = open?.[1];
+    if (open === null || fence === undefined) continue;
+    const end = lines.findIndex((line, at) => at > index && closesFence(line, fence));
+    const stop = end < 0 ? lines.length : end;
+    if (CODE_FENCES.includes(open[2] ?? '')) {
+      blocks.push({ fenceLine: index + 1, code: lines.slice(index + 1, stop).join('\n') });
+    }
+    index = stop;
+  }
+  return blocks;
+}
+
+function importedNames(statement: ts.Statement): readonly Declared[] {
+  if (!ts.isImportDeclaration(statement)) return [];
+  const bindings = statement.importClause?.namedBindings;
+  if (bindings === undefined || !ts.isNamedImports(bindings)) return [];
+  return bindings.elements.map((element) => ({
+    at: element,
+    kind: 'export',
+    name: (element.propertyName ?? element.name).text,
+    owner: undefined,
+  }));
+}
+
+function importedFrom(statement: ts.Statement): string | undefined {
+  if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+    return undefined;
+  }
+  const specifier = statement.moduleSpecifier.text;
+  if (!specifier.startsWith(PACKAGE_PREFIX)) return undefined;
+  return specifier.slice(PACKAGE_PREFIX.length).split('/')[0];
+}
+
+function snippetOccurrences(file: string, block: Block): readonly Occurrence[] {
+  const source = ts.createSourceFile(
+    `${file}.snippet.tsx`,
+    block.code,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const found: Occurrence[] = [];
+  const add = (declared: Declared, packages: readonly string[]): void => {
+    found.push(toOccurrence(declared, '', packages, block.fenceLine, file));
+  };
+  for (const statement of source.statements) {
+    for (const declared of statementNames(statement)) add(declared, []);
+    const from = importedFrom(statement);
+    if (from !== undefined) for (const declared of importedNames(statement)) add(declared, [from]);
+  }
+  const visit = (node: ts.Node): void => {
+    const declared = declaredBy(node);
+    if (declared !== undefined) add(declared, []);
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(source, visit);
+  return found;
+}
+
+/** The declared names, object keys and imported names of the code fences of one document. */
+export function docOccurrences(file: string, text: string): readonly Occurrence[] {
+  return fencedBlocks(text).flatMap((block) => snippetOccurrences(file, block));
+}
+
+function lineOfKey(text: string, key: string): number {
+  const index = text.split('\n').findIndex((line) => line.includes(`"${key}"`));
+  return index < 0 ? 1 : index + 1;
+}
+
+/** The export keys of every published package.json, as `<package name><key without the dot>`. */
+export function subpathOccurrences(root: string): readonly Occurrence[] {
+  return publishedPackages(root).flatMap((pkg) => {
+    const exportMap = pkg.manifest['exports'];
+    if (!isRecord(exportMap)) return [];
+    return Object.keys(exportMap).map((key): Occurrence => ({
+      file: path.relative(root, pkg.file).split(path.sep).join('/'),
+      line: lineOfKey(pkg.text, key),
+      column: 1,
+      kind: 'subpath',
+      name: `${pkg.name}${key.slice(1)}`,
+      packages: [pkg.short],
+    }));
+  });
+}
+
+function trackedDocuments(root: string): readonly string[] {
+  const listed = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' });
+  if (listed.status !== 0) {
+    return fail(
+      `listing the tracked files failed in ${root}: the vocabulary check reads the tracked documents`,
+    );
+  }
+  return listed.stdout
+    .split('\0')
+    .filter((file) => DOC_FILE.test(file) || LLMS_FILE.test(file))
+    .filter((file) => !matchesGlob(EXCLUDED_DOCS, file));
+}
+
+function documentOccurrences(root: string): readonly Occurrence[] {
+  return trackedDocuments(root).flatMap((file) => {
+    const where = path.join(root, file);
+    return existsSync(where) ? docOccurrences(file, readFileSync(where, 'utf8')) : [];
+  });
+}
+
+function readIfPresent(file: string): string | undefined {
+  return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+}
+
+interface Inputs {
+  readonly vocabulary: Vocabulary;
+  readonly allow: readonly AllowEntry[];
+}
+
+function load(root: string): Inputs {
+  const vocabularyText = readIfPresent(path.join(root, VOCABULARY_FILE));
+  if (vocabularyText === undefined) {
+    return fail(`${VOCABULARY_FILE} is missing: the vocabulary check reads it`);
+  }
+  const allowText = readIfPresent(path.join(root, ALLOW_FILE));
+  return {
+    vocabulary: parseVocabulary(vocabularyText),
+    allow: allowText === undefined ? [] : parseAllow(allowText),
+  };
+}
+
+function reportAllow(
+  allow: readonly AllowEntry[],
+  findings: readonly Finding[],
+  today: string,
+): void {
+  allow.forEach((entry, index) => {
+    const at = String(index);
+    if (!isLive(entry, today)) {
+      console.error(`vocabulary allow entry ${at} expired on ${entry.expires}`);
+      return;
+    }
+    console.error(
+      `warning: vocabulary allow entry ${at} (${entry.path}) tolerates ${entry.names.join(', ')} until ${entry.expires}: ${entry.reason}`,
+    );
+    for (const name of entry.names) {
+      const used = findings.some((found) => found.file === entry.path && found.name === name);
+      if (!used) console.log(`notice: allow entry ${at} name ${name} matched nothing`);
+    }
+  });
+}
+
+function checkTable(root: string, table: string): boolean {
+  if (readIfPresent(path.join(root, TABLE_FILE)) === table) return true;
+  console.error(`${TABLE_FILE} is stale: run node tools/scripts/vocabulary-check.ts --write`);
+  return false;
+}
+
+function checkGlossary(root: string, vocabulary: Vocabulary, table: string): boolean {
+  const state = checkG4(readIfPresent(path.join(root, G4_FILE)) ?? '', table);
+  const active = vocabulary.g4Table === 'active';
+  if (state === 'differs') {
+    console.error(
+      `${G4_FILE}: the "${G4_HEADING}" differs from ${TABLE_FILE}: paste the generated table into Drive G4`,
+    );
+    return false;
+  }
+  if (state === 'absent' && active) {
+    console.error(`G4 has no "${G4_HEADING}": it is required once g4Table is "active"`);
+    return false;
+  }
+  if (state === 'absent') {
+    console.log(
+      `notice: G4 has no "${G4_HEADING}" yet: paste ${TABLE_FILE} into Drive G4 (${G4_ISSUE})`,
+    );
+  } else if (!active) {
+    console.log(`notice: G4 mirrors the vocabulary table: set g4Table to "active" (${G4_ISSUE})`);
+  }
+  return true;
+}
+
+function scanRoot(root: string, inputs: Inputs, today: string): boolean {
+  const occurrences = [
+    ...surfaceOccurrences(root),
+    ...specOccurrences(root),
+    ...documentOccurrences(root),
+    ...subpathOccurrences(root),
+  ];
+  const findings = findBanned(inputs.vocabulary, occurrences);
+  const { reported, tolerated } = applyAllow(findings, inputs.allow, today);
+  for (const finding of reported) console.error(formatFinding(finding));
+  reportAllow(inputs.allow, findings, today);
+  const review = inputs.vocabulary.entries.filter((entry) => entry.where.length === 0).length;
+  console.log(
+    `vocabulary: ${String(occurrences.length)} names, ${String(reported.length)} findings, ${String(tolerated.length)} tolerated`,
+  );
+  console.log(`${String(review)} entries are review only`);
+  return reported.length === 0 && inputs.allow.every((entry) => isLive(entry, today));
+}
+
+function execute(args: readonly string[], root: string, today: string): number {
+  const inputs = load(root);
+  const table = renderTable(inputs.vocabulary);
+  if (args.includes('--write')) {
+    const file = path.join(root, TABLE_FILE);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, table);
+    console.log(`wrote ${TABLE_FILE}`);
+    return 0;
+  }
+  const clean = scanRoot(root, inputs, today);
+  const fresh = checkTable(root, table);
+  const mirrored = checkGlossary(root, inputs.vocabulary, table);
+  return clean && fresh && mirrored ? 0 : 1;
+}
+
+/** CLI: `node tools/scripts/vocabulary-check.ts [--write]`; exit 0 clean, 1 findings, 2 malformed input or usage. */
+export function main(
   args: readonly string[],
   cwd: string,
-  today?: string,
-) => Promise<number> = () => {
-  throw new Error('not implemented');
-};
+  today: string = new Date().toISOString().slice(0, 10),
+): Promise<number> {
+  const unknown = args.filter((arg) => arg !== '--write');
+  if (unknown.length > 0) {
+    console.error(`unknown option: ${unknown.join(' ')}`);
+    return Promise.resolve(2);
+  }
+  try {
+    return Promise.resolve(execute(args, cwd, today));
+  } catch (error) {
+    if (error instanceof VocabularyError) {
+      console.error(error.message);
+      return Promise.resolve(2);
+    }
+    throw error;
+  }
+}
+
+if (argv[1] === import.meta.filename) {
+  process.exitCode = await main(argv.slice(2), process.cwd());
+}
