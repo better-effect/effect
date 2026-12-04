@@ -5,6 +5,7 @@ import { settle } from '../src/outcome.ts';
 import { run } from '../src/run.ts';
 import { ok } from '../src/result.ts';
 import { AbandonedWork, scope } from '../src/scope.ts';
+import type { ScopeOptions } from '../src/scope.ts';
 import { shield } from '../src/shield.ts';
 import { NamedError } from '../src/named-error.ts';
 import type { Result } from '../src/result.ts';
@@ -1099,6 +1100,46 @@ describe('core/scope', () => {
     expect(await pending).toEqual({ kind: 'ok', value: 1 });
   });
 
+  const STUBBORN_WAIT_MS = 1_000_000_000;
+
+  async function waitsWithoutLimit(options: ScopeOptions): Promise<void> {
+    const gate = deferred<undefined>();
+    const clock = manualClock();
+    const seen: AbortSignal[] = [];
+    const target = scope((s) => {
+      s.spawn(
+        op('stuck')(async ({ signal }) => {
+          seen.push(signal);
+          await gate.promise;
+          return 'late';
+        }),
+      );
+      return Promise.resolve(1);
+    }, options);
+    const { pending, watcher: state } = await started(target, { clock });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.aborted).toBe(true);
+    expect(clock.pending()).toBe(0);
+    await clock.advance(STUBBORN_WAIT_MS);
+    expect(state.isDone()).toBe(false);
+    gate.resolve(undefined);
+    expect(await pending).toEqual({ kind: 'ok', value: 1 });
+  }
+
+  it('[SD-01] abandonAfter Infinity waits for a stubborn child as long as it takes', async () => {
+    await waitsWithoutLimit({ abandonAfter: Number.POSITIVE_INFINITY });
+  });
+
+  it('[SD-02] the scope defaults are named, and passing them equals leaving them out', async () => {
+    const source: Record<string, unknown> = { ...(await import('../src/scope.ts')) };
+    expect(source['DEFAULT_ON_EXIT']).toBe('abort');
+    expect(source['DEFAULT_ABANDON_AFTER']).toBe(Number.POSITIVE_INFINITY);
+    await waitsWithoutLimit({
+      onExit: source['DEFAULT_ON_EXIT'] as 'abort',
+      abandonAfter: source['DEFAULT_ABANDON_AFTER'] as number,
+    });
+  });
+
   it('[DL-17] AbandonedWork is a defect class carrying its facts', () => {
     const abandoned = new AbandonedWork({ names: ['a', 'b'], ms: 250 });
     expect(abandoned).toBeInstanceOf(Error);
@@ -1128,8 +1169,8 @@ describe('core/scope', () => {
     });
   }
 
-  for (const value of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, '100']) {
-    it(`[DL-17] an abandonAfter that is not a positive finite number is refused when the scope is built: ${String(value)}`, () => {
+  for (const value of [0, -1, Number.NaN, Number.NEGATIVE_INFINITY, '100']) {
+    it(`[DL-17] an abandonAfter that is not a positive number of milliseconds, or Infinity, is refused when the scope is built: ${String(value)}`, () => {
       expect(() => scope(() => Promise.resolve(1), { abandonAfter: value as number })).toThrow(
         RangeError,
       );

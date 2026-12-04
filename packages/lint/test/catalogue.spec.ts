@@ -366,7 +366,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   },
   'no-handle-in-op-body': {
     handleInOpBody: [
-      '`memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache',
+      '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache',
       'Create it once in a `wire` factory or at module level',
     ],
   },

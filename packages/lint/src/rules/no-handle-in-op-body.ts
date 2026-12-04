@@ -17,7 +17,7 @@ export const DEFAULT_HANDLE_NAMES: readonly string[] = Object.freeze([
   'memo',
   'batch',
   'lazy',
-  'keyed',
+  'resourceMap',
   'wire',
 ]);
 
@@ -27,7 +27,7 @@ export interface NoHandleInOpBodyOptions {
   readonly names?: readonly string[];
 }
 
-/** Reports a `memo`, `batch`, `lazy`, `keyed` or `wire` handle created inside an op body . */
+/** Reports a `memo`, `batch`, `lazy`, `resourceMap` or `wire` handle created inside an op body . */
 export const noHandleInOpBodyRule: YagniRule = defineYagniRule({
   name: 'no-handle-in-op-body',
   meta: {
@@ -40,11 +40,11 @@ export const noHandleInOpBodyRule: YagniRule = defineYagniRule({
       },
     ],
     docs: {
-      description: 'Report a cache, batch, lazy, keyed or wire handle created inside an op.',
+      description: 'Report a cache, batch, lazy, resource map or wire handle created inside an op.',
     },
     messages: {
       handleInOpBody:
-        '`memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache. Fix: Create it once in a `wire` factory or at module level',
+        '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache. Fix: Create it once in a `wire` factory or at module level',
     },
   },
   defaultOptions: [{ names: DEFAULT_HANDLE_NAMES }],
