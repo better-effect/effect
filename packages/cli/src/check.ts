@@ -3,17 +3,38 @@ import { join } from 'node:path';
 import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
+import { docMentions } from './check/doc-mentions.ts';
+import { fallbackNotes } from './check/fallback-notes.ts';
 import { fixMessageFindings } from './check/fix-messages.ts';
 import { checkDuplicates } from './check/jscpd.ts';
+import {
+  CHECK_OUTPUT_LIMIT,
+  capOutput,
+  formatFinding,
+  outputEntries,
+  reportText,
+  writeOutputFile,
+  writeWarningLines,
+} from './check/output.ts';
+import {
+  CONFIRM_ANSWERS,
+  FIX_GENERATORS,
+  applyMechanicalFixes,
+  collectMechanicalFixes,
+} from './check/fix.ts';
+import type { CheckFixHooks, CheckInteraction, MechanicalFixes } from './check/fix.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
+import { readReport } from './check/migration-report.ts';
 import { checkPackageJson } from './check/package-json.ts';
+import { removedExportFindings } from './check/removed-exports.ts';
 import { effectStillImported, listSourceFiles } from './project.ts';
+import type { OutputEntry } from './check/output.ts';
 import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
 
-export { PROBE_SUFFIX };
+export { PROBE_SUFFIX, formatFinding };
 
 /** Options of `better-effect check`. */
 export interface CheckOptions {
@@ -25,6 +46,8 @@ export interface CheckOptions {
   readonly agent?: boolean;
   /** Findings per batch in agent mode; default `CHECK_DEFAULTS.agentBatchSize`. */
   readonly batchSize?: number;
+  readonly fix?: boolean;
+  readonly yes?: boolean;
   /** Run the duplicate scan (step 5a); default true. */
   readonly duplicates?: boolean;
 }
@@ -71,7 +94,20 @@ async function lockfileFindings(
   return found;
 }
 
-/** Runs CK-01 to CK-06 and the whole-program dep-name check on a project; resolves with the findings (never throws for findings). */
+async function migrationChecks(
+  project: ProjectInfo,
+  files: readonly string[],
+  ports: Ports,
+): Promise<{
+  readonly findings: readonly CheckFinding[];
+  readonly notes: readonly CheckFinding[];
+}> {
+  const findings = await removedExportFindings(project.cwd, files, ports);
+  const fallbacks = fallbackNotes(await readReport(project.cwd, ports));
+  return { findings, notes: [...fallbacks, ...(await docMentions(project.cwd, ports))] };
+}
+
+/** Runs CK-01 to CK-08, CK-12 and the whole-program dep-name check on a project; resolves with the findings (never throws for findings). */
 export async function check(
   project: ProjectInfo,
   options: CheckOptions,
@@ -80,15 +116,15 @@ export async function check(
 ): Promise<CheckResult> {
   const source = await lintSources(project.cwd);
   // a listed Effect package that a source still imports is kept on purpose (T-873); the residue is the finding
-  const imported = new Set(
-    await effectStillImported(project.cwd, await listSourceFiles(project.cwd, ports), ports),
-  );
+  const files = await listSourceFiles(project.cwd, ports);
+  const imported = new Set(await effectStillImported(project.cwd, files, ports));
   const manifest = checkPackageJson(project.packageJson, 'package.json', imported);
   const lockfile = await lockfileFindings(project, ports);
   const configs = await checkConfigs(project.cwd, ports);
   const airlocks = await checkAirlocks(project, ports);
   const fixMessages = await fixMessageFindings(plugin);
   const depNames = await checkDepNames(project, ports);
+  const migration = await migrationChecks(project, files, ports);
   const duplicates =
     options.duplicates === false
       ? { duplicates: [], unavailable: [] }
@@ -100,6 +136,7 @@ export async function check(
     ...configs,
     ...airlocks,
     ...depNames,
+    ...migration.findings,
     ...fixMessages,
     ...(options.strict ? duplicates.duplicates : []),
   ];
@@ -112,17 +149,11 @@ export async function check(
   return {
     findings,
     warnings,
+    ...(migration.notes.length === 0 ? {} : { notes: migration.notes }),
     clean: findings.length === 0,
     progress: { files: source.files, filesWithEffect: source.filesWithEffect },
     exitCode: findings.length === 0 ? 0 : 1,
   };
-}
-
-/** Formats one finding as `<file>[:<line>]: <rule>: <message>`. */
-export function formatFinding(finding: CheckFinding): string {
-  const place =
-    finding.line === undefined ? finding.file : `${finding.file}:${String(finding.line)}`;
-  return `${place}: ${finding.rule}: ${finding.message}`;
 }
 
 function byPlace(a: CheckFinding, b: CheckFinding): number {
@@ -148,7 +179,7 @@ export function agentBatch(findings: readonly CheckFinding[], size: number): Age
 }
 
 const USAGE_TEXT =
-  'Usage: better-effect check [--strict] [--format=text|json|agent] [--batch-size <n>]';
+  'Usage: better-effect check [--strict] [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]';
 
 type CheckFormat = 'text' | 'json' | 'agent';
 
@@ -169,6 +200,8 @@ interface ScannedArgs {
   readonly strict: boolean;
   readonly format: CheckFormat | undefined;
   readonly batchSize: number | undefined;
+  readonly fix: boolean;
+  readonly yes: boolean;
 }
 
 type ReadFormat = { readonly format: CheckFormat } | { readonly message: string };
@@ -210,10 +243,16 @@ function scanCheckArgs(args: readonly string[]): ScannedArgs | string {
   let strict = false;
   let format: CheckFormat | undefined;
   let batchSize: number | undefined;
+  let fix = false;
+  let yes = false;
   for (let index = 0; index < args.length; index += 1) {
     const arg = String(args[index]);
     if (arg === '--strict') {
       strict = true;
+    } else if (arg === '--fix') {
+      fix = true;
+    } else if (arg === '--yes') {
+      yes = true;
     } else if (arg === '--batch-size') {
       const value = args[index + 1];
       index += 1;
@@ -227,18 +266,27 @@ function scanCheckArgs(args: readonly string[]): ScannedArgs | string {
       return unknownArgError(arg);
     }
   }
-  return { strict, format, batchSize };
+  return { strict, format, batchSize, fix, yes };
 }
 
-/** Reads `--strict`, `--format=text|json|agent` and `--batch-size <n>`; any other argument is a usage error. */
+function conflictOf(scanned: ScannedArgs, format: CheckFormat): string | undefined {
+  if (scanned.batchSize !== undefined && format !== 'agent') {
+    return `--batch-size needs --format=agent. ${USAGE_TEXT}`;
+  }
+  if (scanned.yes && !scanned.fix) return `--yes needs --fix. ${USAGE_TEXT}`;
+  if (scanned.fix && format !== 'text') {
+    return `--fix cannot be combined with --format=${format}. ${USAGE_TEXT}`;
+  }
+  return undefined;
+}
+
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   const scanned = scanCheckArgs(args);
   if (typeof scanned === 'string') return { ok: false, message: scanned };
-  const { strict, batchSize } = scanned;
+  const { strict, batchSize, fix, yes } = scanned;
   const format = scanned.format ?? DEFAULT_CHECK_FORMAT;
-  if (batchSize !== undefined && format !== 'agent') {
-    return { ok: false, message: `--batch-size needs --format=agent. ${USAGE_TEXT}` };
-  }
+  const conflict = conflictOf(scanned, format);
+  if (conflict !== undefined) return { ok: false, message: conflict };
   return {
     ok: true,
     options: {
@@ -246,6 +294,8 @@ export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
       json: format === 'json',
       ...(format === 'agent' ? { agent: true } : {}),
       ...(batchSize === undefined ? {} : { batchSize }),
+      ...(fix ? { fix: true } : {}),
+      ...(yes ? { yes: true } : {}),
     },
   };
 }
@@ -269,38 +319,87 @@ function agentLastLine(batch: AgentBatch, options: CheckOptions): string {
   return `This batch holds the last ${last}, commit, then run \`${command}\` again to confirm that none remain.`;
 }
 
+async function confirmed(
+  fixes: MechanicalFixes,
+  interaction: CheckInteraction | undefined,
+  yes: boolean,
+): Promise<boolean> {
+  if (yes || interaction === undefined || !interaction.interactive) return true;
+  const files = [...fixes.texts.keys()].sort();
+  const listing = files.map(
+    (file) => `  ${file} (${(fixes.producers.get(file) ?? []).join(', ')})`,
+  );
+  const answer = await interaction.ask(
+    `${listing.join('\n')}\nApply mechanical fixes to ${String(files.length)} files? [y/N] `,
+  );
+  return CONFIRM_ANSWERS.includes(answer.trim().toLowerCase());
+}
+
+async function applyFixes(
+  project: ProjectInfo,
+  ports: Ports,
+  hooks: CheckFixHooks | undefined,
+  yes: boolean,
+): Promise<readonly string[]> {
+  const fixes = await collectMechanicalFixes(
+    project.cwd,
+    ports,
+    hooks?.generators ?? FIX_GENERATORS,
+  );
+  if (fixes.texts.size === 0) return ['check --fix: no mechanical fixes'];
+  if (!(await confirmed(fixes, hooks?.interaction, yes))) return ['check --fix: no files changed'];
+  const applied = await applyMechanicalFixes(project.cwd, ports, fixes);
+  if (applied.written) return applied.lines;
+  return [
+    `check --fix: ${applied.changed.join(', ')} changed after the fixes were computed; no files changed. Run better-effect check --fix again.`,
+  ];
+}
+
+function agentLines(result: CheckResult, options: CheckOptions): readonly string[] {
+  const batch = agentBatch(result.findings, options.batchSize ?? CHECK_DEFAULTS.agentBatchSize);
+  return [...batch.shown.map(formatFinding), agentLastLine(batch, options)];
+}
+
+function textLines(
+  result: CheckResult,
+  entries: readonly OutputEntry[],
+  written: boolean,
+): readonly string[] {
+  const { lines, note } = capOutput(entries, CHECK_OUTPUT_LIMIT, written);
+  const { files, filesWithEffect } = result.progress;
+  return [
+    ...lines,
+    ...(note === undefined ? [] : [note]),
+    ...(result.notes ?? []).map((info) => `info: ${formatFinding(info)}`),
+    `${String(filesWithEffect)} of ${String(files)} files still use Effect; ${String(result.findings.length)} findings, ${String(result.warnings.length)} warnings`,
+  ];
+}
+
 /** The whole command: parse arguments, run `check`, print, map to an exit code (exceptions become 7). */
 export async function runCheckCommand(
   args: readonly string[],
   project: ProjectInfo,
   ports: Ports,
+  hooks?: CheckFixHooks,
 ): Promise<CheckCommandOutcome> {
   const parsed = parseCheckArgs(args);
   if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };
   try {
+    const fixLines =
+      parsed.options.fix === true
+        ? await applyFixes(project, ports, hooks, parsed.options.yes === true)
+        : [];
     const result = await check(project, parsed.options, ports);
+    const entries = outputEntries(result);
+    const failure = await writeOutputFile(ports, project.cwd, reportText(entries));
     if (parsed.options.json) {
       return { exitCode: result.exitCode, lines: [JSON.stringify(result.findings)] };
     }
-    if (parsed.options.agent === true) {
-      const batch = agentBatch(
-        result.findings,
-        parsed.options.batchSize ?? CHECK_DEFAULTS.agentBatchSize,
-      );
-      return {
-        exitCode: result.exitCode,
-        lines: [...batch.shown.map(formatFinding), agentLastLine(batch, parsed.options)],
-      };
-    }
-    const { files, filesWithEffect } = result.progress;
-    return {
-      exitCode: result.exitCode,
-      lines: [
-        ...result.findings.map(formatFinding),
-        ...result.warnings.map((warning) => `warning: ${formatFinding(warning)}`),
-        `${String(filesWithEffect)} of ${String(files)} files still use Effect; ${String(result.findings.length)} findings, ${String(result.warnings.length)} warnings`,
-      ],
-    };
+    const lines =
+      parsed.options.agent === true
+        ? agentLines(result, parsed.options)
+        : [...fixLines, ...textLines(result, entries, failure === undefined)];
+    return { exitCode: result.exitCode, lines: [...lines, ...writeWarningLines(failure)] };
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };

@@ -10,7 +10,8 @@
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
       "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/package.json"
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/tools/rslib/lowered-using.json"
     ],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": [
@@ -72,6 +73,24 @@
         "{workspaceRoot}/tools/scripts/size-budgets.json",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
+    },
+    "api-report": {
+      "cache": true,
+      "dependsOn": ["build", "^build"],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/tools/scripts/api-report.ts",
+        "{workspaceRoot}/pnpm-lock.yaml"
+      ]
+    },
+    "api-report-write": {
+      "cache": false,
+      "dependsOn": ["build", "^build"]
+    },
+    "dist-scan": {
+      "cache": false,
+      "dependsOn": ["build"]
     },
     "format-check": {
       "cache": false

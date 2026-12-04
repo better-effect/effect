@@ -1,28 +1,3 @@
-/*
-Coverage follow-up for T-1599 (T-1599d). The behaviour already exists in PR #226; the frozen spec
-`upgrade-report-generated-and-repair-note.spec.ts` was left alone, so these cases are new and should pass.
-
-Feature: the repair note and the Generated section hold in the cases the first spec does not reach (T-1599d)
-
-  Rule 1: the `repair:` note fires only when repair did nothing at all
-    Scenario: 0 widening rounds but repair changed files          -> no note, no "type-check was clean" wording
-    Scenario: 0 widening rounds but repair rewrote UnknownFailure sites -> no note
-    Scenario: type errors and check findings both left, 0 rounds  -> exactly one `repair:` line, the errors wording
-    Scenario: the polish loop ran and findings remain             -> "after the polish loop", not "for the polish loop"
-    Scenario: polish did not run, findings remain                 -> "for the polish loop or by hand"
-
-  Rule 2: the Generated section follows what this run generated
-    Scenario: a module on disk from an earlier run, not imported now -> not listed, sites `better-effect`
-    Scenario: two files, one inline and one importing `airlocks/unknown.ts` -> all tryPromise sites `generated` (pins the project-level limit)
-    Scenario: two templates imported, a third (log) not           -> only the imported two are listed and counted
-    Scenario: repair inserts the UnknownFailure import after generate -> the module is written, listed and counted
-    Scenario: a custom reportDir                                  -> same counts and note in that directory
-
-  Rule 3: the note reaches the reports
-    Scenario: report.md carries the `repair:` note; report.json has `repairNote` only when it fires
-
-  Not covered: "(already present)" label for a present module. It does not exist yet (open flag in DECISIONS-PENDING).
-*/
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -44,16 +19,16 @@ afterAll(async () => {
 
 const INLINE = [
   "import { airlock } from '@better-effect/core';",
-  'export const a = airlock({ classify: () => new Error("x"), retry: false })(() => fetch("u"));',
-  'export const b = airlock({ classify: () => new Error("y"), retry: false })(() => fetch("v"));',
+  'export const a = airlock({ classify: () => new Error("x"), retryOnError: false })(() => fetch("u"));',
+  'export const b = airlock({ classify: () => new Error("y"), retryOnError: false })(() => fetch("v"));',
   '',
 ].join('\n');
 
 const IMPORTING = [
   "import { airlock } from '@better-effect/core';",
   "import { UnknownFailure } from '../airlocks/unknown.ts';",
-  'export const a = airlock({ classify: (cause) => new UnknownFailure({ cause }), retry: false })(() => fetch("u"));',
-  'export const b = airlock({ classify: (cause) => new UnknownFailure({ cause }), retry: false })(() => fetch("v"));',
+  'export const a = airlock({ classify: (cause) => new UnknownFailure({ cause }), retryOnError: false })(() => fetch("u"));',
+  'export const b = airlock({ classify: (cause) => new UnknownFailure({ cause }), retryOnError: false })(() => fetch("v"));',
   '',
 ].join('\n');
 
@@ -194,7 +169,7 @@ function idlePolish(): UpgradePolish {
       return Promise.resolve();
     },
   };
-  return { harness, git, maxRounds: 1 };
+  return { harness, git };
 }
 
 const PORTS: Ports = {
@@ -299,7 +274,7 @@ describe('rule 1: the repair note fires only when repair did nothing at all', ()
     expect(note).not.toContain('check findings');
   });
 
-  it('[T-1599d] polish ran and findings remain: the note says "after the polish loop"', async () => {
+  it('[PL-11] [T-1599d] [regression] polish ran and findings remain: the note says "after the polish loop"', async () => {
     const out = await run(await project({ 'src/index.ts': INLINE }), {
       codemod: codemodOf(INDEX, tryPromiseIn('src/index.ts')),
       findings: 3,

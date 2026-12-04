@@ -91,7 +91,7 @@ function migrate(
   return toRow(input);
 }
 
-interface PlanInput {
+interface PlanBase {
   readonly id: string;
   readonly goal: string;
   readonly severity: 'error' | 'warn';
@@ -99,22 +99,20 @@ interface PlanInput {
   readonly fix: RuleFix;
   readonly engine?: RuleEngine;
   readonly letter: Letter;
-  /** Single message of a row that has no message contract (borrowed rows); `messages` wins. */
-  readonly what?: string;
-  readonly how?: string;
   readonly status?: 'built' | 'backlog';
   readonly renamedFrom?: string;
   readonly kind?: CatalogueRow['kind'];
   readonly docRow?: string;
-  readonly messages?: Readonly<Record<string, Pair>>;
 }
 
+type PlanInput = PlanBase &
+  (
+    | { readonly messages: Readonly<Record<string, Pair>> }
+    | { readonly what: string; readonly how: string }
+  );
+
 function messagesOfPlan(input: PlanInput): Readonly<Record<string, Pair>> {
-  if (input.messages !== undefined) return input.messages;
-  if (input.what === undefined || input.how === undefined) {
-    throw new Error(`catalogue row "${input.id}" has neither messages nor what and how`);
-  }
-  return { found: [input.what, input.how] };
+  return 'messages' in input ? input.messages : { found: [input.what, input.how] };
 }
 
 function plan(input: PlanInput): CatalogueRow {
@@ -181,7 +179,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   migrate('migrate-promise-interop', 'Promise lifters become inline airlock calls', 'fix', {
     autoAirlock: [
       "Effect's promise lifters have no counterpart",
-      'Wrap the call once in an inline `airlock({ classify, retry: false })` that names the failure; see `#promise-interop`',
+      'Wrap the call once in an inline `airlock({ classify, retryOnError: false })` that names the failure; see `#promise-interop`',
     ],
     autoCallback: [
       'Effect.callback is replaced by a Promise executor inside an airlock',
@@ -774,7 +772,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     id: 'no-duplicate-error-name',
     renamedFrom: 'unique-tag',
     docRow: 'lint-and-tooling-plan §3.1 #4',
-    goal: 'Failure tags identify one class (G1)',
+    goal: 'Failure tags identify one class and never reuse a platform error name (G1, DL-144)',
     severity: 'error',
     needs: 'syntax',
     fix: 'none',
@@ -821,6 +819,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       returnFail: [
         'The failure is thrown, not returned',
         'Return the failure with `return fail(...)`',
+      ],
+      returnFailAndDeclare: [
+        'The failure is thrown, not returned, and its class is not among the errors the op declares',
+        'Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec',
       ],
       callUnreachable: [
         'A thrown `Error` marks a branch that cannot happen',
@@ -1084,6 +1086,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
         'Return the value, or raise a typed failure through the factory context `fail`',
       ],
+      opInFactory: [
+        'A `wire` factory returns an op, which would be stored as the dependency and never run',
+        'Run it with `await use(op)` of the factory context and return its value',
+      ],
     },
     status: 'built',
   }),
@@ -1096,7 +1102,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     messages: {
       handleInOpBody: [
-        '`memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache',
+        '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache',
         'Create it once in a `wire` factory or at module level',
       ],
     },
@@ -1428,6 +1434,38 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
+    id: 'no-comments',
+    docRow: 'D1 DL-216 and DL-217',
+    goal: 'Our own code carries no comments except workaround links, tool directives with a reason and DL-217 doc blocks on public exports (DL-216, DL-217)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'flag',
+    messages: {
+      comment: [
+        'This comment is not a workaround link or a tool directive, and our code carries no other comments',
+        'Delete it and say the same in a name, a type or a test title; keep only a "// workaround: <https URL or #issue>" line for a known bug',
+      ],
+      workaroundTarget: [
+        'This workaround comment is not exactly "workaround: <https URL or #issue>"',
+        'Write "// workaround: <https URL or #issue>" and nothing else on the line',
+      ],
+      directiveReason: [
+        'This tool directive gives no reason',
+        'Add " -- <why the rule or the type error does not apply here>" after it, or remove the directive',
+      ],
+      docNotPublic: [
+        'This doc comment is not on an exported declaration of the public entry',
+        'Delete it; internal code, members and bodies carry no doc comments (DL-217)',
+      ],
+      docShape: [
+        'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
+        'Write one summary sentence and "@see <https link to the doc page>"; move examples and other prose to the doc page',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
     id: 'no-catch-all-in-op',
     docRow: 'lint-and-tooling-plan §3.2 #40',
     goal: 'Defects stay defects (G6)',
@@ -1748,6 +1786,94 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
+    id: 'no-magic-option-values',
+    goal: 'Tunable numbers passed to our functions are named constants (CC-15, DL-122)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'lint-and-tooling-plan §3.2 #65',
+    messages: {
+      magicOptionValue: [
+        'The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place',
+        'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+      ],
+      magicTimeout: [
+        'The deadline of `timeout` is an inline number, so nobody can find or tune it in one place',
+        'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
+    id: 'kernel-boundary',
+    goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'D1 DL-191',
+    messages: {
+      rawThrow: [
+        'a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+        'return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`',
+      ],
+      rawCatch: [
+        'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+        'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+      ],
+      promiseCatch: [
+        '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
+        'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
+      ],
+      cancellationGraph: [
+        '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+        'use `ctx.signal`, or bound the work with `timeout`',
+      ],
+      hostScheduler: [
+        '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
+        'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
+    id: 'no-weakmap-side-table',
+    goal: 'Data a module attaches to objects lives under a `Symbol.for` property, not in a module-level side table (DL-226)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'D1 DL-226',
+    messages: {
+      sideTable: [
+        'a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)',
+        "put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first",
+      ],
+      disableWithoutDecision: [
+        'this directive turns `no-weakmap-side-table` off without an owner decision id',
+        'add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
+    id: 'airlock-at-edges',
+    goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'D1 DL-196',
+    messages: {
+      airlockOutsideEdge: [
+        '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+        'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
     id: 'race-semantics',
     goal: 'Every `race` is confirmed as first-to-settle (⚑ LB-01, DV-11)',
     severity: 'warn',
@@ -1765,7 +1891,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'unwrap-at-edges',
-    goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62)',
+    goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62); with `anywhere`, only a border folder or the kernel calls it (DL-196)',
     severity: 'error',
     needs: 'syntax-subset',
     fix: 'suggestion',
@@ -1775,6 +1901,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       unwrapInOp: [
         '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
         'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
+      ],
+      unwrapOutsideEdge: [
+        '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
+        'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
       ],
       useUse: [
         'This `unwrap` wraps `await run(...)` inside an op',
@@ -1887,6 +2017,19 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     how: 'Replace it with a module or a plain object',
   }),
   plan({
+    id: 'consistent-type-imports',
+    goal: 'Borrowed: a type-only name comes from import type (DL-166)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'fix',
+    letter: 'R',
+    kind: 'borrowed',
+    status: 'built',
+    docRow: 'lint-and-tooling-plan §4.1',
+    what: 'A name used only as a type is imported as a value, so the import is not erased',
+    how: 'Write a top-level `import type { Name }` statement; with ESLint, register the typescript-eslint plugin for `.ts` files',
+  }),
+  plan({
     id: 'no-empty',
     goal: 'Borrowed: errors are handled, not dropped (G6)',
     severity: 'error',
@@ -1975,6 +2118,18 @@ const SCHEMA_MIGRATE_ROWS: readonly CatalogueRow[] = [
       fallbackFilter: [
         'This filter builds its message at run time',
         `Write a \`z.check\` that pushes the issue by hand; ${SEE_RULE}`,
+      ],
+      autoFilterThrows: [
+        'A filter that returns `true` or a message is a refinement; this one can throw, and a throw now ends the decode as a defect, not an issue',
+        `Write \`z.refine<T>(test, { error: 'message' })\`; a value the check rejects is an issue, and an exception it throws still propagates as a defect; ${SEE_RULE}`,
+      ],
+      autoFilterCheckThrows: [
+        'A filter that returns `true` or a message, written as a block or with a computed message, is a custom check; this one can throw, and a throw now ends the decode as a defect, not an issue',
+        `Write \`z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })\`, with the function kept as it is; an exception it throws still propagates as a defect; ${SEE_RULE}`,
+      ],
+      fallbackFilterThrows: [
+        'This filter builds its message at run time and can throw; a throw now ends the decode as a defect, not an issue',
+        `Write a \`z.check\` that pushes an issue for each value the function rejects; an exception it throws still propagates as a defect; ${SEE_RULE}`,
       ],
       autoSchemaType: [
         'The decoded and encoded types come from the zod types',

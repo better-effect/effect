@@ -1,6 +1,7 @@
-import type { Fix, Fixer, SourceCode } from '@oxlint/plugins';
-import { span } from './ast.ts';
+import type { Fix, Fixer, Node, SourceCode } from '@oxlint/plugins';
+import { rangeOf, span } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { importDeclarations } from './imports.ts';
 
 /** Edit of one source range, in absolute offsets. */
 export interface Edit {
@@ -20,6 +21,14 @@ export function applyEdits(
     text = `${text.slice(0, edit.range[0] - outer[0])}${edit.text}${text.slice(edit.range[1] - outer[0])}`;
   }
   return text;
+}
+
+/** Adds the import `line` after the last import of `program`, or as the first line of a program without one. */
+export function importLineEdit(fixer: Fixer, program: Node, line: string): Fix {
+  const last = importDeclarations(program).at(-1);
+  if (last === undefined) return fixer.replaceTextRange([0, 0], `${line}\n`);
+  const end = rangeOf(last)[1];
+  return fixer.replaceTextRange([end, end], `\n${line}`);
 }
 
 /** Adds `name` to an object pattern: as its only property, before a rest element, or after the last property. */

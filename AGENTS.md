@@ -17,7 +17,7 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
 
 ## 2. Hard rules for code
 
-- **Clean room (ST-46, C-05).** Never copy code, comments or doc text from upstream Effect. Describe behaviour in our own words. Familiar public names for the same concept are fine. `tools/scripts/clean-room-check.ts` fails on any normalised line of 40 or more characters shared with upstream. Never rename an export or rewrite a generic idiom only to dodge that check: post a `QUESTION` (section 6) and the owner decides an allow entry.
+- **Clean room (ST-46, C-05).** Never copy code, comments or doc text from upstream Effect. Describe behaviour in our own words. Familiar public names for the same concept are fine. `tools/scripts/clean-room-check.ts` fails on any normalised line of 40 or more characters shared with upstream. Never rename an export or rewrite a line only to dodge that check. When the shared line is a generic TypeScript-compiler-API or plain-JS idiom, add one exact entry to `tools/scripts/clean-room-allow.json` with the reason `generic TS-API idiom; Q137 rule; #<issue>` (or `generic JS idiom; Q137 rule; #<issue>`); never a pattern ([owner decision DL-220](https://github.com/better-effect/effect/issues/1144)). Any other overlap is a `QUESTION` (section 6), and the owner decides.
 - TypeScript only, ESM, erasable syntax only (no enums, namespaces or parameter properties). Libraries have zero runtime dependencies. Never Python.
 - Strict TypeScript (all flags in `tsconfig.base.json`): no `any`, no non-null `!`, `import type` for type-only imports, no `import * as`, no `export *` (named re-exports only).
 - `AnyOp = Op<unknown, unknown, never>`.
@@ -28,13 +28,15 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
   2. Else Effect's name, when a JS developer without an FP background reads it correctly and the meaning is the same (it helps migration).
   3. Else Rust's name, when it is clearer than both.
   4. A new name only with a written reason: Scala/FP vocabulary (`flatMap`, `Layer`, `Fiber`…), different semantics, a shape change (a function became an option), or a clash with a platform name (`TimeoutLimitError`).
-- Tests use rstest. The spec header holds the BDD text. Cover valid, invalid and exceptional paths.
+- Tests use rstest: one `it('[B-id] …')` per behaviour with a plain-words title, no BDD text. Cover valid, invalid and exceptional paths.
+- **No comments in code, tests or tools ([owner decision DL-216](https://github.com/better-effect/effect/issues/1089)),** except a `// workaround: <link>` to the issue or upstream bug, and tool directives (lint disables, `@ts-expect-error`) with a reason. Public exports may carry one `/** */` block: a summary sentence, `@deprecated` / `@internal` tags, and `@see` linking the API's doc page; no `@example` ([owner decision DL-217](https://github.com/better-effect/effect/issues/1121)). Examples live only in doc pages and recipes, and every code sample there is type-checked and executed in CI.
+- **Every decision is enforced ([owner decision DL-219](https://github.com/better-effect/effect/issues/1129))** by a lint rule or CI check (issue under #872) or by a process rule here; the supervisor files those issues and updates process docs through the normal pipeline without owner review.
 - Commands go through Nx: `pnpm nx <target> <project>`. Never `npx`; use `pnpm dlx` when needed.
 - No secrets in code, issues, comments or logs.
 
 ## 3. One issue, one branch, one pull request
 
-- One issue is one concern and is closed by one PR. Aim for at most 1000 changed lines; the hard limit is 2000 (generated code excluded).
+- One issue is one concern and is closed by one PR. Size counts added lines only ([owner decision DL-218](https://github.com/better-effect/effect/issues/1128)): aim for at most 1000 added lines; the hard limit is 2000 added lines (generated code excluded). Deleted lines are free. A PR, or a part of one, that is only formatter re-indentation is sized with `git diff -w`, like generated code; the formatter step is its own commit with the trailer `Formatter-only: true`, and CI verifies it (#1130, [owner decision DL-223](https://github.com/better-effect/effect/issues/1309)).
 - **One process PR at a time (owner, 3 Dec 2026 12:32).** At most one open PR changes process docs (`AGENTS.md`, `CLAUDE.md`, `docs/process.md`, `docs/agent-guide/**`, `.claude/**`, `.gemini/**`). A new process change goes into that PR, or waits until it merges (row P11).
 - The branch is always `issue-<n>`; only an adopted PR (row I30) keeps its own head branch. The PR title is the issue title (Conventional Commits, ST-22). The PR body starts with `Closes #<n>`.
 - Tests first: a RED commit (`test(...)`), then GREEN commits. RED and GREEN are written by different workers.
@@ -61,6 +63,7 @@ gh api -X DELETE repos/better-effect/effect/git/refs/heads/<claim-ref>
 - After a successful claim, post the claim comment on the issue and assign the issue to the account:
   `CLAIM stage=<stage> worker=<login>/<machine>/<slot> model=<model id> lease-until=<UTC ISO time, now + 60 min>`
 - Edit that comment to extend `lease-until` at least every 30 minutes while you work.
+- **Pick order ([owner decision DL-254](https://github.com/better-effect/effect/issues/1425)):** open PRs first (review, fix conflicts, queue the merge-ready ones), then by `priority:P0` → `P1` → `P2` → `P3` (P0: dogfood #855 and its whole `Depends on` chain, and anything that breaks `main` or CI; P1: lint children of #872 or #1299, and any issue that unblocks 10 or more through `Depends on`; P2: the default, set by intake on every new issue; P3: parked or deferred). Within a level: `Depends on` order, then age. Detail: `docs/process.md`, "Pickable".
 - Release the claim ref when you hand off, when you are blocked, and when you stop.
 - Do not touch another worker's claim. Only the supervisor frees a claim whose lease has expired.
 - Your worker id is unique among all running sessions. A subagent never claims and never posts a `CLAIM`; it works under its parent's claim. Duplicates: row W08.
@@ -70,16 +73,18 @@ gh api -X DELETE repos/better-effect/effect/git/refs/heads/<claim-ref>
 - **Before every push:** the full local preflight from `docs/process.md`, section "Gates". Do not push a branch that fails it.
 - **On the PR:** CI runs the affected projects.
 - **In the merge queue:** CI runs the full `pnpm check`. A PR merges only from the queue.
-- **Until the merge queue exists (S-3, #668):** the code reviewer merges an approved PR whose issue has no `wait:owner` (rows I21, P06). Every merge into `main`, the owner's too, first takes the merge lock `claim/merge-0` (rows P06, P07). The supervisor never merges.
+- **The merge queue is on `main` ([owner decision DL-255](https://github.com/better-effect/effect/issues/1432)).** The code reviewer adds a merge-ready PR to the queue (rows I21, P05); the queue runs the full check and merges or ejects it (row I24). There is no merge lock: `claim/merge-0` is retired. The supervisor never merges.
 - Never weaken a gate, an allow-list, a budget or a lint rule to get green. That is a question (section 6).
 
 ## 6. Blocked, disputes and escalation
 
 You are never allowed to wait. When you cannot continue: row I03 — a `QUESTION` comment (template in `docs/process.md`, "Owner questions"), the label `wait:owner`, push your work in progress, release your claim, take another issue. GREEN disputing a RED test uses row I15 instead.
 
+Owner questions follow the same priority order as work (DL-254), and their options are ranked by AI legibility first, each with an `AI:` line (DL-235, `docs/process.md`, "Owner questions").
+
 `wait:owner` is the only "someone else must act" label: the owner answers, decides or merges, and the owner desk posts the `ANSWER` and removes it (rows I04, I05). On every pass, first look for issues you worked on that are free again.
 
-**Review rounds ([owner decision Q106](https://github.com/better-effect/effect/issues/762), DL-184).** From round 3 every finding is marked `fix` or `decision` (list in `docs/process.md`, "Reviews and verdicts"). A `decision` finding is row I11; no `APPROVED` after round 5 is row I12.
+**Review rounds ([owner decision Q106](https://github.com/better-effect/effect/issues/762), DL-184).** From round 3 every critical finding is marked `fix` or `decision`, and a non-critical one `follow-up #<n>` (list in `docs/process.md`, "Reviews and verdicts"). A `decision` finding is row I11, or row I12 from round 5. Only critical findings block approval (section 7).
 
 Every owner decision, and every piece of deferred, follow-up or tech-debt work, is filed as its own GitHub issue and linked from where it came from. A comment alone is not enough.
 
@@ -87,19 +92,18 @@ Every owner decision, and every piece of deferred, follow-up or tech-debt work, 
 
 - Every artifact (plan, RED tests, GREEN code) is reviewed by a model from a different vendor than its author. If your brief would have you review your own vendor's work, stop and tell the supervisor.
 - A review covers every modified file as a whole against G8 and the rows listed in the issue, not only the changed lines (boy scout rule).
+- Only a critical finding blocks approval; non-critical findings go to one follow-up issue and the review approves ([owner decision DL-213](https://github.com/better-effect/effect/issues/1063), `docs/process.md`, "Reviews and verdicts").
 - Every finding carries a proposed fix in 5W1H form. A finding without a fix is not valid, and the author may send it back.
 - A verdict is one comment that starts with `VERDICT: APPROVED` or `VERDICT: CHANGES_REQUESTED`, followed by the line `ROUND: <n>`. The code reviewer also sets the commit status `review/verdict`.
 - A re-review is always a fresh reviewer session that gets the PR link and the earlier findings. From round 3 it raises only unfixed earlier findings, problems the latest change introduced, and new correctness or security bugs; anything else becomes a follow-up issue (Q106, DL-184).
 
 ## Code Review Rules
 
-(Codex reads this heading by name.) Follow section 7. Report every finding against a G8 row or an acceptance criterion of the issue. Give each finding as `path:line`, the row id, and a 5W1H fix. Check first: clean room, frozen paths untouched by GREEN, no `notImplemented()` stub left in `packages/*/src` or `tools/scripts` (Q42, Q43), the 2000-line hard limit (aim for at most 1000), one concern only.
+(Codex reads this heading by name.) Follow section 7. Report every finding against a G8 row or an acceptance criterion of the issue. Give each finding as `path:line`, the row id, and a 5W1H fix. Check first: clean room, frozen paths untouched by GREEN, no `notImplemented()` stub left in `packages/*/src` or `tools/scripts` (Q42, Q43), the 2000-added-line hard limit (aim for at most 1000; deleted lines are free, DL-218), one concern only.
 
-## 8. Risk paths
+## 8. Merging
 
-A PR that touches any of these is labelled `risk-path`. Agents review it but never put it in the merge queue; the owner merges it.
-
-`.github/**` · `AGENTS.md` · `CLAUDE.md` · `.gemini/**` · `.claude/**` · `docs/process.md` · `docs/agent-guide/**` · `docs/architecture/**` · the gate scripts in `tools/scripts/` with their allow-lists and budgets · `nx.json` · `package.json` scripts.
+Every PR merges the normal way: once it is merge-ready (`docs/process.md`, "Checks and merge-ready"), the code reviewer adds it to the merge queue ([owner decision DL-211](https://github.com/better-effect/effect/issues/1057), [DL-255](https://github.com/better-effect/effect/issues/1432)). The owner queues only the named exceptions in that section (DL-183, DL-186). Agents never change repository settings, rulesets or secrets (section 9).
 
 ## 9. Safety
 

@@ -7,13 +7,13 @@ import type { DependencyChange, ProjectInfo, ToolingChange } from './types.ts';
 
 /** Exact versions of the `@better-effect/*` packages this CLI release installs from the registry. */
 export const RELEASE_VERSIONS: Readonly<Record<string, string>> = {
-  '@better-effect/core': '0.1.0',
-  '@better-effect/wire': '0.1.0',
-  '@better-effect/cache': '0.1.0',
-  '@better-effect/schedule': '0.1.0',
-  '@better-effect/test': '0.1.0',
-  '@better-effect/kit': '0.1.0',
-  '@better-effect/schema': '0.1.0',
+  '@better-effect/core': '0.1.0-alpha.0',
+  '@better-effect/wire': '0.1.0-alpha.0',
+  '@better-effect/cache': '0.1.0-alpha.0',
+  '@better-effect/schedule': '0.1.0-alpha.0',
+  '@better-effect/test': '0.1.0-alpha.0',
+  '@better-effect/kit': '0.1.0-alpha.0',
+  '@better-effect/schema': '0.1.0-alpha.0',
 };
 
 /** Range written for `zod` when migrated code imports it: the version the schema package is tested against; satisfies the schema peer `^4.1.0`. */

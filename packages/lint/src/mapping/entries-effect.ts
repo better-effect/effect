@@ -148,7 +148,7 @@ export const EFFECT_ROWS: readonly EffectRow[] = [
     type: false,
     core: true,
     replacement:
-      "`airlock({ classify: (cause) => new AwsCallFailed({ cause }), retry: false })((signal) => client.send(cmd, { abortSignal: signal }))` (`retry: false` keeps Effect's no-retry behaviour; new code gets the airlock default retry only for errors flagged `transient`, DL-54)",
+      "`airlock({ classify: (cause) => new AwsCallFailed({ cause }), retryOnError: false })((signal) => client.send(cmd, { abortSignal: signal }))` (`retryOnError: false` keeps Effect's no-retry behaviour; new code gets the airlock default retry only for errors flagged `transient`, DL-54)",
     line: 2488,
   },
   { member: 'succeed', type: false, core: false, replacement: '`return value`', line: 2489 },
