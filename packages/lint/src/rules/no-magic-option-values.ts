@@ -1,4 +1,3 @@
-// no-magic-option-values (CC-15, internal only): tunable numbers passed to our functions are named constants.
 import type { Context, Node } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
 import { asNode, asRecord, identifierName, isRecord, stringTextOf } from '../kit/ast.ts';
@@ -17,7 +16,6 @@ export const INLINE_ALLOWED_VALUES: ReadonlySet<number> = new Set([0, 1]);
 /** Packages whose imported functions are ours: the kit list plus the two workspace packages it lacks. */
 export const OWN_PACKAGES: readonly string[] = [...BE_PACKAGES, 'cli', 'lint'];
 
-/** Type syntax and parentheses: erased at run time, so they never hide a value or a callee. */
 const TYPE_ONLY_WRAPPERS: ReadonlySet<string> = new Set([
   'TSAsExpression',
   'TSSatisfiesExpression',
@@ -27,13 +25,11 @@ const TYPE_ONLY_WRAPPERS: ReadonlySet<string> = new Set([
   'ParenthesizedExpression',
 ]);
 
-/** The signs a literal number may carry. */
 const SIGNS: ReadonlyMap<string, (value: number) => number> = new Map([
   ['-', (value: number): number => -value],
   ['+', (value: number): number => value],
 ]);
 
-/** The arithmetic a literal-only expression may use. */
 const ARITHMETIC: ReadonlyMap<string, (left: number, right: number) => number> = new Map([
   ['+', (left: number, right: number): number => left + right],
   ['-', (left: number, right: number): number => left - right],
@@ -43,13 +39,11 @@ const ARITHMETIC: ReadonlyMap<string, (left: number, right: number) => number> =
   ['**', (left: number, right: number): number => left ** right],
 ]);
 
-/** The export a callee calls, and the identifier that must be its import binding. */
 interface OwnCallee {
   readonly target: BeName;
   readonly root: NodeRecord;
 }
 
-/** The expression beneath any type syntax, or undefined when there is no node. */
 function withoutTypeSyntax(node: unknown): NodeRecord | undefined {
   let current = isRecord(node) ? node : undefined;
   while (current !== undefined && TYPE_ONLY_WRAPPERS.has(String(current['type']))) {
@@ -59,7 +53,6 @@ function withoutTypeSyntax(node: unknown): NodeRecord | undefined {
   return current;
 }
 
-/** Value of a number written out in the source: a literal, or signs and arithmetic over literals. */
 function literalNumber(node: unknown): number | undefined {
   const inner = withoutTypeSyntax(node);
   if (inner === undefined) return undefined;
@@ -74,13 +67,11 @@ function literalNumber(node: unknown): number | undefined {
   return ARITHMETIC.get(String(inner['operator']))?.(left, right);
 }
 
-/** True for an inline number that needs a name: finite and not one of the allowed values. */
 function isMagic(node: unknown): node is NodeRecord {
   const value = literalNumber(node);
   return value !== undefined && Number.isFinite(value) && !INLINE_ALLOWED_VALUES.has(value);
 }
 
-/** The export named by `ns.member` or `ns['member']` on one of our namespace imports. */
 function namespaceMember(
   member: NodeRecord,
   namespaces: ReadonlyMap<string, string>,
@@ -97,7 +88,6 @@ function namespaceMember(
     : { target: { pkg, name }, root };
 }
 
-/** What a callee calls when it names one of our imports, with or without type syntax around it. */
 function ownCallee(
   callee: unknown,
   names: ReadonlyMap<string, BeName>,
@@ -111,7 +101,6 @@ function ownCallee(
   return target === undefined ? undefined : { target, root };
 }
 
-/** The part one property adds to an option path; a key is read from the source, never evaluated. */
 function keySegment(context: Context, property: NodeRecord): string {
   const key = property['key'] as NodeRecord;
   const name = property['computed'] === true ? undefined : identifierName(key);
@@ -120,7 +109,6 @@ function keySegment(context: Context, property: NodeRecord): string {
   return stringTextOf(key) ?? `[${context.sourceCode.getText(asNode(key))}]`;
 }
 
-/** An option path one segment longer; a bracketed segment needs no dot. */
 function joinPath(prefix: string, segment: string): string {
   if (prefix === '') return segment;
   return segment.startsWith('[') ? `${prefix}${segment}` : `${prefix}.${segment}`;

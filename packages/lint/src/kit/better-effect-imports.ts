@@ -26,7 +26,6 @@ export interface BeName {
 const SCOPE_PREFIX = '@better-effect/';
 const KIT_PREFIX = '@better-effect/kit/';
 
-/** The listed package of a module specifier (`@better-effect/<pkg>` or `@better-effect/kit/<pkg>`), or undefined. */
 function packageOfSource(source: string, packages: readonly string[]): string | undefined {
   const pkg = source.startsWith(KIT_PREFIX)
     ? source.slice(KIT_PREFIX.length)
@@ -46,7 +45,6 @@ function specifiersOf(declaration: NodeRecord): readonly NodeRecord[] {
   return Array.isArray(specifiers) ? (specifiers as readonly NodeRecord[]).filter(isRecord) : [];
 }
 
-/** Every specifier of a value import declaration of a listed package, with that package. */
 function valueImports(
   program: Node,
   packages: readonly string[],
