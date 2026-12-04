@@ -30,6 +30,11 @@ const FINDING_LINE = /^[^\s:]+:\S+ \S+ .+$/;
 const BORROWED =
   'export function drop(flag: boolean): void {\n  if (flag) {}\n  void Promise.resolve(1);\n}\n';
 const DID_NOT_LOAD = /^changed-lint: .*eslint\.config\.ts did not load; nothing was linted$/m;
+const NO_MERGE_BASE =
+  /^changed-lint: no merge base of origin\/main and HEAD \(run: git fetch origin\) [\s\S]*; nothing was linted$/m;
+const NOT_ENFORCED = 'changed-lint: not enforced until packages/kernel is on the base (DL-224)';
+const KERNEL: Readonly<Record<string, string>> = { 'packages/kernel/package.json': '{}\n' };
+const NO_KERNEL: Readonly<Record<string, string>> = {};
 
 const CONFIG = `import tseslint from 'typescript-eslint';
 
@@ -74,7 +79,11 @@ interface Run {
   readonly stderr: string;
 }
 
-function repository(files: Readonly<Record<string, string>> = {}, config = CONFIG): Fixture {
+function repository(
+  files: Readonly<Record<string, string>> = {},
+  config = CONFIG,
+  kernel = KERNEL,
+): Fixture {
   const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'changed-lint-')));
   temporary.push(folder);
   const root = path.join(folder, 'repository');
@@ -88,7 +97,8 @@ function repository(files: Readonly<Record<string, string>> = {}, config = CONFI
   });
   symlinkSync(path.join(ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
   fixtureGit(root, ['init', '--quiet'], environment);
-  commitAll(root, config === NO_CONFIG ? files : { ...files, [CONFIG_FILE]: config }, environment);
+  const base = { ...kernel, ...files };
+  commitAll(root, config === NO_CONFIG ? base : { ...base, [CONFIG_FILE]: config }, environment);
   fixtureGit(root, ['update-ref', BASE_REF, 'HEAD'], environment);
   return { folder, root, environment };
 }
@@ -220,10 +230,7 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     () => {
       const fixture = changed({ [MEMO]: CLEAN });
       fixtureGit(fixture.root, ['update-ref', '-d', BASE_REF], fixture.environment);
-      expectRefusal(
-        run(fixture),
-        /^changed-lint: no merge base of origin\/main and HEAD \(run: git fetch origin\) [\s\S]*; nothing was linted$/m,
-      );
+      expectRefusal(run(fixture), NO_MERGE_BASE);
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -322,6 +329,29 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       }
       for (const result of thrown) expect(result.stderr).toContain('config boom');
       expect([silent.status, loud.status]).toEqual([2, 3]);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-15] over a base without the kernel the gate is not enforced, with a finding or no change',
+    () => {
+      const fixture = repository({}, CONFIG, NO_KERNEL);
+      expectPass(run(fixture), NOT_ENFORCED);
+      commitAll(fixture.root, { [MEMO]: FINDING }, fixture.environment);
+      expectPass(run(fixture), NOT_ENFORCED);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-16] a change that adds the kernel is not enforced and a missing base is still refused',
+    () => {
+      const fixture = repository({}, CONFIG, NO_KERNEL);
+      commitAll(fixture.root, { ...KERNEL, [MEMO]: FINDING }, fixture.environment);
+      expectPass(run(fixture), NOT_ENFORCED);
+      fixtureGit(fixture.root, ['update-ref', '-d', BASE_REF], fixture.environment);
+      expectRefusal(run(fixture), NO_MERGE_BASE);
     },
     PROCESS_TIMEOUT_MS,
   );

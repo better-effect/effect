@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
+import { docMentions } from './check/doc-mentions.ts';
+import { fallbackNotes } from './check/fallback-notes.ts';
 import { fixMessageFindings } from './check/fix-messages.ts';
 import { checkDuplicates } from './check/jscpd.ts';
 import {
@@ -14,7 +16,9 @@ import {
 import type { CheckFixHooks, CheckInteraction, MechanicalFixes } from './check/fix.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
+import { readReport } from './check/migration-report.ts';
 import { checkPackageJson } from './check/package-json.ts';
+import { removedExportFindings } from './check/removed-exports.ts';
 import { effectStillImported, listSourceFiles } from './project.ts';
 import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
@@ -80,7 +84,20 @@ async function lockfileFindings(
   return found;
 }
 
-/** Runs CK-01 to CK-06 and the whole-program dep-name check on a project; resolves with the findings (never throws for findings). */
+async function migrationChecks(
+  project: ProjectInfo,
+  files: readonly string[],
+  ports: Ports,
+): Promise<{
+  readonly findings: readonly CheckFinding[];
+  readonly notes: readonly CheckFinding[];
+}> {
+  const findings = await removedExportFindings(project.cwd, files, ports);
+  const fallbacks = fallbackNotes(await readReport(project.cwd, ports));
+  return { findings, notes: [...fallbacks, ...(await docMentions(project.cwd, ports))] };
+}
+
+/** Runs CK-01 to CK-08, CK-12 and the whole-program dep-name check on a project; resolves with the findings (never throws for findings). */
 export async function check(
   project: ProjectInfo,
   options: CheckOptions,
@@ -89,15 +106,15 @@ export async function check(
 ): Promise<CheckResult> {
   const source = await lintSources(project.cwd);
   // a listed Effect package that a source still imports is kept on purpose (T-873); the residue is the finding
-  const imported = new Set(
-    await effectStillImported(project.cwd, await listSourceFiles(project.cwd, ports), ports),
-  );
+  const files = await listSourceFiles(project.cwd, ports);
+  const imported = new Set(await effectStillImported(project.cwd, files, ports));
   const manifest = checkPackageJson(project.packageJson, 'package.json', imported);
   const lockfile = await lockfileFindings(project, ports);
   const configs = await checkConfigs(project.cwd, ports);
   const airlocks = await checkAirlocks(project, ports);
   const fixMessages = await fixMessageFindings(plugin);
   const depNames = await checkDepNames(project, ports);
+  const migration = await migrationChecks(project, files, ports);
   const duplicates =
     options.duplicates === false
       ? { duplicates: [], unavailable: [] }
@@ -109,6 +126,7 @@ export async function check(
     ...configs,
     ...airlocks,
     ...depNames,
+    ...migration.findings,
     ...fixMessages,
     ...(options.strict ? duplicates.duplicates : []),
   ];
@@ -121,6 +139,7 @@ export async function check(
   return {
     findings,
     warnings,
+    ...(migration.notes.length === 0 ? {} : { notes: migration.notes }),
     clean: findings.length === 0,
     progress: { files: source.files, filesWithEffect: source.filesWithEffect },
     exitCode: findings.length === 0 ? 0 : 1,
@@ -368,6 +387,7 @@ export async function runCheckCommand(
         ...fixLines,
         ...result.findings.map(formatFinding),
         ...result.warnings.map((warning) => `warning: ${formatFinding(warning)}`),
+        ...(result.notes ?? []).map((note) => `info: ${formatFinding(note)}`),
         `${String(filesWithEffect)} of ${String(files)} files still use Effect; ${String(result.findings.length)} findings, ${String(result.warnings.length)} warnings`,
       ],
     };

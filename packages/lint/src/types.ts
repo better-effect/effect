@@ -159,6 +159,7 @@ export interface RuleOptions {
   'no-duplicate-error-name': {
     /** Treat a tag as unique per package (default) or per whole workspace. */
     readonly scope?: 'package' | 'workspace';
+    readonly platformNames?: 'errors' | 'all';
   };
   'unwrap-at-edges': {
     /** Globs of files that are edges even though they hold op bodies. Default none. */
