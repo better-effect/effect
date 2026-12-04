@@ -72,10 +72,8 @@ const HOLDING_SLOTS: Readonly<Record<string, readonly string[]>> = {
 };
 
 function sameNode(left: unknown, right: unknown): boolean {
-  if (!isRecord(left) || !isRecord(right)) return false;
-  const [leftStart, leftEnd] = rangeOf(left);
-  const [rightStart, rightEnd] = rangeOf(right);
-  return leftStart === rightStart && leftEnd === rightEnd && left['type'] === right['type'];
+  if (!isRecord(left) || !isRecord(right) || left['type'] !== right['type']) return false;
+  return rangeOf(left).join('-') === rangeOf(right).join('-');
 }
 
 function argumentsOf(call: NodeRecord): readonly unknown[] {
