@@ -91,7 +91,7 @@ function migrate(
   return toRow(input);
 }
 
-interface PlanInput {
+interface PlanBase {
   readonly id: string;
   readonly goal: string;
   readonly severity: 'error' | 'warn';
@@ -99,22 +99,18 @@ interface PlanInput {
   readonly fix: RuleFix;
   readonly engine?: RuleEngine;
   readonly letter: Letter;
-  /** Single message of a row that has no message contract (borrowed rows); `messages` wins. */
-  readonly what?: string;
-  readonly how?: string;
   readonly status?: 'built' | 'backlog';
   readonly renamedFrom?: string;
   readonly kind?: CatalogueRow['kind'];
   readonly docRow?: string;
-  readonly messages?: Readonly<Record<string, Pair>>;
 }
 
+type PlanInput =
+  | (PlanBase & { readonly messages: Readonly<Record<string, Pair>> })
+  | (PlanBase & { readonly what: string; readonly how: string });
+
 function messagesOfPlan(input: PlanInput): Readonly<Record<string, Pair>> {
-  if (input.messages !== undefined) return input.messages;
-  if (input.what === undefined || input.how === undefined) {
-    throw new Error(`catalogue row "${input.id}" has neither messages nor what and how`);
-  }
-  return { found: [input.what, input.how] };
+  return 'messages' in input ? input.messages : { found: [input.what, input.how] };
 }
 
 function plan(input: PlanInput): CatalogueRow {
@@ -1785,7 +1781,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'unwrap-at-edges',
-    goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62)',
+    goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62); with `anywhere`, only a border folder or the kernel calls it (DL-196)',
     severity: 'error',
     needs: 'syntax-subset',
     fix: 'suggestion',
@@ -1795,6 +1791,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       unwrapInOp: [
         '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
         'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
+      ],
+      unwrapOutsideEdge: [
+        '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
+        'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
       ],
       useUse: [
         'This `unwrap` wraps `await run(...)` inside an op',
