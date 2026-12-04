@@ -20,14 +20,29 @@ export interface DeviationFinding {
   readonly message: string;
 }
 
-export interface AuditReport {
+export interface PlannedRow {
+  readonly file: string;
+  readonly line: number;
+  readonly row: string;
+  readonly rule: string;
+  readonly message: string;
+}
+
+export type RuleRuns = (rule: string) => boolean;
+
+export interface TextAudit {
   readonly rows: number;
   readonly findings: readonly DeviationFinding[];
+}
+
+export interface AuditReport extends TextAudit {
+  readonly planned: readonly PlannedRow[];
 }
 
 export interface DeviationsReader {
   readonly listFiles: (directory: string) => readonly string[];
   readonly readFile: (file: string) => string;
+  readonly exists: (file: string) => boolean;
 }
 
 interface TableBlock {
@@ -244,7 +259,7 @@ function rowFindings(
   return found;
 }
 
-function auditTable(block: TableBlock, file: string): AuditReport {
+function auditTable(block: TableBlock, file: string): TextAudit {
   const header = splitRow(block.lines[0] ?? '');
   const rows: DeviationLine[] = block.lines
     .slice(HEADER_AND_DELIMITER_LINES)
@@ -262,7 +277,12 @@ function auditTable(block: TableBlock, file: string): AuditReport {
   };
 }
 
-export function auditText(text: string, file: string): AuditReport {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- RED stub, GREEN of #637 implements it
+export function plannedRows(_text: string, _file: string, _runs: RuleRuns): readonly PlannedRow[] {
+  throw new Error('not implemented');
+}
+
+export function auditText(text: string, file: string): TextAudit {
   const reports = tableBlocks(text.split('\n')).map((block) => auditTable(block, file));
   return {
     rows: reports.reduce((total, report) => total + report.rows, 0),
@@ -281,9 +301,11 @@ export function audit(reader: DeviationsReader): AuditReport {
   });
   const rows = reports.reduce((total, report) => total + report.rows, 0);
   const findings = reports.flatMap((report) => report.findings);
-  if (rows > 0) return { rows, findings };
+  const planned: readonly PlannedRow[] = [];
+  if (rows > 0) return { rows, findings, planned };
   return {
     rows,
+    planned,
     findings: [
       finding(
         DEVIATIONS_DIRECTORY,
@@ -296,6 +318,6 @@ export function audit(reader: DeviationsReader): AuditReport {
   };
 }
 
-export function formatFinding(item: DeviationFinding): string {
+export function formatFinding(item: Pick<DeviationFinding, 'file' | 'line' | 'message'>): string {
   return `${item.file}:${String(item.line)}: ${item.message}`;
 }
