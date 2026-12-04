@@ -907,13 +907,13 @@ describe('mapping H7 content', () => {
     expect(entryOf('Effect', 'zip').replacement).toContain('concurrency: 1');
     expect(entryOf('Effect', 'zipWith').replacement).toContain('concurrency: 1');
     const tryPromise = entryOf('Effect', 'tryPromise');
-    expect(tryPromise.replacement).toContain('retry: false');
+    expect(tryPromise.replacement).toContain('retryOnError: false');
     expect(tryPromise.replacement).toContain('DL-54');
   });
 
-  it('[T-1179] every promise lifter that becomes an inline airlock shows retry: false', () => {
+  it('[T-1179] every promise lifter that becomes an inline airlock shows retryOnError: false', () => {
     for (const member of ['tryPromise', 'try', 'promise', 'callback']) {
-      expect(entryOf('Effect', member).replacement, member).toContain('retry: false');
+      expect(entryOf('Effect', member).replacement, member).toContain('retryOnError: false');
     }
   });
 

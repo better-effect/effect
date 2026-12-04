@@ -420,14 +420,14 @@ const invalid: InvalidCase[] = [
     ),
     errors: [reportAt('autoAirlock', 2, 1)],
     output: withHeader(
-      'airlock({ classify: (cause) => new AwsCallFailed({ cause }), retry: false })((signal) => sdk.send(cmd, { abortSignal: signal }));',
+      'airlock({ classify: (cause) => new AwsCallFailed({ cause }), retryOnError: false })((signal) => sdk.send(cmd, { abortSignal: signal }));',
     ),
   },
   {
     name: '[migrate-promise-interop] no signal in the old try means no signal parameter',
     code: withHeader('Effect.tryPromise({ try: () => get(), catch: toErr });'),
     errors: [report('autoAirlock')],
-    output: withHeader('airlock({ classify: toErr, retry: false })(() => get());'),
+    output: withHeader('airlock({ classify: toErr, retryOnError: false })(() => get());'),
   },
   {
     name: '[migrate-promise-interop] try and catch given as method shorthand',
@@ -436,14 +436,16 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoAirlock')],
     output: withHeader(
-      'airlock({ classify: function (e) { return new E({ e }); }, retry: false })(function (signal) { return f(signal); });',
+      'airlock({ classify: function (e) { return new E({ e }); }, retryOnError: false })(function (signal) { return f(signal); });',
     ),
   },
   {
     name: '[migrate-promise-interop] properties given in the opposite order',
     code: withHeader('Effect.tryPromise({ catch: (e) => new E({ e }), try: () => f() });'),
     errors: [report('autoAirlock')],
-    output: withHeader('airlock({ classify: (e) => new E({ e }), retry: false })(() => f());'),
+    output: withHeader(
+      'airlock({ classify: (e) => new E({ e }), retryOnError: false })(() => f());',
+    ),
   },
   {
     name: '[migrate-promise-interop] generic type arguments are dropped',
@@ -451,7 +453,9 @@ const invalid: InvalidCase[] = [
       'Effect.tryPromise<Res, Failed>({ try: () => get(), catch: () => new Failed() });',
     ),
     errors: [report('autoAirlock')],
-    output: withHeader('airlock({ classify: () => new Failed(), retry: false })(() => get());'),
+    output: withHeader(
+      'airlock({ classify: () => new Failed(), retryOnError: false })(() => get());',
+    ),
   },
   {
     name: '[migrate-promise-interop] function form without catch widens to UnknownFailure',
@@ -460,7 +464,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "import { UnknownFailure } from './airlocks/unknown.ts';",
-        'const call = airlock({ classify: (cause) => new UnknownFailure({ cause }), retry: false })(() => fetch(url));',
+        'const call = airlock({ classify: (cause) => new UnknownFailure({ cause }), retryOnError: false })(() => fetch(url));',
       ),
     ),
   },
@@ -476,7 +480,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "import { UnknownFailure } from './airlocks/unknown.ts';",
-        'const parsed = airlock({ classify: (cause) => new UnknownFailure({ cause }), retry: false })(() => JSON.parse(text));',
+        'const parsed = airlock({ classify: (cause) => new UnknownFailure({ cause }), retryOnError: false })(() => JSON.parse(text));',
       ),
     ),
   },
@@ -485,7 +489,7 @@ const invalid: InvalidCase[] = [
     code: withHeader('Effect.promise(() => send(r));'),
     errors: [report('autoAirlock'), report('noteSignal', { name: 'send' })],
     output: withHeader(
-      'airlock({ classify: (cause) => { throw cause; }, retry: false })(() => send(r));',
+      'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(() => send(r));',
     ),
   },
   {
@@ -504,7 +508,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoAirlock')],
     output: withHeader(
       lines(
-        'airlock({ classify: (cause) => new OperatorCallFailed({ cause }), retry: false })(() => {',
+        'airlock({ classify: (cause) => new OperatorCallFailed({ cause }), retryOnError: false })(() => {',
         "    const out = execFileSync('aws', args);",
         '    return String(out);',
         '  });',
@@ -526,7 +530,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoCallback')],
     output: withHeader(
       lines(
-        'airlock({ classify: (cause) => { throw cause; }, retry: false })((signal) => new Promise<Out>((resolve) => {',
+        'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })((signal) => new Promise<Out>((resolve) => {',
         '  const req = http.request(url, { signal }, (res) => {',
         '    resolve(read(res));',
         '  });',
@@ -548,7 +552,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoCallback')],
     output: withHeader(
       lines(
-        'airlock({ classify: (cause) => { throw cause; }, retry: false })(() => new Promise<SendOutcome>((resolve) => {',
+        'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(() => new Promise<SendOutcome>((resolve) => {',
         '  const failed = (e: unknown) => resolve({ status: 0, error: code(e) });',
         "  out.on('error', failed);",
         '}));',
@@ -569,7 +573,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoCallback')],
     output: withHeader(
       lines(
-        "airlock({ classify: (cause) => { if (typeof cause === 'object' && cause !== null && 'name' in cause && (cause.name === 'Closed' || cause.name === 'Refused')) return cause as Closed | Refused; throw cause; }, retry: false })(() => new Promise<string>((resolve, reject) => {",
+        "airlock({ classify: (cause) => { if (typeof cause === 'object' && cause !== null && 'name' in cause && (cause.name === 'Closed' || cause.name === 'Refused')) return cause as Closed | Refused; throw cause; }, retryOnError: false })(() => new Promise<string>((resolve, reject) => {",
         "  sock.on('close', () => reject(new Closed()));",
         "  sock.on('refused', () => reject(new Refused()));",
         "  sock.on('data', (d) => resolve(String(d)));",
@@ -590,7 +594,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoCallback')],
     output: withHeader(
       lines(
-        'airlock({ classify: (cause) => { throw cause; }, retry: false })(() => new Promise<number>((resolve, reject) => {',
+        'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(() => new Promise<number>((resolve, reject) => {',
         "  job.on('crash', (d) => reject(d));",
         "  job.on('done', (n) => resolve(n));",
         '}));',
@@ -610,7 +614,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoCallback')],
     output: withHeader(
       lines(
-        'airlock({ classify: (cause) => { throw cause; }, retry: false })((signal) => new Promise<void>((resolve) => {',
+        'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })((signal) => new Promise<void>((resolve) => {',
         '  const t = setTimeout(() => resolve(undefined), ms);',
         "  signal.addEventListener('abort', () => clearTimeout(t), { once: true });",
         '}));',
@@ -624,7 +628,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoAirlock')],
     output: withHeader(
-      'Effect.gen(function* () { return yield* airlock({ classify: toErr, retry: false })(() => f()); });',
+      'Effect.gen(function* () { return yield* airlock({ classify: toErr, retryOnError: false })(() => f()); });',
     ),
   },
   {
