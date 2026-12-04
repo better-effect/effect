@@ -13,7 +13,7 @@ Built 15, missing 7, extra 6.
 | [Interfaces](#interfaces) | 10 | 3 | 4 | 3 |
 | [Types](#types) | 11 | 6 | 2 | 3 |
 
-Upgrade from Effect: 11 APIs, see [Upgrade from Effect](#upgrade-from-effect).
+Upgrade from Effect: 12 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
 ## Functions
 
@@ -90,10 +90,11 @@ Upgrade from Effect: 11 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
 ## Upgrade from Effect
 
-11 Effect APIs are rewritten into this package by `better-effect upgrade` (exact 0, inferred 11, defaulted 0, fallback 0). Source: `packages/lint/src/mapping.ts`. Full list across packages: [upgrade.md](upgrade.md).
+12 Effect APIs are rewritten into this package by `better-effect upgrade` (exact 0, inferred 12, defaulted 0, fallback 0). Source: `packages/lint/src/mapping.ts`. Full list across packages: [upgrade.md](upgrade.md).
 
 | Effect API | Becomes | Introduces | Outcome | Confidence | Fix | Group | Guide | Deviations | Decisions |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `Checks.canThrow` | the check is kept; a throw inside it is now a defect, not an issue (SP-35) |  | inferred | medium | auto | MG-09 | [rule-migrate-schema](../migration/effect-to-better-effect.md#rule-migrate-schema) |  | DL-132, D-32 |
 | `Schema.SchemaError` | ParseError |  | inferred | medium | auto | MG-09 | [rule-migrate-schema](../migration/effect-to-better-effect.md#rule-migrate-schema) |  | DL-104, DL-106, D-32 |
 | `Schema.String` | z.string() |  | inferred | medium | auto | MG-09 | [rule-migrate-schema](../migration/effect-to-better-effect.md#rule-migrate-schema) |  | DL-104, DL-106, D-32 |
 | `Schema.Struct` | z.object({ ... }) |  | inferred | medium | auto | MG-09 | [rule-migrate-schema](../migration/effect-to-better-effect.md#rule-migrate-schema) |  | DL-104, DL-106, D-32 |
