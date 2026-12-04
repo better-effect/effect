@@ -227,6 +227,10 @@ export async function collectMechanicalFixes(
   return { texts: collected.texts, producers: collected.producers, originals, targets };
 }
 
+async function hasEntry(ports: Ports, target: string): Promise<boolean> {
+  return (await ports.fs.list(dirname(target))).includes(basename(target));
+}
+
 async function isUnchanged(
   ports: Ports,
   file: string,
@@ -235,7 +239,8 @@ async function isUnchanged(
 ): Promise<boolean> {
   try {
     const now = await resolveTarget(realpathOf(ports), file);
-    return now === target && (await readIfPresent(ports, target)) === original;
+    if (now !== target || (await readIfPresent(ports, target)) !== original) return false;
+    return original !== undefined || !(await hasEntry(ports, target));
   } catch (error) {
     if (isVanished(error)) return false;
     throw error;
