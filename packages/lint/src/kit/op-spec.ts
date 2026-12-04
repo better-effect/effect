@@ -1,5 +1,13 @@
 import type { Context, Scope, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, identifierName, isRecord, nameOrValueOf, parentOf, rangeOf } from './ast.ts';
+import {
+  asNode,
+  asRecord,
+  identifierName,
+  isRecord,
+  nameOrValueOf,
+  parentOf,
+  rangeOf,
+} from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { accessOfParam } from './core-ops.ts';
 import type { Edit } from './edits.ts';
