@@ -17,7 +17,7 @@ Claim `claim/sync-0`. Only one sync runs at a time. A returned sync PR comes fir
 3. Update the first line and the state paragraph of `docs/architecture/README.md` (handoff, date, highest `DL-<n>`).
 4. Run the preflight. Open a PR titled `docs: sync architecture docs from Drive <handoff>` with the list of changed docs and, for each, the headings that changed. First open a tracking issue with the same title and the labels `kind:tracking` and `stage:code-review` (`kind:tracking` keeps intake away from it); the PR body starts with `Closes #<that issue>`. Code review takes it as a sync PR (`code-review.md`, step 2) and merges it like any PR once it is merge-ready (DL-211; open item O-3).
 5. For each open issue whose "Dependencies" or "Links" section names a changed doc, heading or `DL-<n>`: post `SYNC <handoff>: <doc> § <heading> changed — <one sentence>`. If the change contradicts the plan: row I28. Do not touch issues in `stage:merge`.
-6. New work that a changed doc describes and no issue covers: row I29 (What, Why, the Drive source with a quote of at most two lines, added as a sub-issue of its epic; no stage, intake decides; set `priority:P0` when it is dogfood #855 work or breaks `main` or CI, `priority:P1` when it is #872 lint work, else leave the priority to intake, DL-254).
+6. New work that a changed doc describes and no issue covers: row I29 (What, Why, the Drive source with a quote of at most two lines, added as a sub-issue of its epic; no stage, intake decides; set `priority:P0` when it is dogfood #855 work or breaks `main` or CI, `priority:P1` when it is lint work under #872 or #1299, else leave the priority to intake, DL-254).
 
 ## Done
 

@@ -63,7 +63,7 @@ gh api -X DELETE repos/better-effect/effect/git/refs/heads/<claim-ref>
 - After a successful claim, post the claim comment on the issue and assign the issue to the account:
   `CLAIM stage=<stage> worker=<login>/<machine>/<slot> model=<model id> lease-until=<UTC ISO time, now + 60 min>`
 - Edit that comment to extend `lease-until` at least every 30 minutes while you work.
-- **Pick order ([owner decision DL-254](https://github.com/better-effect/effect/issues/1423)):** open PRs first, then by `priority:P0` → `P1` → `P2` → `P3` (P0: dogfood #855 and its chain, and anything that breaks `main` or CI; P1: #872 lint, and anything that unblocks 10 or more issues; P2: the default; P3: parked). Within a level: `Depends on` order, then age. Detail: `docs/process.md`, "Pickable".
+- **Pick order ([owner decision DL-254](https://github.com/better-effect/effect/issues/1423)):** open PRs first (review, fix conflicts, merge the merge-ready ones), then by `priority:P0` → `P1` → `P2` → `P3` (P0: dogfood #855 and its whole `Depends on` chain, and anything that breaks `main` or CI; P1: lint children of #872 or #1299, and any issue that unblocks 10 or more through `Depends on`; P2: the default, set by intake on every new issue; P3: parked or deferred). Within a level: `Depends on` order, then age. Detail: `docs/process.md`, "Pickable".
 - Release the claim ref when you hand off, when you are blocked, and when you stop.
 - Do not touch another worker's claim. Only the supervisor frees a claim whose lease has expired.
 - Your worker id is unique among all running sessions. A subagent never claims and never posts a `CLAIM`; it works under its parent's claim. Duplicates: row W08.
