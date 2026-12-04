@@ -13,10 +13,15 @@ import type { ImportedName } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `timeKeys` option: option keys of better-effect calls that hold a duration in milliseconds. */
-export const DEFAULT_TIME_KEYS: readonly string[] = ['delay', 'ttl', 'abandonAfter', 'max'];
+export const DEFAULT_TIME_KEYS: readonly string[] = Object.freeze([
+  'delay',
+  'ttl',
+  'abandonAfter',
+  'max',
+]);
 
 /** Leftover Effect member calls whose string arguments are durations. */
-export const EFFECT_DURATION_CALLS: readonly string[] = [
+export const EFFECT_DURATION_CALLS: readonly string[] = Object.freeze([
   'Effect.sleep',
   'Effect.timeout',
   'Effect.timeoutFail',
@@ -26,7 +31,7 @@ export const EFFECT_DURATION_CALLS: readonly string[] = [
   'Schedule.fixed',
   'Schedule.windowed',
   'Schedule.exponential',
-];
+]);
 
 function keyOf(property: NodeRecord): string | undefined {
   const key = property['key'];

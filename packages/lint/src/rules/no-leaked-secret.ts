@@ -13,10 +13,10 @@ import type { SinkContext } from './no-leaked-secret/sinks.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Path globs of the boundary modules allowed to call `reveal`; empty means no restriction. */
-export const DEFAULT_ALLOW_REVEAL_IN: readonly string[] = [];
+export const DEFAULT_ALLOW_REVEAL_IN: readonly string[] = Object.freeze([]);
 
 /** Extra logger method names that count as sinks; empty by default. */
-export const DEFAULT_SINKS: readonly string[] = [];
+export const DEFAULT_SINKS: readonly string[] = Object.freeze([]);
 
 /** Logger method names that are always sinks. */
 export const DEFAULT_LOGGER_METHODS: readonly string[] = LOGGER_METHODS;
@@ -30,12 +30,15 @@ export interface NoLeakedSecretOptions {
 }
 
 /** Default options. */
-export const DEFAULT_NO_LEAKED_SECRET_OPTIONS: NoLeakedSecretOptions = {
+export const DEFAULT_NO_LEAKED_SECRET_OPTIONS: NoLeakedSecretOptions = Object.freeze({
   allowRevealIn: DEFAULT_ALLOW_REVEAL_IN,
   sinks: DEFAULT_SINKS,
-};
+});
 
-const STRING_LIST = { type: 'array', items: { type: 'string' } } as const;
+const STRING_LIST = Object.freeze({
+  type: 'array',
+  items: Object.freeze({ type: 'string' }),
+} as const);
 
 /** Reports a revealed secret that reaches a log, template string, `JSON.stringify`, span attribute or failure. */
 export const noLeakedSecretRule: YagniRule = defineYagniRule({

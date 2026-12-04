@@ -18,7 +18,7 @@ import { declarationEdits } from '../kit/op-spec.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `taggedModules` option: an imported class is not judged because nothing is known about it. */
-export const DEFAULT_TAGGED_MODULES: readonly string[] = [];
+export const DEFAULT_TAGGED_MODULES: readonly string[] = Object.freeze([]);
 
 /** Class declarations of the top level (exported or not), by name. */
 function classDeclarations(program: Node): ReadonlyMap<string, NodeRecord> {

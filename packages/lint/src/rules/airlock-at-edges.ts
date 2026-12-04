@@ -11,16 +11,22 @@ import { importDeclarations, scopeOf } from '../kit/imports.ts';
 import { propertyKeyName } from '../kit/options.ts';
 import { messagesOf } from '../catalogue.ts';
 
-export const AIRLOCK_SOURCES: readonly string[] = ['@better-effect/core', '@better-effect/kernel'];
+export const AIRLOCK_SOURCES: readonly string[] = Object.freeze([
+  '@better-effect/core',
+  '@better-effect/kernel',
+]);
 
-export const DEFAULT_AIRLOCK_MODULES: readonly string[] = [
+export const DEFAULT_AIRLOCK_MODULES: readonly string[] = Object.freeze([
   'packages/core/src/airlock',
   'packages/core/src/index',
-];
+]);
 
-export const DEFAULT_BORDER_DIRS: readonly string[] = ['src/airlocks', 'packages/*/src/airlocks'];
+export const DEFAULT_BORDER_DIRS: readonly string[] = Object.freeze([
+  'src/airlocks',
+  'packages/*/src/airlocks',
+]);
 
-export const DEFAULT_AIRLOCK_ALLOW_DIRS: readonly string[] = [];
+export const DEFAULT_AIRLOCK_ALLOW_DIRS: readonly string[] = Object.freeze([]);
 
 export interface AirlockAtEdgesOptions {
   readonly borderDirs: readonly string[];
@@ -28,11 +34,11 @@ export interface AirlockAtEdgesOptions {
   readonly airlockModules: readonly string[];
 }
 
-export const DEFAULT_AIRLOCK_AT_EDGES_OPTIONS: AirlockAtEdgesOptions = {
+export const DEFAULT_AIRLOCK_AT_EDGES_OPTIONS: AirlockAtEdgesOptions = Object.freeze({
   borderDirs: DEFAULT_BORDER_DIRS,
   allowDirs: DEFAULT_AIRLOCK_ALLOW_DIRS,
   airlockModules: DEFAULT_AIRLOCK_MODULES,
-};
+});
 
 const AIRLOCK = 'airlock';
 

@@ -13,7 +13,7 @@ import { messagesOf } from '../catalogue.ts';
 export const DEFAULT_MIN_REPEATS = 3;
 
 /** Base or directory names of the modules that hold extracted policies (DL-42). */
-export const DEFAULT_POLICY_FILES: readonly string[] = ['policies'];
+export const DEFAULT_POLICY_FILES: readonly string[] = Object.freeze(['policies']);
 
 const REGISTRY_ID = 'suggest-extract';
 
@@ -30,10 +30,10 @@ export interface SuggestExtractOptions {
 }
 
 /** Default options. */
-export const DEFAULT_SUGGEST_EXTRACT_OPTIONS: SuggestExtractOptions = {
+export const DEFAULT_SUGGEST_EXTRACT_OPTIONS: SuggestExtractOptions = Object.freeze({
   minRepeats: DEFAULT_MIN_REPEATS,
   policyFiles: DEFAULT_POLICY_FILES,
-};
+});
 
 /** Reports a wrapper combination or a raw library call that repeats and should be extracted. */
 export const suggestExtractRule: YagniRule = defineYagniRule({

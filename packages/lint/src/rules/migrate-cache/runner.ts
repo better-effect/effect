@@ -25,7 +25,7 @@ const EFFECT_RUNNERS: ReadonlySet<string> = new Set([
   'runCallback',
 ]);
 
-const FALLBACK: RunnerSite = { kind: 'fallback' };
+const FALLBACK: RunnerSite = Object.freeze({ kind: 'fallback' });
 
 /**
  * A runner call around a construction: the call, the runner member, whether the construction is its only operand, and

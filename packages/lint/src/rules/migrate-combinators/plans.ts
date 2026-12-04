@@ -37,7 +37,7 @@ export interface PlanInput {
 
 type Planner = (input: PlanInput) => Plan | undefined;
 
-const FALLBACK: Plan = { kind: 'fallback' };
+const FALLBACK: Plan = Object.freeze({ kind: 'fallback' });
 
 function report(messageId: string, source: string, parts?: readonly NodeRecord[]): Plan {
   return parts === undefined

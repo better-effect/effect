@@ -24,9 +24,9 @@ export interface UnwrapAtEdgesOptions {
 }
 
 /** Default options. */
-export const DEFAULT_UNWRAP_AT_EDGES_OPTIONS: UnwrapAtEdgesOptions = {
+export const DEFAULT_UNWRAP_AT_EDGES_OPTIONS: UnwrapAtEdgesOptions = Object.freeze({
   edgeDirs: DEFAULT_EDGE_DIRS,
-};
+});
 
 /** Reports `unwrap` inside an op body or airlock callback outside an edge module. */
 export const unwrapAtEdgesRule: YagniRule = defineYagniRule({

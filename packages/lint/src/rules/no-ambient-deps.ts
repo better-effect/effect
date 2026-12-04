@@ -10,10 +10,10 @@ import { isSingletonInit } from './no-ambient-deps/singletons.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Names that may be read although they are ambient: none by default. */
-export const DEFAULT_ALLOW: readonly string[] = [];
+export const DEFAULT_ALLOW: readonly string[] = Object.freeze([]);
 
 /** Global names that count as ambient. */
-export const DEFAULT_GLOBALS: readonly string[] = ['process', 'console'];
+export const DEFAULT_GLOBALS: readonly string[] = Object.freeze(['process', 'console']);
 
 /** Options of `no-ambient-deps`. */
 export interface NoAmbientDepsOptions {
@@ -24,12 +24,15 @@ export interface NoAmbientDepsOptions {
 }
 
 /** Default options. */
-export const DEFAULT_NO_AMBIENT_DEPS_OPTIONS: NoAmbientDepsOptions = {
+export const DEFAULT_NO_AMBIENT_DEPS_OPTIONS: NoAmbientDepsOptions = Object.freeze({
   allow: DEFAULT_ALLOW,
   globals: DEFAULT_GLOBALS,
-};
+});
 
-const NAME_LIST = { type: 'array', items: { type: 'string', minLength: 1 } } as const;
+const NAME_LIST = Object.freeze({
+  type: 'array',
+  items: Object.freeze({ type: 'string', minLength: 1 }),
+} as const);
 
 /** Reports an op body that reads a global or a module-level singleton instead of its deps. */
 export const noAmbientDepsRule: YagniRule = defineYagniRule({

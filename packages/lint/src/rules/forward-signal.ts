@@ -17,13 +17,18 @@ import { typedTarget } from './forward-signal/typed-callee.ts';
 export type { SignalFunction } from './forward-signal/matching.ts';
 
 /** Default of the `functions` option: the cancellable calls the rule knows without type information. */
-export const DEFAULT_FUNCTIONS: readonly SignalFunction[] = [
-  { name: 'fetch', argIndex: 1, option: 'signal' },
-  { name: 'setTimeout', module: 'node:timers/promises', argIndex: 2, option: 'signal' },
-  { name: 'request', module: 'node:http', option: 'signal' },
-  { name: 'request', module: 'node:https', option: 'signal' },
-  { name: 'send', member: true, argIndex: 1, option: 'abortSignal' },
-];
+export const DEFAULT_FUNCTIONS: readonly SignalFunction[] = Object.freeze([
+  Object.freeze({ name: 'fetch', argIndex: 1, option: 'signal' }),
+  Object.freeze({
+    name: 'setTimeout',
+    module: 'node:timers/promises',
+    argIndex: 2,
+    option: 'signal',
+  }),
+  Object.freeze({ name: 'request', module: 'node:http', option: 'signal' }),
+  Object.freeze({ name: 'request', module: 'node:https', option: 'signal' }),
+  Object.freeze({ name: 'send', member: true, argIndex: 1, option: 'abortSignal' }),
+]);
 
 /** Name shown in the report for a callee: the identifier, or the property of a member call. */
 function calleeName(callee: NodeRecord): string | undefined {

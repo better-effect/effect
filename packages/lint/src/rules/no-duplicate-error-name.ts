@@ -35,9 +35,9 @@ export interface DuplicateErrorNameOptions {
 export const DEFAULT_DUPLICATE_ERROR_NAME_SCOPE: DuplicateErrorNameScope = 'package';
 
 /** Default options. */
-export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = {
+export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = Object.freeze({
   scope: DEFAULT_DUPLICATE_ERROR_NAME_SCOPE,
-};
+});
 
 /** Builds the rule over the registry `REGISTRY_ID`. */
 function duplicateErrorNameRule(): YagniRule {

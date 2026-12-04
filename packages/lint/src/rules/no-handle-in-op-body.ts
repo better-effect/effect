@@ -13,7 +13,13 @@ import { isFactoryOpBuild } from '../kit/factory-ops.ts';
 import { isImportedCallee } from '../kit/imports.ts';
 
 /** Exported names of the handle factories whose creation inside an op body is reported. */
-export const DEFAULT_HANDLE_NAMES: readonly string[] = ['memo', 'batch', 'lazy', 'keyed', 'wire'];
+export const DEFAULT_HANDLE_NAMES: readonly string[] = Object.freeze([
+  'memo',
+  'batch',
+  'lazy',
+  'keyed',
+  'wire',
+]);
 
 /** Options of `no-handle-in-op-body`. */
 export interface NoHandleInOpBodyOptions {
