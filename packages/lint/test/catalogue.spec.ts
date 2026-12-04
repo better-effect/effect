@@ -702,6 +702,10 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'The failure is thrown, not returned',
       'Return the failure with `return fail(...)`',
     ],
+    returnFailAndDeclare: [
+      'The failure is thrown, not returned, and its class is not among the errors the op declares',
+      'Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec',
+    ],
     callUnreachable: [
       'A thrown `Error` marks a branch that cannot happen',
       'Call `return unreachable(...)` to end it as a defect on purpose',
