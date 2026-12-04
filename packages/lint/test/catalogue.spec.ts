@@ -123,7 +123,7 @@ const PLAN_IDS: readonly string[] = [
   'suggest-extract',
   'no-platform-duplicate',
   'no-unsafe-transient',
-  'no-raw-throwing-call',
+  'no-raw-library-call',
   'no-effect-import',
   'explicit-scope-exit',
   'no-instant-network-retry',
@@ -176,7 +176,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-comments': 'D1 DL-216 and DL-217',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
-  'no-raw-throwing-call': 'lint-and-tooling-plan §3.2 #49',
+  'no-raw-library-call': 'lint-and-tooling-plan §3.2e #64',
   'no-unsafe-transient': 'lint-and-tooling-plan §3.2 #48',
   'unwrap-at-edges': 'lint-and-tooling-plan §3.2c #57',
   'no-underscore-tag': 'lint-and-tooling-plan §3.2c #58',
@@ -631,10 +631,10 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'Add `abandonAfter` with the suggested milliseconds to the scope options',
     ],
   },
-  'no-raw-throwing-call': {
-    rawThrowingCall: [
-      'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
-      "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
+  'no-raw-library-call': {
+    rawLibraryCall: [
+      'Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed',
+      "Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
     ],
   },
   'suggest-extract': {
@@ -844,6 +844,7 @@ const CK05_IDS: readonly string[] = [
 ];
 
 const RENAMES: ReadonlyArray<readonly [string, string]> = [
+  ['no-raw-library-call', 'no-raw-throwing-call'],
   ['no-name-class-mismatch', 'no-tag-class-mismatch'],
   ['no-duplicate-error-name', 'unique-tag'],
   ['no-nonexhaustive-switch', 'no-nonexhaustive-tag-switch'],

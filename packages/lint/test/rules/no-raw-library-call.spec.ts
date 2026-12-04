@@ -1,18 +1,32 @@
 import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { reportAt } from '../support/cases.ts';
+import { report, reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
-import {
-  DEFAULT_AIRLOCK_DIRS,
-  DEFAULT_ALLOW,
-  noRawThrowingCallRule,
-} from '../../src/rules/no-raw-throwing-call.ts';
+import { DEFAULT_AIRLOCK_DIRS, DEFAULT_ALLOW } from '../../src/rules/no-raw-library-call.ts';
+import { rules } from '../../src/rules/index.ts';
+import { defineYagniRule } from '../../src/kit/create-rule.ts';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
 
-// The rule is syntax-subset and has no fix and no suggestion (`output: null`, no `suggestions` key). The feature
-// shows each source without its import lines (stated in the Background and in the Given steps); every case
-// prepends them (`head`) and the positions below are the feature's positions shifted by the head length.
-// No typed table. The schema scenario runs through the ESLint `Linter` (`support/options.ts`).
+const ID = 'no-raw-library-call';
+
+const MISSING_RULE: YagniRule = defineYagniRule({
+  name: ID,
+  meta: {
+    type: 'problem',
+    schema: false,
+    messages: { missing: 'the rule no-raw-library-call is not registered' },
+  },
+  defaultOptions: [],
+  createOnce: (context) => ({
+    Program(node) {
+      context.report({ node, messageId: 'missing' });
+    },
+  }),
+});
+
+const subject = rules[ID] ?? MISSING_RULE;
+
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const OP = "import { airlock, op } from '@better-effect/core';";
@@ -26,7 +40,7 @@ function valid1(
   options?: unknown[],
 ): ValidCase {
   return {
-    name: `[no-raw-throwing-call] ${name}`,
+    name: `[no-raw-library-call] ${name}`,
     code: lines(...head, ...body),
     ...(options === undefined ? {} : { options }),
   };
@@ -40,10 +54,10 @@ function invalid1(
   options?: unknown[],
 ): InvalidCase {
   return {
-    name: `[no-raw-throwing-call] ${name}`,
+    name: `[no-raw-library-call] ${name}`,
     code: lines(...head, ...body),
     ...(options === undefined ? {} : { options }),
-    errors: errors.map(([line, column]) => reportAt('rawThrowingCall', head.length + line, column)),
+    errors: errors.map(([line, column]) => reportAt('rawLibraryCall', head.length + line, column)),
     output: null,
   };
 }
@@ -185,38 +199,184 @@ const invalid: InvalidCase[] = [
   ),
 ];
 
+runRuleCases(ID, subject, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+
+interface Probe {
+  readonly label: string;
+  readonly from: string;
+  readonly names: string;
+  readonly call: string;
+  readonly before?: readonly string[];
+  readonly typeParameters?: string;
+}
+
+const sync = (label: string, call: string): Probe => ({
+  label,
+  from: 'sync-helpers',
+  names: call.slice(0, call.indexOf('(')),
+  call,
+});
+
+const loose = (label: string, call: string): Probe => ({
+  label,
+  from: 'loose-lib',
+  names: call.slice(0, call.search(/[(<]/u)),
+  call,
+});
+
+const typedAs = (label: string, type: string, before?: readonly string[]): Probe => ({
+  ...loose(label, `generic<${type}>()`),
+  ...(before === undefined ? {} : { before }),
+});
+
+const inside = (probe: Probe, typeParameters: string): Probe => ({ ...probe, typeParameters });
+
+const SKIPPED: readonly Probe[] = [
+  sync('a string result', "pick(input, 'key')"),
+  sync('a number result', 'count()'),
+  sync('a boolean result', 'flag()'),
+  sync('a bigint result', 'big()'),
+  sync('a void result', 'nothing()'),
+  sync('a null or undefined result', 'maybeNull()'),
+  sync('an enum with literal members', 'mode()'),
+  sync('a branded string', 'branded()'),
+  sync('a type that declares then as never', 'locked()'),
+  sync('a union of string literals', 'side()'),
+  typedAs('a symbol', 'symbol'),
+  typedAs('null', 'null'),
+  typedAs('undefined', 'undefined'),
+  typedAs('a number literal', '42'),
+  typedAs('a boolean literal', 'true'),
+  typedAs('a union of primitives', 'string | number'),
+  typedAs('a union of a bigint, undefined and null', 'bigint | undefined | null'),
+  typedAs('an alias of a string', 'Name', ['type Name = string;']),
+  typedAs('a number that declares then as never', 'number & { then: never }'),
+];
+
+const REPORTED: readonly Probe[] = [
+  { label: 'a promise', from: 'http-lib', names: 'get', call: 'get(url)' },
+  { label: 'a string or a promise-like', from: 'http-lib', names: 'maybe', call: 'maybe(url)' },
+  loose('unknown', 'read()'),
+  loose('never', 'never()'),
+  typedAs('any', 'any'),
+  loose('an optional then method', 'later()'),
+  typedAs('an optional then that is never', '{ then?: never }'),
+  typedAs('a then that is a string', '{ then: string }'),
+  loose('object', 'build()'),
+  loose('an empty object type', 'empty()'),
+  loose('the global Object', 'global()'),
+  loose('an object with a property', 'shape()'),
+  loose('an array', 'list()'),
+  loose('a record', 'table()'),
+  loose('an object with a callable string index', 'proxy()'),
+  loose('an object with a template-literal index key', 'patterned()'),
+  inside(typedAs('a type parameter', 'T'), 'T'),
+  inside(loose('a constrained type parameter', 'bounded<T>()'), 'T extends string'),
+  inside(loose('an unresolved conditional type', 'branch<T>()'), 'T'),
+  loose('a union with an object member', 'mixed()'),
+  typedAs('a unique symbol', 'typeof key', ['declare const key: unique symbol;']),
+  typedAs('a template-literal string type', '`id-${string}`'),
+  loose('a string that shows a then', 'trapped()'),
+  loose('a number that is also a promise', 'promised()'),
+  loose('a string that may add a then', 'hollow()'),
+  loose('two objects of which one has a then method', 'crossed()'),
+  loose('a string with a callable record', 'indexed()'),
+  inside(loose('a type parameter and a string', 'tagged<T>()'), 'T'),
+  loose('an enum without literal values', 'loose()'),
+];
+
+function sourceOf(probe: Probe): string {
+  const body = ['op()(async () => {', `  await ${probe.call};`, '});'];
+  const wrapped =
+    probe.typeParameters === undefined
+      ? body
+      : [`export function load<${probe.typeParameters}>() {`, `  return ${body.join('\n')}`, '}'];
+  return lines(
+    OP,
+    `import { ${probe.names} } from '${probe.from}';`,
+    ...(probe.before ?? []),
+    ...wrapped,
+  );
+}
+
+const reported = (name: string, code: string): InvalidCase => ({
+  name: `[no-raw-library-call] ${name}`,
+  code,
+  errors: [report('rawLibraryCall')],
+  output: null,
+});
+
+const COUNT = "import { count } from 'sync-helpers';";
+
+const CONSUMED: ReadonlyArray<readonly [label: string, body: string]> = [
+  ['returned', 'op()(async () => {\n  return count();\n});'],
+  ['an arrow body', 'op()(async () => count());'],
+];
+
 runRuleCases(
-  'no-raw-throwing-call',
-  noRawThrowingCallRule,
-  { valid, invalid },
+  `${ID}-typed`,
+  subject,
+  {
+    valid: [
+      ...SKIPPED.map((probe) => ({
+        name: `[no-raw-library-call] typed: ${probe.label} is skipped`,
+        code: sourceOf(probe),
+      })),
+      ...CONSUMED.map(([label, body]) => ({
+        name: `[no-raw-library-call] typed: a number result that is ${label} is skipped`,
+        code: lines(OP, COUNT, body),
+      })),
+    ],
+    invalid: REPORTED.map((probe) =>
+      reported(`typed: ${probe.label} is reported`, sourceOf(probe)),
+    ),
+  },
+  { hosts: ['eslint'], typed: true },
+);
+
+runRuleCases(
+  `${ID}-without-types`,
+  subject,
+  {
+    valid: [],
+    invalid: [
+      ...[...SKIPPED, ...REPORTED].map((probe) =>
+        reported(`without types: ${probe.label} is reported`, sourceOf(probe)),
+      ),
+      ...CONSUMED.map(([label, body]) =>
+        reported(
+          `without types: a number result that is ${label} is reported`,
+          lines(OP, COUNT, body),
+        ),
+      ),
+    ],
+  },
   { hosts: ['eslint', 'oxlint'] },
 );
 
-describe('no-raw-throwing-call options', () => {
-  it('[no-raw-throwing-call] the exported defaults are the documented ones', () => {
+function registered(): YagniRule {
+  const rule = rules[ID];
+  expect(rule).toBeDefined();
+  return rule ?? MISSING_RULE;
+}
+
+describe('no-raw-library-call options', () => {
+  it('[no-raw-library-call] the exported defaults are the documented ones', () => {
     expect(DEFAULT_ALLOW).toEqual([]);
     expect(DEFAULT_AIRLOCK_DIRS).toEqual(['airlocks']);
   });
 
-  it('[no-raw-throwing-call] valid option values are accepted', () => {
-    expect(
-      acceptsOptions('no-raw-throwing-call', noRawThrowingCallRule, [
-        { allow: ['zod'], airlockDirs: ['gateways'] },
-      ]),
-    ).toBe(true);
-  });
-
-  it('[no-raw-throwing-call] an invalid option value is rejected by the schema', () => {
-    expect(
-      acceptsOptions('no-raw-throwing-call', noRawThrowingCallRule, [
-        { allow: '@aws-sdk/client-dynamodb' },
-      ]),
-    ).toBe(false);
-  });
-
-  it('[no-raw-throwing-call] an unknown option key is rejected by the schema', () => {
-    expect(acceptsOptions('no-raw-throwing-call', noRawThrowingCallRule, [{ unknown: true }])).toBe(
-      false,
+  it('[no-raw-library-call] valid option values are accepted', () => {
+    expect(acceptsOptions(ID, registered(), [{ allow: ['zod'], airlockDirs: ['gateways'] }])).toBe(
+      true,
     );
+  });
+
+  it('[no-raw-library-call] an invalid option value is rejected by the schema', () => {
+    expect(acceptsOptions(ID, registered(), [{ allow: '@aws-sdk/client-dynamodb' }])).toBe(false);
+  });
+
+  it('[no-raw-library-call] an unknown option key is rejected by the schema', () => {
+    expect(acceptsOptions(ID, registered(), [{ unknown: true }])).toBe(false);
   });
 });

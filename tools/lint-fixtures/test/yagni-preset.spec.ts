@@ -7,6 +7,8 @@ type HostName = 'oxlint' | 'rslint' | 'eslint';
 interface Finding {
   readonly file: string;
   readonly rule: string;
+  readonly message?: string;
+  readonly range?: unknown;
 }
 
 interface HostRun {
@@ -26,7 +28,11 @@ const PROBES: readonly { readonly id: string; readonly file: string; readonly ru
   { id: 'YP-01', file: 'floating-op.ts', rule: 'no-floating-op' },
   { id: 'YP-01', file: 'fail-without-return.ts', rule: 'no-fail-without-return' },
   { id: 'YP-01', file: 'duration-string.ts', rule: 'no-duration-string' },
+  { id: 'YP-03', file: 'raw-library-call.ts', rule: 'no-raw-library-call' },
 ];
+
+const RAW_LIBRARY_MESSAGE =
+  "Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed. Fix: Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -65,9 +71,15 @@ const parseRslint = (stdout: string): Finding[] =>
     .filter((line) => line.length > 0)
     .flatMap((line) => {
       const entry = parseJson(line);
-      return isRecord(entry)
-        ? toFinding(readString(entry, 'filePath'), readString(entry, 'ruleName'))
-        : [];
+      if (!isRecord(entry)) return [];
+      const message = readString(entry, 'message');
+      return toFinding(readString(entry, 'filePath'), readString(entry, 'ruleName')).map(
+        (finding) => ({
+          ...finding,
+          ...(message === undefined ? {} : { message }),
+          range: entry['range'],
+        }),
+      );
     });
 
 const parseEslint = (stdout: string): Finding[] => {
@@ -143,6 +155,29 @@ describe('lint hosts load the recommended preset', () => {
       }
     });
   }
+
+  it('[YP-03] rslint reports the raw library call once, with its text and the span of the call', () => {
+    const findings = (runs.get('rslint:violations')?.findings ?? []).filter(
+      (finding) =>
+        finding.file === 'raw-library-call.ts' &&
+        finding.rule === idFor('rslint', 'no-raw-library-call'),
+    );
+
+    expect(findings).toEqual([
+      {
+        file: 'raw-library-call.ts',
+        rule: idFor('rslint', 'no-raw-library-call'),
+        message: RAW_LIBRARY_MESSAGE,
+        range: { start: { line: 5, column: 9 }, end: { line: 5, column: 24 } },
+      },
+    ]);
+    for (const host of HOSTS) {
+      const reportedRules = (runs.get(`${host}:violations`)?.findings ?? []).map(
+        (finding) => finding.rule,
+      );
+      expect(reportedRules).not.toContain(idFor(host, 'no-raw-throwing-call'));
+    }
+  });
 
   it('[YP-02] clean fixtures stay clean with the preset enabled', () => {
     for (const host of HOSTS) {

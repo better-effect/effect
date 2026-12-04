@@ -60,7 +60,7 @@ export type RuleName =
   | 'no-pipe-chains'
   | 'no-platform-duplicate'
   | 'no-promise-all-in-op'
-  | 'no-raw-throwing-call'
+  | 'no-raw-library-call'
   | 'no-renamed-api'
   | 'no-result-in-factory'
   | 'no-retry-if'

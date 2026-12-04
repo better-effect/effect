@@ -106,7 +106,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-pipe-chains': true,
   'no-platform-duplicate': true,
   'no-promise-all-in-op': true,
-  'no-raw-throwing-call': true,
+  'no-raw-library-call': true,
   'no-renamed-api': true,
   'no-result-in-factory': true,
   'no-retry-if': true,
