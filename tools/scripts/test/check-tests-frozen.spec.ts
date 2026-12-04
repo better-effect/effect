@@ -1,113 +1,9 @@
-/*
-Feature: Tests are frozen after the RED commit
-  A GREEN task may change implementation files only. The guard compares the repository
-  against the RED commit and fails when any frozen path changed.
-  Frozen paths: anything under a "test/" or "fixtures/" or "fixture/" or "__snapshots__/" folder,
-  any "*.spec.ts", any "*.feature.md", and everything under "tools/lint-fixtures/".
-  The package folder "packages/test/" is not a test folder, while a "test/" folder inside it is (Q49).
-
-  Scenario: [FT-01] nothing changed since the RED commit
-    Given a git repository whose HEAD is the RED commit and a clean working tree
-    When the guard runs with the RED sha
-    Then it exits 0 and prints "frozen paths unchanged"
-
-  Scenario: [FT-02] only implementation files changed
-    Given "src/a.ts" was modified and committed after the RED commit
-    When the guard runs with the RED sha
-    Then it exits 0
-
-  Scenario: [FT-03] a spec file was modified in the working tree
-    Given "test/a.spec.ts" was edited but not committed
-    When the guard runs with the RED sha
-    Then it exits 1 and lists "test/a.spec.ts"
-
-  Scenario: [FT-04] a new untracked test file appeared
-    Given an untracked file "pkg/test/new.spec.ts"
-    When the guard runs with the RED sha
-    Then it exits 1 and lists "pkg/test/new.spec.ts"
-
-  Scenario: [FT-05] a fixture was deleted in a later commit
-    Given "tools/lint-fixtures/clean/x.ts" was deleted and committed after the RED commit
-    When the guard runs with the RED sha and the "--committed" flag
-    Then it exits 1 and lists "tools/lint-fixtures/clean/x.ts"
-
-  Scenario: [FT-06] committed-only mode ignores the working tree
-    Given "test/a.spec.ts" was edited but not committed
-    When the guard runs with the RED sha and "--committed"
-    Then it exits 0
-
-  Scenario: [FT-07] ignored feature files are checked through a recorded manifest
-    Given "ai-plans/bdd/core/op.feature.md" exists and is git-ignored
-    And the guard ran with the RED sha and "--record"
-    When the feature file is edited and the guard runs with the RED sha
-    Then it exits 1 and lists "ai-plans/bdd/core/op.feature.md"
-
-  Scenario: [FT-08] unchanged feature files pass the manifest check
-    Given a manifest recorded for the RED sha and no feature edits
-    When the guard runs with the RED sha
-    Then it exits 0
-
-  Scenario: [FT-09] missing manifest is a warning, not a failure
-    Given no manifest exists for the RED sha
-    When the guard runs with the RED sha
-    Then it exits 0 and prints a warning containing "no BDD manifest"
-
-  Scenario: [FT-10] the sha argument is required
-    When the guard runs with no arguments
-    Then it exits 2 and prints usage
-
-  Scenario: [FT-11] an unknown sha is rejected
-    When the guard runs with "deadbeef"
-    Then it exits 2 and prints "unknown commit"
-
-  Scenario: [FT-12] running outside a git repository is rejected
-    Given a temporary folder that is not a git repository
-    When the guard runs with any sha
-    Then it exits 2
-
-  Scenario: [FT-13] path classification
-    Then "packages/core/test/op.spec.ts", "packages/core/test/helpers.ts", "x/fixtures/a.json", "a.feature.md", "tools/lint-fixtures/clean/a.ts" are frozen
-    And "packages/core/src/op.ts", "packages/core/src/testing.ts", "tools/scripts/x.ts" are not frozen
-
-  @Q49
-  Scenario: [FT-14] the packages/test package folder is not frozen, its test folders are
-    Given paths of the "@better-effect/test" package folder and paths of test folders, fixtures, snapshots, specs and feature files
-    When the guard classifies them
-    Then "packages/test/src/fake-clock.ts", "packages/test/src/index.ts", "packages/test/package.json", "packages/test/README.md" and "packages/test/rstest.config.ts" are not frozen
-    And "packages/test/test/clock-contract.spec.ts", "packages/test/test/support/x.ts", "packages/core/test/clock.spec.ts", "packages/test/fixtures/x", "packages/test/src/__snapshots__/a.snap", "packages/test/src/fake.spec.ts", "tools/scripts/test/x.spec.ts", "tools/lint-fixtures/x", "ai-plans/bdd/test/fake-clock.feature.md" and "test/a.ts" are frozen
-
-  @Q49
-  Scenario: [FT-15] only the packages/test folder itself is exempt
-    Given "packages/testing/test/a.ts", "x/packages/test/a.ts" and "packages/test/src/test/x.ts", which only look like the package folder or hold a test folder inside it
-    When the guard classifies them
-    Then all three are frozen
-
-  @Q49
-  Scenario: [FT-16] no other tracked path changes its classification
-    Given every path that "git ls-files" lists in this repository
-    And a copy of the four frozen patterns of main at 83b2197 as the reference
-    When the guard classifies each path
-    Then the list of tracked paths is not empty
-    And every path outside "packages/test/" gets the same answer as the reference
-    And every path that gets another answer starts with "packages/test/", is not under "packages/test/test/" and is not frozen now
-
-  @Q49
-  Scenario: [FT-17] a GREEN change to the test package source passes the guard
-    Given a git repository whose RED commit holds "packages/test/src/a.ts", "packages/test/package.json" and "packages/test/test/a.spec.ts"
-    And a later commit changes "packages/test/src/a.ts" and "packages/test/package.json"
-    When the guard runs with the RED sha and "--committed"
-    Then it exits 0 and prints "frozen paths unchanged"
-    When another commit also changes "packages/test/test/a.spec.ts" and the guard runs the same way
-    Then it exits 1 and lists "packages/test/test/a.spec.ts" and no "packages/test/src" path
-
-Unit tests are generated from this BDD description.
-*/
-
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { main as gate } from '../check-pr-frozen.ts';
 import { isFrozenPath, main } from '../check-tests-frozen.ts';
 
 interface Repo {
@@ -120,7 +16,6 @@ interface Output {
   readonly text: string;
 }
 
-/** The frozen patterns of main at 83b2197, the reference that Q49 narrows. */
 const MAIN_FROZEN_PATTERNS: readonly RegExp[] = [
   /(^|\/)(test|fixtures|fixture|__snapshots__)\//,
   /\.spec\.ts$/,
@@ -165,6 +60,92 @@ async function run(args: readonly string[], cwd: string): Promise<Output> {
   logged = [];
   const code = await main(args, cwd);
   return { code, text: logged.join('\n') };
+}
+
+interface SceneOptions {
+  readonly manifest?: boolean;
+  readonly localFeature?: boolean;
+  readonly ownSpec?: string;
+  readonly autocrlf?: boolean;
+}
+
+interface Scene {
+  readonly dir: string;
+  readonly baseSha: string;
+  readonly redSha: string;
+  readonly mainSha: string;
+}
+
+const OWN_SPEC = 'pkg/test/own.spec.ts';
+const OLD_SPEC = 'other/test/old.spec.ts';
+const NEW_SPEC = 'other/test/new.spec.ts';
+const EXTRA_SPEC = 'pkg/test/extra.spec.ts';
+const FIXTURE = 'other/fixtures/f.json';
+const CHANGED_FEATURE = 'ai-plans/bdd/x/changed.feature.md';
+const ADDED_FEATURE = 'ai-plans/bdd/x/added.feature.md';
+const GONE_FEATURE = 'ai-plans/bdd/x/gone.feature.md';
+const LOCAL_FEATURE = 'ai-plans/bdd/local/l.feature.md';
+const BASE_IGNORE = 'ai-plans/.frozen/\nai-plans/bdd/local/\n';
+const MODES: readonly (readonly string[])[] = [[], ['--committed']];
+
+async function mergedScene(options: SceneOptions = {}): Promise<Scene> {
+  const dir = mkdtempSync(path.join(tmpdir(), 'frozen-merge-'));
+  tempDirs.push(dir);
+  git(dir, ['init', '-q', '-b', 'main']);
+  git(dir, ['config', 'user.email', 't@example.invalid']);
+  git(dir, ['config', 'user.name', 't']);
+  if (options.autocrlf === true) git(dir, ['config', 'core.autocrlf', 'true']);
+  write(dir, '.gitignore', BASE_IGNORE);
+  for (const file of ['src/a.ts', OLD_SPEC, FIXTURE, CHANGED_FEATURE, GONE_FEATURE]) {
+    write(dir, file, `base ${file}\n`);
+  }
+  commitAll(dir, 'base');
+  const baseSha = git(dir, ['rev-parse', 'HEAD']);
+  git(dir, ['switch', '-q', '-c', 'issue-1']);
+  write(dir, options.ownSpec ?? OWN_SPEC, 'export const own = 1;\n');
+  commitAll(dir, 'red');
+  const redSha = git(dir, ['rev-parse', 'HEAD']);
+  if (options.localFeature === true) write(dir, LOCAL_FEATURE, 'Feature: local\n');
+  if (options.manifest === true) {
+    const recorded = await run([redSha, '--record'], dir);
+    expect(recorded.code, recorded.text).toBe(0);
+  }
+  git(dir, ['switch', '-q', 'main']);
+  for (const file of [NEW_SPEC, ADDED_FEATURE]) write(dir, file, `main ${file}\n`);
+  for (const file of [OLD_SPEC, FIXTURE, CHANGED_FEATURE])
+    write(dir, file, `main changed ${file}\n`);
+  rmSync(path.join(dir, GONE_FEATURE));
+  write(dir, '.gitignore', `${BASE_IGNORE}${GONE_FEATURE}\n`);
+  commitAll(dir, 'main work');
+  const mainSha = git(dir, ['rev-parse', 'HEAD']);
+  git(dir, ['update-ref', 'refs/remotes/origin/main', mainSha]);
+  git(dir, ['switch', '-q', 'issue-1']);
+  git(dir, ['merge', '-q', '--no-ff', '-m', 'merge main', 'main']);
+  return { dir, baseSha, redSha, mainSha };
+}
+
+function plain(output: Output): Output {
+  const kept = output.text.split('\n').filter((line) => !line.startsWith('warning:'));
+  return { code: output.code, text: kept.join('\n') };
+}
+
+async function gateRun(scene: Scene, baseSha: string = scene.mainSha): Promise<Output> {
+  logged = [];
+  const environment = { PR_BODY: `RED-SHA: ${scene.redSha}`, PR_DRAFT: 'false', BASE_SHA: baseSha };
+  const code = await gate(environment, scene.dir);
+  return { code, text: logged.join('\n') };
+}
+
+async function localRun(scene: Scene, mode: readonly string[]): Promise<Output> {
+  return plain(await run([scene.redSha, ...mode], scene.dir));
+}
+
+function heading(scene: Scene, files: readonly string[]): string {
+  return [`frozen paths changed since ${scene.redSha.slice(0, 7)}:`, ...files].join('\n');
+}
+
+function clean(scene: Scene): string {
+  return `frozen paths unchanged since ${scene.redSha.slice(0, 7)}`;
 }
 
 beforeEach(() => {
@@ -372,5 +353,146 @@ describe('check-tests-frozen', () => {
     expect(rejected.code, rejected.text).toBe(1);
     expect(rejected.text).toContain('packages/test/test/a.spec.ts');
     expect(rejected.text).not.toContain('packages/test/src');
+  });
+});
+
+describe('check-tests-frozen after a merge of main', () => {
+  it('[FT-18] a merge of main brings in frozen files and the local check does not report them', async () => {
+    const scene = await mergedScene();
+    expect(await gateRun(scene)).toEqual({ code: 0, text: clean(scene) });
+    for (const mode of MODES) {
+      expect(await localRun(scene, mode), mode.join(' ')).toEqual({ code: 0, text: clean(scene) });
+    }
+  });
+
+  it('[FT-19] an edit of the own RED spec after the merge is reported', async () => {
+    const scene = await mergedScene();
+    write(scene.dir, OWN_SPEC, 'export const own = 2;\n');
+    commitAll(scene.dir, 'edit own spec');
+    const expected = { code: 1, text: heading(scene, [OWN_SPEC]) };
+    expect(await gateRun(scene)).toEqual(expected);
+    for (const mode of MODES) {
+      expect(await localRun(scene, mode), mode.join(' ')).toEqual(expected);
+    }
+  });
+
+  it('[FT-20] a committed edit of a file that main brought in is reported', async () => {
+    const scene = await mergedScene();
+    write(scene.dir, NEW_SPEC, 'export const edited = 1;\n');
+    commitAll(scene.dir, 'edit inherited spec');
+    const expected = { code: 1, text: heading(scene, [NEW_SPEC]) };
+    expect(await gateRun(scene)).toEqual(expected);
+    for (const mode of MODES) {
+      expect(await localRun(scene, mode), mode.join(' ')).toEqual(expected);
+    }
+  });
+
+  it('[FT-21] an uncommitted edit of an inherited file and an untracked spec count in the working tree only', async () => {
+    const scene = await mergedScene();
+    write(scene.dir, NEW_SPEC, 'export const edited = 1;\n');
+    write(scene.dir, EXTRA_SPEC, 'export const extra = 1;\n');
+    expect(await localRun(scene, [])).toEqual({
+      code: 1,
+      text: heading(scene, [NEW_SPEC, EXTRA_SPEC]),
+    });
+    const committed = await localRun(scene, ['--committed']);
+    expect(committed).toEqual({ code: 0, text: clean(scene) });
+    expect(committed).toEqual(await gateRun(scene));
+  });
+
+  it('[FT-22] feature files are judged by what the disk holds against what main brought in', async () => {
+    const options: SceneOptions = { manifest: true, localFeature: true };
+    const steps: readonly (readonly [string, (dir: string) => void, readonly string[]])[] = [
+      ['no edit', () => undefined, []],
+      [
+        'an inherited feature file edited',
+        (dir) => {
+          write(dir, CHANGED_FEATURE, 'Feature: edited\n');
+        },
+        [CHANGED_FEATURE],
+      ],
+      [
+        'the git-ignored feature file edited',
+        (dir) => {
+          write(dir, LOCAL_FEATURE, 'Feature: local edited\n');
+        },
+        [LOCAL_FEATURE],
+      ],
+      [
+        'a changed copy of the deleted feature file',
+        (dir) => {
+          write(dir, GONE_FEATURE, 'Feature: back again\n');
+        },
+        [GONE_FEATURE],
+      ],
+    ];
+    for (const [label, change, files] of steps) {
+      const scene = await mergedScene(options);
+      change(scene.dir);
+      const expected =
+        files.length === 0
+          ? { code: 0, text: clean(scene) }
+          : { code: 1, text: heading(scene, files) };
+      for (const mode of MODES) {
+        expect(await localRun(scene, mode), `${label} ${mode.join(' ')}`).toEqual(expected);
+      }
+    }
+  });
+
+  it('[FT-23] [regression] without origin/main nothing is exempt', async () => {
+    const scene = await mergedScene();
+    git(scene.dir, ['update-ref', '-d', 'refs/remotes/origin/main']);
+    const result = await localRun(scene, ['--committed']);
+    expect(result.code).toBe(1);
+    for (const file of [NEW_SPEC, OLD_SPEC, FIXTURE]) expect(result.text).toContain(file);
+  });
+
+  it('[FT-24] [regression] a sha from the history of origin/main exempts nothing', async () => {
+    const scene = await mergedScene();
+    const result = plain(await run([scene.baseSha, '--committed'], scene.dir));
+    expect(result.code).toBe(1);
+    for (const file of [OWN_SPEC, NEW_SPEC]) expect(result.text).toContain(file);
+  });
+
+  it('[FT-25] a non-ASCII spec name is reported as it is written', async () => {
+    const accented = 'pkg/test/é.spec.ts';
+    const scene = await mergedScene({ ownSpec: accented });
+    write(scene.dir, accented, 'export const own = 2;\n');
+    commitAll(scene.dir, 'edit accented spec');
+    const expected = { code: 1, text: heading(scene, [accented]) };
+    expect(await gateRun(scene)).toEqual(expected);
+    for (const mode of MODES) {
+      expect(await localRun(scene, mode), mode.join(' ')).toEqual(expected);
+    }
+  });
+
+  it('[FT-26] an origin/main with no shared history cannot be compared', async () => {
+    const scene = await mergedScene();
+    const tree = git(scene.dir, ['rev-parse', 'HEAD^{tree}']);
+    const unrelated = git(scene.dir, ['commit-tree', tree, '-m', 'other']);
+    git(scene.dir, ['update-ref', 'refs/remotes/origin/main', unrelated]);
+    expect((await gateRun(scene, unrelated)).code).toBe(2);
+    for (const mode of MODES) {
+      const result = await localRun(scene, mode);
+      expect(result.code, mode.join(' ')).toBe(2);
+      expect(result.text).toContain('cannot compare with origin/main');
+    }
+  });
+
+  it('[FT-27] a checkout that converts line endings still matches what main brought in', async () => {
+    const scene = await mergedScene({ manifest: true, autocrlf: true });
+    for (const mode of MODES) {
+      expect(await localRun(scene, mode), mode.join(' ')).toEqual({
+        code: 0,
+        text: clean(scene),
+      });
+    }
+    write(scene.dir, CHANGED_FEATURE, 'Feature: edited\n');
+    for (const mode of MODES) {
+      expect(await localRun(scene, mode), mode.join(' ')).toEqual({
+        code: 1,
+        text: heading(scene, [CHANGED_FEATURE]),
+      });
+    }
   });
 });
