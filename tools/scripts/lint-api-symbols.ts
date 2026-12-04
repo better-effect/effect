@@ -14,18 +14,6 @@ export function isHidden(declaration: ts.Declaration | ts.JSDocSignature): boole
   return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
-/** True when a step of the alias chain says `type`: the name is no value for a consumer. */
-export function isTypeOnly(checker: ts.TypeChecker, exported: ts.Symbol): boolean {
-  const chain = new Set<ts.Symbol>();
-  let step: ts.Symbol | undefined = exported;
-  while (step !== undefined && (step.flags & ts.SymbolFlags.Alias) !== 0 && !chain.has(step)) {
-    chain.add(step);
-    step = checker.getImmediateAliasedSymbol(step);
-  }
-  const declarations = [...chain].flatMap((alias) => alias.declarations ?? []);
-  return declarations.some((node) => ts.isTypeOnlyImportOrExportDeclaration(node));
-}
-
 /** A name as another module exports it: where an alias takes it from. */
 interface Origin {
   readonly specifier: ts.Expression;
@@ -97,7 +85,7 @@ function givesValue(
 
 /**
  * True when a consumer of the module gets the exported name as a value: some route to its declaration has
- * no `type` step. Unlike `isTypeOnly` it also follows `export *` and `export type *`.
+ * no `type` step. It follows named re-exports, `export *` and `export type *`.
  */
 export function isValueExport(
   checker: ts.TypeChecker,
