@@ -184,6 +184,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-runtime-sniffing': 'G8-platform-conventions PC-011',
   'kernel-boundary': 'D1 DL-191',
   'airlock-at-edges': 'D1 DL-196',
+  'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
 };
 
 function textsOf(id: string): readonly string[] {
@@ -205,6 +206,7 @@ const REPO_ONLY_IDS: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'airlock-at-edges',
+  'no-magic-option-values',
 ];
 
 type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [string, string]>>>>;
@@ -450,6 +452,16 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'Run it with `await use(op)` of the factory context and return its value',
     ],
   },
+  'no-magic-option-values': {
+    magicOptionValue: [
+      'The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place',
+      'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+    ],
+    magicTimeout: [
+      'The deadline of `timeout` is an inline number, so nobody can find or tune it in one place',
+      'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+    ],
+  },
   'airlock-at-edges': {
     airlockOutsideEdge: [
       '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
@@ -693,6 +705,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
 };
 
 interface Attributes {
+  readonly kind?: string;
   readonly severity?: 'error' | 'warn';
   readonly needs?: string;
   readonly fix?: string;
@@ -750,6 +763,15 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   },
   'no-top-level-await': {
     severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['internal'],
+  },
+  'no-magic-option-values': {
+    kind: 'enforce',
+    severity: 'warn',
     needs: 'syntax',
     fix: 'none',
     engine: 'L1',
