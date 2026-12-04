@@ -1102,7 +1102,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     messages: {
       handleInOpBody: [
-        '`memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache',
+        '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache',
         'Create it once in a `wire` factory or at module level',
       ],
     },
@@ -1781,6 +1781,26 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       runtimeSniffing: [
         '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
         "check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it",
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
+    id: 'no-magic-option-values',
+    goal: 'Tunable numbers passed to our functions are named constants (CC-15, DL-122)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'lint-and-tooling-plan §3.2 #65',
+    messages: {
+      magicOptionValue: [
+        'The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place',
+        'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+      ],
+      magicTimeout: [
+        'The deadline of `timeout` is an inline number, so nobody can find or tune it in one place',
+        'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
       ],
     },
     status: 'built',
