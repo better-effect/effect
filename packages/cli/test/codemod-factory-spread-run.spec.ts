@@ -1,24 +1,3 @@
-/*
-# Feature: codemod makes a router-shaped test harness run a service member (T-1351)
-
-BDD: ai-plans/bdd/lint/migrate-run-factory-spread.feature.md
-
-the codemod runs a harness whose layer map holds a spread (cli)
-  Scenario: the migrated code runs and the member op is called
-    Given a service with a member `list: Effect.Effect<...>`, an op that does `yield* feed.list`, and a harness that provides a layer merged with a logger layer
-    When the real codemod migrates both files and the migrated harness runs under node
-    Then the run prints the listed items (no `target is not a function`)
-    And before the fix the same run died because the factory map was handed to `run` as deps
-
-  Scenario: a second codemod run changes nothing (idempotent)
-
-  Scenario: the map is built by wire and not passed as deps (exceptional)
-    Given the migrated harness
-    Then it holds `wire(layer` and no `runOp(sync(extra), layer)`
-
-Unit tests are generated from this BDD description.
-*/
-
 import { execFile } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

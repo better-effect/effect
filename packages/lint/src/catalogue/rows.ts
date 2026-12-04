@@ -772,7 +772,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     id: 'no-duplicate-error-name',
     renamedFrom: 'unique-tag',
     docRow: 'lint-and-tooling-plan §3.1 #4',
-    goal: 'Failure tags identify one class (G1)',
+    goal: 'Failure tags identify one class and never reuse a platform error name (G1, DL-144)',
     severity: 'error',
     needs: 'syntax',
     fix: 'none',

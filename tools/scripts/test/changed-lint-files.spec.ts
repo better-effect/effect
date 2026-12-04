@@ -19,6 +19,9 @@ const GIT_TIMEOUT_MS = 240_000;
 const BASE_REF = 'refs/remotes/origin/main';
 const SOURCE = 'export const answer = 42;\n';
 const EDITED = 'export const answer = 43;\n';
+const KERNEL = 'packages/kernel/package.json';
+const MANIFEST = '{}\n';
+const ANSWER = 'packages/a/src/a.ts';
 const temporary: string[] = [];
 
 interface Fixture {
@@ -42,6 +45,10 @@ function repository(files: Readonly<Record<string, string>>): Fixture {
 function listed(result: ChangedFiles): readonly string[] {
   expect(result).toMatchObject({ ok: true });
   return result.ok ? result.files : [];
+}
+
+function expectAnswer({ root, environment }: Fixture, enforced: boolean): void {
+  expect(changedFiles(root, BASE, environment)).toMatchObject({ ok: true, enforced });
 }
 
 function refusal(result: ChangedFiles): string {
@@ -174,6 +181,52 @@ describe('[changed-lint-files] the files a change touches', () => {
       const before = repositoryState(caller, environment);
       expect(listed(changedFiles(root, BASE, inherited))).toEqual(['packages/a/src/a.ts']);
       expect(repositoryState(caller, environment)).toEqual(before);
+    },
+    GIT_TIMEOUT_MS,
+  );
+
+  it(
+    '[CLF-8] the gate is enforced exactly when the merge base holds the kernel manifest',
+    () => {
+      const without = repository({ [ANSWER]: SOURCE });
+      commitAll(without.root, { [ANSWER]: EDITED }, without.environment);
+      expect(changedFiles(without.root, BASE, without.environment)).toMatchObject({
+        ok: true,
+        enforced: false,
+        files: [ANSWER],
+      });
+      const held = repository({ [KERNEL]: MANIFEST, [ANSWER]: SOURCE });
+      commitAll(held.root, { [ANSWER]: EDITED }, held.environment);
+      expect(changedFiles(held.root, BASE, held.environment)).toMatchObject({
+        ok: true,
+        enforced: true,
+        files: [ANSWER],
+      });
+      rmSync(path.join(held.root, KERNEL));
+      commitAll(held.root, {}, held.environment);
+      expectAnswer(held, true);
+    },
+    GIT_TIMEOUT_MS,
+  );
+
+  it(
+    '[CLF-9] a manifest that only the change or a later base commit holds does not enforce',
+    () => {
+      const own = repository({ [ANSWER]: SOURCE });
+      writeTree(own.root, { [KERNEL]: MANIFEST });
+      expectAnswer(own, false);
+      fixtureGit(own.root, ['add', KERNEL], own.environment);
+      expectAnswer(own, false);
+      commitAll(own.root, {}, own.environment);
+      expectAnswer(own, false);
+      const later = repository({ [ANSWER]: SOURCE });
+      fixtureGit(later.root, ['checkout', '--quiet', '-b', 'work'], later.environment);
+      fixtureGit(later.root, ['checkout', '--quiet', '-b', 'later'], later.environment);
+      commitAll(later.root, { [KERNEL]: MANIFEST }, later.environment);
+      fixtureGit(later.root, ['update-ref', BASE_REF, 'HEAD'], later.environment);
+      fixtureGit(later.root, ['checkout', '--quiet', 'work'], later.environment);
+      commitAll(later.root, { [ANSWER]: EDITED }, later.environment);
+      expectAnswer(later, false);
     },
     GIT_TIMEOUT_MS,
   );
