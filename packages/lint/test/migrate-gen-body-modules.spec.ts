@@ -2,12 +2,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { identifierName } from '../src/kit/ast.ts';
 import { lineCount, relativeTargets } from './support/module-split.ts';
 
 const PACKAGE_DIR = resolve(import.meta.dirname, '..');
 const MODULE_DIR = join(PACKAGE_DIR, 'src/rules/migrate-gen');
 const ENTRY_NAME = 'body.ts';
+const KIT_AST_NAME = '../../kit/ast.ts';
 const ENTRY_PATH = join(MODULE_DIR, ENTRY_NAME);
 const MODULE_LINE_LIMIT = 400;
 
@@ -96,7 +96,9 @@ describe('lint/migrate-gen-body-modules', () => {
         expect(entry[exported], `${name} ${exported}`).toBe(loaded[exported]);
       }
     }
-    expect(entry['nameOf']).toBe(identifierName);
+    const kit = await load(KIT_AST_NAME);
+    expect(kit['identifierName']).toBeDefined();
+    expect(entry['nameOf']).toBe(kit['identifierName']);
   });
 
   it('[GB-03] each file of the folder stays within 400 lines, a last line without a newline counted (exceptional)', () => {
