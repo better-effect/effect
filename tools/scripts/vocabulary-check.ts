@@ -4,21 +4,15 @@ import path from 'node:path';
 import { argv } from 'node:process';
 import ts from 'typescript';
 
-/** The kinds of declared names that a vocabulary entry can ban. */
 export type ScopeKind = 'export' | 'class' | 'member' | 'param' | 'literal' | 'subpath';
 
-/** One place where an entry bans its names. */
 export interface Scope {
   readonly kind: ScopeKind;
-  /** Glob list on the owner name that declares the member or literal. */
   readonly of?: readonly string[];
-  /** Glob list of owners that stay legal. */
   readonly except?: readonly string[];
-  /** Package short names. */
   readonly package?: readonly string[];
 }
 
-/** One meaning with its chosen name and its banned synonyms. */
 export interface VocabularyEntry {
   readonly meaning: string;
   readonly name: string;
@@ -27,18 +21,15 @@ export interface VocabularyEntry {
   readonly allowed?: readonly string[];
   readonly context: string;
   readonly where: readonly Scope[];
-  /** The decision ids that settled the name. */
   readonly decision: readonly string[];
 }
 
-/** The parsed vocabulary file. */
 export interface Vocabulary {
   readonly g4Table: 'pending' | 'active';
   readonly decisions: Readonly<Record<string, string>>;
   readonly entries: readonly VocabularyEntry[];
 }
 
-/** One declared name. */
 export interface Occurrence {
   readonly file: string;
   readonly line: number;
@@ -49,7 +40,6 @@ export interface Occurrence {
   readonly packages: readonly string[];
 }
 
-/** One declared name that an entry bans. */
 export interface Finding {
   readonly file: string;
   readonly line: number;
@@ -59,7 +49,6 @@ export interface Finding {
   readonly decision: readonly string[];
 }
 
-/** Banned names that one file may keep until a date. */
 export interface AllowEntry {
   readonly path: string;
   readonly names: readonly string[];
@@ -67,31 +56,22 @@ export interface AllowEntry {
   readonly expires: string;
 }
 
-/** The vocabulary file, relative to the checked root. */
 export const VOCABULARY_FILE = 'tools/scripts/vocabulary.json';
 
-/** The allow file, relative to the checked root. */
 export const ALLOW_FILE = 'tools/scripts/vocabulary-allow.json';
 
-/** The generated table, relative to the checked root. */
 export const TABLE_FILE = 'docs/naming/vocabulary-table.md';
 
-/** The synced glossary, relative to the checked root. */
 export const G4_FILE = 'docs/architecture/arc42/G4-glossary.md';
 
-/** The heading under which the glossary holds the table. */
 export const G4_HEADING = '### Vocabulary table';
 
-/** The folder of the spec sources, relative to the checked root. */
 export const SPEC_FOLDER = 'docs/architecture/specs/api-sources';
 
-/** The export condition that names the source file behind a published export. */
 export const SOURCE_CONDITION = '@better-effect/source';
 
-/** The prefix of the published package names. */
 export const PACKAGE_PREFIX = '@better-effect/';
 
-/** The info strings of the code fences whose content is parsed. */
 export const CODE_FENCES: readonly string[] = [
   'ts',
   'typescript',
@@ -101,7 +81,6 @@ export const CODE_FENCES: readonly string[] = [
   'jsx',
 ];
 
-/** The places of an entry that has no `where`. */
 export const DEFAULT_WHERE: readonly Scope[] = [
   { kind: 'export' },
   { kind: 'class' },
@@ -109,13 +88,10 @@ export const DEFAULT_WHERE: readonly Scope[] = [
   { kind: 'param' },
 ];
 
-/** The documents that list banned names on purpose. */
 export const EXCLUDED_DOCS: readonly string[] = ['docs/naming-audit/**'];
 
-/** An id of a decision: `DL-<n>` or `Q<n>` with an optional letter. */
 export const DECISION_ID: RegExp = /^(DL-\d+|Q\d+[a-z]?)$/u;
 
-/** Every kind of declared name. */
 export const SCOPE_KINDS: readonly ScopeKind[] = [
   'export',
   'class',
@@ -125,16 +101,12 @@ export const SCOPE_KINDS: readonly ScopeKind[] = [
   'subpath',
 ];
 
-/** What the table says for an entry that no check can match. */
 export const REVIEW_ONLY = 'review only';
 
-/** The only `g4Table` settings. */
 export const G4_SETTINGS: readonly string[] = ['pending', 'active'];
 
-/** The issue that tracks the paste of the table into the glossary. */
 export const G4_ISSUE = '#829';
 
-/** The folder pattern of the sources that count as the public surface. */
 export const SURFACE_SOURCE: RegExp = /^packages\/[^/]+\/src\//u;
 
 const ALLOW_DATE: RegExp = /^(\d{4})-(\d{2})-(\d{2})$/u;
@@ -146,7 +118,6 @@ const DOC_FILE: RegExp = /^docs\/.*\.md$/u;
 const GLOB_CHARACTERS: RegExp = /[*?[{]/u;
 const QUOTED: RegExp = /^(['"])(.*)\1$/u;
 
-/** The vocabulary or the allow file is malformed; the message says what to change. */
 export class VocabularyError extends Error {
   override readonly name = 'VocabularyError';
 }
@@ -325,7 +296,6 @@ function checkDecisions(
   }
 }
 
-/** Reads the vocabulary file; a defect throws a `VocabularyError` that names it. */
 export function parseVocabulary(text: string): Vocabulary {
   const raw = parseJson(text, VOCABULARY_FILE);
   if (!isRecord(raw)) return fail(`${VOCABULARY_FILE} must hold an object`);
@@ -374,7 +344,6 @@ function parseAllowEntry(raw: unknown, index: number): AllowEntry {
   };
 }
 
-/** Reads the allow file; a defect throws a `VocabularyError` that names the entry and the field. */
 export function parseAllow(text: string): readonly AllowEntry[] {
   const raw = parseJson(text, ALLOW_FILE);
   if (!Array.isArray(raw)) return fail(`${ALLOW_FILE} must hold a list`);
@@ -418,7 +387,6 @@ function comparePlace(left: Finding, right: Finding): number {
   return left.name < right.name ? -1 : 1;
 }
 
-/** The declared names that an entry bans in their place, once per entry and position, sorted by file and line. */
 export function findBanned(
   vocabulary: Vocabulary,
   occurrences: readonly Occurrence[],
@@ -450,7 +418,6 @@ function isLive(entry: AllowEntry, today: string): boolean {
   return entry.expires >= today;
 }
 
-/** Splits the findings into the ones a live allow entry tolerates and the ones to report. */
 export function applyAllow(
   findings: readonly Finding[],
   allow: readonly AllowEntry[],
@@ -465,7 +432,6 @@ export function applyAllow(
   };
 }
 
-/** One finding as a line of output. */
 export function formatFinding(finding: Finding): string {
   const { file, line, name, chosen, decision } = finding;
   return `${file}:${String(line)}: vocabulary ${name}: use ${chosen} (${decision.join(', ')})`;
@@ -505,7 +471,6 @@ function tableRow(entry: VocabularyEntry): string {
   return `| ${cells.map(cell).join(' | ')} |`;
 }
 
-/** The G4 vocabulary table, with a first line that says it is generated. */
 export function renderTable(vocabulary: Vocabulary): string {
   return [
     `<!-- generated by node tools/scripts/vocabulary-check.ts --write from ${VOCABULARY_FILE}: do not edit -->`,
@@ -542,7 +507,6 @@ function firstTableUnder(text: string): readonly string[] | undefined {
   return end < 0 ? table : table.slice(0, end);
 }
 
-/** Compares the first table under the glossary heading with the rendered table, ignoring cell spaces. */
 export function checkG4(g4Text: string, table: string): 'same' | 'differs' | 'absent' {
   const found = firstTableUnder(g4Text);
   if (found === undefined) return 'absent';
@@ -567,18 +531,15 @@ function isHidden(node: ts.Declaration): boolean {
   return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
+function declaredNameOf(node: ts.Node): ts.Node | undefined {
+  if (ts.isClassLike(node) || ts.isFunctionDeclaration(node)) return node.name;
+  if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) return node.name;
+  return ts.isVariableDeclaration(node) ? node.name : undefined;
+}
+
 function ownerNameOf(node: ts.Node): string | undefined {
-  for (let up = node.parent; up !== undefined; up = up.parent) {
-    const named =
-      ts.isClassLike(up) ||
-      ts.isInterfaceDeclaration(up) ||
-      ts.isTypeAliasDeclaration(up) ||
-      ts.isFunctionDeclaration(up) ||
-      ts.isVariableDeclaration(up);
-    const name = named ? textOf(up.name) : undefined;
-    if (name !== undefined) return name;
-  }
-  return undefined;
+  if (ts.isSourceFile(node)) return undefined;
+  return textOf(declaredNameOf(node.parent)) ?? ownerNameOf(node.parent);
 }
 
 function isMember(node: ts.Node): node is ts.ClassElement | ts.TypeElement {
@@ -891,7 +852,6 @@ function sourceEntries(pkg: Published): readonly string[] {
   });
 }
 
-/** The declared names reachable from the source entries of every published package, with the packages that reach them. */
 export function surfaceOccurrences(root: string): readonly Occurrence[] {
   const groups = publishedPackages(root).map((pkg) => ({
     files: sourceEntries(pkg),
@@ -900,7 +860,6 @@ export function surfaceOccurrences(root: string): readonly Occurrence[] {
   return walkProgram(root, groups, (file) => SURFACE_SOURCE.test(file));
 }
 
-/** The declared names reachable from the declaration files of the API spec sources. */
 export function specOccurrences(root: string): readonly Occurrence[] {
   const folder = path.join(root, SPEC_FOLDER);
   if (!existsSync(folder)) return [];
@@ -985,7 +944,6 @@ function snippetOccurrences(file: string, block: Block): readonly Occurrence[] {
   return found;
 }
 
-/** The declared names, object keys and imported names of the code fences of one document. */
 export function docOccurrences(file: string, text: string): readonly Occurrence[] {
   return fencedBlocks(text).flatMap((block) => snippetOccurrences(file, block));
 }
@@ -995,7 +953,6 @@ function lineOfKey(text: string, key: string): number {
   return index < 0 ? 1 : index + 1;
 }
 
-/** The export keys of every published package.json, as `<package name><key without the dot>`. */
 export function subpathOccurrences(root: string): readonly Occurrence[] {
   return publishedPackages(root).flatMap((pkg) => {
     const exportMap = pkg.manifest['exports'];
@@ -1137,7 +1094,6 @@ function execute(args: readonly string[], root: string, today: string): number {
   return clean && fresh && mirrored ? 0 : 1;
 }
 
-/** CLI: `node tools/scripts/vocabulary-check.ts [--write]`; exit 0 clean, 1 findings, 2 malformed input or usage. */
 export function main(
   args: readonly string[],
   cwd: string,
