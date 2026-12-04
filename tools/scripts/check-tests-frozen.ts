@@ -114,15 +114,7 @@ export function historyOf(cwd: string, red: string, base: string): History {
 }
 
 export function isInheritedFromBase(cwd: string, file: string, history: History): boolean {
-  return isInheritedEntry(cwd, file, history, entryOf(cwd, 'HEAD', file));
-}
-
-function isInheritedEntry(
-  cwd: string,
-  file: string,
-  history: History,
-  headEntry: TreeEntry | undefined,
-): boolean {
+  const headEntry = entryOf(cwd, 'HEAD', file);
   return (
     keepsBaseEntry(cwd, file, history, headEntry) ||
     isCleanMergeOfBase(cwd, file, history, headEntry)
@@ -205,24 +197,19 @@ function nulPaths(output: string): readonly string[] {
   return output.split('\0').filter((file) => file !== '');
 }
 
+function outstandingPaths(cwd: string): readonly string[] {
+  const untracked = nulPaths(git(cwd, ['ls-files', '-z', '--others', '--exclude-standard']));
+  return [...changedPaths(cwd, ['--cached']), ...changedPaths(cwd, []), ...untracked];
+}
+
 export function listChangedPaths(options: {
   readonly cwd: string;
   readonly sha: string;
   readonly committed: boolean;
 }): readonly string[] {
   const { cwd, sha, committed } = options;
-  const changed = nulPaths(
-    git(
-      cwd,
-      committed
-        ? ['diff', '-z', '--name-only', '--no-renames', sha, 'HEAD']
-        : ['diff', '-z', '--name-only', '--no-renames', sha],
-    ),
-  );
-  const untracked = committed
-    ? []
-    : nulPaths(git(cwd, ['ls-files', '-z', '--others', '--exclude-standard']));
-  return [...new Set([...changed, ...untracked])].sort();
+  const outstanding = committed ? [] : outstandingPaths(cwd);
+  return [...new Set([...changedPaths(cwd, [sha, 'HEAD']), ...outstanding])].sort();
 }
 
 function worktreeEntry(cwd: string, file: string): TreeEntry | undefined {
@@ -262,10 +249,17 @@ function findings(
   if (history === 'incomparable') return history;
   const changed = listChangedPaths({ cwd, sha, committed }).filter(isFrozenPath);
   if (history === undefined) return changed;
-  return changed.filter((file) => {
-    const headEntry = committed ? entryOf(cwd, 'HEAD', file) : worktreeEntry(cwd, file);
-    return !isInheritedEntry(cwd, file, history, headEntry);
-  });
+  const outstanding = new Set(committed ? [] : outstandingPaths(cwd));
+  return changed.filter(
+    (file) =>
+      outstanding.has(file) ||
+      !isInheritedFromBase(cwd, file, history) ||
+      !(committed || holdsHeadEntry(cwd, file)),
+  );
+}
+
+function holdsHeadEntry(cwd: string, file: string): boolean {
+  return sameEntry(worktreeEntry(cwd, file), entryOf(cwd, 'HEAD', file));
 }
 
 interface Parsed {
