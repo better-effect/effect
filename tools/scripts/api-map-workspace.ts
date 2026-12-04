@@ -1,7 +1,9 @@
-/** What the API map reads from the packages of the workspace, with the TypeScript compiler. */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { err, ok } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import ts from 'typescript';
+import { ApiMapError } from './api-map-error.ts';
 import { isRecord } from './api-map-model.ts';
 import type { ExportInfo, ExportKind } from './api-map-model.ts';
 
@@ -26,45 +28,44 @@ const KIND_FLAGS: readonly (readonly [ExportKind, ts.SymbolFlags])[] = [
   ['type', ts.SymbolFlags.TypeAlias],
 ];
 
-/** Exports of each file from the TypeScript program: re-exports and `export type` are resolved, nothing is grepped. */
+function infoOf(checker: ts.TypeChecker, root: string, symbol: ts.Symbol): ExportInfo {
+  const resolved = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  const kinds = KIND_FLAGS.filter(([, flag]) => resolved.flags & flag).map(([kind]) => kind);
+  const node = resolved.declarations?.[0] ?? symbol.declarations?.[0];
+  const where = node?.getSourceFile();
+  return {
+    name: symbol.name,
+    kinds: kinds.length > 0 ? kinds : ['other'],
+    file: where === undefined ? '' : path.relative(root, where.fileName),
+    line:
+      node === undefined || where === undefined
+        ? 0
+        : where.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+  };
+}
+
 export function listExports(
   files: readonly string[],
   root: string,
-): ReadonlyMap<string, readonly ExportInfo[]> {
+): Result<ReadonlyMap<string, readonly ExportInfo[]>, ApiMapError> {
   const program = ts.createProgram([...files], COMPILER_OPTIONS);
   const checker = program.getTypeChecker();
   const result = new Map<string, readonly ExportInfo[]>();
   for (const file of files) {
     const source = program.getSourceFile(file);
     if (source === undefined) {
-      throw new Error(`cannot read ${path.relative(root, file)}`);
+      return err(new ApiMapError({ message: `cannot read ${path.relative(root, file)}` }));
     }
     const moduleSymbol = checker.getSymbolAtLocation(source);
     const exported = moduleSymbol === undefined ? [] : checker.getExportsOfModule(moduleSymbol);
     result.set(
       file,
-      exported.map((symbol): ExportInfo => {
-        const resolved =
-          symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-        const kinds = KIND_FLAGS.filter(([, flag]) => resolved.flags & flag).map(([kind]) => kind);
-        const node = resolved.declarations?.[0] ?? symbol.declarations?.[0];
-        const where = node?.getSourceFile();
-        return {
-          name: symbol.name,
-          kinds: kinds.length > 0 ? kinds : ['other'],
-          file: where === undefined ? '' : path.relative(root, where.fileName),
-          line:
-            node === undefined || where === undefined
-              ? 0
-              : where.getLineAndCharacterOfPosition(node.getStart()).line + 1,
-        };
-      }),
+      exported.map((symbol) => infoOf(checker, root, symbol)),
     );
   }
-  return result;
+  return ok(result);
 }
 
-/** The source file of a package entry from package.json "exports", or why there is none. */
 export function resolveMainEntry(
   packageDir: string,
   subpath: string,
@@ -83,7 +84,6 @@ export function resolveMainEntry(
   return { file: path.resolve(packageDir, file) };
 }
 
-/** Folder of every package below `packages/` that has a name, by that name. */
 export function readPackages(root: string): ReadonlyMap<string, string> {
   const dir = path.join(root, 'packages');
   const result = new Map<string, string>();
