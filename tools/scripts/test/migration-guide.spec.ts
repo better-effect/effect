@@ -255,7 +255,7 @@ function headingSlugs(markdown: string): Set<string> {
 }
 
 const BEST_PRACTICES_HEADING = '## best-practices';
-const POINT_START = /^ {0,2}\d+[.)] /;
+const POINT_START = /^ {0,2}\d+[.)](?:[ \t]|$)/;
 const TITLED_POINT = /^(\d+)\. \*\*[^*]+\*\*(?:\s|$)/;
 const TOP_LEVEL_HEADING = /^#{1,2} /;
 const BEST_PRACTICE_TERMS: readonly (readonly string[])[] = [
@@ -290,14 +290,15 @@ const BEST_PRACTICE_TERMS: readonly (readonly string[])[] = [
     "Review the polish loop's diff apart from the codemod's",
   ],
 ];
-const APPROVED_REMOVALS: readonly string[] = [
-  'Delete `retryOnError: false` airlock by airlock',
-  'removing an explicit option',
-  'never accept a weakened assertion',
+const APPROVED_POINTS: readonly string[] = [
+  '1. **Keep the bridge short.** Migrate leaf modules first and providers before consumers. Do not build a new feature on a call through the bridge; the bridge is there to be deleted.',
+  '2. **Modernize one default at a time.** The codemod writes the old behaviour out, so keep those options until the tests are green, then change one in a separate commit. `all`, `race` and the airlock retry are decided defaults (DL-54, DL-59), but removing an explicit option is still a behaviour change: tests green before and after. Delete `retryOnError: false` airlock by airlock, only where the call is known safe to repeat, after an explicit safety review of that airlock and with tests green before and after. Without the option the airlock uses the default `isTransient` and retries a failure whose `transient` property is `true` (`packages/core/src/airlock.ts`); no lint rule checks that choice for you, so the review is yours.',
+  "3. **Review generated recipes and rewritten tests.** A generated recipe is your code from the first commit: read `airlocks/main.ts` and the handler recipes once (exit codes, shutdown order, the defect report to the platform's error channel). A test the polish loop rewrote needs the same review as production code: check that it still fails when the behaviour it guards is broken, and never accept a weakened assertion.",
+  "4. **Run the old clients' contract tests.** The low-confidence groups touch wire formats (RPC, AI parts, protobuf). Run the old clients' contract tests against the migrated server before merging. Search logs and client code for `_tag` too, because the codemod cannot see another repository.",
+  "5. **Read the polish report first.** Start from the report, not the diff: read `Fallbacks` and `Marked idempotent, not proven` first; the accepted loss of parity SP-35 has no other trace. Review the polish loop's diff apart from the codemod's, one batch at a time, like a pull request from a colleague.",
 ];
-const LOOSENING = /\b(?:delet|remov|weaken|skip|disabl|loosen|relax|drop)/i;
-const GUARDED = /\b(?:tests?|assertions?)\b/i;
-const SENTENCE_BREAK = /(?<=[.!?]\**)\s+/;
+const TEST_TALK = /\b(?:tests?|assertions?)\b/i;
+const SENTENCE_BREAK = /(?<=[.!?])\s+/;
 const GENERATED_PAIR = /<!-- generated:(\w+) -->[\s\S]*?<!-- \/generated:\1 -->/g;
 
 function bestPracticesSection(guide: string): string {
@@ -321,13 +322,14 @@ function pointsOfGuide(): readonly string[] {
   return points.map((point) => point.replaceAll(/\s+/g, ' '));
 }
 
-function sentencesThatLoosenTests(points: readonly string[]): readonly string[] {
-  const rest = APPROVED_REMOVALS.reduce(
-    (text, phrase) => text.replaceAll(phrase, ''),
-    points.join(' '),
-  );
-  const sentences = rest.split(SENTENCE_BREAK);
-  return sentences.filter((sentence) => LOOSENING.test(sentence) && GUARDED.test(sentence));
+function onOneLine(text: string): string {
+  return text.replaceAll(/\s+/g, ' ').trim();
+}
+
+function leadOfSection(section: string): string {
+  const lines = section.split('\n').slice(1);
+  const first = lines.findIndex((line) => POINT_START.test(line));
+  return onOneLine(lines.slice(0, Math.max(first, 0)).join('\n'));
 }
 
 function builtRuleAnchors(input: GuideInput): readonly string[] {
@@ -516,7 +518,10 @@ describe('migration guide', () => {
   it('[MG-15] the points never allow a weaker test, name a removed export, or send the reader to docs/architecture', () => {
     const points = pointsOfGuide();
     expect(points).toHaveLength(5);
-    expect(points[2]).toContain('never accept a weakened assertion');
+    expect(points.map(onOneLine)).toEqual(APPROVED_POINTS);
+    const lead = leadOfSection(bestPracticesSection(readOrEmpty(guidePath)));
+    expect(lead).not.toMatch(TEST_TALK);
+    expect(lead.split(SENTENCE_BREAK)).toHaveLength(1);
     const text = points.join('\n');
     for (const forbidden of [
       'runOrThrow',
@@ -526,7 +531,6 @@ describe('migration guide', () => {
     ]) {
       expect(text).not.toContain(forbidden);
     }
-    expect(sentencesThatLoosenTests(points)).toEqual([]);
   });
 
   it('[MG-16] [regression] the drift check reports nothing with or without the best-practices section', async () => {
