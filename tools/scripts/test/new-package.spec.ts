@@ -37,13 +37,11 @@ function child(value: unknown, key: string): Readonly<Record<string, unknown>> {
     : {};
 }
 
-/** The dist-scan target of the package rendered into `packages/<folder>`. */
 const distScanTarget = (folder: string): unknown => ({
   executor: 'nx:run-commands',
   options: { command: `node packages/cli/scripts/dist-scan-gate.ts ${folder}` },
 });
 
-/** Both report targets of a rendered project, with their commands. */
 function expectReportTargets(targets: ReturnType<typeof child>, folder: string): void {
   const command = `node tools/scripts/api-report.ts ${folder}`;
   expect(child(targets, 'api-report')).toEqual({
