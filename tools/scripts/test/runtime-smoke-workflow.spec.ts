@@ -25,10 +25,20 @@ const readRepoFile = (relative: string): string => {
   return existsSync(file) ? readFileSync(file, 'utf8') : '';
 };
 
+const columnOf = (line: string): number => line.search(/[^\s-]/);
+
 const keyOf = (lines: readonly string[], key: string): string => {
   const prefix = new RegExp(`^\\s*(?:- )?${key}:\\s*`);
-  const found = lines.find((line) => prefix.test(line));
-  return found === undefined ? '' : found.replace(prefix, '').trim();
+  const at = lines.findIndex((line) => prefix.test(line));
+  const first = lines[at];
+  if (first === undefined) return '';
+  const rest = lines.slice(at + 1).filter((line) => line.trim() !== '');
+  const end = rest.findIndex((line) => columnOf(line) <= columnOf(first));
+  const continued = rest.slice(0, end === -1 ? rest.length : end);
+  return [first.replace(prefix, ''), ...continued]
+    .map((line) => line.trim())
+    .join(' ')
+    .trim();
 };
 
 const stepsOf = (text: string): readonly Step[] => {
@@ -132,6 +142,12 @@ describe('tools/runtime-smoke-workflow', () => {
         line.replace('continue-on-error: true', 'continue-on-error: false'),
       ),
       SAMPLE_STEPS.map((line) => (line.includes('run:') ? `${line} || true` : line)),
+      SAMPLE_STEPS.flatMap((line) =>
+        line.includes('run:') ? [line, '          || true'] : [line],
+      ),
+      SAMPLE_STEPS.flatMap((line) =>
+        line.includes('run:') ? [line, '', '          || true'] : [line],
+      ),
     ];
     for (const steps of weakened) {
       expect(smokeProblems(sampleWorkflow(steps)).length).toBeGreaterThan(0);
