@@ -15,6 +15,7 @@ Exit codes:
 7 internal error of the tool
 
 Rules of the migrate-from-effect preset:
+- consistent-type-imports
 - explicit-return-type
 - explicit-scope-exit
 - forward-signal

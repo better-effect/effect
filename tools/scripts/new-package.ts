@@ -18,6 +18,8 @@ export interface RenderedFile {
 
 export class UsageError extends Error {}
 
+/** The version a new package starts at; `release:version` keeps it at the group version. */
+const SCAFFOLD_VERSION = '0.1.0-alpha.0';
 const NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 const KINDS: readonly string[] = ['core', 'package', 'plugin'];
 
@@ -70,7 +72,7 @@ function manifest(options: PackageOptions): string {
   return toJson(
     {
       name: npmName(options),
-      version: '0.1.0',
+      version: SCAFFOLD_VERSION,
       description: options.description,
       license: 'MIT',
       files: ['dist', 'README.md'],
@@ -126,13 +128,17 @@ function project(options: PackageOptions): string {
     executor: 'nx:run-commands',
     options: { command: `node tools/scripts/size-check.ts ${options.name}` },
   };
+  const distScan = {
+    executor: 'nx:run-commands',
+    options: { command: `node packages/cli/scripts/dist-scan-gate.ts ${options.name}` },
+  };
   return toJson({
     name: options.name,
     $schema: '../../node_modules/nx/schemas/project-schema.json',
     projectType: 'library',
     sourceRoot: `packages/${options.name}/src`,
     tags,
-    targets: plugin ? base : { ...base, size },
+    targets: { ...base, ...(plugin ? {} : { size }), 'dist-scan': distScan },
   });
 }
 
@@ -169,11 +175,17 @@ const TSCONFIG_SPEC = toJson({
   references: [{ path: './tsconfig.lib.json' }],
 });
 
-const RSLIB_CONFIG = `import { defineConfig } from '@rslib/core';
+const RSLIB_CONFIG = `import { readFileSync } from 'node:fs';
+import { defineConfig } from '@rslib/core';
+
+// The build lowers \`using\` into a helper that names \`_SuppressedError\` without declaring it; this
+// definition supplies the name, with a fallback for a runtime that has no \`SuppressedError\`.
+const loweredUsing = new URL('../../tools/rslib/lowered-using.json', import.meta.url);
+const define = JSON.parse(readFileSync(loweredUsing, 'utf8')) as Record<string, string>;
 
 export default defineConfig({
   lib: [{ format: 'esm', bundle: false, syntax: 'es2022', dts: { bundle: false } }],
-  source: { entry: { index: ['./src/**/*.ts'] }, tsconfigPath: './tsconfig.lib.json' },
+  source: { entry: { index: ['./src/**/*.ts'] }, tsconfigPath: './tsconfig.lib.json', define },
   output: { target: 'node', distPath: { root: './dist' }, cleanDistPath: true },
 });
 `;

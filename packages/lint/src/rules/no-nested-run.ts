@@ -1,18 +1,10 @@
-import type { Context, Fixer, Node, Scope } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import {
-  accessOfParam,
-  coreMemberOf,
-  coreNames,
-  coreNamespaces,
-  emptyParens,
-  opBodyAt,
-} from '../kit/core-ops.ts';
-import type { CoreNames } from '../kit/core-ops.ts';
+import { accessOfParam, createCoreImports, emptyParens, opBodyAt } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { resolvesToImport } from '../kit/imports.ts';
+import { isImportedCallee } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `airlockDirs` option: directory names whose files may call `run` (inbound recipes). */
@@ -45,21 +37,12 @@ export const noNestedRunRule: YagniRule = defineYagniRule({
   defaultOptions: [{ airlockDirs: DEFAULT_AIRLOCK_DIRS }],
   createOnce: (context) => {
     let exempt = false;
-    let names: CoreNames = new Map();
-    let namespaces: ReadonlySet<string> = new Set();
-
-    const scopeOf = (node: NodeRecord): Scope | null =>
-      context.sourceCode.getScope(
-        node as unknown as Parameters<Context['sourceCode']['getScope']>[0],
-      );
+    const core = createCoreImports(context);
 
     /** The callee is the core `run`: a bare name that still resolves to the import, or a namespace member. */
-    const isCoreRun = (callee: NodeRecord): boolean => {
-      if (coreMemberOf(callee, names, namespaces) !== 'run') return false;
-      return (
-        callee['type'] !== 'Identifier' || resolvesToImport(scopeOf(callee), String(callee['name']))
-      );
-    };
+    const isCoreRun = (callee: NodeRecord): boolean =>
+      core.memberOf(callee) === 'run' &&
+      (callee['type'] !== 'Identifier' || isImportedCallee(context, callee));
 
     /** Suggestion that rewrites the awaited call to `use(sub)`, or undefined when no safe rewrite exists. */
     const suggestionOf = (
@@ -125,15 +108,14 @@ export const noNestedRunRule: YagniRule = defineYagniRule({
         exempt = inDirectory(context.filename, options.airlockDirs);
       },
       Program(program: Node): void {
-        names = coreNames(program);
-        namespaces = coreNamespaces(program);
+        core.read(program);
       },
       CallExpression(node: Node): void {
         if (exempt) return;
         const call = asRecord(node);
         const callee = call['callee'];
         if (!isRecord(callee) || !isCoreRun(callee)) return;
-        const body = opBodyAt(call, names);
+        const body = opBodyAt(call, core.names());
         if (body === undefined) return;
         const suggestion = suggestionOf(call, body);
         context.report({

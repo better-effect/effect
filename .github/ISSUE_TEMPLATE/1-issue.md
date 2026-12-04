@@ -6,7 +6,7 @@ labels: []
 ---
 
 <!--
-Rules (docs/architecture/arc42/G0.md): one concern per issue | one PR closes it (aim for <= 1000 changed lines, hard limit 2000, generated code excluded) | main works before and after the PR | tests first (RED commit with tests only, then GREEN implementation).
+Rules (docs/architecture/arc42/G0.md): one concern per issue | one PR closes it (aim for <= 1000 added lines, hard limit 2000 added lines, generated code excluded; deleted lines are free, DL-218) | main works before and after the PR | tests first (RED commit with tests only, then GREEN implementation).
 Delete a surface section when it has no change, or merge unchanged surfaces into one line: "📦 Public API & types · ⚙️ Runtime & behaviour · 🔍 Lint & CLI · 📚 Docs & migration — No change."
 -->
 

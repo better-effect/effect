@@ -3,9 +3,9 @@
 
 `retry(op, options)` re-runs an op. Options: `times`, `delay` or `policy`, `retryIf(value)`, `retryOnError(tag | tags | predicate)`, `onAttempt(info)`. `policy` is a plain function `(info) => ms | stop` (constructors such as `exponential` arrive in T-720), where `info` is `PolicyInfo`: `attempt`, `elapsed`, `startedAt`, `random()`, and `error` or `value`.
 Semantics fixed by this feature (phase 3, DL-33 matches Effect; rows are ledger pre-propagation where they say "rejects"):
-- `times` or `policy` is required (type error otherwise, Q-RP-04). There is NO default `times` and NO default wait: without `delay` or `policy` the next attempt starts at once (DL-33, DV-15). `DEFAULT_RETRY_TIMES` and `DEFAULT_RETRY_POLICY` no longer exist.
+- `times` or `policy` is required (type error otherwise, Q-RP-04). There is NO default `times` and NO default wait: without `delay` or `policy` no wait is planned, so the next attempt starts at once unless the failure carries a `retryAfter` hint above 0 (DL-33, DV-15, S-schedule-04). `DEFAULT_RETRY_TIMES` and `DEFAULT_RETRY_POLICY` no longer exist.
 - Under DL-27 an op never rejects: where older text said "rejects with X" a defect now settles as a defect outcome carrying X (`run` never rejects).
-- A failure value carrying a numeric `retryAfter` (ms) sets the next wait when `delay` or `policy` is given (DV-16); waits are integer milliseconds.
+- A failure value carrying a numeric `retryAfter` (ms) makes the next wait at least that long, with or without `delay` or `policy` (DV-16, S-schedule-04); waits are integer milliseconds.
 - `retryIf` is evaluated only on successful values; `retryOnError` only on typed failures. Neither is consulted for defects or aborts.
 - `times` counts retries after the first attempt.
 - When `retryIf` still matches after the last allowed attempt, the retry resolves ok with that last value.
@@ -148,10 +148,10 @@ Scenario: a failure carrying retryAfter sets the next wait
   And after `advance(1)` the op ran twice and the result is ok
   And a failure carrying `retryAfter: 1200.2` waits 1201 ms (rounded up to an integer)
   And a failure with a non-numeric, negative or NaN `retryAfter` is ignored and the configured delay applies
-  And without `delay` or `policy` a `retryAfter` is ignored and the retry is immediate
+  And without `delay` or `policy` a `retryAfter` of 1200 is waited, and the op has run once while that wait is pending
 
 @phase3 @DV-16 @new
-Scenario: a policy decides the wait unless the failure carries retryAfter
+Scenario: a policy's wait gives way to a longer retryAfter
   Given a policy function `() => 100` and an op that fails with `retryAfter: 700` then with no `retryAfter` then succeeds
   When retried with `times: 2` and that policy on a virtual clock
   Then the first wait is 700 and the second wait is 100
@@ -753,10 +753,10 @@ describe('schedule/retry', () => {
     expect((await firstWait('soon', { delay: 250 })).waits).toEqual([250]);
     expect((await firstWait(-5, { delay: 250 })).waits).toEqual([250]);
     expect((await firstWait(Number.NaN, { delay: 250 })).waits).toEqual([250]);
-    expect(await firstWait(1200, {})).toEqual({ waits: [], runs: 2 });
+    expect(await firstWait(1200, {})).toEqual({ waits: [1200], runs: 1 });
   });
 
-  it('[new] a policy decides the wait unless the failure carries retryAfter', async () => {
+  it("[new] a policy's wait gives way to a longer retryAfter", async () => {
     const clock = fakeClock();
     const s = scripted(
       sequence<string, Throttled>([

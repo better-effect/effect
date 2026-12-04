@@ -1,5 +1,12 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  childNodes,
+  isMemberPropertyName,
+  isPlainPropertyKey,
+  isRecord,
+  parentOf,
+  rangeOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
@@ -50,13 +57,7 @@ function shorthandReadEdit(node: NodeRecord, reads: ReadonlyMap<string, string>)
 /** True when `node` is a member name or a property key, which does not read a binding. */
 function isNonReadPosition(node: NodeRecord): boolean {
   const parent = parentOf(node);
-  const isMember =
-    parent?.['type'] === 'MemberExpression' &&
-    parent['property'] === node &&
-    parent['computed'] !== true;
-  const isKey =
-    parent?.['type'] === 'Property' && parent['key'] === node && parent['computed'] !== true;
-  return isMember || isKey;
+  return isMemberPropertyName(node, parent) || isPlainPropertyKey(node, parent);
 }
 
 /** Edit that reads the identifier `node` through its replacement read, when it has one and is a read. */

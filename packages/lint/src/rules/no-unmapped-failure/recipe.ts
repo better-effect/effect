@@ -2,7 +2,7 @@ import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { importedNames } from '../../kit/imports.ts';
-import { objectProperty } from '../../kit/options.ts';
+import { nameOfCallee, objectProperty } from '../../kit/options.ts';
 
 /** Route function names recognised as recipe calls; a given list replaces this one. */
 export const DEFAULT_ROUTE_FUNCTIONS: readonly string[] = ['opRoute', 'opHandler'];
@@ -34,22 +34,12 @@ function programOf(node: NodeRecord): NodeRecord | undefined {
   return current;
 }
 
-function calleeNames(callee: unknown): string | undefined {
-  if (!isRecord(callee)) return undefined;
-  if (callee['type'] === 'Identifier') return String(callee['name']);
-  if (callee['type'] !== 'MemberExpression' || callee['computed'] === true) return undefined;
-  const property = callee['property'];
-  return isRecord(property) && property['type'] === 'Identifier'
-    ? String(property['name'])
-    : undefined;
-}
-
 /** True when `call` is a recipe call: its callee is named in `routeFunctions`, or is imported from a module under one of `recipeDirs`. */
 export function isRecipeCall(call: Node, options: RecipeOptions): boolean {
   const record = asRecord(call);
   if (record['type'] !== 'CallExpression') return false;
   const callee = record['callee'];
-  const name = calleeNames(callee);
+  const name = nameOfCallee(callee);
   if (name !== undefined && options.routeFunctions.includes(name)) return true;
   if (!isRecord(callee) || callee['type'] !== 'Identifier') return false;
   const program = programOf(record);

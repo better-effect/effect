@@ -1,28 +1,13 @@
 import { childNodes, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { isContextCallee } from '../../kit/core-ops.ts';
 import type { OpContextAccess } from '../../kit/core-ops.ts';
-
-/** True when the callee is the op context `fail`: the destructured (maybe renamed) binding or `<ctx>.fail`. */
-export function isFailCallee(callee: unknown, access: OpContextAccess): boolean {
-  if (!isRecord(callee)) return false;
-  if (access.kind === 'destructured') {
-    return callee['type'] === 'Identifier' && callee['name'] === access.name;
-  }
-  const object = callee['object'];
-  const property = callee['property'];
-  return (
-    callee['type'] === 'MemberExpression' &&
-    callee['computed'] !== true &&
-    isRecord(object) &&
-    object['name'] === access.name &&
-    isRecord(property) &&
-    property['name'] === 'fail'
-  );
-}
 
 function isFailCall(node: unknown, access: OpContextAccess): boolean {
   return (
-    isRecord(node) && node['type'] === 'CallExpression' && isFailCallee(node['callee'], access)
+    isRecord(node) &&
+    node['type'] === 'CallExpression' &&
+    isContextCallee(node['callee'], access, 'fail')
   );
 }
 
