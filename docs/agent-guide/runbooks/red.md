@@ -11,7 +11,8 @@ A pickable `stage:red` issue: new, sent back by RED review, or disputed by GREEN
 Each pass, collect these candidates and take the first in the DL-254 order of the runbooks README (open PR first, then priority, then `Depends on`, then age; nothing else sorts):
 
 1. Issues you worked on before that are back in `stage:red`.
-2. New issues that are pickable (runbooks README).
+2. **Open PRs before new work ([owner decision DL-272](https://github.com/better-effect/effect/issues/1566)).** An open PR whose RED is approved and that waits for GREEN (`stage:green`, no live GREEN claim), when you did not write its RED: do its GREEN as `green.md` says, under `claim/green-<n>`. RED and GREEN stay different workers.
+3. New issues that are pickable (runbooks README), only when 1 and 2 are empty.
 
 An adopted PR (I30): claim `claim/red-<n>` and work on its head branch ("Claiming"). Otherwise, claim: if the branch `issue-<n>` does not exist, create it through the claim command with `ref=refs/heads/issue-<n>`; that is the claim. If it exists, claim `claim/red-<n>`, but only when the first RED claim is no longer live (`docs/process.md`, "Claiming"). Post the `CLAIM` comment right after either claim. Release as "Claiming" says; a first RED claim that stops without `RED READY` ends with its `RELEASED` comment.
 

@@ -11,8 +11,10 @@ A pickable `stage:green` issue, or review findings on a PR you implemented.
 Each pass, collect these candidates and take the first in the DL-254 order of the runbooks README (open PR first, then priority, then `Depends on`, then age; nothing else sorts):
 
 1. **Your PRs with findings.** Issues back in `stage:green` whose PR has a `VERDICT: CHANGES_REQUESTED`, `CI RED`, `MERGE CONFLICT`, `MERGE CHECK FAILED` or `QUEUE EJECTED` newer than your last push, and whose last GREEN `CLAIM` names you.
-2. **Your issues that are free again**: `wait:owner` gone, or a `DISPUTE REJECTED`.
-3. **New issues** that are pickable (runbooks README).
+2. **Any other open PR in `stage:green` that needs work** ([owner decision DL-272](https://github.com/better-effect/effect/issues/1566)): findings, red CI, a merge conflict or a queue ejection, with no live GREEN claim, when you did not write its RED.
+3. **RED-approved PRs waiting for GREEN**: `stage:green` with an open PR and no live GREEN claim, when you did not write its RED.
+4. **Your issues that are free again**: `wait:owner` gone, or a `DISPUTE REJECTED`.
+5. **New issues** that are pickable (runbooks README), only when 1 to 4 are empty.
 
 Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait for it. A plan with no RED files (row I09): if there is no branch yet, create `issue-<n>` from `origin/main`; a retake reuses it. An adopted PR (I30) keeps its own branch ("Claiming").
 
