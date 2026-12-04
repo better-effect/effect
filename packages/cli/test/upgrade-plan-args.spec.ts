@@ -1,4 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
+import { ExitCode } from '../src/exit-codes.ts';
+import { main } from '../src/main.ts';
+import type { Fs, Io } from '../src/ports.ts';
 import { parseUpgradeArgs } from '../src/upgrade.ts';
 import type { ParsedUpgradeArgs } from '../src/upgrade.ts';
 
@@ -22,6 +25,52 @@ const CONFLICTS: readonly (readonly [args: readonly string[], names: readonly st
   ],
 ];
 
+interface CommandRun {
+  readonly io: Io;
+  readonly err: string[];
+  readonly attempts: string[];
+}
+
+function commandRun(): CommandRun {
+  const err: string[] = [];
+  const attempts: string[] = [];
+  const note =
+    (label: string) =>
+    (path: string): Promise<void> => {
+      attempts.push(`${label} ${path}`);
+      return Promise.resolve();
+    };
+  const fs: Fs = {
+    readText: () => Promise.resolve(''),
+    writeText: (path) => note('write')(path),
+    exists: () => Promise.resolve(false),
+    list: () => Promise.resolve([]),
+    rename: (path) => note('rename')(path),
+    remove: (path) => note('remove')(path),
+    createText: (path) => note('create')(path),
+    createDir: (path) => {
+      attempts.push(`createDir ${path}`);
+      return Promise.resolve(true);
+    },
+    link: (target, path) => {
+      attempts.push(`link ${target} ${path}`);
+      return Promise.resolve();
+    },
+  };
+  const io: Io = {
+    cwd: '/proj',
+    out: () => undefined,
+    err: (text) => {
+      err.push(text);
+    },
+    exec: { run: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }) },
+    git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc') },
+    clock: { nowMs: () => 0 },
+    fs,
+  };
+  return { io, err, attempts };
+}
+
 const ACCEPTED = [
   '--only',
   'src/**',
@@ -42,12 +91,19 @@ describe('upgrade --plan arguments', () => {
   });
 
   for (const [args, names] of CONFLICTS) {
-    it(`[UP-06] ${args.join(' ')} is a usage error that names the pair`, () => {
+    it(`[UP-06] ${args.join(' ')} is a usage error that names the pair`, async () => {
       const parsed = parseUpgradeArgs(args);
 
       expect(parsed.ok).toBe(false);
       for (const name of names) expect(messageOf(parsed)).toContain(name);
       expect(messageOf(parsed)).not.toContain('Unknown option');
+
+      const command = commandRun();
+      const code = await main(['upgrade', ...args], command.io);
+
+      expect(code).toBe(ExitCode.USAGE);
+      for (const name of names) expect(command.err.join('')).toContain(name);
+      expect(command.attempts).toEqual([]);
     });
   }
 

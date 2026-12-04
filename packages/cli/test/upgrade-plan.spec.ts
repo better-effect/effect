@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, readlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, sep } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
+import { compose } from '../src/compose.ts';
 import { buildReport } from '../src/report.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { main } from '../src/main.ts';
@@ -131,8 +132,10 @@ async function tree(root: string, relative = ''): Promise<Readonly<Record<string
   const found: Record<string, string> = {};
   for (const entry of await readdir(join(root, relative), { withFileTypes: true })) {
     const path = relative === '' ? entry.name : `${relative}/${entry.name}`;
-    if (entry.isDirectory()) Object.assign(found, await tree(root, path));
-    else if (entry.isSymbolicLink()) found[path] = `link ${await readlink(join(root, path))}`;
+    if (entry.isDirectory()) {
+      found[`${path}/`] = 'dir';
+      Object.assign(found, await tree(root, path));
+    } else if (entry.isSymbolicLink()) found[path] = `link ${await readlink(join(root, path))}`;
     else
       found[path] = createHash('sha256')
         .update(await readFile(join(root, path)))
@@ -150,7 +153,10 @@ function changesBetween(
   after: Readonly<Record<string, string>>,
 ): readonly { file: string; change: string }[] {
   return [...new Set([...Object.keys(before), ...Object.keys(after)])]
-    .filter((file) => !file.startsWith('be-migration/') && before[file] !== after[file])
+    .filter(
+      (file) =>
+        !file.endsWith('/') && !file.startsWith('be-migration/') && before[file] !== after[file],
+    )
     .sort((a, b) => a.localeCompare(b))
     .map((file) => ({
       file,
@@ -215,6 +221,65 @@ const nodeCreateDir = (path: string): Promise<boolean> =>
   nodeFs.createDir === undefined
     ? Promise.reject(new Error('the Node Fs has no createDir'))
     : nodeFs.createDir(path);
+
+function isCode(error: unknown, code: string): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
+}
+
+async function makeDir(path: string): Promise<boolean> {
+  try {
+    await mkdir(path);
+    return true;
+  } catch (error) {
+    if (isCode(error, 'EEXIST')) return false;
+    throw error;
+  }
+}
+
+interface DirLog {
+  readonly owned: string[];
+  readonly refused: string[];
+  readonly removed: string[];
+  readonly writes: string[];
+}
+
+function planPorts(clock: Ports['clock'], log: DirLog): Ports {
+  return {
+    ...PORTS,
+    clock,
+    fs: {
+      ...nodeFs,
+      createDir: async (path) => {
+        const made = await makeDir(path);
+        if (basename(path).startsWith('.be-plan-')) {
+          if (made) log.owned.push(path);
+          else log.refused.push(path);
+        }
+        return made;
+      },
+      remove: async (path) => {
+        log.removed.push(path);
+        await nodeFs.remove(path);
+      },
+      writeText: async (path, content) => {
+        log.writes.push(path);
+        await nodeFs.writeText(path, content);
+      },
+    },
+  };
+}
+
+function onlyOwned(paths: readonly string[]): string {
+  const path = paths[0];
+  if (paths.length !== 1 || path === undefined) {
+    throw new Error(`expected one owned directory, got ${String(paths.length)}`);
+  }
+  return path;
+}
+
+function isInside(path: string, dir: string): boolean {
+  return path === dir || path.startsWith(`${dir}${sep}`);
+}
 
 const nodeLink = (target: string, path: string): Promise<void> =>
   nodeFs.link === undefined
@@ -640,15 +705,75 @@ describe('upgrade --plan copy and ports', () => {
       });
       await writeFile(join(sample.top, '.be-plan-1'), 'a file\n');
       const planted = await tree(sample.top);
-      const ports: Ports = { ...PORTS, clock: { nowMs: () => 1000 } };
+      const parentNames = (await readdir(sample.top)).sort();
+      const occupied = join(sample.top, '.be-plan-1000');
+      const kept = join(sample.top, '.be-plan-keep');
+      const keptFile = join(sample.top, '.be-plan-1');
+      const clock = { nowMs: () => 1000 };
+      const leftLog: DirLog = { owned: [], refused: [], removed: [], writes: [] };
+      const rightLog: DirLog = { owned: [], refused: [], removed: [], writes: [] };
+      let arrived = 0;
+      let recorded = 0;
+      let releaseBoth: () => void = () => undefined;
+      let releaseRecords: () => void = () => undefined;
+      const bothAtCompose = new Promise<void>((resolve) => {
+        releaseBoth = resolve;
+      });
+      const bothRecorded = new Promise<void>((resolve) => {
+        releaseRecords = resolve;
+      });
+      const overlap: string[][] = [];
+      const composeTogether: UpgradeStages['compose'] = async (info, ports) => {
+        arrived += 1;
+        if (arrived === 2) releaseBoth();
+        await bothAtCompose;
+        overlap.push((await readdir(sample.top)).sort());
+        recorded += 1;
+        if (recorded === 2) releaseRecords();
+        await bothRecorded;
+        return compose(info, ports);
+      };
+      const options = await optionsFor(sample.dir, { compose: composeTogether });
 
       const [first, second] = await Promise.all([
-        runPlan(await optionsFor(sample.dir), ports, 'json'),
-        runPlan(await optionsFor(sample.dir), ports, 'json'),
+        runPlan(options, planPorts(clock, leftLog), 'json'),
+        runPlan(options, planPorts(clock, rightLog), 'json'),
       ]);
 
+      const leftDir = onlyOwned(leftLog.owned);
+      const rightDir = onlyOwned(rightLog.owned);
       expect(first.exitCode).toBe(0);
       expect(second).toEqual(first);
+      expect(leftDir).not.toBe(rightDir);
+      expect(leftLog.refused).toContain(occupied);
+      expect(rightLog.refused).toContain(occupied);
+      for (const log of [leftLog, rightLog]) {
+        const dir = onlyOwned(log.owned);
+        expect(log.removed.every((path) => isInside(path, dir))).toBe(true);
+        expect(log.removed).toContain(dir);
+        for (const path of [...log.removed, ...log.writes, ...log.owned]) {
+          expect(path === occupied || path.startsWith(`${occupied}${sep}`)).toBe(false);
+          expect(path === kept || path === keptFile || path.startsWith(`${kept}${sep}`)).toBe(
+            false,
+          );
+        }
+      }
+      expect(overlap).toHaveLength(2);
+      for (const listing of overlap) {
+        for (const name of [
+          basename(leftDir),
+          basename(rightDir),
+          '.be-plan-1000',
+          '.be-plan-keep',
+          '.be-plan-1',
+        ]) {
+          expect(listing).toContain(name);
+        }
+      }
+      expect(await readFile(join(kept, 'note.txt'), 'utf8')).toBe('keep\n');
+      expect(await readFile(join(occupied, 'mine.txt'), 'utf8')).toBe('another run\n');
+      expect(await readFile(keptFile, 'utf8')).toBe('a file\n');
+      expect((await readdir(sample.top)).sort()).toEqual(parentNames);
       expect(await tree(sample.top)).toEqual(planted);
     },
     PIPELINE_TEST_TIMEOUT_MS,

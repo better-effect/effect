@@ -198,8 +198,8 @@ describe('upgrade --plan write boundary', () => {
               module: 'nodenext',
               allowImportingTsExtensions: true,
               noEmit: true,
-              outDir: '../out',
-              tsBuildInfoFile: '../out/build.tsbuildinfo',
+              outDir: 'out',
+              tsBuildInfoFile: 'out/build.tsbuildinfo',
             },
           }),
           'out/sentinel.txt': 'original\n',
@@ -435,6 +435,11 @@ const nodeRealpath = (path: string): Promise<string> =>
     ? Promise.reject(new Error('the Node Fs has no realpath'))
     : nodeFs.realpath(path);
 
+const nodeEntryExists = (path: string): Promise<boolean> =>
+  nodeFs.entryExists === undefined
+    ? Promise.reject(new Error('the Node Fs has no entryExists'))
+    : nodeFs.entryExists(path);
+
 describe('upgrade --plan containment', () => {
   for (const [name, ports] of [
     ['realpath', withFs({ realpath: undefined })],
@@ -476,6 +481,44 @@ describe('upgrade --plan containment', () => {
       expect(result.exitCode).toBe(7);
       expect(result.text).toContain('plan: cannot confirm containment: ');
       expect(result.text.trimEnd().endsWith(join('blocked', 'file.ts'))).toBe(true);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[UP-20] a path that does not resolve and whose entry lookup rejects is refused before the write',
+    async () => {
+      const sample = await project();
+      const parent = await entriesOf(sample.top);
+      const writes: string[] = [];
+      const lookups: string[] = [];
+      const ports = withFs({
+        realpath: (path) =>
+          path.includes('unresolved') ? Promise.reject(errnoError('ENOENT')) : nodeRealpath(path),
+        entryExists: (path) => {
+          lookups.push(path);
+          return path.includes('unresolved')
+            ? Promise.reject(errnoError('EIO'))
+            : nodeEntryExists(path);
+        },
+        writeText: (path, content) => {
+          writes.push(path);
+          return nodeFs.writeText(path, content);
+        },
+      });
+
+      const result = await planWith(
+        sample,
+        (cwd, planPorts) => planPorts.fs.writeText(join(cwd, 'unresolved', 'file.ts'), 'x\n'),
+        ports,
+      );
+
+      expect(result.exitCode).toBe(7);
+      expect(result.text).toContain('plan: cannot confirm containment: ');
+      expect(result.text.trimEnd().endsWith(join('unresolved', 'file.ts'))).toBe(true);
+      expect(lookups.some((path) => path.includes('unresolved'))).toBe(true);
+      expect(writes.some((path) => path.includes('unresolved'))).toBe(false);
+      expect(await entriesOf(sample.top)).toEqual(parent);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -584,7 +627,17 @@ describe('upgrade --plan containment', () => {
 });
 
 async function configured(): Promise<{ readonly sample: Project; readonly imported: string }> {
-  const sample = await project();
+  const sample = await project({
+    ...FILES,
+    'package.json': JSON.stringify({
+      name: 'sample',
+      type: 'module',
+      main: 'dist/cli.js',
+      engines: { node: '>=20' },
+      dependencies: { effect: '3.0.0' },
+    }),
+    'src/cli.ts': 'export const cli = 1;\n',
+  });
   const imported = join(sample.top, 'imported.txt');
   await writeTree(sample.dir, {
     'rslib.config.mjs': [
@@ -622,7 +675,7 @@ describe('upgrade --plan loads no project module', () => {
 
       expect(await exists(imported)).toBe(false);
       expect(text).toContain(CONFIG_NOTE);
-      expect(entries).toEqual([['src/index.ts']]);
+      expect(entries).toEqual([['src/cli.ts']]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
