@@ -200,10 +200,7 @@ function remainingFindings(
   committed: boolean,
   found: Findings,
 ): readonly string[] {
-  const history =
-    found.fromGit.length + found.fromManifest.length === 0
-      ? undefined
-      : inheritedHistory(root, red);
+  const history = inheritedHistory(root, red);
   if (history === undefined) return [...found.fromGit, ...found.fromManifest];
   const dirty = new Set(
     committed ? [] : [...changedPaths(root, ['HEAD']), ...untrackedPaths(root)],
