@@ -2,16 +2,10 @@
 // RED commit that RED review recorded as `RED-SHA:` in the pull request body. The workflow runs the
 // copy of this file and of check-tests-frozen.ts from the base branch, so it imports nothing else
 // than `node:` modules.
+import { execFileSync, spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { argv } from 'node:process';
-import {
-  changedPaths,
-  historyOf,
-  isAncestor,
-  isFrozenPath,
-  isInheritedFromBase,
-  knowsCommit,
-} from './check-tests-frozen.ts';
+import { isFrozenPath } from './check-tests-frozen.ts';
 
 /** The baseline line of a pull request body; every occurrence counts. */
 export const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
@@ -23,6 +17,7 @@ const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
 const EXIT_ERROR = 2;
 const SHORT_SHA_LENGTH = 7;
+const GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
 const DRAFT_NOTICE = 'draft pull request without RED-SHA: frozen paths are not locked yet';
 const NOT_NEEDED_NOTICE = 'no frozen path changed; no RED-SHA needed';
 const NEEDS_BASELINE =
@@ -30,9 +25,94 @@ const NEEDS_BASELINE =
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
+/** A path as one commit's tree holds it. */
+interface TreeEntry {
+  readonly mode: string;
+  readonly type: string;
+  readonly id: string;
+}
+
+/** The commits that decide whether a change came from the base branch. */
+interface History {
+  /** The RED commit of the pull request. */
+  readonly red: string;
+  /** Where the RED commit left the base branch. */
+  readonly redFork: string;
+  /** The newest base branch commit that the pull request head holds. */
+  readonly mergedBase: string;
+}
+
 interface Refusal {
   readonly code: number;
   readonly message: string;
+}
+
+function git(cwd: string, args: readonly string[]): string {
+  return execFileSync('git', [...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: GIT_OUTPUT_LIMIT,
+  });
+}
+
+function knowsCommit(cwd: string, sha: string): boolean {
+  const args = ['rev-parse', '--verify', '--quiet', `${sha}^{commit}`];
+  return spawnSync('git', args, { cwd, stdio: 'ignore' }).status === 0;
+}
+
+/** Git answers with 0 or 1; any other status is a failure, never a "no". */
+function isAncestor(cwd: string, ancestor: string, descendant: string): boolean {
+  const args = ['merge-base', '--is-ancestor', ancestor, descendant];
+  const { status } = spawnSync('git', args, { cwd, stdio: 'ignore' });
+  if (status !== 0 && status !== 1) {
+    throw new Error(`git cannot tell whether ${ancestor} is in the history of ${descendant}`);
+  }
+  return status === 0;
+}
+
+function mergeBase(cwd: string, left: string, right: string): string {
+  return git(cwd, ['merge-base', left, right]).trim();
+}
+
+/** The changed paths exactly as stored: NUL-delimited output is never quoted or escaped. */
+function changedPaths(cwd: string, revisions: readonly string[]): readonly string[] {
+  const output = git(cwd, ['diff', '-z', '--name-only', '--no-renames', ...revisions, '--']);
+  return output.split('\0').filter((file) => file !== '');
+}
+
+/** The whole tree entry of a path in a commit; `undefined` when the commit does not hold the path. */
+function entryOf(cwd: string, commit: string, file: string): TreeEntry | undefined {
+  const args = ['--literal-pathspecs', 'ls-tree', '-z', '--full-tree', commit, '--', file];
+  const output = git(cwd, args);
+  if (output === '') return undefined;
+  const [record = '', ...rest] = output.split('\0').filter((part) => part !== '');
+  const tab = record.indexOf('\t');
+  const [mode, type, id] = record.slice(0, tab).split(' ');
+  const isOneEntry = rest.length === 0 && record.slice(tab + 1) === file;
+  if (!isOneEntry || mode === undefined || type === undefined || id === undefined) {
+    throw new Error(`git ls-tree gave no single entry for ${file} in ${commit}`);
+  }
+  return { mode, type, id };
+}
+
+function sameEntry(left: TreeEntry | undefined, right: TreeEntry | undefined): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  return left.mode === right.mode && left.type === right.type && left.id === right.id;
+}
+
+/**
+ * The only exemption: the RED side never touched the path, the base branch changed it after RED left
+ * it, and the head keeps the base branch's entry (owner decision Q89.2: whole entries).
+ */
+function isInheritedFromBase(cwd: string, file: string, history: History): boolean {
+  const atFork = entryOf(cwd, history.redFork, file);
+  const atBase = entryOf(cwd, history.mergedBase, file);
+  return (
+    sameEntry(entryOf(cwd, history.red, file), atFork) &&
+    !sameEntry(atFork, atBase) &&
+    sameEntry(entryOf(cwd, 'HEAD', file), atBase)
+  );
 }
 
 /** The one recorded baseline, lower-cased; two different lines are an error. */
@@ -91,7 +171,8 @@ function checkAgainstBaseline(cwd: string, redSha: string, baseSha: string): num
     console.log(refusal.message);
     return refusal.code;
   }
-  const history = historyOf(cwd, redSha, baseSha);
+  const mergedBase = mergeBase(cwd, baseSha, 'HEAD');
+  const history = { red: redSha, redFork: mergeBase(cwd, redSha, mergedBase), mergedBase };
   const violations = changedPaths(cwd, [redSha, 'HEAD'])
     .filter(isFrozenPath)
     .filter((file) => !isInheritedFromBase(cwd, file, history));

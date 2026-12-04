@@ -181,7 +181,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   migrate('migrate-promise-interop', 'Promise lifters become inline airlock calls', 'fix', {
     autoAirlock: [
       "Effect's promise lifters have no counterpart",
-      'Wrap the call once in an inline `airlock({ classify, retry: false })` that names the failure; see `#promise-interop`',
+      'Wrap the call once in an inline `airlock({ classify, retryOnError: false })` that names the failure; see `#promise-interop`',
     ],
     autoCallback: [
       'Effect.callback is replaced by a Promise executor inside an airlock',
@@ -774,7 +774,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     id: 'no-duplicate-error-name',
     renamedFrom: 'unique-tag',
     docRow: 'lint-and-tooling-plan §3.1 #4',
-    goal: 'Failure tags identify one class (G1)',
+    goal: 'Failure tags identify one class and never reuse a platform error name (G1, DL-144)',
     severity: 'error',
     needs: 'syntax',
     fix: 'none',
@@ -1747,6 +1747,38 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       runtimeSniffing: [
         '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
         "check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it",
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
+    id: 'kernel-boundary',
+    goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'D1 DL-191',
+    messages: {
+      rawThrow: [
+        'a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+        'return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`',
+      ],
+      rawCatch: [
+        'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+        'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+      ],
+      promiseCatch: [
+        '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
+        'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
+      ],
+      cancellationGraph: [
+        '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+        'use `ctx.signal`, or bound the work with `timeout`',
+      ],
+      hostScheduler: [
+        '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
+        'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
       ],
     },
     status: 'built',

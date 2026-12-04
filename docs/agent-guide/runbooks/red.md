@@ -8,10 +8,10 @@ A pickable `stage:red` issue: new, sent back by RED review, or disputed by GREEN
 
 ## Pick and claim
 
-Each pass, in this order:
+Each pass, collect these candidates and take the first in the DL-254 order of the runbooks README (open PR first, then priority, then `Depends on`, then age; nothing else sorts):
 
 1. Issues you worked on before that are back in `stage:red`.
-2. New issues, picked as in the runbooks README.
+2. New issues that are pickable (runbooks README).
 
 An adopted PR (I30): claim `claim/red-<n>` and work on its head branch ("Claiming"). Otherwise, claim: if the branch `issue-<n>` does not exist, create it through the claim command with `ref=refs/heads/issue-<n>`; that is the claim. If it exists, claim `claim/red-<n>`, but only when the first RED claim is no longer live (`docs/process.md`, "Claiming"). Post the `CLAIM` comment right after either claim. Release as "Claiming" says; a first RED claim that stops without `RED READY` ends with its `RELEASED` comment.
 
