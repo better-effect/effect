@@ -30,10 +30,20 @@ async function opProblem(loaded: unknown): Promise<string | undefined> {
   return Reflect.get(Object(result), 'value') === OP_VALUE ? undefined : 'run gave another value';
 }
 
+function failureText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function checkedOpProblem(loaded: unknown): Promise<string | undefined> {
+  return Promise.resolve()
+    .then(() => opProblem(loaded))
+    .catch((error: unknown) => `the op check threw: ${failureText(error)}`);
+}
+
 async function probe(args: readonly string[]): Promise<number> {
   const [url = '', done = '', mode] = args;
   const loaded: unknown = await import(url);
-  const problem = mode === OP_MODE ? await opProblem(loaded) : undefined;
+  const problem = mode === OP_MODE ? await checkedOpProblem(loaded) : undefined;
   if (problem === undefined) {
     process.stdout.write(`\n${done}\n`);
     return 0;
