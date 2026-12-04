@@ -240,6 +240,7 @@ const KEY_META: Readonly<Record<string, Partial<Meta>>> = {
   'Run.provide': { testOnly: [] },
   'Imports.add': { outcome: 'exact', confidence: 'high' },
   'Imports.remove': { outcome: 'exact', confidence: 'high' },
+  'Checks.canThrow': { semantics: ['SP-35'], decisions: ['DL-132', 'D-32'] },
 };
 
 function metaOf(key: string, rule: Spec['rule']): Meta {
@@ -358,6 +359,15 @@ const SCHEMA_SEED_ENTRIES: readonly MappingEntry[] = [
     rule: 'migrate-schema',
     anchor: 'rule-migrate-schema',
     source: 'docs/architecture/arc42/G2.md',
+  }),
+  build('Checks', 'canThrow', {
+    replacement: 'the check is kept; a throw inside it is now a defect, not an issue (SP-35)',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    source: 'docs/architecture/plans/migration-automatic-supplement.md',
   }),
   build('Schema', 'Type', {
     replacement: 'z.infer<typeof S> and z.input<typeof S>',

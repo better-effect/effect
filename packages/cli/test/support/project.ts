@@ -93,6 +93,14 @@ export const realPorts: Ports = { exec: nodeExec, fs: nodeFs, git: nodeGit, cloc
  */
 export const PIPELINE_TEST_TIMEOUT_MS = 120_000;
 
+export const REAL_OXFMT_TEST_TIMEOUT_MS = 300_000;
+
+const WORKSPACE_OXFMT_CLI = join(PACKAGES_DIR, '..', 'node_modules', 'oxfmt', 'bin', 'oxfmt');
+const ESCAPED_QUOTE = `'\\''`;
+const shellWord = (value: string): string => `'${value.replaceAll("'", ESCAPED_QUOTE)}'`;
+
+export const OXFMT_WRAPPER = `#!/bin/sh\nexec ${shellWord(process.execPath)} ${shellWord(WORKSPACE_OXFMT_CLI)} "$@"\n`;
+
 /** Ports whose `fs` wraps the real one but fails every write or rename whose path matches `shouldFail`. */
 export function failingWritePorts(shouldFail: (path: string) => boolean): Ports {
   const fs: Fs = {
