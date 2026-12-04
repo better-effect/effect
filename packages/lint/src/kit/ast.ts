@@ -43,12 +43,9 @@ export function asNode(value: NodeRecord): Node {
 
 /** Direct child nodes of `node` (parent pointers and positions excluded). */
 export function childNodes(node: NodeRecord): readonly NodeRecord[] {
-  const children: NodeRecord[] = [];
-  for (const [key, value] of Object.entries(node)) {
-    if (SKIPPED_KEYS.has(key)) continue;
-    children.push(...nodesIn(value));
-  }
-  return children;
+  return Object.entries(node).flatMap(([key, value]) =>
+    SKIPPED_KEYS.has(key) ? [] : nodesIn(value),
+  );
 }
 
 function nodesIn(value: unknown): readonly NodeRecord[] {
@@ -96,9 +93,41 @@ export function descendantNodes(root: NodeRecord): readonly NodeRecord[] {
     const current = stack.pop();
     if (current === undefined) break;
     found.push(current);
-    stack.push(...childNodes(current));
+    for (const child of childNodes(current)) stack.push(child);
   }
   return found;
+}
+
+export function descendantsInOrder(root: NodeRecord): readonly NodeRecord[] {
+  const found: NodeRecord[] = [];
+  const stack: NodeRecord[] = [...childNodes(root)].reverse();
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) break;
+    found.push(current);
+    for (const child of [...childNodes(current)].reverse()) stack.push(child);
+  }
+  return found;
+}
+
+export function variableDeclarationOf(statement: unknown): NodeRecord | undefined {
+  if (!isRecord(statement)) return undefined;
+  const declaration =
+    statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
+  return isRecord(declaration) && declaration['type'] === 'VariableDeclaration'
+    ? declaration
+    : undefined;
+}
+
+export function declaratorsOf(statement: unknown): readonly unknown[] {
+  const declarations = variableDeclarationOf(statement)?.['declarations'];
+  return Array.isArray(declarations) ? (declarations as readonly unknown[]) : [];
+}
+
+export function isInside(node: NodeRecord, outer: NodeRecord): boolean {
+  const [start, end] = rangeOf(node);
+  const [outerStart, outerEnd] = rangeOf(outer);
+  return outerStart <= start && end <= outerEnd;
 }
 
 /** Name a function declaration has, or the name of the variable a function initialises; undefined for any other. */
