@@ -478,6 +478,13 @@ const invalid: readonly InvalidCase[] = [
     output: null,
   },
   {
+    name: `[${NAME}] [regression] a destructured sniffed key written as a quoted name is reported`,
+    filename: FILE,
+    code: ["const { 'versions': quoted } = process;", 'export const later = quoted;'].join('\n'),
+    errors: [reportAt('runtimeSniffing', 1, 9, { name: 'process.versions' })],
+    output: null,
+  },
+  {
     name: `[${NAME}] [regression] reads inside a pattern are reported`,
     filename: FILE,
     code: [
