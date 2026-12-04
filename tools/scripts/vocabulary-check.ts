@@ -111,7 +111,9 @@ export const SURFACE_SOURCE: RegExp = /^packages\/[^/]+\/src\//u;
 
 const ALLOW_DATE: RegExp = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const GLOB_SPECIALS: RegExp = /[.+?^${}()|[\]\\]/gu;
-const G4_SECTION_END: RegExp = /^#{1,3}\s/u;
+const G4_SECTION_END: RegExp = /^ {0,3}#{1,3}(?:\s|$)/u;
+const HEADING_INDENT: RegExp = /^ {0,3}(?=#)/u;
+const TABLE_ROW: RegExp = /^ {0,3}\|/u;
 const FENCE_OPEN: RegExp = /^\s*(`{3,}|~{3,})\s*([\w-]*)/u;
 const FENCE_CLOSE: RegExp = /^\s*(`{3,}|~{3,})\s*$/u;
 const LLMS_FILE: RegExp = /(^|\/)llms[^/]*\.txt$/u;
@@ -506,8 +508,8 @@ function normalisedRows(lines: readonly string[]): readonly string[] {
 }
 
 function sectionUnder(text: string, heading: string): readonly string[] | undefined {
-  const lines = text.split('\n');
-  const start = lines.findIndex((line) => line.trim() === heading);
+  const lines = proseLines(text);
+  const start = lines.findIndex((line) => line.replace(HEADING_INDENT, '').trimEnd() === heading);
   if (start < 0) return undefined;
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => G4_SECTION_END.test(line));
@@ -517,10 +519,10 @@ function sectionUnder(text: string, heading: string): readonly string[] | undefi
 function firstTableUnder(text: string): readonly string[] | undefined {
   const section = sectionUnder(text, G4_HEADING);
   if (section === undefined) return undefined;
-  const first = section.findIndex((line) => line.trimStart().startsWith('|'));
+  const first = section.findIndex((line) => TABLE_ROW.test(line));
   if (first < 0) return [];
   const table = section.slice(first);
-  const end = table.findIndex((line) => !line.trimStart().startsWith('|'));
+  const end = table.findIndex((line) => !TABLE_ROW.test(line));
   return end < 0 ? table : table.slice(0, end);
 }
 
@@ -901,26 +903,47 @@ interface Block {
   readonly code: string;
 }
 
+interface Fence {
+  readonly start: number;
+  readonly stop: number;
+  readonly language: string;
+}
+
 function closesFence(line: string, fence: string): boolean {
   const close = FENCE_CLOSE.exec(line)?.[1];
   return close !== undefined && close.startsWith(fence.charAt(0)) && close.length >= fence.length;
 }
 
-function fencedBlocks(text: string): readonly Block[] {
-  const blocks: Block[] = [];
-  const lines = text.split('\n');
+function fences(lines: readonly string[]): readonly Fence[] {
+  const found: Fence[] = [];
   for (let index = 0; index < lines.length; index += 1) {
     const open = FENCE_OPEN.exec(lines[index] ?? '');
     const fence = open?.[1];
     if (open === null || fence === undefined) continue;
     const end = lines.findIndex((line, at) => at > index && closesFence(line, fence));
     const stop = end < 0 ? lines.length : end;
-    if (CODE_FENCES.includes(open[2] ?? '')) {
-      blocks.push({ fenceLine: index + 1, code: lines.slice(index + 1, stop).join('\n') });
-    }
+    found.push({ start: index, stop, language: open[2] ?? '' });
     index = stop;
   }
-  return blocks;
+  return found;
+}
+
+function fencedBlocks(text: string): readonly Block[] {
+  const lines = text.split('\n');
+  return fences(lines)
+    .filter((fence) => CODE_FENCES.includes(fence.language))
+    .map(({ start, stop }) => ({
+      fenceLine: start + 1,
+      code: lines.slice(start + 1, stop).join('\n'),
+    }));
+}
+
+function proseLines(text: string): readonly string[] {
+  const lines = text.split('\n');
+  const spans = fences(lines);
+  return lines.map((line, at) =>
+    spans.some(({ start, stop }) => at >= start && at <= stop) ? '' : line,
+  );
 }
 
 function importedNames(statement: ts.Statement): readonly Declared[] {
