@@ -63,6 +63,7 @@ gh api -X DELETE repos/better-effect/effect/git/refs/heads/<claim-ref>
 - After a successful claim, post the claim comment on the issue and assign the issue to the account:
   `CLAIM stage=<stage> worker=<login>/<machine>/<slot> model=<model id> lease-until=<UTC ISO time, now + 60 min>`
 - Edit that comment to extend `lease-until` at least every 30 minutes while you work.
+- **Pick order ([owner decision DL-254](https://github.com/better-effect/effect/issues/1423)):** open PRs first, then by `priority:P0` → `P1` → `P2` → `P3` (P0: dogfood #855 and its chain, and anything that breaks `main` or CI; P1: #872 lint, and anything that unblocks 10 or more issues; P2: the default; P3: parked). Within a level: `Depends on` order, then age. Detail: `docs/process.md`, "Pickable".
 - Release the claim ref when you hand off, when you are blocked, and when you stop.
 - Do not touch another worker's claim. Only the supervisor frees a claim whose lease has expired.
 - Your worker id is unique among all running sessions. A subagent never claims and never posts a `CLAIM`; it works under its parent's claim. Duplicates: row W08.
@@ -78,6 +79,8 @@ gh api -X DELETE repos/better-effect/effect/git/refs/heads/<claim-ref>
 ## 6. Blocked, disputes and escalation
 
 You are never allowed to wait. When you cannot continue: row I03 — a `QUESTION` comment (template in `docs/process.md`, "Owner questions"), the label `wait:owner`, push your work in progress, release your claim, take another issue. GREEN disputing a RED test uses row I15 instead.
+
+Owner questions follow the same priority order as work (DL-254), and their options are ranked by AI legibility first, each with an `AI:` line (DL-235, `docs/process.md`, "Owner questions").
 
 `wait:owner` is the only "someone else must act" label: the owner answers, decides or merges, and the owner desk posts the `ANSWER` and removes it (rows I04, I05). On every pass, first look for issues you worked on that are free again.
 
