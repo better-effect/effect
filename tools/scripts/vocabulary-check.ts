@@ -118,7 +118,9 @@ const FENCE_OPEN: RegExp = /^([ \t]*)(`{3,}|~{3,})\s*([\w-]*)/u;
 const FENCE_CLOSE: RegExp = /^([ \t]*)(`{3,}|~{3,})\s*$/u;
 const LIST_ITEM: RegExp = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)\S/u;
 const SETEXT_UNDERLINE: RegExp = /^ {0,3}(?:=+|-+)\s*$/u;
-const BLOCK_START: RegExp = /^ {0,3}(?:>|\||#|[-+*]\s|\d{1,9}[.)]\s)/u;
+const BLOCK_START: RegExp = /^ {0,3}(?:>|\||#|<!--|[-+*]\s|\d{1,9}[.)]\s)/u;
+const THEMATIC_BREAK: RegExp = /^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$/u;
+const ATX_HEADING: RegExp = /^ {0,3}#{1,6}(?:\s|$)/u;
 const MAX_FENCE_INDENT = 3;
 const TAB_WIDTH = 4;
 const LLMS_FILE: RegExp = /(^|\/)llms[^/]*\.txt$/u;
@@ -512,11 +514,26 @@ function normalisedRows(lines: readonly string[]): readonly string[] {
     );
 }
 
+function isParagraphText(line: string): boolean {
+  return /^ {0,3}\S/u.test(line) && !BLOCK_START.test(line) && !THEMATIC_BREAK.test(line);
+}
+
+function continuesBlock(line: string | undefined): boolean {
+  if (line === undefined || line.trim() === '') return false;
+  return !ATX_HEADING.test(line) && !THEMATIC_BREAK.test(line);
+}
+
+function blockStart(lines: readonly string[], index: number): string {
+  let at = index;
+  while (continuesBlock(lines[at - 1])) at -= 1;
+  return lines[at] ?? '';
+}
+
 function endsSection(lines: readonly string[], index: number): boolean {
   const line = lines[index] ?? '';
   if (G4_SECTION_END.test(line)) return true;
-  const isHeadingText = line.trim() !== '' && /^ {0,3}\S/u.test(line) && !BLOCK_START.test(line);
-  return isHeadingText && SETEXT_UNDERLINE.test(lines[index + 1] ?? '');
+  if (!SETEXT_UNDERLINE.test(lines[index + 1] ?? '')) return false;
+  return isParagraphText(line) && isParagraphText(blockStart(lines, index));
 }
 
 function sectionUnder(text: string, heading: string): readonly string[] | undefined {
@@ -921,8 +938,11 @@ interface Fence {
   readonly language: string;
 }
 
-function widthOf(space: string): number {
-  return space.replaceAll('\t', ' '.repeat(TAB_WIDTH)).length;
+function columnAfter(space: string, from = 0): number {
+  return [...space].reduce(
+    (column, char) => column + (char === '\t' ? TAB_WIDTH - (column % TAB_WIDTH) : 1),
+    from,
+  );
 }
 
 function containerIndents(lines: readonly string[]): readonly number[] {
@@ -931,8 +951,9 @@ function containerIndents(lines: readonly string[]): readonly number[] {
     if (line.trim() === '') return container;
     const item = LIST_ITEM.exec(line);
     if (item !== null) {
-      container = widthOf(item[1] ?? '') + (item[2]?.length ?? 0) + widthOf(item[3] ?? '');
-    } else if (widthOf(/^[ \t]*/u.exec(line)?.[0] ?? '') < container) {
+      const markerEnd = columnAfter(item[1] ?? '') + (item[2]?.length ?? 0);
+      container = columnAfter(item[3] ?? '', markerEnd);
+    } else if (columnAfter(/^[ \t]*/u.exec(line)?.[0] ?? '') < container) {
       container = 0;
     }
     return container;
@@ -941,7 +962,7 @@ function containerIndents(lines: readonly string[]): readonly number[] {
 
 function fenceIn(pattern: RegExp, line: string, container: number): RegExpExecArray | null {
   const found = pattern.exec(line);
-  const indent = widthOf(found?.[1] ?? '');
+  const indent = columnAfter(found?.[1] ?? '');
   return found !== null && indent - container <= MAX_FENCE_INDENT ? found : null;
 }
 
