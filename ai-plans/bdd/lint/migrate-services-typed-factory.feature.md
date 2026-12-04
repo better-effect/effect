@@ -1,6 +1,6 @@
 # Feature: migrate-services keeps the service type on the factory it writes (T-1331, router upgrade T-852 run 2)
 
-The scenarios are also in the header of `packages/lint/test/rules/migrate-services-typed-factory.spec.ts`; unit tests are generated from this description. CLI scenarios (type-check of the real codemod output): `packages/cli/test/codemod-typed-factory.spec.ts`; parity fixture: `tools/fixtures/lint-parity/migrate/{src,expected}/services-typed.ts`; shared API: `docs/architecture/specs/api-sources/wire.d.ts` (`FactoryRecord`, `Factories`).
+The scenarios are also in the header of `packages/lint/test/rules/migrate-services-typed-factory.spec.ts`; unit tests are generated from this description. CLI scenarios (type-check of the real codemod output): `packages/cli/test/codemod-typed-factory.spec.ts`; parity fixture: `tools/fixtures/lint-parity/migrate/{src,expected}/services-typed.ts`; shared API: `docs/specs/api-sources/wire.d.ts` (`FactoryRecord`, `Factories`).
 
 Router evidence (T-852 run 2, read only): `Layer.sync(LifecycleTable, () => { ...; return { query: (input) => ... } })` in `src/aws.ts` and `Layer.succeed(StripeEndpoints, { create: (params) => ... })` in `src/cli/ensure-endpoint.ts` became `{ lifecycleTable: () => { ...; return { query: (input) => ... } } }`. In the old form the service type gave `input` its type; the plain map entry has no contextual type, so every parameter became an implicit any (21 tsc errors, TS7006 and TS7031).
 

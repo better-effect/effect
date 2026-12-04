@@ -1,8 +1,9 @@
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { writeAtomic } from '../atomic-write.ts';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps.ts';
 import { ExitCode } from '../exit-codes.ts';
+import { OPS_SPANS_NOTE, definesOp } from '../op-definitions.ts';
 import { loadGeneratedNames, loadMappingTable } from '../mapping-table.ts';
 import type { MappingTable } from '../mapping-table.ts';
 import type { CheckResult, ProjectInfo, SiteDraft } from '../types.ts';
@@ -131,6 +132,20 @@ function dependenciesOf(
   };
 }
 
+function changedSources(inputs: ReportInputs): readonly string[] {
+  return inputs.sourceAfter.filter(
+    (file) => inputs.hashBefore.get(file) !== inputs.hashAfter.get(file),
+  );
+}
+
+async function spansNoteOf(run: Run, inputs: ReportInputs): Promise<string | undefined> {
+  for (const file of changedSources(inputs)) {
+    const text = await run.ports.fs.readText(resolve(run.cwd, file)).catch(() => '');
+    if (definesOp(text, file)) return OPS_SPANS_NOTE;
+  }
+  return undefined;
+}
+
 /** Builds the migration report from the stage results. */
 async function buildRunReport(
   run: Run,
@@ -147,6 +162,7 @@ async function buildRunReport(
   const added = addedDependencies(split.rest, inputs.used, finishedAt);
   const { polished, harness } = run;
   const repairNote = run.notes.find((note) => note.startsWith('repair:'));
+  const spansNote = await spansNoteOf(run, inputs);
   const portable = await portableFor(run);
   return buildReport({
     tool: { version: CLI_VERSION, mappingsHash: table.hash },
@@ -171,6 +187,7 @@ async function buildRunReport(
     generated: generatedPaths(inputs.generated),
     repairRounds: inputs.repaired.rounds,
     ...(repairNote === undefined ? {} : { repairNote }),
+    ...(spansNote === undefined ? {} : { spansNote }),
     idempotentMarks: inputs.codemod.idempotentMarks ?? [],
     check: inputs.checked,
     ...(polished === undefined
