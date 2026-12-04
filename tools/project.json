@@ -147,6 +147,14 @@
         "command": "node tools/scripts/changed-lint.ts --base origin/main"
       }
     },
+    "built-globals": {
+      "cache": false,
+      "dependsOn": [{ "projects": ["packages/*"], "target": "build" }],
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/check-built-globals.ts"
+      }
+    },
     "module-state": {
       "cache": false,
       "executor": "nx:run-commands",
