@@ -10,6 +10,7 @@ import { fullSet } from './changed-lint-rules.ts';
 import type { BorrowedEntry } from './changed-lint-rules.ts';
 
 const NAME = 'changed-lint';
+const NOT_ENFORCED = `${NAME}: not enforced until packages/kernel is on the base (DL-224)`;
 const BASE_FLAG = '--base';
 const USAGE = `${NAME}: usage: node tools/scripts/changed-lint.ts [${BASE_FLAG} <ref>]`;
 const CONFIG_FILE = 'eslint.config.ts';
@@ -124,6 +125,10 @@ async function main(args: readonly string[], root: string): Promise<number> {
   }
   const changed = changedFiles(root, base, env);
   if (!changed.ok) return refuse(changed.reason);
+  if (!changed.enforced) {
+    say(NOT_ENFORCED);
+    return 0;
+  }
   if (changed.files.length > 0) return lint(root, changed.files);
   say(`${NAME}: 0 files`);
   return 0;
