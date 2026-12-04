@@ -190,9 +190,26 @@ function levelIn(entry: Readonly<Record<string, unknown>>): unknown {
   return isRecord(rules) ? rules[RULE_ID] : undefined;
 }
 
-function listsSourceGlob(entry: Readonly<Record<string, unknown>> | undefined): boolean {
-  const files = entry?.['files'];
-  return Array.isArray(files) && files.includes(SOURCE_GLOB);
+function setsFullList(entry: Readonly<Record<string, unknown>>): boolean {
+  const level = levelIn(entry);
+  return (
+    Array.isArray(level) &&
+    level.some((option) => isRecord(option) && option['platformNames'] === 'all')
+  );
+}
+
+function expectOneSourceOnlyFullList(entries: readonly Readonly<Record<string, unknown>>[]): void {
+  const naming = entries.filter((entry) => levelIn(entry) !== undefined);
+  const full = naming.filter(setsFullList);
+  const shapes = full.map((entry) => ({
+    keys: Object.keys(entry).toSorted(),
+    files: entry['files'],
+    level: levelIn(entry),
+  }));
+  expect(shapes).toEqual([
+    { keys: ['files', 'rules'], files: [SOURCE_GLOB], level: FULL_LIST_LEVEL },
+  ]);
+  expect(naming.at(-1)).toBe(full[0]);
 }
 
 function jsonFile(path: string): Readonly<Record<string, unknown>> {
@@ -254,19 +271,14 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
     expect(await repoLevel('tools/scripts/render-migration-guide.ts')).toEqual([2]);
   }, 60_000);
 
-  it('[no-duplicate-error-name] [DEN-14] the repository rslint config uses the full list on package sources', async () => {
-    const loaded: unknown = await import(
-      /* webpackIgnore: true */ new URL('rslint.config.ts', REPO_ROOT).href
-    );
-    const entries = entriesOf(isRecord(loaded) ? loaded['default'] : undefined);
-    const last = entries.filter((entry) => levelIn(entry) !== undefined).at(-1);
-    expect(listsSourceGlob(last)).toBe(true);
-    expect(last === undefined ? undefined : levelIn(last)).toEqual(FULL_LIST_LEVEL);
+  it('[no-duplicate-error-name] [DEN-14] the repository rslint config uses the full list on package sources only', async () => {
+    const loaded: unknown = await import(new URL('rslint.config.ts', REPO_ROOT).href);
+    expectOneSourceOnlyFullList(entriesOf(isRecord(loaded) ? loaded['default'] : undefined));
   });
 
-  it('[no-duplicate-error-name] [DEN-15] the repository oxlint config uses the full list on package sources', () => {
-    const overrides = entriesOf(jsonFile('.oxlintrc.json')['overrides']);
-    const found = overrides.filter((entry) => listsSourceGlob(entry)).map(levelIn);
-    expect(found).toContainEqual(FULL_LIST_LEVEL);
+  it('[no-duplicate-error-name] [DEN-15] the repository oxlint config uses the full list on package sources only', () => {
+    const config = jsonFile('.oxlintrc.json');
+    expect(setsFullList(config)).toBe(false);
+    expectOneSourceOnlyFullList(entriesOf(config['overrides']));
   });
 });
