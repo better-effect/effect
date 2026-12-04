@@ -1105,11 +1105,20 @@ describe('core/scope', () => {
   async function waitsWithoutLimit(options: ScopeOptions): Promise<void> {
     const gate = deferred<undefined>();
     const clock = manualClock();
+    const seen: AbortSignal[] = [];
     const target = scope((s) => {
-      s.spawn(stubborn('stuck', gate));
+      s.spawn(
+        op('stuck')(async ({ signal }) => {
+          seen.push(signal);
+          await gate.promise;
+          return 'late';
+        }),
+      );
       return Promise.resolve(1);
     }, options);
     const { pending, watcher: state } = await started(target, { clock });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.aborted).toBe(true);
     expect(clock.pending()).toBe(0);
     await clock.advance(STUBBORN_WAIT_MS);
     expect(state.isDone()).toBe(false);
