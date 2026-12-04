@@ -403,7 +403,6 @@ describe('[presets] strict, internal, borrowed and flagged rows', () => {
     const entries = repoConfigs?.['internal'] ?? [];
     expect(entries.length).toBeGreaterThan(0);
     for (const entry of entries) expect(entry.plugins[PLUGIN_PREFIX]).toBe(plugin);
-    // Flat config: the last entry that sets a rule decides its level.
     const id = `${PLUGIN_PREFIX}/no-magic-option-values`;
     expect(entries.map((entry) => entry.rules[id]).findLast((level) => level !== undefined)).toBe(
       'error',
