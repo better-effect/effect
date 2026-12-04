@@ -436,7 +436,7 @@ describe('check', () => {
     expect(tsc.calls).toEqual([]);
   });
 
-  it('[FA-15] [regression] no output option prints the text output', async () => {
+  it('[FA-15] no output option prints the text output', async () => {
     const dir = await makeProject(textOutputProject());
     const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
     expect(result.findings).toHaveLength(1);
@@ -445,7 +445,8 @@ describe('check', () => {
     expect(outcome.lines).toEqual([
       ...result.findings.map(formatFinding),
       'warning: pnpm-lock.yaml: CK-03: Effect package in the dependency tree: some-lib@1.0.0 > @effect/platform@0.1.0. Remove or replace the package that pulls it in.',
-      `1 of ${String(result.progress.files)} files still use Effect; 1 findings, 1 warnings`,
+      `1 of ${String(result.progress.files)} files still use Effect`,
+      '1 errors, 1 warnings, 0 autofixable.',
     ]);
     expect(outcome.lines[0]?.startsWith('src/late.ts:')).toBe(true);
   });

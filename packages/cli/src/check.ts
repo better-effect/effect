@@ -15,6 +15,7 @@ import type { CheckFixHooks, CheckInteraction, MechanicalFixes } from './check/f
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { checkPackageJson } from './check/package-json.ts';
+import type { CatalogueLookup } from './check/catalogue.ts';
 import { effectStillImported, listSourceFiles } from './project.ts';
 import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
@@ -127,6 +128,16 @@ export async function check(
   };
 }
 
+export const checkWithLookup: (
+  project: ProjectInfo,
+  options: CheckOptions,
+  ports: Ports,
+  plugin: FixMessagePlugin | undefined,
+  lookup: CatalogueLookup,
+) => Promise<CheckResult> = () => {
+  throw new Error('not implemented');
+};
+
 /** Formats one finding as `<file>[:<line>]: <rule>: <message>`. */
 export function formatFinding(finding: CheckFinding): string {
   const place =
@@ -142,6 +153,10 @@ function byPlace(a: CheckFinding, b: CheckFinding): number {
   if (a.message === b.message) return 0;
   return a.message < b.message ? -1 : 1;
 }
+
+export const sortFindings: (findings: readonly CheckFinding[]) => readonly CheckFinding[] = () => {
+  throw new Error('not implemented');
+};
 
 /** Sorts the findings (file, line, rule, message) and takes the first `size`. */
 export function agentBatch(findings: readonly CheckFinding[], size: number): AgentBatch {
