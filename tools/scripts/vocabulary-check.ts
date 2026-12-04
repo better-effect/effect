@@ -111,6 +111,7 @@ export const SURFACE_SOURCE: RegExp = /^packages\/[^/]+\/src\//u;
 
 const ALLOW_DATE: RegExp = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const GLOB_SPECIALS: RegExp = /[.+?^${}()|[\]\\]/gu;
+const G4_SECTION_END: RegExp = /^#{1,3}\s/u;
 const FENCE_OPEN: RegExp = /^\s*(`{3,}|~{3,})\s*([\w-]*)/u;
 const FENCE_CLOSE: RegExp = /^\s*(`{3,}|~{3,})\s*$/u;
 const LLMS_FILE: RegExp = /(^|\/)llms[^/]*\.txt$/u;
@@ -504,14 +505,21 @@ function normalisedRows(lines: readonly string[]): readonly string[] {
     );
 }
 
-function firstTableUnder(text: string): readonly string[] | undefined {
+function sectionUnder(text: string, heading: string): readonly string[] | undefined {
   const lines = text.split('\n');
-  const start = lines.findIndex((line) => line.trim() === G4_HEADING);
+  const start = lines.findIndex((line) => line.trim() === heading);
   if (start < 0) return undefined;
   const rest = lines.slice(start + 1);
-  const first = rest.findIndex((line) => line.trimStart().startsWith('|'));
+  const end = rest.findIndex((line) => G4_SECTION_END.test(line));
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+function firstTableUnder(text: string): readonly string[] | undefined {
+  const section = sectionUnder(text, G4_HEADING);
+  if (section === undefined) return undefined;
+  const first = section.findIndex((line) => line.trimStart().startsWith('|'));
   if (first < 0) return [];
-  const table = rest.slice(first);
+  const table = section.slice(first);
   const end = table.findIndex((line) => !line.trimStart().startsWith('|'));
   return end < 0 ? table : table.slice(0, end);
 }
@@ -602,7 +610,11 @@ function declaredBy(node: ts.Node): Declared | undefined {
   if (ts.isParameter(node) && ts.isIdentifier(node.name)) {
     return { at: node.name, kind: 'param', name: node.name.text, owner: ownerNameOf(node) };
   }
-  if (ts.isLiteralTypeNode(node) && ts.isStringLiteral(node.literal)) {
+  if (
+    ts.isLiteralTypeNode(node) &&
+    ts.isStringLiteral(node.literal) &&
+    !ts.isImportTypeNode(node.parent)
+  ) {
     return { at: node.literal, kind: 'literal', name: node.literal.text, owner: ownerNameOf(node) };
   }
   const tag = namedErrorTag(node);
@@ -675,14 +687,15 @@ function relativeFile(reader: Reader, node: ts.Node): string {
   return path.relative(reader.root, node.getSourceFile().fileName).split(path.sep).join('/');
 }
 
+function referenceTarget(node: ts.Node): ts.Node | undefined {
+  if (ts.isTypeReferenceNode(node)) return node.typeName;
+  if (ts.isExpressionWithTypeArguments(node)) return node.expression;
+  if (ts.isTypeQueryNode(node)) return node.exprName;
+  return ts.isImportTypeNode(node) ? node.qualifier : undefined;
+}
+
 function referenceName(node: ts.Node): ts.Node | undefined {
-  const target = ts.isTypeReferenceNode(node)
-    ? node.typeName
-    : ts.isExpressionWithTypeArguments(node)
-      ? node.expression
-      : ts.isTypeQueryNode(node)
-        ? node.exprName
-        : undefined;
+  const target = referenceTarget(node);
   if (target === undefined) return undefined;
   if (ts.isQualifiedName(target)) return target.right;
   return ts.isPropertyAccessExpression(target) ? target.name : target;
@@ -739,6 +752,14 @@ function nameNodeFor(exported: ts.Symbol, declaration: ts.Declaration): ts.Node 
   return own !== undefined && textOf(own) === exported.name ? own : (written ?? declaration);
 }
 
+function recordBinding(reader: Reader, exported: ts.Symbol, declaration: ts.Declaration): void {
+  const at = nameNodeFor(exported, declaration);
+  record(reader, { at, kind: 'export', name: exported.name, owner: undefined });
+  if (ts.isClassDeclaration(declaration)) {
+    record(reader, { at, kind: 'class', name: exported.name, owner: undefined });
+  }
+}
+
 function readExports(reader: Reader, file: ts.SourceFile): void {
   const moduleSymbol = reader.checker.getSymbolAtLocation(file);
   if (moduleSymbol === undefined) return;
@@ -750,12 +771,8 @@ function readExports(reader: Reader, file: ts.SourceFile): void {
     const own = (target.declarations ?? []).filter((declaration) =>
       reader.inScope(relativeFile(reader, declaration)),
     );
-    for (const declaration of exported.name === 'default' ? [] : own) {
-      const at = nameNodeFor(exported, declaration);
-      record(reader, { at, kind: 'export', name: exported.name, owner: undefined });
-      if (ts.isClassDeclaration(declaration)) {
-        record(reader, { at, kind: 'class', name: exported.name, owner: undefined });
-      }
+    for (const declaration of own) {
+      if (exported.name !== 'default') recordBinding(reader, exported, declaration);
       reach(reader, declaration);
     }
   }
@@ -957,9 +974,23 @@ export function docOccurrences(file: string, text: string): readonly Occurrence[
   return fencedBlocks(text).flatMap((block) => snippetOccurrences(file, block));
 }
 
-function lineOfKey(text: string, key: string): number {
-  const index = text.split('\n').findIndex((line) => line.includes(`"${key}"`));
-  return index < 0 ? 1 : index + 1;
+function propertyNamed(
+  value: ts.Expression | undefined,
+  key: string,
+): ts.PropertyAssignment | undefined {
+  if (value === undefined || !ts.isObjectLiteralExpression(value)) return undefined;
+  return value.properties.findLast(
+    (property): property is ts.PropertyAssignment =>
+      ts.isPropertyAssignment(property) && textOf(property.name) === key,
+  );
+}
+
+function lineOfExportKey(pkg: Published, key: string): number {
+  const source = ts.parseJsonText(pkg.file, pkg.text);
+  const exportMap = propertyNamed(source.statements[0]?.expression, 'exports')?.initializer;
+  const property = propertyNamed(exportMap, key);
+  if (property === undefined) return 1;
+  return source.getLineAndCharacterOfPosition(property.name.getStart(source)).line + 1;
 }
 
 export function subpathOccurrences(root: string): readonly Occurrence[] {
@@ -968,7 +999,7 @@ export function subpathOccurrences(root: string): readonly Occurrence[] {
     if (!isRecord(exportMap)) return [];
     return Object.keys(exportMap).map((key): Occurrence => ({
       file: path.relative(root, pkg.file).split(path.sep).join('/'),
-      line: lineOfKey(pkg.text, key),
+      line: lineOfExportKey(pkg, key),
       column: 1,
       kind: 'subpath',
       name: `${pkg.name}${key.slice(1)}`,
