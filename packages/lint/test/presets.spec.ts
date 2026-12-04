@@ -389,12 +389,24 @@ describe('[presets] strict, internal, borrowed and flagged rows', () => {
     expect('internal' in plugin.configs).toBe(false);
     const loaded: Readonly<Record<string, unknown>> = await import('../src/presets.ts');
     const repoConfigs = loaded['repoConfigs'] as
-      | Readonly<Record<string, readonly { readonly plugins: Readonly<Record<string, unknown>> }[]>>
+      | Readonly<
+          Record<
+            string,
+            readonly {
+              readonly plugins: Readonly<Record<string, unknown>>;
+              readonly rules: Readonly<Record<string, unknown>>;
+            }[]
+          >
+        >
       | undefined;
     expect(repoConfigs).toBeDefined();
     const entries = repoConfigs?.['internal'] ?? [];
     expect(entries.length).toBeGreaterThan(0);
     for (const entry of entries) expect(entry.plugins[PLUGIN_PREFIX]).toBe(plugin);
+    const id = `${PLUGIN_PREFIX}/no-magic-option-values`;
+    expect(entries.map((entry) => entry.rules[id]).findLast((level) => level !== undefined)).toBe(
+      'error',
+    );
   });
 });
 
@@ -533,6 +545,8 @@ const INTERNAL_EXTRA: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'airlock-at-edges',
+  'no-magic-option-values',
+  'no-weakmap-side-table',
 ];
 
 const TYPES_ROWS: readonly string[] = [
@@ -583,11 +597,11 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
   });
 
-  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await, no-runtime-sniffing, kernel-boundary and airlock-at-edges (61), all at error', () => {
+  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await, no-runtime-sniffing, kernel-boundary, airlock-at-edges, no-magic-option-values and no-weakmap-side-table (63), all at error', () => {
     expect(plainIds(presets.internal)).toEqual(
       sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA, ...INTERNAL_EXTRA]),
     );
-    expect(Object.keys(presets.internal)).toHaveLength(61);
+    expect(Object.keys(presets.internal)).toHaveLength(63);
     expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
   });
 
@@ -646,14 +660,23 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
   });
 
-  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15) and the flagged no-generic-error (until #611)', () => {
+  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15) and the flagged no-generic-error (until #611) and no-comments (until #1158)', () => {
     const inSome = new Set(
       [...PRESET_NAMES, 'internal' as const].flatMap((name) => Object.keys(presets[name])),
     );
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
-    expect(left).toEqual(['explicit-return-type', 'no-generic-error']);
+    expect(left).toEqual(['explicit-return-type', 'no-generic-error', 'no-comments']);
+  });
+
+  it('[NC-17][regression] no-comments is in no generated preset and in neither oxlint JSON preset', () => {
+    for (const name of [...PRESET_NAMES, 'internal' as const]) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-comments'));
+    }
+    for (const name of ['recommended', 'migrate-from-effect'] as const) {
+      expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('no-comments'));
+    }
   });
 
   it('[presets] the dropped explicit-concurrency (DL-59) is not registered and in no preset (exceptional)', () => {

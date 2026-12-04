@@ -26,14 +26,13 @@ export interface BeName {
 const SCOPE_PREFIX = '@better-effect/';
 const KIT_PREFIX = '@better-effect/kit/';
 
-/** Package of a better-effect module specifier (`@better-effect/<pkg>` or `@better-effect/kit/<pkg>`), or undefined. */
-function packageOfSource(source: string): string | undefined {
+function packageOfSource(source: string, packages: readonly string[]): string | undefined {
   const pkg = source.startsWith(KIT_PREFIX)
     ? source.slice(KIT_PREFIX.length)
     : source.startsWith(SCOPE_PREFIX)
       ? source.slice(SCOPE_PREFIX.length)
       : undefined;
-  return pkg !== undefined && BE_PACKAGES.includes(pkg) ? pkg : undefined;
+  return pkg !== undefined && packages.includes(pkg) ? pkg : undefined;
 }
 
 function sourceOf(declaration: NodeRecord): string | undefined {
@@ -46,11 +45,13 @@ function specifiersOf(declaration: NodeRecord): readonly NodeRecord[] {
   return Array.isArray(specifiers) ? (specifiers as readonly NodeRecord[]).filter(isRecord) : [];
 }
 
-/** Each specifier of every non-type import declaration of a recognised package, paired with that package. */
-function betterEffectSpecifiers(program: Node): readonly (readonly [NodeRecord, string])[] {
+function valueImports(
+  program: Node,
+  packages: readonly string[],
+): readonly (readonly [NodeRecord, string])[] {
   return importDeclarations(program).flatMap((declaration) => {
     const source = sourceOf(declaration);
-    const pkg = source === undefined ? undefined : packageOfSource(source);
+    const pkg = source === undefined ? undefined : packageOfSource(source, packages);
     if (pkg === undefined || declaration['importKind'] === 'type') return [];
     return specifiersOf(declaration).map((specifier) => [specifier, pkg] as const);
   });
@@ -58,8 +59,16 @@ function betterEffectSpecifiers(program: Node): readonly (readonly [NodeRecord, 
 
 /** Local name to the better-effect export it imports: value imports of both specifier styles, alias aware, type-only skipped. */
 export function betterEffectNames(program: Node): ReadonlyMap<string, BeName> {
+  return importedNames(program, BE_PACKAGES);
+}
+
+/** Like `betterEffectNames`, for the given package names. */
+export function importedNames(
+  program: Node,
+  packages: readonly string[],
+): ReadonlyMap<string, BeName> {
   const found = new Map<string, BeName>();
-  for (const [specifier, pkg] of betterEffectSpecifiers(program)) {
+  for (const [specifier, pkg] of valueImports(program, packages)) {
     if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type') continue;
     const entry = valueSpecifierName(specifier, pkg);
     if (entry !== undefined) found.set(entry[0], entry[1]);
@@ -80,8 +89,16 @@ function valueSpecifierName(
 
 /** Local namespace name (`import * as be from '@better-effect/core'`) to its package. */
 export function betterEffectNamespaces(program: Node): ReadonlyMap<string, string> {
+  return importedNamespaces(program, BE_PACKAGES);
+}
+
+/** Like `betterEffectNamespaces`, for the given package names. */
+export function importedNamespaces(
+  program: Node,
+  packages: readonly string[],
+): ReadonlyMap<string, string> {
   const found = new Map<string, string>();
-  for (const [specifier, pkg] of betterEffectSpecifiers(program)) {
+  for (const [specifier, pkg] of valueImports(program, packages)) {
     if (specifier['type'] !== 'ImportNamespaceSpecifier') continue;
     const local = nameOrValueOf(specifier['local']);
     if (local !== undefined) found.set(local, pkg);

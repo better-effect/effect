@@ -11,6 +11,7 @@
         "^production",
         "{workspaceRoot}/packages/**/*",
         "{workspaceRoot}/docs/**/*",
+        "{workspaceRoot}/nx.json",
         "{workspaceRoot}/pnpm-lock.yaml",
         "{workspaceRoot}/.changeset/**/*"
       ],
@@ -83,6 +84,13 @@
         "command": "jscpd --config .jscpd.json || { echo 'jscpd gate failed. A [NEW] clone can also be an edit inside a clone that origin/main already has: remove that duplication (extract a shared helper) instead of working around it. Baseline clean-up: #669, #687-#690.' >&2; exit 1; }"
       }
     },
+    "api-changeset": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/api-changeset.ts"
+      }
+    },
     "api-map": {
       "cache": false,
       "executor": "nx:run-commands",
@@ -109,6 +117,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/banned-words.ts"
+      }
+    },
+    "vocabulary": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/vocabulary-check.ts"
       }
     },
     "tested-reuse": {

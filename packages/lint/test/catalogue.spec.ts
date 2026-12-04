@@ -173,6 +173,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-ambient-deps': 'lint-and-tooling-plan §3.2 #32',
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
   'no-generic-error': 'lint-and-tooling-plan §3.2 #39',
+  'no-comments': 'D1 DL-216 and DL-217',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
   'no-raw-throwing-call': 'lint-and-tooling-plan §3.2 #49',
@@ -183,6 +184,8 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-runtime-sniffing': 'G8-platform-conventions PC-011',
   'kernel-boundary': 'D1 DL-191',
   'airlock-at-edges': 'D1 DL-196',
+  'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
+  'no-weakmap-side-table': 'D1 DL-226',
 };
 
 function textsOf(id: string): readonly string[] {
@@ -204,6 +207,8 @@ const REPO_ONLY_IDS: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'airlock-at-edges',
+  'no-magic-option-values',
+  'no-weakmap-side-table',
 ];
 
 type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [string, string]>>>>;
@@ -230,6 +235,16 @@ const MESSAGE_CONTRACTS: MessageTable = {
     hostScheduler: [
       '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
       'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+    ],
+  },
+  'no-weakmap-side-table': {
+    sideTable: [
+      'a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)',
+      "put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first",
+    ],
+    disableWithoutDecision: [
+      'this directive turns `no-weakmap-side-table` off without an owner decision id',
+      'add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property',
     ],
   },
   'no-conflicting-dep-names': {
@@ -341,9 +356,31 @@ const MESSAGE_CONTRACTS: MessageTable = {
       "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
     ],
   },
+  'no-comments': {
+    comment: [
+      'This comment is not a workaround link or a tool directive, and our code carries no other comments',
+      'Delete it and say the same in a name, a type or a test title; keep only a "// workaround: <https URL or #issue>" line for a known bug',
+    ],
+    workaroundTarget: [
+      'This workaround comment is not exactly "workaround: <https URL or #issue>"',
+      'Write "// workaround: <https URL or #issue>" and nothing else on the line',
+    ],
+    directiveReason: [
+      'This tool directive gives no reason',
+      'Add " -- <why the rule or the type error does not apply here>" after it, or remove the directive',
+    ],
+    docNotPublic: [
+      'This doc comment is not on an exported declaration of the public entry',
+      'Delete it; internal code, members and bodies carry no doc comments (DL-217)',
+    ],
+    docShape: [
+      'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
+      'Write one summary sentence and "@see <https link to the doc page>"; move examples and other prose to the doc page',
+    ],
+  },
   'no-handle-in-op-body': {
     handleInOpBody: [
-      '`memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache',
+      '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache',
       'Create it once in a `wire` factory or at module level',
     ],
   },
@@ -421,6 +458,20 @@ const MESSAGE_CONTRACTS: MessageTable = {
     resultInFactory: [
       'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
       'Return the value, or raise a typed failure through the factory context `fail`',
+    ],
+    opInFactory: [
+      'A `wire` factory returns an op, which would be stored as the dependency and never run',
+      'Run it with `await use(op)` of the factory context and return its value',
+    ],
+  },
+  'no-magic-option-values': {
+    magicOptionValue: [
+      'The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place',
+      'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+    ],
+    magicTimeout: [
+      'The deadline of `timeout` is an inline number, so nobody can find or tune it in one place',
+      'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
     ],
   },
   'airlock-at-edges': {
@@ -619,6 +670,10 @@ const MESSAGE_CONTRACTS: MessageTable = {
       '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
       'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
     ],
+    unwrapOutsideEdge: [
+      '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
+      'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
+    ],
     useUse: ['This `unwrap` wraps `await run(...)` inside an op', 'write `await use(sub)` instead'],
   },
   'no-unused-deps': {
@@ -662,6 +717,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
 };
 
 interface Attributes {
+  readonly kind?: string;
   readonly severity?: 'error' | 'warn';
   readonly needs?: string;
   readonly fix?: string;
@@ -682,6 +738,15 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: ['internal'],
     goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
   },
+  'no-weakmap-side-table': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['internal'],
+    goal: 'Data a module attaches to objects lives under a `Symbol.for` property, not in a module-level side table (DL-226)',
+  },
   'no-throw-in-op': {
     severity: 'error',
     needs: 'syntax-subset',
@@ -701,6 +766,14 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
   },
+  'no-comments': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+  },
   'core-mcwa-only': {
     severity: 'error',
     needs: 'syntax',
@@ -711,6 +784,15 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   },
   'no-top-level-await': {
     severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['internal'],
+  },
+  'no-magic-option-values': {
+    kind: 'enforce',
+    severity: 'warn',
     needs: 'syntax',
     fix: 'none',
     engine: 'L1',
@@ -1268,6 +1350,22 @@ describe('catalogue message contracts', () => {
     expect(messagesOf('no-platform-duplicate')['platformDuplicate']).toBe(
       '`{{name}}` from `{{module}}` duplicates a function the platform already has. Fix: use `{{platform}}`',
     );
+  });
+});
+
+describe('no-comments row', () => {
+  it('[NC-16] is one built enforce row with the five message ids of the DL-216 rule, in the rules record', () => {
+    const found = rowOf('no-comments');
+    expect(found?.kind).toBe('enforce');
+    expect(Object.keys(found?.messages ?? {})).toEqual([
+      'comment',
+      'workaroundTarget',
+      'directiveReason',
+      'docNotPublic',
+      'docShape',
+    ]);
+    expect(CATALOGUE.filter((row) => row.id === 'no-comments')).toHaveLength(1);
+    expect(Object.keys(rules)).toContain('no-comments');
   });
 });
 

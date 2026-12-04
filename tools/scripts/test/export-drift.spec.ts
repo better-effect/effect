@@ -119,7 +119,7 @@ function dummyTables(ids: readonly string[]): Tables {
 function fixture(files: Files, tables: Tables, name = 'case'): Fixture {
   const root = path.join(folder, name, 'root');
   const checkout = path.join(folder, name, 'checkout');
-  write(root, { 'docs/architecture/conversion/C01-fixture-01.md': bundle(tables) });
+  write(root, { 'docs/conversion/C01-fixture-01.md': bundle(tables) });
   mkdirSync(checkout, { recursive: true });
   git(checkout, ['init', '--quiet']);
   return { root, checkout, pin: commit(checkout, files) };
@@ -417,7 +417,7 @@ describe('export-drift', () => {
     const bare = path.join(folder, 'bare');
     mkdirSync(bare);
     const result = run(['--root', bare, '--upstream', made.checkout, '--pin', made.pin]);
-    expectToolError(result, 'docs/architecture/conversion');
+    expectToolError(result, 'docs/conversion');
   });
 
   it('[ED-12] the default checkout and pin are named when they are missing', () => {

@@ -72,6 +72,20 @@
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
     },
+    "api-report": {
+      "cache": true,
+      "dependsOn": ["build", "^build"],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/tools/scripts/api-report.ts",
+        "{workspaceRoot}/pnpm-lock.yaml"
+      ]
+    },
+    "api-report-write": {
+      "cache": false,
+      "dependsOn": ["build", "^build"]
+    },
     "dist-scan": {
       "cache": false,
       "dependsOn": ["build"]
