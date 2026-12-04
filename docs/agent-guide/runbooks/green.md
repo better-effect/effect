@@ -12,7 +12,7 @@ Each pass, in this order. Finish what exists before starting new work.
 
 1. **Your PRs with findings.** Issues back in `stage:green` whose PR has a `VERDICT: CHANGES_REQUESTED`, `CI RED`, `MERGE CONFLICT`, `MERGE CHECK FAILED` or `QUEUE EJECTED` newer than your last push, and whose last GREEN `CLAIM` names you.
 2. **Your issues that are free again**: `wait:owner` gone, or a `DISPUTE REJECTED`.
-3. **New issues**, picked as in the runbooks README.
+3. **New issues**, picked as in the runbooks README (DL-254 order: `priority:P0` → `P3`, then `Depends on`, then age).
 
 Claim `claim/green-<n>`. If the claim fails, take the next issue; do not wait for it. A plan with no RED files (row I09): if there is no branch yet, create `issue-<n>` from `origin/main`; a retake reuses it. An adopted PR (I30) keeps its own branch ("Claiming").
 

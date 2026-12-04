@@ -19,7 +19,7 @@ You do not run a supervisor or a watchdog. Those run once, on the owner's machin
 
 ## 3. Your worker ids
 
-A worker id is `<login>/<machine>/<activity>-<slot>` (`docs/process.md`, "The team"). Several people may share one GitHub account, so start every slot with your own two-letter prefix: `valorkin/sp-laptop/sp-green-1`, `valorkin/vl-desk/vl-plan-review-1`. Every running session has its own id; never start a second session with an id that runs (row W08). A subagent has no id and never claims.
+A worker id is `<login>/<machine>/<activity>-<slot>` (`docs/process.md`, "The team"). Several people may share one GitHub account, so start every slot with your own prefix, agreed with the owner in #731 (for example `sp-` or `vl-`): `valorkin/sp-laptop/sp-green-1`, `valorkin/vl-desk/vl-plan-review-1`. Number your slots from 1 per activity; unprefixed slots such as `code-review-2` … `code-review-7` belong to the owner's machine. Every running session has its own id; never start a second session with an id that runs (row W08). A subagent has no id and never claims.
 
 ## 4. Which activities you run
 
@@ -34,7 +34,7 @@ A worker id is `<login>/<machine>/<activity>-<slot>` (`docs/process.md`, "The te
 
 Leave supervisor, watchdog, sync and owner desk to the owner's machine.
 
-**Vendor rule.** A reviewer is never the same vendor as the author (`AGENTS.md`, section 7). Claude writes plans, RED and GREEN; Codex reviews them. The team uses no Gemini. If Codex is down, do not review with Claude: leave the review stage alone.
+**Vendor rule.** A reviewer is never the same vendor as the author (`AGENTS.md`, section 7). Claude writes plans, RED and GREEN; Codex reviews them, and every review stage is Codex only. The team uses no Gemini. A code reviewer adds an approved, merge-ready PR to the merge queue; there is no merge lock (DL-255). If Codex is down, do not review with Claude: leave the review stage alone.
 
 **Work order** (DL-254): every session takes open PRs first, then `priority:P0` → `P1` → `P2` → `P3`. The runbooks say how.
 
@@ -74,9 +74,9 @@ Start one or two sessions first. Add more only when their stage has pickable wor
 - If you must stop mid-pass, release the claim yourself: `gh api -X DELETE repos/better-effect/effect/git/refs/heads/claim/<stage>-<n>`, and post `RELEASED stage=<stage> worker=<id> reason=stopped` on the issue. A claim left behind expires after 60 minutes, and the supervisor frees it.
 - Never leave pushed work without its handoff comment: push what you have and hand off as the runbook says.
 
-## 7. Without a local checkout: Codex in the cloud
+## 7. Without a local checkout: ChatGPT and Codex in the cloud
 
-A person with ChatGPT and Codex cloud but no machine of their own can still run Codex review sessions:
+A person with a ChatGPT plan that includes Codex cloud (chatgpt.com/codex) but no machine of their own can still run Codex review sessions:
 
 1. In Codex cloud, connect the `better-effect/effect` repository and create an environment for it. Its set-up script runs `pnpm install --frozen-lockfile` and fetches the clean-room reference (`prerequisites.md`, "Per machine", step 3).
 2. Give the environment a GitHub token with write access to issues, PRs and refs, as a secret named `GH_TOKEN`, so `gh` works. Never paste a token into a prompt or a comment.

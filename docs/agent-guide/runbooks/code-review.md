@@ -5,11 +5,11 @@ Code review is the last check before the merge, and the code reviewer is the one
 ## Trigger
 
 - A pickable `stage:code-review` issue: the PR is ready and every check on its head except `review/verdict` has finished (`docs/process.md`, "Pickable", rule 5; pending checks: not yet pickable). Check in this order: a `DIRTY` merge state (`gh pr view <pr> -R $R --json mergeStateStatus`) is row I20; a failed check, required or not, is row I19 (`docs/process.md`, "Checks and merge-ready"); otherwise review. For a sync PR, every row that would move it to green (I10, I19, I20, I24, I35) posts its comment, then `SYNC RETURN <row>: …` on the tracking issue, and removes the stage label instead; the sync activity repairs it (`docs/process.md`, "Kind switch, sync PR").
-- A pickable `stage:merge` issue (no `wait:owner`, not an owner-merge exception) whose PR is merge-ready: merge only (rows P05, P06), go straight to "Handoff".
+- A pickable `stage:merge` issue (no `wait:owner`, not an owner-merge exception) whose PR is merge-ready but not queued: queue it only (row P05), go straight to "Handoff". One the queue ejected: row I24 (P06).
 
 ## Pick and claim
 
-Pick as in the runbooks README; `stage:merge` issues come first. Claim `claim/code-review-<n>`. Round: runbooks README. Every re-review is a fresh session: read the earlier findings and the author's answers first.
+Code review runs as six Codex sessions, `code-review-2` … `code-review-7` ([owner decision DL-255](https://github.com/better-effect/effect/issues/1432)); each has its own worker id (row W08). Pick as in the runbooks README, in the DL-254 order (open PRs first, then `priority:P0` → `P3`); `stage:merge` issues come first. Never review a PR whose author is your vendor, and from round 3 only an issue you have not reviewed before. Claim `claim/code-review-<n>`. Round: runbooks README. Every re-review is a fresh session: read the earlier findings and the author's answers first.
 
 ## Steps
 
@@ -28,18 +28,8 @@ The verdict comment and the `review/verdict` status exist for the current head s
 ## Handoff
 
 - `APPROVED` is valid only while no review thread your rounds raised is unresolved (owner, 3 Dec 2026 12:31). Resolve each earlier thread whose fix is right; reopen one whose fix is wrong.
-- `APPROVED`: first evaluate merge-ready checks 4 and 5 (`docs/process.md`, "Checks and merge-ready": the paginated count of unresolved review threads, and unanswered PR comments), without reading `review/verdict`. Then row P04: `pending` if either fails (row I35, stop here), else `success`. With `success` written, check all five; then row I21, or I22 with the check results in the `READY FOR OWNER MERGE` comment. After I21, merge: row P05 once the merge queue exists; until then (S-3, #668) row P06, the fallback below. After I22 the owner merges (row P07).
+- `APPROVED`: first evaluate merge-ready checks 4 and 5 (`docs/process.md`, "Checks and merge-ready": the paginated count of unresolved review threads, and unanswered PR comments), without reading `review/verdict`. Then row P04: `pending` if either fails (row I35, stop here), else `success`. With `success` written, check all five; then row I21, or I22 with the check results in the `READY FOR OWNER MERGE` comment. After I21, add the PR to the merge queue (row P05): `gh pr merge <pr> -R $R --squash --auto --match-head-commit <head sha>`, comment `QUEUED sha=<head sha>`, release your claim. The queue runs the full `pnpm check` and merges or ejects; there is no merge lock (`claim/merge-0` is retired, DL-255). After I22 the owner queues it (row P07). A PR in another repository without a merge queue follows `docs/process.md`, "Cross-repo work".
 - `CHANGES_REQUESTED`: rows I10, I11, I12. Critical or not: `docs/process.md`, "Reviews and verdicts" (DL-213). An acceptance-criterion rewording all three roles agree on is a `fix`, recorded as `AC REWORD` (DL-227); otherwise it is a `decision`; non-critical findings go to one follow-up issue and do not block `APPROVED`.
 - A merge check fails or the queue ejects the PR: row I24.
-
-**Merge fallback (row P06, until the merge queue exists).** Never `--auto`; only for an issue in `stage:merge` without `wait:owner` whose PR is not an owner-merge exception (`docs/process.md`, "Checks and merge-ready"):
-
-1. Check that the PR is merge-ready (`docs/process.md`, "Checks and merge-ready").
-2. Take the merge lock: create the ref `claim/merge-0` pointing at the PR head sha (`gh api repos/$R/git/refs -f ref=refs/heads/claim/merge-0 -f sha=<head sha>`), so the ref names the PR that holds it. A 422 means someone else is merging: release your claim and pick again later. Keep your `CLAIM stage=code-review` lease current until step 7; it is the lock's lease.
-3. `git fetch origin` and note `<base sha>` = `origin/main`. In a fresh worktree on the PR head, merge `<base sha>` locally (do not push it), then run the full `pnpm check` uncached.
-4. `git fetch origin` again. If `origin/main` moved, go back to step 3 with the new base.
-5. If the check passed: `gh pr merge <pr> -R $R --squash --match-head-commit <head sha>`, and comment `MERGED (S-3 fallback) sha=<head sha> base=<base sha>`. Then check that the landed commit's first parent is `<base sha>`. If not, comment `MERGE BASE MOVED`, run the full `pnpm check` uncached on the new `origin/main`, and if it fails open a P0 `fix(ci)` issue that names both PRs.
-6. If it fails, or `gh` reports a conflict: row I24.
-7. Release `claim/merge-0` in every case, then your code-review claim.
 
 Release the claim.
