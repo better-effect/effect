@@ -1,11 +1,25 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no deps" type: neutral element of intersection, and `{} extends R` detects optional deps */
-import type { Result } from './result.ts';
+import type { Err, Ok, Result } from './result.ts';
 
 export interface Clock {
   now(): number;
   sleep(ms: number, options?: SleepOptions): Promise<void>;
   monotonic?(): number;
 }
+
+/** The context fields a run hook may set when it calls `next`. @see https://better-effect.dev/api/core/HookFields */
+export type HookFields = Omit<
+  RunContext,
+  'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'
+>;
+
+/** A hook on the context that runs around every run of a named op. @see https://better-effect.dev/api/core/RunHook */
+export type RunHook = <A, E, R>(
+  name: string,
+  deps: R,
+  ctx: RunContext,
+  next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>,
+) => Promise<Ok<A> | Err<E>>;
 
 export interface RunContext {
   readonly signal?: AbortSignal;
@@ -19,6 +33,7 @@ export interface RunContext {
   readonly shutdown?: AbortSignal;
   /** Without a host sink: how long detached work may keep running after the run is cancelled, in ms. Default 30_000; `Infinity` waits. */
   readonly detachGraceMs?: number;
+  readonly runHook?: RunHook;
 }
 
 export interface Op<A, E = never, R = {}> {
