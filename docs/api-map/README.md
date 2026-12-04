@@ -36,8 +36,8 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [stream](stream.md) |  | no package yet | 0 | 37 | 0 |
 | [sync](sync.md) | `@better-effect/sync` `.` | compared | 0 | 23 | 0 |
 | [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 1 |
-| [wire](wire.md) | `@better-effect/wire` `.` | compared | 12 | 16 | 2 |
-| **total** | | | 126 | 368 | 56 |
+| [wire](wire.md) | `@better-effect/wire` `.` | compared | 13 | 15 | 1 |
+| **total** | | | 127 | 367 | 55 |
 
 Packages on main without a spec file: `@better-effect/cli`.
 
