@@ -569,25 +569,18 @@ const kept = (head: string, failure?: string): Throwing =>
 const extended = (from: string, to: string): Throwing =>
   rewrite(throwingOp(from), 'fail', [from, to], ADD_FAIL);
 
-function shadowed(
-  op: string,
-  params: string,
-  name: string,
-  value: string,
-  access: string,
-): Throwing {
-  return rewrite(
-    [
-      `export const ${op} = op<{ errors: Gone }>('${op}')(async ${params} => {`,
-      `  void ${name};`,
-      '  {',
-      `    const ${name} = ${value};`,
-      '    throw new NotFound({ id });',
-      '  }',
-      '});',
-    ],
-    access,
-  );
+const unchanged = (before: readonly string[]): Throwing => ({ before, after: before });
+
+function shadowed(op: string, params: string, name: string, value: string): Throwing {
+  return unchanged([
+    `export const ${op} = op<{ errors: Gone }>('${op}')(async ${params} => {`,
+    `  void ${name};`,
+    '  {',
+    `    const ${name} = ${value};`,
+    '    throw new NotFound({ id });',
+    '  }',
+    '});',
+  ]);
 }
 
 function throwingOps(
@@ -621,6 +614,7 @@ const WITH_LOCAL: readonly string[] = [
   'declare const local: { fail(code: number): never };',
 ];
 const WITH_FAIL: readonly string[] = [...CLASSES, "const fail = (): string => 'missing';"];
+const WITH_OTHER: readonly string[] = [...CLASSES, 'declare const other: never;'];
 
 const declaring: InvalidCase[] = [
   {
@@ -707,6 +701,50 @@ const declaring: InvalidCase[] = [
       declared,
     ),
   },
+  {
+    name: '[no-throw-in-op][DL-119][regression] a context that names fail beside a rest binding keeps the combined suggestion',
+    ...throwingOps(
+      CLASSES,
+      [
+        rewrite(
+          throwingAfter("op('t')", '({ fail, ...rest })', '  void rest;'),
+          'fail',
+          addSpec('t'),
+        ),
+      ],
+      declared,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] a fail bound or assigned beside the throw does not withhold the suggestion',
+    ...throwingOps(
+      WITH_FAIL,
+      [
+        rewrite(
+          throwingAfter("op('u')", '()', '  {', '    const fail = id;', '    void fail;', '  }'),
+          'fail',
+          addSpec('u'),
+          ADD_FAIL,
+        ),
+        rewrite(throwingAfter("op('w')", '(ctx)', '  void fail();'), 'ctx.fail', addSpec('w')),
+        rewrite(
+          throwingAfter(
+            "op('g')",
+            '({ fail })',
+            '  {',
+            '    let fail = id;',
+            "    fail = '';",
+            '    void fail;',
+            '  }',
+          ),
+          'fail',
+          addSpec('g'),
+        ),
+        rewrite(throwingAfter("op('h')", '({ fail = id })'), 'fail', addSpec('h')),
+      ],
+      declared,
+    ),
+  },
 ];
 
 const keeping: InvalidCase[] = [
@@ -757,15 +795,15 @@ const keeping: InvalidCase[] = [
     ),
   },
   {
-    name: '[no-throw-in-op][DL-119][regression] a failure access shadowed at the throw keeps returnFail',
+    name: '[no-throw-in-op][DL-119] a failure access shadowed at the throw gets no suggestion',
     ...throwingOps(
       WITH_LOCAL,
       [
-        shadowed('n', '(ctx)', 'ctx', 'local', 'ctx.fail'),
-        shadowed('o', '({ fail })', 'fail', 'local.fail', 'fail'),
-        rewrite(throwingAfter("op('q')", '()', '  const fail = local.fail;'), 'fail', ADD_FAIL),
+        shadowed('n', '(ctx)', 'ctx', 'local'),
+        shadowed('o', '({ fail })', 'fail', 'local.fail'),
+        unchanged(throwingAfter("op('q')", '()', '  const fail = local.fail;')),
       ],
-      thrown,
+      plain,
     ),
   },
   {
@@ -851,26 +889,57 @@ const keeping: InvalidCase[] = [
     ),
   },
   {
-    name: '[no-throw-in-op][DL-119][regression] a fail parameter that would capture an outer fail is not declared',
+    name: '[no-throw-in-op][DL-119] a new fail parameter that would capture an outer fail is not offered',
     ...throwingOps(
       WITH_FAIL,
       [
-        rewrite(throwingAfter("op('x')", '()', '  void fail();'), 'fail', ADD_FAIL),
-        rewrite(throwingAfter("op('y')", '({ deps })', '  void deps;', '  void fail();'), 'fail', [
-          '({ deps })',
-          '({ deps, fail })',
-        ]),
-        rewrite(throwingAfter("op('z')", '()', '  void [id].map(() => fail());'), 'fail', ADD_FAIL),
+        unchanged(throwingAfter("op('x')", '()', '  void fail();')),
+        unchanged(throwingAfter("op('y')", '({ deps })', '  void deps;', '  void fail();')),
+        unchanged(throwingAfter("op('z')", '()', '  void [id].map(() => fail());')),
       ],
-      thrown,
+      plain,
     ),
   },
   {
-    name: '[no-throw-in-op][DL-119][regression] a fail parameter that would capture a global fail is not declared',
+    name: '[no-throw-in-op][DL-119] a new fail parameter that would capture a global fail is not offered',
+    ...throwingOps(CLASSES, [unchanged(throwingAfter("op('v')", '()', '  void fail();'))], plain),
+  },
+  {
+    name: '[no-throw-in-op][DL-119] fail is not taken out of a rest-bound context',
     ...throwingOps(
       CLASSES,
-      [rewrite(throwingAfter("op('v')", '()', '  void fail();'), 'fail', ADD_FAIL)],
-      thrown,
+      [
+        unchanged(throwingAfter("op('r')", '({ ...ctx })', '  void ctx;')),
+        unchanged(throwingAfter("op('s')", '({ deps, ...rest })', '  void deps;', '  void rest;')),
+      ],
+      plain,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119] a context binding that the body assigns gets no suggestion',
+    ...throwingOps(
+      WITH_OTHER,
+      [
+        unchanged(throwingAfter("op('a')", '({ fail })', '  fail = other;')),
+        unchanged(throwingAfter("op<{ errors: NotFound }>('b')", '({ fail })', '  fail = other;')),
+        unchanged(throwingAfter("op('c')", '(ctx)', '  ctx = other;')),
+        unchanged(throwingAfter("op('d')", '({ fail })', '  void [id].map(() => (fail = other));')),
+        unchanged(throwingAfter("op('e')", '({ fail })', '  var fail = other;')),
+        unchanged(throwingAfter("op('f')", '({ fail: stop })', '  [stop] = other;')),
+      ],
+      plain,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119] a context binding that a parameter default assigns gets no suggestion',
+    ...throwingOps(
+      WITH_OTHER,
+      [
+        unchanged(throwingAfter("op('i')", '({ fail }, _ = (fail = other))')),
+        unchanged(throwingAfter("op<{ errors: NotFound }>('j')", '({ fail }, _ = (fail = other))')),
+        unchanged(throwingAfter("op('k')", '(ctx, _ = (ctx = other))')),
+      ],
+      plain,
     ),
   },
 ];
