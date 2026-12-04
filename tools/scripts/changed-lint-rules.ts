@@ -35,6 +35,63 @@ export interface RuleSources {
   readonly borrowed: readonly BorrowedEntry[];
 }
 
-export const fullSet: (sources: RuleSources) => readonly Linter.Config[] = () => {
-  throw new Error('not implemented');
-};
+type PluginRule = NonNullable<ESLint.Plugin['rules']>[string];
+
+function declaredOptions(rule: PluginRule): readonly string[] {
+  const schema = rule.meta?.schema;
+  const first = Array.isArray(schema) ? schema[0] : undefined;
+  return Object.keys(first?.properties ?? {});
+}
+
+function ourEntry(name: string, rule: PluginRule): Linter.RuleEntry {
+  const declared = declaredOptions(rule);
+  const passed = Object.entries(BORDER_OPTIONS[name] ?? {}).filter(([key]) =>
+    declared.includes(key),
+  );
+  return passed.length === 0 ? 'error' : ['error', Object.fromEntries(passed)];
+}
+
+function everyRule(
+  prefix: string,
+  plugin: ESLint.Plugin,
+): readonly (readonly [string, Linter.RuleEntry])[] {
+  return Object.entries(plugin.rules ?? {}).map(([name, rule]) => [
+    `${prefix}/${name}`,
+    ourEntry(name, rule),
+  ]);
+}
+
+function atLevel(ids: readonly string[], level: 'error' | 'off'): Linter.RulesRecord {
+  return Object.fromEntries(ids.map((id) => [id, level]));
+}
+
+export function fullSet(sources: RuleSources): readonly Linter.Config[] {
+  const every = [...everyRule(OURS, sources.ours), ...everyRule(LOCAL, sources.local)];
+  const present = new Set(every.map(([id]) => id));
+  const known = (ids: readonly string[]): readonly string[] => ids.filter((id) => present.has(id));
+  const ours = (names: readonly string[]): readonly string[] =>
+    known(names.map((name) => `${OURS}/${name}`));
+  const source = [...ours(SOURCE_RULES), ...known([STATE_RULE])];
+  const runtime = ours(RUNTIME_RULES);
+  const kernel = ours([KERNEL_RULE]);
+  const borrowed: readonly (readonly [string, Linter.RuleEntry])[] = sources.borrowed.map(
+    ({ id, options }) => [id, ['error', ...options]],
+  );
+  return [
+    {
+      plugins: { [OURS]: sources.ours, [LOCAL]: sources.local },
+      rules: {
+        ...Object.fromEntries([...every, ...borrowed]),
+        ...atLevel([...source, ...runtime], 'off'),
+      },
+    },
+    { files: [...SOURCE_FILES], rules: atLevel(source, 'error') },
+    {
+      files: [...SOURCE_FILES],
+      ignores: [...TOOLING_PACKAGES],
+      rules: atLevel(runtime, 'error'),
+    },
+    { files: [...KERNEL_FILES], rules: atLevel(known([STATE_RULE]), 'off') },
+    ...(kernel.length === 0 ? [] : [{ files: [...KERNEL_FILES], rules: atLevel(kernel, 'off') }]),
+  ];
+}
