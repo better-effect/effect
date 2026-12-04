@@ -605,6 +605,7 @@ const INTERNAL_EXTRA: readonly string[] = [
   'core-mcwa-only',
   'no-top-level-await',
   'no-runtime-sniffing',
+  'kernel-boundary',
 ];
 
 const TYPES_ROWS: readonly string[] = [
@@ -655,11 +656,11 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
   });
 
-  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await and no-runtime-sniffing (59), all at error', () => {
+  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await, no-runtime-sniffing and kernel-boundary (60), all at error', () => {
     expect(plainIds(presets.internal)).toEqual(
       sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA, ...INTERNAL_EXTRA]),
     );
-    expect(Object.keys(presets.internal)).toHaveLength(59);
+    expect(Object.keys(presets.internal)).toHaveLength(60);
     expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
   });
 
