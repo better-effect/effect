@@ -28,6 +28,17 @@ export interface YagniRuleSpec<O extends readonly unknown[], M extends string> {
 /** A rule object that loads in ESLint, oxlint jsPlugins and rslint. */
 export type YagniRule = Rule;
 
+/** A frozen copy of a rule's `meta` and `createOnce`, with `create` derived from that `createOnce` by `eslintCompatPlugin`. */
+export function finishRule(name: string, rule: YagniRule): YagniRule {
+  if (!('createOnce' in rule)) return rule;
+  const finished = defineRule({
+    ...(rule.meta === undefined ? {} : { meta: rule.meta }),
+    createOnce: (context) => rule.createOnce(context),
+  });
+  eslintCompatPlugin({ meta: { name }, rules: { [name]: finished } });
+  return Object.freeze(finished);
+}
+
 /** Turns a rule definition into the rule object (`createOnce`, with `create` derived by `eslintCompatPlugin`). */
 export function defineYagniRule<O extends readonly unknown[], M extends string>(
   spec: YagniRuleSpec<O, M>,
@@ -35,12 +46,10 @@ export function defineYagniRule<O extends readonly unknown[], M extends string>(
   if (spec.name === '') throw new Error('defineYagniRule: a rule needs a name');
   const url = spec.meta.docs?.url ?? guideUrl(`rule-${spec.name}`);
   const docs = Object.freeze({ ...spec.meta.docs, url });
-  const rule = defineRule({
+  return finishRule(spec.name, {
     meta: Object.freeze({ ...spec.meta, docs }),
     createOnce: (context) => spec.createOnce(context),
   });
-  eslintCompatPlugin({ meta: { name: spec.name }, rules: { [spec.name]: rule } });
-  return Object.freeze(rule);
 }
 
 /** Reads the options of the current file, falling back to `defaults`. Call only from `before`. */
