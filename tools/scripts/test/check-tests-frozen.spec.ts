@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
@@ -481,13 +481,32 @@ describe('check-tests-frozen after a merge of main', () => {
 
   it('[FT-27] a checkout that converts line endings still matches what main brought in', async () => {
     const scene = await mergedScene({ manifest: true, autocrlf: true });
+    expect(readFileSync(path.join(scene.dir, CHANGED_FEATURE), 'utf8')).toContain('\r\n');
+    expect(await gateRun(scene)).toEqual({ code: 0, text: clean(scene) });
     for (const mode of MODES) {
       expect(await localRun(scene, mode), mode.join(' ')).toEqual({
         code: 0,
         text: clean(scene),
       });
     }
-    write(scene.dir, CHANGED_FEATURE, 'Feature: edited\n');
+    write(scene.dir, CHANGED_FEATURE, 'Feature: edited\r\n');
+    for (const mode of MODES) {
+      expect(await localRun(scene, mode), mode.join(' ')).toEqual({
+        code: 1,
+        text: heading(scene, [CHANGED_FEATURE]),
+      });
+    }
+  });
+
+  it('[FT-28] a symlink to identical bytes is not the file main brought in', async () => {
+    const scene = await mergedScene({ manifest: true });
+    const outside = mkdtempSync(path.join(tmpdir(), 'frozen-target-'));
+    tempDirs.push(outside);
+    const inherited = path.join(scene.dir, CHANGED_FEATURE);
+    const target = path.join(outside, 'copy.md');
+    writeFileSync(target, readFileSync(inherited));
+    rmSync(inherited);
+    symlinkSync(target, inherited);
     for (const mode of MODES) {
       expect(await localRun(scene, mode), mode.join(' ')).toEqual({
         code: 1,
