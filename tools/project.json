@@ -82,6 +82,13 @@
         "command": "node tools/scripts/api-map.ts"
       }
     },
+    "llms": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/llms.ts"
+      }
+    },
     "export-migration": {
       "cache": false,
       "executor": "nx:run-commands",
