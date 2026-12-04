@@ -35,6 +35,12 @@
       }
     },
     {
+      "files": ["packages/*/src/**/*.ts"],
+      "rules": {
+        "@better-effect/no-duplicate-error-name": ["error", { "platformNames": "all" }]
+      }
+    },
+    {
       "files": ["**/test/**", "**/*.spec.ts"],
       "rules": {
         "@better-effect/no-floating-op": "off",

@@ -1,18 +1,3 @@
-/*
-Feature: Lint hosts load the better-effect recommended preset
-  Scenario: [YP-01] the plugin's op-aware enforcers run in every host
-    Given the fixtures "violations/floating-op.ts" (a dropped "use" call), "violations/fail-without-return.ts" (a "fail" call that is not returned) and "violations/duration-string.ts" (a delay written as the string "1 minute")
-    When oxlint, rslint and eslint lint them with the root configs
-    Then oxlint reports "@better-effect(no-floating-op)", "@better-effect(no-fail-without-return)" and "@better-effect(no-duration-string)" respectively
-    And rslint and eslint report "@better-effect/no-floating-op", "@better-effect/no-fail-without-return" and "@better-effect/no-duration-string" respectively
-
-  Scenario: [YP-02] clean fixtures stay clean with the preset enabled
-    When each host lints "tools/lint-fixtures/clean"
-    Then each host exits 0 with no diagnostics
-
-Unit tests are generated from this BDD description.
-*/
-
 import { spawnSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';

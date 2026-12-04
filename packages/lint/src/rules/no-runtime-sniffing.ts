@@ -1,9 +1,9 @@
-import { asNode, identifierName, isRecord, parentOf, stringTextOf } from '../kit/ast.ts';
+import { asNode, identifierName, isRecord, nodesOf, parentOf, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { keyName } from '../kit/failure-provenance.ts';
-import { chainResult, globalRoots, isWriteOnly, nodesOf } from '../kit/platform-globals.ts';
+import { chainResult, globalRoots, isWriteOnly } from '../kit/platform-globals.ts';
 import type { GlobalRoot } from '../kit/platform-globals.ts';
 import { messagesOf } from '../catalogue.ts';
 

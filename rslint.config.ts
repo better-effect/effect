@@ -46,6 +46,10 @@ export default defineConfig([
     files: ['packages/core/src/**/*.ts'],
     rules: { complexity: ['error', 8] },
   },
+  {
+    files: ['packages/*/src/**/*.ts'],
+    rules: { '@better-effect/no-duplicate-error-name': ['error', { platformNames: 'all' }] },
+  },
   // The unreachable spec reads the whole entry namespace to check the export and its count (T-1525).
   {
     files: ['packages/core/test/unreachable.spec.ts'],

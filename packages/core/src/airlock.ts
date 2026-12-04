@@ -9,11 +9,16 @@ export interface AirlockBaseOptions<E> {
   readonly classify: (thrown: unknown) => E;
 }
 
+/** A class whose instances an airlock can classify a thrown value into. */
 export type FailureClass = abstract new (...args: never[]) => unknown;
 
+/** How many extra times an airlock tries a call again when `times` is not given. */
 export const AIRLOCK_RETRY_TIMES = 3;
+/** The longest wait, in milliseconds, before the first retry of the default backoff. */
 export const AIRLOCK_RETRY_BASE = 100;
+/** How much the longest wait of the default backoff grows with each further retry. */
 export const AIRLOCK_RETRY_FACTOR = 2;
+/** The longest wait, in milliseconds, that the default backoff grows to. */
 export const AIRLOCK_RETRY_MAX_DELAY = 2000;
 
 const TIMES_MESSAGE = 'airlock: times must be a count';

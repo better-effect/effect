@@ -1,25 +1,3 @@
-/*
-Feature: Fix ownership
-  As a migration rule author
-  I want deterministic, non-overlapping fixes
-  So that every host produces the same output regardless of how it resolves overlaps
-
-  Scenario: inner-first
-    Given a call that contains a descendant with a pending automatic mapping
-    Then hasPendingAutoDescendant is true
-    And it is false for a call whose descendants are only manual or unmapped
-
-  Scenario: callback return ownership
-    Given a callback argument of Effect.catchTag that returns Effect.succeed(1)
-    Then the returned expression is owned by the parent combinator, with expression or block bodies
-    And a callback passed to an arbitrary call is not owned
-
-  Scenario: nodes that are not callback returns
-    Given an expression that is not returned from a callback
-    Then isOwnedCallbackReturn is false
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import { collectEffectBindings } from '../../src/kit/effect-bindings.ts';
 import { hasPendingAutoDescendant, isOwnedCallbackReturn } from '../../src/kit/ownership.ts';

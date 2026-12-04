@@ -1,4 +1,4 @@
-// Public type vocabulary of @better-effect/lint (contract: docs/architecture/specs/api-sources/lint.d.ts).
+// Public type vocabulary of @better-effect/lint (contract: docs/specs/api-sources/lint.d.ts).
 // Type-only: nothing in this file exists at runtime.
 import type { RuleFix, RuleNeeds } from './catalogue.ts';
 import type { RuleLevel } from './presets.ts';
@@ -34,6 +34,7 @@ export type RuleName =
   | 'no-ambient-clock'
   | 'no-ambient-deps'
   | 'no-catch-all-in-op'
+  | 'no-comments'
   | 'no-detached-work'
   | 'no-duration-string'
   | 'no-dynamic-span-name'
@@ -51,6 +52,7 @@ export type RuleName =
   | 'no-instant-network-retry'
   | 'no-leaked-secret'
   | 'no-leaky-failure-body'
+  | 'no-magic-option-values'
   | 'no-manual-release'
   | 'no-nested-run'
   | 'no-nonexhaustive-switch'
@@ -73,6 +75,7 @@ export type RuleName =
   | 'no-throwing-parse'
   | 'no-top-level-await'
   | 'kernel-boundary'
+  | 'no-weakmap-side-table'
   | 'no-unannotated-factory'
   | 'no-unbounded-capacity'
   | 'no-unbounded-repeat'
@@ -159,10 +162,14 @@ export interface RuleOptions {
   'no-duplicate-error-name': {
     /** Treat a tag as unique per package (default) or per whole workspace. */
     readonly scope?: 'package' | 'workspace';
+    readonly platformNames?: 'errors' | 'all';
   };
   'unwrap-at-edges': {
-    /** Globs of files that are edges even though they hold op bodies. Default none. */
-    readonly edgeFiles?: readonly string[];
+    readonly edgeDirs?: readonly string[];
+    readonly anywhere?: boolean;
+    readonly borderDirs?: readonly string[];
+    readonly allowDirs?: readonly string[];
+    readonly unwrapModules?: readonly string[];
   };
   'no-unused-deps': {
     /** Dep names that may be declared without being read. Default none. */

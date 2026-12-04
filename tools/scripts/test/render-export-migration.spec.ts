@@ -1,54 +1,3 @@
-/*
-Feature: Every Effect export has a page that says what it becomes (tools/scripts/render-export-migration.ts)
-  As a person or an agent upgrading from Effect 3 or 4
-  I want, for each exported name of an Effect module, what it becomes in better-effect, why, and which decision says so
-  So that a removed name (for example Effect.runSync) points at what to use instead
-
-  These unit tests are generated from this BDD description; they run on small bundles built in the test.
-  The conversion bundles in docs/architecture/conversion (a mirror of Drive) are the input; the pages in docs/migration/exports are the output.
-
-  Scenario: [EM-01] a bundle is split into module files with their export rows (valid)
-    Given a bundle with two module files, each with purpose, module disposition, an export table and notes
-    Then each module has its rows, and the notes and "use these instead" sections are kept verbatim
-
-  Scenario: [EM-02] a cell that holds an escaped pipe stays one cell (edge)
-    Given an export whose equivalent is `x === undefined ? undefined : f(x)` with `T \| undefined` in the text
-    Then the row has five cells and the text keeps its pipe
-
-  Scenario: [EM-03] the same name as a value and as a type is one row with both kinds (edge)
-    Given TypeId listed as const and as type with the same disposition and text
-    Then one row lists the kinds "const, type"; rows that differ in text stay two rows
-
-  Scenario: [EM-04] a table whose row count differs from "Exports (n)" is listed in the index, not an error (edge)
-  Scenario: [EM-05] a row with fewer than five cells is an error (invalid)
-  Scenario: [EM-06] a module without an Exports section is an error (invalid)
-  Scenario: [EM-07] the same module in two bundles is an error (invalid)
-
-  Scenario: [EM-08] the page groups exports by what happens to them (valid)
-    Given exports with dispositions core, platform, not-needed, out-of-scope and open
-    Then the page has one table per group with the group's lead sentence
-    And a removed export shows "Use instead", the reason, the decision ids found in the text, and an anchor named after the export
-    And a group with no export has no table
-
-  Scenario: [EM-09] a row links the upgrade guide when the mapping table knows the name (valid, edge)
-    Given a mapping row for Effect.runSync with the guide section "running"
-    Then the row of the effect package links the section with outcome and confidence
-    And a package other than effect, and the placeholder section "not-yet-covered", get no link
-
-  Scenario: [EM-10] the index counts per package and module, and lists Effect 3 names (valid)
-    Given a mapping row whose name is in no module of the effect package
-    Then the index counts exports by group and lists that name under "Effect 3 names with no Effect 4 export"
-
-  Scenario: [EM-11] the drift check names missing, changed and stale files (valid, exceptional)
-    Given an output folder written from a render, then one file removed, one edited and one added
-    Then the check reports missing, changed and stale; main --write rewrites the folder; main --check exits 1 on drift, 0 when clean
-
-  Scenario: [EM-12] a missing bundle folder is exit code 2; a mapping module without an array is an error (invalid)
-
-  Scenario: [EM-13] the committed pages equal a fresh render of the committed bundles (gate)
-    Given this repository
-    Then the render has no drift and every bundle module has a page
-*/
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -221,7 +170,7 @@ describe('generate', () => {
       '| <a id="runSync"></a>`Effect.runSync` | const | not-needed | `await run(op, deps)` | An op is async (DL-01), see Q-C08-02 | DL-01, Q-C08-02 |',
     );
     expect(page).toContain('6 exports: ');
-    expect(page).toContain('(../../../architecture/conversion/C01-x.md)');
+    expect(page).toContain('(../../../conversion/C01-x.md)');
   });
 
   it('[EM-08] a group without exports has no table', () => {
@@ -276,7 +225,7 @@ describe('generate', () => {
 
 describe('drift and main', () => {
   const setup = (): void => {
-    write('docs/architecture/conversion/C01-x.md', bundle());
+    write('docs/conversion/C01-x.md', bundle());
   };
 
   it('[EM-11] reports missing, changed and stale files', async () => {
@@ -304,7 +253,7 @@ describe('drift and main', () => {
   it('[EM-12] a missing bundle folder is exit code 2', async () => {
     const errors = rs.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await main(['--root', root], '/')).toBe(2);
-    expect(errors).toHaveBeenCalledWith('docs/architecture/conversion not found');
+    expect(errors).toHaveBeenCalledWith('docs/conversion not found');
   });
 
   it('[EM-12] a mapping module that exports no array is an error', async () => {

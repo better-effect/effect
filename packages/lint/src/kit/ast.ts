@@ -48,6 +48,10 @@ export function childNodes(node: NodeRecord): readonly NodeRecord[] {
   );
 }
 
+export function nodesOf(list: unknown): readonly NodeRecord[] {
+  return Array.isArray(list) ? list.filter(isRecord) : [];
+}
+
 function nodesIn(value: unknown): readonly NodeRecord[] {
   if (Array.isArray(value)) return (value as readonly unknown[]).filter(isNode);
   return isNode(value) ? [value] : [];

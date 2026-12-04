@@ -59,7 +59,6 @@ export const DEFAULT_STAGES: UpgradeStages = {
 /** Polish loop settings of `upgrade`; absent means the loop is off. */
 export interface UpgradePolish {
   readonly harness: PolishHarness;
-  readonly maxRounds?: number;
   readonly git?: PolishGit;
   readonly markedTests?: ReadonlySet<string>;
 }

@@ -9,7 +9,7 @@ Google Drive folder "Better-effect" (`1mVZMbXs9ysj9YtgQJUI6BVf723kv61T5`) is the
 | `arc42/` | G0 (Drive index), G1, G2, G3, G4 glossary, G6, G8, R1, R4, D1 decision log (DL-01..222), CHANGES, VOICE-DECISIONS, effect-deviations (+ part 2, DV-47..50), runtime-compat-matrix |
 | `plans/` | lint and tooling plan, migration (fully automatic) + supplement SP-34..41, recipes plan |
 | `decisions/` | R5 decision list (md + json) |
-| `specs/` | api-spec-all (h12), behaviour-spec-all and behaviour-ledger-all (h9, the version on Drive), out-of-scope.json, `api-sources/` (`.d.ts`, examples, type tests) |
-| `conversion/` | C01..C40, the conversion bundles of Drive (every export of every Effect package and what it becomes); C08..C12 carry the sync footer line. The per-module pages generated from them are in `docs/migration/exports/` |
+
+The specs (DL-270) and the conversion bundles (DL-267) are not mirrored here: their master is `docs/specs/` and `docs/conversion/`.
 
 Do not edit these files in the repo. A change goes into the Drive doc (or its generator), then the next sync overwrites this folder. Handoffs are not synced.
