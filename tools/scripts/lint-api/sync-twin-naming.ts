@@ -255,9 +255,11 @@ function exportsOf(api: PublicApi, entry: ApiEntry): readonly Exported[] {
 function listedOnce(found: readonly Found[]): readonly PublicCallable[] {
   const listed = new Map<ts.Declaration, Set<string>>();
   return found.flatMap(({ declaration, callable }) => {
-    const names = listed.get(declaration) ?? new Set<string>();
-    if (names.has(callable.name)) return [];
-    listed.set(declaration, names.add(callable.name));
+    const { packageName, subpath, exportName, name } = callable;
+    const binding = JSON.stringify([packageName, subpath, exportName, name]);
+    const bindings = listed.get(declaration) ?? new Set<string>();
+    if (bindings.has(binding)) return [];
+    listed.set(declaration, bindings.add(binding));
     return [callable];
   });
 }
