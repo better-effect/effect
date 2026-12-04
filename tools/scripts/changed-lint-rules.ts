@@ -19,6 +19,7 @@ export const RUNTIME_RULES: readonly string[] = Object.freeze([
 ]);
 export const STATE_RULE = 'local/no-module-state';
 export const KERNEL_RULE = 'kernel-boundary';
+export const PUBLIC_EXPORTS_OPTION = 'publicExports';
 export const BORDER_OPTIONS: Readonly<Record<string, Readonly<Record<string, unknown>>>> =
   Object.freeze({
     'airlock-at-edges': Object.freeze({ allowDirs: Object.freeze(['packages/kernel']) }),
@@ -48,9 +49,17 @@ function declaredOptions(rule: PluginRule): readonly string[] {
   return Object.keys(first?.properties ?? {});
 }
 
-function ourEntry(name: string, rule: PluginRule): Linter.RuleEntry {
+function ourEntry(
+  name: string,
+  rule: PluginRule,
+  publicExports: PublicExports | undefined,
+): Linter.RuleEntry {
   const declared = declaredOptions(rule);
-  const passed = Object.entries(BORDER_OPTIONS[name] ?? {}).filter(([key]) =>
+  const given: readonly (readonly [string, unknown])[] =
+    publicExports !== undefined && Object.keys(publicExports).length > 0
+      ? [[PUBLIC_EXPORTS_OPTION, publicExports]]
+      : [];
+  const passed = [...Object.entries(BORDER_OPTIONS[name] ?? {}), ...given].filter(([key]) =>
     declared.includes(key),
   );
   return passed.length === 0 ? 'error' : ['error', Object.fromEntries(passed)];
@@ -59,10 +68,11 @@ function ourEntry(name: string, rule: PluginRule): Linter.RuleEntry {
 function everyRule(
   prefix: string,
   plugin: ESLint.Plugin,
+  publicExports: PublicExports | undefined,
 ): readonly (readonly [string, Linter.RuleEntry])[] {
   return Object.entries(plugin.rules ?? {}).map(([name, rule]) => [
     `${prefix}/${name}`,
-    ourEntry(name, rule),
+    ourEntry(name, rule, publicExports),
   ]);
 }
 
@@ -71,7 +81,10 @@ function atLevel(ids: readonly string[], level: 'error' | 'off'): Linter.RulesRe
 }
 
 export function fullSet(sources: RuleSources): readonly Linter.Config[] {
-  const every = [...everyRule(OURS, sources.ours), ...everyRule(LOCAL, sources.local)];
+  const every = [
+    ...everyRule(OURS, sources.ours, sources.publicExports),
+    ...everyRule(LOCAL, sources.local, sources.publicExports),
+  ];
   const present = new Set(every.map(([id]) => id));
   const known = (ids: readonly string[]): readonly string[] => ids.filter((id) => present.has(id));
   const ours = (names: readonly string[]): readonly string[] =>
