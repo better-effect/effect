@@ -171,7 +171,7 @@ const valid: ValidCase[] = [
 ];
 
 runRuleCases(
-  RULE_NAME,
+  'no-weakmap-side-table',
   noWeakmapSideTableRule,
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
