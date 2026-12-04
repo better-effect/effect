@@ -32,12 +32,12 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [lint](lint.md) | `@better-effect/lint` `.` | compared | 12 | 1 | 46 |
 | [otel](otel.md) |  | no package yet | 0 | 7 | 0 |
 | [schedule](schedule.md) | `@better-effect/schedule` `.` | compared | 6 | 25 | 0 |
-| [schema](schema.md) | `@better-effect/schema` `.` | compared | 20 | 2 | 1 |
+| [schema](schema.md) | `@better-effect/schema` `.` | compared | 15 | 7 | 6 |
 | [stream](stream.md) |  | no package yet | 0 | 37 | 0 |
 | [sync](sync.md) | `@better-effect/sync` `.` | compared | 0 | 23 | 0 |
 | [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 1 |
 | [wire](wire.md) | `@better-effect/wire` `.` | compared | 13 | 15 | 1 |
-| **total** | | | 127 | 367 | 58 |
+| **total** | | | 122 | 372 | 63 |
 
 Packages on main without a spec file: `@better-effect/cli`.
 

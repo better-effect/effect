@@ -9,9 +9,10 @@ export const IN_SCOPE: Readonly<RegExp> = Object.freeze(
 export const DATA_FOLDER: Readonly<RegExp> = Object.freeze(/(?:^|\/)fixtures\//);
 export const MAX_GIT_OUTPUT_BYTES = 67_108_864;
 export const GIT_VARIABLE_PREFIX = 'GIT_';
+export const KERNEL_MANIFEST = 'packages/kernel/package.json';
 
 export type ChangedFiles =
-  | { readonly ok: true; readonly files: readonly string[] }
+  | { readonly ok: true; readonly enforced: boolean; readonly files: readonly string[] }
   | { readonly ok: false; readonly reason: string };
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -48,6 +49,12 @@ export function changedFiles(root: string, base: string, environment: Environmen
       reason: `no merge base of ${base} and HEAD (run: git fetch origin) ${fork.detail}`,
     };
   }
+  const kernel = git(
+    root,
+    ['ls-tree', '--name-only', fork.output.trim(), '--', KERNEL_MANIFEST],
+    environment,
+  );
+  if (!kernel.ok) return { ok: false, reason: `git ls-tree failed: ${kernel.detail}` };
   const tracked = git(
     root,
     ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', fork.output.trim(), '--'],
@@ -57,5 +64,5 @@ export function changedFiles(root: string, base: string, environment: Environmen
   const untracked = git(root, ['ls-files', '-z', '--others', '--exclude-standard'], environment);
   if (!untracked.ok) return { ok: false, reason: `git ls-files failed: ${untracked.detail}` };
   const files = `${tracked.output}${untracked.output}`.split('\0').filter(inScope);
-  return { ok: true, files: [...new Set(files)].toSorted() };
+  return { ok: true, enforced: kernel.output.trim() !== '', files: [...new Set(files)].toSorted() };
 }
