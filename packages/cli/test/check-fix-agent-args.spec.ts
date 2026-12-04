@@ -1,31 +1,106 @@
+import { execFileSync } from 'node:child_process';
 import { symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, rs } from '@rstest/core';
-import { parseCheckArgs } from '../src/check.ts';
+import { parseCheckArgs, runCheckCommand } from '../src/check.ts';
+import type { CheckAgentHooks } from '../src/check/fix-agent.ts';
 import type { CheckInteraction } from '../src/check/fix.ts';
-import type { Fs } from '../src/ports.ts';
+import type { PolishHarness } from '../src/polish.ts';
+import type { Fs, Ports } from '../src/ports.ts';
 import {
-  DURATION_SOURCE,
-  NAPPED_SOURCE,
-  expectBytes,
-  expectNoCheckout,
-  git,
-  gitProject,
-  head,
-  lateFiles,
-  pathWith,
-  runAgent,
-  scriptedHarness,
-  withoutMember,
-  AGENT_TEST_TIMEOUT_MS,
-} from './support/agent-project.ts';
-import { cleanupProjects, makeProject, realPorts } from './support/project.ts';
+  PIPELINE_TEST_TIMEOUT_MS,
+  cleanupProjects,
+  makeProject,
+  projectInfo,
+  readFileText,
+  realPorts,
+} from './support/project.ts';
+
+const LATE_SOURCE = "import { Schedule } from 'effect/Schedule';\nexport const later = Schedule;\n";
+const DURATION_SOURCE = [
+  "import { op } from '@better-effect/core';",
+  "export const nap = op<{ errors: never }>('nap')(async ({ sleep }) => {",
+  "  await sleep('5 seconds');",
+  '});',
+  '',
+].join('\n');
+const NAPPED_SOURCE = DURATION_SOURCE.replace("'5 seconds'", '5_000');
+const REPOSITORY_PACKAGE = JSON.stringify({
+  name: 'fixture',
+  dependencies: { '@better-effect/core': '1.0.0' },
+});
+
+function git(dir: string, ...args: readonly string[]): string {
+  return execFileSync('git', [...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
+}
+
+async function gitProject(files: Readonly<Record<string, string>>): Promise<string> {
+  const dir = await makeProject({
+    'package.json': REPOSITORY_PACKAGE,
+    '.gitignore': 'be-check.jsonl\n',
+    ...files,
+  });
+  git(dir, 'init', '-q', '-b', 'main');
+  git(dir, 'add', '--', '.');
+  git(
+    dir,
+    '-c',
+    'user.name=Fixture',
+    '-c',
+    'user.email=fixture@example.invalid',
+    '-c',
+    'commit.gpgsign=false',
+    'commit',
+    '-q',
+    '-m',
+    'base',
+  );
+  return dir;
+}
+
+async function pathWith(programs: readonly string[]): Promise<Record<string, string>> {
+  return { PATH: await makeProject(Object.fromEntries(programs.map((program) => [program, '']))) };
+}
+
+function scriptedHarness() {
+  const fix = rs.fn(() => Promise.resolve());
+  const harness: PolishHarness = {
+    name: 'claude-code',
+    promptFile: 'built-in:unused',
+    promptHash: 'unused',
+    version: () => Promise.resolve('1.0.0'),
+    fix,
+  };
+  return { harness, fix };
+}
+
+async function runAgent(
+  dir: string,
+  args: readonly string[],
+  hooks: CheckAgentHooks,
+  ports = realPorts,
+) {
+  return runCheckCommand(args, await projectInfo(dir), ports, hooks);
+}
+
+const withoutMember = (member: 'realpath' | 'link'): Ports => ({
+  ...realPorts,
+  fs: { ...realPorts.fs, [member]: undefined },
+});
+
+const head = (dir: string): string => git(dir, 'rev-parse', 'HEAD').trim();
+
+async function expectBytes(dir: string, expected: Readonly<Record<string, string>>): Promise<void> {
+  for (const [file, text] of Object.entries(expected)) {
+    expect(await readFileText(dir, file), file).toBe(text);
+  }
+}
 
 const NEEDS_FIX = 'needs --fix';
 const NO_REALPATH = 'cannot confirm that paths stay inside the project';
 const NO_LINK = "cannot get the project's dependencies";
 
-rs.setConfig({ testTimeout: AGENT_TEST_TIMEOUT_MS });
+rs.setConfig({ testTimeout: PIPELINE_TEST_TIMEOUT_MS });
 
 afterAll(cleanupProjects);
 
@@ -36,7 +111,7 @@ function problemOf(args: readonly string[]): string {
 }
 
 async function expectNoCheckRan(args: readonly string[]): Promise<void> {
-  const dir = await makeProject(lateFiles(1));
+  const dir = await makeProject({ 'src/f01.ts': LATE_SOURCE });
   const calls: string[] = [];
   const refuse = (call: string) => (): Promise<never> => {
     calls.push(call);
@@ -167,15 +242,16 @@ describe('check --fix --agent arguments', () => {
     ['--agent and no link', byFlag, 'link', NO_LINK],
     ['an answered question and no link', ['--fix', '--yes'], 'link', NO_LINK],
   ])('[AG-26] %s stops before step 1 writes', async (_title, args, member, line) => {
-    const dir = await gitProject({ 'src/a.ts': DURATION_SOURCE, ...lateFiles(1) });
+    const dir = await gitProject({ 'src/a.ts': DURATION_SOURCE, 'src/f01.ts': LATE_SOURCE });
     const base = head(dir);
-    const { harness, requests } = scriptedHarness();
+    const { harness, fix } = scriptedHarness();
     const hooks = { harness, env: await pathWith(['claude']), interaction: answering('claude') };
     const outcome = await runAgent(dir, args, hooks, withoutMember(member));
     expect(outcome.lines.join('\n')).toContain(line);
-    expect([outcome.exitCode, head(dir), requests]).toEqual([2, base, []]);
+    expect([outcome.exitCode, head(dir)]).toEqual([2, base]);
+    expect(fix).not.toHaveBeenCalled();
     await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
-    expectNoCheckout(dir);
+    expect(git(dir, 'worktree', 'list', '--porcelain').match(/^worktree /gm)).toHaveLength(1);
   });
 
   it('[AG-26] [regression] without an agent step 1 runs on a port without link', async () => {
@@ -186,18 +262,19 @@ describe('check --fix --agent arguments', () => {
   });
 
   it('[AG-19] [regression] --fix without --agent or a terminal runs step 1 only', async () => {
-    const dir = await gitProject({ 'src/a.ts': DURATION_SOURCE, ...lateFiles(1) });
+    const dir = await gitProject({ 'src/a.ts': DURATION_SOURCE, 'src/f01.ts': LATE_SOURCE });
     const base = head(dir);
-    const { harness, requests } = scriptedHarness();
+    const { harness, fix } = scriptedHarness();
     const env = await pathWith(['claude', 'codex']);
     const outcome = await runAgent(dir, ['--fix', '--yes'], { harness, env });
     expect(outcome.lines.join('\n')).not.toContain('DOGFOOD');
-    expect([outcome.exitCode, head(dir), requests]).toEqual([1, base, []]);
+    expect([outcome.exitCode, head(dir)]).toEqual([1, base]);
+    expect(fix).not.toHaveBeenCalled();
     await expectBytes(dir, { 'src/a.ts': NAPPED_SOURCE });
   });
 
   it('[AG-21] [regression] --format=agent still prints a batch for an outside loop', async () => {
-    const dir = await makeProject(lateFiles(2));
+    const dir = await makeProject({ 'src/f01.ts': LATE_SOURCE, 'src/f02.ts': LATE_SOURCE });
     const outcome = await runAgent(dir, ['--format=agent'], {});
     expect(outcome.exitCode).toBe(1);
     expect(outcome.lines.at(-1)).toBe(
