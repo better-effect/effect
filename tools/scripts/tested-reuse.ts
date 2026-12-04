@@ -1,11 +1,22 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process, { argv, cwd } from 'node:process';
+import { pathToFileURL } from 'node:url';
 
 export const RSTEST_BIN = 'node_modules/.bin/rstest';
 
 export const RSTEST_LIST_ARGS: readonly string[] = ['list', '--hideSkippedTests', '--json'];
 
 export const RECIPE_PACKAGE_DIR = 'packages/cli';
+
+const PACKAGES_DIR = 'packages';
+const RECIPE_REGISTRY_FILE = 'packages/cli/src/generate.ts';
+const RECIPE_REGISTRY_EXPORT = 'TEMPLATES';
+const USAGE = 'usage: pnpm release:check (no arguments)';
+const LIST_FOLDER_PREFIX = 'tested-reuse-list-';
+const LIST_FILE = 'cases.json';
 
 export interface WorkspaceReader {
   listPackageDirs(): readonly string[] | undefined;
@@ -33,34 +44,170 @@ export interface TestedReuseReport {
 
 export type RegistryLoader = (root: string) => Promise<unknown>;
 
-export const testedReuse: (
+interface Finding {
+  readonly path: string;
+  readonly line: string;
+}
+
+type Manifest = Readonly<Record<string, unknown>>;
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function manifestOf(text: string): Manifest | undefined {
+  const parsed: unknown = JSON.parse(text);
+  return isRecord(parsed) && typeof parsed['name'] === 'string' ? parsed : undefined;
+}
+
+function byPath(first: Finding, second: Finding): number {
+  if (first.path !== second.path) return first.path < second.path ? -1 : 1;
+  if (first.line === second.line) return 0;
+  return first.line < second.line ? -1 : 1;
+}
+
+function createListings(lister: CaseLister, failed: Set<string>) {
+  const known = new Map<string, readonly CollectedCase[] | undefined>();
+  return (dir: string): readonly CollectedCase[] => {
+    if (!known.has(dir)) {
+      const listing = lister(dir);
+      known.set(dir, listing);
+      if (listing === undefined) failed.add(`${PACKAGES_DIR}/${dir}`);
+    }
+    return known.get(dir) ?? [];
+  };
+}
+
+export function testedReuse(
   reader: WorkspaceReader,
   lister: CaseLister,
   recipes: readonly Recipe[],
-) => TestedReuseReport = () => {
-  throw new Error('not implemented');
+): TestedReuseReport {
+  const failed = new Set<string>();
+  const listingOf = createListings(lister, failed);
+  const findings: Finding[] = [];
+  let packages = 0;
+  for (const dir of reader.listPackageDirs() ?? []) {
+    const location = `${PACKAGES_DIR}/${dir}`;
+    const text = reader.readText(`${location}/package.json`);
+    if (text === undefined) continue;
+    const manifest = manifestOf(text);
+    if (manifest === undefined) {
+      findings.push({
+        path: location,
+        line: `${location}: package.json is not an object with a name`,
+      });
+    } else if (manifest['private'] !== true) {
+      packages += 1;
+      const listing = listingOf(dir);
+      const untested = listing.length === 0 && !failed.has(location);
+      if (untested)
+        findings.push({ path: location, line: `${location} has no runnable test case` });
+    }
+  }
+  for (const found of recipes) {
+    const names = listingOf(path.posix.basename(found.packageDir)).map((one) => one.name);
+    const untested =
+      !failed.has(found.packageDir) && !names.some((name) => name.includes(found.id));
+    if (untested) {
+      findings.push({
+        path: found.packageDir,
+        line: `recipe ${found.id} (${found.packageDir}) has no runnable test whose name contains it`,
+      });
+    }
+  }
+  return {
+    packages,
+    recipes: recipes.length,
+    problems: findings.sort(byPath).map((finding) => finding.line),
+    failed: [...failed].sort(),
+  };
+}
+
+export function diskReader(root: string): WorkspaceReader {
+  const base = path.join(root, PACKAGES_DIR);
+  return {
+    listPackageDirs: () =>
+      existsSync(base)
+        ? readdirSync(base, { withFileTypes: true })
+            .filter((entry) => entry.isDirectory())
+            .map((entry) => entry.name)
+            .sort()
+        : undefined,
+    readText: (file) => {
+      const target = path.join(root, file);
+      return existsSync(target) ? readFileSync(target, 'utf8') : undefined;
+    },
+  };
+}
+
+function collectedCase(entry: unknown): CollectedCase | undefined {
+  if (!isRecord(entry) || entry['type'] !== 'case') return undefined;
+  const { file, name } = entry;
+  return typeof file === 'string' && typeof name === 'string' ? { file, name } : undefined;
+}
+
+function casesIn(output: string): readonly CollectedCase[] {
+  const parsed: unknown = JSON.parse(output);
+  const entries: readonly unknown[] = Array.isArray(parsed) ? parsed : [];
+  return entries.flatMap((entry) => collectedCase(entry) ?? []);
+}
+
+export function rstestLister(bin: string, root: string): CaseLister {
+  return (packageDir) => {
+    const folder = mkdtempSync(path.join(tmpdir(), LIST_FOLDER_PREFIX));
+    const output = path.join(folder, LIST_FILE);
+    const ran = spawnSync(bin, [...RSTEST_LIST_ARGS, output], {
+      cwd: path.join(root, PACKAGES_DIR, packageDir),
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    const listed =
+      ran.error === undefined && ran.status === 0 && existsSync(output)
+        ? casesIn(readFileSync(output, 'utf8'))
+        : undefined;
+    rmSync(folder, { recursive: true, force: true });
+    return listed;
+  };
+}
+
+const loadRecipes: RegistryLoader = async (root) => {
+  const loaded: unknown = await import(pathToFileURL(path.join(root, RECIPE_REGISTRY_FILE)).href);
+  return isRecord(loaded) ? loaded[RECIPE_REGISTRY_EXPORT] : undefined;
 };
 
-export const diskReader: (root: string) => WorkspaceReader = () => {
-  throw new Error('not implemented');
-};
+function setupFailure(reason: string): number {
+  console.error(`tested-reuse: ${reason}; nothing was checked`);
+  return 2;
+}
 
-export const rstestLister: (bin: string, root: string) => CaseLister = () => {
-  throw new Error('not implemented');
-};
+function summaryOf(report: TestedReuseReport): string {
+  const counts = `${String(report.packages)} packages, ${String(report.recipes)} recipes`;
+  return `tested-reuse: ${counts}, ${String(report.problems.length)} without tests`;
+}
 
-const loadRecipes: RegistryLoader = () => {
-  throw new Error('not implemented');
-};
-
-export const main: (
+export async function main(
   args: readonly string[],
   root: string,
   recipesOf: RegistryLoader,
   lister: CaseLister,
-) => Promise<number> = () => {
-  throw new Error('not implemented');
-};
+): Promise<number> {
+  if (args.length > 0) {
+    console.error(USAGE);
+    return 2;
+  }
+  const reader = diskReader(root);
+  if (reader.listPackageDirs() === undefined) return setupFailure(`no ${PACKAGES_DIR} folder`);
+  const templates = await recipesOf(root);
+  if (!isRecord(templates))
+    return setupFailure('the recipe registry is not an object of templates');
+  const recipes = Object.keys(templates).map((id) => ({ id, packageDir: RECIPE_PACKAGE_DIR }));
+  const report = testedReuse(reader, lister, recipes);
+  if (report.failed.length > 0)
+    return setupFailure(`rstest list failed in ${report.failed.join(', ')}`);
+  for (const problem of report.problems) console.error(problem);
+  console.log(summaryOf(report));
+  return report.problems.length > 0 ? 1 : 0;
+}
 
 if (argv[1] === import.meta.filename) {
   process.exitCode = await main(

@@ -103,6 +103,13 @@
         "command": "node tools/scripts/banned-words.ts"
       }
     },
+    "tested-reuse": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/tested-reuse.ts"
+      }
+    },
     "module-state": {
       "cache": false,
       "executor": "nx:run-commands",
