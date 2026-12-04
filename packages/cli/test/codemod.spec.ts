@@ -157,7 +157,7 @@ const AFTER_A = [
   "import type { Deps, ErrorOf } from '@better-effect/core';",
   "import { airlock, map, op, run, unwrap } from '@better-effect/core';",
   'export const load = (id: string) =>',
-  '  map(airlock({ classify: (e) => new Error(String(e)), retry: false })(() => fetch(id)), (r) => r.status);',
+  '  map(airlock({ classify: (e) => new Error(String(e)), retryOnError: false })(() => fetch(id)), (r) => r.status);',
   "export const main = op<{ errors: ErrorOf<ReturnType<typeof load>>; deps: Deps<ReturnType<typeof load>> }>('main')(async ({ use }) => {",
   "  const s = await use(load('x'));",
   '  return s + 1;',
