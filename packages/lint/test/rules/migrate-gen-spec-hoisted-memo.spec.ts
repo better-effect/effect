@@ -1,25 +1,3 @@
-/*
-Feature: a cache local that migrate-cache moves to module level may be named in the op spec (T-1395)
-  Source: ai-plans/bdd/lint/spec-body-local-names.feature.md (found by the T-1399 codemod spec after the main merge).
-  migrate-cache hoists `const name = await use(Cache.make(...))` and `await use(Effect.map(Cache.make(...), f))` from an
-  op body to the statement in front of the op (T-1317, T-1399) when the declaration is a single `const` of the body,
-  the construction reads nothing bound around the op, and the name is free in the file. After that `name` is in scope
-  at the op spec, so migrate-gen keeps `ReturnType<typeof name>` for a later `yield* name(key)`. When the hoist cannot
-  take the local, it stays in the op body and no spec entry names it.
-
-  Scenario (valid): `const getA = yield* Effect.map(Cache.make(...), (cache) => (key) => Cache.get(cache, key))` then
-    `yield* getA('a')` keeps `ErrorOf<ReturnType<typeof getA>>` and `Deps<ReturnType<typeof getA>>`.
-  Scenario (valid): `const cache = yield* Cache.make(...)` then `yield* cache('a')` keeps the entries of `cache('a')`.
-  Scenario (invalid): a construction that reads a local of the generator body is not hoisted, so `cache('a')` adds no
-    entry.
-  Scenario (invalid): the same name declared by two generators of the file is not hoisted from either, so neither
-    `cache('a')` adds an entry.
-  Scenario (invalid): `Effect.flatMap(Cache.make(...), f)` is not hoisted, so `getA('a')` adds no entry.
-  Scenario (exceptional): a construction declared in a block of the body, or with `let`, is not hoisted, so the later
-    call adds no entry.
-
-Unit tests are generated from this BDD description.
-*/
 import type { InvalidCase } from '../harness.ts';
 import { runRuleCases } from '../harness.ts';
 import { report } from '../support/cases.ts';
