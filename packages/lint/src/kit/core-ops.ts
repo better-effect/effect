@@ -1,5 +1,5 @@
 import type { Context, Node } from '@oxlint/plugins';
-import { asRecord, isRecord, parentOf, rangeOf } from './ast.ts';
+import { asRecord, declaratorsOf, isRecord, parentOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { isImportedCallee } from './imports.ts';
 
@@ -162,15 +162,6 @@ export function enclosingFunction(node: NodeRecord): NodeRecord | undefined {
     current = parentOf(current);
   }
   return undefined;
-}
-
-/** Declarators of a top-level statement (`const a = …`, `export const a = …`). */
-function declaratorsOf(statement: unknown): readonly unknown[] {
-  if (!isRecord(statement)) return [];
-  const declaration =
-    statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
-  if (!isRecord(declaration) || !Array.isArray(declaration['declarations'])) return [];
-  return declaration['declarations'] as readonly unknown[];
 }
 
 /** Name of a declarator initialised by an `airlock(...)` call. */

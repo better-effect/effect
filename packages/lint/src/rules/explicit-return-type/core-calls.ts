@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, childNodes, isRecord } from '../../kit/ast.ts';
+import { asRecord, childNodes, declaratorsOf, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 const CORE_SOURCE = '@better-effect/core';
@@ -35,14 +35,6 @@ export function coreImportNames(program: Node): ReadonlySet<string> {
   return names;
 }
 
-function variableDeclarators(statement: unknown): readonly unknown[] {
-  if (!isRecord(statement)) return [];
-  const declaration =
-    statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
-  if (!isRecord(declaration) || declaration['type'] !== 'VariableDeclaration') return [];
-  return arrayOf(declaration['declarations']);
-}
-
 /** Adds the declarator's name when it is a not-yet-known core-call constant; true when it grew the set. */
 function addIfWrapper(declarator: unknown, names: Set<string>): boolean {
   if (!isRecord(declarator)) return false;
@@ -58,7 +50,7 @@ function addIfWrapper(declarator: unknown, names: Set<string>): boolean {
 function wrapperPass(body: readonly unknown[], names: Set<string>): boolean {
   let grew = false;
   for (const statement of body) {
-    for (const declarator of variableDeclarators(statement)) {
+    for (const declarator of declaratorsOf(statement)) {
       if (addIfWrapper(declarator, names)) grew = true;
     }
   }

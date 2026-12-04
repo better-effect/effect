@@ -16,18 +16,19 @@ import type { CoreNames, OpContextAccess } from './core-ops.ts';
 export type CoreCallee = (callee: unknown) => string | undefined;
 
 type DefinitionOf = { readonly type?: unknown; readonly node?: unknown };
-type Variable = Scope['variables'][number];
+
+export type ScopeVariable = Scope['variables'][number];
 
 const scopeOf = (sourceCode: SourceCode, node: NodeRecord): Scope | null =>
   sourceCode.getScope(asNode(node) as Parameters<SourceCode['getScope']>[0]);
 
-const firstDefinition = (variable: Variable): DefinitionOf | undefined => variable.defs[0];
+const firstDefinition = (variable: ScopeVariable): DefinitionOf | undefined => variable.defs[0];
 
-const isImport = (variable: Variable): boolean =>
+const isImport = (variable: ScopeVariable): boolean =>
   firstDefinition(variable)?.type === 'ImportBinding';
 
 /** The nearest variable of that name visible from `scope`, if the file declares one. */
-function lookup(scope: Scope | null, name: string): Variable | undefined {
+export function visibleVariable(scope: Scope | null, name: string): ScopeVariable | undefined {
   let current = scope;
   while (current !== null) {
     const variable = current.set.get(name);
@@ -60,14 +61,14 @@ function build(sourceCode: SourceCode): CoreCallee {
   const scopeAt = (node: NodeRecord): Scope | null => scopeOf(sourceCode, node);
   const identifier = (callee: NodeRecord): string | undefined => {
     const name = String(callee['name']);
-    const variable = lookup(scopeAt(callee), name);
+    const variable = visibleVariable(scopeAt(callee), name);
     if (variable === undefined) return aliasBase(name) ?? name;
     return isImport(variable) ? names.get(name) : undefined;
   };
   const member = (callee: NodeRecord): string | undefined => {
     const parts = namespaceMember(callee, namespaces);
     if (parts === undefined) return undefined;
-    const variable = lookup(scopeAt(callee), parts.namespace);
+    const variable = visibleVariable(scopeAt(callee), parts.namespace);
     return variable !== undefined && isImport(variable) ? parts.member : undefined;
   };
   return (callee) => {
@@ -101,7 +102,7 @@ function isCoreBuilder(sourceCode: SourceCode, fn: NodeRecord, names: CoreNames)
   const root = isRecord(factory) ? factory['callee'] : undefined;
   if (!isRecord(root) || root['type'] !== 'Identifier') return false;
   const name = String(root['name']);
-  const variable = lookup(scopeOf(sourceCode, root), name);
+  const variable = visibleVariable(scopeOf(sourceCode, root), name);
   return variable !== undefined && isImport(variable) && names.get(name) === 'op';
 }
 
@@ -111,7 +112,7 @@ function isOwnParameter(
   name: string,
   fn: NodeRecord,
 ): boolean {
-  const variable = lookup(scopeOf(sourceCode, node), name);
+  const variable = visibleVariable(scopeOf(sourceCode, node), name);
   const definition = variable === undefined ? undefined : firstDefinition(variable);
   if (definition?.type !== 'Parameter' || !isRecord(definition.node)) return false;
   const [start, end] = rangeOf(definition.node);
@@ -195,7 +196,7 @@ function mayBeUse(member: NodeRecord): boolean {
   return text === undefined || text === 'use';
 }
 
-function replacesUse(variable: Variable): boolean {
+function replacesUse(variable: ScopeVariable): boolean {
   return variable.references.some((reference) => {
     const object = outermostWrapper(reference.identifier as unknown as NodeRecord);
     const member = parentOf(object);
@@ -215,7 +216,7 @@ export function stableOpContext(
 ): BoundOpContext | undefined {
   const bound = boundOpContext(sourceCode, node, names);
   if (bound === undefined) return undefined;
-  const variable = lookup(scopeOf(sourceCode, node), bound.access.name);
+  const variable = visibleVariable(scopeOf(sourceCode, node), bound.access.name);
   if (variable === undefined || variable.references.some((reference) => reference.isWrite())) {
     return undefined;
   }
@@ -242,7 +243,7 @@ function importedResultExport(
 ): string | undefined {
   if (callee['type'] !== 'Identifier') return undefined;
   const name = String(callee['name']);
-  const variable = lookup(scopeOf(sourceCode, callee), name);
+  const variable = visibleVariable(scopeOf(sourceCode, callee), name);
   const exported = names.get(name);
   const owned = exported !== undefined && FLOATING_RESULT_EXPORTS.has(exported);
   return owned && variable !== undefined && isImport(variable) ? exported : undefined;
