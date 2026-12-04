@@ -1,16 +1,3 @@
-/*
-Feature: a generator rewritten to `use(...)` of a core combinator call declares the deps of its operands (T-1362)
-  Source: ai-plans/bdd/lint/migrate-gen-op-spec-operand-deps.feature.md. When `yield*` reads a call of a core
-  combinator, the spec entry is built from the query of its operand op (the `queryOf` of the combinator rules),
-  not from `ReturnType<typeof combinator>`, which erases the type arguments of a generic function.
-
-  Scenario (valid): `all(xs.map((x) => f(x)), options)` gives the op type of `f` (errors and deps of every member);
-    `recover(op, handlers)` gives the deps of `op` and no errors entry; `all([a, b])` keeps its exact op type.
-  Scenario (invalid): `all(ops)` of unknown origin has no readable operand: no entry for it, the call text stays.
-  Scenario (exceptional): an own function `all` keeps `ReturnType<typeof all>`.
-
-Unit tests are generated from this BDD description.
-*/
 import type { InvalidCase } from '../harness.ts';
 import { runRuleCases } from '../harness.ts';
 import { report } from '../support/cases.ts';

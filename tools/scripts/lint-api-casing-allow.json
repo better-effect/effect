@@ -58,35 +58,5 @@
     "name": "presetRowIds",
     "reason": "renamed by #864; remove this entry there",
     "expires": "2026-12-31"
-  },
-  {
-    "file": "packages/schema/src/types.ts",
-    "name": "StandardJsonSchemaOptions",
-    "reason": "V-24: renamed by #863; remove this entry there",
-    "expires": "2026-12-31"
-  },
-  {
-    "file": "packages/schema/src/types.ts",
-    "name": "StandardJsonSchema",
-    "reason": "V-24: renamed by #863; remove this entry there",
-    "expires": "2026-12-31"
-  },
-  {
-    "file": "packages/schema/src/types.ts",
-    "name": "JsonSchemaTarget",
-    "reason": "V-24: renamed by #863; remove this entry there",
-    "expires": "2026-12-31"
-  },
-  {
-    "file": "packages/schema/src/types.ts",
-    "name": "JsonSchemaOptions",
-    "reason": "V-24: renamed by #863; remove this entry there",
-    "expires": "2026-12-31"
-  },
-  {
-    "file": "packages/schema/src/types.ts",
-    "name": "JsonSchemaDocument",
-    "reason": "V-24: renamed by #863; remove this entry there",
-    "expires": "2026-12-31"
   }
 ]

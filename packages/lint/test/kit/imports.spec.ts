@@ -1,33 +1,3 @@
-/*
-Feature: Import sources and import-resolution helpers
-  As a rule author of the backlog rules
-  I want one place for the local-name to module map and for "this callee is imported and not shadowed"
-  So that the retry, repeat, handle, duration, throwing-parse and ambient-deps rules stop repeating them
-
-  Scenario: import sources of every specifier style
-    Given named, aliased, default and namespace imports from several modules
-    Then importSources maps each local name to its module specifier
-
-  Scenario: type imports are included
-    Given import type { T } from 'lib'
-    Then importSources maps T to lib
-
-  Scenario: no imports, and a program without a body
-    Given a file without import declarations
-    Then importSources is empty
-
-  Scenario: imported from a better-effect package and not shadowed
-    Given a callee whose name is imported from a '@better-effect/*' module
-    Then isImportedFromBetterEffect is true
-    But an import from another library, a name that is not imported and a name shadowed by a parameter give false
-
-  Scenario: imported callee
-    Given a call of an imported function (`f()`) or an imported namespace member (`ns.f()`)
-    Then isImportedCallee is true
-    But a local function, a parameter that shadows the import, a call on a non-identifier root and a literal callee give false
-
-Unit tests are generated from this BDD description.
-*/
 import type { Context } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import type { NodeRecord } from '../../src/kit/ast.ts';
