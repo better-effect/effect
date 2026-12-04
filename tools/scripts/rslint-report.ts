@@ -4,15 +4,10 @@ import { createRequire } from 'node:module';
 import { constants } from 'node:os';
 import process from 'node:process';
 
-/** Start of the line this script writes to stderr when rslint does not succeed. */
 export const REPORT_PREFIX = 'run-rslint:';
-/** Module id of the rslint launcher this script starts. */
 export const RSLINT_BIN_ID = '@rslint/core/bin';
-/** A process ended by signal n is reported as exit status n plus this base. */
 export const SIGNAL_EXIT_BASE = 128;
-/** Used when rslint cannot be started, or ends with neither a status nor a signal: never success. */
 export const UNKNOWN_EXIT_STATUS = 1;
-/** The signals that `@rslint/core` 0.10.1's launcher turns into 128 + n when its engine ends by one. */
 export const LAUNCHER_ENCODED_SIGNALS: readonly NodeJS.Signals[] = [
   'SIGHUP',
   'SIGINT',
@@ -68,7 +63,6 @@ async function runLauncher(
   }
 }
 
-/** Runs the rslint launcher with `args` and resolves with the exit status for this process. */
 export async function main(
   args: readonly string[],
   bin: string = RSLINT_BIN_ID,
