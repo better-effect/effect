@@ -127,6 +127,60 @@ export function isInheritedFromBase(cwd: string, file: string, history: History)
   );
 }
 
+class NotImplementedError extends Error {
+  override readonly name = 'NotImplementedError';
+}
+
+export interface DiffRecord {
+  readonly status: string;
+  readonly sourceMode: string;
+  readonly targetMode: string;
+  readonly sourceId: string;
+  readonly targetId: string;
+  readonly paths: readonly string[];
+}
+
+export interface Endpoint {
+  readonly path: string;
+  readonly key: string;
+}
+
+export interface DiffEndpoints {
+  readonly listed: readonly string[];
+  readonly removed: readonly Endpoint[];
+  readonly added: readonly Endpoint[];
+}
+
+export function parseRawDiff(output: string): readonly DiffRecord[] {
+  throw new NotImplementedError(`not implemented: ${String(output.length)}`);
+}
+
+export function readDiffEndpoints(cwd: string, revisions: readonly string[]): DiffEndpoints {
+  throw new NotImplementedError(`not implemented: ${cwd} ${revisions.join(' ')}`);
+}
+
+export function unpairedPaths(
+  removed: readonly Endpoint[],
+  added: readonly Endpoint[],
+): readonly string[] {
+  throw new NotImplementedError(
+    `not implemented: ${String(removed.length)} ${String(added.length)}`,
+  );
+}
+
+export function filterEndpoints(
+  endpoints: DiffEndpoints,
+  keep: (file: string) => boolean,
+): DiffEndpoints {
+  throw new NotImplementedError(
+    `not implemented: ${String(endpoints.listed.length)} ${String(keep.length)}`,
+  );
+}
+
+export function frozenChanges(endpoints: DiffEndpoints): readonly string[] {
+  throw new NotImplementedError(`not implemented: ${String(endpoints.listed.length)}`);
+}
+
 function keepsBaseEntry(
   cwd: string,
   file: string,
