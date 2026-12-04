@@ -1,24 +1,3 @@
-/*
-@schedule @retry @attempt
-Feature: schedule/retry-attempt
-  As an application author
-  I want a retried op to see which try it is
-  So that it can log or adapt (DL-108: the op context counts attempts from 1; retry sets it)
-
-  @DL-108
-  Scenario: each retry sets the attempt on the op context
-    Given an op that records ctx.attempt and fails with a typed failure on tries 1 and 2, then succeeds
-    When it is retried with times: 5 and delay: 0
-    Then the recorded attempts are 1, 2, 3
-
-  @DL-108
-  Scenario: a direct run of the retried op still starts at attempt 1
-    Given the same op without retry
-    When it runs
-    Then it records attempt 1
-Unit tests are generated from this BDD description.
-*/
-
 /* eslint-disable @typescript-eslint/unbound-method -- OpContext members are methods meant to be destructured by bodies */
 
 import { NamedError, op, run } from '@better-effect/core';
