@@ -1,10 +1,11 @@
-import type { Node, Scope, Variable } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import type { Node, Variable } from '@oxlint/plugins';
+import { asNode, asRecord, isInside, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { coreNames, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
+import { scopeOf, variableNamed } from '../kit/imports.ts';
 import { isCollectionInit, writtenIdentifiers } from './no-shared-op-state/targets.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -56,32 +57,15 @@ export const noSharedOpStateRule: YagniRule = defineYagniRule({
     let mutating: ReadonlySet<string> = new Set(DEFAULT_MUTATING_METHODS);
     let exempt = false;
 
-    const variableNamed = (scope: Scope, name: string): Variable | undefined => {
-      let current: Scope | null = scope;
-      while (current !== null) {
-        const found = current.set.get(name);
-        if (found !== undefined) return found;
-        current = current.upper;
-      }
-      return undefined;
-    };
-
     /** The variable `identifier` names when it is declared outside `body`. */
     const outerVariable = (
       node: Node,
       identifier: NodeRecord,
       body: NodeRecord,
     ): Variable | undefined => {
-      const variable = variableNamed(
-        context.sourceCode.getScope(
-          node as unknown as Parameters<typeof context.sourceCode.getScope>[0],
-        ),
-        String(identifier['name']),
-      );
+      const variable = variableNamed(scopeOf(context, asRecord(node)), String(identifier['name']));
       if (variable === undefined || variable.defs.length === 0) return undefined;
-      const [bodyStart, bodyEnd] = rangeOf(body);
-      const [start, end] = rangeOf(asRecord(variable.scope.block));
-      return start >= bodyStart && end <= bodyEnd ? undefined : variable;
+      return isInside(asRecord(variable.scope.block), body) ? undefined : variable;
     };
 
     const isCollectionBinding = (variable: Variable): boolean => {
