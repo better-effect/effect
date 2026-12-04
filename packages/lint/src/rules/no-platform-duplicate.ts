@@ -1,10 +1,11 @@
-import type { Context, Node, Scope } from '@oxlint/plugins';
+import type { Context, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { coreNames, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { scopeOf } from '../kit/imports.ts';
 import { importRemoval } from './no-platform-duplicate/edits.ts';
 import { DEFAULT_PAIRS, FIX_ARITY, OP_ONLY_PAIRS, pairKey } from './no-platform-duplicate/pairs.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -71,15 +72,10 @@ export const noPlatformDuplicateRule: YagniRule = defineYagniRule({
     let table: ReadonlyMap<string, PlatformPair & { readonly extra: boolean }> = new Map();
     let core: CoreNames = new Map();
 
-    const scopeOf = (node: NodeRecord): Scope | null =>
-      context.sourceCode.getScope(
-        node as unknown as Parameters<Context['sourceCode']['getScope']>[0],
-      );
-
     /** True when the first identifier of `platform` is bound by a non-global scope at `node`. */
     const shadowed = (node: NodeRecord, platform: string): boolean => {
       const first = /^[A-Za-z_$][\w$]*/.exec(platform)?.[0];
-      let scope = scopeOf(node);
+      let scope = scopeOf(context, node);
       while (scope !== null) {
         if (scope.type !== 'global' && scope.set.has(first ?? '')) return true;
         scope = scope.upper;

@@ -74,15 +74,35 @@ Feature: check command (is the migration done?)
     When it is formatted
     Then the text is "<file>:<line>: <rule>: <message>", and without a line "<file>: <rule>: <message>"
 
-  Scenario: --json prints the findings as one JSON array
+  Scenario: --format=json prints the findings as one JSON array
     Given a project with one leftover import
-    When the command runs with --json
-    Then the only output line parses to an array with that finding
+    When the command runs with --format=json
+    Then the exit code is 1 and the only output line parses to an array with that finding
+    And that line equals the JSON of the findings of the run
 
   Scenario: arguments are read
-    When the arguments are --strict and --json
+    When the arguments are --strict and --format=json
     Then both options are true
     And no arguments give both false
+
+  @Q40 @Q23
+  Scenario: --json is a usage error that names --format=json
+    When the command runs with --json
+    Then the exit code is 2, the output contains "--json is now --format=json" and no check ran
+
+  Scenario: [regression] no output option prints the text output
+    Given a clean source, src/late.ts that imports `effect/Schedule`, a clean package.json and a pnpm lockfile where some-lib depends on @effect/platform
+    When the command runs with no arguments
+    Then the exit code is 1 and the output is exactly three lines
+    And the first is the finding of src/late.ts in the format "<file>:<line>: <rule>: <message>"
+    And the second is "warning: pnpm-lock.yaml: CK-03: Effect package in the dependency tree: some-lib@1.0.0 > @effect/platform@0.1.0. Remove or replace the package that pulls it in."
+    And the third is "1 of <files> files still use Effect; 1 findings, 1 warnings", where <files> is the number of files the check read
+
+  @Q40
+  Scenario: --format=text prints the same lines as no output option
+    Given the same project
+    When the command runs with --format=text and with no arguments
+    Then both runs give the same exit code and the same lines
 
   Scenario: a bad flag is a usage error with exit 2
     When the command runs with --bogus

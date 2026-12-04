@@ -68,9 +68,9 @@ Scenario: router config from the environment as an inline op
   And invocation 2 builds all three and is ok, and invocation 3 reuses them (config op ran twice in total)
 
 @DL-32 @new
-Scenario: a factory op that needs deps not in the map does not compile
+Scenario: [regression] a factory op that needs deps not in the map is refused where the wiring is used
   Given a factory op typed as needing `{ clock: Clock }` while the map has no `clock` key
-  Then the call to `wire` is a type error (type test), and an op needing only keys of the map compiles
+  Then `wire` returns a `WireInputError` naming the key and using it is a type error (checked by wire-inputs), and an op needing only keys of the map compiles and runs
 
 @DL-32 @new
 Scenario: a factory op returning a rejected promise or throwing synchronously is a defect

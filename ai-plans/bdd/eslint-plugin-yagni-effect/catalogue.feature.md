@@ -79,7 +79,7 @@ Feature: Rule catalogue
     And no-conflicting-dep-names is letter R at error with engine L1+L3 and needs types, so it lists recommended, strict, migrate-from-effect and typed, and it stays backlog
 
   Scenario: borrowed rows
-    Given the borrowed rows no-floating-promises, no-misused-promises and no-namespace, and the core borrowed rows no-empty, no-eval and no-new-func
+    Given the borrowed rows consistent-type-imports, no-floating-promises, no-misused-promises and no-namespace, and the core borrowed rows no-empty, no-eval and no-new-func
     Then they have the status built (config only) and their kind stays borrowed
     And every built borrowed row has its third-party id in borrowed.recommended or borrowed.typed: a core row under its own id, the others under @typescript-eslint/<id>
 
@@ -194,6 +194,14 @@ Feature: Rule catalogue
     Then it is an error of kind enforce that needs syntax, offers a fix, runs in L1 and has status built
     And it is in recommended, strict and migrate-from-effect and is registered
     And its message id is renamedApi, and the fix says to write the new name
+
+  @Q17 @Q87
+  Scenario: no-retry-if is a built type-aware row with a fix (#326)
+    Given the row no-retry-if
+    Then it is an error of kind enforce that needs types, offers a fix, runs in L2 and has status built
+    And it is in recommended, strict, migrate-from-effect and typed and is registered
+    And its goal says failures are retried through retryOnError and values through retryIf, and it cites lint-and-tooling-plan §3.1 #21
+    And its message ids are retryIfTakesError, retryIfDoesNotFitRetryOnError and retryOnErrorAlreadySet
 
   @DL-58 @G8-EA-07
   Scenario: the plan ids are counted again

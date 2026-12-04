@@ -44,6 +44,7 @@ export type RuleName =
   | 'no-floating-op'
   | 'no-floating-spawn'
   | 'no-generator-ops'
+  | 'no-generic-error'
   | 'no-handle-in-op-body'
   | 'no-ignored-outcome'
   | 'no-instanceof-failure'
@@ -60,7 +61,9 @@ export type RuleName =
   | 'no-raw-throwing-call'
   | 'no-renamed-api'
   | 'no-result-in-factory'
+  | 'no-retry-if'
   | 'no-runtime-sniffing'
+  | 'airlock-at-edges'
   | 'no-shared-op-state'
   | 'no-signal-swallow'
   | 'no-suspicious-duration'
@@ -69,6 +72,7 @@ export type RuleName =
   | 'no-throw-in-op'
   | 'no-throwing-parse'
   | 'no-top-level-await'
+  | 'kernel-boundary'
   | 'no-unannotated-factory'
   | 'no-unbounded-capacity'
   | 'no-unbounded-repeat'
@@ -113,6 +117,11 @@ export interface RuleMeta {
  * entries for `no-dropped-signal`, `no-undisposed-handle` and `no-conflicting-dep-names` wait for those rules.
  */
 export interface RuleOptions {
+  'airlock-at-edges': {
+    readonly borderDirs?: readonly string[];
+    readonly allowDirs?: readonly string[];
+    readonly airlockModules?: readonly string[];
+  };
   'no-suspicious-duration': {
     /** Smallest literal (ms) accepted without a separator-style hint. Default 50; 0 is always accepted. */
     readonly minMs?: number;

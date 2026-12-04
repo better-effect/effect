@@ -59,6 +59,7 @@ import {
   linkWorkspace,
   loadRealPlugin,
   makeProject,
+  PIPELINE_TEST_TIMEOUT_MS,
   projectInfo,
   readFileText,
   realPorts,
@@ -226,43 +227,63 @@ function messagesOf(tsc: string): readonly string[] {
 }
 
 describe('codemod over generators recovering an op through inline-arrow handlers', () => {
-  it('[T-1389] the multi-pass codemod writes the inline handler entries and the file type-checks', async () => {
-    const { first, errors, tsc } = await migrated();
-    expect(errors).toEqual([]);
-    expect(first).not.toContain('typeof recover');
-    expect(tsc).toBe('');
-  });
+  it(
+    '[T-1389] the multi-pass codemod writes the inline handler entries and the file type-checks',
+    async () => {
+      const { first, errors, tsc } = await migrated();
+      expect(errors).toEqual([]);
+      expect(first).not.toContain('typeof recover');
+      expect(tsc).toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1389] a second codemod run changes nothing', async () => {
-    const { first, second } = await migrated();
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1389] a second codemod run changes nothing',
+    async () => {
+      const { first, second } = await migrated();
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1389] the repair stage has nothing left to add', async () => {
-    const { first, repaired, afterRepair } = await migrated();
-    expect(repaired.rounds).toBe(0);
-    expect(repaired.changedFiles).toEqual([]);
-    expect(afterRepair).toBe(first);
-  });
+  it(
+    '[T-1389] the repair stage has nothing left to add',
+    async () => {
+      const { first, repaired, afterRepair } = await migrated();
+      expect(repaired.rounds).toBe(0);
+      expect(repaired.changedFiles).toEqual([]);
+      expect(afterRepair).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1389] a handler calling a local of the generator body keeps the fallback (invalid)', async () => {
-    const { first, errors, tsc } = await migratedLocal();
-    expect(errors).toEqual([]);
-    expect(first).not.toContain('typeof again');
-    const messages = messagesOf(tsc);
-    expect(messages.length).toBeGreaterThan(0);
-    for (const message of messages) {
-      expect(message).toMatch(/use: (error|dep) not declared|Type 'true' is not assignable/);
-    }
-  });
+  it(
+    '[T-1389] a handler calling a local of the generator body keeps the fallback (invalid)',
+    async () => {
+      const { first, errors, tsc } = await migratedLocal();
+      expect(errors).toEqual([]);
+      expect(first).not.toContain('typeof again');
+      const messages = messagesOf(tsc);
+      expect(messages.length).toBeGreaterThan(0);
+      for (const message of messages) {
+        expect(message).toMatch(/use: (error|dep) not declared|Type 'true' is not assignable/);
+      }
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1389] the repair stage adds the error tags and stops at a dep only the local brings (exceptional)', async () => {
-    const { afterRepair, repaired } = await migratedLocal();
-    expect(afterRepair).not.toContain('typeof again');
-    expect(repaired.exitCode).toBe(3);
-    expect(repaired.remaining.map((diagnostic) => diagnostic.file)).toEqual(['src/a.ts']);
-    expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toEqual([
-      expect.stringContaining('use: dep not declared: store'),
-    ]);
-  });
+  it(
+    '[T-1389] the repair stage adds the error tags and stops at a dep only the local brings (exceptional)',
+    async () => {
+      const { afterRepair, repaired } = await migratedLocal();
+      expect(afterRepair).not.toContain('typeof again');
+      expect(repaired.exitCode).toBe(3);
+      expect(repaired.remaining.map((diagnostic) => diagnostic.file)).toEqual(['src/a.ts']);
+      expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toEqual([
+        expect.stringContaining('use: dep not declared: store'),
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

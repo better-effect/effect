@@ -1,7 +1,7 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
 import { asNode, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { superTypeArgs } from '../../kit/text.ts';
+import { lineIndent, superTypeArgs } from '../../kit/text.ts';
 
 /** Indentation of one nesting level in generated class bodies. */
 const STEP = '  ';
@@ -44,12 +44,6 @@ function fieldsOf(typeArgument: NodeRecord, sourceCode: SourceCode): readonly Fi
     fields.push(field);
   }
   return fields;
-}
-
-function lineIndent(sourceCode: SourceCode, node: NodeRecord): string {
-  const line = (node['loc'] as { start: { line: number } }).start.line;
-  const text = sourceCode.lines[line - 1] ?? '';
-  return /^\s*/.exec(text)?.[0] ?? '';
 }
 
 /** End offset of the class heritage: the super class or, when it is later, its type argument list. */

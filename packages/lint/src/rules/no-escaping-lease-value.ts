@@ -1,4 +1,4 @@
-import type { Node, Scope } from '@oxlint/plugins';
+import type { Node } from '@oxlint/plugins';
 import {
   asNode,
   asRecord,
@@ -12,7 +12,9 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { enclosingFunction } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { createHandleMatcher } from '../kit/handles.ts';
+import { acquiredBindings, createHandleMatcher } from '../kit/handles.ts';
+import { scopeOf, variableNamed } from '../kit/imports.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Reports `handle.value` that is stored or returned past the block holding the handle. */
 export const noEscapingLeaseValueRule: YagniRule = defineYagniRule({
@@ -21,34 +23,21 @@ export const noEscapingLeaseValueRule: YagniRule = defineYagniRule({
     type: 'suggestion',
     schema: [],
     docs: { description: 'Report a lease or resource value that outlives its block.' },
-    messages: {
-      escapingLeaseValue:
-        '`lease.value` is stored or returned past the lease block, so it may be disposed when used. Fix: Keep every use inside the lease block',
-    },
+    messages: messagesOf('no-escaping-lease-value'),
   },
   defaultOptions: [],
   createOnce: (context) => ({
     Program(program: Node): void {
       const matcher = createHandleMatcher(context, asRecord(program));
-      const sourceCode = context.sourceCode;
-      const scopeOf = (node: NodeRecord): Scope | null =>
-        sourceCode.getScope(node as unknown as Parameters<typeof sourceCode.getScope>[0]);
 
       /** True when `name`, resolved from `at`, is declared outside the `block` range (or not declared at all). */
       const declaredOutside = (at: NodeRecord, name: string, block: NodeRecord): boolean => {
         const [blockStart, blockEnd] = rangeOf(block);
-        let scope = scopeOf(at);
-        while (scope !== null) {
-          const variable = scope.set.get(name);
-          if (variable !== undefined) {
-            const def = variable.defs[0] as { readonly name?: unknown } | undefined;
-            if (!isRecord(def?.name)) return true;
-            const [start] = rangeOf(def.name);
-            return start < blockStart || start >= blockEnd;
-          }
-          scope = scope.upper;
-        }
-        return true;
+        const variable = variableNamed(scopeOf(context, at), name);
+        const def = variable?.defs[0] as { readonly name?: unknown } | undefined;
+        if (!isRecord(def?.name)) return true;
+        const [start] = rangeOf(def.name);
+        return start < blockStart || start >= blockEnd;
       };
 
       const targetEscapes = (target: unknown, at: NodeRecord, block: NodeRecord): boolean => {
@@ -118,14 +107,10 @@ export const noEscapingLeaseValueRule: YagniRule = defineYagniRule({
       const check = (declaration: NodeRecord): void => {
         const kind = declaration['kind'];
         if (kind !== 'using' && kind !== 'await using') return;
-        const declarators = declaration['declarations'];
         const block = parentOf(declaration);
-        if (!Array.isArray(declarators) || block === undefined) return;
+        if (block === undefined) return;
         const owner = enclosingFunction(declaration);
-        for (const declarator of declarators as readonly NodeRecord[]) {
-          const id = declarator['id'];
-          if (!isRecord(id) || id['type'] !== 'Identifier') continue;
-          if (!matcher.isAcquisition(declarator['init'])) continue;
+        for (const { id } of acquiredBindings(declaration, matcher)) {
           scanAfter(declaration, block, owner, String(id['name']));
         }
       };

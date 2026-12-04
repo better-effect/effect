@@ -1,4 +1,4 @@
-import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -6,7 +6,8 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { isInsideEffectGenerator, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { emittedName } from '../kit/emitted-names.ts';
-import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
+import { importLineEdit } from '../kit/edits.ts';
+import { bindingsOfProgram } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse, isOwnedCallbackReturn } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import {
@@ -78,15 +79,7 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
           generatedImportStyle(context.sourceCode),
         );
         const line = `import { flip } from '${specifier}';`;
-        const imports = (program['body'] as readonly NodeRecord[]).filter(
-          (statement) => statement['type'] === 'ImportDeclaration',
-        );
-        const last = imports[imports.length - 1];
-        edits.push(
-          last === undefined
-            ? fixer.replaceTextRange([0, 0], `${line}\n`)
-            : fixer.replaceTextRange([rangeOf(last)[1], rangeOf(last)[1]], `\n${line}`),
-        );
+        edits.push(importLineEdit(fixer, asNode(program), line));
         return edits;
       };
 
@@ -180,10 +173,7 @@ export const migrateCombinatorsRule: YagniRule = defineYagniRule({
     return {
       Program(root: Node): void {
         program = asRecord(root);
-        bindings = collectBindingsWithGlobals(
-          context.sourceCode,
-          root as unknown as ESTree.Program,
-        );
+        bindings = bindingsOfProgram(context.sourceCode, root);
       },
       CallExpression: check,
     };

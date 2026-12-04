@@ -3,52 +3,88 @@
 // its first such read may run twice). Entries are adopted into a native AsyncDisposableStack in completion order.
 /* eslint-disable @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- failures, defects and abort reasons are arbitrary values thrown as-is by design */
 import { err, ok, unwrap } from '@better-effect/core';
-import type {
-  AnyOp,
-  Deps,
-  Op,
-  Result,
-  ReturnedError,
-  ReturnedValue,
-  RunContext,
-} from '@better-effect/core';
+import type { Op, Result, RunContext } from '@better-effect/core';
 
-/** Context handed to every factory: the build signal. */
-export interface FactoryContext {
+/** Context handed to every factory: the build signal and the typed failures `E` it may end the build with. */
+export interface FactoryContext<E = never> {
   readonly signal: AbortSignal;
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- `this: void` lets a factory destructure the method without an unbound-method report
+  fail(this: void, error: E): never;
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- `this: void` lets a factory destructure the method without an unbound-method report
+  use<A>(this: void, sub: Op<A, E>): Promise<A>;
 }
 
-/** What a factory may return: a value, a promise of it, or an op that yields it. */
-export type FactoryResult<V, E> = V | PromiseLike<V> | Op<V, E, never>;
-
 /** Explicit factory map for a known deps type: one factory per key. */
-export type Factories<D> = {
-  readonly [K in keyof D]: (deps: D, context: FactoryContext) => FactoryResult<D[K], unknown>;
+export type Factories<D, E = never> = {
+  readonly [K in keyof D]: (deps: D, context: FactoryContext<E>) => D[K] | PromiseLike<D[K]>;
 };
 
-/** Any factory a map may hold; its first parameter says which keys it reads. */
-export type AnyFactory = (deps: never, context: FactoryContext) => unknown;
+/** What a factory map may hold under each key; the first parameter of a factory says which keys it reads. */
+export type FactoryRecord = {
+  readonly [key: string]: (deps: never, context: FactoryContext) => unknown;
+};
+
+/** The deps a factory declares as its first parameter. */
+export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;
 
 /** The plain deps object that a factory map builds. */
 export type WiredDeps<F> = {
-  readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R ? ReturnedValue<R> : never;
+  readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R ? Awaited<R> : never;
 };
 
-/** The union of the typed failures of every factory in the map. */
-export type WireErrors<F> = {
-  [K in keyof F]: F[K] extends (...args: never[]) => infer R ? ReturnedError<R> : never;
+/** The typed failures one factory declares through its `FactoryContext<E>` annotation. */
+export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unknown
+  ? unknown extends C
+    ? never
+    : C extends FactoryContext<infer E>
+      ? E
+      : never
+  : never;
+
+/** The union of the typed failures of every factory in the map, taken from each map of a union. */
+export type WireErrors<F> = F extends unknown
+  ? { [K in keyof F]-?: FactoryError<F[K]> }[keyof F]
+  : never;
+
+/** The keys whose declared input the built map does not satisfy: a dep is missing or has the wrong type. */
+export type BadInputs<F> = {
+  [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K;
 }[keyof F];
 
-/** Compile-time check: a factory op may only need keys that the map provides. */
-export type CheckedFactories<F> = {
-  readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R
-    ? [R] extends [AnyOp]
-      ? [WiredDeps<F>] extends [Deps<R>]
-        ? unknown
-        : `wire: a factory op needs deps the map does not provide: ${K & string}`
-      : unknown
-    : unknown;
-};
+// True when the deps `D` do not satisfy the input of one of the signatures a factory `Fn` may have.
+// An inferred union of maps types a key its other map lacks as `undefined`, which reads no deps.
+type RejectsInput<D, Fn> = Fn extends (...args: never[]) => unknown
+  ? [D] extends [InputOf<Fn>]
+    ? never
+    : true
+  : never;
+
+// Every key one shape of the map is refused for. `background` is reserved for the wiring's own scope (DL-102).
+type MapProblems<F> =
+  | {
+      [K in keyof F]: true extends RejectsInput<WiredDeps<F>, F[K]> ? K : never;
+    }[keyof F]
+  | Extract<keyof F, 'background'>;
+
+// A union of maps is judged shape by shape, so a key that only one of them holds is not lost.
+// The remapped keys make the compiler print every bad key instead of the name of an alias.
+// A string index signature absorbs `background` into `keyof F`, so a required one is also found
+// by the shape of the map.
+type WireProblems<F> = F extends unknown
+  ?
+      | keyof { [K in keyof F as K extends MapProblems<F> ? K : never]: K }
+      | (F extends { readonly background: unknown } ? 'background' : never)
+  : never;
+
+/** What `wire` returns for a map it refuses; using it is a type error that names the bad keys `K`. */
+export interface WireInputError<K> {
+  readonly "wire: these factories read a missing dep, a dep of the wrong type, or the reserved key 'background'": K;
+}
+
+/** The result of `wire`: the wiring of a sound map, or a `WireInputError` that names the bad keys. */
+export type WireResult<F> = [WireProblems<F>] extends [never]
+  ? Wired<WiredDeps<F>, WireErrors<F>>
+  : WireInputError<WireProblems<F>>;
 
 export interface WireOptions {
   readonly signal?: AbortSignal;
@@ -75,8 +111,6 @@ export const INVALID_INPUT_MESSAGE = 'wire: factories must be functions';
 
 // Protocol of @better-effect/core: a run installs a sink under this symbol to learn endings a thrown value cannot carry.
 const ENDING_SINK = Symbol.for('@better-effect/core/ending');
-/** Declared parameter count that marks a returned function as an op `(deps, ctx)`. */
-export const OP_ARITY = 2;
 
 // Thrown by the deps proxy to stop a factory that read a key still being built.
 const PARK = Symbol('park');
@@ -99,7 +133,7 @@ interface Build {
   readonly abort: (reason: unknown) => void;
   waiters: number;
 }
-type Factory = (deps: object, context: FactoryContext) => unknown;
+type Factory = (deps: object, context: FactoryContext<unknown>) => unknown;
 
 function startBuild(
   factories: Readonly<Record<string, Factory>>,
@@ -113,7 +147,7 @@ function startBuild(
   const started = new Set<string>();
   const waits = new Map<string, string>();
   const endings: Ending[] = [];
-  const state = { closed: false, sealed: false, finished: false };
+  const state = { closed: false, finished: false };
   let shut = (): void => undefined;
   const shutSignal = new Promise<void>((resolve) => {
     shut = resolve;
@@ -137,13 +171,27 @@ function startBuild(
     await Promise.race([running.get(target), shutSignal]);
     waits.delete(key);
   };
-  // A returned function with the declared shape of an op `(deps, ctx)` is run; its typed failure ends the build.
-  const produce = async (factory: Factory, deps: object): Promise<unknown> => {
-    const value = await factory(deps, { signal });
-    if (typeof value !== 'function' || value.length !== OP_ARITY) return value;
-    const result = await (value as Op<unknown, unknown, object>)(deps, { ...starter, signal });
-    if (result.kind !== 'failure') return unwrap(result);
-    close({ kind: 'failure', value: result.error });
+  const contextFor = (touched: readonly string[]): FactoryContext<unknown> => {
+    const fail = (error: unknown): never => {
+      if (touched.length > 0) throw PARK;
+      close({ kind: 'failure', value: error });
+      throw signal.reason;
+    };
+    const use = async <A>(sub: Op<A, unknown>): Promise<A> => {
+      const result = await sub({}, { ...starter, signal });
+      return result.kind === 'failure' ? fail(result.error) : unwrap(result);
+    };
+    return { signal, fail, use };
+  };
+  const release = async (value: unknown, alone: boolean): Promise<void> => {
+    const held = Object(value) as object;
+    if (!(Symbol.asyncDispose in held || Symbol.dispose in held)) return;
+    const owner = alone ? new AsyncDisposableStack() : stack;
+    owner.use(held as Disposable);
+    if (alone) await owner.disposeAsync();
+  };
+  const abandon = async (value: unknown, failed: boolean): Promise<never> => {
+    if (!failed) await release(value, true).catch(() => undefined);
     throw signal.reason;
   };
   const entry = async (key: string, factory: Factory): Promise<void> => {
@@ -166,7 +214,7 @@ function startBuild(
       let thrown: unknown;
       let failed = false;
       try {
-        value = await produce(factory, deps);
+        value = await factory(deps, contextFor(touched));
       } catch (caught) {
         thrown = caught;
         failed = true;
@@ -176,17 +224,13 @@ function startBuild(
           key,
           touched.find((name) => !built.has(name)),
         );
-        if (state.closed) throw signal.reason;
+        if (state.closed) return abandon(value, failed);
         continue;
       }
       if (failed) throw thrown;
+      if (state.closed) return abandon(value, false);
       built.set(key, value);
-      const held = Object(value) as object;
-      if (!(Symbol.asyncDispose in held || Symbol.dispose in held)) return;
-      // A value that arrives after the build ended is released on its own.
-      const owner = state.sealed ? new AsyncDisposableStack() : stack;
-      owner.use(held as Disposable);
-      if (state.sealed) await owner.disposeAsync();
+      await release(value, false);
       return;
     }
   };
@@ -196,21 +240,19 @@ function startBuild(
     running.set(
       key,
       entry(key, factory).catch((thrown: unknown) => {
-        if (!(state.closed && thrown === signal.reason)) close({ kind: 'defect', value: thrown });
+        if (!(state.closed && Object.is(thrown, signal.reason)))
+          close({ kind: 'defect', value: thrown });
       }),
     );
   }
   const settled = Promise.all(running.values()).then(() => undefined);
   const result = (async (): Promise<Final> => {
     await Promise.race([settled, shutSignal]);
-    // After an abort nobody waits for stragglers; after a failure every sibling is waited for.
-    if (state.closed && endings[0]?.kind !== 'aborted') await settled;
     state.finished = true;
     if (!state.closed) {
       const deps = Object.fromEntries(Object.keys(factories).map((k) => [k, built.get(k)]));
       return { kind: 'ok', value: deps, errors: [], stack };
     }
-    state.sealed = true;
     let cleanup: unknown[] = [];
     await stack.disposeAsync().catch((thrown: unknown) => {
       cleanup = [thrown];
@@ -256,10 +298,13 @@ function conclude(ctx: RunContext | undefined, final: Final): Result<unknown, un
   throw final.value;
 }
 
-export function wire<F extends Record<string, AnyFactory>>(
-  factories: F & CheckedFactories<F>,
+export function wire<const F extends FactoryRecord>(
+  factories: F,
   options?: WireOptions,
-): Wired<WiredDeps<F>, WireErrors<F>> {
+): WireResult<F>;
+// The overload's `WireResult<F>` cannot be compared with a concrete wiring type for a generic `F`,
+// so the implementation promises nothing; its object is checked at the `return`.
+export function wire(factories: FactoryRecord, options?: WireOptions): unknown {
   for (const factory of Object.values(factories)) {
     if (typeof factory !== 'function') throw new TypeError(INVALID_INPUT_MESSAGE);
   }
@@ -316,8 +361,8 @@ export function wire<F extends Record<string, AnyFactory>>(
     return conclude(ctx, final);
   };
 
-  return {
-    deps: deps as unknown as Wired<WiredDeps<F>, WireErrors<F>>['deps'],
+  const wiring: Wired<Readonly<Record<string, unknown>>, unknown> = {
+    deps: deps as unknown as Wired<Readonly<Record<string, unknown>>, unknown>['deps'],
     [Symbol.asyncDispose]: () => {
       const build = current;
       if (build === undefined) return disposing ?? Promise.all(lingering).then(() => undefined);
@@ -332,4 +377,5 @@ export function wire<F extends Record<string, AnyFactory>>(
       return disposing;
     },
   };
+  return wiring;
 }

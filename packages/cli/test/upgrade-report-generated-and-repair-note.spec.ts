@@ -93,16 +93,16 @@ afterAll(async () => {
 
 const INLINE = [
   "import { airlock, op } from '@better-effect/core';",
-  'export const a = airlock({ classify: () => new Error("x"), retry: false })(() => fetch("u"));',
-  'export const b = airlock({ classify: () => new Error("y"), retry: false })(() => fetch("v"));',
+  'export const a = airlock({ classify: () => new Error("x"), retryOnError: false })(() => fetch("u"));',
+  'export const b = airlock({ classify: () => new Error("y"), retryOnError: false })(() => fetch("v"));',
   '',
 ].join('\n');
 
 const IMPORTING = [
   "import { airlock } from '@better-effect/core';",
   "import { UnknownFailure } from '../airlocks/unknown.ts';",
-  'export const a = airlock({ classify: (cause) => new UnknownFailure({ cause }), retry: false })(() => fetch("u"));',
-  'export const b = airlock({ classify: (cause) => new UnknownFailure({ cause }), retry: false })(() => fetch("v"));',
+  'export const a = airlock({ classify: (cause) => new UnknownFailure({ cause }), retryOnError: false })(() => fetch("u"));',
+  'export const b = airlock({ classify: (cause) => new UnknownFailure({ cause }), retryOnError: false })(() => fetch("v"));',
   '',
 ].join('\n');
 

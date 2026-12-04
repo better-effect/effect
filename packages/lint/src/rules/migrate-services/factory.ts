@@ -1,6 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { calleeOfCall } from '../../kit/call-shapes.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { depKey } from '../../kit/names.ts';
@@ -16,11 +17,8 @@ interface StaticLayer {
 }
 
 function layerMember(node: unknown, bindings: Bindings): string | undefined {
-  if (!isRecord(node) || node['type'] !== 'CallExpression' || !isRecord(node['callee'])) {
-    return undefined;
-  }
-  const callee = node['callee'];
-  if (callee['type'] !== 'MemberExpression') return undefined;
+  const callee = calleeOfCall(node);
+  if (callee?.['type'] !== 'MemberExpression') return undefined;
   const use = resolveEffectMember(asNode(callee), bindings);
   return use?.module === 'Layer' ? use.member : undefined;
 }

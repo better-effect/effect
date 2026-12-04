@@ -22,7 +22,7 @@ Feature: CI workflow runs the pnpm check gates
       "--output-style" flag, in a step and a job without "if:" or "continue-on-error:":
       "pnpm nx sync:check"
       "pnpm nx run-many -t build -p lint"
-      "pnpm nx affected -t lint,typecheck,test,build,size --base=origin/main"
+      "pnpm nx affected -t lint,typecheck,test,build,size,dist-scan --base=origin/main"
       "pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words -p tools"
 
   Scenario: [CI-03] a gate dropped from the workflow is reported (invalid)
@@ -96,7 +96,7 @@ const TOOLS_COMMAND =
 const GATE_COMMANDS: readonly string[] = [
   SYNC_COMMAND,
   'pnpm nx run-many -t build -p lint',
-  'pnpm nx affected -t lint,typecheck,test,build,size --base=origin/main',
+  'pnpm nx affected -t lint,typecheck,test,build,size,dist-scan --base=origin/main',
   TOOLS_COMMAND,
 ];
 /** The `-t` list of a whole affected command, or of a whole run-many command on the tools project. */
