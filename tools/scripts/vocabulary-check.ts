@@ -66,7 +66,7 @@ export const G4_FILE = 'docs/architecture/arc42/G4-glossary.md';
 
 export const G4_HEADING = '### Vocabulary table';
 
-export const SPEC_FOLDER = 'docs/architecture/specs/api-sources';
+export const SPEC_FOLDER = 'docs/specs/api-sources';
 
 export const SOURCE_CONDITION = '@better-effect/source';
 

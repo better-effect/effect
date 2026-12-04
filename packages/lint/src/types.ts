@@ -1,4 +1,4 @@
-// Public type vocabulary of @better-effect/lint (contract: docs/architecture/specs/api-sources/lint.d.ts).
+// Public type vocabulary of @better-effect/lint (contract: docs/specs/api-sources/lint.d.ts).
 // Type-only: nothing in this file exists at runtime.
 import type { RuleFix, RuleNeeds } from './catalogue.ts';
 import type { RuleLevel } from './presets.ts';
@@ -52,6 +52,7 @@ export type RuleName =
   | 'no-instant-network-retry'
   | 'no-leaked-secret'
   | 'no-leaky-failure-body'
+  | 'no-magic-option-values'
   | 'no-manual-release'
   | 'no-nested-run'
   | 'no-nonexhaustive-switch'
@@ -74,6 +75,7 @@ export type RuleName =
   | 'no-throwing-parse'
   | 'no-top-level-await'
   | 'kernel-boundary'
+  | 'no-weakmap-side-table'
   | 'no-unannotated-factory'
   | 'no-unbounded-capacity'
   | 'no-unbounded-repeat'
