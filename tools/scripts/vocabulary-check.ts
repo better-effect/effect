@@ -939,10 +939,12 @@ interface Fence {
 }
 
 function columnAfter(space: string, from = 0): number {
-  return [...space].reduce(
-    (column, char) => column + (char === '\t' ? TAB_WIDTH - (column % TAB_WIDTH) : 1),
-    from,
-  );
+  return space
+    .split('')
+    .reduce(
+      (column, char) => column + (char === '\t' ? TAB_WIDTH - (column % TAB_WIDTH) : 1),
+      from,
+    );
 }
 
 function containerIndents(lines: readonly string[]): readonly number[] {
