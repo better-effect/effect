@@ -46,3 +46,6 @@ jobs:
 
       - name: Full gate (pnpm check)
         run: pnpm check
+        env:
+          PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}
+          PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}
