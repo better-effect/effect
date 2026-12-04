@@ -151,6 +151,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-retry-if': true,
   'no-runtime-sniffing': true,
   'kernel-boundary': true,
+  'airlock-at-edges': true,
   'no-shared-op-state': true,
   'no-signal-swallow': true,
   'no-suspicious-duration': true,

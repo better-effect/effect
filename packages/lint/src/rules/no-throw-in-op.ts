@@ -12,7 +12,9 @@ import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { addToObjectPattern } from '../kit/edits.ts';
+import type { Edit } from '../kit/edits.ts';
 import { importDeclarations, importedLocalNames } from '../kit/imports.ts';
+import { declarationEdits } from '../kit/op-spec.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `taggedModules` option: an imported class is not judged because nothing is known about it. */
@@ -206,6 +208,7 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let modules: ReadonlySet<string> = new Set(DEFAULT_TAGGED_MODULES);
     let names: CoreNames = new Map();
+    let classes: ReadonlyMap<string, NodeRecord> = new Map();
     let tagged: ReadonlySet<string> = new Set();
     let importedFromModules: ReadonlySet<string> = new Set();
     let lastImport: NodeRecord | undefined;
@@ -255,17 +258,23 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
       };
     };
 
-    /** The `returnFail` suggestion for a thrown Tagged class. */
     const returnFailSuggestion = (
       fn: NodeRecord,
       range: [number, number],
       replacement: (access: string) => string,
+      declared: readonly Edit[],
     ) => ({
-      messageId: 'returnFail',
+      messageId: declared.length === 0 ? 'returnFail' : 'returnFailAndDeclare',
       fix: (fixer: Fixer) => {
         const access = failAccess(fixer, fn);
         if (access === undefined) return [];
-        return [...access.edits, fixer.replaceTextRange(range, replacement(access.text))];
+        return [
+          ...declared.map(({ range: [from, to], text }) =>
+            fixer.replaceTextRange([from, to], text),
+          ),
+          ...access.edits,
+          fixer.replaceTextRange(range, replacement(access.text)),
+        ];
       },
     });
 
@@ -281,6 +290,18 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
         return [...access.edits, fixer.replaceTextRange(range, replacement(access.text))];
       },
     });
+
+    const declarationOf = (
+      statement: NodeRecord,
+      argument: NodeRecord,
+      fn: NodeRecord,
+      className: string,
+    ): readonly Edit[] => {
+      const declaration = tagged.has(className) ? classes.get(className) : undefined;
+      if (declaration === undefined) return [];
+      const callee = argument['callee'] as NodeRecord;
+      return declarationEdits(context, { statement, callee, fn, declaration });
+    };
 
     /** The editor suggestions for one reported throw: `returnFail`, `callUnreachable`, or none. */
     const suggestionsFor = (
@@ -301,6 +322,7 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
             fn,
             range,
             (access) => `return ${access}(${argumentText})${semicolon}`,
+            declarationOf(asRecord(node), argument, fn, className),
           ),
         ];
       }
@@ -343,7 +365,8 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
       },
       Program(program: Node): void {
         names = coreNames(program);
-        tagged = taggedClasses(classDeclarations(program), names);
+        classes = classDeclarations(program);
+        tagged = taggedClasses(classes, names);
         importedFromModules = importedFrom(program, modules);
         lastImport = lastCoreSpecifier(program);
       },

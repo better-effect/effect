@@ -139,10 +139,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/core';
+import { op, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
-import type { Factories } from '../src/index.ts';
-import { valueOf } from './support/outcomes.ts';
+import type { Factories, FactoryContext } from '../src/index.ts';
+import { failureOf, valueOf } from './support/outcomes.ts';
 
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
 const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
@@ -151,6 +151,8 @@ const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
 const COMPILE_TIMEOUT_MS = 120_000;
 const ACCEPTED_NAME = 'accepted.ts';
 const REFUSED_NAME = 'refused.ts';
+const STORED_NAME = 'stored.ts';
+const UNION_OP_NAME = 'union-op.ts';
 const UNIONS_NAME = 'unions.ts';
 const INFERRED_NAME = 'inferred.ts';
 const INDEXED_NAME = 'indexed.ts';
@@ -189,8 +191,7 @@ expectMutual<BadInputs<{ users: (deps: { db: Db }) => number }>, 'users'>();
 export type Named = [FactoryRecord, WireResult<{ a: () => number }>];
 `;
 
-const REFUSED_SOURCE = `import { op } from '@better-effect/core';
-import { wire } from '../../src/index.ts';
+const REFUSED_SOURCE = `import { wire } from '../../src/index.ts';
 import type { AnyFactory } from '../../src/index.ts'; // refuse:retired-any
 import type { CheckedFactories } from '../../src/index.ts'; // refuse:retired-checked
 export type Retired = [AnyFactory, CheckedFactories<object>];
@@ -210,10 +211,6 @@ export const b = reserved.deps; // refuse:background
 const two = wire({ users: (deps: { db: Db }) => deps.db.query('u'), orders: (deps: { db: Db }) => deps.db.query('o') });
 export const t = two.deps; // refuse:two
 
-const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) => Promise.resolve(ctx.deps.clock));
-const noClock = wire({ client: () => needsClock });
-export const o = noClock.deps; // refuse:op
-
 export const untyped = wire({
   db: (): Db => ({ query: () => 1 }),
   users: (deps) => deps.db, // refuse:unannotated
@@ -231,10 +228,6 @@ declare const eitherUsers: ((deps: { db: Db }) => number) | ((deps: { clock: num
 const oneSignature = wire({ db: (): Db => ({ query: () => 1 }), users: eitherUsers });
 export const uf = oneSignature.deps; // refuse:union-factory
 
-declare const eitherClient: (() => number) | (() => typeof needsClock);
-const oneReturn = wire({ client: eitherClient });
-export const uo = oneReturn.deps; // refuse:union-op
-
 declare const flag: boolean;
 const inferredMissing = wire(flag ? { users: (deps: { db: Db }) => deps.db.query('x') } : { ping: () => 1 });
 export const im = inferredMissing.deps; // refuse:inferred-missing
@@ -242,6 +235,26 @@ export const im = inferredMissing.deps; // refuse:inferred-missing
 declare const indexedReserved: Record<string, () => number> & { background: () => number };
 const hidden = wire(indexedReserved);
 export const hb = hidden.deps; // refuse:indexed-background
+`;
+
+const STORED_SOURCE = `import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
+import { wire } from '../../src/index.ts';
+import { expectMutual } from '../../test/support/types.ts';
+
+const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) => Promise.resolve(ctx.deps.clock));
+const noClock = wire({ client: () => needsClock });
+export const o = noClock.deps;
+expectMutual<typeof noClock.deps, Op<{ readonly client: typeof needsClock }>>();
+`;
+
+const UNION_OP_SOURCE = `import { op } from '@better-effect/core';
+import { wire } from '../../src/index.ts';
+
+const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) => Promise.resolve(ctx.deps.clock));
+declare const eitherClient: (() => number) | (() => typeof needsClock);
+const oneReturn = wire({ client: eitherClient });
+export const uo = oneReturn.deps;
 `;
 
 const UNIONS_SOURCE = `import { run } from '@better-effect/core';
@@ -276,10 +289,13 @@ export const builtIndexed = run(wire(indexed).deps);
 
 const ERRORS_SOURCE = `import type { ErrorOf, Op } from '@better-effect/core';
 import { wire } from '../../src/index.ts';
+import type { FactoryContext } from '../../src/index.ts';
 import { expectMutual } from '../../test/support/types.ts';
 
 declare const failing: Op<number, 'unavailable'>;
-declare const eitherFailing: { remote: () => typeof failing } | { local: () => number };
+declare const eitherFailing:
+  | { remote: (deps: object, context: FactoryContext<'unavailable'>) => Promise<number> }
+  | { local: () => number };
 const wiring = wire(eitherFailing);
 expectMutual<ErrorOf<typeof wiring.deps>, 'unavailable'>();
 `;
@@ -372,6 +388,8 @@ function compileOnce(name: string, source: string): Compiled {
 }
 const accepted = (): Compiled => compileOnce(ACCEPTED_NAME, ACCEPTED_SOURCE);
 const refused = (): Compiled => compileOnce(REFUSED_NAME, REFUSED_SOURCE);
+const stored = (): Compiled => compileOnce(STORED_NAME, STORED_SOURCE);
+const unionOp = (): Compiled => compileOnce(UNION_OP_NAME, UNION_OP_SOURCE);
 const unions = (): Compiled => compileOnce(UNIONS_NAME, UNIONS_SOURCE);
 const inferred = (): Compiled => compileOnce(INFERRED_NAME, INFERRED_SOURCE);
 const indexed = (): Compiled => compileOnce(INDEXED_NAME, INDEXED_SOURCE);
@@ -481,10 +499,9 @@ describe('wire/wire-inputs', () => {
   );
 
   it(
-    '[wire-inputs:6] a returned op that needs a missing dep is refused where the wiring is used',
+    '[wire-inputs:6] a returned op that needs a dep the map lacks is stored, so the wiring compiles',
     () => {
-      expectCleanCall('op');
-      expectRefusedUse('op', 'client');
+      expectClean(stored());
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -570,10 +587,9 @@ describe('wire/wire-inputs', () => {
   );
 
   it(
-    '[wire-inputs:14] a factory that may return an op needing a missing dep is refused where the wiring is used',
+    '[wire-inputs:14] a factory that may return an op is stored whatever it returns, so the wiring compiles',
     () => {
-      expectCleanCall('union-op');
-      expectRefusedUse('union-op', 'client');
+      expectClean(unionOp());
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -622,8 +638,13 @@ describe('wire/wire-inputs', () => {
 
   it(
     '[wire-inputs:20] the wiring of a union of maps keeps the typed failure of a key that only one map holds',
-    () => {
+    async () => {
       expectClean(errors());
+      const failing = op<{ errors: 'unavailable' }>('remote')((ctx) => ctx.fail('unavailable'));
+      const wiring = wire({
+        remote: (_deps: object, { use }: FactoryContext<'unavailable'>) => use(failing),
+      });
+      expect(failureOf(await run(wiring.deps))).toBe('unavailable');
     },
     COMPILE_TIMEOUT_MS,
   );

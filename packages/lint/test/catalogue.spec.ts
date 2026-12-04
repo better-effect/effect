@@ -414,6 +414,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-unused-deps': 'lint-and-tooling-plan §3.2c #59',
   'no-runtime-sniffing': 'G8-platform-conventions PC-011',
   'kernel-boundary': 'D1 DL-191',
+  'airlock-at-edges': 'D1 DL-196',
 };
 
 function textsOf(id: string): readonly string[] {
@@ -434,6 +435,7 @@ const REPO_ONLY_IDS: readonly string[] = [
   'no-top-level-await',
   'no-runtime-sniffing',
   'kernel-boundary',
+  'airlock-at-edges',
 ];
 
 type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [string, string]>>>>;
@@ -653,6 +655,12 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'Return the value, or raise a typed failure through the factory context `fail`',
     ],
   },
+  'airlock-at-edges': {
+    airlockOutsideEdge: [
+      '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+      'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+    ],
+  },
   'no-runtime-sniffing': {
     runtimeSniffing: [
       '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
@@ -717,6 +725,10 @@ const MESSAGE_CONTRACTS: MessageTable = {
     returnFail: [
       'The failure is thrown, not returned',
       'Return the failure with `return fail(...)`',
+    ],
+    returnFailAndDeclare: [
+      'The failure is thrown, not returned, and its class is not among the errors the op declares',
+      'Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec',
     ],
     callUnreachable: [
       'A thrown `Error` marks a branch that cannot happen',
@@ -930,6 +942,14 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: ['internal'],
   },
   'no-top-level-await': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['internal'],
+  },
+  'airlock-at-edges': {
     severity: 'error',
     needs: 'syntax',
     fix: 'none',

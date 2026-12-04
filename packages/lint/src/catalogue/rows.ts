@@ -822,6 +822,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'The failure is thrown, not returned',
         'Return the failure with `return fail(...)`',
       ],
+      returnFailAndDeclare: [
+        'The failure is thrown, not returned, and its class is not among the errors the op declares',
+        'Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec',
+      ],
       callUnreachable: [
         'A thrown `Error` marks a branch that cannot happen',
         'Call `return unreachable(...)` to end it as a defect on purpose',
@@ -1775,6 +1779,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       hostScheduler: [
         '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
         'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
+    id: 'airlock-at-edges',
+    goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'D1 DL-196',
+    messages: {
+      airlockOutsideEdge: [
+        '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+        'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
       ],
     },
     status: 'built',
