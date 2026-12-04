@@ -325,7 +325,7 @@ function mysqlVerdict(error: unknown): Verdict | undefined {
     const constraint = rule === UNIQUE ? duplicateKeyOf(error) : undefined;
     return verdictOf(rule, String(errno), constraint);
   }
-  if (state === MYSQL_SERIALIZATION_STATE) return verdictOf(SERIALIZATION, String(errno));
+  if (state === MYSQL_SERIALIZATION_STATE) return verdictOf(SERIALIZATION, state);
   return protocol ?? otherVerdict(String(errno));
 }
 
