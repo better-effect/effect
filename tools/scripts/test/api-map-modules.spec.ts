@@ -69,6 +69,17 @@ Feature: the API-map generator lives in modules with one reason to change each
     When its relative specifiers are resolved
     Then exactly the six files are listed
 
+  Scenario: [AMM-08] the dependency scan of AMM-06 sees a literal behind type syntax that is erased (invalid)
+    Given a module that names three files by a dynamic import: a literal in an angle-bracket type assertion, one
+    with a non-null mark and one in parentheses that carry a non-null mark
+    When its relative specifiers are resolved
+    Then exactly the three files are listed
+
+  Scenario: [AMM-09] the dependency scan of AMM-06 sees a namespace re-export (invalid)
+    Given a module that names two files by a namespace re-export, a value one and a type one
+    When its relative specifiers are resolved
+    Then exactly the two files are listed
+
 Unit tests are generated from this BDD description.
 */
 
@@ -344,24 +355,32 @@ function targetOf(specifier: string, file: string, options: ts.CompilerOptions):
   return path.resolve(path.dirname(file), resolved?.resolvedFileName ?? specifier);
 }
 
-/** The expression inside parentheses and type casts, which change nothing about what is loaded. */
+/** The expression inside parentheses and the type syntax that is erased, which change nothing about what is loaded. */
 function unwrapped(expression: ts.Expression): ts.Expression {
   return ts.isParenthesizedExpression(expression) ||
-    ts.isAsExpression(expression) ||
-    ts.isSatisfiesExpression(expression)
+    ts.isAssertionExpression(expression) ||
+    ts.isSatisfiesExpression(expression) ||
+    ts.isNonNullExpression(expression)
     ? unwrapped(expression.expression)
     : expression;
 }
 
-/** The literal specifiers of the dynamic imports of a module, however the literal is wrapped. */
-function dynamicSpecifiers(file: string, text: string): readonly string[] {
+/** The expression that names the module of an `export ... from` declaration or of a dynamic import. */
+function namedModule(node: ts.Node): ts.Expression | undefined {
+  if (ts.isExportDeclaration(node)) return node.moduleSpecifier;
+  if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword) {
+    return undefined;
+  }
+  const [argument] = node.arguments;
+  return argument === undefined ? undefined : unwrapped(argument);
+}
+
+/** The specifiers that the pre-processing of TypeScript misses (a namespace re-export) or cannot read (a wrapped literal). */
+function treeSpecifiers(file: string, text: string): readonly string[] {
   const found: string[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      const [argument] = node.arguments;
-      const literal = argument === undefined ? undefined : unwrapped(argument);
-      if (literal !== undefined && ts.isStringLiteralLike(literal)) found.push(literal.text);
-    }
+    const named = namedModule(node);
+    if (named !== undefined && ts.isStringLiteralLike(named)) found.push(named.text);
     ts.forEachChild(node, visit);
   };
   visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest));
@@ -373,7 +392,7 @@ function relativeTargets(file: string): readonly string[] {
   const options = compilerOptions();
   const text = readFileSync(file, 'utf8');
   const scanned = ts.preProcessFile(text, true, true).importedFiles.map((found) => found.fileName);
-  const targets = [...scanned, ...dynamicSpecifiers(file, text)]
+  const targets = [...scanned, ...treeSpecifiers(file, text)]
     .filter((specifier) => specifier.startsWith('.'))
     .map((specifier) => targetOf(specifier, file, options));
   return [...new Set(targets)];
@@ -460,6 +479,30 @@ describe('api-map input modules', () => {
     const expected = ['cast', 'dynamic', 'parenthesized', 'passed', 'plain', 'typed'].map((name) =>
       path.join(root, 'scan', `${name}.ts`),
     );
+    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
+  });
+
+  it('[AMM-08] the dependency scan of AMM-06 sees a literal behind type syntax that is erased (invalid)', () => {
+    write(
+      'scan/module.ts',
+      lines(
+        "const a = import(<string>'./asserted.ts');",
+        "const b = import('./marked.ts'!);",
+        "const c = import(('./wrapped.ts')!);",
+      ),
+    );
+    const expected = ['asserted', 'marked', 'wrapped'].map((name) =>
+      path.join(root, 'scan', `${name}.ts`),
+    );
+    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
+  });
+
+  it('[AMM-09] the dependency scan of AMM-06 sees a namespace re-export (invalid)', () => {
+    write(
+      'scan/module.ts',
+      lines("export * as whole from './value.ts';", "export type * as shapes from './types.ts';"),
+    );
+    const expected = ['types', 'value'].map((name) => path.join(root, 'scan', `${name}.ts`));
     expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
   });
 });
