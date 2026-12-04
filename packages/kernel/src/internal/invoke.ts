@@ -5,7 +5,6 @@ export const MAX_SYNC_DEPTH = 1000;
 
 let depth = 0;
 
-// eslint-disable-next-line @better-effect/no-comments -- publicExports is not wired for the kernel until #1158; delete this line then
 /**
  * Calls an op with its deps and context and bounds synchronous nesting.
  * @internal
