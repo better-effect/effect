@@ -23,6 +23,8 @@ Repository settings found on 1 Dec 2026: only squash merging is allowed, auto-me
    git -C ai-plans/upstream/effect-src checkout 584c9e090c744210543fae05d03ef1082a0f5489
    ```
 
+   This pin is the clean-room gate's input, the same commit CI checks out (`.github/workflows/ci.yml`, `merge-queue.yml`). It changes only together with CI. A second copy at `ai-plans/upstream/effect-4.2.0`, pinned to `713030eef4e7151d84fde7cdd122917988b2bae9` (DL-205), feeds only the export-drift report (`tools/scripts/export-drift-report.ts`); it is not a gate, and you need it only to run that report.
+
 4. **Do not create** a `CLAUDE.local.md` or an `AGENTS.override.md`: they replace or hide the shared rules.
 
 ## Connect T3 Code to the outside (the owner, once)

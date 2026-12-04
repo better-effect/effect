@@ -5,6 +5,7 @@ One file per activity. A session reads `AGENTS.md` and the one runbook its brief
 | Activity    | File             | Takes                                       | Rows                                                          |
 | ----------- | ---------------- | ------------------------------------------- | ------------------------------------------------------------- |
 | Supervisor  | `supervisor.md`  | nothing; one pass every 5 minutes           | I01, I02, I23, I26, I27, I30–I34, I36, P08, P11, P12, W04–W08 |
+| Watchdog    | `watchdog.md`    | nothing; one pass every 30 minutes          | I01, W04–W07                                                  |
 | Sync        | `sync.md`        | `claim/sync-0`                              | I28, I29                                                      |
 | Planning    | `planning.md`    | pickable `stage:plan`                       | I03, I06, I07                                                 |
 | Plan review | `plan-review.md` | pickable `stage:plan-review`                | I03, I08–I12                                                  |

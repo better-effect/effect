@@ -1,6 +1,6 @@
 # Start here — how a person starts and runs the agent team
 
-For the owner and for teammates. Agents read `AGENTS.md` and their runbook instead. The process itself is in `docs/process.md`.
+For the owner. Teammates who join with their own T3 Code read `docs/agent-guide/teammates.md`. Agents read `AGENTS.md` and their runbook instead. The process itself is in `docs/process.md`.
 
 ## 1. Before the first start
 
@@ -10,15 +10,32 @@ Instruction files per tool: Codex and Antigravity read `AGENTS.md`; Claude Code 
 
 ## 2. Start the team (owner)
 
-The supervisor is a T3 scheduled task that runs one pass every 5 minutes, each in a fresh session, in the effect project. Its prompt only points at the runbook:
+Two T3 scheduled tasks run the team, both in the effect project (T3 project `26f6178d-a4cd-4459-a95e-404d0769f544`, environment `6008f646-9c6b-4347-96b9-10e40242f6bc`), both on `claude-opus-5-5`, runtime mode `full-access`, a fresh session each run. Their prompts only point at a runbook; every standing instruction lives in the runbooks and `docs/process.md` (owner decision DL-219), so a new rule never needs a prompt change.
+
+| Task                                      | Schedule         | Runbook                  | Ends with           |
+| ----------------------------------------- | ---------------- | ------------------------ | ------------------- |
+| supervisor (every 5 min)                  | every 5 minutes  | `runbooks/supervisor.md` | the `PASS` line     |
+| overnight dogfood watchdog (every 30 min) | every 30 minutes | `runbooks/watchdog.md`   | the `WATCHDOG` line |
+
+Supervisor prompt:
 
 ```
 You are the supervisor of better-effect/effect. One pass, then end.
 git fetch origin && git checkout --detach origin/main.
 Read AGENTS.md and docs/agent-guide/runbooks/supervisor.md and run one pass.
-T3: project <project id>, environment <environment id>;
+T3: project 26f6178d-a4cd-4459-a95e-404d0769f544, environment 6008f646-9c6b-4347-96b9-10e40242f6bc;
 code for repo:website and repo:benchmarks issues is in the T3 projects "website" and "benchmarks".
 End with the PASS line the runbook defines.
+```
+
+Watchdog prompt:
+
+```
+You are the watchdog of better-effect/effect. One pass, then end.
+git fetch origin && git checkout --detach origin/main.
+Read AGENTS.md and docs/agent-guide/runbooks/watchdog.md and run one pass.
+T3: project 26f6178d-a4cd-4459-a95e-404d0769f544, environment 6008f646-9c6b-4347-96b9-10e40242f6bc.
+End with the WATCHDOG line the runbook defines.
 ```
 
 The supervisor assigns models and starts the T3 sessions for Sync, Planning, Plan review, RED (2), RED review and Code review. It does not start the GREEN sessions.
@@ -45,4 +62,4 @@ Use a different `<slot>` for every session on the same machine: worker ids are u
 
 ## 5. Stop the team
 
-Disable the scheduled supervisor task. Running workers finish their pass, release their claims and print `IDLE`. Claims left behind expire after 60 minutes; delete leftover `claim/*` branches with `gh api -X DELETE repos/$R/git/refs/heads/claim/<name>`.
+Disable both scheduled tasks (the watchdog first, or it enables the supervisor again). Running workers finish their pass, release their claims and print `IDLE`. Claims left behind expire after 60 minutes; delete leftover `claim/*` branches with `gh api -X DELETE repos/$R/git/refs/heads/claim/<name>`.
