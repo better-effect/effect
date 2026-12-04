@@ -21,7 +21,7 @@ const SOURCE = 'src/a.ts';
 const BASE_SPEC = 'other/test/x.spec.ts';
 const RED_SPEC = 'pkg/test/a.spec.ts';
 const SECOND_RED_SPEC = 'pkg/test/b.spec.ts';
-const ACCENT_FEATURE = 'ai-plans/bdd/x/é.feature.md';
+const ACCENT_FIXTURE = 'pkg/fixtures/é.json';
 const ACCENT_SPEC = 'pkg/é.spec.ts';
 const ACCENT_BASE_SPEC = 'other/test/ü.spec.ts';
 const MAIN_SPEC = 'other/test/y.spec.ts';
@@ -182,6 +182,12 @@ function makeRepo(options: RepoOptions = {}): Repo {
   return { cwd, baseSha, redSha };
 }
 
+function remove(cwd: string, message: string, paths: readonly string[]): string {
+  git(cwd, ['rm', '-q', '--', ...paths]);
+  git(cwd, ['commit', '-q', '-m', message]);
+  return git(cwd, ['rev-parse', 'HEAD']);
+}
+
 /** Commits on `main` and merges it into the issue branch; returns the new tip of `main`. */
 function mergeMain(repo: Repo, files: Files, strategy: readonly string[] = []): string {
   git(repo.cwd, ['checkout', '-q', 'main']);
@@ -299,17 +305,30 @@ describe('check-pr-frozen with a baseline', () => {
     expectEnding(runGate(repo.cwd, ready(body, repo.baseSha)), 0, unchangedSince(repo.redSha));
   });
 
-  it('[PF-06] a spec, a fixture or a feature file changed after the RED commit fails (invalid)', () => {
+  it('[PF-06] a spec, a fixture or a snapshot changed after the RED commit fails (invalid)', () => {
     const repo = makeRepo();
     const changed: Files = {
       [RED_SPEC]: 'weakened\n',
       'pkg/fixtures/f.json': '{}\n',
-      'ai-plans/bdd/x/a.feature.md': 'Feature: x\n',
+      'pkg/__snapshots__/s.snap': 'snapshot\n',
     };
     commit(repo.cwd, 'green', changed);
     const result = runGate(repo.cwd, ready(baseline(repo.redSha), repo.baseSha));
     expectEnding(result, 1, changedSince(repo.redSha));
     expectListed(result, Object.keys(changed));
+  });
+
+  it('[PF-18] a change to feature files under ai-plans/bdd needs no baseline (valid)', () => {
+    const first = 'ai-plans/bdd/core/op.feature.md';
+    const second = 'ai-plans/bdd/test/clock.feature.md';
+    const repo = makeRepo({ base: { [first]: 'Feature: op\n', [second]: 'Feature: clock\n' } });
+    git(repo.cwd, ['checkout', '-q', '-b', 'cleanup', repo.baseSha]);
+    commit(repo.cwd, 'edit one feature file', { [first]: 'Feature: op changed\n' });
+    remove(repo.cwd, 'delete the other', [second]);
+    const changed = git(repo.cwd, ['diff', '--name-only', repo.baseSha, 'HEAD']).split('\n');
+    expect(changed.sort()).toEqual([first, second]);
+    const result = runGate(repo.cwd, ready(PLAIN_BODY, repo.baseSha));
+    expectEnding(result, 0, NOT_NEEDED_NOTICE);
   });
 
   it('[PF-07] a frozen change inherited unchanged from main is exempt (valid)', () => {
@@ -395,8 +414,8 @@ describe('check-pr-frozen paths and baselines', () => {
   });
 
   it('[PF-16] paths with non-ASCII names are read, matched and reported as stored (valid, invalid)', () => {
-    const unlocked = makeRepo({ red: { [ACCENT_FEATURE]: 'Feature: accent\n' } });
-    expectStoredName(runGate(unlocked.cwd, ready(PLAIN_BODY, unlocked.baseSha)), ACCENT_FEATURE);
+    const unlocked = makeRepo({ red: { [ACCENT_FIXTURE]: '{}\n' } });
+    expectStoredName(runGate(unlocked.cwd, ready(PLAIN_BODY, unlocked.baseSha)), ACCENT_FIXTURE);
 
     const edited = makeRepo({ red: { [ACCENT_SPEC]: 'red\n' } });
     commit(edited.cwd, 'green', { [ACCENT_SPEC]: 'weakened\n' });
