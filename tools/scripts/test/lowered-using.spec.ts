@@ -234,7 +234,8 @@ const coreLibConfig = (): string =>
   readFileSync(path.join(PACKAGES_DIR, 'core', LIB_CONFIG), 'utf8');
 
 function probeLibConfig(config: string): string {
-  return config;
+  const fields = Object.entries(parseRecord(config)).filter(([key]) => key !== 'references');
+  return JSON.stringify(Object.fromEntries(fields), null, 2);
 }
 
 /** Builds the probe with the given config text in a new workspace and returns the built file. */
