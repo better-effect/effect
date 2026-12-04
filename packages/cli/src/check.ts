@@ -23,6 +23,7 @@ import {
   collectMechanicalFixes,
 } from './check/fix.ts';
 import type { CheckFixHooks, CheckInteraction, MechanicalFixes } from './check/fix.ts';
+import type { CheckAgentHooks } from './check/fix-agent.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { readReport } from './check/migration-report.ts';
@@ -30,6 +31,7 @@ import { checkPackageJson } from './check/package-json.ts';
 import { removedExportFindings } from './check/removed-exports.ts';
 import { effectStillImported, listSourceFiles } from './project.ts';
 import type { OutputEntry } from './check/output.ts';
+import type { HarnessName } from './polish.ts';
 import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
@@ -48,6 +50,8 @@ export interface CheckOptions {
   readonly batchSize?: number;
   readonly fix?: boolean;
   readonly yes?: boolean;
+  readonly fixAgent?: HarnessName;
+  readonly files?: readonly string[];
   /** Run the duplicate scan (step 5a); default true. */
   readonly duplicates?: boolean;
 }
@@ -380,7 +384,7 @@ export async function runCheckCommand(
   args: readonly string[],
   project: ProjectInfo,
   ports: Ports,
-  hooks?: CheckFixHooks,
+  hooks?: CheckAgentHooks,
 ): Promise<CheckCommandOutcome> {
   const parsed = parseCheckArgs(args);
   if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };

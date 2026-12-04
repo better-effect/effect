@@ -289,8 +289,8 @@ describe('check agent mode', () => {
     await expectUsageError(['--agent'], '--agent is now --format=agent');
   });
 
-  it('[FA-06] [regression] --agent=claude is still an unknown option', async () => {
-    await expectUsageError(['--agent=claude'], 'Unknown option: --agent=claude');
+  it('[FA-06] --agent=claude without --fix names --fix', async () => {
+    await expectUsageError(['--agent=claude'], 'needs --fix');
   });
 
   for (const argument of ['--format=xml', '--format=', '--format']) {

@@ -21,6 +21,7 @@ export interface Fs {
   readonly realpath?: ((path: string) => Promise<string>) | undefined;
   readonly createText?: ((path: string, content: string) => Promise<void>) | undefined;
   readonly entryExists?: ((path: string) => Promise<boolean>) | undefined;
+  readonly link?: ((target: string, path: string) => Promise<void>) | undefined;
 }
 
 export interface Git {
