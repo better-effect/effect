@@ -41,7 +41,7 @@ export interface StandardSchema<In = unknown, Out = In> {
  * Options a Standard JSON Schema converter receives.
  * @mirrors @standard-schema/spec
  */
-export interface StandardJsonSchemaOptions {
+export interface StandardJSONSchemaOptions {
   readonly target: string;
   readonly libraryOptions?: Record<string, unknown> | undefined;
 }
@@ -50,25 +50,25 @@ export interface StandardJsonSchemaOptions {
  * A validator that also implements the Standard JSON Schema v1 interface.
  * @mirrors @standard-schema/spec
  */
-export interface StandardJsonSchema<In = unknown, Out = In> {
+export interface StandardJSONSchema<In = unknown, Out = In> {
   readonly '~standard': {
     readonly version: 1;
     readonly vendor: string;
     readonly types?: { readonly input: In; readonly output: Out } | undefined;
     readonly jsonSchema: {
-      readonly input: (options: StandardJsonSchemaOptions) => Record<string, unknown>;
-      readonly output: (options: StandardJsonSchemaOptions) => Record<string, unknown>;
+      readonly input: (options: StandardJSONSchemaOptions) => Record<string, unknown>;
+      readonly output: (options: StandardJSONSchemaOptions) => Record<string, unknown>;
     };
   };
 }
 
 /** Input type of a validator. */
-export type InferInput<S extends StandardSchema | StandardJsonSchema> = NonNullable<
+export type InferInput<S extends StandardSchema | StandardJSONSchema> = NonNullable<
   S['~standard']['types']
 >['input'];
 
 /** Output type of a validator. */
-export type InferOutput<S extends StandardSchema | StandardJsonSchema> = NonNullable<
+export type InferOutput<S extends StandardSchema | StandardJSONSchema> = NonNullable<
   S['~standard']['types']
 >['output'];
 
@@ -84,18 +84,18 @@ export type FormatIssuesOptions =
   | { readonly includeInput: true; readonly input: unknown };
 
 /** JSON Schema dialects this package promises. */
-export type JsonSchemaTarget = 'draft-2020-12' | 'draft-07';
+export type JSONSchemaTarget = 'draft-2020-12' | 'draft-07';
 
 /** Options of `jsonSchema`. */
-export interface JsonSchemaOptions {
+export interface JSONSchemaOptions {
   /** Dialect. Default `'draft-2020-12'`. */
-  readonly target?: JsonSchemaTarget;
+  readonly target?: JSONSchemaTarget;
   /** `false` (default): leave out what cannot be expressed. `true`: rethrow the converter's error. */
   readonly strict?: boolean;
 }
 
 /** A JSON Schema document: plain JSON data with `$schema` naming the dialect. */
-export type JsonSchemaDocument = {
+export type JSONSchemaDocument = {
   readonly $schema: string;
   readonly [keyword: string]: unknown;
 };

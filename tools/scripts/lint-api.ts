@@ -323,21 +323,45 @@ function isOwnMethod(
   return owners.has(node.parent) && !isHidden(node) && !ts.isPrivateIdentifier(node.name);
 }
 
-function methodSignatures(
+function isOwnStaticMethod(
+  node: ts.Declaration,
+  owners: ReadonlySet<ts.Node>,
+): node is ts.MethodSignature | ts.MethodDeclaration {
+  const isStatic = (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0;
+  return isStatic && isOwnMethod(node, owners) && !ts.isComputedPropertyName(node.name);
+}
+
+function keptMethods(
   reader: Reader,
   exportName: string,
-  symbol: ts.Symbol,
+  type: ts.Type,
+  keeps: (node: ts.Declaration) => boolean,
 ): readonly PublicSignature[] {
-  const owners = new Set<ts.Node>(
-    (symbol.declarations ?? []).map((node) => (ts.isTypeAliasDeclaration(node) ? node.type : node)),
-  );
-  const declared = reader.checker.getDeclaredTypeOfSymbol(symbol);
-  return reader.checker.getPropertiesOfType(declared).flatMap((member) => {
-    const method = member.declarations?.find((node) => isOwnMethod(node, owners));
+  return reader.checker.getPropertiesOfType(type).flatMap((member) => {
+    const method = member.declarations?.find(keeps);
     if (method === undefined) return [];
     const name = `${exportName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
     return signaturesOf(reader, { exportName, name }, 'method', member);
   });
+}
+
+function methodSignatures(
+  reader: Reader,
+  typeName: string,
+  symbol: ts.Symbol,
+  withStatics: boolean,
+): readonly PublicSignature[] {
+  const owners = new Set<ts.Node>(
+    (symbol.declarations ?? []).map((node) => (ts.isTypeAliasDeclaration(node) ? node.type : node)),
+  );
+  const { checker } = reader;
+  const declared = checker.getDeclaredTypeOfSymbol(symbol);
+  const instance = keptMethods(reader, typeName, declared, (node) => isOwnMethod(node, owners));
+  if (!withStatics) return instance;
+  const statics = keptMethods(reader, typeName, checker.getTypeOfSymbol(symbol), (node) =>
+    isOwnStaticMethod(node, owners),
+  );
+  return [...instance, ...statics];
 }
 
 function exportSignatures(
@@ -365,7 +389,9 @@ function exportSignatures(
           symbol,
         )
       : []),
-    ...(is(Class | Interface | TypeAlias) ? methodSignatures(reader, name, symbol) : []),
+    ...(is(Class | Interface | TypeAlias)
+      ? methodSignatures(reader, name, symbol, value && is(Class))
+      : []),
   ];
 }
 

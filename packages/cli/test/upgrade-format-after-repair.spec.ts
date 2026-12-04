@@ -1,65 +1,3 @@
-/*
-Feature: upgrade leaves every file it wrote in the project's own format (T-1392)
-  As a developer whose project gates on its formatter check
-  I want every file that better-effect upgrade writes or changes to come out formatted by my formatter
-  So that the project's format check passes on the upgrade output with no hand formatting
-
-  Background:
-    Given the formatter is found the way the codemod finds it: the project's oxfmt in node_modules/.bin, else its prettier only with a prettier config, else none
-    And the report files are report.json, report.md and upgrade.json in the report directory
-
-  Scenario: the real oxfmt leaves nothing for the format check after an upgrade that repaired and generated
-    Given a project whose tree passes its own oxfmt check
-    And a codemod that rewrites src/index.ts to import ./migrated/log.ts, the real generate stage and a repair that appends one long line to src/index.ts
-    When upgrade runs
-    Then the exit code is 0
-    And src/migrated/log.ts was generated
-    And the project's oxfmt check passes on the whole tree
-
-  Scenario: a second upgrade changes nothing and still passes the format check
-    Given the project of the scenario above after one upgrade
-    When upgrade runs again
-    Then no source file changed
-    And the project's oxfmt check passes on the whole tree
-
-  Scenario: the formatter gets the union of the changed files once, before check, and then the report files
-    Given a project with an oxfmt and an untouched file src/keep.ts
-    And a codemod that changed src/index.ts, a generate that wrote src/migrated/log.ts and a repair that changed src/repaired.ts
-    When upgrade runs
-    Then the first formatter run gets exactly src/index.ts, src/migrated/log.ts and src/repaired.ts
-    And it runs after repair and before check
-    And the later formatter runs get exactly report.json, report.md and upgrade.json of the report directory
-    And src/keep.ts is never given to the formatter
-
-  Scenario: a custom report directory is formatted where the reports are
-    Given --report-dir out/rep and a project with an oxfmt
-    When upgrade runs
-    Then the report files given to the formatter are under out/rep
-
-  Scenario: a prettier without a prettier config is not used
-    Given a project with only a prettier in node_modules/.bin and no prettier config
-    When upgrade runs
-    Then no formatter process starts
-
-  Scenario: a project without a formatter keeps the text the stages wrote
-    Given a project with no formatter
-    When upgrade runs
-    Then no formatter process starts, the exit code is 0 and report.json is the plain JSON text
-
-  Scenario: a failing formatter keeps the text and is noted, not fatal
-    Given a project whose oxfmt exits 2 with "boom" on stderr
-    When upgrade runs
-    Then the exit code is still 0
-    And upgrade.json notes name the formatter and "boom"
-    And report.json is still the plain JSON text
-
-  Scenario: when no stage changed a source file only the report files are formatted
-    Given a project with an oxfmt and a codemod, generate and repair that change nothing
-    When upgrade runs
-    Then every formatter run gets only report files
-
-Unit tests are generated from this BDD description.
-*/
 import { chmod, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
@@ -71,7 +9,8 @@ import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../src/upgrad
 import { fakeWorld } from './support/fake-ports.ts';
 import type { ExecCall, FakeWorld } from './support/fake-ports.ts';
 import {
-  PACKAGES_DIR,
+  OXFMT_WRAPPER,
+  REAL_OXFMT_TEST_TIMEOUT_MS,
   cleanupProjects,
   makeProject,
   readFileText,
@@ -298,9 +237,6 @@ describe('[upgrade-format] with fake ports', () => {
   });
 });
 
-/** The workspace's own oxfmt, run through a wrapper so the project finds it in node_modules/.bin. */
-const WORKSPACE_OXFMT = join(PACKAGES_DIR, '..', 'node_modules', '.bin', 'oxfmt');
-
 const OXFMT_CONFIG = `${JSON.stringify(
   { printWidth: 100, singleQuote: true, ignorePatterns: ['pnpm-lock.yaml'] },
   null,
@@ -340,7 +276,7 @@ async function oxfmtProject(): Promise<string> {
     'pnpm-lock.yaml': 'lockfileVersion: 9\n',
     '.oxfmtrc.json': OXFMT_CONFIG,
     'src/index.ts': "import { Effect } from 'effect';\n\nexport const x = Effect.succeed(1);\n",
-    'node_modules/.bin/oxfmt': `#!/bin/sh\nexec "${WORKSPACE_OXFMT}" "$@"\n`,
+    'node_modules/.bin/oxfmt': OXFMT_WRAPPER,
   });
   await chmod(join(dir, 'node_modules', '.bin', 'oxfmt'), 0o755);
   // Given: the original tree passes its own format check.
@@ -376,25 +312,33 @@ function realOptions(dir: string, ports: Ports): UpgradeOptions {
 }
 
 describe('[upgrade-format] with the real oxfmt', () => {
-  it('[upgrade-format] the format check passes after an upgrade that repaired and generated', async () => {
-    const dir = await oxfmtProject();
-    expect((await formatCheck(dir)).code).toBe(0);
-    const ports = projectPorts();
-    expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
-    expect(await readFileText(dir, 'src/migrated/log.ts')).toContain('consoleLogger');
-    expect(await readFileText(dir, 'src/index.ts')).toContain('Logged');
-    const checked = await formatCheck(dir);
-    expect(`${checked.stdout}${checked.stderr}`).not.toMatch(/src\/|be-migration\//);
-    expect(checked.code).toBe(0);
-  }, 60_000);
+  it(
+    '[upgrade-format] the format check passes after an upgrade that repaired and generated',
+    async () => {
+      const dir = await oxfmtProject();
+      expect((await formatCheck(dir)).code).toBe(0);
+      const ports = projectPorts();
+      expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
+      expect(await readFileText(dir, 'src/migrated/log.ts')).toContain('consoleLogger');
+      expect(await readFileText(dir, 'src/index.ts')).toContain('Logged');
+      const checked = await formatCheck(dir);
+      expect(`${checked.stdout}${checked.stderr}`).not.toMatch(/src\/|be-migration\//);
+      expect(checked.code).toBe(0);
+    },
+    REAL_OXFMT_TEST_TIMEOUT_MS,
+  );
 
-  it('[upgrade-format] a second upgrade changes no source file and still passes the format check', async () => {
-    const dir = await oxfmtProject();
-    const ports = projectPorts();
-    await upgrade(realOptions(dir, ports), ports);
-    const first = await sourceTree(dir);
-    expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
-    expect(await sourceTree(dir)).toEqual(first);
-    expect((await formatCheck(dir)).code).toBe(0);
-  }, 60_000);
+  it(
+    '[upgrade-format] a second upgrade changes no source file and still passes the format check',
+    async () => {
+      const dir = await oxfmtProject();
+      const ports = projectPorts();
+      await upgrade(realOptions(dir, ports), ports);
+      const first = await sourceTree(dir);
+      expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
+      expect(await sourceTree(dir)).toEqual(first);
+      expect((await formatCheck(dir)).code).toBe(0);
+    },
+    REAL_OXFMT_TEST_TIMEOUT_MS,
+  );
 });

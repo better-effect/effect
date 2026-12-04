@@ -143,6 +143,10 @@
     {
       "text": "function memberName(member: ts.TypeElement | ts.ClassElement): string {",
       "reason": "generic TS-API idiom; Q137 rule; #623"
+    },
+    {
+      "text": "let timer: ReturnType<typeof setTimeout> | undefined",
+      "reason": "generic TS-API idiom; Q137 rule; #276"
     }
   ]
 }

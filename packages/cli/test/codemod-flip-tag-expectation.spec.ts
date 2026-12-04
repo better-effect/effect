@@ -1,33 +1,3 @@
-/*
-Feature: full codemod rewrites a `_tag` key in an expectation on a flipped failure (T-1363, router upgrade run 4)
-  As the migration CLI
-  I want `expect(error).toMatchObject({ _tag: 'X', ... })` on a value from `Effect.flip` to read `name`
-  So that the migrated test no longer carries a `_tag` the failure does not have
-
-  Background:
-    Given a real project with the router test file and the real lint plugin with every migrate rule
-
-  @T-1363 @router:test/aws-secrets.test.ts:32
-  Scenario: the expectation reads `name` after the codemod
-    Given the test flips a failure and expects `toMatchObject({ _tag: 'OperatorCallFailed', message })`
-    When the codemod runs to a fixed point
-    Then there is no error
-    And the text holds `name: 'OperatorCallFailed'` and no `_tag`
-
-  @T-1363
-  Scenario: a second run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  @T-1363
-  Scenario: a `_tag` of plain data stays (exceptional)
-    Given an expectation `expect(payload).toMatchObject({ _tag: 'Data' })` on a value that is not a failure
-    When the codemod runs
-    Then that `_tag` key stays as written
-
-Unit tests are generated from this BDD description.
-*/
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import {
