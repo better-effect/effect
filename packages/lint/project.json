@@ -18,7 +18,12 @@
         "command": "rstest run",
         "cwd": "{projectRoot}"
       },
-      "inputs": ["default", "^production", "{workspaceRoot}/.jscpd.json"]
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/.jscpd.json",
+        "{workspaceRoot}/packages/*/src/**/*.ts"
+      ]
     },
     "lint": {
       "executor": "nx:run-commands",
