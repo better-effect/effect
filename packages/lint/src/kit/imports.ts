@@ -57,7 +57,6 @@ export function resolvesToImport(scope: Scope | null, name: string): boolean {
   return first?.type === 'ImportBinding';
 }
 
-/** The variable `name` names, looked up from `scope` outwards; undefined when no scope holds it. */
 export function variableNamed(scope: Scope | null, name: string): Variable | undefined {
   let current = scope;
   while (current !== null) {

@@ -22,10 +22,6 @@ export function optionsArgument(
   return isRecord(argument) && argument['type'] === 'ObjectExpression' ? argument : 'opaque';
 }
 
-/**
- * True when the options argument at `index` is known to set none of `keys`: absent, or an object literal without
- * a spread, a computed key of unknown text or any of the keys.
- */
 export function setsNoneOf(call: NodeRecord, index: number, keys: readonly string[]): boolean {
   const options = optionsArgument(call, index);
   if (options === 'opaque') return false;

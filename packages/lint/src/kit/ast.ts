@@ -101,10 +101,6 @@ export function descendantNodes(root: NodeRecord): readonly NodeRecord[] {
   return found;
 }
 
-/**
- * Every node below `root` in pre-order: a node comes before its children and the children keep the order of
- * `childNodes`. The root is left out, parent links are not followed and the walk needs no recursion.
- */
 export function descendantsInOrder(root: NodeRecord): readonly NodeRecord[] {
   const found: NodeRecord[] = [];
   const stack: NodeRecord[] = [...childNodes(root)].reverse();
@@ -117,7 +113,6 @@ export function descendantsInOrder(root: NodeRecord): readonly NodeRecord[] {
   return found;
 }
 
-/** The variable declaration of a top-level statement, exported or not; undefined for any other value. */
 export function variableDeclarationOf(statement: unknown): NodeRecord | undefined {
   if (!isRecord(statement)) return undefined;
   const declaration =
@@ -127,13 +122,11 @@ export function variableDeclarationOf(statement: unknown): NodeRecord | undefine
     : undefined;
 }
 
-/** Declarators of a top-level statement (`const a = …`, `export const a = …`); none for any other value. */
 export function declaratorsOf(statement: unknown): readonly unknown[] {
   const declarations = variableDeclarationOf(statement)?.['declarations'];
   return Array.isArray(declarations) ? (declarations as readonly unknown[]) : [];
 }
 
-/** True when `node` lies within `outer` by position (a node lies within itself); records without positions do not. */
 export function isInside(node: NodeRecord, outer: NodeRecord): boolean {
   const [start, end] = rangeOf(node);
   const [outerStart, outerEnd] = rangeOf(outer);

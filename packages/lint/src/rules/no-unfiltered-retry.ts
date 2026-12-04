@@ -6,10 +6,9 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { setsNoneOf } from '../kit/options.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Option key of `retry` that filters the failures worth retrying. */
 export const RETRY_FILTER_KEY = 'retryOnError';
 
-/** Reports a `retry` call that sets no `retryOnError` filter. */
+/** Reports a `retry` call that sets no `retryOnError` filter . */
 export const noUnfilteredRetryRule: YagniRule = defineYagniRule({
   name: 'no-unfiltered-retry',
   meta: {

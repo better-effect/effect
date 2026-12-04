@@ -10,10 +10,8 @@ import { messagesOf } from '../catalogue.ts';
 /** Option keys of `repeat` that end it. */
 export const REPEAT_BOUND_KEYS: readonly string[] = ['times', 'until', 'while'];
 
-/** Option key of `run` that carries the signal. */
 export const RUN_SIGNAL_KEY = 'signal';
 
-/** True when `call` is the first argument of a call of `run` that may carry a signal. */
 function runWithSignal(
   call: NodeRecord,
   isCallOf: (node: NodeRecord, exportName: string) => boolean,
@@ -25,7 +23,7 @@ function runWithSignal(
   return !setsNoneOf(parent, 2, [RUN_SIGNAL_KEY]);
 }
 
-/** Reports a `repeat` that has no bound and no signal. */
+/** Reports a `repeat` that has no bound and no signal . */
 export const noUnboundedRepeatRule: YagniRule = defineYagniRule({
   name: 'no-unbounded-repeat',
   meta: {

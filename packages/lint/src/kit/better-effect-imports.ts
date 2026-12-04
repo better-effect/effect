@@ -119,10 +119,8 @@ export function isBeCall(
   return callee !== undefined && callee.pkg === pkg && callee.name === exportName;
 }
 
-/** Tells whether a node is a call of the better-effect export of that name. */
 export type ImportedCallMatcher = (node: NodeRecord, exportName: string) => boolean;
 
-/** Matcher of the calls of better-effect exports imported by the file of `program`, shadowed names excluded. */
 export function importedCallMatcher(context: Context, program: Node): ImportedCallMatcher {
   const names = betterEffectNames(program);
   const namespaces = betterEffectNamespaces(program);
@@ -134,7 +132,6 @@ export function importedCallMatcher(context: Context, program: Node): ImportedCa
   };
 }
 
-/** The calls of the better-effect export `exportName` in the file, each call before the calls inside it, in source order. */
 export function importedCallsOf(
   context: Context,
   program: Node,

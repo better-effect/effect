@@ -33,13 +33,11 @@ export interface HandleMatcher {
   isAcquisition(init: unknown): boolean;
 }
 
-/** A declarator of a declaration that acquires a handle, with its identifier. */
 export interface AcquiredBinding {
   readonly declarator: NodeRecord;
   readonly id: NodeRecord;
 }
 
-/** The declarators of `declaration` that bind an identifier to an acquisition according to `matcher`; none without a list. */
 export function acquiredBindings(
   declaration: NodeRecord,
   matcher: HandleMatcher,
