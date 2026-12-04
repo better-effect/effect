@@ -1,5 +1,6 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
-import { asRecord, isRecord, isNode } from './ast.ts';
+import { asRecord, isRecord, isNode, rangeOf } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
 
 /** Context members a generated op body may destructure. */
 export type ContextMember = 'use' | 'fail' | 'deps' | 'signal' | 'now' | 'sleep' | 'random';
@@ -18,6 +19,38 @@ export const CONTEXT_MEMBER_ORDER: readonly ContextMember[] = [
 /** Source text of `node`. */
 export function textOf(sourceCode: SourceCode, node: Node): string {
   return sourceCode.getText(node);
+}
+
+/**
+ * The spaces and tabs that start the text line of `node`, read by offset: only a line feed starts a line here. Use
+ * `lineIndent` for the line as the parser counts it, with all its white space.
+ */
+export function indentBefore(sourceCode: SourceCode, node: NodeRecord): string {
+  const [start] = rangeOf(node);
+  const text = sourceCode.text;
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  return /^[ \t]*/.exec(text.slice(lineStart, start))?.[0] ?? '';
+}
+
+/**
+ * The white space that starts the line the parser puts `node` on: every line break of the language counts, and so does
+ * every white-space character. Use `indentBefore` for spaces and tabs after the last line feed only.
+ */
+export function lineIndent(sourceCode: SourceCode, node: NodeRecord): string {
+  const line = (node['loc'] as { start: { line: number } }).start.line;
+  return /^\s*/.exec(sourceCode.lines[line - 1] ?? '')?.[0] ?? '';
+}
+
+/**
+ * The parameter list of `fn` as written in `source`, in parentheses: from the start of the first parameter to the end
+ * of the last. Text between parameters is kept; text before the first or after the last is left out.
+ */
+export function paramsText(source: string, fn: NodeRecord): string {
+  const params = fn['params'] as readonly NodeRecord[];
+  const first = params[0];
+  const last = params[params.length - 1];
+  if (first === undefined || last === undefined) return '()';
+  return `(${source.slice(rangeOf(first)[0], rangeOf(last)[1])})`;
 }
 
 /** Destructuring pattern of the used members in fixed order: use, fail, deps, signal, now, sleep, random. */

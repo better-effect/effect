@@ -8,6 +8,7 @@ import type {
 } from 'typescript';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { droppedCallOf } from '../kit/call-shapes.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { getTypedServices } from '../kit/typed.ts';
@@ -17,6 +18,7 @@ import {
   coreExportOf,
   coreNames,
   enclosingFunction,
+  isContextCallee,
   isOpBuild,
   opContextAt,
 } from '../kit/core-ops.ts';
@@ -126,24 +128,6 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
 
     const textOf = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
 
-    /** `use` is called through the op context at this call: destructured name or `ctx.use`. */
-    const isUseCall = (callee: unknown, access: OpContextAccess | undefined): boolean => {
-      if (access === undefined || !isRecord(callee)) return false;
-      if (access.kind === 'destructured') {
-        return callee['type'] === 'Identifier' && callee['name'] === access.name;
-      }
-      const object = callee['object'];
-      const property = callee['property'];
-      return (
-        callee['type'] === 'MemberExpression' &&
-        callee['computed'] !== true &&
-        isRecord(object) &&
-        object['name'] === access.name &&
-        isRecord(property) &&
-        property['name'] === 'use'
-      );
-    };
-
     /** `await` may be written here: module top level, or the nearest function is async. */
     const canAwait = (statement: NodeRecord): boolean => {
       const fn = enclosingFunction(statement);
@@ -152,13 +136,9 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
 
     const checkStatement = (node: Node): void => {
       const statement = asRecord(node);
-      const expression = statement['expression'];
-      if (!isRecord(expression)) return;
-      const dropped =
-        expression['type'] === 'UnaryExpression' && expression['operator'] === 'void'
-          ? expression['argument']
-          : expression;
-      if (!isRecord(dropped) || dropped['type'] !== 'CallExpression') return;
+      const found = droppedCallOf(statement);
+      if (found === undefined) return;
+      const { expression, call: dropped } = found;
       if (isOpBuild(dropped, names)) {
         context.report({ node: asNode(expression), messageId: 'floatingOp' });
         return;
@@ -167,7 +147,7 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
       const callee = dropped['callee'];
       const exported = coreExportOf(callee, names);
       const isResult = exported !== undefined && RESULT_FUNCTIONS.has(exported);
-      if (isResult || isUseCall(callee, access)) {
+      if (isResult || (access !== undefined && isContextCallee(callee, access, 'use'))) {
         reportCall(statement, expression, dropped, access, exported);
         return;
       }

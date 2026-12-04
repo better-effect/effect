@@ -29,12 +29,18 @@ function okTest(positive: boolean): string {
 
 const TAG_OPERATORS: ReadonlySet<string> = new Set(['===', '==', '!==', '!=']);
 
-/** The `result.kind` form of a comparison between `<param>._tag` and `'Success'` or `'Failure'`, or undefined for any other node. */
-function exitTagTest(node: NodeRecord, param: string): string | undefined {
+/** Both operands of a comparison with one of `TAG_OPERATORS`, or undefined for any other node. */
+function comparedSides(node: NodeRecord): readonly [unknown, unknown] | undefined {
   if (node['type'] !== 'BinaryExpression' || !TAG_OPERATORS.has(String(node['operator']))) {
     return undefined;
   }
-  const sides = [node['left'], node['right']];
+  return [node['left'], node['right']];
+}
+
+/** The `result.kind` form of a comparison between `<param>._tag` and `'Success'` or `'Failure'`, or undefined for any other node. */
+function exitTagTest(node: NodeRecord, param: string): string | undefined {
+  const sides = comparedSides(node);
+  if (sides === undefined) return undefined;
   const tagSide = sides.find(
     (side) =>
       isRecord(side) &&
@@ -76,10 +82,8 @@ function isParamChain(node: unknown, param: string, path: readonly string[]): bo
 
 /** The `result.kind` form of a comparison between `<param>.cause._tag` and `'Fail'`, or undefined for any other node. */
 function causeTagTest(node: NodeRecord, param: string): string | undefined {
-  if (node['type'] !== 'BinaryExpression' || !TAG_OPERATORS.has(String(node['operator']))) {
-    return undefined;
-  }
-  const sides = [node['left'], node['right']];
+  const sides = comparedSides(node);
+  if (sides === undefined) return undefined;
   const literal = sides.find((side) => isRecord(side) && side['type'] === 'Literal');
   if (
     !sides.some((side) => isParamChain(side, param, ['cause', '_tag'])) ||

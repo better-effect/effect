@@ -5,6 +5,7 @@ import { beCallee } from '../../kit/better-effect-imports.ts';
 import { isNamedErrorCall } from '../../kit/failure-tag.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
 import { propertyKeyName } from '../../kit/options.ts';
+import { identifierMemberName } from '../../kit/scan.ts';
 
 /** Logger method names that are always sinks. */
 export const LOGGER_METHODS: readonly string[] = ['log', 'info', 'warn', 'error', 'debug'];
@@ -23,21 +24,11 @@ const FUNCTION_TYPES: ReadonlySet<string> = new Set([
   'ArrowFunctionExpression',
 ]);
 
-function memberName(node: unknown): string | undefined {
-  if (!isRecord(node) || node['type'] !== 'MemberExpression' || node['computed'] === true) {
-    return undefined;
-  }
-  const property = node['property'];
-  return isRecord(property) && property['type'] === 'Identifier'
-    ? String(property['name'])
-    : undefined;
-}
-
 function isLoggerObject(object: unknown): boolean {
   if (!isRecord(object)) return false;
   if (object['type'] === 'Identifier')
     return object['name'] === 'log' || object['name'] === 'logger';
-  const name = memberName(object);
+  const name = identifierMemberName(object);
   return name === 'log' || name === 'logger';
 }
 
@@ -45,7 +36,7 @@ function isSinkCall(call: NodeRecord, context: SinkContext): boolean {
   const callee = call['callee'];
   if (!isRecord(callee)) return false;
   if (callee['type'] === 'Identifier') return callee['name'] === 'fail';
-  const method = memberName(callee);
+  const method = identifierMemberName(callee);
   if (method === undefined) return false;
   const object = callee['object'];
   if (isRecord(object) && object['type'] === 'Identifier') {

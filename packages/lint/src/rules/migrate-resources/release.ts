@@ -2,6 +2,7 @@ import type { SourceCode } from '@oxlint/plugins';
 import { declaredNames, isEmitted, emittedName } from '../../kit/emitted-names.ts';
 import { asNode, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { calledEffectMember, soleArgument } from '../../kit/call-shapes.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { identifierNames, valueReadText } from './rename.ts';
@@ -25,21 +26,6 @@ function isPlainFunction(node: unknown): node is NodeRecord {
   );
 }
 
-function effectMember(node: unknown, bindings: Bindings): string | undefined {
-  if (!isRecord(node) || node['type'] !== 'CallExpression' || !isRecord(node['callee'])) {
-    return undefined;
-  }
-  const callee = node['callee'];
-  if (callee['type'] !== 'MemberExpression' && callee['type'] !== 'Identifier') return undefined;
-  const used = resolveEffectMember(asNode(callee), bindings);
-  return used?.module === 'Effect' ? used.member : undefined;
-}
-
-function onlyArgument(call: NodeRecord): NodeRecord | undefined {
-  const args = call['arguments'] as readonly NodeRecord[];
-  return args.length === 1 ? args[0] : undefined;
-}
-
 function isUndefinedThunk(node: unknown): boolean {
   if (!isPlainFunction(node) || (node['params'] as readonly unknown[]).length > 0) return false;
   const body = node['body'];
@@ -56,7 +42,7 @@ function isEffectIgnore(node: unknown, bindings: Bindings): boolean {
 
 /** True for `Effect.sync(...)` and `Effect.promise(...)` calls, which have their own plain-body conversion. */
 function isSyncOrPromise(node: unknown, bindings: Bindings): boolean {
-  const member = effectMember(node, bindings);
+  const member = calledEffectMember(node, bindings);
   return member === 'sync' || member === 'promise';
 }
 
@@ -82,7 +68,8 @@ function swallowedOperand(body: NodeRecord, bindings: Bindings): NodeRecord | un
 /** The call a release body swallows the failure of, in any of the three forms of `swallowedOperand`, else undefined. */
 function swallowCandidate(body: NodeRecord, callee: NodeRecord, bindings: Bindings): unknown {
   const args = body['arguments'] as readonly NodeRecord[];
-  if (effectMember(body, bindings) === 'ignore') return args.length === 1 ? args[0] : undefined;
+  if (calledEffectMember(body, bindings) === 'ignore')
+    return args.length === 1 ? args[0] : undefined;
   if (isPipeIgnore(callee, args, bindings)) return callee['object'];
   return isOrElseUndefined(callee, args) ? args[0] : undefined;
 }
@@ -118,7 +105,7 @@ function isOrElseUndefined(callee: NodeRecord, args: readonly NodeRecord[]): boo
  */
 export function migratedOpThunk(node: unknown): NodeRecord | undefined {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return undefined;
-  const thunk = onlyArgument(node);
+  const thunk = soleArgument(node);
   return isOpCallee(node['callee']) && thunk !== undefined && isAsyncThunk(thunk)
     ? thunk
     : undefined;
@@ -254,10 +241,10 @@ function syncOrPromiseThunk(
 ):
   | { readonly member: 'sync' | 'promise'; readonly thunk: NodeRecord; readonly ignored: boolean }
   | undefined {
-  const ignored = effectMember(body, bindings) === 'ignore';
-  const wrapper = ignored ? onlyArgument(body) : body;
-  const member = wrapper === undefined ? undefined : effectMember(wrapper, bindings);
-  const thunk = wrapper === undefined ? undefined : onlyArgument(wrapper);
+  const ignored = calledEffectMember(body, bindings) === 'ignore';
+  const wrapper = ignored ? soleArgument(body) : body;
+  const member = wrapper === undefined ? undefined : calledEffectMember(wrapper, bindings);
+  const thunk = wrapper === undefined ? undefined : soleArgument(wrapper);
   if (member !== 'sync' && member !== 'promise') return undefined;
   if (!isPlainFunction(thunk) || (thunk['params'] as readonly unknown[]).length > 0) {
     return undefined;

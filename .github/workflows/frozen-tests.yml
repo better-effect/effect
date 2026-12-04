@@ -1,8 +1,9 @@
 name: frozen-tests
 
 # Frozen paths (AGENTS.md section 3) may not differ from the RED commit that RED review recorded as
-# `RED-SHA:` in the pull request body. The gate logic comes from the base commit, never from the pull
-# request under test. Pull request data reaches the script only through `env`.
+# `RED-SHA:` in the pull request body. The gate logic and the base commit it compares with come from
+# the tip of the base branch in the checkout, never from the pull request under test and never from the
+# base commit of the event, which can be older. Pull request data reaches the script only through `env`.
 
 on:
   pull_request:
@@ -22,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # The full history holds the base commit, the RED commit and their merge bases.
+      # The full history holds the tip of the base branch, the RED commit and their merge bases.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -38,36 +39,22 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -euo pipefail
           gate="$RUNNER_TEMP/gate"
           mkdir -p "$gate"
 
-          # An unavailable base is an error, never a bootstrap.
-          if ! git cat-file -e "$BASE_SHA^{commit}"; then
-            git fetch --no-tags --quiet origin "$BASE_SHA" || true
-            if ! git cat-file -e "$BASE_SHA^{commit}"; then
-              echo "::error::base commit $BASE_SHA is not available after fetch"
-              exit 1
-            fi
+          # The full ref name, so that a tag called "origin/<branch>" cannot take its place.
+          if ! base_tip="$(git rev-parse --verify --quiet "refs/remotes/origin/$BASE_REF^{commit}")"; then
+            echo "::error::base branch $BASE_REF is not available in the checkout; the checkout step needs the full history (fetch-depth: 0)"
+            exit 1
           fi
-
-          # Bootstrap: only while the base branch itself has no gate and this pull request adds it.
-          on_base="$(git ls-tree --name-only "$BASE_SHA" -- tools/scripts/check-pr-frozen.ts)"
-          if [ -z "$on_base" ]; then
-            on_branch="$(git ls-tree --name-only "origin/$BASE_REF" -- tools/scripts/check-pr-frozen.ts)"
-            if [ -z "$on_branch" ] &&
-              git cat-file -e HEAD:tools/scripts/check-pr-frozen.ts &&
-              git cat-file -e HEAD:.github/workflows/frozen-tests.yml; then
-              echo "::notice::frozen-tests gate is not on the base branch yet (bootstrap)"
-              exit 0
-            fi
-            echo "::error::base commit $BASE_SHA predates the frozen-tests gate and this pull request does not add it; push a commit, or edit or reopen the pull request, so the check gets the current base"
+          if [ -z "$(git ls-tree --name-only "$base_tip" -- tools/scripts/check-pr-frozen.ts)" ]; then
+            echo "::error::base branch $BASE_REF does not hold the frozen-tests gate; restore tools/scripts/check-pr-frozen.ts on that branch"
             exit 1
           fi
 
-          git show "$BASE_SHA:tools/scripts/check-pr-frozen.ts" > "$gate/check-pr-frozen.ts"
-          git show "$BASE_SHA:tools/scripts/check-tests-frozen.ts" > "$gate/check-tests-frozen.ts"
-          node "$gate/check-pr-frozen.ts"
+          git show "$base_tip:tools/scripts/check-pr-frozen.ts" > "$gate/check-pr-frozen.ts"
+          git show "$base_tip:tools/scripts/check-tests-frozen.ts" > "$gate/check-tests-frozen.ts"
+          BASE_SHA="$base_tip" node "$gate/check-pr-frozen.ts"

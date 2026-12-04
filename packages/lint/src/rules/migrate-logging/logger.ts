@@ -70,22 +70,14 @@ export function loggerFactory(
   indent: string,
   plain = false,
 ): string | undefined {
-  const args = make['arguments'] as readonly NodeRecord[];
-  const fn = args[0];
-  if (args.length !== 1 || fn?.['type'] !== 'ArrowFunctionExpression' || fn['async'] === true) {
-    return undefined;
-  }
-  const message = messageName(fn);
-  if (message === undefined) return undefined;
-  const body = fn['body'] as NodeRecord;
-  const bodyText = sourceCode.getText(asNode(body));
-  const wrapped = body['type'] === 'ObjectExpression' ? `(${bodyText})` : bodyText;
+  const lines = loggerLines(sourceCode, make);
+  if (lines === undefined) return undefined;
   const inner = `${indent}    `;
   return [
     '{',
     `${indent}  log: ${plain ? '(() => {' : '() => {'}`,
-    `${inner}const write = (${message}: string) => ${wrapped};`,
-    `${inner}return { ...consoleLogger(), debug: write, info: write, warn: write, error: write };`,
+    `${inner}${lines.write}`,
+    `${inner}${lines.result}`,
     `${indent}  }${plain ? ')()' : ''},`,
     `${indent}}`,
   ].join('\n');

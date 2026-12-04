@@ -26,6 +26,10 @@ const site = (file: string, line: number, fromDir: string): string =>
     `${path.relative(fromDir, file)}#L${String(line)}`,
   );
 
+/** A link to a source file of main. It names no line, so a line that moves leaves the page current. */
+const fileLink = (file: string, fromDir: string): string =>
+  link(path.basename(file), path.relative(fromDir, file));
+
 const partNote = ({ partOf }: SpecEntry): string =>
   partOf === undefined
     ? ''
@@ -101,7 +105,7 @@ function renderRow(row: Row, report: PackageReport, root: string, migration: Mig
   const mainCell =
     row.main === undefined
       ? 'no'
-      : `${kindText(row.main)} ${site(path.join(root, row.main.file), row.main.line, fromDir)}`;
+      : `${kindText(row.main)} ${fileLink(path.join(root, row.main.file), fromDir)}`;
   const notes = [kindNote(row), row.tracking.notes ?? ''].filter(Boolean).join('; ');
   const shown = row.spec ?? row.main;
   const cells = [

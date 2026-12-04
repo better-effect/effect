@@ -1,8 +1,7 @@
 import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { coreMemberOf, coreNames, coreNamespaces } from '../kit/core-ops.ts';
-import type { CoreNames } from '../kit/core-ops.ts';
+import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -34,8 +33,7 @@ export const explicitScopeExitRule: YagniRule = defineYagniRule({
   },
   defaultOptions: [],
   createOnce: (context) => {
-    let names: CoreNames = new Map();
-    let namespaces: ReadonlySet<string> = new Set();
+    const core = createCoreImports(context);
 
     /** Fix inserting the exit into an options literal that has no `onExit` and no spread. */
     const fixObject = (
@@ -61,12 +59,11 @@ export const explicitScopeExitRule: YagniRule = defineYagniRule({
 
     return {
       Program(program: Node): void {
-        names = coreNames(program);
-        namespaces = coreNamespaces(program);
+        core.read(program);
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
-        if (coreMemberOf(call['callee'], names, namespaces) !== 'scope') return;
+        if (core.memberOf(call['callee']) !== 'scope') return;
         const args = Array.isArray(call['arguments'])
           ? (call['arguments'] as readonly unknown[])
           : [];
