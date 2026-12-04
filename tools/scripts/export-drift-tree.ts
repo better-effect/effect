@@ -8,6 +8,7 @@ export const GIT_OUTPUT_LIMIT: number = 256 * 1024 * 1024;
 const PACKAGES = 'packages/';
 const MANIFEST = '/package.json';
 const SOURCE: RegExp = /(?:\.d)?\.tsx?$/u;
+const LINE_END: RegExp = /\r?\n$/u;
 const VENDOR = 'node_modules';
 const PRIVATE = 'internal';
 const CONDITIONS = ['types', 'import', 'default'] as const;
@@ -67,7 +68,7 @@ function git(dir: string, args: readonly string[], input = ''): Buffer {
 
 function revision(dir: string, what: string): string {
   try {
-    return git(dir, ['rev-parse', what]).toString('utf8').trim();
+    return git(dir, ['rev-parse', what]).toString('utf8').replace(LINE_END, '');
   } catch {
     throw new TreeError(`${dir} is not a Git checkout`, true);
   }
@@ -115,6 +116,8 @@ function blobs(dir: string, entries: readonly Entry[]): ReadonlyMap<string, stri
 }
 
 const isVendored = (file: string): boolean => file.split('/').includes(VENDOR);
+
+const isPrivate = (file: string): boolean => path.posix.dirname(file).split('/').includes(PRIVATE);
 
 function holderOf(file: string, folders: ReadonlySet<string>): string | undefined {
   let folder = path.posix.dirname(file);
@@ -230,7 +233,7 @@ export function readPinnedTree(dir: string, pin: string): PinnedTree {
   const packages = manifests.map((entry) => packageOf(entry.path, textOf(entry.path)));
   const sources = new Map(wanted.map((entry) => [entry.path, textOf(entry.path)]));
   const modules = wanted
-    .filter((entry) => !(underSource(entry.path, folders) ?? '').split('/').includes(PRIVATE))
+    .filter((entry) => !isPrivate(entry.path))
     .map((entry) => ({ path: entry.path, id: idOf(entry.path, folders) }));
   return { modules, textOf, resolveSpecifier: resolver(packages, sources, folders) };
 }
