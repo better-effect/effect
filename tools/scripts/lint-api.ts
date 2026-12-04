@@ -79,11 +79,11 @@ export interface PublicApi {
  */
 export interface ApiFinding {
   readonly rule: string;
-  readonly packageName: string;
+  readonly packageName?: string | undefined;
   /** The entry the export is reached through, as its key in the export map. */
-  readonly subpath: string;
+  readonly subpath?: string | undefined;
   /** The export name exactly as the entry exports it. */
-  readonly exportName: string;
+  readonly exportName?: string | undefined;
   readonly file: string;
   readonly line: number;
   readonly name: string;
