@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript';
-import { isHidden, isTypeOnly, relativeFile } from './lint-api-symbols.ts';
+import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
 import { casing } from './lint-api/casing.ts';
 import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
 
@@ -318,7 +318,11 @@ function methodSignatures(
   });
 }
 
-function exportSignatures(reader: Reader, exported: ts.Symbol): readonly PublicSignature[] {
+function exportSignatures(
+  reader: Reader,
+  moduleSymbol: ts.Symbol,
+  exported: ts.Symbol,
+): readonly PublicSignature[] {
   const symbol =
     (exported.flags & ts.SymbolFlags.Alias) === 0
       ? exported
@@ -326,7 +330,7 @@ function exportSignatures(reader: Reader, exported: ts.Symbol): readonly PublicS
   const is = (flags: ts.SymbolFlags): boolean => (symbol.flags & flags) !== 0;
   const { name } = exported;
   const { Function: Func, Variable, Class, Interface, TypeAlias } = ts.SymbolFlags;
-  const value = !isTypeOnly(reader.checker, exported);
+  const value = isValueExport(reader.checker, moduleSymbol, name);
   return [
     ...(value && is(Func | Variable) ? signaturesOf(reader, name, 'function', symbol) : []),
     ...(value && is(Class)
@@ -358,7 +362,7 @@ function entrySignatures(
   const reader: Reader = { root, program, checker, packageName: entry.packageName };
   return checker
     .getExportsOfModule(moduleSymbol)
-    .flatMap((exported) => exportSignatures(reader, exported));
+    .flatMap((exported) => exportSignatures(reader, moduleSymbol, exported));
 }
 
 /** One program over the entries and the public signatures they export. */
