@@ -53,5 +53,20 @@ jobs:
         run: pnpm nx affected -t lint,typecheck,test,build,size,dist-scan,api-report --base=origin/main --output-style=static
 
       # Every time: `tools` has no Nx dependency on the packages, so `affected` would skip these.
-      - name: Repository gates (pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,api-changeset -p tools)
-        run: pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,api-changeset -p tools --output-style=static
+      - name: Repository gates (pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset -p tools)
+        run: pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset -p tools --output-style=static
+
+      - name: Vocabulary check (pnpm nx run-many -t vocabulary -p tools)
+        run: pnpm nx run-many -t vocabulary -p tools --output-style=static
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .tool-versions
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        continue-on-error: true
+        with:
+          deno-version-file: .tool-versions
+
+      - name: Runtime smoke (pnpm nx run tools:runtime-smoke)
+        run: pnpm nx run tools:runtime-smoke --output-style=static

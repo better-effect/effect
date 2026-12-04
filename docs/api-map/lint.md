@@ -19,7 +19,7 @@ Built 12, missing 1, extra 44.
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | buildPresets | function |  | function [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
-| callSpecOf | function |  | function [suggest.ts](../../packages/lint/src/rules/migrate-combinators/suggest.ts) |  |  |  |  |
+| callSpecOf | function |  | function [call-spec.ts](../../packages/lint/src/rules/migrate-combinators/call-spec.ts) |  |  |  |  |
 | checkFixMessages | function |  | function [catalogue.ts](../../packages/lint/src/catalogue.ts) |  |  |  |  |
 | presetRowIds | function |  | function [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
 | renderOxlintPreset | function |  | function [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
@@ -57,7 +57,7 @@ Built 12, missing 1, extra 44.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Borrowed | interface |  | interface [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
 | BorrowedRule | interface |  | interface [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
-| CallSpec | interface |  | interface [suggest.ts](../../packages/lint/src/rules/migrate-combinators/suggest.ts) |  |  |  |  |
+| CallSpec | interface |  | interface [query-parts.ts](../../packages/lint/src/rules/migrate-combinators/query-parts.ts) |  |  |  |  |
 | CheckDefaults | interface |  | interface [check-defaults.ts](../../packages/lint/src/check-defaults.ts) |  |  |  |  |
 | FixMessageFinding | interface |  | interface [catalogue.ts](../../packages/lint/src/catalogue.ts) |  |  |  |  |
 | FixMessagePlugin | interface |  | interface [catalogue.ts](../../packages/lint/src/catalogue.ts) |  |  |  |  |
@@ -90,7 +90,7 @@ Built 12, missing 1, extra 44.
 | RuleLevel | type |  | type [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
 | SiteOutcome | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
 | TargetPackage | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
-| TextOf | type |  | type [suggest.ts](../../packages/lint/src/rules/migrate-combinators/suggest.ts) |  |  |  |  |
+| TextOf | type |  | type [query-parts.ts](../../packages/lint/src/rules/migrate-combinators/query-parts.ts) |  |  |  |  |
 | FixKind | type | [lint.d.ts:66](../architecture/specs/api-sources/lint.d.ts#L66) | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
 | QualifiedRuleName | type | [lint.d.ts:58](../architecture/specs/api-sources/lint.d.ts#L58) | type [types.ts](../../packages/lint/src/types.ts) |  |  |  |  |
 | RuleName | type | [lint.d.ts:15](../architecture/specs/api-sources/lint.d.ts#L15) | type [types.ts](../../packages/lint/src/types.ts) |  |  |  |  |

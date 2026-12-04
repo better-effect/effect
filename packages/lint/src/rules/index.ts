@@ -1,9 +1,11 @@
 import type { YagniRule } from '../kit/create-rule.ts';
+import { keepingComments, MIGRATION_RULE_PREFIX } from '../kit/keep-comments.ts';
 import { noUnsafeTransientRule } from './no-unsafe-transient.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
 import { forwardSignalRule } from './forward-signal.ts';
+import { kernelBoundaryRule } from './kernel-boundary.ts';
 import { loopChecksSignalRule } from './loop-checks-signal.ts';
 import { maxWrapperDepthRule } from './max-wrapper-depth.ts';
 import { migrateCacheRule } from './migrate-cache.ts';
@@ -26,6 +28,7 @@ import { nameYourOpsRule } from './name-your-ops.ts';
 import { noAmbientClockRule } from './no-ambient-clock.ts';
 import { noAmbientDepsRule } from './no-ambient-deps.ts';
 import { noCatchAllInOpRule } from './no-catch-all-in-op.ts';
+import { noCommentsRule } from './no-comments.ts';
 import { noDetachedWorkRule } from './no-detached-work.ts';
 import { noDurationStringRule } from './no-duration-string.ts';
 import { noDynamicSpanNameRule } from './no-dynamic-span-name.ts';
@@ -55,6 +58,7 @@ import { noRenamedApiRule } from './no-renamed-api.ts';
 import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noRetryIfRule } from './no-retry-if.ts';
 import { noRuntimeSniffingRule } from './no-runtime-sniffing.ts';
+import { airlockAtEdgesRule } from './airlock-at-edges.ts';
 import { noSharedOpStateRule } from './no-shared-op-state.ts';
 import { noSignalSwallowRule } from './no-signal-swallow.ts';
 import { noSuspiciousDurationRule } from './no-suspicious-duration.ts';
@@ -79,13 +83,13 @@ import { suggestExtractRule } from './suggest-extract.ts';
 import { noDuplicateErrorNameRule } from './no-duplicate-error-name.ts';
 import { unwrapAtEdgesRule } from './unwrap-at-edges.ts';
 
-/** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
-export const rules: Readonly<Record<string, YagniRule>> = {
+const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unsafe-transient': noUnsafeTransientRule,
   'core-mcwa-only': coreMcwaOnlyRule,
   'explicit-return-type': explicitReturnTypeRule,
   'explicit-scope-exit': explicitScopeExitRule,
   'forward-signal': forwardSignalRule,
+  'kernel-boundary': kernelBoundaryRule,
   'loop-checks-signal': loopChecksSignalRule,
   'max-wrapper-depth': maxWrapperDepthRule,
   'migrate-cache': migrateCacheRule,
@@ -108,6 +112,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-ambient-clock': noAmbientClockRule,
   'no-ambient-deps': noAmbientDepsRule,
   'no-catch-all-in-op': noCatchAllInOpRule,
+  'no-comments': noCommentsRule,
   'no-detached-work': noDetachedWorkRule,
   'no-duration-string': noDurationStringRule,
   'no-dynamic-span-name': noDynamicSpanNameRule,
@@ -137,6 +142,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-result-in-factory': noResultInFactoryRule,
   'no-retry-if': noRetryIfRule,
   'no-runtime-sniffing': noRuntimeSniffingRule,
+  'airlock-at-edges': airlockAtEdgesRule,
   'no-shared-op-state': noSharedOpStateRule,
   'no-signal-swallow': noSignalSwallowRule,
   'no-suspicious-duration': noSuspiciousDurationRule,
@@ -160,4 +166,14 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'suggest-extract': suggestExtractRule,
   'no-duplicate-error-name': noDuplicateErrorNameRule,
   'unwrap-at-edges': unwrapAtEdgesRule,
-};
+});
+
+/** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
+export const rules: Readonly<Record<string, YagniRule>> = Object.freeze(
+  Object.fromEntries(
+    Object.entries(written).map(([name, rule]) => [
+      name,
+      name.startsWith(MIGRATION_RULE_PREFIX) ? keepingComments(rule) : rule,
+    ]),
+  ),
+);

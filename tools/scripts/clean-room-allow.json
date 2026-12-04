@@ -109,6 +109,10 @@
       "reason": "generic TypeScript idiom; owner decision 2026-12-02 Q1"
     },
     {
+      "text": "if (definition === undefined) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #874"
+    },
+    {
       "text": "function isRecord(value: unknown): value is Record<string, unknown> {",
       "reason": "generic TypeScript idiom; owner decision 2026-12-02 Q1"
     },
@@ -131,6 +135,14 @@
     {
       "text": "'extends': '../../../tsconfig.base.json'",
       "reason": "generic TypeScript project configuration; owner decision 2026-12-02 Q1"
+    },
+    {
+      "text": "const symbol = source === undefined ? undefined : checker.getSymbolAtLocation(source)",
+      "reason": "generic TS-API idiom; Q137 rule; #529"
+    },
+    {
+      "text": "let timer: ReturnType<typeof setTimeout> | undefined",
+      "reason": "generic TS-API idiom; Q137 rule; #276"
     }
   ]
 }

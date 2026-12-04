@@ -7,7 +7,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript';
-import { isHidden, isTypeOnly, relativeFile } from './lint-api-symbols.ts';
+import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
+import { casing } from './lint-api/casing.ts';
 import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
 
 /** The export condition that names the source file behind a shipped export. */
@@ -90,7 +91,7 @@ export interface ApiCheckReport {
 }
 
 /** The rules of a run that names none. */
-export const API_RULES: readonly ApiRule[] = [syncTwinNaming];
+export const API_RULES: readonly ApiRule[] = [casing, syncTwinNaming];
 
 /** The repository cannot be checked; the message says what is missing and where. */
 export class ApiCheckError extends Error {
@@ -300,24 +301,52 @@ function isOwnMethod(
   return owners.has(node.parent) && !isHidden(node) && !ts.isPrivateIdentifier(node.name);
 }
 
-function methodSignatures(
+function isOwnStaticMethod(
+  node: ts.Declaration,
+  owners: ReadonlySet<ts.Node>,
+): node is ts.MethodSignature | ts.MethodDeclaration {
+  const isStatic = (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0;
+  return isStatic && isOwnMethod(node, owners) && !ts.isComputedPropertyName(node.name);
+}
+
+function keptMethods(
   reader: Reader,
   typeName: string,
-  symbol: ts.Symbol,
+  type: ts.Type,
+  keeps: (node: ts.Declaration) => boolean,
 ): readonly PublicSignature[] {
-  const owners = new Set<ts.Node>(
-    (symbol.declarations ?? []).map((node) => (ts.isTypeAliasDeclaration(node) ? node.type : node)),
-  );
-  const declared = reader.checker.getDeclaredTypeOfSymbol(symbol);
-  return reader.checker.getPropertiesOfType(declared).flatMap((member) => {
-    const method = member.declarations?.find((node) => isOwnMethod(node, owners));
+  return reader.checker.getPropertiesOfType(type).flatMap((member) => {
+    const method = member.declarations?.find(keeps);
     if (method === undefined) return [];
     const name = `${typeName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
     return signaturesOf(reader, name, 'method', member);
   });
 }
 
-function exportSignatures(reader: Reader, exported: ts.Symbol): readonly PublicSignature[] {
+function methodSignatures(
+  reader: Reader,
+  typeName: string,
+  symbol: ts.Symbol,
+  withStatics: boolean,
+): readonly PublicSignature[] {
+  const owners = new Set<ts.Node>(
+    (symbol.declarations ?? []).map((node) => (ts.isTypeAliasDeclaration(node) ? node.type : node)),
+  );
+  const { checker } = reader;
+  const declared = checker.getDeclaredTypeOfSymbol(symbol);
+  const instance = keptMethods(reader, typeName, declared, (node) => isOwnMethod(node, owners));
+  if (!withStatics) return instance;
+  const statics = keptMethods(reader, typeName, checker.getTypeOfSymbol(symbol), (node) =>
+    isOwnStaticMethod(node, owners),
+  );
+  return [...instance, ...statics];
+}
+
+function exportSignatures(
+  reader: Reader,
+  moduleSymbol: ts.Symbol,
+  exported: ts.Symbol,
+): readonly PublicSignature[] {
   const symbol =
     (exported.flags & ts.SymbolFlags.Alias) === 0
       ? exported
@@ -325,13 +354,15 @@ function exportSignatures(reader: Reader, exported: ts.Symbol): readonly PublicS
   const is = (flags: ts.SymbolFlags): boolean => (symbol.flags & flags) !== 0;
   const { name } = exported;
   const { Function: Func, Variable, Class, Interface, TypeAlias } = ts.SymbolFlags;
-  const value = !isTypeOnly(reader.checker, exported);
+  const value = isValueExport(reader.checker, moduleSymbol, name);
   return [
     ...(value && is(Func | Variable) ? signaturesOf(reader, name, 'function', symbol) : []),
     ...(value && is(Class)
       ? signaturesOf(reader, `${name}.constructor`, 'constructor', symbol)
       : []),
-    ...(is(Class | Interface | TypeAlias) ? methodSignatures(reader, name, symbol) : []),
+    ...(is(Class | Interface | TypeAlias)
+      ? methodSignatures(reader, name, symbol, value && is(Class))
+      : []),
   ];
 }
 
@@ -357,7 +388,7 @@ function entrySignatures(
   const reader: Reader = { root, program, checker, packageName: entry.packageName };
   return checker
     .getExportsOfModule(moduleSymbol)
-    .flatMap((exported) => exportSignatures(reader, exported));
+    .flatMap((exported) => exportSignatures(reader, moduleSymbol, exported));
 }
 
 /** One program over the entries and the public signatures they export. */

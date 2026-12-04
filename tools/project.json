@@ -47,7 +47,7 @@
     "behaviour-coverage": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/behaviour-coverage.ts"
+        "command": "node tools/scripts/behaviour-coverage.ts --base origin/main"
       }
     },
     "boundaries": {
@@ -60,6 +60,14 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": ["nx run-many -t build", "node tools/scripts/pack-offline.ts"],
+        "parallel": false
+      }
+    },
+    "runtime-smoke": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "commands": ["nx run-many -t build", "node tools/scripts/runtime-smoke.ts bun deno"],
         "parallel": false
       }
     },
@@ -90,6 +98,13 @@
         "command": "node tools/scripts/api-map.ts"
       }
     },
+    "llms": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/llms.ts"
+      }
+    },
     "export-migration": {
       "cache": false,
       "executor": "nx:run-commands",
@@ -102,6 +117,27 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/banned-words.ts"
+      }
+    },
+    "vocabulary": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/vocabulary-check.ts"
+      }
+    },
+    "tested-reuse": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/tested-reuse.ts"
+      }
+    },
+    "changed-lint": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/changed-lint.ts --base origin/main"
       }
     },
     "module-state": {

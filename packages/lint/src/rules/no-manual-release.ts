@@ -3,8 +3,9 @@ import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../ki
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { createHandleMatcher } from '../kit/handles.ts';
+import { acquiredBindings, createHandleMatcher } from '../kit/handles.ts';
 import type { HandleMatcher } from '../kit/handles.ts';
+import { messagesOf } from '../catalogue.ts';
 
 /** Methods treated as a manual release of a lease, permit or resource handle. */
 export const DEFAULT_RELEASE_METHODS: readonly string[] = [
@@ -71,12 +72,7 @@ export const noManualReleaseRule: YagniRule = defineYagniRule({
       },
     ],
     docs: { description: 'Report a manual release of a lease, permit or resource handle.' },
-    messages: {
-      manualRelease:
-        '`release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped. Fix: Declare it with `using` or `await using` and let the scope release it',
-      removeManualRelease:
-        'The block that declares the binding already releases it. Fix: Delete the manual call',
-    },
+    messages: messagesOf('no-manual-release'),
   },
   defaultOptions: [{ methods: DEFAULT_RELEASE_METHODS }],
   createOnce: (context) => {
@@ -104,12 +100,7 @@ export const noManualReleaseRule: YagniRule = defineYagniRule({
             .filter((identifier) => identifier !== id);
         const visit = (declaration: NodeRecord): void => {
           const kind = declaration['kind'];
-          const declarators = declaration['declarations'];
-          if (!Array.isArray(declarators)) return;
-          for (const declarator of declarators as readonly NodeRecord[]) {
-            const id = declarator['id'];
-            if (!isRecord(id) || id['type'] !== 'Identifier') continue;
-            if (!matcher.isAcquisition(declarator['init'])) continue;
+          for (const { declarator, id } of acquiredBindings(declaration, matcher)) {
             for (const identifier of usesOf(declarator, id)) {
               reportIfManual(identifier, kind === 'using' || kind === 'await using');
             }
