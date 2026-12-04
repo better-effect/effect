@@ -1,35 +1,3 @@
-/*
-Feature: every better-effect name a fixer writes is aliased when the file declares it (T-1339, follow-up of T-1337)
-  As the migration codemod
-  I want the migrated file to call the core `map`, `op` and `wire` under aliases when the file has its own bindings of those names
-  So that the migrated program still runs and the local bindings keep their meaning
-
-  Background:
-    Given a real project with one source file and the real lint plugin
-
-  Scenario: the migrated file imports each name under an alias and calls it
-    Given a file with a local `map`, `op` and `wire` and an Effect program that is mapped, built with a generator and run through a managed runtime
-    When the codemod runs
-    Then there is no error and the text imports `map as mapOp`, `op as opOp` and `wire as wireOp`
-    And the text calls `mapOp(`, `opOp` and `wireOp(` and the local bindings are still declared
-
-  Scenario: the migrated file runs
-    Given the migrated file
-    When it is executed with node
-    Then it prints the result of the program and the values of the three local bindings, and exits 0
-
-  Scenario: a second codemod run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  Scenario: a file without the clash keeps the plain names (valid)
-    Given the same program without the local bindings
-    When the codemod runs
-    Then it imports `map`, `op` and `wire` without an alias and the file runs
-
-Unit tests are generated from this BDD description.
-*/
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
