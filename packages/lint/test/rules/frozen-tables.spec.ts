@@ -85,10 +85,6 @@ describe('the tables the rules export are frozen', () => {
     tables.push(...found);
   }, LOAD_TIMEOUT_MS);
 
-  it('[MR-05] the walk of the rule modules finds tables', () => {
-    expect(tables.length).toBeGreaterThan(0);
-  });
-
   it('[MR-05] every array and plain object of a table is frozen (invalid)', () => {
     expect(tables.length).toBeGreaterThan(0);
     expect(
@@ -132,24 +128,31 @@ const MIXED = `export const t = [${MARKED}, ${UNMARKED}, timeout(load, 9 /* ms *
 const MARKED_ONLY = 'export const m = [timeout(load, 5 /* ms */), timeout(load, 9 /* ms */)];';
 const UNMARKED_ONLY = 'export const u = [timeout(load, 7), timeout(load, 11)];';
 
-const columnsOf = (code: string): readonly number[] =>
-  lintWith(noSuspiciousDurationRule, lines(HEAD, code)).map((message) => message.column);
+const CODE_LINE = HEAD.split('\n').length + 1;
+const durationReportsAt = (...columns: number[]) =>
+  columns.map((column) => ({ messageId: 'suspiciousDuration', line: CODE_LINE, column }));
+const MARKED_ONLY_REPORTS = durationReportsAt();
+const MIXED_REPORTS = durationReportsAt(60, 105);
+const UNMARKED_ONLY_REPORTS = durationReportsAt(33, 51);
+
+const reportsOf = (code: string) =>
+  lintWith(noSuspiciousDurationRule, lines(HEAD, code)).map(({ messageId, line, column }) => ({
+    messageId,
+    line,
+    column,
+  }));
 
 describe('no-suspicious-duration keeps no state between calls', () => {
   it('[MR-06] [regression] only the numbers without a unit comment are reported', () => {
-    expect(
-      lintWith(noSuspiciousDurationRule, lines(HEAD, MIXED)).map((message) => message.messageId),
-    ).toEqual(['suspiciousDuration', 'suspiciousDuration']);
-    expect(columnsOf(MIXED)).toEqual([60, 105]);
+    expect(reportsOf(MIXED)).toEqual(MIXED_REPORTS);
   });
 
   it('[MR-06] [regression] three files linted one after another give what each gives alone', () => {
-    const alone = [MARKED_ONLY, MIXED, UNMARKED_ONLY].map(columnsOf);
-    const sequence = [MARKED_ONLY, MIXED, UNMARKED_ONLY].map(columnsOf);
-    expect(sequence).toEqual(alone);
-    expect(alone[0]).toEqual([]);
-    expect(alone[1]).toEqual([60, 105]);
-    expect(alone[2]?.length).toBe(2);
+    expect([MARKED_ONLY, MIXED, UNMARKED_ONLY].map(reportsOf)).toEqual([
+      MARKED_ONLY_REPORTS,
+      MIXED_REPORTS,
+      UNMARKED_ONLY_REPORTS,
+    ]);
   });
 });
 
