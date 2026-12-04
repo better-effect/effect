@@ -54,28 +54,18 @@ export function isEdgeImport(source: string, dirs: readonly string[]): boolean {
   return dirs.some((dir) => hasSequence(segments, segmentsOf(dir)));
 }
 
-/** A Windows drive letter with its colon, at the start of a path. */
 const DRIVE = /^[a-z]:/i;
 
-/** The start of a rooted path: a separator, with or without a drive before it. */
 const ROOTED = /^(?:[A-Z]:)?\//;
 
 const RELATIVE_SPECIFIER = /^\.{1,2}(?:\/|$)/;
 
-/**
- * The path with `/` separators and `.`, `..` and doubled separators resolved. A drive letter is held aside,
- * so `..` cannot climb above it, and is written in upper case, so that its case does not matter.
- */
 function resolvedPath(path: string): string {
   const slashed = path.replaceAll('\\', '/');
   const drive = DRIVE.exec(slashed)?.[0] ?? '';
   return `${drive.toUpperCase()}${posix.normalize(slashed.slice(drive.length))}`;
 }
 
-/**
- * The resolved path of `filename` counted from the project root `cwd`, or undefined when it lies outside that
- * root. A relative file name is already counted from the root.
- */
 function pathBelowRoot(filename: string, cwd: string): string | undefined {
   const file = resolvedPath(filename);
   if (!ROOTED.test(file)) return file === '..' || file.startsWith('../') ? undefined : file;

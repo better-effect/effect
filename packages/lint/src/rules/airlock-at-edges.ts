@@ -42,7 +42,6 @@ export const DEFAULT_AIRLOCK_AT_EDGES_OPTIONS: AirlockAtEdgesOptions = {
 
 const AIRLOCK = 'airlock';
 
-/** The syntax around an expression that changes its type only. */
 const TYPE_WRAPPERS: ReadonlySet<string> = new Set([
   'TSAsExpression',
   'TSInstantiationExpression',
@@ -50,17 +49,13 @@ const TYPE_WRAPPERS: ReadonlySet<string> = new Set([
   'TSSatisfiesExpression',
 ]);
 
-/** What an expression stands for: core's `airlock`, or a namespace of a module that exports it. */
 type Meaning = 'airlock' | 'module';
 
-/** What reading the expressions of one file needs. */
 interface FileReading {
   readonly context: Context;
-  /** Local import name to what it stands for. */
   readonly imports: ReadonlyMap<string, Meaning>;
 }
 
-/** The variables whose initializer is being read, so that `const a = a` ends. */
 type OpenVariables = ReadonlySet<ScopeVariable>;
 
 function importMeaning(specifier: NodeRecord): Meaning | undefined {
@@ -81,7 +76,6 @@ function bindingsOf(declaration: NodeRecord): readonly (readonly [string, Meanin
   });
 }
 
-/** The local names that the value imports of the program bind to `airlock` or to a module of it. */
 function airlockImports(
   program: Node,
   exportsAirlock: (source: string) => boolean,
@@ -93,19 +87,22 @@ function airlockImports(
   return new Map(declarations.flatMap(bindingsOf));
 }
 
-/** True when the object pattern binds `name` to the `airlock` property. */
+function boundName(value: unknown): string | undefined {
+  if (isRecord(value) && value['type'] === 'AssignmentPattern')
+    return identifierName(value['left']);
+  return identifierName(value);
+}
+
 function takesAirlock(pattern: NodeRecord, name: string): boolean {
   const properties = pattern['properties'];
   if (pattern['type'] !== 'ObjectPattern' || !Array.isArray(properties)) return false;
   return (properties as readonly unknown[])
     .filter(isRecord)
     .some(
-      (property) =>
-        propertyKeyName(property) === AIRLOCK && identifierName(property['value']) === name,
+      (property) => propertyKeyName(property) === AIRLOCK && boundName(property['value']) === name,
     );
 }
 
-/** What `name` stands for when a `const` declares it. */
 function constantMeaning(
   file: FileReading,
   definition: NodeRecord,
@@ -137,7 +134,6 @@ function nameMeaning(
   return constantMeaning(file, definition, name, new Set([...open, variable]));
 }
 
-/** What an expression stands for, followed through type syntax, `const` aliases and namespaces. */
 function meaningOf(
   file: FileReading,
   expression: unknown,
