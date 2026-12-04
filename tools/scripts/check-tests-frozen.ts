@@ -30,23 +30,24 @@ export function isFrozenPath(filePath: string): boolean {
 
 const GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
 
-/** The base branch the local check compares with, the one the runbooks name. */
 export const DEFAULT_BASE_REF = 'origin/main';
 
-/** A path as one commit's tree holds it. */
+const EXECUTABLE_BY_MODE: ReadonlyMap<string, boolean> = new Map([
+  ['100644', false],
+  ['100755', true],
+]);
+
+const OWNER_EXECUTE_BIT = 0o100;
+
 export interface TreeEntry {
   readonly mode: string;
   readonly type: string;
   readonly id: string;
 }
 
-/** The commits that decide whether a change came from the base branch. */
 export interface History {
-  /** The RED commit of the pull request. */
   readonly red: string;
-  /** Where the RED commit left the base branch. */
   readonly redFork: string;
-  /** The newest base branch commit that the pull request head holds. */
   readonly mergedBase: string;
 }
 
@@ -64,7 +65,6 @@ export function knowsCommit(cwd: string, sha: string): boolean {
   return spawnSync('git', args, { cwd, stdio: 'ignore' }).status === 0;
 }
 
-/** Git answers with 0 or 1; any other status is a failure, never a "no". */
 export function isAncestor(cwd: string, ancestor: string, descendant: string): boolean {
   const args = ['merge-base', '--is-ancestor', ancestor, descendant];
   const { status } = spawnSync('git', args, { cwd, stdio: 'ignore' });
@@ -78,7 +78,6 @@ export function mergeBase(cwd: string, left: string, right: string): string {
   return git(cwd, ['merge-base', left, right]).trim();
 }
 
-/** The changed paths exactly as stored: NUL-delimited output is never quoted or escaped. */
 export function changedPaths(cwd: string, revisions: readonly string[]): readonly string[] {
   const output = git(cwd, ['diff', '-z', '--name-only', '--no-renames', ...revisions, '--']);
   return output.split('\0').filter((file) => file !== '');
@@ -89,7 +88,6 @@ function untrackedPaths(cwd: string): readonly string[] {
   return output.split('\0').filter((file) => file !== '');
 }
 
-/** The whole tree entry of a path in a commit; `undefined` when the commit does not hold the path. */
 export function entryOf(cwd: string, commit: string, file: string): TreeEntry | undefined {
   const args = ['--literal-pathspecs', 'ls-tree', '-z', '--full-tree', commit, '--', file];
   const output = git(cwd, args);
@@ -109,16 +107,11 @@ export function sameEntry(left: TreeEntry | undefined, right: TreeEntry | undefi
   return left.mode === right.mode && left.type === right.type && left.id === right.id;
 }
 
-/** The commits that decide whether a change came from the base branch `base`, for the RED commit `red`. */
 export function historyOf(cwd: string, red: string, base: string): History {
   const mergedBase = mergeBase(cwd, base, 'HEAD');
   return { red, redFork: mergeBase(cwd, red, mergedBase), mergedBase };
 }
 
-/**
- * The only exemption: the RED side never touched the path, the base branch changed it after RED left
- * it, and the head keeps the base branch's entry (owner decision Q89.2: whole entries).
- */
 export function isInheritedFromBase(cwd: string, file: string, history: History): boolean {
   const atFork = entryOf(cwd, history.redFork, file);
   const atBase = entryOf(cwd, history.mergedBase, file);
@@ -182,11 +175,17 @@ function inheritedHistory(cwd: string, red: string): History | undefined {
   return historyOf(cwd, red, DEFAULT_BASE_REF);
 }
 
-/** True when the disk holds exactly what the base entry holds, as git would store it; no file for no entry. */
+function tracksFileMode(root: string): boolean {
+  const args = ['config', '--type=bool', '--default=true', '--get', 'core.fileMode'];
+  return git(root, args).trim() === 'true';
+}
+
 function diskHoldsBase(root: string, file: string, atBase: TreeEntry | undefined): boolean {
   const stat = lstatSync(path.join(root, file), { throwIfNoEntry: false });
   if (atBase === undefined) return stat === undefined;
-  if (stat === undefined || !stat.isFile()) return false;
+  const executable = EXECUTABLE_BY_MODE.get(atBase.mode);
+  if (executable === undefined || stat === undefined || !stat.isFile()) return false;
+  if (tracksFileMode(root) && executable !== ((stat.mode & OWNER_EXECUTE_BIT) !== 0)) return false;
   return git(root, ['hash-object', `--path=${file}`, '--', file]).trim() === atBase.id;
 }
 
@@ -195,7 +194,6 @@ interface Findings {
   readonly fromManifest: readonly string[];
 }
 
-/** The findings that remain once what the base branch brought in, and left as it is, is set aside. */
 function remainingFindings(
   root: string,
   red: string,
@@ -250,7 +248,6 @@ interface Inspection {
   readonly current: Readonly<Record<string, string>>;
 }
 
-/** The frozen paths that changed and are not set aside; `undefined` (after a message) when the base cannot be compared. */
 function violationsOf(inspection: Inspection): ReadonlySet<string> | undefined {
   const { root, full, committed, manifestPath, current } = inspection;
   const fromGit = listChangedPaths({ cwd: root, sha: full, committed }).filter(isFrozenPath);
