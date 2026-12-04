@@ -11,29 +11,23 @@ import { importDeclarations, scopeOf } from '../kit/imports.ts';
 import { propertyKeyName } from '../kit/options.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Package specifiers whose `airlock` export the rule judges. */
 export const AIRLOCK_SOURCES: readonly string[] = ['@better-effect/core', '@better-effect/kernel'];
 
-/** Project modules that export core's `airlock`, for relative imports of it. */
 export const DEFAULT_AIRLOCK_MODULES: readonly string[] = [
   'packages/core/src/airlock',
   'packages/core/src/index',
 ];
 
-/** Border folders, as directory paths from the project root; `*` stands for one segment. */
 export const DEFAULT_BORDER_DIRS: readonly string[] = ['src/airlocks', 'packages/*/src/airlocks'];
 
-/** Further directories (such as the kernel package) whose files may call `airlock`. */
 export const DEFAULT_AIRLOCK_ALLOW_DIRS: readonly string[] = [];
 
-/** Options of `airlock-at-edges`. */
 export interface AirlockAtEdgesOptions {
   readonly borderDirs: readonly string[];
   readonly allowDirs: readonly string[];
   readonly airlockModules: readonly string[];
 }
 
-/** The options a project gets when it passes none. */
 export const DEFAULT_AIRLOCK_AT_EDGES_OPTIONS: AirlockAtEdgesOptions = {
   borderDirs: DEFAULT_BORDER_DIRS,
   allowDirs: DEFAULT_AIRLOCK_ALLOW_DIRS,
@@ -147,7 +141,6 @@ function meaningOf(
   return meaningOf(file, expression['object'], open) === 'module' ? 'airlock' : undefined;
 }
 
-/** Reports `airlock` calls outside a border folder and the kernel (DL-196). */
 export const airlockAtEdgesRule: YagniRule = defineYagniRule({
   name: 'airlock-at-edges',
   meta: {

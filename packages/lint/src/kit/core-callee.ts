@@ -9,7 +9,6 @@ export type CoreCallee = (callee: unknown) => string | undefined;
 
 type DefinitionOf = { readonly type?: unknown };
 
-/** A variable of a file, as the scope analysis of the host gives it. */
 export type ScopeVariable = Scope['variables'][number];
 
 /** The nearest variable of that name visible from `scope`, if the file declares one. */

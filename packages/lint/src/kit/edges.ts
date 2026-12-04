@@ -79,10 +79,6 @@ function startsWithPattern(segments: readonly string[], pattern: readonly string
   return pattern.every((segment, index) => segment === '*' || segment === segments[index]);
 }
 
-/**
- * True when the file lies below the project root and below one of `dirs`, each a directory path counted from
- * that root in which `*` stands for one segment.
- */
 export function isUnderRootDir(filename: string, cwd: string, dirs: readonly string[]): boolean {
   const path = pathBelowRoot(filename, cwd);
   if (path === undefined) return false;
@@ -90,10 +86,6 @@ export function isUnderRootDir(filename: string, cwd: string, dirs: readonly str
   return dirs.some((dir) => startsWithPattern(directories, segmentsOf(dir.replaceAll('\\', '/'))));
 }
 
-/**
- * True when the relative specifier, written in a file below the project root, ends up at one of the
- * `modules` of the project, ignoring the extension. A directory means its `index`.
- */
 export function importsModule(
   filename: string,
   cwd: string,
