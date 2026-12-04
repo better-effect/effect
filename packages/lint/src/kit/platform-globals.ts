@@ -65,7 +65,6 @@ function augmentedValues(scope: Scope): readonly string[] {
   });
 }
 
-
 function meansRealGlobal(variable: Variable, augmented: ReadonlySet<string>): boolean {
   if (!variable.defs.every(isErased)) return false;
   return !(variable.defs.some(isNamespace) && augmented.has(variable.name));
