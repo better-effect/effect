@@ -128,14 +128,33 @@ function testRound(after: string | undefined, file = TEST_FILE): Script {
   };
 }
 
+const FLAT: Script = { after: 10 };
+
+async function afterTwoFlat(third: Script) {
+  const f = fake({ initial: 10, scripts: [FLAT, FLAT, third] });
+  const outcome = await outcomeOf(ON, f);
+  expect(f.requests).toHaveLength(3);
+  expect(outcome.result.rounds.slice(0, 2).map((r) => [r.findingsBefore, r.findingsAfter])).toEqual(
+    [
+      [10, 10],
+      [10, 10],
+    ],
+  );
+  expect(f.discards).toHaveLength(3);
+  expect(f.commits).toEqual([]);
+  return outcome;
+}
+
 describe('[polish]', () => {
-  it('[DL-31 CC-15] the default round limit is a named constant of 5', () => {
-    expect(PUBLIC_DEFAULTS.polishMaxRounds).toBe(5);
-    expect(MIGRATION_DEFAULTS.polishMaxRounds).toBe(5);
+  it('[PL-05] [DL-96 CC-15] the only default is a named stall limit of 3 that cannot be changed', () => {
+    expect(PUBLIC_DEFAULTS).toBe(MIGRATION_DEFAULTS);
+    expect(Object.keys(MIGRATION_DEFAULTS)).toEqual(['polishStallLimit']);
+    expect(Reflect.get(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(3);
     expect(Object.isFrozen(MIGRATION_DEFAULTS)).toBe(true);
     expect(() => {
-      Reflect.set(MIGRATION_DEFAULTS, 'polishMaxRounds', 1);
+      Reflect.set(MIGRATION_DEFAULTS, 'polishStallLimit', 1);
     }).toThrow();
+    expect(Reflect.get(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(3);
   });
 
   it('[DL-31] the loop is off by default and never runs the harness', async () => {
@@ -149,7 +168,7 @@ describe('[polish]', () => {
     }
   });
 
-  it('[DL-31 DL-49] no findings at the start means no round', async () => {
+  it('[PL-10] [DL-31 DL-49] [regression] no findings at the start means no round', async () => {
     const f = fake({ initial: 0, scripts: [] });
     const { result, exitCode } = await outcomeOf(ON, f);
     expect(result.rounds).toEqual([]);
@@ -177,29 +196,76 @@ describe('[polish]', () => {
     expect(exitCode).toBe(0);
   });
 
-  it('[DL-31 CC-15] the loop stops at the round limit with findings left', async () => {
-    const f = fake({ initial: 40, scripts: [], step: 5 });
+  it('[PL-01] [DL-96] the loop has no round cap and runs until the findings reach zero', async () => {
+    const f = fake({ initial: 60, scripts: [], step: 5 });
     const { result, exitCode } = await outcomeOf(ON, f);
-    expect(result.rounds).toHaveLength(5);
-    expect(f.commits).toHaveLength(5);
-    expect(result.stoppedBecause).toBe('max-rounds');
+    expect(result.rounds).toHaveLength(12);
+    expect(f.commits).toHaveLength(12);
+    expect(result.stoppedBecause).toBe('zero-findings');
+    expect(exitCode).toBe(0);
+  });
+
+  it('[PL-07] [DL-96] a round limit left in the options has no effect', async () => {
+    const options = { ...ON, maxRounds: 2 };
+    const f = fake({ initial: 40, scripts: [], step: 5 });
+    const { result } = await outcomeOf(options, f);
+    expect(result.rounds).toHaveLength(8);
+    expect(f.commits).toHaveLength(8);
+    expect(result.stoppedBecause).toBe('zero-findings');
+  });
+
+  it('[PL-02] [DL-96] three rounds without progress end the loop, and each got the same batch', async () => {
+    const f = fake({ initial: 10, scripts: [FLAT, FLAT, FLAT] });
+    const { result, exitCode } = await outcomeOf(ON, f);
+    const flat = (round: number) => ({
+      round,
+      findingsBefore: 10,
+      findingsAfter: 10,
+      filesChanged: ['src/a.ts'],
+    });
+    expect(result.rounds).toEqual([flat(1), flat(2), flat(3)]);
+    expect(f.requests.map((r) => r.batch)).toEqual(['batch of 10', 'batch of 10', 'batch of 10']);
+    expect(f.discards).toHaveLength(3);
+    expect(f.commits).toEqual([]);
+    expect(result.stoppedBecause).toBe('no-progress');
     expect(exitCode).toBe(1);
   });
 
-  it('[DL-31] the round limit can be lowered', async () => {
-    const f = fake({ initial: 40, scripts: [], step: 5 });
-    const { result } = await outcomeOf({ ...ON, maxRounds: 2 }, f);
-    expect(result.rounds).toHaveLength(2);
-    expect(result.stoppedBecause).toBe('max-rounds');
+  it('[PL-03] [DL-96] a flat round is discarded and the loop goes on to a round that is committed', async () => {
+    const f = fake({ initial: 10, scripts: [FLAT, { after: 4 }], step: 4 });
+    const { result, exitCode } = await outcomeOf(ON, f);
+    expect(result.rounds.map((r) => [r.findingsBefore, r.findingsAfter])).toEqual([
+      [10, 10],
+      [10, 4],
+      [4, 0],
+    ]);
+    expect(f.requests.map((r) => r.batch)).toEqual(['batch of 10', 'batch of 10', 'batch of 4']);
+    expect(f.discards).toHaveLength(1);
+    expect(f.commits).toHaveLength(2);
+    expect(result.stoppedBecause).toBe('zero-findings');
+    expect(exitCode).toBe(0);
   });
 
-  it('[DL-31] a round that does not lower the number of findings is thrown away and ends the loop', async () => {
-    const f = fake({ initial: 10, scripts: [{ after: 10 }] });
+  it('[PL-04] [DL-96] the count of rounds without progress starts again after progress', async () => {
+    const scripts = [10, 10, 6, 6, 6, 0].map((after) => ({ after }));
+    const f = fake({ initial: 10, scripts });
     const { result, exitCode } = await outcomeOf(ON, f);
-    expect(result.rounds).toEqual([
-      { round: 1, findingsBefore: 10, findingsAfter: 10, filesChanged: ['src/a.ts'] },
+    expect(result.rounds).toHaveLength(6);
+    expect(f.discards).toHaveLength(4);
+    expect(f.commits).toHaveLength(2);
+    expect(result.stoppedBecause).toBe('zero-findings');
+    expect(exitCode).toBe(0);
+  });
+
+  it('[PL-06] [DL-96] a round that raises the findings counts like a flat round', async () => {
+    const f = fake({ initial: 10, scripts: [{ after: 12 }, FLAT, { after: 12 }] });
+    const { result, exitCode } = await outcomeOf(ON, f);
+    expect(result.rounds.map((r) => [r.findingsBefore, r.findingsAfter])).toEqual([
+      [10, 12],
+      [10, 10],
+      [10, 12],
     ]);
-    expect(f.discards).toHaveLength(1);
+    expect(f.discards).toHaveLength(3);
     expect(f.commits).toEqual([]);
     expect(result.stoppedBecause).toBe('no-progress');
     expect(exitCode).toBe(1);
@@ -354,15 +420,29 @@ describe('[polish]', () => {
     expect(exitCode).toBe(3);
   });
 
-  for (const value of [0, -1, 2.5]) {
-    it(`[DL-31] a bad round limit is refused before anything runs: ${String(value)}`, async () => {
-      const f = fake({ initial: 5, scripts: [] });
-      await expect(runPolish({ ...ON, maxRounds: value }, f.deps)).rejects.toThrow(/maxRounds/);
-      expect(f.requests).toEqual([]);
-    });
-  }
+  it('[PL-08] [DL-96] after two flat rounds an edit under the report folder stops with fence-violated and exit 1', async () => {
+    const report = { file: 'be-migration/report.json', before: '{}', after: '[]' };
+    const { result, exitCode } = await afterTwoFlat({ after: 0, changes: [report] });
+    expect(result.rounds).toHaveLength(3);
+    expect(result.stoppedBecause).toBe('fence-violated');
+    expect(exitCode).toBe(1);
+  });
 
-  it('[DL-31] a failing batch source or a failing commit is not swallowed', async () => {
+  it('[PL-08] [DL-96] after two flat rounds a deleted test file stops with fence-violated and exit 4', async () => {
+    const { result, exitCode } = await afterTwoFlat(testRound(undefined));
+    expect(result.rounds).toHaveLength(3);
+    expect(result.stoppedBecause).toBe('fence-violated');
+    expect(exitCode).toBe(4);
+  });
+
+  it('[PL-08] [DL-96] after two flat rounds a rejecting harness stops with harness-failed and exit 3', async () => {
+    const { result, exitCode } = await afterTwoFlat({ after: 8, fail: true });
+    expect(result.rounds).toHaveLength(2);
+    expect(result.stoppedBecause).toBe('harness-failed');
+    expect(exitCode).toBe(3);
+  });
+
+  it('[PL-10] [DL-31] [regression] a failing batch source or a failing commit is not swallowed', async () => {
     const broken = fake({ initial: 5, scripts: [], batchThrows: true });
     await expect(runPolish(ON, broken.deps)).rejects.toThrow('check failed');
     const noCommit = fake({ initial: 5, scripts: [{ after: 1 }], commitThrows: true });

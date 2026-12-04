@@ -1,20 +1,10 @@
-import type { Context, Node } from '@oxlint/plugins';
-import { identifierName, isRecord, nameOrValueOf } from '../kit/ast.ts';
-import type { NodeRecord } from '../kit/ast.ts';
-import { visibleVariable } from '../kit/core-callee.ts';
-import type { ScopeVariable } from '../kit/core-callee.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { importsModule, isUnderRootDir } from '../kit/edges.ts';
-import { keyName } from '../kit/failure-provenance.ts';
-import { importDeclarations, scopeOf } from '../kit/imports.ts';
-import { propertyKeyName } from '../kit/options.ts';
+import { isUnderRootDir } from '../kit/edges.ts';
+import { BORDER_EXPORT_SOURCES, exportCallees } from '../kit/export-calls.ts';
 import { messagesOf } from '../catalogue.ts';
 
-export const AIRLOCK_SOURCES: readonly string[] = Object.freeze([
-  '@better-effect/core',
-  '@better-effect/kernel',
-]);
+export const AIRLOCK_SOURCES: readonly string[] = BORDER_EXPORT_SOURCES;
 
 export const DEFAULT_AIRLOCK_MODULES: readonly string[] = Object.freeze([
   'packages/core/src/airlock',
@@ -40,114 +30,6 @@ export const DEFAULT_AIRLOCK_AT_EDGES_OPTIONS: AirlockAtEdgesOptions = Object.fr
   airlockModules: DEFAULT_AIRLOCK_MODULES,
 });
 
-const AIRLOCK = 'airlock';
-
-const TYPE_WRAPPERS: ReadonlySet<string> = new Set([
-  'TSAsExpression',
-  'TSInstantiationExpression',
-  'TSNonNullExpression',
-  'TSSatisfiesExpression',
-  'TSTypeAssertion',
-]);
-
-type Meaning = 'airlock' | 'module';
-
-interface FileReading {
-  readonly context: Context;
-  readonly imports: ReadonlyMap<string, Meaning>;
-}
-
-type OpenVariables = ReadonlySet<ScopeVariable>;
-
-function importMeaning(specifier: NodeRecord): Meaning | undefined {
-  if (specifier['type'] === 'ImportNamespaceSpecifier') return 'module';
-  if (specifier['type'] !== 'ImportSpecifier' || specifier['importKind'] === 'type') {
-    return undefined;
-  }
-  return nameOrValueOf(specifier['imported']) === AIRLOCK ? 'airlock' : undefined;
-}
-
-function bindingsOf(declaration: NodeRecord): readonly (readonly [string, Meaning])[] {
-  const specifiers = declaration['specifiers'];
-  if (!Array.isArray(specifiers)) return [];
-  return (specifiers as readonly unknown[]).filter(isRecord).flatMap((specifier) => {
-    const local = nameOrValueOf(specifier['local']);
-    const meaning = importMeaning(specifier);
-    return local === undefined || meaning === undefined ? [] : [[local, meaning] as const];
-  });
-}
-
-function airlockImports(
-  program: Node,
-  exportsAirlock: (source: string) => boolean,
-): ReadonlyMap<string, Meaning> {
-  const declarations = importDeclarations(program).filter((declaration) => {
-    const source = nameOrValueOf(declaration['source']);
-    return declaration['importKind'] !== 'type' && source !== undefined && exportsAirlock(source);
-  });
-  return new Map(declarations.flatMap(bindingsOf));
-}
-
-function boundName(value: unknown): string | undefined {
-  if (isRecord(value) && value['type'] === 'AssignmentPattern')
-    return identifierName(value['left']);
-  return identifierName(value);
-}
-
-function takesAirlock(pattern: NodeRecord, name: string): boolean {
-  const properties = pattern['properties'];
-  if (pattern['type'] !== 'ObjectPattern' || !Array.isArray(properties)) return false;
-  return (properties as readonly unknown[])
-    .filter(isRecord)
-    .some(
-      (property) => propertyKeyName(property) === AIRLOCK && boundName(property['value']) === name,
-    );
-}
-
-function constantMeaning(
-  file: FileReading,
-  definition: NodeRecord,
-  name: string,
-  open: OpenVariables,
-): Meaning | undefined {
-  const { parent, node } = definition;
-  if (!isRecord(parent) || parent['kind'] !== 'const' || !isRecord(node)) return undefined;
-  const target = node['id'];
-  if (!isRecord(target)) return undefined;
-  const meaning = meaningOf(file, node['init'], open);
-  if (target['type'] === 'Identifier') return meaning;
-  return meaning === 'module' && takesAirlock(target, name) ? 'airlock' : undefined;
-}
-
-function nameMeaning(
-  file: FileReading,
-  identifier: NodeRecord,
-  open: OpenVariables,
-): Meaning | undefined {
-  const name = String(identifier['name']);
-  const variable = visibleVariable(scopeOf(file.context, identifier), name);
-  if (variable === undefined || open.has(variable)) return undefined;
-  const definition = (variable.defs as readonly unknown[])
-    .filter(isRecord)
-    .find((candidate) => candidate['type'] === 'ImportBinding' || candidate['type'] === 'Variable');
-  if (definition === undefined) return undefined;
-  if (definition['type'] === 'ImportBinding') return file.imports.get(name);
-  return constantMeaning(file, definition, name, new Set([...open, variable]));
-}
-
-function meaningOf(
-  file: FileReading,
-  expression: unknown,
-  open: OpenVariables,
-): Meaning | undefined {
-  if (!isRecord(expression)) return undefined;
-  const type = String(expression['type']);
-  if (TYPE_WRAPPERS.has(type)) return meaningOf(file, expression['expression'], open);
-  if (type === 'Identifier') return nameMeaning(file, expression, open);
-  if (type !== 'MemberExpression' || keyName(expression) !== AIRLOCK) return undefined;
-  return meaningOf(file, expression['object'], open) === 'module' ? 'airlock' : undefined;
-}
-
 export const airlockAtEdgesRule: YagniRule = defineYagniRule({
   name: 'airlock-at-edges',
   meta: {
@@ -170,7 +52,7 @@ export const airlockAtEdgesRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let options = DEFAULT_AIRLOCK_AT_EDGES_OPTIONS;
     let exempt = false;
-    let file: FileReading = { context, imports: new Map() };
+    let isAirlock: (callee: unknown) => boolean = () => false;
     return {
       before(): void {
         [options] = readOptions<readonly [AirlockAtEdgesOptions]>(context, [
@@ -180,16 +62,13 @@ export const airlockAtEdgesRule: YagniRule = defineYagniRule({
         exempt = isUnderRootDir(context.filename, context.cwd, dirs);
       },
       Program(node): void {
-        const imports = airlockImports(
-          node,
-          (source) =>
-            AIRLOCK_SOURCES.includes(source) ||
-            importsModule(context.filename, context.cwd, source, options.airlockModules),
-        );
-        file = { context, imports };
+        isAirlock = exportCallees(context, node, {
+          name: 'airlock',
+          modules: options.airlockModules,
+        });
       },
       CallExpression(node): void {
-        if (exempt || meaningOf(file, node.callee, new Set()) !== 'airlock') return;
+        if (exempt || !isAirlock(node.callee)) return;
         context.report({
           node,
           messageId: 'airlockOutsideEdge',
