@@ -8,12 +8,12 @@ import type { HandleMatcher } from '../kit/handles.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Methods treated as a manual release of a lease, permit or resource handle. */
-export const DEFAULT_RELEASE_METHODS: readonly string[] = [
+export const DEFAULT_RELEASE_METHODS: readonly string[] = Object.freeze([
   'release',
   'dispose',
   '[Symbol.dispose]',
   '[Symbol.asyncDispose]',
-];
+]);
 
 /** Options of `no-manual-release`. */
 export interface NoManualReleaseOptions {

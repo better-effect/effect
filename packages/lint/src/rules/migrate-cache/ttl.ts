@@ -239,7 +239,7 @@ function paramMemberStep(node: NodeRecord, scope: CollectScope): boolean | undef
 }
 
 /** The rewrite steps, tried in order on every node. */
-const COLLECT_STEPS: readonly CollectStep[] = [
+const COLLECT_STEPS: readonly CollectStep[] = Object.freeze([
   negatedSuccessStep,
   exitStep,
   durationStep,
@@ -248,7 +248,7 @@ const COLLECT_STEPS: readonly CollectStep[] = [
   templateStep,
   errorTagStep,
   paramMemberStep,
-];
+]);
 
 function collectIn(node: NodeRecord, scope: CollectScope): boolean {
   for (const step of COLLECT_STEPS) {

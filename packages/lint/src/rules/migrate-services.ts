@@ -64,15 +64,15 @@ type Options = readonly [
     readonly clockRuntimeExports: readonly string[];
   },
 ];
-const DEFAULT_OPTIONS: Options = [
-  {
-    providedDepsExports: [],
-    plainDepsImports: [],
-    staticLayerImports: [],
-    serviceImports: [],
-    clockRuntimeExports: [],
-  },
-];
+const DEFAULT_OPTIONS: Options = Object.freeze([
+  Object.freeze({
+    providedDepsExports: Object.freeze([]),
+    plainDepsImports: Object.freeze([]),
+    staticLayerImports: Object.freeze([]),
+    serviceImports: Object.freeze([]),
+    clockRuntimeExports: Object.freeze([]),
+  }),
+]);
 
 /** What the rule replaces a service class by: the message id and the replacement text. */
 interface ClassRewrite {

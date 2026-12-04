@@ -16,17 +16,20 @@ import {
 import type { GeneratedName, KnownName } from '../../mapping.ts';
 
 /** Order in which added import declarations are emitted. */
-export const PACKAGE_ORDER: readonly string[] = [
+export const PACKAGE_ORDER: readonly string[] = Object.freeze([
   '@better-effect/core',
   '@better-effect/schedule',
   '@better-effect/cache',
   '@better-effect/wire',
   '@better-effect/test',
   '@better-effect/schema',
-];
+]);
 
 /** Module of the zod namespace import that a fixer-written `z` gets (DL-104). */
-export const ZOD_NAMESPACE = { local: 'z', source: 'zod/mini' } as const;
+export const ZOD_NAMESPACE: Readonly<{ local: 'z'; source: 'zod/mini' }> = Object.freeze({
+  local: 'z',
+  source: 'zod/mini',
+} as const);
 
 /** How added imports of better-effect names are spelled: one package per module, or the umbrella package's subpaths. */
 export type ImportStyle = 'packages' | 'kit';

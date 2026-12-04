@@ -4,7 +4,7 @@ import type { ContextMember } from '../../kit/text.ts';
 import { FUNCTIONS } from './yield-shapes.ts';
 
 /** The context members that an op body can read by name. */
-export const CONTEXT_NAMES: readonly ContextMember[] = [
+export const CONTEXT_NAMES: readonly ContextMember[] = Object.freeze([
   'use',
   'fail',
   'deps',
@@ -12,7 +12,7 @@ export const CONTEXT_NAMES: readonly ContextMember[] = [
   'now',
   'sleep',
   'random',
-];
+]);
 
 function patternNames(node: unknown, into: Set<string>): void {
   if (!isRecord(node)) return;

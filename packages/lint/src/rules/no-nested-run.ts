@@ -8,7 +8,7 @@ import { isImportedCallee } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `airlockDirs` option: directory names whose files may call `run` (inbound recipes). */
-export const DEFAULT_AIRLOCK_DIRS: readonly string[] = ['airlocks'];
+export const DEFAULT_AIRLOCK_DIRS: readonly string[] = Object.freeze(['airlocks']);
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 

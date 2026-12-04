@@ -33,14 +33,14 @@ interface CalleeSwap {
   readonly arity: number;
 }
 
-const CALLEE_SWAPS: Readonly<Record<string, CalleeSwap>> = {
-  mapError: { name: 'mapError', messageId: 'autoMapError', arity: 2 },
-  orElseSucceed: { name: 'orElse', messageId: 'autoOrElse', arity: 2 },
-  catch: { name: 'orElse', messageId: 'autoOrElse', arity: 2 },
-  catchAll: { name: 'orElse', messageId: 'autoOrElse', arity: 2 },
-  result: { name: 'asResult', messageId: 'autoAsResult', arity: 1 },
-  either: { name: 'asResult', messageId: 'autoAsResult', arity: 1 },
-};
+const CALLEE_SWAPS: Readonly<Record<string, CalleeSwap>> = Object.freeze({
+  mapError: Object.freeze({ name: 'mapError', messageId: 'autoMapError', arity: 2 }),
+  orElseSucceed: Object.freeze({ name: 'orElse', messageId: 'autoOrElse', arity: 2 }),
+  catch: Object.freeze({ name: 'orElse', messageId: 'autoOrElse', arity: 2 }),
+  catchAll: Object.freeze({ name: 'orElse', messageId: 'autoOrElse', arity: 2 }),
+  result: Object.freeze({ name: 'asResult', messageId: 'autoAsResult', arity: 1 }),
+  either: Object.freeze({ name: 'asResult', messageId: 'autoAsResult', arity: 1 }),
+});
 
 /** What a rewrite of one call needs to know: the call, its Effect member, its arguments and callee range. */
 interface CallSite {

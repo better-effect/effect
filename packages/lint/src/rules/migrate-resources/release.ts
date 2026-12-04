@@ -15,7 +15,7 @@ export type ReleaseResult =
   | { readonly kind: 'exit' }
   | { readonly kind: 'unsupported' };
 
-const UNSUPPORTED: ReleaseResult = { kind: 'unsupported' };
+const UNSUPPORTED: ReleaseResult = Object.freeze({ kind: 'unsupported' });
 
 function isPlainFunction(node: unknown): node is NodeRecord {
   return (

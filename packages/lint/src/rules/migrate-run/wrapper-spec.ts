@@ -20,7 +20,11 @@ export interface WrapperSpec {
   readonly roots: readonly NodeRecord[] | undefined;
 }
 
-const EMPTY: MapShape = { types: [], keys: [], roots: [] };
+const EMPTY: MapShape = Object.freeze({
+  types: Object.freeze([]),
+  keys: Object.freeze([]),
+  roots: Object.freeze([]),
+});
 
 function merged(a: MapShape, b: MapShape): MapShape {
   return {

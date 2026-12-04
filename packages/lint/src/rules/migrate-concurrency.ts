@@ -27,8 +27,9 @@ const SIMPLE_RECEIVERS: ReadonlySet<string> = new Set([
   'ThisExpression',
 ]);
 /** Printed type names that are iterable but have no `.map`. */
-const NON_ARRAY_ITERABLE =
-  /^(Readonly)?(Set|Map)<|^(Iterable|IterableIterator|Generator|MapIterator|SetIterator|ArrayIterator)</;
+const NON_ARRAY_ITERABLE = Object.freeze(
+  /^(Readonly)?(Set|Map)<|^(Iterable|IterableIterator|Generator|MapIterator|SetIterator|ArrayIterator)</,
+);
 
 function isSpreadConstruction(node: NodeRecord): boolean {
   const callee = node['callee'];
