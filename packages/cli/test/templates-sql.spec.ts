@@ -90,7 +90,12 @@ function pgCase(
 function mysqlCase(
   errno: number,
   name: string,
-  more: { readonly kind?: string; readonly constraint?: string; readonly sqlState?: string } = {},
+  more: {
+    readonly kind?: string;
+    readonly constraint?: string;
+    readonly sqlState?: string;
+    readonly decidingCode?: string;
+  } = {},
 ): Case {
   const duplicate = name === 'UniqueViolation';
   const message = duplicate
@@ -104,7 +109,7 @@ function mysqlCase(
   };
   return caseOf(`mysql:${String(errno)}`, fields, {
     name,
-    code: String(errno),
+    code: more.decidingCode ?? String(errno),
     ...(more.kind === undefined ? {} : { kind: more.kind }),
     ...(more.constraint === undefined ? {} : { constraint: more.constraint }),
   });
@@ -181,7 +186,7 @@ const MYSQL_CASES: readonly Case[] = [
   mysqlCase(1048, 'ConstraintViolation', { kind: 'not-null', sqlState: '23000' }),
   mysqlCase(3819, 'ConstraintViolation', { kind: 'check', sqlState: '23000' }),
   mysqlCase(1213, 'Deadlock', { sqlState: '40001' }),
-  mysqlCase(1180, 'SerializationFailure', { sqlState: '40001' }),
+  mysqlCase(1180, 'SerializationFailure', { sqlState: '40001', decidingCode: '40001' }),
   mysqlCase(1205, 'DatabaseTimeout'),
   mysqlCase(3024, 'DatabaseTimeout'),
   mysqlCase(1969, 'DatabaseTimeout'),
