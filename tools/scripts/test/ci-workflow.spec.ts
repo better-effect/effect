@@ -1,88 +1,3 @@
-/*
-@tools @ci
-Feature: CI workflow runs the pnpm check gates
-  Every pull request to main gets one GitHub Actions job named CI that runs the gates of pnpm check.
-  The per-project targets run on the projects affected against origin/main. The repository-wide
-  targets of the tools project run on every pull request, because affected alone would skip them.
-  The gate list has one home, scripts.check in package.json, and the workflow may not drift from it.
-  The cases read .github/workflows/ci.yml, package.json and docs/process.md as text. This is
-  repository tooling with no upstream behaviour (ST-46), so no scenario has a @B- or @upstream tag.
-
-  Scenario: [CI-01] the workflow token can only read (valid)
-    Given the workflow .github/workflows/ci.yml
-    When its token permissions are read
-    Then "permissions:" grants "contents: read"
-    And no line grants a "write" scope
-
-  Scenario: [CI-02] the workflow runs the same gate targets as pnpm check (valid)
-    Given the workflow .github/workflows/ci.yml and scripts.check in package.json
-    When the "-t" lists of its "pnpm nx affected" and "pnpm nx run-many ... -p tools" commands are joined
-    Then they hold exactly the targets of the "-t" list of scripts.check
-    And each of these commands is the whole script of a separate named step, followed by at most an
-      "--output-style" flag, in a step and a job without "if:" or "continue-on-error:":
-      "pnpm nx sync:check"
-      "pnpm nx run-many -t build -p lint"
-      "pnpm nx affected -t lint,typecheck,test,build,size,dist-scan --base=origin/main"
-      "pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words -p tools"
-
-  Scenario: [CI-03] a gate dropped from the workflow is reported (invalid)
-    Given a copy of .github/workflows/ci.yml without the "banned-words" target
-    When the copy is compared with the targets of scripts.check
-    Then exactly "banned-words" is reported missing
-    But a step that only prints the tools command, in quotes or in a here-document, runs none of its targets
-    And neither does a step that ignores the command's failure with "|| true"
-    And neither does a step or a job with "if:" or "continue-on-error:"
-
-  Scenario: [CI-04] pnpm check runs banned-words and leaves frozen-tests out (valid)
-    Given scripts.check in package.json
-    When its targets are read
-    Then they include "banned-words"
-    And the script does not name "frozen-tests", which cannot run without a RED sha
-
-  Scenario: [CI-05] the clean-room reference is fetched at the pinned commit before the gate (valid and invalid)
-    Given the workflow .github/workflows/ci.yml and docs/process.md
-    When the commit after "git -C ai-plans/upstream/effect-src checkout" is read from each
-    Then both name the same commit of 40 hex characters
-    And the commands run in this order: clone into ai-plans/upstream/effect-src, checkout of that
-      commit, then the step that runs the clean-room target
-    And clone and checkout may share one step, joined by "&&", when that step runs nothing else
-    But a step that checks out before it clones is out of order
-    And a fetch that comes after the clean-room step is out of order
-    And a clone and checkout that are only printed do not count
-    But a copy of the workflow that checks out another commit does not match the pin of docs/process.md
-    And a command text without that checkout has no pin
-
-  Scenario: [CI-06] every action is pinned to a commit and names its version (valid and invalid)
-    Given the workflow .github/workflows/ci.yml
-    When its "uses:" lines are checked
-    Then each names a commit of 40 hex characters followed by "# v<version>"
-    But "uses: actions/checkout@v7" is reported unpinned
-    And a commit without the version comment is reported unpinned
-
-  Scenario: [CI-07] every pull request to main is checked with the full history (valid)
-    Given the workflow .github/workflows/ci.yml
-    When its triggers and its checkout step are read
-    Then "on:" has only "pull_request:", and that has only "branches: [main]"
-    And so there is no "types:", "paths:" or "paths-ignore:" filter
-    And the actions/checkout step sets "fetch-depth: 0"
-
-  Scenario: [CI-08] the one job has the name of the required check (valid)
-    Given the workflow .github/workflows/ci.yml
-    When its jobs are read
-    Then there is exactly one job
-    And its name is exactly "CI"
-
-  Scenario: [CI-09] the name of a failing step says how to reproduce it (valid)
-    Given the workflow .github/workflows/ci.yml
-    When the steps that have "run:" are read
-    Then the name of a step that runs a gate command of CI-02 contains that whole command, where the
-      CI-only "--output-style" flag may be left out
-    And the name of every other such step contains the first two words of its script, such as "pnpm install"
-    But a name that holds only a tool name, such as "pnpm checks" or "pnpm", is reported
-
-Unit tests are generated from this BDD description.
-*/
-
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
@@ -90,16 +5,18 @@ import { describe, expect, it } from '@rstest/core';
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const WORKFLOW_FILE = '.github/workflows/ci.yml';
 const PROCESS_FILE = 'docs/process.md';
+const PROJECT_FILE = 'tools/project.json';
+const CHANGED_LINT = 'changed-lint';
+const CHANGED_LINT_COMMAND = 'node tools/scripts/changed-lint.ts --base origin/main';
 const SYNC_COMMAND = 'pnpm nx sync:check';
 const TOOLS_COMMAND =
-  'pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words -p tools';
+  'pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint -p tools';
 const GATE_COMMANDS: readonly string[] = [
   SYNC_COMMAND,
   'pnpm nx run-many -t build -p lint',
   'pnpm nx affected -t lint,typecheck,test,build,size,dist-scan --base=origin/main',
   TOOLS_COMMAND,
 ];
-/** The `-t` list of a whole affected command, or of a whole run-many command on the tools project. */
 const GATE_TARGETS =
   /^pnpm nx (?:affected -t ([\w,:-]+) --base=origin\/main|run-many -t ([\w,:-]+) -p tools)$/;
 const CI_ONLY_FLAGS = /(?: --output-style=[\w-]+)+$/;
@@ -124,7 +41,6 @@ interface Step {
   readonly name: string;
   readonly uses: string;
   readonly run: string;
-  /** Neither the step nor its job can be skipped or have its failure ignored. */
   readonly enforced: boolean;
 }
 
@@ -134,7 +50,6 @@ function readRepoFile(relative: string): string {
 
 const workflow = (): string => readRepoFile(WORKFLOW_FILE);
 
-// The repository has no YAML parser (EA-01), so the workflow is read by indentation.
 function yamlLines(text: string): readonly string[] {
   return text.split('\n').filter((line) => line.trim() !== '' && !line.trim().startsWith('#'));
 }
@@ -181,7 +96,6 @@ function valueOf(lines: readonly string[], key: string): string {
   return entry(lines, key)?.value ?? '';
 }
 
-/** The script of a step: the inline value, or the lines of a literal or folded block. */
 function runOf(lines: readonly string[]): string {
   const found = entry(lines, 'run');
   if (found === undefined) return '';
@@ -233,7 +147,6 @@ function stepsOf(text: string): readonly Step[] {
   });
 }
 
-/** The one command a step is sure to run as a gate: its whole script, without CI-only flags. */
 function gateScript(step: Step): string {
   return step.enforced ? step.run.trim().replace(CI_ONLY_FLAGS, '') : '';
 }
@@ -253,6 +166,11 @@ function checkScript(): string {
   const { scripts } = manifest;
   if (typeof scripts !== 'object' || scripts === null || !('check' in scripts)) return '';
   return typeof scripts.check === 'string' ? scripts.check : '';
+}
+
+function toolTarget(name: string): unknown {
+  const project: unknown = JSON.parse(readRepoFile(PROJECT_FILE));
+  return Reflect.get(Object(Reflect.get(Object(project), 'targets')), name);
 }
 
 function checkTargets(): readonly string[] {
@@ -280,19 +198,16 @@ function fetchKind(command: string): string {
   return CHECKOUT.test(command) ? 'checkout' : '';
 }
 
-/** A fetch step counts only when every command in it is the clone or the checkout. */
 function fetchEvents(step: Step): readonly string[] {
   if (targetsOfStep(step).includes('clean-room')) return ['clean-room'];
   const kinds = step.enforced ? commandList(step.run).map(fetchKind) : [];
   return kinds.includes('') ? [] : kinds;
 }
 
-/** The fetch commands and the clean-room gate, in the order the job runs them. */
 function fetchTimeline(text: string): readonly string[] {
   return stepsOf(text).flatMap(fetchEvents);
 }
 
-/** The commits that the counted fetch steps check out. */
 function fetchedPins(text: string): readonly string[] {
   return stepsOf(text)
     .filter((step) => fetchEvents(step).includes('checkout'))
@@ -300,7 +215,6 @@ function fetchedPins(text: string): readonly string[] {
     .flatMap((command) => CHECKOUT.exec(command)?.[1] ?? []);
 }
 
-/** The text a step name must hold so that a developer can repeat the step locally. */
 function reproductionOf(step: Step): string {
   const gate = gateScript(step);
   if (GATE_COMMANDS.includes(gate)) return gate;
@@ -314,7 +228,6 @@ function unreproducible(text: string): readonly string[] {
     .map((step) => step.name);
 }
 
-/** A step of a sample workflow, with its script as a literal block. */
 function sampleStep(
   name: string,
   script: readonly string[],
@@ -467,5 +380,25 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
       sampleStep('pnpm', [install]),
     ]);
     expect(unreproducible(vague)).toEqual(['pnpm checks', 'pnpm']);
+  });
+
+  it('[CI-11] the release check is a root script outside pnpm check', () => {
+    const manifest: unknown = JSON.parse(readRepoFile('package.json'));
+    expect(manifest).toHaveProperty(['scripts', 'release:check'], 'nx run tools:tested-reuse');
+    const project: unknown = JSON.parse(readRepoFile('tools/project.json'));
+    expect(project).toHaveProperty(['targets', 'tested-reuse', 'cache'], false);
+    expect(project).toHaveProperty(
+      ['targets', 'tested-reuse', 'options', 'command'],
+      'node tools/scripts/tested-reuse.ts',
+    );
+    expect(checkScript()).not.toContain('tested-reuse');
+  });
+
+  it('[CI-10] pnpm check runs changed-lint and the tools target compares with origin/main', () => {
+    expect(checkTargets()).toContain(CHANGED_LINT);
+    expect(toolTarget(CHANGED_LINT)).toMatchObject({
+      cache: false,
+      options: { command: CHANGED_LINT_COMMAND },
+    });
   });
 });

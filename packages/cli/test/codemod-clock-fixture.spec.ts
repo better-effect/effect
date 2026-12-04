@@ -1,24 +1,3 @@
-/*
-# Feature: codemod makes a router-shaped harness build (T-1333)
-
-BDD: ai-plans/bdd/lint/migrate-services-clock-fixture.feature.md
-
-the codemod makes a router-shaped harness build (cli)
-  Scenario: the migrated harness runs
-    Given a real project with an Effect harness that merges a service layer with a pinned-clock helper
-    When the codemod runs and the migrated file is executed with the workspace packages
-    Then `wire` over the harness map builds, the service answers and the clock entry reads the pinned time
-    And before the fix the same run died with `wire: factories must be functions`
-
-  Scenario: a second codemod run changes nothing (idempotent)
-
-  Scenario: the clock entry is left in the report (exceptional)
-    Given the migrated file
-    Then it still holds `clock: () => fixedClock(NOW_MS)` and no `...fixedClock(`
-
-Unit tests are generated from this BDD description.
-*/
-
 import { execFile } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

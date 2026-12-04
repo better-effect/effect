@@ -41,6 +41,7 @@ const TYPE_WRAPPERS: ReadonlySet<string> = new Set([
   'TSInstantiationExpression',
   'TSNonNullExpression',
   'TSSatisfiesExpression',
+  'TSTypeAssertion',
 ]);
 
 type Meaning = 'airlock' | 'module';
