@@ -230,7 +230,7 @@ function startBuild(
       }
       if (failed) throw thrown;
       built.set(key, value);
-      await release(value, false);
+      await release(value, state.closed);
       return;
     }
   };
@@ -240,7 +240,8 @@ function startBuild(
     running.set(
       key,
       entry(key, factory).catch((thrown: unknown) => {
-        if (!(state.closed && thrown === signal.reason)) close({ kind: 'defect', value: thrown });
+        if (!(state.closed && Object.is(thrown, signal.reason)))
+          close({ kind: 'defect', value: thrown });
       }),
     );
   }
