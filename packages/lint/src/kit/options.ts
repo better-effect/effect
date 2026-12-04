@@ -22,6 +22,14 @@ export function optionsArgument(
   return isRecord(argument) && argument['type'] === 'ObjectExpression' ? argument : 'opaque';
 }
 
+export function setsNoneOf(call: NodeRecord, index: number, keys: readonly string[]): boolean {
+  const options = optionsArgument(call, index);
+  if (options === 'opaque') return false;
+  if (options === 'missing') return true;
+  if (hasSpread(options) || hasOpaqueKey(options)) return false;
+  return keys.every((key) => objectProperty(options, key) === undefined);
+}
+
 /** Static key name of a property, or undefined when computed (non-string) or not a property. */
 export function propertyKeyName(property: NodeRecord): string | undefined {
   if (property['type'] !== 'Property') return undefined;
