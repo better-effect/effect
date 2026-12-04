@@ -3,7 +3,9 @@
 // copy of this file and of check-tests-frozen.ts from the base branch, so it imports nothing else
 // than `node:` modules.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { argv } from 'node:process';
 import { isFrozenPath } from './check-tests-frozen.ts';
 
@@ -18,6 +20,8 @@ const EXIT_VIOLATION = 1;
 const EXIT_ERROR = 2;
 const SHORT_SHA_LENGTH = 7;
 const GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
+export const MERGE_TEMP_PREFIX = 'pr-frozen-';
+export const REGULAR_FILE_TYPE = 'blob';
 const DRAFT_NOTICE = 'draft pull request without RED-SHA: frozen paths are not locked yet';
 const NOT_NEEDED_NOTICE = 'no frozen path changed; no RED-SHA needed';
 const NEEDS_BASELINE =
@@ -101,11 +105,7 @@ function sameEntry(left: TreeEntry | undefined, right: TreeEntry | undefined): b
   return left.mode === right.mode && left.type === right.type && left.id === right.id;
 }
 
-/**
- * The only exemption: the RED side never touched the path, the base branch changed it after RED left
- * it, and the head keeps the base branch's entry (owner decision Q89.2: whole entries).
- */
-function isInheritedFromBase(cwd: string, file: string, history: History): boolean {
+function inheritedUnchanged(cwd: string, file: string, history: History): boolean {
   const atFork = entryOf(cwd, history.redFork, file);
   const atBase = entryOf(cwd, history.mergedBase, file);
   return (
@@ -113,6 +113,63 @@ function isInheritedFromBase(cwd: string, file: string, history: History): boole
     !sameEntry(atFork, atBase) &&
     sameEntry(entryOf(cwd, 'HEAD', file), atBase)
   );
+}
+
+function isRegularFile(entry: TreeEntry | undefined): entry is TreeEntry {
+  return entry !== undefined && entry.type === REGULAR_FILE_TYPE;
+}
+
+function blobBytes(cwd: string, id: string): Buffer {
+  return execFileSync('git', ['cat-file', 'blob', id], {
+    cwd,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: GIT_OUTPUT_LIMIT,
+  });
+}
+
+function cleanMerge(cwd: string, red: string, fork: string, base: string): Buffer | undefined {
+  const folder = mkdtempSync(join(tmpdir(), MERGE_TEMP_PREFIX));
+  try {
+    const paths = [join(folder, 'ours'), join(folder, 'base'), join(folder, 'theirs')];
+    [red, fork, base].forEach((id, index) => {
+      writeFileSync(String(paths[index]), blobBytes(cwd, id));
+    });
+    const merged = spawnSync('git', ['merge-file', '-p', ...paths], {
+      cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: GIT_OUTPUT_LIMIT,
+    });
+    return merged.status === 0 ? merged.stdout : undefined;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+function hashOf(cwd: string, content: Buffer): string {
+  return execFileSync('git', ['hash-object', '--stdin'], {
+    cwd,
+    input: content,
+    encoding: 'utf8',
+    maxBuffer: GIT_OUTPUT_LIMIT,
+  }).trim();
+}
+
+function isCleanMergeOfBase(cwd: string, file: string, history: History): boolean {
+  const red = entryOf(cwd, history.red, file);
+  const fork = entryOf(cwd, history.redFork, file);
+  const base = entryOf(cwd, history.mergedBase, file);
+  const head = entryOf(cwd, 'HEAD', file);
+  if (!isRegularFile(red) || !isRegularFile(fork) || !isRegularFile(base) || !isRegularFile(head)) {
+    return false;
+  }
+  const sameMode = [fork, base, head].every((entry) => entry.mode === red.mode);
+  if (!sameMode || sameEntry(red, fork) || sameEntry(fork, base)) return false;
+  const merged = cleanMerge(cwd, red.id, fork.id, base.id);
+  return merged !== undefined && hashOf(cwd, merged) === head.id;
+}
+
+function isInheritedFromBase(cwd: string, file: string, history: History): boolean {
+  return inheritedUnchanged(cwd, file, history) || isCleanMergeOfBase(cwd, file, history);
 }
 
 /** The one recorded baseline, lower-cased; two different lines are an error. */

@@ -143,6 +143,10 @@
     {
       "text": "if (left === undefined || right === undefined) return undefined",
       "reason": "generic JS idiom; Q137 rule; #492"
+    },
+    {
+      "text": "let timer: ReturnType<typeof setTimeout> | undefined",
+      "reason": "generic TS-API idiom; Q137 rule; #276"
     }
   ]
 }
