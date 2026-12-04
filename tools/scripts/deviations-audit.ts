@@ -84,11 +84,28 @@ function spanAt(body: string, index: number): Step {
   return { text: body.slice(index, next).replaceAll(`\\${PIPE}`, PIPE), next };
 }
 
+function backslashRunLength(body: string, index: number): number {
+  let length = 0;
+  while (body.charAt(index + length) === '\\') length += 1;
+  return length;
+}
+
+function escapedStepAt(body: string, index: number): Step {
+  const run = backslashRunLength(body, index);
+  if (body.charAt(index + run) === BACKTICK) {
+    const slashes = '\\'.repeat(run);
+    return run % 2 === 0
+      ? { text: slashes, next: index + run }
+      : { text: `${slashes}${BACKTICK}`, next: index + run + 1 };
+  }
+  return body.charAt(index + 1) === PIPE
+    ? { text: PIPE, next: index + 2 }
+    : { text: '\\', next: index + 1 };
+}
+
 function stepAt(body: string, index: number): Step {
   const char = body.charAt(index);
-  const following = body.charAt(index + 1);
-  if (char === '\\' && following === PIPE) return { text: PIPE, next: index + 2 };
-  if (char === '\\' && following === BACKTICK) return { text: `\\${BACKTICK}`, next: index + 2 };
+  if (char === '\\') return escapedStepAt(body, index);
   return char === BACKTICK ? spanAt(body, index) : { text: char, next: index + 1 };
 }
 
