@@ -57,30 +57,55 @@ function backtickRunLength(body: string, index: number): number {
   return length;
 }
 
+interface Step {
+  readonly text: string;
+  readonly next: number;
+}
+
+function closerOf(body: string, from: number, run: number): number {
+  let index = from;
+  while (index < body.length) {
+    if (body.charAt(index) !== BACKTICK) {
+      index += 1;
+    } else {
+      const length = backtickRunLength(body, index);
+      if (length === run) return index;
+      index += length;
+    }
+  }
+  return -1;
+}
+
+function spanAt(body: string, index: number): Step {
+  const run = backtickRunLength(body, index);
+  const closer = closerOf(body, index + run, run);
+  if (closer === -1) return { text: BACKTICK.repeat(run), next: index + run };
+  const next = closer + run;
+  return { text: body.slice(index, next).replaceAll(`\\${PIPE}`, PIPE), next };
+}
+
+function stepAt(body: string, index: number): Step {
+  const char = body.charAt(index);
+  const following = body.charAt(index + 1);
+  if (char === '\\' && following === PIPE) return { text: PIPE, next: index + 2 };
+  if (char === '\\' && following === BACKTICK) return { text: `\\${BACKTICK}`, next: index + 2 };
+  return char === BACKTICK ? spanAt(body, index) : { text: char, next: index + 1 };
+}
+
 export function splitRow(line: string): readonly string[] {
   const body = unwrapRow(line.trim());
   const cells: string[] = [];
   let current = '';
-  let openRun = 0;
   let index = 0;
   while (index < body.length) {
-    const char = body.charAt(index);
-    if (char === '\\' && body.charAt(index + 1) === PIPE) {
-      current += PIPE;
-      index += 2;
-    } else if (char === BACKTICK) {
-      const run = backtickRunLength(body, index);
-      if (openRun === 0) openRun = run;
-      else if (run === openRun) openRun = 0;
-      current += BACKTICK.repeat(run);
-      index += run;
-    } else if (char === PIPE && openRun === 0) {
+    if (body.charAt(index) === PIPE) {
       cells.push(current);
       current = '';
       index += 1;
     } else {
-      current += char;
-      index += 1;
+      const step = stepAt(body, index);
+      current += step.text;
+      index = step.next;
     }
   }
   cells.push(current);
