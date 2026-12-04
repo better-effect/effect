@@ -142,9 +142,21 @@ interface HandlerCall {
   readonly handler: NodeRecord;
 }
 
+const PEELED: ReadonlySet<string> = new Set([
+  ...ERASED_WRAPPERS,
+  'TSInstantiationExpression',
+  'ChainExpression',
+]);
+
+function peeled(node: NodeRecord): NodeRecord {
+  const inner = node['expression'];
+  return PEELED.has(String(node['type'])) && isRecord(inner) ? peeled(inner) : node;
+}
+
 function handlerCall(call: NodeRecord): HandlerCall | undefined {
-  const callee = call['callee'];
-  if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return undefined;
+  const target = call['callee'];
+  const callee = isRecord(target) ? peeled(target) : undefined;
+  if (callee === undefined || callee['type'] !== 'MemberExpression') return undefined;
   const name = keyName(callee);
   const index = name === undefined ? undefined : HANDLER_INDEX.get(name);
   const handler: unknown = index === undefined ? undefined : nodesOf(call['arguments'])[index];
@@ -153,15 +165,8 @@ function handlerCall(call: NodeRecord): HandlerCall | undefined {
   return { name, property, handler };
 }
 
-function withoutWrappers(node: NodeRecord): NodeRecord {
-  const inner = node['expression'];
-  return ERASED_WRAPPERS.has(String(node['type'])) && isRecord(inner)
-    ? withoutWrappers(inner)
-    : node;
-}
-
 function isInert(handler: NodeRecord, undefinedReads: ReadonlySet<NodeRecord>): boolean {
-  const node = withoutWrappers(handler);
+  const node = peeled(handler);
   switch (node['type']) {
     case 'Literal':
     case 'TemplateLiteral':
