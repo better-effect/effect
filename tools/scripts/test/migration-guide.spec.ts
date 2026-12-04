@@ -254,6 +254,50 @@ function headingSlugs(markdown: string): Set<string> {
   return slugs;
 }
 
+const BEST_PRACTICES_HEADING = '## best-practices';
+const POINT_START = /^[1-9]\. /;
+const TOP_LEVEL_HEADING = /^#{1,2} /;
+const BEST_PRACTICE_TERMS: readonly (readonly string[])[] = [
+  ['leaf modules', 'providers before consumers', 'new feature', 'bridge'],
+  [
+    'tests green before and after',
+    '`all`',
+    '`race`',
+    '`retryOnError: false`',
+    '`isTransient`',
+    'safety review',
+  ],
+  [
+    '`airlocks/main.ts`',
+    'handler recipes',
+    'polish loop',
+    'still fails when the behaviour it guards is broken',
+  ],
+  ['contract tests', 'RPC', 'AI parts', 'protobuf'],
+  ['Fallbacks', 'Marked idempotent, not proven', 'polish loop'],
+];
+const GENERATED_PAIR = /<!-- generated:(\w+) -->[\s\S]*?<!-- \/generated:\1 -->/g;
+
+function bestPracticesSection(guide: string): string {
+  const lines = guide.split('\n');
+  const start = lines.indexOf(BEST_PRACTICES_HEADING);
+  if (start === -1) return '';
+  const length = lines.slice(start + 1).findIndex((line) => TOP_LEVEL_HEADING.test(line));
+  const end = length === -1 ? lines.length : start + 1 + length;
+  const section = lines.slice(start, end);
+  return section.join('\n');
+}
+
+function numberedPoints(section: string): readonly string[] {
+  const lines = section.split('\n');
+  const starts = lines.flatMap((line, index) => (POINT_START.test(line) ? [index] : []));
+  return starts.map((start, position) => lines.slice(start, starts[position + 1]).join('\n'));
+}
+
+function pointsOfGuide(): readonly string[] {
+  return numberedPoints(bestPracticesSection(readOrEmpty(guidePath)));
+}
+
 function builtRuleAnchors(input: GuideInput): readonly string[] {
   return input.catalogue
     .filter((row) => row.status === 'built' && row.presets.includes('migrate-from-effect'))
@@ -403,6 +447,66 @@ describe('migration guide', () => {
     expect(section).toContain(
       '`@better-effect/no-empty-catch` switches to the core rule `no-empty`',
     );
+  });
+
+  it('[MG-13] the best-practices section sits between fallbacks and the mapping groups and has five titled points', () => {
+    const guide = readOrEmpty(guidePath);
+    expect(guide).not.toBe('');
+    expect(headingSlugs(guide).has('best-practices')).toBe(true);
+    const fallbacks = guide.indexOf('\n## fallbacks\n');
+    const section = guide.indexOf(`\n${BEST_PRACTICES_HEADING}\n`);
+    const groups = guide.indexOf('\n# Sections by mapping group\n');
+    expect(fallbacks).toBeGreaterThan(-1);
+    expect(section).toBeGreaterThan(fallbacks);
+    expect(groups).toBeGreaterThan(section);
+    const enclosing = [...guide.matchAll(GENERATED_PAIR)].filter(
+      (pair) => section > pair.index && section < pair.index + pair[0].length,
+    );
+    expect(enclosing).toEqual([]);
+    const points = pointsOfGuide();
+    expect(points).toHaveLength(5);
+    points.forEach((point, position) => {
+      expect(point.startsWith(`${String(position + 1)}. **`)).toBe(true);
+    });
+  });
+
+  it('[MG-14] each point says what to do and names its key terms', () => {
+    const points = pointsOfGuide();
+    expect(points).toHaveLength(5);
+    points.forEach((point, position) => {
+      const missing = (BEST_PRACTICE_TERMS[position] ?? []).filter((term) => !point.includes(term));
+      expect(missing).toEqual([]);
+    });
+    expect(points[1]).toMatch(/one (?:option|default) at a time|change one/);
+    expect(points[1]).toMatch(/separate (?:change|commit)/);
+    expect(points[4]).toMatch(/diff apart from the codemod/);
+  });
+
+  it('[MG-15] the points never allow a weaker test, name a removed export, or send the reader to docs/architecture', () => {
+    const points = pointsOfGuide();
+    expect(points).toHaveLength(5);
+    expect(points[2]).toContain('never accept a weakened assertion');
+    const text = points.join('\n');
+    for (const forbidden of [
+      'runOrThrow',
+      'fromPromise',
+      'docs/architecture',
+      'no-unsafe-transient',
+    ]) {
+      expect(text).not.toContain(forbidden);
+    }
+    expect(text).not.toMatch(/delete (?:a|the|any) test|weaken (?:a|the|any) test/i);
+  });
+
+  it('[MG-16] [regression] the drift check reports nothing with or without the best-practices section', async () => {
+    const guide = readOrEmpty(guidePath);
+    expect(guide).not.toBe('');
+    const { input } = await loadLint();
+    const section = bestPracticesSection(guide);
+    const without = section === '' ? guide : guide.replace(section, '');
+    for (const markdown of [guide, without]) {
+      expect(checkDrift({ markdown, llms: readOrEmpty(llmsPath), input })).toEqual([]);
+    }
   });
 });
 
