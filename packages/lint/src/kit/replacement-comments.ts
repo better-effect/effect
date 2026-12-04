@@ -13,20 +13,22 @@ const DOUBLE_QUOTED = /"[^"\\\n\r]*(?:\\(?:\r\n|[\s\S])[^"\\\n\r]*)*"/u.source;
 const UNREADABLE = /[/'"]/u.source;
 const MARK = /[`{}]/u.source;
 
-const NEXT_TOKEN = [
-  `(?<comment>${LINE_COMMENT}|${BLOCK_COMMENT})`,
-  SINGLE_QUOTED,
-  DOUBLE_QUOTED,
-  `(?<stop>${UNREADABLE})`,
-  `(?<mark>${MARK})`,
-].join('|');
+const NEXT_TOKEN: string = Object.freeze(
+  [
+    `(?<comment>${LINE_COMMENT}|${BLOCK_COMMENT})`,
+    SINGLE_QUOTED,
+    DOUBLE_QUOTED,
+    `(?<stop>${UNREADABLE})`,
+    `(?<mark>${MARK})`,
+  ].join('|'),
+);
 
 const TEMPLATE_CHUNK = /[^`\\$]*(?:(?:\\[\s\S]|\$(?!\{))[^`\\$]*)*(?<end>`|\$\{)/u.source;
 
 const TRIVIA = `(?:\\s|${BLOCK_COMMENT}|${LINE_COMMENT}${LINE_TERMINATOR})*`;
 const CLOSING_SLASH = `<${TRIVIA}\\/(?![*/])`;
 const SELF_CLOSING_SLASH = `(?<!\\*)\\/(?![*/])${TRIVIA}>`;
-const MAY_HOLD_JSX = new RegExp(`${CLOSING_SLASH}|${SELF_CLOSING_SLASH}`, 'u');
+const MAY_HOLD_JSX = Object.freeze(new RegExp(`${CLOSING_SLASH}|${SELF_CLOSING_SLASH}`, 'u'));
 
 function templateEnd(text: string, from: number, open: Opening[]): number | undefined {
   const chunk = new RegExp(TEMPLATE_CHUNK, 'uy');

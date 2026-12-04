@@ -6,15 +6,21 @@ import type { ReadComments } from './replacement-comments.ts';
 
 export const MIGRATION_RULE_PREFIX = 'migrate-';
 
-const SENSITIVE_DIRECTIVE =
-  /^[\s*/]*(?:(?:eslint|oxlint|rslint)-(?:disable|enable)|@ts-expect-error|@ts-ignore)/u;
-const SAME_LINE_DIRECTIVE = /^[\s*/]*(?:eslint|oxlint|rslint)-disable-line/u;
-const NEXT_LINE_DIRECTIVE =
-  /^[\s*/]*(?:(?:eslint|oxlint|rslint)-disable-next-line|@ts-expect-error|@ts-ignore)/u;
-const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/u;
-const LEADING_BREAK = /^[\n\r\u2028\u2029]/u;
-const COMMENT_SECOND_CHARACTER = /^[*/]/u;
-const SLASH = /\//gu;
+const SENSITIVE_DIRECTIVE = Object.freeze(
+  /^[\s*/]*(?:(?:eslint|oxlint|rslint)-(?:disable|enable)|@ts-expect-error|@ts-ignore)/u,
+);
+const SAME_LINE_DIRECTIVE = Object.freeze(/^[\s*/]*(?:eslint|oxlint|rslint)-disable-line/u);
+const NEXT_LINE_DIRECTIVE = Object.freeze(
+  /^[\s*/]*(?:(?:eslint|oxlint|rslint)-disable-next-line|@ts-expect-error|@ts-ignore)/u,
+);
+// The pragmas TypeScript reads only from the comments before the first token.
+const HEADER_DIRECTIVE = Object.freeze(
+  /^(?:\/\/\/?\s*@ts-(?:no)?check(?=[\s:]|$)|\/\/\/\s*<(?:reference|amd-dependency|amd-module)\s|\/\*[\s\S]*?@jsx(?:frag|importsource|runtime)?(?![\w-]))/iu,
+);
+const SHEBANG = Object.freeze(/^#!.*/u);
+const LINE_BREAK = Object.freeze(/\r\n|[\n\r\u2028\u2029]/u);
+const LEADING_BREAK = Object.freeze(/^[\n\r\u2028\u2029]/u);
+const COMMENT_SECOND_CHARACTER = Object.freeze(/^[*/]/u);
 const STATEMENT_HOLDERS: ReadonlySet<string> = new Set([
   'Program',
   'BlockStatement',
@@ -27,7 +33,7 @@ const TEXT_NODES: ReadonlySet<string> = new Set(['Literal', 'TemplateElement']);
 const TEMPLATE_NODE = 'TemplateLiteral';
 const MARKUP_NODES: ReadonlySet<string> = new Set(['JSXElement', 'JSXFragment', 'JSXText']);
 const CODE_CONTAINER = 'JSXExpressionContainer';
-const NOTHING_READ: ReadComments = { comments: [], complete: false };
+const NOTHING_READ: ReadComments = Object.freeze({ comments: Object.freeze([]), complete: false });
 
 type Span = readonly [start: number, end: number];
 
@@ -189,7 +195,7 @@ function hasCodeSlashBetween(file: File, edits: readonly Edit[]): boolean {
   return sorted.slice(1).some((next, index) => {
     const from = sorted[index]?.range[1] ?? next.range[0];
     const gap = file.text.slice(from, next.range[0]);
-    return [...gap.matchAll(SLASH)].some((found) => isCodeSlash(file, from + found.index));
+    return [...gap.matchAll(/\//gu)].some((found) => isCodeSlash(file, from + found.index));
   });
 }
 
@@ -305,6 +311,45 @@ function keptFixes(file: File, fixes: Fix[]): Fix[] | null {
   return placed === undefined ? null : withInsertions(fixes, placed);
 }
 
+interface Header {
+  readonly end: number;
+  readonly directives: readonly string[];
+}
+
+function headerOf(text: string): Header {
+  const start = SHEBANG.exec(text)?.[0].length ?? 0;
+  const trivia = Array.from(
+    text.slice(start).matchAll(/\s+|\/\/.*|\/\*[\s\S]*?\*\//guy),
+    ([found]) => found,
+  );
+  return {
+    end: start + trivia.join('').length,
+    directives: trivia.filter((found) => HEADER_DIRECTIVE.test(found)),
+  };
+}
+
+function applied(text: string, fixes: readonly Fix[]): string {
+  const sorted = fixes.toSorted(byRange);
+  const written = sorted.map(
+    ({ range, text: put }, index) =>
+      `${text.slice(sorted[index - 1]?.range[1] ?? 0, range[0])}${put}`,
+  );
+  return `${written.join('')}${text.slice(sorted.at(-1)?.range[1] ?? 0)}`;
+}
+
+// A pragma that is inert where it stands starts to work once nothing but comments precedes it.
+function activatesDirective(text: string, fixes: readonly Fix[]): boolean {
+  const before = headerOf(text);
+  if (fixes.every(({ range }) => range[0] > before.end)) return false;
+  const active = [...before.directives];
+  return headerOf(applied(text, fixes)).directives.some((found) => {
+    const at = active.indexOf(found);
+    if (at < 0) return true;
+    active.splice(at, 1);
+    return false;
+  });
+}
+
 function listed(result: ReturnType<FixFn>): Fix[] {
   if (result === null || result === undefined) return [];
   const all = Symbol.iterator in result ? [...result] : [result];
@@ -315,7 +360,10 @@ const keeping =
   (host: Context, fix: FixFn): FixFn =>
   (fixer) => {
     const fixes = listed(fix(fixer));
-    return fixes.length === 0 ? fixes : keptFixes(fileOf(host.sourceCode), fixes);
+    if (fixes.length === 0) return fixes;
+    const file = fileOf(host.sourceCode);
+    const kept = keptFixes(file, fixes);
+    return kept === null || activatesDirective(file.text, kept) ? null : kept;
   };
 
 function keptDiagnostic(host: Context, diagnostic: Diagnostic): Diagnostic {
