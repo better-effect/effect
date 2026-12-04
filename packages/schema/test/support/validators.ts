@@ -1,6 +1,7 @@
 // Hand-written Standard Schema validators and small async helpers for the specs.
 // Test code only; frozen once committed.
-import type { StandardJSONSchema, StandardResult, StandardSchema } from '../../src/index.ts';
+import type { StandardResult, StandardSchema } from '../../src/index.ts';
+import type { StandardJSONSchema } from '../../src/types.ts';
 
 type Validate<Out> = (value: unknown) => StandardResult<Out> | Promise<StandardResult<Out>>;
 
