@@ -296,7 +296,7 @@ const WORKER_SOURCE = lines(
 const WORKER_EXPECTED = lines(
   "import type { ParseError } from '@better-effect/schema';",
   "import { decode } from '@better-effect/schema';",
-  "import * as z from 'zod/mini';",
+  "import { z } from 'zod/mini';",
   '',
   "const isHttpUrl = z.refine<string>((value) => value.startsWith('https://'), { error: 'Link must start with https://' });",
   '',

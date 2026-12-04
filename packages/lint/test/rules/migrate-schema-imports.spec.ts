@@ -17,14 +17,14 @@ const valid: ValidCase[] = [
 
 const invalid: InvalidCase[] = [
   {
-    name: '[migrate-imports] the zod/mini namespace is imported once for an unbound z',
+    name: '[migrate-imports] z from zod/mini is imported once for an unbound z',
     code: lines(
       'export const Req = z.object({ id: z.string() });',
       'export type Req = z.infer<typeof Req>;',
     ),
     errors: [report('autoAddImport', { name: 'z', source: 'zod/mini' })],
     output: lines(
-      "import * as z from 'zod/mini';",
+      "import { z } from 'zod/mini';",
       'export const Req = z.object({ id: z.string() });',
       'export type Req = z.infer<typeof Req>;',
     ),
@@ -61,7 +61,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[migrate-imports] package declarations come first, the zod namespace last',
+    name: '[migrate-imports] package declarations come first, the zod import last',
     code: lines(
       "import { Effect } from 'effect';",
       "export const load = op<{ errors: ParseError }>('load')(async ({ use }) => await use(decode(z.string())(input)));",
@@ -77,7 +77,7 @@ const invalid: InvalidCase[] = [
       "import { op } from '@better-effect/core';",
       "import type { ParseError } from '@better-effect/schema';",
       "import { decode } from '@better-effect/schema';",
-      "import * as z from 'zod/mini';",
+      "import { z } from 'zod/mini';",
       "export const load = op<{ errors: ParseError }>('load')(async ({ use }) => await use(decode(z.string())(input)));",
     ),
   },

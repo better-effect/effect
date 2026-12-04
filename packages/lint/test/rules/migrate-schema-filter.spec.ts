@@ -211,7 +211,7 @@ const WHOLE_SOURCE = lines(
 );
 
 const WHOLE_EXPECTED = lines(
-  "import * as z from 'zod/mini';",
+  "import { z } from 'zod/mini';",
   '',
   `const isHttpUrl = ${checkOf('string', HTTP_BODY_TYPED)};`,
   '',
