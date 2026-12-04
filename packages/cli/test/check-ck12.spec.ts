@@ -183,7 +183,7 @@ describe('check removed exports', () => {
 
   it('[CN-09] a file that does not parse is passed over and the others are still read', async () => {
     const result = await checked({
-      'src/broken.ts': 'export const = ;\n',
+      'src/broken.ts': "import { deferred } from '@better-effect/core';\nexport const = ;\n",
       'src/old.ts': "import { deferred } from '@better-effect/core';\nexport const d = deferred;\n",
     });
     expect(placesOf(removed(result))).toEqual(['src/old.ts:1']);
