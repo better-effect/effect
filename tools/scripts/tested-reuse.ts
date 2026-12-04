@@ -78,6 +78,47 @@ function createListings(lister: CaseLister, failed: Set<string>) {
   };
 }
 
+type ListingOf = (dir: string) => readonly CollectedCase[];
+
+interface PackageResult {
+  readonly counted: boolean;
+  readonly findings: readonly Finding[];
+}
+
+function packageResult(
+  reader: WorkspaceReader,
+  listingOf: ListingOf,
+  failed: ReadonlySet<string>,
+  dir: string,
+): PackageResult {
+  const location = `${PACKAGES_DIR}/${dir}`;
+  const text = reader.readText(`${location}/package.json`);
+  const manifest = text === undefined ? undefined : manifestOf(text);
+  if (text === undefined) return { counted: false, findings: [] };
+  if (manifest === undefined) {
+    const line = `${location}: package.json is not an object with a name`;
+    return { counted: false, findings: [{ path: location, line }] };
+  }
+  if (manifest['private'] === true) return { counted: false, findings: [] };
+  const untested = listingOf(dir).length === 0 && !failed.has(location);
+  const line = `${location} has no runnable test case`;
+  return { counted: true, findings: untested ? [{ path: location, line }] : [] };
+}
+
+function recipeFindings(
+  recipes: readonly Recipe[],
+  listingOf: ListingOf,
+  failed: ReadonlySet<string>,
+): readonly Finding[] {
+  return recipes.flatMap((found) => {
+    const names = listingOf(path.posix.basename(found.packageDir)).map((one) => one.name);
+    const untested =
+      !failed.has(found.packageDir) && !names.some((name) => name.includes(found.id));
+    const line = `recipe ${found.id} (${found.packageDir}) has no runnable test whose name contains it`;
+    return untested ? [{ path: found.packageDir, line }] : [];
+  });
+}
+
 export function testedReuse(
   reader: WorkspaceReader,
   lister: CaseLister,
@@ -85,39 +126,15 @@ export function testedReuse(
 ): TestedReuseReport {
   const failed = new Set<string>();
   const listingOf = createListings(lister, failed);
-  const findings: Finding[] = [];
-  let packages = 0;
-  for (const dir of reader.listPackageDirs() ?? []) {
-    const location = `${PACKAGES_DIR}/${dir}`;
-    const text = reader.readText(`${location}/package.json`);
-    if (text === undefined) continue;
-    const manifest = manifestOf(text);
-    if (manifest === undefined) {
-      findings.push({
-        path: location,
-        line: `${location}: package.json is not an object with a name`,
-      });
-    } else if (manifest['private'] !== true) {
-      packages += 1;
-      const listing = listingOf(dir);
-      const untested = listing.length === 0 && !failed.has(location);
-      if (untested)
-        findings.push({ path: location, line: `${location} has no runnable test case` });
-    }
-  }
-  for (const found of recipes) {
-    const names = listingOf(path.posix.basename(found.packageDir)).map((one) => one.name);
-    const untested =
-      !failed.has(found.packageDir) && !names.some((name) => name.includes(found.id));
-    if (untested) {
-      findings.push({
-        path: found.packageDir,
-        line: `recipe ${found.id} (${found.packageDir}) has no runnable test whose name contains it`,
-      });
-    }
-  }
+  const results = (reader.listPackageDirs() ?? []).map((dir) =>
+    packageResult(reader, listingOf, failed, dir),
+  );
+  const findings = [
+    ...results.flatMap((result) => result.findings),
+    ...recipeFindings(recipes, listingOf, failed),
+  ];
   return {
-    packages,
+    packages: results.filter((result) => result.counted).length,
     recipes: recipes.length,
     problems: findings.sort(byPath).map((finding) => finding.line),
     failed: [...failed].sort(),
