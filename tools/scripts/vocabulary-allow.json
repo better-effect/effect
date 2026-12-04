@@ -1,66 +1,66 @@
 [
   {
-    "path": "docs/architecture/conversion/C01-ai-docs-01.md",
+    "path": "docs/conversion/C01-ai-docs-01.md",
     "names": ["windowMs"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/architecture/conversion/C02-ai-docs-02.md",
+    "path": "docs/conversion/C02-ai-docs-02.md",
     "names": ["traced"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/architecture/conversion/C07-effect-ai-01.md",
+    "path": "docs/conversion/C07-effect-ai-01.md",
     "names": ["expiresInMs", "mcpTool", "opTool", "retryAfterMs"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/architecture/conversion/C25-effect-persistence-01.md",
+    "path": "docs/conversion/C25-effect-persistence-01.md",
     "names": ["Kv", "ttlMs", "windowMs"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/architecture/conversion/C27-effect-rpc-01.md",
+    "path": "docs/conversion/C27-effect-rpc-01.md",
     "names": ["traced"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/architecture/conversion/C29-effect-sql-01.md",
+    "path": "docs/conversion/C29-effect-sql-01.md",
     "names": ["traced"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/architecture/conversion/C30-misc-effect-process-01+effect-protobuf-01+effect-socket-01+e.md",
+    "path": "docs/conversion/C30-misc-effect-process-01+effect-protobuf-01+effect-socket-01+e.md",
     "names": ["openTimeoutMs"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/architecture/conversion/C32-platform-01.md",
+    "path": "docs/conversion/C32-platform-01.md",
     "names": ["GeoFailure", "Kv", "toGeoFailure"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/architecture/conversion/C34-platform-03.md",
+    "path": "docs/conversion/C34-platform-03.md",
     "names": ["openTimeoutMs"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/architecture/conversion/P02-docs-v4.md",
+    "path": "docs/conversion/P02-docs-v4.md",
     "names": ["traced"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/architecture/conversion/P03-docs-v4.md",
+    "path": "docs/conversion/P03-docs-v4.md",
     "names": ["delayMs", "retryAfterMs"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"

@@ -10,7 +10,7 @@
 //                  index docs then name each chunk's Drive id (run once more after the
 //                  chunks are uploaded, then upload the index docs).
 //
-// Reads docs/architecture/conversion/*.md (C and P bundles) and the rendered
+// Reads docs/conversion/*.md (C and P bundles) and the rendered
 // per-module pages under docs/migration/exports/, and writes one index doc per
 // bundle plus chunk docs of at most LIMIT bytes each, and manifest.json.
 // Output is deterministic for a given commit. Plain Node ESM, no dependencies.
@@ -24,7 +24,7 @@ const LIMIT = 28_000;
 const PIECE_BUDGET = LIMIT - 2_500;
 const TITLE_MAX = 240;
 const REPO = 'better-effect/effect';
-const CONVERSION_DIR = 'docs/architecture/conversion';
+const CONVERSION_DIR = 'docs/conversion';
 const EXPORTS_DIR = 'docs/migration/exports';
 
 const RANK = {
