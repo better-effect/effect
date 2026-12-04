@@ -147,7 +147,7 @@ function startBuild(
   const started = new Set<string>();
   const waits = new Map<string, string>();
   const endings: Ending[] = [];
-  const state = { closed: false, sealed: false, finished: false };
+  const state = { closed: false, finished: false };
   let shut = (): void => undefined;
   const shutSignal = new Promise<void>((resolve) => {
     shut = resolve;
@@ -186,10 +186,9 @@ function startBuild(
   const release = async (value: unknown, alone: boolean): Promise<void> => {
     const held = Object(value) as object;
     if (!(Symbol.asyncDispose in held || Symbol.dispose in held)) return;
-    const own = alone || state.sealed;
-    const owner = own ? new AsyncDisposableStack() : stack;
+    const owner = alone ? new AsyncDisposableStack() : stack;
     owner.use(held as Disposable);
-    if (own) await owner.disposeAsync();
+    if (alone) await owner.disposeAsync();
   };
   const abandon = async (value: unknown, failed: boolean): Promise<never> => {
     if (!failed) await release(value, true).catch(() => undefined);
@@ -229,8 +228,9 @@ function startBuild(
         continue;
       }
       if (failed) throw thrown;
+      if (state.closed) return abandon(value, false);
       built.set(key, value);
-      await release(value, state.closed);
+      await release(value, false);
       return;
     }
   };
@@ -253,7 +253,6 @@ function startBuild(
       const deps = Object.fromEntries(Object.keys(factories).map((k) => [k, built.get(k)]));
       return { kind: 'ok', value: deps, errors: [], stack };
     }
-    state.sealed = true;
     let cleanup: unknown[] = [];
     await stack.disposeAsync().catch((thrown: unknown) => {
       cleanup = [thrown];
