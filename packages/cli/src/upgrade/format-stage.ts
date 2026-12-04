@@ -30,11 +30,9 @@ export function formatChanged(run: Run): Promise<void> {
   return formatPresent(run, run.changed);
 }
 
-/** The loop discards its last round when it stops for no progress or a fence violation; every other round was committed. */
-function keptRounds(result: PolishResult): PolishResult['rounds'] {
-  const discarded =
-    result.stoppedBecause === 'no-progress' || result.stoppedBecause === 'fence-violated';
-  return discarded ? result.rounds.slice(0, -1) : result.rounds;
+/** A round is kept only when it lowered the findings; a discarded round can sit anywhere in the list. */
+export function keptRounds(result: PolishResult): PolishResult['rounds'] {
+  return result.rounds.filter((round) => round.findingsAfter < round.findingsBefore);
 }
 
 /**

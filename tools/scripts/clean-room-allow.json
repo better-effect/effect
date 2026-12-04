@@ -141,6 +141,10 @@
       "reason": "generic TS-API idiom; Q137 rule; #529"
     },
     {
+      "text": "let timer: ReturnType<typeof setTimeout> | undefined",
+      "reason": "generic TS-API idiom; Q137 rule; #276"
+    },
+    {
       "text": "return typeof value === 'string' && value !== '' ? value : undefined",
       "reason": "generic JS idiom; Q137 rule; #419"
     },
