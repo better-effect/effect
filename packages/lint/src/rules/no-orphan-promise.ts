@@ -36,6 +36,13 @@ export function isThenable(services: TypedServices, node: Node): boolean {
   });
 }
 
+/** The operand of a `void` expression, else the expression itself. */
+function peelVoid(expression: NodeRecord): unknown {
+  return expression['type'] === 'UnaryExpression' && expression['operator'] === 'void'
+    ? expression['argument']
+    : expression;
+}
+
 /** Reports a thenable statement in an op body (typed). */
 export const noOrphanPromiseRule: YagniRule = defineYagniRule({
   name: 'no-orphan-promise',
@@ -114,6 +121,19 @@ export const noOrphanPromiseRule: YagniRule = defineYagniRule({
       }
     };
 
+    /** Judges the value a statement drops: a compound statement part by part, any other expression as a whole. */
+    const checkDropped = (expression: NodeRecord, peeled: NodeRecord): void => {
+      const values = droppedValues(peeled);
+      const plain = values.length === 1 && values[0] === peeled;
+      if (plain && startsAtOwnedCall(peeled)) return;
+      const services = getTypedServices(context);
+      if (services === undefined) return;
+      if (!plain) checkValues(values, services);
+      else if (isThenable(services, asNode(peeled))) {
+        context.report({ node: asNode(expression), messageId: 'orphanPromise' });
+      }
+    };
+
     return {
       Program(program: Node): void {
         names = coreNames(program);
@@ -124,20 +144,8 @@ export const noOrphanPromiseRule: YagniRule = defineYagniRule({
         const statement = asRecord(node);
         const expression = statement['expression'];
         if (!isRecord(expression) || !inOpBody(statement)) return;
-        const peeled =
-          expression['type'] === 'UnaryExpression' && expression['operator'] === 'void'
-            ? expression['argument']
-            : expression;
-        if (!isRecord(peeled)) return;
-        const values = droppedValues(peeled);
-        const plain = values.length === 1 && values[0] === peeled;
-        if (plain && startsAtOwnedCall(peeled)) return;
-        const services = getTypedServices(context);
-        if (services === undefined) return;
-        if (!plain) checkValues(values, services);
-        else if (isThenable(services, asNode(peeled))) {
-          context.report({ node: asNode(expression), messageId: 'orphanPromise' });
-        }
+        const peeled = peelVoid(expression);
+        if (isRecord(peeled)) checkDropped(expression, peeled);
       },
     };
   },
