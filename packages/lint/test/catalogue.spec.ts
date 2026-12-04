@@ -888,6 +888,7 @@ interface Attributes {
   readonly engine?: string;
   readonly status?: string;
   readonly presets?: readonly string[];
+  readonly goal?: string;
 }
 
 /** Rows the re-plan changes or adds (REPLAN-lint-backlog §1.2 and §1.3). */
@@ -899,6 +900,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     engine: 'L1',
     status: 'built',
     presets: ['internal'],
+    goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
   },
   'no-throw-in-op': {
     severity: 'error',
