@@ -7,7 +7,7 @@ import { noHandleInOpBodyRule } from '../../src/rules/no-handle-in-op-body.ts';
 
 // No fix and no suggestion (`output: null`, no `suggestions` key). The feature shows each source without imports
 // (stated in the Background): every case prepends a head and the positions below are the feature's positions
-// shifted by the head length. Dormant branches (`batch`, `lazy`, `keyed`) use the documented module names
+// shifted by the head length. Dormant branches (`batch`, `lazy`, `resourceMap`) use the documented module names
 // `@better-effect/cache` and `@better-effect/wire`. Each expected report names the text it covers; `invalid1`
 // checks that text at the position, so a wrong column fails at load. Syntax only, so no typed table.
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -185,25 +185,25 @@ const invalid: InvalidCase[] = [
     [[2, 16, 'wire(factories)']],
   ),
   invalid1(
-    'batch, lazy and keyed are matched by their exported names',
+    'batch, lazy and resourceMap are matched by their exported names',
     [
       'op()(async () => {',
       '  const b = batch(loadMany)',
       '  const l = lazy(() => makeThing())',
-      '  const k = keyed(loadOne)',
+      '  const k = resourceMap(loadOne)',
       '  return [b, l, k]',
       '})',
     ],
     [
       [2, 13, 'batch(loadMany)'],
       [3, 13, 'lazy(() => makeThing())'],
-      [4, 13, 'keyed(loadOne)'],
+      [4, 13, 'resourceMap(loadOne)'],
     ],
     {
       head: [
         OP,
-        "import { memo, batch, keyed } from '@better-effect/cache';",
-        "import { wire, lazy } from '@better-effect/wire';",
+        "import { memo, batch } from '@better-effect/cache';",
+        "import { wire, lazy, resourceMap } from '@better-effect/wire';",
         ...DECLS,
       ],
     },
