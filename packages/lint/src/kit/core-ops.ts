@@ -48,6 +48,8 @@ export function coreNames(program: Node): CoreNames {
   return names;
 }
 
+export const FLOATING_RESULT_EXPORTS: ReadonlySet<string> = new Set(['run', 'settle', 'asResult']);
+
 /** The core export a callee identifier names, or undefined. */
 export function coreExportOf(callee: unknown, names: CoreNames): string | undefined {
   if (!isRecord(callee) || callee['type'] !== 'Identifier') return undefined;
