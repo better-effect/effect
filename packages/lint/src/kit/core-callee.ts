@@ -90,13 +90,11 @@ function namespaceMember(
   return { namespace: String(object['name']), member: property['name'] };
 }
 
-/** The op body around a node and the way its context reaches `use`, both proven by binding. */
 export interface BoundOpContext {
   readonly fn: NodeRecord;
   readonly access: OpContextAccess;
 }
 
-/** True when the builder of the op body `fn` (the `op` of `op('name')(fn)`) is the `op` import of core. */
 function isCoreBuilder(sourceCode: SourceCode, fn: NodeRecord, names: CoreNames): boolean {
   const call = parentOf(fn);
   const factory = call?.['callee'];
@@ -107,7 +105,6 @@ function isCoreBuilder(sourceCode: SourceCode, fn: NodeRecord, names: CoreNames)
   return variable !== undefined && isImport(variable) && names.get(name) === 'op';
 }
 
-/** True when `name`, seen from `node`, is a parameter of the function `fn` itself. */
 function isOwnParameter(
   sourceCode: SourceCode,
   node: NodeRecord,
@@ -122,10 +119,6 @@ function isOwnParameter(
   return start === fnStart && end === fnEnd;
 }
 
-/**
- * The op body around `node` and its context access, when the builder is the core `op` import and the access name,
- * seen from `node`, is still the parameter of that body (a shadowing parameter or local gives undefined).
- */
 export function boundOpContext(
   sourceCode: SourceCode,
   node: NodeRecord,
@@ -138,13 +131,29 @@ export function boundOpContext(
   return { fn, access };
 }
 
-/** The field through which a default or a rest wraps the target of a destructuring pattern. */
 const TARGET_WRAPPERS: ReadonlyMap<string, string> = new Map([
   ['AssignmentPattern', 'left'],
   ['RestElement', 'argument'],
 ]);
 
-/** True when a destructuring pattern writes to `member`; a default value and a computed key are reads. */
+const ERASED_WRAPPERS: ReadonlySet<string> = new Set([
+  'ParenthesizedExpression',
+  'TSAsExpression',
+  'TSNonNullExpression',
+  'TSSatisfiesExpression',
+  'TSTypeAssertion',
+]);
+
+function outermostWrapper(node: NodeRecord): NodeRecord {
+  let current = node;
+  let parent = parentOf(current);
+  while (parent !== undefined && ERASED_WRAPPERS.has(String(parent['type']))) {
+    current = parent;
+    parent = parentOf(current);
+  }
+  return current;
+}
+
 function isPatternTarget(member: NodeRecord): boolean {
   let current = member;
   for (let parent = parentOf(current); parent !== undefined; parent = parentOf(current)) {
@@ -162,7 +171,6 @@ function isPatternTarget(member: NodeRecord): boolean {
 const isInObjectPattern = (property: NodeRecord): boolean =>
   parentOf(property)?.['type'] === 'ObjectPattern';
 
-/** True when the member access is assigned to, updated, deleted, or the target of a loop or a pattern. */
 function isMemberWrite(member: NodeRecord): boolean {
   const parent = parentOf(member);
   switch (parent?.['type']) {
@@ -180,7 +188,6 @@ function isMemberWrite(member: NodeRecord): boolean {
   }
 }
 
-/** True when the member may be `use`: a plain name, or a computed key that is not another string literal. */
 function mayBeUse(member: NodeRecord): boolean {
   const property = member['property'];
   if (member['computed'] !== true) return isRecord(property) && property['name'] === 'use';
@@ -188,25 +195,19 @@ function mayBeUse(member: NodeRecord): boolean {
   return text === undefined || text === 'use';
 }
 
-/** True when a reference of the context object writes its `use` member. */
 function replacesUse(variable: Variable): boolean {
   return variable.references.some((reference) => {
-    const identifier = reference.identifier as unknown as NodeRecord;
-    const member = parentOf(identifier);
+    const object = outermostWrapper(reference.identifier as unknown as NodeRecord);
+    const member = parentOf(object);
     return (
       member?.['type'] === 'MemberExpression' &&
-      member['object'] === identifier &&
+      member['object'] === object &&
       mayBeUse(member) &&
-      isMemberWrite(member)
+      isMemberWrite(outermostWrapper(member))
     );
   });
 }
 
-/**
- * As `boundOpContext`, and only when the access is never written either: the name has no write reference, and for
- * `ctx.use` no assignment, update, delete or destructuring target replaces the `use` member. Only a fix that inserts
- * the access may rely on it. Writes through an alias and `Object.assign(ctx, ...)` are not tracked.
- */
 export function stableOpContext(
   sourceCode: SourceCode,
   node: NodeRecord,
@@ -221,7 +222,6 @@ export function stableOpContext(
   return bound.access.kind === 'member' && replacesUse(variable) ? undefined : bound;
 }
 
-/** The core export that no-floating-op reports a dropped call of, or undefined when another rule owns the call. */
 export function floatingOwnedCall(
   sourceCode: SourceCode,
   call: NodeRecord,
@@ -235,7 +235,6 @@ export function floatingOwnedCall(
   return bound !== undefined && isContextCallee(callee, bound.access, 'use') ? 'use' : undefined;
 }
 
-/** `run`, `settle` or `asResult` when the callee is a name bound to that import of core. */
 function importedResultExport(
   sourceCode: SourceCode,
   callee: NodeRecord,

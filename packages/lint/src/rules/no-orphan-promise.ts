@@ -36,7 +36,6 @@ export function isThenable(services: TypedServices, node: Node): boolean {
   });
 }
 
-/** The operand of a `void` expression, else the expression itself. */
 function peelVoid(expression: NodeRecord): unknown {
   return expression['type'] === 'UnaryExpression' && expression['operator'] === 'void'
     ? expression['argument']
@@ -109,7 +108,6 @@ export const noOrphanPromiseRule: YagniRule = defineYagniRule({
       return false;
     };
 
-    /** Judges each value a compound statement drops on its own; the ones no-floating-op owns are left out. */
     const checkValues = (values: readonly NodeRecord[], services: TypedServices): void => {
       for (const value of values) {
         const owned =
@@ -121,7 +119,6 @@ export const noOrphanPromiseRule: YagniRule = defineYagniRule({
       }
     };
 
-    /** Judges the value a statement drops: a compound statement part by part, any other expression as a whole. */
     const checkDropped = (expression: NodeRecord, peeled: NodeRecord): void => {
       const values = droppedValues(peeled);
       const plain = values.length === 1 && values[0] === peeled;

@@ -107,10 +107,7 @@ function coreOpsOf(cache: CoreOpCache, services: TypedServices): ReadonlySet<TsS
   return found;
 }
 
-/**
- * Reports a dropped result of `use`, `settle` or `run`, in a plain statement or as a value part of a compound one
- * (`&&`, `||`, `??`, `?:`, comma), or an op that is built and never run.
- */
+/** Reports a dropped result of `use`, `settle` or `run`, or an op that is built and never run. */
 export const noFloatingOpRule: YagniRule = defineYagniRule({
   name: 'no-floating-op',
   meta: {
@@ -131,7 +128,6 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
 
     const textOf = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
 
-    /** `await` may be written here: module top level, or the nearest function is async and no static block lies between. */
     const canAwait = (statement: NodeRecord): boolean => {
       let current = parentOf(statement);
       while (current !== undefined) {
@@ -142,7 +138,6 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
       return true;
     };
 
-    /** Reports the value parts of a compound statement that a core call or the op context `use` drops. */
     const checkCompound = (statement: NodeRecord): void => {
       const expression = statement['expression'];
       if (!isRecord(expression)) return;

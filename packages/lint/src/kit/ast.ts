@@ -110,7 +110,6 @@ export function boundNameOf(fn: NodeRecord): string | undefined {
     : undefined;
 }
 
-/** The parts of an expression statement whose values are thrown away; a plain expression is its own part. */
 export function droppedValues(expression: NodeRecord): readonly NodeRecord[] {
   switch (expression['type']) {
     case 'ParenthesizedExpression':

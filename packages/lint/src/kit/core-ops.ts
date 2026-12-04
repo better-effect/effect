@@ -48,7 +48,6 @@ export function coreNames(program: Node): CoreNames {
   return names;
 }
 
-/** Core functions whose result carries a failure and must not be dropped. */
 export const FLOATING_RESULT_EXPORTS: ReadonlySet<string> = new Set(['run', 'settle', 'asResult']);
 
 /** The core export a callee identifier names, or undefined. */
