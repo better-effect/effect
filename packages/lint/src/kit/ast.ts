@@ -43,12 +43,9 @@ export function asNode(value: NodeRecord): Node {
 
 /** Direct child nodes of `node` (parent pointers and positions excluded). */
 export function childNodes(node: NodeRecord): readonly NodeRecord[] {
-  const children: NodeRecord[] = [];
-  for (const [key, value] of Object.entries(node)) {
-    if (SKIPPED_KEYS.has(key)) continue;
-    children.push(...nodesIn(value));
-  }
-  return children;
+  return Object.entries(node).flatMap(([key, value]) =>
+    SKIPPED_KEYS.has(key) ? [] : nodesIn(value),
+  );
 }
 
 function nodesIn(value: unknown): readonly NodeRecord[] {
@@ -96,7 +93,7 @@ export function descendantNodes(root: NodeRecord): readonly NodeRecord[] {
     const current = stack.pop();
     if (current === undefined) break;
     found.push(current);
-    stack.push(...childNodes(current));
+    for (const child of childNodes(current)) stack.push(child);
   }
   return found;
 }
@@ -108,7 +105,7 @@ export function descendantsInOrder(root: NodeRecord): readonly NodeRecord[] {
     const current = stack.pop();
     if (current === undefined) break;
     found.push(current);
-    stack.push(...[...childNodes(current)].reverse());
+    for (const child of [...childNodes(current)].reverse()) stack.push(child);
   }
   return found;
 }
