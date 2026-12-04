@@ -167,7 +167,6 @@ function isPlainErrorCall(argument: NodeRecord, className: string | undefined): 
   return args.length <= 1 && !(isRecord(first) && first['type'] === 'SpreadElement');
 }
 
-/** The thrown value and the op body of a `throw` that the rule reports, or undefined for any other throw. */
 function reportedThrowParts(
   statement: NodeRecord,
   names: CoreNames,
@@ -178,7 +177,6 @@ function reportedThrowParts(
   return rethrowsCatchParameter(statement, argument, fn) ? undefined : { argument, fn };
 }
 
-/** True when the rule reports the `throw` statement. */
 export function reportedThrow(statement: NodeRecord, names: CoreNames): boolean {
   return reportedThrowParts(statement, names) !== undefined;
 }

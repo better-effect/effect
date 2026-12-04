@@ -8,17 +8,16 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { keyName } from '../kit/failure-provenance.ts';
 import {
   ERASED_WRAPPERS,
-  chainResult,
   globalRoots,
   isWriteOnly,
   nodesOf,
+  unwrapped,
 } from '../kit/platform-globals.ts';
 import type { GlobalRoot } from '../kit/platform-globals.ts';
 import { messagesOf } from '../catalogue.ts';
 import { reportedCatchCall, reportedCatchClause } from './no-catch-all-in-op.ts';
 import { reportedThrow } from './no-throw-in-op.ts';
 
-/** Globals whose every value read uses a host scheduler. */
 export const SCHEDULER_GLOBALS: ReadonlySet<string> = new Set([
   'setTimeout',
   'setInterval',
@@ -27,7 +26,6 @@ export const SCHEDULER_GLOBALS: ReadonlySet<string> = new Set([
   'scheduler',
 ]);
 
-/** Modules whose value import brings a host timer into the file. */
 export const TIMER_MODULES: ReadonlySet<string> = new Set([
   'node:timers',
   'node:timers/promises',
@@ -35,7 +33,6 @@ export const TIMER_MODULES: ReadonlySet<string> = new Set([
   'timers/promises',
 ]);
 
-/** Static members of `AbortSignal` that build a cancellation graph. */
 export const ABORT_STATICS: ReadonlySet<string> = new Set(['any', 'timeout']);
 
 const ABORT_CONTROLLER = 'AbortController';
@@ -67,7 +64,7 @@ interface Finding {
 type Judge = (root: GlobalRoot) => Finding | undefined;
 
 function memberOn(root: NodeRecord): NodeRecord | undefined {
-  const holder = chainResult(root);
+  const holder = unwrapped(root);
   const parent = parentOf(holder);
   return parent?.['type'] === 'MemberExpression' && parent['object'] === holder
     ? parent
@@ -75,8 +72,9 @@ function memberOn(root: NodeRecord): NodeRecord | undefined {
 }
 
 function judgeController({ node }: GlobalRoot): Finding | undefined {
-  const parent = parentOf(node);
-  if (parent?.['type'] !== 'NewExpression' || parent['callee'] !== node) return undefined;
+  const callee = unwrapped(node);
+  const parent = parentOf(callee);
+  if (parent?.['type'] !== 'NewExpression' || parent['callee'] !== callee) return undefined;
   return { node: parent, messageId: 'cancellationGraph', name: `new ${ABORT_CONTROLLER}()` };
 }
 
@@ -116,11 +114,12 @@ function inTypePosition(node: NodeRecord): boolean {
 }
 
 function isTypeofOperand(node: NodeRecord): boolean {
-  const parent = parentOf(node);
+  const operand = unwrapped(node);
+  const parent = parentOf(operand);
   return (
     parent?.['type'] === 'UnaryExpression' &&
     parent['operator'] === 'typeof' &&
-    parent['argument'] === node
+    parent['argument'] === operand
   );
 }
 
@@ -184,7 +183,6 @@ function isInert(handler: NodeRecord, undefinedReads: ReadonlySet<NodeRecord>): 
   }
 }
 
-/** Reports raw primitives: `throw`, `catch`, promise rejection handlers, the cancellation graph and host schedulers (DL-191). */
 export const kernelBoundaryRule: YagniRule = defineYagniRule({
   name: 'kernel-boundary',
   meta: {

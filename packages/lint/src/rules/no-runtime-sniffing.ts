@@ -66,7 +66,6 @@ function destructuredReads({ node, global }: GlobalRoot): readonly SniffedAccess
     .flatMap((property) => sniffedRead(global, patternKey(property), property) ?? []);
 }
 
-/** Every read of a sniffed member that starts at the root, a sniffed global or the member of a holder that names it. */
 function readsFrom(root: GlobalRoot): readonly SniffedAccess[] {
   const access = sniffedAccess(root);
   const direct = access === undefined || isWriteOnly(access.member) ? [] : [access];

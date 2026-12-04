@@ -46,14 +46,12 @@ function nameOfParam(param: unknown): string | undefined {
   return isRecord(param) && param['type'] === 'Identifier' ? String(param['name']) : undefined;
 }
 
-/** True when the rule reports the `catch` clause: it turns every caught error into `return fail(...)`. */
 export function reportedCatchClause(clause: NodeRecord, names: CoreNames): boolean {
   const access = failAccessAt(clause, names);
   if (access === undefined || !endsWithReturnedFail(clause['body'], access)) return false;
   return !narrowsCaught(clause['body'], nameOfParam(clause['param']));
 }
 
-/** True when the rule reports the `.catch(callback)` call: the callback turns every error into `fail(...)`. */
 export function reportedCatchCall(call: NodeRecord, names: CoreNames): boolean {
   const callback = catchCallback(call);
   if (catchProperty(call) === undefined || callback === undefined) return false;
