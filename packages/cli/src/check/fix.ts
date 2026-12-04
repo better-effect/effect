@@ -46,7 +46,7 @@ export const CONFIRM_ANSWERS: readonly string[] = ['y', 'yes'];
 
 const LINT_PRODUCER = 'lint';
 
-const DRIFT_ERROR_CODES: readonly string[] = ['ENOENT', 'ENOTDIR'];
+const DRIFT_ERROR_CODES: readonly string[] = ['ENOENT', 'ENOTDIR', 'EISDIR'];
 
 type Realpath = (path: string) => Promise<string>;
 
@@ -122,12 +122,16 @@ function snapshotReader(
   };
   return async (file) => {
     const key = keyOf(cwd, file);
-    read.add(key);
     const pending = collected.texts.get(key);
-    if (pending !== undefined) return pending;
+    if (pending !== undefined) {
+      read.add(key);
+      return pending;
+    }
     const base = collected.snapshot.get(key) ?? firstRead(key, file);
     collected.snapshot.set(key, base);
-    return base;
+    const text = await base;
+    read.add(key);
+    return text;
   };
 }
 
