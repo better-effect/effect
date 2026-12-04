@@ -1,7 +1,7 @@
-import type { Node } from '@oxlint/plugins';
-import { isRecord, nameOrValueOf } from './ast.ts';
+import type { Context, Node } from '@oxlint/plugins';
+import { asRecord, descendantsInOrder, isRecord, nameOrValueOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { importDeclarations } from './imports.ts';
+import { importDeclarations, isImportedCallee } from './imports.ts';
 
 /** Better-effect packages whose imports the backlog rules recognise (`@better-effect/<pkg>` and `@better-effect/kit/<pkg>`). */
 export const BE_PACKAGES: readonly string[] = [
@@ -117,6 +117,31 @@ export function isBeCall(
   if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
   const callee = beCallee(node['callee'], names, namespaces);
   return callee !== undefined && callee.pkg === pkg && callee.name === exportName;
+}
+
+/** Tells whether a node is a call of the better-effect export of that name. */
+export type ImportedCallMatcher = (node: NodeRecord, exportName: string) => boolean;
+
+/** Matcher of the calls of better-effect exports imported by the file of `program`, shadowed names excluded. */
+export function importedCallMatcher(context: Context, program: Node): ImportedCallMatcher {
+  const names = betterEffectNames(program);
+  const namespaces = betterEffectNamespaces(program);
+  return (node, exportName) => {
+    if (node['type'] !== 'CallExpression') return false;
+    const callee = node['callee'];
+    const found = beCallee(callee, names, namespaces);
+    return found?.name === exportName && isRecord(callee) && isImportedCallee(context, callee);
+  };
+}
+
+/** The calls of the better-effect export `exportName` in the file, each call before the calls inside it, in source order. */
+export function importedCallsOf(
+  context: Context,
+  program: Node,
+  exportName: string,
+): readonly NodeRecord[] {
+  const matches = importedCallMatcher(context, program);
+  return descendantsInOrder(asRecord(program)).filter((node) => matches(node, exportName));
 }
 
 /** True when the file imports `effect`, `effect/*` or `@effect/*`. */

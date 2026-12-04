@@ -1,4 +1,4 @@
-import type { Context, Node, Scope } from '@oxlint/plugins';
+import type { Context, Node, Scope, Variable } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nameOrValueOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 
@@ -51,16 +51,21 @@ function importedOf(specifier: NodeRecord, local: string): string | undefined {
  * declaration (a parameter, a local constant).
  */
 export function resolvesToImport(scope: Scope | null, name: string): boolean {
+  const variable = variableNamed(scope, name);
+  if (variable === undefined) return false;
+  const first = variable.defs[0] as { readonly type?: unknown } | undefined;
+  return first?.type === 'ImportBinding';
+}
+
+/** The variable `name` names, looked up from `scope` outwards; undefined when no scope holds it. */
+export function variableNamed(scope: Scope | null, name: string): Variable | undefined {
   let current = scope;
   while (current !== null) {
     const variable = current.set.get(name);
-    if (variable !== undefined) {
-      const first = variable.defs[0] as { readonly type?: unknown } | undefined;
-      return first?.type === 'ImportBinding';
-    }
+    if (variable !== undefined) return variable;
     current = current.upper;
   }
-  return false;
+  return undefined;
 }
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';

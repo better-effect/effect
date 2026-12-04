@@ -33,6 +33,29 @@ export interface HandleMatcher {
   isAcquisition(init: unknown): boolean;
 }
 
+/** A declarator of a declaration that acquires a handle, with its identifier. */
+export interface AcquiredBinding {
+  readonly declarator: NodeRecord;
+  readonly id: NodeRecord;
+}
+
+/** The declarators of `declaration` that bind an identifier to an acquisition according to `matcher`; none without a list. */
+export function acquiredBindings(
+  declaration: NodeRecord,
+  matcher: HandleMatcher,
+): readonly AcquiredBinding[] {
+  const declarators = declaration['declarations'];
+  if (!Array.isArray(declarators)) return [];
+  const found: AcquiredBinding[] = [];
+  for (const declarator of (declarators as readonly unknown[]).filter(isRecord)) {
+    const id = declarator['id'];
+    if (isRecord(id) && id['type'] === 'Identifier' && matcher.isAcquisition(declarator['init'])) {
+      found.push({ declarator, id });
+    }
+  }
+  return found;
+}
+
 /** Builds the matcher of the file whose program node is `program`. */
 export function createHandleMatcher(context: Context, program: NodeRecord): HandleMatcher {
   const names: CoreNames = coreNames(program as unknown as Parameters<typeof coreNames>[0]);
