@@ -22,7 +22,7 @@
 
   [h7-content] Scenario: sequential zips and airlock without retry (DL-59, DL-54)
     Then Effect.zip and Effect.zipWith show "concurrency: 1"
-    And Effect.tryPromise shows "retryOnError: false" and DL-54
+    And Effect.tryPromise shows "retry: false" and DL-54
 
   [h7-content] Scenario: entry points and detached work live in recipes
     Then the Runtime module fate names the process-main recipe airlocks/main.ts

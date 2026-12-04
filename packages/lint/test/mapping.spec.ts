@@ -125,10 +125,10 @@ Feature: Migration mapping table
 
   [h7-content] Scenario: sequential zips and airlock without retry (DL-59, DL-54)
     Then Effect.zip and Effect.zipWith show "concurrency: 1"
-    And Effect.tryPromise shows "retryOnError: false" and DL-54
+    And Effect.tryPromise shows "retry: false" and DL-54
 
-  [T-1179] Scenario: every promise lifter shows retryOnError false
-    Then Effect.tryPromise, try, promise and callback all show "retryOnError: false" in their replacement
+  [T-1179] Scenario: every promise lifter shows retry false
+    Then Effect.tryPromise, try, promise and callback all show "retry: false" in their replacement
 
   [h7-content] Scenario: entry points and detached work live in recipes
     Then the Runtime module fate names the process-main recipe airlocks/main.ts

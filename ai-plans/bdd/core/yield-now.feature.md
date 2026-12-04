@@ -10,7 +10,7 @@ Feature: core/yield-now
 
   Scenario: the entry exports yieldNow as the same function
     When the module namespace of the entry is read
-    Then `yieldNow` is the function of `src/yield-now.ts` with length 0, and the 28 sorted keys are the 27 other runtime names, `isTransient` of #740 among them, plus `yieldNow`
+    Then `yieldNow` is the function of `src/yield-now.ts` with length 0, and the 27 sorted keys are the 26 runtime names of today plus `yieldNow`
 
   Scenario: the type is a function of no arguments returning Promise<void>
     When the declared type is checked at compile time

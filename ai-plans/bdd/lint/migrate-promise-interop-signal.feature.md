@@ -1,6 +1,6 @@
 # Feature: a migrated airlock keeps Effect's behaviour and reports the calls that do not get the run signal (T-1598)
 
-Source: feedback-worker run 3 (T-1517), `src/routes/feedback.ts:128`, gap R3: `Effect.tryPromise({ try: () => fetch(url, {...}), catch })` became `airlock({ classify, retryOnError: false })(() => fetch(url, {...}))` and the check reports `forward-signal`. User decision 2026-12-01 13:54 (option A): a migration keeps the behaviour of the old code, so the rule adds NO signal to a call that did not pass one. Instead it reports one note per such call, and `no-signal-swallow` / `forward-signal` keep flagging the site until the user adds `{ signal }` by hand. Specs: `packages/lint/test/rules/migrate-promise-interop-signal.spec.ts`. The frozen spec `migrate-promise-interop.spec.ts` keeps its scenario "no signal in the old try means no signal parameter".
+Source: feedback-worker run 3 (T-1517), `src/routes/feedback.ts:128`, gap R3: `Effect.tryPromise({ try: () => fetch(url, {...}), catch })` became `airlock({ classify, retry: false })(() => fetch(url, {...}))` and the check reports `forward-signal`. User decision 2026-12-01 13:54 (option A): a migration keeps the behaviour of the old code, so the rule adds NO signal to a call that did not pass one. Instead it reports one note per such call, and `no-signal-swallow` / `forward-signal` keep flagging the site until the user adds `{ signal }` by hand. Specs: `packages/lint/test/rules/migrate-promise-interop-signal.spec.ts`. The frozen spec `migrate-promise-interop.spec.ts` keeps its scenario "no signal in the old try means no signal parameter".
 
 The note is the message `noteSignal` of the row `migrate-promise-interop`, with `data.name` = the called function. It reads: "The cancellation signal is not passed to `<call>`. Fix: take `signal` in the callback and add `{ signal }` to the call to cancel the real request." The note has no fix. It is reported at the call, after `autoAirlock`. Known calls are those of `forward-signal`'s default list: `fetch` (options at argument 2, key `signal`), `setTimeout` of `node:timers/promises`, `request` of `node:http` and `node:https`, `send` of a member call (key `abortSignal`). A call that already passes a signal, or whose options the rule cannot judge (a variable, a spread), gets no note.
 
@@ -9,7 +9,7 @@ The note is the message `noteSignal` of the row `migrate-promise-interop`, with 
 Scenario: fetch with options keeps the old call and gets a note
   Given `Effect.tryPromise({ try: () => fetch(url, { method: 'POST', body }), catch: toErr })`
   When the rule runs with --fix
-  Then the output is `airlock({ classify: toErr, retryOnError: false })(() => fetch(url, { method: 'POST', body }))`
+  Then the output is `airlock({ classify: toErr, retry: false })(() => fetch(url, { method: 'POST', body }))`
   And the rule also reports `noteSignal` with `name` `fetch`
 ```
 
@@ -79,7 +79,7 @@ Scenario: a `signal` binding in the callback changes nothing (exceptional)
 ```gherkin
 @rule:migrate-promise-interop @T-1598
 Scenario: the output is stable (idempotent)
-  Given `airlock({ classify: toErr, retryOnError: false })((signal) => fetch(url, { signal }))`
+  Given `airlock({ classify: toErr, retry: false })((signal) => fetch(url, { signal }))`
   Then the rule reports nothing
 ```
 

@@ -54,7 +54,7 @@ Feature: better-effect upgrade
     Then the exit code is 5 and the harness was asked to gate
     And without --gate the harness is told not to gate
 
-  Scenario: --semantics airlockTransient chooses whether migrated airlocks carry retryOnError false (T-1179, D-H7-01)
+  Scenario: --semantics airlockTransient chooses whether migrated airlocks carry retry false (T-1179, D-H7-01)
     Given airlockTransient=preserve (the default), airlockTransient=enable, or a value that is neither
     Then preserve is read as the default, enable is read next to timeout=..., and any other value is a usage error
 

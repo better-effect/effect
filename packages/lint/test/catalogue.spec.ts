@@ -136,9 +136,9 @@ Feature: Rule catalogue
     And the message ids stay as they are
 
   @T-1179 @DL-54 @D-H7-01
-  Scenario: migrate-promise-interop writes retryOnError false
+  Scenario: migrate-promise-interop writes retry false
     Given the row migrate-promise-interop
-    Then the autoAirlock fix says to wrap the call once in an inline `airlock({ classify, retryOnError: false })` that names the failure
+    Then the autoAirlock fix says to wrap the call once in an inline `airlock({ classify, retry: false })` that names the failure
     And the message ids stay as they are
 
   @DL-62 @DL-49

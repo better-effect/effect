@@ -6,19 +6,22 @@ Feature: Inline airlock call text
 
   Scenario: one-line classify and call never retries
     Given a classify function text and a call function text
-    Then the result is airlock({ classify: <classify>, retryOnError: false })(<call>)
+    Then the result is airlock({ classify: <classify>, retry: false })(<call>)
+    And there is no transient key (T-1179, D-H7-01)
 
-  Scenario: airlockTransient preserve, or no option, writes retryOnError false
-    Given the option airlockTransient is preserve
-    Then the result is the one without the option
+  Scenario: a generated transient list carries retry false beside it
+    Given the withTransient flag
+    Then transient: [] follows classify and retry: false follows the list inside the options
+    And without the flag there is no transient key
 
-  Scenario: [regression] airlockTransient enable leaves the retry key out
+  Scenario: airlockTransient enable leaves the retry line out
     Given the option airlockTransient is enable
-    Then the options hold classify and no retry key at all
+    Then the options hold classify (and the transient list when asked) and no retry key
+    And the option preserve, or no option, writes retry: false
 
-  Scenario: no option combination writes an old key or an undefined value
+  Scenario: the retry key is never written as undefined
     Given any option combination
-    Then the text never contains retry: false, transient or retryOnError: undefined
+    Then the text never contains retry: undefined (exactOptionalPropertyTypes rejects it)
 
   Scenario: multi-line classify bodies are indented
     Given a classify text with several lines and a caller indentation

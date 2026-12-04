@@ -1,34 +1,3 @@
-/*
-# core/airlock-retry (type scenarios)
-
-Source: #740 (owner decision Q89.3, DL-169 amending DL-54; D-H7-01). Compiled by the package typecheck; nothing here runs. Runtime scenarios: test/airlock-retry.spec.ts.
-
-```gherkin
-@core @airlock @DL-169 @DL-54
-Feature: core/airlock-retry (types)
-  As an author
-  I want the airlock to take the retry options of retry() with the failure typed
-  so that a wrong option is a compile error and no failure disappears from the error type.
-
-  Scenario: every option form keeps the whole failure type
-    Given classify returns ConnectionLost | QueryFailed
-    Then the airlock of each form has the error type ConnectionLost | QueryFailed: classify alone, retryOnError false, a predicate, a tag, a predicate that returns a thenable, times with delay, times with policy
-    And inside the predicate and the policy the failure is typed ConnectionLost | QueryFailed and attempt is a number
-
-  Scenario: a policy of the shape of schedule's Policy fits
-    Given a function whose parameter reads attempt, elapsed, startedAt, error, value and random()
-    Then it is accepted as policy
-
-  Scenario: old and wrong options are compile errors
-    Then transient, retry false, a retry object, retryOnError true, an unknown tag, a predicate of another type, a text for times, a policy that returns a text, and delay together with a policy are errors
-    And TransientClass, AirlockRetry, TransientAirlockOptions and NoRetryAirlockOptions cannot be imported
-
-  Scenario: the option types build on AirlockBaseOptions
-    Then AirlockOptions is assignable to AirlockBaseOptions, a NamedError class is a FailureClass and isTransient takes unknown and returns a boolean
-```
-
-Unit tests are generated from this BDD description.
-*/
 import { airlock } from '../src/airlock.ts';
 import type {
   Airlock,
