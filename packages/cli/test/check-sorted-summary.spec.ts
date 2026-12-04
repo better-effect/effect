@@ -5,6 +5,7 @@ import {
   formatFinding,
   runCheckCommand,
   sortFindings,
+  textReport,
 } from '../src/check.ts';
 import {
   autofixableCount,
@@ -257,6 +258,12 @@ describe('check sorted output and summary', () => {
     expect(autofixableCount(result.findings, NO_ROWS)).toBe(0);
     expect(result.clean).toBe(false);
     expect(result.exitCode).toBe(1);
+    const report = textReport(result, NO_ROWS);
+    expect(report).toHaveLength(4);
+    expect(report.slice(-2)).toEqual([
+      `1 of ${String(result.progress.files)} files still use Effect`,
+      '2 errors, 0 warnings, 0 autofixable.',
+    ]);
   });
 
   it('[CS-11a] [regression] the agent output keeps its batch and last line', async () => {

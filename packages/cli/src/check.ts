@@ -158,6 +158,13 @@ export const sortFindings: (findings: readonly CheckFinding[]) => readonly Check
   throw new Error('not implemented');
 };
 
+export const textReport: (
+  result: CheckResult,
+  lookup: CatalogueLookup,
+) => readonly string[] = () => {
+  throw new Error('not implemented');
+};
+
 /** Sorts the findings (file, line, rule, message) and takes the first `size`. */
 export function agentBatch(findings: readonly CheckFinding[], size: number): AgentBatch {
   const shown = [...findings].sort(byPlace).slice(0, size);
