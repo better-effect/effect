@@ -3,8 +3,19 @@ import { join } from 'node:path';
 import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
+import { docMentions } from './check/doc-mentions.ts';
+import { fallbackNotes } from './check/fallback-notes.ts';
 import { fixMessageFindings } from './check/fix-messages.ts';
 import { checkDuplicates } from './check/jscpd.ts';
+import {
+  CHECK_OUTPUT_LIMIT,
+  capOutput,
+  formatFinding,
+  outputEntries,
+  reportText,
+  writeOutputFile,
+  writeWarningLines,
+} from './check/output.ts';
 import {
   CONFIRM_ANSWERS,
   FIX_GENERATORS,
@@ -14,13 +25,16 @@ import {
 import type { CheckFixHooks, CheckInteraction, MechanicalFixes } from './check/fix.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
+import { readReport } from './check/migration-report.ts';
 import { checkPackageJson } from './check/package-json.ts';
+import { removedExportFindings } from './check/removed-exports.ts';
 import { effectStillImported, listSourceFiles } from './project.ts';
+import type { OutputEntry } from './check/output.ts';
 import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
 
-export { PROBE_SUFFIX };
+export { PROBE_SUFFIX, formatFinding };
 
 /** Options of `better-effect check`. */
 export interface CheckOptions {
@@ -80,7 +94,20 @@ async function lockfileFindings(
   return found;
 }
 
-/** Runs CK-01 to CK-06 and the whole-program dep-name check on a project; resolves with the findings (never throws for findings). */
+async function migrationChecks(
+  project: ProjectInfo,
+  files: readonly string[],
+  ports: Ports,
+): Promise<{
+  readonly findings: readonly CheckFinding[];
+  readonly notes: readonly CheckFinding[];
+}> {
+  const findings = await removedExportFindings(project.cwd, files, ports);
+  const fallbacks = fallbackNotes(await readReport(project.cwd, ports));
+  return { findings, notes: [...fallbacks, ...(await docMentions(project.cwd, ports))] };
+}
+
+/** Runs CK-01 to CK-08, CK-12 and the whole-program dep-name check on a project; resolves with the findings (never throws for findings). */
 export async function check(
   project: ProjectInfo,
   options: CheckOptions,
@@ -89,15 +116,15 @@ export async function check(
 ): Promise<CheckResult> {
   const source = await lintSources(project.cwd);
   // a listed Effect package that a source still imports is kept on purpose (T-873); the residue is the finding
-  const imported = new Set(
-    await effectStillImported(project.cwd, await listSourceFiles(project.cwd, ports), ports),
-  );
+  const files = await listSourceFiles(project.cwd, ports);
+  const imported = new Set(await effectStillImported(project.cwd, files, ports));
   const manifest = checkPackageJson(project.packageJson, 'package.json', imported);
   const lockfile = await lockfileFindings(project, ports);
   const configs = await checkConfigs(project.cwd, ports);
   const airlocks = await checkAirlocks(project, ports);
   const fixMessages = await fixMessageFindings(plugin);
   const depNames = await checkDepNames(project, ports);
+  const migration = await migrationChecks(project, files, ports);
   const duplicates =
     options.duplicates === false
       ? { duplicates: [], unavailable: [] }
@@ -109,6 +136,7 @@ export async function check(
     ...configs,
     ...airlocks,
     ...depNames,
+    ...migration.findings,
     ...fixMessages,
     ...(options.strict ? duplicates.duplicates : []),
   ];
@@ -121,17 +149,11 @@ export async function check(
   return {
     findings,
     warnings,
+    ...(migration.notes.length === 0 ? {} : { notes: migration.notes }),
     clean: findings.length === 0,
     progress: { files: source.files, filesWithEffect: source.filesWithEffect },
     exitCode: findings.length === 0 ? 0 : 1,
   };
-}
-
-/** Formats one finding as `<file>[:<line>]: <rule>: <message>`. */
-export function formatFinding(finding: CheckFinding): string {
-  const place =
-    finding.line === undefined ? finding.file : `${finding.file}:${String(finding.line)}`;
-  return `${place}: ${finding.rule}: ${finding.message}`;
 }
 
 function byPlace(a: CheckFinding, b: CheckFinding): number {
@@ -333,6 +355,26 @@ async function applyFixes(
   ];
 }
 
+function agentLines(result: CheckResult, options: CheckOptions): readonly string[] {
+  const batch = agentBatch(result.findings, options.batchSize ?? CHECK_DEFAULTS.agentBatchSize);
+  return [...batch.shown.map(formatFinding), agentLastLine(batch, options)];
+}
+
+function textLines(
+  result: CheckResult,
+  entries: readonly OutputEntry[],
+  written: boolean,
+): readonly string[] {
+  const { lines, note } = capOutput(entries, CHECK_OUTPUT_LIMIT, written);
+  const { files, filesWithEffect } = result.progress;
+  return [
+    ...lines,
+    ...(note === undefined ? [] : [note]),
+    ...(result.notes ?? []).map((info) => `info: ${formatFinding(info)}`),
+    `${String(filesWithEffect)} of ${String(files)} files still use Effect; ${String(result.findings.length)} findings, ${String(result.warnings.length)} warnings`,
+  ];
+}
+
 /** The whole command: parse arguments, run `check`, print, map to an exit code (exceptions become 7). */
 export async function runCheckCommand(
   args: readonly string[],
@@ -348,29 +390,16 @@ export async function runCheckCommand(
         ? await applyFixes(project, ports, hooks, parsed.options.yes === true)
         : [];
     const result = await check(project, parsed.options, ports);
+    const entries = outputEntries(result);
+    const failure = await writeOutputFile(ports, project.cwd, reportText(entries));
     if (parsed.options.json) {
       return { exitCode: result.exitCode, lines: [JSON.stringify(result.findings)] };
     }
-    if (parsed.options.agent === true) {
-      const batch = agentBatch(
-        result.findings,
-        parsed.options.batchSize ?? CHECK_DEFAULTS.agentBatchSize,
-      );
-      return {
-        exitCode: result.exitCode,
-        lines: [...batch.shown.map(formatFinding), agentLastLine(batch, parsed.options)],
-      };
-    }
-    const { files, filesWithEffect } = result.progress;
-    return {
-      exitCode: result.exitCode,
-      lines: [
-        ...fixLines,
-        ...result.findings.map(formatFinding),
-        ...result.warnings.map((warning) => `warning: ${formatFinding(warning)}`),
-        `${String(filesWithEffect)} of ${String(files)} files still use Effect; ${String(result.findings.length)} findings, ${String(result.warnings.length)} warnings`,
-      ],
-    };
+    const lines =
+      parsed.options.agent === true
+        ? agentLines(result, parsed.options)
+        : [...fixLines, ...textLines(result, entries, failure === undefined)];
+    return { exitCode: result.exitCode, lines: [...lines, ...writeWarningLines(failure)] };
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };

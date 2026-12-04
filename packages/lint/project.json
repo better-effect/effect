@@ -21,6 +21,7 @@
       "inputs": [
         "default",
         "^production",
+        "lintConfig",
         "{workspaceRoot}/.jscpd.json",
         "{workspaceRoot}/packages/*/src/**/*.ts"
       ]
