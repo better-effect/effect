@@ -41,6 +41,7 @@ const BEHAVIOURS = {
   'AA-14': 'const aliases are followed',
   'AA-15': 'an optional call is a call',
   'AA-16': 'what is not a call of airlock is not judged',
+  'AA-18': 'an angle-bracket type assertion is followed',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -215,6 +216,12 @@ const invalid: readonly InvalidCase[] = [
       'export const y = again({});',
     ),
     [hit(5, 18)],
+  ),
+  reported(
+    'AA-18',
+    FILE,
+    lines(CORE, 'const second = <typeof airlock>airlock;', 'export const y = second({});'),
+    [hit(3, 18)],
   ),
   reported('AA-15', FILE, lines(CORE, 'export const y = airlock?.({});'), [hit(2, 18)]),
 ];
