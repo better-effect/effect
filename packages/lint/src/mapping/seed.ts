@@ -642,7 +642,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-error-handling',
     anchor: 'error-handling',
-    source: 'docs/architecture/conversion/C08-effect-core-01.md',
+    source: 'docs/conversion/C08-effect-core-01.md',
   }),
   ...many(E, ['exit', 'catchCause', 'failCause'], {
     replacement: 'settle(op) and branch on the outcome kind',
@@ -888,7 +888,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-services',
     anchor: 'services-wire',
-    source: 'docs/architecture/conversion/C08-effect-core-01.md',
+    source: 'docs/conversion/C08-effect-core-01.md',
   }),
   ...many('Context', ['Tag'], {
     replacement: 'an interface plus a key in the deps type',
