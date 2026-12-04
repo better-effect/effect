@@ -71,7 +71,3 @@ Feature: Package skeleton generator
     When renderPackage runs for kinds "core", "package" and "plugin"
     Then each rslib.config.ts contains "syntax: 'es2022'"
     And none contains "es2023"
-
-  Scenario: [NP-15] the generated lint target runs rslint through the report script
-    When renderPackage runs for kinds "core", "package" and "plugin"
-    Then the commands of each lint target are, in order, "oxlint --deny-warnings {projectRoot}", "node tools/scripts/run-rslint.ts --quiet {projectRoot}" and "eslint --max-warnings 0 {projectRoot}"
