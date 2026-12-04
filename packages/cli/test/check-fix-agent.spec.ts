@@ -630,10 +630,13 @@ describe('check --fix: what a batch may bring back', () => {
         await symlink(join(outside, 'out.ts'), join(request.repo, lateName(1)));
       },
     });
-    const rejection = outcome.lines.find(
-      (line) => line.includes('batch 1') && line.includes(lateName(1)),
+    const refusedLink = outcome.lines.some(
+      (line) =>
+        line.includes('batch 1') &&
+        line.includes(lateName(1)) &&
+        /outside (?:the )?project|symlink|symbolic link/i.test(line),
     );
-    expect(rejection).toMatch(/outside (?:the )?project|symlink|symbolic link/i);
+    expect(refusedLink, text).toBe(true);
     expect(text).not.toContain(noProgressLine(1));
     expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toEqual([1, base, '', '']);
     await expectBytes(dir, { [lateName(1)]: LATE_SOURCE });
