@@ -205,8 +205,8 @@ describe('test-id map of lint rule specs', () => {
   it('[TM-07] a harness call with an active host and cases proves', () => {
     const source = [
       'const valid = [CASE];',
-      'const invalid = [...more];',
       'const more = [CASE];',
+      'const invalid = [...more];',
       "const BOTH = { hosts: ['eslint', 'oxlint'] } as const;",
       harness('{ valid, invalid }', 'BOTH'),
     ].join('\n');
