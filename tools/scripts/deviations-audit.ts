@@ -30,18 +30,215 @@ export interface DeviationsReader {
   readonly readFile: (file: string) => string;
 }
 
-export const splitRow: (line: string) => readonly string[] = () => {
-  throw new Error('not implemented');
-};
+interface TableBlock {
+  readonly start: number;
+  readonly lines: readonly string[];
+}
 
-export const auditText: (text: string, file: string) => AuditReport = () => {
-  throw new Error('not implemented');
-};
+interface DeviationLine {
+  readonly line: number;
+  readonly cells: readonly string[];
+}
 
-export const audit: (reader: DeviationsReader) => AuditReport = () => {
-  throw new Error('not implemented');
-};
+const PIPE = '|';
+const FIX_IN_DRIVE = '(fix it in the Drive doc, then sync)';
+const HEADER_AND_DELIMITER_LINES = 2;
 
-export const formatFinding: (finding: DeviationFinding) => string = () => {
-  throw new Error('not implemented');
-};
+function unwrapRow(line: string): string {
+  const start = line.startsWith(PIPE) ? 1 : 0;
+  const end = line.endsWith(PIPE) && !line.endsWith(`\\${PIPE}`) ? line.length - 1 : line.length;
+  return line.slice(start, Math.max(start, end));
+}
+
+export function splitRow(line: string): readonly string[] {
+  const body = unwrapRow(line.trim());
+  const cells: string[] = [];
+  let current = '';
+  let inCode = false;
+  for (let index = 0; index < body.length; index += 1) {
+    const char = body.charAt(index);
+    if (char === '\\' && body.charAt(index + 1) === PIPE) {
+      current += PIPE;
+      index += 1;
+    } else if (char === PIPE && !inCode) {
+      cells.push(current);
+      current = '';
+    } else {
+      if (char === '`') inCode = !inCode;
+      current += char;
+    }
+  }
+  cells.push(current);
+  return cells.map((cell) => cell.trim());
+}
+
+function tableBlocks(lines: readonly string[]): readonly TableBlock[] {
+  const blocks: { start: number; lines: string[] }[] = [];
+  let open: { start: number; lines: string[] } | undefined;
+  for (const [index, line] of lines.entries()) {
+    if (!line.startsWith(PIPE)) {
+      open = undefined;
+    } else if (open === undefined) {
+      open = { start: index, lines: [line] };
+      blocks.push(open);
+    } else {
+      open.lines.push(line);
+    }
+  }
+  return blocks;
+}
+
+function normalised(cell: string): string {
+  return cell
+    .trim()
+    .replace(/^[*_]+|[*_]+$/gu, '')
+    .toLowerCase();
+}
+
+function isPlaceholder(cell: string): boolean {
+  return PLACEHOLDER_CELLS.includes(normalised(cell));
+}
+
+function finding(
+  file: string,
+  line: number,
+  row: string,
+  problem: DeviationProblem,
+  message: string,
+): DeviationFinding {
+  return { file, line, row, problem, message };
+}
+
+function missingColumns(
+  file: string,
+  line: number,
+  header: readonly string[],
+): readonly DeviationFinding[] {
+  const names = header.map(normalised);
+  const found: DeviationFinding[] = [];
+  if (!names.some((name) => REASON_HEADERS.includes(name))) {
+    found.push(
+      finding(
+        file,
+        line,
+        '',
+        'missing-column',
+        `deviation table has no Reason or Why column: add it ${FIX_IN_DRIVE}`,
+      ),
+    );
+  }
+  if (!names.includes(ENFORCED_BY_HEADER)) {
+    found.push(
+      finding(
+        file,
+        line,
+        '',
+        'missing-column',
+        `deviation table has no Enforced by column: add it ${FIX_IN_DRIVE}`,
+      ),
+    );
+  }
+  return found;
+}
+
+function rowFindings(
+  file: string,
+  header: readonly string[],
+  row: DeviationLine,
+): readonly DeviationFinding[] {
+  const names = header.map(normalised);
+  const id = row.cells[0] ?? '';
+  if (row.cells.length !== header.length) {
+    return [
+      finding(
+        file,
+        row.line,
+        id,
+        'malformed-row',
+        `${id} has ${String(row.cells.length)} cells but its table header has ${String(header.length)}: write a pipe inside a cell as \\| or inside a code span ${FIX_IN_DRIVE}`,
+      ),
+    ];
+  }
+  const reason = row.cells[names.findIndex((name) => REASON_HEADERS.includes(name))] ?? '';
+  const enforcedBy = row.cells[names.indexOf(ENFORCED_BY_HEADER)] ?? '';
+  const found: DeviationFinding[] = [];
+  if (isPlaceholder(reason)) {
+    found.push(
+      finding(
+        file,
+        row.line,
+        id,
+        'missing-reason',
+        `${id} has no reason: write the goal that won over parity in the Reason cell ${FIX_IN_DRIVE}`,
+      ),
+    );
+  }
+  if (isPlaceholder(enforcedBy)) {
+    found.push(
+      finding(
+        file,
+        row.line,
+        id,
+        'missing-enforced-by',
+        `${id} has no enforced-by: name the type check, build or CI check, lint rule or runtime code in the Enforced by cell ${FIX_IN_DRIVE}`,
+      ),
+    );
+  }
+  return found;
+}
+
+function auditTable(block: TableBlock, file: string): AuditReport {
+  const header = splitRow(block.lines[0] ?? '');
+  const rows: DeviationLine[] = block.lines
+    .slice(HEADER_AND_DELIMITER_LINES)
+    .map((text, offset) => ({
+      line: block.start + HEADER_AND_DELIMITER_LINES + offset + 1,
+      cells: splitRow(text),
+    }))
+    .filter((row) => DEVIATION_ROW_ID.test(row.cells[0] ?? ''));
+  if (rows.length === 0) return { rows: 0, findings: [] };
+  const missing = missingColumns(file, block.start + 1, header);
+  if (missing.length > 0) return { rows: rows.length, findings: missing };
+  return {
+    rows: rows.length,
+    findings: rows.flatMap((row) => rowFindings(file, header, row)),
+  };
+}
+
+export function auditText(text: string, file: string): AuditReport {
+  const reports = tableBlocks(text.split('\n')).map((block) => auditTable(block, file));
+  return {
+    rows: reports.reduce((total, report) => total + report.rows, 0),
+    findings: reports.flatMap((report) => report.findings),
+  };
+}
+
+export function audit(reader: DeviationsReader): AuditReport {
+  const names = reader
+    .listFiles(DEVIATIONS_DIRECTORY)
+    .filter((name) => DEVIATIONS_FILE_PATTERN.test(name))
+    .sort();
+  const reports = names.map((name) => {
+    const file = `${DEVIATIONS_DIRECTORY}/${name}`;
+    return auditText(reader.readFile(file), file);
+  });
+  const rows = reports.reduce((total, report) => total + report.rows, 0);
+  const findings = reports.flatMap((report) => report.findings);
+  if (rows > 0) return { rows, findings };
+  return {
+    rows,
+    findings: [
+      finding(
+        DEVIATIONS_DIRECTORY,
+        0,
+        '',
+        'no-rows',
+        `no deviation rows found in ${DEVIATIONS_DIRECTORY}/effect-deviations*.md: the audit has nothing to check`,
+      ),
+    ],
+  };
+}
+
+export function formatFinding(item: DeviationFinding): string {
+  return `${item.file}:${String(item.line)}: ${item.message}`;
+}
