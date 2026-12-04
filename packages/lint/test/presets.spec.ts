@@ -647,14 +647,23 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
   });
 
-  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15) and the flagged no-generic-error (until #611)', () => {
+  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15) and the flagged no-generic-error (until #611) and no-comments (until #1158)', () => {
     const inSome = new Set(
       [...PRESET_NAMES, 'internal' as const].flatMap((name) => Object.keys(presets[name])),
     );
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
-    expect(left).toEqual(['explicit-return-type', 'no-generic-error']);
+    expect(left).toEqual(['explicit-return-type', 'no-generic-error', 'no-comments']);
+  });
+
+  it('[NC-17][regression] no-comments is in no generated preset and in neither oxlint JSON preset', () => {
+    for (const name of [...PRESET_NAMES, 'internal' as const]) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-comments'));
+    }
+    for (const name of ['recommended', 'migrate-from-effect'] as const) {
+      expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('no-comments'));
+    }
   });
 
   it('[presets] the dropped explicit-concurrency (DL-59) is not registered and in no preset (exceptional)', () => {

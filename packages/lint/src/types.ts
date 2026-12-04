@@ -34,6 +34,7 @@ export type RuleName =
   | 'no-ambient-clock'
   | 'no-ambient-deps'
   | 'no-catch-all-in-op'
+  | 'no-comments'
   | 'no-detached-work'
   | 'no-duration-string'
   | 'no-dynamic-span-name'
@@ -163,8 +164,11 @@ export interface RuleOptions {
     readonly platformNames?: 'errors' | 'all';
   };
   'unwrap-at-edges': {
-    /** Globs of files that are edges even though they hold op bodies. Default none. */
-    readonly edgeFiles?: readonly string[];
+    readonly edgeDirs?: readonly string[];
+    readonly anywhere?: boolean;
+    readonly borderDirs?: readonly string[];
+    readonly allowDirs?: readonly string[];
+    readonly unwrapModules?: readonly string[];
   };
   'no-unused-deps': {
     /** Dep names that may be declared without being read. Default none. */

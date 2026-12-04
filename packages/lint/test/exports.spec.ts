@@ -81,6 +81,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-ambient-clock': true,
   'no-ambient-deps': true,
   'no-catch-all-in-op': true,
+  'no-comments': true,
   'no-detached-work': true,
   'no-duration-string': true,
   'no-dynamic-span-name': true,

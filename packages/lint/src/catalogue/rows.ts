@@ -91,7 +91,7 @@ function migrate(
   return toRow(input);
 }
 
-interface PlanInput {
+interface PlanBase {
   readonly id: string;
   readonly goal: string;
   readonly severity: 'error' | 'warn';
@@ -99,22 +99,20 @@ interface PlanInput {
   readonly fix: RuleFix;
   readonly engine?: RuleEngine;
   readonly letter: Letter;
-  /** Single message of a row that has no message contract (borrowed rows); `messages` wins. */
-  readonly what?: string;
-  readonly how?: string;
   readonly status?: 'built' | 'backlog';
   readonly renamedFrom?: string;
   readonly kind?: CatalogueRow['kind'];
   readonly docRow?: string;
-  readonly messages?: Readonly<Record<string, Pair>>;
 }
 
+type PlanInput = PlanBase &
+  (
+    | { readonly messages: Readonly<Record<string, Pair>> }
+    | { readonly what: string; readonly how: string }
+  );
+
 function messagesOfPlan(input: PlanInput): Readonly<Record<string, Pair>> {
-  if (input.messages !== undefined) return input.messages;
-  if (input.what === undefined || input.how === undefined) {
-    throw new Error(`catalogue row "${input.id}" has neither messages nor what and how`);
-  }
-  return { found: [input.what, input.how] };
+  return 'messages' in input ? input.messages : { found: [input.what, input.how] };
 }
 
 function plan(input: PlanInput): CatalogueRow {
@@ -1088,6 +1086,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
         'Return the value, or raise a typed failure through the factory context `fail`',
       ],
+      opInFactory: [
+        'A `wire` factory returns an op, which would be stored as the dependency and never run',
+        'Run it with `await use(op)` of the factory context and return its value',
+      ],
     },
     status: 'built',
   }),
@@ -1100,7 +1102,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     letter: 'R',
     messages: {
       handleInOpBody: [
-        '`memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache',
+        '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache',
         'Create it once in a `wire` factory or at module level',
       ],
     },
@@ -1427,6 +1429,38 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       genericError: [
         'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
         "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
+    id: 'no-comments',
+    docRow: 'D1 DL-216 and DL-217',
+    goal: 'Our own code carries no comments except workaround links, tool directives with a reason and DL-217 doc blocks on public exports (DL-216, DL-217)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'flag',
+    messages: {
+      comment: [
+        'This comment is not a workaround link or a tool directive, and our code carries no other comments',
+        'Delete it and say the same in a name, a type or a test title; keep only a "// workaround: <https URL or #issue>" line for a known bug',
+      ],
+      workaroundTarget: [
+        'This workaround comment is not exactly "workaround: <https URL or #issue>"',
+        'Write "// workaround: <https URL or #issue>" and nothing else on the line',
+      ],
+      directiveReason: [
+        'This tool directive gives no reason',
+        'Add " -- <why the rule or the type error does not apply here>" after it, or remove the directive',
+      ],
+      docNotPublic: [
+        'This doc comment is not on an exported declaration of the public entry',
+        'Delete it; internal code, members and bodies carry no doc comments (DL-217)',
+      ],
+      docShape: [
+        'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
+        'Write one summary sentence and "@see <https link to the doc page>"; move examples and other prose to the doc page',
       ],
     },
     status: 'built',
@@ -1837,7 +1871,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'unwrap-at-edges',
-    goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62)',
+    goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62); with `anywhere`, only a border folder or the kernel calls it (DL-196)',
     severity: 'error',
     needs: 'syntax-subset',
     fix: 'suggestion',
@@ -1847,6 +1881,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       unwrapInOp: [
         '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
         'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
+      ],
+      unwrapOutsideEdge: [
+        '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
+        'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
       ],
       useUse: [
         'This `unwrap` wraps `await run(...)` inside an op',
@@ -2060,6 +2098,18 @@ const SCHEMA_MIGRATE_ROWS: readonly CatalogueRow[] = [
       fallbackFilter: [
         'This filter builds its message at run time',
         `Write a \`z.check\` that pushes the issue by hand; ${SEE_RULE}`,
+      ],
+      autoFilterThrows: [
+        'A filter that returns `true` or a message is a refinement; this one can throw, and a throw now ends the decode as a defect, not an issue',
+        `Write \`z.refine<T>(test, { error: 'message' })\`; a value the check rejects is an issue, and an exception it throws still propagates as a defect; ${SEE_RULE}`,
+      ],
+      autoFilterCheckThrows: [
+        'A filter that returns `true` or a message, written as a block or with a computed message, is a custom check; this one can throw, and a throw now ends the decode as a defect, not an issue',
+        `Write \`z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })\`, with the function kept as it is; an exception it throws still propagates as a defect; ${SEE_RULE}`,
+      ],
+      fallbackFilterThrows: [
+        'This filter builds its message at run time and can throw; a throw now ends the decode as a defect, not an issue',
+        `Write a \`z.check\` that pushes an issue for each value the function rejects; an exception it throws still propagates as a defect; ${SEE_RULE}`,
       ],
       autoSchemaType: [
         'The decoded and encoded types come from the zod types',

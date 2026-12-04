@@ -4,7 +4,15 @@
 /* eslint-disable @typescript-eslint/only-throw-error -- a classifier may throw any value by design */
 /* eslint-disable @typescript-eslint/return-await -- ops return the awaited use inside bodies */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
@@ -22,17 +30,92 @@ import {
   settle,
   timeout,
 } from '../src/index.ts';
-import type { Clock, Op } from '../src/index.ts';
+import type { Clock, ErrorOf, Op, Result } from '../src/index.ts';
+import { AbandonedWork, scope } from '../src/scope.ts';
+import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
-import { flush, untilAborted } from './support/ops.ts';
+import { flush, flushAll, untilAborted } from './support/ops.ts';
 
 const CORE_DIR = fileURLToPath(new URL('..', import.meta.url));
 const ENTRY_PATH = join(CORE_DIR, 'src', 'index.ts');
 const DIST_PATH = join(CORE_DIR, 'dist', 'index.js');
 const SMOKE_PATH = join(CORE_DIR, 'test', 'smoke.ts');
 const CHILD_TIMEOUT_MS = 30000;
+const COMPILE_TIMEOUT_MS = 120000;
+const TSC_PATH = join(CORE_DIR, '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
+const TYPETEST_CONFIG_PATH = join(CORE_DIR, 'test', 'tsconfig.typetest.json');
+const SCRATCH_ROOT = join(CORE_DIR, 'node_modules');
+const STUBBORN_ABANDON_MS = 100;
+const ENTRY_NAME_COUNT = 36;
+
+const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
+  ['AIRLOCK_RETRY_BASE', 'number'],
+  ['AIRLOCK_RETRY_FACTOR', 'number'],
+  ['AIRLOCK_RETRY_MAX_DELAY', 'number'],
+  ['AIRLOCK_RETRY_TIMES', 'number'],
+  ['DEFAULT_ABANDON_AFTER', 'number'],
+  ['DEFAULT_ON_EXIT', 'string'],
+  ['DEFAULT_RELEASE_DEADLINE_MS', 'number'],
+]);
+
+const SOURCE_BINDINGS: [string, 'airlock' | 'scope'][] = [
+  ['AIRLOCK_RETRY_BASE', 'airlock'],
+  ['AIRLOCK_RETRY_FACTOR', 'airlock'],
+  ['AIRLOCK_RETRY_MAX_DELAY', 'airlock'],
+  ['AIRLOCK_RETRY_TIMES', 'airlock'],
+  ['AbandonedWork', 'scope'],
+  ['DEFAULT_ABANDON_AFTER', 'scope'],
+  ['DEFAULT_ON_EXIT', 'scope'],
+  ['scope', 'scope'],
+];
+
+const TYPE_CONSUMER = [
+  "import type { FailureClass, ScopeOptions } from '../../src/index.ts';",
+  "import type { FailureClass as AirlockFailureClass } from '../../src/airlock.ts';",
+  "import type { ScopeOptions as ScopeModuleOptions } from '../../src/scope.ts';",
+  "import { expectEqual } from '../../test/support/expect-type.ts';",
+  '',
+  'expectEqual<FailureClass, AirlockFailureClass>();',
+  'expectEqual<ScopeOptions, ScopeModuleOptions>();',
+  '',
+].join('\n');
+
+function compileScratch(source: string): { status: number | null; codes: string[] } {
+  mkdirSync(SCRATCH_ROOT, { recursive: true });
+  const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
+  try {
+    writeFileSync(join(dir, 'consumer.ts'), source);
+    const typetest = JSON.parse(readFileSync(TYPETEST_CONFIG_PATH, 'utf8')) as {
+      compilerOptions: Record<string, unknown>;
+    };
+    writeFileSync(
+      join(dir, 'tsconfig.json'),
+      JSON.stringify({
+        extends: '../../../../tsconfig.base.json',
+        compilerOptions: typetest.compilerOptions,
+        files: ['consumer.ts'],
+      }),
+    );
+    const child = spawnSync(
+      process.execPath,
+      [TSC_PATH, '-p', join(dir, 'tsconfig.json'), '--pretty', 'false'],
+      { encoding: 'utf8', timeout: COMPILE_TIMEOUT_MS },
+    );
+    const codes = [...child.stdout.matchAll(/error (TS\d+):/g)].map((found) => found[1] ?? '');
+    return { status: child.status, codes };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 const WAVE_A_NAMES = [
+  'AIRLOCK_RETRY_BASE',
+  'AIRLOCK_RETRY_FACTOR',
+  'AIRLOCK_RETRY_MAX_DELAY',
+  'AIRLOCK_RETRY_TIMES',
+  'AbandonedWork',
+  'DEFAULT_ABANDON_AFTER',
+  'DEFAULT_ON_EXIT',
   'DEFAULT_RELEASE_DEADLINE_MS',
   'NamedError',
   'TimeoutLimitError',
@@ -54,6 +137,7 @@ const WAVE_A_NAMES = [
   'recover',
   'resource',
   'run',
+  'scope',
   'settle',
   'shield',
   'tap',
@@ -168,16 +252,26 @@ function userFixtures() {
 describe('core/index', () => {
   // ------------------------------------------------------------ surface
 
-  it('[new] the entry exports exactly the 28 runtime names', async () => {
+  it('[new] the entry exports exactly the 36 runtime names', async () => {
     const keys = Object.keys(await namespace()).sort();
     expect(keys).toEqual([...WAVE_A_NAMES].sort());
-    expect(keys).toHaveLength(28);
+    expect(keys).toHaveLength(ENTRY_NAME_COUNT);
   });
 
   it('[new] isTransient is the binding of the airlock module', async () => {
     const own: unknown = Reflect.get(await import('../src/airlock.ts'), 'isTransient');
     expect(typeof own).toBe('function');
     expect(Reflect.get(await namespace(), 'isTransient')).toBe(own);
+  });
+
+  it.each(SOURCE_BINDINGS)('[PS-01] %s is the binding of the %s module', async (name, module) => {
+    const source: Record<string, unknown> = {
+      ...(module === 'airlock'
+        ? await import('../src/airlock.ts')
+        : await import('../src/scope.ts')),
+    };
+    expect(source[name]).toBeDefined();
+    expect((await namespace())[name]).toBe(source[name]);
   });
 
   it.each([
@@ -198,8 +292,7 @@ describe('core/index', () => {
     expect(Object.keys(ns)).not.toContain('default');
     expect(Object.keys(ns).length).toBeGreaterThan(2);
     for (const [name, value] of Object.entries(ns)) {
-      if (name === 'DEFAULT_RELEASE_DEADLINE_MS') expect(typeof value).toBe('number');
-      else expect(typeof value).toBe('function');
+      expect(typeof value, name).toBe(CONSTANT_TYPES.get(name) ?? 'function');
     }
   });
 
@@ -214,6 +307,8 @@ describe('core/index', () => {
     'combine',
     'settleTurns',
     'REAL_CLOCK',
+    'INVALID_ON_EXIT_MESSAGE',
+    'INVALID_ABANDON_AFTER_MESSAGE',
   ])('[new] internal helpers and defaults are not exported: %s', async (internal) => {
     const ns = await namespace();
     expect(Object.keys(ns)).not.toContain(internal);
@@ -227,8 +322,18 @@ describe('core/index', () => {
 
   it('[new] every exported default constant is a named constant with its documented value', async () => {
     const ns = await namespace();
-    const constants = Object.entries(ns).filter(([, value]) => typeof value !== 'function');
-    expect(constants).toEqual([['DEFAULT_RELEASE_DEADLINE_MS', 30000]]);
+    const constants = Object.entries(ns)
+      .filter(([, value]) => typeof value !== 'function')
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+    expect(constants).toEqual([
+      ['AIRLOCK_RETRY_BASE', 100],
+      ['AIRLOCK_RETRY_FACTOR', 2],
+      ['AIRLOCK_RETRY_MAX_DELAY', 2000],
+      ['AIRLOCK_RETRY_TIMES', 3],
+      ['DEFAULT_ABANDON_AFTER', Infinity],
+      ['DEFAULT_ON_EXIT', 'abort'],
+      ['DEFAULT_RELEASE_DEADLINE_MS', 30000],
+    ]);
   });
 
   it('[new] classes are real classes', () => {
@@ -256,10 +361,20 @@ describe('core/index', () => {
       'Resource',
       'Airlock',
       'SleepOptions',
+      'ScopeOptions',
+      'FailureClass',
     ]) {
       expect(keys).not.toContain(name);
     }
   });
+
+  it(
+    '[PS-02] the scope options and failure class types are importable from the entry',
+    () => {
+      expect(compileScratch(TYPE_CONSUMER)).toEqual({ status: 0, codes: [] });
+    },
+    COMPILE_TIMEOUT_MS,
+  );
 
   it('[new] the entry file has no wildcard re-export and no namespace import', () => {
     const text = readFileSync(ENTRY_PATH, 'utf8');
@@ -289,7 +404,7 @@ describe('core/index', () => {
       '-e',
       `const ns = await import(${JSON.stringify(pathToFileURL(ENTRY_PATH).href)}); process.stdout.write(Object.keys(ns).length.toString());`,
     ]);
-    expect(listed.stdout).toBe('28');
+    expect(listed.stdout).toBe(String(ENTRY_NAME_COUNT));
   });
 
   it('[new] the built entry has no side effects either', () => {
@@ -740,15 +855,59 @@ describe('core/index', () => {
       expect(log.aborted.sort()).toEqual(['a', 'c']);
     });
 
-    it('[new] ex4 the scope part of the example is not part of wave A', async () => {
-      const ns = await namespace();
-      expect(Object.keys(ns)).not.toContain('scope');
-      const { dashboard } = ex4({ a: 0 });
+    it('[PS-03] ex4 the dashboard loads run as children of a scope from the entry', async () => {
+      expect((await namespace())['scope']).toBe(scope);
+      const { loadUser } = ex4({ a: 10, b: 5, c: 1 });
+      type LoadError = ErrorOf<ReturnType<typeof loadUser>>;
+      const sizes: number[] = [];
+      const dashboard = scope<readonly Result<{ id: string }, LoadError>[], LoadError>(
+        async (group) => {
+          const tasks = ['a', 'b', 'c'].map((id) => group.spawn(loadUser(id)));
+          sizes.push(group.size);
+          return await Promise.all(tasks.map((task) => task.done));
+        },
+        { onExit: 'join' },
+      );
       const clock = manualClock();
-      const pending = run(dashboard(['a']), {}, { clock });
+      const pending = run(dashboard, {}, { clock });
       await clock.advance(10);
-      await clock.advance(10);
-      expect((await pending).kind).toBe('ok');
+      expect(await pending).toEqual({
+        kind: 'ok',
+        value: [
+          { kind: 'ok', value: { id: 'a' } },
+          { kind: 'ok', value: { id: 'b' } },
+          { kind: 'ok', value: { id: 'c' } },
+        ],
+      });
+      expect(sizes).toEqual([3]);
+    });
+
+    it('[PS-04] AbandonedWork from the entry is the defect of an abandoned scope', async () => {
+      expect((await namespace())['AbandonedWork']).toBe(AbandonedWork);
+      const gate = deferred<undefined>();
+      const stuck = op('stuck')(async () => {
+        await gate.promise;
+        return 'late';
+      });
+      const target = scope(
+        (group) => {
+          group.spawn(stuck);
+          return Promise.resolve(1);
+        },
+        { onExit: 'abort', abandonAfter: STUBBORN_ABANDON_MS },
+      );
+      const clock = manualClock();
+      const pending = run(target, {}, { clock });
+      await flushAll();
+      await clock.advance(STUBBORN_ABANDON_MS);
+      const outcome = await pending;
+      expect(outcome.kind).toBe('defect');
+      if (outcome.kind === 'defect') {
+        expect(outcome.defect).toBeInstanceOf(AbandonedWork);
+        expect(outcome.defect).toMatchObject({ names: ['stuck'], ms: STUBBORN_ABANDON_MS });
+      }
+      gate.resolve(undefined);
+      await flush();
     });
   });
 
