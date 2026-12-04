@@ -15,7 +15,6 @@ import { syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-// Each case builds a TypeScript program; the default timeout is too short on a loaded runner.
 const CHECK_TIMEOUT_MS = 60_000;
 const PACKAGE = '@better-effect/demo';
 const INDEX_FILE = 'packages/demo/src/index.ts';
@@ -26,11 +25,9 @@ const STANDARD_TARGET = '@standard-schema/spec';
 
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
 
-/** A root whose only package is "demo" with the given lines as its entry. */
 const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: lines(...rows) });
 
-/** A tagged or untagged `Kv` on lines 2 to 4, and an untagged `Plain` on lines 5 to 7. */
 const kvAndPlain = (tag: string): string =>
   demoRoot(
     tag,
@@ -57,7 +54,6 @@ interface ProbeEntry {
   readonly exportName?: string;
 }
 
-/** The part of a display name before its first dot. */
 function ownerOf(name: string): string {
   const dot = name.indexOf('.');
   return dot === -1 ? name : name.slice(0, dot);
@@ -70,7 +66,6 @@ function probeFinding(entry: ProbeEntry): ApiFinding {
   return { rule: 'probe', packageName, subpath, exportName, file, line, name, message };
 }
 
-/** A rule of this spec that reports fixed findings. */
 const probe = (...entries: readonly ProbeEntry[]): ApiRule => ({
   id: 'probe',
   check: () => entries.map(probeFinding),
@@ -97,7 +92,6 @@ function first(findings: readonly ApiFinding[]): ApiFinding {
   return found;
 }
 
-/** The mirrored export of `Kv` that a tagged declaration at line 2 gives at one entry. */
 const mirroredKv = (subpath: string): MirroredDeclaration => ({
   packageName: PACKAGE,
   subpath,
@@ -110,7 +104,6 @@ const mirroredKv = (subpath: string): MirroredDeclaration => ({
 interface EntryRow {
   readonly title: string;
   readonly extra: readonly string[];
-  /** Other packages of the root, by name, as the lines of their only entry. */
   readonly neighbours: Readonly<Record<string, string>>;
   readonly reported: readonly ProbeEntry[];
   readonly left: readonly Pick<ApiFinding, 'packageName' | 'name' | 'subpath'>[];
@@ -523,15 +516,29 @@ describe('lint:api/mirrors-tag', () => {
   it(
     '[MT-18] a real casing finding copies its binding, and the tagged twin is exempt (valid and invalid)',
     () => {
-      const root = demoRoot(
-        '/** @mirrors node:http */',
-        'export interface HostHttp {',
-        '  readonly baseUrl: string;',
-        '}',
-        'export interface OwnHttp {',
-        '  readonly baseUrl: string;',
-        '}',
-      );
+      const root = createFixtureRoot({
+        demo: {
+          files: {
+            'src/index.ts': lines(
+              '/** @mirrors node:http */',
+              'export interface HostHttp {',
+              '  readonly baseUrl: string;',
+              '}',
+              'export interface OwnHttp {',
+              '  readonly baseUrl: string;',
+              '}',
+            ),
+            '../../tools/scripts/lint-api-casing-allow.json': JSON.stringify([
+              {
+                file: INDEX_FILE,
+                name: 'OwnHttp',
+                reason: 'fixture reason',
+                expires: '9999-12-31',
+              },
+            ]),
+          },
+        },
+      });
       const findings = check(root, casing);
       expect(findings.map(bindingOf)).toEqual([
         {
