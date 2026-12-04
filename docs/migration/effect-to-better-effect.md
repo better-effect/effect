@@ -1,6 +1,6 @@
 # Migrating from Effect to better-effect
 
-This guide is for an agent or a person who has run the codemod and now has to finish and check the result. It describes the workflow, what the tool keeps the same on purpose, what it changes on purpose, the fallbacks, and how to install without network access. It is written in our own words. The tables between the generated markers are produced by `node tools/scripts/render-migration-guide.ts --write` from the mapping table, the rule catalogue and the deviation list; do not edit them by hand. A drift check (`--check`) fails when they are stale.
+This guide is for an agent or a person who has run the codemod and now has to finish and check the result. It describes the workflow, what the tool keeps the same on purpose, what it changes on purpose, the fallbacks, how to install without network access, and the practices to follow after the run. It is written in our own words. The tables between the generated markers are produced by `node tools/scripts/render-migration-guide.ts --write` from the mapping table, the rule catalogue and the deviation list; do not edit them by hand. A drift check (`--check`) fails when they are stale.
 
 ## workflow
 
@@ -492,6 +492,16 @@ A fallback is used per site, only where the type checker cannot see through the 
 - F1: an airlock around the original library, when a package wrapped a third-party library and its own default cannot be applied. The same underlying library does the work, only the typed-error layer is regenerated.
 - F2: typed widening. When a failure type is unknown, the op declares `UnknownFailure` with an explicit union.
 - F3: a clean-room shim in `src/migrated/` for an old primitive that has no counterpart, written from our own behaviour description.
+
+## best-practices
+
+Follow these practices after running `better-effect upgrade`.
+
+1. **Keep the bridge short.** Migrate leaf modules first and providers before consumers. Do not build a new feature on a call through the bridge; the bridge is there to be deleted.
+2. **Modernize one default at a time.** The codemod writes the old behaviour out, so keep those options until the tests are green, then change one in a separate commit. `all`, `race` and the airlock retry are decided defaults (DL-54, DL-59), but removing an explicit option is still a behaviour change: tests green before and after. Delete `retryOnError: false` airlock by airlock, only where the call is known safe to repeat, after an explicit safety review of that airlock and with tests green before and after. Without the option the airlock uses the default `isTransient` and retries a failure whose `transient` property is `true` (`packages/core/src/airlock.ts`); no lint rule checks that choice for you, so the review is yours.
+3. **Review generated recipes and rewritten tests.** A generated recipe is your code from the first commit: read `airlocks/main.ts` and the handler recipes once (exit codes, shutdown order, the defect report to the platform's error channel). A test the polish loop rewrote needs the same review as production code: check that it still fails when the behaviour it guards is broken, and never accept a weakened assertion.
+4. **Run the old clients' contract tests.** The low-confidence groups touch wire formats (RPC, AI parts, protobuf). Run the old clients' contract tests against the migrated server before merging. Search logs and client code for `_tag` too, because the codemod cannot see another repository.
+5. **Read the polish report first.** Start from the report, not the diff: read `Fallbacks` and `Marked idempotent, not proven` first; the accepted loss of parity SP-35 has no other trace. Review the polish loop's diff apart from the codemod's, one batch at a time, like a pull request from a colleague.
 
 # Sections by mapping group
 
