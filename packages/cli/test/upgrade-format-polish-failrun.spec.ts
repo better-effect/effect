@@ -182,7 +182,6 @@ function scriptedPolish(
   log: string[],
   state: { findings: number },
   script: readonly RoundScript[],
-  maxRounds?: number,
 ): UpgradePolish {
   let pending: readonly FileChange[] = [];
   const harness: PolishHarness = {
@@ -211,7 +210,7 @@ function scriptedPolish(
       return Promise.resolve();
     },
   };
-  return { harness, git, ...(maxRounds === undefined ? {} : { maxRounds }) };
+  return { harness, git };
 }
 
 const CWD = '/work/app';
@@ -226,6 +225,10 @@ const FAKE_FILES: Readonly<Record<string, string>> = {
   [`${CWD}/src/polished.ts`]: 'export const p = 1;\n',
   [`${CWD}/src/a.ts`]: 'export const a = 1;\n',
   [`${CWD}/src/b.ts`]: 'export const b = 1;\n',
+  [`${CWD}/src/c.ts`]: 'export const c = 1;\n',
+  [`${CWD}/src/d.ts`]: 'export const d = 1;\n',
+  [`${CWD}/src/e.ts`]: 'export const e = 1;\n',
+  [`${CWD}/src/f.ts`]: 'export const f = 1;\n',
   [`${CWD}/src/migrated/log.ts`]: 'export const l = 1;\n',
 };
 
@@ -294,6 +297,22 @@ function isPlainJson(text: string | undefined): boolean {
 
 const inSrc = (file: string): string => `${CWD}/${file}`;
 
+const MIXED_SCRIPT: readonly RoundScript[] = [
+  { file: 'src/a.ts', findingsAfter: 2 },
+  { file: 'src/b.ts', findingsAfter: 2 },
+  { file: 'src/c.ts', findingsAfter: 1 },
+  { file: 'src/d.ts', findingsAfter: 1 },
+  { file: 'src/e.ts', findingsAfter: 1 },
+  { file: 'src/f.ts', findingsAfter: 1 },
+];
+const KEPT_FILES = [inSrc('src/a.ts'), inSrc('src/c.ts')];
+const DISCARDED_FILES = ['src/b.ts', 'src/d.ts', 'src/e.ts', 'src/f.ts'].map(inSrc);
+const NO_EARLIER_CHANGE: StageChoices = { ...POLISH_CHOICES, codemodChanged: [] };
+
+function sourceCalls(w: FakeWorld): readonly (readonly string[])[] {
+  return formattedArgs(w).filter((args) => args.some((arg) => arg.startsWith(inSrc('src/'))));
+}
+
 describe('[upgrade-format-polish] polish rounds with fake ports', () => {
   it('[upgrade-format-polish] formats the kept round files after the loop and before the next check', async () => {
     const log: string[] = [];
@@ -316,22 +335,41 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     expect(formattedArgs(w).flat()).not.toContain(inSrc('src/keep.ts'));
   });
 
-  it('[upgrade-format-polish] does not format the files of a discarded round', async () => {
+  it('[PL-09] [DL-96] [upgrade-format-polish] does not format the files of a discarded round', async () => {
     const log: string[] = [];
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt']);
-    const script = [
-      { file: 'src/a.ts', findingsAfter: 1 },
-      { file: 'src/b.ts', findingsAfter: 1 },
-    ];
-    const polish = scriptedPolish(log, state, script, 2);
+    const polish = scriptedPolish(log, state, MIXED_SCRIPT);
     const code = await upgrade(
-      { ...FAKE_BASE, stages: fakeStages(log, state, POLISH_CHOICES), polish },
+      { ...FAKE_BASE, stages: fakeStages(log, state, NO_EARLIER_CHANGE), polish },
       w.ports,
     );
+    expect(log.filter((entry) => entry === 'fix')).toHaveLength(MIXED_SCRIPT.length);
     expect(code).toBe(ExitCode.FINDINGS);
-    expect(formattedArgs(w)[1]).toEqual([inSrc('src/a.ts')]);
-    expect(formattedArgs(w).flat()).not.toContain(inSrc('src/b.ts'));
+    expect(sourceCalls(w)).toEqual([KEPT_FILES]);
+    for (const file of DISCARDED_FILES) expect(formattedArgs(w).flat()).not.toContain(file);
+  });
+
+  it('[PL-09] [DL-96] [upgrade-format-polish] a failed check after the loop formats no file of a discarded round', async () => {
+    const log: string[] = [];
+    const state = { findings: 3 };
+    const w = formatterWorld(log, ['oxfmt']);
+    const polish = scriptedPolish(log, state, MIXED_SCRIPT);
+    const check: UpgradeStages['check'] = () => {
+      log.push('check');
+      return log.includes('format')
+        ? Promise.reject(new Error('boom'))
+        : Promise.resolve(withFindings(state.findings));
+    };
+    const stages = { ...fakeStages(log, state, NO_EARLIER_CHANGE), check };
+    const code = await upgrade({ ...FAKE_BASE, stages, polish }, w.ports);
+    expect(code).toBe(ExitCode.INTERNAL);
+    const calls = formattedArgs(w);
+    expect(calls).toHaveLength(3);
+    expect(calls[0]).toEqual(KEPT_FILES);
+    expect(calls[1]).toEqual(KEPT_FILES);
+    expect(calls[2]).toEqual([RECORD]);
+    for (const file of DISCARDED_FILES) expect(calls.flat()).not.toContain(file);
   });
 
   it('[upgrade-format-polish] notes a failing formatter after the loop and keeps the exit code', async () => {
