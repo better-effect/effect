@@ -111,9 +111,24 @@ export function boundNameOf(fn: NodeRecord): string | undefined {
 }
 
 /** The parts of an expression statement whose values are thrown away; a plain expression is its own part. */
-export const droppedValues: (expression: NodeRecord) => readonly NodeRecord[] = () => {
-  throw new Error('not implemented');
-};
+export function droppedValues(expression: NodeRecord): readonly NodeRecord[] {
+  switch (expression['type']) {
+    case 'ParenthesizedExpression':
+      return valuesOf([expression['expression']]);
+    case 'LogicalExpression':
+      return valuesOf([expression['right']]);
+    case 'ConditionalExpression':
+      return valuesOf([expression['consequent'], expression['alternate']]);
+    case 'SequenceExpression':
+      return valuesOf(Array.isArray(expression['expressions']) ? expression['expressions'] : []);
+    default:
+      return [expression];
+  }
+}
+
+function valuesOf(parts: readonly unknown[]): readonly NodeRecord[] {
+  return parts.filter(isRecord).flatMap(droppedValues);
+}
 
 /** `[start, end]` offsets of a node, from `range` or, failing that, `start` / `end`. */
 export function rangeOf(node: NodeRecord): readonly [number, number] {
