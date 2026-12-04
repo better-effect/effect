@@ -1,31 +1,3 @@
-/*
-Feature: Rule definition kit
-  As a rule author
-  I want to define a rule once against the ESLint API
-  So that it loads in ESLint, oxlint jsPlugins and rslint with the same behaviour
-
-  Scenario: a defined rule loads through eslintCompatPlugin
-    Given a rule defined with defineYagniRule
-    When the plugin is wrapped with eslintCompatPlugin
-    Then the rule has createOnce and a derived create
-    And it reports through the ESLint Linter
-
-  Scenario: options default and override
-    Given a rule with default options and a before hook that reads them
-    When a file is linted without options and then with options
-    Then the defaults apply first and the override applies second
-
-  Scenario: per-file state is reset between files
-    Given a rule that reports only the first identifier of each file
-    When two files are linted in sequence
-    Then each file gets exactly one report
-
-  Scenario: invalid definitions are refused
-    Given a spec without a name
-    Then defineYagniRule throws
-
-Unit tests are generated from this BDD description.
-*/
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { defineYagniRule, readOptions } from '../../src/kit/create-rule.ts';
