@@ -1,34 +1,3 @@
-/*
-Feature: the upgraded output passes the consumer's import lint (T-1390, router upgrade run 6)
-  As the migration CLI
-  I want the codemod output to pass oxlint `no-unused-vars`, `typescript/consistent-type-imports` (inline style) and
-  `typescript/no-import-type-side-effects`, as the router's `pnpm lint` runs them
-  So that the consumer's existing lint gate stays green
-
-  Background:
-    Given a real project with the real lint plugin and every migrate rule
-    And an `.oxlintrc.json` with the router's three import rules (other categories off, so findings of other tasks do not count)
-
-  @T-1390 @e2e:router
-  Scenario: a router-shaped project upgrades with clean imports
-    Given config.ts (RouterConfig service, readConfig, RouterSettings), metrics.ts (RouterLog with a static console layer),
-      store.ts (Store service, Page), live.ts (`import { Store, type Page }` and `Layer.succeed(Store, ...)`),
-      index.ts (`Layer.mergeAll(Layer.succeed(RouterConfig, settings), StoreLive, RouterLog.console)`) and temp.ts
-      (`acquireUseRelease` whose use is a pipeline and whose release swallows with `Effect.ignore`)
-    When the codemod runs over all files
-    Then index.ts imports `{ readConfig, type RouterSettings }` and `{ routerLogConsole }`
-    And live.ts imports `import type { Store, Page } from './store.ts'`
-    And temp.ts imports no `orElse`
-    And oxlint with the router's import rules reports nothing on the output
-
-  @T-1390
-  Scenario: a second run changes nothing
-    Given the output of the first run
-    When the codemod runs again
-    Then every file is unchanged
-
-Unit tests are generated from this BDD description.
-*/
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';

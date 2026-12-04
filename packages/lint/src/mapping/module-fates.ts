@@ -6,7 +6,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'Arbitrary',
     disposition: 'out-of-scope',
     target:
-      'a property-based testing library used directly from the test runner; property bodies call `run(op, fakeDeps)` from `@better-effect/core` / `@better-effect/test`',
+      '`fast-check` arbitraries built from the migrated schema, with `fc.anything().filter(...)` and the schema guard for the rest; bodies call `run(op, deps)`',
     anchor: 'not-yet-covered',
     source: 'C08:9',
   },
@@ -22,7 +22,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'BigDecimal',
     disposition: 'out-of-scope',
     target:
-      'an arbitrary-precision decimal library chosen by the application, or integer minor units in `bigint`; better-effect ships no numeric types',
+      '`big.js` with `Big.DP` and `Big.RM` set from the old scale and rounding, or integer minor units in `bigint`',
     anchor: 'not-yet-covered',
     source: 'C08:393',
   },
@@ -161,8 +161,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
   {
     module: 'Cron',
     disposition: 'out-of-scope',
-    target:
-      'a cron-expression library for parsing and next-run computation; the platform scheduler (EventBridge Scheduler, Workers Cron Triggers, Kubernetes CronJob) for a…',
+    target: '`croner` for parsing and next runs, or the platform scheduler for recurring jobs',
     anchor: 'not-yet-covered',
     source: 'C08:1931',
   },
@@ -328,8 +327,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
   {
     module: 'Graph',
     disposition: 'out-of-scope',
-    target:
-      'a general-purpose graph library chosen by the application; `Map`-based adjacency for small cases',
+    target: '`graphology`, with the traversals that the old API offered written inline',
     anchor: 'not-yet-covered',
     source: 'C09:775',
   },
@@ -358,7 +356,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
   {
     module: 'HashRing',
     disposition: 'out-of-scope',
-    target: 'cluster sharding belongs to the platform or a consistent-hashing library (DL-05)',
+    target: 'a consistent-hash ring generated into the project (F3)',
     anchor: 'not-yet-covered',
     source: 'C09:1309',
   },
@@ -373,7 +371,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
   {
     module: 'IgnoreFile',
     disposition: 'out-of-scope',
-    target: 'an ignore-file parsing library chosen by the application',
+    target: '`ignore`',
     anchor: 'not-yet-covered',
     source: 'C09:1436',
   },
@@ -435,7 +433,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'LayerMap',
     disposition: 'new-in-be',
     target:
-      '`@better-effect/wire` `keyed((key) => wire({…}), { idleTtl, capacity })` (proposal N-C09-04)',
+      '`@better-effect/wire` `resourceMap((key) => wire({…}), { idleTtl, capacity })` (proposal N-C09-04)',
     anchor: 'not-yet-covered',
     source: 'C09:2009',
   },
@@ -596,8 +594,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
   {
     module: 'PathFilter',
     disposition: 'out-of-scope',
-    target:
-      'a gitignore-rule library or a glob matcher chosen by the application (same answer as IgnoreFile and Glob in batch C09)',
+    target: '`picomatch` for globs, plus `ignore` for gitignore-style rules',
     anchor: 'not-yet-covered',
     source: 'C10:1359',
   },
@@ -675,8 +672,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
   {
     module: 'Rational',
     disposition: 'out-of-scope',
-    target:
-      'a rational-number library chosen by the application, or a `{ num: bigint; den: bigint }` pair with five small functions; better-effect ships no numeric types',
+    target: '`fraction.js`, or a `bigint` numerator and denominator pair',
     anchor: 'not-yet-covered',
     source: 'C10:2074',
   },
@@ -684,7 +680,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'RcMap',
     disposition: 'new-in-be',
     target:
-      '`@better-effect/wire` `keyed((key) => resource, { idleTtl, capacity })` (proposal N-C09-04, reused)',
+      '`@better-effect/wire` `resourceMap((key) => resource, { idleTtl, capacity })` (proposal N-C09-04, reused)',
     anchor: 'not-yet-covered',
     source: 'C10:2196',
   },
@@ -874,7 +870,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'ScopedCache',
     disposition: 'new-in-be',
     target:
-      '`@better-effect/wire` `keyed((key) => wire({…}), { idleTtl, capacity })` with leases (proposal N-C09-04)',
+      '`@better-effect/wire` `resourceMap((key) => wire({…}), { idleTtl, capacity })` (proposal N-C09-04)',
     anchor: 'not-yet-covered',
     source: 'C11:3705',
   },
@@ -1008,7 +1004,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'TextDiff',
     disposition: 'out-of-scope',
     target:
-      'a text-diff library used directly (`diffLines`, `diffArrays`, `createTwoFilesPatch`, `applyPatch`); better-effect ships no diff algorithm',
+      '`diff` (`diffLines`, `createTwoFilesPatch`, `applyPatch`); better-effect ships no diff algorithm',
     anchor: 'not-yet-covered',
     source: 'C12:1039',
   },
@@ -1024,7 +1020,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'Trie',
     disposition: 'out-of-scope',
     target:
-      'a `Map<string, V>` with `startsWith` filtering for small sets; a trie library for large ones',
+      'the `Trie` of `mnemonist`; a `Map<string, V>` with `startsWith` filtering is enough for small sets',
     anchor: 'not-yet-covered',
     source: 'C12:1194',
   },
@@ -1069,7 +1065,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'TxPriorityQueue',
     disposition: 'out-of-scope',
     target:
-      'a binary heap from a heap library (or a sorted array for small sizes) in a variable; a `gate` from `@better-effect/sync` (N-C09-03) when a consumer must wait f…',
+      'a `mnemonist` `Heap` kept in a variable, plus one `semaphore(1)` when the update awaits (rule MG-03)',
     anchor: 'not-yet-covered',
     source: 'C12:1697',
   },

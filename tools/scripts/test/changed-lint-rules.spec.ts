@@ -1,0 +1,168 @@
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { ESLint } from 'eslint';
+import type { Linter } from 'eslint';
+import { fullSet } from '../changed-lint-rules.ts';
+import type { RuleSources } from '../changed-lint-rules.ts';
+
+const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ERROR = 2;
+const OFF = 0;
+const OURS = '@better-effect';
+const TYPESCRIPT = '@typescript-eslint';
+const KERNEL_DIRS: readonly string[] = ['packages/kernel'];
+const CORE_FILE = 'packages/core/src/a.ts';
+const CLI_FILE = 'packages/cli/src/a.ts';
+const LINT_FILE = 'packages/lint/src/a.ts';
+const KERNEL_FILE = 'packages/kernel/src/a.ts';
+const KERNEL_SPEC = 'packages/kernel/test/a.spec.ts';
+const SPEC_FILE = 'packages/core/test/a.spec.ts';
+const TOOL_FILE = 'tools/scripts/a.ts';
+const BORROWED_OPTIONS = { prefer: 'type-imports' };
+const SCOPED: readonly string[] = [
+  `${OURS}/core-mcwa-only`,
+  `${OURS}/no-runtime-sniffing`,
+  `${OURS}/no-top-level-await`,
+  `${OURS}/no-weakmap-side-table`,
+  'local/no-module-state',
+];
+
+type RuleModule = NonNullable<ESLint.Plugin['rules']>[string];
+
+function rule(...options: readonly string[]): RuleModule {
+  const properties = Object.fromEntries(options.map((name) => [name, {}]));
+  return {
+    meta: { schema: [{ type: 'object', properties, additionalProperties: false }] },
+    create: () => ({}),
+  };
+}
+
+function plugin(rules: Readonly<Record<string, RuleModule>>): ESLint.Plugin {
+  return { rules: { ...rules } };
+}
+
+const SOURCES: RuleSources = {
+  ours: plugin({
+    alpha: rule('allowDirs', 'anywhere'),
+    'airlock-at-edges': rule('allowDirs'),
+    'unwrap-at-edges': rule('allowDirs', 'anywhere'),
+    'core-mcwa-only': rule(),
+    'no-runtime-sniffing': rule(),
+    'no-top-level-await': rule(),
+    'no-weakmap-side-table': rule(),
+    'explicit-return-type': rule(),
+  }),
+  local: plugin({ 'no-export-all': rule(), 'no-module-state': rule() }),
+  borrowed: [
+    { id: 'no-eval', options: [] },
+    { id: `${TYPESCRIPT}/consistent-type-imports`, options: [BORROWED_OPTIONS] },
+  ],
+};
+
+const HOST: Linter.Config = {
+  files: ['**/*.ts'],
+  plugins: { [TYPESCRIPT]: plugin({ 'consistent-type-imports': rule('prefer') }) },
+};
+
+async function rulesAt(
+  file: string,
+  sources: RuleSources,
+  earlier: readonly Linter.Config[] = [],
+): Promise<Readonly<Record<string, unknown>>> {
+  const eslint = new ESLint({
+    cwd: ROOT,
+    overrideConfigFile: true,
+    overrideConfig: [HOST, ...earlier, ...fullSet(sources)],
+  });
+  const config: unknown = await eslint.calculateConfigForFile(path.join(ROOT, file));
+  const found: unknown = Reflect.get(Object(config), 'rules');
+  return typeof found === 'object' && found !== null
+    ? Object.fromEntries(Object.entries(found))
+    : {};
+}
+
+function severity(entry: unknown): unknown {
+  return Array.isArray(entry) ? Reflect.get(entry, 0) : entry;
+}
+
+function options(entry: unknown): readonly unknown[] {
+  return Array.isArray(entry) ? entry.slice(1) : [];
+}
+
+async function severities(file: string, ids: readonly string[]): Promise<readonly unknown[]> {
+  const rules = await rulesAt(file, SOURCES);
+  return ids.map((id) => severity(rules[id]));
+}
+
+function namedIn(sources: RuleSources): readonly string[] {
+  return fullSet(sources).flatMap((config) => Object.keys(config.rules ?? {}));
+}
+
+describe('[changed-lint-rules] the full rule set', () => {
+  it('[CLR-1] every rule of both plugins and every borrowed rule with its options is an error', async () => {
+    const off: Linter.Config = { files: ['**/*.ts'], rules: { 'no-eval': 'off' } };
+    const rules = await rulesAt(CORE_FILE, SOURCES, [off]);
+    const ids = [
+      ...Object.keys(SOURCES.ours.rules ?? {}).map((name) => `${OURS}/${name}`),
+      ...Object.keys(SOURCES.local.rules ?? {}).map((name) => `local/${name}`),
+      'no-eval',
+      `${TYPESCRIPT}/consistent-type-imports`,
+    ];
+    expect(ids.filter((id) => severity(rules[id]) !== ERROR)).toEqual([]);
+    expect(options(rules[`${TYPESCRIPT}/consistent-type-imports`])).toEqual([BORROWED_OPTIONS]);
+  });
+
+  it('[CLR-2] the repository-only rules run only on the folders they were made for', async () => {
+    const expected: readonly (readonly [string, readonly number[]])[] = [
+      [CORE_FILE, [ERROR, ERROR, ERROR, ERROR, ERROR]],
+      [CLI_FILE, [OFF, OFF, ERROR, ERROR, ERROR]],
+      [LINT_FILE, [OFF, OFF, ERROR, ERROR, ERROR]],
+      [KERNEL_FILE, [ERROR, ERROR, ERROR, ERROR, OFF]],
+      [SPEC_FILE, [OFF, OFF, OFF, OFF, OFF]],
+      [TOOL_FILE, [OFF, OFF, OFF, OFF, OFF]],
+    ];
+    const found = await Promise.all(
+      expected.map(async ([file]) => [file, await severities(file, SCOPED)]),
+    );
+    expect(found).toEqual(expected);
+    expect(await severities(SPEC_FILE, [`${OURS}/alpha`])).toEqual([ERROR]);
+  });
+
+  it('[CLR-3] a border option is passed only when the schema of the border rule declares it', async () => {
+    const declared = await rulesAt(CORE_FILE, SOURCES);
+    expect(options(declared[`${OURS}/airlock-at-edges`])).toEqual([{ allowDirs: KERNEL_DIRS }]);
+    expect(options(declared[`${OURS}/unwrap-at-edges`])).toEqual([
+      { allowDirs: KERNEL_DIRS, anywhere: true },
+    ]);
+    expect(options(declared[`${OURS}/alpha`])).toEqual([]);
+    const older = await rulesAt(CORE_FILE, {
+      ...SOURCES,
+      ours: plugin({ 'airlock-at-edges': rule('edgeDirs'), 'unwrap-at-edges': rule('allowDirs') }),
+    });
+    expect(options(older[`${OURS}/airlock-at-edges`])).toEqual([]);
+    expect(options(older[`${OURS}/unwrap-at-edges`])).toEqual([{ allowDirs: KERNEL_DIRS }]);
+  });
+
+  it('[CLR-4] kernel-boundary is on outside the kernel when the plugin has it, and unnamed when it does not', async () => {
+    const id = `${OURS}/kernel-boundary`;
+    const sources: RuleSources = {
+      ...SOURCES,
+      ours: plugin({ ...SOURCES.ours.rules, 'kernel-boundary': rule() }),
+    };
+    const files = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE, KERNEL_SPEC];
+    const found = await Promise.all(
+      files.map(async (file) => severity((await rulesAt(file, sources))[id])),
+    );
+    expect(found).toEqual([ERROR, ERROR, ERROR, OFF, OFF]);
+    expect(namedIn(SOURCES).filter((name) => name.endsWith('kernel-boundary'))).toEqual([]);
+  });
+
+  it('[CLR-5] a plugin without a scoped rule gets no entry for that rule', () => {
+    const named = namedIn({
+      ours: plugin({ alpha: rule() }),
+      local: plugin({ 'no-export-all': rule() }),
+      borrowed: [],
+    });
+    expect([...new Set(named)].toSorted()).toEqual([`${OURS}/alpha`, 'local/no-export-all']);
+  });
+});

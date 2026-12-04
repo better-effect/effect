@@ -5,16 +5,18 @@ import { describe, expect, it } from '@rstest/core';
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const WORKFLOW_FILE = '.github/workflows/ci.yml';
 const PROCESS_FILE = 'docs/process.md';
+const PROJECT_FILE = 'tools/project.json';
+const CHANGED_LINT = 'changed-lint';
+const CHANGED_LINT_COMMAND = 'node tools/scripts/changed-lint.ts --base origin/main';
 const SYNC_COMMAND = 'pnpm nx sync:check';
 const TOOLS_COMMAND =
-  'pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,built-globals -p tools';
+  'pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,built-globals -p tools';
 const GATE_COMMANDS: readonly string[] = [
   SYNC_COMMAND,
   'pnpm nx run-many -t build -p lint',
-  'pnpm nx affected -t lint,typecheck,test,build,size,dist-scan --base=origin/main',
+  'pnpm nx affected -t lint,typecheck,test,build,size,dist-scan,api-report --base=origin/main',
   TOOLS_COMMAND,
 ];
-/** The `-t` list of a whole affected command, or of a whole run-many command on the tools project. */
 const GATE_TARGETS =
   /^pnpm nx (?:affected -t ([\w,:-]+) --base=origin\/main|run-many -t ([\w,:-]+) -p tools)$/;
 const CI_ONLY_FLAGS = /(?: --output-style=[\w-]+)+$/;
@@ -39,7 +41,6 @@ interface Step {
   readonly name: string;
   readonly uses: string;
   readonly run: string;
-  /** Neither the step nor its job can be skipped or have its failure ignored. */
   readonly enforced: boolean;
 }
 
@@ -49,7 +50,6 @@ function readRepoFile(relative: string): string {
 
 const workflow = (): string => readRepoFile(WORKFLOW_FILE);
 
-// The repository has no YAML parser (EA-01), so the workflow is read by indentation.
 function yamlLines(text: string): readonly string[] {
   return text.split('\n').filter((line) => line.trim() !== '' && !line.trim().startsWith('#'));
 }
@@ -96,7 +96,6 @@ function valueOf(lines: readonly string[], key: string): string {
   return entry(lines, key)?.value ?? '';
 }
 
-/** The script of a step: the inline value, or the lines of a literal or folded block. */
 function runOf(lines: readonly string[]): string {
   const found = entry(lines, 'run');
   if (found === undefined) return '';
@@ -148,7 +147,6 @@ function stepsOf(text: string): readonly Step[] {
   });
 }
 
-/** The one command a step is sure to run as a gate: its whole script, without CI-only flags. */
 function gateScript(step: Step): string {
   return step.enforced ? step.run.trim().replace(CI_ONLY_FLAGS, '') : '';
 }
@@ -168,6 +166,11 @@ function checkScript(): string {
   const { scripts } = manifest;
   if (typeof scripts !== 'object' || scripts === null || !('check' in scripts)) return '';
   return typeof scripts.check === 'string' ? scripts.check : '';
+}
+
+function toolTarget(name: string): unknown {
+  const project: unknown = JSON.parse(readRepoFile(PROJECT_FILE));
+  return Reflect.get(Object(Reflect.get(Object(project), 'targets')), name);
 }
 
 function checkTargets(): readonly string[] {
@@ -195,19 +198,16 @@ function fetchKind(command: string): string {
   return CHECKOUT.test(command) ? 'checkout' : '';
 }
 
-/** A fetch step counts only when every command in it is the clone or the checkout. */
 function fetchEvents(step: Step): readonly string[] {
   if (targetsOfStep(step).includes('clean-room')) return ['clean-room'];
   const kinds = step.enforced ? commandList(step.run).map(fetchKind) : [];
   return kinds.includes('') ? [] : kinds;
 }
 
-/** The fetch commands and the clean-room gate, in the order the job runs them. */
 function fetchTimeline(text: string): readonly string[] {
   return stepsOf(text).flatMap(fetchEvents);
 }
 
-/** The commits that the counted fetch steps check out. */
 function fetchedPins(text: string): readonly string[] {
   return stepsOf(text)
     .filter((step) => fetchEvents(step).includes('checkout'))
@@ -215,7 +215,6 @@ function fetchedPins(text: string): readonly string[] {
     .flatMap((command) => CHECKOUT.exec(command)?.[1] ?? []);
 }
 
-/** The text a step name must hold so that a developer can repeat the step locally. */
 function reproductionOf(step: Step): string {
   const gate = gateScript(step);
   if (GATE_COMMANDS.includes(gate)) return gate;
@@ -229,7 +228,6 @@ function unreproducible(text: string): readonly string[] {
     .map((step) => step.name);
 }
 
-/** A step of a sample workflow, with its script as a literal block. */
 function sampleStep(
   name: string,
   script: readonly string[],
@@ -382,5 +380,25 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
       sampleStep('pnpm', [install]),
     ]);
     expect(unreproducible(vague)).toEqual(['pnpm checks', 'pnpm']);
+  });
+
+  it('[CI-11] the release check is a root script outside pnpm check', () => {
+    const manifest: unknown = JSON.parse(readRepoFile('package.json'));
+    expect(manifest).toHaveProperty(['scripts', 'release:check'], 'nx run tools:tested-reuse');
+    const project: unknown = JSON.parse(readRepoFile('tools/project.json'));
+    expect(project).toHaveProperty(['targets', 'tested-reuse', 'cache'], false);
+    expect(project).toHaveProperty(
+      ['targets', 'tested-reuse', 'options', 'command'],
+      'node tools/scripts/tested-reuse.ts',
+    );
+    expect(checkScript()).not.toContain('tested-reuse');
+  });
+
+  it('[CI-10] pnpm check runs changed-lint and the tools target compares with origin/main', () => {
+    expect(checkTargets()).toContain(CHANGED_LINT);
+    expect(toolTarget(CHANGED_LINT)).toMatchObject({
+      cache: false,
+      options: { command: CHANGED_LINT_COMMAND },
+    });
   });
 });
