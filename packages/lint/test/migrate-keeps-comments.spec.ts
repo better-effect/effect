@@ -21,6 +21,21 @@ interface Failure {
 
 type Marked = (marker: string) => string;
 
+type Rules = NonNullable<ESLint.Plugin['rules']>;
+
+interface Parsed {
+  readonly ast: {
+    readonly comments: ReadonlyArray<{ readonly value: string }>;
+    readonly tokens: ReadonlyArray<{ readonly range: readonly [number, number] }>;
+  };
+}
+
+interface CommentParser {
+  parseForESLint(code: string, options: Readonly<Record<string, unknown>>): Parsed;
+}
+
+const commentParser = tseslint.parser as unknown as CommentParser;
+
 const MIGRATE = 'migrate-';
 const FILENAME = 'src/sample.ts';
 const AROUND = 25;
@@ -87,9 +102,9 @@ const FIXTURES: readonly Fixture[] = [
   },
 ];
 
-function parsed(code: string): ReturnType<typeof tseslint.parser.parseForESLint> | undefined {
+function parsed(code: string): Parsed | undefined {
   try {
-    return tseslint.parser.parseForESLint(code, { comment: true, tokens: true, range: true });
+    return commentParser.parseForESLint(code, { comment: true, tokens: true, range: true });
   } catch {
     return undefined;
   }
@@ -100,27 +115,27 @@ function gapsOf(code: string): number[] {
   return [0, ...tokens.slice(1).map((token) => token.range[0]), code.length];
 }
 
-function rewrite(rules: ESLint.Plugin['rules'], fixture: Fixture, code: string): string {
+function rewrite(rules: Rules, fixture: Fixture, code: string): string {
   const id = `be/${fixture.rule}`;
   const config: Linter.Config[] = [
     {
       files: ['**/*.ts'],
       languageOptions: { parser: tseslint.parser },
-      plugins: { be: { ...(rules === undefined ? {} : { rules }) } },
+      plugins: { be: { rules } },
       rules: { [id]: ['error', ...(fixture.options ?? [])] },
     },
   ];
   return new Linter().verifyAndFix(code, config, FILENAME).output;
 }
 
-function sweep(rules: ESLint.Plugin['rules'], fixture: Fixture, comment: Marked): Failure[] {
+function sweep(rules: Rules, fixture: Fixture, comment: Marked): Failure[] {
   const { rule, code } = fixture;
   const failures: Failure[] = [];
   if (rewrite(rules, fixture, code) === code) {
     failures.push({ rule, kind: 'not rewritten', comment: '', gap: 0, around: code });
   }
   for (const [index, gap] of gapsOf(code).entries()) {
-    const marker = `kept${index}`;
+    const marker = `kept${String(index)}`;
     const marked = `${code.slice(0, gap)}${comment(marker)}${code.slice(gap)}`;
     if (parsed(marked) === undefined) continue;
     const comments = parsed(rewrite(rules, fixture, marked))?.ast.comments;
@@ -138,7 +153,7 @@ function sweep(rules: ESLint.Plugin['rules'], fixture: Fixture, comment: Marked)
   return failures;
 }
 
-const sweptRules = plugin.rules as unknown as ESLint.Plugin['rules'];
+const sweptRules = plugin.rules as unknown as Rules;
 
 describe('migrate rules keep comments', () => {
   it('[MK-01] [regression] has a fixture for every migrate rule of the plugin', () => {
@@ -171,7 +186,7 @@ describe('migrate rules keep comments', () => {
     });
     const compat = eslintCompatPlugin({ meta: { name: 'be' }, rules: { [rule]: probe } });
     const failures = sweep(
-      compat.rules as unknown as ESLint.Plugin['rules'],
+      compat.rules as unknown as Rules,
       { rule, code: 'old(a);' },
       blockComment,
     );

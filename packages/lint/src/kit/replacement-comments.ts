@@ -3,6 +3,6 @@ export interface ReadComments {
   readonly complete: boolean;
 }
 
-export function commentsIn(_text: string): ReadComments {
+export const commentsIn: (text: string) => ReadComments = () => {
   throw new Error('not implemented');
-}
+};

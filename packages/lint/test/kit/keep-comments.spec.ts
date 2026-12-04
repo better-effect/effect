@@ -32,6 +32,14 @@ interface Report {
   readonly offered: number;
 }
 
+interface CommentParser {
+  parseForESLint(
+    code: string,
+    options: Readonly<Record<string, unknown>>,
+  ): { readonly ast: { readonly comments: ReadonlyArray<{ readonly value: string }> } };
+}
+
+const commentParser = tseslint.parser as unknown as CommentParser;
 const RULE_ID = 'probe/site';
 const WITHHELD: readonly Report[] = [{ rule: RULE_ID, fixable: false, offered: 0 }];
 const TSX = 'file.tsx';
@@ -138,12 +146,12 @@ const untouched = (code: string): { output: string; reports: readonly Report[] }
 });
 
 function commentValues(code: string, filename = 'file.ts'): string[] {
-  const { ast } = tseslint.parser.parseForESLint(code, {
+  const { ast } = commentParser.parseForESLint(code, {
     comment: true,
     filePath: filename,
     ecmaFeatures: { jsx: filename.endsWith('.tsx') },
   });
-  return (ast.comments ?? []).map((comment) => comment.value);
+  return ast.comments.map((comment) => comment.value);
 }
 
 function offeredResult(rule: Rule, code: string): string {
@@ -223,8 +231,12 @@ describe('keepingComments', () => {
   });
 
   it('[KM-11] behaves the same in the oxlint host', () => {
-    OxlintRuleTester.describe = (_title, run) => run();
-    OxlintRuleTester.it = (_title, run) => run();
+    OxlintRuleTester.describe = (_title, run) => {
+      run();
+    };
+    OxlintRuleTester.it = (_title, run) => {
+      run();
+    };
     const tester = new OxlintRuleTester({
       eslintCompat: true,
       languageOptions: { parserOptions: { lang: 'ts' } },
