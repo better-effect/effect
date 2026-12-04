@@ -5,8 +5,8 @@ import { beCallee } from '../../kit/better-effect-imports.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
 import { isImportedCallee, scopeOf, variableNamed } from '../../kit/imports.ts';
 
-export const OP_MAKERS: Readonly<Record<string, readonly string[]>> = {
-  core: [
+export const OP_MAKERS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  core: Object.freeze([
     'all',
     'allSettled',
     'any',
@@ -23,11 +23,13 @@ export const OP_MAKERS: Readonly<Record<string, readonly string[]>> = {
     'shield',
     'tap',
     'timeout',
-  ],
-  schedule: ['retry'],
-};
+  ]),
+  schedule: Object.freeze(['retry']),
+});
 
-const OP_BUILDERS: Readonly<Record<string, readonly string[]>> = { core: ['op', 'airlock'] };
+const OP_BUILDERS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  core: Object.freeze(['op', 'airlock']),
+});
 
 export interface OpFormContext {
   readonly context: Context;
