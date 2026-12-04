@@ -85,6 +85,7 @@ const STACK_LINE = /^\s+at /m;
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const GATE_FROM_ROOT = 'packages/cli/scripts/dist-scan-gate.ts';
 const QUIET_LOADER = '--disable-warning=ExperimentalWarning';
+const COLOR_VARIABLES: readonly string[] = ['FORCE_COLOR', 'NO_COLOR'];
 
 const roots: string[] = [];
 
@@ -126,8 +127,10 @@ function runGate(root: string, args: readonly string[]): Run {
 }
 
 function runGateAt(gate: string, root: string, args: readonly string[]): Run {
+  const kept = Object.entries(process.env).filter(([name]) => !COLOR_VARIABLES.includes(name));
   const run = spawnSync(process.execPath, [QUIET_LOADER, gate, ...args], {
     cwd: root,
+    env: Object.fromEntries(kept),
     encoding: 'utf8',
     timeout: RUN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
