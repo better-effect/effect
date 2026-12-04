@@ -93,8 +93,8 @@ function rootOf(identifier: NodeRecord, names: ReadonlySet<string>): GlobalRoot 
   const name = String(identifier['name']);
   if (names.has(name)) return { node: identifier, global: name };
   if (!GLOBAL_HOLDERS.has(name)) return undefined;
-  const member = parentOf(identifier);
-  if (member?.['type'] !== 'MemberExpression' || member['object'] !== identifier) return undefined;
+  const member = memberOn(identifier);
+  if (member === undefined) return undefined;
   const global = keyName(member);
   return global !== undefined && names.has(global) ? { node: member, global } : undefined;
 }
@@ -136,6 +136,14 @@ export function unwrapped(member: NodeRecord): NodeRecord {
     parent = parentOf(current);
   }
   return current;
+}
+
+export function memberOn(root: NodeRecord): NodeRecord | undefined {
+  const holder = unwrapped(root);
+  const parent = parentOf(holder);
+  return parent?.['type'] === 'MemberExpression' && parent['object'] === holder
+    ? parent
+    : undefined;
 }
 
 function holds(list: unknown, node: NodeRecord): boolean {

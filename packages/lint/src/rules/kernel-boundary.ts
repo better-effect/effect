@@ -10,6 +10,7 @@ import {
   ERASED_WRAPPERS,
   globalRoots,
   isWriteOnly,
+  memberOn,
   nodesOf,
   unwrapped,
 } from '../kit/platform-globals.ts';
@@ -62,14 +63,6 @@ interface Finding {
 }
 
 type Judge = (root: GlobalRoot) => Finding | undefined;
-
-function memberOn(root: NodeRecord): NodeRecord | undefined {
-  const holder = unwrapped(root);
-  const parent = parentOf(holder);
-  return parent?.['type'] === 'MemberExpression' && parent['object'] === holder
-    ? parent
-    : undefined;
-}
 
 function judgeController({ node }: GlobalRoot): Finding | undefined {
   const callee = unwrapped(node);
