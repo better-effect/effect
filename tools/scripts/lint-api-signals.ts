@@ -218,13 +218,13 @@ function visitValue(walk: Walk, place: Place, value: ts.Expression | undefined):
   visitSignature(walk, place, value, 'callable');
 }
 
-function addTypeCalls(
+function addTypeSignatures(
   walk: Walk,
   place: Place,
-  type: ts.Type,
+  signatures: readonly ts.Signature[],
   shape: SiteShape | undefined,
 ): readonly ts.Node[] {
-  return walk.checker.getSignaturesOfType(type, ts.SignatureKind.Call).flatMap((signature) => {
+  return signatures.flatMap((signature) => {
     const node = signature.declaration;
     if (node === undefined || ts.isJSDocSignature(node)) return [];
     if (!isOurs(walk.root, node) || isSkipped(node) || place.claimed.has(node)) return [];
@@ -237,7 +237,7 @@ function addTypeCalls(
 
 function addDeclaredCalls(walk: Walk, place: Place, type: ts.TypeNode): readonly ts.Node[] {
   const declared = walk.checker.getNonNullableType(walk.checker.getTypeFromTypeNode(type));
-  return addTypeCalls(walk, place, declared, 'callable');
+  return addTypeSignatures(walk, place, declared.getCallSignatures(), 'callable');
 }
 
 function isTypeReference(type: ts.Type): type is ts.TypeReference {
@@ -266,11 +266,15 @@ function bindsNothing(walk: Walk, type: ts.Type): boolean {
 const isWritten = (walk: Walk, node: ts.Node): boolean =>
   isOurs(walk.root, node) && !isSkipped(node);
 
+function callableAndConstructSignatures(type: ts.Type): readonly ts.Signature[] {
+  return [...type.getCallSignatures(), ...type.getConstructSignatures()];
+}
+
 function innerTypes(walk: Walk, name: string, type: ts.Type, at: ts.Node): readonly Inner[] {
   const { checker } = walk;
   const typeOf = (symbol: ts.Symbol): ts.Type => checker.getTypeOfSymbolAtLocation(symbol, at);
   const passed = isTypeReference(type) ? checker.getTypeArguments(type) : [];
-  const signatures = checker.getSignaturesOfType(type, ts.SignatureKind.Call).filter((found) => {
+  const signatures = callableAndConstructSignatures(type).filter((found) => {
     return found.declaration !== undefined && isWritten(walk, found.declaration);
   });
   const members = checker.getPropertiesOfType(type).filter((property) => {
@@ -320,7 +324,7 @@ function descend(
   const first = declared === undefined ? undefined : lineage.firsts.get(declared);
   const recurs = first !== undefined && !passedWithin(walk, first).has(type);
   const origin = lineage.origin ?? (recurs ? first : undefined);
-  if (!spend(spent, origin)) return undefined;
+  if (recurs && !spend(spent, origin)) return undefined;
   if (declared === undefined || first !== undefined) return { ...lineage, origin };
   return { origin, firsts: new Map([...lineage.firsts, [declared, type]]) };
 }
@@ -334,7 +338,11 @@ function addInstantiated(walk: Walk, place: Place, at: ts.TypeNode): readonly ts
   for (const next of queue) {
     const type = walk.checker.getNonNullableType(next.type);
     if (seen.has(type) || bindsNothing(walk, type)) continue;
-    if (!type.isUnion()) calls.push(...addTypeCalls(walk, next.place, type, undefined));
+    if (!type.isUnion()) {
+      calls.push(
+        ...addTypeSignatures(walk, next.place, callableAndConstructSignatures(type), undefined),
+      );
+    }
     const lineage = descend(walk, spent, next.lineage, type);
     if (lineage === undefined) continue;
     seen.add(type);
