@@ -79,7 +79,6 @@ const GIT_DIFF_ARGUMENTS: readonly string[] = [
 ];
 const NEWLINE = /\r?\n/;
 
-/** Where the ambient `@types/node` is found, from any working directory. */
 const AMBIENT_TYPE_ROOT: string = path.dirname(
   path.dirname(createRequire(import.meta.url).resolve('@types/node/package.json')),
 );

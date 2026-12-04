@@ -23,11 +23,8 @@ const EXIT_FAILED = 1;
 const EXIT_USAGE = 2;
 
 export interface ChangesetInput {
-  /** Report paths the merge base holds. */
   readonly reportsOnBase: readonly string[];
-  /** Every path the pull request touches. */
   readonly changed: readonly string[];
-  /** The paths that are new files. */
   readonly added: readonly string[];
 }
 
