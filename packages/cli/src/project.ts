@@ -15,6 +15,7 @@ export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
 
 const SOURCE_FILE = /\.(?:ts|tsx|mts|cts)$/;
 const DECLARATION_FILE = /\.d\.(?:ts|mts|cts)$/;
+const MARKDOWN_FILE = /\.md$/;
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -59,7 +60,17 @@ export async function loadProject(
   };
 }
 
-async function walk(dir: string, relative: string, ports: Ports, into: string[]): Promise<void> {
+function isSourceFile(name: string): boolean {
+  return SOURCE_FILE.test(name) && !DECLARATION_FILE.test(name);
+}
+
+async function walk(
+  dir: string,
+  relative: string,
+  ports: Ports,
+  accepts: (name: string) => boolean,
+  into: string[],
+): Promise<void> {
   let names: readonly string[];
   try {
     names = await ports.fs.list(dir);
@@ -69,10 +80,10 @@ async function walk(dir: string, relative: string, ports: Ports, into: string[])
   for (const name of [...names].sort()) {
     if (name.startsWith('.') || SKIPPED_DIRECTORIES.has(name)) continue;
     const path = relative === '' ? name : posix.join(relative, name);
-    if (SOURCE_FILE.test(name)) {
-      if (!DECLARATION_FILE.test(name)) into.push(path);
+    if (accepts(name)) {
+      into.push(path);
     } else if (!name.includes('.')) {
-      await walk(join(dir, name), path, ports, into);
+      await walk(join(dir, name), path, ports, accepts, into);
     }
   }
 }
@@ -80,7 +91,14 @@ async function walk(dir: string, relative: string, ports: Ports, into: string[])
 /** TypeScript source files of the project (relative, `/` separators, sorted by directory walk). */
 export async function listSourceFiles(cwd: string, ports: Ports): Promise<readonly string[]> {
   const found: string[] = [];
-  await walk(cwd, '', ports, found);
+  await walk(cwd, '', ports, isSourceFile, found);
+  return found;
+}
+
+/** Markdown files of the project (relative, `/` separators, sorted by directory walk). */
+export async function listMarkdownFiles(cwd: string, ports: Ports): Promise<readonly string[]> {
+  const found: string[] = [];
+  await walk(cwd, '', ports, (name) => MARKDOWN_FILE.test(name), found);
   return found;
 }
 
