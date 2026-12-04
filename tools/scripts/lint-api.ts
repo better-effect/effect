@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
+import { casing } from './lint-api/casing.ts';
 import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
 
 /** The export condition that names the source file behind a shipped export. */
@@ -90,7 +91,7 @@ export interface ApiCheckReport {
 }
 
 /** The rules of a run that names none. */
-export const API_RULES: readonly ApiRule[] = [syncTwinNaming];
+export const API_RULES: readonly ApiRule[] = [casing, syncTwinNaming];
 
 /** The repository cannot be checked; the message says what is missing and where. */
 export class ApiCheckError extends Error {
