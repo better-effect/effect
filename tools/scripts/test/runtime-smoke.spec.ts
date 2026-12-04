@@ -232,6 +232,24 @@ describe('tools/runtime-smoke', () => {
     expect(outputOf(other)).toMatch(/op probe/);
   });
 
+  it('[RS-03] [regression] an op that throws or a run that rejects fails the run with the op probe line naming the message', () => {
+    const rejecting = [
+      'export const op = (...args) => (typeof args[0] === "function" ? args[0] : (body) => body);',
+      'export const run = async () => { throw new Error("runner rejected"); };',
+    ].join('\n');
+    const rejected = smoke(makeRoot([coreWith(rejecting), goodPackage('good')]));
+    expect(rejected.exitCode).toBe(1);
+    expect(outputOf(rejected)).toContain('op probe: the op check threw: runner rejected');
+
+    const throwing = [
+      'export const op = () => { throw new Error("op threw"); };',
+      'export const run = async (target) => ({ kind: "ok", value: await target({}) });',
+    ].join('\n');
+    const thrown = smoke(makeRoot([coreWith(throwing), goodPackage('good')]));
+    expect(thrown.exitCode).toBe(1);
+    expect(outputOf(thrown)).toContain('op probe: the op check threw: op threw');
+  });
+
   it('[RS-04] every JavaScript file the conditions name is an entry, once, and nothing else', () => {
     const multi = packageOf('multi', logged('multi'), {
       publishConfig: {
