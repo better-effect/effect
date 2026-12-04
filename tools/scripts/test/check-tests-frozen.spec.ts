@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
@@ -19,9 +19,13 @@ interface Output {
 const MAIN_FROZEN_PATTERNS: readonly RegExp[] = [
   /(^|\/)(test|fixtures|fixture|__snapshots__)\//,
   /\.spec\.ts$/,
-  /\.feature\.md$/,
   /^tools\/lint-fixtures\//,
 ];
+
+const LEGACY_FEATURE_FILE = /^ai-plans\/bdd\/.+\.feature\.md$/u;
+
+const frozenAtMain = (file: string): boolean =>
+  !LEGACY_FEATURE_FILE.test(file) && MAIN_FROZEN_PATTERNS.some((pattern) => pattern.test(file));
 
 const tempDirs: string[] = [];
 let logged: string[] = [];
@@ -49,6 +53,15 @@ function makeRepo(): Repo {
   git(dir, ['add', '-A']);
   git(dir, ['commit', '-q', '-m', 'red']);
   return { dir, redSha: git(dir, ['rev-parse', 'HEAD']) };
+}
+
+function track(dir: string, relative: string, content: string): void {
+  write(dir, relative, content);
+  git(dir, ['add', '-f', '--', relative]);
+}
+
+function removeTracked(dir: string, relative: string): void {
+  git(dir, ['rm', '-q', '-f', '--', relative]);
 }
 
 function commitAll(dir: string, message: string): void {
@@ -126,33 +139,6 @@ describe('check-tests-frozen', () => {
     expect(result.code).toBe(0);
   });
 
-  it('[FT-07] ignored feature files are checked through a recorded manifest', async () => {
-    const { dir, redSha } = makeRepo();
-    const feature = 'ai-plans/bdd/core/op.feature.md';
-    write(dir, feature, 'Feature: op\n');
-    const recorded = await run([redSha, '--record'], dir);
-    expect(recorded.code).toBe(0);
-    write(dir, feature, 'Feature: op changed\n');
-    const result = await run([redSha], dir);
-    expect(result.code).toBe(1);
-    expect(result.text).toContain(feature);
-  });
-
-  it('[FT-08] unchanged feature files pass the manifest check', async () => {
-    const { dir, redSha } = makeRepo();
-    write(dir, 'ai-plans/bdd/core/op.feature.md', 'Feature: op\n');
-    await run([redSha, '--record'], dir);
-    const result = await run([redSha], dir);
-    expect(result.code).toBe(0);
-  });
-
-  it('[FT-09] missing manifest is a warning, not a failure', async () => {
-    const { dir, redSha } = makeRepo();
-    const result = await run([redSha], dir);
-    expect(result.code).toBe(0);
-    expect(result.text).toContain('no BDD manifest');
-  });
-
   it('[FT-10] the sha argument is required', async () => {
     const { dir } = makeRepo();
     const result = await run([], dir);
@@ -179,10 +165,20 @@ describe('check-tests-frozen', () => {
       'packages/core/test/op.spec.ts',
       'packages/core/test/helpers.ts',
       'x/fixtures/a.json',
-      'a.feature.md',
       'tools/lint-fixtures/clean/a.ts',
+      'ai-plans/bdd/test/x.spec.ts',
+      'ai-plans/bdd/test/helpers.ts',
+      'ai-plans/bdd/fixtures/x.json',
     ];
-    const free = ['packages/core/src/op.ts', 'packages/core/src/testing.ts', 'tools/scripts/x.ts'];
+    const free = [
+      'packages/core/src/op.ts',
+      'packages/core/src/testing.ts',
+      'tools/scripts/x.ts',
+      'a.feature.md',
+      'packages/core/src/a.feature.md',
+      'ai-plans/bdd/x/a.feature.md',
+      'ai-plans/bdd/test/clock.feature.md',
+    ];
     for (const file of frozen) {
       expect(isFrozenPath(file), file).toBe(true);
     }
@@ -201,7 +197,6 @@ describe('check-tests-frozen', () => {
       'packages/test/src/fake.spec.ts',
       'tools/scripts/test/x.spec.ts',
       'tools/lint-fixtures/x',
-      'ai-plans/bdd/test/fake-clock.feature.md',
       'test/a.ts',
     ];
     const free = [
@@ -236,9 +231,7 @@ describe('check-tests-frozen', () => {
       .split('\0')
       .filter((file) => file.length > 0);
     expect(tracked.length).toBeGreaterThan(0);
-    const changed = tracked.filter(
-      (file) => isFrozenPath(file) !== MAIN_FROZEN_PATTERNS.some((pattern) => pattern.test(file)),
-    );
+    const changed = tracked.filter((file) => isFrozenPath(file) !== frozenAtMain(file));
     for (const file of changed) {
       expect(file.startsWith('packages/test/'), file).toBe(true);
       expect(file.startsWith('packages/test/test/'), file).toBe(false);
@@ -267,5 +260,56 @@ describe('check-tests-frozen', () => {
     expect(rejected.code, rejected.text).toBe(1);
     expect(rejected.text).toContain('packages/test/test/a.spec.ts');
     expect(rejected.text).not.toContain('packages/test/src');
+  });
+
+  it('[FT-18] feature files under ai-plans/bdd are not frozen, also under a test folder', async () => {
+    const { dir } = makeRepo();
+    track(dir, 'ai-plans/bdd/core/op.feature.md', 'Feature: op\n');
+    track(dir, 'ai-plans/bdd/test/clock.feature.md', 'Feature: clock\n');
+    commitAll(dir, 'red with feature files');
+    const redSha = git(dir, ['rev-parse', 'HEAD']);
+
+    write(dir, 'ai-plans/bdd/core/op.feature.md', 'Feature: op changed\n');
+    removeTracked(dir, 'ai-plans/bdd/test/clock.feature.md');
+    commitAll(dir, 'edit and delete feature files');
+    const result = await run([redSha, '--committed'], dir);
+    expect(result.code, result.text).toBe(0);
+    expect(result.text).toContain('frozen paths unchanged');
+    expect(result.text).not.toContain('ai-plans');
+  });
+
+  it('[FT-19] a spec or fixture next to a feature file is still reported, the feature file is not', async () => {
+    const { dir } = makeRepo();
+    track(dir, 'ai-plans/bdd/test/b.spec.ts', 'export const b = 1;\n');
+    track(dir, 'ai-plans/bdd/fixtures/c.json', '{}\n');
+    track(dir, 'ai-plans/bdd/x/a.feature.md', 'Feature: x\n');
+    commitAll(dir, 'red with a spec, a fixture and a feature file');
+    const redSha = git(dir, ['rev-parse', 'HEAD']);
+
+    write(dir, 'test/a.spec.ts', 'export const t = 2;\n');
+    write(dir, 'ai-plans/bdd/test/b.spec.ts', 'export const b = 2;\n');
+    write(dir, 'ai-plans/bdd/fixtures/c.json', '{ "c": 2 }\n');
+    write(dir, 'ai-plans/bdd/x/a.feature.md', 'Feature: x changed\n');
+    commitAll(dir, 'change all four');
+    const result = await run([redSha, '--committed'], dir);
+    expect(result.code, result.text).toBe(1);
+    const listed = result.text.split('\n');
+    expect(listed).toContain('test/a.spec.ts');
+    expect(listed).toContain('ai-plans/bdd/test/b.spec.ts');
+    expect(listed).toContain('ai-plans/bdd/fixtures/c.json');
+    expect(result.text).not.toContain('a.feature.md');
+  });
+
+  it('[FT-20] the manifest interface is gone: --record is refused and no manifest is mentioned', async () => {
+    const { dir, redSha } = makeRepo();
+    const recorded = await run([redSha, '--record'], dir);
+    expect(recorded.code, recorded.text).toBe(2);
+    expect(recorded.text.toLowerCase()).toContain('usage');
+    expect(recorded.text).not.toContain('--record');
+    expect(existsSync(path.join(dir, 'ai-plans', '.frozen'))).toBe(false);
+
+    const plain = await run([redSha], dir);
+    expect(plain.code, plain.text).toBe(0);
+    expect(plain.text.toLowerCase()).not.toContain('manifest');
   });
 });
