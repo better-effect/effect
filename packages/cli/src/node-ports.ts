@@ -60,7 +60,6 @@ export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = {
   remove: (path) => rm(path, { force: true }),
 };
 
-/** Creates `path` only when nothing exists there, and removes what it created when a later step fails. */
 export async function writeExclusive(
   path: string,
   content: string,

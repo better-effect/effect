@@ -18,7 +18,6 @@ export function incompleteFileError(
   );
 }
 
-/** Replaces `path` through a uniquely named temp file and a rename; the temp file is removed when a step fails. */
 export async function writeAtomic(ports: Ports, path: string, content: string): Promise<void> {
   const { fs } = ports;
   const temp = `${path}${ATOMIC_TEMP_SUFFIX}${randomUUID()}`;

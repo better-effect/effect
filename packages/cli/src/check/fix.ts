@@ -46,9 +46,11 @@ export const CONFIRM_ANSWERS: readonly string[] = ['y', 'yes'];
 
 const LINT_PRODUCER = 'lint';
 
+const DRIFT_ERROR_CODES: readonly string[] = ['ENOENT', 'ENOTDIR'];
+
 type Realpath = (path: string) => Promise<string>;
 
-type Snapshot = Map<string, string | undefined>;
+type Snapshot = Map<string, Promise<string | undefined>>;
 
 interface Collected {
   readonly texts: Map<string, string>;
@@ -68,11 +70,21 @@ function isInside(key: string): boolean {
   return key !== '' && key !== '..' && !key.startsWith('../') && !isAbsolute(key);
 }
 
-function isMissing(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+function codeOf(error: unknown): string | undefined {
+  return error instanceof Error && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined;
 }
 
-/** The real path of a file, or, for a file that does not exist yet, of its parent folder plus its name. */
+function isMissing(error: unknown): boolean {
+  return codeOf(error) === 'ENOENT';
+}
+
+function isVanished(error: unknown): boolean {
+  const code = codeOf(error);
+  return code !== undefined && DRIFT_ERROR_CODES.includes(code);
+}
+
 async function resolveTarget(realpath: Realpath, file: string): Promise<string> {
   try {
     return await realpath(file);
@@ -100,15 +112,22 @@ function snapshotReader(
   collected: Collected,
   read: Set<string>,
 ): FixContext['read'] {
+  const firstRead = async (key: string, file: string): Promise<string | undefined> => {
+    try {
+      return await readIfPresent(ports, resolve(cwd, file));
+    } catch (error) {
+      collected.snapshot.delete(key);
+      throw error;
+    }
+  };
   return async (file) => {
     const key = keyOf(cwd, file);
     read.add(key);
     const pending = collected.texts.get(key);
     if (pending !== undefined) return pending;
-    if (!collected.snapshot.has(key)) {
-      collected.snapshot.set(key, await readIfPresent(ports, resolve(cwd, file)));
-    }
-    return collected.snapshot.get(key);
+    const base = collected.snapshot.get(key) ?? firstRead(key, file);
+    collected.snapshot.set(key, base);
+    return base;
   };
 }
 
@@ -139,7 +158,7 @@ async function runGenerator(
     if (!read.has(key)) {
       throw new Error(`fix ${generator.id} edits ${key} without reading it through context.read`);
     }
-    const current = collected.texts.get(key) ?? collected.snapshot.get(key);
+    const current = collected.texts.get(key) ?? (await collected.snapshot.get(key));
     if (edit.text === current) continue;
     collected.texts.set(key, edit.text);
     addProducer(collected.producers, key, generator.id);
@@ -182,7 +201,6 @@ function refuseSharedTarget(targets: ReadonlyMap<string, string>): void {
   }
 }
 
-/** Computes every mechanical fix in memory: the lint fixes, then each generator in order. Nothing is written. */
 export async function collectMechanicalFixes(
   cwd: string,
   ports: Ports,
@@ -192,29 +210,43 @@ export async function collectMechanicalFixes(
   const collected: Collected = { texts: new Map(), producers: new Map(), snapshot: new Map() };
   for (const [key, fix] of await lintFixes(cwd, ports)) {
     collected.texts.set(key, fix.text);
-    collected.snapshot.set(key, fix.base);
+    collected.snapshot.set(key, Promise.resolve(fix.base));
     collected.producers.set(key, [LINT_PRODUCER]);
   }
   for (const generator of generators) await runGenerator(cwd, ports, collected, generator);
   const targets = await targetsOf(cwd, realpath, collected.producers);
   refuseSharedTarget(targets);
   const originals = new Map<string, string | undefined>();
-  for (const key of collected.texts.keys()) originals.set(key, collected.snapshot.get(key));
+  for (const key of collected.texts.keys()) {
+    originals.set(key, await collected.snapshot.get(key));
+  }
   return { texts: collected.texts, producers: collected.producers, originals, targets };
 }
 
+async function isUnchanged(
+  ports: Ports,
+  file: string,
+  target: string,
+  original: string | undefined,
+): Promise<boolean> {
+  try {
+    const now = await resolveTarget(realpathOf(ports), file);
+    return now === target && (await readIfPresent(ports, target)) === original;
+  } catch (error) {
+    if (isVanished(error)) return false;
+    throw error;
+  }
+}
+
 async function changedFiles(cwd: string, ports: Ports, fixes: MechanicalFixes): Promise<string[]> {
-  const realpath = realpathOf(ports);
   const changed: string[] = [];
   for (const [key, target] of fixes.targets) {
-    const now = await resolveTarget(realpath, join(cwd, key));
-    const text = await readIfPresent(ports, target);
-    if (now !== target || text !== fixes.originals.get(key)) changed.push(key);
+    const original = fixes.originals.get(key);
+    if (!(await isUnchanged(ports, join(cwd, key), target, original))) changed.push(key);
   }
   return changed;
 }
 
-/** Verifies that no file changed since its fix was computed, then writes every file; or writes nothing. */
 export async function applyMechanicalFixes(
   cwd: string,
   ports: Ports,

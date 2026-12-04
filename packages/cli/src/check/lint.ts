@@ -110,7 +110,6 @@ function ruleFinding(file: string, message: Linter.LintMessage, ruleId: string):
   return { rule: `${FINDING_PREFIX}${name}`, file, line: message.line, message: message.message };
 }
 
-/** One ESLint instance with the rules the check runs; `fix` only computes the fixed text, it never writes. */
 async function sourceLinter(cwd: string, fix: boolean): Promise<ESLint> {
   const plugin = await loadDefaultPlugin();
   const rules = sourceRules(plugin);
@@ -133,13 +132,11 @@ async function sourceLinter(cwd: string, fix: boolean): Promise<ESLint> {
   });
 }
 
-/** A lint fix and the text it was computed from. */
 export interface LintFix {
   readonly base: string;
   readonly text: string;
 }
 
-/** The lint fixes of every source file below `cwd`, by relative path; each is computed from one read of the file. */
 export async function lintFixes(cwd: string, ports: Ports): Promise<ReadonlyMap<string, LintFix>> {
   const eslint = await sourceLinter(cwd, true);
   const results = await eslint.lintFiles([resolve(cwd)]);
@@ -158,7 +155,6 @@ export async function lintFixes(cwd: string, ports: Ports): Promise<ReadonlyMap<
   return fixes;
 }
 
-/** Runs the migrate-from-effect rules (no fix) over every source file below `cwd`. */
 export async function lintSources(cwd: string): Promise<LintOutcome> {
   const eslint = await sourceLinter(cwd, false);
   const results = await eslint.lintFiles([resolve(cwd)]);

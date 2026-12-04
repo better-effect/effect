@@ -247,7 +247,6 @@ function scanCheckArgs(args: readonly string[]): ScannedArgs | string {
   return { strict, format, batchSize, fix, yes };
 }
 
-/** The usage error of a combination of options that cannot go together, or undefined when they can. */
 function conflictOf(scanned: ScannedArgs, format: CheckFormat): string | undefined {
   if (scanned.batchSize !== undefined && format !== 'agent') {
     return `--batch-size needs --format=agent. ${USAGE_TEXT}`;
@@ -259,7 +258,6 @@ function conflictOf(scanned: ScannedArgs, format: CheckFormat): string | undefin
   return undefined;
 }
 
-/** Reads `--strict`, `--format=text|json|agent`, `--batch-size <n>` and `--fix [--yes]`; any other argument is a usage error. */
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   const scanned = scanCheckArgs(args);
   if (typeof scanned === 'string') return { ok: false, message: scanned };
@@ -299,7 +297,6 @@ function agentLastLine(batch: AgentBatch, options: CheckOptions): string {
   return `This batch holds the last ${last}, commit, then run \`${command}\` again to confirm that none remain.`;
 }
 
-/** True when the fixes may be written: `--yes`, no terminal, or a typed yes to the one question. */
 async function confirmed(
   fixes: MechanicalFixes,
   interaction: CheckInteraction | undefined,
@@ -316,7 +313,6 @@ async function confirmed(
   return CONFIRM_ANSWERS.includes(answer.trim().toLowerCase());
 }
 
-/** Step 1 of `--fix`: computes the mechanical fixes, asks when it may, writes them; returns the lines to print first. */
 async function applyFixes(
   project: ProjectInfo,
   ports: Ports,
