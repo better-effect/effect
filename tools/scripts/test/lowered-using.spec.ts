@@ -95,6 +95,14 @@ const CONFIG_NAME = 'rslib.config.ts';
 const DEFINITION = 'tools/rslib/lowered-using.json';
 const RSLIB_BIN = path.join(ROOT, 'node_modules/@rslib/core/bin/rslib.js');
 const PROBE_DIR = 'packages/probe';
+const LIB_CONFIG = 'tsconfig.lib.json';
+const KERNEL_REFERENCE = { path: '../kernel/tsconfig.lib.json' };
+const LIB_CONFIG_FIXTURE = {
+  extends: '../../tsconfig.base.json',
+  compilerOptions: { rootDir: 'src', outDir: 'out-tsc/lib', composite: true },
+  include: ['src/**/*.ts'],
+  exclude: ['src/**/*.spec.ts'],
+};
 const CHILD_TIMEOUT_MS = 60_000;
 
 const PROBE = [
@@ -203,18 +211,42 @@ const evaluate = (script: string, cwd: string): unknown => {
   return parsed;
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function parseRecord(config: string): Record<string, unknown> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(config);
+  } catch (error) {
+    throw new Error(`${LIB_CONFIG} is not valid JSON`, { cause: error });
+  }
+  if (!isRecord(parsed)) {
+    throw new Error(`${LIB_CONFIG} is not a JSON object`);
+  }
+  return parsed;
+}
+
+const withReferences = (config: string): string =>
+  JSON.stringify({ ...parseRecord(config), references: [KERNEL_REFERENCE] });
+
+const coreLibConfig = (): string =>
+  readFileSync(path.join(PACKAGES_DIR, 'core', LIB_CONFIG), 'utf8');
+
+function probeLibConfig(config: string): string {
+  const fields = Object.entries(parseRecord(config)).filter(([key]) => key !== 'references');
+  return JSON.stringify(Object.fromEntries(fields), null, 2);
+}
+
 /** Builds the probe with the given config text in a new workspace and returns the built file. */
-function buildProbe(config: string): string {
+function buildProbe(config: string, libConfig: string = coreLibConfig()): string {
   const workspace = mkdtempSync(path.join(tmpdir(), 'lowered-using-'));
   tempDirs.push(workspace);
   const probe = path.join(workspace, PROBE_DIR);
   mkdirSync(path.join(probe, 'src'), { recursive: true });
   symlinkSync(path.join(ROOT, 'node_modules'), path.join(workspace, 'node_modules'), 'dir');
   copyFileSync(path.join(ROOT, 'tsconfig.base.json'), path.join(workspace, 'tsconfig.base.json'));
-  copyFileSync(
-    path.join(PACKAGES_DIR, 'core/tsconfig.lib.json'),
-    path.join(probe, 'tsconfig.lib.json'),
-  );
+  writeFileSync(path.join(probe, LIB_CONFIG), probeLibConfig(libConfig));
   if (existsSync(path.join(ROOT, DEFINITION))) {
     mkdirSync(path.dirname(path.join(workspace, DEFINITION)), { recursive: true });
     copyFileSync(path.join(ROOT, DEFINITION), path.join(workspace, DEFINITION));
@@ -353,5 +385,28 @@ describe('the one definition of the lowered helper name', () => {
   it('[LU-08] is a shared input of every cached target', () => {
     const sharedGlobals: unknown = expect.arrayContaining([`{workspaceRoot}/${DEFINITION}`]);
     expect(readJson('nx.json')).toMatchObject({ namedInputs: { sharedGlobals } });
+  });
+});
+
+describe('the lib config copied into the probe workspace', () => {
+  it('[LU-09] builds the probe when the core lib config has project references', () => {
+    const built = buildProbe(renderedConfig(), withReferences(coreLibConfig()));
+    expect(call(built, 'twoDisposals')).toMatchObject(combinedByHost('thrown', 'first', 'last'));
+  });
+
+  it('[LU-10] drops the project references and keeps every other field', () => {
+    const copied = probeLibConfig(withReferences(JSON.stringify(LIB_CONFIG_FIXTURE)));
+    expect(JSON.parse(copied)).toEqual(LIB_CONFIG_FIXTURE);
+  });
+
+  it('[LU-11] [regression] keeps every field of a lib config without references', () => {
+    const copied = probeLibConfig(JSON.stringify(LIB_CONFIG_FIXTURE));
+    expect(JSON.parse(copied)).toEqual(LIB_CONFIG_FIXTURE);
+  });
+
+  it('[LU-12] refuses a lib config that is not a JSON object', () => {
+    expect(() => probeLibConfig('{ not json')).toThrow('tsconfig.lib.json is not valid JSON');
+    expect(() => probeLibConfig('[]')).toThrow('tsconfig.lib.json is not a JSON object');
+    expect(() => probeLibConfig('null')).toThrow('tsconfig.lib.json is not a JSON object');
   });
 });
