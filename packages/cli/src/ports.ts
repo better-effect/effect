@@ -20,6 +20,7 @@ export interface Fs {
   /** Resolves symlinks; optional so a port without it keeps the plain path. */
   readonly realpath?: ((path: string) => Promise<string>) | undefined;
   readonly createText?: ((path: string, content: string) => Promise<void>) | undefined;
+  readonly entryExists?: ((path: string) => Promise<boolean>) | undefined;
 }
 
 export interface Git {

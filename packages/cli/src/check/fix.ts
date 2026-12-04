@@ -46,7 +46,7 @@ export const CONFIRM_ANSWERS: readonly string[] = ['y', 'yes'];
 
 const LINT_PRODUCER = 'lint';
 
-const DRIFT_ERROR_CODES: readonly string[] = ['ENOENT', 'ENOTDIR', 'EISDIR'];
+const DRIFT_ERROR_CODES: readonly string[] = ['ENOENT', 'ENOTDIR', 'EISDIR', 'ELOOP'];
 
 type Realpath = (path: string) => Promise<string>;
 
@@ -228,6 +228,8 @@ export async function collectMechanicalFixes(
 }
 
 async function hasEntry(ports: Ports, target: string): Promise<boolean> {
+  const { entryExists } = ports.fs;
+  if (entryExists !== undefined) return entryExists(target);
   return (await ports.fs.list(dirname(target))).includes(basename(target));
 }
 

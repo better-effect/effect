@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import type { Stats } from 'node:fs';
 import {
   access,
+  lstat,
   mkdir,
   open,
   readdir,
@@ -44,6 +45,14 @@ export const nodeFs: Fs = {
   rename: (from, to) => rename(from, to),
   remove: (path) => rm(path, { force: true, recursive: true }),
   realpath: (path) => realpath(path),
+  entryExists: (path) =>
+    lstat(path).then(
+      () => true,
+      (error: unknown) => {
+        if (isMissingPath(error)) return false;
+        throw error;
+      },
+    ),
   createText: async (path, content) => {
     await mkdir(dirname(path), { recursive: true });
     await writeExclusive(path, content);
