@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars -- RED stubs keep the final parameter signatures until implementation. */
 export const REASON_PATTERN = /^generic (?:TS-API|JS) idiom; Q137 rule; #[1-9]\d*$/;
 export const OWNER_REASON_PATTERN = /^[^;#]+; owner decision 2026-12-02 Q1; #661$/;
 export const OWNER_Q1_LINE_DIGESTS: ReadonlySet<string> = new Set([
@@ -53,8 +54,6 @@ export function checkAllowEntries(
   data: unknown,
   ownerLines: ReadonlySet<string> = OWNER_Q1_LINE_DIGESTS,
 ): readonly AllowFinding[] {
-  void data;
-  void ownerLines;
   throw new Error('not implemented');
 }
 
@@ -62,13 +61,9 @@ export function checkAllowText(
   json: string,
   ownerLines: ReadonlySet<string> = OWNER_Q1_LINE_DIGESTS,
 ): readonly AllowFinding[] {
-  void json;
-  void ownerLines;
   throw new Error('not implemented');
 }
 
 export function main(args: readonly string[], cwd: string): Promise<number> {
-  void args;
-  void cwd;
   throw new Error('not implemented');
 }
