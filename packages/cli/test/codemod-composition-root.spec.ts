@@ -1,34 +1,3 @@
-/*
-Feature: codemod rewrites the layer composition root (T-1312, router upgrade T-852)
-  As the migration CLI
-  I want a function that merges and provides layers, and a runtime built over a layer parameter, to become factory-map code
-  So that the migrated router has no `.pipe` on an object literal and passes a map to `wire`
-
-  Background:
-    Given a real project with one source file and the real lint plugin
-
-  @T-1312 @router:src/handler.ts
-  Scenario: the codemod rewrites the router composition
-    Given handler.ts holds `routerLayer(adapters: Layer.Layer<Adapters, E>, ...)` returning `Layer.mergeAll(...).pipe(Layer.provideMerge(adapters))`
-    And `makeHandler(layer: Layer.Layer<Services, E>)` that builds `ManagedRuntime.make(layer)`
-    When the codemod runs
-    Then there is no error, the file has no `Layer.Layer` and no `.pipe(`
-    And it holds `...adapters }` and `wire(layer, { retryFailedBuild: false })`
-
-  @T-1312
-  Scenario: a second run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  @T-1312
-  Scenario: a pipe with an operator that has no map counterpart is left alone (exceptional)
-    Given handler.ts holds `Layer.mergeAll(a, b).pipe(Layer.tap(log))`
-    When the codemod runs
-    Then the text keeps `Layer.tap` (migrate-pipe nests it, the operator stays a fallback) and holds no `.pipe(` call on a map
-
-Unit tests are generated from this BDD description.
-*/
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import {
