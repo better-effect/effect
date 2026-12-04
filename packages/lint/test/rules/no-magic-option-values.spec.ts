@@ -155,7 +155,12 @@ const invalid: readonly InvalidCase[] = [
   },
 ];
 
-runRuleCases(NAME, noMagicOptionValuesRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+runRuleCases(
+  'no-magic-option-values',
+  noMagicOptionValuesRule,
+  { valid, invalid },
+  { hosts: ['eslint', 'oxlint'] },
+);
 
 describe('no-magic-option-values options', () => {
   it('[NMO-06] exceptional: the rule takes no options', () => {

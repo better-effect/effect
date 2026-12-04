@@ -764,7 +764,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: [],
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
   },
   'no-comments': {
     severity: 'error',
