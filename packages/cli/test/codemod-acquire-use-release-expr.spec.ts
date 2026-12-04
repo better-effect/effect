@@ -1,33 +1,3 @@
-/*
-Feature: codemod rewrites a three-argument acquireUseRelease used as an expression, with a block-body use (T-1332, router upgrade run 2)
-  As the migration CLI
-  I want a service member `write: (id, value) => Effect.acquireUseRelease(acquire, (dir) => { ...; return effect; }, release)` to become an op
-  So that the enclosing `Layer.succeed(Service, { ... })` is converted too and no `effect` import stays behind
-
-  Background:
-    Given a real project with one source file and the real lint plugin
-
-  @T-1332 @router:src/cli/aws-secrets.ts:43
-  Scenario: the codemod rewrites the router shape
-    Given secrets.ts holds `Layer.succeed(Secrets, { write: (id) => Effect.acquireUseRelease(...) })` whose `use` has a block body with one statement and a final return
-    When the codemod runs
-    Then there is no error and no `Effect.acquireUseRelease` and no `Layer.succeed` is left
-    And the member holds `await using dir = await use(resource(` and the statement reads `dir.value`
-
-  @T-1332
-  Scenario: a second run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  @T-1332
-  Scenario: a block body that returns early is left alone (exceptional)
-    Given the `use` function returns inside an `if` before its final return
-    When the codemod runs
-    Then the text keeps `Effect.acquireUseRelease`
-
-Unit tests are generated from this BDD description.
-*/
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import {

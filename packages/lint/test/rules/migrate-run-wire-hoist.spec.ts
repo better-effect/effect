@@ -1,35 +1,3 @@
-/*
-Feature: wiring of a module-level run (T-1334)
-  As the migrate-run rule
-  I want to plan a wiring constant in front of a run at module level
-  So that the wrapper op does not build a handle on every run
-
-  Scenario: the run sits at module level and the map is a constant declared above it
-    Given `const flaky = {...}; const r = await run(p, flaky);`
-    Then the plan names `flakyWiring` and anchors at the start of the run statement
-
-  Scenario: a comment above the run statement stays attached to it
-    Given a line comment directly above the run statement
-    Then the anchor is the start of the comment
-
-  Scenario: the run sits in a function (exceptional)
-    Given the run inside `async function go() { ... }`
-    Then there is no plan
-
-  Scenario: the map is declared after the run, is not a variable, or has another run (exceptional)
-    Given each case
-    Then there is no plan
-
-  Scenario: the name is taken (exceptional)
-    Given a binding or a mention of `flakyWiring` anywhere in the file
-    Then there is no plan
-
-  Scenario: run calls are counted by their map identifier
-    Given three runs, two over `a` and one over `b`, and one run with an object literal
-    Then the counts are a: 2 and b: 1
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { countRunMaps, planWiring } from '../../src/rules/migrate-run/wire-hoist.ts';
