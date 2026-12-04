@@ -9,8 +9,6 @@ export function diskReader(root: string): DeviationsReader {
       return existsSync(folder) ? readdirSync(folder) : [];
     },
     readFile: (file) => readFileSync(path.join(root, file), 'utf8'),
-    exists: () => {
-      throw new Error('not implemented');
-    },
+    exists: (file) => existsSync(path.join(root, file)),
   };
 }

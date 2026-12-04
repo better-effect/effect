@@ -1,9 +1,14 @@
+import { lintRuleNames, registeredRuleNames } from './deviations-lint-rules.ts';
+
 export const DEVIATIONS_DIRECTORY = 'docs/architecture/arc42';
 export const DEVIATIONS_FILE_PATTERN: RegExp = /^effect-deviations(?:-part\d+)?\.md$/u;
 export const DEVIATION_ROW_ID: RegExp = /^DV-\d+$/u;
 export const REASON_HEADERS: readonly string[] = ['reason', 'why'];
 export const ENFORCED_BY_HEADER = 'enforced by';
 export const PLACEHOLDER_CELLS: readonly string[] = ['', '-', '—', '–', '?', 'tbd', 'todo', 'n/a'];
+export const LINT_RULE_MODULE_DIRECTORY = 'packages/lint/src/rules';
+export const LINT_RULE_SPEC_DIRECTORY = 'packages/lint/test/rules';
+export const LINT_RULE_REGISTRY_FILE = 'packages/lint/src/rules/index.ts';
 
 export type DeviationProblem =
   | 'missing-reason'
@@ -53,6 +58,17 @@ interface TableBlock {
 interface DeviationLine {
   readonly line: number;
   readonly cells: readonly string[];
+}
+
+interface DeviationTable {
+  readonly start: number;
+  readonly header: readonly string[];
+  readonly rows: readonly DeviationLine[];
+}
+
+interface DeviationSource {
+  readonly file: string;
+  readonly text: string;
 }
 
 const PIPE = '|';
@@ -259,17 +275,25 @@ function rowFindings(
   return found;
 }
 
-function auditTable(block: TableBlock, file: string): TextAudit {
-  const header = splitRow(block.lines[0] ?? '');
-  const rows: DeviationLine[] = block.lines
+function deviationTable(block: TableBlock): DeviationTable {
+  const rows = block.lines
     .slice(HEADER_AND_DELIMITER_LINES)
     .map((text, offset) => ({
       line: block.start + HEADER_AND_DELIMITER_LINES + offset + 1,
       cells: splitRow(text),
     }))
     .filter((row) => DEVIATION_ROW_ID.test(row.cells[0] ?? ''));
+  return { start: block.start, header: splitRow(block.lines[0] ?? ''), rows };
+}
+
+function deviationTables(text: string): readonly DeviationTable[] {
+  return tableBlocks(text.split('\n')).map((block) => deviationTable(block));
+}
+
+function auditTable(table: DeviationTable, file: string): TextAudit {
+  const { start, header, rows } = table;
   if (rows.length === 0) return { rows: 0, findings: [] };
-  const missing = missingColumns(file, block.start + 1, header);
+  const missing = missingColumns(file, start + 1, header);
   if (missing.length > 0) return { rows: rows.length, findings: missing };
   return {
     rows: rows.length,
@@ -277,31 +301,76 @@ function auditTable(block: TableBlock, file: string): TextAudit {
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- RED stub, GREEN of #637 implements it
-export function plannedRows(_text: string, _file: string, _runs: RuleRuns): readonly PlannedRow[] {
-  throw new Error('not implemented');
+function plannedRow(file: string, row: DeviationLine, rule: string): PlannedRow {
+  const id = row.cells[0] ?? '';
+  return {
+    file,
+    line: row.line,
+    row: id,
+    rule,
+    message: `${id} enforcement planned: lint rule \`${rule}\` is not a registered rule with a module and a spec in packages/lint yet, so the row does not count as enforced (BP-02)`,
+  };
+}
+
+function plannedInTable(
+  table: DeviationTable,
+  file: string,
+  runs: RuleRuns,
+): readonly PlannedRow[] {
+  const column = table.header.map(normalised).indexOf(ENFORCED_BY_HEADER);
+  if (column < 0) return [];
+  return table.rows
+    .filter((row) => row.cells.length === table.header.length)
+    .flatMap((row) =>
+      lintRuleNames(row.cells[column] ?? '')
+        .filter((rule) => !runs(rule))
+        .map((rule) => plannedRow(file, row, rule)),
+    );
+}
+
+export function plannedRows(text: string, file: string, runs: RuleRuns): readonly PlannedRow[] {
+  return deviationTables(text).flatMap((table) => plannedInTable(table, file, runs));
 }
 
 export function auditText(text: string, file: string): TextAudit {
-  const reports = tableBlocks(text.split('\n')).map((block) => auditTable(block, file));
+  const reports = deviationTables(text).map((table) => auditTable(table, file));
   return {
     rows: reports.reduce((total, report) => total + report.rows, 0),
     findings: reports.flatMap((report) => report.findings),
   };
 }
 
-export function audit(reader: DeviationsReader): AuditReport {
-  const names = reader
+function deviationSources(reader: DeviationsReader): readonly DeviationSource[] {
+  return reader
     .listFiles(DEVIATIONS_DIRECTORY)
     .filter((name) => DEVIATIONS_FILE_PATTERN.test(name))
-    .sort();
-  const reports = names.map((name) => {
-    const file = `${DEVIATIONS_DIRECTORY}/${name}`;
-    return auditText(reader.readFile(file), file);
-  });
+    .sort()
+    .map((name) => {
+      const file = `${DEVIATIONS_DIRECTORY}/${name}`;
+      return { file, text: reader.readFile(file) };
+    });
+}
+
+function plannedOf(
+  reader: DeviationsReader,
+  sources: readonly DeviationSource[],
+): readonly PlannedRow[] {
+  const registry = reader.exists(LINT_RULE_REGISTRY_FILE)
+    ? registeredRuleNames(reader.readFile(LINT_RULE_REGISTRY_FILE))
+    : [];
+  const runs: RuleRuns = (rule) =>
+    registry.includes(rule) &&
+    reader.exists(`${LINT_RULE_MODULE_DIRECTORY}/${rule}.ts`) &&
+    reader.exists(`${LINT_RULE_SPEC_DIRECTORY}/${rule}.spec.ts`);
+  return sources.flatMap(({ file, text }) => plannedRows(text, file, runs));
+}
+
+export function audit(reader: DeviationsReader): AuditReport {
+  const sources = deviationSources(reader);
+  const reports = sources.map(({ file, text }) => auditText(text, file));
   const rows = reports.reduce((total, report) => total + report.rows, 0);
   const findings = reports.flatMap((report) => report.findings);
-  const planned: readonly PlannedRow[] = [];
+  const planned = plannedOf(reader, sources);
   if (rows > 0) return { rows, findings, planned };
   return {
     rows,
