@@ -47,6 +47,7 @@ import { noInstanceofFailureRule } from './no-instanceof-failure.ts';
 import { noInstantNetworkRetryRule } from './no-instant-network-retry.ts';
 import { noLeakedSecretRule } from './no-leaked-secret.ts';
 import { noLeakyFailureBodyRule } from './no-leaky-failure-body.ts';
+import { noMagicOptionValuesRule } from './no-magic-option-values.ts';
 import { noManualReleaseRule } from './no-manual-release.ts';
 import { noNestedRunRule } from './no-nested-run.ts';
 import { noNonexhaustiveSwitchRule } from './no-nonexhaustive-switch.ts';
@@ -131,6 +132,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-instant-network-retry': noInstantNetworkRetryRule,
   'no-leaked-secret': noLeakedSecretRule,
   'no-leaky-failure-body': noLeakyFailureBodyRule,
+  'no-magic-option-values': noMagicOptionValuesRule,
   'no-manual-release': noManualReleaseRule,
   'no-nested-run': noNestedRunRule,
   'no-nonexhaustive-switch': noNonexhaustiveSwitchRule,

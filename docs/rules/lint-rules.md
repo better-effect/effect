@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 89 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 90 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 ## airlock-at-edges
 
@@ -670,6 +670,15 @@ Severity: warn. Autofix: none. Presets: strict, typed.
 
 - A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`
   - Fix: write a mapper that picks the public fields
+
+## no-magic-option-values
+
+Severity: warn. Autofix: none. Presets: internal.
+
+- The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place
+  - Fix: move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline
+- The deadline of `timeout` is an inline number, so nobody can find or tune it in one place
+  - Fix: move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline
 
 ## no-manual-release
 

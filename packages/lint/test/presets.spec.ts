@@ -389,12 +389,24 @@ describe('[presets] strict, internal, borrowed and flagged rows', () => {
     expect('internal' in plugin.configs).toBe(false);
     const loaded: Readonly<Record<string, unknown>> = await import('../src/presets.ts');
     const repoConfigs = loaded['repoConfigs'] as
-      | Readonly<Record<string, readonly { readonly plugins: Readonly<Record<string, unknown>> }[]>>
+      | Readonly<
+          Record<
+            string,
+            readonly {
+              readonly plugins: Readonly<Record<string, unknown>>;
+              readonly rules: Readonly<Record<string, unknown>>;
+            }[]
+          >
+        >
       | undefined;
     expect(repoConfigs).toBeDefined();
     const entries = repoConfigs?.['internal'] ?? [];
     expect(entries.length).toBeGreaterThan(0);
     for (const entry of entries) expect(entry.plugins[PLUGIN_PREFIX]).toBe(plugin);
+    const id = `${PLUGIN_PREFIX}/no-magic-option-values`;
+    expect(entries.map((entry) => entry.rules[id]).findLast((level) => level !== undefined)).toBe(
+      'error',
+    );
   });
 });
 
@@ -533,6 +545,7 @@ const INTERNAL_EXTRA: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'airlock-at-edges',
+  'no-magic-option-values',
 ];
 
 const TYPES_ROWS: readonly string[] = [
@@ -583,11 +596,11 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
   });
 
-  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await, no-runtime-sniffing, kernel-boundary and airlock-at-edges (61), all at error', () => {
+  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await, no-runtime-sniffing, kernel-boundary, airlock-at-edges and no-magic-option-values (62), all at error', () => {
     expect(plainIds(presets.internal)).toEqual(
       sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA, ...INTERNAL_EXTRA]),
     );
-    expect(Object.keys(presets.internal)).toHaveLength(61);
+    expect(Object.keys(presets.internal)).toHaveLength(62);
     expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
   });
 
