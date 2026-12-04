@@ -18,7 +18,7 @@ Take only the issues the relayed answer names. They carry `wait:owner`. No claim
 4. **A work issue whose question the answer settles** (row I04): first the decision record. Reuse the one step 2 found, or file `Owner decision Q<n> (DL-<n>): <topic>` with `kind:decision`, the owner's words with date and time, and one row per point decided. On either path run step 5 (an existing record: check its enforcement link, add it if missing). If the record found is an open `kind:decision` issue that this answer also settles, run step 3 on it first (its `ANSWER`, `wait:owner` removed, closed, dependents told). If the answer does not settle it, leave it open. A record filed here is closed after step 5. Only then, on the work issue: `ANSWER (owner, <date>): <decision> (DL-<n>, #<decision issue>)`, remove `wait:owner`, and make the stage move the answer names (`stage:merge` goes to `stage:code-review`).
 5. **Enforcement** (rows I04 and I05, before the decision issue is closed and before the work is unblocked). Create or reuse the enforcing issue: a lint or CI issue under #872 where a tool can check the decision, otherwise a process issue for the next process PR. Link it from the decision issue (`docs/process.md`, "Owner questions", DL-219).
 6. **Follow-ups.** Work the answer promises becomes its own issue (section "Follow-up work" of `docs/process.md`).
-7. **Owner merge** (row P07) and Drive edits are the owner's own; the desk never does them.
+7. **Owner merge** (row P07: the owner enqueues the PR, `gh pr merge <pr> --squash --auto`) and Drive edits are the owner's own; the desk never does them.
 
 ## Done
 

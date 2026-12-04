@@ -71,8 +71,9 @@ gh api -X DELETE repos/better-effect/effect/git/refs/heads/<claim-ref>
 
 - **Before every push:** the full local preflight from `docs/process.md`, section "Gates". Do not push a branch that fails it.
 - **On the PR:** CI runs the affected projects.
-- **In the merge queue:** CI runs the full `pnpm check`. A PR merges only from the queue.
-- **Until the merge queue exists (S-3, #668):** the code reviewer merges an approved PR whose issue has no `wait:owner` (rows I21, P06). Every merge into `main`, the owner's too, first takes the merge lock `claim/merge-0` (rows P06, P07). The supervisor never merges.
+- **In the merge queue:** CI runs the full `pnpm check` (job `CI`) on each merge group. The ruleset has no required status checks yet, so the queue does not wait for that result until S-4 makes `CI` required (`docs/agent-guide/prerequisites.md`); it does require resolved review threads and a PR without conflicts, and no up-to-date-with-main. A PR merges only from the queue.
+- **Joining the queue:** the code reviewer enqueues an approved PR whose issue has no `wait:owner`: `gh pr merge <pr> --squash --auto --match-head-commit <approved head sha>` (rows I21, P05). No lock is needed in this repository. An ejected PR is row I24. The owner enqueues his own merges the same way (row P07). The supervisor never merges.
+- **Cross-repo targets** (`repo:website`, `repo:benchmarks`) have no queue yet: there every merge first takes the merge lock `claim/merge-0` in the target repository (rows P06, P07; `docs/process.md`, "Cross-repo work").
 - Never weaken a gate, an allow-list, a budget or a lint rule to get green. That is a question (section 6).
 
 ## 6. Blocked, disputes and escalation
@@ -100,7 +101,7 @@ Every owner decision, and every piece of deferred, follow-up or tech-debt work, 
 
 ## 8. Merging
 
-Every PR merges the normal way: once it is merge-ready (`docs/process.md`, "Checks and merge-ready"), the code reviewer merges it under the merge lock ([owner decision DL-211](https://github.com/better-effect/effect/issues/1057)). The owner merges only the named exceptions in that section. Agents never change repository settings, rulesets or secrets (section 9).
+Every PR merges the normal way: once it is merge-ready (`docs/process.md`, "Checks and merge-ready"), the code reviewer enqueues it in the merge queue ([owner decision DL-211](https://github.com/better-effect/effect/issues/1057)). The owner merges only the named exceptions in that section. Agents never change repository settings, rulesets or secrets (section 9).
 
 ## 9. Safety
 

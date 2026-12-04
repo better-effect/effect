@@ -8,7 +8,7 @@ A returned sync PR: a sync tracking issue (`kind:tracking`, title `docs: sync ar
 
 ## Pick and claim
 
-Claim `claim/sync-0`. Only one sync runs at a time. A returned sync PR comes first. In its existing branch: `git merge origin/main` (never rebase or force push); regenerate the docs if Drive changed; answer each review finding (fix it and reply with the commit sha, then resolve the thread) and each unanswered PR comment; run the preflight; push; put `stage:code-review` back on the issue.
+Claim `claim/sync-0`. Only one sync runs at a time. A returned sync PR comes first. In its existing branch: merge `origin/main` (`git merge origin/main`, never rebase or force push) only to resolve a conflict (PR state `DIRTY`), not to catch up with the merge queue; regenerate the docs if Drive changed; answer each review finding (fix it and reply with the commit sha, then resolve the thread) and each unanswered PR comment; run the preflight; push; put `stage:code-review` back on the issue.
 
 ## Steps
 

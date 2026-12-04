@@ -39,7 +39,7 @@ Use a different `<slot>` for every session on the same machine: worker ids are u
 ## 4. Your part while it runs
 
 - **Answer questions in batch.** `gh issue list -R $R --label wait:owner`, or the view in #730 (owner merges at the top). Decide with your Claude chat; it records decisions on Drive, and an owner-desk session posts the `ANSWER` and removes the label (`runbooks/owner-desk.md`).
-- **Merge the owner-merge exceptions** (DL-211: only those named in `docs/process.md`, "Checks and merge-ready"). The `wait:owner` issues in `stage:merge` whose newest marker is `READY FOR OWNER MERGE` (lines `READY FOR OWNER` in #730). Take the merge lock `claim/merge-0` first (row P07).
+- **Merge the owner-merge exceptions** (DL-211: only those named in `docs/process.md`, "Checks and merge-ready"). The `wait:owner` issues in `stage:merge` whose newest marker is `READY FOR OWNER MERGE` (lines `READY FOR OWNER` in #730). Enqueue it: `gh pr merge <pr> --squash --auto --match-head-commit <approved head sha>` (row P07; no lock in `better-effect/effect`). In `better-effect/website` and `better-effect/benchmarks`, which have no merge queue, take that repository's lock `claim/merge-0` first.
 - **Read the supervisor log** #731 for open PRs, stage counts, freed claims and recommendations.
 - **Edit Drive, not the mirror.** Spec changes go to Drive; the sync activity brings them in.
 

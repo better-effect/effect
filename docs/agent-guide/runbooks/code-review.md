@@ -28,11 +28,18 @@ The verdict comment and the `review/verdict` status exist for the current head s
 ## Handoff
 
 - `APPROVED` is valid only while no review thread your rounds raised is unresolved (owner, 3 Dec 2026 12:31). Resolve each earlier thread whose fix is right; reopen one whose fix is wrong.
-- `APPROVED`: first evaluate merge-ready checks 4 and 5 (`docs/process.md`, "Checks and merge-ready": the paginated count of unresolved review threads, and unanswered PR comments), without reading `review/verdict`. Then row P04: `pending` if either fails (row I35, stop here), else `success`. With `success` written, check all five; then row I21, or I22 with the check results in the `READY FOR OWNER MERGE` comment. After I21, merge: row P05 once the merge queue exists; until then (S-3, #668) row P06, the fallback below. After I22 the owner merges (row P07).
+- `APPROVED`: first evaluate merge-ready checks 4 and 5 (`docs/process.md`, "Checks and merge-ready": the paginated count of unresolved review threads, and unanswered PR comments), without reading `review/verdict`. Then row P04: `pending` if either fails (row I35, stop here), else `success`. With `success` written, check all five; then row I21, or I22 with the check results in the `READY FOR OWNER MERGE` comment. After I21, enqueue: row P05 in `better-effect/effect`; row P06, the S-3 fallback below, only in a target repository without a queue (website, benchmarks). After I22 the owner merges (row P07).
 - `CHANGES_REQUESTED`: rows I10, I11, I12. Critical or not: `docs/process.md`, "Reviews and verdicts" (DL-213); non-critical findings go to one follow-up issue and do not block `APPROVED`.
 - A merge check fails or the queue ejects the PR: row I24.
 
-**Merge fallback (row P06, until the merge queue exists).** Never `--auto`; only for an issue in `stage:merge` without `wait:owner` whose PR is not an owner-merge exception (`docs/process.md`, "Checks and merge-ready"):
+**Enqueue (row P05, `better-effect/effect`).** Only for an issue in `stage:merge` without `wait:owner` whose PR is not an owner-merge exception (`docs/process.md`, "Checks and merge-ready"). No lock, no local merge, no local full check:
+
+1. Check that the PR is merge-ready on the approved head (`docs/process.md`, "Checks and merge-ready").
+2. `gh pr merge <pr> -R $R --squash --auto --match-head-commit <approved head sha>`. A head pushed after approval is never queued. The PR now waits for the queue; the ruleset requires resolved review threads and no conflict, and has no up-to-date-with-main rule. It has no required status checks yet, so the queue does not wait for the group `CI` result until S-4.
+3. Look at the queue result on a later pass (`gh pr view <pr> -R $R --json state,mergeStateStatus,autoMergeRequest`, and the `merge_group` run of `merge-queue.yml`). Merged: nothing to do. Ejected from the queue, or `gh` reports a conflict: row I24 (`QUEUE EJECTED <job>`, `MERGE CONFLICT`). A merged PR whose group `CI` failed is a P0 `fix(ci)` issue that names the PR.
+4. Release your code-review claim.
+
+**Merge fallback without a queue (row P06, the S-3 fallback; target repositories `repo:website` and `repo:benchmarks` only, `docs/process.md`, "Cross-repo work").** Never `--auto`; same eligibility as above, with that repository's gate in place of the full `pnpm check`, and `$R` is the target repository:
 
 1. Check that the PR is merge-ready (`docs/process.md`, "Checks and merge-ready").
 2. Take the merge lock: create the ref `claim/merge-0` pointing at the PR head sha (`gh api repos/$R/git/refs -f ref=refs/heads/claim/merge-0 -f sha=<head sha>`), so the ref names the PR that holds it. A 422 means someone else is merging: release your claim and pick again later. Keep your `CLAIM stage=code-review` lease current until step 7; it is the lock's lease.
