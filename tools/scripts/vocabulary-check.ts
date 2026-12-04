@@ -119,8 +119,10 @@ const FENCE_CLOSE: RegExp = /^([ \t]*)(`{3,}|~{3,})\s*$/u;
 const LIST_ITEM: RegExp = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)\S/u;
 const SETEXT_UNDERLINE: RegExp = /^ {0,3}(?:=+|-+)\s*$/u;
 const BLOCK_START: RegExp = /^ {0,3}(?:>|\||#|<!--|[-+*]\s|\d{1,9}[.)]\s)/u;
+const HTML_COMMENT_START: RegExp = /^ {0,3}<!--/u;
 const THEMATIC_BREAK: RegExp = /^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$/u;
 const ATX_HEADING: RegExp = /^ {0,3}#{1,6}(?:\s|$)/u;
+type BlockState = 'none' | 'plain' | 'other' | 'comment';
 const MAX_FENCE_INDENT = 3;
 const TAB_WIDTH = 4;
 const LLMS_FILE: RegExp = /(^|\/)llms[^/]*\.txt$/u;
@@ -514,26 +516,53 @@ function normalisedRows(lines: readonly string[]): readonly string[] {
     );
 }
 
-function isParagraphText(line: string): boolean {
-  return /^ {0,3}\S/u.test(line) && !BLOCK_START.test(line) && !THEMATIC_BREAK.test(line);
+function leadingColumns(line: string): number {
+  return columnAfter(/^[ \t]*/u.exec(line)?.[0] ?? '');
 }
 
-function continuesBlock(line: string | undefined): boolean {
-  if (line === undefined || line.trim() === '') return false;
-  return !ATX_HEADING.test(line) && !THEMATIC_BREAK.test(line);
+function endsBlock(state: BlockState, line: string): boolean {
+  if (ATX_HEADING.test(line) || THEMATIC_BREAK.test(line)) return true;
+  return state === 'plain' && SETEXT_UNDERLINE.test(line);
 }
 
-function blockStart(lines: readonly string[], index: number): string {
-  let at = index;
-  while (continuesBlock(lines[at - 1])) at -= 1;
-  return lines[at] ?? '';
+function nextBlockState(state: BlockState, line: string, indent: number): BlockState {
+  if (HTML_COMMENT_START.test(line)) return line.includes('-->') ? 'none' : 'comment';
+  if (state === 'none' && indent >= TAB_WIDTH) return 'none';
+  if (endsBlock(state, line)) return 'none';
+  if (BLOCK_START.test(line)) return 'other';
+  return state === 'none' ? 'plain' : state;
 }
 
-function endsSection(lines: readonly string[], index: number): boolean {
-  const line = lines[index] ?? '';
-  if (G4_SECTION_END.test(line)) return true;
-  if (!SETEXT_UNDERLINE.test(lines[index + 1] ?? '')) return false;
-  return isParagraphText(line) && isParagraphText(blockStart(lines, index));
+function plainParagraphLines(
+  lines: readonly string[],
+  containers: readonly number[],
+): readonly boolean[] {
+  let state: BlockState = 'none';
+  return lines.map((line, at) => {
+    if (state === 'comment') {
+      state = line.includes('-->') ? 'none' : 'comment';
+      return false;
+    }
+    state =
+      line.trim() === ''
+        ? 'none'
+        : nextBlockState(state, line, leadingColumns(line) - (containers[at] ?? 0));
+    return state === 'plain';
+  });
+}
+
+function endsSection(
+  lines: readonly string[],
+  plain: readonly boolean[],
+  containers: readonly number[],
+  index: number,
+): boolean {
+  if (G4_SECTION_END.test(lines[index] ?? '')) return true;
+  return (
+    plain[index] === true &&
+    SETEXT_UNDERLINE.test(lines[index + 1] ?? '') &&
+    containers[index] === containers[index + 1]
+  );
 }
 
 function sectionUnder(text: string, heading: string): readonly string[] | undefined {
@@ -541,7 +570,9 @@ function sectionUnder(text: string, heading: string): readonly string[] | undefi
   const start = lines.findIndex((line) => line.replace(HEADING_INDENT, '').trimEnd() === heading);
   if (start < 0) return undefined;
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((_line, index) => endsSection(rest, index));
+  const containers = containerIndents(rest);
+  const plain = plainParagraphLines(rest, containers);
+  const end = rest.findIndex((_line, index) => endsSection(rest, plain, containers, index));
   return end < 0 ? rest : rest.slice(0, end);
 }
 
