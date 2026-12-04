@@ -1,6 +1,6 @@
 // Hand-written Standard Schema validators and small async helpers for the specs.
 // Test code only; frozen once committed.
-import type { StandardJsonSchema, StandardResult, StandardSchema } from '../../src/index.ts';
+import type { StandardJSONSchema, StandardResult, StandardSchema } from '../../src/index.ts';
 
 type Validate<Out> = (value: unknown) => StandardResult<Out> | Promise<StandardResult<Out>>;
 
@@ -29,7 +29,7 @@ export interface Converter {
 /** A validator that also has a JSON Schema converter returning (or throwing) what `make` says. */
 export function withConverter(
   make: (options: Record<string, unknown>) => Record<string, unknown>,
-): StandardSchema<unknown, unknown> & StandardJsonSchema<unknown, unknown> & Converter {
+): StandardSchema<unknown, unknown> & StandardJSONSchema<unknown, unknown> & Converter {
   const calls: Record<string, unknown>[] = [];
   const convert = (options: { readonly target: string }): Record<string, unknown> => {
     calls.push({ ...options });

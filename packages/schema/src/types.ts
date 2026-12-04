@@ -81,3 +81,13 @@ export type JsonSchemaDocument = {
   readonly $schema: string;
   readonly [keyword: string]: unknown;
 };
+
+export type StandardJSONSchemaOptions = StandardJsonSchemaOptions;
+
+export type StandardJSONSchema<In = unknown, Out = In> = StandardJsonSchema<In, Out>;
+
+export type JSONSchemaTarget = JsonSchemaTarget;
+
+export type JSONSchemaOptions = JsonSchemaOptions;
+
+export type JSONSchemaDocument = JsonSchemaDocument;
