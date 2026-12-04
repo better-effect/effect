@@ -34,6 +34,7 @@ Why each file may use raw primitives (reason letters of #855):
 | `src/internal/returned.ts`    | returned-op runner                | a      |
 | `src/unreachable.ts`          | `unreachable`                     | a      |
 | `src/yield-now.ts`            | `yieldNow`                        | c      |
+| `src/fake-clock.ts`           | fake clock                        | c, f   |
 
 ## Entry points
 

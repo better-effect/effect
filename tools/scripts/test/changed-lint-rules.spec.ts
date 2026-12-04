@@ -2,6 +2,8 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
+import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
+import type { PublicExports } from '../changed-lint-public.ts';
 import { fullSet } from '../changed-lint-rules.ts';
 import type { RuleSources } from '../changed-lint-rules.ts';
 
@@ -19,6 +21,7 @@ const KERNEL_SPEC = 'packages/kernel/test/a.spec.ts';
 const SPEC_FILE = 'packages/core/test/a.spec.ts';
 const TOOL_FILE = 'tools/scripts/a.ts';
 const BORROWED_OPTIONS = { prefer: 'type-imports' };
+const PUBLIC_EXPORTS: PublicExports = { 'packages/kernel/src/a.ts': ['a'] };
 const SCOPED: readonly string[] = [
   `${OURS}/core-mcwa-only`,
   `${OURS}/no-runtime-sniffing`,
@@ -164,5 +167,25 @@ describe('[changed-lint-rules] the full rule set', () => {
       borrowed: [],
     });
     expect([...new Set(named)].toSorted()).toEqual([`${OURS}/alpha`, 'local/no-export-all']);
+  });
+
+  it('[CLR-6] the publicExports option reaches only a rule whose schema declares it', async () => {
+    const sources: RuleSources = {
+      ...SOURCES,
+      ours: plugin({ documented: rule('publicExports'), plain: rule() }),
+      publicExports: PUBLIC_EXPORTS,
+    };
+    for (const file of [CORE_FILE, SPEC_FILE, TOOL_FILE]) {
+      const rules = await rulesAt(file, sources);
+      expect(severity(rules[`${OURS}/documented`])).toBe(ERROR);
+      expect(options(rules[`${OURS}/documented`])).toEqual([{ publicExports: PUBLIC_EXPORTS }]);
+      expect(options(rules[`${OURS}/plain`])).toEqual([]);
+    }
+    const bare: RuleSources = { ...SOURCES, ours: sources.ours };
+    for (const given of [bare, { ...bare, publicExports: NO_PUBLIC_EXPORTS }]) {
+      const rules = await rulesAt(CORE_FILE, given);
+      expect(severity(rules[`${OURS}/documented`])).toBe(ERROR);
+      expect(options(rules[`${OURS}/documented`])).toEqual([]);
+    }
   });
 });
