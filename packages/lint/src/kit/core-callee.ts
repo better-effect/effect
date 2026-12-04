@@ -21,10 +21,10 @@ type Variable = Scope['variables'][number];
 const scopeOf = (sourceCode: SourceCode, node: NodeRecord): Scope | null =>
   sourceCode.getScope(asNode(node) as Parameters<SourceCode['getScope']>[0]);
 
-const firstDefinition = (variable: Variable): DefinitionOf | undefined =>
-  variable.defs[0] as DefinitionOf | undefined;
+const firstDefinition = (variable: Variable): DefinitionOf | undefined => variable.defs[0];
 
-const isImport = (variable: Variable): boolean => firstDefinition(variable)?.type === 'ImportBinding';
+const isImport = (variable: Variable): boolean =>
+  firstDefinition(variable)?.type === 'ImportBinding';
 
 /** The nearest variable of that name visible from `scope`, if the file declares one. */
 function lookup(scope: Scope | null, name: string): Variable | undefined {
