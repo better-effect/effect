@@ -1,7 +1,11 @@
-import { isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 const PROTOTYPE_KEY = '__proto__';
+const FUNCTION_VALUES: ReadonlySet<unknown> = new Set([
+  'ArrowFunctionExpression',
+  'FunctionExpression',
+]);
 
 function staticKeyOf(property: NodeRecord): string | undefined {
   const key = property['key'];
@@ -25,34 +29,33 @@ function writtenKeyOf(property: NodeRecord): string | undefined {
   return key === PROTOTYPE_KEY && isPlainInitializer(property) ? undefined : key;
 }
 
-function entriesOf(object: NodeRecord): readonly NodeRecord[] {
+const isObjectLiteral = (node: unknown): node is NodeRecord =>
+  isRecord(node) && node['type'] === 'ObjectExpression';
+
+function entriesInWriteOrder(object: NodeRecord): readonly NodeRecord[] {
   const properties = object['properties'];
-  return Array.isArray(properties) ? (properties as readonly unknown[]).filter(isRecord) : [];
-}
-
-function writtenKeys(entry: NodeRecord): readonly string[] {
-  if (entry['type'] === 'SpreadElement') {
+  if (!Array.isArray(properties)) return [];
+  return (properties as readonly unknown[]).filter(isRecord).flatMap((entry) => {
+    if (entry['type'] !== 'SpreadElement') return [entry];
     const spread = entry['argument'];
-    if (!isRecord(spread) || spread['type'] !== 'ObjectExpression') return [];
-    return entriesOf(spread).flatMap(writtenKeys);
+    return isObjectLiteral(spread) ? entriesInWriteOrder(spread) : [];
+  });
+}
+
+function factoryOf(entry: NodeRecord): readonly NodeRecord[] {
+  const value = entry['value'];
+  if (entry['kind'] !== 'init' || !isRecord(value)) return [];
+  return FUNCTION_VALUES.has(value['type']) && value['generator'] !== true ? [value] : [];
+}
+
+export function storedFactoriesOf(call: NodeRecord): readonly NodeRecord[] {
+  const args = call['arguments'];
+  const map: unknown = Array.isArray(args) ? args[0] : undefined;
+  if (!isObjectLiteral(map)) return [];
+  const lastWrites = new Map<string, NodeRecord>();
+  for (const entry of entriesInWriteOrder(map)) {
+    const key = writtenKeyOf(entry);
+    if (key !== undefined) lastWrites.set(key, entry);
   }
-  const key = writtenKeyOf(entry);
-  return key === undefined ? [] : [key];
-}
-
-function survives(property: NodeRecord, key: string): boolean {
-  const map = parentOf(property);
-  if (map === undefined) return false;
-  const [start] = rangeOf(property);
-  return !entriesOf(map).some(
-    (entry) => rangeOf(entry)[0] > start && writtenKeys(entry).includes(key),
-  );
-}
-
-export function isStoredFactory(factory: NodeRecord): boolean {
-  if (factory['generator'] === true) return false;
-  const property = parentOf(factory);
-  if (property === undefined || property['kind'] !== 'init') return false;
-  const key = writtenKeyOf(property);
-  return key !== undefined && survives(property, key);
+  return [...lastWrites.values()].flatMap(factoryOf);
 }

@@ -14,7 +14,12 @@ import { returnedExpressions } from '../kit/scan.ts';
 import { factoriesOfWireCall, isResultShapedObject } from './no-result-in-factory/factories.ts';
 import { isOpForm } from './no-result-in-factory/op-forms.ts';
 import type { OpFormContext } from './no-result-in-factory/op-forms.ts';
-import { isStoredFactory } from './no-result-in-factory/stored-factory.ts';
+import { storedFactoriesOf } from './no-result-in-factory/stored-factory.ts';
+
+interface Judged {
+  readonly result: boolean;
+  readonly stored: boolean;
+}
 
 export const noResultInFactoryRule: YagniRule = defineYagniRule({
   name: 'no-result-in-factory',
@@ -42,22 +47,29 @@ export const noResultInFactoryRule: YagniRule = defineYagniRule({
         const found = beCallee(node['callee'], names, namespaces);
         return found?.pkg === 'core' && (found.name === 'ok' || found.name === 'err');
       };
-      const messageIdOf = (expression: NodeRecord, stored: boolean): string | undefined => {
-        if (isResult(expression)) return 'resultInFactory';
-        return stored && isOpForm(expression, forms) ? 'opInFactory' : undefined;
+      const messageIdOf = (expression: NodeRecord, found: Judged): string | undefined => {
+        if (found.result && isResult(expression)) return 'resultInFactory';
+        return found.stored && isOpForm(expression, forms) ? 'opInFactory' : undefined;
       };
-      const checkFactory = (factory: NodeRecord, bound: boolean): void => {
-        const stored = bound && isStoredFactory(factory);
+      const checkFactory = (factory: NodeRecord, found: Judged): void => {
         for (const expression of returnedExpressions(factory)) {
-          const messageId = messageIdOf(expression, stored);
+          const messageId = messageIdOf(expression, found);
           if (messageId !== undefined) context.report({ node: asNode(expression), messageId });
         }
       };
-      const walk = (node: NodeRecord): void => {
+      const checkCall = (node: NodeRecord): void => {
         const callee = node['callee'];
-        for (const factory of factoriesOfWireCall(node, isWire)) {
-          checkFactory(factory, isRecord(callee) && isImportedCallee(context, callee));
+        if (node['type'] !== 'CallExpression' || !isWire(callee)) return;
+        const written = factoriesOfWireCall(node, isWire);
+        const bound = isRecord(callee) && isImportedCallee(context, callee);
+        const stored = bound ? storedFactoriesOf(node) : [];
+        for (const factory of new Set([...written, ...stored])) {
+          const found = { result: written.includes(factory), stored: stored.includes(factory) };
+          checkFactory(factory, found);
         }
+      };
+      const walk = (node: NodeRecord): void => {
+        checkCall(node);
         for (const child of childNodes(node)) walk(child);
       };
       walk(asRecord(program));
