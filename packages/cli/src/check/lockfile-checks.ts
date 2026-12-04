@@ -1,6 +1,5 @@
 export const OPTIONAL_DEPENDENCIES = 'optionalDependencies';
 
-/** The first problem that `check` finds, in the order of the items. */
 export function firstProblem<Item>(
   items: Iterable<Item>,
   check: (item: Item, index: number) => string | undefined,
@@ -16,7 +15,6 @@ export function firstProblem<Item>(
 
 export const indentOf = (line: string): number => line.length - line.trimStart().length;
 
-/** Checks a line with content: blank lines and comments hold nothing, and a tab indent is refused. */
 export function onContent<Found>(
   raw: string,
   line: number,

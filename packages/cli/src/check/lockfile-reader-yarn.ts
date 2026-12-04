@@ -6,9 +6,6 @@ const YARN_CLASSIC_HEADER = '# yarn lockfile v1';
 const YARN_METADATA = '__metadata';
 const YARN_INDENTS: readonly number[] = [0, 2, 4, 6];
 
-// ---- yarn.lock ----
-
-/** Where the line pass stands: the open block, its open key at indent 2, and a sub-header at 4. */
 interface YarnScope {
   readonly classic: boolean;
   block: boolean;
@@ -20,7 +17,6 @@ interface YarnScope {
 const isYarnDependencies = (key: string): boolean =>
   key === 'dependencies' || key === OPTIONAL_DEPENDENCIES;
 
-/** Whether the text after a key is a value: classic `<key> <value>`, berry `<key>: <value>`. */
 function hasYarnValue(rest: string, classic: boolean): boolean {
   const separated = classic ? /^\s/.test(rest) : /^:\s/.test(rest);
   const value = rest.replace(/^:?\s*/, '').trim();
@@ -79,7 +75,6 @@ function yarnIndentProblem(
 const yarnLineProblem = (scope: YarnScope, raw: string, line: number): string | undefined =>
   onContent(raw, line, (body, indent) => yarnIndentProblem(scope, body, indent, line));
 
-/** Positive evidence of the format: the classic header line, or a supported `__metadata` block. */
 function yarnMetadataProblem(text: string): string | undefined {
   const metadata = parseYarnBlocks(text).find((block) => block.descriptors[0] === YARN_METADATA);
   if (metadata === undefined) return 'neither a yarn v1 header nor __metadata';

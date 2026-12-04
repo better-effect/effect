@@ -11,7 +11,6 @@ export const unquote = (text: string): string => {
     : text;
 };
 
-/** Splits `key: value` (the key may be quoted); returns undefined for lines that are not mappings. */
 export function splitMapping(text: string): { key: string; value: string } | undefined {
   const quote = text.charAt(0);
   let end = -1;

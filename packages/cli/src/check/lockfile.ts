@@ -8,7 +8,6 @@ import { isEffectPackage } from './package-json.ts';
 /** Lockfiles the check reads, in the order they are looked up. */
 export const LOCKFILES: readonly string[] = ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock'];
 
-/** An installed Effect package: its real name and the parent chain that brings it in. */
 export interface EffectChain {
   readonly name: string;
   readonly chain: string;
@@ -62,7 +61,6 @@ function chainTo(
   return parts;
 }
 
-/** One item per chain, in the default string order of the chains. */
 function uniqueByChain(items: readonly EffectChain[]): readonly EffectChain[] {
   const found = new Map(items.map((item) => [item.chain, item]));
   return [...found.keys()].sort().flatMap((chain) => found.get(chain) ?? []);
@@ -104,10 +102,8 @@ export function nodeOf(id: string, children: readonly string[]): GraphNode {
   return { name, version: paren >= 0 ? rest.slice(0, paren) : rest, children };
 }
 
-/** A v9 alias target: not a plain version, with an `@` after the first character and before any `:` or `(`. */
 const PNPM_ALIAS = /^(?!\d+\.\d+\.\d+)[^:(]+@/;
 
-/** The id a dependency edge of pnpm points at: a v5 or v6 path, a v9 alias target, or `name@version`. */
 export function pnpmEdgeId(name: string, version: string): string {
   if (version.startsWith('/')) return pnpmId(version);
   return PNPM_ALIAS.test(version) ? version : `${name}@${version}`;
@@ -193,7 +189,6 @@ function npmV1Alias(key: string, entry: unknown): { name: string; version: strin
   return { name: target.slice(0, at), version: target.slice(at + 1) };
 }
 
-/** The `packages` path that npm's lookup gives the dependency `name` of the entry at `from`. */
 export function npmResolve(
   packages: Readonly<Record<string, unknown>>,
   from: string,
@@ -313,7 +308,6 @@ export function parseYarnBlocks(text: string): readonly YarnBlock[] {
   return blocks;
 }
 
-/** The block that satisfies a dependency range; berry writes the descriptor with an `npm:` protocol. */
 export const yarnDepTarget = (
   byDescriptor: ReadonlyMap<string, string>,
   dep: { readonly name: string; readonly range: string },
@@ -347,7 +341,6 @@ function yarnGraph(text: string): Graph {
   return { nodes, roots: [...nodes.keys()].filter((id) => !referenced.has(id)) };
 }
 
-/** Every Effect package of one lockfile, sorted by chain; `file` picks the format by its name. */
 export function effectChainItems(file: string, text: string): readonly EffectChain[] {
   if (file.endsWith('.json')) {
     const parsed: unknown = JSON.parse(text);
@@ -358,7 +351,7 @@ export function effectChainItems(file: string, text: string): readonly EffectCha
   return uniqueByChain(items);
 }
 
-/** Parent chains of every Effect package in one lockfile. */
+/** Parent chains of every Effect package in one lockfile; `file` picks the format by its name. */
 export function lockfileChains(file: string, text: string): readonly string[] {
   return effectChainItems(file, text).map((item) => item.chain);
 }
