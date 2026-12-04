@@ -4,7 +4,7 @@ Feature: every spec entry of the API map has its own key
   So that no page of the map is dropped without a word
 
   Each page of the map is named after the key of its spec entry. A key can come from the spec map of the tool or from an `adapter-` recipe draft found in the specs folder.
-  A "root" below is a temporary folder that holds the specs folder `docs/architecture/specs/api-sources`, and every spec file in it holds `export {};`.
+  A "root" below is a temporary folder that holds the specs folder `docs/specs/api-sources`, and every spec file in it holds `export {};`.
   "Generate" means the generator is called with the root and the map of the scenario.
 
   @PC-050 @EA-14
