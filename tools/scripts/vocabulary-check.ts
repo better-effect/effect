@@ -118,11 +118,13 @@ const FENCE_OPEN: RegExp = /^([ \t]*)(`{3,}|~{3,})\s*([\w-]*)/u;
 const FENCE_CLOSE: RegExp = /^([ \t]*)(`{3,}|~{3,})\s*$/u;
 const LIST_ITEM: RegExp = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)\S/u;
 const SETEXT_UNDERLINE: RegExp = /^ {0,3}(?:=+|-+)\s*$/u;
-const BLOCK_START: RegExp = /^ {0,3}(?:>|\||#|<!--|[-+*]\s|\d{1,9}[.)]\s)/u;
-const HTML_COMMENT_START: RegExp = /^ {0,3}<!--/u;
+const BLOCK_START: RegExp = /^ {0,3}(?:>|\||#|[-+*]\s|\d{1,9}[.)]\s)/u;
+const COMMENT_OPEN = '<!--';
+const COMMENT_CLOSE = '-->';
+const EMPTY_COMMENT = '<!---->';
 const THEMATIC_BREAK: RegExp = /^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$/u;
 const ATX_HEADING: RegExp = /^ {0,3}#{1,6}(?:\s|$)/u;
-type BlockState = 'none' | 'plain' | 'other' | 'comment';
+type BlockState = 'none' | 'plain' | 'other';
 const MAX_FENCE_INDENT = 3;
 const TAB_WIDTH = 4;
 const LLMS_FILE: RegExp = /(^|\/)llms[^/]*\.txt$/u;
@@ -526,7 +528,7 @@ function endsBlock(state: BlockState, line: string): boolean {
 }
 
 function nextBlockState(state: BlockState, line: string, indent: number): BlockState {
-  if (HTML_COMMENT_START.test(line)) return line.includes('-->') ? 'none' : 'comment';
+  if (opensComment(line, indent)) return 'none';
   if (state === 'none' && indent >= TAB_WIDTH) return 'none';
   if (endsBlock(state, line)) return 'none';
   if (BLOCK_START.test(line)) return 'other';
@@ -539,10 +541,6 @@ function plainParagraphLines(
 ): readonly boolean[] {
   let state: BlockState = 'none';
   return lines.map((line, at) => {
-    if (state === 'comment') {
-      state = line.includes('-->') ? 'none' : 'comment';
-      return false;
-    }
     state =
       line.trim() === ''
         ? 'none'
@@ -1031,8 +1029,33 @@ function fencedBlocks(text: string): readonly Block[] {
     }));
 }
 
+function opensComment(line: string, indent: number): boolean {
+  return indent < TAB_WIDTH && line.trimStart().startsWith(COMMENT_OPEN);
+}
+
+function withoutComments(lines: readonly string[]): readonly string[] {
+  const containers = containerIndents(lines);
+  let fence: string | undefined;
+  let hidden = false;
+  return lines.map((line, at) => {
+    const container = containers[at] ?? 0;
+    if (hidden) {
+      hidden = !line.includes(COMMENT_CLOSE);
+      return '';
+    }
+    if (fence !== undefined) {
+      if (closesFence(line, fence, container)) fence = undefined;
+      return line;
+    }
+    fence = fenceIn(FENCE_OPEN, line, container)?.[2];
+    if (fence !== undefined || !opensComment(line, leadingColumns(line) - container)) return line;
+    hidden = !line.includes(COMMENT_CLOSE);
+    return `${line.slice(0, line.indexOf(COMMENT_OPEN))}${EMPTY_COMMENT}`;
+  });
+}
+
 function proseLines(text: string): readonly string[] {
-  const lines = text.split('\n');
+  const lines = withoutComments(text.split('\n'));
   const spans = fences(lines);
   return lines.map((line, at) =>
     spans.some(({ start, stop }) => at >= start && at <= stop) ? '' : line,
