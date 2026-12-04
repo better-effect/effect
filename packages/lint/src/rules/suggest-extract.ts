@@ -117,3 +117,7 @@ export const suggestExtractRule: YagniRule = defineYagniRule({
     };
   },
 });
+
+export const createSuggestExtractRule = (): YagniRule => {
+  throw new Error('not implemented');
+};
