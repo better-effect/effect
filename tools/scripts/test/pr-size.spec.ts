@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
@@ -366,6 +366,14 @@ describe('[pr-size] generated paths', () => {
   it('[PS-07] a folder whose marker the candidate deletes is counted', () => {
     const repo = repository({ '.gitattributes': 'gen/** linguist-generated=true\n' });
     commit(repo, { '.gitattributes': '', 'gen/a.ts': lines(2001, 'kept') });
+
+    expectFailure(run(repo), 2001);
+  });
+
+  it('[PS-07] a marker that is restored only in the working tree does not hide committed lines', () => {
+    const repo = repository({ '.gitattributes': 'gen/** linguist-generated=true\n' });
+    commit(repo, { '.gitattributes': '', 'gen/a.ts': lines(2001, 'kept') });
+    writeFileSync(path.join(repo.cwd, '.gitattributes'), 'gen/** linguist-generated=true\n');
 
     expectFailure(run(repo), 2001);
   });
@@ -739,14 +747,62 @@ function readRepoFile(relative: string): string {
   return readFileSync(path.join(REPO_ROOT, relative), 'utf8');
 }
 
-function stepLines(workflow: string, name: string): readonly string[] {
-  const all = readRepoFile(workflow).split('\n');
-  const start = all.findIndex((line) => line.trim().startsWith(`- name: ${name}`));
-  const rest = all.slice(start + 1);
-  const end = rest.findIndex((line) => /^ {0,6}\S/u.test(line));
-  const body = end === -1 ? rest : rest.slice(0, end);
-  return start === -1 ? [] : body.map((line) => line.trim()).filter((line) => line !== '');
+function indentOf(line: string): number {
+  return line.length - line.trimStart().length;
 }
+
+interface WorkflowStep {
+  readonly run: string;
+  readonly env: readonly string[];
+}
+
+function ownEntry(block: readonly string[], key: string): readonly string[] | undefined {
+  const depth = indentOf(block[0] ?? '') + 2;
+  const own = block.map((line, index) => (index === 0 ? line.replace('- ', '  ') : line));
+  const start = own.findIndex(
+    (line) => indentOf(line) === depth && line.trim().startsWith(`${key}:`),
+  );
+  if (start === -1) return undefined;
+  const rest = own.slice(start + 1);
+  const end = rest.findIndex((line) => line.trim() !== '' && indentOf(line) <= depth);
+  return [own[start] ?? '', ...(end === -1 ? rest : rest.slice(0, end))];
+}
+
+function directLines(entry: readonly string[] | undefined): readonly string[] {
+  const children = (entry ?? []).slice(1).filter((line) => line.trim() !== '');
+  const depth = Math.min(...children.map(indentOf));
+  return children.filter((line) => indentOf(line) === depth).map((line) => line.trim());
+}
+
+function runOf(entry: readonly string[] | undefined): string {
+  const head = (entry?.[0] ?? '').trim().replace(/^run:\s*/u, '');
+  return /^[|>]/u.test(head) ? directLines(entry).join('\n') : head;
+}
+
+function stepOf(workflow: string, name: string): WorkflowStep {
+  const all = workflow.split('\n');
+  const start = all.findIndex((line) => line.trim().startsWith(`- name: ${name}`));
+  if (start === -1) return { run: '', env: [] };
+  const depth = indentOf(all[start] ?? '');
+  const rest = all.slice(start + 1);
+  const end = rest.findIndex((line) => line.trim() !== '' && indentOf(line) <= depth);
+  const block = [all[start] ?? '', ...(end === -1 ? rest : rest.slice(0, end))];
+  return { run: runOf(ownEntry(block, 'run')), env: directLines(ownEntry(block, 'env')) };
+}
+
+const WORKFLOW_STEP_THAT_HIDES_VARIABLES = [
+  '    steps:',
+  '      - name: Full gate (pnpm check)',
+  '        run: |',
+  '          echo PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}',
+  '        env:',
+  '          NOTE: |',
+  '            PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}',
+  '            PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
+  '      - name: Other',
+  '        env:',
+  '          PR_NUMBER: ${{ github.event.pull_request.number }}',
+].join('\n');
 
 describe('[pr-size] wiring', () => {
   it('[PS-12] the gate is an uncached tools target in the gate list and gets the PR number', () => {
@@ -759,19 +815,34 @@ describe('[pr-size] wiring', () => {
     expect(target).toContain('"executor": "nx:run-commands"');
     expect(target).toContain('"command": "node tools/scripts/pr-size.ts"');
     expect(targets?.groups?.['list']?.split(',')).toContain('pr-size');
-    expect(stepLines('.github/workflows/ci.yml', 'Repository gates')).toContain(
+    expect(stepOf(readRepoFile('.github/workflows/ci.yml'), 'Repository gates').env).toContain(
       'PR_NUMBER: ${{ github.event.pull_request.number }}',
     );
   });
 
   it('[PS-21] the merge queue passes its base and queue ref to the full gate', () => {
-    expect(stepLines('.github/workflows/merge-queue.yml', 'Full gate (pnpm check)')).toEqual(
+    const step = stepOf(
+      readRepoFile('.github/workflows/merge-queue.yml'),
+      'Full gate (pnpm check)',
+    );
+
+    expect(step.run).toBe('pnpm check');
+    expect(step.env).toEqual(
       expect.arrayContaining([
-        'run: pnpm check',
-        'env:',
         'PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}',
         'PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
       ]),
     );
+  });
+
+  it('[PS-12] [PS-21] [regression] a variable that sits in another value or in another step is not an env entry of the step', () => {
+    const step = stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Full gate (pnpm check)');
+
+    expect(step.env).toEqual(['NOTE: |']);
+    expect(step.env).not.toContain('PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}');
+    expect(stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Repository gates').env).toEqual([]);
+    expect(stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Other').env).toEqual([
+      'PR_NUMBER: ${{ github.event.pull_request.number }}',
+    ]);
   });
 });
