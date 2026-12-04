@@ -629,7 +629,7 @@ Severity: error. Autofix: none. Presets: none.
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
-- `memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache
+- `memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache
   - Fix: Create it once in a `wire` factory or at module level
 
 ## no-ignored-outcome
