@@ -319,6 +319,7 @@ function summaryOf(
 function optionalSections(parts: ReportParts): Partial<MigrationReport> {
   return {
     ...(parts.harness === undefined ? {} : { harness: parts.harness }),
+    ...(parts.spansNote === undefined ? {} : { spansNote: parts.spansNote }),
     ...(parts.repairNote === undefined ? {} : { repairNote: parts.repairNote }),
     ...(parts.polish === undefined
       ? {}
@@ -441,6 +442,7 @@ function summaryLines(report: MigrationReport): string[] {
     countsLine('Target', summary.byTarget, TARGETS),
     `Semantic rules applied ${listOrDash(semantics)}`,
     `Check ${report.check.clean ? 'clean' : 'not clean'} (${plural(report.check.findings.length, 'finding', 'findings')}) · repair rounds ${String(summary.repairRounds)}`,
+    ...(report.spansNote === undefined ? [] : [report.spansNote]),
     ...(report.repairNote === undefined ? [] : [report.repairNote]),
     ...polishLines(report),
     '',
