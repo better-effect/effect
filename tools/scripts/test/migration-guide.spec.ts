@@ -258,14 +258,19 @@ const BEST_PRACTICES_HEADING = '## best-practices';
 const POINT_START = /^[1-9]\. /;
 const TOP_LEVEL_HEADING = /^#{1,2} /;
 const BEST_PRACTICE_TERMS: readonly (readonly string[])[] = [
-  ['leaf modules', 'providers before consumers', 'new feature', 'bridge'],
+  [
+    'leaf modules',
+    'providers before consumers',
+    'Do not build a new feature on a call through the bridge',
+  ],
   [
     'tests green before and after',
     '`all`',
     '`race`',
     '`retryOnError: false`',
-    '`isTransient`',
-    'safety review',
+    'Delete `retryOnError: false` airlock by airlock, only where the call is known safe to repeat, after an explicit safety review of that airlock',
+    'Without the option the airlock uses the default `isTransient` and retries a failure whose `transient` property is `true`',
+    'no lint rule checks that choice for you',
   ],
   [
     '`airlocks/main.ts`',
@@ -273,8 +278,16 @@ const BEST_PRACTICE_TERMS: readonly (readonly string[])[] = [
     'polish loop',
     'still fails when the behaviour it guards is broken',
   ],
-  ['contract tests', 'RPC', 'AI parts', 'protobuf'],
-  ['Fallbacks', 'Marked idempotent, not proven', 'polish loop'],
+  [
+    "Run the old clients' contract tests against the migrated server",
+    'RPC',
+    'AI parts',
+    'protobuf',
+  ],
+  [
+    'Start from the report, not the diff: read `Fallbacks` and `Marked idempotent, not proven` first',
+    "Review the polish loop's diff apart from the codemod's",
+  ],
 ];
 const GENERATED_PAIR = /<!-- generated:(\w+) -->[\s\S]*?<!-- \/generated:\1 -->/g;
 
@@ -295,7 +308,8 @@ function numberedPoints(section: string): readonly string[] {
 }
 
 function pointsOfGuide(): readonly string[] {
-  return numberedPoints(bestPracticesSection(readOrEmpty(guidePath)));
+  const points = numberedPoints(bestPracticesSection(readOrEmpty(guidePath)));
+  return points.map((point) => point.replaceAll(/\s+/g, ' '));
 }
 
 function builtRuleAnchors(input: GuideInput): readonly string[] {
@@ -479,7 +493,6 @@ describe('migration guide', () => {
     });
     expect(points[1]).toMatch(/one (?:option|default) at a time|change one/);
     expect(points[1]).toMatch(/separate (?:change|commit)/);
-    expect(points[4]).toMatch(/diff apart from the codemod/);
   });
 
   it('[MG-15] the points never allow a weaker test, name a removed export, or send the reader to docs/architecture', () => {
