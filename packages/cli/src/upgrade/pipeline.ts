@@ -11,7 +11,13 @@ import type { CheckResult, ProjectInfo } from '../types.ts';
 import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
 import { depSource, hashes, usedImports } from './files.ts';
-import { formatChanged, formatPolished, formatRecord, formatReports } from './format-stage.ts';
+import {
+  formatChanged,
+  formatPolished,
+  formatRecord,
+  formatReports,
+  keptRounds,
+} from './format-stage.ts';
 import { reportStage } from './report-stage.ts';
 import { StageFailure, exitCodeOf, messageOf, writeRecord } from './run.ts';
 import type { Run } from './run.ts';
@@ -213,7 +219,6 @@ async function polishStage(
       cwd,
       harness: polish.harness.name,
       reportDir: options.reportDir,
-      ...(polish.maxRounds === undefined ? {} : { maxRounds: polish.maxRounds }),
     },
     {
       harness: polish.harness,
@@ -227,7 +232,7 @@ async function polishStage(
     return checked;
   }
   run.polished = polished;
-  for (const round of polished.result.rounds) {
+  for (const round of keptRounds(polished.result)) {
     for (const file of round.filesChanged) run.changed.add(file);
   }
   await formatPolished(run, polished.result);
