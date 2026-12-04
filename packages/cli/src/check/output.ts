@@ -1,0 +1,93 @@
+import { join } from 'node:path';
+import { writeAtomic } from '../atomic-write.ts';
+import type { Ports } from '../ports.ts';
+import type { CheckFinding, CheckResult } from '../types.ts';
+
+export const CHECK_OUTPUT_LIMIT = 200;
+
+export const CHECK_REPORT_FILE = 'be-check.jsonl';
+
+const WRITTEN_PLACE = `the full list is in ${CHECK_REPORT_FILE}`;
+
+const UNWRITTEN_PLACE = 'the full list could not be written, see the warning below';
+
+export interface OutputEntry {
+  readonly severity: 'error' | 'warn';
+  readonly finding: CheckFinding;
+  readonly line: string;
+}
+
+export interface CappedOutput {
+  readonly lines: readonly string[];
+  readonly note: string | undefined;
+}
+
+/** Formats one finding as `<file>[:<line>]: <rule>: <message>`. */
+export function formatFinding(finding: CheckFinding): string {
+  const place =
+    finding.line === undefined ? finding.file : `${finding.file}:${String(finding.line)}`;
+  return `${place}: ${finding.rule}: ${finding.message}`;
+}
+
+export function outputEntries(result: CheckResult): readonly OutputEntry[] {
+  return [
+    ...result.findings.map((finding): OutputEntry => {
+      return { severity: 'error', finding, line: formatFinding(finding) };
+    }),
+    ...result.warnings.map((finding): OutputEntry => {
+      return { severity: 'warn', finding, line: `warning: ${formatFinding(finding)}` };
+    }),
+  ];
+}
+
+function countsPerRule(entries: readonly OutputEntry[]): string {
+  const counts = new Map<string, number>();
+  for (const { finding } of entries) counts.set(finding.rule, (counts.get(finding.rule) ?? 0) + 1);
+  return [...counts]
+    .sort(([left, many], [right, few]) => few - many || (left < right ? -1 : 1))
+    .map(([rule, count]) => `${rule} ×${String(count)}`)
+    .join(', ');
+}
+
+export function capOutput(
+  entries: readonly OutputEntry[],
+  limit: number,
+  written: boolean,
+): CappedOutput {
+  const lines = entries.slice(0, limit).map((entry) => entry.line);
+  const hidden = entries.slice(limit);
+  if (hidden.length === 0) return { lines, note: undefined };
+  const place = written ? WRITTEN_PLACE : UNWRITTEN_PLACE;
+  return {
+    lines,
+    note: `${String(hidden.length)} more not shown; ${place} (${countsPerRule(hidden)})`,
+  };
+}
+
+export function reportText(entries: readonly OutputEntry[]): string {
+  return entries
+    .map(({ severity, finding: { rule, file, line, message } }) => {
+      return `${JSON.stringify({ severity, rule, file, line, message })}\n`;
+    })
+    .join('');
+}
+
+export async function writeOutputFile(
+  ports: Ports,
+  cwd: string,
+  text: string,
+): Promise<string | undefined> {
+  try {
+    await writeAtomic(ports, join(cwd, CHECK_REPORT_FILE), text);
+    return undefined;
+  } catch (cause) {
+    return cause instanceof Error ? cause.message : String(cause);
+  }
+}
+
+export function writeWarningLines(reason: string | undefined): readonly string[] {
+  if (reason === undefined) return [];
+  return [
+    `warning: ${CHECK_REPORT_FILE} was not written: ${reason}; an existing ${CHECK_REPORT_FILE} is from an earlier run`,
+  ];
+}
