@@ -169,6 +169,20 @@ function isPlainErrorCall(argument: NodeRecord, className: string | undefined): 
   return args.length <= 1 && !(isRecord(first) && first['type'] === 'SpreadElement');
 }
 
+function reportedThrowParts(
+  statement: NodeRecord,
+  names: CoreNames,
+): { readonly argument: NodeRecord; readonly fn: NodeRecord } | undefined {
+  const argument = statement['argument'];
+  const fn = nearestFunction(statement);
+  if (!isRecord(argument) || fn === undefined || !isOpBody(fn, names)) return undefined;
+  return rethrowsCatchParameter(statement, argument, fn) ? undefined : { argument, fn };
+}
+
+export function reportedThrow(statement: NodeRecord, names: CoreNames): boolean {
+  return reportedThrowParts(statement, names) !== undefined;
+}
+
 /** Reports every `throw` of an op body: `return fail(...)` for an expected failure, `unreachable()` for a bug. */
 export const noThrowInOpRule: YagniRule = defineYagniRule({
   name: 'no-throw-in-op',
@@ -329,11 +343,9 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
     };
 
     const check = (node: Node): void => {
-      const statement = asRecord(node);
-      const argument = statement['argument'];
-      const fn = nearestFunction(statement);
-      if (!isRecord(argument) || fn === undefined || !isOpBody(fn, names)) return;
-      if (rethrowsCatchParameter(statement, argument, fn)) return;
+      const parts = reportedThrowParts(asRecord(node), names);
+      if (parts === undefined) return;
+      const { argument, fn } = parts;
       const className = thrownClass(argument);
       context.report({
         node,
