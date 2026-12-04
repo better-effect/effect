@@ -118,33 +118,55 @@ function cutsContext(file: File, [start, end]: Span): boolean {
   );
   if (inTemplate) return true;
   if (file.remarks.some(({ span }) => isWithin(end, span))) return true;
-  return isInText(lineageAt(file, end), end);
+  const around = lineageAt(file, end).filter((node) => isWithin(end, rangeOf(node)));
+  return isInText(around, end) || isInMarkup(around, end);
 }
 
-function leavesLineCommentOpen(file: File, { fix, reading }: Edit): boolean {
+function touchingRuns(edits: readonly Edit[]): readonly (readonly Edit[])[] {
+  const runs: Edit[][] = [];
+  for (const edit of edits.toSorted((left, right) => byRange(left.fix, right.fix))) {
+    const run = runs.at(-1);
+    if (run?.at(-1)?.fix.range[1] === edit.fix.range[0]) run.push(edit);
+    else runs.push([edit]);
+  }
+  return runs;
+}
+
+const lastCommentOf = ({ fix, reading }: Edit): string | undefined => {
   const last = reading.comments.at(-1);
-  if (last?.startsWith('//') !== true || !fix.text.endsWith(last)) return false;
-  const after = file.text.slice(fix.range[1]);
-  return after !== '' && !LEADING_BREAK.test(after);
+  return last !== undefined && fix.text.endsWith(last) ? last : undefined;
+};
+
+function leavesLineCommentOpen(file: File, run: readonly Edit[]): boolean {
+  const end = run.at(-1)?.fix.range[1] ?? 0;
+  return run.some((edit, index) => {
+    if (lastCommentOf(edit)?.startsWith('//') !== true) return false;
+    const written = run.slice(index + 1).map(({ fix }) => fix.text);
+    const after = `${written.join('')}${file.text.charAt(end)}`;
+    return after !== '' && !LEADING_BREAK.test(after);
+  });
 }
 
-function opensAtStart(file: File, { range: [start, end], text }: Fix): boolean {
-  if (file.text.charAt(start - 1) !== '/') return false;
-  if (file.remarks.some(({ span }) => span[1] === start)) return false;
-  return COMMENT_SECOND_CHARACTER.test(`${text}${file.text.slice(end)}`);
-}
-
-function opensAtEnd(file: File, { fix, reading }: Edit): boolean {
-  const last = reading.comments.at(-1);
-  if (!fix.text.endsWith('/') || (last !== undefined && fix.text.endsWith(last))) return false;
-  return COMMENT_SECOND_CHARACTER.test(file.text.charAt(fix.range[1]));
+function opensComment(file: File, run: readonly Edit[]): boolean {
+  const start = run[0]?.fix.range[0] ?? 0;
+  let slash =
+    file.text.charAt(start - 1) === '/' && !file.remarks.some(({ span }) => span[1] === start);
+  for (const edit of run) {
+    const { text } = edit.fix;
+    if (text === '') continue;
+    if (slash && COMMENT_SECOND_CHARACTER.test(text)) return true;
+    slash = text.endsWith('/') && lastCommentOf(edit) === undefined;
+  }
+  return slash && COMMENT_SECOND_CHARACTER.test(file.text.charAt(run.at(-1)?.fix.range[1] ?? 0));
 }
 
 function isOpen(file: File, edit: Edit, several: boolean): boolean {
   if (!edit.inCode || (several && !edit.reading.complete)) return true;
-  if (cutsContext(file, edit.fix.range) || leavesLineCommentOpen(file, edit)) return true;
-  return opensAtStart(file, edit.fix) || opensAtEnd(file, edit);
+  return cutsContext(file, edit.fix.range);
 }
+
+const breaksSeam = (file: File, run: readonly Edit[]): boolean =>
+  leavesLineCommentOpen(file, run) || opensComment(file, run);
 
 function isCodeSlash(file: File, offset: number): boolean {
   if (file.remarks.some(({ span: [start, end] }) => start <= offset && offset < end)) return false;
@@ -165,7 +187,10 @@ function hasCodeSlashBetween(file: File, edits: readonly Edit[]): boolean {
 
 function isUnsettled(file: File, edits: readonly Edit[]): boolean {
   const several = edits.length > 1;
-  return edits.some((edit) => isOpen(file, edit, several)) || hasCodeSlashBetween(file, edits);
+  if (edits.some((edit) => isOpen(file, edit, several))) return true;
+  return (
+    touchingRuns(edits).some((run) => breaksSeam(file, run)) || hasCodeSlashBetween(file, edits)
+  );
 }
 
 function isUncertain(edits: readonly Edit[], comment: string): boolean {
@@ -211,14 +236,16 @@ function aboveDirectives(file: File, point: number): number | undefined {
   return aboveDirectives(file, directive.span[0]);
 }
 
+const sharesLine = (file: File, [start, end]: Span, point: number): boolean =>
+  breaksBetween(file, Math.min(end, point), Math.max(start, point)) === 0;
+
 function lineSafePoint(file: File, anchor: number): number | undefined {
+  const point = aboveDirectives(file, anchor);
+  if (point === undefined) return undefined;
   const governed = file.remarks.some(
-    ({ span, value }) =>
-      span[1] <= anchor &&
-      SAME_LINE_DIRECTIVE.test(value) &&
-      breaksBetween(file, span[1], anchor) === 0,
+    ({ span, value }) => SAME_LINE_DIRECTIVE.test(value) && sharesLine(file, span, point),
   );
-  return governed ? undefined : aboveDirectives(file, anchor);
+  return governed ? undefined : point;
 }
 
 function appended(texts: Map<number, string>, at: number, text: string): void {
