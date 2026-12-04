@@ -1,7 +1,310 @@
-import type { Rule } from '@oxlint/plugins';
+import type { Context, Diagnostic, Fix, FixFn, Rule, SourceCode } from '@oxlint/plugins';
+import { isNode, isRecord, rangeOf } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
+import { commentsIn } from './replacement-comments.ts';
+import type { ReadComments } from './replacement-comments.ts';
 
 export const MIGRATION_RULE_PREFIX = 'migrate-';
 
-export const keepingComments: (rule: Rule) => Rule = () => {
-  throw new Error('not implemented');
-};
+const SENSITIVE_DIRECTIVE =
+  /^[\s*/]*(?:(?:eslint|oxlint|rslint)-(?:disable|enable)|@ts-expect-error|@ts-ignore)/u;
+const SAME_LINE_DIRECTIVE = /^[\s*/]*(?:eslint|oxlint|rslint)-disable-line/u;
+const NEXT_LINE_DIRECTIVE =
+  /^[\s*/]*(?:(?:eslint|oxlint|rslint)-disable-next-line|@ts-expect-error|@ts-ignore)/u;
+const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/u;
+const LEADING_BREAK = /^[\n\r\u2028\u2029]/u;
+const COMMENT_SECOND_CHARACTER = /^[*/]/u;
+const SLASH = /\//gu;
+const STATEMENT_HOLDERS: ReadonlySet<string> = new Set([
+  'Program',
+  'BlockStatement',
+  'StaticBlock',
+  'SwitchCase',
+  'TSModuleBlock',
+  'ClassBody',
+]);
+const TEXT_NODES: ReadonlySet<string> = new Set(['Literal', 'TemplateElement']);
+const TEMPLATE_NODE = 'TemplateLiteral';
+const MARKUP_NODES: ReadonlySet<string> = new Set(['JSXElement', 'JSXFragment', 'JSXText']);
+const CODE_CONTAINER = 'JSXExpressionContainer';
+const NOTHING_READ: ReadComments = { comments: [], complete: false };
+
+type Span = readonly [start: number, end: number];
+
+type TypedNode = NodeRecord & { readonly type: string };
+
+interface Remark {
+  readonly span: Span;
+  readonly value: string;
+  readonly line: boolean;
+}
+
+interface File {
+  readonly source: SourceCode;
+  readonly text: string;
+  readonly remarks: readonly Remark[];
+}
+
+interface Edit {
+  readonly fix: Fix;
+  readonly inCode: boolean;
+  readonly reading: ReadComments;
+}
+
+interface Replaced {
+  readonly remark: Remark;
+  readonly from: number;
+}
+
+function fileOf(source: SourceCode): File {
+  const remarks = source.getAllComments().map((comment): Remark => {
+    const span = rangeOf(comment as unknown as NodeRecord);
+    return { span, value: comment.value, line: comment.type !== 'Block' };
+  });
+  return { source, text: source.text, remarks };
+}
+
+const isWithin = (offset: number, [start, end]: Span): boolean => start < offset && offset < end;
+
+const covers = ([start, end]: Span, [from, to]: Span): boolean => start <= from && to <= end;
+
+const byRange = (left: Fix, right: Fix): number =>
+  left.range[0] - right.range[0] || left.range[1] - right.range[1];
+
+const spelling = (file: File, { span }: Remark): string => file.text.slice(...span);
+
+const breaksBetween = (file: File, from: number, to: number): number =>
+  file.text.slice(from, to).split(LINE_BREAK).length - 1;
+
+function lineageAt(file: File, offset: number): readonly TypedNode[] {
+  const lineage: TypedNode[] = [];
+  let node: unknown = file.source.getNodeByRangeIndex(offset);
+  while (isNode(node)) {
+    lineage.push(node);
+    node = node['parent'];
+  }
+  return lineage;
+}
+
+const isInText = (lineage: readonly TypedNode[], offset: number): boolean =>
+  lineage.some((node) => TEXT_NODES.has(node.type) && isWithin(offset, rangeOf(node)));
+
+function isInMarkup(lineage: readonly TypedNode[], offset: number): boolean {
+  const decisive = lineage.find(
+    (node) =>
+      MARKUP_NODES.has(node.type) ||
+      (node.type === CODE_CONTAINER && isWithin(offset, rangeOf(node))),
+  );
+  return decisive !== undefined && MARKUP_NODES.has(decisive.type);
+}
+
+function startsOutsideCode(file: File, offset: number): boolean {
+  const inComment = file.remarks.some(
+    ({ span, line }) => isWithin(offset, span) || (line && offset === span[1]),
+  );
+  if (inComment) return true;
+  const lineage = lineageAt(file, offset);
+  return isInText(lineage, offset) || isInMarkup(lineage, offset);
+}
+
+function editOf(file: File, fix: Fix): Edit {
+  const inCode = !startsOutsideCode(file, fix.range[0]);
+  return { fix, inCode, reading: inCode ? commentsIn(fix.text) : NOTHING_READ };
+}
+
+function cutsContext(file: File, [start, end]: Span): boolean {
+  const inTemplate = lineageAt(file, start).some(
+    (node) => node.type === TEMPLATE_NODE && isWithin(start, rangeOf(node)),
+  );
+  if (inTemplate) return true;
+  if (file.remarks.some(({ span }) => isWithin(end, span))) return true;
+  return isInText(lineageAt(file, end), end);
+}
+
+function leavesLineCommentOpen(file: File, { fix, reading }: Edit): boolean {
+  const last = reading.comments.at(-1);
+  if (last?.startsWith('//') !== true || !fix.text.endsWith(last)) return false;
+  const after = file.text.slice(fix.range[1]);
+  return after !== '' && !LEADING_BREAK.test(after);
+}
+
+function opensAtStart(file: File, { range: [start, end], text }: Fix): boolean {
+  if (file.text.charAt(start - 1) !== '/') return false;
+  if (file.remarks.some(({ span }) => span[1] === start)) return false;
+  return COMMENT_SECOND_CHARACTER.test(`${text}${file.text.slice(end)}`);
+}
+
+function opensAtEnd(file: File, { fix, reading }: Edit): boolean {
+  const last = reading.comments.at(-1);
+  if (!fix.text.endsWith('/') || (last !== undefined && fix.text.endsWith(last))) return false;
+  return COMMENT_SECOND_CHARACTER.test(file.text.charAt(fix.range[1]));
+}
+
+function isOpen(file: File, edit: Edit, several: boolean): boolean {
+  if (!edit.inCode || (several && !edit.reading.complete)) return true;
+  if (cutsContext(file, edit.fix.range) || leavesLineCommentOpen(file, edit)) return true;
+  return opensAtStart(file, edit.fix) || opensAtEnd(file, edit);
+}
+
+function isCodeSlash(file: File, offset: number): boolean {
+  if (file.remarks.some(({ span: [start, end] }) => start <= offset && offset < end)) return false;
+  return !lineageAt(file, offset).some(
+    (node) =>
+      TEXT_NODES.has(node.type) && !isRecord(node['regex']) && isWithin(offset, rangeOf(node)),
+  );
+}
+
+function hasCodeSlashBetween(file: File, edits: readonly Edit[]): boolean {
+  const sorted = edits.map(({ fix }) => fix).toSorted(byRange);
+  return sorted.slice(1).some((next, index) => {
+    const from = sorted[index]?.range[1] ?? next.range[0];
+    const gap = file.text.slice(from, next.range[0]);
+    return [...gap.matchAll(SLASH)].some((found) => isCodeSlash(file, from + found.index));
+  });
+}
+
+function isUnsettled(file: File, edits: readonly Edit[]): boolean {
+  const several = edits.length > 1;
+  return edits.some((edit) => isOpen(file, edit, several)) || hasCodeSlashBetween(file, edits);
+}
+
+function isUncertain(edits: readonly Edit[], comment: string): boolean {
+  return edits.some(({ fix, reading }) => {
+    const proved = reading.comments.filter((found) => found === comment).length;
+    return !reading.complete && fix.text.split(comment).length - 1 > proved;
+  });
+}
+
+function missingFrom(
+  file: File,
+  replaced: readonly Replaced[],
+  edits: readonly Edit[],
+): readonly Replaced[] | undefined {
+  const unused = edits.flatMap(({ reading }) => reading.comments);
+  const missing: Replaced[] = [];
+  for (const entry of replaced) {
+    const at = unused.indexOf(spelling(file, entry.remark));
+    if (at < 0) missing.push(entry);
+    else unused.splice(at, 1);
+  }
+  const unsure = missing.some(({ remark }) => isUncertain(edits, spelling(file, remark)));
+  return unsure ? undefined : missing;
+}
+
+function anchorOf(file: File, from: number): number {
+  const held = lineageAt(file, from).find((node) => {
+    const parent = node['parent'];
+    return isNode(parent) && STATEMENT_HOLDERS.has(parent.type);
+  });
+  return held === undefined ? from : Math.min(rangeOf(held)[0], from);
+}
+
+function aboveDirectives(file: File, point: number): number | undefined {
+  const directive = file.remarks.find(
+    ({ span, value }) =>
+      span[1] <= point &&
+      NEXT_LINE_DIRECTIVE.test(value) &&
+      breaksBetween(file, span[1], point) === 1,
+  );
+  if (directive === undefined) return point;
+  if (file.text.slice(directive.span[1], point).trim() !== '') return undefined;
+  return aboveDirectives(file, directive.span[0]);
+}
+
+function lineSafePoint(file: File, anchor: number): number | undefined {
+  const governed = file.remarks.some(
+    ({ span, value }) =>
+      span[1] <= anchor &&
+      SAME_LINE_DIRECTIVE.test(value) &&
+      breaksBetween(file, span[1], anchor) === 0,
+  );
+  return governed ? undefined : aboveDirectives(file, anchor);
+}
+
+function appended(texts: Map<number, string>, at: number, text: string): void {
+  texts.set(at, `${texts.get(at) ?? ''}${text}`);
+}
+
+function insertionsOf(
+  file: File,
+  missing: readonly Replaced[],
+): ReadonlyMap<number, string> | undefined {
+  const anchored = new Map<number, string>();
+  for (const { remark, from } of missing) {
+    const separator = remark.line ? '\n' : ' ';
+    appended(anchored, anchorOf(file, from), `${spelling(file, remark)}${separator}`);
+  }
+  const placed = new Map<number, string>();
+  for (const [anchor, text] of anchored) {
+    const point = LINE_BREAK.test(text) ? lineSafePoint(file, anchor) : anchor;
+    if (point === undefined) return undefined;
+    appended(placed, point, text);
+  }
+  return placed;
+}
+
+function withInsertions(fixes: readonly Fix[], placed: ReadonlyMap<number, string>): Fix[] {
+  const result = fixes.toSorted(byRange);
+  for (const [point, text] of placed) {
+    const at = result.findIndex(({ range }) => range[0] === point || isWithin(point, range));
+    const target = result[at];
+    if (target === undefined) result.push({ range: [point, point], text });
+    else result[at] = { range: target.range, text: `${text}${target.text}` };
+  }
+  return result.toSorted(byRange);
+}
+
+function keptFixes(file: File, fixes: Fix[]): Fix[] | null {
+  const replaced = file.remarks.flatMap((remark): readonly Replaced[] => {
+    const owner = fixes.find(({ range }) => covers(range, remark.span));
+    return owner === undefined ? [] : [{ remark, from: owner.range[0] }];
+  });
+  if (replaced.length === 0) return fixes;
+  if (replaced.some(({ remark }) => SENSITIVE_DIRECTIVE.test(remark.value))) return null;
+  const edits = fixes.map((fix) => editOf(file, fix));
+  if (isUnsettled(file, edits)) return null;
+  const missing = missingFrom(file, replaced, edits);
+  if (missing === undefined) return null;
+  if (missing.length === 0) return fixes;
+  const placed = insertionsOf(file, missing);
+  return placed === undefined ? null : withInsertions(fixes, placed);
+}
+
+function listed(result: ReturnType<FixFn>): Fix[] {
+  if (result === null || result === undefined) return [];
+  const all = Symbol.iterator in result ? [...result] : [result];
+  return all.filter((fix) => fix !== null && fix !== undefined);
+}
+
+const keeping =
+  (host: Context, fix: FixFn): FixFn =>
+  (fixer) => {
+    const fixes = listed(fix(fixer));
+    return fixes.length === 0 ? fixes : keptFixes(fileOf(host.sourceCode), fixes);
+  };
+
+function keptDiagnostic(host: Context, diagnostic: Diagnostic): Diagnostic {
+  const { fix, suggest } = diagnostic;
+  if (fix === undefined && !suggest) return diagnostic;
+  return {
+    ...diagnostic,
+    ...(fix === undefined ? {} : { fix: keeping(host, fix) }),
+    ...(suggest
+      ? { suggest: suggest.map((offer) => ({ ...offer, fix: keeping(host, offer.fix) })) }
+      : {}),
+  };
+}
+
+function reportingThrough(host: Context): Context {
+  const report = (diagnostic: Diagnostic): void => {
+    host.report(keptDiagnostic(host, diagnostic));
+  };
+  return new Proxy({} as Context, {
+    get: (_empty, key): unknown => (key === 'report' ? report : Reflect.get(host, key, host)),
+  });
+}
+
+export function keepingComments(rule: Rule): Rule {
+  if (!('createOnce' in rule)) return rule;
+  return { ...rule, createOnce: (context) => rule.createOnce(reportingThrough(context)) };
+}
