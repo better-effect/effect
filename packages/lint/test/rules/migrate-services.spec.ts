@@ -230,7 +230,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
-        "export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(route(e), await use(rt.deps)))), {}).then(unwrap);",
+        "export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(route(e), await use(rt)))), {}).then(unwrap);",
       ),
     ),
   },
@@ -404,7 +404,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
         'export async function check(ids: string[]) {',
-        "  const out = unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));",
+        "  const out = unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}));",
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
         '}',
@@ -431,7 +431,7 @@ const invalid: InvalidCase[] = [
         'const makeRuntime = () => wire(layer, { retryFailedBuild: false });',
         'export async function check(ids: string[]) {',
         '  const rt = makeRuntime();',
-        "  const out = unwrap(await run(op('sample_L5')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));",
+        "  const out = unwrap(await run(op('sample_L5')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}));",
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
         '}',
@@ -494,7 +494,7 @@ const invalid: InvalidCase[] = [
         "import { makeRuntime } from './app.ts';",
         'export async function check(ids: string[]) {',
         '  const rt = makeRuntime(items);',
-        "  const out = unwrap(await run(op('sample_L5')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));",
+        "  const out = unwrap(await run(op('sample_L5')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}));",
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
         '}',
@@ -816,7 +816,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
         'export function start(ids: string[]) {',
-        "  return run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}).then(unwrap);",
+        "  return run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}).then(unwrap);",
         '}',
       ),
     ),
@@ -834,7 +834,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
-        "export const handler = (e: Ev) => run(op('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(rt.deps)))), {}).then(unwrap);",
+        "export const handler = (e: Ev) => run(op('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(rt)))), {}).then(unwrap);",
       ),
     ),
   },
@@ -851,7 +851,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
-        "export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {}).then(unwrap);",
+        "export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(this.route(e), await use(rt)))), {}).then(unwrap);",
       ),
     ),
   },
@@ -871,7 +871,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
         'export async function warm(ids: string[]) {',
-        "  unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));",
+        "  unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}));",
         '}',
       ),
     ),
@@ -892,7 +892,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
         'export async function start(ids: string[]) {',
-        "  return run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}).then(unwrap);",
+        "  return run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}).then(unwrap);",
         '}',
       ),
     ),

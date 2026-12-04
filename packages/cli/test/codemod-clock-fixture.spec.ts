@@ -52,7 +52,7 @@ const CHECK = [
   "import { wire } from '@better-effect/wire';",
   "import { adapters } from './fixtures.ts';",
   '',
-  'const deps = unwrap(await run(wire(adapters()).deps));',
+  'const deps = unwrap(await run(wire(adapters())));',
   'console.log(JSON.stringify({ greeting: deps.greeter.greet(), now: deps.clock.now() }));',
   '',
 ].join('\n');

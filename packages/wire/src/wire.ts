@@ -83,7 +83,7 @@ export interface WireInputError<K> {
 
 /** The result of `wire`: the wiring of a sound map, or a `WireInputError` that names the bad keys. */
 export type WireResult<F> = [WireProblems<F>] extends [never]
-  ? Wired<WiredDeps<F>, WireErrors<F>>
+  ? Wiring<F>
   : WireInputError<WireProblems<F>>;
 
 export interface WireOptions {
@@ -95,10 +95,15 @@ export interface WireOptions {
    * the wiring is disposed. A build that was abandoned (every caller left) is never kept.
    */
   readonly retryFailedBuild?: boolean;
+  readonly eager?: boolean;
 }
 
 /** Every default of this package, by name. */
 export const WIRE_DEFAULTS = { retryFailedBuild: true } as const;
+
+export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposable {
+  readonly isBuilt: boolean;
+}
 
 export interface Wired<D, E = never> extends AsyncDisposable {
   readonly deps: Op<D, E>;

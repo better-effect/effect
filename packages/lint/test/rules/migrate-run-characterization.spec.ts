@@ -225,7 +225,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoRunFactoryDeps', 2, 17)],
     output: withHeader(
       lines(
-        "const r = await run(op<{ errors: ErrorOf<typeof p> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire({ store: () => impl }, { retryFailedBuild: false }).deps)))), {}, { signal });",
+        "const r = await run(op<{ errors: ErrorOf<typeof p> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire({ store: () => impl }, { retryFailedBuild: false }))))), {}, { signal });",
       ),
     ),
   },
@@ -242,7 +242,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'function make(): { store: () => Store } { return build(); }',
-        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<ReturnType<typeof make>> }>('sample_L3')(async ({ use }) => use(provide(p, await use(wire(make(), { retryFailedBuild: false }).deps)))), {});",
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<ReturnType<typeof make>> }>('sample_L3')(async ({ use }) => use(provide(p, await use(wire(make(), { retryFailedBuild: false }))))), {});",
       ),
     ),
   },
@@ -259,7 +259,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const make = () => { if (x) return { a: () => 1 }; return { b: () => 2 }; };',
-        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<ReturnType<typeof make>> }>('sample_L3')(async ({ use }) => use(provide(p, await use(wire(make(), { retryFailedBuild: false }).deps)))), {});",
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<ReturnType<typeof make>> }>('sample_L3')(async ({ use }) => use(provide(p, await use(wire(make(), { retryFailedBuild: false }))))), {});",
       ),
     ),
   },
@@ -274,7 +274,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoRunFactoryDeps', 2, 17)],
     output: withHeader(
       lines(
-        "const r = await run(op<{ errors: ErrorOf<typeof p> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire({ store: function () { return impl; }, ...{ log: () => 1 } }, { retryFailedBuild: false }).deps)))), {});",
+        "const r = await run(op<{ errors: ErrorOf<typeof p> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire({ store: function () { return impl; }, ...{ log: () => 1 } }, { retryFailedBuild: false }))))), {});",
       ),
     ),
   },
@@ -285,7 +285,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoRunFactoryDeps', 2, 17)],
     output: withHeader(
       lines(
-        "const r = await run(op<{ errors: ErrorOf<typeof p> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire({ store() { return impl; } }, { retryFailedBuild: false }).deps)))), {});",
+        "const r = await run(op<{ errors: ErrorOf<typeof p> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire({ store() { return impl; } }, { retryFailedBuild: false }))))), {});",
       ),
     ),
   },
@@ -297,7 +297,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoRunFactoryDeps', 2, 17)],
     output: withHeader(
       lines(
-        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<ReturnType<typeof makeDeps>> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire(makeDeps(cfg), { retryFailedBuild: false }).deps)))), {});",
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<ReturnType<typeof makeDeps>> }>('sample_L2')(async ({ use }) => use(provide(p, await use(wire(makeDeps(cfg), { retryFailedBuild: false }))))), {});",
       ),
     ),
   },

@@ -13,4 +13,5 @@ export type {
   WireResult,
   Wired,
   WiredDeps,
+  Wiring,
 } from './wire.ts';
