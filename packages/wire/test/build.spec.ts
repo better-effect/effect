@@ -2,6 +2,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, provide, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
+import { DISPOSED_MESSAGE } from '../src/wire.ts';
 import type { Factories } from '../src/index.ts';
 import { early, flush, flushAll, gate, untilAborted } from './support/async.ts';
 import { virtualClock } from './support/clock.ts';
@@ -564,8 +565,8 @@ describe('wire/build', () => {
     await app[Symbol.asyncDispose]();
     expect(log.filter((line) => line === 'release a')).toHaveLength(1);
     const again = await run(app);
-    expect(again.kind).toBe('defect');
-    expect(log.filter((line) => line === 'acquire a')).toHaveLength(2);
+    expect(reasonOf(again)).toEqual(new Error(DISPOSED_MESSAGE));
+    expect(log.filter((line) => line === 'acquire a')).toHaveLength(1);
   });
 
   it('[B-RcRef-coreconc03-06] runs during a pending build share it', async () => {
@@ -755,15 +756,12 @@ describe('wire/build', () => {
     expect(deps.targets.lookup('k')).toBe('fake:k');
   });
 
-  it('[Q-P3-24] no eager option; a server fails fast by running deps at start', async () => {
-    const app = wire(
-      {
-        config: (): string => {
-          throw new Error('bad env');
-        },
+  it('[Q-P3-24] a server fails fast by running the wiring at start', async () => {
+    const app = wire({
+      config: (): string => {
+        throw new Error('bad env');
       },
-      { eager: true },
-    );
+    });
     const outcome = await run(app);
     expect(defectOf(outcome)).toEqual(new Error('bad env'));
   });
