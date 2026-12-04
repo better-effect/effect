@@ -1,37 +1,3 @@
-/*
-Feature: codemod declares the errors and deps of named `recover` / catchTags handlers in the op spec (T-1383)
-  Source: ai-plans/bdd/lint/migrate-gen-recover-handler-spec.feature.md
-  As the migration CLI
-  I want a generator that yields `op.pipe(Effect.catchTags({ A: onA }))`, `op.pipe(Effect.catchTag('A', onA))` or
-    `recover(op, { A: onA })` to declare the operand's errors minus the recovered tags plus each handler's errors and
-    deps
-  So that a handler that fails with a new error or uses another op leaves nothing undeclared
-
-  Background:
-    Given a real project with the workspace packages linked, one source file whose handlers `onBoom` (fails with a new
-      `Other`) and `onMissing` (uses an op with its own error `Gone` and dep `store`) are generators, three generators
-      that recover `fanOut` (errors Boom, Missing, Late; dep fan) through them, and a consumer file that compares the
-      errors and deps of each migrated op with the exact expected types in both directions
-
-  @T-1383
-  Scenario: the multi-pass codemod writes the handler entries and the file type-checks (valid)
-    When the codemod runs to its fixpoint
-    Then there is no error, the text names no `typeof recover` and tsc reports nothing
-
-  @T-1383
-  Scenario: a second codemod run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  @T-1383
-  Scenario: the repair stage has nothing left to add (valid)
-    Given the file the codemod wrote (after both runs)
-    When the repair stage runs
-    Then no round runs and the text is the same
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';

@@ -605,6 +605,16 @@ export const SITE_CASES: readonly SiteCase[] = [
   },
   {
     rule: 'migrate-schema',
+    messageId: 'autoFilterThrows',
+    code: "import { Schema } from 'effect';\nconst Email = Schema.makeFilter<string>((value) => isEmail(value) || 'Invalid email');",
+  },
+  {
+    rule: 'migrate-schema',
+    messageId: 'autoFilterCheckThrows',
+    code: "import { Schema } from 'effect';\nconst Name = Schema.makeFilter<string>((value) => { if (value === '') { throw new Error('empty'); } return true; });",
+  },
+  {
+    rule: 'migrate-schema',
     messageId: 'autoSchemaType',
     code: "import { Schema } from 'effect';\nconst Req = Schema.Struct({ a: aField });\ntype Domain = typeof Req.Type;",
   },

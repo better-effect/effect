@@ -1,35 +1,3 @@
-/*
-Feature: Handle acquisition matcher (kit)
-  As a rule author of require-using, no-manual-release and no-escaping-lease-value
-  I want one recogniser of "this initialiser acquires a resource, lease or permit"
-  So that the three rules agree on what a handle is
-
-  Scenario: constants
-    Given the shipped names
-    Then RESOURCE_FACTORIES is ['resource'], LEASE_METHODS is ['lease'] and PERMIT_METHODS is ['acquire']
-
-  Scenario: resource acquisition
-    Given `use(resource(a, r))` and `ctx.use(resource(a, r))` with resource imported from @better-effect/core, with and without an outer await
-    Then acquisitionKind is 'resource' and isAcquisition is true
-
-  Scenario: resource acquisition through an alias, a namespace and one same-file constant hop
-    Given `use(make)` where `const make = resource(a, r)`, and resource imported under an alias or through a namespace
-    Then acquisitionKind is 'resource'
-
-  Scenario: lease and permit acquisitions
-    Given `pool.lease('db')` and `gate.acquire()` where pool and gate come from a @better-effect import or from a same-file const bound to such a call
-    Then acquisitionKind is 'lease' and 'permit' respectively
-
-  Scenario: lookalikes are not acquisitions
-    Given resource from another library, a receiver that is not from @better-effect, a `use` of an unknown identifier, a method with another name, a non-call initialiser and no initialiser
-    Then acquisitionKind is undefined and isAcquisition is false
-
-  Scenario: a shadowed import is not a handle source
-    Given a parameter named like the imported receiver
-    Then the call on the parameter is not an acquisition
-
-Unit tests are generated from this BDD description.
-*/
 import type { Context } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import type { NodeRecord } from '../../src/kit/ast.ts';

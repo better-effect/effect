@@ -1,12 +1,12 @@
 // jsonSchema: read the Standard JSON Schema interface.
 import type {
-  JsonSchemaDocument,
-  JsonSchemaOptions,
-  JsonSchemaTarget,
-  StandardJsonSchema,
+  JSONSchemaDocument,
+  JSONSchemaOptions,
+  JSONSchemaTarget,
+  StandardJSONSchema,
 } from './types.ts';
 
-const DIALECTS: Readonly<Record<JsonSchemaTarget, string>> = {
+const DIALECTS: Readonly<Record<JSONSchemaTarget, string>> = {
   'draft-2020-12': 'https://json-schema.org/draft/2020-12/schema',
   'draft-07': 'http://json-schema.org/draft-07/schema#',
 };
@@ -43,7 +43,7 @@ function jsonSafe(value: unknown, ancestors: readonly object[]): unknown {
 }
 
 // Read at run time: a validator typed as having the interface may still lack it (zod/mini does).
-function converterOf(schema: StandardJsonSchema): Convert {
+function converterOf(schema: StandardJSONSchema): Convert {
   const standard = schema['~standard'];
   const part: unknown = Reflect.get(standard, 'jsonSchema');
   const convert: unknown =
@@ -57,9 +57,9 @@ function converterOf(schema: StandardJsonSchema): Convert {
 }
 
 export function jsonSchema(
-  schema: StandardJsonSchema,
-  options: JsonSchemaOptions = {},
-): JsonSchemaDocument {
+  schema: StandardJSONSchema,
+  options: JSONSchemaOptions = {},
+): JSONSchemaDocument {
   const target = options.target ?? 'draft-2020-12';
   if (!Object.hasOwn(DIALECTS, target)) {
     throw new TypeError(`jsonSchema: unsupported target '${target}'`);

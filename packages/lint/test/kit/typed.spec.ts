@@ -1,19 +1,3 @@
-/*
-Feature: Typed services guard
-  As a rule author
-  I want type information only where the host has it
-  So that typed rules skip quietly in oxlint and never throw
-
-  Scenario: no program
-    Given a context whose parser services have no program, or no parser services
-    Then getTypedServices returns undefined without throwing
-
-  Scenario: typescript-eslint with a project
-    Given ESLint with the typescript-eslint parser and a project service
-    Then getTypedServices returns the program, a checker and a node mapper
-
-Unit tests are generated from this BDD description.
-*/
 import { defineRule, eslintCompatPlugin } from '@oxlint/plugins';
 import type { Context } from '@oxlint/plugins';
 import { Linter } from 'eslint';
