@@ -398,6 +398,7 @@ const GIT_MAX_BUFFER_BYTES = 268_435_456;
 const SHOWN_HASH_LENGTH = 12;
 const REGULAR_FILE_MODES: ReadonlySet<string> = new Set(['100644', '100755']);
 const SYMBOLIC_LINK_MODE = '120000';
+const GIT_LINE_END = /\n$/;
 
 function git(dir: string, args: readonly string[], input = ''): Buffer {
   return execFileSync('git', ['-C', dir, '--literal-pathspecs', ...args], {
@@ -613,24 +614,21 @@ function workingSide(options: Options, paths: Paths, found: Omit<Side, 'specIds'
   return { rowsByPackage: new Map(rows), allowed: found.allowed, specIds: titleIds(specs) };
 }
 
-function compareWithBase(
-  ref: string,
-  options: Options,
-  paths: Paths,
-  head: Omit<Side, 'specIds'>,
-): Comparison {
+type Ratchet = (head: Omit<Side, 'specIds'>) => Comparison;
+
+function openRatchet(ref: string, options: Options, paths: Paths): Ratchet {
   const sha = mergeBase(paths.cwd, ref);
-  const top = git(paths.cwd, ['rev-parse', '--show-toplevel']).toString('utf8').trim();
-  const base: Base = { top, sha };
+  const shown = git(paths.cwd, ['rev-parse', '--show-toplevel']).toString('utf8');
+  const base: Base = { top: shown.replace(GIT_LINE_END, ''), sha };
   const tree: TreePaths = {
     rows: ratchetPath(base, paths, '--rows', options.rows),
     allow: ratchetPath(base, paths, '--allow', options.allow),
     packagesRoot: ratchetPath(base, paths, '--packages-root', options.packagesRoot),
   };
-  return {
+  return (head) => ({
     errors: ratchetErrors(ref, baseSide(base, tree), workingSide(options, paths, head)),
     closing: `ratchet: compared with ${ref} at ${sha.slice(0, SHOWN_HASH_LENGTH)}`,
-  };
+  });
 }
 
 function report(
@@ -655,6 +653,8 @@ function report(
 }
 
 function run(options: Options, paths: Paths): number {
+  const ratchet =
+    options.base === undefined ? undefined : openRatchet(options.base, options, paths);
   const ledgerIds = new Set(
     parseRows(
       readFileSync(paths.resolve(options.ledger), 'utf8'),
@@ -681,21 +681,18 @@ function run(options: Options, paths: Paths): number {
       errors.push(`${item.name}: ${String(item.uncovered.length)} uncovered spec rows`);
     }
   }
-  return finish(options, paths, coverage, errors, { rowsByPackage, allowed });
+  return finish(options.json, coverage, errors, ratchet?.({ rowsByPackage, allowed }));
 }
 
 function finish(
-  options: Options,
-  paths: Paths,
+  json: boolean,
   coverage: readonly PackageCoverage[],
   found: readonly string[],
-  head: Omit<Side, 'specIds'>,
+  comparison: Comparison | undefined,
 ): number {
-  const comparison =
-    options.base === undefined ? undefined : compareWithBase(options.base, options, paths, head);
   const errors = [...found, ...(comparison?.errors ?? [])];
-  report(coverage, errors, options.json);
-  if (comparison !== undefined && errors.length === 0 && !options.json) {
+  report(coverage, errors, json);
+  if (comparison !== undefined && errors.length === 0 && !json) {
     console.log(comparison.closing);
   }
   return errors.length > 0 ? 1 : 0;
