@@ -255,7 +255,8 @@ function headingSlugs(markdown: string): Set<string> {
 }
 
 const BEST_PRACTICES_HEADING = '## best-practices';
-const POINT_START = /^[1-9]\. /;
+const POINT_START = /^ {0,2}\d+[.)] /;
+const TITLED_POINT = /^(\d+)\. \*\*[^*]+\*\*(?:\s|$)/;
 const TOP_LEVEL_HEADING = /^#{1,2} /;
 const BEST_PRACTICE_TERMS: readonly (readonly string[])[] = [
   [
@@ -289,6 +290,14 @@ const BEST_PRACTICE_TERMS: readonly (readonly string[])[] = [
     "Review the polish loop's diff apart from the codemod's",
   ],
 ];
+const APPROVED_REMOVALS: readonly string[] = [
+  'Delete `retryOnError: false` airlock by airlock',
+  'removing an explicit option',
+  'never accept a weakened assertion',
+];
+const LOOSENING = /\b(?:delet|remov|weaken|skip|disabl|loosen|relax|drop)/i;
+const GUARDED = /\b(?:tests?|assertions?)\b/i;
+const SENTENCE_BREAK = /(?<=[.!?]\**)\s+/;
 const GENERATED_PAIR = /<!-- generated:(\w+) -->[\s\S]*?<!-- \/generated:\1 -->/g;
 
 function bestPracticesSection(guide: string): string {
@@ -310,6 +319,15 @@ function numberedPoints(section: string): readonly string[] {
 function pointsOfGuide(): readonly string[] {
   const points = numberedPoints(bestPracticesSection(readOrEmpty(guidePath)));
   return points.map((point) => point.replaceAll(/\s+/g, ' '));
+}
+
+function sentencesThatLoosenTests(points: readonly string[]): readonly string[] {
+  const rest = APPROVED_REMOVALS.reduce(
+    (text, phrase) => text.replaceAll(phrase, ''),
+    points.join(' '),
+  );
+  const sentences = rest.split(SENTENCE_BREAK);
+  return sentences.filter((sentence) => LOOSENING.test(sentence) && GUARDED.test(sentence));
 }
 
 function builtRuleAnchors(input: GuideInput): readonly string[] {
@@ -477,11 +495,11 @@ describe('migration guide', () => {
       (pair) => section > pair.index && section < pair.index + pair[0].length,
     );
     expect(enclosing).toEqual([]);
-    const points = pointsOfGuide();
-    expect(points).toHaveLength(5);
-    points.forEach((point, position) => {
-      expect(point.startsWith(`${String(position + 1)}. **`)).toBe(true);
-    });
+    const openings = numberedPoints(bestPracticesSection(guide)).map(
+      (point) => point.split('\n')[0] ?? '',
+    );
+    const numbers = openings.map((line) => TITLED_POINT.exec(line)?.[1]);
+    expect(numbers).toEqual(['1', '2', '3', '4', '5']);
   });
 
   it('[MG-14] each point says what to do and names its key terms', () => {
@@ -508,7 +526,7 @@ describe('migration guide', () => {
     ]) {
       expect(text).not.toContain(forbidden);
     }
-    expect(text).not.toMatch(/delete (?:a|the|any) test|weaken (?:a|the|any) test/i);
+    expect(sentencesThatLoosenTests(points)).toEqual([]);
   });
 
   it('[MG-16] [regression] the drift check reports nothing with or without the best-practices section', async () => {
