@@ -73,6 +73,15 @@ export const clockOptions: RuleOptions['no-ambient-clock'] = {
   sources: ['Date.now', 'Math.random'],
 };
 export const scopeOptions: RuleOptions['no-duplicate-error-name'] = { scope: 'workspace' };
+export const platformNamesOptions: RuleOptions['no-duplicate-error-name'] = {
+  platformNames: 'all',
+};
+export const bothOptions: RuleOptions['no-duplicate-error-name'] = {
+  scope: 'package',
+  platformNames: 'errors',
+};
+// @ts-expect-error not a platform name list
+export const wrongList: RuleOptions['no-duplicate-error-name'] = { platformNames: 'some' };
 // @ts-expect-error not a rule with options
 export type NoSuchOptions = RuleOptions['no-such-rule'];
 // @ts-expect-error unknown field
