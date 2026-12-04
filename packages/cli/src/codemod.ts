@@ -29,6 +29,9 @@ const PLUGIN_NAMESPACE = 'be';
 /** Prefix of the rules the codemod switches on. */
 const MIGRATE_PREFIX = 'migrate-';
 
+/** Whether a codemod run ends with the project's own formatter or leaves the files as merged. */
+export type CodemodFormat = 'project' | 'none';
+
 /** Options of one codemod run. Paths are relative to `cwd` and use `/`. */
 export interface CodemodOptions {
   readonly cwd: string;
@@ -40,6 +43,7 @@ export interface CodemodOptions {
   readonly ruleOptions?: Readonly<Record<string, unknown>>;
   /** Plugin whose `migrate-*` rules run at `error`; defaults to `@better-effect/lint`. */
   readonly plugin?: ESLint.Plugin;
+  readonly format?: CodemodFormat;
 }
 
 /** Options one file gets from the importer scan, keyed by rule name without the plugin prefix. */

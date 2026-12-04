@@ -94,6 +94,17 @@ export interface UpgradeOptions {
   readonly polish?: UpgradePolish;
   /** Stages to use instead of `DEFAULT_STAGES` (partial overrides). */
   readonly stages?: Partial<UpgradeStages>;
+  readonly plan?: 'text' | 'json';
+}
+
+export interface UpgradeOutcome {
+  readonly exitCode: ExitCode;
+  readonly failure: string | undefined;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- RED stub, GREEN of #296 implements it
+export function upgradeOutcome(_options: UpgradeOptions, _ports: Ports): Promise<UpgradeOutcome> {
+  throw new Error('not implemented');
 }
 
 /** Result of reading the arguments of `better-effect upgrade`. */
