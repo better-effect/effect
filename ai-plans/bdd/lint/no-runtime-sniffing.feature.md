@@ -5,9 +5,9 @@ Feature: lint/no-runtime-sniffing (packages/lint, src/rules/no-runtime-sniffing.
   Report: message id `runtimeSniffing`, data `{ name }` = the global and the member joined by a dot, on the member expression. No fix.
   Text: "`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do. Fix: check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it"
   Judged: a read of `process.version`, `process.versions`, `process.release`, `navigator.userAgent`, `navigator.userAgentData`, `Deno.version` or `Bun.version`, written with a dot or with a literal key (a string, or a template without placeholders). A compound assignment and an update read the value, so they count. The global may be reached through a holder, `globalThis` or `self` (`globalThis.process.versions`). An object destructuring straight from the global, or from the global behind a holder, reads each sniffed key it names. Only an optional access of the sniffed member itself is a feature test; an optional link before it (on the holder) or after it does not change that.
-  The real global: a name that resolves to nothing, or to a global variable that no source declaration binds as a value (a library type, a configured global). In a script, a source `interface` or type alias of the same name is erased and leaves the real global. Any value binding of the source (parameter, local, `var`, module-level `declare const`) is not the global.
+  The real global: a name that resolves to nothing, or to a global variable that no source declaration binds as a value (a library type, a configured global). At the top level of the file, in a script or in a module, a source `interface`, a type alias or a namespace that holds only types is erased and leaves the real global. A namespace holds only types when every statement of its body is an interface, a type alias, a namespace that holds only types, an `export` of one of those, or an `export type { … }`; an empty body counts too. Every other statement, also a `const enum` or an import alias, is a value. Any value binding of the source (parameter, local, `var`, module-level `declare const`) is not the global.
   Not judged: write-only uses (the target of a plain `=`, the target of a `for…of` or `for…in` head, the operand of `delete`, and a target inside a pattern: the value of an object pattern property, an array pattern element or the rest of either, also behind a default or `...`), while the right side of a default and a computed key inside a pattern are reads; optional access of the sniffed member (owner decision Q89.5); other members such as `process.env` or `navigator.hardwareConcurrency`; a rest element of a destructuring; strings, comments and type queries.
-  Limits, because the rule reads syntax only: an alias of a global, a key held in a variable and a nested pattern from a holder are not judged. A namespace that holds only types is not judged here (#831).
+  Limits, because the rule reads syntax only: an alias of a global, a key held in a variable and a nested pattern from a holder are not judged. A type-only namespace inside another namespace is not judged, so nothing is reported for it. A dotted namespace name (`namespace self.inner`) is not looked into, so the read counts as the real global whatever its body holds (#899).
   Report location: the member expression of the sniffed member, which starts at the holder when there is one; for a destructuring, the property of the pattern. `name` is the global and the member, without the holder.
 
   Background:
@@ -225,3 +225,73 @@ Feature: lint/no-runtime-sniffing (packages/lint, src/rules/no-runtime-sniffing.
       """
     When the rule runs
     Then it reports `runtimeSniffing` at 1:9 naming `process.versions`, at 2:24 naming `process.release` and at 3:8 naming `process.versions`
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: in a script, a namespace that holds only types leaves the real global
+    Given the file is linted as a script, not as a module
+    And line 1 of each source is a block comment that declares the global named on line 3 (`global self`, and `global process` for the last source)
+    And line 2 of the seven sources is, in turn:
+      """ts
+      declare namespace self { interface Named {} }
+      declare namespace self {}
+      namespace self { export type Named = string }
+      declare namespace self { namespace inner { interface Named {} } }
+      declare namespace self { interface Named {} export type { Named } }
+      interface self { name: string } declare namespace self { type Extra = string }
+      declare namespace process { interface Named {} }
+      """
+    And line 3 of the first six is `const agent = self.navigator.userAgent;` and of the last `const found = process.versions;`
+    When the rule runs on each
+    Then each reports `runtimeSniffing` exactly once, at 3:15
+    And the first six name `navigator.userAgent` and the last names `process.versions`
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: in a module, a namespace that holds only types leaves the real global
+    Given line 1 of each source is a block comment that declares the global `self` (`global self`)
+    And line 2 of the six sources is, in turn:
+      """ts
+      declare namespace self { interface Named {} }
+      declare namespace self {}
+      namespace self { export type Named = string }
+      declare namespace self { namespace inner { interface Named {} } }
+      declare namespace self { interface Named {} export type { Named } }
+      interface self { name: string } declare namespace self { type Extra = string }
+      """
+    And line 3 of each is `export const agent = self.navigator.userAgent;`
+    When the rule runs on each
+    Then each reports `runtimeSniffing` exactly once, at 3:22, naming `navigator.userAgent`
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: [regression] a namespace that holds a value is not the real global
+    Given line 1 of each source is a block comment that declares the global `self` (`global self`)
+    And line 2 of the five sources is, in turn:
+      """ts
+      declare namespace self { const navigator: { userAgent: string } }
+      namespace self { export const navigator = { userAgent: "" } }
+      declare namespace self { namespace inner { const size: number } }
+      declare namespace self { export import navigator = Other.navigator }
+      declare namespace self { interface Named {} } declare var self: { navigator: { userAgent: string } };
+      """
+    And line 3 of each is `const agent = self.navigator.userAgent;` in a script, and `export const agent = self.navigator.userAgent;` in a module
+    When the rule runs on each, as a script and as a module
+    Then nothing is reported
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: [regression] a type-only namespace inside another namespace is not judged
+    Given line 1 of the source is a block comment that declares the global `self` (`global self`)
+    And lines 2 to 4, linted as a script and as a module, are:
+      """ts
+      namespace outer { namespace self { type Named = string }
+        const agent = self.navigator.userAgent;
+      }
+      """
+    When the rule runs
+    Then nothing is reported and nothing throws
+
+  @rule:no-runtime-sniffing @fix:none @PC-011
+  Scenario: [regression] a dotted namespace name is not looked into
+    Given line 1 of each source is a block comment that declares the global `self` (`global self`)
+    And line 2 of each is `declare namespace self.inner { interface Named {} }`
+    And line 3 is `const agent = self.navigator.userAgent;` in a script, and `export const agent = self.navigator.userAgent;` in a module
+    When the rule runs on each
+    Then each reports `runtimeSniffing` exactly once, naming `navigator.userAgent`: at 3:15 in the script and at 3:22 in the module

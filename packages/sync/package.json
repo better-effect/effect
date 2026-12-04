@@ -1,6 +1,6 @@
 {
   "name": "@better-effect/sync",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.0",
   "description": "Gates, channels, topics and semaphores that wait with an AbortSignal.",
   "license": "MIT",
   "files": [

@@ -1,4 +1,4 @@
-import type { Context, Fix, Fixer, Node, Scope } from '@oxlint/plugins';
+import type { Fix, Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
@@ -11,6 +11,7 @@ import { coreNames, contextAccessOf, isFunctionNode, isOpBody } from '../kit/cor
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { scopeOf, variableNamed } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 const STREAM_HELPERS: readonly string[] = ['forEach', 'mapOp'];
@@ -45,11 +46,6 @@ export const noUseInStreamCallbackRule: YagniRule = defineYagniRule({
     let namespaces: ReadonlyMap<string, string> = new Map();
     let core: CoreNames = new Map();
 
-    const scopeOf = (node: NodeRecord): Scope | null =>
-      context.sourceCode.getScope(
-        node as unknown as Parameters<Context['sourceCode']['getScope']>[0],
-      );
-
     /** Whether a definition of `name` makes it core `use` or the destructured `use` of an op context. */
     const isUseDefinition = (
       def: { readonly type?: unknown; readonly node?: unknown } | undefined,
@@ -67,15 +63,8 @@ export const noUseInStreamCallbackRule: YagniRule = defineYagniRule({
     const isUse = (callee: unknown): boolean => {
       if (!isRecord(callee) || callee['type'] !== 'Identifier') return false;
       const name = String(callee['name']);
-      let scope = scopeOf(callee);
-      while (scope !== null) {
-        const variable = scope.set.get(name);
-        if (variable !== undefined) {
-          return isUseDefinition(variable.defs[0], name);
-        }
-        scope = scope.upper;
-      }
-      return false;
+      const variable = variableNamed(scopeOf(context, callee), name);
+      return variable !== undefined && isUseDefinition(variable.defs[0], name);
     };
 
     const asUseCall = (node: unknown): NodeRecord | undefined => {

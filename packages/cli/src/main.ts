@@ -31,7 +31,10 @@ async function runCheck(args: readonly string[], io: Io): Promise<ExitCode> {
     return ExitCode.USAGE;
   }
   const project = await loadProject(io.cwd, 'packages', io);
-  const outcome = await runCheckCommand(args, project, io);
+  const ask = io.ask;
+  const hooks =
+    ask === undefined ? undefined : { interaction: { interactive: io.interactive === true, ask } };
+  const outcome = await runCheckCommand(args, project, io, hooks);
   const text = `${outcome.lines.join('\n')}\n`;
   if (outcome.exitCode === ExitCode.USAGE || outcome.exitCode === ExitCode.INTERNAL) io.err(text);
   else io.out(text);

@@ -15,13 +15,39 @@ export function someOutsideFunctions(
   return false;
 }
 
-/** Property name of a non-computed member expression, or undefined. */
-export function memberName(node: unknown): string | undefined {
+/** What a function returns, in source order: its expression body, or each `return` value outside nested functions. */
+export function returnedExpressions(fn: NodeRecord): readonly NodeRecord[] {
+  const body = fn['body'];
+  if (!isRecord(body)) return [];
+  if (body['type'] !== 'BlockStatement') return [body];
+  const found: NodeRecord[] = [];
+  someOutsideFunctions(body, (node) => {
+    const argument = node['argument'];
+    if (node['type'] === 'ReturnStatement' && isRecord(argument)) found.push(argument);
+    return false;
+  });
+  return found;
+}
+
+/** The property node of a non-computed member expression, or undefined. */
+function memberProperty(node: unknown): NodeRecord | undefined {
   if (!isRecord(node) || node['type'] !== 'MemberExpression' || node['computed'] === true) {
     return undefined;
   }
   const property = node['property'];
-  return isRecord(property) && typeof property['name'] === 'string' ? property['name'] : undefined;
+  return isRecord(property) ? property : undefined;
+}
+
+/** Property name of a non-computed member expression (private names included), or undefined. */
+export function memberName(node: unknown): string | undefined {
+  const name = memberProperty(node)?.['name'];
+  return typeof name === 'string' ? name : undefined;
+}
+
+/** Property name of a non-computed member expression whose property is an identifier, or undefined. */
+export function identifierMemberName(node: unknown): string | undefined {
+  const property = memberProperty(node);
+  return property?.['type'] === 'Identifier' ? String(property['name']) : undefined;
 }
 
 /** True when the node is a string literal with this text. */

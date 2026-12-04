@@ -1,10 +1,10 @@
-import type { SourceCode } from '@oxlint/plugins';
-import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, childNodes, entityPath, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectMemberOf } from '../../kit/call-shapes.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
-import { calledText, collect, entityPath, nameOf, positionOk, topYields } from './body.ts';
+import { paramsText } from '../../kit/text.ts';
+import { calledText, collect, nameOf, positionOk, topYields } from './body.ts';
 import type { BodyEnv } from './body.ts';
 import { failureStatementRange } from './failure.ts';
 import type { GenSite } from './site.ts';
@@ -60,8 +60,8 @@ function failureClass(operand: NodeRecord, env: BodyEnv): { readonly klass: unkn
 }
 
 /** A failure becomes a `throw` only where it ends a statement (T-1378), and of a plain class path. */
-function throwLeaf(y: NodeRecord, klass: unknown, env: BodyEnv): Leaf | undefined {
-  const ends = failureStatementRange(y, env) !== undefined;
+function throwLeaf(yieldNode: NodeRecord, klass: unknown, env: BodyEnv): Leaf | undefined {
+  const ends = failureStatementRange(yieldNode, env) !== undefined;
   return ends && entityPath(klass) !== undefined ? { kind: 'throw' } : undefined;
 }
 
@@ -79,12 +79,16 @@ function callLeaf(operand: NodeRecord, candidates: readonly Candidate[]): Leaf |
 }
 
 /** Classifies one `yield*` of a candidate body; `calleeIndex` is set for a call of another candidate. */
-function classify(y: NodeRecord, env: BodyEnv, candidates: readonly Candidate[]): Leaf | undefined {
-  const operand = y['argument'];
+function classify(
+  yieldNode: NodeRecord,
+  env: BodyEnv,
+  candidates: readonly Candidate[],
+): Leaf | undefined {
+  const operand = yieldNode['argument'];
   if (!isRecord(operand) || containsYield(operand)) return undefined;
   const failure = failureClass(operand, env);
-  if (failure !== undefined) return throwLeaf(y, failure.klass, env);
-  if (operand['type'] !== 'CallExpression' || !positionOk(y)) return undefined;
+  if (failure !== undefined) return throwLeaf(yieldNode, failure.klass, env);
+  if (operand['type'] !== 'CallExpression' || !positionOk(yieldNode)) return undefined;
   return valueLeaf(operand, env) ?? callLeaf(operand, candidates);
 }
 
@@ -129,14 +133,16 @@ function collectCandidates(program: NodeRecord, env: BodyEnv): Candidate[] {
       callees: new Set(),
     });
   }
-  return found.sort((a, b) => rangeOf(a.call)[0] - rangeOf(b.call)[0]);
+  return found.sort(
+    (leftSite, rightSite) => rangeOf(leftSite.call)[0] - rangeOf(rightSite.call)[0],
+  );
 }
 
 function bodyOk(candidate: Candidate, all: readonly Candidate[], env: BodyEnv): boolean {
   const issues = collect(candidate.site, env);
   if (issues.issues.length > 0 || issues.pending) return false;
-  for (const y of topYields(candidate.site.fn['body'] as NodeRecord)) {
-    const leaf = classify(y, env, all);
+  for (const yieldNode of topYields(candidate.site.fn['body'] as NodeRecord)) {
+    const leaf = classify(yieldNode, env, all);
     if (leaf === undefined) return false;
     if (leaf.calleeIndex !== undefined) candidate.callees.add(leaf.calleeIndex);
   }
@@ -223,37 +229,32 @@ function syncText(value: NodeRecord, env: BodyEnv): string {
 }
 
 /** `throw <error>` in place of the whole statement the failure ends, up to its semicolon (T-1378). */
-function throwEdit(y: NodeRecord, operand: NodeRecord, env: BodyEnv): Edit {
+function throwEdit(yieldNode: NodeRecord, operand: NodeRecord, env: BodyEnv): Edit {
   const thrown = operand['type'] === 'NewExpression' ? operand : (args(operand)[0] as NodeRecord);
-  const range = failureStatementRange(y, env) ?? rangeOf(y);
+  const range = failureStatementRange(yieldNode, env) ?? rangeOf(yieldNode);
   return { range, text: `throw ${sourceText(env, thrown)}` };
 }
 
-type LeafEdit = (y: NodeRecord, operand: NodeRecord, env: BodyEnv) => Edit;
+type LeafEdit = (yieldNode: NodeRecord, operand: NodeRecord, env: BodyEnv) => Edit;
 
 const LEAF_EDITS: Readonly<Record<LeafKind, LeafEdit>> = {
   throw: throwEdit,
-  call: (y, operand, env) => ({ range: rangeOf(y), text: sourceText(env, operand) }),
-  value: (y, operand, env) => {
+  call: (yieldNode, operand, env) => ({
+    range: rangeOf(yieldNode),
+    text: sourceText(env, operand),
+  }),
+  value: (yieldNode, operand, env) => {
     const value = args(operand)[0] as NodeRecord;
-    return { range: rangeOf(y), text: wrapValue(value, sourceText(env, value)) };
+    return { range: rangeOf(yieldNode), text: wrapValue(value, sourceText(env, value)) };
   },
-  sync: (y, operand, env) => ({
-    range: rangeOf(y),
+  sync: (yieldNode, operand, env) => ({
+    range: rangeOf(yieldNode),
     text: syncText(args(operand)[0] as NodeRecord, env),
   }),
 };
 
-function leafText(y: NodeRecord, kind: LeafKind, env: BodyEnv): Edit {
-  return LEAF_EDITS[kind](y, y['argument'] as NodeRecord, env);
-}
-
-function paramsText(source: SourceCode, fn: NodeRecord): string {
-  const params = fn['params'] as readonly NodeRecord[];
-  const first = params[0];
-  const last = params[params.length - 1];
-  if (first === undefined || last === undefined) return '()';
-  return `(${source.text.slice(rangeOf(first)[0], rangeOf(last)[1])})`;
+function leafText(yieldNode: NodeRecord, kind: LeafKind, env: BodyEnv): Edit {
+  return LEAF_EDITS[kind](yieldNode, yieldNode['argument'] as NodeRecord, env);
 }
 
 /**
@@ -269,12 +270,12 @@ export function syncFunctions(program: NodeRecord, env: BodyEnv): ReadonlyMap<No
     const candidate = all[index];
     if (candidate === undefined) continue;
     const body = candidate.site.fn['body'] as NodeRecord;
-    const edits = topYields(body).map((y) => {
-      const leaf = classify(y, env, all);
-      return leafText(y, leaf?.kind ?? 'call', env);
+    const edits = topYields(body).map((yieldNode) => {
+      const leaf = classify(yieldNode, env, all);
+      return leafText(yieldNode, leaf?.kind ?? 'call', env);
     });
     const text = applyEdits(env.sourceCode, rangeOf(body), edits);
-    texts.set(candidate.call, `${paramsText(env.sourceCode, candidate.site.fn)} => ${text}`);
+    texts.set(candidate.call, `${paramsText(env.sourceCode.text, candidate.site.fn)} => ${text}`);
   }
   return texts;
 }

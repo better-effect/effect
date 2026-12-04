@@ -4,7 +4,7 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { betterEffectNames } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { coreExportOf, coreNames, opContextAt } from '../kit/core-ops.ts';
+import { coreExportOf, coreNames, isContextCallee, opContextAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { isCheckingReference, patternNamesKind } from './no-ignored-outcome/references.ts';
@@ -30,21 +30,7 @@ export const noIgnoredOutcomeRule: YagniRule = defineYagniRule({
     /** `use(...)` / `ctx.use(...)` through the context of the enclosing op body. */
     const isUseCall = (call: NodeRecord): boolean => {
       const access = opContextAt(call, names);
-      const callee = call['callee'];
-      if (access === undefined || !isRecord(callee)) return false;
-      if (access.kind === 'destructured') {
-        return callee['type'] === 'Identifier' && callee['name'] === access.name;
-      }
-      const object = callee['object'];
-      const property = callee['property'];
-      return (
-        callee['type'] === 'MemberExpression' &&
-        callee['computed'] !== true &&
-        isRecord(object) &&
-        object['name'] === access.name &&
-        isRecord(property) &&
-        property['name'] === 'use'
-      );
+      return access !== undefined && isContextCallee(call['callee'], access, 'use');
     };
 
     /** `run(...)` or `use(settle(...))`. */

@@ -26,18 +26,18 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [cache](cache.md) | `@better-effect/cache` `.` | compared | 5 | 10 | 4 |
 | [codemod](codemod.md) |  | no package yet | 0 | 35 | 0 |
 | [config](config.md) |  | no package yet | 0 | 19 | 0 |
-| [core](core.md) | `@better-effect/core` `.` | compared | 66 | 16 | 4 |
+| [core](core.md) | `@better-effect/core` `.` | compared | 66 | 16 | 5 |
 | [core-shim](core-shim.md) | `@better-effect/core` `./shim` | package.json "exports" has no "./shim" entry | 0 | 1 | 0 |
 | [core-types](core-types.md) | `@better-effect/core` `.` | part of core | 22 | 4 | 0 |
-| [lint](lint.md) | `@better-effect/lint` `.` | compared | 12 | 1 | 43 |
+| [lint](lint.md) | `@better-effect/lint` `.` | compared | 12 | 1 | 44 |
 | [otel](otel.md) |  | no package yet | 0 | 7 | 0 |
 | [schedule](schedule.md) | `@better-effect/schedule` `.` | compared | 6 | 25 | 0 |
-| [schema](schema.md) | `@better-effect/schema` `.` | compared | 20 | 2 | 1 |
+| [schema](schema.md) | `@better-effect/schema` `.` | compared | 15 | 7 | 6 |
 | [stream](stream.md) |  | no package yet | 0 | 37 | 0 |
 | [sync](sync.md) | `@better-effect/sync` `.` | compared | 0 | 23 | 0 |
 | [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 1 |
-| [wire](wire.md) | `@better-effect/wire` `.` | compared | 12 | 16 | 2 |
-| **total** | | | 126 | 368 | 55 |
+| [wire](wire.md) | `@better-effect/wire` `.` | compared | 13 | 15 | 1 |
+| **total** | | | 122 | 372 | 61 |
 
 Packages on main without a spec file: `@better-effect/cli`.
 

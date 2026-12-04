@@ -17,7 +17,14 @@
       "options": {
         "command": "rstest run",
         "cwd": "{projectRoot}"
-      }
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "lintConfig",
+        "{workspaceRoot}/.jscpd.json",
+        "{workspaceRoot}/packages/*/src/**/*.ts"
+      ]
     },
     "lint": {
       "executor": "nx:run-commands",
@@ -28,6 +35,12 @@
           "eslint --max-warnings 0 {projectRoot}"
         ],
         "parallel": false
+      }
+    },
+    "dist-scan": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node packages/cli/scripts/dist-scan-gate.ts lint"
       }
     }
   }

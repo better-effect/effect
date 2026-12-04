@@ -1,4 +1,4 @@
-import { asNode, identifierName, isRecord, parentOf } from '../../kit/ast.ts';
+import { asNode, boundNameOf, identifierName, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -47,14 +47,6 @@ function nameIsProvided(
   });
 }
 
-function holderName(fn: NodeRecord): string | undefined {
-  if (fn['type'] === 'FunctionDeclaration') return identifierName(fn['id']);
-  const holder = parentOf(fn);
-  return holder?.['type'] === 'VariableDeclarator' && holder['init'] === fn
-    ? identifierName(holder['id'])
-    : undefined;
-}
-
 function returnsValue(fn: NodeRecord, value: NodeRecord): boolean {
   if (fn['body'] === value) return true;
   return descendantsOf(fn).some(
@@ -80,7 +72,7 @@ export function layerValueIsDeps(layer: NodeRecord, bindings: Bindings, hinted: 
     return name !== undefined && nameIsProvided(program, name, bindings, hinted);
   }
   const fn = enclosingFunction(layer);
-  const name = fn !== undefined && returnsValue(fn, layer) ? holderName(fn) : undefined;
+  const name = fn !== undefined && returnsValue(fn, layer) ? boundNameOf(fn) : undefined;
   return name !== undefined && nameIsProvided(program, name, bindings, hinted);
 }
 
@@ -94,7 +86,7 @@ export function layerTypeIsDeps(ref: NodeRecord, bindings: Bindings, hinted: Hin
   const owner = annotation === undefined ? undefined : parentOf(annotation);
   if (program === undefined || owner === undefined) return false;
   const returned = isRecord(owner['returnType']) && owner['returnType']['typeAnnotation'] === ref;
-  const name = returned ? holderName(owner) : annotatedConstName(owner);
+  const name = returned ? boundNameOf(owner) : annotatedConstName(owner);
   return name !== undefined && nameIsProvided(program, name, bindings, hinted);
 }
 

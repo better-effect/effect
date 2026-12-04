@@ -1,10 +1,10 @@
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { coreMemberOf, coreNames, coreNamespaces } from '../kit/core-ops.ts';
-import type { CoreNames } from '../kit/core-ops.ts';
+import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { importedLocalNames } from '../kit/imports.ts';
 import { memberName } from '../kit/scan.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -81,17 +81,6 @@ function ownFlag(cls: NodeRecord): boolean | undefined {
   return undefined;
 }
 
-/** Local names an import declaration binds; none for any other statement. */
-function importedLocals(statement: unknown): readonly string[] {
-  if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') return [];
-  const locals: string[] = [];
-  for (const specifier of statement['specifiers'] as readonly unknown[]) {
-    const local = isRecord(specifier) ? specifier['local'] : undefined;
-    if (isRecord(local) && typeof local['name'] === 'string') locals.push(local['name']);
-  }
-  return locals;
-}
-
 function nameOfEntry(element: NodeRecord): string | undefined {
   if (element['type'] === 'Identifier' && typeof element['name'] === 'string') {
     return element['name'];
@@ -127,8 +116,7 @@ export const noUnsafeTransientRule: YagniRule = defineYagniRule({
   },
   defaultOptions: [],
   createOnce: (context) => {
-    let names: CoreNames = new Map();
-    let namespaces: ReadonlySet<string> = new Set();
+    const core = createCoreImports(context);
     let classes: ReadonlyMap<string, NodeRecord> = new Map();
     let imported: ReadonlySet<string> = new Set();
 
@@ -190,13 +178,12 @@ export const noUnsafeTransientRule: YagniRule = defineYagniRule({
 
     return {
       Program(program: Node): void {
-        names = coreNames(program);
-        namespaces = coreNamespaces(program);
+        core.read(program);
         const found = new Map<string, NodeRecord>();
         const locals = new Set<string>();
         const body = asRecord(program)['body'];
         for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
-          for (const local of importedLocals(statement)) locals.add(local);
+          for (const local of importedLocalNames(statement)) locals.add(local);
           const entry = isRecord(statement) ? classOf(statement) : undefined;
           if (entry !== undefined) found.set(entry[0], entry[1]);
         }
@@ -205,7 +192,7 @@ export const noUnsafeTransientRule: YagniRule = defineYagniRule({
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
-        if (coreMemberOf(call['callee'], names, namespaces) !== 'airlock') return;
+        if (core.memberOf(call['callee']) !== 'airlock') return;
         const args = call['arguments'];
         const first: unknown = Array.isArray(args) ? args[0] : undefined;
         if (!isRecord(first) || first['type'] !== 'ObjectExpression') return;
