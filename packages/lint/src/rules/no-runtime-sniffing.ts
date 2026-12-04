@@ -118,6 +118,153 @@ function augmentedValues(scope: Scope): readonly string[] {
   });
 }
 
+/** The root of the namespace paths of a `declare global` block in a module; no namespace of the file has this name. */
+const GLOBAL_PATH = '#global';
+
+/**
+ * What the dotted namespaces of a file bind. The scope data defines no variable for the first name of a
+ * dotted namespace such as `self.navigator`, so the rule reads the declarations itself.
+ */
+interface DottedIndex {
+  /** The first names that the dotted namespaces of a block bind in that block. */
+  readonly local: Map<NodeRecord, Set<string>>;
+  /** The same names, for every block of the namespace at a path, as blocks of one namespace merge. */
+  readonly shared: Map<string, Set<string>>;
+  /** The path of the namespace that a body block belongs to. */
+  readonly paths: Map<NodeRecord, readonly string[]>;
+}
+
+/** The first name of a dotted namespace id (`self` of `self.navigator`); undefined for a plain name. */
+function dottedRoot(id: unknown): string | undefined {
+  if (!isRecord(id) || id['type'] !== 'TSQualifiedName' || !isRecord(id['left'])) return undefined;
+  return identifierName(id['left']) ?? dottedRoot(id['left']);
+}
+
+/** The names of a namespace id: `a.b` gives `a` and `b`, a quoted module name stays one quoted name. */
+function namesOfId(id: unknown): readonly string[] {
+  if (!isRecord(id)) return [];
+  if (id['type'] === 'TSQualifiedName')
+    return [...namesOfId(id['left']), ...namesOfId(id['right'])];
+  return [identifierName(id) ?? `"${String(id['value'])}"`];
+}
+
+/** The namespace that a statement is, or exports. */
+function namespaceOf(statement: NodeRecord): NodeRecord | undefined {
+  const node =
+    statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
+  return isRecord(node) && node['type'] === 'TSModuleDeclaration' ? node : undefined;
+}
+
+/** The statements of the body of a namespace or of a `declare global` block. */
+function itemsOf(node: NodeRecord): readonly NodeRecord[] {
+  const body = node['body'];
+  return isRecord(body) ? nodesOf(body['body']) : [];
+}
+
+/** The names that the export lists among the statements name, or undefined when there is no such list. */
+function exportListOf(list: readonly NodeRecord[]): ReadonlySet<string> | undefined {
+  const lists = list.filter(
+    (statement) =>
+      statement['type'] === 'ExportNamedDeclaration' && !isRecord(statement['declaration']),
+  );
+  if (lists.length === 0) return undefined;
+  const names = lists
+    .flatMap((statement) => nodesOf(statement['specifiers']))
+    .map((specifier) => identifierName(specifier['local']));
+  return new Set(names.filter((name) => name !== undefined));
+}
+
+/**
+ * True when the namespace is exported: by `export`, or by being a member of an ambient body, where
+ * every member is exported unless the body has an export list that leaves the name out.
+ */
+function isExported(
+  statement: NodeRecord,
+  name: string,
+  ambient: boolean,
+  listed: ReadonlySet<string> | undefined,
+): boolean {
+  if (statement['type'] === 'ExportNamedDeclaration') return true;
+  return ambient && (listed === undefined || listed.has(name));
+}
+
+function addName<Key>(names: Map<Key, Set<string>>, key: Key, name: string): void {
+  const known = names.get(key);
+  if (known === undefined) names.set(key, new Set([name]));
+  else known.add(name);
+}
+
+/**
+ * One walk over the namespace declarations of the file: the statements of the program, and
+ * recursively the bodies of namespaces. `globalRoot` is the path of the namespaces in `declare global`.
+ */
+function dottedIndex(program: NodeRecord, globalRoot: readonly string[]): DottedIndex {
+  const index: DottedIndex = { local: new Map(), shared: new Map(), paths: new Map() };
+  const marks = new Map<NodeRecord, number>();
+  const markOf = (block: NodeRecord): number => {
+    const mark = marks.get(block) ?? marks.size;
+    marks.set(block, mark);
+    return mark;
+  };
+  const visit = (
+    statement: NodeRecord,
+    node: NodeRecord,
+    block: NodeRecord,
+    path: readonly string[],
+    ambient: boolean,
+    listed: ReadonlySet<string> | undefined,
+  ): void => {
+    const [first = '', ...rest] = namesOfId(node['id']);
+    const exported = isExported(statement, first, ambient, listed);
+    const root = isTypeOnlyNamespace(node) ? undefined : dottedRoot(node['id']);
+    if (root !== undefined) addName(index.local, block, root);
+    if (root !== undefined && exported) addName(index.shared, path.join('.'), root);
+    const head = path.length === 0 || exported ? first : `${first}#${String(markOf(block))}`;
+    const inner = [...path, head, ...rest];
+    const body = node['body'];
+    if (!isRecord(body)) return;
+    index.paths.set(body, inner);
+    scan(nodesOf(body['body']), body, inner, ambient || node['declare'] === true);
+  };
+  const scan = (
+    list: readonly NodeRecord[],
+    block: NodeRecord,
+    path: readonly string[],
+    ambient: boolean,
+  ): void => {
+    const listed = exportListOf(list);
+    for (const statement of list) {
+      const node = namespaceOf(statement);
+      if (node === undefined) continue;
+      if (node['kind'] === GLOBAL_BLOCK) scan(itemsOf(node), program, globalRoot, true);
+      else visit(statement, node, block, path, ambient, listed);
+    }
+  };
+  scan(nodesOf(program['body']), program, [], false);
+  return index;
+}
+
+/** True when a name of the path, or one of its prefixes, is bound in the blocks of that namespace. */
+function sharesName(
+  shared: ReadonlyMap<string, ReadonlySet<string>>,
+  path: readonly string[] | undefined,
+  name: string,
+): boolean {
+  return (
+    path?.some((_, end) => shared.get(path.slice(0, end + 1).join('.'))?.has(name) === true) ===
+    true
+  );
+}
+
+/** True when a block around the node binds the name as the first name of a dotted namespace. */
+function bindsAround(index: DottedIndex, node: NodeRecord, name: string): boolean {
+  for (let block = parentOf(node); block !== undefined; block = parentOf(block)) {
+    if (index.local.get(block)?.has(name) === true) return true;
+    if (sharesName(index.shared, index.paths.get(block), name)) return true;
+  }
+  return false;
+}
+
 /**
  * True when no source declaration binds the top-level variable as a value. A namespace of types takes
  * the references of its name, so a value that `declare global` gives that name has to be looked up.
@@ -130,10 +277,16 @@ function meansRealGlobal(variable: Variable, augmented: ReadonlySet<string>): bo
 /**
  * The identifiers that mean a sniffed global or a holder itself: the reference is unresolved, or it
  * resolves to a top-level variable that no source declaration binds as a value (a lib or configured
- * global, also when the file adds an interface, a type alias or a namespace of types of that name).
+ * global, also when the file adds an interface, a type alias or a namespace of types of that name), and
+ * that no block around it binds as the first name of a dotted namespace that holds a value.
  */
 function globalIdentifiers(globalScope: GlobalScope): ReadonlySet<NodeRecord> {
   const augmented = new Set(augmentedValues(globalScope));
+  const isModule = globalScope.childScopes.some((scope) => scope.type === MODULE_SCOPE);
+  const dotted = dottedIndex(
+    globalScope.block as unknown as NodeRecord,
+    isModule ? [GLOBAL_PATH] : [],
+  );
   const references = [
     ...globalScope.through,
     ...topLevelVariables(globalScope)
@@ -145,7 +298,8 @@ function globalIdentifiers(globalScope: GlobalScope): ReadonlySet<NodeRecord> {
       .map((reference) => reference.identifier as unknown as NodeRecord)
       .filter((identifier) => {
         const name = String(identifier['name']);
-        return SNIFFED_MEMBERS.has(name) || HOLDERS.has(name);
+        const sniffed = SNIFFED_MEMBERS.has(name) || HOLDERS.has(name);
+        return sniffed && !bindsAround(dotted, identifier, name);
       }),
   );
 }
