@@ -1,7 +1,7 @@
-import type { Node } from '@oxlint/plugins';
-import { isRecord, nameOrValueOf } from './ast.ts';
+import type { Context, Node } from '@oxlint/plugins';
+import { asRecord, descendantsInOrder, isRecord, nameOrValueOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { importDeclarations } from './imports.ts';
+import { importDeclarations, isImportedCallee } from './imports.ts';
 
 /** Better-effect packages whose imports the backlog rules recognise (`@better-effect/<pkg>` and `@better-effect/kit/<pkg>`). */
 export const BE_PACKAGES: readonly string[] = [
@@ -117,6 +117,28 @@ export function isBeCall(
   if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
   const callee = beCallee(node['callee'], names, namespaces);
   return callee !== undefined && callee.pkg === pkg && callee.name === exportName;
+}
+
+export type ImportedCallMatcher = (node: NodeRecord, exportName: string) => boolean;
+
+export function importedCallMatcher(context: Context, program: Node): ImportedCallMatcher {
+  const names = betterEffectNames(program);
+  const namespaces = betterEffectNamespaces(program);
+  return (node, exportName) => {
+    if (node['type'] !== 'CallExpression') return false;
+    const callee = node['callee'];
+    const found = beCallee(callee, names, namespaces);
+    return found?.name === exportName && isRecord(callee) && isImportedCallee(context, callee);
+  };
+}
+
+export function importedCallsOf(
+  context: Context,
+  program: Node,
+  exportName: string,
+): readonly NodeRecord[] {
+  const matches = importedCallMatcher(context, program);
+  return descendantsInOrder(asRecord(program)).filter((node) => matches(node, exportName));
 }
 
 /** True when the file imports `effect`, `effect/*` or `@effect/*`. */
