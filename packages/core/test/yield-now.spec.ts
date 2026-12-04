@@ -1,10 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { op } from '../src/op.ts';
-import { run } from '../src/run.ts';
-import { yieldNow } from '../src/yield-now.ts';
-import { deferred } from './support/deferred.ts';
-import { expectEqual, typeOnly } from './support/expect-type.ts';
-import { throwNow } from './support/ops.ts';
+import { op } from '../../kernel/src/op.ts';
+import { run } from '../../kernel/src/run.ts';
+import { yieldNow } from '../../kernel/src/yield-now.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import { expectEqual, typeOnly } from '../../kernel/test/support/expect-type.ts';
+import { throwNow } from '../../kernel/test/support/ops.ts';
 
 const NAMES =
   'AIRLOCK_RETRY_BASE AIRLOCK_RETRY_FACTOR AIRLOCK_RETRY_MAX_DELAY AIRLOCK_RETRY_TIMES AbandonedWork DEFAULT_ABANDON_AFTER DEFAULT_ON_EXIT DEFAULT_RELEASE_DEADLINE_MS NamedError TimeoutLimitError airlock all allSettled any asResult err idempotent isTransient map mapError ok op orElse provide race recover resource run scope settle shield tap timeout unreachable unwrap'.split(

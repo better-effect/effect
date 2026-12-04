@@ -3,7 +3,7 @@
 // Prints "core smoke ok" and exits 0 when every check holds; any mismatch exits 1 (CORE_SMOKE_BREAK=1
 // makes one expectation wrong on purpose, which proves the smoke can fail).
 import { NamedError, airlock, all, op, recover, resource, run, timeout } from '../src/index.ts';
-import { manualClock } from './support/manual-clock.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 
 const mismatches: string[] = [];
 

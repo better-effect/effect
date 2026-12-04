@@ -31,10 +31,10 @@ import {
   timeout,
 } from '../src/index.ts';
 import type { Clock, ErrorOf, Op, Result } from '../src/index.ts';
-import { AbandonedWork, scope } from '../src/scope.ts';
-import { deferred } from './support/deferred.ts';
-import { manualClock } from './support/manual-clock.ts';
-import { flush, flushAll, untilAborted } from './support/ops.ts';
+import { AbandonedWork, scope } from '../../kernel/src/scope.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
+import { flush, flushAll, untilAborted } from '../../kernel/test/support/ops.ts';
 
 const CORE_DIR = fileURLToPath(new URL('..', import.meta.url));
 const ENTRY_PATH = join(CORE_DIR, 'src', 'index.ts');
@@ -259,7 +259,7 @@ describe('core/index', () => {
   });
 
   it('[new] isTransient is the binding of the airlock module', async () => {
-    const own: unknown = Reflect.get(await import('../src/airlock.ts'), 'isTransient');
+    const own: unknown = Reflect.get(await import('../../kernel/src/airlock.ts'), 'isTransient');
     expect(typeof own).toBe('function');
     expect(Reflect.get(await namespace(), 'isTransient')).toBe(own);
   });
@@ -267,8 +267,8 @@ describe('core/index', () => {
   it.each(SOURCE_BINDINGS)('[PS-01] %s is the binding of the %s module', async (name, module) => {
     const source: Record<string, unknown> = {
       ...(module === 'airlock'
-        ? await import('../src/airlock.ts')
-        : await import('../src/scope.ts')),
+        ? await import('../../kernel/src/airlock.ts')
+        : await import('../../kernel/src/scope.ts')),
     };
     expect(source[name]).toBeDefined();
     expect((await namespace())[name]).toBe(source[name]);

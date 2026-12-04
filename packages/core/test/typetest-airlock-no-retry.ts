@@ -1,7 +1,7 @@
-import { airlock } from '../src/airlock.ts';
-import type { AirlockOptions } from '../src/airlock.ts';
+import { airlock } from '../../kernel/src/airlock.ts';
+import type { AirlockOptions } from '../../kernel/src/airlock.ts';
 import type { AirlockBaseOptions } from '../src/index.ts';
-import { expectAssignable, typeOnly } from './support/expect-type.ts';
+import { expectAssignable, typeOnly } from '../../kernel/test/support/expect-type.ts';
 
 const classify = (thrown: unknown): Error => new Error(String(thrown));
 
