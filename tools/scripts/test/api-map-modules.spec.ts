@@ -194,7 +194,7 @@ function writeBundle(): void {
     ),
   ];
   write(
-    'docs/architecture/conversion/C01-x.md',
+    'docs/conversion/C01-x.md',
     lines(
       '<!-- file: api/packages/effect/Effect.md -->',
       '# packages/effect/Effect → better-effect',

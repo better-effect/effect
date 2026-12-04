@@ -1786,6 +1786,26 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
+    id: 'no-magic-option-values',
+    goal: 'Tunable numbers passed to our functions are named constants (CC-15, DL-122)',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'lint-and-tooling-plan §3.2 #65',
+    messages: {
+      magicOptionValue: [
+        'The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place',
+        'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+      ],
+      magicTimeout: [
+        'The deadline of `timeout` is an inline number, so nobody can find or tune it in one place',
+        'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
     id: 'kernel-boundary',
     goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
     severity: 'error',
