@@ -91,7 +91,7 @@ function migrate(
   return toRow(input);
 }
 
-interface PlanFields {
+interface PlanBase {
   readonly id: string;
   readonly goal: string;
   readonly severity: 'error' | 'warn';
@@ -105,11 +105,11 @@ interface PlanFields {
   readonly docRow?: string;
 }
 
-type PlanMessages =
-  | { readonly messages: Readonly<Record<string, Pair>> }
-  | { readonly what: string; readonly how: string };
-
-type PlanInput = PlanFields & PlanMessages;
+type PlanInput = PlanBase &
+  (
+    | { readonly messages: Readonly<Record<string, Pair>> }
+    | { readonly what: string; readonly how: string }
+  );
 
 function messagesOfPlan(input: PlanInput): Readonly<Record<string, Pair>> {
   return 'messages' in input ? input.messages : { found: [input.what, input.how] };
@@ -2042,6 +2042,18 @@ const SCHEMA_MIGRATE_ROWS: readonly CatalogueRow[] = [
       fallbackFilter: [
         'This filter builds its message at run time',
         `Write a \`z.check\` that pushes the issue by hand; ${SEE_RULE}`,
+      ],
+      autoFilterThrows: [
+        'A filter that returns `true` or a message is a refinement; this one can throw, and a throw now ends the decode as a defect, not an issue',
+        `Write \`z.refine<T>(test, { error: 'message' })\`; a value the check rejects is an issue, and an exception it throws still propagates as a defect; ${SEE_RULE}`,
+      ],
+      autoFilterCheckThrows: [
+        'A filter that returns `true` or a message, written as a block or with a computed message, is a custom check; this one can throw, and a throw now ends the decode as a defect, not an issue',
+        `Write \`z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })\`, with the function kept as it is; an exception it throws still propagates as a defect; ${SEE_RULE}`,
+      ],
+      fallbackFilterThrows: [
+        'This filter builds its message at run time and can throw; a throw now ends the decode as a defect, not an issue',
+        `Write a \`z.check\` that pushes an issue for each value the function rejects; an exception it throws still propagates as a defect; ${SEE_RULE}`,
       ],
       autoSchemaType: [
         'The decoded and encoded types come from the zod types',
