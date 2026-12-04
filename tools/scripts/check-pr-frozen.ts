@@ -5,12 +5,14 @@
 import { realpathSync } from 'node:fs';
 import { argv } from 'node:process';
 import {
-  changedPaths,
+  filterEndpoints,
+  frozenChanges,
   historyOf,
   isAncestor,
   isFrozenPath,
   isInheritedFromBase,
   knowsCommit,
+  readDiffEndpoints,
 } from './check-tests-frozen.ts';
 
 /** The baseline line of a pull request body; every occurrence counts. */
@@ -64,7 +66,7 @@ function pass(notice: string): number {
 
 function checkWithoutBaseline(cwd: string, baseSha: string, isDraft: boolean): number {
   if (isDraft) return pass(DRAFT_NOTICE);
-  const prFrozen = changedPaths(cwd, [`${baseSha}...HEAD`]).filter(isFrozenPath);
+  const prFrozen = frozenChanges(readDiffEndpoints(cwd, [`${baseSha}...HEAD`]));
   return prFrozen.length === 0 ? pass(NOT_NEEDED_NOTICE) : report(NEEDS_BASELINE, prFrozen);
 }
 
@@ -92,9 +94,11 @@ function checkAgainstBaseline(cwd: string, redSha: string, baseSha: string): num
     return refusal.code;
   }
   const history = historyOf(cwd, redSha, baseSha);
-  const violations = changedPaths(cwd, [redSha, 'HEAD'])
-    .filter(isFrozenPath)
-    .filter((file) => !isInheritedFromBase(cwd, file, history));
+  const isOwn = (file: string): boolean =>
+    !isFrozenPath(file) || !isInheritedFromBase(cwd, file, history);
+  const violations = frozenChanges(
+    filterEndpoints(readDiffEndpoints(cwd, [redSha, 'HEAD']), isOwn),
+  );
   const short = redSha.slice(0, SHORT_SHA_LENGTH);
   return violations.length === 0
     ? pass(`frozen paths unchanged since ${short}`)

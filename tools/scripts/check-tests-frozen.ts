@@ -28,9 +28,16 @@ const SHORT_SHA_LENGTH = 7;
 const REGULAR_FILE = '100644';
 const EXECUTABLE_FILE = '100755';
 const SYMLINK = '120000';
+const RAW_HEADER_FIELDS = 5;
+const UNREADABLE_RECORD = 'unreadable raw diff record';
+const ZERO_ID = /^0+$/u;
 
 export class GitHistoryError extends Error {
   override readonly name = 'GitHistoryError';
+}
+
+class RawDiffError extends Error {
+  override readonly name = 'RawDiffError';
 }
 
 export function isFrozenPath(filePath: string): boolean {
@@ -127,10 +134,6 @@ export function isInheritedFromBase(cwd: string, file: string, history: History)
   );
 }
 
-class NotImplementedError extends Error {
-  override readonly name = 'NotImplementedError';
-}
-
 export interface DiffRecord {
   readonly status: string;
   readonly sourceMode: string;
@@ -151,34 +154,108 @@ export interface DiffEndpoints {
   readonly added: readonly Endpoint[];
 }
 
+function rawHeader(header: string): readonly string[] {
+  const fields = header.startsWith(':') ? header.slice(1).split(' ') : [];
+  if (fields.length < RAW_HEADER_FIELDS) {
+    throw new RawDiffError(`${UNREADABLE_RECORD}: ${header}`);
+  }
+  return fields;
+}
+
 export function parseRawDiff(output: string): readonly DiffRecord[] {
-  throw new NotImplementedError(`not implemented: ${String(output.length)}`);
+  const tokens = nulPaths(output);
+  const records: DiffRecord[] = [];
+  let index = 0;
+  while (index < tokens.length) {
+    const header = String(tokens[index]);
+    const [sourceMode = '', targetMode = '', sourceId = '', targetId = '', status = ''] =
+      rawHeader(header);
+    const count = status.startsWith('R') || status.startsWith('C') ? 2 : 1;
+    const paths = tokens.slice(index + 1, index + 1 + count);
+    if (paths.length !== count) {
+      throw new RawDiffError(`${UNREADABLE_RECORD}: ${header}`);
+    }
+    records.push({ status, sourceMode, targetMode, sourceId, targetId, paths });
+    index += 1 + count;
+  }
+  return records;
+}
+
+function endpointOf(record: DiffRecord): {
+  readonly removed?: Endpoint;
+  readonly added?: Endpoint;
+} {
+  const [file = ''] = record.paths;
+  if (!isFrozenPath(file)) return {};
+  if (record.status === 'D' && !ZERO_ID.test(record.sourceId)) {
+    return { removed: { path: file, key: `${record.sourceMode} ${record.sourceId}` } };
+  }
+  if (record.status === 'A' && !ZERO_ID.test(record.targetId)) {
+    return { added: { path: file, key: `${record.targetMode} ${record.targetId}` } };
+  }
+  return {};
 }
 
 export function readDiffEndpoints(cwd: string, revisions: readonly string[]): DiffEndpoints {
-  throw new NotImplementedError(`not implemented: ${cwd} ${revisions.join(' ')}`);
+  const output = git(cwd, [
+    'diff',
+    '-z',
+    '--raw',
+    '--no-abbrev',
+    '--no-renames',
+    ...revisions,
+    '--',
+  ]);
+  const listed: string[] = [];
+  const removed: Endpoint[] = [];
+  const added: Endpoint[] = [];
+  for (const record of parseRawDiff(output)) {
+    const endpoint = endpointOf(record);
+    if (endpoint.removed !== undefined) removed.push(endpoint.removed);
+    else if (endpoint.added !== undefined) added.push(endpoint.added);
+    else listed.push(...record.paths);
+  }
+  return { listed, removed, added };
+}
+
+function groupByKey(endpoints: readonly Endpoint[]): ReadonlyMap<string, readonly string[]> {
+  const groups = new Map<string, string[]>();
+  for (const { path: file, key } of endpoints) {
+    groups.set(key, [...(groups.get(key) ?? []), file].sort());
+  }
+  return groups;
 }
 
 export function unpairedPaths(
   removed: readonly Endpoint[],
   added: readonly Endpoint[],
 ): readonly string[] {
-  throw new NotImplementedError(
-    `not implemented: ${String(removed.length)} ${String(added.length)}`,
-  );
+  const removedGroups = groupByKey(removed);
+  const addedGroups = groupByKey(added);
+  const keys = new Set([...removedGroups.keys(), ...addedGroups.keys()]);
+  return [...keys].flatMap((key) => {
+    const gone = removedGroups.get(key) ?? [];
+    const came = addedGroups.get(key) ?? [];
+    const paired = Math.min(gone.length, came.length);
+    return [...gone.slice(paired), ...came.slice(paired)];
+  });
 }
 
 export function filterEndpoints(
   endpoints: DiffEndpoints,
   keep: (file: string) => boolean,
 ): DiffEndpoints {
-  throw new NotImplementedError(
-    `not implemented: ${String(endpoints.listed.length)} ${String(keep.length)}`,
-  );
+  return {
+    listed: endpoints.listed.filter(keep),
+    removed: endpoints.removed.filter((endpoint) => keep(endpoint.path)),
+    added: endpoints.added.filter((endpoint) => keep(endpoint.path)),
+  };
 }
 
 export function frozenChanges(endpoints: DiffEndpoints): readonly string[] {
-  throw new NotImplementedError(`not implemented: ${String(endpoints.listed.length)}`);
+  const listed = endpoints.listed.filter(isFrozenPath);
+  const unpaired = unpairedPaths(endpoints.removed, endpoints.added);
+  return [...new Set([...listed, ...unpaired])].sort();
 }
 
 function keepsBaseEntry(
@@ -257,19 +334,23 @@ function nulPaths(output: string): readonly string[] {
   return output.split('\0').filter((file) => file !== '');
 }
 
-function outstandingPaths(cwd: string): readonly string[] {
-  const untracked = nulPaths(git(cwd, ['ls-files', '-z', '--others', '--exclude-standard']));
-  return [...changedPaths(cwd, ['--cached']), ...changedPaths(cwd, []), ...untracked];
+function untrackedPaths(cwd: string): readonly string[] {
+  return nulPaths(git(cwd, ['ls-files', '-z', '--others', '--exclude-standard']));
 }
 
-export function listChangedPaths(options: {
+function outstandingPaths(cwd: string): readonly string[] {
+  return [...changedPaths(cwd, ['--cached']), ...changedPaths(cwd, []), ...untrackedPaths(cwd)];
+}
+
+export function listDiffEndpoints(options: {
   readonly cwd: string;
   readonly sha: string;
   readonly committed: boolean;
-}): readonly string[] {
+}): DiffEndpoints {
   const { cwd, sha, committed } = options;
-  const outstanding = committed ? [] : outstandingPaths(cwd);
-  return [...new Set([...changedPaths(cwd, [sha, 'HEAD']), ...outstanding])].sort();
+  if (committed) return readDiffEndpoints(cwd, [sha, 'HEAD']);
+  const endpoints = readDiffEndpoints(cwd, [sha]);
+  return { ...endpoints, listed: [...endpoints.listed, ...untrackedPaths(cwd)] };
 }
 
 function worktreeEntry(cwd: string, file: string): TreeEntry | undefined {
@@ -307,15 +388,15 @@ function findings(
 ): readonly string[] | 'incomparable' {
   const history = exemption(cwd, sha);
   if (history === 'incomparable') return history;
-  const changed = listChangedPaths({ cwd, sha, committed }).filter(isFrozenPath);
-  if (history === undefined) return changed;
+  const endpoints = listDiffEndpoints({ cwd, sha, committed });
+  if (history === undefined) return frozenChanges(endpoints);
   const outstanding = new Set(committed ? [] : outstandingPaths(cwd));
-  return changed.filter(
-    (file) =>
-      outstanding.has(file) ||
-      !isInheritedFromBase(cwd, file, history) ||
-      !(committed || holdsHeadEntry(cwd, file)),
-  );
+  const isOwn = (file: string): boolean =>
+    !isFrozenPath(file) ||
+    outstanding.has(file) ||
+    !isInheritedFromBase(cwd, file, history) ||
+    !(committed || holdsHeadEntry(cwd, file));
+  return frozenChanges(filterEndpoints(endpoints, isOwn));
 }
 
 function holdsHeadEntry(cwd: string, file: string): boolean {
