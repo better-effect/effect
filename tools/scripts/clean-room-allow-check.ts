@@ -51,19 +51,19 @@ export interface AllowFinding {
 }
 
 export function checkAllowEntries(
-  data: unknown,
-  ownerLines: ReadonlySet<string> = OWNER_Q1_LINE_DIGESTS,
+  _data: unknown,
+  _ownerLines: ReadonlySet<string> = OWNER_Q1_LINE_DIGESTS,
 ): readonly AllowFinding[] {
   throw new Error('not implemented');
 }
 
 export function checkAllowText(
-  json: string,
-  ownerLines: ReadonlySet<string> = OWNER_Q1_LINE_DIGESTS,
+  _json: string,
+  _ownerLines: ReadonlySet<string> = OWNER_Q1_LINE_DIGESTS,
 ): readonly AllowFinding[] {
   throw new Error('not implemented');
 }
 
-export function main(args: readonly string[], cwd: string): Promise<number> {
+export function main(_args: readonly string[], _cwd: string): Promise<number> {
   throw new Error('not implemented');
 }
