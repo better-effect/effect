@@ -719,7 +719,7 @@ const promiseInteropInvalid: InvalidCase[] = [
     output: lines(
       EFFECT,
       'const airlock = 1;',
-      'export const p = airlockOp({ classify: (e) => new Failed(e), retry: false })(() => fetch(u));',
+      'export const p = airlockOp({ classify: (e) => new Failed(e), retryOnError: false })(() => fetch(u));',
     ),
     filename: FILENAME,
   },

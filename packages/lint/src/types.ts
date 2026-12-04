@@ -72,6 +72,7 @@ export type RuleName =
   | 'no-throw-in-op'
   | 'no-throwing-parse'
   | 'no-top-level-await'
+  | 'kernel-boundary'
   | 'no-unannotated-factory'
   | 'no-unbounded-capacity'
   | 'no-unbounded-repeat'
