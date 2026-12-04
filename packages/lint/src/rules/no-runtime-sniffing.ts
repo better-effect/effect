@@ -123,6 +123,7 @@ const GLOBAL_PATH = '#global';
 interface DottedIndex {
   readonly local: Map<NodeRecord, Set<string>>;
   readonly shared: Map<string, Set<string>>;
+  readonly aliases: Map<string, Set<string>>;
   readonly paths: Map<NodeRecord, readonly string[]>;
 }
 
@@ -196,7 +197,12 @@ function addName<Key>(names: Map<Key, Set<string>>, key: Key, name: string): voi
 }
 
 function dottedIndex(program: NodeRecord, globalRoot: readonly string[]): DottedIndex {
-  const index: DottedIndex = { local: new Map(), shared: new Map(), paths: new Map() };
+  const index: DottedIndex = {
+    local: new Map(),
+    shared: new Map(),
+    aliases: new Map(),
+    paths: new Map(),
+  };
   const marks = new Map<NodeRecord, number>();
   const markOf = (block: NodeRecord): number => {
     const mark = marks.get(block) ?? marks.size;
@@ -228,12 +234,11 @@ function dottedIndex(program: NodeRecord, globalRoot: readonly string[]): Dotted
     path: readonly string[],
     ambient: boolean,
     listed: ExportList | undefined,
-    record: boolean,
   ): void => {
     const [first = '', ...rest] = namesOfId(node['id']);
     const spellings = spellingsOf(statement, first, ambient, listed);
     const root = isTypeOnlyNamespace(node) ? undefined : dottedRoot(node['id']);
-    if (record && root !== undefined) addName(index.local, block, root);
+    if (root !== undefined) addName(index.local, block, root);
     share(path, statement, node, spellings, listed);
     const merges = path.length === 0 || spellings.includes(first);
     const head = merges ? first : `${first}#${String(markOf(block))}`;
@@ -242,57 +247,64 @@ function dottedIndex(program: NodeRecord, globalRoot: readonly string[]): Dotted
     if (!isRecord(body)) return;
     const items = nodesOf(body['body']);
     const nested = ambient || node['declare'] === true;
-    if (record) index.paths.set(body, inner);
-    scan(items, body, inner, nested, record);
-    scanAliases(
-      items,
-      body,
-      nested,
-      spellings.filter((spelling) => spelling !== first).map((alias) => [...path, alias, ...rest]),
-    );
-  };
-  const scanAliases = (
-    items: readonly NodeRecord[],
-    body: NodeRecord,
-    ambient: boolean,
-    paths: readonly (readonly string[])[],
-  ): void => {
-    for (const path of paths) scan(items, body, path, ambient, false);
+    index.paths.set(body, inner);
+    for (const spelling of spellings.filter((candidate) => candidate !== first)) {
+      addName(index.aliases, [...path, spelling, ...rest].join('.'), inner.join('.'));
+    }
+    scan(items, body, inner, nested);
   };
   const scan = (
     list: readonly NodeRecord[],
     block: NodeRecord,
     path: readonly string[],
     ambient: boolean,
-    record: boolean,
   ): void => {
     const listed = exportListOf(list);
     for (const statement of list) {
       const node = namespaceOf(statement);
       if (node === undefined) continue;
-      if (node['kind'] === GLOBAL_BLOCK) scan(itemsOf(node), program, globalRoot, true, record);
-      else visit(statement, node, block, path, ambient, listed, record);
+      if (node['kind'] === GLOBAL_BLOCK) scan(itemsOf(node), program, globalRoot, true);
+      else visit(statement, node, block, path, ambient, listed);
     }
   };
-  scan(nodesOf(program['body']), program, [], false, true);
+  scan(nodesOf(program['body']), program, [], false);
   return index;
 }
 
+function withAliases(
+  aliases: ReadonlyMap<string, ReadonlySet<string>>,
+  into: Set<string>,
+  key: string,
+): void {
+  const pending = [key];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (into.has(next)) continue;
+    into.add(next);
+    pending.push(...(aliases.get(next) ?? []));
+  }
+}
+
 function sharesName(
-  shared: ReadonlyMap<string, ReadonlySet<string>>,
+  index: DottedIndex,
   path: readonly string[] | undefined,
   name: string,
 ): boolean {
-  return (
-    path?.some((_, end) => shared.get(path.slice(0, end + 1).join('.'))?.has(name) === true) ===
-    true
-  );
+  let keys: ReadonlySet<string> = new Set(['']);
+  for (const segment of path ?? []) {
+    const next = new Set<string>();
+    for (const key of keys) {
+      withAliases(index.aliases, next, key === '' ? segment : `${key}.${segment}`);
+    }
+    if ([...next].some((key) => index.shared.get(key)?.has(name) === true)) return true;
+    keys = next;
+  }
+  return false;
 }
 
 function bindsAround(index: DottedIndex, node: NodeRecord, name: string): boolean {
   for (let block = parentOf(node); block !== undefined; block = parentOf(block)) {
     if (index.local.get(block)?.has(name) === true) return true;
-    if (sharesName(index.shared, index.paths.get(block), name)) return true;
+    if (sharesName(index, index.paths.get(block), name)) return true;
   }
   return false;
 }
