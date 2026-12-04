@@ -7,7 +7,7 @@ import { expectEqual, typeOnly } from './support/expect-type.ts';
 import { throwNow } from './support/ops.ts';
 
 const NAMES =
-  'DEFAULT_RELEASE_DEADLINE_MS NamedError TimeoutLimitError airlock all allSettled any asResult err idempotent isTransient map mapError ok op orElse provide race recover resource run settle shield tap timeout unreachable unwrap'.split(
+  'AIRLOCK_RETRY_BASE AIRLOCK_RETRY_FACTOR AIRLOCK_RETRY_MAX_DELAY AIRLOCK_RETRY_TIMES AbandonedWork DEFAULT_ABANDON_AFTER DEFAULT_ON_EXIT DEFAULT_RELEASE_DEADLINE_MS NamedError TimeoutLimitError airlock all allSettled any asResult err idempotent isTransient map mapError ok op orElse provide race recover resource run scope settle shield tap timeout unreachable unwrap'.split(
     ' ',
   );
 const currentDescriptor = (): PropertyDescriptor | undefined =>

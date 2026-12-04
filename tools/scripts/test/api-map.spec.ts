@@ -27,7 +27,7 @@ const write = (file: string, content: string): string => {
   writeFileSync(full, content);
   return full;
 };
-const SPECS = 'docs/architecture/specs/api-sources';
+const SPECS = 'docs/specs/api-sources';
 
 /** A workspace with spec "alpha" (package @x/alpha) and spec "beta" (no package). */
 function workspace(tracking?: string): void {
@@ -242,7 +242,7 @@ describe('generate', () => {
   });
 
   it('[AM-10] missing specs folder, unmapped spec and mapped-but-absent spec are errors', () => {
-    expect(() => generate(root, map)).toThrow('docs/architecture/specs/api-sources not found');
+    expect(() => generate(root, map)).toThrow('docs/specs/api-sources not found');
     workspace();
     write(`${SPECS}/mystery.d.ts`, 'export {};\n');
     expect(() => generate(root, map)).toThrow('unmapped spec file mystery.d.ts');

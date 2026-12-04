@@ -36,6 +36,18 @@
         "command": "node tools/scripts/size-check.ts wire"
       }
     },
+    "api-report": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/api-report.ts wire"
+      }
+    },
+    "api-report-write": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/api-report.ts wire --write"
+      }
+    },
     "dist-scan": {
       "executor": "nx:run-commands",
       "options": {

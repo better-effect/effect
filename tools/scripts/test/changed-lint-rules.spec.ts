@@ -23,6 +23,7 @@ const SCOPED: readonly string[] = [
   `${OURS}/core-mcwa-only`,
   `${OURS}/no-runtime-sniffing`,
   `${OURS}/no-top-level-await`,
+  `${OURS}/no-weakmap-side-table`,
   'local/no-module-state',
 ];
 
@@ -48,6 +49,7 @@ const SOURCES: RuleSources = {
     'core-mcwa-only': rule(),
     'no-runtime-sniffing': rule(),
     'no-top-level-await': rule(),
+    'no-weakmap-side-table': rule(),
     'explicit-return-type': rule(),
   }),
   local: plugin({ 'no-export-all': rule(), 'no-module-state': rule() }),
@@ -112,12 +114,12 @@ describe('[changed-lint-rules] the full rule set', () => {
 
   it('[CLR-2] the repository-only rules run only on the folders they were made for', async () => {
     const expected: readonly (readonly [string, readonly number[]])[] = [
-      [CORE_FILE, [ERROR, ERROR, ERROR, ERROR]],
-      [CLI_FILE, [OFF, OFF, ERROR, ERROR]],
-      [LINT_FILE, [OFF, OFF, ERROR, ERROR]],
-      [KERNEL_FILE, [ERROR, ERROR, ERROR, OFF]],
-      [SPEC_FILE, [OFF, OFF, OFF, OFF]],
-      [TOOL_FILE, [OFF, OFF, OFF, OFF]],
+      [CORE_FILE, [ERROR, ERROR, ERROR, ERROR, ERROR]],
+      [CLI_FILE, [OFF, OFF, ERROR, ERROR, ERROR]],
+      [LINT_FILE, [OFF, OFF, ERROR, ERROR, ERROR]],
+      [KERNEL_FILE, [ERROR, ERROR, ERROR, ERROR, OFF]],
+      [SPEC_FILE, [OFF, OFF, OFF, OFF, OFF]],
+      [TOOL_FILE, [OFF, OFF, OFF, OFF, OFF]],
     ];
     const found = await Promise.all(
       expected.map(async ([file]) => [file, await severities(file, SCOPED)]),
