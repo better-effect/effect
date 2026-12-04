@@ -22,6 +22,8 @@ export interface SignatureSite {
   readonly signals: readonly SignalParameter[];
 }
 
+export const MAX_MEMBER_DEPTH = 8;
+
 const SIGNAL_TYPE = 'AbortSignal';
 const PACKAGES_FOLDER = 'packages';
 const DEPENDENCY_FOLDER = 'node_modules';
@@ -48,6 +50,12 @@ interface Place {
   readonly binding: Binding;
   readonly name: string;
   readonly claimed: ReadonlySet<ts.Node>;
+}
+
+interface Exposure {
+  readonly at: ts.Node;
+  readonly depth: number;
+  readonly seen: Set<ts.Type>;
 }
 
 function relativeFile(root: string, file: string): string {
@@ -227,30 +235,62 @@ function addDeclaredCalls(walk: Walk, place: Place, type: ts.TypeNode): readonly
   return addTypeCalls(walk, place, declared, 'callable');
 }
 
-function addInstantiated(walk: Walk, place: Place, node: ts.TypeReferenceNode): readonly ts.Node[] {
-  const type = walk.checker.getNonNullableType(walk.checker.getTypeFromTypeNode(node));
-  const own = addTypeCalls(walk, place, type, undefined);
-  const members = walk.checker.getPropertiesOfType(type).flatMap((property) => {
-    const declaration = property.valueDeclaration ?? property.declarations?.[0];
-    if (declaration === undefined || !isOurs(walk.root, declaration) || isSkipped(declaration)) {
-      return [];
-    }
-    const memberType = walk.checker.getNonNullableType(
-      walk.checker.getTypeOfSymbolAtLocation(property, node),
-    );
-    return addTypeCalls(
-      walk,
-      { ...place, name: `${place.name}.${property.name}` },
-      memberType,
-      undefined,
-    );
+function isTypeReference(type: ts.Type): type is ts.TypeReference {
+  if (!('objectFlags' in type) || typeof type.objectFlags !== 'number') return false;
+  return (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
+}
+
+type Inner = readonly [name: string, type: ts.Type];
+
+const isWritten = (walk: Walk, node: ts.Node): boolean =>
+  isOurs(walk.root, node) && !isSkipped(node);
+
+function innerTypes(walk: Walk, name: string, type: ts.Type, at: ts.Node): readonly Inner[] {
+  const { checker } = walk;
+  const typeOf = (symbol: ts.Symbol): ts.Type => checker.getTypeOfSymbolAtLocation(symbol, at);
+  const passed = isTypeReference(type) ? checker.getTypeArguments(type) : [];
+  const signatures = checker.getSignaturesOfType(type, ts.SignatureKind.Call).filter((found) => {
+    return found.declaration !== undefined && isWritten(walk, found.declaration);
   });
-  return [...own, ...members];
+  const members = checker.getPropertiesOfType(type).filter((property) => {
+    const declaration = property.valueDeclaration ?? property.declarations?.[0];
+    return declaration !== undefined && isWritten(walk, declaration);
+  });
+  return [
+    ...passed.map((argument): Inner => [name, argument]),
+    ...signatures.flatMap((signature): readonly Inner[] => [
+      ...signature.getParameters().map((taken): Inner => [`${name}(${taken.name})`, typeOf(taken)]),
+      [name, signature.getReturnType()],
+    ]),
+    ...members.map((property): Inner => [`${name}.${property.name}`, typeOf(property)]),
+  ];
+}
+
+function addInstantiated(
+  walk: Walk,
+  place: Place,
+  shown: ts.Type,
+  outer: Exposure,
+): readonly ts.Node[] {
+  const type = walk.checker.getNonNullableType(shown);
+  if (outer.depth >= MAX_MEMBER_DEPTH || outer.seen.has(type)) return [];
+  outer.seen.add(type);
+  const inner = type.isUnion()
+    ? type.types.map((member): Inner => [place.name, member])
+    : innerTypes(walk, place.name, type, outer.at);
+  const exposure = { ...outer, depth: outer.depth + 1 };
+  return [
+    ...(type.isUnion() ? [] : addTypeCalls(walk, place, type, undefined)),
+    ...inner.flatMap(([name, found]) => addInstantiated(walk, { ...place, name }, found, exposure)),
+  ];
 }
 
 function withInstantiated(walk: Walk, place: Place, node: ts.Node): Place {
-  if (!ts.isTypeReferenceNode(node) || node.typeArguments === undefined) return place;
-  const claimed = new Set([...place.claimed, ...addInstantiated(walk, place, node)]);
+  const generic = ts.isTypeReferenceNode(node) || ts.isExpressionWithTypeArguments(node);
+  if (!generic || node.typeArguments === undefined) return place;
+  const exposure = { at: node, depth: 0, seen: new Set<ts.Type>() };
+  const shown = walk.checker.getTypeFromTypeNode(node);
+  const claimed = new Set([...place.claimed, ...addInstantiated(walk, place, shown, exposure)]);
   return { ...place, claimed };
 }
 
