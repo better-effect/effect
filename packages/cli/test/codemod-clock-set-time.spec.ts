@@ -1,24 +1,3 @@
-/*
-# Feature: codemod moves a fake clock with epoch milliseconds (T-1201)
-
-BDD: ai-plans/bdd/eslint-plugin-yagni-effect/migrate-time.feature.md (setTime scenarios)
-
-the codemod migrates `TestClock.setTime` with a Date (cli)
-  Scenario: a constant Date becomes a number
-    Given a file with a fake clock binding and `await use(TestClock.setTime(new Date('2024-01-01T00:00:00Z')))`
-    When the codemod runs
-    Then the file holds `clock.set(1704067200000)` and no `Date`
-
-  Scenario: a second codemod run changes nothing (idempotent)
-
-  Scenario: a computed Date reads its epoch milliseconds (exceptional)
-    Given `TestClock.setTime(new Date(start + 1000))`
-    When the codemod runs
-    Then the file holds `clock.set(new Date(start + 1000).getTime())`
-
-Unit tests are generated from this BDD description.
-*/
-
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import {
