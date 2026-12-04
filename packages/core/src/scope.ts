@@ -8,15 +8,23 @@ import { ok, unwrap } from './result.ts';
 import type { OpResult, Result } from './result.ts';
 import type { Op, RunContext, Scope, SpawnOptions, Task } from './types.ts';
 
+/** What a scope does with its children when its body returns, and how long it waits for aborted ones. */
 export interface ScopeOptions {
   readonly onExit?: 'abort' | 'join';
   readonly abandonAfter?: number;
 }
 
-export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
-export const INVALID_ABANDON_AFTER_MESSAGE = 'abandonAfter must be a positive finite number';
+/** The exit rule of a scope that is given no `onExit`. */
+export const DEFAULT_ON_EXIT = 'abort';
 
-// A defect class, not a NamedError failure (DL-17): it never appears in an op's E.
+/** The wait on aborted children, in milliseconds, of a scope that is given no `abandonAfter`: no limit. */
+export const DEFAULT_ABANDON_AFTER: number = Infinity;
+
+export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
+export const INVALID_ABANDON_AFTER_MESSAGE =
+  'abandonAfter must be a positive number of milliseconds, or Infinity';
+
+/** The defect of a scope that stopped waiting for aborted children; it is never one of an op's typed errors. */
 // eslint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
 export class AbandonedWork extends Error {
   override readonly name = 'AbandonedWork' as const;
@@ -38,7 +46,7 @@ const NOTHING = (): void => undefined;
 async function runScope(
   body: Body,
   join: boolean,
-  abandonAfter: number | undefined,
+  abandonAfter: number,
   deps: unknown,
   ctx: RunContext | undefined,
 ): Promise<OpResult<unknown, unknown>> {
@@ -134,7 +142,7 @@ async function runScope(
   // The wait on children that do not stop starts when the abort starts.
   const stop = new AbortController();
   const abandoned = new Promise<AbandonedWork | undefined>((resolve) => {
-    if (abandonAfter === undefined) {
+    if (abandonAfter === Infinity) {
       return;
     }
     scopeSignal.addEventListener(
@@ -190,17 +198,17 @@ async function runScope(
   return endWith(ctx, endings);
 }
 
-// Unset, or a positive finite number of milliseconds.
-function isAbandonAfter(value: unknown): value is number | undefined {
-  return value === undefined || (typeof value === 'number' && Number.isFinite(value) && value > 0);
+function isAbandonAfter(value: unknown): value is number {
+  return typeof value === 'number' && value > 0;
 }
 
+/** Builds an op whose body owns the children it spawns: they all end before the op does, by one rule. */
 export function scope<A, E = never, R = {}>(
   body: (s: Scope<E, R>) => Promise<A>,
   options?: ScopeOptions,
 ): Op<A, E, R> {
-  const exit: unknown = options?.onExit ?? 'abort';
-  const after: unknown = options?.abandonAfter;
+  const exit: unknown = options?.onExit ?? DEFAULT_ON_EXIT;
+  const after: unknown = options?.abandonAfter ?? DEFAULT_ABANDON_AFTER;
   if (exit !== 'abort' && exit !== 'join') {
     throw new RangeError(INVALID_ON_EXIT_MESSAGE);
   }

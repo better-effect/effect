@@ -173,6 +173,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-ambient-deps': 'lint-and-tooling-plan §3.2 #32',
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
   'no-generic-error': 'lint-and-tooling-plan §3.2 #39',
+  'no-comments': 'D1 DL-216 and DL-217',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
   'no-raw-throwing-call': 'lint-and-tooling-plan §3.2 #49',
@@ -341,6 +342,28 @@ const MESSAGE_CONTRACTS: MessageTable = {
     genericError: [
       'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
       "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
+    ],
+  },
+  'no-comments': {
+    comment: [
+      'This comment is not a workaround link or a tool directive, and our code carries no other comments',
+      'Delete it and say the same in a name, a type or a test title; keep only a "// workaround: <https URL or #issue>" line for a known bug',
+    ],
+    workaroundTarget: [
+      'This workaround comment is not exactly "workaround: <https URL or #issue>"',
+      'Write "// workaround: <https URL or #issue>" and nothing else on the line',
+    ],
+    directiveReason: [
+      'This tool directive gives no reason',
+      'Add " -- <why the rule or the type error does not apply here>" after it, or remove the directive',
+    ],
+    docNotPublic: [
+      'This doc comment is not on an exported declaration of the public entry',
+      'Delete it; internal code, members and bodies carry no doc comments (DL-217)',
+    ],
+    docShape: [
+      'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
+      'Write one summary sentence and "@see <https link to the doc page>"; move examples and other prose to the doc page',
     ],
   },
   'no-handle-in-op-body': {
@@ -635,6 +658,10 @@ const MESSAGE_CONTRACTS: MessageTable = {
       '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
       'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
     ],
+    unwrapOutsideEdge: [
+      '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
+      'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
+    ],
     useUse: ['This `unwrap` wraps `await run(...)` inside an op', 'write `await use(sub)` instead'],
   },
   'no-unused-deps': {
@@ -711,6 +738,14 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'name-your-ops': { severity: 'error' },
   'no-catch-all-in-op': { fix: 'suggestion' },
   'no-generic-error': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+  },
+  'no-comments': {
     severity: 'error',
     needs: 'syntax',
     fix: 'none',
@@ -1294,6 +1329,22 @@ describe('catalogue message contracts', () => {
     expect(messagesOf('no-platform-duplicate')['platformDuplicate']).toBe(
       '`{{name}}` from `{{module}}` duplicates a function the platform already has. Fix: use `{{platform}}`',
     );
+  });
+});
+
+describe('no-comments row', () => {
+  it('[NC-16] is one built enforce row with the five message ids of the DL-216 rule, in the rules record', () => {
+    const found = rowOf('no-comments');
+    expect(found?.kind).toBe('enforce');
+    expect(Object.keys(found?.messages ?? {})).toEqual([
+      'comment',
+      'workaroundTarget',
+      'directiveReason',
+      'docNotPublic',
+      'docShape',
+    ]);
+    expect(CATALOGUE.filter((row) => row.id === 'no-comments')).toHaveLength(1);
+    expect(Object.keys(rules)).toContain('no-comments');
   });
 });
 
