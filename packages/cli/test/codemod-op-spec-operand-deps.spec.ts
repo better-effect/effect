@@ -1,28 +1,3 @@
-/*
-Feature: codemod declares the deps of the operands when a generator yields a core combinator call (T-1362, router run 4)
-  Source: ai-plans/bdd/lint/migrate-gen-op-spec-operand-deps.feature.md
-  As the migration CLI
-  I want `yield* all(xs.map((x) => f(x)), options)` and `yield* recover(op, handlers)` to get the errors and deps of
-    their operand ops in the op spec
-  So that the migrated file passes tsc (`ReturnType<typeof all>` erases the type arguments: "use: dep not declared")
-
-  Background:
-    Given a real project with the workspace packages linked, one source file and a consumer file that compares the
-    errors and deps of the migrated op with the exact expected types in both directions
-
-  @T-1362 @router:src/handler.ts
-  Scenario: the migrated file has no query of `typeof all` or `typeof recover` and type-checks (valid)
-    When the codemod runs
-    Then there is no error, the spec reads the operand ops and tsc reports nothing
-
-  @T-1362
-  Scenario: a second run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';

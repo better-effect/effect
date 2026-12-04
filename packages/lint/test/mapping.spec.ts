@@ -1,157 +1,3 @@
-/*
-Feature: Migration mapping table
-  As a migration rule author
-  I want one table that says what replaces every Effect API
-  So that the rules, the migrate report and the guide all read the same facts
-
-  Scenario: every API used by PR #55 is mapped
-    Given the list of Effect APIs used by the stripe-webhook-router
-    When I look each one up by module and member
-    Then every lookup finds an entry
-
-  Scenario: keys are unique and spelled module.member
-    Given the mapping table
-    Then no two entries share a key
-    And every key equals the module, a dot and the member
-
-  Scenario: entries are well formed
-    Given the mapping table
-    Then every entry names a valid rule and a valid fix kind
-    And every entry with fix "auto" has a non-empty replacement
-
-  Scenario: every upstream module has a fate
-    Given the module headings of conversion bundles C08 to C12 (149 modules)
-    Then every heading has a fate in MODULE_FATES
-    And every fate names a module that appears in a heading
-
-  Scenario: introduced names are importable
-    Given the names an entry introduces
-    Then each is a known name, a generated name, or one of the context members use, fail, deps, signal, now, sleep, random
-
-  Scenario: known names match the public surface
-    Given the declared public surface of the core package
-    Then every known core name is exported by it
-    And known schedule, cache and wire names stay within retry, exponential, repeat, memo, wire, lazy
-
-  Scenario: guide links and lookups
-    When I build a guide URL for an anchor
-    Then it is the guide base URL, a hash and the anchor
-    And looking up an unknown member gives nothing
-
-  Scenario: only real data-first functions are dual
-    Given the allow-list of data-first capable functions
-    Then every dual entry is on that list
-    And every list member that is mapped is marked dual
-
-  Scenario: no prototype lookups
-    When I look up Effect with the member "__proto__"
-    Then nothing is returned
-
-  [phase3] Scenario: every entry has a group id from the migration-automatic group list
-    Given the 103 group ids of migration-automatic section 2 plus IL
-    Then every entry group is one of them
-    And an entry owned by a rule that is not migrate-imports names a real group, not IL
-
-  [phase3] Scenario: every entry owned by a migrate rule is auto
-    Given the mapping table
-    Then every entry except the generic C08 rows has fix auto
-    And a copy of an entry with fix suggest or manual is rejected by the same check
-    And the generic C08 rows stay manual, outcome fallback, owned by migrate-imports
-
-  Scenario: provenance lines point at the cited row
-    Given the conversion bundles C08 to C12 and the source of every MAPPING entry and every module fate
-    When I read each cited line, range or list (the bundle prefix carries over to later numbers)
-    Then every cited item of a MAPPING entry mentions the member name (the module name for a module-level entry)
-    And every cited line of a module fate starts with "Module disposition:"
-    And the nearest preceding "# packages/effect/<Module> →" heading names that module
-    And a source made only of explicit non-bundle origin tokens (pr55, core.md §<section>, a docs/ path) is accepted
-    And any C0x item next to such a token must still mention the member
-    And a failure lists the first 20 offenders with their source
-
-  [phase3] Scenario: retired names are gone
-    Then runOrThrow and fromPromise appear in no replacement, introduces list or KNOWN_NAMES
-    And airlock, any, expectOk, expectFailure and fakeDeps are known names
-
-  [phase3] Scenario: race and raceAll name any
-    Then Effect.race and Effect.raceAll replacements name any, carry SP-02 and DV-11
-
-  [phase3] Scenario: forEach, all, timeout and timeoutOrElse
-    Then Effect.forEach and Effect.all carry SP-01 and DV-10
-    And Effect.timeoutOrElse and Effect.timeout introduce timeout, no generated helper, and carry SP-04 and D-03
-
-  [phase3] Scenario: promise interop introduces airlock
-    Then Effect.tryPromise, try, promise and callback introduce airlock and carry DL-29, DV-14, SP-09
-
-  [phase3] Scenario: run entries
-    Then Effect.runPromise and runPromiseExit introduce run and carry DV-01 and DV-03
-    And expectOk is introduced only in test files (testOnlyIntroduces), never in other files
-
-  [phase3] Scenario: ManagedRuntime.make
-    Then it introduces wire and run, not lazy (DL-32)
-
-  [phase3] Scenario: retry and exponential
-    Then Effect.retry carries SP-05 and DV-15
-    And the Schedule.exponential replacement uses the options form
-
-  [phase3] Scenario: logging and resources are separate rules
-    Then Effect.log, logInfo, logWarning, logError, logDebug and Logger.make, Logger.layer are owned by migrate-logging
-    And acquireUseRelease, acquireRelease, ensuring, addFinalizer and scoped are owned by migrate-resources
-
-  [phase3] Scenario: generated names
-    Then UnknownFailure, flip, parseDurationMs, consoleLogger and MigratedLogger map to exactly one generated module each
-    And no generated name is also a known name
-    And a list with a duplicate name is detected as invalid
-    And an unknown name has no generated module
-
-  [h7-content] Scenario: no stale token in any replacement text (SP-16, DL-58)
-    Given every MAPPING replacement and every MODULE_FATES target
-    Then none contains a ".ok" property access, an "_tag" access or the word "adapter"
-    And none still carries the open question Q-C08-03
-
-  [h7-content] Scenario: the stale-token check itself (invalid and exceptional input)
-    Given a text with "r.ok", one with "e._tag", one with "an adapter", one with "Q-C08-03" and an empty text
-    Then the check flags the first four and accepts the empty text and a text with "r.kind === 'ok'"
-
-  [h7-content] Scenario: raceFirst and raceAllFirst are decided (DL-59)
-    Then both rows are core rows that show race, say first to settle like Promise.race and name Effect's race as any
-    And both carry DL-59, and so do Effect.race and Effect.raceAll
-
-  [h7-content] Scenario: result checks read the kind (SP-16)
-    Then Effect.isSuccess, Effect.isFailure, Effect.fromResult, Effect.partition, Effect.validate, Exit.isSuccess and Exit.isFailure all mention a "kind" check
-
-  [h7-content] Scenario: error discriminants read name (SP-16)
-    Then Effect.catchReason, catchReasons, unwrapReason, tapError, tapErrorTag and TagsWithReason read "name"
-    And the Filter and Result module fates say "x.name" and "r.kind === 'ok'"
-
-  [h7-content] Scenario: sequential zips and airlock without retry (DL-59, DL-54)
-    Then Effect.zip and Effect.zipWith show "concurrency: 1"
-    And Effect.tryPromise shows "retry: false" and DL-54
-
-  [T-1179] Scenario: every promise lifter shows retry false
-    Then Effect.tryPromise, try, promise and callback all show "retry: false" in their replacement
-
-  [h7-content] Scenario: entry points and detached work live in recipes
-    Then the Runtime module fate names the process-main recipe airlocks/main.ts
-    And Effect.forkDetach names recipes for waitUntil
-
-  [T-1191] Scenario: every generated name is introduced by a row
-    Given the generated names UnknownFailure, flip, parseDurationMs, consoleLogger and MigratedLogger
-    Then each is listed in the introduces of at least one mapping row
-
-  [T-1191] Scenario: the rows whose fixer emits a generated helper list it
-    Then Logger.make and Logger.layer introduce consoleLogger and MigratedLogger
-    And Effect.flip introduces flip and keeps asResult
-    And Effect.tryPromise and Effect.try introduce UnknownFailure and keep airlock
-    And Duration.millis, Duration.seconds and Duration.minutes introduce parseDurationMs
-
-  [T-1191] Scenario: a row that emits no generated helper introduces none (invalid input)
-    Then Effect.runPromise, Effect.timeout, Effect.promise and Duration.zero introduce no generated name
-
-  [T-1191] Scenario: the site-key table does not carry a second list of generated names (exceptional)
-    Then the lint package no longer exports GENERATES, so no name is counted twice
-
-Unit tests are generated from this BDD description.
-*/
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -907,13 +753,13 @@ describe('mapping H7 content', () => {
     expect(entryOf('Effect', 'zip').replacement).toContain('concurrency: 1');
     expect(entryOf('Effect', 'zipWith').replacement).toContain('concurrency: 1');
     const tryPromise = entryOf('Effect', 'tryPromise');
-    expect(tryPromise.replacement).toContain('retry: false');
+    expect(tryPromise.replacement).toContain('retryOnError: false');
     expect(tryPromise.replacement).toContain('DL-54');
   });
 
-  it('[T-1179] every promise lifter that becomes an inline airlock shows retry: false', () => {
+  it('[T-1179] every promise lifter that becomes an inline airlock shows retryOnError: false', () => {
     for (const member of ['tryPromise', 'try', 'promise', 'callback']) {
-      expect(entryOf('Effect', member).replacement, member).toContain('retry: false');
+      expect(entryOf('Effect', member).replacement, member).toContain('retryOnError: false');
     }
   });
 
