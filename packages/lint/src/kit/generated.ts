@@ -57,12 +57,23 @@ export function generatedImportStyle(sourceCode: SourceCode): ImportExtensionSty
     : GENERATED_IMPORT_FALLBACK_STYLE;
 }
 
+const DRIVE_PATH = /^[A-Za-z]:\//;
+const DRIVE_PREFIX_LENGTH = 2;
+
+function collapsed(file: string): string {
+  return DRIVE_PATH.test(file)
+    ? file.slice(0, DRIVE_PREFIX_LENGTH) + posix.normalize(file.slice(DRIVE_PREFIX_LENGTH))
+    : file;
+}
+
 /** Path of `filename` relative to `cwd` (posix separators) when it lies below it, otherwise unchanged. */
 export function projectRelativePath(filename: string, cwd: string): string {
   const file = filename.replaceAll('\\', '/');
-  const root = cwd.replaceAll('\\', '/').replace(/\/$/, '');
-  return posix.isAbsolute(file) && root !== '' && file.startsWith(`${root}/`)
-    ? file.slice(root.length + 1)
+  const root = collapsed(cwd.replaceAll('\\', '/')).replace(/\/$/, '');
+  const inside = collapsed(file);
+  const rooted = posix.isAbsolute(file) || DRIVE_PATH.test(file);
+  return rooted && root !== '' && inside.startsWith(`${root}/`)
+    ? inside.slice(root.length + 1)
     : file;
 }
 

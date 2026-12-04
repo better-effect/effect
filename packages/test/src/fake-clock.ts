@@ -5,6 +5,9 @@ import type { Clock, SleepOptions } from '@better-effect/core';
 /** Default start reading of a fake clock: the Unix epoch. */
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
+/** The longest delay of one host timer, in milliseconds. The host ends a longer one after about 1 ms. */
+const HOST_TIMER_LIMIT = 2_147_483_647;
+
 export interface FakeClockOptions {
   readonly now?: number;
   readonly sleep?: 'virtual' | 'real';
@@ -35,6 +38,33 @@ function settle(): Promise<void> {
   });
 }
 
+/**
+ * Calls `done` after `ms` on host timers and returns the cancel. A wait above the limit of one timer takes one timer
+ * after the other until the monotonic reading reaches its end, so a late timer adds no wait and an early one cuts none.
+ */
+function hostWait(ms: number, done: () => void): () => void {
+  if (!(ms > HOST_TIMER_LIMIT)) {
+    // Q5b, DL-66: like setTimeout, a duration of 0, below 0 or NaN waits one host timer turn.
+    const handle = setTimeout(done, ms > 0 ? ms : 0);
+    return () => {
+      clearTimeout(handle);
+    };
+  }
+  const start = performance.now();
+  let cancelPart: () => void = () => {};
+  const armPart = (left: number): void => {
+    cancelPart = hostWait(Math.min(left, HOST_TIMER_LIMIT), () => {
+      const rest = Math.ceil(ms) - Math.floor(performance.now() - start);
+      if (rest > 0) armPart(rest);
+      else done();
+    });
+  };
+  armPart(ms);
+  return () => {
+    cancelPart();
+  };
+}
+
 function toMillis(time: number, what: string): number {
   if (!Number.isFinite(time))
     throw new RangeError(`${what}: expected a finite time, got ${String(time)}`);
@@ -61,12 +91,9 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
         signal?.removeEventListener('abort', onAbort);
         resolve();
       };
-      // Q5b, DL-66: like setTimeout, a duration of 0, below 0 or NaN waits one host timer turn, never a virtual move.
+      // Q5b, DL-66: a duration of 0, below 0 or NaN goes to the host in both modes, never a virtual move.
       if (real || !(ms > 0)) {
-        const handle = setTimeout(finish, ms > 0 ? ms : 0);
-        release = () => {
-          clearTimeout(handle);
-        };
+        release = hostWait(ms, finish);
       } else {
         const timer: Timer = { at: time + ms, wake: finish };
         // Stable insert: equal deadlines keep registration order.

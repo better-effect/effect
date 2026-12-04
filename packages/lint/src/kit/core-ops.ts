@@ -1,6 +1,7 @@
-import type { Node } from '@oxlint/plugins';
-import { asRecord, isRecord, parentOf, rangeOf } from './ast.ts';
+import type { Context, Node } from '@oxlint/plugins';
+import { asRecord, declaratorsOf, isRecord, parentOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { isImportedCallee } from './imports.ts';
 
 const CORE_SOURCE = '@better-effect/core';
 
@@ -46,6 +47,8 @@ export function coreNames(program: Node): CoreNames {
   }
   return names;
 }
+
+export const FLOATING_RESULT_EXPORTS: ReadonlySet<string> = new Set(['run', 'settle', 'asResult']);
 
 /** The core export a callee identifier names, or undefined. */
 export function coreExportOf(callee: unknown, names: CoreNames): string | undefined {
@@ -161,15 +164,6 @@ export function enclosingFunction(node: NodeRecord): NodeRecord | undefined {
   return undefined;
 }
 
-/** Declarators of a top-level statement (`const a = …`, `export const a = …`). */
-function declaratorsOf(statement: unknown): readonly unknown[] {
-  if (!isRecord(statement)) return [];
-  const declaration =
-    statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
-  if (!isRecord(declaration) || !Array.isArray(declaration['declarations'])) return [];
-  return declaration['declarations'] as readonly unknown[];
-}
-
 /** Name of a declarator initialised by an `airlock(...)` call. */
 function airlockDeclaratorName(declarator: unknown, names: CoreNames): string | undefined {
   if (!isRecord(declarator)) return undefined;
@@ -254,4 +248,70 @@ export function coreMemberOf(
     return property['name'];
   }
   return undefined;
+}
+
+/**
+ * True when `callee` is written as context member `member`: its destructured binding, or a read of that name from
+ * the context object, a computed read included.
+ */
+export function namesContextMember(
+  callee: unknown,
+  access: OpContextAccess,
+  member: string,
+): boolean {
+  if (!isRecord(callee)) return false;
+  if (access.kind === 'destructured') {
+    return callee['type'] === 'Identifier' && callee['name'] === access.name;
+  }
+  const object = callee['object'];
+  const property = callee['property'];
+  return (
+    callee['type'] === 'MemberExpression' &&
+    isRecord(object) &&
+    object['name'] === access.name &&
+    isRecord(property) &&
+    property['name'] === member
+  );
+}
+
+/** True when `callee` is context member `member`: as `namesContextMember`, without the computed read. */
+export function isContextCallee(callee: unknown, access: OpContextAccess, member: string): boolean {
+  return (
+    isRecord(callee) && callee['computed'] !== true && namesContextMember(callee, access, member)
+  );
+}
+
+/** What one file imports from core, read at its `Program` node and asked about the nodes below it. */
+export interface CoreImports {
+  /** Reads the imports of a file and forgets those of the one before. */
+  read(program: Node): void;
+  /** Local names of the named value imports. */
+  names(): CoreNames;
+  /** The core export a callee names: a bare alias or a namespace member. */
+  memberOf(callee: unknown): string | undefined;
+  /** True when `callee` names core export `member` and still resolves to its import. */
+  isImported(callee: unknown, member: string): boolean;
+  /** True for a callee that is itself `airlock(...)`, or an identifier listed in `constants`. */
+  isLocalAirlock(callee: NodeRecord, constants: ReadonlySet<string>): boolean;
+}
+
+/** The core imports of the files a rule instance visits. */
+export function createCoreImports(context: Context): CoreImports {
+  let names: CoreNames = new Map();
+  let namespaces: ReadonlySet<string> = new Set();
+  const memberOf = (callee: unknown): string | undefined => coreMemberOf(callee, names, namespaces);
+  return {
+    read(program) {
+      names = coreNames(program);
+      namespaces = coreNamespaces(program);
+    },
+    names: () => names,
+    memberOf,
+    isImported: (callee, member) =>
+      isRecord(callee) && memberOf(callee) === member && isImportedCallee(context, callee),
+    isLocalAirlock: (callee, constants) =>
+      callee['type'] === 'CallExpression'
+        ? memberOf(callee['callee']) === 'airlock'
+        : callee['type'] === 'Identifier' && constants.has(String(callee['name'])),
+  };
 }

@@ -1,18 +1,23 @@
 /*
 @tools @EA-04
-Feature: the input side of the API-map generator lives in its own modules
-  The generator "tools/scripts/api-map.ts" is split so that each module has one reason to change. This is the
-  first of two steps: shared types and constants, the set of specs, the reading of the workspace and the
-  loading of data move out. What the command writes, prints and returns stays as it was.
+Feature: the API-map generator lives in modules with one reason to change each
+  The generator "tools/scripts/api-map.ts" is split so that each module has one reason to change, in two
+  steps: first shared types and constants, the set of specs, the reading of the workspace and the loading of
+  data move out; then the building of reports and the Markdown output move out. What the command writes,
+  prints and returns stays as it was.
   This is repository tooling with no upstream behaviour (ST-46), so no scenario has a @B- or @upstream tag.
 
-  The four modules and their runtime exports are:
+  The eight modules and their runtime exports are:
     | module               | runtime exports                                                                  |
     | api-map-model.ts     | ADOPT_ISSUES, CATALOGUE_SOURCE, GUIDE_PATH, ISSUES_URL, MAPPING_SOURCE,          |
     |                      | NO_MIGRATION, OUT_DIR, SPECS_DIR, byName, isRecord                               |
     | api-map-specs.ts     | SPEC_MAP, checkPartNames, checkParts, discoverEntries                            |
     | api-map-workspace.ts | listExports, readPackages, resolveMainEntry                                      |
     | api-map-data.ts      | loadMigration, parseTracking                                                     |
+    | api-map-report.ts    | buildReport, countRows, counts, exportListsOf, unlistedIntroduces                |
+    | api-map-markdown.ts  | byKey, cell, link, noPackage, outcomeCounts, target, upgradeTable                |
+    | api-map-page.ts      | refsOf, renderPackage                                                            |
+    | api-map-index.ts     | renderIndex, renderUpgrade                                                       |
 
   AMM-01 to AMM-03 already pass before the split. They guard behaviour that moving code could break, so their
   names carry [regression] (owner decision Q86).
@@ -39,27 +44,55 @@ Feature: the input side of the API-map generator lives in its own modules
     Then it exits 2, prints "invalid tracking.json: not valid JSON" and writes no page
 
   Scenario: [AMM-04] each module exports its own names and the entry passes the public ones on (valid)
-    Given the four modules of the table
+    Given the eight modules of the table
     When they and the entry are loaded
     Then the runtime exports of each module are exactly the names of the table
-    And SPEC_MAP, discoverEntries, listExports, resolveMainEntry, parseTracking and loadMigration of the entry
-    are the very same values as those of the module that owns them
+    And SPEC_MAP, discoverEntries, listExports, resolveMainEntry, parseTracking, loadMigration, buildReport,
+    refsOf, renderPackage and renderUpgrade of the entry are the very same values as those of the module that
+    owns them
 
-  Scenario: [AMM-05] each module stays small (valid)
-    Given the four modules of the table
-    Then each has at most 400 lines
+  Scenario: [AMM-05] each file of the generator stays small (valid)
+    Given every file "tools/scripts/api-map*.ts", the entry among them
+    Then none has more than 400 lines
 
   Scenario: [AMM-06] no module depends on the entry (invalid)
-    Given the four modules of the table
-    Then no relative specifier of an import, a type import, a re-export or a dynamic import in any of them
+    Given every file "tools/scripts/api-map*.ts" except the entry "tools/scripts/api-map.ts"
+    Then this set holds the eight modules of the table
+    And no relative specifier of an import, a type import, a re-export or a dynamic import in any of them
     resolves to the file "tools/scripts/api-map.ts", however the path is spelled
     And a specifier resolves as TypeScript resolves it with the options of tools/tsconfig.lib.json, so "./api-map.js" counts
+
+  Scenario: [AMM-07] [regression] the dependency scan of AMM-06 sees every literal import (valid)
+    Given a module that names six files: by an import, a type import, a re-export, a dynamic import, a dynamic
+    import whose literal stands in parentheses and one whose literal also carries a type cast
+    And it imports one more module through a variable
+    When its relative specifiers are resolved
+    Then exactly the six files are listed
+
+  Scenario: [AMM-08] the dependency scan of AMM-06 sees a literal behind type syntax that is erased (invalid)
+    Given a module that names three files by a dynamic import: a literal in an angle-bracket type assertion, one
+    with a non-null mark and one in parentheses that carry a non-null mark
+    When its relative specifiers are resolved
+    Then exactly the three files are listed
+
+  Scenario: [AMM-09] the dependency scan of AMM-06 sees a namespace re-export (invalid)
+    Given a module that names two files by a namespace re-export, a value one and a type one
+    When its relative specifiers are resolved
+    Then exactly the two files are listed
 
 Unit tests are generated from this BDD description.
 */
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -68,7 +101,10 @@ import ts from 'typescript';
 import { generate, loadMigration, SPEC_MAP } from '../api-map.ts';
 
 const SCRIPTS_DIR = path.resolve(import.meta.dirname, '..');
-const ENTRY_PATH = path.join(SCRIPTS_DIR, 'api-map.ts');
+const ENTRY_NAME = 'api-map.ts';
+const ENTRY_PATH = path.join(SCRIPTS_DIR, ENTRY_NAME);
+/** The entry and every module beside it. */
+const FILE_PREFIX = 'api-map';
 const TSCONFIG_PATH = path.resolve(SCRIPTS_DIR, '..', 'tsconfig.lib.json');
 const SPECS = 'docs/architecture/specs/api-sources';
 const OUT = 'docs/api-map';
@@ -93,6 +129,24 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   'api-map-specs.ts': ['SPEC_MAP', 'checkPartNames', 'checkParts', 'discoverEntries'],
   'api-map-workspace.ts': ['listExports', 'readPackages', 'resolveMainEntry'],
   'api-map-data.ts': ['loadMigration', 'parseTracking'],
+  'api-map-report.ts': [
+    'buildReport',
+    'countRows',
+    'counts',
+    'exportListsOf',
+    'unlistedIntroduces',
+  ],
+  'api-map-markdown.ts': [
+    'byKey',
+    'cell',
+    'link',
+    'noPackage',
+    'outcomeCounts',
+    'target',
+    'upgradeTable',
+  ],
+  'api-map-page.ts': ['refsOf', 'renderPackage'],
+  'api-map-index.ts': ['renderIndex', 'renderUpgrade'],
 };
 
 /** The names the entry passes on, by the module that owns them. */
@@ -103,6 +157,10 @@ const PASSED_ON: ReadonlyArray<readonly [string, string]> = [
   ['resolveMainEntry', 'api-map-workspace.ts'],
   ['parseTracking', 'api-map-data.ts'],
   ['loadMigration', 'api-map-data.ts'],
+  ['buildReport', 'api-map-report.ts'],
+  ['refsOf', 'api-map-page.ts'],
+  ['renderPackage', 'api-map-page.ts'],
+  ['renderUpgrade', 'api-map-index.ts'],
 ];
 
 const MODULE_NAMES = Object.keys(MODULE_EXPORTS);
@@ -265,6 +323,15 @@ const runCommand = () =>
 
 const modulePath = (name: string): string => path.join(SCRIPTS_DIR, name);
 
+/** The file names of the generator: the entry and every module beside it. */
+const generatorFiles = (): readonly string[] =>
+  readdirSync(SCRIPTS_DIR)
+    .filter((name) => name.startsWith(FILE_PREFIX) && name.endsWith('.ts'))
+    .sort();
+
+const lineCount = (name: string): number =>
+  readFileSync(modulePath(name), 'utf8').split('\n').length - 1;
+
 function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
 }
@@ -288,14 +355,47 @@ function targetOf(specifier: string, file: string, options: ts.CompilerOptions):
   return path.resolve(path.dirname(file), resolved?.resolvedFileName ?? specifier);
 }
 
-/** The files that the relative specifiers of a module resolve to. */
+/** The expression inside parentheses and the type syntax that is erased, which change nothing about what is loaded. */
+function unwrapped(expression: ts.Expression): ts.Expression {
+  return ts.isParenthesizedExpression(expression) ||
+    ts.isAssertionExpression(expression) ||
+    ts.isSatisfiesExpression(expression) ||
+    ts.isNonNullExpression(expression)
+    ? unwrapped(expression.expression)
+    : expression;
+}
+
+/** The expression that names the module of an `export ... from` declaration or of a dynamic import. */
+function namedModule(node: ts.Node): ts.Expression | undefined {
+  if (ts.isExportDeclaration(node)) return node.moduleSpecifier;
+  if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword) {
+    return undefined;
+  }
+  const [argument] = node.arguments;
+  return argument === undefined ? undefined : unwrapped(argument);
+}
+
+/** The specifiers that the pre-processing of TypeScript misses (a namespace re-export) or cannot read (a wrapped literal). */
+function treeSpecifiers(file: string, text: string): readonly string[] {
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    const named = namedModule(node);
+    if (named !== undefined && ts.isStringLiteralLike(named)) found.push(named.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest));
+  return found;
+}
+
+/** The files that the relative specifiers of a module resolve to, each once. */
 function relativeTargets(file: string): readonly string[] {
   const options = compilerOptions();
-  return ts
-    .preProcessFile(readFileSync(file, 'utf8'), true, true)
-    .importedFiles.map((imported) => imported.fileName)
+  const text = readFileSync(file, 'utf8');
+  const scanned = ts.preProcessFile(text, true, true).importedFiles.map((found) => found.fileName);
+  const targets = [...scanned, ...treeSpecifiers(file, text)]
     .filter((specifier) => specifier.startsWith('.'))
     .map((specifier) => targetOf(specifier, file, options));
+  return [...new Set(targets)];
 }
 
 describe('api-map input modules', () => {
@@ -336,6 +436,7 @@ describe('api-map input modules', () => {
   );
 
   it('[AMM-04] each module exports its own names and the entry passes the public ones on (valid)', async () => {
+    expect(MODULE_NAMES.filter((name) => !existsSync(modulePath(name)))).toEqual([]);
     const entry = await load(ENTRY_PATH);
     const modules = new Map<string, Readonly<Record<string, unknown>>>();
     for (const name of MODULE_NAMES) modules.set(name, await load(modulePath(name)));
@@ -348,16 +449,60 @@ describe('api-map input modules', () => {
     }
   });
 
-  it('[AMM-05] each module stays small (valid)', () => {
-    for (const name of MODULE_NAMES) {
-      const source = readFileSync(modulePath(name), 'utf8');
-      expect(source.split('\n').length - 1).toBeLessThanOrEqual(MODULE_LINE_LIMIT);
-    }
+  it('[AMM-05] each file of the generator stays small (valid)', () => {
+    const files = generatorFiles();
+    expect(files).toContain(ENTRY_NAME);
+    expect(files.filter((name) => lineCount(name) > MODULE_LINE_LIMIT)).toEqual([]);
   });
 
   it('[AMM-06] no module depends on the entry (invalid)', () => {
-    for (const name of MODULE_NAMES) {
-      expect(relativeTargets(modulePath(name))).not.toContain(ENTRY_PATH);
+    const modules = generatorFiles().filter((name) => name !== ENTRY_NAME);
+    expect(modules).toEqual(expect.arrayContaining([...MODULE_NAMES]));
+    for (const name of modules) {
+      expect(relativeTargets(modulePath(name)), name).not.toContain(ENTRY_PATH);
     }
+  });
+
+  it('[AMM-07] [regression] the dependency scan of AMM-06 sees every literal import (valid)', () => {
+    write(
+      'scan/module.ts',
+      lines(
+        "import { a } from './plain.ts';",
+        "import type { B } from './typed.ts';",
+        "export { c } from './passed.ts';",
+        "const d = import('./dynamic.ts');",
+        "const e = import(('./parenthesized.ts'));",
+        "const f = import(('./cast.ts' as string));",
+        'const g = (name: string) => import(name);',
+      ),
+    );
+    const expected = ['cast', 'dynamic', 'parenthesized', 'passed', 'plain', 'typed'].map((name) =>
+      path.join(root, 'scan', `${name}.ts`),
+    );
+    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
+  });
+
+  it('[AMM-08] the dependency scan of AMM-06 sees a literal behind type syntax that is erased (invalid)', () => {
+    write(
+      'scan/module.ts',
+      lines(
+        "const a = import(<string>'./asserted.ts');",
+        "const b = import('./marked.ts'!);",
+        "const c = import(('./wrapped.ts')!);",
+      ),
+    );
+    const expected = ['asserted', 'marked', 'wrapped'].map((name) =>
+      path.join(root, 'scan', `${name}.ts`),
+    );
+    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
+  });
+
+  it('[AMM-09] the dependency scan of AMM-06 sees a namespace re-export (invalid)', () => {
+    write(
+      'scan/module.ts',
+      lines("export * as whole from './value.ts';", "export type * as shapes from './types.ts';"),
+    );
+    const expected = ['types', 'value'].map((name) => path.join(root, 'scan', `${name}.ts`));
+    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
   });
 });

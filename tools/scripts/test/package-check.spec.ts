@@ -17,6 +17,11 @@ Feature: Package export maps follow the publishing policy (PC-113, DL-37, C-06)
   Node 26.4.0 refuses such targets: an invalid package target or module specifier, a URIError for a
   stray "%", and a deprecation warning for an empty segment in the middle.
 
+  The two maps are also compared (pnpm publishes publishConfig.exports in place of exports):
+  publishConfig.exports has the subpaths of exports, in the same order, and each subpath the same
+  condition keys in the same order, "@better-effect/source" left out on both sides. Targets are not
+  compared.
+
   A finding has the package name, the field, the problem and the fix, and prints as one line:
   "<package> <field>: <problem> | fix: <fix>". Targets in the scenarios are the literal strings.
 
@@ -141,6 +146,65 @@ Feature: Package export maps follow the publishing policy (PC-113, DL-37, C-06)
     When the folder is checked
     Then an error is thrown that names the dangling package.json
 
+  Scenario Outline: [PKC-11] a subpath that publishConfig.exports lacks is reported (invalid)
+    Given <exports> and no entry for that subpath in publishConfig.exports
+    When the manifest is checked
+    Then the findings are exactly <findings>
+    # "missing": field publishConfig.exports[<subpath>], "is missing: exports has this subpath".
+    # Its fix for a conditions entry:
+    #   "add the subpath here with the allowed conditions of exports in their allowed order, without "@better-effect/source"".
+    # Its fix for a data entry: "add the subpath here as a "./..." string that points at a JSON file in the package".
+    Examples:
+      | exports                                                                 | findings                                |
+      | a valid "./extra" in exports                                            | missing                                 |
+      | "./extra" in exports as @better-effect/source, types, default, import   | out of order in exports, then missing   |
+      | "./data.json" in exports as the string "./data.json"                    | missing, with the data fix              |
+
+  Scenario: [PKC-12] a subpath that only publishConfig.exports has is reported (invalid)
+    Given a valid "./extra" in publishConfig.exports and none in exports
+    When the manifest is checked
+    Then the one finding has field publishConfig.exports["./extra"], problem "has no entry in exports"
+    and the fix "add the subpath to exports, or remove it here"
+
+  Scenario Outline: [PKC-13] a subpath whose condition keys differ is reported (invalid)
+    Given <subpath> with <exports> in exports and <published> in publishConfig.exports, each valid on its own
+    When the manifest is checked
+    Then the one finding is at publishConfig.exports[<subpath>], with the problem <problem> and the <fix> fix
+    # The condition fix: "give it the conditions of exports, in the same order, without "@better-effect/source"".
+    # The data fix: "replace it with a "./..." string that points at a JSON file in the package".
+    Examples:
+      | subpath       | exports                              | published                      | problem                                                                                | fix       |
+      | "./extra"     | types, import, default               | types, default                 | lists "types, default" where exports has "types, import, default"                      | condition |
+      | "./extra"     | a development branch, then the three | types, import, default         | lists "types, import, default" where exports has "development, types, import, default" | condition |
+      | "./data.json" | the string "./data.json"             | types, import, default         | lists "types, import, default" where exports has a single file                         | data      |
+      | "./extra"     | types, import, default               | the string "./dist/extra.json" | lists a single file where exports has "types, import, default"                         | condition |
+
+  Scenario: [PKC-14] [regression] the targets of the two maps are not compared (valid)
+    Given "./extra" with targets under "./src" in exports and under "./dist" in publishConfig.exports, with the same condition keys
+    When the manifest is checked
+    Then there is no finding
+
+  Scenario: [PKC-15] published subpaths in another order are reported (invalid)
+    Given "./a" and "./b" in both maps, published in the order "./b", "./a"
+    When the manifest is checked
+    Then the one finding has field publishConfig.exports["./b"], problem "is out of the order of exports"
+    and the fix "list the subpaths in this order: ".", "./package.json", "./a", "./b""
+
+  Scenario: [PKC-16] every kind of difference is reported at once (exceptional)
+    Given exports with "./a", "./b" and "./c", and publishConfig.exports with "./c", "./a" and "./d"
+    When the manifest is checked
+    Then the findings are exactly, in order: "./b" is missing; "./d" has no entry in exports; "./c" is out of
+    order, with the fix "list the subpaths in this order: ".", "./package.json", "./a", "./c""
+
+  Scenario Outline: [PKC-17] [regression] an entry that breaks its own rule gives no second finding (invalid)
+    Given "./extra" with <exports> in exports and <published> in publishConfig.exports
+    When the manifest is checked
+    Then the one finding is that the conditions of the broken entry are out of order
+    Examples:
+      | exports                                       | published                |
+      | @better-effect/source, types, default, import | types, import, default   |
+      | types, import, default                        | types, default, import   |
+
 Unit tests are generated from this BDD description.
 */
 
@@ -181,6 +245,18 @@ const NO_EXPORTS = 'is missing or is not an object';
 const ADD_EXPORTS = 'add an exports map whose entries put "types" first';
 const ADD_PUBLISH =
   'add publishConfig.exports with the entries of exports, without "@better-effect/source"';
+
+const MISSING = 'is missing: exports has this subpath';
+const ADD_CONDITIONS =
+  'add the subpath here with the allowed conditions of exports in their allowed order, without "@better-effect/source"';
+const ADD_DATA =
+  'add the subpath here as a "./..." string that points at a JSON file in the package';
+const NOT_IN_EXPORTS = 'has no entry in exports';
+const ADD_OR_REMOVE = 'add the subpath to exports, or remove it here';
+const SAME_CONDITIONS =
+  'give it the conditions of exports, in the same order, without "@better-effect/source"';
+const SINGLE_DATA = 'replace it with a "./..." string that points at a JSON file in the package';
+const SUBPATH_ORDER = 'is out of the order of exports';
 
 const ROOT_PUBLISHED = {
   types: './dist/index.d.ts',
@@ -351,6 +427,94 @@ const missingExports = {
   fix: ADD_EXPORTS,
 };
 
+/** A finding on one subpath of `publishConfig.exports`. */
+const publishedAt = (subpath: string, problem: string, fix: string): PackageFinding =>
+  finding(`publishConfig.exports["${subpath}"]`, problem, fix);
+
+const listInOrder = (...subpaths: readonly string[]): string =>
+  `list the subpaths in this order: ${subpaths.map((subpath) => `"${subpath}"`).join(', ')}`;
+
+const DEV_ENTRY = { '@better-effect/source': './src/extra.ts', ...VALID_ENTRY };
+const MISORDERED_DEV_ENTRY = {
+  '@better-effect/source': './src/extra.ts',
+  types,
+  default: fallback,
+  import: script,
+};
+const DATA_FILE = './data.json';
+
+const MISSING_ROWS = [
+  {
+    label: 'a conditions entry',
+    exports: { './extra': DEV_ENTRY },
+    findings: [publishedAt('./extra', MISSING, ADD_CONDITIONS)],
+  },
+  {
+    label: 'a conditions entry that is out of order itself',
+    exports: { './extra': MISORDERED_DEV_ENTRY },
+    findings: [
+      inExports(OUT_OF_ORDER, `order them as ${DEV_ORDER}`),
+      publishedAt('./extra', MISSING, ADD_CONDITIONS),
+    ],
+  },
+  {
+    label: 'a data entry',
+    exports: { [DATA_FILE]: DATA_FILE },
+    findings: [publishedAt(DATA_FILE, MISSING, ADD_DATA)],
+  },
+];
+
+const DIFFERENT_ROWS = [
+  {
+    label: 'a condition less in publishConfig.exports',
+    subpath: './extra',
+    exports: VALID_ENTRY,
+    published: { types, default: fallback },
+    problem: 'lists "types, default" where exports has "types, import, default"',
+    fix: SAME_CONDITIONS,
+  },
+  {
+    label: 'a development branch in exports only',
+    subpath: './extra',
+    exports: VALID_EXTRA_WITH_BRANCH,
+    published: VALID_ENTRY,
+    problem:
+      'lists "types, import, default" where exports has "development, types, import, default"',
+    fix: SAME_CONDITIONS,
+  },
+  {
+    label: 'conditions published for a data entry',
+    subpath: DATA_FILE,
+    exports: DATA_FILE,
+    published: VALID_ENTRY,
+    problem: 'lists "types, import, default" where exports has a single file',
+    fix: SINGLE_DATA,
+  },
+  {
+    label: 'a data file published for a conditions entry',
+    subpath: './extra',
+    exports: VALID_ENTRY,
+    published: './dist/extra.json',
+    problem: 'lists a single file where exports has "types, import, default"',
+    fix: SAME_CONDITIONS,
+  },
+];
+
+const ONE_BROKEN_ROWS = [
+  {
+    label: 'in exports',
+    exports: MISORDERED_DEV_ENTRY,
+    published: VALID_ENTRY,
+    findings: [inExports(OUT_OF_ORDER, `order them as ${DEV_ORDER}`)],
+  },
+  {
+    label: 'in publishConfig.exports',
+    exports: VALID_ENTRY,
+    published: { types, default: fallback, import: script },
+    findings: [inPublished(OUT_OF_ORDER, `order them as ${PUB_ORDER}`)],
+  },
+];
+
 function writeManifestText(root: string, dir: string, text: string): void {
   mkdirSync(path.join(root, dir), { recursive: true });
   writeFileSync(path.join(root, dir, 'package.json'), text);
@@ -497,4 +661,68 @@ describe('package-check', () => {
       expect(() => checkPackages(root)).toThrow(dangling);
     });
   });
+
+  it.each(MISSING_ROWS)(
+    '[PKC-11] a subpath that publishConfig.exports lacks is reported (invalid): $label',
+    ({ exports, findings }) => {
+      expect(checkManifest(manifest(PACKAGE_NAME, exports, {}), PACKAGE_NAME)).toEqual(findings);
+    },
+  );
+
+  it('[PKC-12] a subpath that only publishConfig.exports has is reported (invalid)', () => {
+    const only = manifest(PACKAGE_NAME, {}, { './extra': VALID_ENTRY });
+    expect(checkManifest(only, PACKAGE_NAME)).toEqual([
+      publishedAt('./extra', NOT_IN_EXPORTS, ADD_OR_REMOVE),
+    ]);
+  });
+
+  it.each(DIFFERENT_ROWS)(
+    '[PKC-13] a subpath whose condition keys differ is reported (invalid): $label',
+    ({ subpath, exports, published, problem, fix }) => {
+      const differing = manifest(PACKAGE_NAME, { [subpath]: exports }, { [subpath]: published });
+      expect(checkManifest(differing, PACKAGE_NAME)).toEqual([publishedAt(subpath, problem, fix)]);
+    },
+  );
+
+  it('[PKC-14] [regression] the targets of the two maps are not compared (valid)', () => {
+    const source = './src/extra.ts';
+    const intoSource = {
+      '@better-effect/source': source,
+      types: source,
+      import: source,
+      default: source,
+    };
+    expect(checkManifest(manifestWith(intoSource, VALID_ENTRY), PACKAGE_NAME)).toEqual([]);
+  });
+
+  it('[PKC-15] published subpaths in another order are reported (invalid)', () => {
+    const turned = manifest(
+      PACKAGE_NAME,
+      { './a': VALID_ENTRY, './b': VALID_ENTRY },
+      { './b': VALID_ENTRY, './a': VALID_ENTRY },
+    );
+    expect(checkManifest(turned, PACKAGE_NAME)).toEqual([
+      publishedAt('./b', SUBPATH_ORDER, listInOrder('.', './package.json', './a', './b')),
+    ]);
+  });
+
+  it('[PKC-16] every kind of difference is reported at once (exceptional)', () => {
+    const apart = manifest(
+      PACKAGE_NAME,
+      { './a': VALID_ENTRY, './b': VALID_ENTRY, './c': VALID_ENTRY },
+      { './c': VALID_ENTRY, './a': VALID_ENTRY, './d': VALID_ENTRY },
+    );
+    expect(checkManifest(apart, PACKAGE_NAME)).toEqual([
+      publishedAt('./b', MISSING, ADD_CONDITIONS),
+      publishedAt('./d', NOT_IN_EXPORTS, ADD_OR_REMOVE),
+      publishedAt('./c', SUBPATH_ORDER, listInOrder('.', './package.json', './a', './c')),
+    ]);
+  });
+
+  it.each(ONE_BROKEN_ROWS)(
+    '[PKC-17] [regression] an entry that breaks its own rule gives no second finding (invalid): $label',
+    ({ exports, published, findings }) => {
+      expect(checkManifest(manifestWith(exports, published), PACKAGE_NAME)).toEqual(findings);
+    },
+  );
 });

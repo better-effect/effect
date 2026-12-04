@@ -11,7 +11,8 @@
         "^production",
         "{workspaceRoot}/packages/**/*",
         "{workspaceRoot}/docs/**/*",
-        "{workspaceRoot}/pnpm-lock.yaml"
+        "{workspaceRoot}/pnpm-lock.yaml",
+        "{workspaceRoot}/.changeset/**/*"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -45,7 +46,7 @@
     "behaviour-coverage": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/behaviour-coverage.ts"
+        "command": "node tools/scripts/behaviour-coverage.ts --base origin/main"
       }
     },
     "boundaries": {
@@ -79,6 +80,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/api-map.ts"
+      }
+    },
+    "llms": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/llms.ts"
       }
     },
     "export-migration": {

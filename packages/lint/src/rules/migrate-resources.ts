@@ -1,4 +1,4 @@
-import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
+import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { isEmitted, emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -23,6 +23,7 @@ import type { ReleaseContext } from './migrate-resources/release.ts';
 import { identifierNames, valueReadText } from './migrate-resources/rename.ts';
 import { spanningReplacement } from './migrate-services/edits.ts';
 import { messagesOf } from '../catalogue.ts';
+import { lineIndent } from '../kit/text.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -36,11 +37,6 @@ const RESOURCE_MEMBERS: ReadonlySet<string> = new Set([
   'addFinalizer',
   'scoped',
 ]);
-
-function lineIndent(sourceCode: SourceCode, node: NodeRecord): string {
-  const line = (node['loc'] as { start: { line: number } }).start.line;
-  return /^\s*/.exec(sourceCode.lines[line - 1] ?? '')?.[0] ?? '';
-}
 
 /** `Wrapper<query>` as a one-element list, or empty when the step has no type query (an inline op adds nothing). */
 function optional(query: string | undefined, wrapper: string): readonly string[] {

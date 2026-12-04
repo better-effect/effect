@@ -18,7 +18,7 @@ import { failRun, runPipeline } from './upgrade/pipeline.ts';
 import { newRun } from './upgrade/run.ts';
 import { removeWorktree } from './worktree.ts';
 
-/** How migrated airlocks retry (`--semantics airlockTransient=...`): `preserve` writes `retry: false`, `enable` leaves it out. */
+/** How migrated airlocks retry (`--semantics airlockTransient=...`): `preserve` writes `retryOnError: false`, `enable` leaves it out, so flagged classes retry. */
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
 /** How `timeout` semantics are migrated (`--semantics timeout=...`). */

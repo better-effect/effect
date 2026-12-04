@@ -21,7 +21,7 @@ Upgrade from Effect: 5 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | batch | function | [cache.d.ts:199](../architecture/specs/api-sources/cache.d.ts#L199) | no | [`EmbeddingModel.EmbeddingRequest`](../migration/exports/effect/ai/EmbeddingModel.md#EmbeddingRequest), [`Effect.request`](../migration/exports/effect/Effect.md#request), [`Effect.requestUnsafe`](../migration/exports/effect/Effect.md#requestUnsafe), [`index.GraphQLResolver`](../migration/exports/effect/graphql/index.md#GraphQLResolver), 1 more, used in 2 more | [#478](https://github.com/better-effect/effect/issues/478) |  |  |
-| memo | function | [cache.d.ts:142](../architecture/specs/api-sources/cache.d.ts#L142) | function [memo.ts:121](../../packages/cache/src/memo.ts#L121) | [`Effect.cached`](../migration/exports/effect/Effect.md#cached), [`Cache.make`](upgrade.md#), [`Cache.makeWith`](upgrade.md#), [`Cache.get`](upgrade.md#), 2 more, used in 6 more | [#252](https://github.com/better-effect/effect/issues/252), [#470](https://github.com/better-effect/effect/issues/470), [#471](https://github.com/better-effect/effect/issues/471), [#476](https://github.com/better-effect/effect/issues/476), [#477](https://github.com/better-effect/effect/issues/477) |  |  |
+| memo | function | [cache.d.ts:142](../architecture/specs/api-sources/cache.d.ts#L142) | function [memo.ts](../../packages/cache/src/memo.ts) | [`Effect.cached`](../migration/exports/effect/Effect.md#cached), [`Cache.make`](upgrade.md#), [`Cache.makeWith`](upgrade.md#), [`Cache.get`](upgrade.md#), 2 more, used in 6 more | [#252](https://github.com/better-effect/effect/issues/252), [#470](https://github.com/better-effect/effect/issues/470), [#471](https://github.com/better-effect/effect/issues/471), [#476](https://github.com/better-effect/effect/issues/476), [#477](https://github.com/better-effect/effect/issues/477) |  |  |
 
 ## Constants
 
@@ -29,8 +29,8 @@ Upgrade from Effect: 5 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| DEFAULT_MEMO_CAPACITY | const |  | const [memo.ts:9](../../packages/cache/src/memo.ts#L9) |  |  |  |  |
-| DEFAULT_SHARE_IN_FLIGHT | const |  | const [memo.ts:12](../../packages/cache/src/memo.ts#L12) |  |  |  |  |
+| DEFAULT_MEMO_CAPACITY | const |  | const [memo.ts](../../packages/cache/src/memo.ts) |  |  |  |  |
+| DEFAULT_SHARE_IN_FLIGHT | const |  | const [memo.ts](../../packages/cache/src/memo.ts) |  |  |  |  |
 
 ## Interfaces
 
@@ -43,8 +43,8 @@ Upgrade from Effect: 5 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | MemoStore | interface | [cache.d.ts:71](../architecture/specs/api-sources/cache.d.ts#L71) | no |  | [#477](https://github.com/better-effect/effect/issues/477) | [D-24](https://docs.google.com/document/d/1L73Plo2ZgXvMGXcM-VKIITto0ekUM3za_r97oODvlCs/edit) (offset 274, line 4), [D-23](https://docs.google.com/document/d/1KxZ8UZy1z294ITRTlOUtazWFrVEGObp6HWfRlq08l94/edit) (offset 3221, line 34) |  |
 | Memoised | interface | [cache.d.ts:109](../architecture/specs/api-sources/cache.d.ts#L109) | no |  | [#252](https://github.com/better-effect/effect/issues/252), [#470](https://github.com/better-effect/effect/issues/470), [#471](https://github.com/better-effect/effect/issues/471), [#476](https://github.com/better-effect/effect/issues/476) | [D-23](https://docs.google.com/document/d/1KxZ8UZy1z294ITRTlOUtazWFrVEGObp6HWfRlq08l94/edit) (offset 3221, line 34) | issue via memo |
 | StandardSchemaLike | interface | [cache.d.ts:50](../architecture/specs/api-sources/cache.d.ts#L50) | no |  | [#477](https://github.com/better-effect/effect/issues/477) |  |  |
-| BaseMemoOptions | interface |  | interface [memo.ts:38](../../packages/cache/src/memo.ts#L38) |  |  |  |  |
-| MemoOptions | interface | [cache.d.ts:82](../architecture/specs/api-sources/cache.d.ts#L82) | type [memo.ts:54](../../packages/cache/src/memo.ts#L54) |  | [#252](https://github.com/better-effect/effect/issues/252), [#470](https://github.com/better-effect/effect/issues/470), [#471](https://github.com/better-effect/effect/issues/471), [#476](https://github.com/better-effect/effect/issues/476) |  | kind differs: spec interface, main type; issue via memo |
+| BaseMemoOptions | interface |  | interface [memo.ts](../../packages/cache/src/memo.ts) |  |  |  |  |
+| MemoOptions | interface | [cache.d.ts:82](../architecture/specs/api-sources/cache.d.ts#L82) | type [memo.ts](../../packages/cache/src/memo.ts) |  | [#252](https://github.com/better-effect/effect/issues/252), [#470](https://github.com/better-effect/effect/issues/470), [#471](https://github.com/better-effect/effect/issues/471), [#476](https://github.com/better-effect/effect/issues/476) |  | kind differs: spec interface, main type; issue via memo |
 
 ## Types
 
@@ -56,10 +56,10 @@ Upgrade from Effect: 5 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | BatchResult | type | [cache.d.ts:164](../architecture/specs/api-sources/cache.d.ts#L164) | no |  | [#478](https://github.com/better-effect/effect/issues/478) | [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16), [DL-62](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13880, line 61), [D-49](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23250, line 546) |  |
 | LoaderContext | type | [cache.d.ts:176](../architecture/specs/api-sources/cache.d.ts#L176) | no |  | [#478](https://github.com/better-effect/effect/issues/478) |  |  |
 | StoredEntry | type | [cache.d.ts:63](../architecture/specs/api-sources/cache.d.ts#L63) | no |  | [#477](https://github.com/better-effect/effect/issues/477) | [DL-62](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13880, line 61) |  |
-| Memoized | type |  | type [memo.ts:65](../../packages/cache/src/memo.ts#L65) |  |  |  |  |
-| DefaultKey | type | [cache.d.ts:44](../architecture/specs/api-sources/cache.d.ts#L44) | type [memo.ts:27](../../packages/cache/src/memo.ts#L27) |  | [#476](https://github.com/better-effect/effect/issues/476) |  |  |
-| KeyArg | type | [cache.d.ts:103](../architecture/specs/api-sources/cache.d.ts#L103) | type [memo.ts:35](../../packages/cache/src/memo.ts#L35) |  | [#476](https://github.com/better-effect/effect/issues/476) |  |  |
-| MemoKey | type | [cache.d.ts:41](../architecture/specs/api-sources/cache.d.ts#L41) | type [memo.ts:21](../../packages/cache/src/memo.ts#L21) |  | [#476](https://github.com/better-effect/effect/issues/476) | [DL-03](https://docs.google.com/document/d/1cUk23mZs3jcw71UEBWVuuOd0DMxtP827xIl1NAqFuys/edit) (offset 1440, line 14) |  |
+| Memoized | type |  | type [memo.ts](../../packages/cache/src/memo.ts) |  |  |  |  |
+| DefaultKey | type | [cache.d.ts:44](../architecture/specs/api-sources/cache.d.ts#L44) | type [memo.ts](../../packages/cache/src/memo.ts) |  | [#476](https://github.com/better-effect/effect/issues/476) |  |  |
+| KeyArg | type | [cache.d.ts:103](../architecture/specs/api-sources/cache.d.ts#L103) | type [memo.ts](../../packages/cache/src/memo.ts) |  | [#476](https://github.com/better-effect/effect/issues/476) |  |  |
+| MemoKey | type | [cache.d.ts:41](../architecture/specs/api-sources/cache.d.ts#L41) | type [memo.ts](../../packages/cache/src/memo.ts) |  | [#476](https://github.com/better-effect/effect/issues/476) | [DL-03](https://docs.google.com/document/d/1cUk23mZs3jcw71UEBWVuuOd0DMxtP827xIl1NAqFuys/edit) (offset 1440, line 14) |  |
 
 ## From Effect
 

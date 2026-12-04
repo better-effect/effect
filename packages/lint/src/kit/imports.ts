@@ -1,5 +1,5 @@
-import type { Context, Node, Scope } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord } from './ast.ts';
+import type { Context, Node, Scope, Variable } from '@oxlint/plugins';
+import { asNode, asRecord, isRecord, nameOrValueOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 
 /** One local name bound by an import declaration. */
@@ -10,30 +10,29 @@ export interface ImportedName {
   readonly imported: string;
 }
 
-function nameOf(value: unknown): string | undefined {
-  if (!isRecord(value)) return undefined;
-  if (typeof value['name'] === 'string') return value['name'];
-  return typeof value['value'] === 'string' ? value['value'] : undefined;
+/** The top-level import declarations of a program. */
+export function importDeclarations(program: Node): readonly NodeRecord[] {
+  const body = asRecord(program)['body'];
+  if (!Array.isArray(body)) return [];
+  return (body as readonly unknown[]).filter(
+    (statement): statement is NodeRecord =>
+      isRecord(statement) && statement['type'] === 'ImportDeclaration',
+  );
 }
 
 /** Local name to its import (value imports and type imports alike), for every import declaration of the program. */
 export function importedNames(program: Node): ReadonlyMap<string, ImportedName> {
   const found = new Map<string, ImportedName>();
-  const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return found;
-  for (const statement of body as readonly unknown[]) {
-    if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') continue;
-    addDeclarationNames(statement, found);
-  }
+  for (const statement of importDeclarations(program)) addDeclarationNames(statement, found);
   return found;
 }
 
 function addDeclarationNames(statement: NodeRecord, found: Map<string, ImportedName>): void {
-  const source = nameOf(statement['source']);
+  const source = nameOrValueOf(statement['source']);
   if (source === undefined || !Array.isArray(statement['specifiers'])) return;
   for (const specifier of statement['specifiers'] as readonly unknown[]) {
     if (!isRecord(specifier)) continue;
-    const local = nameOf(specifier['local']);
+    const local = nameOrValueOf(specifier['local']);
     const imported = local === undefined ? undefined : importedOf(specifier, local);
     if (local !== undefined && imported !== undefined) found.set(local, { source, imported });
   }
@@ -44,7 +43,7 @@ function importedOf(specifier: NodeRecord, local: string): string | undefined {
   const type = specifier['type'];
   if (type === 'ImportNamespaceSpecifier') return '*';
   if (type === 'ImportDefaultSpecifier') return 'default';
-  return type === 'ImportSpecifier' ? (nameOf(specifier['imported']) ?? local) : undefined;
+  return type === 'ImportSpecifier' ? (nameOrValueOf(specifier['imported']) ?? local) : undefined;
 }
 
 /**
@@ -52,21 +51,26 @@ function importedOf(specifier: NodeRecord, local: string): string | undefined {
  * declaration (a parameter, a local constant).
  */
 export function resolvesToImport(scope: Scope | null, name: string): boolean {
+  const variable = variableNamed(scope, name);
+  if (variable === undefined) return false;
+  const first = variable.defs[0] as { readonly type?: unknown } | undefined;
+  return first?.type === 'ImportBinding';
+}
+
+export function variableNamed(scope: Scope | null, name: string): Variable | undefined {
   let current = scope;
   while (current !== null) {
     const variable = current.set.get(name);
-    if (variable !== undefined) {
-      const first = variable.defs[0] as { readonly type?: unknown } | undefined;
-      return first?.type === 'ImportBinding';
-    }
+    if (variable !== undefined) return variable;
     current = current.upper;
   }
-  return false;
+  return undefined;
 }
 
 const BETTER_EFFECT_SCOPE = '@better-effect/';
 
-function scopeOf(context: Context, node: NodeRecord): Scope | null {
+/** The scope the host gives for `node`. */
+export function scopeOf(context: Context, node: NodeRecord): Scope | null {
   return context.sourceCode.getScope(
     asNode(node) as Parameters<Context['sourceCode']['getScope']>[0],
   );
@@ -100,4 +104,16 @@ export function isImportedCallee(context: Context, callee: NodeRecord): boolean 
   const root = callee['type'] === 'MemberExpression' ? callee['object'] : callee;
   if (!isRecord(root) || root['type'] !== 'Identifier') return false;
   return resolvesToImport(scopeOf(context, callee), String(root['name']));
+}
+
+/** The local name every specifier of an import declaration binds; none for any other statement. */
+export function importedLocalNames(statement: unknown): readonly string[] {
+  if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') return [];
+  const specifiers = statement['specifiers'];
+  if (!Array.isArray(specifiers)) return [];
+  return (specifiers as readonly unknown[]).flatMap((specifier) => {
+    const local = isRecord(specifier) ? specifier['local'] : undefined;
+    const name = isRecord(local) ? local['name'] : undefined;
+    return typeof name === 'string' ? [name] : [];
+  });
 }

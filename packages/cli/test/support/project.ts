@@ -101,6 +101,10 @@ export function failingWritePorts(shouldFail: (path: string) => boolean): Ports 
       shouldFail(path)
         ? Promise.reject(new Error(`disk full: ${path}`))
         : nodeFs.writeText(path, content),
+    createText: (path, content) =>
+      shouldFail(path)
+        ? Promise.reject(new Error(`disk full: ${path}`))
+        : (nodeFs.createText ?? nodeFs.writeText)(path, content),
     rename: (from, to) =>
       shouldFail(to) ? Promise.reject(new Error(`rename failed: ${to}`)) : nodeFs.rename(from, to),
   };

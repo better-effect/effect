@@ -98,8 +98,7 @@ describe('core/src characterization (T-1241)', () => {
     };
     const busy = airlock({
       classify: (thrown) => new Busy({ cause: thrown }),
-      transient: [Busy],
-      retry: { times: 0 },
+      times: 0,
     })((signal) => untilAborted(signal).catch(() => Promise.reject(new Error('busy'))));
     const pending = run(busy, {}, { clock: manualClock(), random, signal: controller.signal });
     controller.abort('halt');
