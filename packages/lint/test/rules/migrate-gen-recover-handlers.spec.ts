@@ -1,28 +1,3 @@
-/*
-Feature: a `recover` / catchTags operand declares the errors and deps of its named handlers (T-1383)
-  Source: ai-plans/bdd/lint/migrate-gen-recover-handler-spec.feature.md (follow-up of T-1362 and T-1370). The op spec
-  entry of `recover(op, handlers)`, `Effect.catchTags(op, handlers)` and `Effect.catchTag(op, 'Tag', handler)` is what
-  core's `Recovered` type gives: the operand's errors minus the recovered tags plus each handler's errors, and the
-  operand's deps plus each handler's deps, each handler read as `ReturnType<typeof handler>`.
-
-  Scenario (valid): `recover(fanOut(e), { Boom: onBoom, Missing: onMissing })` gives
-    `errors: Exclude<ErrorOf<ReturnType<typeof fanOut>>, { readonly name: 'Boom' | 'Missing' }> |
-    ErrorOf<ReturnType<typeof onBoom>> | ErrorOf<ReturnType<typeof onMissing>>` and `deps: Deps<ReturnType<typeof
-    fanOut>> & ReturnedDeps<ReturnType<typeof onBoom>> & ReturnedDeps<ReturnType<typeof onMissing>>`.
-  Scenario (valid): `Effect.catchTags(fanOut(e), { Boom: onBoom })` and `Effect.catchTag(fanOut(e), 'Boom', onBoom)`
-    give the same entries for the one handler.
-  Scenario (valid): a member-path handler under a string-literal key (`{ 'Boom': handlers.boom }`) is read as
-    `ReturnType<typeof handlers.boom>`.
-  Scenario (invalid): an inline arrow next to a named handler gives the deps of the operand and no errors entry.
-  Scenario (invalid): a computed key, a spread entry, a method, an empty handler object and a non-literal `catchTag`
-    tag each give the deps of the operand and no errors entry.
-  Scenario (exceptional): an operand without a query (`recover(make()(), { Boom: onBoom })`) gives no entry.
-  Scenario (exceptional): a handler that is an `effect` member (`{ Boom: Effect.succeed }`) is not read.
-  Scenario (exceptional): `settle(recover(fanOut(e), { Boom: onBoom }))` reads the recover as an op type inside the
-    settle.
-
-Unit tests are generated from this BDD description.
-*/
 import type { InvalidCase } from '../harness.ts';
 import { runRuleCases } from '../harness.ts';
 import { report } from '../support/cases.ts';
