@@ -34,6 +34,7 @@ export type RuleName =
   | 'no-ambient-clock'
   | 'no-ambient-deps'
   | 'no-catch-all-in-op'
+  | 'no-comments'
   | 'no-detached-work'
   | 'no-duration-string'
   | 'no-dynamic-span-name'
