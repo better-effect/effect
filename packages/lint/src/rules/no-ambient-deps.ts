@@ -1,11 +1,11 @@
-import type { Node, Scope, Variable } from '@oxlint/plugins';
+import type { Node, Variable } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { coreNames, isFunctionNode, isOpBody, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
-import { importSources } from '../kit/imports.ts';
+import { importSources, variableNamed } from '../kit/imports.ts';
 import { isSingletonInit } from './no-ambient-deps/singletons.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -55,16 +55,6 @@ export const noAmbientDepsRule: YagniRule = defineYagniRule({
     let imports: ReadonlyMap<string, string> = new Map();
     let allow: ReadonlySet<string> = new Set(DEFAULT_ALLOW);
     let globals: ReadonlySet<string> = new Set(DEFAULT_GLOBALS);
-
-    const variableNamed = (scope: Scope, name: string): Variable | undefined => {
-      let current: Scope | null = scope;
-      while (current !== null) {
-        const found = current.set.get(name);
-        if (found !== undefined) return found;
-        current = current.upper;
-      }
-      return undefined;
-    };
 
     /** `process.env`: the identifier is the object of a member read of `env`. */
     const isProcessEnv = (identifier: NodeRecord): boolean => {
