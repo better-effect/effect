@@ -29,6 +29,10 @@ const REGULAR_FILE = '100644';
 const EXECUTABLE_FILE = '100755';
 const SYMLINK = '120000';
 
+export class GitHistoryError extends Error {
+  override readonly name = 'GitHistoryError';
+}
+
 export function isFrozenPath(filePath: string): boolean {
   if (LEGACY_FEATURE_FILES.test(filePath)) {
     return false;
@@ -56,7 +60,9 @@ export function isAncestor(cwd: string, ancestor: string, descendant: string): b
   const args = ['merge-base', '--is-ancestor', ancestor, descendant];
   const { status } = spawnSync('git', args, { cwd, stdio: 'ignore' });
   if (status !== 0 && status !== 1) {
-    throw new Error(`git cannot tell whether ${ancestor} is in the history of ${descendant}`);
+    throw new GitHistoryError(
+      `git cannot tell whether ${ancestor} is in the history of ${descendant}`,
+    );
   }
   return status === 0;
 }
@@ -98,7 +104,7 @@ export function entryOf(cwd: string, commit: string, file: string): TreeEntry | 
   const [mode, type, id] = record.slice(0, tab).split(' ');
   const isOneEntry = rest.length === 0 && record.slice(tab + 1) === file;
   if (!isOneEntry || mode === undefined || type === undefined || id === undefined) {
-    throw new Error(`git ls-tree gave no single entry for ${file} in ${commit}`);
+    throw new GitHistoryError(`git ls-tree gave no single entry for ${file} in ${commit}`);
   }
   return { mode, type, id };
 }
