@@ -92,7 +92,8 @@ import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import * as z from 'zod/mini';
 import { decode, jsonSchema } from '../src/index.ts';
-import type { Decoder, JsonSchemaDocument } from '../src/index.ts';
+import type { Decoder } from '../src/index.ts';
+import type { JSONSchemaDocument } from '../src/types.ts';
 import { expectMutual, typeOnly } from './support/expect-type.ts';
 import { valueOf } from './support/outcomes.ts';
 import { withConverter } from './support/validators.ts';
@@ -223,7 +224,7 @@ describe('schema/json-schema', () => {
       jsonSchema(person, { target: 'openapi-3.0' });
     });
     const document = jsonSchema(person);
-    expectMutual<typeof document, JsonSchemaDocument>();
+    expectMutual<typeof document, JSONSchemaDocument>();
     expectMutual<typeof document.$schema, string>();
     expect(typeof document.$schema).toBe('string');
   });
