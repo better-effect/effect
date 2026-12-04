@@ -7,9 +7,12 @@
   "ignorePatterns": [
     "pnpm-lock.yaml",
     "docs/architecture/**",
+    "docs/conversion/**",
+    "docs/specs/**",
     "docs/api-map/**",
     "docs/migration/effect-to-better-effect.md",
     "docs/migration/exports/**",
+    "packages/*/etc/*.api.md",
     "tools/lint-fixtures/violations/**",
     "ai-plans/**"
   ]

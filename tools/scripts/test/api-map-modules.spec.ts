@@ -21,7 +21,7 @@ const ENTRY_PATH = path.join(SCRIPTS_DIR, ENTRY_NAME);
 /** The entry and every module beside it. */
 const FILE_PREFIX = 'api-map';
 const TSCONFIG_PATH = path.resolve(SCRIPTS_DIR, '..', 'tsconfig.lib.json');
-const SPECS = 'docs/architecture/specs/api-sources';
+const SPECS = 'docs/specs/api-sources';
 const OUT = 'docs/api-map';
 const MODULE_LINE_LIMIT = 400;
 const COMMAND_TIMEOUT_MS = 60_000;
@@ -194,7 +194,7 @@ function writeBundle(): void {
     ),
   ];
   write(
-    'docs/architecture/conversion/C01-x.md',
+    'docs/conversion/C01-x.md',
     lines(
       '<!-- file: api/packages/effect/Effect.md -->',
       '# packages/effect/Effect → better-effect',

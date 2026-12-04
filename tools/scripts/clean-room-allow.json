@@ -145,6 +145,10 @@
       "reason": "generic TS-API idiom; Q137 rule; #623"
     },
     {
+      "text": "if (problem !== undefined) return problem",
+      "reason": "generic JS idiom; Q137 rule; #707"
+    },
+    {
       "text": "if (left === undefined || right === undefined) return undefined",
       "reason": "generic JS idiom; Q137 rule; #492"
     },
