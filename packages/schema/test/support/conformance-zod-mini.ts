@@ -1,4 +1,3 @@
-// The conformance schemas written with zod/mini. Test code only; frozen once committed.
 import { z } from 'zod/mini';
 import { PASSWORD_MIN_LENGTH } from './conformance-cases.ts';
 import type { FamilySchemas, Refinement } from './conformance-cases.ts';

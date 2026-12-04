@@ -1,11 +1,8 @@
-// The shared shapes and the one table of expected results of the schema conformance suite.
-// Test code only; frozen once committed.
 import type { StandardSchema } from '../../src/index.ts';
 
 export type Family = 'zod' | 'zod-mini';
 export type ChildFamily = Family | 'codegen-fixture';
 
-/** What the child reports for one case. Plain JSON data. */
 export interface CaseSummary {
   readonly id: string;
   readonly kind: 'ok' | 'failure' | 'defect' | 'aborted';
@@ -21,36 +18,22 @@ export interface ChildReport {
   readonly summaries: readonly CaseSummary[];
 }
 
-/** The shortest password the K04 schema accepts. */
 export const PASSWORD_MIN_LENGTH = 8;
 
 export type Refinement = () => boolean | Promise<boolean>;
 
-/** The schemas the table needs, written once per family in that family's own API. */
 export interface FamilySchemas {
-  /** Whether zod's non-generating mode is on. */
   readonly jitless: () => boolean;
-  /** `{ name: string, age: number }` (K01, K03, K09). */
   readonly user: () => StandardSchema;
-  /** `user` with a refinement (K07, K13). */
   readonly refinedUser: (check: Refinement) => StandardSchema;
-  /** A string piped into `Number` (K02). */
   readonly numberFromString: () => StandardSchema;
-  /** `{ password: string of PASSWORD_MIN_LENGTH or more }` (K04). */
   readonly password: () => StandardSchema;
-  /** A string with a refinement (K05, K06, K17). */
   readonly refinedString: (check: Refinement) => StandardSchema;
-  /** Accepts anything (K08, K18). */
   readonly anything: () => StandardSchema;
-  /** A set of `{ value: string }` (K10, K11). */
   readonly objectSet: () => StandardSchema;
-  /** `{ value: optional string }` (K12). */
   readonly optionalValue: () => StandardSchema;
-  /** A codec between an ISO date-time string and a `Date` (K14). */
   readonly isoDate: () => StandardSchema;
-  /** `{ at: isoDate }` (K15). */
   readonly datedObject: () => StandardSchema;
-  /** A codec whose encode function throws `error` (K16). */
   readonly throwingCodec: (error: Error) => StandardSchema;
 }
 

@@ -1,4 +1,3 @@
-// The conformance schemas written with full zod. Test code only; frozen once committed.
 import { z } from 'zod';
 import { PASSWORD_MIN_LENGTH } from './conformance-cases.ts';
 import type { FamilySchemas } from './conformance-cases.ts';

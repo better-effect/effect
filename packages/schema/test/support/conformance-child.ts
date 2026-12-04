@@ -1,9 +1,5 @@
-// Runs the conformance table for one family in a fresh Node process and prints a ChildReport.
-// Usage: node [--disallow-code-generation-from-strings] --conditions=@better-effect/source
-//        conformance-child.ts <family> [--setup <file>]
-// Test code only; frozen once committed.
 import { pathToFileURL } from 'node:url';
-import { run, settle } from '@better-effect/core';
+import { op, run, settle, unreachable, yieldNow } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { decode, encode, ParseError } from '../../src/index.ts';
 import type { StandardSchema } from '../../src/index.ts';
@@ -15,7 +11,6 @@ import type {
   FamilySchemas,
 } from './conformance-cases.ts';
 
-/** How long K17 waits for the aborted run while the validator is still held. */
 const IN_FLIGHT_DEADLINE_MS = 2000;
 const ADA = { name: 'Ada', age: 36 };
 const WRONG_USER = { name: 1, age: 'x' };
@@ -47,7 +42,6 @@ function errorNameOf(result: Result<unknown, unknown>): { readonly errorName?: s
   return {};
 }
 
-/** A summary with exactly the named fields, as far as the result has them. */
 function summary(
   id: string,
   result: Result<unknown, unknown>,
@@ -66,7 +60,6 @@ function summary(
   };
 }
 
-/** The first result that is not ok, else the first one: the kind of a case with several runs. */
 function worst<A, E>(first: Result<A, E>, ...rest: readonly Result<A, E>[]): Result<A, E> {
   return [first, ...rest].find((result) => result.kind !== 'ok') ?? first;
 }
@@ -90,7 +83,6 @@ function counter(): { readonly check: () => boolean; readonly calls: () => numbe
   };
 }
 
-/** The value `pending` settles with, or `undefined` after `ms`. */
 async function within<T>(pending: Promise<T>, ms: number): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<undefined>((resolve) => {
@@ -251,10 +243,9 @@ async function optionalKeyCase(schemas: FamilySchemas): Promise<CaseSummary> {
 
 async function abortedBeforeCase(schemas: FamilySchemas): Promise<CaseSummary> {
   const counted = counter();
-  const controller = new AbortController();
-  controller.abort(new Error('sentinel'));
+  const signal = AbortSignal.abort(new Error('sentinel'));
   const target = decode(schemas.refinedUser(counted.check))(ADA);
-  const result = await run(target, {}, { signal: controller.signal });
+  const result = await run(target, {}, { signal });
   return summary('K13', result, ['errorName'], { validateNotCalled: counted.calls() === 0 });
 }
 
@@ -286,7 +277,6 @@ async function abortedDuringCase(schemas: FamilySchemas): Promise<CaseSummary> {
   const started = Promise.withResolvers<undefined>();
   const release = Promise.withResolvers<undefined>();
   let finished = false;
-  // A validator may call the refinement more than once; every call shares the two promises.
   const schema = schemas.refinedString(async () => {
     started.resolve(undefined);
     await release.promise;
@@ -303,9 +293,7 @@ async function abortedDuringCase(schemas: FamilySchemas): Promise<CaseSummary> {
   const reasonKept = early?.kind === 'aborted' && Object.is(early.reason, sentinel);
   release.resolve(undefined);
   const result = await running;
-  await new Promise((resolve) => {
-    setImmediate(resolve);
-  });
+  await yieldNow();
   return summary('K17', result, ['errorName'], { exitBeforeRelease, reasonKept });
 }
 
@@ -319,7 +307,6 @@ async function thenableOutputCase(schemas: FamilySchemas): Promise<CaseSummary> 
     },
   };
   const schema = schemas.anything();
-  // The values stay inside their Result objects: returning one from an async function would adopt it.
   const direct = await run(decode(schema)(thenable), {});
   const settled = await run(settle(decode(schema)(thenable)), {});
   const inner: Result<unknown, unknown> = settled.kind === 'ok' ? settled.value : settled;
@@ -351,7 +338,6 @@ const CASES: readonly ((schemas: FamilySchemas) => Promise<CaseSummary>)[] = [
   thenableOutputCase,
 ];
 
-/** The negative control: a validator that generates code and otherwise accepts its input. */
 const codegenFixture: StandardSchema = {
   '~standard': {
     version: 1,
@@ -365,31 +351,32 @@ const codegenFixture: StandardSchema = {
   },
 };
 
-function codegenState(): ChildReport['codegen'] {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func -- the probe for the Node flag
-    new Function('return 1');
-    return 'allowed';
-  } catch {
-    return 'blocked';
-  }
+const generate = op('generate')(() =>
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func -- the probe for the Node flag
+  Promise.resolve(new Function('return 1')),
+);
+
+async function codegenState(): Promise<ChildReport['codegen']> {
+  const probe = await run(settle(generate), {});
+  return probe.kind === 'ok' && probe.value.kind === 'ok' ? 'allowed' : 'blocked';
 }
 
 function familyOf(argument: string | undefined): ChildFamily {
   if (argument === 'zod' || argument === 'zod-mini' || argument === 'codegen-fixture') {
     return argument;
   }
-  throw new Error(`unknown family: ${String(argument)}`);
+  return unreachable(`unknown family: ${String(argument)}`);
 }
 
 async function report(args: readonly string[]): Promise<ChildReport> {
   const [first, option, file] = args;
   const family = familyOf(first);
   if (option !== undefined) {
-    if (option !== '--setup' || file === undefined) throw new Error(`unknown argument: ${option}`);
+    if (option !== '--setup' || file === undefined)
+      return unreachable(`unknown argument: ${option}`);
     await import(pathToFileURL(file).href);
   }
-  const codegen = codegenState();
+  const codegen = await codegenState();
   if (family === 'codegen-fixture') {
     return { codegen, jitless: false, summaries: [await userCase(codegenFixture)] };
   }
