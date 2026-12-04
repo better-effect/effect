@@ -1252,6 +1252,10 @@ Spawned children have an owner (G5). Severity: error. Fix: Spawn only inside the
 
 Op bodies are plain async functions (QG-11). Severity: error. Fix: Rewrite it as `async` with `await use(...)`.
 
+### rule-no-generic-error
+
+A created error carries a name to recover by (G1, DL-122). Severity: error. Fix: Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt.
+
 ### rule-no-handle-in-op-body
 
 Handles are created once, not per run (G7). Severity: warn. Fix: Create it once in a `wire` factory or at module level.
