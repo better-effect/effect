@@ -1434,6 +1434,38 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
+    id: 'no-comments',
+    docRow: 'D1 DL-216 and DL-217',
+    goal: 'Our own code carries no comments except workaround links, tool directives with a reason and DL-217 doc blocks on public exports (DL-216, DL-217)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'flag',
+    messages: {
+      comment: [
+        'This comment is not a workaround link or a tool directive, and our code carries no other comments',
+        'Delete it and say the same in a name, a type or a test title; keep only a "// workaround: <https URL or #issue>" line for a known bug',
+      ],
+      workaroundTarget: [
+        'This workaround comment is not exactly "workaround: <https URL or #issue>"',
+        'Write "// workaround: <https URL or #issue>" and nothing else on the line',
+      ],
+      directiveReason: [
+        'This tool directive gives no reason',
+        'Add " -- <why the rule or the type error does not apply here>" after it, or remove the directive',
+      ],
+      docNotPublic: [
+        'This doc comment is not on an exported declaration of the public entry',
+        'Delete it; internal code, members and bodies carry no doc comments (DL-217)',
+      ],
+      docShape: [
+        'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
+        'Write one summary sentence and "@see <https link to the doc page>"; move examples and other prose to the doc page',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
     id: 'no-catch-all-in-op',
     docRow: 'lint-and-tooling-plan §3.2 #40',
     goal: 'Defects stay defects (G6)',
