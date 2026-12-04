@@ -14,7 +14,9 @@ Unit tests are generated from this BDD description.
 */
 
 import { spawnSync } from 'node:child_process';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 
 type HostName = 'oxlint' | 'rslint' | 'eslint';
@@ -41,7 +43,11 @@ const PROBES: readonly { readonly id: string; readonly file: string; readonly ru
   { id: 'YP-01', file: 'floating-op.ts', rule: 'no-floating-op' },
   { id: 'YP-01', file: 'fail-without-return.ts', rule: 'no-fail-without-return' },
   { id: 'YP-01', file: 'duration-string.ts', rule: 'no-duration-string' },
+  { id: 'YP-01', file: 'generic-error.ts', rule: 'no-generic-error' },
 ];
+
+const OFF_RULE = '@better-effect/no-generic-error';
+const GLOB_CHARACTERS: readonly string[] = ['*', '?', '[', '{'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -49,6 +55,30 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const readString = (record: Record<string, unknown>, key: string): string | undefined => {
   const value = record[key];
   return typeof value === 'string' ? value : undefined;
+};
+
+const asList = (value: unknown): readonly unknown[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const list: readonly unknown[] = value;
+  return list;
+};
+
+const rulesOf = (block: Record<string, unknown>): Record<string, unknown> => {
+  const rules = block['rules'];
+  return isRecord(rules) ? rules : {};
+};
+
+const offBlocks = (blocks: readonly unknown[]): Record<string, unknown>[] =>
+  blocks.filter(isRecord).filter((block) => rulesOf(block)[OFF_RULE] === 'off');
+
+const filesOfOnlyBlock = (blocks: readonly Record<string, unknown>[]): readonly unknown[] =>
+  blocks.length === 1 && blocks[0] !== undefined ? asList(blocks[0]['files']) : [];
+
+const loadFlatConfig = async (file: string): Promise<readonly unknown[]> => {
+  const loaded: unknown = await import(pathToFileURL(path.join(repoRoot, file)).href);
+  return isRecord(loaded) ? asList(loaded['default']) : [];
 };
 
 const toFinding = (file: string | undefined, rule: string | undefined): Finding[] =>
@@ -158,6 +188,27 @@ describe('lint hosts load the recommended preset', () => {
       }
     });
   }
+
+  it('[YP-03] the three root configs switch no-generic-error off with one block each, for the same exact files (until #609)', async () => {
+    const eslintBlocks = offBlocks(await loadFlatConfig('eslint.config.ts'));
+    const rslintBlocks = offBlocks(await loadFlatConfig('rslint.config.ts'));
+    const oxlintConfig: unknown = parseJson(
+      readFileSync(path.join(repoRoot, '.oxlintrc.json'), 'utf8'),
+    );
+    const oxlintBlocks = offBlocks(isRecord(oxlintConfig) ? asList(oxlintConfig['overrides']) : []);
+    expect([eslintBlocks.length, rslintBlocks.length, oxlintBlocks.length]).toEqual([1, 1, 1]);
+    const listed = filesOfOnlyBlock(eslintBlocks);
+    expect(filesOfOnlyBlock(rslintBlocks)).toEqual(listed);
+    expect(filesOfOnlyBlock(oxlintBlocks)).toEqual(listed);
+    expect(listed.length).toBeGreaterThan(0);
+    const notExactFiles = listed.filter(
+      (entry) =>
+        typeof entry !== 'string' ||
+        GLOB_CHARACTERS.some((character) => entry.includes(character)) ||
+        statSync(path.join(repoRoot, entry), { throwIfNoEntry: false })?.isFile() !== true,
+    );
+    expect(notExactFiles).toEqual([]);
+  });
 
   it('[YP-02] clean fixtures stay clean with the preset enabled', () => {
     for (const host of HOSTS) {
