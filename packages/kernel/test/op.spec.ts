@@ -1,14 +1,18 @@
-/* eslint-disable @typescript-eslint/unbound-method -- OpContext members are written as methods and are meant to be destructured by bodies */
 import { describe, expect, it } from '@rstest/core';
-import { err, ok } from '../src/result.ts';
-import type { Result } from '../src/result.ts';
-import type { Clock, Op, RunContext } from '../src/types.ts';
-import { op } from '../src/op.ts';
+import { airlock } from '../src/airlock.ts';
 import { NamedError } from '../src/named-error.ts';
+import { op } from '../src/op.ts';
+import { settle } from '../src/outcome.ts';
+import { err, ok, unwrap } from '../src/result.ts';
+import type { Result } from '../src/result.ts';
+import { run } from '../src/run.ts';
+import type { Clock, Op, RunContext } from '../src/types.ts';
+import { unreachable } from '../src/unreachable.ts';
 import { deferred } from './support/deferred.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { manualClock } from './support/manual-clock.ts';
-import { settledPlain, untilAborted } from './support/ops.ts';
+import { early, flush, flushAll, settledPlain, throwNow, untilAborted } from './support/ops.ts';
+import { settledProbe } from './support/unhandled.ts';
 
 class NotFound extends NamedError('NotFound')<{ id: string }> {}
 class ConfigError extends NamedError('ConfigError')<{
@@ -21,51 +25,13 @@ class MigrationFailed extends NamedError('MigrationFailed')<{
   cause: unknown;
 }> {}
 
-/** Throws any value untouched (an Error is not required for the defect path). */
-function throwValue(value: unknown): never {
-  throw value;
-}
-
-/** Local stand-in for settle: classifies the ending of a raw op call. */
-async function settle<A, E, R>(
-  target: Op<A, E, R>,
-  deps: R,
-  ctx?: RunContext,
-): Promise<Result<A, E>> {
-  try {
-    const result = await target(deps, ctx);
-    return result;
-  } catch (thrown) {
-    const signal = ctx?.signal;
-    if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
-      return { kind: 'aborted', reason: thrown };
-    }
-    return { kind: 'defect', defect: thrown };
-  }
-}
-
-/** Lets pending continuations run. */
-function flush(): Promise<void> {
-  return new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-}
-
-/** Tracks whether a promise has settled, without awaiting it. */
-function track(promise: Promise<unknown>): { readonly settled: () => boolean } {
-  let done = false;
-  const finish = (): void => {
-    done = true;
-  };
-  promise.then(finish, finish);
-  return { settled: () => done };
+function abortable(): AbortController {
+  return new AbortController();
 }
 
 const NONE = {};
 
 describe('core/op', () => {
-  // ---------------------------------------------------------------- laziness and repeatability
-
   it('[B-Effect-coreconc02-01] building an op and calling a factory runs nothing', () => {
     let counter = 0;
     const factory = (x: number) =>
@@ -108,7 +74,7 @@ describe('core/op', () => {
       await gate.promise;
       return 2;
     });
-    const main = op('main')(async ({ use }) => (await use(a)) + (await use(b)));
+    const main = op('main')(async (ctx) => (await ctx.use(a)) + (await ctx.use(b)));
     const running = main(NONE);
     await flush();
     expect(log).toEqual(['a', 'b']);
@@ -130,10 +96,10 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc02-01] a loop of one hundred awaited sub-ops', async () => {
     const sub = (i: number) => op('sub')(async () => Promise.resolve(i));
-    const total = op('total')(async ({ use }) => {
+    const total = op('total')(async (ctx) => {
       let sum = 0;
       for (let i = 0; i < 100; i += 1) {
-        sum += await use(sub(i));
+        sum += await ctx.use(sub(i));
       }
       return sum;
     });
@@ -156,17 +122,15 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc02-01] the call returns a promise and never throws synchronously', async () => {
     const boom = new Error('before first await');
-    const throwing = op('throwing')((): Promise<number> => throwValue(boom));
+    const throwing = op('throwing')((): Promise<number> => throwNow(boom));
     const pending = throwing(NONE);
     expect(pending).toBeInstanceOf(Promise);
     await expect(pending).rejects.toBe(boom);
   });
 
-  // ---------------------------------------------------------------- results of a body
-
   it('[B-Effect-coreconc01-14] use yields the value of the sub-op', async () => {
     const sub = op('sub')(async () => Promise.resolve(1));
-    const main = op('main')(async ({ use }) => use(sub));
+    const main = op('main')(async (ctx) => ctx.use(sub));
     const result = await main(NONE);
     expect(result).toEqual(ok(1));
   });
@@ -185,7 +149,7 @@ describe('core/op', () => {
         ok([received.tag, ctx?.clock === clock, ctx?.random === random] as const),
       );
     };
-    const main = op<{ deps: { tag: string } }>('main')(async ({ use }) => use(sub));
+    const main = op<{ deps: { tag: string } }>('main')(async (ctx) => ctx.use(sub));
     const result = await main(deps, { clock, random });
     expect(result).toEqual(ok(['d', true, true]));
     expect(Object.is(seenDeps, deps)).toBe(true);
@@ -200,24 +164,26 @@ describe('core/op', () => {
   });
 
   it('[B-Effect-coreconc01-11] a failed Result is converted to a typed failure inside a body', async () => {
-    const r = ((): Result<number, NotFound> => err(new NotFound({ id: '1' })))();
-    const main = op<{ errors: NotFound }>('main')(async ({ fail }) => {
-      if (r.kind === 'failure') return Promise.resolve(fail(r.error));
-      if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
-      return r.value;
+    const loaded = ((): Result<number, NotFound> => err(new NotFound({ id: '1' })))();
+    const main = op<{ errors: NotFound }>('main')(async (ctx) => {
+      if (loaded.kind === 'failure') return Promise.resolve(ctx.fail(loaded.error));
+      if (loaded.kind !== 'ok') return unreachable(`unexpected ${loaded.kind}`);
+      return loaded.value;
     });
     const result = await main(NONE);
     expect(result.kind === 'ok').toBe(false);
-    expect(result.kind === 'failure' && result.error).toBe(r.kind === 'failure' && r.error);
+    expect(result.kind === 'failure' && result.error).toBe(
+      loaded.kind === 'failure' && loaded.error,
+    );
     expect(Object.keys(result).sort()).toEqual(['error', 'kind']);
   });
 
   it('[B-Effect-coreconc01-11] a successful Result is read as a value', async () => {
-    const r = ((): Result<number, NotFound> => ok(7))();
-    const main = op<{ errors: NotFound }>('main')(async ({ fail }) => {
-      if (r.kind === 'failure') return Promise.resolve(fail(r.error));
-      if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
-      return r.value;
+    const loaded = ((): Result<number, NotFound> => ok(7))();
+    const main = op<{ errors: NotFound }>('main')(async (ctx) => {
+      if (loaded.kind === 'failure') return Promise.resolve(ctx.fail(loaded.error));
+      if (loaded.kind !== 'ok') return unreachable(`unexpected ${loaded.kind}`);
+      return loaded.value;
     });
     expect(await main(NONE)).toEqual({ kind: 'ok', value: 7 });
   });
@@ -226,13 +192,13 @@ describe('core/op', () => {
     const log: string[] = [];
     const first = op('first')(async () => Promise.resolve(1));
     const error = new NotFound({ id: 'x' });
-    const main = op<{ errors: NotFound }>('main')(async ({ use, fail }) => {
-      const value = await use(first);
-      if (value === 1) return fail(error);
+    const main = op<{ errors: NotFound }>('main')(async (ctx) => {
+      const value = await ctx.use(first);
+      if (value === 1) return ctx.fail(error);
       log.push('after fail');
       return value;
     });
-    const outcome = await settle(main, NONE);
+    const outcome = await settledPlain(main);
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error).toBe(error);
     expect(log).toEqual([]);
@@ -240,14 +206,14 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc02-02] a plain Error thrown before the first await is a defect', async () => {
     const boom = new Error('sync');
-    const main = op('main')((): Promise<number> => throwValue(boom));
+    const main = op('main')((): Promise<number> => throwNow(boom));
     let pending: Promise<unknown> | undefined;
     expect(() => {
       pending = main(NONE);
     }).not.toThrow();
     await expect(pending).rejects.toBe(boom);
-    expect(await settle(main, NONE)).toEqual({ kind: 'defect', defect: boom });
-    const outcome = await settle(main, NONE);
+    expect(await settledPlain(main)).toEqual({ kind: 'defect', defect: boom });
+    const outcome = await settledPlain(main);
     expect(outcome.kind === 'defect' && outcome.defect).toBe(boom);
   });
 
@@ -260,8 +226,8 @@ describe('core/op', () => {
     process.on('uncaughtException', onReport);
     try {
       const thrown = { message: 'boom' };
-      const main = op('main')((): Promise<number> => throwValue(thrown));
-      const outcome = await settle(main, NONE);
+      const main = op('main')((): Promise<number> => throwNow(thrown));
+      const outcome = await settledPlain(main);
       expect(outcome.kind).toBe('defect');
       expect(outcome.kind === 'defect' && Object.is(outcome.defect, thrown)).toBe(true);
       await flush();
@@ -275,11 +241,11 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc01-01] a throw after an await is a defect as well', async () => {
     const sub = op('sub')(async () => Promise.resolve(1));
-    const main = op('main')(async ({ use }) => {
-      await use(sub);
-      return throwValue('late');
+    const main = op('main')(async (ctx) => {
+      await ctx.use(sub);
+      return throwNow('late');
     });
-    expect(await settle(main, NONE)).toEqual({
+    expect(await settledPlain(main)).toEqual({
       kind: 'defect',
       defect: 'late',
     });
@@ -295,7 +261,7 @@ describe('core/op', () => {
   for (const [label, make] of thrownValues) {
     it(`[B-Effect-coreconc01-01] any thrown value is kept as it is (${label})`, async () => {
       const value = make();
-      const main = op('main')((): Promise<number> => throwValue(value));
+      const main = op('main')((): Promise<number> => throwNow(value));
       await expect(main(NONE)).rejects.toBe(value);
     });
   }
@@ -303,15 +269,15 @@ describe('core/op', () => {
   it('[B-Effect-coreconc01-75] finally runs when the body fails', async () => {
     const log: string[] = [];
     const error = new NotFound({ id: '1' });
-    const main = op<{ errors: NotFound }>('main')(async ({ fail }) => {
+    const main = op<{ errors: NotFound }>('main')(async (ctx) => {
       try {
         await Promise.resolve();
-        return fail(error);
+        return ctx.fail(error);
       } finally {
         log.push('cleanup');
       }
     });
-    const outcome = await settle(main, NONE);
+    const outcome = await settledPlain(main);
     expect(log).toEqual(['cleanup']);
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error).toBe(error);
@@ -321,9 +287,9 @@ describe('core/op', () => {
     const log: string[] = [];
     const error = new NotFound({ id: '2' });
     const sub: Op<number, NotFound, object> = async () => Promise.resolve(err(error));
-    const main = op<{ errors: NotFound }>('main')(async ({ use }) => {
+    const main = op<{ errors: NotFound }>('main')(async (ctx) => {
       try {
-        await use(sub);
+        await ctx.use(sub);
         log.push('after');
         return 0;
       } finally {
@@ -344,27 +310,23 @@ describe('core/op', () => {
   ];
   for (const [label, value] of anyFailures) {
     it(`[B-Effect-coreconc02-02] any value can be the failure (${label})`, async () => {
-      const main = op<{ errors: unknown }>('main')(async ({ fail }) =>
-        Promise.resolve(fail(value)),
-      );
+      const main = op<{ errors: unknown }>('main')(async (ctx) => Promise.resolve(ctx.fail(value)));
       const result = await main(NONE);
       expect(result.kind === 'ok').toBe(false);
       expect(result.kind === 'failure' && Object.is(result.error, value)).toBe(true);
     });
   }
 
-  // ---------------------------------------------------------------- sequencing recipes (no config module)
-
   it('[B-Config-coreother01-10] the second stage is chosen from the first value and fails with its own error', async () => {
     const stageOne = op('stageOne')(async () => Promise.resolve('db'));
     const stageTwo = (name: string) =>
-      op<{ errors: ConfigError }>('stageTwo')(async ({ fail }) =>
-        Promise.resolve(fail(new ConfigError({ path: `${name}.url`, message: 'missing' }))),
+      op<{ errors: ConfigError }>('stageTwo')(async (ctx) =>
+        Promise.resolve(ctx.fail(new ConfigError({ path: `${name}.url`, message: 'missing' }))),
       );
-    const main = op<{ errors: ConfigError }>('main')(async ({ use }) =>
-      use(stageTwo(await use(stageOne))),
+    const main = op<{ errors: ConfigError }>('main')(async (ctx) =>
+      ctx.use(stageTwo(await ctx.use(stageOne))),
     );
-    const outcome = await settle(main, NONE);
+    const outcome = await settledPlain(main);
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.path).toBe('db.url');
     expect(outcome.kind === 'failure' && outcome.error.message).toBe('missing');
@@ -372,18 +334,18 @@ describe('core/op', () => {
 
   it('[B-Config-coreother01-10] a failing first stage hides the second', async () => {
     let secondStarted = false;
-    const first = op<{ errors: ConfigError }>('first')(async ({ fail }) =>
-      Promise.resolve(fail(new ConfigError({ path: 'a', message: 'bad' }))),
+    const first = op<{ errors: ConfigError }>('first')(async (ctx) =>
+      Promise.resolve(ctx.fail(new ConfigError({ path: 'a', message: 'bad' }))),
     );
     const second = op('second')(async () => {
       secondStarted = true;
       return Promise.resolve(1);
     });
-    const main = op<{ errors: ConfigError }>('main')(async ({ use }) => {
-      await use(first);
-      return use(second);
+    const main = op<{ errors: ConfigError }>('main')(async (ctx) => {
+      await ctx.use(first);
+      return ctx.use(second);
     });
-    const outcome = await settle(main, NONE);
+    const outcome = await settledPlain(main);
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.path).toBe('a');
     expect(secondStarted).toBe(false);
@@ -391,14 +353,14 @@ describe('core/op', () => {
 
   it('[B-Config-coreother01-10] a first success never hides a later failure', async () => {
     const first = op('first')(async () => Promise.resolve('ok'));
-    const second = op<{ errors: ConfigError }>('second')(async ({ fail }) =>
-      Promise.resolve(fail(new ConfigError({ path: 'b', message: 'later' }))),
+    const second = op<{ errors: ConfigError }>('second')(async (ctx) =>
+      Promise.resolve(ctx.fail(new ConfigError({ path: 'b', message: 'later' }))),
     );
-    const main = op<{ errors: ConfigError }>('main')(async ({ use }) => {
-      await use(first);
-      return use(second);
+    const main = op<{ errors: ConfigError }>('main')(async (ctx) => {
+      await ctx.use(first);
+      return ctx.use(second);
     });
-    const outcome = await settle(main, NONE);
+    const outcome = await settledPlain(main);
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.path).toBe('b');
     expect(outcome.kind).not.toBe('ok');
@@ -407,7 +369,7 @@ describe('core/op', () => {
   it('[B-Config-coreother01-11] a passing extra check returns the transformed value', async () => {
     const load = op('load')(async () => Promise.resolve(5));
     const check = (value: number) => op('check')(async () => Promise.resolve(value * 2));
-    const main = op('main')(async ({ use }) => use(check(await use(load))));
+    const main = op('main')(async (ctx) => ctx.use(check(await ctx.use(load))));
     expect(await main(NONE)).toEqual(ok(10));
   });
 
@@ -415,16 +377,16 @@ describe('core/op', () => {
     const load = op('load')(async () => Promise.resolve(5));
     const checked: number[] = [];
     const check = (value: number) =>
-      op<{ errors: ConfigError }>('check')(async ({ fail }) => {
+      op<{ errors: ConfigError }>('check')(async (ctx) => {
         checked.push(value);
         return Promise.resolve(
-          fail(new ConfigError({ path: 'port', message: 'port out of range' })),
+          ctx.fail(new ConfigError({ path: 'port', message: 'port out of range' })),
         );
       });
-    const main = op<{ errors: ConfigError }>('main')(async ({ use }) =>
-      use(check(await use(load))),
+    const main = op<{ errors: ConfigError }>('main')(async (ctx) =>
+      ctx.use(check(await ctx.use(load))),
     );
-    const outcome = await settle(main, NONE);
+    const outcome = await settledPlain(main);
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.message).toBe('port out of range');
     expect(checked).toEqual([5]);
@@ -439,31 +401,30 @@ describe('core/op', () => {
     it(`[B-Config-coreother01-12] a loader that always fails does so whatever its input (${label})`, async () => {
       const received: unknown[] = [];
       const loader = (given: unknown) =>
-        op<{ errors: ConfigError }>('loader')(async ({ fail }) => {
+        op<{ errors: ConfigError }>('loader')(async (ctx) => {
           received.push(given);
-          return Promise.resolve(fail(new ConfigError({ path: 'p', message: 'nope' })));
+          return Promise.resolve(ctx.fail(new ConfigError({ path: 'p', message: 'nope' })));
         });
-      const outcome = await settle(loader(source), NONE);
+      const outcome = await settledPlain(loader(source));
       expect(outcome.kind).toBe('failure');
       expect(outcome.kind === 'failure' && outcome.error.message).toBe('nope');
     });
   }
-
-  // ---------------------------------------------------------------- app-defined failures
 
   interface EditLine {
     readonly context: string;
     readonly replacement?: string;
   }
   const patch = (file: string, input: string, script: readonly EditLine[]) =>
-    op<{ errors: PatchRejected }>('patch')(async ({ fail }) => {
+    op<{ errors: PatchRejected }>('patch')(async (ctx) => {
       const lines = input.split('\n');
-      if (lines.length !== script.length) return Promise.resolve(fail(new PatchRejected({ file })));
+      if (lines.length !== script.length)
+        return Promise.resolve(ctx.fail(new PatchRejected({ file })));
       const output: string[] = [];
       for (const [index, line] of lines.entries()) {
         const edit = script[index];
         if (edit === undefined || edit.context !== line) {
-          return Promise.resolve(fail(new PatchRejected({ file })));
+          return Promise.resolve(ctx.fail(new PatchRejected({ file })));
         }
         output.push(edit.replacement ?? line);
       }
@@ -471,7 +432,7 @@ describe('core/op', () => {
     });
 
   it('[B-TextDiff-coreother04-01] a patch that does not match ends as a typed failure', async () => {
-    const outcome = await settle(patch('a.txt', 'y', [{ context: 'x' }]), NONE);
+    const outcome = await settledPlain(patch('a.txt', 'y', [{ context: 'x' }]));
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.name).toBe('PatchRejected');
     expect(outcome.kind === 'failure' && outcome.error.file).toBe('a.txt');
@@ -485,24 +446,27 @@ describe('core/op', () => {
 
   it('[B-TextDiff-coreother04-01] a wrong-length input is also rejected as a typed failure', async () => {
     const script: readonly EditLine[] = [{ context: 'a' }, { context: 'b' }, { context: 'c' }];
-    const outcome = await settle(patch('a.txt', 'a\nb', script), NONE);
+    const outcome = await settledPlain(patch('a.txt', 'a\nb', script));
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.name).toBe('PatchRejected');
   });
 
   const migrate = (files: readonly string[], importer: (url: string) => Promise<void>) =>
-    op<{ errors: MigrationFailed }>('op-988')(async ({ fail }) => {
+    op<{ errors: MigrationFailed }>('op-988')(async (ctx) => {
       const applied: string[] = [];
       for (const file of files) {
-        try {
-          if (file === '') throw new TypeError('empty path');
-          await importer(`file:///migrations/${file}.js`);
-          applied.push(file);
-        } catch (cause) {
-          return fail(
+        const importing = airlock({
+          classify: (cause) =>
             file === '' ? new MigrationFailed({ cause }) : new MigrationFailed({ file, cause }),
-          );
-        }
+        });
+        await ctx.use(
+          importing(() =>
+            file === ''
+              ? throwNow(new TypeError('empty path'))
+              : importer(`file:///migrations/${file}.js`),
+          ),
+        );
+        applied.push(file);
       }
       return applied;
     });
@@ -510,7 +474,7 @@ describe('core/op', () => {
   it('[B-Migrator-coreother03-01] a failing migration file import is a typed failure, not a defect', async () => {
     const importError = new Error('cannot import');
     const importer = (): Promise<void> => Promise.reject(importError);
-    const outcome = await settle(migrate(['001-init'], importer), NONE);
+    const outcome = await settledPlain(migrate(['001-init'], importer));
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.name).toBe('MigrationFailed');
     expect(outcome.kind === 'failure' && outcome.error.file).toBe('001-init');
@@ -518,10 +482,7 @@ describe('core/op', () => {
   });
 
   it('[B-Migrator-coreother03-01] a path that cannot become a module URL fails without a name', async () => {
-    const outcome = await settle(
-      migrate([''], () => Promise.resolve()),
-      NONE,
-    );
+    const outcome = await settledPlain(migrate([''], () => Promise.resolve()));
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.name).toBe('MigrationFailed');
     expect(outcome.kind === 'failure' && outcome.error.file).toBeUndefined();
@@ -531,8 +492,6 @@ describe('core/op', () => {
     const result = await migrate(['001-init', '002-users'], () => Promise.resolve())(NONE);
     expect(result).toEqual(ok(['001-init', '002-users']));
   });
-
-  // ---------------------------------------------------------------- deps
 
   interface Logger {
     readonly name: string;
@@ -561,7 +520,7 @@ describe('core/op', () => {
     );
     const idle = op<{ deps: { db: Db } }>('idle')(async () => Promise.resolve('idle'));
     const broken = { db: undefined } as unknown as { db: Db };
-    const outcome = await settle(querying, broken);
+    const outcome = unwrap(await run(settle(querying), broken));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && outcome.defect).toBeInstanceOf(TypeError);
     expect(await idle(broken)).toEqual(ok('idle'));
@@ -574,8 +533,6 @@ describe('core/op', () => {
     expect(result.kind === 'ok' && result.value).toBe(deps);
     expect(Object.isFrozen(deps)).toBe(false);
   });
-
-  // ---------------------------------------------------------------- default and overridden context
 
   it('[B-Clock-coreconc01-01] the default now follows wall time', async () => {
     const main = op('main')(async (ctx) => Promise.resolve(ctx.now()));
@@ -617,7 +574,7 @@ describe('core/op', () => {
       _deps: object,
       ctx?: RunContext,
     ): Promise<Result<Clock | undefined, never>> => Promise.resolve(ok(ctx?.clock));
-    const main = op('main')(async ({ use }) => use(probe));
+    const main = op('main')(async (ctx) => ctx.use(probe));
     const result = await main(NONE);
     const clock = result.kind === 'ok' ? result.value : undefined;
     expect(typeof clock?.monotonic).toBe('function');
@@ -717,9 +674,9 @@ describe('core/op', () => {
       return ctx.now();
     });
     const running = main(NONE, { clock });
-    const state = track(running);
+    const state = settledProbe(running);
     await flush();
-    expect(state.settled()).toBe(false);
+    expect(state.isDone()).toBe(false);
     await clock.advance(50);
     expect(await running).toEqual(ok(1050));
   });
@@ -733,28 +690,26 @@ describe('core/op', () => {
       seen = received === undefined ? undefined : Reflect.get(received, 'tracer');
       return Promise.resolve(ok(1));
     };
-    const outer = op('outer')(async ({ use }) => use(inner));
+    const outer = op('outer')(async (ctx) => ctx.use(inner));
     expect(await outer(NONE, ctx)).toEqual(ok(1));
     expect(Object.is(seen, span)).toBe(true);
   });
 
-  // ---------------------------------------------------------------- invalid and exceptional paths
-
   it('[B-Effect-coreconc02-01] use checks the signal first', async () => {
     const reason = { why: 'R' };
-    const controller = new AbortController();
+    const controller = abortable();
     const gate = deferred<undefined>();
     let calls = 0;
     const sub = op('sub')(async () => {
       calls += 1;
       return Promise.resolve(1);
     });
-    const main = op('main')(async ({ use }) => {
+    const main = op('main')(async (ctx) => {
       await gate.promise;
-      return use(sub);
+      return ctx.use(sub);
     });
     const running = main(NONE, { signal: controller.signal });
-    const outcome = settle(main, NONE, { signal: controller.signal });
+    const outcome = settledPlain(main, { signal: controller.signal });
     controller.abort(reason);
     gate.resolve(undefined);
     await expect(running).rejects.toBe(reason);
@@ -764,7 +719,7 @@ describe('core/op', () => {
 
   it('[S-core-08] sleep after abort rejects at once with the reason', async () => {
     const reason = { why: 'R' };
-    const controller = new AbortController();
+    const controller = abortable();
     const clock = manualClock();
     const gate = deferred<undefined>();
     const main = op('main')(async (ctx) => {
@@ -782,7 +737,7 @@ describe('core/op', () => {
   it('[B-TestClock-coreconc05-06] cleanup can still wait on the clock after an abort', async () => {
     const log: string[] = [];
     const reason = 'halt';
-    const controller = new AbortController();
+    const controller = abortable();
     const clock = manualClock();
     const main = op('main')(async (ctx) => {
       try {
@@ -795,13 +750,13 @@ describe('core/op', () => {
       }
     });
     const ctx: RunContext = { signal: controller.signal, clock };
-    const running = settle(main, NONE, ctx);
-    const state = track(running);
+    const running = settledPlain(main, ctx);
+    const state = settledProbe(running);
     await flush();
     controller.abort(reason);
     await flush();
     expect(log).toEqual(['cleanup started']);
-    expect(state.settled()).toBe(false);
+    expect(state.isDone()).toBe(false);
     await clock.advance(1000);
     expect(log).toEqual(['cleanup started', 'cleanup finished']);
     expect(await running).toEqual({ kind: 'aborted', reason });
@@ -810,7 +765,7 @@ describe('core/op', () => {
   it('[B-TestClock-coreconc05-06] a plain sleep in cleanup rejects at once after the abort', async () => {
     const log: string[] = [];
     const reason = 'halt';
-    const controller = new AbortController();
+    const controller = abortable();
     const clock = manualClock();
     const main = op('main')(async (ctx) => {
       try {
@@ -822,7 +777,7 @@ describe('core/op', () => {
         log.push('cleanup finished');
       }
     });
-    const running = settle(main, NONE, { signal: controller.signal, clock });
+    const running = settledPlain(main, { signal: controller.signal, clock });
     await flush();
     controller.abort(reason);
     expect(await running).toEqual({ kind: 'aborted', reason });
@@ -831,12 +786,12 @@ describe('core/op', () => {
   });
 
   it('[B-Effect-coreconc02-10] a body that aborts itself and returns without waiting keeps its value', async () => {
-    const controller = new AbortController();
+    const controller = abortable();
     const main = op('main')(async () => {
       controller.abort();
       return Promise.resolve(42);
     });
-    expect(await settle(main, NONE, { signal: controller.signal })).toEqual({
+    expect(await settledPlain(main, { signal: controller.signal })).toEqual({
       kind: 'ok',
       value: 42,
     });
@@ -844,7 +799,7 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc02-10] an abort-aware step after the abort ends the run as aborted', async () => {
     const log: string[] = [];
-    const controller = new AbortController();
+    const controller = abortable();
     const clock = manualClock();
     const main = op('main')(async (ctx) => {
       controller.abort('stop');
@@ -852,7 +807,7 @@ describe('core/op', () => {
       log.push('after sleep');
       return 1;
     });
-    const outcome = await settle(main, NONE, {
+    const outcome = await settledPlain(main, {
       signal: controller.signal,
       clock,
     });
@@ -860,9 +815,6 @@ describe('core/op', () => {
     expect(log).toEqual([]);
   });
 
-  // ---------------------------------------------------------------- phase 3: cooperative abort, the op never ends before its body
-
-  /** Opens a gate in a finally block so a failing assertion never leaves a body hanging. */
   async function withGate(
     body: (gate: ReturnType<typeof deferred<undefined>>) => Promise<void>,
   ): Promise<void> {
@@ -875,11 +827,7 @@ describe('core/op', () => {
   }
 
   const TURNS = 10;
-  async function turns(): Promise<void> {
-    for (let i = 0; i < TURNS; i += 1) {
-      await flush();
-    }
-  }
+  const turns = (): Promise<void> => flushAll(TURNS);
 
   it('[new] a body awaiting a promise that ignores the signal keeps the op pending after the abort', async () => {
     await withGate(async (gate) => {
@@ -889,13 +837,13 @@ describe('core/op', () => {
         finished = true;
         return 'released';
       });
-      const controller = new AbortController();
+      const controller = abortable();
       const running = main(NONE, { signal: controller.signal });
-      const state = track(running);
+      const state = settledProbe(running);
       await flush();
       controller.abort('stop');
       await turns();
-      expect(state.settled()).toBe(false);
+      expect(state.isDone()).toBe(false);
       expect(finished).toBe(false);
       gate.resolve(undefined);
       expect(await running).toEqual(ok('released'));
@@ -904,26 +852,25 @@ describe('core/op', () => {
 
   it('[new] the same body released with a rejection ends as a defect with the abort reason kept', async () => {
     await withGate(async (gate) => {
-      const d = new Error('late failure');
-      const callController = new AbortController();
-      const settleController = new AbortController();
+      const lateFailure = new Error('late failure');
+      const callController = abortable();
+      const settleController = abortable();
       const rejecting = op('rejecting')(async () => {
         await gate.promise;
-        throw d;
+        return throwNow(lateFailure);
       });
-      const calling = rejecting(NONE, { signal: callController.signal });
-      calling.catch(() => undefined);
+      const calling = early(rejecting(NONE, { signal: callController.signal }));
       const settling = settledPlain(rejecting, {
         signal: settleController.signal,
       });
       await flush();
       callController.abort('stop');
       settleController.abort('stop');
-      gate.reject(d);
-      await expect(calling).rejects.toBe(d);
+      gate.reject(lateFailure);
+      await expect(calling).rejects.toBe(lateFailure);
       expect(await settling).toEqual({
         kind: 'defect',
-        defect: d,
+        defect: lateFailure,
         errors: ['stop'],
       });
     });
@@ -935,13 +882,13 @@ describe('core/op', () => {
         await gate.promise;
         return 'released';
       });
-      const controller = new AbortController();
+      const controller = abortable();
       const settling = settledPlain(main, { signal: controller.signal });
-      const state = track(settling);
+      const state = settledProbe(settling);
       await flush();
       controller.abort('stop');
       await turns();
-      expect(state.settled()).toBe(false);
+      expect(state.isDone()).toBe(false);
       gate.resolve(undefined);
       const outcome = await settling;
       expect(outcome).toEqual({ kind: 'ok', value: 'released' });
@@ -961,14 +908,14 @@ describe('core/op', () => {
           log.push('cleanup done');
         }
       });
-      const controller = new AbortController();
+      const controller = abortable();
       const settling = settledPlain(main, { signal: controller.signal });
-      const state = track(settling);
+      const state = settledProbe(settling);
       await flush();
       controller.abort('halt');
       await turns();
       expect(log).toEqual(['cleanup started']);
-      expect(state.settled()).toBe(false);
+      expect(state.isDone()).toBe(false);
       gate.resolve(undefined);
       const outcome = await settling;
       expect(log).toEqual(['cleanup started', 'cleanup done']);
@@ -979,47 +926,42 @@ describe('core/op', () => {
   it('[new] after an ignored abort, the next abort-aware step still rejects with the reason', async () => {
     await withGate(async (gate) => {
       let subCalls = 0;
-      let seen: unknown;
       const sub = op('sub')(async () => {
         subCalls += 1;
         return Promise.resolve(1);
       });
       const main = op('main')(async (ctx) => {
         await gate.promise;
-        try {
-          return await ctx.use(sub);
-        } catch (thrown) {
-          seen = thrown;
-          throw thrown;
-        }
+        const attempt = ctx.use(sub);
+        await expect(attempt).rejects.toBe('stop');
+        return attempt;
       });
-      const controller = new AbortController();
+      const controller = abortable();
       const settling = settledPlain(main, { signal: controller.signal });
       await flush();
       controller.abort('stop');
       gate.resolve(undefined);
       expect(await settling).toEqual({ kind: 'aborted', reason: 'stop' });
-      expect(seen).toBe('stop');
       expect(subCalls).toBe(0);
     });
   }, 5000);
 
   it('[new] a body that fails with a typed failure after the abort ends as that failure with the reason in errors', async () => {
     await withGate(async (gate) => {
-      const e = new NotFound({ id: '1' });
+      const notFound = new NotFound({ id: '1' });
       const main = op<{ errors: NotFound }>('main')(async (ctx) => {
         await gate.promise;
-        return ctx.fail(e);
+        return ctx.fail(notFound);
       });
-      const controller = new AbortController();
+      const controller = abortable();
       const settling = settledPlain(main, { signal: controller.signal });
       await flush();
       controller.abort('halt');
       await flush();
       gate.resolve(undefined);
       const outcome = await settling;
-      expect(outcome).toEqual({ kind: 'failure', error: e, errors: ['halt'] });
-      expect(outcome.kind === 'failure' && outcome.error === e).toBe(true);
+      expect(outcome).toEqual({ kind: 'failure', error: notFound, errors: ['halt'] });
+      expect(outcome.kind === 'failure' && outcome.error === notFound).toBe(true);
     });
   }, 5000);
 
@@ -1032,7 +974,7 @@ describe('core/op', () => {
         return Promise.resolve();
       },
     };
-    const controller = new AbortController();
+    const controller = abortable();
     const main = op('main')(async (ctx) => {
       await ctx.sleep(75);
       return 1;
@@ -1058,7 +1000,7 @@ describe('core/op', () => {
     }) as typeof setTimeout;
     try {
       const before = timeouts();
-      const controller = new AbortController();
+      const controller = abortable();
       const main = op('main')(async (ctx) => untilAborted(ctx.signal));
       const settling = settledPlain(main, { signal: controller.signal });
       await flush();
@@ -1074,7 +1016,7 @@ describe('core/op', () => {
   }, 5000);
 
   it('[new] an op whose body never touches its signal pays no abort bookkeeping', async () => {
-    const controller = new AbortController();
+    const controller = abortable();
     const main = op('main')(async () => Promise.resolve(5));
     expect(await main(NONE, { signal: controller.signal })).toEqual(ok(5));
     expect(abortListenerCount(controller.signal)).toBe(0);
@@ -1087,7 +1029,7 @@ describe('core/op', () => {
     };
     process.on('warning', onWarning);
     try {
-      const controller = new AbortController();
+      const controller = abortable();
       const clock = manualClock();
       const trivial = op('trivial')(async () => Promise.resolve(0));
       const main = op('main')(async (ctx) => {
@@ -1098,8 +1040,8 @@ describe('core/op', () => {
         return 'done';
       });
       const running = main(NONE, { signal: controller.signal, clock });
-      const state = track(running);
-      while (!state.settled()) {
+      const state = settledProbe(running);
+      while (!state.isDone()) {
         await clock.advance(0);
       }
       expect(await running).toEqual(ok('done'));
@@ -1117,12 +1059,15 @@ describe('core/op', () => {
   } => {
     const RealError = globalThis.Error;
     let constructed = 0;
-    class CountingError extends RealError {
-      constructor(message?: string, options?: ErrorOptions) {
-        super(message, options);
-        constructed += 1;
-      }
+    function CountingError(message?: string, options?: ErrorOptions): unknown {
+      constructed += 1;
+      return Reflect.construct(RealError, [message, options], new.target);
     }
+    const prototype: unknown = Object.create(RealError.prototype, {
+      constructor: { value: CountingError, configurable: true, writable: true },
+    });
+    Object.setPrototypeOf(CountingError, RealError);
+    Object.defineProperty(CountingError, 'prototype', { value: prototype });
     Object.defineProperty(globalThis, 'Error', {
       value: CountingError,
       configurable: true,
@@ -1167,14 +1112,14 @@ describe('core/op', () => {
     const counting = defineCounting();
     try {
       class Missing extends NamedError('Missing')<{ id: string }> {}
-      const failing = op<{ errors: Missing }>('failing')(async ({ fail }) =>
-        Promise.resolve(fail(new Missing({ id: '1' }))),
+      const failing = op<{ errors: Missing }>('failing')(async (ctx) =>
+        Promise.resolve(ctx.fail(new Missing({ id: '1' }))),
       );
       const failure = await failing(NONE);
       expect(failure.kind === 'ok').toBe(false);
       expect(counting.count()).toBe(1);
-      const throwing = op('throwing')((): Promise<number> => throwValue(new Error('x')));
-      const outcome = await settle(throwing, NONE);
+      const throwing = op('throwing')((): Promise<number> => throwNow(new Error('x')));
+      const outcome = await settledPlain(throwing);
       expect(outcome.kind).toBe('defect');
       expect(counting.count()).toBe(2);
     } finally {
@@ -1185,7 +1130,12 @@ describe('core/op', () => {
   it("[B-Effect-coreconc02-01] user functions of the context are called with the platform's this", async () => {
     const clock = manualClock(7);
     const main = op('main')(async (ctx) => {
-      const { now, sleep, random } = ctx;
+      const detached: {
+        now: () => number;
+        sleep: (ms: number) => Promise<void>;
+        random: () => number;
+      } = ctx;
+      const { now, sleep, random } = detached;
       const draw = random();
       const started = now();
       await sleep(1);
