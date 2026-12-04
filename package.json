@@ -13,7 +13,8 @@
     "format:check": "nx run tools:format-check",
     "pack:offline": "nx run tools:pack",
     "changeset": "changeset",
-    "release:version": "node tools/scripts/release-version.ts"
+    "release:version": "node tools/scripts/release-version.ts",
+    "release:check": "nx run tools:tested-reuse"
   },
   "devDependencies": {
     "@better-effect/lint": "workspace:*",

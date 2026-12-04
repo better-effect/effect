@@ -91,7 +91,7 @@ function migrate(
   return toRow(input);
 }
 
-interface PlanInput {
+interface PlanBase {
   readonly id: string;
   readonly goal: string;
   readonly severity: 'error' | 'warn';
@@ -99,22 +99,20 @@ interface PlanInput {
   readonly fix: RuleFix;
   readonly engine?: RuleEngine;
   readonly letter: Letter;
-  /** Single message of a row that has no message contract (borrowed rows); `messages` wins. */
-  readonly what?: string;
-  readonly how?: string;
   readonly status?: 'built' | 'backlog';
   readonly renamedFrom?: string;
   readonly kind?: CatalogueRow['kind'];
   readonly docRow?: string;
-  readonly messages?: Readonly<Record<string, Pair>>;
 }
 
+type PlanInput = PlanBase &
+  (
+    | { readonly messages: Readonly<Record<string, Pair>> }
+    | { readonly what: string; readonly how: string }
+  );
+
 function messagesOfPlan(input: PlanInput): Readonly<Record<string, Pair>> {
-  if (input.messages !== undefined) return input.messages;
-  if (input.what === undefined || input.how === undefined) {
-    throw new Error(`catalogue row "${input.id}" has neither messages nor what and how`);
-  }
-  return { found: [input.what, input.how] };
+  return 'messages' in input ? input.messages : { found: [input.what, input.how] };
 }
 
 function plan(input: PlanInput): CatalogueRow {
@@ -774,7 +772,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     id: 'no-duplicate-error-name',
     renamedFrom: 'unique-tag',
     docRow: 'lint-and-tooling-plan §3.1 #4',
-    goal: 'Failure tags identify one class (G1)',
+    goal: 'Failure tags identify one class and never reuse a platform error name (G1, DL-144)',
     severity: 'error',
     needs: 'syntax',
     fix: 'none',
@@ -1087,6 +1085,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       resultInFactory: [
         'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
         'Return the value, or raise a typed failure through the factory context `fail`',
+      ],
+      opInFactory: [
+        'A `wire` factory returns an op, which would be stored as the dependency and never run',
+        'Run it with `await use(op)` of the factory context and return its value',
       ],
     },
     status: 'built',
@@ -2060,6 +2062,18 @@ const SCHEMA_MIGRATE_ROWS: readonly CatalogueRow[] = [
       fallbackFilter: [
         'This filter builds its message at run time',
         `Write a \`z.check\` that pushes the issue by hand; ${SEE_RULE}`,
+      ],
+      autoFilterThrows: [
+        'A filter that returns `true` or a message is a refinement; this one can throw, and a throw now ends the decode as a defect, not an issue',
+        `Write \`z.refine<T>(test, { error: 'message' })\`; a value the check rejects is an issue, and an exception it throws still propagates as a defect; ${SEE_RULE}`,
+      ],
+      autoFilterCheckThrows: [
+        'A filter that returns `true` or a message, written as a block or with a computed message, is a custom check; this one can throw, and a throw now ends the decode as a defect, not an issue',
+        `Write \`z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })\`, with the function kept as it is; an exception it throws still propagates as a defect; ${SEE_RULE}`,
+      ],
+      fallbackFilterThrows: [
+        'This filter builds its message at run time and can throw; a throw now ends the decode as a defect, not an issue',
+        `Write a \`z.check\` that pushes an issue for each value the function rejects; an exception it throws still propagates as a defect; ${SEE_RULE}`,
       ],
       autoSchemaType: [
         'The decoded and encoded types come from the zod types',

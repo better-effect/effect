@@ -1,31 +1,3 @@
-/*
-Feature: runtime gates of the before/after harness (characterization, T-1243)
-  As the maintainer refactoring the gate checks
-  I want every runtime gate (throughput, loop, heap, cold start) pinned with its limit
-  So that restructuring gateMisses cannot move a limit or drop a gate
-
-  Scenario: each runtime gate misses just past its limit and is named with the entry
-    Given a before series and an after series worse by more than the limit
-    When the harness runs
-    Then one miss names the gate, the entry, both medians and the limit
-
-  Scenario: values inside the limits are not misses
-    Given an after series within every limit
-    When the harness runs
-    Then there are no gate misses
-
-  Scenario: a gate is only judged when both sides have it
-    Given the before side has the measures and the after side lacks them or the entry
-    When the harness runs
-    Then there are no gate misses
-
-  Scenario: gates are listed in a fixed order
-    Given type-check and runtime misses at once
-    When the harness runs
-    Then misses are typecheck, then per entry throughput, loop, heap, coldStart
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import type { BundleSize } from '../src/bench/bundle.ts';
 import type { RuntimeSeries } from '../src/bench/runtime.ts';
