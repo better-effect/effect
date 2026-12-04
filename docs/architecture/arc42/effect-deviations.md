@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive.
+> Synced from Google Drive (master) at H13, 2026-12-04; do not edit here — edit on Drive.
 
 # Effect deviations table (QG-15 Effect parity by default)
 
@@ -29,7 +29,7 @@ Column meanings:
 | ID | Effect default | better-effect | Kind | Reason | Enforced by | Migration |
 |---|---|---|---|---|---|---|
 | DV-01 | Several runners: one resolves or rejects a promise, one gives back an exit value, one runs synchronously, one forks | One runner, `run(op, deps, { signal })`, which never rejects (DL-27) | syntax + behaviour (no rejecting runner) | QG-11 one way per task; DL-04 | API check: no other runner export. Type test: `run` returns `Promise<Result>`. Lint `no-floating-op` | The rejecting runner becomes `run`, plus an explicit `if (r.kind !== 'ok')` at the call site that reproduces the rejection where the caller relied on it |
-| DV-02 | Effect v4 keeps a **flat list** of reasons in its Cause (v3 had a tree with sequential and parallel branches) | A flat result `{ kind }` (ok, failure, defect, aborted); the other outcomes are in the `errors` list (DL-46) | **none (matched, DL-41)**: parity with Effect v4 | — | Types: the kind union must be exhausted (`switch-exhaustiveness-check`). Test QS-19 | Cause inspection → `kind` plus `errors` |
+| DV-02 | Effect v4 keeps a **flat list** of reasons in its Cause (v3 had a tree with sequential and parallel branches) | A flat result `{ kind }` (ok, failure, defect, aborted); the other outcomes are in the `errors` list (DL-46) | **none (matched, DL-41)**: parity with Effect v4 | A flat result is simpler (QG-11; DL-26, DL-41) | Types: the kind union must be exhausted (`switch-exhaustiveness-check`). Test QS-19 | Cause inspection → `kind` plus `errors` |
 | DV-03 | The rejecting runner wraps the error in a library error object | The defect keeps the **original error object** (same identity, real stack, `instanceof` works) | behaviour | QG-02 debuggable; Sentry and Datadog see the real error | Runtime code. Test: identity assertion `r.error === thrown` | Nothing to rewrite |
 | DV-04 | Effect v4 keeps all reasons in the Cause list, with no main one | One **main** outcome by precedence (defect > failure > abort); the rest in `errors` | behaviour (a main outcome is chosen) | QG-10 correctness floor (DL-15): a bug is never hidden behind an expected failure | Runtime code. Test QS-19 | Nothing to rewrite; the report notes it where `all` or `scope` is used |
 
@@ -57,7 +57,7 @@ Column meanings:
 
 | ID | Effect default | better-effect | Kind | Reason | Enforced by | Migration |
 |---|---|---|---|---|---|---|
-| DV-15 | `times` counts extra tries; no wait between tries unless a schedule is given | **Same** (DL-33) | none (matched) | — | Behaviour tests (D-12/D-52 statements) | — |
+| DV-15 | `times` counts extra tries; no wait between tries unless a schedule is given | **Same** (DL-33) | none (matched) | Matched on purpose for QG-15 parity, so a migrated retry keeps its count and timing (DL-26, DL-33) | Behaviour tests (D-12/D-52 statements) | — |
 | DV-16 | The HTTP client's retry ignored `Retry-After` until a recent fix; schedule timing could repeat with no delay just before a boundary | `Retry-After` is honoured in the fetch recipe and in `retry` when a value carries it; timing uses integer milliseconds | behaviour (improvement) | QG-10, BP-09 (fix the rough edges, keep the default) | Runtime code. Tests in the schedule spec. Lint `no-instant-network-retry` (warning) | Nothing to rewrite |
 | DV-17 | A combinator algebra builds schedules | Policy objects and options (`exponential({ base, factor, max })`, `retryIf`, `retryOnError`) | syntax | QG-11, QG-12 | API check. Types | Common combinations map one to one; others are reported (breaker DL-73 and limiter DL-81 map to ours with Effect's options written out; cron: platform scheduler plus a cron library) |
 
@@ -65,9 +65,9 @@ Column meanings:
 
 | ID | Effect default | better-effect | Kind | Reason | Enforced by | Migration |
 |---|---|---|---|---|---|---|
-| DV-18 | Layers: built once and shared, independent ones in parallel, typed build failures, released in reverse order, built when the program first runs | **Same** (DL-32, `wire` lazy by default) | none (matched) | — | Behaviour tests (wire spec) | Layer graphs → `wire({...})` |
+| DV-18 | Layers: built once and shared, independent ones in parallel, typed build failures, released in reverse order, built when the program first runs | **Same** (DL-32, `wire` lazy by default) | none (matched) | Same build and release order (DL-26, DL-32) | Behaviour tests (wire spec) | Layer graphs → `wire({...})` |
 | DV-19 | Service tags, layers, provide, merge and a managed runtime (several concepts) | One function `wire` plus a plain object | syntax | QG-01, QG-12 | API check | Rewrites |
-| DV-20 | Default clock service, swapped in tests | **Same** (DL-08: ambient `now()` / `sleep()`, fake clock per run) | none (matched) | — | Test package | — |
+| DV-20 | Default clock service, swapped in tests | **Same** (DL-08: ambient `now()` / `sleep()`, fake clock per run) | none (matched) | Time can be replaced in tests (DL-26, DL-08) | Test package | — |
 | DV-21 | Scoped resources with acquire/release; finalizer errors kept in the cause | `using` / `await using` + `resource`; cleanup errors kept in the `SuppressedError` style | syntax | DL-03 platform standard | Lint `no-undisposed-handle` (error), `no-manual-release` (warning). Test QS-17 | Rewrites |
 
 ### 1.6 Observability
@@ -133,7 +133,6 @@ Closed 1 Dec (DL-86): our error shape differs, so DV-41 is added below.
 | DV-46 | Cache lists its keys, values and entries; predicate invalidation checks one key's value (`invalidateWhen(key, predicate)`) | Memo handle `size`, `has`, `invalidate`, `invalidateIf(predicate)` over all entries, `invalidateAll`; no key listing | scope + shape | DL-112 (D-23): no key listing (a store may be remote) | API check | ⚑ Mismatch flagged 1 Dec (H11 §3): listing sites and per-key predicate sites have no mapping yet; they are report fallbacks (SP-33) |
 
 DV-47 to DV-50 (the late decisions of 1 Dec, DL-132, DL-134, DL-135) are in "Effect deviations table part 2 (DV-47 to DV-50)" (Drive id in G0 Index); this doc stays under the 30 kB target (DL-64).
-
 
 Not a deviation row, checked on purpose:
 - **Circuit breaker (DL-73):** Effect's keyed breaker has no default trip policy or open duration (the caller states both); it rejects with a typed error by default, counts every failure including defects, ignores interruption and emits no spans. Whether our named default constants differ from that is open (Q-CB-02); a row is added only if they do. The migration writes Effect's options out either way (SP-20).
