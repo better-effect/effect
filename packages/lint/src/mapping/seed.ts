@@ -557,7 +557,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   }),
   build(E, 'tryPromise', {
     replacement:
-      "airlock({ classify, retry: false })((signal) => call) written inline; the old mapper becomes classify, and `retry: false` keeps Effect's no-retry behaviour (DL-54)",
+      "airlock({ classify, retryOnError: false })((signal) => call) written inline; the old mapper becomes classify, and `retryOnError: false` keeps Effect's no-retry behaviour (DL-54)",
     introduces: ['airlock', 'UnknownFailure'],
     fix: 'auto',
     rule: 'migrate-promise-interop',
@@ -566,7 +566,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   }),
   ...many(E, ['try', 'promise'], {
     replacement:
-      'airlock({ classify, retry: false })((signal) => call) written inline; the old mapper becomes classify and `retry: false` keeps the no-retry behaviour (DL-54)',
+      'airlock({ classify, retryOnError: false })((signal) => call) written inline; the old mapper becomes classify and `retryOnError: false` keeps the no-retry behaviour (DL-54)',
     introduces: ['airlock'],
     fix: 'auto',
     rule: 'migrate-promise-interop',
@@ -579,7 +579,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   ),
   build(E, 'callback', {
     replacement:
-      'airlock({ classify, retry: false })((signal) => new Promise(…)) written inline; `retry: false` keeps the no-retry behaviour (DL-54)',
+      'airlock({ classify, retryOnError: false })((signal) => new Promise(…)) written inline; `retryOnError: false` keeps the no-retry behaviour (DL-54)',
     introduces: ['airlock'],
     fix: 'auto',
     rule: 'migrate-promise-interop',

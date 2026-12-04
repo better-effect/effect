@@ -72,6 +72,7 @@ export type RuleName =
   | 'no-throw-in-op'
   | 'no-throwing-parse'
   | 'no-top-level-await'
+  | 'kernel-boundary'
   | 'no-unannotated-factory'
   | 'no-unbounded-capacity'
   | 'no-unbounded-repeat'
@@ -117,11 +118,8 @@ export interface RuleMeta {
  */
 export interface RuleOptions {
   'airlock-at-edges': {
-    /** Border folders, as directory paths from the project root; `*` stands for one segment. */
     readonly borderDirs?: readonly string[];
-    /** Further directories (such as the kernel package) whose files may call `airlock`. Default none. */
     readonly allowDirs?: readonly string[];
-    /** Project modules that export core's `airlock`, for relative imports of it. */
     readonly airlockModules?: readonly string[];
   };
   'no-suspicious-duration': {
@@ -161,6 +159,7 @@ export interface RuleOptions {
   'no-duplicate-error-name': {
     /** Treat a tag as unique per package (default) or per whole workspace. */
     readonly scope?: 'package' | 'workspace';
+    readonly platformNames?: 'errors' | 'all';
   };
   'unwrap-at-edges': {
     /** Globs of files that are edges even though they hold op bodies. Default none. */

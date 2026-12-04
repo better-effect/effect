@@ -1,27 +1,3 @@
-/*
-Feature: Nx cache inputs of tools:test (tools/project.json, nx.json)
-  As a maintainer who gates on `pnpm nx run-many -t test`
-  I want tools:test to be re-run whenever a file its specs read changes
-  So that a stale cache entry never hides a failing spec (T-1260: lint-parity stayed "green" from cache after
-  migrate-gen changed in packages/lint, because tools has no Nx project dependencies and only hashed tools/**)
-
-  The tools specs read other projects and repo files by path, not through imports Nx can see: packages/<name>/src and
-  packages/lint/presets (lint-parity, migration-guide, behaviour-coverage), docs (migration guide, ledgers) and the
-  host CLIs installed from pnpm-lock.yaml.
-
-  Scenario: the effective tools:test inputs cover every path the tools specs read
-    Given the tools test target inputs (project override, else nx.json targetDefaults.test)
-    Then they keep "default" and include the all-files globs of {workspaceRoot}/packages and {workspaceRoot}/docs, and {workspaceRoot}/pnpm-lock.yaml
-  Scenario: the nx.json targetDefaults.test inputs alone miss those paths (invalid: the T-1260 gap)
-    Given only nx.json targetDefaults.test inputs
-    Then packages, docs and the lockfile are reported missing
-  Scenario: tools:test stays cacheable with a well-formed inputs list (exceptional: an override must not disable the cache)
-    Given tools/project.json
-    Then the test target does not set cache to false and every input is a string or an object
-
-Unit tests are generated from this BDD description.
-*/
-
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';

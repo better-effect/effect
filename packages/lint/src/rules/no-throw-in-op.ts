@@ -14,7 +14,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { addToObjectPattern } from '../kit/edits.ts';
 import type { Edit } from '../kit/edits.ts';
 import { importDeclarations, importedLocalNames } from '../kit/imports.ts';
-import { declarationEdits } from '../kit/op-spec.ts';
+import { declarationEdits, reachesContextFail } from '../kit/op-spec.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `taggedModules` option: an imported class is not judged because nothing is known about it. */
@@ -169,6 +169,20 @@ function isPlainErrorCall(argument: NodeRecord, className: string | undefined): 
   return args.length <= 1 && !(isRecord(first) && first['type'] === 'SpreadElement');
 }
 
+function reportedThrowParts(
+  statement: NodeRecord,
+  names: CoreNames,
+): { readonly argument: NodeRecord; readonly fn: NodeRecord } | undefined {
+  const argument = statement['argument'];
+  const fn = nearestFunction(statement);
+  if (!isRecord(argument) || fn === undefined || !isOpBody(fn, names)) return undefined;
+  return rethrowsCatchParameter(statement, argument, fn) ? undefined : { argument, fn };
+}
+
+export function reportedThrow(statement: NodeRecord, names: CoreNames): boolean {
+  return reportedThrowParts(statement, names) !== undefined;
+}
+
 /** Reports every `throw` of an op body: `return fail(...)` for an expected failure, `unreachable()` for a bug. */
 export const noThrowInOpRule: YagniRule = defineYagniRule({
   name: 'no-throw-in-op',
@@ -244,25 +258,30 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
       };
     };
 
-    const returnFailSuggestion = (
+    const returnFailSuggestions = (
+      statement: NodeRecord,
       fn: NodeRecord,
-      range: [number, number],
       replacement: (access: string) => string,
       declared: readonly Edit[],
-    ) => ({
-      messageId: declared.length === 0 ? 'returnFail' : 'returnFailAndDeclare',
-      fix: (fixer: Fixer) => {
-        const access = failAccess(fixer, fn);
-        if (access === undefined) return [];
-        return [
-          ...declared.map(({ range: [from, to], text }) =>
-            fixer.replaceTextRange([from, to], text),
-          ),
-          ...access.edits,
-          fixer.replaceTextRange(range, replacement(access.text)),
-        ];
-      },
-    });
+    ) =>
+      reachesContextFail(context, statement, fn)
+        ? [
+            {
+              messageId: declared.length === 0 ? 'returnFail' : 'returnFailAndDeclare',
+              fix: (fixer: Fixer) => {
+                const access = failAccess(fixer, fn);
+                if (access === undefined) return [];
+                return [
+                  ...declared.map(({ range: [from, to], text }) =>
+                    fixer.replaceTextRange([from, to], text),
+                  ),
+                  ...access.edits,
+                  fixer.replaceTextRange(span(statement), replacement(access.text)),
+                ];
+              },
+            },
+          ]
+        : [];
 
     /** The `callUnreachable` suggestion for `throw new Error(...)`. */
     const callUnreachableSuggestion = (
@@ -303,14 +322,12 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
         (tagged.has(className) || importedFromModules.has(className))
       ) {
         const argumentText = context.sourceCode.getText(asNode(argument));
-        return [
-          returnFailSuggestion(
-            fn,
-            range,
-            (access) => `return ${access}(${argumentText})${semicolon}`,
-            declarationOf(asRecord(node), argument, fn, className),
-          ),
-        ];
+        return returnFailSuggestions(
+          asRecord(node),
+          fn,
+          (access) => `return ${access}(${argumentText})${semicolon}`,
+          declarationOf(asRecord(node), argument, fn, className),
+        );
       }
       const canCallUnreachable =
         lastImport !== undefined || [...names.values()].includes('unreachable');
@@ -329,11 +346,9 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
     };
 
     const check = (node: Node): void => {
-      const statement = asRecord(node);
-      const argument = statement['argument'];
-      const fn = nearestFunction(statement);
-      if (!isRecord(argument) || fn === undefined || !isOpBody(fn, names)) return;
-      if (rethrowsCatchParameter(statement, argument, fn)) return;
+      const parts = reportedThrowParts(asRecord(node), names);
+      if (parts === undefined) return;
+      const { argument, fn } = parts;
       const className = thrownClass(argument);
       context.report({
         node,
