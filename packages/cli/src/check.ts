@@ -1,4 +1,4 @@
-import { CHECK_DEFAULTS } from '@better-effect/lint';
+import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
 import { join } from 'node:path';
 import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkConfigs } from './check/configs.ts';
@@ -15,6 +15,7 @@ import type { CheckFixHooks, CheckInteraction, MechanicalFixes } from './check/f
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { checkPackageJson } from './check/package-json.ts';
+import { autofixableCount, withCatalogueCheck } from './check/catalogue.ts';
 import type { CatalogueLookup } from './check/catalogue.ts';
 import { effectStillImported, listSourceFiles } from './project.ts';
 import type { Ports } from './ports.ts';
@@ -82,11 +83,21 @@ async function lockfileFindings(
 }
 
 /** Runs CK-01 to CK-06 and the whole-program dep-name check on a project; resolves with the findings (never throws for findings). */
-export async function check(
+export function check(
   project: ProjectInfo,
   options: CheckOptions,
   ports: Ports,
   plugin?: FixMessagePlugin,
+): Promise<CheckResult> {
+  return checkWithLookup(project, options, ports, plugin, rowOf);
+}
+
+export async function checkWithLookup(
+  project: ProjectInfo,
+  options: CheckOptions,
+  ports: Ports,
+  plugin: FixMessagePlugin | undefined,
+  lookup: CatalogueLookup,
 ): Promise<CheckResult> {
   const source = await lintSources(project.cwd);
   // a listed Effect package that a source still imports is kept on purpose (T-873); the residue is the finding
@@ -119,24 +130,15 @@ export async function check(
     ...(options.strict ? [] : duplicates.duplicates),
     ...duplicates.unavailable,
   ];
-  return {
+  const assembled: CheckResult = {
     findings,
     warnings,
     clean: findings.length === 0,
     progress: { files: source.files, filesWithEffect: source.filesWithEffect },
     exitCode: findings.length === 0 ? 0 : 1,
   };
+  return withCatalogueCheck(assembled, source, lookup);
 }
-
-export const checkWithLookup: (
-  project: ProjectInfo,
-  options: CheckOptions,
-  ports: Ports,
-  plugin: FixMessagePlugin | undefined,
-  lookup: CatalogueLookup,
-) => Promise<CheckResult> = () => {
-  throw new Error('not implemented');
-};
 
 /** Formats one finding as `<file>[:<line>]: <rule>: <message>`. */
 export function formatFinding(finding: CheckFinding): string {
@@ -154,16 +156,27 @@ function byPlace(a: CheckFinding, b: CheckFinding): number {
   return a.message < b.message ? -1 : 1;
 }
 
-export const sortFindings: (findings: readonly CheckFinding[]) => readonly CheckFinding[] = () => {
-  throw new Error('not implemented');
-};
+export function sortFindings(findings: readonly CheckFinding[]): readonly CheckFinding[] {
+  return [...findings].sort(byPlace);
+}
 
-export const textReport: (
-  result: CheckResult,
-  lookup: CatalogueLookup,
-) => readonly string[] = () => {
-  throw new Error('not implemented');
-};
+export const SUMMARY_NEXT_STEP = ' Next: better-effect check --fix';
+
+function summaryLine(errors: number, warnings: number, autofixable: number): string {
+  const next = autofixable > 0 ? SUMMARY_NEXT_STEP : '';
+  return `${String(errors)} errors, ${String(warnings)} warnings, ${String(autofixable)} autofixable.${next}`;
+}
+
+export function textReport(result: CheckResult, lookup: CatalogueLookup): readonly string[] {
+  const { files, filesWithEffect } = result.progress;
+  const autofixable = autofixableCount([...result.findings, ...result.warnings], lookup);
+  return [
+    ...sortFindings(result.findings).map(formatFinding),
+    ...sortFindings(result.warnings).map((warning) => `warning: ${formatFinding(warning)}`),
+    `${String(filesWithEffect)} of ${String(files)} files still use Effect`,
+    summaryLine(result.findings.length, result.warnings.length, autofixable),
+  ];
+}
 
 /** Sorts the findings (file, line, rule, message) and takes the first `size`. */
 export function agentBatch(findings: readonly CheckFinding[], size: number): AgentBatch {
@@ -371,7 +384,10 @@ export async function runCheckCommand(
         : [];
     const result = await check(project, parsed.options, ports);
     if (parsed.options.json) {
-      return { exitCode: result.exitCode, lines: [JSON.stringify(result.findings)] };
+      return {
+        exitCode: result.exitCode,
+        lines: [JSON.stringify(sortFindings(result.findings))],
+      };
     }
     if (parsed.options.agent === true) {
       const batch = agentBatch(
@@ -383,16 +399,7 @@ export async function runCheckCommand(
         lines: [...batch.shown.map(formatFinding), agentLastLine(batch, parsed.options)],
       };
     }
-    const { files, filesWithEffect } = result.progress;
-    return {
-      exitCode: result.exitCode,
-      lines: [
-        ...fixLines,
-        ...result.findings.map(formatFinding),
-        ...result.warnings.map((warning) => `warning: ${formatFinding(warning)}`),
-        `${String(filesWithEffect)} of ${String(files)} files still use Effect; ${String(result.findings.length)} findings, ${String(result.warnings.length)} warnings`,
-      ],
-    };
+    return { exitCode: result.exitCode, lines: [...fixLines, ...textReport(result, rowOf)] };
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };
