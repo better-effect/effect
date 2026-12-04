@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { defineConfig } from '@rstest/core';
 
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
+
 const source = (name: string): string =>
   path.resolve(import.meta.dirname, `../packages/${name}/src/index.ts`);
 
@@ -8,6 +10,7 @@ export default defineConfig({
   include: ['scripts/test/**/*.spec.ts', 'lint-fixtures/test/**/*.spec.ts'],
   testEnvironment: 'node',
   testTimeout: 60_000,
+  pool: { execArgv: [SOURCE_CONDITION] },
   passWithNoTests: true,
   source: {
     include: [
