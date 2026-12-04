@@ -99,7 +99,7 @@ export const NO_MIGRATION: Migration = {
   links: new Map(),
 };
 
-export const SPECS_DIR = 'docs/architecture/specs/api-sources';
+export const SPECS_DIR = 'docs/specs/api-sources';
 export const OUT_DIR = 'docs/api-map';
 export const ISSUES_URL = 'https://github.com/better-effect/effect/issues';
 export const MAPPING_SOURCE = 'packages/lint/src/mapping.ts';

@@ -11,6 +11,7 @@
         "^production",
         "{workspaceRoot}/packages/**/*",
         "{workspaceRoot}/docs/**/*",
+        "{workspaceRoot}/nx.json",
         "{workspaceRoot}/pnpm-lock.yaml",
         "{workspaceRoot}/.changeset/**/*"
       ],
@@ -62,6 +63,14 @@
         "parallel": false
       }
     },
+    "runtime-smoke": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "commands": ["nx run-many -t build", "node tools/scripts/runtime-smoke.ts bun deno"],
+        "parallel": false
+      }
+    },
     "clean-room": {
       "executor": "nx:run-commands",
       "options": {
@@ -73,6 +82,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "jscpd --config .jscpd.json || { echo 'jscpd gate failed. A [NEW] clone can also be an edit inside a clone that origin/main already has: remove that duplication (extract a shared helper) instead of working around it. Baseline clean-up: #669, #687-#690.' >&2; exit 1; }"
+      }
+    },
+    "api-changeset": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/api-changeset.ts"
       }
     },
     "api-map": {
@@ -103,6 +119,20 @@
         "command": "node tools/scripts/banned-words.ts"
       }
     },
+    "pr-size": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/pr-size.ts"
+      }
+    },
+    "vocabulary": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/vocabulary-check.ts"
+      }
+    },
     "tested-reuse": {
       "cache": false,
       "executor": "nx:run-commands",
@@ -115,6 +145,14 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/changed-lint.ts --base origin/main"
+      }
+    },
+    "built-globals": {
+      "cache": false,
+      "dependsOn": [{ "projects": ["packages/*"], "target": "build" }],
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/check-built-globals.ts"
       }
     },
     "module-state": {

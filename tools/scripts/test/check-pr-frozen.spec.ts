@@ -1,5 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
 import path from 'node:path';
 import { env, execPath } from 'node:process';
@@ -25,6 +33,15 @@ const ACCENT_FIXTURE = 'pkg/fixtures/é.json';
 const ACCENT_SPEC = 'pkg/é.spec.ts';
 const ACCENT_BASE_SPEC = 'other/test/ü.spec.ts';
 const MAIN_SPEC = 'other/test/y.spec.ts';
+const MERGE_SPEC = 'other/test/z.spec.ts';
+const MERGE_BASE_TEXT = 'header\nbody\ntail\n';
+const MERGE_RED_TEXT = 'header\nbody\ntail\nred case\n';
+const MERGE_STRIPPED_TEXT = 'body\ntail\n';
+const SPREAD_BASE_TEXT = 'header\nbody\nmiddle\ngap\ntail\n';
+const SPREAD_RED_TEXT = 'header\nbody\nred case\nmiddle\ngap\ntail\n';
+const SPREAD_STRIPPED_TEXT = 'body\nred case\nmiddle\ngap\ntail\n';
+const SPREAD_STRIPPED_MAIN_TEXT = 'body\nmiddle\ngap\ntail\n';
+const SPREAD_TAIL_MAIN_TEXT = 'body\nmiddle\ngap\ntail moved\n';
 
 const UNKNOWN_SHA = 'f'.repeat(40);
 const SHORT_SHA_LENGTH = 7;
@@ -259,6 +276,20 @@ function expectListed(result: ProcessResult, paths: readonly string[]): void {
   expect(linesOf(result.output)).toEqual(expect.arrayContaining([...paths]));
 }
 
+interface MergedMain {
+  readonly repo: Repo;
+  readonly tip: string;
+}
+
+function mergedMainRepo(): MergedMain {
+  const repo = makeRepo({
+    base: { [MERGE_SPEC]: MERGE_BASE_TEXT },
+    red: { [MERGE_SPEC]: MERGE_RED_TEXT },
+  });
+  const tip = mergeMain(repo, { [MERGE_SPEC]: MERGE_STRIPPED_TEXT });
+  return { repo, tip };
+}
+
 describe('check-pr-frozen without a baseline', () => {
   it('[PF-00] the gate script exists (valid)', () => {
     expect(existsSync(GATE_SCRIPT)).toBe(true);
@@ -357,7 +388,7 @@ describe('check-pr-frozen with a baseline', () => {
     expect(linesOf(result.output)).not.toContain(BASE_SPEC);
   });
 
-  it('[PF-14] a path that the RED commit touched is never exempt (invalid)', () => {
+  it('[PF-14] a path that RED and main changed in the same lines is not exempt (invalid)', () => {
     const repo = makeRepo({ red: { [BASE_SPEC]: 'red x\n' } });
     const tip = mergeMain(repo, { [BASE_SPEC]: 'main x\n' }, ['-X', 'theirs']);
     expect(git(repo.cwd, ['show', `HEAD:${BASE_SPEC}`])).toBe('main x');
@@ -375,6 +406,99 @@ describe('check-pr-frozen with a baseline', () => {
     const result = runGate(repo.cwd, ready(baseline(repo.redSha), tip));
     expectEnding(result, 1, changedSince(repo.redSha));
     expectListed(result, [BASE_SPEC]);
+  });
+
+  it('[PF-19] a path that RED and main changed and that holds their clean merge is exempt (valid)', () => {
+    const { repo, tip } = mergedMainRepo();
+    expect(git(repo.cwd, ['show', `HEAD:${MERGE_SPEC}`])).toBe('body\ntail\nred case');
+    const result = runGate(repo.cwd, ready(baseline(repo.redSha), tip));
+    expectEnding(result, 0, unchangedSince(repo.redSha));
+  });
+
+  it('[PF-20] [regression] a line that GREEN adds to a merged RED spec fails (invalid)', () => {
+    const { repo, tip } = mergedMainRepo();
+    commit(repo.cwd, 'green adds a line', { [MERGE_SPEC]: `${MERGE_RED_TEXT}green line\n` });
+    const result = runGate(repo.cwd, ready(baseline(repo.redSha), tip));
+    expectEnding(result, 1, changedSince(repo.redSha));
+    expectListed(result, [MERGE_SPEC]);
+  });
+
+  it('[PF-21] [regression] a RED line that GREEN deletes after the merge fails (invalid)', () => {
+    const { repo, tip } = mergedMainRepo();
+    commit(repo.cwd, 'green drops the red case', { [MERGE_SPEC]: MERGE_STRIPPED_TEXT });
+    const result = runGate(repo.cwd, ready(baseline(repo.redSha), tip));
+    expectEnding(result, 1, changedSince(repo.redSha));
+    expectListed(result, [MERGE_SPEC]);
+  });
+
+  it('[PF-22] two merges of main that do not overlap RED stay exempt (valid)', () => {
+    const repo = makeRepo({
+      base: { [MERGE_SPEC]: SPREAD_BASE_TEXT },
+      red: { [MERGE_SPEC]: SPREAD_RED_TEXT },
+    });
+    mergeMain(repo, { [MERGE_SPEC]: SPREAD_STRIPPED_MAIN_TEXT });
+    const tip = mergeMain(repo, { [MERGE_SPEC]: SPREAD_TAIL_MAIN_TEXT });
+    expect(git(repo.cwd, ['show', `HEAD:${MERGE_SPEC}`])).toBe(
+      SPREAD_STRIPPED_TEXT.replace('tail\n', 'tail moved').trim(),
+    );
+    const result = runGate(repo.cwd, ready(baseline(repo.redSha), tip));
+    expectEnding(result, 0, unchangedSince(repo.redSha));
+  });
+
+  it('[PF-23] [regression] a mode change of a merged RED spec fails (invalid)', () => {
+    const { repo, tip } = mergedMainRepo();
+    git(repo.cwd, ['update-index', '--chmod=+x', MERGE_SPEC]);
+    commit(repo.cwd, 'green changes a mode');
+    expect(git(repo.cwd, ['ls-tree', 'HEAD', '--', MERGE_SPEC])).toContain('100755 blob');
+    const result = runGate(repo.cwd, ready(baseline(repo.redSha), tip));
+    expectEnding(result, 1, changedSince(repo.redSha));
+    expectListed(result, [MERGE_SPEC]);
+  });
+
+  it('[PF-24] [regression] a spec that main deleted and the branch deleted is not exempt (exceptional)', () => {
+    const repo = makeRepo({
+      base: { [MERGE_SPEC]: MERGE_BASE_TEXT },
+      red: { [MERGE_SPEC]: MERGE_RED_TEXT },
+    });
+    git(repo.cwd, ['checkout', '-q', 'main']);
+    const tip = remove(repo.cwd, 'main deletes the spec', [MERGE_SPEC]);
+    git(repo.cwd, ['checkout', '-q', 'issue-1']);
+    const merge = spawnSync('git', ['merge', '--no-ff', '--no-edit', 'main'], {
+      cwd: repo.cwd,
+      env: cleanEnv(),
+      encoding: 'utf8',
+    });
+    expect(merge.status).toBe(1);
+    remove(repo.cwd, 'merge main, delete the spec', [MERGE_SPEC]);
+    expect(existsSync(path.join(repo.cwd, MERGE_SPEC))).toBe(false);
+    const result = runGate(repo.cwd, ready(baseline(repo.redSha), tip));
+    expectEnding(result, 1, changedSince(repo.redSha));
+    expectListed(result, [MERGE_SPEC]);
+  });
+
+  it('[PF-25] [regression] a conflict between RED and main that the branch resolved is not exempt (exceptional)', () => {
+    const repo = makeRepo({
+      base: { [MERGE_SPEC]: MERGE_BASE_TEXT },
+      red: { [MERGE_SPEC]: 'header\nred body\ntail\n' },
+    });
+    const tip = mergeMain(repo, { [MERGE_SPEC]: 'header\nmain body\ntail\n' }, ['-X', 'theirs']);
+    expect(git(repo.cwd, ['show', `HEAD:${MERGE_SPEC}`])).toBe('header\nmain body\ntail');
+    const result = runGate(repo.cwd, ready(baseline(repo.redSha), tip));
+    expectEnding(result, 1, changedSince(repo.redSha));
+    expectListed(result, [MERGE_SPEC]);
+  });
+
+  it('[PF-26] the check leaves no temporary file and no change in the repository (exceptional)', () => {
+    const { repo, tip } = mergedMainRepo();
+    const scratch = tempDir('pr-frozen-scratch-');
+    const variables = { ...ready(baseline(repo.redSha), tip), TMPDIR: scratch };
+    expectEnding(runGate(repo.cwd, variables), 0, unchangedSince(repo.redSha));
+    expect(readdirSync(scratch)).toEqual([]);
+    expect(git(repo.cwd, ['status', '--porcelain'])).toBe('');
+    commit(repo.cwd, 'green adds a line', { [MERGE_SPEC]: `${MERGE_RED_TEXT}green line\n` });
+    expectEnding(runGate(repo.cwd, variables), 1, changedSince(repo.redSha));
+    expect(readdirSync(scratch)).toEqual([]);
+    expect(git(repo.cwd, ['status', '--porcelain'])).toBe('');
   });
 });
 

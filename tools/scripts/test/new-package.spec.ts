@@ -37,11 +37,22 @@ function child(value: unknown, key: string): Readonly<Record<string, unknown>> {
     : {};
 }
 
-/** The dist-scan target of the package rendered into `packages/<folder>`. */
 const distScanTarget = (folder: string): unknown => ({
   executor: 'nx:run-commands',
   options: { command: `node packages/cli/scripts/dist-scan-gate.ts ${folder}` },
 });
+
+function expectReportTargets(targets: ReturnType<typeof child>, folder: string): void {
+  const command = `node tools/scripts/api-report.ts ${folder}`;
+  expect(child(targets, 'api-report')).toEqual({
+    executor: 'nx:run-commands',
+    options: { command },
+  });
+  expect(child(targets, 'api-report-write')).toEqual({
+    executor: 'nx:run-commands',
+    options: { command: `${command} --write` },
+  });
+}
 
 function render(overrides: Partial<PackageOptions> = {}): ReadonlyMap<string, string> {
   const name = overrides.name ?? 'core';
@@ -153,7 +164,16 @@ describe('new-package', () => {
     expect(project['name']).toBe('core');
     expect(project['tags']).toEqual(['scope:lib', 'type:core']);
     const targets = child(project, 'targets');
-    expect(Object.keys(targets)).toEqual(['build', 'test', 'lint', 'size', 'dist-scan']);
+    expect(Object.keys(targets)).toEqual([
+      'build',
+      'test',
+      'lint',
+      'size',
+      'api-report',
+      'api-report-write',
+      'dist-scan',
+    ]);
+    expectReportTargets(targets, 'core');
     expect(child(targets, 'size')['options']).toEqual({
       command: 'node tools/scripts/size-check.ts core',
     });
@@ -193,7 +213,15 @@ describe('new-package', () => {
     expect(json(files, 'package.json')['name']).toBe('@better-effect/lint');
     const project = json(files, 'project.json');
     expect(project['tags']).toEqual(['scope:tooling', 'type:plugin']);
-    expect(Object.keys(child(project, 'targets'))).toEqual(['build', 'test', 'lint', 'dist-scan']);
+    expect(Object.keys(child(project, 'targets'))).toEqual([
+      'build',
+      'test',
+      'lint',
+      'api-report',
+      'api-report-write',
+      'dist-scan',
+    ]);
+    expectReportTargets(child(project, 'targets'), '@better-effect/lint');
     expect(child(child(project, 'targets'), 'dist-scan')).toEqual(
       distScanTarget('@better-effect/lint'),
     );

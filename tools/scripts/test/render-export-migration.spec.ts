@@ -170,7 +170,7 @@ describe('generate', () => {
       '| <a id="runSync"></a>`Effect.runSync` | const | not-needed | `await run(op, deps)` | An op is async (DL-01), see Q-C08-02 | DL-01, Q-C08-02 |',
     );
     expect(page).toContain('6 exports: ');
-    expect(page).toContain('(../../../architecture/conversion/C01-x.md)');
+    expect(page).toContain('(../../../conversion/C01-x.md)');
   });
 
   it('[EM-08] a group without exports has no table', () => {
@@ -225,7 +225,7 @@ describe('generate', () => {
 
 describe('drift and main', () => {
   const setup = (): void => {
-    write('docs/architecture/conversion/C01-x.md', bundle());
+    write('docs/conversion/C01-x.md', bundle());
   };
 
   it('[EM-11] reports missing, changed and stale files', async () => {
@@ -253,7 +253,7 @@ describe('drift and main', () => {
   it('[EM-12] a missing bundle folder is exit code 2', async () => {
     const errors = rs.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await main(['--root', root], '/')).toBe(2);
-    expect(errors).toHaveBeenCalledWith('docs/architecture/conversion not found');
+    expect(errors).toHaveBeenCalledWith('docs/conversion not found');
   });
 
   it('[EM-12] a mapping module that exports no array is an error', async () => {

@@ -52,6 +52,7 @@
     "@better-effect/no-floating-spawn": "error",
     "@better-effect/no-detached-work": "error",
     "@better-effect/loop-checks-signal": "error",
+    "@better-effect/no-generic-error": "error",
     "@better-effect/no-catch-all-in-op": "error",
     "@better-effect/no-shared-op-state": "error",
     "@better-effect/name-your-ops": "error",
