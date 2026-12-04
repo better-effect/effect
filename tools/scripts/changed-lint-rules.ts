@@ -1,4 +1,5 @@
 import type { ESLint, Linter } from 'eslint';
+import type { PublicExports } from './changed-lint-public.ts';
 
 export const OURS = '@better-effect';
 export const LOCAL = 'local';
@@ -36,6 +37,7 @@ export interface RuleSources {
   readonly ours: ESLint.Plugin;
   readonly local: ESLint.Plugin;
   readonly borrowed: readonly BorrowedEntry[];
+  readonly publicExports?: PublicExports;
 }
 
 type PluginRule = NonNullable<ESLint.Plugin['rules']>[string];
