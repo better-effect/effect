@@ -41,6 +41,7 @@ interface Walk {
   readonly exported: ReadonlySet<ts.Declaration>;
   readonly visited: Map<ts.Declaration, Set<string>>;
   readonly sites: SignatureSite[];
+  readonly seen: Set<string>;
 }
 
 interface Place {
@@ -147,13 +148,24 @@ function addSite(
   signature?: ts.Signature,
 ): void {
   const source = node.getSourceFile();
+  const signals = signalsOf(walk, node, signature);
+  const key = [
+    place.binding.packageName,
+    place.binding.subpath,
+    place.binding.exportName,
+    String(node.pos),
+    source.fileName,
+    JSON.stringify(signals),
+  ].join(' ');
+  if (walk.seen.has(key)) return;
+  walk.seen.add(key);
   walk.sites.push({
     ...place.binding,
     name: place.name,
     shape,
     file: relativeFile(walk.root, source.fileName),
     line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
-    signals: signalsOf(walk, node, signature),
+    signals,
   });
 }
 
@@ -193,15 +205,53 @@ function visitValue(walk: Walk, place: Place, value: ts.Expression | undefined):
   visitSignature(walk, place, value, 'callable');
 }
 
-function addDeclaredCalls(walk: Walk, place: Place, type: ts.TypeNode): readonly ts.Node[] {
-  const declared = walk.checker.getNonNullableType(walk.checker.getTypeFromTypeNode(type));
-  return walk.checker.getSignaturesOfType(declared, ts.SignatureKind.Call).flatMap((signature) => {
+function addTypeCalls(
+  walk: Walk,
+  place: Place,
+  type: ts.Type,
+  shape: SiteShape | undefined,
+): readonly ts.Node[] {
+  return walk.checker.getSignaturesOfType(type, ts.SignatureKind.Call).flatMap((signature) => {
     const node = signature.declaration;
     if (node === undefined || ts.isJSDocSignature(node)) return [];
-    if (!isOurs(walk.root, node) || isSkipped(node)) return [];
-    addSite(walk, place, node, 'callable', signature);
+    if (!isOurs(walk.root, node) || isSkipped(node) || place.claimed.has(node)) return [];
+    const found = shape ?? shapeOf(node);
+    if (found === undefined) return [];
+    addSite(walk, place, node, found, signature);
     return [node];
   });
+}
+
+function addDeclaredCalls(walk: Walk, place: Place, type: ts.TypeNode): readonly ts.Node[] {
+  const declared = walk.checker.getNonNullableType(walk.checker.getTypeFromTypeNode(type));
+  return addTypeCalls(walk, place, declared, 'callable');
+}
+
+function addInstantiated(walk: Walk, place: Place, node: ts.TypeReferenceNode): readonly ts.Node[] {
+  const type = walk.checker.getNonNullableType(walk.checker.getTypeFromTypeNode(node));
+  const own = addTypeCalls(walk, place, type, undefined);
+  const members = walk.checker.getPropertiesOfType(type).flatMap((property) => {
+    const declaration = property.valueDeclaration ?? property.declarations?.[0];
+    if (declaration === undefined || !isOurs(walk.root, declaration) || isSkipped(declaration)) {
+      return [];
+    }
+    const memberType = walk.checker.getNonNullableType(
+      walk.checker.getTypeOfSymbolAtLocation(property, node),
+    );
+    return addTypeCalls(
+      walk,
+      { ...place, name: `${place.name}.${property.name}` },
+      memberType,
+      undefined,
+    );
+  });
+  return [...own, ...members];
+}
+
+function withInstantiated(walk: Walk, place: Place, node: ts.Node): Place {
+  if (!ts.isTypeReferenceNode(node) || node.typeArguments === undefined) return place;
+  const claimed = new Set([...place.claimed, ...addInstantiated(walk, place, node)]);
+  return { ...place, claimed };
 }
 
 function visitVariable(walk: Walk, place: Place, node: ts.VariableDeclaration): void {
@@ -282,8 +332,9 @@ function visitChildren(walk: Walk, place: Place, node: ts.Node): void {
   });
 }
 
-function visit(walk: Walk, place: Place, node: ts.Node): void {
+function visit(walk: Walk, shown: Place, node: ts.Node): void {
   if (isSkipped(node)) return;
+  const place = withInstantiated(walk, shown, node);
   const reference = referenceOf(node);
   if (reference !== undefined) follow(walk, place, reference);
   if (ts.isVariableDeclaration(node)) visitVariable(walk, place, node);
@@ -315,6 +366,7 @@ export function publicSignatureSites(api: PublicApi): readonly SignatureSite[] {
     exported: new Set(exports.flatMap((found) => found.declarations)),
     visited: new Map(),
     sites: [],
+    seen: new Set(),
   };
   for (const { binding, declarations } of exports) {
     const place: Place = { binding, name: binding.exportName, claimed: new Set() };
