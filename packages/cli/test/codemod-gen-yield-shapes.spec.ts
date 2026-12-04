@@ -1,34 +1,3 @@
-/*
-Feature: the codemod leaves no generator behind when every yield sits on a mapped shape (T-1313, router upgrade T-852)
-  As the migration CLI
-  I want a generator whose yields are a nested service read inside a call, a tag read, a clock read inside an operator and a returned tagged failure to be converted completely
-  So that no `yield*`, no `Effect.fn` and no effect import stay in the file because of one unmapped position
-
-  Background:
-    Given an in-memory project with one file src/router.ts that imports Clock and Effect from effect
-    And the real lint plugin runs through runCodemod with its default hints
-
-  @T-1313 @e2e:router/src/handler.ts:60
-  Scenario: one Effect.fn body with all four yield shapes is converted in one run
-    Given the body reads a nested service as a call argument, reads a tag as a member object, subtracts the clock from a limit and returns a tagged failure
-    When the codemod runs over the file
-    Then the run reports no error and the file holds no `yield*` and no `function*`
-    And the call argument is `await use(deps.discovery.activeItems)`, the tag read is `deps.routerConfig`, the clock read is `now()` and the failure is `return fail(new Expired(...))`
-
-  @T-1313
-  Scenario: a failure written as a call argument is not converted and the generator stays
-    Given the body writes `foo(yield* new Expired())`
-    When the codemod runs over the file
-    Then the generator text stays as written and the run reports no error (a fallback line, not a crash)
-
-  @T-1313
-  Scenario: a file with no generator is left alone (exceptional)
-    Given the file only declares a constant
-    When the codemod runs over the file
-    Then the file text does not change
-
-Unit tests are generated from this BDD description.
-*/
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import {
