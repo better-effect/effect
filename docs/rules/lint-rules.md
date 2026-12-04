@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 89 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 90 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 ## airlock-at-edges
 
@@ -945,6 +945,15 @@ Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migra
 
 - `use(...)` inside a stream element callback ties the element to the body and loses the per-element signal
   - Fix: return the op instead of calling `use`
+
+## no-weakmap-side-table
+
+Severity: error. Autofix: none. Presets: internal.
+
+- a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)
+  - Fix: put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first
+- this directive turns `no-weakmap-side-table` off without an owner decision id
+  - Fix: add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property
 
 ## race-semantics
 
