@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord } from '../kit/ast.ts';
+import { asNode, asRecord, declaratorsOf, isRecord, variableDeclarationOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   betterEffectNames,
@@ -14,12 +14,7 @@ import { editFor, isListed, readListing } from './no-unlisted-secret/listing.ts'
 import { messagesOf } from '../catalogue.ts';
 
 function constDeclarators(statement: unknown): readonly unknown[] {
-  if (!isRecord(statement)) return [];
-  const declaration =
-    statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
-  if (!isRecord(declaration) || declaration['type'] !== 'VariableDeclaration') return [];
-  if (declaration['kind'] !== 'const' || !Array.isArray(declaration['declarations'])) return [];
-  return declaration['declarations'] as readonly unknown[];
+  return variableDeclarationOf(statement)?.['kind'] === 'const' ? declaratorsOf(statement) : [];
 }
 
 function topLevelConstants(program: Node): ReadonlyMap<string, NodeRecord> {
