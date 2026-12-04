@@ -10,6 +10,7 @@
     "docs/api-map/**",
     "docs/migration/effect-to-better-effect.md",
     "docs/migration/exports/**",
+    "packages/*/etc/*.api.md",
     "tools/lint-fixtures/violations/**",
     "ai-plans/**"
   ]
