@@ -119,11 +119,11 @@ function addedWildcards(input: string, output: string): readonly string[] {
 }
 
 describe('migrate output writes named imports only', () => {
-  it('[B-1495] [regression] every migrate rule has a fixture', () => {
+  it('[MN-01] [regression] every migrate rule has a fixture', () => {
     expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toEqual(MIGRATE_RULES.toSorted());
   });
 
-  it('[B-1495] [regression] every wildcard form counts and a named import does not', () => {
+  it('[MN-02] [regression] every wildcard form counts and a named import does not', () => {
     const wildcards = [
       "import * as a from 'a';",
       "import type * as b from 'b';",
@@ -137,7 +137,7 @@ describe('migrate output writes named imports only', () => {
   });
 
   for (const { rule, mark, code } of FIXTURES) {
-    it(`[B-1495]${mark} ${rule} output has no wildcard import or export that the input lacked`, () => {
+    it(`[MN-03]${mark} ${rule} output has no wildcard import or export that the input lacked`, () => {
       const output = fixed([rule], code);
 
       expect(output).not.toBe(code);
@@ -145,7 +145,7 @@ describe('migrate output writes named imports only', () => {
     });
   }
 
-  it('[B-1495] all migrate rules together add no wildcard line to the input', () => {
+  it('[MN-04] all migrate rules together add no wildcard line to the input', () => {
     const code = lines(
       "import * as Effect from 'effect';",
       FX,
@@ -162,7 +162,7 @@ describe('migrate output writes named imports only', () => {
     expect(addedWildcards(code, output)).toEqual([]);
   });
 
-  it("[B-1495] an unbound z ends as import { z } from 'zod/mini' after the other imports", () => {
+  it("[MN-05] an unbound z ends as import { z } from 'zod/mini' after the other imports", () => {
     const use =
       "export const load = op<{ errors: ParseError }>('load')(async ({ use }) => await use(decode(z.string())(input)));";
 
@@ -178,14 +178,14 @@ describe('migrate output writes named imports only', () => {
   });
 
   for (const binding of ["import { z } from 'zod/mini';", "import * as z from 'zod/mini';"]) {
-    it(`[B-1495] [regression] a file with ${binding} gets no second import`, () => {
+    it(`[MN-06] [regression] a file with ${binding} gets no second import`, () => {
       const code = lines(binding, 'export const R = z.object({});');
 
       expect(fixed(['migrate-imports'], code)).toBe(code);
     });
   }
 
-  it('[B-1495] [regression] a namespace import of effect/Effect becomes named imports with bare uses', () => {
+  it('[MN-07] [regression] a namespace import of effect/Effect becomes named imports with bare uses', () => {
     const code = lines(
       FX,
       'export const a = (x) => Fx.mapError(x, f);',
@@ -201,7 +201,7 @@ describe('migrate output writes named imports only', () => {
     );
   });
 
-  it('[B-1495] [regression] a name the file declares is imported under an alias, never as a namespace', () => {
+  it('[MN-08] [regression] a name the file declares is imported under an alias, never as a namespace', () => {
     const code = lines(FX, 'const run = 1;', 'export const a = (p) => Fx.runPromise(p);');
 
     expect(fixed(MIGRATE_RULES, code)).toBe(
@@ -213,7 +213,7 @@ describe('migrate output writes named imports only', () => {
     );
   });
 
-  it('[B-1495] [regression] a file that does not parse is left as it was', () => {
+  it('[MN-09] [regression] a file that does not parse is left as it was', () => {
     const code = lines(FX, 'export const = z.object(');
 
     expect(fixed(MIGRATE_RULES, code)).toBe(code);
