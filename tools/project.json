@@ -46,7 +46,7 @@
     "behaviour-coverage": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/behaviour-coverage.ts"
+        "command": "node tools/scripts/behaviour-coverage.ts --base origin/main"
       }
     },
     "boundaries": {
@@ -108,6 +108,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/vocabulary-check.ts"
+      }
+    },
+    "changed-lint": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/changed-lint.ts --base origin/main"
       }
     },
     "module-state": {

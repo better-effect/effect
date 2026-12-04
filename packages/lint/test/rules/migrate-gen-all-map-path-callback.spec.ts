@@ -1,28 +1,3 @@
-/*
-Feature: core `all(xs.map(f))` with a path callback declares the same op spec entries as `Effect.forEach(xs, f)`
-  (T-1382)
-  Source: ai-plans/bdd/lint/all-map-path-callback-spec.feature.md (gap found by T-1370). `all`/`race`/`any` over
-  `xs.map(f)` read a path callback that is not a core combinator or an `effect` member as `ReturnType<typeof f>`, the
-  way `Effect.forEach(xs, f)` reads it; any other callback keeps no entry.
-
-  Scenario (valid): `yield* all(xs.map(deliver))` gives `errors: ErrorOf<Op<unknown, ErrorOf<ReturnType<typeof
-    deliver>>, Deps<ReturnType<typeof deliver>>>>` and the matching `deps` entry, the same as
-    `yield* Effect.forEach(xs, deliver)`.
-  Scenario (valid): `yield* all(xs.map(svc.deliver), { concurrency: 'unbounded' })` gives the entries of
-    `ReturnType<typeof svc.deliver>`, the same as `yield* Effect.forEach(xs, svc.deliver, { concurrency: 'unbounded' })`.
-  Scenario (valid): `yield* any(xs.map(deliver))` gives the same entries as `all`.
-  Scenario (invalid): a callback that is a core combinator (`all(xs.map(settle))`) has no entry and the spec names no
-    `typeof settle`.
-  Scenario (invalid): a callback that is an `effect` member (`all(xs.map(Effect.succeed))`) has no entry and the spec
-    names no `typeof Effect.succeed`.
-  Scenario (invalid): a call (`xs.map(make())`), a computed member (`xs.map(svc['deliver'])`) or a second `map`
-    argument (`xs.map(deliver, self)`) has no entry.
-  Scenario (exceptional): `settle(all(xs.map(deliver)))` reads the inner mapped `all`: the entries of
-    `Op<unknown, never, Deps<Op<unknown, ErrorOf<ReturnType<typeof deliver>>, Deps<ReturnType<typeof deliver>>>>>`.
-  Scenario (exceptional): `race(xs.map(deliver), extra)` (a second argument `race` does not take) has no entry.
-
-Unit tests are generated from this BDD description.
-*/
 import type { InvalidCase } from '../harness.ts';
 import { runRuleCases } from '../harness.ts';
 import { report } from '../support/cases.ts';

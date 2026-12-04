@@ -1,17 +1,3 @@
-/*
-Feature: the op spec of a converted resource never reads the type of a generic combinator (T-1338)
-  Source: ai-plans/bdd/lint/migrate-resources-op-spec-generic-call.feature.md. A call of `map`, `tap` or `shield` keeps
-  the errors and deps of its first (op) argument, so its query is the query of that argument. A call of `mapError` or
-  `orElse` changes the error type: the site falls back and keeps its text. Any other call keeps `ReturnType<typeof f>`.
-
-  Scenario (valid): `acquireUseRelease(open, (d) => map(inner(d), f), release)` gets `ErrorOf<ReturnType<typeof inner>>`
-    and `Deps<ReturnType<typeof inner>>`; `tap` and nested `map(tap(...))` do the same; `ensuring(map(x, f), cleanup)` gets `typeof x`.
-  Scenario (invalid): the use body is `mapError(inner(d), f)` or `orElse(inner(d), g)`: `fallbackResourceShape`, text unchanged.
-  Scenario (exceptional): `map` with no argument or with an arrow as its first argument: `fallbackResourceShape`.
-
-Unit tests are generated from this BDD description.
-*/
-
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
