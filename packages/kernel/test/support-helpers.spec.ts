@@ -34,7 +34,7 @@ describe('guardedCall', () => {
   });
 
   it('[new] a call that throws gives a Slow failure that carries the thrown value, without a retry', async () => {
-    const thrown = { code: 'boom' };
+    const thrown = new Error('boom');
     let calls = 0;
     const result = await run(
       guardedCall(airlock, () => {
