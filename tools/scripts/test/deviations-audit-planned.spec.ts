@@ -165,17 +165,17 @@ describe('deviations-audit enforcement planned', () => {
 
   it('[DA-17] planned rows are no findings and come in file order, then row order', () => {
     const reader = memoryReader({
-      [PART2_FILE]: table(PART2_HEADER, [deviationRow('DV-93', { enforcedBy: 'Lint `c-rule`' })]),
       [FILE]: part1('Lint `b-rule`', 'Lint `a-rule`'),
+      [PART2_FILE]: table(PART2_HEADER, [deviationRow('DV-93', { enforcedBy: 'Lint `c-rule`' })]),
     });
 
     const report = audit(reader);
 
     expect(report.findings).toEqual([]);
     expect(report.planned.map(brief)).toEqual([
+      { file: PART2_FILE, line: 3, row: 'DV-93', rule: 'c-rule' },
       { file: FILE, line: 3, row: 'DV-91', rule: 'b-rule' },
       { file: FILE, line: 4, row: 'DV-92', rule: 'a-rule' },
-      { file: PART2_FILE, line: 3, row: 'DV-93', rule: 'c-rule' },
     ]);
   });
 
