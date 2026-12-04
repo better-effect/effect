@@ -252,11 +252,13 @@ function exportsOf(api: PublicApi, entry: ApiEntry): readonly Exported[] {
   }));
 }
 
-function listedOnce(found: readonly Found[]): readonly PublicCallable[] {
-  const listed = new Map<ts.Declaration, Set<string>>();
+function listedOnce(
+  found: readonly Found[],
+  listed: Map<ts.Declaration, Set<string>>,
+): readonly PublicCallable[] {
   return found.flatMap(({ declaration, callable }) => {
-    const { packageName, subpath, exportName, name } = callable;
-    const binding = JSON.stringify([packageName, subpath, exportName, name]);
+    const { packageName, exportName, name } = callable;
+    const binding = JSON.stringify([packageName, exportName, name]);
     const bindings = listed.get(declaration) ?? new Set<string>();
     if (bindings.has(binding)) return [];
     listed.set(declaration, bindings.add(binding));
@@ -266,7 +268,12 @@ function listedOnce(found: readonly Found[]): readonly PublicCallable[] {
 
 export function publicCallables(api: PublicApi): readonly PublicCallable[] {
   const exported = api.entries.flatMap((entry) => exportsOf(api, entry));
-  return listedOnce(exported.flatMap((one) => callablesOf(api, one)));
+  const declarationsByTarget = new Map<ts.Symbol, Map<ts.Declaration, Set<string>>>();
+  return exported.flatMap((one) => {
+    const listed = declarationsByTarget.get(one.target) ?? new Map<ts.Declaration, Set<string>>();
+    declarationsByTarget.set(one.target, listed);
+    return listedOnce(callablesOf(api, one), listed);
+  });
 }
 
 function unionMembers(type: ts.Type): readonly ts.Type[] {
