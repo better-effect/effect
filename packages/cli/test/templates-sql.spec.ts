@@ -47,6 +47,7 @@ type Fields = Readonly<Record<string, unknown>>;
 interface Expected {
   readonly name: string;
   readonly code?: string;
+  readonly codeIn?: readonly string[];
   readonly constraint?: string;
   readonly kind?: string;
   readonly noCode?: true;
@@ -103,13 +104,26 @@ function mysqlCase(
   };
   return caseOf(`mysql:${String(errno)}`, fields, {
     name,
+    code: String(errno),
     ...(more.kind === undefined ? {} : { kind: more.kind }),
     ...(more.constraint === undefined ? {} : { constraint: more.constraint }),
   });
 }
 
-function sqliteCase(id: string, fields: Fields, name: string, kind?: string): Case {
-  return caseOf(`sqlite:${id}`, fields, { name, ...(kind === undefined ? {} : { kind }) });
+function sqliteCase(
+  id: string,
+  fields: Fields,
+  name: string,
+  more: Omit<Expected, 'name'> = {},
+): Case {
+  return caseOf(`sqlite:${id}`, fields, { name, ...more });
+}
+
+function numberedCase(errcode: number, name: string, kind?: string): Case {
+  return sqliteCase(String(errcode), sqliteCode(errcode), name, {
+    code: String(errcode),
+    ...(kind === undefined ? {} : { kind }),
+  });
 }
 
 const NODE_SQLITE_SHAPE = 'ERR_SQLITE_ERROR';
@@ -174,7 +188,7 @@ const MYSQL_CASES: readonly Case[] = [
   caseOf(
     'mysql:PROTOCOL_SEQUENCE_TIMEOUT',
     { code: 'PROTOCOL_SEQUENCE_TIMEOUT', message: 'sequence timeout' },
-    { name: 'DatabaseTimeout' },
+    { name: 'DatabaseTimeout', code: 'PROTOCOL_SEQUENCE_TIMEOUT' },
   ),
   caseOf(
     'mysql:PROTOCOL_CONNECTION_LOST',
@@ -186,72 +200,82 @@ const MYSQL_CASES: readonly Case[] = [
   mysqlCase(1064, 'DatabaseError'),
 ];
 
+const UNIQUE_2067: Omit<Expected, 'name'> = { code: '2067', constraint: UNIQUE_SQLITE_NAME };
+
 const SQLITE_CASES: readonly Case[] = [
   sqliteCase(
     'unique-by-name',
     { name: 'SqliteError', code: 'SQLITE_CONSTRAINT_UNIQUE', message: UNIQUE_SQLITE_MESSAGE },
     'UniqueViolation',
+    { codeIn: ['SQLITE_CONSTRAINT_UNIQUE', '2067'], constraint: UNIQUE_SQLITE_NAME },
   ),
   sqliteCase(
     'unique-errcode',
     { ...sqliteCode(2067), message: UNIQUE_SQLITE_MESSAGE },
     'UniqueViolation',
+    UNIQUE_2067,
   ),
   sqliteCase(
     'unique-rawCode',
     { name: 'LibsqlError', rawCode: 2067, message: UNIQUE_SQLITE_MESSAGE },
     'UniqueViolation',
+    UNIQUE_2067,
   ),
   sqliteCase(
     'unique-extendedCode',
     { name: 'SqliteError', extendedCode: 2067, message: UNIQUE_SQLITE_MESSAGE },
     'UniqueViolation',
+    UNIQUE_2067,
   ),
   sqliteCase(
     'unique-errno',
     { name: 'SqliteError', errno: 2067, message: UNIQUE_SQLITE_MESSAGE },
     'UniqueViolation',
+    UNIQUE_2067,
   ),
   sqliteCase(
     'unique-code-number',
     { name: 'SqliteError', code: 2067, message: UNIQUE_SQLITE_MESSAGE },
     'UniqueViolation',
+    UNIQUE_2067,
   ),
   sqliteCase(
     'unique-under-generic',
     { name: 'SqliteError', code: 19, errcode: 2067, message: UNIQUE_SQLITE_MESSAGE },
     'UniqueViolation',
+    UNIQUE_2067,
   ),
-  sqliteCase('1555', sqliteCode(1555), 'UniqueViolation'),
-  sqliteCase('1299', sqliteCode(1299), 'ConstraintViolation', 'not-null'),
-  sqliteCase('787', sqliteCode(787), 'ConstraintViolation', 'foreign-key'),
-  sqliteCase('275', sqliteCode(275), 'ConstraintViolation', 'check'),
-  sqliteCase('1811', sqliteCode(1811), 'ConstraintViolation', 'trigger'),
-  sqliteCase('19', sqliteCode(19), 'ConstraintViolation', 'other'),
-  sqliteCase('5', sqliteCode(5), 'DatabaseTimeout'),
-  sqliteCase('6', sqliteCode(6), 'DatabaseTimeout'),
-  sqliteCase('517', sqliteCode(517), 'DatabaseTimeout'),
-  sqliteCase('262', sqliteCode(262), 'DatabaseTimeout'),
-  sqliteCase('14', sqliteCode(14), 'ConnectionFailed'),
-  sqliteCase('270', sqliteCode(270), 'ConnectionFailed'),
+  numberedCase(1555, 'UniqueViolation'),
+  numberedCase(1299, 'ConstraintViolation', 'not-null'),
+  numberedCase(787, 'ConstraintViolation', 'foreign-key'),
+  numberedCase(275, 'ConstraintViolation', 'check'),
+  numberedCase(1811, 'ConstraintViolation', 'trigger'),
+  numberedCase(19, 'ConstraintViolation', 'other'),
+  numberedCase(5, 'DatabaseTimeout'),
+  numberedCase(6, 'DatabaseTimeout'),
+  numberedCase(517, 'DatabaseTimeout'),
+  numberedCase(262, 'DatabaseTimeout'),
+  numberedCase(14, 'ConnectionFailed'),
+  numberedCase(270, 'ConnectionFailed'),
   sqliteCase(
     'cantopen-by-name',
     { name: 'SqliteError', code: 'SQLITE_CANTOPEN', message: 'unable to open database file' },
     'ConnectionFailed',
+    { codeIn: ['SQLITE_CANTOPEN', '14'] },
   ),
-  sqliteCase('1', sqliteCode(1), 'DatabaseError'),
+  numberedCase(1, 'DatabaseError'),
 ];
 
 const CONSTRAINT_NAME_CASES: readonly Case[] = [
   caseOf(
     'name:from-field',
     { ...sqliteCode(2067), constraint: '  orders.number  ', message: UNIQUE_SQLITE_MESSAGE },
-    { name: 'UniqueViolation', constraint: 'orders.number' },
+    { name: 'UniqueViolation', code: '2067', constraint: 'orders.number' },
   ),
   caseOf(
     'name:from-message',
     { ...sqliteCode(2067), message: UNIQUE_SQLITE_MESSAGE },
-    { name: 'UniqueViolation', constraint: UNIQUE_SQLITE_NAME },
+    { name: 'UniqueViolation', code: '2067', constraint: UNIQUE_SQLITE_NAME },
   ),
 ];
 
@@ -286,7 +310,16 @@ const MESSAGE_ROWS: readonly (readonly [string, string])[] = [
 ];
 
 const MESSAGE_CASES: readonly Case[] = MESSAGE_ROWS.map(([message, name]) =>
-  caseOf(`message:${message}`, { message }, { name, noCode: true }, { as: 'error' }),
+  caseOf(
+    `message:${message}`,
+    { message },
+    {
+      name,
+      noCode: true,
+      ...(name === 'UniqueViolation' ? { constraint: UNIQUE_SQLITE_NAME } : {}),
+    },
+    { as: 'error' },
+  ),
 );
 
 const COMMIT_BASES: readonly string[] = [
@@ -330,14 +363,17 @@ const COMMIT_CASES: readonly Case[] = [...COMMIT_BASES, ...COMMIT_UNCHANGED].map
       : {
           name: 'CommitOutcomeUnknown',
           ...(base.expected.code === undefined ? {} : { code: base.expected.code }),
+          ...(base.expected.noCode === true ? { noCode: true as const } : {}),
         },
   };
 });
 
-const COMMIT_FALSE_CASE: Case = {
-  row: { ...baseCase('pg:08006').row, id: 'pg:08006+commit-false', commitSent: false },
-  expected: { name: 'ConnectionFailed', code: '08006' },
-};
+const falseId = (id: string): string => `${id}+false`;
+
+const FALSE_CASES: readonly Case[] = BASE_CASES.map((base) => ({
+  row: { ...base.row, id: falseId(base.row.id), commitSent: false },
+  expected: base.expected,
+}));
 
 const DRIZZLE_INNER: Fields = {
   code: '23505',
@@ -346,8 +382,16 @@ const DRIZZLE_INNER: Fields = {
 };
 
 const FIELD_CASES: readonly Case[] = [
-  caseOf('fields:empty-message', { code: '42601', message: '' }, { name: 'DatabaseError' }),
-  caseOf('fields:number-message', { code: '42601', message: 42 }, { name: 'DatabaseError' }),
+  caseOf(
+    'fields:empty-message',
+    { code: '42601', message: '' },
+    { name: 'DatabaseError', code: '42601' },
+  ),
+  caseOf(
+    'fields:number-message',
+    { code: '42601', message: 42 },
+    { name: 'DatabaseError', code: '42601' },
+  ),
   caseOf(
     'fields:drizzle',
     { name: 'DrizzleQueryError', query: 'insert', params: [], cause: DRIZZLE_INNER },
@@ -356,16 +400,16 @@ const FIELD_CASES: readonly Case[] = [
   caseOf(
     'fields:wire',
     { code: '23503', message: 'fk', constraint: 'orders_user_fk' },
-    { name: 'ConstraintViolation', kind: 'foreign-key', code: '23503' },
+    {
+      name: 'ConstraintViolation',
+      kind: 'foreign-key',
+      code: '23503',
+      constraint: 'orders_user_fk',
+    },
   ),
 ];
 
-const ALL_CASES: readonly Case[] = [
-  ...BASE_CASES,
-  ...COMMIT_CASES,
-  COMMIT_FALSE_CASE,
-  ...FIELD_CASES,
-];
+const ALL_CASES: readonly Case[] = [...BASE_CASES, ...COMMIT_CASES, ...FALSE_CASES, ...FIELD_CASES];
 
 const CLASS_ROWS: Readonly<Record<string, string>> = {
   UniqueViolation: 'pg:23505',
@@ -378,9 +422,23 @@ const CLASS_ROWS: Readonly<Record<string, string>> = {
   DatabaseError: 'pg:42601',
 };
 
+const caseById = (id: string): Case => {
+  const found = ALL_CASES.find((candidate) => candidate.row.id === id);
+  if (found === undefined) throw new Error(`no case ${id}`);
+  return found;
+};
+
+function wireOf(entry: Case): Readonly<Record<string, string>> {
+  const message = entry.row.fields['message'];
+  return {
+    name: entry.expected.name,
+    message: typeof message === 'string' && message !== '' ? message : entry.expected.name,
+    ...(entry.expected.code === undefined ? {} : { code: entry.expected.code }),
+    ...(entry.expected.constraint === undefined ? {} : { constraint: entry.expected.constraint }),
+  };
+}
+
 const FLAGGED_CLASSES: readonly string[] = ['ConnectionFailed', 'DatabaseTimeout'];
-const WIRE_ONLY_KEYS: readonly string[] = ['cause', 'stack', 'transient', 'kind'];
-const WIRE_KEYS: readonly string[] = ['name', 'message', 'code', 'constraint'];
 const PLAIN_AIRLOCK_RETRY_CALLS = 4;
 
 const PROBE_IMPORTS = String.raw`
@@ -575,6 +633,38 @@ function fixture(): Promise<Fixture> {
   return fixturePromise;
 }
 
+function rowOf(rows: readonly Described[], id: string): Described {
+  const found = rows.find((candidate) => candidate.id === id);
+  if (found === undefined) throw new Error(`the probe has no row ${id}`);
+  return found;
+}
+
+const factsOf = (found: Described): readonly unknown[] => [
+  found.name,
+  found.code,
+  found.constraint,
+  found.kind,
+  found.message,
+];
+
+function expectSameAsPlain(rows: readonly Described[], id: string): void {
+  const plain = rowOf(rows, id);
+  const explicit = rowOf(rows, falseId(id));
+  expect(plain.name, id).not.toBe('CommitOutcomeUnknown');
+  expect(factsOf(explicit), id).toEqual(factsOf(plain));
+  expect(explicit.causeSame, id).toBe(true);
+}
+
+function expectKeptFields(found: Described, entry: Case): void {
+  const id = entry.row.id;
+  const message = entry.row.fields['message'];
+  const driverMessage = typeof message === 'string' && message !== '' ? message : undefined;
+  expect(found.causeSame, id).toBe(true);
+  expect(found.message, id).toBe(driverMessage ?? found.name);
+  if (entry.expected.code !== undefined) expect(found.code, id).toBe(entry.expected.code);
+  if (entry.expected.noCode === true) expect(found.code, id).toBeUndefined();
+}
+
 async function described(id: string): Promise<Described> {
   const found = (await fixture()).probe.rows.find((candidate) => candidate.id === id);
   if (found === undefined) throw new Error(`the probe has no row ${id}`);
@@ -584,6 +674,7 @@ async function described(id: string): Promise<Described> {
 function check(found: Described, expected: Expected): void {
   expect(found.name).toBe(expected.name);
   if (expected.code !== undefined) expect(found.code).toBe(expected.code);
+  if (expected.codeIn !== undefined) expect(expected.codeIn).toContain(found.code);
   if (expected.constraint !== undefined) expect(found.constraint).toBe(expected.constraint);
   if (expected.kind !== undefined) expect(found.kind).toBe(expected.kind);
   if (expected.noCode === true) {
@@ -734,31 +825,24 @@ describe('cli/templates-sql', () => {
   );
 
   it(
-    '[SQ-11] without the option, or with commitSent false, no row is a CommitOutcomeUnknown (invalid)',
+    '[SQ-11] commitSent false on every approved input gives the class and fields of the call without the option, never CommitOutcomeUnknown (invalid)',
     async () => {
       const { rows } = (await fixture()).probe;
-      const plainIds = new Set(
-        [...BASE_CASES, ...FIELD_CASES, COMMIT_FALSE_CASE].map((entry) => entry.row.id),
-      );
-      const names = rows.filter((entry) => plainIds.has(entry.id)).map((entry) => entry.name);
-      expect(names.length).toBeGreaterThan(0);
-      expect(names).not.toContain('CommitOutcomeUnknown');
-      expect((await described(COMMIT_FALSE_CASE.row.id)).name).toBe('ConnectionFailed');
+      for (const base of BASE_CASES) expectSameAsPlain(rows, base.row.id);
+      for (const entry of FIELD_CASES) {
+        expect(rowOf(rows, entry.row.id).name, entry.row.id).not.toBe('CommitOutcomeUnknown');
+      }
     },
     FIXTURE_TIMEOUT_MS,
   );
 
   it(
-    '[SQ-12] every classified error keeps the same cause and the driver message, or the class name when there is none (valid)',
+    '[SQ-12] every classified error keeps the same cause, the deciding code as text (absent for a message match) and the driver message, or the class name when there is none (valid)',
     async () => {
       const { rows } = (await fixture()).probe;
       for (const entry of ALL_CASES) {
         if (entry.row.id === 'fields:drizzle') continue;
-        const found = rows.find((candidate) => candidate.id === entry.row.id);
-        expect(found?.causeSame, entry.row.id).toBe(true);
-        const message = entry.row.fields['message'];
-        const driverMessage = typeof message === 'string' && message !== '' ? message : undefined;
-        expect(found?.message, entry.row.id).toBe(driverMessage ?? found?.name);
+        expectKeptFields(rowOf(rows, entry.row.id), entry);
       }
     },
     FIXTURE_TIMEOUT_MS,
@@ -808,16 +892,25 @@ describe('cli/templates-sql', () => {
   );
 
   it(
-    '[SQ-14] each of the eight classes is an Error named for its class and serialises to name, message and the code or constraint it has (valid)',
+    '[SQ-14] each of the eight classes is an Error named for its class and serialises to exactly its name, message and populated code and constraint (valid)',
     async () => {
       for (const [name, id] of Object.entries(CLASS_ROWS)) {
         const found = await described(id);
         expect(found.name, id).toBe(name);
         expect(found.isError, id).toBe(true);
-        expect(found.json['name'], id).toBe(name);
-        expect(typeof found.json['message'], id).toBe('string');
-        for (const key of Object.keys(found.json)) expect(WIRE_KEYS, `${id} ${key}`).toContain(key);
-        for (const key of WIRE_ONLY_KEYS) expect(Object.keys(found.json), id).not.toContain(key);
+        expect(found.json, id).toEqual(wireOf(caseById(id)));
+      }
+    },
+    FIXTURE_TIMEOUT_MS,
+  );
+
+  it(
+    '[SQ-14] every classified row serialises to exactly its name, message and populated code and constraint, never kind, cause or transient (valid)',
+    async () => {
+      const { rows } = (await fixture()).probe;
+      for (const entry of ALL_CASES) {
+        if (entry.row.id === 'fields:drizzle' || entry.expected.codeIn !== undefined) continue;
+        expect(rowOf(rows, entry.row.id).json, entry.row.id).toEqual(wireOf(entry));
       }
     },
     FIXTURE_TIMEOUT_MS,
