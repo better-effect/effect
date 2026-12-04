@@ -137,8 +137,13 @@ const lastCommentOf = ({ fix, reading }: Edit): string | undefined => {
   return last !== undefined && fix.text.endsWith(last) ? last : undefined;
 };
 
+const spanOf = (run: readonly Edit[]): Span => [
+  run[0]?.fix.range[0] ?? 0,
+  run.at(-1)?.fix.range[1] ?? 0,
+];
+
 function leavesLineCommentOpen(file: File, run: readonly Edit[]): boolean {
-  const end = run.at(-1)?.fix.range[1] ?? 0;
+  const [, end] = spanOf(run);
   return run.some((edit, index) => {
     if (lastCommentOf(edit)?.startsWith('//') !== true) return false;
     const written = run.slice(index + 1).map(({ fix }) => fix.text);
@@ -147,17 +152,20 @@ function leavesLineCommentOpen(file: File, run: readonly Edit[]): boolean {
   });
 }
 
+const followsSlash = (file: File, start: number): boolean =>
+  file.text.charAt(start - 1) === '/' && !file.remarks.some(({ span }) => span[1] === start);
+
+const endsInCodeSlash = (edit: Edit): boolean =>
+  edit.fix.text.endsWith('/') && lastCommentOf(edit) === undefined;
+
 function opensComment(file: File, run: readonly Edit[]): boolean {
-  const start = run[0]?.fix.range[0] ?? 0;
-  let slash =
-    file.text.charAt(start - 1) === '/' && !file.remarks.some(({ span }) => span[1] === start);
-  for (const edit of run) {
-    const { text } = edit.fix;
-    if (text === '') continue;
-    if (slash && COMMENT_SECOND_CHARACTER.test(text)) return true;
-    slash = text.endsWith('/') && lastCommentOf(edit) === undefined;
-  }
-  return slash && COMMENT_SECOND_CHARACTER.test(file.text.charAt(run.at(-1)?.fix.range[1] ?? 0));
+  const [start, end] = spanOf(run);
+  const written = run.filter(({ fix }) => fix.text !== '');
+  const slashBefore = [followsSlash(file, start), ...written.map(endsInCodeSlash)];
+  const following = [...written.map(({ fix }) => fix.text), file.text.charAt(end)];
+  return following.some(
+    (text, index) => slashBefore[index] === true && COMMENT_SECOND_CHARACTER.test(text),
+  );
 }
 
 function isOpen(file: File, edit: Edit, several: boolean): boolean {
