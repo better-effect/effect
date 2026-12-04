@@ -14,7 +14,9 @@ const DEPENDENCY_SEGMENT = '/node_modules/';
 const WAITING_TRY_MESSAGE =
   'starts with "try" but returns a promise: a try twin returns at once with false or undefined; return the result now, or drop the try prefix if the call must wait (PC-031, PC-027)';
 
-export interface PublicCallable {
+type Binding = Pick<ApiFinding, 'packageName' | 'subpath' | 'exportName'>;
+
+export interface PublicCallable extends Binding {
   readonly name: string;
   readonly member: string;
   readonly file: string;
@@ -27,7 +29,7 @@ interface Found {
   readonly callable: PublicCallable;
 }
 
-interface Exported {
+interface Exported extends Pick<ApiFinding, 'packageName' | 'subpath'> {
   readonly name: string;
   readonly target: ts.Symbol;
   readonly value: boolean;
@@ -49,6 +51,7 @@ interface Entry {
 interface Level {
   readonly type: ts.Type;
   readonly prefix: string;
+  readonly binding: Binding;
 }
 
 interface Step {
@@ -73,8 +76,7 @@ function placeOf(root: string, declaration: ts.Declaration): Pick<PublicCallable
 function callableOf(
   api: PublicApi,
   symbol: ts.Symbol,
-  name: string,
-  member: string,
+  named: Binding & Pick<PublicCallable, 'name' | 'member'>,
 ): readonly Found[] {
   const checker = api.program.getTypeChecker();
   const declaration = declarationOf(symbol);
@@ -82,7 +84,7 @@ function callableOf(
     .getNonNullableType(checker.getTypeOfSymbol(symbol))
     .getCallSignatures();
   if (declaration === undefined || signatures.length === 0) return [];
-  const callable = { name, member, ...placeOf(api.root, declaration), signatures };
+  const callable = { ...named, ...placeOf(api.root, declaration), signatures };
   return [{ declaration, callable }];
 }
 
@@ -211,25 +213,28 @@ function membersFound(api: PublicApi, level: Level, path: Path): readonly Found[
     const declaration = declarationOf(member);
     if (declaration === undefined || !isPublicMember(api.program, member)) return [];
     const prefix = `${level.prefix}.${member.name}`;
-    const callable = callableOf(api, member, prefix, member.name);
+    const named = { ...level.binding, name: prefix, member: member.name };
+    const callable = callableOf(api, member, named);
     if (callable.length > 0) return callable;
     const inner = checker.getNonNullableType(checker.getTypeOfSymbol(member));
     const step = { holder: level.type, declaration, inner };
     if (path.types.has(inner) || expandsAgain(checker, path, step)) return [];
     const deeper = entered(checker, path, { type: inner, declaration });
-    return membersFound(api, { type: inner, prefix }, deeper);
+    return membersFound(api, { ...level, type: inner, prefix }, deeper);
   });
 }
 
 function callablesOf(api: PublicApi, exported: Exported): readonly Found[] {
   const checker = api.program.getTypeChecker();
-  const { name, target, value } = exported;
+  const { name, target, value, packageName, subpath } = exported;
+  const binding = { packageName, subpath, exportName: name };
   const { Function: Func, Variable } = ts.SymbolFlags;
   const own = value && (target.flags & (Func | Variable)) !== 0;
   const members = memberTypes(checker, exported).flatMap((type) =>
-    membersFound(api, { type, prefix: name }, entered(checker, undefined, { type })),
+    membersFound(api, { type, prefix: name, binding }, entered(checker, undefined, { type })),
   );
-  return [...(own ? callableOf(api, target, name, name) : []), ...members];
+  const whole = { ...binding, name, member: name };
+  return [...(own ? callableOf(api, target, whole) : []), ...members];
 }
 
 function exportsOf(api: PublicApi, entry: ApiEntry): readonly Exported[] {
@@ -238,6 +243,8 @@ function exportsOf(api: PublicApi, entry: ApiEntry): readonly Exported[] {
   const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
   if (moduleSymbol === undefined) return [];
   return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
+    packageName: entry.packageName,
+    subpath: entry.subpath,
     name: exported.name,
     target:
       (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
@@ -245,19 +252,28 @@ function exportsOf(api: PublicApi, entry: ApiEntry): readonly Exported[] {
   }));
 }
 
-function listedOnce(found: readonly Found[]): readonly PublicCallable[] {
-  const listed = new Map<ts.Declaration, Set<string>>();
+function listedOnce(
+  found: readonly Found[],
+  listed: Map<ts.Declaration, Set<string>>,
+): readonly PublicCallable[] {
   return found.flatMap(({ declaration, callable }) => {
-    const names = listed.get(declaration) ?? new Set<string>();
-    if (names.has(callable.name)) return [];
-    listed.set(declaration, names.add(callable.name));
+    const { packageName, exportName, name } = callable;
+    const binding = JSON.stringify([packageName, exportName, name]);
+    const bindings = listed.get(declaration) ?? new Set<string>();
+    if (bindings.has(binding)) return [];
+    listed.set(declaration, bindings.add(binding));
     return [callable];
   });
 }
 
 export function publicCallables(api: PublicApi): readonly PublicCallable[] {
   const exported = api.entries.flatMap((entry) => exportsOf(api, entry));
-  return listedOnce(exported.flatMap((one) => callablesOf(api, one)));
+  const declarationsByTarget = new Map<ts.Symbol, Map<ts.Declaration, Set<string>>>();
+  return exported.flatMap((one) => {
+    const listed = declarationsByTarget.get(one.target) ?? new Map<ts.Declaration, Set<string>>();
+    declarationsByTarget.set(one.target, listed);
+    return listedOnce(callablesOf(api, one), listed);
+  });
 }
 
 function unionMembers(type: ts.Type): readonly ts.Type[] {
@@ -299,8 +315,9 @@ function check(api: PublicApi): readonly ApiFinding[] {
   return publicCallables(api).flatMap((callable) => {
     const message = breachOf(checker, callable);
     if (message === undefined) return [];
-    const { name, file, line } = callable;
-    return [{ rule: SYNC_TWIN_NAMING_RULE, file, line, name, message }];
+    const { packageName, subpath, exportName, name, file, line } = callable;
+    const binding = { packageName, subpath, exportName };
+    return [{ rule: SYNC_TWIN_NAMING_RULE, ...binding, file, line, name, message }];
   });
 }
 
