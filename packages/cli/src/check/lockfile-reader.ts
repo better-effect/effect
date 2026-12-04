@@ -1,9 +1,3 @@
-// A lockfile reader that fails closed (owner decision Q45): it returns Effect packages only for a text
-// it can positively read, so an empty result never means "could not read". It checks exactly the
-// structure the walk of `lockfile.ts` reads, then that every required dependency edge reaches an entry.
-// Supported: pnpm `lockfileVersion` 5, 6 and 9 (one or more documents, block text included), npm
-// `lockfileVersion` 1 (nested at most `MAX_NPM_NESTING` deep), 2 and 3, yarn classic and yarn berry
-// with `__metadata` versions 4 to 8.
 import {
   DEP_SECTIONS,
   effectChainItems,
@@ -17,17 +11,13 @@ import { firstProblem } from './lockfile-checks.ts';
 import { pnpmGapProblem, pnpmProblem } from './lockfile-reader-pnpm.ts';
 import { yarnGapProblem, yarnProblem } from './lockfile-reader-yarn.ts';
 
-/** The Effect packages of a lockfile the reader understands, or why it cannot read the file. */
 export type LockfileEffects =
   | { readonly kind: 'ok'; readonly items: readonly EffectChain[] }
   | { readonly kind: 'invalid'; readonly reason: string };
 
-/** The deepest nesting of npm v1 `dependencies` the reader accepts. */
 export const MAX_NPM_NESTING = 256;
 
 const NPM_VERSIONS: readonly unknown[] = [1, 2, 3];
-
-// ---- package-lock.json ----
 
 function parseJson(text: string): { readonly value: unknown } | undefined {
   try {
@@ -48,12 +38,12 @@ function npmV1EntryProblem(at: string, entry: unknown): string | undefined {
   return `"dependencies" entry ${at}: dependencies is not an object`;
 }
 
-/** Walks the nesting with a list of open maps, so that no depth of input can overflow the stack. */
 function npmV1Problem(lock: Readonly<Record<string, unknown>>): string | undefined {
   if (lock['packages'] !== undefined) {
     return 'lockfileVersion 1 has "packages", which only versions 2 and 3 have';
   }
-  const top = lock['dependencies'] ?? {};
+  const declared = lock['dependencies'];
+  const top = declared === undefined ? {} : declared;
   if (!isRecord(top)) return '"dependencies" is not an object';
   const open = [{ map: top, path: [] as readonly string[] }];
   for (const { map, path } of open) {
@@ -107,7 +97,6 @@ function npmProblem(text: string): string | undefined {
   return firstProblem(Object.entries(packages), ([path, entry]) => npmEntryProblem(path, entry));
 }
 
-/** A link ends at a concrete package entry. */
 function npmLinkProblem(
   packages: Readonly<Record<string, unknown>>,
   at: string,
@@ -120,7 +109,6 @@ function npmLinkProblem(
   return `${at} links to ${target}, which is itself a link`;
 }
 
-/** Every required dependency resolves; `devDependencies` are written for the project's own folders. */
 function npmEdgeProblem(
   packages: Readonly<Record<string, unknown>>,
   path: string,
@@ -149,9 +137,6 @@ function npmGapProblem(text: string): string | undefined {
   });
 }
 
-// ---- the reader ----
-
-/** The structure check of one format, and the completeness check that runs only after it passed. */
 interface Format {
   readonly structure: (text: string) => string | undefined;
   readonly gap: (text: string) => string | undefined;
@@ -165,7 +150,6 @@ const FORMATS: ReadonlyMap<string, Format> = new Map([
 
 const invalid = (reason: string): LockfileEffects => ({ kind: 'invalid', reason });
 
-/** Reads one lockfile and never reports a file it cannot read as free of Effect packages. */
 export function readLockfileEffects(file: string, text: string): LockfileEffects {
   const format = FORMATS.get(file);
   if (format === undefined) {
