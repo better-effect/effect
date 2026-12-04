@@ -1,16 +1,10 @@
-// Manual clock: time moves only when a test calls advance(). Wall time and monotonic time are
-// separate readings so a test can jump the wall clock without touching the monotonic one.
-// Test code only; frozen once committed. Only `import type` from src/ is allowed here.
 import type { Clock } from '../../src/types.ts';
 import { deferred } from './deferred.ts';
 
 export interface ManualClock extends Clock {
   monotonic(): number;
-  /** Moves both readings forward, firing due timers in order and flushing microtasks between them. */
   advance(ms: number): Promise<void>;
-  /** Moves wall time only (forward or backward); monotonic time and timers are untouched. */
   setWall(ms: number): void;
-  /** Number of timers still waiting. */
   pending(): number;
 }
 
@@ -19,7 +13,6 @@ interface Timer {
   readonly fire: () => void;
 }
 
-/** Lets promise continuations (and other queued macrotasks of the library) run. */
 function flush(): Promise<void> {
   return new Promise((resolve) => {
     setImmediate(resolve);

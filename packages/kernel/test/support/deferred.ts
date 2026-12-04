@@ -1,6 +1,3 @@
-// Deferred promise for deterministic sequencing in specs: the test decides when it settles.
-// Test code only; frozen once committed.
-
 export interface Deferred<T> {
   readonly promise: Promise<T>;
   readonly resolve: (value: T) => void;
