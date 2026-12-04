@@ -1086,6 +1086,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
         'Return the value, or raise a typed failure through the factory context `fail`',
       ],
+      opInFactory: [
+        'A `wire` factory returns an op, which would be stored as the dependency and never run',
+        'Run it with `await use(op)` of the factory context and return its value',
+      ],
     },
     status: 'built',
   }),
