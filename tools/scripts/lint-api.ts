@@ -2,7 +2,6 @@
 // every published package, and a runner that hands them to the registered rules.
 // A rule is a module `lint-api/<rule-id>.ts` that takes its types from here with `import type` and exports
 // one `ApiRule`. List it in `API_RULES`; the repository case in `tools:test` then fails on its findings.
-// A public type whose `@mirrors` doc tag names what it mirrors is exempt from the other rules (PC-107).
 // The one program over all packages loads the Node types, so that a Node name is never read as `any`.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -51,9 +50,7 @@ export type SignatureKind = 'function' | 'method' | 'constructor';
 /** One public call signature. */
 export interface PublicSignature {
   readonly packageName: string;
-  /** The entry the export is reached through, as its key in the export map. */
   readonly subpath: string;
-  /** The export name exactly as the entry exports it. */
   readonly exportName: string;
   /** Export name, or `<Type>.<member>`. */
   readonly name: string;
@@ -73,17 +70,12 @@ export interface PublicApi {
   readonly signatures: readonly PublicSignature[];
 }
 
-/**
- * One broken rule at one declaration. `packageName`, `subpath` and `exportName` identify the public
- * binding the finding is about; `name` is only what is displayed.
- */
+/** One broken rule at one declaration. */
 export interface ApiFinding {
   readonly rule: string;
-  readonly packageName?: string | undefined;
-  /** The entry the export is reached through, as its key in the export map. */
-  readonly subpath?: string | undefined;
-  /** The export name exactly as the entry exports it. */
-  readonly exportName?: string | undefined;
+  readonly packageName: string;
+  readonly subpath: string;
+  readonly exportName: string;
   readonly file: string;
   readonly line: number;
   readonly name: string;
@@ -123,7 +115,6 @@ interface Reader {
   readonly subpath: string;
 }
 
-/** Which export a signature belongs to, and the name it is shown under. */
 interface Label {
   readonly exportName: string;
   readonly name: string;
