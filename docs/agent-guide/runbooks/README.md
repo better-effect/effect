@@ -18,7 +18,7 @@ One file per activity. A session reads `AGENTS.md` and the one runbook its brief
 Shared conventions:
 
 - `R=better-effect/effect`. Commands use the `gh` CLI; inside T3 Code the matching MCP tools (`list_issues`, `read_issue`, `comment_on_issue`, `pull_request_read`, …) do the same job.
-- **Pick**: `docs/process.md`, section "Pickable", in the work order of [owner decision DL-254](https://github.com/better-effect/effect/issues/1425): open PRs first (your own sent-back issues, then issues with an open PR), then `priority:P0` → `P1` → `P2` → `P3`; within a level, `Depends on` order, then age. Every runbook and every wake message uses this order.
+- **Pick**: `docs/process.md`, section "Pickable", in the work order of [owner decision DL-254](https://github.com/better-effect/effect/issues/1425): issues with an open PR first, then the rest; within each group `priority:P0` → `P1` → `P2` → `P3`; within a level, your own sent-back issues first, then `Depends on` order, then age. The numbered pick lists in the runbooks only sort within one priority level. Every runbook and every wake message uses this order.
 - **Claim**, **lease**, **release**: `AGENTS.md`, section 4. No claim, no work.
 - **Move** means: swap the stage label in one command.
   `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"`

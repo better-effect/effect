@@ -8,7 +8,7 @@ A pickable `stage:red` issue: new, sent back by RED review, or disputed by GREEN
 
 ## Pick and claim
 
-Each pass, in this order:
+Each pass, in the DL-254 order of the runbooks README (issues with an open PR first, then by priority); within one priority level, in this order:
 
 1. Issues you worked on before that are back in `stage:red`.
 2. New issues, picked as in the runbooks README (DL-254 order: `priority:P0` → `P3`, then `Depends on`, then age).
