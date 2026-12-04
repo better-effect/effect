@@ -13,6 +13,7 @@ export interface FixturePackage {
   readonly publishExports?: readonly string[];
   /** A whole `package.json` written as given, for private packages and broken export maps. */
   readonly packageJson?: Readonly<Record<string, unknown>>;
+  readonly fields?: Readonly<Record<string, unknown>>;
 }
 
 const BASE_CONFIG = path.resolve(import.meta.dirname, '../../../../tsconfig.base.json');
@@ -55,7 +56,7 @@ function manifestOf(name: string, fixture: FixturePackage): Readonly<Record<stri
   if (fixture.packageJson !== undefined) return fixture.packageJson;
   const exportMap = fixture.exports ?? DEFAULT_EXPORTS;
   const published = fixture.publishExports ?? Object.keys(exportMap);
-  return {
+  const generated = {
     name: `@better-effect/${name}`,
     type: 'module',
     exports: Object.fromEntries(
@@ -67,6 +68,7 @@ function manifestOf(name: string, fixture: FixturePackage): Readonly<Record<stri
       ),
     },
   };
+  return { ...generated, ...fixture.fields };
 }
 
 function writeText(file: string, content: string): void {
