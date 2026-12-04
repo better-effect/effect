@@ -568,7 +568,7 @@ function sectionUnder(text: string, heading: string): readonly string[] | undefi
   const start = lines.findIndex((line) => line.replace(HEADING_INDENT, '').trimEnd() === heading);
   if (start < 0) return undefined;
   const rest = lines.slice(start + 1);
-  const containers = containerIndents(rest);
+  const containers = scanLines(rest, true).map((step) => step.container);
   const plain = plainParagraphLines(rest, containers);
   const end = rest.findIndex((_line, index) => endsSection(rest, plain, containers, index));
   return end < 0 ? rest : rest.slice(0, end);
@@ -961,9 +961,30 @@ interface Block {
   readonly code: string;
 }
 
+type LineRole =
+  | 'text'
+  | 'fence-open'
+  | 'fence-body'
+  | 'fence-close'
+  | 'comment-open'
+  | 'comment-body';
+
+interface OpenBlock {
+  readonly container: number;
+  readonly fence: string | undefined;
+}
+
+interface Step {
+  readonly role: LineRole;
+  readonly container: number;
+  readonly language: string;
+  readonly open: OpenBlock | undefined;
+}
+
 interface Fence {
   readonly start: number;
   readonly stop: number;
+  readonly last: number;
   readonly language: string;
 }
 
@@ -976,19 +997,20 @@ function columnAfter(space: string, from = 0): number {
     );
 }
 
-function containerIndents(lines: readonly string[]): readonly number[] {
-  let container = 0;
-  return lines.map((line) => {
-    if (line.trim() === '') return container;
-    const item = LIST_ITEM.exec(line);
-    if (item !== null) {
-      const markerEnd = columnAfter(item[1] ?? '') + (item[2]?.length ?? 0);
-      container = columnAfter(item[3] ?? '', markerEnd);
-    } else if (columnAfter(/^[ \t]*/u.exec(line)?.[0] ?? '') < container) {
-      container = 0;
-    }
-    return container;
-  });
+function listContentColumn(line: string, enclosing: number): number | undefined {
+  const item = LIST_ITEM.exec(line);
+  if (item === null) return undefined;
+  const marker = columnAfter(item[1] ?? '');
+  if (marker - enclosing >= TAB_WIDTH) return undefined;
+  return columnAfter(item[3] ?? '', marker + (item[2]?.length ?? 0));
+}
+
+function openLists(lists: readonly number[], line: string): readonly number[] {
+  if (line.trim() === '') return lists;
+  const indent = leadingColumns(line);
+  const outer = lists.filter((column) => column <= indent);
+  const content = listContentColumn(line, outer.at(-1) ?? 0);
+  return content === undefined ? outer : [...outer, content];
 }
 
 function fenceIn(pattern: RegExp, line: string, container: number): RegExpExecArray | null {
@@ -1002,21 +1024,61 @@ function closesFence(line: string, fence: string, container: number): boolean {
   return close !== undefined && close.startsWith(fence.charAt(0)) && close.length >= fence.length;
 }
 
-function fences(lines: readonly string[]): readonly Fence[] {
-  const found: Fence[] = [];
-  const containers = containerIndents(lines);
-  for (let index = 0; index < lines.length; index += 1) {
-    const open = fenceIn(FENCE_OPEN, lines[index] ?? '', containers[index] ?? 0);
-    const fence = open?.[2];
-    if (open === null || fence === undefined) continue;
-    const end = lines.findIndex(
-      (line, at) => at > index && closesFence(line, fence, containers[at] ?? 0),
-    );
-    const stop = end < 0 ? lines.length : end;
-    found.push({ start: index, stop, language: open[3] ?? '' });
-    index = stop;
+function opensComment(line: string, indent: number): boolean {
+  return indent < TAB_WIDTH && line.trimStart().startsWith(COMMENT_OPEN);
+}
+
+function insideBlock(block: OpenBlock, line: string): Step {
+  const { container, fence } = block;
+  if (fence === undefined) {
+    const open = line.includes(COMMENT_CLOSE) ? undefined : block;
+    return { role: 'comment-body', container, language: '', open };
   }
-  return found;
+  if (closesFence(line, fence, container)) {
+    return { role: 'fence-close', container, language: '', open: undefined };
+  }
+  return { role: 'fence-body', container, language: '', open: block };
+}
+
+function outsideBlock(line: string, container: number, comments: boolean): Step {
+  const fence = fenceIn(FENCE_OPEN, line, container);
+  if (fence?.[2] !== undefined) {
+    const open = { container, fence: fence[2] };
+    return { role: 'fence-open', container, language: fence[3] ?? '', open };
+  }
+  if (!comments || !opensComment(line, leadingColumns(line) - container)) {
+    return { role: 'text', container, language: '', open: undefined };
+  }
+  const open = line.includes(COMMENT_CLOSE) ? undefined : { container, fence: undefined };
+  return { role: 'comment-open', container, language: '', open };
+}
+
+function staysIn(block: OpenBlock | undefined, line: string): block is OpenBlock {
+  return block !== undefined && (line.trim() === '' || leadingColumns(line) >= block.container);
+}
+
+function scanLines(lines: readonly string[], comments: boolean): readonly Step[] {
+  let lists: readonly number[] = [];
+  let open: OpenBlock | undefined;
+  return lines.map((line) => {
+    if (!staysIn(open, line)) lists = openLists(lists, line);
+    const step = staysIn(open, line)
+      ? insideBlock(open, line)
+      : outsideBlock(line, lists.at(-1) ?? 0, comments);
+    open = step.open;
+    return step;
+  });
+}
+
+function fences(lines: readonly string[]): readonly Fence[] {
+  const steps = scanLines(lines, false);
+  return steps.flatMap((step, start): readonly Fence[] => {
+    if (step.role !== 'fence-open') return [];
+    const after = steps.findIndex((next, at) => at > start && next.role !== 'fence-body');
+    const stop = after < 0 ? lines.length : after;
+    const last = steps[stop]?.role === 'fence-close' ? stop : stop - 1;
+    return [{ start, stop, last, language: step.language }];
+  });
 }
 
 function fencedBlocks(text: string): readonly Block[] {
@@ -1029,27 +1091,12 @@ function fencedBlocks(text: string): readonly Block[] {
     }));
 }
 
-function opensComment(line: string, indent: number): boolean {
-  return indent < TAB_WIDTH && line.trimStart().startsWith(COMMENT_OPEN);
-}
-
 function withoutComments(lines: readonly string[]): readonly string[] {
-  const containers = containerIndents(lines);
-  let fence: string | undefined;
-  let hidden = false;
+  const steps = scanLines(lines, true);
   return lines.map((line, at) => {
-    const container = containers[at] ?? 0;
-    if (hidden) {
-      hidden = !line.includes(COMMENT_CLOSE);
-      return '';
-    }
-    if (fence !== undefined) {
-      if (closesFence(line, fence, container)) fence = undefined;
-      return line;
-    }
-    fence = fenceIn(FENCE_OPEN, line, container)?.[2];
-    if (fence !== undefined || !opensComment(line, leadingColumns(line) - container)) return line;
-    hidden = !line.includes(COMMENT_CLOSE);
+    const role = steps[at]?.role;
+    if (role === 'comment-body') return '';
+    if (role !== 'comment-open') return line;
     return `${line.slice(0, line.indexOf(COMMENT_OPEN))}${EMPTY_COMMENT}`;
   });
 }
@@ -1058,7 +1105,7 @@ function proseLines(text: string): readonly string[] {
   const lines = withoutComments(text.split('\n'));
   const spans = fences(lines);
   return lines.map((line, at) =>
-    spans.some(({ start, stop }) => at >= start && at <= stop) ? '' : line,
+    spans.some(({ start, last }) => at >= start && at <= last) ? '' : line,
   );
 }
 
