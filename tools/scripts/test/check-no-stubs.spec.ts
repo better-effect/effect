@@ -425,6 +425,10 @@ describe('tools/check-no-stubs', () => {
       expect.arrayContaining([
         'default',
         '^production',
+        '{workspaceRoot}/packages/**/*',
+        '{workspaceRoot}/docs/**/*',
+        '{workspaceRoot}/pnpm-lock.yaml',
+        '{workspaceRoot}/.changeset/**/*',
         '{workspaceRoot}/.github/workflows/ci.yml',
         '{workspaceRoot}/**/tsconfig*.json',
       ]),
