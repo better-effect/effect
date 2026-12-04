@@ -743,6 +743,8 @@ export interface MigrationReport {
     // (undocumented)
     readonly schemaVersion: 1;
     // (undocumented)
+    readonly spansNote?: string;
+    // (undocumented)
     readonly startedAt: string;
     // (undocumented)
     readonly summary: {
@@ -1045,6 +1047,8 @@ export interface ReportParts {
     readonly repairRounds: number;
     // (undocumented)
     readonly sites: readonly SiteInput[];
+    // (undocumented)
+    readonly spansNote?: string;
     // (undocumented)
     readonly startedAt: string;
     // (undocumented)
