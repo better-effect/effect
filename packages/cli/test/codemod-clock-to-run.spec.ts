@@ -1,30 +1,3 @@
-/*
-# Feature: the pinned test clock reaches the run of a migrated handler (T-1360)
-
-BDD: ai-plans/bdd/cli/codemod-clock-to-run.feature.md
-
-the codemod threads a fixture clock into the run of a handler in another file (cli)
-  Scenario: the migrated handler test reads the pinned time
-    Given a project with a handler module that builds a ManagedRuntime over a layer parameter and reads the clock
-    And a fixture module that merges a service layer with a pinned-clock helper and calls the handler factory
-    When the codemod runs over both files and the migrated check is executed with the workspace packages
-    Then the handler answers with the pinned time, not the real time
-    And before the fix the run got no clock and answered with the real time
-
-  Scenario: a second codemod run changes nothing (idempotent)
-
-  Scenario: a handler factory nobody gives a clock keeps its signature (invalid input)
-    Given a project whose fixture has no clock helper
-    When the codemod runs
-    Then the handler factory has no clock parameter and no clock is passed
-
-  Scenario: the clock entry is not left in the deps map (exceptional)
-    Given the migrated fixture
-    Then it no longer holds `clock: () => fixedClock(NOW_MS)` and passes `{ clock: fixedClock(NOW_MS) }` to the factory
-
-Unit tests are generated from this BDD description.
-*/
-
 import { execFile } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
