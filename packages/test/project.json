@@ -35,6 +35,12 @@
       "options": {
         "command": "node tools/scripts/size-check.ts test"
       }
+    },
+    "dist-scan": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node packages/cli/scripts/dist-scan-gate.ts test"
+      }
     }
   }
 }

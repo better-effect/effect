@@ -903,6 +903,23 @@ function importsFactoryMap(
 }
 
 /**
+ * Per importing module, in path order, the names that `namesOf` finds in it, sorted; a module without one is
+ * left out.
+ */
+function namesByImporter(
+  sources: ReadonlyMap<string, string>,
+  namesOf: (modules: ReadonlyMap<string, ModuleInfo>, importer: ModuleInfo) => readonly string[],
+): ReadonlyMap<string, readonly string[]> {
+  const { modules } = collect(sources);
+  const result = new Map<string, readonly string[]>();
+  for (const importer of modules.values()) {
+    const names = namesOf(modules, importer);
+    if (names.length > 0) result.set(importer.file, [...names].sort(byText));
+  }
+  return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
+}
+
+/**
  * Reads, per module, the local names of the imports that hold a factory map (a constant of an object of factories) or
  * that are a function returning one, as the exporting module reads now (T-1361). The scan runs on the current text of the
  * files, so a layer that an earlier pass turned into a factory map is seen. Keys are the importing modules, in path order;
@@ -911,15 +928,9 @@ function importsFactoryMap(
 export function scanFactoryMapImports(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, readonly string[]> {
-  const { modules } = collect(sources);
-  const result = new Map<string, readonly string[]>();
-  for (const importer of modules.values()) {
-    const found = [...importer.imports.keys()].filter((local) =>
-      importsFactoryMap(modules, importer, local),
-    );
-    if (found.length > 0) result.set(importer.file, found.sort(byText));
-  }
-  return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
+  return namesByImporter(sources, (modules, importer) =>
+    [...importer.imports.keys()].filter((local) => importsFactoryMap(modules, importer, local)),
+  );
 }
 
 /** Name of the function that builds an op (`op(...)(...)`). */
@@ -1001,17 +1012,13 @@ function isOpFunction(module: ModuleInfo, name: string): boolean {
 export function scanOpImports(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, readonly string[]> {
-  const { modules } = collect(sources);
-  const result = new Map<string, readonly string[]>();
-  for (const importer of modules.values()) {
-    const found = [...importer.imports.keys()].filter((local) => {
+  return namesByImporter(sources, (modules, importer) =>
+    [...importer.imports.keys()].filter((local) => {
       const target = definingTargetOfImport(modules, importer, local);
       const defining = target === undefined ? undefined : modules.get(target.file);
       return defining !== undefined && target !== undefined && isOpFunction(defining, target.name);
-    });
-    if (found.length > 0) result.set(importer.file, found.sort(byText));
-  }
-  return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
+    }),
+  );
 }
 
 type FunctionNode = ArrowFunction | FunctionExpression | FunctionDeclaration;
@@ -1141,13 +1148,9 @@ function relativeImportFunctions(
 export function scanGenOpImports(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, readonly string[]> {
-  const { modules } = collect(sources);
-  const result = new Map<string, readonly string[]>();
-  for (const importer of modules.values()) {
-    const names = [...relativeImportFunctions(modules, importer, sources)]
+  return namesByImporter(sources, (modules, importer) =>
+    [...relativeImportFunctions(modules, importer, sources)]
       .filter(([, fn]) => fn === undefined || !isWaitingFunction(fn))
-      .map(([local]) => local);
-    if (names.length > 0) result.set(importer.file, names.sort(byText));
-  }
-  return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
+      .map(([local]) => local),
+  );
 }

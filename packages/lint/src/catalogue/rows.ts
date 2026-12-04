@@ -181,7 +181,7 @@ const MIGRATE_ROWS: readonly CatalogueRow[] = [
   migrate('migrate-promise-interop', 'Promise lifters become inline airlock calls', 'fix', {
     autoAirlock: [
       "Effect's promise lifters have no counterpart",
-      'Wrap the call once in an inline `airlock({ classify, retry: false })` that names the failure; see `#promise-interop`',
+      'Wrap the call once in an inline `airlock({ classify, retryOnError: false })` that names the failure; see `#promise-interop`',
     ],
     autoCallback: [
       'Effect.callback is replaced by a Promise executor inside an airlock',
@@ -822,6 +822,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
         'The failure is thrown, not returned',
         'Return the failure with `return fail(...)`',
       ],
+      returnFailAndDeclare: [
+        'The failure is thrown, not returned, and its class is not among the errors the op declares',
+        'Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec',
+      ],
       callUnreachable: [
         'A thrown `Error` marks a branch that cannot happen',
         'Call `return unreachable(...)` to end it as a defect on purpose',
@@ -1104,17 +1108,28 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
   }),
   plan({
     id: 'no-retry-if',
-    goal: 'The retry option has one name (QG-12)',
+    docRow: 'lint-and-tooling-plan §3.1 #21',
+    goal: 'Failures are retried through `retryOnError`, values through `retryIf` (QG-12, type-aware)',
     severity: 'error',
-    needs: 'syntax',
+    needs: 'types',
     fix: 'fix',
+    engine: 'L2',
     letter: 'R',
     messages: {
-      retryIfName: [
-        '`retryIf` is the name from other libraries, but here the option is `retryOnError`',
-        'Rename the key',
+      retryIfTakesError: [
+        '`retryIf` decides on the returned value, but the types show this predicate takes the error',
+        'Rename the key to `retryOnError`',
+      ],
+      retryIfDoesNotFitRetryOnError: [
+        '`retryIf` decides on the returned value, but the types show this predicate takes the error, and as written it does not fit `retryOnError`',
+        'Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a boolean or a promise of one',
+      ],
+      retryOnErrorAlreadySet: [
+        '`retryIf` decides on the returned value, but the types show this predicate takes the error, and `retryOnError` is already set',
+        'Move this check into `retryOnError` and remove `retryIf`',
       ],
     },
+    status: 'built',
   }),
   plan({
     id: 'no-unfiltered-retry',
@@ -1396,6 +1411,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       throwIfAborted: [
         'Check the run signal at the start of each pass',
         'Add `<signal>.throwIfAborted();` as the first statement of the loop body',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
+    id: 'no-generic-error',
+    docRow: 'lint-and-tooling-plan §3.2 #39',
+    goal: 'A created error carries a name to recover by (G1, DL-122)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'flag',
+    messages: {
+      genericError: [
+        'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
+        "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
       ],
     },
     status: 'built',
@@ -1741,6 +1772,54 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     status: 'built',
   }),
   plan({
+    id: 'kernel-boundary',
+    goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'D1 DL-191',
+    messages: {
+      rawThrow: [
+        'a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+        'return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`',
+      ],
+      rawCatch: [
+        'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+        'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+      ],
+      promiseCatch: [
+        '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
+        'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
+      ],
+      cancellationGraph: [
+        '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+        'use `ctx.signal`, or bound the work with `timeout`',
+      ],
+      hostScheduler: [
+        '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
+        'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
+    id: 'airlock-at-edges',
+    goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'D1 DL-196',
+    messages: {
+      airlockOutsideEdge: [
+        '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+        'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
     id: 'race-semantics',
     goal: 'Every `race` is confirmed as first-to-settle (⚑ LB-01, DV-11)',
     severity: 'warn',
@@ -1878,6 +1957,19 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     docRow: 'lint-and-tooling-plan §4.1',
     what: 'A namespace is declared, but only erasable syntax is allowed',
     how: 'Replace it with a module or a plain object',
+  }),
+  plan({
+    id: 'consistent-type-imports',
+    goal: 'Borrowed: a type-only name comes from import type (DL-166)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'fix',
+    letter: 'R',
+    kind: 'borrowed',
+    status: 'built',
+    docRow: 'lint-and-tooling-plan §4.1',
+    what: 'A name used only as a type is imported as a value, so the import is not erased',
+    how: 'Write a top-level `import type { Name }` statement; with ESLint, register the typescript-eslint plugin for `.ts` files',
   }),
   plan({
     id: 'no-empty',

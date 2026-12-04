@@ -1,6 +1,7 @@
-import type { Node } from '@oxlint/plugins';
-import { asRecord, isRecord } from './ast.ts';
+import type { Context, Node } from '@oxlint/plugins';
+import { asRecord, descendantsInOrder, isRecord, nameOrValueOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { importDeclarations, isImportedCallee } from './imports.ts';
 
 /** Better-effect packages whose imports the backlog rules recognise (`@better-effect/<pkg>` and `@better-effect/kit/<pkg>`). */
 export const BE_PACKAGES: readonly string[] = [
@@ -35,15 +36,6 @@ function packageOfSource(source: string, packages: readonly string[]): string | 
   return pkg !== undefined && packages.includes(pkg) ? pkg : undefined;
 }
 
-function importDeclarations(program: Node): readonly NodeRecord[] {
-  const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return [];
-  return (body as readonly unknown[]).filter(
-    (statement): statement is NodeRecord =>
-      isRecord(statement) && statement['type'] === 'ImportDeclaration',
-  );
-}
-
 function sourceOf(declaration: NodeRecord): string | undefined {
   const source = declaration['source'];
   return isRecord(source) && typeof source['value'] === 'string' ? source['value'] : undefined;
@@ -52,12 +44,6 @@ function sourceOf(declaration: NodeRecord): string | undefined {
 function specifiersOf(declaration: NodeRecord): readonly NodeRecord[] {
   const specifiers = declaration['specifiers'];
   return Array.isArray(specifiers) ? (specifiers as readonly NodeRecord[]).filter(isRecord) : [];
-}
-
-function nameOf(value: unknown): string | undefined {
-  if (!isRecord(value)) return undefined;
-  const name = value['name'] ?? value['value'];
-  return typeof name === 'string' ? name : undefined;
 }
 
 /** Every specifier of a value import declaration of a listed package, with that package. */
@@ -96,8 +82,8 @@ function valueSpecifierName(
   specifier: NodeRecord,
   pkg: string,
 ): readonly [string, BeName] | undefined {
-  const local = nameOf(specifier['local']);
-  const imported = nameOf(specifier['imported']) ?? local;
+  const local = nameOrValueOf(specifier['local']);
+  const imported = nameOrValueOf(specifier['imported']) ?? local;
   return local !== undefined && imported !== undefined
     ? [local, { pkg, name: imported }]
     : undefined;
@@ -116,7 +102,7 @@ export function importedNamespaces(
   const found = new Map<string, string>();
   for (const [specifier, pkg] of valueImports(program, packages)) {
     if (specifier['type'] !== 'ImportNamespaceSpecifier') continue;
-    const local = nameOf(specifier['local']);
+    const local = nameOrValueOf(specifier['local']);
     if (local !== undefined) found.set(local, pkg);
   }
   return found;
@@ -150,6 +136,28 @@ export function isBeCall(
   if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
   const callee = beCallee(node['callee'], names, namespaces);
   return callee !== undefined && callee.pkg === pkg && callee.name === exportName;
+}
+
+export type ImportedCallMatcher = (node: NodeRecord, exportName: string) => boolean;
+
+export function importedCallMatcher(context: Context, program: Node): ImportedCallMatcher {
+  const names = betterEffectNames(program);
+  const namespaces = betterEffectNamespaces(program);
+  return (node, exportName) => {
+    if (node['type'] !== 'CallExpression') return false;
+    const callee = node['callee'];
+    const found = beCallee(callee, names, namespaces);
+    return found?.name === exportName && isRecord(callee) && isImportedCallee(context, callee);
+  };
+}
+
+export function importedCallsOf(
+  context: Context,
+  program: Node,
+  exportName: string,
+): readonly NodeRecord[] {
+  const matches = importedCallMatcher(context, program);
+  return descendantsInOrder(asRecord(program)).filter((node) => matches(node, exportName));
 }
 
 /** True when the file imports `effect`, `effect/*` or `@effect/*`. */

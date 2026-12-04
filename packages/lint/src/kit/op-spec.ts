@@ -1,11 +1,19 @@
-import type { SourceCode } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, rangeOf } from './ast.ts';
+import type { Context, Scope, SourceCode } from '@oxlint/plugins';
+import { asNode, identifierName, isRecord, nameOrValueOf, parentOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { accessOfParam } from './core-ops.ts';
 import type { Edit } from './edits.ts';
+import { isImportedCallee, scopeOf } from './imports.ts';
 
 /** Type node kinds that bind more loosely than `&` (or `|`), so an appended operand needs parentheses around them. */
 const LOOSE_TYPES: ReadonlySet<string> = new Set([
   'TSUnionType',
+  'TSConditionalType',
+  'TSFunctionType',
+  'TSConstructorType',
+]);
+
+const UNION_BREAKERS: ReadonlySet<string> = new Set([
   'TSConditionalType',
   'TSFunctionType',
   'TSConstructorType',
@@ -73,4 +81,122 @@ export function specMemberEdits(
     `${joiner}${missing.join(joiner)}`,
     LOOSE_TYPES.has(String(type['type'])),
   );
+}
+
+function isPlainMember(member: unknown): boolean {
+  if (!isRecord(member) || member['type'] !== 'TSPropertySignature') return false;
+  return member['computed'] !== true && nameOrValueOf(member['key']) !== undefined;
+}
+
+function declaresName(type: unknown, className: string): boolean {
+  if (!isRecord(type)) return false;
+  if (type['type'] === 'TSUnionType') {
+    return (type['types'] as readonly unknown[]).some((part) => declaresName(part, className));
+  }
+  if (type['type'] === 'TSParenthesizedType') {
+    return declaresName(type['typeAnnotation'], className);
+  }
+  return type['type'] === 'TSTypeReference' && identifierName(type['typeName']) === className;
+}
+
+function errorsAppendEdits(member: NodeRecord, className: string): readonly Edit[] | undefined {
+  const annotation = member['typeAnnotation'];
+  const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
+  if (member['optional'] === true || !isRecord(type)) return undefined;
+  if (declaresName(type, className)) return [];
+  return memberAppendEdits(type, ` | ${className}`, UNION_BREAKERS.has(String(type['type'])));
+}
+
+function literalErrorEdits(literal: NodeRecord, className: string): readonly Edit[] | undefined {
+  if (literal['type'] !== 'TSTypeLiteral') return undefined;
+  const members = literal['members'] as readonly NodeRecord[];
+  if (!members.every(isPlainMember)) return undefined;
+  const errors = members.find((member) => nameOrValueOf(member['key']) === 'errors');
+  return errors === undefined
+    ? memberInsertEdits(literal, ` errors: ${className};`)
+    : errorsAppendEdits(errors, className);
+}
+
+function declareErrorEdits(builder: NodeRecord, className: string): readonly Edit[] | undefined {
+  const [spec, ...more] = typeArgsOf(builder);
+  if (spec !== undefined) {
+    return more.length === 0 ? literalErrorEdits(spec, className) : undefined;
+  }
+  const end = rangeOf(builder['callee'] as NodeRecord)[1];
+  return [{ range: [end, end], text: `<{ errors: ${className} }>` }];
+}
+
+type Variable = Scope['variables'][number];
+
+interface Definition {
+  readonly type: string;
+  readonly node: NodeRecord;
+}
+
+function variableAt(scope: Scope | null, name: string): Variable | undefined {
+  if (scope === null) return undefined;
+  return scope.set.get(name) ?? variableAt(scope.upper, name);
+}
+
+const definitionOf = (variable: Variable | undefined): Definition | undefined =>
+  variable?.defs[0] as Definition | undefined;
+
+const firstParamOf = (fn: NodeRecord): unknown =>
+  Array.isArray(fn['params']) ? (fn['params'] as readonly unknown[])[0] : undefined;
+
+function hasPlainContext(fn: NodeRecord): boolean {
+  const first = firstParamOf(fn);
+  if (first === undefined) return true;
+  if (!isRecord(first) || first['typeAnnotation'] != null) return false;
+  return first['type'] === 'Identifier' || first['type'] === 'ObjectPattern';
+}
+
+function isOutside(node: NodeRecord, fn: NodeRecord): boolean {
+  const [start, end] = rangeOf(fn);
+  const [at] = rangeOf(node);
+  return at < start || at >= end;
+}
+
+const hasRestProperty = (param: unknown): boolean =>
+  isRecord(param) &&
+  Array.isArray(param['properties']) &&
+  (param['properties'] as readonly NodeRecord[]).some(
+    (property) => property['type'] === 'RestElement',
+  );
+
+function bindsFailParameter(context: Context, statement: NodeRecord, fn: NodeRecord): boolean {
+  const existing = accessOfParam(firstParamOf(fn), 'fail');
+  const found = definitionOf(variableAt(scopeOf(context, statement), existing?.name ?? 'fail'));
+  if (existing !== undefined) {
+    return found?.type === 'Parameter' && rangeOf(found.node)[0] === rangeOf(fn)[0];
+  }
+  if (hasRestProperty(firstParamOf(fn))) return false;
+  const captured = scopeOf(context, fn)?.through.some((use) => use.identifier.name === 'fail');
+  return captured === false && (found === undefined || isOutside(found.node, fn));
+}
+
+interface ThrownClass {
+  readonly statement: NodeRecord;
+  readonly callee: NodeRecord;
+  readonly fn: NodeRecord;
+  readonly declaration: NodeRecord;
+}
+
+function namesTheClass(context: Context, thrown: ThrownClass, builderName: NodeRecord): boolean {
+  const name = String(thrown.callee['name']);
+  return [thrown.callee, builderName].every(
+    (node) => definitionOf(variableAt(scopeOf(context, node), name))?.node === thrown.declaration,
+  );
+}
+
+export function declarationEdits(context: Context, thrown: ThrownClass): readonly Edit[] {
+  const builder = parentOf(thrown.fn)?.['callee'] as NodeRecord;
+  const builderName = builder['callee'] as NodeRecord;
+  const safe =
+    thrown.declaration['typeParameters'] == null &&
+    namesTheClass(context, thrown, builderName) &&
+    isImportedCallee(context, builderName) &&
+    hasPlainContext(thrown.fn) &&
+    bindsFailParameter(context, thrown.statement, thrown.fn);
+  return safe ? (declareErrorEdits(builder, String(thrown.callee['name'])) ?? []) : [];
 }

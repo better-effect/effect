@@ -1,6 +1,6 @@
-import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
-import { asNode, asRecord, childNodes, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { airlockCall } from '../kit/airlock-text.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -12,7 +12,9 @@ import {
   projectRelativePath,
   relativeModuleSpecifier,
 } from '../kit/generated.ts';
-import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
+import { importLineEdit } from '../kit/edits.ts';
+import { bindingsOfProgram } from '../kit/global-bindings.ts';
+import { returnedExpressions } from '../kit/scan.ts';
 import { guideUrl } from '../mapping.ts';
 import { signalGaps } from './migrate-promise-interop/signal-note.ts';
 import { callbackReplacement } from './migrate-promise-interop/callback.ts';
@@ -58,25 +60,6 @@ function propertyFunctionText(source: string, property: NodeRecord): string | un
   const key = property['key'] as NodeRecord;
   const rest = source.slice(rangeOf(key)[1], rangeOf(property)[1]).trimStart();
   return `${value['async'] === true ? 'async ' : ''}function ${rest}`;
-}
-
-function returnedExpressions(fn: NodeRecord): readonly NodeRecord[] {
-  const body = fn['body'];
-  if (!isRecord(body)) return [];
-  if (body['type'] !== 'BlockStatement') return [body];
-  const found: NodeRecord[] = [];
-  const walk = (node: NodeRecord): void => {
-    for (const child of childNodes(node)) {
-      if (FUNCTION_TYPES.has(String(child['type'])) || child['type'] === 'FunctionDeclaration') {
-        continue;
-      }
-      const argument = child['argument'];
-      if (child['type'] === 'ReturnStatement' && isRecord(argument)) found.push(argument);
-      walk(child);
-    }
-  };
-  walk(body);
-  return found;
 }
 
 function importsName(program: NodeRecord, name: string): boolean {
@@ -148,15 +131,7 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
           generatedImportStyle(context.sourceCode),
         );
         const line = `import { ${UNKNOWN_FAILURE_NAME} } from '${specifier}';`;
-        const imports = (program['body'] as readonly NodeRecord[]).filter(
-          (statement) => statement['type'] === 'ImportDeclaration',
-        );
-        const last = imports[imports.length - 1];
-        edits.push(
-          last === undefined
-            ? fixer.replaceTextRange([0, 0], `${line}\n`)
-            : fixer.replaceTextRange([rangeOf(last)[1], rangeOf(last)[1]], `\n${line}`),
-        );
+        edits.push(importLineEdit(fixer, asNode(program), line));
         return edits;
       };
 
@@ -242,10 +217,7 @@ export const migratePromiseInteropRule: YagniRule = defineYagniRule({
     return {
       Program(root: Node): void {
         program = asRecord(root);
-        bindings = collectBindingsWithGlobals(
-          context.sourceCode,
-          root as unknown as ESTree.Program,
-        );
+        bindings = bindingsOfProgram(context.sourceCode, root);
       },
       CallExpression: check,
     };

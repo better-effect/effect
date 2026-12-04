@@ -1,5 +1,5 @@
 import type { Context } from '@oxlint/plugins';
-import { asRecord, childNodes, isRecord } from './ast.ts';
+import { asRecord, childNodes, isRecord, rootIdentifier } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import {
   coreMemberOf,
@@ -11,6 +11,7 @@ import {
 import type { CoreNames } from './core-ops.ts';
 import { importedNames, isImportedFromBetterEffect } from './imports.ts';
 import type { ImportedName } from './imports.ts';
+import { memberName } from './scan.ts';
 
 /** Names of the functions whose call creates a resource (released with `await using`). */
 export const RESOURCE_FACTORIES: readonly string[] = ['resource'];
@@ -32,25 +33,25 @@ export interface HandleMatcher {
   isAcquisition(init: unknown): boolean;
 }
 
-function propertyName(callee: NodeRecord): string | undefined {
-  const property = callee['property'];
-  return callee['type'] === 'MemberExpression' &&
-    callee['computed'] !== true &&
-    isRecord(property) &&
-    typeof property['name'] === 'string'
-    ? property['name']
-    : undefined;
+export interface AcquiredBinding {
+  readonly declarator: NodeRecord;
+  readonly id: NodeRecord;
 }
 
-function rootOf(node: unknown): NodeRecord | undefined {
-  let current: unknown = node;
-  while (isRecord(current)) {
-    if (current['type'] === 'Identifier') return current;
-    if (current['type'] === 'CallExpression') current = current['callee'];
-    else if (current['type'] === 'MemberExpression') current = current['object'];
-    else return undefined;
+export function acquiredBindings(
+  declaration: NodeRecord,
+  matcher: HandleMatcher,
+): readonly AcquiredBinding[] {
+  const declarators = declaration['declarations'];
+  if (!Array.isArray(declarators)) return [];
+  const found: AcquiredBinding[] = [];
+  for (const declarator of (declarators as readonly unknown[]).filter(isRecord)) {
+    const id = declarator['id'];
+    if (isRecord(id) && id['type'] === 'Identifier' && matcher.isAcquisition(declarator['init'])) {
+      found.push({ declarator, id });
+    }
   }
-  return undefined;
+  return found;
 }
 
 /** Builds the matcher of the file whose program node is `program`. */
@@ -78,7 +79,7 @@ export function createHandleMatcher(context: Context, program: NodeRecord): Hand
       if (isRecord(id) && id['type'] === 'Identifier' && isRecord(init)) {
         const name = String(id['name']);
         if (isResourceCall(init)) resourceConstants.add(name);
-        const root = rootOf(init);
+        const root = rootIdentifier(init);
         if (init['type'] === 'CallExpression' && root !== undefined && isBetterEffectImport(root)) {
           handleSources.add(name);
         }
@@ -94,7 +95,7 @@ export function createHandleMatcher(context: Context, program: NodeRecord): Hand
     const calls =
       callee['type'] === 'Identifier'
         ? callee['name'] === 'use' || callee['name'] === localNameOf(enclosingFunction(call), 'use')
-        : propertyName(callee) === 'use';
+        : memberName(callee) === 'use';
     const args = call['arguments'];
     const first: unknown = Array.isArray(args) ? args[0] : undefined;
     if (!calls || !isRecord(first)) return false;
@@ -107,9 +108,9 @@ export function createHandleMatcher(context: Context, program: NodeRecord): Hand
   const isMethodAcquisition = (call: NodeRecord, methods: readonly string[]): boolean => {
     const callee = call['callee'];
     if (!isRecord(callee)) return false;
-    const method = propertyName(callee);
+    const method = memberName(callee);
     if (method === undefined || !methods.includes(method)) return false;
-    const root = rootOf(callee['object']);
+    const root = rootIdentifier(callee['object']);
     return (
       root !== undefined && (isBetterEffectImport(root) || handleSources.has(String(root['name'])))
     );

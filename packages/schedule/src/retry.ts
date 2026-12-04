@@ -13,42 +13,64 @@ import type {
   ValueOf,
 } from '@better-effect/core';
 
-/** Decision record handed to a policy and to `onAttempt` after a typed failure. */
-export interface RetryFailureInfo<E> {
+/**
+ * The record `retry` hands to a policy and to `onAttempt` at each retry decision. A recipe that
+ * drives a policy by hand builds the same record.
+ */
+export interface PolicyInfo<E = unknown, A = unknown> {
+  /** Number of runs finished so far: 1 at the first decision. */
   readonly attempt: number;
+  /** Milliseconds on the run's clock since the first run started. */
   readonly elapsed: number;
-  readonly random: () => number;
-  readonly error: E;
+  /** What the run's clock read when the first run started; every record of one run holds the same. */
+  readonly startedAt: number;
+  /** Typed failure of the run that just ended; absent when that run ended with a value. */
+  readonly error?: E;
+  /** Value of the run that just ended, when `retryIf` asked for another one; absent after a failure. */
+  readonly value?: A;
+  /** A number in [0, 1) from the run's random source. */
+  random(): number;
 }
 
-/** Decision record for a `retryIf` decision on an ok value. */
-export interface RetryValueInfo<A> {
-  readonly attempt: number;
-  readonly elapsed: number;
-  readonly random: () => number;
-  readonly value: A;
-}
+/**
+ * Returns the milliseconds to wait before the next run, or `undefined` to stop. The wait is the
+ * larger of the result and a `retryAfter` on the failure. A policy that throws ends the retry with
+ * that defect. A result that is negative, `NaN` or infinite ends the retry with a `RangeError` defect.
+ */
+export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
 
-export type RetryInfo<A, E> = RetryFailureInfo<E> | RetryValueInfo<A>;
-
-/** Milliseconds to wait before the next attempt, or undefined to stop. */
-export type Policy<A, E> = (info: RetryInfo<A, E>) => number | undefined;
-
+/** Which typed failures are run again: one name, a list of names, or a test of the failure. */
 export type RetryOnError<E> =
   | TagOf<E>
   | readonly TagOf<E>[]
   | ((error: E) => boolean | Promise<boolean>);
 
 interface RetryBase<A, E> {
+  /** Milliseconds between runs when there is no `policy`; a longer `retryAfter` on the failure extends it. */
+  readonly delay?: number;
+  /** The typed failures that are run again; all of them when absent. */
   readonly retryOnError?: RetryOnError<E>;
+  /** Asks for another run after a successful one; values are final when absent. */
   readonly retryIf?: (value: A) => boolean | Promise<boolean>;
-  readonly onAttempt?: (info: RetryInfo<A, E>) => void;
+  /** Called once per retry decision, before the wait, with the record the policy receives. */
+  readonly onAttempt?: (info: PolicyInfo<E, A>) => void;
 }
 
+/** How `retry` decides whether to run the op again, and after how long. */
 export type RetryOptions<A, E> = RetryBase<A, E> &
   (
-    | { readonly times: number; readonly delay?: number; readonly policy?: Policy<A, E> }
-    | { readonly times?: number; readonly delay?: number; readonly policy: Policy<A, E> }
+    | {
+        /** The most runs added after the first one. */
+        readonly times: number;
+        /** Chooses each wait, or stops the retry. */
+        readonly policy?: Policy<E, A>;
+      }
+    | {
+        /** The most runs added after the first one. When omitted, retries have no count limit. */
+        readonly times?: number;
+        /** Chooses each wait, or stops the retry. */
+        readonly policy: Policy<E, A>;
+      }
   );
 
 /**
@@ -67,6 +89,8 @@ export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
 
 export const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
 export const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
+export const INVALID_POLICY_RESULT_MESSAGE =
+  'retry needs a policy result of 0 or more milliseconds, or undefined to stop';
 
 // Reads the run's own sleep, clock and random source through core's context.
 const environment = op('environment')(function environment(c) {
@@ -75,6 +99,11 @@ const environment = op('environment')(function environment(c) {
 
 function wholeNumber(n: number | undefined): boolean {
   return n === undefined || (Number.isInteger(n) && n >= 0);
+}
+
+// What a policy may ask to wait; untyped code can return anything.
+function usableWait(ms: number): boolean {
+  return Number.isFinite(ms) && ms >= 0;
 }
 
 function tagOf(error: unknown): unknown {
@@ -101,23 +130,31 @@ function hint(error: unknown): number | undefined {
 type Rc = OpContext<never, object>;
 type Retriable<A, E> = Extract<Result<A, E>, { readonly kind: 'ok' | 'failure' }>;
 
-function infoOf<A, E>(result: Retriable<A, E>, attempt: number, start: number, rc: Rc) {
-  const base = { attempt, elapsed: rc.now() - start, random: () => rc.random() };
-  const info: RetryInfo<A, E> =
-    result.kind === 'ok' ? { ...base, value: result.value } : { ...base, error: result.error };
-  return info;
+// The record holds the failure or the value of the run, never both keys.
+function infoOf<A, E>(
+  result: Retriable<A, E>,
+  attempt: number,
+  startedAt: number,
+  rc: Rc,
+): PolicyInfo<E, A> {
+  const base = { attempt, elapsed: rc.now() - startedAt, startedAt, random: () => rc.random() };
+  return result.kind === 'ok' ? { ...base, value: result.value } : { ...base, error: result.error };
 }
 
 // Milliseconds to sleep before the next attempt; undefined when the policy says to stop.
 function waitOf<A, E>(
   result: Retriable<A, E>,
-  info: RetryInfo<A, E>,
+  info: PolicyInfo<E, A>,
   { delay, policy }: RetryOptions<A, E>,
 ): number | undefined {
-  const planned = policy === undefined ? delay : policy(info);
-  if (planned === undefined) return policy === undefined ? 0 : undefined;
+  const planned = policy === undefined ? (delay ?? 0) : policy(info);
+  if (planned === undefined) return undefined;
+  // Checked before the hint is read, so a hint never hides a bad result.
+  if (policy !== undefined && !usableWait(planned)) {
+    throw new RangeError(INVALID_POLICY_RESULT_MESSAGE);
+  }
   const asked = result.kind === 'ok' ? undefined : hint(result.error);
-  return asked ?? (planned > 0 ? Math.ceil(planned) : 0);
+  return Math.max(asked ?? 0, Math.ceil(planned));
 }
 
 async function wantsAgain<A, E>(
@@ -128,6 +165,7 @@ async function wantsAgain<A, E>(
   return wanted(retryOnError, result.error);
 }
 
+/** Runs the op again after a typed failure, or after a value that `retryIf` asks to run again. */
 export function retry<O extends AnyOp>(
   target: O,
   options: RetryOptions<ValueOf<O>, ErrorOf<O>>,

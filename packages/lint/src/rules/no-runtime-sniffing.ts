@@ -1,8 +1,10 @@
-import type { Context } from '@oxlint/plugins';
-import { asNode, isRecord, parentOf } from '../kit/ast.ts';
+import { asNode, identifierName, isRecord, parentOf, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { keyName } from '../kit/failure-provenance.ts';
+import { chainResult, globalRoots, isWriteOnly, nodesOf } from '../kit/platform-globals.ts';
+import type { GlobalRoot } from '../kit/platform-globals.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Per global, the members whose value is the name or version of the runtime (PC-011). */
@@ -13,82 +15,61 @@ export const SNIFFED_MEMBERS: ReadonlyMap<string, readonly string[]> = new Map([
   ['Bun', ['version']],
 ]);
 
-/** TypeScript syntax that is erased and leaves its operand the same place to read, write or delete. */
-const ERASED_WRAPPERS: ReadonlySet<string> = new Set([
-  'TSAsExpression',
-  'TSNonNullExpression',
-  'TSSatisfiesExpression',
-  'TSTypeAssertion',
-]);
+const SNIFFED_NAMES: ReadonlySet<string> = new Set(SNIFFED_MEMBERS.keys());
 
-type GlobalScope = NonNullable<Context['sourceCode']['scopeManager']['globalScope']>;
-
-/** A plain dotted access to a sniffed member, with the `global.member` text that names it. */
+/** A read of a sniffed member: the node to report and the `global.member` text that names it. */
 interface SniffedAccess {
   readonly member: NodeRecord;
   readonly name: string;
 }
 
-/**
- * The identifiers that mean a sniffed global itself: the reference is unresolved, or it resolves to
- * a global variable that the source never defines (a lib or configured global).
- */
-function globalIdentifiers(globalScope: GlobalScope): ReadonlySet<NodeRecord> {
-  const references = [
-    ...globalScope.through,
-    ...globalScope.variables
-      .filter((variable) => variable.defs.length === 0)
-      .flatMap((variable) => variable.references),
-  ];
-  return new Set(
-    references
-      .map((reference) => reference.identifier as unknown as NodeRecord)
-      .filter((identifier) => SNIFFED_MEMBERS.has(String(identifier['name']))),
-  );
+/** The read of `key` from `global` at `node`, when that member is a sniffed one. */
+function sniffedRead(
+  global: string,
+  key: string | undefined,
+  node: NodeRecord,
+): SniffedAccess | undefined {
+  if (key === undefined || SNIFFED_MEMBERS.get(global)?.includes(key) !== true) return undefined;
+  return { member: node, name: `${global}.${key}` };
 }
 
-/** The access made directly on `root`; an optional or computed access is not one (Q89.5, #613). */
-function sniffedAccess(root: NodeRecord): SniffedAccess | undefined {
-  const member = parentOf(root);
-  if (member?.['type'] !== 'MemberExpression' || member['object'] !== root) return undefined;
-  const property = member['property'];
-  if (member['computed'] === true || member['optional'] === true || !isRecord(property)) {
-    return undefined;
-  }
-  const global = String(root['name']);
-  const key = String(property['name']);
-  return SNIFFED_MEMBERS.get(global)?.includes(key) === true
-    ? { member, name: `${global}.${key}` }
-    : undefined;
+/** The access made directly on the root; an optional access is not one (Q89.5), nor is an unknown key. */
+function sniffedAccess({ node, global }: GlobalRoot): SniffedAccess | undefined {
+  const holder = chainResult(node);
+  const member = parentOf(holder);
+  if (member?.['type'] !== 'MemberExpression' || member['object'] !== holder) return undefined;
+  return member['optional'] === true ? undefined : sniffedRead(global, keyName(member), member);
 }
 
-/** The outermost expression that is still `member` once the types around it are erased. */
-function unwrapped(member: NodeRecord): NodeRecord {
-  let current = member;
-  let parent = parentOf(current);
-  while (parent !== undefined && ERASED_WRAPPERS.has(String(parent['type']))) {
-    current = parent;
-    parent = parentOf(current);
+/** The object pattern that takes its properties from `node`, in a declaration or a plain assignment. */
+function patternReading(root: NodeRecord): NodeRecord | undefined {
+  const node = chainResult(root);
+  const parent = parentOf(node);
+  let pattern: unknown;
+  if (parent?.['type'] === 'VariableDeclarator' && parent['init'] === node) pattern = parent['id'];
+  if (parent?.['type'] === 'AssignmentExpression' && parent['right'] === node) {
+    pattern = parent['operator'] === '=' ? parent['left'] : undefined;
   }
-  return current;
+  return isRecord(pattern) && pattern['type'] === 'ObjectPattern' ? pattern : undefined;
 }
 
-/** True when the access only writes or removes the member, so its value is never read. */
-function isWriteOnly(member: NodeRecord): boolean {
-  const operand = unwrapped(member);
-  const parent = parentOf(operand);
-  if (parent === undefined) return false;
-  switch (parent['type']) {
-    case 'AssignmentExpression':
-      return parent['operator'] === '=' && parent['left'] === operand;
-    case 'ForOfStatement':
-    case 'ForInStatement':
-      return parent['left'] === operand;
-    case 'UnaryExpression':
-      return parent['operator'] === 'delete' && parent['argument'] === operand;
-    default:
-      return false;
-  }
+/** The text of a property key the source spells out: a name, or a literal in or outside brackets. */
+function patternKey(property: NodeRecord): string | undefined {
+  const { key, computed } = property;
+  return (computed === true ? undefined : identifierName(key)) ?? stringTextOf(key);
+}
+
+/** The sniffed members that destructuring takes from the root, each reported on its property. */
+function destructuredReads({ node, global }: GlobalRoot): readonly SniffedAccess[] {
+  return nodesOf(patternReading(node)?.['properties'])
+    .filter((property) => property['type'] === 'Property')
+    .flatMap((property) => sniffedRead(global, patternKey(property), property) ?? []);
+}
+
+function readsFrom(root: GlobalRoot): readonly SniffedAccess[] {
+  const access = sniffedAccess(root);
+  const direct = access === undefined || isWriteOnly(access.member) ? [] : [access];
+  return [...direct, ...destructuredReads(root)];
 }
 
 /** Reports source that reads the name or version of the runtime instead of testing for a feature (PC-011). */
@@ -107,9 +88,7 @@ export const noRuntimeSniffingRule: YagniRule = defineYagniRule({
     Program(): void {
       const { globalScope } = context.sourceCode.scopeManager;
       if (globalScope === null) return;
-      for (const root of globalIdentifiers(globalScope)) {
-        const access = sniffedAccess(root);
-        if (access === undefined || isWriteOnly(access.member)) continue;
+      for (const access of globalRoots(globalScope, SNIFFED_NAMES).flatMap(readsFrom)) {
         context.report({
           node: asNode(access.member),
           messageId: 'runtimeSniffing',

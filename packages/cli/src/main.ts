@@ -31,7 +31,10 @@ async function runCheck(args: readonly string[], io: Io): Promise<ExitCode> {
     return ExitCode.USAGE;
   }
   const project = await loadProject(io.cwd, 'packages', io);
-  const outcome = await runCheckCommand(args, project, io);
+  const ask = io.ask;
+  const hooks =
+    ask === undefined ? undefined : { interaction: { interactive: io.interactive === true, ask } };
+  const outcome = await runCheckCommand(args, project, io, hooks);
   const text = `${outcome.lines.join('\n')}\n`;
   if (outcome.exitCode === ExitCode.USAGE || outcome.exitCode === ExitCode.INTERNAL) io.err(text);
   else io.out(text);
@@ -104,6 +107,46 @@ export function main(args: readonly string[], io: Io): Promise<ExitCode> {
   }
 }
 
+const INTERNAL_ERROR_PREFIX = 'better-effect: internal error: ';
+const UNSHOWABLE_REJECTION = 'the rejection value cannot be turned into text';
+
+/** The report line of a rejection. A value that cannot be turned into text still gets a line. */
+function internalErrorLine(error: unknown): string {
+  try {
+    const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    return `${INTERNAL_ERROR_PREFIX}${detail}\n`;
+  } catch {
+    return `${INTERNAL_ERROR_PREFIX}${UNSHOWABLE_REJECTION}\n`;
+  }
+}
+
+/** A sink that throws changes nothing: the exit code already says that the run failed. */
+function reportRejection(error: unknown, report: (text: string) => void): void {
+  try {
+    report(internalErrorLine(error));
+  } catch {
+    // There is no second place to report to, and the caller still has to set the exit code.
+  }
+}
+
+/** The exit code of a run; an unexpected rejection is reported and becomes the internal-error code. */
+export const exitCodeOf: (
+  pending: Promise<number>,
+  report: (text: string) => void,
+) => Promise<number> = async (pending, report) => {
+  try {
+    return await pending;
+  } catch (error) {
+    reportRejection(error, report);
+    return ExitCode.INTERNAL;
+  }
+};
+
+// A promise chain, because the published build has no top-level await.
 if (argv[1] === import.meta.filename) {
-  process.exitCode = await main(argv.slice(2), nodeIo(process.cwd()));
+  void exitCodeOf(main(argv.slice(2), nodeIo(process.cwd())), (text) => {
+    process.stderr.write(text);
+  }).then((code) => {
+    process.exitCode = code;
+  });
 }

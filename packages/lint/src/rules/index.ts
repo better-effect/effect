@@ -4,6 +4,7 @@ import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
 import { forwardSignalRule } from './forward-signal.ts';
+import { kernelBoundaryRule } from './kernel-boundary.ts';
 import { loopChecksSignalRule } from './loop-checks-signal.ts';
 import { maxWrapperDepthRule } from './max-wrapper-depth.ts';
 import { migrateCacheRule } from './migrate-cache.ts';
@@ -36,6 +37,7 @@ import { noFailWithoutReturnRule } from './no-fail-without-return.ts';
 import { noFloatingOpRule } from './no-floating-op.ts';
 import { noFloatingSpawnRule } from './no-floating-spawn.ts';
 import { noGeneratorOpsRule } from './no-generator-ops.ts';
+import { noGenericErrorRule } from './no-generic-error.ts';
 import { noHandleInOpBodyRule } from './no-handle-in-op-body.ts';
 import { noIgnoredOutcomeRule } from './no-ignored-outcome.ts';
 import { noInstanceofFailureRule } from './no-instanceof-failure.ts';
@@ -53,7 +55,9 @@ import { noPromiseAllInOpRule } from './no-promise-all-in-op.ts';
 import { noRawThrowingCallRule } from './no-raw-throwing-call.ts';
 import { noRenamedApiRule } from './no-renamed-api.ts';
 import { noResultInFactoryRule } from './no-result-in-factory.ts';
+import { noRetryIfRule } from './no-retry-if.ts';
 import { noRuntimeSniffingRule } from './no-runtime-sniffing.ts';
+import { airlockAtEdgesRule } from './airlock-at-edges.ts';
 import { noSharedOpStateRule } from './no-shared-op-state.ts';
 import { noSignalSwallowRule } from './no-signal-swallow.ts';
 import { noSuspiciousDurationRule } from './no-suspicious-duration.ts';
@@ -85,6 +89,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'explicit-return-type': explicitReturnTypeRule,
   'explicit-scope-exit': explicitScopeExitRule,
   'forward-signal': forwardSignalRule,
+  'kernel-boundary': kernelBoundaryRule,
   'loop-checks-signal': loopChecksSignalRule,
   'max-wrapper-depth': maxWrapperDepthRule,
   'migrate-cache': migrateCacheRule,
@@ -117,6 +122,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-floating-op': noFloatingOpRule,
   'no-floating-spawn': noFloatingSpawnRule,
   'no-generator-ops': noGeneratorOpsRule,
+  'no-generic-error': noGenericErrorRule,
   'no-handle-in-op-body': noHandleInOpBodyRule,
   'no-ignored-outcome': noIgnoredOutcomeRule,
   'no-instanceof-failure': noInstanceofFailureRule,
@@ -134,7 +140,9 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-raw-throwing-call': noRawThrowingCallRule,
   'no-renamed-api': noRenamedApiRule,
   'no-result-in-factory': noResultInFactoryRule,
+  'no-retry-if': noRetryIfRule,
   'no-runtime-sniffing': noRuntimeSniffingRule,
+  'airlock-at-edges': airlockAtEdgesRule,
   'no-shared-op-state': noSharedOpStateRule,
   'no-signal-swallow': noSignalSwallowRule,
   'no-suspicious-duration': noSuspiciousDurationRule,

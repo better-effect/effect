@@ -245,18 +245,27 @@ Feature: core/typetest
     Given an op typed by hand as (deps: {}, ctx?: RunContext) => Promise<Result<number, never>>
     Then it is assignable to Op<number, never, {}> and usable inside all, race, timeout and use without a cast
     # no brand, so a second copy of the package is compatible
+
+  @typetest:0
+  Scenario: a scratch compile writes outside the folders that repository scans walk
+    Given a source text with one type error
+    When it is compiled in a scratch folder
+    Then the compiler reports that one error in a file of a ".work-" folder directly in the package node_modules
+    And the folder is removed afterwards
 ```
 
 Unit tests are generated from this BDD description.
 */
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
+// Repository-wide scans skip this folder, so none of them can list a scratch file that is gone a moment later.
+const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
 const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
 const FIXTURE_NAME = 'typetest.ts';
 const FIXTURE_PATH = join(TEST_DIR, FIXTURE_NAME);
@@ -317,15 +326,16 @@ function compileFixture(): Compiled {
   return mainCompile;
 }
 
-/** Compiles one source text as a file of a scratch folder next to the fixture (hidden from the project globs). */
+/** Compiles one source text as a file of a scratch folder under `SCRATCH_ROOT`, and removes the folder. */
 function compileSource(name: string, source: string): Compiled {
-  const dir = mkdtempSync(join(TEST_DIR, '.work-'));
+  // The package has no dependency, so an install does not create its node_modules.
+  mkdirSync(SCRATCH_ROOT, { recursive: true });
+  const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
   try {
     writeFileSync(join(dir, name), source);
     const tsconfig = JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) as {
       compilerOptions: Record<string, unknown>;
     };
-    mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, 'tsconfig.json'),
       JSON.stringify({
@@ -646,6 +656,20 @@ describe('core/typetest', () => {
     '[new] two structurally identical op types from different declarations interoperate',
     () => {
       expectRegionClean('interop', 0);
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[new] a scratch compile writes its folder under the package node_modules and removes it',
+    () => {
+      const compiled = compileSource('scratch-root.ts', "export const count: number = 'one';\n");
+      expect(compiled.diagnostics.map((d) => d.code)).toEqual(['TS2322']);
+      const file = resolve(compiled.diagnostics[0]?.file ?? '');
+      expect(basename(file)).toBe('scratch-root.ts');
+      expect(basename(dirname(file))).toMatch(/^\.work-/);
+      expect(dirname(dirname(file))).toBe(join(TEST_DIR, '..', 'node_modules'));
+      expect(existsSync(dirname(file))).toBe(false);
     },
     COMPILE_TIMEOUT_MS,
   );
