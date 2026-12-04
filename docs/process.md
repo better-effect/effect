@@ -241,7 +241,7 @@ Scaffold and tooling issues without upstream behaviour use the same RED → GREE
 
 Each behaviour is described once, in its spec ([owner decision DL-216](https://github.com/better-effect/effect/issues/1089)). There is no BDD text: no `*.feature.md` file and no spec header comment. Code, tests and tools carry only the comments `AGENTS.md` section 2 allows: a `// workaround: <link>`, a tool directive with a reason, and the one `/** */` block a public export may carry (DL-217).
 
-**RED scope (owner decisions Q42 and Q43, 2 Dec 2026).** RED may add or change type declarations, and stub function bodies that throw `notImplemented()`, under `src/` or in `tools/scripts/*.ts` (Q43), but only in files the approved plan lists for RED, each with a 5W1H line. RED adds no real logic. GREEN replaces every stub. A check fails the merge if any `notImplemented()` remains in `packages/*/src` or `tools/scripts`. The frozen-tests rule still covers test files only (including `tools/scripts/test/**`), so GREEN may and must edit those `src` and `tools/scripts/*.ts` files. Until #703 ships the helper and the check, stubs throw `new Error('not implemented')`, and code review searches `packages/*/src` and `tools/scripts` for any that remain. **Passing cases ([owner decision Q86, 2 Dec 2026](https://github.com/better-effect/effect/issues/476#issuecomment-7352936867)):** a RED PR may also hold test cases that already pass, but only when each has `[regression]` in its test name and guards behaviour the change could break, and the PR still has at least one failing case for each new behaviour. red-review treats an unlabelled case that passes at RED as a finding.
+**RED scope (owner decisions Q42 and Q43, 2 Dec 2026).** RED may add or change type declarations, and stub function bodies that throw `notImplemented()`, under `src/` or in `tools/scripts/*.ts` (Q43), but only in files the approved plan lists for RED, each with a 5W1H line. RED adds no real logic. GREEN replaces every stub. The `no-stubs` check lists every `notImplemented()` left in `packages/*/src` or `tools/scripts`. It warns everywhere, and fails in the merge queue and at the GREEN handoff (Q97). The frozen-tests rule still covers test files only (including `tools/scripts/test/**`), so GREEN may and must edit those `src` and `tools/scripts/*.ts` files. A stub is written `throw notImplemented(<its parameters>);`, so the lint hosts see the parameters as used. The helper is declared in `tools/scripts/not-implemented.d.ts`. **Passing cases ([owner decision Q86, 2 Dec 2026](https://github.com/better-effect/effect/issues/476#issuecomment-7352936867)):** a RED PR may also hold test cases that already pass, but only when each has `[regression]` in its test name and guards behaviour the change could break, and the PR still has at least one failing case for each new behaviour. red-review treats an unlabelled case that passes at RED as a finding.
 
 **Test repair (owner decision Q75, 2 Dec 2026, a standing rule).** Some bugs live inside a frozen path: a spec, a test helper or a fixture (for example under `tools/scripts/test/**` or `packages/*/test/**`). GREEN may not touch those, so RED fixes them alone:
 
@@ -406,18 +406,20 @@ Owner decision of 3 Dec 2026, filed with [Q106](https://github.com/better-effect
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | Local machine | the full preflight below, before every push                                                                                                              | the worker                                      |
 | Pull request  | `nx affected` over the same targets, base `origin/main`; the `frozen-tests` check against `RED-SHA`, or, without one, that the PR changes no frozen path | the reviewer picks the PR only when CI is green |
-| Merge queue   | the full `pnpm check` on the `merge_group` commit                                                                                                        | nobody; the queue merges or ejects              |
+| Merge queue   | the full `STUBS=error pnpm check` on the `merge_group` commit                                                                                            | nobody; the queue merges or ejects              |
 
 Local preflight, in the worktree, uncached (the Nx cache once hid a failing `tools:test`):
 
 ```sh
 pnpm nx run-many -t build -p lint --skip-nx-cache
-pnpm nx run-many -t typecheck lint test format-check build size dist-scan boundaries banned-words --skip-nx-cache
+pnpm nx run-many -t typecheck lint test format-check build size dist-scan boundaries banned-words no-stubs --skip-nx-cache
 pnpm nx run tools:jscpd --skip-nx-cache
 node tools/scripts/clean-room-check.ts          # must print "0 shared lines"
 node tools/scripts/render-migration-guide.ts --check
 node tools/scripts/check-tests-frozen.ts <RED sha> --committed   # GREEN and later (no RED files: the base sha of row P10)
 ```
+
+`no-stubs` warns here. GREEN runs that second command with `STUBS=error` in front before its handoff, and the merge queue runs `STUBS=error pnpm check` (owner decision Q97).
 
 Known load flakes when several preflights run on one machine: `cache:test` "very many waiters…" and `cli:test` "[upgrade] the real pipeline…". Re-run the single test alone before reporting a failure.
 

@@ -40,7 +40,7 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
 - **One process PR at a time (owner, 3 Dec 2026 12:32).** At most one open PR changes process docs (`AGENTS.md`, `CLAUDE.md`, `docs/process.md`, `docs/agent-guide/**`, `.claude/**`, `.gemini/**`). A new process change goes into that PR, or waits until it merges (row P11).
 - The branch is always `issue-<n>`; only an adopted PR (row I30) keeps its own head branch. The PR title is the issue title (Conventional Commits, ST-22). The PR body starts with `Closes #<n>`.
 - Tests first: a RED commit (`test(...)`), then GREEN commits. RED and GREEN are written by different workers.
-- **RED scope (Q42, Q43):** test files, plus type declarations and stubs that throw `notImplemented()` in plan-listed `src/` or `tools/scripts/*.ts` files. No real logic. GREEN replaces every stub; none may remain at merge (#703). A case that already passes needs `[regression]` in its name (Q86). Detail: `docs/process.md`, "RED scope".
+- **RED scope (Q42, Q43):** test files, plus type declarations and stubs that throw `notImplemented()` in plan-listed `src/` or `tools/scripts/*.ts` files. No real logic. The `no-stubs` check lists every `notImplemented()` left in `packages/*/src` or `tools/scripts`: it warns everywhere, and fails in the merge queue and at the GREEN handoff (Q97). A stub passes its parameters: `throw notImplemented(a, b)`. GREEN replaces every stub. A case that already passes needs `[regression]` in its name (Q86). Detail: `docs/process.md`, "RED scope".
 - **GREEN scope:** any non-frozen path, but only the files in the approved plan's per-file list, each with its 5W1H block. Any other file needs a `QUESTION` first (row I03).
 - **GREEN never edits frozen paths**: `test/`, `fixtures/`, `__snapshots__/`, `*.spec.ts`, `*.feature.md`, `tools/lint-fixtures/`. CI fails the PR when a frozen path differs from the RED commit. A wrong test is a `DISPUTE` (row I15), never an edit.
 - **Test repair (Q75):** a bug inside a frozen path is fixed by RED alone (a failing commit, then the fix); GREEN changes no file. Detail: `docs/process.md`, "Test repair".
@@ -71,7 +71,7 @@ gh api -X DELETE repos/better-effect/effect/git/refs/heads/<claim-ref>
 
 - **Before every push:** the full local preflight from `docs/process.md`, section "Gates". Do not push a branch that fails it.
 - **On the PR:** CI runs the affected projects.
-- **In the merge queue:** CI runs the full `pnpm check`. A PR merges only from the queue.
+- **In the merge queue:** CI runs the full `STUBS=error pnpm check`. A PR merges only from the queue.
 - **Until the merge queue exists (S-3, #668):** the code reviewer merges an approved PR whose issue has no `wait:owner` (rows I21, P06). Every merge into `main`, the owner's too, first takes the merge lock `claim/merge-0` (rows P06, P07). The supervisor never merges.
 - Never weaken a gate, an allow-list, a budget or a lint rule to get green. That is a question (section 6).
 
@@ -96,7 +96,7 @@ Every owner decision, and every piece of deferred, follow-up or tech-debt work, 
 
 ## Code Review Rules
 
-(Codex reads this heading by name.) Follow section 7. Report every finding against a G8 row or an acceptance criterion of the issue. Give each finding as `path:line`, the row id, and a 5W1H fix. Check first: clean room, frozen paths untouched by GREEN, no `notImplemented()` stub left in `packages/*/src` or `tools/scripts` (Q42, Q43), the 2000-added-line hard limit (aim for at most 1000; deleted lines are free, DL-218), one concern only.
+(Codex reads this heading by name.) Follow section 7. Report every finding against a G8 row or an acceptance criterion of the issue. Give each finding as `path:line`, the row id, and a 5W1H fix. Check first: clean room, frozen paths untouched by GREEN, no `notImplemented()` stub left in `packages/*/src` or `tools/scripts` (Q42, Q43; `no-stubs` warns everywhere and fails in the merge queue and at the GREEN handoff, Q97), the 2000-added-line hard limit (aim for at most 1000; deleted lines are free, DL-218), one concern only.
 
 ## 8. Merging
 
