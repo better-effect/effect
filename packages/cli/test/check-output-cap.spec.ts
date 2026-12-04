@@ -231,6 +231,7 @@ describe('check text output cap and be-check.jsonl', () => {
       expect(hiddenFromFile).toEqual(expected.slice(OUTPUT_LIMIT));
 
       for (const format of ['--format=json', '--format=agent']) {
+        await writeTree(dir, { [REPORT_FILE]: STALE_REPORT });
         await runCheckCommand([format], project, ports);
         expect(await reportOf(dir)).toEqual(fromText);
       }
