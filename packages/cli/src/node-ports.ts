@@ -3,6 +3,7 @@ import type { Stats } from 'node:fs';
 import {
   access,
   mkdir,
+  open,
   readdir,
   readFile,
   realpath,
@@ -13,6 +14,8 @@ import {
 } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { incompleteFileError } from './atomic-write.ts';
 import type { DistFs, EntryKind } from './dist-scan.ts';
 import type { Clock, Exec, Fs, Git, Io } from './ports.ts';
 
@@ -41,6 +44,10 @@ export const nodeFs: Fs = {
   rename: (from, to) => rename(from, to),
   remove: (path) => rm(path, { force: true, recursive: true }),
   realpath: (path) => realpath(path),
+  createText: async (path, content) => {
+    await mkdir(dirname(path), { recursive: true });
+    await writeExclusive(path, content);
+  },
 };
 
 export interface ExclusiveWriteSteps {
@@ -48,13 +55,32 @@ export interface ExclusiveWriteSteps {
   readonly remove: (path: string) => Promise<void>;
 }
 
-export const writeExclusive: (
+export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = {
+  writeContent: (handle, content) => handle.writeFile(content, 'utf8'),
+  remove: (path) => rm(path, { force: true }),
+};
+
+/** Creates `path` only when nothing exists there, and removes what it created when a later step fails. */
+export async function writeExclusive(
   path: string,
   content: string,
-  steps?: Partial<ExclusiveWriteSteps>,
-) => Promise<void> = () => {
-  throw new Error('not implemented');
-};
+  steps: Partial<ExclusiveWriteSteps> = {},
+): Promise<void> {
+  const { writeContent, remove } = { ...EXCLUSIVE_WRITE_STEPS, ...steps };
+  const handle = await open(path, 'wx');
+  try {
+    await writeContent(handle, content);
+    await handle.close();
+  } catch (cause) {
+    await handle.close().catch(() => undefined);
+    try {
+      await remove(path);
+    } catch (removal) {
+      throw incompleteFileError(path, cause, removal);
+    }
+    throw cause;
+  }
+}
 
 /** The error codes that mean the path is not there; any other failure of `stat` is passed on. */
 const MISSING_PATH_CODES: readonly string[] = ['ENOENT', 'ENOTDIR'];
@@ -95,6 +121,15 @@ export const nodeGit: Git = {
 
 export const nodeClock: Clock = { nowMs: () => Date.now() };
 
+async function askOnTerminal(question: string): Promise<string> {
+  const lines = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await lines.question(question);
+  } finally {
+    lines.close();
+  }
+}
+
 export function nodeIo(cwd: string): Io {
   return {
     out: (text) => void process.stdout.write(text),
@@ -104,5 +139,7 @@ export function nodeIo(cwd: string): Io {
     fs: nodeFs,
     git: nodeGit,
     clock: nodeClock,
+    interactive: process.stdin.isTTY === true && process.stdout.isTTY === true,
+    ask: askOnTerminal,
   };
 }

@@ -5,7 +5,13 @@ import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
 import { fixMessageFindings } from './check/fix-messages.ts';
 import { checkDuplicates } from './check/jscpd.ts';
-import type { CheckFixHooks } from './check/fix.ts';
+import {
+  CONFIRM_ANSWERS,
+  FIX_GENERATORS,
+  applyMechanicalFixes,
+  collectMechanicalFixes,
+} from './check/fix.ts';
+import type { CheckFixHooks, CheckInteraction, MechanicalFixes } from './check/fix.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { checkPackageJson } from './check/package-json.ts';
@@ -151,7 +157,7 @@ export function agentBatch(findings: readonly CheckFinding[], size: number): Age
 }
 
 const USAGE_TEXT =
-  'Usage: better-effect check [--strict] [--format=text|json|agent] [--batch-size <n>]';
+  'Usage: better-effect check [--strict] [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]';
 
 type CheckFormat = 'text' | 'json' | 'agent';
 
@@ -172,6 +178,8 @@ interface ScannedArgs {
   readonly strict: boolean;
   readonly format: CheckFormat | undefined;
   readonly batchSize: number | undefined;
+  readonly fix: boolean;
+  readonly yes: boolean;
 }
 
 type ReadFormat = { readonly format: CheckFormat } | { readonly message: string };
@@ -213,10 +221,16 @@ function scanCheckArgs(args: readonly string[]): ScannedArgs | string {
   let strict = false;
   let format: CheckFormat | undefined;
   let batchSize: number | undefined;
+  let fix = false;
+  let yes = false;
   for (let index = 0; index < args.length; index += 1) {
     const arg = String(args[index]);
     if (arg === '--strict') {
       strict = true;
+    } else if (arg === '--fix') {
+      fix = true;
+    } else if (arg === '--yes') {
+      yes = true;
     } else if (arg === '--batch-size') {
       const value = args[index + 1];
       index += 1;
@@ -230,18 +244,29 @@ function scanCheckArgs(args: readonly string[]): ScannedArgs | string {
       return unknownArgError(arg);
     }
   }
-  return { strict, format, batchSize };
+  return { strict, format, batchSize, fix, yes };
 }
 
-/** Reads `--strict`, `--format=text|json|agent` and `--batch-size <n>`; any other argument is a usage error. */
+/** The usage error of a combination of options that cannot go together, or undefined when they can. */
+function conflictOf(scanned: ScannedArgs, format: CheckFormat): string | undefined {
+  if (scanned.batchSize !== undefined && format !== 'agent') {
+    return `--batch-size needs --format=agent. ${USAGE_TEXT}`;
+  }
+  if (scanned.yes && !scanned.fix) return `--yes needs --fix. ${USAGE_TEXT}`;
+  if (scanned.fix && format !== 'text') {
+    return `--fix cannot be combined with --format=${format}. ${USAGE_TEXT}`;
+  }
+  return undefined;
+}
+
+/** Reads `--strict`, `--format=text|json|agent`, `--batch-size <n>` and `--fix [--yes]`; any other argument is a usage error. */
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   const scanned = scanCheckArgs(args);
   if (typeof scanned === 'string') return { ok: false, message: scanned };
-  const { strict, batchSize } = scanned;
+  const { strict, batchSize, fix, yes } = scanned;
   const format = scanned.format ?? DEFAULT_CHECK_FORMAT;
-  if (batchSize !== undefined && format !== 'agent') {
-    return { ok: false, message: `--batch-size needs --format=agent. ${USAGE_TEXT}` };
-  }
+  const conflict = conflictOf(scanned, format);
+  if (conflict !== undefined) return { ok: false, message: conflict };
   return {
     ok: true,
     options: {
@@ -249,6 +274,8 @@ export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
       json: format === 'json',
       ...(format === 'agent' ? { agent: true } : {}),
       ...(batchSize === undefined ? {} : { batchSize }),
+      ...(fix ? { fix: true } : {}),
+      ...(yes ? { yes: true } : {}),
     },
   };
 }
@@ -272,17 +299,56 @@ function agentLastLine(batch: AgentBatch, options: CheckOptions): string {
   return `This batch holds the last ${last}, commit, then run \`${command}\` again to confirm that none remain.`;
 }
 
+/** True when the fixes may be written: `--yes`, no terminal, or a typed yes to the one question. */
+async function confirmed(
+  fixes: MechanicalFixes,
+  interaction: CheckInteraction | undefined,
+  yes: boolean,
+): Promise<boolean> {
+  if (yes || interaction === undefined || !interaction.interactive) return true;
+  const files = [...fixes.texts.keys()].sort();
+  const listing = files.map((file) => `  ${file} (${(fixes.producers.get(file) ?? []).join(', ')})`);
+  const answer = await interaction.ask(
+    `${listing.join('\n')}\nApply mechanical fixes to ${String(files.length)} files? [y/N] `,
+  );
+  return CONFIRM_ANSWERS.includes(answer.trim().toLowerCase());
+}
+
+/** Step 1 of `--fix`: computes the mechanical fixes, asks when it may, writes them; returns the lines to print first. */
+async function applyFixes(
+  project: ProjectInfo,
+  ports: Ports,
+  hooks: CheckFixHooks | undefined,
+  yes: boolean,
+): Promise<readonly string[]> {
+  const fixes = await collectMechanicalFixes(
+    project.cwd,
+    ports,
+    hooks?.generators ?? FIX_GENERATORS,
+  );
+  if (fixes.texts.size === 0) return ['check --fix: no mechanical fixes'];
+  if (!(await confirmed(fixes, hooks?.interaction, yes))) return ['check --fix: no files changed'];
+  const applied = await applyMechanicalFixes(project.cwd, ports, fixes);
+  if (applied.written) return applied.lines;
+  return [
+    `check --fix: ${applied.changed.join(', ')} changed after the fixes were computed; no files changed. Run better-effect check --fix again.`,
+  ];
+}
+
 /** The whole command: parse arguments, run `check`, print, map to an exit code (exceptions become 7). */
 export async function runCheckCommand(
   args: readonly string[],
   project: ProjectInfo,
   ports: Ports,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the hooks are read once --fix is implemented
-  _hooks?: CheckFixHooks,
+  hooks?: CheckFixHooks,
 ): Promise<CheckCommandOutcome> {
   const parsed = parseCheckArgs(args);
   if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };
   try {
+    const fixLines =
+      parsed.options.fix === true
+        ? await applyFixes(project, ports, hooks, parsed.options.yes === true)
+        : [];
     const result = await check(project, parsed.options, ports);
     if (parsed.options.json) {
       return { exitCode: result.exitCode, lines: [JSON.stringify(result.findings)] };
@@ -301,6 +367,7 @@ export async function runCheckCommand(
     return {
       exitCode: result.exitCode,
       lines: [
+        ...fixLines,
         ...result.findings.map(formatFinding),
         ...result.warnings.map((warning) => `warning: ${formatFinding(warning)}`),
         `${String(filesWithEffect)} of ${String(files)} files still use Effect; ${String(result.findings.length)} findings, ${String(result.warnings.length)} warnings`,

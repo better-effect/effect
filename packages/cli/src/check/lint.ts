@@ -3,6 +3,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { loadDefaultPlugin } from '../codemod.ts';
+import type { Ports } from '../ports.ts';
 import type { CheckFinding } from '../types.ts';
 
 /** Namespace under which the plugin runs inside the check. */
@@ -109,14 +110,14 @@ function ruleFinding(file: string, message: Linter.LintMessage, ruleId: string):
   return { rule: `${FINDING_PREFIX}${name}`, file, line: message.line, message: message.message };
 }
 
-/** Runs the migrate-from-effect rules (no fix) over every source file below `cwd`. */
-export async function lintSources(cwd: string): Promise<LintOutcome> {
+/** One ESLint instance with the rules the check runs; `fix` only computes the fixed text, it never writes. */
+async function sourceLinter(cwd: string, fix: boolean): Promise<ESLint> {
   const plugin = await loadDefaultPlugin();
   const rules = sourceRules(plugin);
-  const eslint = new ESLint({
+  return new ESLint({
     cwd,
     overrideConfigFile: true,
-    fix: false,
+    fix,
     overrideConfig: [
       { ignores: [...IGNORED] },
       {
@@ -130,6 +131,36 @@ export async function lintSources(cwd: string): Promise<LintOutcome> {
       },
     ],
   });
+}
+
+/** A lint fix and the text it was computed from. */
+export interface LintFix {
+  readonly base: string;
+  readonly text: string;
+}
+
+/** The lint fixes of every source file below `cwd`, by relative path; each is computed from one read of the file. */
+export async function lintFixes(cwd: string, ports: Ports): Promise<ReadonlyMap<string, LintFix>> {
+  const eslint = await sourceLinter(cwd, true);
+  const results = await eslint.lintFiles([resolve(cwd)]);
+  const candidates = results
+    .filter((result) => result.output !== undefined)
+    .map((result) => result.filePath)
+    .sort();
+  const fixes = new Map<string, LintFix>();
+  for (const filePath of candidates) {
+    if (!(await ports.fs.exists(filePath))) continue;
+    const base = await ports.fs.readText(filePath);
+    const [result] = await eslint.lintText(base, { filePath });
+    const text = result?.output;
+    if (text !== undefined && text !== base) fixes.set(toRelative(cwd, filePath), { base, text });
+  }
+  return fixes;
+}
+
+/** Runs the migrate-from-effect rules (no fix) over every source file below `cwd`. */
+export async function lintSources(cwd: string): Promise<LintOutcome> {
+  const eslint = await sourceLinter(cwd, false);
   const results = await eslint.lintFiles([resolve(cwd)]);
   const findings: CheckFinding[] = [];
   const warnings: CheckFinding[] = [];
