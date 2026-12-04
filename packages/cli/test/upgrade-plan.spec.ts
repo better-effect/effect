@@ -526,7 +526,7 @@ describe('upgrade --plan when the run on the copy fails', () => {
   });
 
   it('[UP-10] a reason of several lines becomes one line and keeps every word', () => {
-    const reason = ' first  \r\n second\n\tthird fourth\n';
+    const reason = ' first  \r\n second\n\tthird\u2028fourth\n';
 
     expect(planFailureLine(ExitCode.INTERNAL, reason)).toBe(
       'plan: the run on the copy failed: first / second / third / fourth',
