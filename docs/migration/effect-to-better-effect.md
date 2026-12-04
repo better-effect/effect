@@ -407,6 +407,7 @@ The built rules of the preset migrate-from-effect.
 | `no-floating-promises` | A promise is created and neither awaited nor handled | Await it, return it, or hand it to a scope | error | recommended, strict, migrate-from-effect, typed |
 | `no-floating-spawn` | `s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it | Spawn only inside the `scope` callback and keep `s` local | error | recommended, strict, migrate-from-effect |
 | `no-generator-ops` | An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions<br>An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions | Rewrite it as `async` with `await use(...)`<br>Run `better-effect upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)` | error | recommended, strict, migrate-from-effect |
+| `no-generic-error` | A bare `new Error(...)` in app code has no name to recover by and no typed fields | Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt | error | recommended, strict, migrate-from-effect |
 | `no-handle-in-op-body` | `memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache | Create it once in a `wire` factory or at module level | warn | recommended, strict, migrate-from-effect |
 | `no-ignored-outcome` | The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost<br>A test drops the result of `run` or `settle` | check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`<br>wrap the awaited call in `expectOk(...)` | warn | recommended, strict, migrate-from-effect |
 | `no-instanceof-failure` | `instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy | compare `e.name === 'Name'` | error | recommended, strict, migrate-from-effect |
@@ -1239,6 +1240,10 @@ Spawned children have an owner (G5). Severity: error. Fix: Spawn only inside the
 ### rule-no-generator-ops
 
 Op bodies are plain async functions (QG-11). Severity: error. Fix: Rewrite it as `async` with `await use(...)`.
+
+### rule-no-generic-error
+
+A created error carries a name to recover by (G1, DL-122). Severity: error. Fix: Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt.
 
 ### rule-no-handle-in-op-body
 

@@ -1422,7 +1422,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     severity: 'error',
     needs: 'syntax',
     fix: 'none',
-    letter: 'flag',
+    letter: 'R',
     messages: {
       genericError: [
         'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
