@@ -139,6 +139,10 @@
     {
       "text": "const symbol = source === undefined ? undefined : checker.getSymbolAtLocation(source)",
       "reason": "generic TS-API idiom; Q137 rule; #529"
+    },
+    {
+      "text": "function memberName(member: ts.TypeElement | ts.ClassElement): string {",
+      "reason": "generic TS-API idiom; Q137 rule; #623"
     }
   ]
 }
