@@ -204,3 +204,28 @@ export const dogfoodLine = (counts: readonly [number, number, number, number]): 
   const [findings, byTool, byAgent, left] = counts.map(String);
   return `check --fix: DOGFOOD findings=${String(findings)} fixed-by-tool=${String(byTool)} fixed-by-agent-step=${String(byAgent)} left=${String(left)}`;
 };
+
+export const AGENT_ARGS: readonly string[] = Object.freeze(['--fix', '--yes', '--agent=claude']);
+
+export interface Setup {
+  readonly files?: Readonly<Record<string, string>>;
+  readonly act?: (request: PolishRequest, dir: string) => Promise<void>;
+  readonly scope?: readonly string[];
+  readonly hooks?: (dir: string, requests: readonly PolishRequest[]) => CheckAgentHooks;
+  readonly ports?: (dir: string) => Ports;
+  readonly prepare?: (dir: string) => Promise<void>;
+}
+
+export async function drive(setup: Setup = {}) {
+  const dir = await gitProject(setup.files ?? lateFiles(1));
+  await setup.prepare?.(dir);
+  const base = head(dir);
+  const act = setup.act ?? fixBatch;
+  const { harness, requests } = scriptedHarness((request) => act(request, dir));
+  const hooks = await agentHooks(harness, setup.hooks?.(dir, requests));
+  const args = [...AGENT_ARGS, ...(setup.scope ?? [])];
+  const outcome = await runAgent(dir, args, hooks, setup.ports?.(dir));
+  return { dir, base, requests, outcome, text: outcome.lines.join('\n') };
+}
+
+export const idle = (): Promise<void> => Promise.resolve();
