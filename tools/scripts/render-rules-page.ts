@@ -1,3 +1,5 @@
+import process from 'node:process';
+
 export interface RulesPageMessage {
   readonly what: string;
   readonly fix: string;
@@ -24,3 +26,7 @@ export const renderRulesPage: (rows: readonly RulesPageRow[]) => RulesPage = () 
 export const runRulesPage: (args: readonly string[], source?: string) => Promise<number> = () => {
   throw new Error('not implemented');
 };
+
+if (process.argv[1] === import.meta.filename) {
+  process.exitCode = await runRulesPage(process.argv.slice(2));
+}

@@ -188,9 +188,7 @@ describe('render-rules-page command', () => {
   });
 
   it('[RP-07] a page edited by hand fails the check and is left as it is', () => {
-    const page = committedPage();
-    const edited = page.replace('title: Lint rules', 'title: Edited by hand');
-    expect(edited).not.toBe(page);
+    const edited = `${committedPage()}A line added by hand.\n`;
     const folder = temporaryFolder();
     const copy = catalogueModule(folder, 'edited-copy.md', edited);
     const run = runScript(['--check', '--file', copy], folder);
