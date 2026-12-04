@@ -112,19 +112,40 @@ function isSignal(walk: Walk, type: ts.Type, seen: Set<ts.Type> = new Set()): bo
   return constraint !== undefined && isSignal(walk, constraint, seen);
 }
 
-function signalsOf(walk: Walk, node: ts.SignatureDeclaration): readonly SignalParameter[] {
+function parameterType(
+  walk: Walk,
+  parameter: ts.ParameterDeclaration,
+  exposed: ts.Symbol | undefined,
+): ts.Type {
+  return exposed === undefined
+    ? walk.checker.getTypeAtLocation(parameter)
+    : walk.checker.getTypeOfSymbol(exposed);
+}
+
+function signalsOf(
+  walk: Walk,
+  node: ts.SignatureDeclaration,
+  signature: ts.Signature | undefined,
+): readonly SignalParameter[] {
   const parameters = node.parameters.filter(
     (parameter) => parameter.name.getText() !== RECEIVER_PARAMETER,
   );
+  const exposed = signature?.getParameters();
   return parameters.flatMap((parameter, index) => {
-    if (!isSignal(walk, walk.checker.getTypeAtLocation(parameter))) return [];
+    if (!isSignal(walk, parameterType(walk, parameter, exposed?.[index]))) return [];
     const optional = parameter.questionToken !== undefined || parameter.initializer !== undefined;
     const last = index === parameters.length - 1;
     return [{ name: parameter.name.getText(), index, optional, last }];
   });
 }
 
-function addSite(walk: Walk, place: Place, node: ts.SignatureDeclaration, shape: SiteShape): void {
+function addSite(
+  walk: Walk,
+  place: Place,
+  node: ts.SignatureDeclaration,
+  shape: SiteShape,
+  signature?: ts.Signature,
+): void {
   const source = node.getSourceFile();
   walk.sites.push({
     ...place.binding,
@@ -132,7 +153,7 @@ function addSite(walk: Walk, place: Place, node: ts.SignatureDeclaration, shape:
     shape,
     file: relativeFile(walk.root, source.fileName),
     line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
-    signals: signalsOf(walk, node),
+    signals: signalsOf(walk, node, signature),
   });
 }
 
@@ -174,13 +195,13 @@ function visitValue(walk: Walk, place: Place, value: ts.Expression | undefined):
 
 function addDeclaredCalls(walk: Walk, place: Place, type: ts.TypeNode): readonly ts.Node[] {
   const declared = walk.checker.getNonNullableType(walk.checker.getTypeFromTypeNode(type));
-  const written = walk.checker
-    .getSignaturesOfType(declared, ts.SignatureKind.Call)
-    .map((signature) => signature.declaration)
-    .filter((node) => node !== undefined && !ts.isJSDocSignature(node))
-    .filter((node) => isOurs(walk.root, node) && !isSkipped(node));
-  for (const node of written) addSite(walk, place, node, 'callable');
-  return written;
+  return walk.checker.getSignaturesOfType(declared, ts.SignatureKind.Call).flatMap((signature) => {
+    const node = signature.declaration;
+    if (node === undefined || ts.isJSDocSignature(node)) return [];
+    if (!isOurs(walk.root, node) || isSkipped(node)) return [];
+    addSite(walk, place, node, 'callable', signature);
+    return [node];
+  });
 }
 
 function visitVariable(walk: Walk, place: Place, node: ts.VariableDeclaration): void {
