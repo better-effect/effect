@@ -366,7 +366,7 @@ const MESSAGE_CONTRACTS: MessageTable = {
   },
   'no-handle-in-op-body': {
     handleInOpBody: [
-      '`memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache',
+      '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache',
       'Create it once in a `wire` factory or at module level',
     ],
   },
@@ -645,6 +645,10 @@ const MESSAGE_CONTRACTS: MessageTable = {
     unwrapInOp: [
       '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
       'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
+    ],
+    unwrapOutsideEdge: [
+      '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
+      'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
     ],
     useUse: ['This `unwrap` wraps `await run(...)` inside an op', 'write `await use(sub)` instead'],
   },
