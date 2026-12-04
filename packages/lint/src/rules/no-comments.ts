@@ -1,6 +1,56 @@
-import { defineYagniRule } from '../kit/create-rule.ts';
+import type { Comment, SourceCode } from '@oxlint/plugins';
+import { messagesOf } from '../catalogue.ts';
+import { asRecord, isRecord } from '../kit/ast.ts';
+import type { NodeRecord } from '../kit/ast.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import {
+  directiveOf,
+  hasReason,
+  isWorkaround,
+  startsWorkaround,
+} from './no-comments/directives.ts';
+import { docShapeProblem, isDocBlock } from './no-comments/doc-shape.ts';
 import { DEFAULT_NO_COMMENTS_OPTIONS } from './no-comments/options.ts';
+import type { NoCommentsOptions } from './no-comments/options.ts';
+import { attachedDoc, publicNamesOf } from './no-comments/public-names.ts';
+
+interface Finding {
+  readonly messageId: string;
+  readonly data?: Readonly<Record<string, string>>;
+}
+
+function judgeDoc(comment: Comment, attached: boolean): Finding | undefined {
+  if (!attached) return { messageId: 'docNotPublic' };
+  const problem = docShapeProblem(comment.value);
+  return problem === undefined ? undefined : { messageId: 'docShape', data: { problem } };
+}
+
+function judgeDirective(text: string): Finding | undefined {
+  const kind = directiveOf(text);
+  if (kind === undefined) return { messageId: 'comment' };
+  return kind === 'enable' || hasReason(text) ? undefined : { messageId: 'directiveReason' };
+}
+
+function judge(comment: Comment, attached: boolean): Finding | undefined {
+  if (comment.type === 'Shebang') return undefined;
+  if (isDocBlock(comment)) return judgeDoc(comment, attached);
+  if (isWorkaround(comment)) return undefined;
+  if (startsWorkaround(comment.value)) return { messageId: 'workaroundTarget' };
+  return judgeDirective(comment.value);
+}
+
+function attachedStarts(
+  statements: readonly NodeRecord[],
+  sourceCode: SourceCode,
+  names: ReadonlySet<string>,
+): ReadonlySet<number> {
+  const starts = statements.flatMap((statement, index) => {
+    const doc = attachedDoc(statement, statements[index - 1], sourceCode, names);
+    return doc === undefined ? [] : [doc.range[0]];
+  });
+  return new Set(starts);
+}
 
 export const noCommentsRule: YagniRule = defineYagniRule({
   name: 'no-comments',
@@ -22,21 +72,33 @@ export const noCommentsRule: YagniRule = defineYagniRule({
       description:
         'Report comments that are not workaround links, directives with a reason or DL-217 doc blocks.',
     },
-    messages: {
-      comment:
-        'This comment is not a workaround link or a tool directive, and our code carries no other comments. Fix: Delete it and say the same in a name, a type or a test title; keep only a "// workaround: <https URL or #issue>" line for a known bug',
-      workaroundTarget:
-        'This workaround comment is not exactly "workaround: <https URL or #issue>". Fix: Write "// workaround: <https URL or #issue>" and nothing else on the line',
-      directiveReason:
-        'This tool directive gives no reason. Fix: Add " -- <why the rule or the type error does not apply here>" after it, or remove the directive',
-      docNotPublic:
-        'This doc comment is not on an exported declaration of the public entry. Fix: Delete it; internal code, members and bodies carry no doc comments (DL-217)',
-      docShape:
-        'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}. Fix: Write one summary sentence and "@see <https link to the doc page>"; move examples and other prose to the doc page',
-    },
+    messages: messagesOf('no-comments'),
   },
   defaultOptions: [DEFAULT_NO_COMMENTS_OPTIONS],
-  createOnce: () => {
-    throw new Error('not implemented');
+  createOnce: (context) => {
+    let publicNames: ReadonlySet<string> = new Set();
+    return {
+      before(): void {
+        const [options] = readOptions<readonly [NoCommentsOptions]>(context, [
+          DEFAULT_NO_COMMENTS_OPTIONS,
+        ]);
+        publicNames = publicNamesOf(options, context.filename);
+      },
+      Program(program): void {
+        const { sourceCode } = context;
+        const body = asRecord(program)['body'];
+        const statements = (Array.isArray(body) ? (body as readonly unknown[]) : []).filter(
+          isRecord,
+        );
+        const attached = attachedStarts(statements, sourceCode, publicNames);
+        for (const comment of sourceCode.getAllComments()) {
+          const found = judge(comment, attached.has(comment.range[0]));
+          if (found === undefined) continue;
+          const start = sourceCode.getLocFromIndex(comment.range[0]);
+          const end = sourceCode.getLocFromIndex(comment.range[1]);
+          context.report({ loc: { start, end }, messageId: found.messageId, data: found.data });
+        }
+      },
+    };
   },
 });

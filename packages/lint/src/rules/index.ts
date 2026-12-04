@@ -27,6 +27,7 @@ import { nameYourOpsRule } from './name-your-ops.ts';
 import { noAmbientClockRule } from './no-ambient-clock.ts';
 import { noAmbientDepsRule } from './no-ambient-deps.ts';
 import { noCatchAllInOpRule } from './no-catch-all-in-op.ts';
+import { noCommentsRule } from './no-comments.ts';
 import { noDetachedWorkRule } from './no-detached-work.ts';
 import { noDurationStringRule } from './no-duration-string.ts';
 import { noDynamicSpanNameRule } from './no-dynamic-span-name.ts';
@@ -111,6 +112,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-ambient-clock': noAmbientClockRule,
   'no-ambient-deps': noAmbientDepsRule,
   'no-catch-all-in-op': noCatchAllInOpRule,
+  'no-comments': noCommentsRule,
   'no-detached-work': noDetachedWorkRule,
   'no-duration-string': noDurationStringRule,
   'no-dynamic-span-name': noDynamicSpanNameRule,
