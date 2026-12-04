@@ -227,7 +227,16 @@ Unit tests are generated from this BDD description.
 */
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
 import path from 'node:path';
 import { env, execPath } from 'node:process';
@@ -641,6 +650,24 @@ describe('check-pr-frozen paths and baselines', () => {
     const repo = makeRepo();
     const result = runGate(repo.cwd, ready(baseline(repo.baseSha), repo.baseSha));
     expectEnding(result, 1, refusedBaseline(repo.baseSha));
+  });
+
+  it('[PF-18] [regression] the gate decides when it is started through a linked folder', () => {
+    const repo = makeRepo();
+    const folder = tempDir('pr-frozen-gate-');
+    const copies = path.join(folder, 'gate');
+    const linked = path.join(folder, 'linked');
+    mkdirSync(copies);
+    copyFileSync(GATE_SCRIPT, path.join(copies, path.basename(GATE_PATH)));
+    copyFileSync(HELPER_SCRIPT, path.join(copies, path.basename(HELPER_PATH)));
+    symlinkSync(copies, linked);
+    const result = runProcess(
+      execPath,
+      [path.join(linked, path.basename(GATE_PATH))],
+      repo.cwd,
+      ready(baseline(UNKNOWN_SHA), repo.baseSha),
+    );
+    expectEnding(result, 2, UNKNOWN_SHA);
   });
 });
 

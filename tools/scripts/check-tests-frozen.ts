@@ -165,6 +165,14 @@ function run(args: readonly string[], cwd: string): number {
   return 0;
 }
 
+export function isEntryPoint(
+  file: string,
+  entry: string | undefined,
+  execArgv: readonly string[],
+): boolean {
+  throw new Error(`not implemented: ${file} ${String(entry)} ${String(execArgv.length)}`);
+}
+
 if (argv[1] === import.meta.filename) {
   process.exitCode = await main(argv.slice(2), process.cwd());
 }
