@@ -4,7 +4,7 @@ export const LINT_CELL_TOKEN: RegExp = Object.freeze(
 export const LINT_MARKER: RegExp = Object.freeze(/(?:^|\W)[Ll]int$/u);
 export const LINT_RULE_NAME: RegExp = Object.freeze(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u);
 export const LINT_RULE_REGISTRY: RegExp = Object.freeze(
-  /export const rules\b[^=]*=\s*\{([^}]*)\}/u,
+  /const (?:rules|written)\b[^=]*=\s*(?:Object\.freeze\(\s*)?\{([^}]*)\}/u,
 );
 export const LINT_RULE_REGISTRY_KEY: RegExp = Object.freeze(
   /^\s*'([a-z][a-z0-9]*(?:-[a-z0-9]+)*)'\s*:/mu,
