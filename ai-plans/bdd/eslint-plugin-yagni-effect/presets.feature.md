@@ -32,6 +32,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
     Given the exported plugin
     Then meta has a name and a version, rules equal the registered rules (no aliases, owner decision Q23)
     And configs has the four presets, each a non-empty array of flat-config objects for the non-typed presets, registering the plugin under its prefix
+    And recommended, strict and migrate-from-effect each have a second entry limited to .ts files for the borrowed TypeScript rules (DL-166)
   Scenario: presets are generated from the rows given to buildPresets
     Given a catalogue of two built rows and one backlog row
     Then only the built rows appear, with the severity of their row
@@ -51,7 +52,7 @@ Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.t
   Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 16 migrate-* rules (68), all at error
   Scenario: typed holds exactly the five needs-types rows
   Scenario: internal holds strict plus core-mcwa-only, no-top-level-await and no-runtime-sniffing (59), all at error
-  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entries (no-empty in both; no-eval and no-new-func in recommended only) (50 and 66) with the preset levels, and nothing else
+  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entries (no-empty in both; no-eval and no-new-func in recommended only) and typescript/consistent-type-imports in both (DL-166) (51 and 67) with the preset levels, and nothing else
   Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
   Scenario: the dropped no-effect-construct (owner decision Q22) is not registered, has no row and is in no preset
 

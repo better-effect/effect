@@ -44,6 +44,8 @@ import { describe, expect, it } from '@rstest/core';
 import type { RuleName } from '../src/index.ts';
 import plugin from '../src/index.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
+import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
+import { rules as registry } from '../src/rules/index.ts';
 
 const ENTRY = '../src/index.ts';
 const ENTRY_PATH = new URL(ENTRY, import.meta.url);
@@ -66,6 +68,7 @@ function asEntries(value: unknown): readonly Record<string, unknown>[] {
 
 /** The runtime export names before the public types were added; the types must not change this list. */
 const RUNTIME_EXPORTS: readonly string[] = [
+  'BORROWED_TYPESCRIPT_FILES',
   'CHECK_DEFAULTS',
   'FIX_MESSAGE_MISSING',
   'GENERATED_NAMES',
@@ -147,6 +150,8 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-result-in-factory': true,
   'no-retry-if': true,
   'no-runtime-sniffing': true,
+  'kernel-boundary': true,
+  'airlock-at-edges': true,
   'no-shared-op-state': true,
   'no-signal-swallow': true,
   'no-suspicious-duration': true,
@@ -227,5 +232,9 @@ describe('lint public entry', () => {
 
   it('[names] RuleName is the union of the registered rule names', () => {
     expect(Object.keys(plugin.rules).sort()).toEqual(Object.keys(REGISTERED).sort());
+  });
+
+  it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {
+    expect(registry['kernel-boundary']).toBe(kernelBoundaryRule);
   });
 });

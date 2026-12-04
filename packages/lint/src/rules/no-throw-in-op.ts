@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, span } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, nameOrValueOf, parentOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   accessOfParam,
@@ -11,6 +11,10 @@ import {
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { addToObjectPattern } from '../kit/edits.ts';
+import type { Edit } from '../kit/edits.ts';
+import { importDeclarations, importedLocalNames } from '../kit/imports.ts';
+import { declarationEdits } from '../kit/op-spec.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `taggedModules` option: an imported class is not judged because nothing is known about it. */
@@ -37,27 +41,15 @@ function classDeclarations(program: Node): ReadonlyMap<string, NodeRecord> {
 
 /** Local names bound by an import declaration whose module is listed in `modules`. */
 function importLocals(statement: NodeRecord, modules: ReadonlySet<string>): readonly string[] {
-  const source = statement['source'];
-  if (!isRecord(source) || typeof source['value'] !== 'string') return [];
-  if (!modules.has(source['value']) || !Array.isArray(statement['specifiers'])) return [];
-  const locals: string[] = [];
-  for (const specifier of statement['specifiers'] as readonly unknown[]) {
-    const local = isRecord(specifier) ? specifier['local'] : undefined;
-    if (isRecord(local) && typeof local['name'] === 'string') locals.push(local['name']);
-  }
-  return locals;
+  const source = nameOrValueOf(statement['source']);
+  return source !== undefined && modules.has(source) ? importedLocalNames(statement) : [];
 }
 
 /** Local names of classes imported from a module listed in `modules`. */
 function importedFrom(program: Node, modules: ReadonlySet<string>): ReadonlySet<string> {
-  const found = new Set<string>();
-  const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return found;
-  for (const statement of body as readonly unknown[]) {
-    if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') continue;
-    for (const local of importLocals(statement, modules)) found.add(local);
-  }
-  return found;
+  return new Set(
+    importDeclarations(program).flatMap((statement) => importLocals(statement, modules)),
+  );
 }
 
 /** The base class expression of a class, looking through an instantiation wrapper. */
@@ -177,6 +169,20 @@ function isPlainErrorCall(argument: NodeRecord, className: string | undefined): 
   return args.length <= 1 && !(isRecord(first) && first['type'] === 'SpreadElement');
 }
 
+function reportedThrowParts(
+  statement: NodeRecord,
+  names: CoreNames,
+): { readonly argument: NodeRecord; readonly fn: NodeRecord } | undefined {
+  const argument = statement['argument'];
+  const fn = nearestFunction(statement);
+  if (!isRecord(argument) || fn === undefined || !isOpBody(fn, names)) return undefined;
+  return rethrowsCatchParameter(statement, argument, fn) ? undefined : { argument, fn };
+}
+
+export function reportedThrow(statement: NodeRecord, names: CoreNames): boolean {
+  return reportedThrowParts(statement, names) !== undefined;
+}
+
 /** Reports every `throw` of an op body: `return fail(...)` for an expected failure, `unreachable()` for a bug. */
 export const noThrowInOpRule: YagniRule = defineYagniRule({
   name: 'no-throw-in-op',
@@ -202,6 +208,7 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let modules: ReadonlySet<string> = new Set(DEFAULT_TAGGED_MODULES);
     let names: CoreNames = new Map();
+    let classes: ReadonlyMap<string, NodeRecord> = new Map();
     let tagged: ReadonlySet<string> = new Set();
     let importedFromModules: ReadonlySet<string> = new Set();
     let lastImport: NodeRecord | undefined;
@@ -229,26 +236,7 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
       const existing = accessOfParam(first, 'fail');
       if (existing !== undefined) return { text: existing.text, edits: [] };
       if (!isRecord(first) || first['type'] !== 'ObjectPattern') return undefined;
-      const properties = Array.isArray(first['properties'])
-        ? (first['properties'] as readonly NodeRecord[])
-        : [];
-      const last = properties[properties.length - 1];
-      if (last === undefined) {
-        return {
-          text: 'fail',
-          edits: [fixer.replaceTextRange(span(first), '{ fail }')],
-        };
-      }
-      if (last['type'] === 'RestElement') {
-        return {
-          text: 'fail',
-          edits: [fixer.insertTextBeforeRange(span(last), 'fail, ')],
-        };
-      }
-      return {
-        text: 'fail',
-        edits: [fixer.insertTextAfterRange(span(last), ', fail')],
-      };
+      return { text: 'fail', edits: [addToObjectPattern(fixer, first, 'fail')] };
     };
 
     /** Edits for `callUnreachable`: the local name of `unreachable` and the import edit when it is missing. */
@@ -270,17 +258,23 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
       };
     };
 
-    /** The `returnFail` suggestion for a thrown Tagged class. */
     const returnFailSuggestion = (
       fn: NodeRecord,
       range: [number, number],
       replacement: (access: string) => string,
+      declared: readonly Edit[],
     ) => ({
-      messageId: 'returnFail',
+      messageId: declared.length === 0 ? 'returnFail' : 'returnFailAndDeclare',
       fix: (fixer: Fixer) => {
         const access = failAccess(fixer, fn);
         if (access === undefined) return [];
-        return [...access.edits, fixer.replaceTextRange(range, replacement(access.text))];
+        return [
+          ...declared.map(({ range: [from, to], text }) =>
+            fixer.replaceTextRange([from, to], text),
+          ),
+          ...access.edits,
+          fixer.replaceTextRange(range, replacement(access.text)),
+        ];
       },
     });
 
@@ -296,6 +290,18 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
         return [...access.edits, fixer.replaceTextRange(range, replacement(access.text))];
       },
     });
+
+    const declarationOf = (
+      statement: NodeRecord,
+      argument: NodeRecord,
+      fn: NodeRecord,
+      className: string,
+    ): readonly Edit[] => {
+      const declaration = tagged.has(className) ? classes.get(className) : undefined;
+      if (declaration === undefined) return [];
+      const callee = argument['callee'] as NodeRecord;
+      return declarationEdits(context, { statement, callee, fn, declaration });
+    };
 
     /** The editor suggestions for one reported throw: `returnFail`, `callUnreachable`, or none. */
     const suggestionsFor = (
@@ -316,6 +322,7 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
             fn,
             range,
             (access) => `return ${access}(${argumentText})${semicolon}`,
+            declarationOf(asRecord(node), argument, fn, className),
           ),
         ];
       }
@@ -336,11 +343,9 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
     };
 
     const check = (node: Node): void => {
-      const statement = asRecord(node);
-      const argument = statement['argument'];
-      const fn = nearestFunction(statement);
-      if (!isRecord(argument) || fn === undefined || !isOpBody(fn, names)) return;
-      if (rethrowsCatchParameter(statement, argument, fn)) return;
+      const parts = reportedThrowParts(asRecord(node), names);
+      if (parts === undefined) return;
+      const { argument, fn } = parts;
       const className = thrownClass(argument);
       context.report({
         node,
@@ -360,7 +365,8 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
       },
       Program(program: Node): void {
         names = coreNames(program);
-        tagged = taggedClasses(classDeclarations(program), names);
+        classes = classDeclarations(program);
+        tagged = taggedClasses(classes, names);
         importedFromModules = importedFrom(program, modules);
         lastImport = lastCoreSpecifier(program);
       },

@@ -1,12 +1,10 @@
-import type { Context, Fixer, Node, Scope } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { coreMemberOf, coreNames, coreNamespaces } from '../kit/core-ops.ts';
-import type { CoreNames } from '../kit/core-ops.ts';
+import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { projectRelativePath } from '../kit/generated.ts';
-import { resolvesToImport } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
@@ -80,21 +78,9 @@ export const requireAbandonAfterRule: YagniRule = defineYagniRule({
   },
   defaultOptions: [DEFAULT_REQUIRE_ABANDON_AFTER_OPTIONS],
   createOnce: (context) => {
-    let names: CoreNames = new Map();
-    let namespaces: ReadonlySet<string> = new Set();
+    const core = createCoreImports(context);
     let edge = false;
     let suggestMs = DEFAULT_SUGGEST_MS;
-
-    const scopeOf = (node: NodeRecord): Scope | null =>
-      context.sourceCode.getScope(
-        node as unknown as Parameters<Context['sourceCode']['getScope']>[0],
-      );
-
-    const isCoreScope = (callee: NodeRecord): boolean => {
-      if (coreMemberOf(callee, names, namespaces) !== 'scope') return false;
-      const root = callee['type'] === 'Identifier' ? callee : callee['object'];
-      return isRecord(root) && resolvesToImport(scopeOf(root), String(root['name']));
-    };
 
     /** Edit that adds the key to an object literal without spread; undefined for a literal that cannot be edited. */
     const addToObject = (object: NodeRecord, value: string): ((fixer: Fixer) => Edit) => {
@@ -150,14 +136,12 @@ export const requireAbandonAfterRule: YagniRule = defineYagniRule({
         edge = isEdgePath(projectRelativePath(context.filename, context.cwd), options.edgeFiles);
       },
       Program(program: Node): void {
-        names = coreNames(program);
-        namespaces = coreNamespaces(program);
+        core.read(program);
       },
       CallExpression(node: Node): void {
         if (!edge) return;
         const call = asRecord(node);
-        const callee = call['callee'];
-        if (!isRecord(callee) || !isCoreScope(callee)) return;
+        if (!core.isImported(call['callee'], 'scope')) return;
         const args = call['arguments'] as readonly NodeRecord[];
         const plan = planFix(args[0], args[1], formatMs(suggestMs));
         if (plan === undefined) return;

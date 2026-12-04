@@ -77,7 +77,7 @@ Feature: Rule catalogue
     And no-conflicting-dep-names is letter R at error with engine L1+L3 and needs types, so it lists recommended, strict, migrate-from-effect and typed, and it stays backlog
 
   Scenario: borrowed rows
-    Given the borrowed rows no-floating-promises, no-misused-promises and no-namespace, and the core borrowed rows no-empty, no-eval and no-new-func
+    Given the borrowed rows consistent-type-imports, no-floating-promises, no-misused-promises and no-namespace, and the core borrowed rows no-empty, no-eval and no-new-func
     Then they have the status built (config only) and their kind stays borrowed
     And every built borrowed row has its third-party id in borrowed.recommended or borrowed.typed: a core row under its own id, the others under @typescript-eslint/<id>
 
@@ -400,6 +400,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-name-class-mismatch': 'lint-and-tooling-plan §3.1 #9',
   'no-tag-on-data': 'lint-and-tooling-plan §3.1 #10',
   'no-unfiltered-retry': 'lint-and-tooling-plan §3.1 #22',
+  'consistent-type-imports': 'lint-and-tooling-plan §4.1',
   'no-empty': 'lint-and-tooling-plan §4.1',
   'no-ambient-deps': 'lint-and-tooling-plan §3.2 #32',
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
@@ -412,6 +413,8 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-underscore-tag': 'lint-and-tooling-plan §3.2c #58',
   'no-unused-deps': 'lint-and-tooling-plan §3.2c #59',
   'no-runtime-sniffing': 'G8-platform-conventions PC-011',
+  'kernel-boundary': 'D1 DL-191',
+  'airlock-at-edges': 'D1 DL-196',
 };
 
 function textsOf(id: string): readonly string[] {
@@ -431,12 +434,36 @@ const REPO_ONLY_IDS: readonly string[] = [
   'core-mcwa-only',
   'no-top-level-await',
   'no-runtime-sniffing',
+  'kernel-boundary',
+  'airlock-at-edges',
 ];
 
 type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [string, string]>>>>;
 
 /** Rule id to message id to [what, fix]; copied from the BDD feature contracts and the committed rule stubs. */
 const MESSAGE_CONTRACTS: MessageTable = {
+  'kernel-boundary': {
+    rawThrow: [
+      'a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+      'return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`',
+    ],
+    rawCatch: [
+      'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+      'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+    ],
+    promiseCatch: [
+      '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
+      'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
+    ],
+    cancellationGraph: [
+      '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+      'use `ctx.signal`, or bound the work with `timeout`',
+    ],
+    hostScheduler: [
+      '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
+      'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+    ],
+  },
   'no-conflicting-dep-names': {
     inconsistentDepName: [
       'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
@@ -628,6 +655,12 @@ const MESSAGE_CONTRACTS: MessageTable = {
       'Return the value, or raise a typed failure through the factory context `fail`',
     ],
   },
+  'airlock-at-edges': {
+    airlockOutsideEdge: [
+      '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+      'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+    ],
+  },
   'no-runtime-sniffing': {
     runtimeSniffing: [
       '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
@@ -692,6 +725,10 @@ const MESSAGE_CONTRACTS: MessageTable = {
     returnFail: [
       'The failure is thrown, not returned',
       'Return the failure with `return fail(...)`',
+    ],
+    returnFailAndDeclare: [
+      'The failure is thrown, not returned, and its class is not among the errors the op declares',
+      'Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec',
     ],
     callUnreachable: [
       'A thrown `Error` marks a branch that cannot happen',
@@ -863,10 +900,20 @@ interface Attributes {
   readonly engine?: string;
   readonly status?: string;
   readonly presets?: readonly string[];
+  readonly goal?: string;
 }
 
 /** Rows the re-plan changes or adds (REPLAN-lint-backlog §1.2 and §1.3). */
 const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
+  'kernel-boundary': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['internal'],
+    goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
+  },
   'no-throw-in-op': {
     severity: 'error',
     needs: 'syntax-subset',
@@ -895,6 +942,14 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: ['internal'],
   },
   'no-top-level-await': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['internal'],
+  },
+  'airlock-at-edges': {
     severity: 'error',
     needs: 'syntax',
     fix: 'none',
@@ -1099,6 +1154,7 @@ describe('catalogue and the registered rules', () => {
       (row) => row.kind === 'borrowed' && row.status === 'built',
     );
     expect(builtBorrowed.map((row) => row.id).sort()).toEqual([
+      'consistent-type-imports',
       'no-empty',
       'no-eval',
       'no-floating-promises',
@@ -1198,11 +1254,13 @@ describe('catalogue H7 texts', () => {
     expect(fixOf('no-catch-all-in-op', 'catchAllToFailure')).toContain('error names');
   });
 
-  it('[T-1179] the autoAirlock fix of migrate-promise-interop writes retry: false', () => {
+  it('[T-1179] the autoAirlock fix of migrate-promise-interop writes retryOnError: false', () => {
     expect(fixOf('migrate-promise-interop', 'autoAirlock')).toContain(
-      'inline `airlock({ classify, retry: false })`',
+      'inline `airlock({ classify, retryOnError: false })`',
     );
-    expect(fixOf('migrate-promise-interop', 'autoCallback')).not.toContain('retry: undefined');
+    expect(fixOf('migrate-promise-interop', 'autoCallback')).not.toContain(
+      'retryOnError: undefined',
+    );
   });
 
   it('[DL-49] the fix of no-instanceof-failure tells the user what to type', () => {
@@ -1476,7 +1534,12 @@ describe('catalogue row attributes', () => {
   });
 
   it('[catalogue] borrowed rows are built config-only rows and keep their kind', () => {
-    for (const id of ['no-floating-promises', 'no-misused-promises', 'no-namespace']) {
+    for (const id of [
+      'consistent-type-imports',
+      'no-floating-promises',
+      'no-misused-promises',
+      'no-namespace',
+    ]) {
       expect(rowOf(id)?.kind, id).toBe('borrowed');
       expect(rowOf(id)?.status, id).toBe('built');
     }

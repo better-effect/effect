@@ -3,11 +3,15 @@
 // A rule is a module `lint-api/<rule-id>.ts` that takes its types from here with `import type` and exports
 // one `ApiRule`. List it in `API_RULES`; the repository case in `tools:test` then fails on its findings.
 // A public type whose `@mirrors` doc tag names what it mirrors is exempt from the other rules (PC-107).
+// The one program over all packages loads the Node types, so that a Node name is never read as `any`.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript';
-import { relativeFile } from './lint-api-symbols.ts';
+import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
+import { casing } from './lint-api/casing.ts';
 import { isExempt, mirroredDeclarations, mirrorsTag } from './lint-api/mirrors-tag.ts';
+import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
 
 /** The export condition that names the source file behind a shipped export. */
 export const SOURCE_CONDITION = '@better-effect/source';
@@ -17,6 +21,14 @@ export const METADATA_EXPORT: RegExp = /\.json$/;
 
 /** What a printed finding puts in front of the rule id. */
 export const RULE_PREFIX = 'lint:api/';
+
+/** The type packages the program loads, whatever the checked root lists in its own `types`. */
+export const AMBIENT_TYPES: readonly string[] = ['node'];
+
+/** Where they are found: beside the `@types/node` of this module, from any working directory. */
+export const AMBIENT_TYPE_ROOT: string = path.dirname(
+  path.dirname(createRequire(import.meta.url).resolve('@types/node/package.json')),
+);
 
 /** One shipped code export of a published package. */
 export interface ApiEntry {
@@ -93,7 +105,7 @@ export interface ApiCheckReport {
 }
 
 /** The rules of a run that names none. */
-export const API_RULES: readonly ApiRule[] = [mirrorsTag];
+export const API_RULES: readonly ApiRule[] = [casing, mirrorsTag, syncTwinNaming];
 
 /** The repository cannot be checked; the message says what is missing and where. */
 export class ApiCheckError extends Error {
@@ -208,6 +220,8 @@ function compilerOptions(root: string): ts.CompilerOptions {
   }
   return {
     ...converted.options,
+    types: [...AMBIENT_TYPES],
+    typeRoots: [AMBIENT_TYPE_ROOT],
     noEmit: true,
     composite: false,
     declaration: false,
@@ -248,11 +262,6 @@ function toParameter(
     optional,
     rest: declaration.dotDotDotToken !== undefined,
   };
-}
-
-function isHidden(declaration: ts.Declaration | ts.JSDocSignature): boolean {
-  const flags = ts.getCombinedModifierFlags(declaration);
-  return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
 /** Where a signature is reported: where we wrote it, else `fallback`, the declaration of the export. */
@@ -331,19 +340,11 @@ function methodSignatures(
   });
 }
 
-/** True when a step of the alias chain says `type`: the name is no value for a consumer. */
-function isTypeOnly(checker: ts.TypeChecker, exported: ts.Symbol): boolean {
-  const chain = new Set<ts.Symbol>();
-  let step: ts.Symbol | undefined = exported;
-  while (step !== undefined && (step.flags & ts.SymbolFlags.Alias) !== 0 && !chain.has(step)) {
-    chain.add(step);
-    step = checker.getImmediateAliasedSymbol(step);
-  }
-  const declarations = [...chain].flatMap((alias) => alias.declarations ?? []);
-  return declarations.some((node) => ts.isTypeOnlyImportOrExportDeclaration(node));
-}
-
-function exportSignatures(reader: Reader, exported: ts.Symbol): readonly PublicSignature[] {
+function exportSignatures(
+  reader: Reader,
+  moduleSymbol: ts.Symbol,
+  exported: ts.Symbol,
+): readonly PublicSignature[] {
   const symbol =
     (exported.flags & ts.SymbolFlags.Alias) === 0
       ? exported
@@ -351,7 +352,7 @@ function exportSignatures(reader: Reader, exported: ts.Symbol): readonly PublicS
   const is = (flags: ts.SymbolFlags): boolean => (symbol.flags & flags) !== 0;
   const { name } = exported;
   const { Function: Func, Variable, Class, Interface, TypeAlias } = ts.SymbolFlags;
-  const value = !isTypeOnly(reader.checker, exported);
+  const value = isValueExport(reader.checker, moduleSymbol, name);
   return [
     ...(value && is(Func | Variable)
       ? signaturesOf(reader, { exportName: name, name }, 'function', symbol)
@@ -391,7 +392,7 @@ function entrySignatures(
   const reader: Reader = { root, program, checker, packageName, subpath };
   return checker
     .getExportsOfModule(moduleSymbol)
-    .flatMap((exported) => exportSignatures(reader, exported));
+    .flatMap((exported) => exportSignatures(reader, moduleSymbol, exported));
 }
 
 /** One program over the entries and the public signatures they export. */

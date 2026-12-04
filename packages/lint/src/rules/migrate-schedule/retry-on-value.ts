@@ -1,6 +1,15 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asNode, childNodes, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  descendantNodes,
+  identifierName,
+  isMemberPropertyName,
+  isPlainPropertyKey,
+  isRecord,
+  parentOf,
+  rangeOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { withOpName } from '../../kit/op-naming.ts';
 
@@ -123,18 +132,6 @@ function roleOf(
   return undefined;
 }
 
-function descendants(root: NodeRecord): readonly NodeRecord[] {
-  const out: NodeRecord[] = [];
-  const stack: NodeRecord[] = [...childNodes(root)];
-  while (stack.length > 0) {
-    const current = stack.pop();
-    if (current === undefined) break;
-    out.push(current);
-    stack.push(...childNodes(current));
-  }
-  return out;
-}
-
 /** Range of the whole source lines covered by `[start, end)`, including the trailing newline. */
 function wholeLines(text: string, start: number, end: number): readonly [number, number] {
   const lineStart = text.lastIndexOf('\n', start - 1) + 1;
@@ -153,20 +150,6 @@ interface UseScope {
 /** How one identifier with the class name fares: `unsafe` blocks the rewrite, `kept` keeps the class, `covered` is fine. */
 type UseVerdict = 'unsafe' | 'kept' | 'covered';
 
-/** True for the name of a non-computed member access (`x.Retryable` names a property, not the class). */
-function isMemberName(use: NodeRecord, parent: NodeRecord | undefined): boolean {
-  return (
-    parent?.['type'] === 'MemberExpression' &&
-    parent['property'] === use &&
-    parent['computed'] !== true
-  );
-}
-
-/** True for a non-computed object key. */
-function isObjectKey(use: NodeRecord, parent: NodeRecord | undefined): boolean {
-  return parent?.['type'] === 'Property' && parent['key'] === use && parent['computed'] !== true;
-}
-
 /** True when a use lies outside the removed `op<...>` spec. */
 function isOutside(use: NodeRecord, removedSpec: readonly [number, number]): boolean {
   const [start, end] = rangeOf(use);
@@ -175,8 +158,8 @@ function isOutside(use: NodeRecord, removedSpec: readonly [number, number]): boo
 
 function useVerdict(use: NodeRecord, scope: UseScope): UseVerdict {
   const parent = parentOf(use);
-  if (isMemberName(use, parent)) return 'covered';
-  const isPropertyKey = isObjectKey(use, parent);
+  if (isMemberPropertyName(use, parent)) return 'covered';
+  const isPropertyKey = isPlainPropertyKey(use, parent);
   if (isPropertyKey && use !== scope.handlerKey) return 'unsafe';
   const role = roleOf(use, scope.classNode, scope.constructed, scope.handlerKey);
   if (role === undefined && !isPropertyKey) return 'unsafe';
@@ -203,7 +186,7 @@ function classifyUses(
     removedSpec,
   };
   let remaining = false;
-  for (const use of descendants(program)) {
+  for (const use of descendantNodes(program)) {
     if (identifierName(use) !== recover.tag) continue;
     const verdict = useVerdict(use, scope);
     if (verdict === 'unsafe') return undefined;
@@ -356,7 +339,7 @@ function retryEdit(
 
 /** One replacement covering every edit, or undefined when two edits overlap. */
 function mergeEdits(text: string, edits: readonly Edit[]): RetryOnValueFix | undefined {
-  const sorted = [...edits].sort((a, b) => a.range[0] - b.range[0]);
+  const sorted = [...edits].sort((leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0]);
   const start = sorted[0]?.range[0] ?? 0;
   const end = Math.max(...sorted.map((edit) => edit.range[1]));
   let cursor = start;

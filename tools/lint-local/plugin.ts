@@ -1,5 +1,6 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { CreateOnceRule } from '@oxlint/plugins';
+import { noModuleState } from './no-module-state.ts';
 
 const noExportAll: CreateOnceRule = {
   meta: {
@@ -21,5 +22,5 @@ const noExportAll: CreateOnceRule = {
 
 export default eslintCompatPlugin({
   meta: { name: 'local' },
-  rules: { 'no-export-all': noExportAll },
+  rules: { 'no-export-all': noExportAll, 'no-module-state': noModuleState },
 });

@@ -613,9 +613,366 @@ describe('[no-throw-in-op] registry', () => {
   });
 });
 
+function declared(line: number, column: number, name: string, output: string): ExpectedReport {
+  return {
+    messageId: 'throwInOp',
+    data: { name },
+    line,
+    column,
+    suggestions: [{ messageId: 'returnFailAndDeclare', output }],
+  };
+}
+
+interface Throwing {
+  readonly before: readonly string[];
+  readonly after: readonly string[];
+}
+
+type Swap = readonly [from: string, to: string];
+
+function rewrite(before: readonly string[], access: string, ...swaps: readonly Swap[]): Throwing {
+  const returned = before.map((row) => row.replace(/throw (new .*);/, `return ${access}($1);`));
+  const after = swaps.reduce((rows, [from, to]) => {
+    const at = rows.findIndex((row) => row.includes(from));
+    if (at < 0) throw new Error(`no line holds ${from}`);
+    return rows.map((row, index) => (index === at ? row.replace(from, to) : row));
+  }, returned);
+  return { before, after };
+}
+
+function throwingOp(head: string, params = '()', failure = 'NotFound({ id })'): readonly string[] {
+  const name = head.slice(head.lastIndexOf("('") + 2, -2);
+  return [`export const ${name} = ${head}(async ${params} => {`, `  throw new ${failure};`, '});'];
+}
+
+function throwingAfter(
+  head: string,
+  params: string,
+  ...body: readonly string[]
+): readonly string[] {
+  const [open = '', throwRow = '', close = ''] = throwingOp(head, params);
+  return [open, ...body, throwRow, close];
+}
+
+const ADD_FAIL: Swap = ['async ()', 'async ({ fail })'];
+
+const addSpec = (name: string): Swap => [`op('${name}')`, `op<{ errors: NotFound }>('${name}')`];
+
+const kept = (head: string, failure?: string): Throwing =>
+  rewrite(throwingOp(head, '()', failure), 'fail', ADD_FAIL);
+
+const extended = (from: string, to: string): Throwing =>
+  rewrite(throwingOp(from), 'fail', [from, to], ADD_FAIL);
+
+function shadowed(
+  op: string,
+  params: string,
+  name: string,
+  value: string,
+  access: string,
+): Throwing {
+  return rewrite(
+    [
+      `export const ${op} = op<{ errors: Gone }>('${op}')(async ${params} => {`,
+      `  void ${name};`,
+      '  {',
+      `    const ${name} = ${value};`,
+      '    throw new NotFound({ id });',
+      '  }',
+      '});',
+    ],
+    access,
+  );
+}
+
+function throwingOps(
+  prelude: readonly string[],
+  ops: readonly Throwing[],
+  report: typeof thrown,
+): Pick<InvalidCase, 'code' | 'errors' | 'output'> {
+  const written = (changed?: number): string =>
+    lines(...prelude, ...ops.flatMap((one, at) => (at === changed ? one.after : one.before)));
+  const code = written();
+  const rows = code.split('\n');
+  let from = prelude.length;
+  const errors = ops.map((one, at) => {
+    const row = rows.findIndex((text, index) => index >= from && text.includes('throw new '));
+    from += one.before.length;
+    const text = rows[row] ?? '';
+    const name = /throw new (\w+)/.exec(text)?.[1] ?? '';
+    return report(row + 1, text.indexOf('throw new ') + 1, name, written(at));
+  });
+  return { code, errors, output: null };
+}
+
+const CLASSES: readonly string[] = [
+  "import { NamedError, op } from '@better-effect/core';",
+  "class NotFound extends NamedError('NotFound')<{ id: string }> {}",
+  "class Gone extends NamedError('Gone')<{ id: string }> {}",
+  'declare const id: string;',
+];
+const WITH_LOCAL: readonly string[] = [
+  ...CLASSES,
+  'declare const local: { fail(code: number): never };',
+];
+const WITH_FAIL: readonly string[] = [...CLASSES, "const fail = (): string => 'missing';"];
+
+const declaring: InvalidCase[] = [
+  {
+    name: '[no-throw-in-op][DL-119] an op without a spec gets one',
+    ...throwingOps(
+      CLASSES,
+      [rewrite(throwingOp("op('find')"), 'fail', addSpec('find'), ADD_FAIL)],
+      declared,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119] a spec without an errors member gets one',
+    ...throwingOps(
+      [...CLASSES, 'interface Db { get(): string }'],
+      [
+        extended(
+          "op<{ deps: { db: Db } }>('find')",
+          "op<{ errors: NotFound; deps: { db: Db } }>('find')",
+        ),
+      ],
+      declared,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119] the class joins a union, also behind an inferred context parameter',
+    ...throwingOps(
+      [...CLASSES, "class Lost extends NamedError('Lost')<{ id: string }> {}"],
+      [
+        extended(
+          "op<{ errors: Gone | Lost }>('find')",
+          "op<{ errors: Gone | Lost | NotFound }>('find')",
+        ),
+        rewrite(throwingOp("op<{ errors: Gone }>('l')", '(ctx)'), 'ctx.fail', [
+          'errors: Gone',
+          'errors: Gone | NotFound',
+        ]),
+      ],
+      declared,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119] a comment or a nested type argument is not a declaration',
+    ...throwingOps(
+      [...CLASSES, 'type Wrapper<T> = { inner: T };'],
+      [
+        extended(
+          "op<{ errors: Gone /* NotFound */ }>('a')",
+          "op<{ errors: Gone | NotFound /* NotFound */ }>('a')",
+        ),
+        extended(
+          "op<{ errors: Wrapper<NotFound> }>('b')",
+          "op<{ errors: Wrapper<NotFound> | NotFound }>('b')",
+        ),
+      ],
+      declared,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119] a quoted errors key is extended',
+    ...throwingOps(
+      CLASSES,
+      [extended("op<{ 'errors': Gone }>('find')", "op<{ 'errors': Gone | NotFound }>('find')")],
+      declared,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119] an outside fail that the body never reads does not block the declaration',
+    ...throwingOps(
+      [...WITH_FAIL, 'export const missing = fail();'],
+      [
+        rewrite(throwingOp("op('t')"), 'fail', addSpec('t'), ADD_FAIL),
+        rewrite(
+          throwingAfter(
+            "op('u')",
+            '()',
+            '  const own = (fail: string): string => fail;',
+            '  void own({ fail: id }.fail);',
+          ),
+          'fail',
+          addSpec('u'),
+          ADD_FAIL,
+        ),
+      ],
+      declared,
+    ),
+  },
+];
+
+const keeping: InvalidCase[] = [
+  {
+    name: '[no-throw-in-op][DL-119][regression] a declared class is not declared twice',
+    ...throwingOps(
+      CLASSES,
+      [
+        kept("op<{ errors: Gone | NotFound }>('a')"),
+        kept("op<{ errors: (Gone | NotFound) }>('b')"),
+      ],
+      thrown,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] a named spec type and an intersection are not edited',
+    ...throwingOps(
+      [...CLASSES, 'type FindSpec = { errors: Gone };', 'type Extra = { deps: object };'],
+      [kept("op<FindSpec>('a')"), kept("op<{ errors: Gone } & Extra>('b')")],
+      thrown,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] an optional errors member and a computed key are not edited',
+    ...throwingOps(
+      CLASSES,
+      [kept("op<{ errors?: Gone }>('c')"), kept("op<{ ['errors']: Gone }>('d')")],
+      thrown,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] an index signature and a method signature are not edited',
+    ...throwingOps(
+      CLASSES,
+      [kept("op<{ [key: string]: unknown }>('e')"), kept("op<{ errors(): Gone }>('f')")],
+      thrown,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] an annotated context parameter keeps returnFail',
+    ...throwingOps(
+      [...CLASSES, "import type { OpContext } from '@better-effect/core';"],
+      [
+        rewrite(throwingOp("op<{ errors: Gone }>('k')", '(ctx: OpContext<Gone, {}>)'), 'ctx.fail'),
+        rewrite(throwingOp("op<{ errors: Gone }>('m')", '({ fail }: OpContext<Gone, {}>)'), 'fail'),
+      ],
+      thrown,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] a failure access shadowed at the throw keeps returnFail',
+    ...throwingOps(
+      WITH_LOCAL,
+      [
+        shadowed('n', '(ctx)', 'ctx', 'local', 'ctx.fail'),
+        shadowed('o', '({ fail })', 'fail', 'local.fail', 'fail'),
+        rewrite(throwingAfter("op('q')", '()', '  const fail = local.fail;'), 'fail', ADD_FAIL),
+      ],
+      thrown,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] a generic class and a listed module class are not declared',
+    ...throwingOps(
+      [
+        ...CLASSES,
+        "import { Away } from './errors.ts';",
+        "class Wrapped<T> extends NamedError('Wrapped')<{ value: T }> {}",
+      ],
+      [kept("op('w')", 'Wrapped({ value: id })'), kept("op('g')", 'Away({ id })')],
+      thrown,
+    ),
+    options: [{ taggedModules: ['./errors.ts'] }],
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] a class name bound nearer than the top-level class is not declared',
+    ...throwingOps(
+      CLASSES,
+      [
+        rewrite(
+          [
+            'export function make(NotFound: typeof Gone) {',
+            "  return op('g')(async () => {",
+            '    throw new NotFound({ id });',
+            '  });',
+            '}',
+          ],
+          'fail',
+          ADD_FAIL,
+        ),
+        rewrite(
+          throwingAfter(
+            "op('h')",
+            '()',
+            "  class NotFound extends NamedError('NotFound')<{ id: string }> {}",
+          ),
+          'fail',
+          ADD_FAIL,
+        ),
+      ],
+      thrown,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] a class name bound as a type parameter is not declared',
+    ...throwingOps(
+      CLASSES,
+      [
+        rewrite(
+          [
+            'export function typed<NotFound>() {',
+            "  return op('i')(async () => {",
+            '    throw new NotFound({ id });',
+            '  });',
+            '}',
+          ],
+          'fail',
+          ADD_FAIL,
+        ),
+      ],
+      thrown,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] a builder that is a parameter keeps returnFail',
+    ...throwingOps(
+      [...CLASSES, 'type LocalBuilder = (name: string) => (body: () => Promise<void>) => void;'],
+      [
+        rewrite(
+          [
+            'export function build(op: LocalBuilder) {',
+            "  return op('j')(async () => {",
+            '    throw new NotFound({ id });',
+            '  });',
+            '}',
+          ],
+          'fail',
+          ADD_FAIL,
+        ),
+      ],
+      thrown,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] a fail parameter that would capture an outer fail is not declared',
+    ...throwingOps(
+      WITH_FAIL,
+      [
+        rewrite(throwingAfter("op('x')", '()', '  void fail();'), 'fail', ADD_FAIL),
+        rewrite(throwingAfter("op('y')", '({ deps })', '  void deps;', '  void fail();'), 'fail', [
+          '({ deps })',
+          '({ deps, fail })',
+        ]),
+        rewrite(throwingAfter("op('z')", '()', '  void [id].map(() => fail());'), 'fail', ADD_FAIL),
+      ],
+      thrown,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] a fail parameter that would capture a global fail is not declared',
+    ...throwingOps(
+      CLASSES,
+      [rewrite(throwingAfter("op('v')", '()', '  void fail();'), 'fail', ADD_FAIL)],
+      thrown,
+    ),
+  },
+];
+
 runRuleCases(
   'no-throw-in-op',
   rule,
-  { valid, invalid: [...invalid, ...extraInvalid] },
+  { valid, invalid: [...invalid, ...extraInvalid, ...declaring, ...keeping] },
   { hosts: ['eslint', 'oxlint'] },
 );

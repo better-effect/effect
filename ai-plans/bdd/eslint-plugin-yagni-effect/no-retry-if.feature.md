@@ -49,6 +49,13 @@ Feature: no-retry-if
     Given the options also hold a spread element, or a bracketed key that is not a string literal
     Then it reports `retryIfTakesError` with no fix and no suggestion
 
+  Scenario: [regression] typed: a retryIf key written twice is reported without a fix
+    Given `retryIf` over every error of the op, and after it a second bare `retryIf` whose predicate takes the value
+    Given the same with the second key written in quotes, as `'retryIf'`
+    Given the same with the second key bracketed as a string literal, as `['retryIf']`
+    Then it reports `retryIfTakesError` once, on the first `retryIf` key, with no fix and no suggestion
+    And no fix is offered because JavaScript keeps the last key, so renaming the first would revive an overwritten predicate
+
   Scenario: typed valid: the predicate takes the value, or the types do not prove the channel
     Given a predicate whose parameter is typed by its context, or is the value type
     Or the value and the error are the same class, even on an op whose value is HttpError

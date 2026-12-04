@@ -9,6 +9,7 @@ Feature: dist scan of the built files (packages/cli)
 
   scanBuiltText(file, text):
     1. The text is parsed with the TypeScript parser: as JavaScript for .js and .mjs files, as TypeScript for .ts files.
+       A file without any import or export is read as a module too, so a leading await is never a call or an element access.
     2. The walk follows what runs when the module loads. It enters statements, blocks, if, try, loops, labelled
        statements and expressions. Of a function, arrow, method, accessor or constructor it enters only the computed
        name and the decorators. Of a class it enters the extends expression, the class decorators, and the computed
@@ -80,6 +81,10 @@ Feature: dist scan of the built files (packages/cli)
     Given a text where "await" and "using x =" appear only in a string, a template literal and comments
     When scanBuiltText runs on it
     Then there are no findings
+
+  Scenario: [DS-19] [regression] a file without import or export is still read as a module
+    Given each of the texts "await (value);", "await [first, second];" and "await (async () => {})();" as a whole file
+    Then each gives exactly one be/no-top-level-await finding, at line 1
 
   Scenario: [DS-08] the manifest side-effect entry has one allowed shape
     Given the manifests with sideEffects false, ["./dist/setup.js"] and ["./..setup.js"]

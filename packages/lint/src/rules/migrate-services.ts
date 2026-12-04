@@ -13,20 +13,21 @@ import { factoryConstants, isStaticLayerMember } from './migrate-services/factor
 import {
   copiedParts,
   entryText,
+  layerCallMember,
+  LAYER_ENTRY_MEMBERS,
+  LAYER_MERGE_MEMBERS,
+  plainDepsOf,
+} from './migrate-services/layers.ts';
+import {
   isCurriedHead,
   isInsideLayerMerge,
   isManagedRuntimeLayer,
-  layerCallMember,
-  LAYER_ENTRY_MEMBERS,
-  importedRuntimeFix,
-  LAYER_MERGE_MEMBERS,
-  managedRuntimeFix,
   mergeItems,
   pipeCopiedParts,
   pipeItems,
   pipeRole,
-  plainDepsOf,
-} from './migrate-services/layers.ts';
+} from './migrate-services/layer-maps.ts';
+import { importedRuntimeFix, managedRuntimeFix } from './migrate-services/managed-runtime.ts';
 import type { PlainDeps } from './migrate-services/layers.ts';
 import {
   declarationText,

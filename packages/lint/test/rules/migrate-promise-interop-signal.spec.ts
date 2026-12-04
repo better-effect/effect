@@ -101,7 +101,7 @@ const valid: ValidCase[] = [
   {
     name: '[migrate-promise-interop][T-1598] the airlock with the signal passed is stable (idempotent)',
     code: withHeader(
-      'airlock({ classify: toErr, retry: false })((signal) => fetch(url, { signal }));',
+      'airlock({ classify: toErr, retryOnError: false })((signal) => fetch(url, { signal }));',
     ),
   },
 ];
@@ -114,14 +114,14 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoAirlock'), note('fetch')],
     output: withHeader(
-      "airlock({ classify: toErr, retry: false })(() => fetch(url, { method: 'POST', body }));",
+      "airlock({ classify: toErr, retryOnError: false })(() => fetch(url, { method: 'POST', body }));",
     ),
   },
   {
     name: '[migrate-promise-interop][T-1598] fetch without options keeps the old call and gets a note',
     code: withHeader('Effect.tryPromise({ try: () => fetch(url), catch: toErr });'),
     errors: [report('autoAirlock'), note('fetch')],
-    output: withHeader('airlock({ classify: toErr, retry: false })(() => fetch(url));'),
+    output: withHeader('airlock({ classify: toErr, retryOnError: false })(() => fetch(url));'),
   },
   {
     name: '[migrate-promise-interop][T-1598] an async block body reports one note per call without a signal',
@@ -140,7 +140,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoAirlock'), note('fetch'), note('fetch')],
     output: withHeader(
       lines(
-        'airlock({ classify: toErr, retry: false })(async () => {',
+        'airlock({ classify: toErr, retryOnError: false })(async () => {',
         "    const a = await fetch(u1, { method: 'GET' });",
         '    const b = await fetch(u2);',
         '    return [a, b];',
@@ -153,20 +153,24 @@ const invalid: InvalidCase[] = [
     code: withHeader('Effect.promise(() => fetch(url));'),
     errors: [report('autoAirlock'), note('fetch')],
     output: withHeader(
-      'airlock({ classify: (cause) => { throw cause; }, retry: false })(() => fetch(url));',
+      'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(() => fetch(url));',
     ),
   },
   {
     name: '[migrate-promise-interop][T-1598] the old try declared the signal but did not pass it',
     code: withHeader('Effect.tryPromise({ try: (signal) => fetch(url), catch: toErr });'),
     errors: [report('autoAirlock'), note('fetch')],
-    output: withHeader('airlock({ classify: toErr, retry: false })((signal) => fetch(url));'),
+    output: withHeader(
+      'airlock({ classify: toErr, retryOnError: false })((signal) => fetch(url));',
+    ),
   },
   {
     name: '[migrate-promise-interop][T-1598] a member send call gets the note with its own name',
     code: withHeader('Effect.tryPromise({ try: () => client.send(command), catch: toErr });'),
     errors: [report('autoAirlock'), note('send')],
-    output: withHeader('airlock({ classify: toErr, retry: false })(() => client.send(command));'),
+    output: withHeader(
+      'airlock({ classify: toErr, retryOnError: false })(() => client.send(command));',
+    ),
   },
   {
     name: '[migrate-promise-interop][T-1598] a call that already has a signal in its options gets no note (exceptional)',
@@ -175,28 +179,32 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoAirlock')],
     output: withHeader(
-      'airlock({ classify: toErr, retry: false })(() => fetch(url, { signal: AbortSignal.timeout(5000) }));',
+      'airlock({ classify: toErr, retryOnError: false })(() => fetch(url, { signal: AbortSignal.timeout(5000) }));',
     ),
   },
   {
     name: '[migrate-promise-interop][T-1598] options given as a variable get no note (exceptional)',
     code: withHeader('Effect.tryPromise({ try: () => fetch(url, opts), catch: toErr });'),
     errors: [report('autoAirlock')],
-    output: withHeader('airlock({ classify: toErr, retry: false })(() => fetch(url, opts));'),
+    output: withHeader(
+      'airlock({ classify: toErr, retryOnError: false })(() => fetch(url, opts));',
+    ),
   },
   {
     name: '[migrate-promise-interop][T-1598] options with a spread get no note (exceptional)',
     code: withHeader('Effect.tryPromise({ try: () => fetch(url, { ...opts }), catch: toErr });'),
     errors: [report('autoAirlock')],
     output: withHeader(
-      'airlock({ classify: toErr, retry: false })(() => fetch(url, { ...opts }));',
+      'airlock({ classify: toErr, retryOnError: false })(() => fetch(url, { ...opts }));',
     ),
   },
   {
     name: '[migrate-promise-interop][T-1598] a method named fetch gets no note (exceptional)',
     code: withHeader('Effect.tryPromise({ try: () => client.fetch(url), catch: toErr });'),
     errors: [report('autoAirlock')],
-    output: withHeader('airlock({ classify: toErr, retry: false })(() => client.fetch(url));'),
+    output: withHeader(
+      'airlock({ classify: toErr, retryOnError: false })(() => client.fetch(url));',
+    ),
   },
   {
     name: '[migrate-promise-interop][T-1598] a signal binding in the callback changes nothing (exceptional)',
@@ -205,7 +213,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [report('autoAirlock'), note('fetch')],
     output: withHeader(
-      "airlock({ classify: toErr, retry: false })(() => { const signal = other(); return fetch(url, { method: 'GET' }); });",
+      "airlock({ classify: toErr, retryOnError: false })(() => { const signal = other(); return fetch(url, { method: 'GET' }); });",
     ),
   },
 ];

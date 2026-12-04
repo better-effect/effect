@@ -43,12 +43,9 @@ export function asNode(value: NodeRecord): Node {
 
 /** Direct child nodes of `node` (parent pointers and positions excluded). */
 export function childNodes(node: NodeRecord): readonly NodeRecord[] {
-  const children: NodeRecord[] = [];
-  for (const [key, value] of Object.entries(node)) {
-    if (SKIPPED_KEYS.has(key)) continue;
-    children.push(...nodesIn(value));
-  }
-  return children;
+  return Object.entries(node).flatMap(([key, value]) =>
+    SKIPPED_KEYS.has(key) ? [] : nodesIn(value),
+  );
 }
 
 function nodesIn(value: unknown): readonly NodeRecord[] {
@@ -60,6 +57,105 @@ function nodesIn(value: unknown): readonly NodeRecord[] {
 export function parentOf(node: NodeRecord): NodeRecord | undefined {
   const parent = node['parent'];
   return isNode(parent) ? parent : undefined;
+}
+
+/** True when `node` is the property name of the non-computed member read `parent`. */
+export function isMemberPropertyName(node: NodeRecord, parent: NodeRecord | undefined): boolean {
+  return (
+    parent?.['type'] === 'MemberExpression' &&
+    parent['property'] === node &&
+    parent['computed'] !== true
+  );
+}
+
+/** True when `node` is the written (non-computed) key of the object property `parent`, a shorthand included. */
+export function isPlainPropertyKey(node: NodeRecord, parent: NodeRecord | undefined): boolean {
+  return parent?.['type'] === 'Property' && parent['key'] === node && parent['computed'] !== true;
+}
+
+/** Dotted path of an identifier or of a chain of plain property reads, or undefined for any other value. */
+export function entityPath(node: unknown): string | undefined {
+  const name = identifierName(node);
+  if (name !== undefined) return name;
+  if (!isRecord(node) || node['type'] !== 'MemberExpression' || node['computed'] === true) {
+    return undefined;
+  }
+  const object = entityPath(node['object']);
+  const property = identifierName(node['property']);
+  return object === undefined || property === undefined ? undefined : `${object}.${property}`;
+}
+
+/** Every node below `root`, the root left out. Parent links are not followed and no order is promised. */
+export function descendantNodes(root: NodeRecord): readonly NodeRecord[] {
+  const found: NodeRecord[] = [];
+  const stack: NodeRecord[] = [...childNodes(root)];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) break;
+    found.push(current);
+    for (const child of childNodes(current)) stack.push(child);
+  }
+  return found;
+}
+
+export function descendantsInOrder(root: NodeRecord): readonly NodeRecord[] {
+  const found: NodeRecord[] = [];
+  const stack: NodeRecord[] = [...childNodes(root)].reverse();
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (current === undefined) break;
+    found.push(current);
+    for (const child of [...childNodes(current)].reverse()) stack.push(child);
+  }
+  return found;
+}
+
+export function variableDeclarationOf(statement: unknown): NodeRecord | undefined {
+  if (!isRecord(statement)) return undefined;
+  const declaration =
+    statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;
+  return isRecord(declaration) && declaration['type'] === 'VariableDeclaration'
+    ? declaration
+    : undefined;
+}
+
+export function declaratorsOf(statement: unknown): readonly unknown[] {
+  const declarations = variableDeclarationOf(statement)?.['declarations'];
+  return Array.isArray(declarations) ? (declarations as readonly unknown[]) : [];
+}
+
+export function isInside(node: NodeRecord, outer: NodeRecord): boolean {
+  const [start, end] = rangeOf(node);
+  const [outerStart, outerEnd] = rangeOf(outer);
+  return outerStart <= start && end <= outerEnd;
+}
+
+/** Name a function declaration has, or the name of the variable a function initialises; undefined for any other. */
+export function boundNameOf(fn: NodeRecord): string | undefined {
+  if (fn['type'] === 'FunctionDeclaration') return identifierName(fn['id']);
+  const holder = parentOf(fn);
+  return holder?.['type'] === 'VariableDeclarator' && holder['init'] === fn
+    ? identifierName(holder['id'])
+    : undefined;
+}
+
+export function droppedValues(expression: NodeRecord): readonly NodeRecord[] {
+  switch (expression['type']) {
+    case 'ParenthesizedExpression':
+      return valuesOf([expression['expression']]);
+    case 'LogicalExpression':
+      return valuesOf([expression['right']]);
+    case 'ConditionalExpression':
+      return valuesOf([expression['consequent'], expression['alternate']]);
+    case 'SequenceExpression':
+      return valuesOf(Array.isArray(expression['expressions']) ? expression['expressions'] : []);
+    default:
+      return [expression];
+  }
+}
+
+function valuesOf(parts: readonly unknown[]): readonly NodeRecord[] {
+  return parts.filter(isRecord).flatMap(droppedValues);
 }
 
 /** `[start, end]` offsets of a node, from `range` or, failing that, `start` / `end`. */
@@ -103,4 +199,23 @@ export function literalOf(node: unknown): string | undefined {
     return literalOf(node['expression']);
   }
   return stringTextOf(node);
+}
+
+/** The string `name` of a node (identifier), else its string `value` (literal), else undefined. */
+export function nameOrValueOf(node: unknown): string | undefined {
+  if (!isRecord(node)) return undefined;
+  if (typeof node['name'] === 'string') return node['name'];
+  return typeof node['value'] === 'string' ? node['value'] : undefined;
+}
+
+/** The identifier a chain starts with (`a.b(c).d` gives `a`), or undefined when it starts with something else. */
+export function rootIdentifier(node: unknown): NodeRecord | undefined {
+  let current = node;
+  while (isRecord(current)) {
+    if (current['type'] === 'Identifier') return current;
+    if (current['type'] === 'CallExpression') current = current['callee'];
+    else if (current['type'] === 'MemberExpression') current = current['object'];
+    else return undefined;
+  }
+  return undefined;
 }

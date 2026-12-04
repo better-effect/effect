@@ -1,18 +1,13 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
 import { isEmitted } from '../../kit/emitted-names.ts';
-import {
-  asNode,
-  asRecord,
-  childNodes,
-  isRecord,
-  parentOf,
-  rangeOf,
-  stringTextOf,
-} from '../../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { coreNames, enclosingFunction, isFunctionNode, localNameOf } from '../../kit/core-ops.ts';
+import { coreNames, isFunctionNode } from '../../kit/core-ops.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
 import { anchorStart } from '../../kit/comment-anchor.ts';
+import { programOf } from './memo-reach.ts';
+
+export { isProvidedOp, programOf, reachesRunner, useWrapperOf } from './memo-reach.ts';
 
 /** Where a cache construction moves to: in front of `host`, with the declaration `declaration` removed from its op body. */
 export interface HoistPlan {
@@ -25,133 +20,6 @@ export interface HoistPlan {
 export interface RangeEdit {
   readonly range: readonly [number, number];
   readonly text: string;
-}
-
-/** The program node above `node`, when the host links parents. */
-export function programOf(node: NodeRecord): NodeRecord | undefined {
-  let current: NodeRecord | undefined = node;
-  while (current !== undefined && current['type'] !== 'Program') current = parentOf(current);
-  return current;
-}
-
-/** The name a callee calls: an identifier, or the property of a member access (a computed one only by a string key). */
-function calledName(callee: NodeRecord): unknown {
-  if (callee['type'] === 'Identifier') return callee['name'];
-  if (callee['type'] !== 'MemberExpression') return undefined;
-  const property = callee['property'] as NodeRecord | undefined;
-  return callee['computed'] === true ? stringTextOf(property) : property?.['name'];
-}
-
-/** The local name `use` has where `call` is written: what the enclosing body destructures it to, else `use`. */
-function useNameAt(call: NodeRecord): string {
-  return localNameOf(enclosingFunction(call), 'use');
-}
-
-/** True when `callee` calls the `use` of the body around `call`: its local name, or `<ctx>.use`. */
-function isUseCallee(callee: NodeRecord, call: NodeRecord): boolean {
-  if (callee['type'] === 'Identifier') return callee['name'] === useNameAt(call);
-  return calledName(callee) === 'use';
-}
-
-/** True when `callee` may call a `use` for a call at `call`: the check of `isUseCallee`, or the literal name of an outer op's `use`. */
-function isUseLike(callee: NodeRecord, call: NodeRecord): boolean {
-  return isUseCallee(callee, call) || calledName(callee) === 'use';
-}
-
-/** True when `name` may be a `use` at `call`: the local name of this body's `use`, or the literal `use` (an outer op's). */
-function mayBeUse(name: unknown, call: NodeRecord): boolean {
-  return name === 'use' || name === useNameAt(call);
-}
-
-/**
- * True when `call` is an argument of `<object>[use](...)`: a computed key read from a variable that may be `use`, which
- * may or may not be the op runner, so no rewrite of the call is safe.
- */
-function isUnresolvedUse(call: NodeRecord): boolean {
-  const outer = parentOf(call);
-  const callee = outer?.['callee'];
-  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
-  const property = callee['property'];
-  return (
-    callee['type'] === 'MemberExpression' &&
-    callee['computed'] === true &&
-    isRecord(property) &&
-    property['type'] === 'Identifier' &&
-    mayBeUse(property['name'], call)
-  );
-}
-
-/** The `await use(<call>)` expression around a construction, or undefined. */
-export function useWrapperOf(call: NodeRecord): NodeRecord | undefined {
-  const outer = parentOf(call);
-  if (outer?.['type'] !== 'CallExpression') return undefined;
-  const args = outer['arguments'] as readonly NodeRecord[];
-  const callee = outer['callee'];
-  if (args.length !== 1 || args[0] !== call || !isRecord(callee)) return undefined;
-  if (!isUseCallee(callee, call)) return undefined;
-  const wrapper = parentOf(outer);
-  return wrapper?.['type'] === 'AwaitExpression' ? wrapper : undefined;
-}
-
-/**
- * True when a memo written in place of `call` would be handed to a `use` call, which runs ops and cannot run a plain
- * function: `<object>[use](call)` (T-1376), or `call` as an argument of a `use` call other than the `await use(call)` the
- * rewrite removes, such as a `use` that is not awaited or has more arguments (T-1381).
- */
-function reachesUse(call: NodeRecord): boolean {
-  if (isUnresolvedUse(call)) return true;
-  const outer = parentOf(call);
-  const callee = outer?.['callee'];
-  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee) || !isUseLike(callee, call)) {
-    return false;
-  }
-  const args = outer['arguments'] as readonly NodeRecord[];
-  return args.includes(call) && useWrapperOf(call) === undefined;
-}
-
-/**
- * True for a callee that names core `member` (`run`, `provide`): imported from core under any local name, or, before the
- * import is added, spelled `member` or the alias the codemod writes when the file declares its own.
- */
-function isCoreMember(
-  callee: NodeRecord,
-  program: NodeRecord | undefined,
-  member: string,
-): boolean {
-  if (callee['type'] !== 'Identifier' || program === undefined) return false;
-  const local = String(callee['name']);
-  const names = coreNames(asNode(program));
-  return names.get(local) === member || (!names.has(local) && isEmitted(local, member));
-}
-
-/** True when `call` is an argument of a core `run` call (T-1386): `run` would then receive a plain function. */
-function reachesRun(call: NodeRecord): boolean {
-  const outer = parentOf(call);
-  const callee = outer?.['callee'];
-  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
-  const args = outer['arguments'] as readonly NodeRecord[];
-  return args.includes(call) && isCoreMember(callee, programOf(call), 'run');
-}
-
-/**
- * True when `call` is the op argument of a core `provide(call, deps)` (T-1414): the wrapper that migrate-services writes
- * around `rt.runPromise(call)`. `provide` takes an op, so an effect `f(memo)` standing in for `call` is what it expects.
- */
-export function isProvidedOp(call: NodeRecord): boolean {
-  const outer = parentOf(call);
-  const callee = outer?.['callee'];
-  if (outer?.['type'] !== 'CallExpression' || !isRecord(callee)) return false;
-  const first = (outer['arguments'] as readonly unknown[])[0];
-  return first === call && isCoreMember(callee, programOf(call), 'provide');
-}
-
-/**
- * True when a memo written in place of `call` would be handed to something that runs ops: a `use` call the rewrite
- * cannot remove (T-1376, T-1381), or the op runner `run` (T-1386). `runOrThrow` was dropped (DL-26), so `run` is the
- * only runner.
- */
-export function reachesRunner(call: NodeRecord): boolean {
-  return reachesUse(call) || reachesRun(call);
 }
 
 /** The local name of `factory` in `factory(...)(fn)` when `fn` is its first argument; undefined otherwise. */

@@ -177,6 +177,8 @@ function seeds(): readonly (readonly [unknown, string])[] {
 /** `globalThis` and every built-in object reachable from it. */
 export function watchedObjects(): WatchedObjects {
   const found = new Map<object, string>();
+  // First, because the first path to an object gives its label and the chain of `globalThis` ends here.
+  watch(found, Object.prototype, 'Object.prototype');
   watch(found, globalThis, 'globalThis');
   for (const [value, label] of seeds()) {
     if (isObject(value)) watch(found, value, label);

@@ -22,6 +22,7 @@ import type { ResolvedRef } from './migrate-gen/spec.ts';
 import { typeOnlyImportAfterGen } from './migrate-gen/type-import.ts';
 import { opContextTidies } from './migrate-gen/op-context.ts';
 import { coreNames } from '../kit/core-ops.ts';
+import { paramsText } from '../kit/text.ts';
 import { printRef } from './migrate-gen/typed-inline.ts';
 import { messagesOf } from '../catalogue.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
@@ -53,14 +54,6 @@ const TYPE_NAMES: Readonly<Record<string, string>> = {
   Error: 'ErrorOf',
   Services: 'Deps',
 };
-
-function paramsText(source: string, fn: NodeRecord): string {
-  const params = fn['params'] as readonly NodeRecord[];
-  const first = params[0];
-  const last = params[params.length - 1];
-  if (first === undefined || last === undefined) return '()';
-  return `(${source.slice(rangeOf(first)[0], rangeOf(last)[1])})`;
-}
 
 function needsParens(call: NodeRecord): boolean {
   const parent = parentOf(call);

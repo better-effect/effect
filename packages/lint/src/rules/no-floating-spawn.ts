@@ -1,11 +1,10 @@
-import type { Context, Node, Scope } from '@oxlint/plugins';
+import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { coreMemberOf, coreNames, coreNamespaces, isFunctionNode } from '../kit/core-ops.ts';
-import type { CoreNames } from '../kit/core-ops.ts';
+import { createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { resolvesToImport } from '../kit/imports.ts';
+import { scopeOf } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Globals whose callback runs after the scope body returned. */
@@ -98,23 +97,11 @@ export const noFloatingSpawnRule: YagniRule = defineYagniRule({
   },
   defaultOptions: [],
   createOnce: (context) => {
-    let names: CoreNames = new Map();
-    let namespaces: ReadonlySet<string> = new Set();
-
-    const scopeOf = (node: NodeRecord): Scope | null =>
-      context.sourceCode.getScope(
-        node as unknown as Parameters<Context['sourceCode']['getScope']>[0],
-      );
-
-    const isCoreScope = (callee: NodeRecord): boolean => {
-      if (coreMemberOf(callee, names, namespaces) !== 'scope') return false;
-      const root = callee['type'] === 'Identifier' ? callee : callee['object'];
-      return isRecord(root) && resolvesToImport(scopeOf(root), String(root['name']));
-    };
+    const core = createCoreImports(context);
 
     /** True when the identifier written to is declared outside the body function (or is not declared at all). */
     const declaredOutside = (target: NodeRecord, body: NodeRecord): boolean => {
-      let current = scopeOf(target);
+      let current = scopeOf(context, target);
       while (current !== null) {
         const variable = current.set.get(String(target['name']));
         if (variable !== undefined) {
@@ -201,14 +188,12 @@ export const noFloatingSpawnRule: YagniRule = defineYagniRule({
 
     return {
       Program(program: Node): void {
-        names = coreNames(program);
-        namespaces = coreNamespaces(program);
+        core.read(program);
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);
-        const callee = call['callee'];
         const body = (call['arguments'] as readonly NodeRecord[])[0];
-        if (!isRecord(callee) || !isCoreScope(callee)) return;
+        if (!core.isImported(call['callee'], 'scope')) return;
         if (body === undefined || !isFunctionNode(body)) return;
         const handle = handleOf(body);
         if (handle !== undefined) check(body, handle);
