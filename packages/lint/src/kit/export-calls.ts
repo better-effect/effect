@@ -8,10 +8,10 @@ import { keyName } from './failure-provenance.ts';
 import { importDeclarations, scopeOf } from './imports.ts';
 import { propertyKeyName } from './options.ts';
 
-export const BORDER_EXPORT_SOURCES: readonly string[] = [
+export const BORDER_EXPORT_SOURCES: readonly string[] = Object.freeze([
   '@better-effect/core',
   '@better-effect/kernel',
-];
+]);
 
 export interface ExportOrigin {
   readonly name: string;
