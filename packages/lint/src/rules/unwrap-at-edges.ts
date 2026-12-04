@@ -40,13 +40,13 @@ export interface UnwrapAtEdgesOptions {
 export const DEFAULT_UNWRAP_ANYWHERE = false;
 
 /** No folder beyond the border folders may call `unwrap`. */
-export const DEFAULT_UNWRAP_ALLOW_DIRS: readonly string[] = [];
+export const DEFAULT_UNWRAP_ALLOW_DIRS: readonly string[] = Object.freeze([]);
 
 /** The modules of core that declare `unwrap`. */
-export const DEFAULT_UNWRAP_MODULES: readonly string[] = [
+export const DEFAULT_UNWRAP_MODULES: readonly string[] = Object.freeze([
   'packages/core/src/result',
   'packages/core/src/index',
-];
+]);
 
 /** Default options. */
 export const DEFAULT_UNWRAP_AT_EDGES_OPTIONS: UnwrapAtEdgesOptions = Object.freeze({
@@ -55,20 +55,23 @@ export const DEFAULT_UNWRAP_AT_EDGES_OPTIONS: UnwrapAtEdgesOptions = Object.free
   borderDirs: DEFAULT_BORDER_DIRS,
   allowDirs: DEFAULT_UNWRAP_ALLOW_DIRS,
   unwrapModules: DEFAULT_UNWRAP_MODULES,
-};
+});
 
-const STRING_ITEMS = { type: 'array', items: { type: 'string', minLength: 1 } } as const;
+const STRING_ITEMS = Object.freeze({
+  type: 'array',
+  items: Object.freeze({ type: 'string', minLength: 1 }),
+} as const);
 
-const HOLDING_SLOTS: Readonly<Record<string, readonly string[]>> = {
-  MemberExpression: ['object'],
-  CallExpression: ['callee'],
-  NewExpression: ['callee'],
-  TaggedTemplateExpression: ['tag'],
-  TSNonNullExpression: ['expression'],
-  ClassDeclaration: ['superClass'],
-  ClassExpression: ['superClass'],
-  TSInstantiationExpression: ['expression'],
-  Decorator: ['expression'],
+const HOLDING_SLOTS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  MemberExpression: Object.freeze(['object']),
+  CallExpression: Object.freeze(['callee']),
+  NewExpression: Object.freeze(['callee']),
+  TaggedTemplateExpression: Object.freeze(['tag']),
+  TSNonNullExpression: Object.freeze(['expression']),
+  ClassDeclaration: Object.freeze(['superClass']),
+  ClassExpression: Object.freeze(['superClass']),
+  TSInstantiationExpression: Object.freeze(['expression']),
+  Decorator: Object.freeze(['expression']),
 });
 
 function sameNode(left: unknown, right: unknown): boolean {
