@@ -1,18 +1,10 @@
+import ts from 'typescript';
+
 export const LINT_CELL_TOKEN: RegExp = Object.freeze(
   /(?<ticks>`+)(?<code>[\s\S]*?)(?<!`)\k<ticks>(?!`)|[(),]|`+|[^`(),\s]+/u,
 );
 export const LINT_MARKER: RegExp = Object.freeze(/(?:^|\W)[Ll]int$/u);
 export const LINT_RULE_NAME: RegExp = Object.freeze(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u);
-export const LINT_RULE_REGISTRY: RegExp = Object.freeze(
-  /export const rules\b[^=]*=\s*(?:Object\.freeze\(\s*)?(?:\{(?<body>[^}]*)\}|Object\.fromEntries\(\s*Object\.entries\(\s*(?<backing>\w+)\s*\))/u,
-);
-export const LINT_RULE_MAP: RegExp = Object.freeze(
-  /const (?<name>\w+)\b[^=]*=\s*(?:Object\.freeze\(\s*)?\{(?<body>[^}]*)\}/u,
-);
-export const LINT_RULE_REGISTRY_KEY: RegExp = Object.freeze(
-  /^\s*'([a-z][a-z0-9]*(?:-[a-z0-9]+)*)'\s*:/mu,
-);
-
 const OPEN = '(';
 const CLOSE = ')';
 const COMMA = ',';
@@ -83,16 +75,99 @@ export function lintRuleNames(cell: string): readonly string[] {
   return [...names];
 }
 
-function registryBody(text: string): string {
-  const registry = LINT_RULE_REGISTRY.exec(text)?.groups;
-  const backing = registry?.['backing'];
-  if (backing === undefined) return registry?.['body'] ?? '';
-  const maps = Array.from(text.matchAll(new RegExp(LINT_RULE_MAP, 'gu')));
-  return maps.find((map) => map.groups?.['name'] === backing)?.groups?.['body'] ?? '';
+const REGISTRY_EXPORT = 'rules';
+const OBJECT_GLOBAL = 'Object';
+const OBJECT_PASS_THROUGH: readonly string[] = ['freeze', 'fromEntries', 'entries'];
+const ARRAY_PASS_THROUGH: readonly string[] = ['map', 'filter'];
+
+type Scope = ReadonlyMap<string, ts.Expression>;
+
+function moduleScope(file: ts.SourceFile): Scope {
+  const scope = new Map<string, ts.Expression>();
+  for (const statement of file.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (ts.isIdentifier(declaration.name) && declaration.initializer !== undefined) {
+        scope.set(declaration.name.text, declaration.initializer);
+      }
+    }
+  }
+  return scope;
+}
+
+function passedThrough(call: ts.CallExpression): ts.Expression | undefined {
+  const callee = call.expression;
+  if (!ts.isPropertyAccessExpression(callee)) return undefined;
+  const method = callee.name.text;
+  const isStatic = ts.isIdentifier(callee.expression) && callee.expression.text === OBJECT_GLOBAL;
+  if (isStatic) return OBJECT_PASS_THROUGH.includes(method) ? call.arguments[0] : undefined;
+  return ARRAY_PASS_THROUGH.includes(method) ? callee.expression : undefined;
+}
+
+function isTransparent(
+  node: ts.Expression,
+): node is
+  | ts.ParenthesizedExpression
+  | ts.AsExpression
+  | ts.SatisfiesExpression
+  | ts.NonNullExpression {
+  return (
+    ts.isParenthesizedExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isNonNullExpression(node)
+  );
+}
+
+function backingObject(
+  node: ts.Expression,
+  scope: Scope,
+  seen: ReadonlySet<string>,
+): ts.ObjectLiteralExpression | undefined {
+  if (ts.isObjectLiteralExpression(node)) return node;
+  if (ts.isIdentifier(node)) {
+    const initializer = scope.get(node.text);
+    if (initializer === undefined || seen.has(node.text)) return undefined;
+    return backingObject(initializer, scope, new Set([...seen, node.text]));
+  }
+  if (ts.isCallExpression(node)) {
+    const next = passedThrough(node);
+    return next === undefined ? undefined : backingObject(next, scope, seen);
+  }
+  if (isTransparent(node)) return backingObject(node.expression, scope, seen);
+  return undefined;
+}
+
+function isExported(statement: ts.VariableStatement): boolean {
+  return (ts.getModifiers(statement) ?? []).some(
+    (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+  );
+}
+
+function registryObject(file: ts.SourceFile): ts.ObjectLiteralExpression | undefined {
+  const scope = moduleScope(file);
+  for (const statement of file.statements) {
+    if (!ts.isVariableStatement(statement) || !isExported(statement)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      const { name, initializer } = declaration;
+      if (ts.isIdentifier(name) && name.text === REGISTRY_EXPORT && initializer !== undefined) {
+        return backingObject(initializer, scope, new Set([name.text]));
+      }
+    }
+  }
+  return undefined;
+}
+
+function ruleKey(property: ts.ObjectLiteralElementLike): string | undefined {
+  if (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property)) {
+    return undefined;
+  }
+  const { name } = property;
+  return ts.isStringLiteral(name) && LINT_RULE_NAME.test(name.text) ? name.text : undefined;
 }
 
 export function registeredRuleNames(text: string): readonly string[] {
-  const body = registryBody(text);
-  const keys = new RegExp(LINT_RULE_REGISTRY_KEY, 'gmu');
-  return Array.from(body.matchAll(keys), (match) => match[1] ?? '');
+  const file = ts.createSourceFile('registry.ts', text, ts.ScriptTarget.Latest);
+  const registry = registryObject(file);
+  return (registry?.properties ?? []).flatMap((property) => ruleKey(property) ?? []);
 }
