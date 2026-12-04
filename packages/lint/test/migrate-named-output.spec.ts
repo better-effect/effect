@@ -123,9 +123,7 @@ function isWildcard(statement: ts.Statement): boolean {
 
 function wildcardDeclarations(text: string): readonly string[] {
   const source = ts.createSourceFile(FILENAME, text, ts.ScriptTarget.Latest, true);
-  return source.statements
-    .filter(isWildcard)
-    .map((statement) => statement.getText(source).replace(/\s+/gu, ' '));
+  return source.statements.filter(isWildcard).map((statement) => statement.getText(source));
 }
 
 function addedWildcards(input: string, output: string): readonly string[] {
@@ -160,10 +158,19 @@ describe('migrate output writes named imports only', () => {
     const spanning = lines('import *', "  as g from 'g';");
     const twice = lines("export * from 'c';", "export * from 'c';");
 
-    expect(addedWildcards('', spanning)).toEqual(["import * as g from 'g';"]);
-    expect(addedWildcards("import * as g from 'g';", spanning)).toEqual([]);
+    expect(addedWildcards('', spanning)).toEqual([spanning]);
+    expect(addedWildcards(spanning, spanning)).toEqual([]);
+    expect(addedWildcards("import * as g from 'g';", spanning)).toEqual([spanning]);
     expect(addedWildcards("export * from 'c';", twice)).toEqual(["export * from 'c';"]);
     expect(addedWildcards(twice, twice)).toEqual([]);
+  });
+
+  it('[MN-02] [regression] a wildcard declaration with another module specifier is a new one, spaces inside the specifier included', () => {
+    const input = 'import * as ns from "one  two";';
+    const output = 'import * as ns from "one two";';
+
+    expect(addedWildcards(input, output)).toEqual([output]);
+    expect(addedWildcards(input, input)).toEqual([]);
   });
 
   for (const { rule, mark, code } of FIXTURES) {
