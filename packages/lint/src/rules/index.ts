@@ -55,6 +55,7 @@ import { noRenamedApiRule } from './no-renamed-api.ts';
 import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noRetryIfRule } from './no-retry-if.ts';
 import { noRuntimeSniffingRule } from './no-runtime-sniffing.ts';
+import { airlockAtEdgesRule } from './airlock-at-edges.ts';
 import { noSharedOpStateRule } from './no-shared-op-state.ts';
 import { noSignalSwallowRule } from './no-signal-swallow.ts';
 import { noSuspiciousDurationRule } from './no-suspicious-duration.ts';
@@ -137,6 +138,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-result-in-factory': noResultInFactoryRule,
   'no-retry-if': noRetryIfRule,
   'no-runtime-sniffing': noRuntimeSniffingRule,
+  'airlock-at-edges': airlockAtEdgesRule,
   'no-shared-op-state': noSharedOpStateRule,
   'no-signal-swallow': noSignalSwallowRule,
   'no-suspicious-duration': noSuspiciousDurationRule,

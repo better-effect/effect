@@ -63,6 +63,7 @@ export type RuleName =
   | 'no-result-in-factory'
   | 'no-retry-if'
   | 'no-runtime-sniffing'
+  | 'airlock-at-edges'
   | 'no-shared-op-state'
   | 'no-signal-swallow'
   | 'no-suspicious-duration'
@@ -115,6 +116,14 @@ export interface RuleMeta {
  * entries for `no-dropped-signal`, `no-undisposed-handle` and `no-conflicting-dep-names` wait for those rules.
  */
 export interface RuleOptions {
+  'airlock-at-edges': {
+    /** Border folders, as directory paths from the project root; `*` stands for one segment. */
+    readonly borderDirs?: readonly string[];
+    /** Further directories (such as the kernel package) whose files may call `airlock`. Default none. */
+    readonly allowDirs?: readonly string[];
+    /** Project modules that export core's `airlock`, for relative imports of it. */
+    readonly airlockModules?: readonly string[];
+  };
   'no-suspicious-duration': {
     /** Smallest literal (ms) accepted without a separator-style hint. Default 50; 0 is always accepted. */
     readonly minMs?: number;
