@@ -1,98 +1,3 @@
-/*
-# Feature: @better-effect/no-throw-in-op (packages/lint, src/rules/no-throw-in-op.ts)
-
-Task T-1525 (session 4, DL-122). Replaces the spec of `no-throw-failure` (T-793): the rule returns to its first id, folds the old rule, and judges every `throw` of an op body. Core companion: `unreachable()` (packages/core/test/unreachable.spec.ts).
-
-Feature: @better-effect/no-throw-in-op (folds no-throw-failure)
-  As an author of ops
-  I want every `throw` inside an op body reported, with the right replacement
-  So that an expected failure is returned with `fail` and a deliberate defect is written `unreachable()`
-
-  Governing rules: DL-122, DV-03, QG-10 G1; catalogue row 6 (error, syntax-subset, suggestion, preset recommended and up).
-  Judged: every `throw` statement that belongs to the body function of an `op()(...)` call imported from `@better-effect/core` (direct, or inside blocks, `if`, `switch`, loops, `try`, `catch`, `finally`). Not judged: a throw in a nested function (callback, method), in an `airlock(...)` callback (its `classify` decides), outside any op body, and the rethrow of the parameter of the `catch` that encloses it.
-  Report: message id `throwInOp`, data `{ name }` = the class of `throw new X(...)`, else the text `value`; reported on the `throw` statement.
-  Suggestions: `returnFail` for a Tagged class (same-file `Tagged(...)` heritage, or a module listed in option `taggedModules`): `return fail(new X(...))`, adding `fail` to the context parameter as before. `callUnreachable` for `throw new Error()` and `throw new Error(message)` (at most one argument, the class `Error` itself): `return unreachable(message);`, adding `unreachable` to the existing named import of `@better-effect/core`; none when there is no such import. No autofix.
-  Old name: `no-throw-failure` is not registered (owner decision Q23: no aliases before v1).
-
-  Background:
-    Given the rule `no-throw-in-op` is enabled at severity error
-    And the file under lint is `src/sample.ts`
-    And `op`, `Tagged`, `fail` and `unreachable` come from `@better-effect/core` unless a scenario says otherwise
-
-  @DL-122 @fix:suggest
-  Scenario: a thrown Tagged class is reported with `returnFail`
-    Given `throw new NotFound({ id })` inside an op body, NotFound declared with `Tagged('NotFound')`
-    Then it reports `throwInOp` with name `NotFound` and offers `returnFail`
-
-  @DL-122 @fix:suggest
-  Scenario: a class extending a Tagged class of the file, a class from a listed module, a catch block, and the three context shapes behave as before
-    Given the sources of the earlier rule (subclass, `taggedModules`, throw inside `catch`, `({ use })`, no parameter, `ctx`)
-    Then each reports `throwInOp` and offers `returnFail` with the earlier output
-
-  @DL-122 @DV-03 @fix:suggest
-  Scenario: `throw new Error('text')` is reported and offers `callUnreachable`
-    Given an op body `throw new Error('cannot happen');` and `unreachable` already imported
-    Then it reports `throwInOp` with name `Error`
-    And `callUnreachable` gives `return unreachable('cannot happen');`
-
-  @DL-122 @fix:suggest
-  Scenario: the suggestion adds `unreachable` to the core import
-    Given the same body and `import { op } from '@better-effect/core'`
-    Then `callUnreachable` also rewrites the import to `import { op, unreachable } from '@better-effect/core'`
-
-  @DL-122 @fix:suggest
-  Scenario: `throw new Error()` with no text gives `return unreachable();`
-    Then `callUnreachable` writes `return unreachable();`
-
-  @DL-122 @fix:none
-  Scenario: `new Error` with a second argument offers no `callUnreachable`
-    Given `throw new Error('x', { cause })`
-    Then it reports `throwInOp` and offers no suggestion (unreachable takes only a message)
-
-  @DL-122 @fix:none
-  Scenario: a thrown non-Tagged class is reported without a suggestion
-    Given `class Programmer extends Error {}` and `throw new Programmer('bug')`
-    Then it reports `throwInOp` with name `Programmer` and no suggestion
-
-  @DL-122 @fix:none
-  Scenario: a throw of a value that is not a `new` expression is reported
-    Given `throw makeError()` in an op body, outside any catch
-    Then it reports `throwInOp` with name `value` and no suggestion
-
-  @DL-122 @fix:none
-  Scenario: valid, the rethrow of the enclosing catch parameter
-    Given `try { await risky(); } catch (e) { throw e; }` in an op body
-    Then nothing is reported
-
-  @DL-122 @fix:none
-  Scenario: `throw e` of a name that is not the enclosing catch parameter is reported
-    Given a `catch (e)` whose body throws a different identifier `other`
-    Then it reports `throwInOp` with name `value`
-
-  @DL-122 @fix:none
-  Scenario: valid, throws outside the op body
-    Given a plain function that throws, a throw in a nested callback of an op, and a throw in an `airlock` callback
-    Then nothing is reported
-
-  @DL-122 @fix:none
-  Scenario: valid, the outputs of the suggestions
-    Given `return fail(new X())`, `return ctx.fail(new X())` and `return unreachable('x')`
-    Then nothing is reported (idempotent second pass)
-
-  @DL-122 @Q23 @fix:none
-  Scenario: exceptional: the old name is not registered
-    Given `plugin.rules`
-    Then it has no `no-throw-failure`
-    And a config naming `@better-effect/no-throw-failure` finds no rule
-
-  @DL-122
-  Scenario: the catalogue and registry
-    Then the registry has `no-throw-in-op` (row id, `renamedFrom: 'no-throw-failure'`)
-    And the row keeps severity error, needs syntax-subset, fix suggestion, letter R, and its messages are `throwInOp`, `returnFail`, `callUnreachable` in the form "what is wrong. Fix: how"
-
-Unit tests are generated from this BDD description.
-*/
-
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import type { ESLint } from 'eslint';
@@ -664,25 +569,18 @@ const kept = (head: string, failure?: string): Throwing =>
 const extended = (from: string, to: string): Throwing =>
   rewrite(throwingOp(from), 'fail', [from, to], ADD_FAIL);
 
-function shadowed(
-  op: string,
-  params: string,
-  name: string,
-  value: string,
-  access: string,
-): Throwing {
-  return rewrite(
-    [
-      `export const ${op} = op<{ errors: Gone }>('${op}')(async ${params} => {`,
-      `  void ${name};`,
-      '  {',
-      `    const ${name} = ${value};`,
-      '    throw new NotFound({ id });',
-      '  }',
-      '});',
-    ],
-    access,
-  );
+const unchanged = (before: readonly string[]): Throwing => ({ before, after: before });
+
+function shadowed(op: string, params: string, name: string, value: string): Throwing {
+  return unchanged([
+    `export const ${op} = op<{ errors: Gone }>('${op}')(async ${params} => {`,
+    `  void ${name};`,
+    '  {',
+    `    const ${name} = ${value};`,
+    '    throw new NotFound({ id });',
+    '  }',
+    '});',
+  ]);
 }
 
 function throwingOps(
@@ -716,6 +614,7 @@ const WITH_LOCAL: readonly string[] = [
   'declare const local: { fail(code: number): never };',
 ];
 const WITH_FAIL: readonly string[] = [...CLASSES, "const fail = (): string => 'missing';"];
+const WITH_OTHER: readonly string[] = [...CLASSES, 'declare const other: never;'];
 
 const declaring: InvalidCase[] = [
   {
@@ -802,6 +701,50 @@ const declaring: InvalidCase[] = [
       declared,
     ),
   },
+  {
+    name: '[no-throw-in-op][DL-119][regression] a context that names fail beside a rest binding keeps the combined suggestion',
+    ...throwingOps(
+      CLASSES,
+      [
+        rewrite(
+          throwingAfter("op('t')", '({ fail, ...rest })', '  void rest;'),
+          'fail',
+          addSpec('t'),
+        ),
+      ],
+      declared,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119][regression] a fail bound or assigned beside the throw does not withhold the suggestion',
+    ...throwingOps(
+      WITH_FAIL,
+      [
+        rewrite(
+          throwingAfter("op('u')", '()', '  {', '    const fail = id;', '    void fail;', '  }'),
+          'fail',
+          addSpec('u'),
+          ADD_FAIL,
+        ),
+        rewrite(throwingAfter("op('w')", '(ctx)', '  void fail();'), 'ctx.fail', addSpec('w')),
+        rewrite(
+          throwingAfter(
+            "op('g')",
+            '({ fail })',
+            '  {',
+            '    let fail = id;',
+            "    fail = '';",
+            '    void fail;',
+            '  }',
+          ),
+          'fail',
+          addSpec('g'),
+        ),
+        rewrite(throwingAfter("op('h')", '({ fail = id })'), 'fail', addSpec('h')),
+      ],
+      declared,
+    ),
+  },
 ];
 
 const keeping: InvalidCase[] = [
@@ -852,15 +795,15 @@ const keeping: InvalidCase[] = [
     ),
   },
   {
-    name: '[no-throw-in-op][DL-119][regression] a failure access shadowed at the throw keeps returnFail',
+    name: '[no-throw-in-op][DL-119] a failure access shadowed at the throw gets no suggestion',
     ...throwingOps(
       WITH_LOCAL,
       [
-        shadowed('n', '(ctx)', 'ctx', 'local', 'ctx.fail'),
-        shadowed('o', '({ fail })', 'fail', 'local.fail', 'fail'),
-        rewrite(throwingAfter("op('q')", '()', '  const fail = local.fail;'), 'fail', ADD_FAIL),
+        shadowed('n', '(ctx)', 'ctx', 'local'),
+        shadowed('o', '({ fail })', 'fail', 'local.fail'),
+        unchanged(throwingAfter("op('q')", '()', '  const fail = local.fail;')),
       ],
-      thrown,
+      plain,
     ),
   },
   {
@@ -946,26 +889,57 @@ const keeping: InvalidCase[] = [
     ),
   },
   {
-    name: '[no-throw-in-op][DL-119][regression] a fail parameter that would capture an outer fail is not declared',
+    name: '[no-throw-in-op][DL-119] a new fail parameter that would capture an outer fail is not offered',
     ...throwingOps(
       WITH_FAIL,
       [
-        rewrite(throwingAfter("op('x')", '()', '  void fail();'), 'fail', ADD_FAIL),
-        rewrite(throwingAfter("op('y')", '({ deps })', '  void deps;', '  void fail();'), 'fail', [
-          '({ deps })',
-          '({ deps, fail })',
-        ]),
-        rewrite(throwingAfter("op('z')", '()', '  void [id].map(() => fail());'), 'fail', ADD_FAIL),
+        unchanged(throwingAfter("op('x')", '()', '  void fail();')),
+        unchanged(throwingAfter("op('y')", '({ deps })', '  void deps;', '  void fail();')),
+        unchanged(throwingAfter("op('z')", '()', '  void [id].map(() => fail());')),
       ],
-      thrown,
+      plain,
     ),
   },
   {
-    name: '[no-throw-in-op][DL-119][regression] a fail parameter that would capture a global fail is not declared',
+    name: '[no-throw-in-op][DL-119] a new fail parameter that would capture a global fail is not offered',
+    ...throwingOps(CLASSES, [unchanged(throwingAfter("op('v')", '()', '  void fail();'))], plain),
+  },
+  {
+    name: '[no-throw-in-op][DL-119] fail is not taken out of a rest-bound context',
     ...throwingOps(
       CLASSES,
-      [rewrite(throwingAfter("op('v')", '()', '  void fail();'), 'fail', ADD_FAIL)],
-      thrown,
+      [
+        unchanged(throwingAfter("op('r')", '({ ...ctx })', '  void ctx;')),
+        unchanged(throwingAfter("op('s')", '({ deps, ...rest })', '  void deps;', '  void rest;')),
+      ],
+      plain,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119] a context binding that the body assigns gets no suggestion',
+    ...throwingOps(
+      WITH_OTHER,
+      [
+        unchanged(throwingAfter("op('a')", '({ fail })', '  fail = other;')),
+        unchanged(throwingAfter("op<{ errors: NotFound }>('b')", '({ fail })', '  fail = other;')),
+        unchanged(throwingAfter("op('c')", '(ctx)', '  ctx = other;')),
+        unchanged(throwingAfter("op('d')", '({ fail })', '  void [id].map(() => (fail = other));')),
+        unchanged(throwingAfter("op('e')", '({ fail })', '  var fail = other;')),
+        unchanged(throwingAfter("op('f')", '({ fail: stop })', '  [stop] = other;')),
+      ],
+      plain,
+    ),
+  },
+  {
+    name: '[no-throw-in-op][DL-119] a context binding that a parameter default assigns gets no suggestion',
+    ...throwingOps(
+      WITH_OTHER,
+      [
+        unchanged(throwingAfter("op('i')", '({ fail }, _ = (fail = other))')),
+        unchanged(throwingAfter("op<{ errors: NotFound }>('j')", '({ fail }, _ = (fail = other))')),
+        unchanged(throwingAfter("op('k')", '(ctx, _ = (ctx = other))')),
+      ],
+      plain,
     ),
   },
 ];

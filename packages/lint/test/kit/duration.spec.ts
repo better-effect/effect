@@ -1,27 +1,3 @@
-/*
-Feature: Duration to milliseconds
-  As a migration rule author
-  I want durations rewritten as millisecond numbers
-  So that timeouts and delays keep their meaning without a duration library
-
-  Scenario: Duration constructors
-    Given Duration.millis, seconds, minutes, hours and zero with literal arguments
-    Then they become millisecond numbers, with thousands separators from 1_000
-
-  Scenario: non-literal arguments
-    Given Duration.seconds with an identifier or an expression
-    Then the product is written with the expression parenthesised when it is complex
-
-  Scenario: numeric and string literals
-    Given a number, or a string of an integer and millis, seconds or minutes (singular or plural)
-    Then the milliseconds are produced
-
-  Scenario: unsupported forms
-    Given the string '1.5 seconds', '2 hours', a template literal or an unknown call
-    Then undefined is returned and nothing throws
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import { collectEffectBindings } from '../../src/kit/effect-bindings.ts';
 import { durationToMs } from '../../src/kit/duration.ts';

@@ -1,27 +1,3 @@
-/*
-Feature: Call shape helpers (kit)
-  As a rule author of migrate-run and migrate-gen
-  I want one reader for `const name = callee(...)` declarators and one resolver for Effect callees
-  So that the rules stop carrying their own copies of the same checks
-
-  Scenario: a declarator that binds a name to a call (valid)
-    Given `const clock = fakeClock()` and `const cache = Cache.make({})`
-    Then calledDeclarator gives the bound name and the callee node
-
-  Scenario: other declarators and nodes are not called declarators (invalid)
-    Given `const a = 1`, `const { b } = make()`, `let c` and an expression statement `make()`
-    Then calledDeclarator gives undefined for each
-
-  Scenario: a callee resolves to its Effect module member (valid)
-    Given `Effect.gen` and an aliased `gen` imported from `effect/Effect`
-    Then effectMemberOf gives module `Effect` and member `gen`, and isMember accepts that module and member only
-
-  Scenario: values that are not resolvable nodes give no member (exceptional)
-    Given undefined, a string, a local function name and a computed member `Effect['gen']`
-    Then effectMemberOf gives undefined and isMember is false
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { calledDeclarator, effectMemberOf, isMember } from '../../src/kit/call-shapes.ts';

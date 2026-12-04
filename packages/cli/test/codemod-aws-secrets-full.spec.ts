@@ -1,34 +1,3 @@
-/*
-Feature: the full codemod converts the router aws-secrets adapter whose `use` and release are rewritten in an earlier pass (T-1352, router upgrade run 3)
-  As the migration CLI
-  I want `Effect.acquireUseRelease(local(...), (dir) => { ...; return local(...).pipe(Effect.andThen(...), Effect.asVoid); }, (dir) => local(...).pipe(Effect.ignore))` inside `Layer.succeed(Service, {...})` to become an op with an `await using` resource
-  So that the enclosing `Layer.succeed` is converted too and no `effect` import stays behind
-
-  Background:
-    Given a real project with two files (the service in endpoint.ts, the adapter in aws-secrets.ts) and the real lint plugin with every migrate rule
-
-  @T-1352 @router:src/cli/aws-secrets.ts:43
-  Scenario: the codemod converts the call although its use already holds a migrated op call
-    Given the adapter writes a secret through a temp directory (`Effect.try` helpers, block-body `use`, release swallowed by `Effect.ignore`)
-    When the codemod runs to a fixed point
-    Then there is no error and no residual site
-    And no `Effect.acquireUseRelease` and no `Layer.succeed` is left
-    And the member holds `await using directory = await useOp(resource(`
-
-  @T-1352
-  Scenario: a second run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  @T-1352
-  Scenario: a use whose returned value is not a call stays a fallback (exceptional)
-    Given the `use` function returns a conditional expression of two effects
-    When the codemod runs
-    Then the text keeps `Effect.acquireUseRelease` and one resource-shape site is reported
-
-Unit tests are generated from this BDD description.
-*/
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import {
