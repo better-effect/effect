@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import type { ESLint } from 'eslint';
+import ts from 'typescript';
 import tseslint from 'typescript-eslint';
 import { plugin } from '../src/index.ts';
 import { rules } from '../src/rules/index.ts';
@@ -14,7 +15,6 @@ interface Fixture {
 type Rules = NonNullable<ESLint.Plugin['rules']>;
 
 const FILENAME = 'src/sample.ts';
-const WILDCARD = /\b(?:import|export)\s+(?:type\s+)?\*/u;
 const GUARD = ' [regression]';
 
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -110,12 +110,32 @@ function fixed(names: readonly string[], code: string): string {
   return new Linter().verifyAndFix(code, config, FILENAME).output;
 }
 
-const wildcardLines = (text: string): readonly string[] =>
-  text.split('\n').filter((line) => WILDCARD.test(line));
+function isWildcard(statement: ts.Statement): boolean {
+  if (ts.isImportDeclaration(statement)) {
+    const bindings = statement.importClause?.namedBindings;
+    return bindings !== undefined && ts.isNamespaceImport(bindings);
+  }
+  return (
+    ts.isExportDeclaration(statement) &&
+    (statement.exportClause === undefined || ts.isNamespaceExport(statement.exportClause))
+  );
+}
+
+function wildcardDeclarations(text: string): readonly string[] {
+  const source = ts.createSourceFile(FILENAME, text, ts.ScriptTarget.Latest, true);
+  return source.statements
+    .filter(isWildcard)
+    .map((statement) => statement.getText(source).replace(/\s+/gu, ' '));
+}
 
 function addedWildcards(input: string, output: string): readonly string[] {
-  const kept = new Set(wildcardLines(input));
-  return wildcardLines(output).filter((line) => !kept.has(line));
+  const remaining = [...wildcardDeclarations(input)];
+  return wildcardDeclarations(output).filter((declaration) => {
+    const index = remaining.indexOf(declaration);
+    if (index === -1) return true;
+    remaining.splice(index, 1);
+    return false;
+  });
 }
 
 describe('migrate output writes named imports only', () => {
@@ -134,6 +154,16 @@ describe('migrate output writes named imports only', () => {
 
     expect(addedWildcards('', lines(...wildcards, "import { f } from 'f';"))).toEqual(wildcards);
     expect(addedWildcards(lines(...wildcards), lines(...wildcards))).toEqual([]);
+  });
+
+  it('[MN-02] [regression] a wildcard declaration that spans lines counts, and each output declaration needs its own input declaration', () => {
+    const spanning = lines('import *', "  as g from 'g';");
+    const twice = lines("export * from 'c';", "export * from 'c';");
+
+    expect(addedWildcards('', spanning)).toEqual(["import * as g from 'g';"]);
+    expect(addedWildcards("import * as g from 'g';", spanning)).toEqual([]);
+    expect(addedWildcards("export * from 'c';", twice)).toEqual(["export * from 'c';"]);
+    expect(addedWildcards(twice, twice)).toEqual([]);
   });
 
   for (const { rule, mark, code } of FIXTURES) {

@@ -30,6 +30,16 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
+    name: '[migrate-imports] z used only as a type is imported by name from zod/mini',
+    code: lines('declare const Req: unknown;', 'export type Shape = z.infer<typeof Req>;'),
+    errors: [report('autoAddImport', { name: 'z', source: 'zod/mini' })],
+    output: lines(
+      "import { z } from 'zod/mini';",
+      'declare const Req: unknown;',
+      'export type Shape = z.infer<typeof Req>;',
+    ),
+  },
+  {
     name: '[migrate-imports] decode is imported from the schema package and the dead effect declaration is dropped',
     code: lines("import { Schema } from 'effect';", 'export const decodeReq = decode(Req);'),
     errors: [
