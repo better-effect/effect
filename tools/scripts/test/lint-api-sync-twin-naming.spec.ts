@@ -574,4 +574,27 @@ describe('lint:api/sync-twin-naming', () => {
     },
     CHECK_TIMEOUT_MS,
   );
+
+  it(
+    '[TW-18] [regression] a name that only a type-only wildcard carries is not callable (valid and invalid)',
+    () => {
+      const factory = lines(
+        'export class Factory { constructor(seed: number) {} build(): void {} }',
+        'export function make(name: string): void {}',
+        'export function readSync(path: string): string { return path; }',
+      );
+      const rootWith = (entry: string): string =>
+        createFixtureRoot({
+          demo: { files: { 'src/index.ts': entry, 'src/factory.ts': factory } },
+        });
+
+      const typeOnly = rootWith("export type * from './factory.ts';\n");
+      expect(findingNames(check(typeOnly))).toEqual([]);
+      expect(callableNames(typeOnly)).toEqual(['Factory.build']);
+
+      const valued = rootWith("export * from './factory.ts';\n");
+      expect(findingNames(check(valued))).toEqual(['readSync']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
 });

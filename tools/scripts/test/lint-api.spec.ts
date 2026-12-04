@@ -183,6 +183,38 @@ const INDEX_FILE = 'packages/demo/src/index.ts';
 
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
 
+const FACTORY_FILE = 'packages/demo/src/factory.ts';
+const FACTORY_LINES = lines(
+  'export class Factory { constructor(seed: number) {} build(): void {} }',
+  'export function make(name: string): void {}',
+);
+const TYPE_WILDCARD_ROUTES: readonly (readonly [string, Readonly<Record<string, string>>])[] = [
+  ['export type * from the factory', { 'src/index.ts': "export type * from './factory.ts';\n" }],
+  [
+    'export * from a module that holds export type *',
+    {
+      'src/index.ts': "export * from './middle.ts';\n",
+      'src/middle.ts': "export type * from './factory.ts';\n",
+    },
+  ],
+  [
+    'named re-export from a module that holds export type *',
+    {
+      'src/index.ts': "export { Factory, make } from './middle.ts';\n",
+      'src/middle.ts': "export type * from './factory.ts';\n",
+    },
+  ],
+];
+const VALUE_WILDCARD_ROUTES: readonly (readonly [string, Readonly<Record<string, string>>])[] = [
+  ['export * from the factory', { 'src/index.ts': "export * from './factory.ts';\n" }],
+  [
+    'export type * and export * from the factory',
+    {
+      'src/index.ts': lines("export type * from './factory.ts';", "export * from './factory.ts';"),
+    },
+  ],
+];
+
 /** The documented fields of a signature, so later fields do not break these cases. */
 function brief(signature: PublicSignature) {
   const { packageName, name, kind, file, line, parameters } = signature;
@@ -795,6 +827,36 @@ describe('lint-api', () => {
       ]);
       expect(emittedFunctions(source)).toEqual([
         'export declare function after(callback: (() => void) | undefined, label: string): void;',
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it.each(TYPE_WILDCARD_ROUTES)(
+    '[LA-14] a name that only a type-only wildcard carries is not callable: %s (invalid)',
+    (_route, files) => {
+      const root = createFixtureRoot({
+        demo: { files: { ...files, 'src/factory.ts': FACTORY_LINES } },
+      });
+      const report = checkRepository(root, []);
+      expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toEqual([
+        { name: 'Factory.build', file: FACTORY_FILE, line: 1 },
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it.each(VALUE_WILDCARD_ROUTES)(
+    '[LA-15] [regression] a name that a value wildcard carries is callable: %s (valid)',
+    (_route, files) => {
+      const root = createFixtureRoot({
+        demo: { files: { ...files, 'src/factory.ts': FACTORY_LINES } },
+      });
+      const report = checkRepository(root, []);
+      expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toEqual([
+        { name: 'Factory.build', file: FACTORY_FILE, line: 1 },
+        { name: 'Factory.constructor', file: FACTORY_FILE, line: 1 },
+        { name: 'make', file: FACTORY_FILE, line: 2 },
       ]);
     },
     CHECK_TIMEOUT_MS,
