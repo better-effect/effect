@@ -13,7 +13,6 @@ const SAME_LINE_DIRECTIVE = Object.freeze(/^[\s*/]*(?:eslint|oxlint|rslint)-disa
 const NEXT_LINE_DIRECTIVE = Object.freeze(
   /^[\s*/]*(?:(?:eslint|oxlint|rslint)-disable-next-line|@ts-expect-error|@ts-ignore)/u,
 );
-// The pragmas TypeScript reads only from the comments before the first token.
 const HEADER_DIRECTIVE = Object.freeze(
   /^(?:\/\/\/?\s*@ts-(?:no)?check(?=[\s:]|$)|\/\/\/\s*<(?:reference|amd-dependency|amd-module)\s|\/\*[\s\S]*?@jsx(?:frag|importsource|runtime)?(?![\w-]))/iu,
 );
@@ -319,7 +318,7 @@ interface Header {
 function headerOf(text: string): Header {
   const start = SHEBANG.exec(text)?.[0].length ?? 0;
   const trivia = Array.from(
-    text.slice(start).matchAll(/\s+|\/\/.*|\/\*[\s\S]*?\*\//guy),
+    text.slice(start).matchAll(/[\s\u0085\u200B]+|\/\/.*|\/\*[\s\S]*?\*\//guy),
     ([found]) => found,
   );
   return {
@@ -337,7 +336,6 @@ function applied(text: string, fixes: readonly Fix[]): string {
   return `${written.join('')}${text.slice(sorted.at(-1)?.range[1] ?? 0)}`;
 }
 
-// A pragma that is inert where it stands starts to work once nothing but comments precedes it.
 function activatesDirective(text: string, fixes: readonly Fix[]): boolean {
   const before = headerOf(text);
   if (fixes.every(({ range }) => range[0] > before.end)) return false;
