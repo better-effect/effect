@@ -20,25 +20,29 @@ describe('commentsIn', () => {
     });
   });
 
-  it.each([
+  for (const text of [
     '/* one */ a / b /* two */',
     '/* one */ "open /* two */',
     '/* one */ /* open',
     '/* one */ `open ${a} /* two */',
-  ])('[RC-04] stops where it cannot read on and keeps what it proved: %s', (text) => {
-    expect(commentsIn(text)).toEqual({ comments: ['/* one */'], complete: false });
-  });
+  ]) {
+    it(`[RC-04] stops where it cannot read on and keeps what it proved: ${text}`, () => {
+      expect(commentsIn(text)).toEqual({ comments: ['/* one */'], complete: false });
+    });
+  }
 
-  it.each([
+  for (const text of [
     '<p>/* t */</ p>',
     '<br / > /* t */',
     '<>// t</>',
     '<é>/* t */</é>',
     '<br / /*c*/>',
     '< /*a*/ /é>',
-  ])('[RC-05] does not read a text that may hold JSX: %s', (text) => {
-    expect(commentsIn(text)).toEqual({ comments: [], complete: false });
-  });
+  ]) {
+    it(`[RC-05] does not read a text that may hold JSX: ${text}`, () => {
+      expect(commentsIn(text)).toEqual({ comments: [], complete: false });
+    });
+  }
 
   it('[RC-06] reads a comment beside an angle bracket of a type argument', () => {
     expect(['x as Foo<A /* c */>', 'f</* g */ A>()'].map(commentsIn)).toEqual([

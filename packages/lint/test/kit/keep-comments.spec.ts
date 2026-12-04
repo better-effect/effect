@@ -284,17 +284,19 @@ describe('keepingComments', () => {
     );
   });
 
-  it.each([
+  for (const directive of [
     '/* eslint-disable no-undef */',
     '// eslint-disable-next-line no-undef',
     '// oxlint-disable-line no-undef',
     '// rslint-disable-line no-undef',
     '// @ts-expect-error probe',
     '/* @ts-ignore */',
-  ])('[KM-15] withholds a fix whose replaced range holds %s', (directive) => {
-    const code = `old(a, ${directive}\n  b);`;
-    expect(outcome(replacingProbe('next(a, b)'), code)).toEqual(untouched(code));
-  });
+  ]) {
+    it(`[KM-15] withholds a fix whose replaced range holds ${directive}`, () => {
+      const code = `old(a, ${directive}\n  b);`;
+      expect(outcome(replacingProbe('next(a, b)'), code)).toEqual(untouched(code));
+    });
+  }
 
   it('[KM-15] leaves out only the suggestion that replaces a range with a directive', () => {
     const rule = probe({

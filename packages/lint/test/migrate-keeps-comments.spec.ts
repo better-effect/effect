@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { defineRule, eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
-import type { ESLint } from 'eslint';
+import type { ESLint, Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { plugin } from '../src/index.ts';
 
@@ -24,17 +24,9 @@ type Marked = (marker: string) => string;
 type Rules = NonNullable<ESLint.Plugin['rules']>;
 
 interface Parsed {
-  readonly ast: {
-    readonly comments: ReadonlyArray<{ readonly value: string }>;
-    readonly tokens: ReadonlyArray<{ readonly range: readonly [number, number] }>;
-  };
+  readonly comments: ReadonlyArray<{ readonly value: string }>;
+  readonly tokenStarts: readonly number[];
 }
-
-interface CommentParser {
-  parseForESLint(code: string, options: Readonly<Record<string, unknown>>): Parsed;
-}
-
-const commentParser = tseslint.parser as unknown as CommentParser;
 
 const MIGRATE = 'migrate-';
 const FILENAME = 'src/sample.ts';
@@ -102,29 +94,37 @@ const FIXTURES: readonly Fixture[] = [
   },
 ];
 
+function linted(
+  plugins: Record<string, ESLint.Plugin>,
+  rules: Linter.RulesRecord,
+): Linter.Config[] {
+  return [{ files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins, rules }];
+}
+
 function parsed(code: string): Parsed | undefined {
-  try {
-    return commentParser.parseForESLint(code, { comment: true, tokens: true, range: true });
-  } catch {
-    return undefined;
-  }
+  const seen: Parsed[] = [];
+  const reader: Rule.RuleModule = {
+    create: ({ sourceCode }) => ({
+      Program: () => {
+        seen.push({
+          comments: sourceCode.getAllComments(),
+          tokenStarts: sourceCode.ast.tokens.map((token) => token.range[0]),
+        });
+      },
+    }),
+  };
+  const plugins = { probe: { rules: { reader } } };
+  new Linter().verify(code, linted(plugins, { 'probe/reader': 'error' }), FILENAME);
+  return seen[0];
 }
 
 function gapsOf(code: string): number[] {
-  const tokens = parsed(code)?.ast.tokens ?? [];
-  return [0, ...tokens.slice(1).map((token) => token.range[0]), code.length];
+  return [0, ...(parsed(code)?.tokenStarts.slice(1) ?? []), code.length];
 }
 
 function rewrite(rules: Rules, fixture: Fixture, code: string): string {
   const id = `be/${fixture.rule}`;
-  const config: Linter.Config[] = [
-    {
-      files: ['**/*.ts'],
-      languageOptions: { parser: tseslint.parser },
-      plugins: { be: { rules } },
-      rules: { [id]: ['error', ...(fixture.options ?? [])] },
-    },
-  ];
+  const config = linted({ be: { rules } }, { [id]: ['error', ...(fixture.options ?? [])] });
   return new Linter().verifyAndFix(code, config, FILENAME).output;
 }
 
@@ -138,7 +138,7 @@ function sweep(rules: Rules, fixture: Fixture, comment: Marked): Failure[] {
     const marker = `kept${String(index)}`;
     const marked = `${code.slice(0, gap)}${comment(marker)}${code.slice(gap)}`;
     if (parsed(marked) === undefined) continue;
-    const comments = parsed(rewrite(rules, fixture, marked))?.ast.comments;
+    const comments = parsed(rewrite(rules, fixture, marked))?.comments;
     const failure = {
       rule,
       comment: marker,
@@ -161,13 +161,17 @@ describe('migrate rules keep comments', () => {
     expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toEqual(migrating.toSorted());
   });
 
-  it.each(FIXTURES)('[MK-02] $rule keeps a block comment from every position', (fixture) => {
-    expect(sweep(sweptRules, fixture, blockComment)).toEqual([]);
-  });
+  for (const fixture of FIXTURES) {
+    it(`[MK-02] ${fixture.rule} keeps a block comment from every position`, () => {
+      expect(sweep(sweptRules, fixture, blockComment)).toEqual([]);
+    });
+  }
 
-  it.each(FIXTURES)('[MK-03] $rule keeps a line comment from every position', (fixture) => {
-    expect(sweep(sweptRules, fixture, lineComment)).toEqual([]);
-  });
+  for (const fixture of FIXTURES) {
+    it(`[MK-03] ${fixture.rule} keeps a line comment from every position`, () => {
+      expect(sweep(sweptRules, fixture, lineComment)).toEqual([]);
+    });
+  }
 
   it('[MK-04] [regression] names the rule and the comment a rewrite drops', () => {
     const rule = 'migrate-probe';
