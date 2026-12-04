@@ -10,7 +10,7 @@ const ERROR = 2;
 const OFF = 0;
 const OURS = '@better-effect';
 const TYPESCRIPT = '@typescript-eslint';
-const KERNEL_DIRS: readonly string[] = ['packages/kernel'];
+const BORDER_DIRS: readonly string[] = ['packages/kernel', 'tools/scripts/airlocks'];
 const CORE_FILE = 'packages/core/src/a.ts';
 const CLI_FILE = 'packages/cli/src/a.ts';
 const LINT_FILE = 'packages/lint/src/a.ts';
@@ -130,9 +130,9 @@ describe('[changed-lint-rules] the full rule set', () => {
 
   it('[CLR-3] a border option is passed only when the schema of the border rule declares it', async () => {
     const declared = await rulesAt(CORE_FILE, SOURCES);
-    expect(options(declared[`${OURS}/airlock-at-edges`])).toEqual([{ allowDirs: KERNEL_DIRS }]);
+    expect(options(declared[`${OURS}/airlock-at-edges`])).toEqual([{ allowDirs: BORDER_DIRS }]);
     expect(options(declared[`${OURS}/unwrap-at-edges`])).toEqual([
-      { allowDirs: KERNEL_DIRS, anywhere: true },
+      { allowDirs: BORDER_DIRS, anywhere: true },
     ]);
     expect(options(declared[`${OURS}/alpha`])).toEqual([]);
     const older = await rulesAt(CORE_FILE, {
@@ -140,7 +140,7 @@ describe('[changed-lint-rules] the full rule set', () => {
       ours: plugin({ 'airlock-at-edges': rule('edgeDirs'), 'unwrap-at-edges': rule('allowDirs') }),
     });
     expect(options(older[`${OURS}/airlock-at-edges`])).toEqual([]);
-    expect(options(older[`${OURS}/unwrap-at-edges`])).toEqual([{ allowDirs: KERNEL_DIRS }]);
+    expect(options(older[`${OURS}/unwrap-at-edges`])).toEqual([{ allowDirs: BORDER_DIRS }]);
   });
 
   it('[CLR-4] kernel-boundary is on outside the kernel when the plugin has it, and unnamed when it does not', async () => {
