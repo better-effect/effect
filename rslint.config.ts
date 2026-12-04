@@ -43,7 +43,7 @@ export default defineConfig([
     rules: { complexity: ['error', 10], 'max-depth': ['error', 3] },
   },
   {
-    files: ['packages/core/src/**/*.ts'],
+    files: ['packages/core/src/**/*.ts', 'packages/kernel/src/**/*.ts'],
     rules: { complexity: ['error', 8] },
   },
   {
@@ -83,7 +83,7 @@ export default defineConfig([
   // Tagged itself, the test assertion error, the CLI and repo scripts define plain Error subclasses.
   {
     files: [
-      'packages/core/src/named-error.ts',
+      'packages/kernel/src/named-error.ts',
       'packages/test/src/expect.ts',
       'packages/cli/src/**',
       'tools/scripts/**',

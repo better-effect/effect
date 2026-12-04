@@ -29,7 +29,7 @@
   },
   "overrides": [
     {
-      "files": ["packages/core/src/**/*.ts"],
+      "files": ["packages/core/src/**/*.ts", "packages/kernel/src/**/*.ts"],
       "rules": {
         "complexity": ["error", { "max": 8 }]
       }
@@ -59,7 +59,7 @@
     },
     {
       "files": [
-        "packages/core/src/named-error.ts",
+        "packages/kernel/src/named-error.ts",
         "packages/test/src/expect.ts",
         "packages/cli/src/**",
         "tools/scripts/**"

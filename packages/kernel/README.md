@@ -15,28 +15,28 @@ Why each file may use raw primitives (reason letters of #855):
 - e: catch and classify foreign throwing code.
 - f: define the base types.
 
-| File                         | Member                              | Reason |
-| ---------------------------- | ----------------------------------- | ------ |
-| `src/types.ts`               | base types                          | f      |
-| `src/result.ts`              | `Result`                            | f      |
-| `src/internal/fail-signal.ts`| fail marker                         | a      |
-| `src/named-error.ts`         | `NamedError`, `TimeoutLimitError`   | f, d   |
-| `src/internal/context.ts`    | clock and abort plumbing            | b, c   |
-| `src/internal/invoke.ts`     | call protocol                       | c, d   |
-| `src/internal/ending.ts`     | lost-error channel                  | d      |
-| `src/internal/combine.ts`    | lost-error channel                  | d      |
-| `src/internal/join.ts`       | detached-work draining              | b, c   |
-| `src/op.ts`                  | `op`                                | a      |
-| `src/outcome.ts`             | settle                              | a      |
-| `src/run.ts`                 | `run`                               | a      |
-| `src/airlock.ts`             | `airlock`                           | e      |
-| `src/scope.ts`               | `scope`                             | b      |
-| `src/internal/returned.ts`   | returned-op runner                  | a      |
-| `src/unreachable.ts`         | `unreachable`                       | a      |
-| `src/yield-now.ts`           | `yieldNow`                          | c      |
+| File                          | Member                            | Reason |
+| ----------------------------- | --------------------------------- | ------ |
+| `src/types.ts`                | base types                        | f      |
+| `src/result.ts`               | `Result`                          | f      |
+| `src/internal/fail-signal.ts` | fail marker                       | a      |
+| `src/named-error.ts`          | `NamedError`, `TimeoutLimitError` | f, d   |
+| `src/internal/context.ts`     | clock and abort plumbing          | b, c   |
+| `src/internal/invoke.ts`      | call protocol                     | c, d   |
+| `src/internal/ending.ts`      | lost-error channel                | d      |
+| `src/internal/combine.ts`     | lost-error channel                | d      |
+| `src/internal/join.ts`        | detached-work draining            | b, c   |
+| `src/op.ts`                   | `op`                              | a      |
+| `src/outcome.ts`              | settle                            | a      |
+| `src/run.ts`                  | `run`                             | a      |
+| `src/airlock.ts`              | `airlock`                         | e      |
+| `src/scope.ts`                | `scope`                           | b      |
+| `src/internal/returned.ts`    | returned-op runner                | a      |
+| `src/unreachable.ts`          | `unreachable`                     | a      |
+| `src/yield-now.ts`            | `yieldNow`                        | c      |
 
 ## Entry points
 
-| Import path               | Contents                                           |
-| ------------------------- | -------------------------------------------------- |
-| `@better-effect/kernel`   | every export of the files above, by name           |
+| Import path             | Contents                                 |
+| ----------------------- | ---------------------------------------- |
+| `@better-effect/kernel` | every export of the files above, by name |

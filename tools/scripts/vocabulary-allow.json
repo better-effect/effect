@@ -291,7 +291,7 @@
     "expires": "2027-01-31"
   },
   {
-    "path": "packages/core/src/types.ts",
+    "path": "packages/kernel/src/types.ts",
     "names": ["RunContext", "detachGraceMs"],
     "reason": "renamed by RunContext (#823), detachGraceMs (#738)",
     "expires": "2027-01-31"
