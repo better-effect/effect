@@ -12,10 +12,6 @@ import { emittedName } from '../../kit/emitted-names.ts';
 import { withOpName } from '../../kit/op-naming.ts';
 import type { SourceCode } from '@oxlint/plugins';
 
-/**
- * Renders `op<{ errors; deps }>('name')(async ({ ... }) => { body })` with the given context members. The
- * caller passes the SP-15 name of the op (`opNameAt`); without one the body stays an anonymous arrow.
- */
 export function opBlock(
   sourceCode: SourceCode,
   errors: readonly string[],
@@ -35,7 +31,6 @@ export function opBlock(
   return name === undefined ? text : withOpName(text, name);
 }
 
-/** True when `node` is an identifier named `param` that reads the parameter (not a property name or object key). */
 function isRenamedReference(node: NodeRecord, param: string): boolean {
   if (identifierName(node) !== param) return false;
   const parent = parentOf(node);
@@ -43,7 +38,6 @@ function isRenamedReference(node: NodeRecord, param: string): boolean {
   return !isMemberPropertyName(node, parent) && !isKey;
 }
 
-/** Source text of `body` with every reference to parameter `param` renamed to `to`. */
 export function renamed(
   sourceCode: SourceCode,
   body: NodeRecord,
@@ -66,7 +60,6 @@ export function renamed(
   return out + sourceCode.text.slice(position, end);
 }
 
-/** Text of a node. */
 export function textOf(sourceCode: SourceCode, node: NodeRecord): string {
   return sourceCode.getText(asNode(node));
 }

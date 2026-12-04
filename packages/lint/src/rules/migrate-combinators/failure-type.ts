@@ -1,7 +1,6 @@
 import { entityPath, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
-/** Class name of a `new X(...)` expression. */
 export function newClassOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'NewExpression'
     ? entityPath(node['callee'])
@@ -20,7 +19,6 @@ function primitiveLiteralType(node: NodeRecord): string | undefined {
   return kind === 'string' || kind === 'number' || kind === 'boolean' ? kind : undefined;
 }
 
-/** Failure type text for an `Effect.fail` argument: class, widened primitive or `typeof id`; undefined otherwise. */
 export function failureTypeOf(node: unknown): string | undefined {
   const klass = newClassOf(node);
   if (klass !== undefined) return klass;

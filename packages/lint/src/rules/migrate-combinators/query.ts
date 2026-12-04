@@ -21,7 +21,6 @@ import {
   quoted,
 } from './query-parts.ts';
 
-/** Queries of every member of an `all`/`race`/`any` literal, or undefined when one is not an op or the literal is open. */
 function memberQueries(
   literal: NodeRecord,
   coreOf: CoreCallee,
@@ -49,7 +48,6 @@ function memberQueries(
   return queries;
 }
 
-/** Query of the expression body of an arrow callback; undefined for a block body or any other callback. */
 function arrowQuery(mapper: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
   const body = mapper['type'] === 'ArrowFunctionExpression' ? mapper['body'] : undefined;
   return isRecord(body) && body['type'] !== 'BlockStatement'
@@ -57,7 +55,6 @@ function arrowQuery(mapper: NodeRecord, coreOf: CoreCallee, text?: TextOf): stri
     : undefined;
 }
 
-/** `ReturnType<typeof f>` of a callback given as a path `f` that is not a combinator; undefined otherwise. */
 function pathCallQuery(mapper: NodeRecord, coreOf: CoreCallee): string | undefined {
   const path = entityPath(mapper);
   const core = coreOf(mapper);
@@ -66,10 +63,6 @@ function pathCallQuery(mapper: NodeRecord, coreOf: CoreCallee): string | undefin
     : `ReturnType<typeof ${path}>`;
 }
 
-/**
- * Query of every member a callback maps to: the arrow's expression body (`(x) => op(x)`) or the calls of a path
- * callback (`f`, `svc.f`). Undefined for any other callback (a block body, a call, a combinator, a missing one).
- */
 function memberQuery(
   mapper: NodeRecord | undefined,
   coreOf: CoreCallee,
@@ -80,21 +73,12 @@ function memberQuery(
     : (arrowQuery(mapper, coreOf, text) ?? pathCallQuery(mapper, coreOf));
 }
 
-/**
- * Query of the members of `xs.map(f)`: every member has the op type `memberQuery` reads from the callback, so one
- * query states them all, the same as for `Effect.forEach(xs, f)` (T-1382). Undefined for any other shape (a block
- * body, a computed `map`, a second argument, a spread).
- */
 function mappedQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
   if (node['type'] !== 'CallExpression' || !isMapMember(node['callee'])) return undefined;
   const args = node['arguments'] as Args;
   return args.length === 1 ? memberQuery(args[0], coreOf, text) : undefined;
 }
 
-/**
- * `Effect.forEach(xs, f, options?)`, which becomes `all(xs.map(f), options)`: the op type of every member, read from
- * an arrow's expression body or from the calls of a path callback.
- */
 function forEachQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
   const query = memberQuery(args[1], coreOf, text);
   return query === undefined ? undefined : opText(`ErrorOf<${query}>`, `Deps<${query}>`);
@@ -107,13 +91,11 @@ export function innerQuery(args: Args, coreOf: CoreCallee, text?: TextOf): strin
     : readQuery(operand, coreOf, text);
 }
 
-/** `settle(op)`: never fails, keeps the deps of `op`. */
 function settleQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
   const inner = innerQuery(args, coreOf, text);
   return inner === undefined ? undefined : opText('never', `Deps<${inner}>`);
 }
 
-/** `timeout(op, ms)`: the errors of `op` plus `TimeoutLimitError`, its deps. */
 function timeoutQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
   const inner = args.length === 2 ? innerQuery(args, coreOf, text) : undefined;
   return inner === undefined
@@ -121,7 +103,6 @@ function timeoutQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | u
     : opText(`ErrorOf<${inner}> | TimeoutLimitError`, `Deps<${inner}>`);
 }
 
-/** `provide(op, deps)`: the errors of `op`, its deps without the provided keys. */
 function provideQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | undefined {
   const inner = args.length === 2 ? innerQuery(args, coreOf, text) : undefined;
   const keys = args[1] === undefined ? undefined : providedKeys(args[1]);
@@ -130,7 +111,6 @@ function provideQuery(args: Args, coreOf: CoreCallee, text?: TextOf): string | u
     : opText(`ErrorOf<${inner}>`, `Omit<Deps<${inner}>, ${keys}>`);
 }
 
-/** `all`/`race`/`any` over a literal or a mapped list: the union of the member errors, the intersection of their deps. */
 function collectionQuery(
   name: string,
   args: Args,
@@ -150,7 +130,6 @@ function collectionQuery(
       );
 }
 
-/** `map(op, f)`, `tap`, `shield`: the query of `op`. The Effect forms (T-1417) are read data-first only, with two arguments. */
 function preservingQuery(
   name: string,
   args: Args,
@@ -162,7 +141,6 @@ function preservingQuery(
     : innerQuery(args, coreOf, text);
 }
 
-/** Query of a call of core combinator `name`: an op type built from the queries of its op arguments. */
 function combinatorQuery(
   name: string,
   args: Args,
@@ -190,7 +168,6 @@ function combinatorQuery(
   }
 }
 
-/** Query of a combinator call: a recover read through its named handlers, none for any other `SPEC_UNKNOWN` call. */
 function readableCombinatorQuery(
   core: string,
   args: Args,
@@ -204,15 +181,8 @@ function readableCombinatorQuery(
   return SPEC_UNKNOWN.has(core) ? undefined : combinatorQuery(core, args, coreOf, text);
 }
 
-/** `[tag, query]` of each handler of a recover: the tag text (`'Boom'`) and the query of what the handler returns. */
 type HandlerQueries = readonly (readonly [string, string])[];
 
-/**
- * Query of an inline arrow handler (`(e) => onBoom(e)`): the query of its expression body, which is what the handler
- * returns, when every name the query reads with `typeof` is a module name where the arrow stands. A parameter of the
- * arrow or a local of the generator body is out of scope at the op spec, so such a handler, a block body or an async
- * arrow has no query and the recover falls back.
- */
 function inlineHandlerQuery(
   handler: NodeRecord,
   coreOf: CoreCallee,
@@ -223,10 +193,6 @@ function inlineHandlerQuery(
   return typeofRoots(query).every((root) => isModuleName(handler, root)) ? query : undefined;
 }
 
-/**
- * Query of a handler: a path (not a combinator or an `effect` member) as `ReturnType<typeof handler>`, an inline arrow
- * by `inlineHandlerQuery` (T-1389); undefined for anything else.
- */
 function handlerQuery(handler: unknown, coreOf: CoreCallee, text?: TextOf): string | undefined {
   if (!isRecord(handler)) return undefined;
   return handler['type'] === 'ArrowFunctionExpression'
@@ -234,7 +200,6 @@ function handlerQuery(handler: unknown, coreOf: CoreCallee, text?: TextOf): stri
     : pathCallQuery(handler, coreOf);
 }
 
-/** Handler queries of a `{ Tag: handler, ... }` literal; undefined when one entry cannot be named or there is none. */
 function objectHandlers(
   handlers: NodeRecord,
   coreOf: CoreCallee,
@@ -251,7 +216,6 @@ function objectHandlers(
   return entries.length === 0 ? undefined : entries;
 }
 
-/** Handler queries of `Effect.catchTag(op, 'Tag', handler)`, `recover(op, handlers)` and `Effect.catchTags(op, handlers)`. */
 function recoverHandlers(
   core: string,
   args: Args,
@@ -270,13 +234,6 @@ function recoverHandlers(
     : undefined;
 }
 
-/**
- * What core's `Recovered` type gives a recover of an op by named handlers, spelled with names the codemod imports:
- * the operand's errors minus the recovered tags plus `ErrorOf` of each handler's return type, the operand's deps plus
- * `ReturnedDeps` of each (a handler may return a plain value, whose deps are `{}`). Undefined when the operand has no
- * query or a handler cannot be named at the op spec (an inline arrow over a parameter or a local, a function
- * expression, a computed or spread entry, a non-literal tag).
- */
 export function recoveredParts(
   core: string,
   args: Args,
@@ -296,7 +253,6 @@ export function recoveredParts(
   };
 }
 
-/** Query of `node` before the scope check (see `queryOf`); the combinator readers recurse through it. */
 export function readQuery(node: NodeRecord, coreOf: CoreCallee, text?: TextOf): string | undefined {
   if (node['type'] === 'CallExpression') {
     const migrated = text === undefined ? undefined : migratedOpQuery(node, text);
