@@ -21,10 +21,10 @@ type Variable = Scope['variables'][number];
 const scopeOf = (sourceCode: SourceCode, node: NodeRecord): Scope | null =>
   sourceCode.getScope(asNode(node) as Parameters<SourceCode['getScope']>[0]);
 
-const firstDefinition = (variable: Variable): DefinitionOf | undefined =>
-  variable.defs[0] as DefinitionOf | undefined;
+const firstDefinition = (variable: Variable): DefinitionOf | undefined => variable.defs[0];
 
-const isImport = (variable: Variable): boolean => firstDefinition(variable)?.type === 'ImportBinding';
+const isImport = (variable: Variable): boolean =>
+  firstDefinition(variable)?.type === 'ImportBinding';
 
 /** The nearest variable of that name visible from `scope`, if the file declares one. */
 function lookup(scope: Scope | null, name: string): Variable | undefined {
@@ -138,27 +138,28 @@ export function boundOpContext(
   return { fn, access };
 }
 
-/** True when the destructuring target `node` takes only a default or a rest around the member it names. */
-function decoratesTarget(parent: NodeRecord, child: NodeRecord): boolean {
-  if (parent['type'] === 'AssignmentPattern') return parent['left'] === child;
-  return parent['type'] === 'RestElement' && parent['argument'] === child;
-}
+/** The field through which a default or a rest wraps the target of a destructuring pattern. */
+const TARGET_WRAPPERS: ReadonlyMap<string, string> = new Map([
+  ['AssignmentPattern', 'left'],
+  ['RestElement', 'argument'],
+]);
 
 /** True when a destructuring pattern writes to `member`; a default value and a computed key are reads. */
 function isPatternTarget(member: NodeRecord): boolean {
   let current = member;
-  let parent = parentOf(current);
-  while (parent !== undefined && decoratesTarget(parent, current)) {
+  for (let parent = parentOf(current); parent !== undefined; parent = parentOf(current)) {
+    const type = String(parent['type']);
+    if (type === 'ArrayPattern') return true;
+    if (type === 'ObjectPattern') return current['type'] === 'RestElement';
+    if (type === 'Property') return parent['value'] === current && isInObjectPattern(parent);
+    const field = TARGET_WRAPPERS.get(type);
+    if (field === undefined || parent[field] !== current) return false;
     current = parent;
-    parent = parentOf(current);
   }
-  if (parent === undefined) return false;
-  if (parent['type'] === 'ArrayPattern') return true;
-  if (parent['type'] === 'ObjectPattern') return current['type'] === 'RestElement';
-  return parent['type'] === 'Property' && parent['value'] === current && isPatternOf(parent);
+  return false;
 }
 
-const isPatternOf = (property: NodeRecord): boolean =>
+const isInObjectPattern = (property: NodeRecord): boolean =>
   parentOf(property)?.['type'] === 'ObjectPattern';
 
 /** True when the member access is assigned to, updated, deleted, or the target of a loop or a pattern. */
