@@ -672,7 +672,14 @@ describe('mapping provenance', () => {
   });
 });
 
-const STALE_TOKENS: readonly RegExp[] = [/\.ok\b/, /_tag/, /adapter/i, /Q-C08-03/];
+const STALE_TOKENS: readonly RegExp[] = [
+  /\.ok\b/,
+  /_tag/,
+  /adapter/i,
+  /Q-C08-03/,
+  /\bkeyed\(/,
+  /\bleaseMap\b/,
+];
 
 function staleTokens(text: string): readonly string[] {
   return STALE_TOKENS.filter((token) => token.test(text)).map((token) => token.source);
@@ -696,8 +703,21 @@ describe('mapping H7 content', () => {
     expect(staleTokens('warn(e._tag)')).toHaveLength(1);
     expect(staleTokens('waitUntil in adapters')).toHaveLength(1);
     expect(staleTokens('Q-C08-03: open')).toHaveLength(1);
+    expect(staleTokens('`keyed((key) => open(key))`')).toHaveLength(1);
+    expect(staleTokens('`leaseMap(open)`')).toHaveLength(1);
+    expect(staleTokens('a keyed lookup')).toEqual([]);
     expect(staleTokens('')).toEqual([]);
     expect(staleTokens("if (r.kind === 'ok') return")).toEqual([]);
+  });
+
+  it('[h7-content] LayerMap, RcMap and ScopedCache become resourceMap from the wire package (DL-241)', () => {
+    for (const module of ['LayerMap', 'RcMap', 'ScopedCache']) {
+      const fate = MODULE_FATES.find((candidate) => candidate.module === module);
+      expect(fate, module).toBeDefined();
+      expect(fate?.target, module).toContain('`@better-effect/wire` `resourceMap(');
+    }
+    const scoped = MODULE_FATES.find((candidate) => candidate.module === 'ScopedCache');
+    expect(scoped?.target).not.toMatch(/lease/i);
   });
 
   it('[h7-content] raceFirst and raceAllFirst are decided by DL-59', () => {
