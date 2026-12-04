@@ -1,21 +1,28 @@
 import { isHttpsLink } from './links.ts';
 
-export const DOC_BLOCK_FORM: RegExp = /^\*(?!\*)\s*\S/;
+export const DOC_BLOCK_FORM: RegExp = Object.freeze(/^\*(?!\*)\s*\S/);
 
 export const ALLOWED_DOC_TAGS: ReadonlySet<string> = new Set(['deprecated', 'internal', 'see']);
 
-export const DOC_SHAPE_PROBLEMS = {
+export type DocShapeProblem =
+  | 'noSummary'
+  | 'moreThanOneSentence'
+  | 'noSee'
+  | 'twoSee'
+  | 'seeNotHttps';
+
+export const DOC_SHAPE_PROBLEMS: Readonly<Record<DocShapeProblem, string>> = Object.freeze({
   noSummary: 'it has no summary sentence',
   moreThanOneSentence: 'its summary is more than one sentence',
   noSee: 'it has no @see link',
   twoSee: 'it has more than one @see link',
   seeNotHttps: 'its @see is not an https link',
-} as const;
+});
 
-const TAG_FORM = /(?:^|\s)@([A-Za-z]+)/g;
-const SENTENCE_BREAK = /[.!?]\s/;
-const BLANK_LINE = /\n\s*\n/;
-const LINE_PREFIX = /^\s*\*? ?/;
+const TAG_FORM = Object.freeze(/(?:^|\s)@([A-Za-z]+)/);
+const SENTENCE_BREAK = Object.freeze(/[.!?]\s/);
+const BLANK_LINE = Object.freeze(/\n\s*\n/);
+const LINE_PREFIX = Object.freeze(/^\s*\*? ?/);
 
 interface CommentText {
   readonly type: string;
@@ -40,7 +47,7 @@ function bodyOf(value: string): string {
 }
 
 function tagsOf(text: string): readonly Tag[] {
-  const found = [...text.matchAll(TAG_FORM)];
+  const found = [...text.matchAll(new RegExp(TAG_FORM, 'g'))];
   return found.map((match, index) => {
     const start = match.index;
     const from = start + match[0].length;

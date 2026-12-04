@@ -1,15 +1,16 @@
 import { isHttpsLink } from './links.ts';
 
-export const WORKAROUND_FORM: RegExp = /^workaround:\s+(\S+)$/;
+export const WORKAROUND_FORM: RegExp = Object.freeze(/^workaround:\s+(\S+)$/);
 
-export const ISSUE_REFERENCE_FORM: RegExp = /^#[1-9]\d*$/;
+export const ISSUE_REFERENCE_FORM: RegExp = Object.freeze(/^#[1-9]\d*$/);
 
-export const DIRECTIVE_FORM: RegExp =
-  /^(?:(?:eslint|oxlint|rslint)-(?:disable(?:-next-line|-line)?|enable)|@ts-expect-error)(?=\s|$)/;
+export const DIRECTIVE_FORM: RegExp = Object.freeze(
+  /^(?:(?:eslint|oxlint|rslint)-(?:disable(?:-next-line|-line)?|enable)|@ts-expect-error)(?=\s|$)/,
+);
 
-export const DIRECTIVE_REASON_FORM: RegExp = /\s--\s+\S/;
+export const DIRECTIVE_REASON_FORM: RegExp = Object.freeze(/\s--\s+\S/);
 
-export const WORKAROUND_WORD: RegExp = /^workaround\b/;
+export const WORKAROUND_WORD: RegExp = Object.freeze(/^workaround\b/);
 
 export type DirectiveKind = 'enable' | 'needs-reason';
 
