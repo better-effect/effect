@@ -100,12 +100,15 @@ function stripWrappers(node: ts.Expression): ts.Expression {
   return node;
 }
 
-function resolvedSymbol(context: Context, node: ts.Node): ts.Symbol | undefined {
-  const symbol = context.checker.getSymbolAtLocation(node);
+function unaliased(context: Context, symbol: ts.Symbol | undefined): ts.Symbol | undefined {
   if (symbol === undefined) return undefined;
   return (symbol.flags & ts.SymbolFlags.Alias) === 0
     ? symbol
     : context.checker.getAliasedSymbol(symbol);
+}
+
+function resolvedSymbol(context: Context, node: ts.Node): ts.Symbol | undefined {
+  return unaliased(context, context.checker.getSymbolAtLocation(node));
 }
 
 function isBuiltIn(context: Context, node: ts.Expression, name: string): boolean {
@@ -165,7 +168,10 @@ function propertyName(name: ts.PropertyName): string | undefined {
 function readMember(context: Context, member: ts.ObjectLiteralElementLike): Static {
   if (ts.isPropertyAssignment(member)) return readStatic(context, member.initializer);
   if (!ts.isShorthandPropertyAssignment(member)) return NOT_STATIC;
-  return readDeclaration(context, context.checker.getShorthandAssignmentValueSymbol(member));
+  return readDeclaration(
+    context,
+    unaliased(context, context.checker.getShorthandAssignmentValueSymbol(member)),
+  );
 }
 
 function readObject(context: Context, node: ts.ObjectLiteralExpression): Static {
