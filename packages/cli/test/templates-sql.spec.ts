@@ -720,7 +720,7 @@ describe('cli/templates-sql', () => {
     }
   });
 
-  it('[SQ-02] an import of all three driver airlocks writes sql-failures.ts once, four entries in all (valid)', async () => {
+  it('[SQ-02] an import of all three driver airlocks writes airlocks/sql-failures.ts once and airlocks/pg.ts, airlocks/mysql.ts and airlocks/sqlite.ts, four entries in all (valid)', async () => {
     const source = DRIVER_MODULES.map(importOf).join('');
     const { result } = await generated({ 'src/a.ts': source });
     expect(result).toEqual([
