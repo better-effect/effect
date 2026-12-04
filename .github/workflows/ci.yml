@@ -55,3 +55,6 @@ jobs:
       # Every time: `tools` has no Nx dependency on the packages, so `affected` would skip these.
       - name: Repository gates (pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words -p tools)
         run: pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words -p tools --output-style=static
+
+      - name: No notImplemented() stub remains (pnpm nx run-many -t no-stubs -p tools)
+        run: pnpm nx run-many -t no-stubs -p tools --output-style=static
