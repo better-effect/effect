@@ -4,6 +4,7 @@ import { flipTemplate } from './templates/flip.ts';
 import { lambdaTemplate } from './templates/lambda.ts';
 import { logTemplate } from './templates/log.ts';
 import { mainTemplate } from './templates/main.ts';
+import { sqlTemplate } from './templates/sql.ts';
 import { unknownTemplate } from './templates/unknown.ts';
 import type { Ports } from './ports.ts';
 import type {
@@ -29,6 +30,10 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = {
   'src/migrated/log.ts': logTemplate,
   'airlocks/lambda.ts': lambdaTemplate,
   'airlocks/main.ts': mainTemplate,
+  'airlocks/sql-failures.ts': sqlTemplate('sql-failures'),
+  'airlocks/pg.ts': sqlTemplate('pg'),
+  'airlocks/mysql.ts': sqlTemplate('mysql'),
+  'airlocks/sqlite.ts': sqlTemplate('sqlite'),
 };
 
 const IMPORT_SPECIFIER = /(?:from|import)\s*\(?\s*(['"])(\.{1,2}\/[^'"]+)\1/g;
@@ -52,20 +57,36 @@ function importedPaths(file: string, text: string): readonly string[] {
   return found;
 }
 
+function textOfModule(id: GeneratedModuleId, project: ProjectInfo): string {
+  return TEMPLATES[id].text({ importStyle: project.importStyle, extension: project.extension });
+}
+
+function isModuleId(path: string): path is GeneratedModuleId {
+  return Object.hasOwn(TEMPLATES, path);
+}
+
+function addTemplateImports(wanted: Set<GeneratedModuleId>, project: ProjectInfo): void {
+  for (const id of wanted) {
+    for (const path of importedPaths(id, textOfModule(id, project))) {
+      if (isModuleId(path)) wanted.add(path);
+    }
+  }
+}
+
 /** Writes every template module that the migrated files import and that does not exist yet; never overwrites. */
 export async function generateModules(
   project: ProjectInfo,
   migratedFiles: readonly string[],
   ports: Ports,
 ): Promise<readonly GeneratedFile[]> {
-  const known = new Set<string>(templateIds());
-  const wanted = new Set<string>();
+  const wanted = new Set<GeneratedModuleId>();
   for (const file of migratedFiles) {
     const text = await ports.fs.readText(join(project.cwd, file));
     for (const path of importedPaths(file, text)) {
-      if (known.has(path)) wanted.add(path);
+      if (isModuleId(path)) wanted.add(path);
     }
   }
+  addTemplateImports(wanted, project);
   const result: GeneratedFile[] = [];
   for (const id of templateIds()) {
     if (!wanted.has(id)) continue;
@@ -74,11 +95,7 @@ export async function generateModules(
       result.push({ module: id, path: id, status: 'present' });
       continue;
     }
-    const text = TEMPLATES[id].text({
-      importStyle: project.importStyle,
-      extension: project.extension,
-    });
-    await ports.fs.writeText(target, text);
+    await ports.fs.writeText(target, textOfModule(id, project));
     result.push({ module: id, path: id, status: 'written' });
   }
   return result;

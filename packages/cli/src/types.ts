@@ -53,7 +53,11 @@ export type GeneratedModuleId =
   | 'src/migrated/duration.ts'
   | 'src/migrated/log.ts'
   | 'airlocks/lambda.ts'
-  | 'airlocks/main.ts';
+  | 'airlocks/main.ts'
+  | 'airlocks/sql-failures.ts'
+  | 'airlocks/pg.ts'
+  | 'airlocks/mysql.ts'
+  | 'airlocks/sqlite.ts';
 
 /** One generated module and what happened to it. */
 export interface GeneratedFile {
