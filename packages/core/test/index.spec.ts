@@ -71,9 +71,9 @@ const SOURCE_BINDINGS: [string, 'airlock' | 'scope'][] = [
 
 const TYPE_CONSUMER = [
   "import type { FailureClass, ScopeOptions } from '../../src/index.ts';",
-  "import type { FailureClass as AirlockFailureClass } from '../../src/airlock.ts';",
-  "import type { ScopeOptions as ScopeModuleOptions } from '../../src/scope.ts';",
-  "import { expectEqual } from '../../test/support/expect-type.ts';",
+  "import type { FailureClass as AirlockFailureClass } from '../../../kernel/src/airlock.ts';",
+  "import type { ScopeOptions as ScopeModuleOptions } from '../../../kernel/src/scope.ts';",
+  "import { expectEqual } from '../../../kernel/test/support/expect-type.ts';",
   '',
   'expectEqual<FailureClass, AirlockFailureClass>();',
   'expectEqual<ScopeOptions, ScopeModuleOptions>();',
