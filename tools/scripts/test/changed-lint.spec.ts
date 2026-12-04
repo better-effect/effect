@@ -27,6 +27,8 @@ const FLOATING = "import { op } from '@better-effect/core';\n\nop('load')(async 
 const PASS_LINE = /^changed-lint:/m;
 const SUMMARY = /^changed-lint: (\d+) files, (\d+) findings$/;
 const FINDING_LINE = /^[^\s:]+:\S+ \S+ .+$/;
+const BORROWED =
+  'export function drop(flag: boolean): void {\n  if (flag) {}\n  void Promise.resolve(1);\n}\n';
 const DID_NOT_LOAD = /^changed-lint: .*eslint\.config\.ts did not load; nothing was linted$/m;
 
 const CONFIG = `import tseslint from 'typescript-eslint';
@@ -307,17 +309,32 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     () => {
       const load = (statement: string): Run => run(changed({ [MEMO]: CLEAN }, `${statement};\n`));
       const thrown = ["throw new Error('config boom')", "throw 'config boom'"].map(load);
+      const bare = load('throw undefined');
       const silent = load('process.exit(0)');
       const loud = load('process.exit(3)');
-      for (const result of [...thrown, silent, loud]) {
+      for (const result of [...thrown, bare, silent, loud]) {
         expect(result.stderr).toMatch(DID_NOT_LOAD);
         expect(result.stdout).not.toMatch(PASS_LINE);
       }
-      for (const result of thrown) {
+      for (const result of [...thrown, bare]) {
+        expect(result.status).toEqual(expect.any(Number));
         expect(result.status).not.toBe(0);
-        expect(result.stderr).toContain('config boom');
       }
+      for (const result of thrown) expect(result.stderr).toContain('config boom');
       expect([silent.status, loud.status]).toEqual([2, 3]);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-14] both borrowed rule lists run on a changed file with their options',
+    () => {
+      const findings = expectFindings(run(changed({ [MEMO]: BORROWED })), 1);
+      expectLine(findings, /^packages\/cache\/src\/memo\.ts:2:\d+ no-empty /);
+      expectLine(
+        findings,
+        /^packages\/cache\/src\/memo\.ts:3:\d+ @typescript-eslint\/no-floating-promises /,
+      );
     },
     PROCESS_TIMEOUT_MS,
   );

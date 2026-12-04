@@ -17,6 +17,8 @@ export const FIXTURE_IDENTITY: readonly string[] = Object.freeze([
   'init.defaultBranch=main',
 ]);
 
+const CALLER_FILES: readonly string[] = Object.freeze(['kept.txt', 'loose.txt']);
+
 export function isolatedGitEnvironment(home: string): GitEnvironment {
   const inherited = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
@@ -82,5 +84,6 @@ export function repositoryState(root: string, environment: GitEnvironment): read
     fixtureGit(root, ['for-each-ref'], environment),
     readFileSync(path.join(root, '.git/config'), 'utf8'),
     readFileSync(path.join(root, '.git/index'), 'base64'),
+    ...CALLER_FILES.map((file) => readFileSync(path.join(root, file), 'base64')),
   ];
 }
