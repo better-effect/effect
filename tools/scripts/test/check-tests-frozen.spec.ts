@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { devNull, tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { main as gate } from '../check-pr-frozen.ts';
@@ -23,8 +23,22 @@ const MAIN_FROZEN_PATTERNS: readonly RegExp[] = [
   /^tools\/lint-fixtures\//,
 ];
 
+const ISOLATED_GIT: Readonly<Record<string, string>> = {
+  GIT_CONFIG_GLOBAL: devNull,
+  GIT_CONFIG_NOSYSTEM: '1',
+  HOME: devNull,
+  XDG_CONFIG_HOME: devNull,
+};
+
 const tempDirs: string[] = [];
 let logged: string[] = [];
+
+function isolateGit(): void {
+  for (const name of Object.keys(process.env).filter((key) => key.startsWith('GIT_'))) {
+    rs.stubEnv(name, undefined);
+  }
+  for (const [name, value] of Object.entries(ISOLATED_GIT)) rs.stubEnv(name, value);
+}
 
 function git(cwd: string, args: readonly string[]): string {
   return execFileSync('git', [...args], { cwd, encoding: 'utf8' }).trim();
@@ -149,6 +163,7 @@ function clean(scene: Scene): string {
 }
 
 beforeEach(() => {
+  isolateGit();
   const capture = (...parts: readonly unknown[]): void => {
     logged.push(parts.map(String).join(' '));
   };
@@ -159,6 +174,7 @@ beforeEach(() => {
 
 afterEach(() => {
   rs.restoreAllMocks();
+  rs.unstubAllEnvs();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
