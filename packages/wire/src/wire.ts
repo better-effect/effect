@@ -3,7 +3,7 @@
 // its first such read may run twice). Entries are adopted into a native AsyncDisposableStack in completion order.
 /* eslint-disable @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- failures, defects and abort reasons are arbitrary values thrown as-is by design */
 import { err, ok, unwrap } from '@better-effect/core';
-import type { AnyOp, Deps, Op, Result, RunContext } from '@better-effect/core';
+import type { Op, Result, RunContext } from '@better-effect/core';
 
 /** Context handed to every factory: the build signal and the typed failures `E` it may end the build with. */
 export interface FactoryContext<E = never> {
@@ -13,9 +13,6 @@ export interface FactoryContext<E = never> {
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- `this: void` lets a factory destructure the method without an unbound-method report
   use<A>(this: void, sub: Op<A, E>): Promise<A>;
 }
-
-/** What a factory may return: a value, a promise of it, or an op that yields it. */
-export type FactoryResult<V, E> = V | PromiseLike<V> | Op<V, E, never>;
 
 /** Explicit factory map for a known deps type: one factory per key. */
 export type Factories<D, E = never> = {
@@ -62,21 +59,10 @@ type RejectsInput<D, Fn> = Fn extends (...args: never[]) => unknown
     : true
   : never;
 
-// True when one of those signatures may return an op that needs deps `D` does not provide.
-type RejectsOp<D, Fn> = Fn extends (...args: never[]) => infer R
-  ? R extends AnyOp
-    ? [D] extends [Deps<R>]
-      ? never
-      : true
-    : never
-  : never;
-
 // Every key one shape of the map is refused for. `background` is reserved for the wiring's own scope (DL-102).
 type MapProblems<F> =
   | {
-      [K in keyof F]: true extends RejectsInput<WiredDeps<F>, F[K]> | RejectsOp<WiredDeps<F>, F[K]>
-        ? K
-        : never;
+      [K in keyof F]: true extends RejectsInput<WiredDeps<F>, F[K]> ? K : never;
     }[keyof F]
   | Extract<keyof F, 'background'>;
 
@@ -125,8 +111,6 @@ export const INVALID_INPUT_MESSAGE = 'wire: factories must be functions';
 
 // Protocol of @better-effect/core: a run installs a sink under this symbol to learn endings a thrown value cannot carry.
 const ENDING_SINK = Symbol.for('@better-effect/core/ending');
-/** Declared parameter count that marks a returned function as an op `(deps, ctx)`. */
-export const OP_ARITY = 2;
 
 // Thrown by the deps proxy to stop a factory that read a key still being built.
 const PARK = Symbol('park');
@@ -149,7 +133,7 @@ interface Build {
   readonly abort: (reason: unknown) => void;
   waiters: number;
 }
-type Factory = (deps: object, context: { readonly signal: AbortSignal }) => unknown;
+type Factory = (deps: object, context: FactoryContext<unknown>) => unknown;
 
 function startBuild(
   factories: Readonly<Record<string, Factory>>,
@@ -187,13 +171,28 @@ function startBuild(
     await Promise.race([running.get(target), shutSignal]);
     waits.delete(key);
   };
-  // A returned function with the declared shape of an op `(deps, ctx)` is run; its typed failure ends the build.
-  const produce = async (factory: Factory, deps: object): Promise<unknown> => {
-    const value = await factory(deps, { signal });
-    if (typeof value !== 'function' || value.length !== OP_ARITY) return value;
-    const result = await (value as Op<unknown, unknown, object>)(deps, { ...starter, signal });
-    if (result.kind !== 'failure') return unwrap(result);
-    close({ kind: 'failure', value: result.error });
+  const contextFor = (touched: readonly string[]): FactoryContext<unknown> => {
+    const fail = (error: unknown): never => {
+      if (touched.length > 0) throw PARK;
+      close({ kind: 'failure', value: error });
+      throw signal.reason;
+    };
+    const use = async <A>(sub: Op<A, unknown>): Promise<A> => {
+      const result = await sub({}, { ...starter, signal });
+      return result.kind === 'failure' ? fail(result.error) : unwrap(result);
+    };
+    return { signal, fail, use };
+  };
+  const release = async (value: unknown, alone: boolean): Promise<void> => {
+    const held = Object(value) as object;
+    if (!(Symbol.asyncDispose in held || Symbol.dispose in held)) return;
+    const own = alone || state.sealed;
+    const owner = own ? new AsyncDisposableStack() : stack;
+    owner.use(held as Disposable);
+    if (own) await owner.disposeAsync();
+  };
+  const abandon = async (value: unknown, failed: boolean): Promise<never> => {
+    if (!failed) await release(value, true).catch(() => undefined);
     throw signal.reason;
   };
   const entry = async (key: string, factory: Factory): Promise<void> => {
@@ -216,7 +215,7 @@ function startBuild(
       let thrown: unknown;
       let failed = false;
       try {
-        value = await produce(factory, deps);
+        value = await factory(deps, contextFor(touched));
       } catch (caught) {
         thrown = caught;
         failed = true;
@@ -226,17 +225,12 @@ function startBuild(
           key,
           touched.find((name) => !built.has(name)),
         );
-        if (state.closed) throw signal.reason;
+        if (state.closed) return abandon(value, failed);
         continue;
       }
       if (failed) throw thrown;
       built.set(key, value);
-      const held = Object(value) as object;
-      if (!(Symbol.asyncDispose in held || Symbol.dispose in held)) return;
-      // A value that arrives after the build ended is released on its own.
-      const owner = state.sealed ? new AsyncDisposableStack() : stack;
-      owner.use(held as Disposable);
-      if (state.sealed) await owner.disposeAsync();
+      await release(value, false);
       return;
     }
   };
@@ -253,8 +247,6 @@ function startBuild(
   const settled = Promise.all(running.values()).then(() => undefined);
   const result = (async (): Promise<Final> => {
     await Promise.race([settled, shutSignal]);
-    // After an abort nobody waits for stragglers; after a failure every sibling is waited for.
-    if (state.closed && endings[0]?.kind !== 'aborted') await settled;
     state.finished = true;
     if (!state.closed) {
       const deps = Object.fromEntries(Object.keys(factories).map((k) => [k, built.get(k)]));

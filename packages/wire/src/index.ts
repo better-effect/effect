@@ -6,7 +6,6 @@ export type {
   FactoryContext,
   FactoryError,
   FactoryRecord,
-  FactoryResult,
   InputOf,
   WireErrors,
   WireInputError,
