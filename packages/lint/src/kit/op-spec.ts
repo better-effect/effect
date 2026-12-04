@@ -175,7 +175,8 @@ const hasRestProperty = (param: unknown): boolean =>
 
 const isThisParameter = (param: unknown): boolean => isRecord(param) && param['name'] === 'this';
 
-const hasUseStrictDirective = (fn: NodeRecord): boolean =>
+const isStrictWithoutParameters = (fn: NodeRecord): boolean =>
+  firstParamOf(fn) === undefined &&
   ((fn['body'] as NodeRecord)['body'] as readonly NodeRecord[]).some(
     (statement) => statement['directive'] === 'use strict',
   );
@@ -197,8 +198,7 @@ export function reachesContextFail(
   fn: NodeRecord,
 ): boolean {
   const first = firstParamOf(fn);
-  if (isThisParameter(first)) return false;
-  if (first === undefined && hasUseStrictDirective(fn)) return false;
+  if (isThisParameter(first) || isStrictWithoutParameters(fn)) return false;
   const existing = accessOfParam(first, 'fail');
   const variable = variableAt(scopeOf(context, statement), existing?.name ?? 'fail');
   if (existing !== undefined) return isUnassignedParameter(variable, fn);
