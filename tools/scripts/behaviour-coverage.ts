@@ -400,11 +400,38 @@ const REGULAR_FILE_MODES: ReadonlySet<string> = new Set(['100644', '100755']);
 const SYMBOLIC_LINK_MODE = '120000';
 const GIT_LINE_END = /\n$/;
 
+const REPOSITORY_LOCAL_VARIABLES: ReadonlySet<string> = new Set([
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_COMMON_DIR',
+  'GIT_CONFIG',
+  'GIT_CONFIG_COUNT',
+  'GIT_CONFIG_PARAMETERS',
+  'GIT_DIR',
+  'GIT_GRAFT_FILE',
+  'GIT_IMPLICIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_NO_REPLACE_OBJECTS',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_PREFIX',
+  'GIT_REPLACE_REF_BASE',
+  'GIT_SHALLOW_FILE',
+  'GIT_WORK_TREE',
+]);
+const INJECTED_CONFIG = /^GIT_CONFIG_(?:KEY|VALUE)_\d+$/;
+
+function ownCheckoutEnvironment(): NodeJS.ProcessEnv {
+  const kept = Object.entries(process.env).filter(
+    ([name]) => !REPOSITORY_LOCAL_VARIABLES.has(name) && !INJECTED_CONFIG.test(name),
+  );
+  return Object.fromEntries(kept);
+}
+
 function git(dir: string, args: readonly string[], input = ''): Buffer {
   return execFileSync('git', ['-C', dir, '--literal-pathspecs', ...args], {
     input,
     stdio: 'pipe',
     maxBuffer: GIT_MAX_BUFFER_BYTES,
+    env: ownCheckoutEnvironment(),
   });
 }
 
