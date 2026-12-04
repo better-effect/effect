@@ -357,6 +357,12 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })`, with the function kept as it is; see `#rule-migrate-schema`
 - This filter builds its message at run time
   - Fix: Write a `z.check` that pushes the issue by hand; see `#rule-migrate-schema`
+- A filter that returns `true` or a message is a refinement; this one can throw, and a throw now ends the decode as a defect, not an issue
+  - Fix: Write `z.refine<T>(test, { error: 'message' })`; a value the check rejects is an issue, and an exception it throws still propagates as a defect; see `#rule-migrate-schema`
+- A filter that returns `true` or a message, written as a block or with a computed message, is a custom check; this one can throw, and a throw now ends the decode as a defect, not an issue
+  - Fix: Write `z.check<T>((ctx) => { ... ctx.issues.push({ code: 'custom', input: ctx.value, message, continue: true }) })`, with the function kept as it is; an exception it throws still propagates as a defect; see `#rule-migrate-schema`
+- This filter builds its message at run time and can throw; a throw now ends the decode as a defect, not an issue
+  - Fix: Write a `z.check` that pushes an issue for each value the function rejects; an exception it throws still propagates as a defect; see `#rule-migrate-schema`
 - The decoded and encoded types come from the zod types
   - Fix: Write `z.infer<typeof S>` and `z.input<typeof S>`; see `#rule-migrate-schema`
 - Decoding unknown input is an op that fails with `ParseError`
