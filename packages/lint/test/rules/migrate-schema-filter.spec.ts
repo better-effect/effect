@@ -290,7 +290,7 @@ import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
-import { plugin } from '../../src/presets.ts';
+import { migrateImportsRule } from '../../src/rules/migrate-imports.ts';
 import { migrateSchemaRule } from '../../src/rules/migrate-schema.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -343,13 +343,13 @@ const invalid: InvalidCase[] = [
   {
     name: '[migrate-schema] a block body with an early return and a final condition or message',
     code: withHead(`const isHttpUrl = Schema.makeFilter<string>(${HTTP_BODY});`),
-    errors: [report('autoFilterCheck')],
+    errors: [report('autoFilterCheckThrows')],
     output: withHead(`const isHttpUrl = ${checkOf('string', HTTP_BODY_TYPED)};`),
   },
   {
     name: '[migrate-schema] a block body with a declaration before the final return',
     code: withHead(`const isTimestamp = Schema.makeFilter<string>(${TIMESTAMP_BODY});`),
-    errors: [report('autoFilterCheck')],
+    errors: [report('autoFilterCheckThrows')],
     output: withHead(`const isTimestamp = ${checkOf('string', TIMESTAMP_BODY_TYPED)};`),
   },
   {
@@ -408,7 +408,7 @@ const invalid: InvalidCase[] = [
         '});',
       ),
     ),
-    errors: [report('fallbackFilter')],
+    errors: [report('fallbackFilterThrows')],
     output: null,
   },
   {
@@ -452,11 +452,12 @@ function fixToFixpoint(code: string): {
   readonly output: string;
   readonly left: readonly string[];
 } {
-  const names = ['migrate-schema', 'migrate-imports'] as const;
+  const rules = [
+    ['migrate-schema', migrateSchemaRule],
+    ['migrate-imports', migrateImportsRule],
+  ] as const;
   const ruleSet: Record<string, Rule.RuleModule> = {};
-  for (const name of names) {
-    const rule = plugin.rules[name];
-    if (rule === undefined) throw new Error(`no rule ${name}`);
+  for (const [name, rule] of rules) {
     const compat = eslintCompatPlugin({
       meta: { name: 'better-effect-lint-migrate-schema-filter' },
       rules: { [name]: rule },
@@ -470,7 +471,7 @@ function fixToFixpoint(code: string): {
         files: ['**/*.ts'],
         languageOptions: { parser: tseslint.parser },
         plugins: { h: { rules: ruleSet } },
-        rules: Object.fromEntries(names.map((name) => [`h/${name}`, 'error'])),
+        rules: Object.fromEntries(rules.map(([name]) => [`h/${name}`, 'error'])),
       },
     ],
     { filename: 'src/validation.ts' },

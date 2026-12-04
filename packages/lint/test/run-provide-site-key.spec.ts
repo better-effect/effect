@@ -41,6 +41,11 @@ import { MESSAGE_KEYS, MESSAGE_KEY_WINS } from '../src/mapping/site-keys.ts';
 const rowOf = (key: string | undefined) => MAPPING.find((entry) => entry.key === key);
 
 const PROVIDE_MESSAGES = ['migrate-run/autoRunProvide', 'migrate-run/autoRunFactoryDeps'] as const;
+const THROWING_CHECK_MESSAGES = [
+  'migrate-schema/autoFilterThrows',
+  'migrate-schema/autoFilterCheckThrows',
+  'migrate-schema/fallbackFilterThrows',
+] as const;
 
 describe('run provide site keys (T-1415)', () => {
   for (const id of PROVIDE_MESSAGES) {
@@ -73,8 +78,10 @@ describe('run provide site keys (T-1415)', () => {
     ]);
   });
 
-  it('[run-provide-site-key] MESSAGE_KEY_WINS holds the two provide messages', () => {
-    expect([...MESSAGE_KEY_WINS].sort()).toEqual([...PROVIDE_MESSAGES].sort());
+  it('[run-provide-site-key] MESSAGE_KEY_WINS holds the two provide messages and the three throwing-check messages', () => {
+    expect([...MESSAGE_KEY_WINS].sort()).toEqual(
+      [...PROVIDE_MESSAGES, ...THROWING_CHECK_MESSAGES].sort(),
+    );
   });
 
   it('[run-provide-site-key] every MESSAGE_KEY_WINS id is a live message with a key (exceptional)', () => {
