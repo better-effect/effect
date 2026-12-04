@@ -117,6 +117,7 @@ export interface CheckFinding {
 export interface CheckResult {
   readonly findings: readonly CheckFinding[];
   readonly warnings: readonly CheckFinding[];
+  readonly notes?: readonly CheckFinding[];
   /** True when `findings` is empty. */
   readonly clean: boolean;
   /** Per-file progress: source files with Effect left over the files scanned. */

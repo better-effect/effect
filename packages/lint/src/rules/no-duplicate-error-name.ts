@@ -5,9 +5,15 @@ import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { packageKeyOf, registryFor } from '../kit/program-registry.ts';
-import { RESERVED_FAILURE_NAMES } from './no-duplicate-error-name/reserved-names.ts';
+import {
+  ALL_RESERVED_FAILURE_NAMES,
+  RESERVED_FAILURE_NAMES,
+} from './no-duplicate-error-name/reserved-names.ts';
+import type { DuplicateErrorNamePlatformNames } from './no-duplicate-error-name/reserved-names.ts';
 import { tagUses } from './no-duplicate-error-name/tag-classes.ts';
 import { messagesOf } from '../catalogue.ts';
+
+export type { DuplicateErrorNamePlatformNames };
 
 /** Id of the program registry that holds the tags of this rule. */
 const REGISTRY_ID = 'no-duplicate-error-name';
@@ -29,14 +35,21 @@ export type DuplicateErrorNameScope = 'package' | 'workspace';
 export interface DuplicateErrorNameOptions {
   /** Where a tag must be unique. */
   readonly scope: DuplicateErrorNameScope;
+  /** Which platform names a tag must not take: the standard error list, or every platform error name. */
+  readonly platformNames: DuplicateErrorNamePlatformNames;
 }
 
 /** Default of `scope`. */
 export const DEFAULT_DUPLICATE_ERROR_NAME_SCOPE: DuplicateErrorNameScope = 'package';
 
+/** Default of `platformNames`. */
+export const DEFAULT_DUPLICATE_ERROR_NAME_PLATFORM_NAMES: DuplicateErrorNamePlatformNames =
+  'errors';
+
 /** Default options. */
 export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = {
   scope: DEFAULT_DUPLICATE_ERROR_NAME_SCOPE,
+  platformNames: DEFAULT_DUPLICATE_ERROR_NAME_PLATFORM_NAMES,
 };
 
 /** Builds the rule over the registry `REGISTRY_ID`. */
@@ -48,7 +61,10 @@ function duplicateErrorNameRule(): YagniRule {
       schema: [
         {
           type: 'object',
-          properties: { scope: { enum: ['package', 'workspace'] } },
+          properties: {
+            scope: { enum: ['package', 'workspace'] },
+            platformNames: { enum: ['errors', 'all'] },
+          },
           additionalProperties: false,
         },
       ],
@@ -58,6 +74,7 @@ function duplicateErrorNameRule(): YagniRule {
     defaultOptions: [DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS],
     createOnce: (context) => {
       let scope: DuplicateErrorNameScope = DEFAULT_DUPLICATE_ERROR_NAME_SCOPE;
+      let reserved = RESERVED_FAILURE_NAMES;
       let file = '';
       let root = '';
 
@@ -67,6 +84,8 @@ function duplicateErrorNameRule(): YagniRule {
             DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS,
           ]);
           scope = options.scope;
+          reserved =
+            options.platformNames === 'all' ? ALL_RESERVED_FAILURE_NAMES : RESERVED_FAILURE_NAMES;
           file = context.filename;
           root = typeof context.cwd === 'string' ? context.cwd : process.cwd();
         },
@@ -75,8 +94,7 @@ function duplicateErrorNameRule(): YagniRule {
           const key = scope === 'workspace' ? WORKSPACE_REGISTRY_KEY : packageKeyOf(file);
           const shown = relative(root, file).split('\\').join('/');
           const source = context.sourceCode.text;
-          // Reserved names own their tag before any file; they are never entered in the registry.
-          const owners = new Map<string, string>(RESERVED_FAILURE_NAMES);
+          const owners = new Map<string, string>(reserved);
           for (const entry of registry.others(key, file)) {
             if (!owners.has(entry.value.tag)) owners.set(entry.value.tag, entry.value.where);
           }
