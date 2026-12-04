@@ -119,6 +119,13 @@
         "command": "node tools/scripts/banned-words.ts"
       }
     },
+    "pr-size": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/pr-size.ts"
+      }
+    },
     "vocabulary": {
       "cache": false,
       "executor": "nx:run-commands",
