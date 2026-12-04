@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import { describe, expect, it } from '@rstest/core';
-import { NamedError, op, provide, recover, run, unreachable } from '@better-effect/core';
+import { NamedError, op, provide, recover, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
 import { deferred, early, flushAll, gate, untilAborted } from './support/async.ts';
 import { virtualClock } from './support/clock.ts';
+import type { VirtualClock } from './support/clock.ts';
 import { defectOf, failureOf, reasonOf, suppressedOf, valueOf } from './support/outcomes.ts';
 import { acquire, failingRelease } from './support/resources.ts';
 import { expectMutual } from './support/types.ts';
@@ -62,37 +63,34 @@ function marking<T>(log: string[], pending: Promise<T>): Promise<T> {
   );
 }
 
-async function endsWithoutSlowSibling(kind: 'failure' | 'defect', ending: Error): Promise<void> {
+interface Siblings {
+  readonly z: () => Disposable;
+  readonly slow: (deps: object, context: FactoryContext) => Promise<Disposable>;
+}
+
+async function endsWithoutSlowSibling(
+  kind: 'failure' | 'defect',
+  ending: Error,
+  depsOf: (siblings: Siblings, clock: VirtualClock) => Op<unknown, unknown>,
+): Promise<void> {
   const clock = virtualClock();
   const log: string[] = [];
   const late = deferred<Disposable>();
   let seen: unknown;
-  const app = wire({
-    z: () => releasable(log, 'z'),
-    a: (_deps: object, { use }: FactoryContext<ConfigInvalid>) =>
-      use(
-        op<{ errors: ConfigInvalid }>('a')(async (ctx) => {
-          await ctx.sleep(10);
-          if (ending instanceof ConfigInvalid) return ctx.fail(ending);
-          return Promise.reject(ending);
-        }),
-      ),
-    b: (_deps: object, { use }: FactoryContext<TlsUnavailable>) =>
-      use(
-        op<{ errors: TlsUnavailable }>('b')(async (ctx) => {
-          await clock.sleep(30);
-          return ctx.fail(new TlsUnavailable());
-        }),
-      ),
-    slow: (_deps: object, { signal }: FactoryContext) => {
-      void untilAborted(signal).catch((reason: unknown) => {
-        seen = reason;
-      });
-      return late.promise;
+  const deps = depsOf(
+    {
+      z: () => releasable(log, 'z'),
+      slow: (_deps, { signal }) => {
+        void untilAborted(signal).catch((reason: unknown) => {
+          seen = reason;
+        });
+        return late.promise;
+      },
     },
-  });
+    clock,
+  );
   const unhandled = await unhandledDuring(async () => {
-    const pending = marking(log, run(app.deps, {}, { clock }));
+    const pending = marking(log, run(deps, {}, { clock }));
     await flushAll();
     await clock.advance(10);
     await flushAll();
@@ -237,11 +235,43 @@ describe('wire/typed-failures', () => {
   });
 
   it('[DL-32] a failed build reports without waiting for pending siblings, and disposes what arrives later', async () => {
-    await endsWithoutSlowSibling('failure', new ConfigInvalid({ field: 'A' }));
+    const failure = new ConfigInvalid({ field: 'A' });
+    await endsWithoutSlowSibling('failure', failure, ({ z, slow }, clock) => {
+      const app = wire({
+        z,
+        a: (_deps: object, { use }: FactoryContext<ConfigInvalid>) =>
+          use(
+            op<{ errors: ConfigInvalid }>('a')(async (ctx) => {
+              await ctx.sleep(10);
+              return ctx.fail(failure);
+            }),
+          ),
+        b: (_deps: object, { use }: FactoryContext<TlsUnavailable>) =>
+          use(
+            op<{ errors: TlsUnavailable }>('b')(async (ctx) => {
+              await clock.sleep(30);
+              return ctx.fail(new TlsUnavailable());
+            }),
+          ),
+        slow,
+      });
+      return app.deps;
+    });
   });
 
   it('[DL-32] a build that ends in a defect reports without waiting for pending siblings, and disposes what arrives later', async () => {
-    await endsWithoutSlowSibling('defect', new Error('boom'));
+    const boom = new Error('boom');
+    await endsWithoutSlowSibling('defect', boom, ({ z, slow }, clock) => {
+      const app = wire({
+        z,
+        a: () =>
+          clock.sleep(10).then((): never => {
+            throw boom;
+          }),
+        slow,
+      });
+      return app.deps;
+    });
   });
 
   it('[DL-32] a value from an attempt that read an unbuilt dep and arrives after the build closed is disposed', async () => {
@@ -523,9 +553,10 @@ describe('wire/typed-failures', () => {
   });
 
   it('[DL-32] use of an op that throws ends the build in a defect', async () => {
-    const crash = op('crash')((): Promise<number> => unreachable('boom'));
+    const boom = new Error('boom');
+    const crash = op('crash')((): Promise<number> => Promise.reject(boom));
     const app = wire({ crash: (_deps: object, { use }: FactoryContext) => use(crash) });
-    expect(defectOf(await run(app.deps))).toEqual(new Error('unreachable: boom'));
+    expect(defectOf(await run(app.deps))).toBe(boom);
   });
 
   it('[DL-32] a factory op returning a rejected promise or throwing synchronously is a defect', async () => {
