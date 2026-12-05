@@ -65,11 +65,11 @@ describe('the ManagedRuntime module fate', () => {
     expect(importMessages(UNMAPPED_RUNTIME_MEMBER)).toEqual([RUNTIME_REWRITE]);
   });
 
-  it('[regression] ManagedRuntime.make keeps its automatic migration, so no hand rewrite is reported', () => {
+  it('[MF-05] [regression] ManagedRuntime.make keeps its automatic migration, so no hand rewrite is reported', () => {
     expect(importMessages(MAPPED_RUNTIME_MEMBER)).toEqual([]);
   });
 
-  it('[regression] an unmapped member of another module keeps the general hand rewrite', () => {
+  it('[MF-06] [regression] an unmapped member of another module keeps the general hand rewrite', () => {
     expect(importMessages(UNMAPPED_EFFECT_MEMBER)).toEqual([GENERAL_REWRITE]);
   });
 });
