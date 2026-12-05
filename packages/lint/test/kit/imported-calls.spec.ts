@@ -50,7 +50,7 @@ function inspectFile(code: string, inspect: (context: Context, program: Node) =>
       },
     }),
   });
-  expect(lintWith(probe, code)).toEqual([]);
+  expect(lintWith(probe, code)).toStrictEqual([]);
 }
 
 async function listedRetries(...lines: readonly string[]): Promise<readonly string[]> {
@@ -77,7 +77,7 @@ describe('importedCallMatcher and importedCallsOf', () => {
       'again(second);',
       'schedule.retry(third);',
     );
-    expect(listed).toEqual(['retry(first)', 'again(second)', 'schedule.retry(third)']);
+    expect(listed).toStrictEqual(['retry(first)', 'again(second)', 'schedule.retry(third)']);
   });
 
   it('[IC-02] other calls are not listed', async () => {
@@ -86,13 +86,13 @@ describe('importedCallMatcher and importedCallsOf', () => {
       'function f(retry) { retry(first); }',
       'repeat(second);',
     );
-    expect(shadowed).toEqual([]);
+    expect(shadowed).toStrictEqual([]);
     const foreign = await listedRetries("import { retry } from './own.ts';", 'retry(third);');
-    expect(foreign).toEqual([]);
+    expect(foreign).toStrictEqual([]);
   });
 
   it('[IC-03] a file without imports has no such call', async () => {
-    expect(await listedRetries('retry(first);')).toEqual([]);
+    expect(await listedRetries('retry(first);')).toStrictEqual([]);
   });
 
   it('[IC-04] a node that is no call never matches', async () => {
@@ -119,7 +119,7 @@ describe('importedCallMatcher and importedCallsOf', () => {
     );
     expect(others.length).toBeGreaterThanOrEqual(3);
     expect(others).not.toContain(true);
-    expect(calls).toEqual([true]);
+    expect(calls).toStrictEqual([true]);
   });
 
   it('[IC-05] the list keeps source order and puts an outer call before the call inside it', async () => {
@@ -127,7 +127,7 @@ describe('importedCallMatcher and importedCallsOf', () => {
       `import { retry } from '${SCHEDULE}';`,
       'retry(first); retry(second); retry(retry(inner));',
     );
-    expect(listed).toEqual([
+    expect(listed).toStrictEqual([
       'retry(first)',
       'retry(second)',
       'retry(retry(inner))',

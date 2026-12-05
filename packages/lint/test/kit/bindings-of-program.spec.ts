@@ -22,14 +22,16 @@ async function boundNames(code: string): Promise<readonly string[]> {
 describe('bindingsOfProgram', () => {
   it('[BP-01] imported and unbound Effect module names are bound, other unbound names are not', async () => {
     const code = "import { Effect } from 'effect';\nexport const read = [Effect, Data, Math, Foo];";
-    await expect(boundNames(code)).resolves.toEqual(['Data', 'Effect']);
+    await expect(boundNames(code)).resolves.toStrictEqual(['Data', 'Effect']);
   });
 
   it('[BP-02] an empty file has no binding', async () => {
-    await expect(boundNames('')).resolves.toEqual([]);
+    await expect(boundNames('')).resolves.toStrictEqual([]);
   });
 
   it('[BP-03] a name that the file declares itself is not bound', async () => {
-    await expect(boundNames('const Data = 1;\nexport const read = Data;')).resolves.toEqual([]);
+    await expect(boundNames('const Data = 1;\nexport const read = Data;')).resolves.toStrictEqual(
+      [],
+    );
   });
 });

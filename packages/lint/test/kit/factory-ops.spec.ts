@@ -25,7 +25,7 @@ function flags(source: string): readonly boolean[] {
 
 describe('isFactoryOpBuild', () => {
   it('[T-1334] an arrow factory in a map given to wire returns a factory op', () => {
-    expect(flags("wire({ a: () => op('a')(async () => 1) });")).toEqual([true]);
+    expect(flags("wire({ a: () => op('a')(async () => 1) });")).toStrictEqual([true]);
   });
 
   it('[T-1334] a block return, a method and a function expression return factory ops', () => {
@@ -36,7 +36,7 @@ describe('isFactoryOpBuild', () => {
       "  c: function () { return op('c')(async () => 1); },",
       '});',
     ].join('\n');
-    expect(flags(source)).toEqual([true, true, true]);
+    expect(flags(source)).toStrictEqual([true, true, true]);
   });
 
   it('[T-1334] a constant, a returned map and a satisfies expression hold a factory map', () => {
@@ -45,17 +45,17 @@ describe('isFactoryOpBuild', () => {
       "const b = () => ({ x: () => op('b')(async () => 1) });",
       "const c = { x: () => op('c')(async () => 1) } satisfies Factories;",
     ].join('\n');
-    expect(flags(source)).toEqual([true, true, true]);
+    expect(flags(source)).toStrictEqual([true, true, true]);
   });
 
   it('[T-1334] a spread next to the functions keeps the map a factory map', () => {
-    expect(flags("const a = { ...base, x: () => op('a')(async () => 1) };")).toEqual([true]);
+    expect(flags("const a = { ...base, x: () => op('a')(async () => 1) };")).toStrictEqual([true]);
   });
 
   it('[T-1334] an op inside the returned service is not a factory op', () => {
     const source =
       "const a = { x: () => op('a')(async () => ({ get: op('get')(async () => 1) })) };";
-    expect(flags(source)).toEqual([true, false]);
+    expect(flags(source)).toStrictEqual([true, false]);
   });
 
   it('[T-1334] a map with a value member, an object given to another call and a free function are not factory maps', () => {
@@ -64,15 +64,15 @@ describe('isFactoryOpBuild', () => {
       "register({ x: () => op('b')(async () => 1) });",
       "const c = () => op('c')(async () => 1);",
     ].join('\n');
-    expect(flags(source)).toEqual([false, false, false]);
+    expect(flags(source)).toStrictEqual([false, false, false]);
   });
 
   it('[T-1334] a return nested in a branch is not the factory result', () => {
     const source = "const a = { x: () => { if (y) { return op('a')(async () => 1); } } };";
-    expect(flags(source)).toEqual([false]);
+    expect(flags(source)).toStrictEqual([false]);
   });
 
   it('[T-1334] an empty map is not a factory map', () => {
-    expect(flags("const a = {}; const b = () => op('b')(async () => 1);")).toEqual([false]);
+    expect(flags("const a = {}; const b = () => op('b')(async () => 1);")).toStrictEqual([false]);
   });
 });

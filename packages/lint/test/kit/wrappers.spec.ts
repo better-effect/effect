@@ -39,7 +39,7 @@ function keyOf(code: string): string {
 
 describe('DEFAULT_WRAPPERS', () => {
   it('lists the wrapper exports per package', () => {
-    expect(DEFAULT_WRAPPERS['core']).toEqual([
+    expect(DEFAULT_WRAPPERS['core']).toStrictEqual([
       'timeout',
       'shield',
       'provide',
@@ -49,35 +49,37 @@ describe('DEFAULT_WRAPPERS', () => {
       'tap',
       'orElse',
     ]);
-    expect(DEFAULT_WRAPPERS['schedule']).toEqual(['retry', 'repeat']);
-    expect(DEFAULT_WRAPPERS['cache']).toEqual(['memo']);
-    expect(DEFAULT_WRAPPERS['otel']).toEqual(['traced']);
+    expect(DEFAULT_WRAPPERS['schedule']).toStrictEqual(['retry', 'repeat']);
+    expect(DEFAULT_WRAPPERS['cache']).toStrictEqual(['memo']);
+    expect(DEFAULT_WRAPPERS['otel']).toStrictEqual(['traced']);
   });
 });
 
 describe('wrapperChain', () => {
   it('has one link at depth one', () => {
     const { chain } = chainOf('timeout(base(), 1000)');
-    expect(chain.map((link) => link.name)).toEqual(['timeout']);
+    expect(chain.map((link) => link.name)).toStrictEqual(['timeout']);
     expect(chain[0]?.opArgIndex).toBe(0);
     expect(chain[0]?.call['type']).toBe('CallExpression');
   });
 
   it('lists nested wrappers outermost first up to depth four', () => {
     const { chain } = chainOf('timeout(retry(recover(shield(base())), opts), 1000)');
-    expect(chain.map((link) => link.name)).toEqual(['timeout', 'retry', 'recover', 'shield']);
+    expect(chain.map((link) => link.name)).toStrictEqual(['timeout', 'retry', 'recover', 'shield']);
   });
 
   it('reads the op of traced from the second argument', () => {
     const { chain } = chainOf(`traced('name', retry(base(), opts))`);
-    expect(chain.map((link) => link.name)).toEqual(['traced', 'retry']);
+    expect(chain.map((link) => link.name)).toStrictEqual(['traced', 'retry']);
     expect(chain[0]?.opArgIndex).toBe(1);
     expect(chain[1]?.opArgIndex).toBe(0);
   });
 
   it('stops at a call that is not a wrapper', () => {
-    expect(chainOf('timeout(makeOp(), 1)').chain.map((link) => link.name)).toEqual(['timeout']);
-    expect(chainOf('makeOp(timeout(base()))').chain).toEqual([]);
+    expect(chainOf('timeout(makeOp(), 1)').chain.map((link) => link.name)).toStrictEqual([
+      'timeout',
+    ]);
+    expect(chainOf('makeOp(timeout(base()))').chain).toStrictEqual([]);
   });
 
   it('stops at a wrapped argument that is not a call', () => {
@@ -89,20 +91,22 @@ describe('wrapperChain', () => {
       'again(base())',
       `import { retry as again } from '@better-effect/schedule';\n`,
     );
-    expect(aliased.chain.map((link) => link.name)).toEqual(['retry']);
+    expect(aliased.chain.map((link) => link.name)).toStrictEqual(['retry']);
     const namespaced = chainOf(
       'sch.retry(base())',
       `import * as sch from '@better-effect/schedule';\n`,
     );
-    expect(namespaced.chain.map((link) => link.name)).toEqual(['retry']);
+    expect(namespaced.chain.map((link) => link.name)).toStrictEqual(['retry']);
   });
 
   it('ignores a lookalike from another library', () => {
-    expect(chainOf('retry(base())', `import { retry } from 'other-lib';\n`).chain).toEqual([]);
+    expect(chainOf('retry(base())', `import { retry } from 'other-lib';\n`).chain).toStrictEqual(
+      [],
+    );
   });
 
   it('handles a wrapper call without arguments', () => {
-    expect(chainOf('timeout()').chain.map((link) => link.name)).toEqual(['timeout']);
+    expect(chainOf('timeout()').chain.map((link) => link.name)).toStrictEqual(['timeout']);
   });
 });
 

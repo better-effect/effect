@@ -51,8 +51,10 @@ describe('acquiredBindings', () => {
 
   it('[AB-02] a pattern and a record without declarators give nothing', async () => {
     const acquiredBindings = await loadAcquiredBindings();
-    expect(acquiredBindings(declarationOf('const { a } = open();'), opens)).toEqual([]);
-    expect(acquiredBindings({ type: 'VariableDeclaration', kind: 'const' }, opens)).toEqual([]);
+    expect(acquiredBindings(declarationOf('const { a } = open();'), opens)).toStrictEqual([]);
+    expect(acquiredBindings({ type: 'VariableDeclaration', kind: 'const' }, opens)).toStrictEqual(
+      [],
+    );
   });
 
   it('[AB-03] an error of the matcher reaches the caller', async () => {

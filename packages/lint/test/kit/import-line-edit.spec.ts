@@ -37,11 +37,11 @@ const AT_START: Edit = { range: [0, 0], text: `${LINE}\n` };
 describe('importLineEdit', () => {
   it('[LE-01] the line goes after the last import, also when the import is not first', async () => {
     const importLineEdit = await load();
-    expect(run(importLineEdit, "import a from 'a';\nimport b from 'b';\nrun();\n")).toEqual({
+    expect(run(importLineEdit, "import a from 'a';\nimport b from 'b';\nrun();\n")).toStrictEqual({
       edit: after(37),
       result: `import a from 'a';\nimport b from 'b';\n${LINE}\nrun();\n`,
     });
-    expect(run(importLineEdit, "run();\nimport a from 'a';\nrun();\n")).toEqual({
+    expect(run(importLineEdit, "run();\nimport a from 'a';\nrun();\n")).toStrictEqual({
       edit: after(25),
       result: `run();\nimport a from 'a';\n${LINE}\nrun();\n`,
     });
@@ -49,25 +49,27 @@ describe('importLineEdit', () => {
 
   it('[LE-02] a program without an import gets the line at its start', async () => {
     const importLineEdit = await load();
-    expect(run(importLineEdit, 'run();\n')).toEqual({
+    expect(run(importLineEdit, 'run();\n')).toStrictEqual({
       edit: AT_START,
       result: `${LINE}\nrun();\n`,
     });
-    expect(run(importLineEdit, '')).toEqual({ edit: AT_START, result: `${LINE}\n` });
+    expect(run(importLineEdit, '')).toStrictEqual({ edit: AT_START, result: `${LINE}\n` });
   });
 
   it('[LE-03] a program record without a body gets the line at its start', async () => {
     const importLineEdit = await load();
-    expect(importLineEdit(FIXER, { type: 'Program' } as unknown as Node, LINE)).toEqual(AT_START);
+    expect(importLineEdit(FIXER, { type: 'Program' } as unknown as Node, LINE)).toStrictEqual(
+      AT_START,
+    );
   });
 
   it('[LE-04] code after the last import on the same line stays after the inserted line', async () => {
     const importLineEdit = await load();
-    expect(run(importLineEdit, "import a from 'a'; run();\n")).toEqual({
+    expect(run(importLineEdit, "import a from 'a'; run();\n")).toStrictEqual({
       edit: after(18),
       result: `import a from 'a';\n${LINE} run();\n`,
     });
-    expect(run(importLineEdit, "import a from 'a' // note\nrun();\n")).toEqual({
+    expect(run(importLineEdit, "import a from 'a' // note\nrun();\n")).toStrictEqual({
       edit: after(17),
       result: `import a from 'a'\n${LINE} // note\nrun();\n`,
     });

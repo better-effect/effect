@@ -49,8 +49,8 @@ describe('effectMemberOf and isMember', () => {
     );
     const bindings = collectEffectBindings(parsed.program);
     const member = effectMemberOf(calleeOf(parsed, 'Effect.gen(f)'), bindings);
-    expect(member).toEqual({ module: 'Effect', member: 'gen' });
-    expect(effectMemberOf(calleeOf(parsed, 'g(f)'), bindings)).toEqual(member);
+    expect(member).toStrictEqual({ module: 'Effect', member: 'gen' });
+    expect(effectMemberOf(calleeOf(parsed, 'g(f)'), bindings)).toStrictEqual(member);
     expect(isMember(member, 'Effect', 'gen')).toBe(true);
     expect(isMember(member, 'Effect', 'fn')).toBe(false);
     expect(isMember(member, 'Cache', 'gen')).toBe(false);

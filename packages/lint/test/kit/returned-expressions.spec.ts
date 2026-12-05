@@ -43,16 +43,16 @@ const NESTED = `function outer() {
 
 describe('returnedExpressions', () => {
   it('[RX-01] an expression body is what the function returns, also when it is itself a function', async () => {
-    await expect(returnedBy('() => 1;', 'ArrowFunctionExpression', '() => 1')).resolves.toEqual([
-      '1',
-    ]);
+    await expect(
+      returnedBy('() => 1;', 'ArrowFunctionExpression', '() => 1'),
+    ).resolves.toStrictEqual(['1']);
     await expect(
       returnedBy('() => () => 2;', 'ArrowFunctionExpression', '() => () => 2'),
-    ).resolves.toEqual(['() => 2']);
+    ).resolves.toStrictEqual(['() => 2']);
   });
 
   it('[RX-02] the returns inside statements come in source order and a bare return adds nothing', async () => {
-    await expect(returnedBy(BRANCHES, 'FunctionDeclaration', BRANCHES)).resolves.toEqual([
+    await expect(returnedBy(BRANCHES, 'FunctionDeclaration', BRANCHES)).resolves.toStrictEqual([
       "'in if'",
       'item',
       "'in case'",
@@ -62,15 +62,15 @@ describe('returnedExpressions', () => {
   });
 
   it('[RX-03] the returns of nested functions are skipped', async () => {
-    await expect(returnedBy(NESTED, 'FunctionDeclaration', NESTED)).resolves.toEqual(['4']);
+    await expect(returnedBy(NESTED, 'FunctionDeclaration', NESTED)).resolves.toStrictEqual(['4']);
   });
 
   it('[RX-04] a function without a return and records without a body give nothing', async () => {
     await expect(
       returnedBy('function empty() {}', 'FunctionDeclaration', 'function empty() {}'),
-    ).resolves.toEqual([]);
+    ).resolves.toStrictEqual([]);
     const returnedExpressions = await load();
-    expect(returnedExpressions({})).toEqual([]);
-    expect(returnedExpressions({ body: null })).toEqual([]);
+    expect(returnedExpressions({})).toStrictEqual([]);
+    expect(returnedExpressions({ body: null })).toStrictEqual([]);
   });
 });

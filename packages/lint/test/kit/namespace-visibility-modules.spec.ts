@@ -108,12 +108,12 @@ describe('lint/namespace-visibility-modules', () => {
   it('[NV-01] the namespace module exists and exports exactly the five names of the visibility analysis (valid)', async () => {
     expect(existsSync(kitPath(MODULE_NAME))).toBe(true);
     const loaded = await load(MODULE_NAME);
-    expect(Object.keys(loaded).sort()).toEqual([...MODULE_EXPORTS].sort());
+    expect(Object.keys(loaded).sort()).toStrictEqual([...MODULE_EXPORTS].sort());
   });
 
   it('[NV-02] the reader keeps only the global reading and the member helpers, and nodesOf moves to the AST module (valid)', async () => {
     const reader = await load(READER_NAME);
-    expect(Object.keys(reader).sort()).toEqual([...READER_EXPORTS].sort());
+    expect(Object.keys(reader).sort()).toStrictEqual([...READER_EXPORTS].sort());
     const ast = await load(AST_NAME);
     expect(typeof ast[NODES_OF]).toBe('function');
   });
@@ -121,30 +121,30 @@ describe('lint/namespace-visibility-modules', () => {
   it('[NV-03] the three kit files stay within 400 lines, a last line without a newline counted, and the namespace module is not empty (exceptional)', () => {
     expect(lineCount(`${'line\n'.repeat(MODULE_LINE_LIMIT)}line`)).toBe(MODULE_LINE_LIMIT + 1);
     expect(lineCount(`${'line\n'.repeat(MODULE_LINE_LIMIT)}line\n`)).toBe(MODULE_LINE_LIMIT + 1);
-    expect(missingFiles()).toEqual([]);
+    expect(missingFiles()).toStrictEqual([]);
     const tooLong = KIT_NAMES.filter(
       (name) => lineCount(readFileSync(kitPath(name), 'utf8')) > MODULE_LINE_LIMIT,
     );
-    expect(tooLong).toEqual([]);
+    expect(tooLong).toStrictEqual([]);
     expect(lineCount(readFileSync(kitPath(MODULE_NAME), 'utf8'))).toBeGreaterThan(0);
   });
 
   it('[NV-04] the three kit files depend on each other one way, with no cycle and no way back to a rule (invalid)', () => {
     expect(
       relativeTargets(kitPath('probe.ts'), "import type { NodeRecord } from './ast.js';"),
-    ).toEqual([kitPath(AST_NAME)]);
+    ).toStrictEqual([kitPath(AST_NAME)]);
     expect(hasCycle({ a: ['b'], b: ['a'] })).toBe(true);
     expect(hasCycle({ a: ['b'], b: ['c'], c: [] })).toBe(false);
-    expect(missingFiles()).toEqual([]);
+    expect(missingFiles()).toStrictEqual([]);
     const found = Object.fromEntries(KIT_NAMES.map((name) => [name, kitTargets(kitPath(name))]));
     const expected = Object.fromEntries(
       Object.entries(KIT_DEPENDS_ON).map(([name, targets]) => [name, [...targets].sort()]),
     );
-    expect(found).toEqual(expected);
+    expect(found).toStrictEqual(expected);
     expect(hasCycle(found)).toBe(false);
     for (const name of KIT_NAMES) {
       const rules = targetsOf(kitPath(name)).filter((target) => target.startsWith(`${RULES_DIR}/`));
-      expect(rules, name).toEqual([]);
+      expect(rules, name).toStrictEqual([]);
     }
   });
 
@@ -155,7 +155,7 @@ describe('lint/namespace-visibility-modules', () => {
       expect(targets, caller).toContain(kitPath(READER_NAME));
       expect(importedNames(caller, AST_IMPORT_PATH), caller).toContain(NODES_OF);
       expect(importedNames(caller, READER_IMPORT_PATH), caller).not.toContain(NODES_OF);
-      expect(importedNames(caller, READER_IMPORT_PATH), caller).not.toEqual([]);
+      expect(importedNames(caller, READER_IMPORT_PATH), caller).not.toHaveLength(0);
     }
   });
 
@@ -165,9 +165,9 @@ describe('lint/namespace-visibility-modules', () => {
     expect(typeof nodesOf).toBe('function');
     if (typeof nodesOf !== 'function') return;
     const read = (value: unknown): unknown => Reflect.apply(nodesOf, undefined, [value]);
-    expect(read(MIXED_LIST)).toEqual(KEPT_FROM_MIXED_LIST);
-    expect(read(undefined)).toEqual([]);
-    expect(read('abc')).toEqual([]);
-    expect(read({})).toEqual([]);
+    expect(read(MIXED_LIST)).toStrictEqual(KEPT_FROM_MIXED_LIST);
+    expect(read(undefined)).toStrictEqual([]);
+    expect(read('abc')).toStrictEqual([]);
+    expect(read({})).toStrictEqual([]);
   });
 });
