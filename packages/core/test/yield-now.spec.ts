@@ -2,9 +2,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, rs } 
 import { op } from '../../kernel/src/op.ts';
 import { run } from '../../kernel/src/run.ts';
 import { yieldNow } from '../../kernel/src/yield-now.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { expectEqual, typeOnly } from '../../kernel/test/support/expect-type.ts';
+import { activeTimeouts, afterTask, nextTask } from '../../kernel/test/support/host-timers.ts';
 import { throwNow } from '../../kernel/test/support/ops.ts';
+import { observe } from '../../kernel/test/support/probes.ts';
 
 const NAMES =
   'AIRLOCK_RETRY_BASE AIRLOCK_RETRY_FACTOR AIRLOCK_RETRY_MAX_DELAY AIRLOCK_RETRY_TIMES AbandonedWork DEFAULT_ABANDON_AFTER DEFAULT_ON_EXIT DEFAULT_RELEASE_DEADLINE_MS NamedError TimeoutLimitError airlock all allSettled any asResult err idempotent isTransient map mapError ok op orElse provide race recover resource run scope settle shield tap timeout unreachable unwrap'.split(
@@ -17,11 +20,7 @@ const installScheduler = (value: unknown): object =>
   Object.defineProperty(globalThis, 'scheduler', { value, configurable: true, writable: true });
 const restoreDescriptor = (saved: PropertyDescriptor | undefined): unknown =>
   saved === undefined ? removeScheduler() : Object.defineProperty(globalThis, 'scheduler', saved);
-const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
-const activeTimeouts = (): number =>
-  process.getActiveResourcesInfo().filter((name) => name === 'Timeout').length;
 
-/** Calls yieldNow with `setTimeout` spied on for that synchronous call only. */
 function startYieldNow(): { pending: Promise<void>; timerCalls: unknown[] } {
   const spy = rs.spyOn(globalThis, 'setTimeout');
   try {
@@ -50,17 +49,19 @@ describe('core/yield-now', () => {
 
   it('[DL-19] the type is a function of no arguments returning Promise<void>', () => {
     expectEqual<typeof yieldNow, () => Promise<void>>();
-    typeOnly(() => {
-      // @ts-expect-error yieldNow takes no options
-      void yieldNow({ signal: new AbortController().signal });
-    });
+    typeOnly(() => [
+      // @ts-expect-error -- yieldNow takes no options
+      yieldNow({ signal: abortController().signal }),
+    ]);
     expect(yieldNow).toHaveLength(0);
   });
 
-  describe.each([
+  const hosts: readonly (readonly [string, unknown])[] = [
     ['a host without scheduler', undefined],
     ['a host with a native-like scheduler', { yield: nextTask }],
-  ])('%s', (_name, hostValue) => {
+  ];
+  for (const [hostName, hostValue] of hosts) {
+    describe(hostName, () => {
     let hostSetup: PropertyDescriptor | undefined;
     let hostDescriptor: PropertyDescriptor | undefined;
     beforeAll(() => {
@@ -80,7 +81,9 @@ describe('core/yield-now', () => {
     it('[DL-19] on the fallback path a queued timer runs before the call resumes', async () => {
       removeScheduler();
       const log: string[] = [];
-      setTimeout(() => log.push('other'), 0);
+      afterTask(() => {
+        log.push('other');
+      });
       const { pending, timerCalls } = startYieldNow();
       await pending;
       log.push('after');
@@ -92,9 +95,9 @@ describe('core/yield-now', () => {
       removeScheduler();
       let index = 0;
       let seenAt = Number.POSITIVE_INFINITY;
-      setTimeout(() => {
+      afterTask(() => {
         seenAt = index;
-      }, 0);
+      });
       for (; index < 100_000; index += 1) {
         if (index % 10_000 === 9_999) await yieldNow();
       }
@@ -111,19 +114,11 @@ describe('core/yield-now', () => {
         },
       };
       installScheduler(installed);
-      let outcome = 'pending';
       const { pending, timerCalls } = startYieldNow();
-      pending.then(
-        () => {
-          outcome = 'fulfilled';
-        },
-        () => {
-          outcome = 'rejected';
-        },
-      );
+      const outcome = observe(pending);
       try {
         await nextTask();
-        expect(outcome).toBe('pending');
+        expect(outcome().state).toBe('pending');
         expect(receivers).toHaveLength(1);
         expect(receivers[0]).toBe(installed);
         expect(timerCalls).toEqual([]);
@@ -133,19 +128,19 @@ describe('core/yield-now', () => {
       await expect(pending).resolves.toBeUndefined();
     });
 
-    it.each([
+    const wrongShapes: readonly (readonly [string, unknown])[] = [
       ['{ wait() {} }', { wait() {} }],
       ['{ yield: 1 }', { yield: 1 }],
       ['null', null],
-    ])(
-      '[DL-19] a scheduler of the wrong shape falls back to the timer: %s',
-      async (_shape, value) => {
+    ];
+    for (const [shape, value] of wrongShapes) {
+      it(`[DL-19] a scheduler of the wrong shape falls back to the timer: ${shape}`, async () => {
         installScheduler(value);
         const { pending, timerCalls } = startYieldNow();
         await expect(pending).resolves.toBeUndefined();
         expect(timerCalls).toEqual([[expect.any(Function), 0]]);
-      },
-    );
+      });
+    }
 
     it('[DL-19] a rejection of the platform yield passes through unchanged', async () => {
       const reason = Symbol('R');
@@ -159,12 +154,11 @@ describe('core/yield-now', () => {
       await expect(yieldNow()).rejects.toBe(reason);
     });
 
-    it.each(['fallback', 'platform'])(
-      '[DL-19] a loop that yields and checks the signal stops on abort: %s',
-      async (path) => {
+    for (const path of ['fallback', 'platform']) {
+      it(`[DL-19] a loop that yields and checks the signal stops on abort: ${path}`, async () => {
         if (path === 'fallback') removeScheduler();
         else installScheduler({ yield: nextTask });
-        const controller = new AbortController();
+        const controller = abortController();
         let lastIndex = -1;
         const cpuLoop = op('cpuLoop')(async ({ signal }) => {
           for (let index = 0; index < 1_000_000; index += 1) {
@@ -177,17 +171,17 @@ describe('core/yield-now', () => {
           return 'done';
         });
         const pending = run(cpuLoop, {}, { signal: controller.signal });
-        setTimeout(() => {
+        afterTask(() => {
           controller.abort('halt');
-        }, 0);
+        });
         expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
         expect(lastIndex).toBeLessThan(999_999);
-      },
-    );
+      });
+    }
 
     it('[DL-19] an argument signal is ignored', async () => {
       removeScheduler();
-      const aborted = new AbortController();
+      const aborted = abortController();
       aborted.abort('stop');
       const withOptions = yieldNow as (options: unknown) => Promise<void>;
       await expect(withOptions({ signal: aborted.signal })).resolves.toBeUndefined();
@@ -204,5 +198,6 @@ describe('core/yield-now', () => {
       expect(currentDescriptor()).toEqual(hostSetup);
       expect(currentDescriptor()?.value).toBe(hostValue);
     });
-  });
+    });
+  }
 });

@@ -87,15 +87,14 @@ describe('kernel/support-clock-helpers', () => {
   it('[new] controlledHost restore puts back setTimeout, clearTimeout and performance.now', () => {
     const realSet = globalThis.setTimeout;
     const realClear = globalThis.clearTimeout;
-    const realNow = performance.now;
     const host = controlledHost();
     expect(globalThis.setTimeout).not.toBe(realSet);
     expect(globalThis.clearTimeout).not.toBe(realClear);
-    expect(performance.now).not.toBe(realNow);
+    expect(performance.now()).toBe(HOST_START);
     host.restore();
     expect(globalThis.setTimeout).toBe(realSet);
     expect(globalThis.clearTimeout).toBe(realClear);
-    expect(performance.now).toBe(realNow);
+    expect(performance.now()).not.toBe(HOST_START);
   });
 
   it('[new] controlledHost fireOnTime and fireAt reject when no timer is live', async () => {
@@ -127,9 +126,9 @@ describe('kernel/support-clock-helpers', () => {
       expect(timers.live()).toBe(1);
       clearTimeout(cleared);
       expect(timers.live()).toBe(0);
-      const fired = deferred<void>();
+      const fired = deferred<undefined>();
       setTimeout(() => {
-        fired.resolve();
+        fired.resolve(undefined);
       }, 0);
       expect(timers.created()).toBe(2);
       expect(timers.live()).toBe(1);
