@@ -31,10 +31,10 @@ typeOnly(() => {
   expectNotAssignable<Idempotent, typeof withFallback>();
   expectAssignable<Idempotent, typeof kept>();
 
-  // @ts-expect-error the marker is read-only
+  // @ts-expect-error -- the marker is read-only
   marked.idempotent = true;
-  // @ts-expect-error a number is not an op
+  // @ts-expect-error -- a number is not an op
   idempotent(42);
-  // @ts-expect-error a plain object is not an op
+  // @ts-expect-error -- a plain object is not an op
   idempotent({});
 });

@@ -1,0 +1,27 @@
+export type Settled<T> =
+  | { readonly state: 'pending' }
+  | { readonly state: 'resolved'; readonly value: T }
+  | { readonly state: 'rejected'; readonly reason: unknown };
+
+export function observe<T>(pending: Promise<T>): () => Settled<T> {
+  let seen: Settled<T> = { state: 'pending' };
+  pending.then(
+    (value) => {
+      seen = { state: 'resolved', value };
+    },
+    (reason: unknown) => {
+      seen = { state: 'rejected', reason };
+    },
+  );
+  return () => seen;
+}
+
+export function countAbortAdds(signal: AbortSignal): () => number {
+  let adds = 0;
+  const original = signal.addEventListener.bind(signal);
+  signal.addEventListener = ((...args: Parameters<AbortSignal['addEventListener']>) => {
+    if (args[0] === 'abort') adds += 1;
+    original(...args);
+  }) as AbortSignal['addEventListener'];
+  return () => adds;
+}
