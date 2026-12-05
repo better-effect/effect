@@ -114,6 +114,16 @@ const EXPECTED: readonly Expectation[] = [
 
 const SUBSET_EXPECTED: readonly SubsetExpectation[] = [
   {
+    id: 'LH-1788',
+    file: 'method-signature-style.ts',
+    title: 'a method signature in an interface is reported by every host',
+    rules: {
+      oxlint: 'typescript(method-signature-style)',
+      rslint: '@typescript-eslint/method-signature-style',
+      eslint: '@typescript-eslint/method-signature-style',
+    },
+  },
+  {
     id: 'LH-1791',
     file: 'extraneous-dependency.ts',
     title: 'an import of a devDependency from package source is reported by rslint',
