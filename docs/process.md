@@ -421,11 +421,11 @@ Owner decision of 3 Dec 2026, filed with [Q106](https://github.com/better-effect
 
 ## Gates
 
-| Where         | What runs                                                                                                                                                | Who waits                                       |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Local machine | the full preflight below, before every push                                                                                                              | the worker                                      |
-| Pull request  | `nx affected` over the same targets, base `origin/main`; the `frozen-tests` check against `RED-SHA`, or, without one, that the PR changes no frozen path | the reviewer picks the PR only when CI is green |
-| Merge queue   | the full `pnpm check` on the `merge_group` commit                                                                                                        | nobody; the queue merges or ejects              |
+| Where         | What runs                                                                                                                                                                                                                              | Who waits                                       |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Local machine | the full preflight below, before every push                                                                                                                                                                                            | the worker                                      |
+| Pull request  | `nx affected` over the same targets, base `origin/main`; `changed-lint`, the full rule set on the files changed against `origin/main`; the `frozen-tests` check against `RED-SHA`, or, without one, that the PR changes no frozen path | the reviewer picks the PR only when CI is green |
+| Merge queue   | the full `pnpm check` on the `merge_group` commit                                                                                                                                                                                      | nobody; the queue merges or ejects              |
 
 Local preflight, in the worktree, uncached (the Nx cache once hid a failing `tools:test`):
 
@@ -434,6 +434,7 @@ pnpm nx run-many -t build -p lint --skip-nx-cache
 pnpm nx run-many -t typecheck lint test format-check build size dist-scan api-report boundaries banned-words vocabulary built-globals --skip-nx-cache
 pnpm nx run tools:jscpd --skip-nx-cache
 pnpm nx run tools:api-changeset
+pnpm nx run tools:changed-lint                 # full rule set on the files changed against origin/main (DL-192)
 node tools/scripts/clean-room-check.ts          # must print "0 shared lines"
 node tools/scripts/render-migration-guide.ts --check
 node tools/scripts/check-tests-frozen.ts <RED sha> --committed   # GREEN and later (no RED files: the base sha of row P10)
