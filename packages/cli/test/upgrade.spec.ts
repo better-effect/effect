@@ -10,10 +10,24 @@ import type { ExitCode } from '../src/exit-codes.ts';
 import type { HarnessResult } from '../src/harness.ts';
 import { applyDependencies, planDependencies } from '../src/deps.ts';
 import { exitCodeOf, parseUpgradeArgs, upgrade } from '../src/upgrade.ts';
-import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../src/upgrade.ts';
+import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import type { CheckResult, GeneratedModuleId, ProjectInfo } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
+import {
+  hasFields,
+  isBoolean,
+  isListOf,
+  isManifest,
+  isNumber,
+  isNumberMap,
+  isOptional,
+  isRecord,
+  isString,
+  isStringList,
+  readJson,
+} from './support/json-read.ts';
+import type { Guarded, JsonRecord } from './support/json-read.ts';
 import {
   cleanupProjects,
   linkWorkspace,
@@ -221,11 +235,53 @@ function world(): FakeWorld {
   return fakeWorld({ files: FILES });
 }
 
-function record(w: FakeWorld, dir = 'be-migration'): UpgradeRecord {
+const isUpgradeView = hasFields({
+  exitCode: isNumber,
+  filesRewritten: isBoolean,
+  notes: isStringList,
+  node: hasFields({ mismatch: isBoolean, allowed: isBoolean }),
+  harness: isOptional(hasFields({ exitCode: isNumber })),
+});
+
+function record(w: FakeWorld, dir = 'be-migration'): Guarded<typeof isUpgradeView> {
   const text = w.files.get(`${CWD}/${dir}/upgrade.json`);
   if (text === undefined) throw new Error('no upgrade.json written');
-  return JSON.parse(text) as UpgradeRecord;
+  return readJson(text, isUpgradeView, 'upgrade.json');
 }
+
+function reportRecordOf(w: FakeWorld): JsonRecord {
+  return readJson(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}', isRecord, 'report.json');
+}
+
+function manifestOf(w: FakeWorld): Guarded<typeof isManifest> {
+  return readJson(w.files.get(`${CWD}/package.json`) ?? '{}', isManifest, 'package.json');
+}
+
+const isRemovalView = hasFields({
+  dependencies: hasFields({ removed: isListOf(hasFields({ name: isString })) }),
+});
+
+const isOutcomeView = hasFields({ exitCode: isNumber, problems: isStringList });
+
+const isSummaryView = hasFields({
+  summary: hasFields({ sites: isNumber, byOutcome: isNumberMap }),
+});
+
+const isRowsView = hasFields({
+  tool: hasFields({ mappingsHash: isString }),
+  files: isListOf(
+    hasFields({
+      sites: isListOf(
+        hasFields({
+          row: hasFields({ id: isString }),
+          group: isString,
+          outcome: isString,
+          confidence: isString,
+        }),
+      ),
+    }),
+  ),
+});
 
 function expectBeforeInstalledAndRemoved(
   w: FakeWorld,
@@ -294,10 +350,7 @@ describe('[upgrade]', () => {
     expectBeforeInstalledAndRemoved(w, call);
     const stored = record(w);
     expect(stored.harness?.exitCode).toBe(0);
-    const reportJson = JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as Record<
-      string,
-      unknown
-    >;
+    const reportJson = reportRecordOf(w);
     expect(reportJson['harness']).toBeDefined();
   });
 
@@ -307,10 +360,7 @@ describe('[upgrade]', () => {
     await upgrade({ ...BASE, bench: false, stages: f.stages }, w.ports);
     expect(f.harnessCalls).toEqual([]);
     expect(w.execCalls.some((c) => c.args.includes('worktree'))).toBe(false);
-    const reportJson = JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as Record<
-      string,
-      unknown
-    >;
+    const reportJson = reportRecordOf(w);
     expect('harness' in reportJson).toBe(false);
     expect(record(w).harness).toBeUndefined();
   });
@@ -444,13 +494,13 @@ describe('[upgrade]', () => {
     const f = fakes();
     const stages = { ...f.stages, planDependencies, applyDependencies };
     expect(await upgrade({ ...BASE, install: false, stages }, w.ports)).toBe(0);
-    const manifest = JSON.parse(w.files.get(`${CWD}/package.json`) ?? '{}') as {
-      dependencies?: Record<string, string>;
-    };
+    const manifest = manifestOf(w);
     expect(manifest.dependencies?.['effect']).toBe('3.0.0');
-    const report = JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as {
-      dependencies: { removed: { name: string }[] };
-    };
+    const report = readJson(
+      w.files.get(`${CWD}/be-migration/report.json`) ?? '{}',
+      isRemovalView,
+      'report.json',
+    );
     expect(report.dependencies.removed.map((entry) => entry.name)).not.toContain('effect');
   });
 
@@ -465,9 +515,7 @@ describe('[upgrade]', () => {
     const f = fakes();
     const stages = { ...f.stages, planDependencies, applyDependencies };
     await upgrade({ ...BASE, install: false, stages }, w.ports);
-    const manifest = JSON.parse(w.files.get(`${CWD}/package.json`) ?? '{}') as {
-      dependencies?: Record<string, string>;
-    };
+    const manifest = manifestOf(w);
     expect(manifest.dependencies?.['effect']).toBe('3.0.0');
   });
 
@@ -478,9 +526,7 @@ describe('[upgrade]', () => {
     const f = fakes();
     const stages = { ...f.stages, planDependencies, applyDependencies };
     expect(await upgrade({ ...BASE, install: false, stages }, w.ports)).toBe(0);
-    const manifest = JSON.parse(w.files.get(`${CWD}/package.json`) ?? '{}') as {
-      dependencies?: Record<string, string>;
-    };
+    const manifest = manifestOf(w);
     expect(manifest.dependencies?.['effect']).toBeUndefined();
   });
 
@@ -513,15 +559,14 @@ describe('[upgrade]', () => {
     );
     expect(code).toBe(0);
     expect(await readFileText(dir, 'src/index.ts')).not.toContain("from 'effect'");
-    const manifest = JSON.parse(await readFileText(dir, 'package.json')) as {
-      dependencies: Record<string, string>;
-    };
-    expect(manifest.dependencies['@better-effect/core']).toBeDefined();
-    expect(manifest.dependencies['effect']).toBeUndefined();
-    const report = JSON.parse(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8')) as {
-      exitCode: number;
-      problems: string[];
-    };
+    const manifest = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
+    expect(manifest.dependencies?.['@better-effect/core']).toBeDefined();
+    expect(manifest.dependencies?.['effect']).toBeUndefined();
+    const report = readJson(
+      await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
+      isOutcomeView,
+      'report.json',
+    );
     expect(report.exitCode).toBe(0);
     expect(report.problems).toEqual([]);
   });
@@ -554,9 +599,11 @@ describe('[upgrade]', () => {
       ports,
     );
     expect(await readFileText(dir, 'src/index.ts')).not.toContain("from 'effect'");
-    const report = JSON.parse(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8')) as {
-      summary: { sites: number; byOutcome: Record<string, number> };
-    };
+    const report = readJson(
+      await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
+      isSummaryView,
+      'report.json',
+    );
     const applied =
       (report.summary.byOutcome['exact'] ?? 0) +
       (report.summary.byOutcome['inferred'] ?? 0) +
@@ -594,12 +641,11 @@ describe('[upgrade real mapping]', () => {
       },
       ports,
     );
-    const report = JSON.parse(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8')) as {
-      tool: { mappingsHash: string };
-      files: {
-        sites: { row: { id: string }; group: string; outcome: string; confidence: string }[];
-      }[];
-    };
+    const report = readJson(
+      await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
+      isRowsView,
+      'report.json',
+    );
     const table = await loadMappingTable();
     const sites = report.files.flatMap((file) => file.sites);
     expect(sites.length).toBeGreaterThan(0);
@@ -626,21 +672,29 @@ const DRAFT_BASE = {
   column: 20,
 };
 
-interface ReportView {
-  problems: string[];
-  summary: { byGroup: Record<string, number>; byTarget: Record<string, number> };
-  files: {
-    sites: {
-      group: string;
-      outcome: string;
-      row: { id: string };
-      to: { kind: string; module?: string };
-    }[];
-  }[];
-}
+const isReportView = hasFields({
+  problems: isStringList,
+  summary: hasFields({ byGroup: isNumberMap, byTarget: isNumberMap }),
+  files: isListOf(
+    hasFields({
+      sites: isListOf(
+        hasFields({
+          group: isString,
+          outcome: isString,
+          row: hasFields({ id: isString }),
+          to: hasFields({ kind: isString, module: isOptional(isString) }),
+        }),
+      ),
+    }),
+  ),
+});
 
-function reportOf(w: FakeWorld): ReportView {
-  return JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as ReportView;
+function reportOf(w: FakeWorld): Guarded<typeof isReportView> {
+  return readJson(
+    w.files.get(`${CWD}/be-migration/report.json`) ?? '{}',
+    isReportView,
+    'report.json',
+  );
 }
 
 type AppliedDraft = NonNullable<CodemodResult['applied']>[number];
@@ -769,9 +823,11 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
       },
       ports,
     );
-    const report = JSON.parse(
+    const report = readJson(
       await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
-    ) as ReportView;
+      isReportView,
+      'report.json',
+    );
     const table = await loadMappingTable();
     const sites = report.files.flatMap((file) => file.sites);
     expect(sites.length).toBeGreaterThan(0);

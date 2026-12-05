@@ -1,7 +1,17 @@
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
-import type { GeneratedModuleId } from '../src/types.ts';
+import {
+  hasFields,
+  isBoolean,
+  isListOf,
+  isNumber,
+  isPresent,
+  isRecord,
+  isString,
+  readJson,
+} from './support/json-read.ts';
+import type { Guarded } from './support/json-read.ts';
 import {
   cleanupProjects,
   linkWorkspace,
@@ -11,7 +21,7 @@ import {
   realPorts,
 } from './support/project.ts';
 
-const IDS = Object.keys(TEMPLATES) as GeneratedModuleId[];
+const IDS = Object.values(TEMPLATES).map((template) => template.path);
 const PACKAGES_STYLE = { importStyle: 'packages', extension: '.ts' } as const;
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 
@@ -82,28 +92,24 @@ process.stdout.write(JSON.stringify({
 process.exit(0);
 `;
 
-interface Probe {
-  readonly unknown: {
-    readonly tag: string;
-    readonly isError: boolean;
-    readonly sameCause: boolean;
-  };
-  readonly flippedFailing: unknown;
-  readonly flippedOk: unknown;
-  readonly durations: readonly unknown[];
-  readonly durationThrows: boolean;
-  readonly calls: readonly unknown[][];
-  readonly lambda: {
-    readonly ok: {
-      readonly resolved: { readonly statusCode: number; readonly body: string };
-    };
-    readonly failure: {
-      readonly resolved: { readonly statusCode: number; readonly body: string };
-    };
-    readonly defect: { readonly rejected: string };
-    readonly hang: Readonly<Record<string, unknown>>;
-  };
-}
+const isResolved = hasFields({ statusCode: isNumber, body: isString });
+
+const isProbe = hasFields({
+  unknown: hasFields({ tag: isString, isError: isBoolean, sameCause: isBoolean }),
+  flippedFailing: isPresent,
+  flippedOk: isPresent,
+  durations: isListOf(isPresent),
+  durationThrows: isBoolean,
+  calls: isListOf(isListOf(isPresent)),
+  lambda: hasFields({
+    ok: hasFields({ resolved: isResolved }),
+    failure: hasFields({ resolved: isResolved }),
+    defect: hasFields({ rejected: isString }),
+    hang: isRecord,
+  }),
+});
+
+type Probe = Guarded<typeof isProbe>;
 
 interface Fixture {
   readonly dir: string;
@@ -137,7 +143,7 @@ function fixture(): Promise<Fixture> {
           .run(process.execPath, ['--conditions=@better-effect/source', 'probe.ts'], dir)
           .then((r) => {
             if (r.code !== 0) throw new Error(`probe failed (${String(r.code)}): ${r.stderr}`);
-            return JSON.parse(r.stdout) as Probe;
+            return readJson(r.stdout, isProbe, 'the probe output');
           });
         return probed;
       },

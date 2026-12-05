@@ -21,6 +21,7 @@ import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
+import { isRecord, readJson } from './support/json-read.ts';
 
 const CWD = '/work/app';
 
@@ -610,7 +611,7 @@ describe('[polish] inside upgrade', () => {
   }
 
   const reportOf = (w: ReturnType<typeof fakeWorld>): Record<string, unknown> =>
-    JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as Record<string, unknown>;
+    readJson(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}', isRecord, 'report.json');
 
   it('[DL-31 DL-56] upgrade runs the loop only when asked, and checks again afterwards', async () => {
     const w = fakeWorld({ files: FILES });

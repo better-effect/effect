@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies } from '../src/deps.ts';
 import type { DepSource, UsedImport } from '../src/deps.ts';
 import { usedImports } from '../src/upgrade/files.ts';
+import { isManifest, readJson } from './support/json-read.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -105,9 +106,7 @@ describe('upgrade-deps-optional-peer', () => {
     const project = await projectInfo(dir);
     const plan = planDependencies(project, SCHEMA_AND_ZOD, REGISTRY, { install: false });
     const outcome = await applyDependencies(project, plan, realPorts);
-    const written = JSON.parse(await readFileText(dir, 'package.json')) as {
-      dependencies?: Record<string, string>;
-    };
+    const written = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
     const spec = written.dependencies?.['zod'] ?? '';
     expect(satisfiesPeer(spec)).toBe(true);
     expect(outcome.changes).toContainEqual({

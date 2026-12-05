@@ -8,6 +8,16 @@ import type { RepairResult } from '../src/repair.ts';
 import type { CheckResult } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
+import {
+  hasFields,
+  isListOf,
+  isNumberMap,
+  isOptional,
+  isString,
+  isStringList,
+  readJson,
+} from './support/json-read.ts';
+import type { Guarded } from './support/json-read.ts';
 import { FIXTURE_TSCONFIG, realPorts, writeTree } from './support/project.ts';
 
 const tops: string[] = [];
@@ -135,14 +145,18 @@ const PORTS: Ports = {
   clock: { nowMs: () => 1_000 },
 };
 
-interface SiteView {
-  to: { kind: string; module?: string };
-}
-interface ReportView {
-  summary: { byTarget: Record<string, number> };
-  generated: { airlocks: string[]; helpers: string[] };
-  files: { sites: SiteView[] }[];
-}
+const isSiteView = hasFields({
+  to: hasFields({ kind: isString, module: isOptional(isString) }),
+});
+const isReportView = hasFields({
+  summary: hasFields({ byTarget: isNumberMap }),
+  generated: hasFields({ airlocks: isStringList, helpers: isStringList }),
+  files: isListOf(hasFields({ sites: isListOf(isSiteView) })),
+});
+const isNotes = hasFields({ notes: isStringList });
+
+type SiteView = Guarded<typeof isSiteView>;
+type ReportView = Guarded<typeof isReportView>;
 
 interface Outcome {
   readonly code: number;
@@ -167,11 +181,11 @@ async function run(dir: string, choices: Choices = {}): Promise<Outcome> {
   };
   const code = await upgrade(options, PORTS);
   const read = (name: string): Promise<string> => readFile(join(dir, 'be-migration', name), 'utf8');
-  const record = JSON.parse(await read('upgrade.json')) as { notes: string[] };
+  const record = readJson(await read('upgrade.json'), isNotes, 'upgrade.json');
   return {
     code,
     dir,
-    report: JSON.parse(await read('report.json')) as ReportView,
+    report: readJson(await read('report.json'), isReportView, 'report.json'),
     markdown: await read('report.md'),
     notes: record.notes,
   };

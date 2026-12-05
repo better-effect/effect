@@ -6,6 +6,7 @@ import type { Exec, Ports } from '../src/ports.ts';
 import { buildReport, renderMarkdown } from '../src/report.ts';
 import type { ReportParts } from '../src/report.ts';
 import type { ToolingChange } from '../src/types.ts';
+import { isManifest, readJson } from './support/json-read.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -47,8 +48,7 @@ async function upgradeDeps(
 
 async function scriptsOf(dir: string): Promise<Record<string, string> | undefined> {
   const text = await readFileText(dir, 'package.json');
-  const parsed = JSON.parse(text) as { scripts?: Record<string, string> };
-  return parsed.scripts;
+  return readJson(text, isManifest, 'package.json').scripts;
 }
 
 const toolingOf = (outcome: DependencyOutcome): readonly ToolingChange[] => outcome.tooling ?? [];

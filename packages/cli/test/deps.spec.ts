@@ -3,6 +3,8 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
 import type { DepSource } from '../src/deps.ts';
 import type { Exec, Ports } from '../src/ports.ts';
+import { isManifest, readJson } from './support/json-read.ts';
+import type { Guarded } from './support/json-read.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -56,11 +58,8 @@ function portsWith(exec: Exec): Ports {
   return { ...realPorts, exec };
 }
 
-async function parsed(dir: string): Promise<Record<string, Record<string, string> | undefined>> {
-  return JSON.parse(await readFileText(dir, 'package.json')) as Record<
-    string,
-    Record<string, string> | undefined
-  >;
+async function parsed(dir: string): Promise<Guarded<typeof isManifest>> {
+  return readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
 }
 
 afterAll(cleanupProjects);
@@ -88,10 +87,10 @@ describe('deps', () => {
     );
     await applyDependencies(project, plan, portsWith(recordingExec(0, '').exec));
     const after = await parsed(dir);
-    expect(after['dependencies']).not.toHaveProperty('effect');
-    expect(after['dependencies']).toHaveProperty('@aws-sdk/client-sqs', '^3.0.0');
-    expect(after['devDependencies']).toEqual({ typescript: '^5.9.0' });
-    expect(after['pnpm']).toBeUndefined();
+    expect(after.dependencies).not.toHaveProperty('effect');
+    expect(after.dependencies).toHaveProperty('@aws-sdk/client-sqs', '^3.0.0');
+    expect(after.devDependencies).toEqual({ typescript: '^5.9.0' });
+    expect(after.pnpm).toBeUndefined();
   });
 
   it('[deps] only the packages that migrated code imports are added, at the release versions', async () => {
@@ -212,7 +211,7 @@ describe('deps', () => {
     const text = await readFileText(dir, 'package.json');
     expect(text.startsWith('{\n\t"name"')).toBe(true);
     expect(text.endsWith('\n')).toBe(false);
-    const after = JSON.parse(text) as Record<string, unknown>;
+    const after = readJson(text, isManifest, 'package.json');
     expect(Object.keys(after)).toEqual([
       'name',
       'version',
@@ -220,7 +219,7 @@ describe('deps', () => {
       'devDependencies',
       'engines',
     ]);
-    expect(Object.keys(after['dependencies'] as Record<string, string>)).toEqual([
+    expect(Object.keys(after.dependencies ?? {})).toEqual([
       '@aws-sdk/client-sqs',
       '@better-effect/cache',
       '@better-effect/core',
