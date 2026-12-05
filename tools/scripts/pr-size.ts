@@ -10,6 +10,7 @@ export const PR_SIZE_WARN_LINES = 1000;
 export const PR_SIZE_MAX_LINES = 2000;
 export const DEFAULT_BASE_REF = 'origin/main';
 export const GENERATED_ATTRIBUTE = 'linguist-generated';
+export const SPEC_SUFFIX = '.spec.ts';
 export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 export const FORMATTER_ONLY_TRAILER = 'Formatter-only';
 export const ENV_BASE = 'PR_SIZE_BASE';
@@ -130,15 +131,27 @@ function records(numstatOutput: string): readonly (readonly [string, string])[] 
   return found;
 }
 
+const isSpec = (changed: string): boolean => changed.endsWith(SPEC_SUFFIX);
+
+function addedWhere(
+  numstatOutput: string,
+  wanted: (changed: string) => boolean,
+): ReadonlyMap<string, number> {
+  return new Map(
+    records(numstatOutput)
+      .filter(([, changed]) => wanted(changed))
+      .map(([added, changed]) => [changed, added === '-' ? 0 : Number(added)]),
+  );
+}
+
 export const countAddedLines = (
   numstatOutput: string,
   generated: ReadonlySet<string>,
 ): ReadonlyMap<string, number> =>
-  new Map(
-    records(numstatOutput)
-      .filter(([, changed]) => !generated.has(changed))
-      .map(([added, changed]) => [changed, added === '-' ? 0 : Number(added)]),
-  );
+  addedWhere(numstatOutput, (changed) => !generated.has(changed) && !isSpec(changed));
+
+const countSpecLines = (numstatOutput: string, generated: ReadonlySet<string>): number =>
+  sum(addedWhere(numstatOutput, (changed) => !generated.has(changed) && isSpec(changed)));
 
 function markedGenerated(
   context: Context,
@@ -453,6 +466,7 @@ interface Measurement {
   readonly identity: PrIdentity;
   readonly claims: readonly FormatterClaim[];
   readonly counted: Reconciliation;
+  readonly specLines: number;
 }
 
 function measure(context: Context, formatter: string): Result<Measurement> {
@@ -477,13 +491,15 @@ function measure(context: Context, formatter: string): Result<Measurement> {
   if (!claims.ok) return claims;
   const raw = countAddedLines(diff.value, generated.value);
   const counted = total(context, mergeBase, raw, claims.value);
-  return counted.ok ? succeed({ identity, claims: claims.value, counted: counted.value }) : counted;
+  if (!counted.ok) return counted;
+  const specLines = countSpecLines(diff.value, generated.value);
+  return succeed({ identity, claims: claims.value, counted: counted.value, specLines });
 }
 
 function report(
   context: Context,
   exceptions: readonly SizeException[],
-  { identity, claims, counted }: Measurement,
+  { identity, claims, counted, specLines }: Measurement,
 ): number {
   const verdict = evaluate({
     added: counted.total,
@@ -495,7 +511,11 @@ function report(
     identity.note === undefined
       ? []
       : [`pr-size: no PR identity (${identity.note}); ordinary limit`];
-  const lines = [...note, ...claimLines(claims, counted.applied), ...verdict.lines];
+  const skipped =
+    specLines > 0
+      ? [`pr-size: ${SPEC_SUFFIX} files not counted: ${String(specLines)} added lines`]
+      : [];
+  const lines = [...note, ...claimLines(claims, counted.applied), ...skipped, ...verdict.lines];
   const actions = context.env['GITHUB_ACTIONS'] === 'true';
   for (const line of lines.flatMap((entry) => annotate(entry, actions))) console.log(line);
   const refused = claims.some((claim) => claim.refusedPath !== undefined);
