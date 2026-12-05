@@ -1,10 +1,11 @@
-// Checks the export maps of the published workspace packages (PC-113, DL-37): each entry on its own,
-// and `publishConfig.exports` against `exports`. A gate of `tools:test`.
-import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { Buffer, isUtf8 } from 'node:buffer';
 import path from 'node:path';
+import { ok } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
+import { hasDirectoryEntry, listDirectory, readJson } from './airlocks/package-check-io.ts';
 import { SOURCE_CONDITION } from './pack-offline.ts';
+import type { PackageCheckError } from './package-check-error.ts';
 
-/** The conditions an entry of `exports` may list, in the order resolvers need them. */
 export const DEV_MAP_CONDITIONS: readonly string[] = [
   SOURCE_CONDITION,
   'development',
@@ -13,7 +14,6 @@ export const DEV_MAP_CONDITIONS: readonly string[] = [
   'default',
 ];
 
-/** The conditions an entry of `publishConfig.exports` may list, in the same order. */
 export const PUBLISH_MAP_CONDITIONS: readonly string[] = [
   'development',
   'types',
@@ -21,16 +21,14 @@ export const PUBLISH_MAP_CONDITIONS: readonly string[] = [
   'default',
 ];
 
-/** The exact keys of a `development` branch. */
 export const DEVELOPMENT_BRANCH_CONDITIONS: readonly string[] = ['types', 'import', 'default'];
 
-/** Segments Node refuses after the leading `./` of a target, compared in lower case once decoded. */
 export const INVALID_TARGET_SEGMENTS: readonly string[] = ['', '.', '..', 'node_modules'];
 
-/** An escaped `/` or `\`, which Node refuses in a target. */
 const ENCODED_SEPARATOR = /%2f|%5c/i;
 
-/** The texts of the findings that hold `publishConfig.exports` against `exports`. */
+const PERCENT_RUNS = /((?:%[\da-f]{2})+)/i;
+
 const SUBPATH_MISSING = 'is missing: exports has this subpath';
 const SUBPATH_UNKNOWN = 'has no entry in exports';
 const SUBPATH_MISPLACED = 'is out of the order of exports';
@@ -41,7 +39,6 @@ const ADD_OR_REMOVE = 'add the subpath to exports, or remove it here';
 const MATCH_CONDITIONS = `give it the conditions of exports, in the same order, without "${SOURCE_CONDITION}"`;
 const MATCH_DATA = 'replace it with a "./..." string that points at a JSON file in the package';
 
-/** One broken rule of one manifest field. */
 export interface PackageFinding {
   readonly packageName: string;
   readonly field: string;
@@ -49,14 +46,12 @@ export interface PackageFinding {
   readonly fix: string;
 }
 
-/** What one run over a packages folder read, left out as private, and found. */
 export interface PackageCheckResult {
   readonly checked: readonly string[];
   readonly skipped: readonly string[];
   readonly findings: readonly PackageFinding[];
 }
 
-/** The field of one export entry, with what every finding about it repeats. */
 interface Entry {
   readonly packageName: string;
   readonly field: string;
@@ -65,7 +60,6 @@ interface Entry {
 
 type ObjectRecord = Readonly<Record<string, unknown>>;
 
-/** The two export maps of one package. */
 interface ExportMaps {
   readonly packageName: string;
   readonly dev: ObjectRecord;
@@ -76,15 +70,17 @@ function isObjectRecord(value: unknown): value is ObjectRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function percentDecoded(text: string): string | undefined {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return undefined;
-  }
+function decodedPart(part: string, index: number): string | undefined {
+  if (index % 2 === 0) return part.includes('%') ? undefined : part;
+  const bytes = Buffer.from(part.replaceAll('%', ''), 'hex');
+  return isUtf8(bytes) ? bytes.toString('utf8') : undefined;
 }
 
-/** True for a target Node accepts: `./` followed by valid segments, split on `/` and `\`. */
+function percentDecoded(text: string): string | undefined {
+  const parts = text.split(PERCENT_RUNS).map(decodedPart);
+  return parts.every((part) => part !== undefined) ? parts.join('') : undefined;
+}
+
 function isPackagePath(value: unknown): boolean {
   if (typeof value !== 'string' || !value.startsWith('./') || ENCODED_SEPARATOR.test(value)) {
     return false;
@@ -107,12 +103,10 @@ function withoutTypes(entry: Entry): PackageFinding {
   );
 }
 
-/** A string entry that ends in `.json` is data. */
 function isDataEntry(value: unknown): value is string {
   return typeof value === 'string' && value.endsWith('.json');
 }
 
-/** A data entry needs no conditions, only a package path. */
 function checkDataEntry(entry: Entry, target: string): readonly PackageFinding[] {
   if (isPackagePath(target)) return [];
   const fix = 'point the entry at a file in the package, as a "./..." string';
@@ -142,7 +136,6 @@ function orderFindings(entry: Entry, known: readonly string[]): readonly Package
   return [findingAt(entry, 'lists its conditions out of order', fix)];
 }
 
-/** True when the branch has exactly the required keys, in order, each with a package path. */
 function isWholeBranch(branch: unknown): boolean {
   if (!isObjectRecord(branch)) return false;
   const entries = Object.entries(branch);
@@ -201,7 +194,6 @@ function checkMap(
   );
 }
 
-/** The `exports` map of `publishConfig`; undefined when there is none. */
 function publishedMap(publish: unknown): ObjectRecord | undefined {
   const map = isObjectRecord(publish) ? publish['exports'] : undefined;
   return isObjectRecord(map) ? map : undefined;
@@ -242,7 +234,6 @@ function unknownSubpaths(maps: ExportMaps): readonly PackageFinding[] {
     .map((subpath) => publishedAt(maps, subpath, SUBPATH_UNKNOWN, ADD_OR_REMOVE));
 }
 
-/** Whether both entries of a subpath pass the rules for one entry. */
 function bothPass(maps: ExportMaps, subpath: string): boolean {
   const { packageName, dev, published } = maps;
   const passes = (value: unknown, allowed: readonly string[]): boolean =>
@@ -252,7 +243,6 @@ function bothPass(maps: ExportMaps, subpath: string): boolean {
   );
 }
 
-/** A passing entry as a finding names it: its conditions without the source one, or a single file. */
 function shapeOf(value: unknown): string {
   if (!isObjectRecord(value)) return 'a single file';
   return `"${Object.keys(value)
@@ -269,7 +259,6 @@ function differingEntry(maps: ExportMaps, subpath: string): readonly PackageFind
   return [publishedAt(maps, subpath, `lists ${listed} where exports has ${expected}`, fix)];
 }
 
-/** At most one finding: the first published subpath that is not where `exports` has it. */
 function subpathOrder(maps: ExportMaps, shared: readonly string[]): readonly PackageFinding[] {
   const misplaced = Object.keys(maps.published)
     .filter((subpath) => Object.hasOwn(maps.dev, subpath))
@@ -280,7 +269,6 @@ function subpathOrder(maps: ExportMaps, shared: readonly string[]): readonly Pac
   return [publishedAt(maps, misplaced, SUBPATH_MISPLACED, fix)];
 }
 
-/** What `publishConfig.exports` holds differently from `exports`; target paths are not compared. */
 function mirrorFindings(maps: ExportMaps): readonly PackageFinding[] {
   const shared = Object.keys(maps.dev).filter((subpath) => Object.hasOwn(maps.published, subpath));
   return [
@@ -293,7 +281,6 @@ function mirrorFindings(maps: ExportMaps): readonly PackageFinding[] {
   ];
 }
 
-/** The findings of one parsed manifest. */
 export function checkManifest(manifest: unknown, packageName: string): readonly PackageFinding[] {
   const fields = isObjectRecord(manifest) ? manifest : {};
   const map = fields['exports'];
@@ -309,35 +296,31 @@ export function checkManifest(manifest: unknown, packageName: string): readonly 
   ];
 }
 
-/** The error codes that mean "there is no manifest slot here", as opposed to "it cannot be read". */
-const ABSENT_MANIFEST_CODES: readonly string[] = ['ENOENT', 'ENOTDIR'];
+type Checked<A> = Result<A, PackageCheckError>;
 
-/**
- * Whether the folder has a manifest entry. The entry is looked at without following a link, so a
- * dangling link counts as present and the later read fails the run. Only an absent slot is skipped.
- */
-function hasManifestEntry(manifestPath: string): boolean {
-  try {
-    lstatSync(manifestPath);
-    return true;
-  } catch (error) {
-    const code = error instanceof Error && 'code' in error ? error.code : undefined;
-    if (typeof code === 'string' && ABSENT_MANIFEST_CODES.includes(code)) return false;
-    throw error;
-  }
+function allOk<A>(results: readonly Checked<A>[]): Checked<readonly A[]> {
+  const broken = results.find((result) => result.kind !== 'ok');
+  if (broken !== undefined) return broken;
+  return ok(results.flatMap((result) => (result.kind === 'ok' ? [result.value] : [])));
 }
 
-/** The names of the folders under the root that hold a manifest entry, sorted. */
-function manifestFolders(root: string): readonly string[] {
-  if (!existsSync(root)) return [];
-  return readdirSync(root)
-    .filter((folder) => hasManifestEntry(path.join(root, folder, 'package.json')))
-    .toSorted();
+async function manifestSlot(root: string, folder: string): Promise<Checked<readonly string[]>> {
+  const found = await hasDirectoryEntry(path.join(root, folder, 'package.json'));
+  if (found.kind !== 'ok') return found;
+  return ok(found.value ? [folder] : []);
 }
 
-function checkFolder(root: string, folder: string): PackageCheckResult {
-  const text = readFileSync(path.join(root, folder, 'package.json'), 'utf8');
-  const manifest: unknown = JSON.parse(text);
+async function manifestFolders(root: string): Promise<Checked<readonly string[]>> {
+  const listed = await listDirectory(root);
+  if (listed.kind !== 'ok') return listed;
+  const looked = await Promise.all(
+    listed.value.toSorted().map((folder) => manifestSlot(root, folder)),
+  );
+  const slots = allOk(looked);
+  return slots.kind === 'ok' ? ok(slots.value.flat()) : slots;
+}
+
+function folderResult(folder: string, manifest: unknown): PackageCheckResult {
   if (!isObjectRecord(manifest)) {
     const fix = 'replace the file with a manifest object that has "name" and "exports"';
     const broken = { packageName: folder, field: 'package.json', problem: 'is not a JSON object' };
@@ -349,9 +332,12 @@ function checkFolder(root: string, folder: string): PackageCheckResult {
   return { checked: [name], skipped: [], findings: checkManifest(manifest, name) };
 }
 
-/** The check over every manifest folder under the root; a manifest that cannot be parsed throws. */
-export function checkPackages(packagesRoot: string): PackageCheckResult {
-  const results = manifestFolders(packagesRoot).map((folder) => checkFolder(packagesRoot, folder));
+async function checkFolder(root: string, folder: string): Promise<Checked<PackageCheckResult>> {
+  const manifest = await readJson(path.join(root, folder, 'package.json'));
+  return manifest.kind === 'ok' ? ok(folderResult(folder, manifest.value)) : manifest;
+}
+
+function joined(results: readonly PackageCheckResult[]): PackageCheckResult {
   return {
     checked: results.flatMap((result) => result.checked),
     skipped: results.flatMap((result) => result.skipped),
@@ -359,7 +345,15 @@ export function checkPackages(packagesRoot: string): PackageCheckResult {
   };
 }
 
-/** One finding as one line. */
+export async function checkPackages(packagesRoot: string): Promise<Checked<PackageCheckResult>> {
+  const folders = await manifestFolders(packagesRoot);
+  if (folders.kind !== 'ok') return folders;
+  const checked = allOk(
+    await Promise.all(folders.value.map((folder) => checkFolder(packagesRoot, folder))),
+  );
+  return checked.kind === 'ok' ? ok(joined(checked.value)) : checked;
+}
+
 export function formatFinding(finding: PackageFinding): string {
   const { packageName, field, problem, fix } = finding;
   return `${packageName} ${field}: ${problem} | fix: ${fix}`;
