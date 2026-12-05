@@ -18,7 +18,6 @@ import {
 afterAll(cleanupProjects);
 
 interface ReportSite {
-  readonly key: string;
   readonly outcome: string;
 }
 
@@ -37,7 +36,7 @@ const isCounts = (value: unknown): value is Readonly<Record<string, number>> =>
   isRecord(value) && Object.values(value).every((item: unknown) => typeof item === 'number');
 
 const isSite = (value: unknown): value is ReportSite =>
-  isRecord(value) && typeof value['key'] === 'string' && typeof value['outcome'] === 'string';
+  isRecord(value) && typeof value['outcome'] === 'string';
 
 const isFileEntry = (value: unknown): value is SiteReport['files'][number] =>
   isRecord(value) &&
