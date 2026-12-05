@@ -1,27 +1,44 @@
-// all / allSettled: run several ops together, results in the input's shape and order.
-import { endWith } from '@better-effect/kernel';
-import type { ObservedEnding } from '@better-effect/kernel';
-import { isAborted, linkAbort } from '@better-effect/kernel';
-import { invoke } from '@better-effect/kernel';
-import { ok } from '@better-effect/kernel';
-import type { OpResult, Result } from '@better-effect/kernel';
+import {
+  endWith,
+  err,
+  invoke,
+  isAborted,
+  ok,
+  op,
+  reportEnding,
+  scope,
+  settle,
+} from '@better-effect/kernel';
 import type {
   AllOptions,
   DepsOfAll,
+  EndingKind,
   ErrorOf,
   MemberOf,
+  ObservedEnding,
   Op,
   OpCollection,
+  OpResult,
   ResultsOf,
+  Result,
   RunContext,
+  Scope,
+  SpawnOptions,
+  Task,
   ValuesOf,
 } from '@better-effect/kernel';
+import { refuseInvalidConcurrency } from './airlocks/all.ts';
+
+export { INVALID_CONCURRENCY_MESSAGE } from './airlocks/all.ts';
 
 export const UNBOUNDED_CONCURRENCY = 'unbounded';
-export const INVALID_CONCURRENCY_MESSAGE =
-  "concurrency must be 'unbounded' or a positive safe integer";
 
 type AnyRun = Op<unknown, unknown, unknown>;
+type Mode = 'all' | 'settled';
+type Racers = Scope<never, unknown>;
+type Racer = Task<Result<unknown, unknown>, never>;
+type Verdict = OpResult<unknown, unknown>;
+type Slot = OpResult<unknown, unknown> | undefined;
 
 interface Entry {
   readonly index: number;
@@ -30,9 +47,16 @@ interface Entry {
 }
 
 interface Source {
-  // Pulls the next entry, or undefined when the input is exhausted. A throwing producer throws here.
   next(): Entry | undefined;
   readonly keys: PropertyKey[] | undefined;
+}
+
+interface Plan {
+  readonly settled: boolean;
+  readonly source: Source;
+  readonly limit: number;
+  readonly ctx: RunContext | undefined;
+  readonly caller: AbortSignal | undefined;
 }
 
 function limitOf(options: AllOptions | undefined): number {
@@ -43,7 +67,7 @@ function limitOf(options: AllOptions | undefined): number {
   if (typeof wanted === 'number' && Number.isSafeInteger(wanted) && wanted > 0) {
     return wanted;
   }
-  throw new RangeError(INVALID_CONCURRENCY_MESSAGE);
+  return refuseInvalidConcurrency();
 }
 
 function listSource(ops: readonly AnyRun[], keys: PropertyKey[] | undefined): Source {
@@ -52,12 +76,12 @@ function listSource(ops: readonly AnyRun[], keys: PropertyKey[] | undefined): So
     keys,
     next() {
       const index = position;
-      const op = ops[index];
-      if (op === undefined) {
+      const target = ops[index];
+      if (target === undefined) {
         return undefined;
       }
       position += 1;
-      return { index, key: keys?.[index], op };
+      return { index, key: keys?.[index], op: target };
     },
   };
 }
@@ -94,7 +118,7 @@ function sourceOf(input: unknown): Source {
 }
 
 function shapeOf(
-  slots: readonly (OpResult<unknown, unknown> | undefined)[],
+  slots: readonly Slot[],
   keys: PropertyKey[] | undefined,
   settled: boolean,
 ): unknown {
@@ -114,7 +138,25 @@ function shapeOf(
   return shaped;
 }
 
-// Folds producer errors in, keeps the first abort only, and adds the caller's abort when nothing else explains an unfinished run.
+function endingValue(ended: Result<unknown, unknown>): unknown {
+  switch (ended.kind) {
+    case 'ok':
+      return ended.value;
+    case 'failure':
+      return ended.error;
+    case 'defect':
+      return ended.defect;
+    case 'aborted':
+      return ended.reason;
+    default:
+      return ended satisfies never;
+  }
+}
+
+function lostOf(ended: Result<unknown, unknown>): readonly unknown[] {
+  return ended.kind === 'ok' ? [] : (ended.errors ?? []);
+}
+
 function endingsOf(
   observed: ObservedEnding[],
   producerErrors: readonly unknown[],
@@ -123,7 +165,6 @@ function endingsOf(
 ): ObservedEnding[] {
   const hasDefect = observed.some((ending) => ending.kind === 'defect');
   for (const producerError of producerErrors) {
-    // A failing producer is the defect unless an aborted op's cleanup threw: then that defect wins.
     observed.push({ kind: hasDefect ? 'failure' : 'defect', value: producerError });
   }
   const firstAborted = observed.find((ending) => ending.kind === 'aborted');
@@ -134,129 +175,141 @@ function endingsOf(
   return endings;
 }
 
-async function runCollection(
-  mode: 'all' | 'settled',
-  input: unknown,
-  options: AllOptions | undefined,
-  deps: unknown,
-  ctx: RunContext | undefined,
-): Promise<OpResult<unknown, unknown>> {
-  const limit = limitOf(options);
-  const source = sourceOf(input);
-  const settled = mode === 'settled';
-  const caller = ctx?.signal;
-  if (source.keys !== undefined && source.keys.length === 0) {
-    return ok(shapeOf([], source.keys, settled));
-  }
-  caller?.throwIfAborted();
-  const controller = new AbortController();
-  const unlink = linkAbort(caller, controller);
-  const childCtx: RunContext = { ...ctx, signal: controller.signal };
-
-  const slots: (OpResult<unknown, unknown> | undefined)[] = [];
+async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
+  const { settled, source, limit, ctx, caller } = plan;
+  const slots: Slot[] = [];
   const observed: ObservedEnding[] = [];
   const producerErrors: unknown[] = [];
-  let running = 0;
+  const live = new Set<Racer>();
+  const watchers: Promise<void>[] = [];
+  const options: SpawnOptions = caller === undefined ? {} : { signal: caller };
+  let ownReason: { readonly value: unknown } | undefined;
   let started = 0;
   let finished = 0;
   let exhausted = false;
   let stopping = false;
-  let ownReason: { readonly value: unknown } | undefined;
-  let release: () => void = () => undefined;
-  const done = new Promise<void>((resolve) => {
-    release = resolve;
-  });
 
-  // Everything was pulled and finished without any ending (a function: the state changes in callbacks).
   const isComplete = (): boolean => exhausted && finished === started && observed.length === 0;
-  const halted = (): boolean => stopping || controller.signal.aborted;
-  const check = (): void => {
-    if (running === 0 && (halted() || exhausted)) {
-      release();
-    }
-  };
-  // The run's own fail-fast: siblings see the triggering value as their abort reason.
+  const halted = (): boolean => stopping || isAborted(caller);
+  const abortReason = (): { readonly value: unknown } | undefined =>
+    ownReason ?? (isAborted(caller) ? { value: caller?.reason } : undefined);
   const stop = (value: unknown): void => {
-    if (!stopping) {
-      stopping = true;
-      if (!controller.signal.aborted) {
-        ownReason = { value };
-        controller.abort(value);
+    if (stopping) {
+      return;
+    }
+    stopping = true;
+    if (!isAborted(caller)) {
+      ownReason = { value };
+      for (const racer of live) {
+        racer.abort(value);
       }
     }
   };
-  const record = (kind: ObservedEnding['kind'], value: unknown): void => {
+  const record = (kind: EndingKind, value: unknown, errors: readonly unknown[]): void => {
+    if (errors.length > 0) {
+      reportEnding(ctx, { kind, value, errors });
+    }
     observed.push({ kind, value });
   };
-
-  const onValue = (entry: Entry, result: OpResult<unknown, unknown>): void => {
-    slots[entry.index] = result;
-    if (result.kind !== 'ok' && !settled) {
-      record('failure', result.error);
-      stop(result.error);
-    }
-  };
-  const onThrown = (thrown: unknown): void => {
-    if (ownReason !== undefined && Object.is(ownReason.value, thrown)) {
+  const onThrown = (thrown: unknown, errors: readonly unknown[]): void => {
+    const reason = abortReason();
+    if (reason !== undefined && Object.is(reason.value, thrown)) {
+      if (ownReason === undefined) {
+        record('aborted', thrown, errors);
+        stop(thrown);
+      }
       return;
     }
-    if (controller.signal.aborted && Object.is(controller.signal.reason, thrown)) {
-      record('aborted', thrown);
-      stop(thrown);
-      return;
-    }
-    record('defect', thrown);
+    record('defect', thrown, errors);
     stop(thrown);
   };
-
-  const launch = (): void => {
-    while (!halted() && running < limit) {
-      let entry: Entry | undefined;
-      try {
-        entry = source.next();
-      } catch (thrown) {
-        producerErrors.push(thrown);
-        stop(thrown);
-        return;
-      }
+  const onEnded = (entry: Entry, ended: Result<unknown, unknown>): void => {
+    if (ended.kind === 'defect' || ended.kind === 'aborted') {
+      onThrown(endingValue(ended), lostOf(ended));
+      return;
+    }
+    finished += 1;
+    if (ended.kind === 'ok') {
+      slots[entry.index] = ok(ended.value);
+      return;
+    }
+    slots[entry.index] = err(ended.error);
+    if (!settled) {
+      record('failure', ended.error, lostOf(ended));
+      stop(ended.error);
+    }
+  };
+  const begin = (entry: Entry): void => {
+    started += 1;
+    const racer = racers.spawn(settle(entry.op), options);
+    live.add(racer);
+    watchers.push(watch(racer, entry));
+  };
+  const fill = (): void => {
+    while (!halted() && live.size < limit) {
+      const entry = source.next();
       if (entry === undefined) {
         exhausted = true;
         return;
       }
-      const current = entry;
-      running += 1;
-      started += 1;
-      void invoke(current.op, deps, childCtx).then(
-        (result) => {
-          running -= 1;
-          finished += 1;
-          onValue(current, result);
-          launch();
-          check();
-        },
-        (thrown: unknown) => {
-          running -= 1;
-          onThrown(thrown);
-          launch();
-          check();
-        },
-      );
+      begin(entry);
+    }
+  };
+  const launch = async (): Promise<void> => {
+    const input = op('all-input')(() => {
+      fill();
+      return Promise.resolve();
+    });
+    const filled = await invoke(settle(input), {}, {});
+    const ended = filled.kind === 'ok' ? filled.value : filled;
+    if (ended.kind !== 'ok') {
+      producerErrors.push(endingValue(ended));
+      stop(endingValue(ended));
+    }
+  };
+  async function watch(racer: Racer, entry: Entry): Promise<void> {
+    const outcome = await racer.done;
+    live.delete(racer);
+    onEnded(entry, outcome.kind === 'ok' ? outcome.value : outcome);
+    await launch();
+  }
+  const drain = async (): Promise<void> => {
+    for (let pending = watchers.splice(0); pending.length > 0; pending = watchers.splice(0)) {
+      await Promise.all(pending);
     }
   };
 
-  try {
-    launch();
-    check();
-    await done;
-  } finally {
-    unlink();
-  }
-
+  await launch();
+  await drain();
   const endings = endingsOf(observed, producerErrors, caller, isComplete);
   if (endings.length === 0) {
     return ok(shapeOf(slots, source.keys, settled));
   }
   return endWith(ctx, endings);
+}
+
+async function runCollection(
+  mode: Mode,
+  input: unknown,
+  options: AllOptions | undefined,
+  deps: unknown,
+  ctx: RunContext | undefined,
+): Promise<Verdict> {
+  const limit = limitOf(options);
+  const source = sourceOf(input);
+  const settled = mode === 'settled';
+  const { signal: caller, ...inner } = ctx ?? {};
+  if (source.keys !== undefined && source.keys.length === 0) {
+    return ok(shapeOf([], source.keys, settled));
+  }
+  caller?.throwIfAborted();
+  const plan: Plan = { settled, source, limit, ctx, caller };
+  const outcome = await invoke(
+    scope<Verdict, never, unknown>((racers) => runGroup(racers, plan), { onExit: 'join' }),
+    deps,
+    inner,
+  );
+  return outcome.kind === 'ok' ? outcome.value : outcome;
 }
 
 export function all<const T extends OpCollection>(
