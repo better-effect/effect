@@ -44,6 +44,7 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'checkFixMessages',
   'configs',
   'default',
+  'filterByCompilerFlags',
   'plugin',
   'presetRowIds',
   'presets',
