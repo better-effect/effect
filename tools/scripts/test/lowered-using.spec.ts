@@ -174,13 +174,13 @@ function buildProbe(config: string, libConfig: string = coreLibConfig()): string
   mkdirSync(path.join(probe, 'src'), { recursive: true });
   symlinkSync(path.join(ROOT, 'node_modules'), path.join(workspace, 'node_modules'), 'dir');
   copyFileSync(path.join(ROOT, 'tsconfig.base.json'), path.join(workspace, 'tsconfig.base.json'));
-  mkdirSync(path.dirname(path.join(workspace, STUB_DECLARATION)), { recursive: true });
-  copyFileSync(path.join(ROOT, STUB_DECLARATION), path.join(workspace, STUB_DECLARATION));
   writeFileSync(path.join(probe, LIB_CONFIG), probeLibConfig(libConfig));
   if (existsSync(path.join(ROOT, DEFINITION))) {
     mkdirSync(path.dirname(path.join(workspace, DEFINITION)), { recursive: true });
     copyFileSync(path.join(ROOT, DEFINITION), path.join(workspace, DEFINITION));
   }
+  mkdirSync(path.dirname(path.join(workspace, STUB_DECLARATION)), { recursive: true });
+  copyFileSync(path.join(ROOT, STUB_DECLARATION), path.join(workspace, STUB_DECLARATION));
   writeFileSync(path.join(probe, 'package.json'), JSON.stringify({ type: 'module' }));
   writeFileSync(path.join(probe, CONFIG_NAME), config);
   writeFileSync(path.join(probe, 'src/index.ts'), PROBE);
