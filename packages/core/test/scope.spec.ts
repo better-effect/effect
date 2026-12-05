@@ -633,7 +633,7 @@ describe('core/scope', () => {
     expect(outcome.kind).toBe('defect');
     const defect = outcome.kind === 'defect' ? outcome.defect : undefined;
     expect(defect).toBeInstanceOf(AggregateError);
-    const members = defect instanceof AggregateError ? (defect.errors as unknown[]) : [];
+    const members: unknown[] = defect instanceof AggregateError ? defect.errors : [];
     expect(members).toHaveLength(2);
     expect(members[0]).toBe(first);
     expect(members[1]).toBe(second);
@@ -1078,10 +1078,10 @@ describe('core/scope', () => {
     const source: Record<string, unknown> = { ...(await import('../../kernel/src/scope.ts')) };
     expect(source['DEFAULT_ON_EXIT']).toBe('abort');
     expect(source['DEFAULT_ABANDON_AFTER']).toBe(Number.POSITIVE_INFINITY);
-    await waitsWithoutLimit({
-      onExit: source['DEFAULT_ON_EXIT'] as 'abort',
-      abandonAfter: source['DEFAULT_ABANDON_AFTER'] as number,
-    });
+    const { DEFAULT_ON_EXIT: onExit, DEFAULT_ABANDON_AFTER: abandonAfter } = source;
+    if (onExit === 'abort' && typeof abandonAfter === 'number') {
+      await waitsWithoutLimit({ onExit, abandonAfter });
+    }
   });
 
   it('[DL-17] AbandonedWork is a defect class carrying its facts', () => {
@@ -1098,24 +1098,22 @@ describe('core/scope', () => {
   for (const value of ['detach', '', true]) {
     it(`[DL-28] an unknown onExit is refused when the scope is built: ${String(value)}`, () => {
       let called = false;
-      expect(() =>
-        scope(
-          () => {
-            called = true;
-            return Promise.resolve(1);
-          },
-          { onExit: value as 'abort' },
-        ),
-      ).toThrow(RangeError);
+      const body = (): Promise<number> => {
+        called = true;
+        return Promise.resolve(1);
+      };
+      expect(() => {
+        Reflect.apply(scope, undefined, [body, { onExit: value }]);
+      }).toThrow(RangeError);
       expect(called).toBe(false);
     });
   }
 
   for (const value of [0, -1, Number.NaN, Number.NEGATIVE_INFINITY, '100']) {
     it(`[DL-17] an abandonAfter that is not a positive number of milliseconds, or Infinity, is refused when the scope is built: ${String(value)}`, () => {
-      expect(() => scope(() => Promise.resolve(1), { abandonAfter: value as number })).toThrow(
-        RangeError,
-      );
+      expect(() => {
+        Reflect.apply(scope, undefined, [() => Promise.resolve(1), { abandonAfter: value }]);
+      }).toThrow(RangeError);
     });
   }
 

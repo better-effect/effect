@@ -290,8 +290,9 @@ describe('core/outcome', () => {
       expect(o).not.toBeNull();
       expect(log).toEqual([branch]);
       if (branch === 'defect') {
-        expect(seen[0]).toBeInstanceOf(Error);
-        expect((seen[0] as Error).message).toBe('E');
+        const [first] = seen;
+        expect(first).toBeInstanceOf(Error);
+        expect(first instanceof Error ? first.message : undefined).toBe('E');
       } else {
         expect(seen).toEqual([data]);
       }
@@ -360,7 +361,7 @@ describe('core/outcome', () => {
   it('[B-Effect-coreconc01-76] the same recipe passes a defect on by rethrowing it', async () => {
     const log: string[] = [];
     const thrown = new Error('E');
-    const outcome = await settledPlain(logging(throwing(thrown) as Op<unknown, string>, log));
+    const outcome = await settledPlain(logging(throwing(thrown), log));
     expect(log).toEqual(['defect']);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(thrown);
@@ -368,14 +369,14 @@ describe('core/outcome', () => {
 
   it('[B-Effect-coreconc01-76] the same recipe sees an abort and passes it on', async () => {
     const log: string[] = [];
-    const outcome = await settleAborted(logging(abortAware() as Op<unknown, string>, log), 'halt');
+    const outcome = await settleAborted(logging(abortAware(), log), 'halt');
     expect(log).toEqual(['aborted']);
     expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   it('[B-Effect-coreconc01-76] the same recipe passes an ok value on', async () => {
     const log: string[] = [];
-    const result = await run(logging(returning(7) as Op<unknown, string>, log));
+    const result = await run(logging(returning(7), log));
     expect(log).toEqual(['ok']);
     expect(result).toEqual({ kind: 'ok', value: 7 });
   });
@@ -528,7 +529,7 @@ describe('core/outcome', () => {
     const c = counter();
     const controller = abortController();
     const pending = early(
-      settledPlain(counted(abortAware() as Op<unknown, number>, c), {
+      settledPlain(counted(abortAware(), c), {
         signal: controller.signal,
       }),
     );
@@ -869,20 +870,20 @@ describe('core/outcome', () => {
     expect(outcome.kind).toBe('defect');
     const defect = defectOf(outcome);
     expect(defect).toBeInstanceOf(Error);
-    expect((defect as Error).message).toBe('boom');
-    expect((defect as Error).cause).toBe(r1);
+    expect(defect instanceof Error ? defect.message : undefined).toBe('boom');
+    expect(defect instanceof Error ? defect.cause : undefined).toBe(r1);
     expect(suppressedOf(outcome)).toEqual([r1]);
   });
 
   const causeRows: [string, unknown, (defect: unknown) => boolean][] = [
-    ["new Error('a')", new Error('a'), (d) => (d as Error).cause === 'halt'],
+    ["new Error('a')", new Error('a'), (d) => d instanceof Error && d.cause === 'halt'],
     [
       "new Error('b', { cause: 'own' })",
       new Error('b', { cause: 'own' }),
-      (d) => (d as Error).cause === 'own',
+      (d) => d instanceof Error && d.cause === 'own',
     ],
     ["'plain string'", 'plain string', (d) => d === 'plain string'],
-    ['{ code: 3 }', { code: 3 }, (d) => !('cause' in (d as object))],
+    ['{ code: 3 }', { code: 3 }, (d) => typeof d === 'object' && d !== null && !('cause' in d)],
   ];
   for (const [label, thrown, causeIsRight] of causeRows) {
     it(`[B-Effect-coreconc02-09] the cause is only set when it is free and the thrown value is an Error: ${label}`, async () => {

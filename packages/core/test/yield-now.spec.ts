@@ -183,8 +183,9 @@ describe('core/yield-now', () => {
         removeScheduler();
         const aborted = abortController();
         aborted.abort('stop');
-        const withOptions = yieldNow as (options: unknown) => Promise<void>;
-        await expect(withOptions({ signal: aborted.signal })).resolves.toBeUndefined();
+        await expect(
+          Reflect.apply(yieldNow, undefined, [{ signal: aborted.signal }]),
+        ).resolves.toBeUndefined();
       });
 
       it('[DL-19] the fallback leaves no timer behind', async () => {

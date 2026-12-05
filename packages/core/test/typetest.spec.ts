@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
+import { unreachable } from '../../kernel/src/unreachable.ts';
 
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
-// Repository-wide scans skip this folder, so none of them can list a scratch file that is gone a moment later.
 const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
 const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
 const FIXTURE_NAME = 'typetest.ts';
@@ -20,7 +20,6 @@ interface Diagnostic {
   readonly line: number;
   readonly code: string;
   readonly message: string;
-  /** Indented lines that follow the first line of a diagnostic (an elaboration chain). */
   readonly continuation: readonly string[];
 }
 
@@ -61,27 +60,33 @@ function compileConfig(configPath: string): Compiled {
   return { status: child.status, diagnostics: parseDiagnostics(child.stdout) };
 }
 
+function compilerOptionsOf(file: string): Readonly<Record<string, unknown>> {
+  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const options: unknown =
+    typeof parsed === 'object' && parsed !== null
+      ? Reflect.get(parsed, 'compilerOptions')
+      : undefined;
+  if (typeof options !== 'object' || options === null) {
+    return unreachable(`${file} has no compilerOptions object`);
+  }
+  return Object.fromEntries(Object.entries(options));
+}
+
 let mainCompile: Compiled | undefined;
 function compileFixture(): Compiled {
   mainCompile ??= compileConfig(CONFIG_PATH);
   return mainCompile;
 }
-
-/** Compiles one source text as a file of a scratch folder under `SCRATCH_ROOT`, and removes the folder. */
 function compileSource(name: string, source: string): Compiled {
-  // The package has no dependency, so an install does not create its node_modules.
   mkdirSync(SCRATCH_ROOT, { recursive: true });
   const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
   try {
     writeFileSync(join(dir, name), source);
-    const tsconfig = JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) as {
-      compilerOptions: Record<string, unknown>;
-    };
     writeFileSync(
       join(dir, 'tsconfig.json'),
       JSON.stringify({
         extends: '../../../../tsconfig.base.json',
-        compilerOptions: tsconfig.compilerOptions,
+        compilerOptions: compilerOptionsOf(CONFIG_PATH),
         files: [name],
       }),
     );
@@ -108,8 +113,6 @@ function regionOf(key: string): Region | undefined {
   );
   return { start, end: next === -1 ? fixtureLines.length : next };
 }
-
-/** Diagnostics inside one scenario region of the fixture, and how many expected-error directives it holds. */
 function inspectRegion(key: string): {
   diagnostics: Diagnostic[];
   expectedErrors: number;
@@ -141,11 +144,9 @@ describe('core/typetest', () => {
       expect(fixtureText).not.toMatch(/:\s*any\b|<any[,>]|\bas any\b|\bany\[\]|\|\s*any\b/);
       expect(fixtureText).not.toMatch(/[\w)\]]!(?!=)/);
       expect(fixtureText).not.toMatch(/import\s+\*|export\s+\*/);
-      const config = JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) as {
-        compilerOptions: Record<string, unknown>;
-      };
-      expect(config.compilerOptions['target']).toBe('es2024');
-      expect(config.compilerOptions['lib']).toEqual(['es2024', 'esnext.disposable', 'dom']);
+      const options = compilerOptionsOf(CONFIG_PATH);
+      expect(options['target']).toBe('es2024');
+      expect(options['lib']).toEqual(['es2024', 'esnext.disposable', 'dom']);
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -366,13 +367,11 @@ describe('core/typetest', () => {
   it(
     '[new] a weakened signature is caught',
     () => {
-      // the untouched fixture is clean on that line ...
       expect(fixtureText).toContain(LOOSENED_LINE);
       const line = fixtureLines.indexOf(LOOSENED_LINE.trimEnd()) + 1;
       expect(
         compileFixture().diagnostics.filter((d) => d.line === line || d.line === line - 1),
       ).toEqual([]);
-      // ... and the copy in which the deps check is gone reports the unused directive on the line above
       const loosened = fixtureText
         .replace(LOOSENED_LINE, LOOSENED_REPLACEMENT)
         .replace("'../src/index.ts'", "'../../src/index.ts'")
