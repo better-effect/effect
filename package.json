@@ -37,6 +37,7 @@
     "oxlint": "catalog:",
     "pako": "catalog:",
     "typescript": "catalog:",
+    "typescript-7": "catalog:",
     "typescript-eslint": "catalog:"
   },
   "engines": {
