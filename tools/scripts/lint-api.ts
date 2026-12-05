@@ -1,122 +1,67 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
-import { err, NamedError, ok } from '@better-effect/core';
-import type { Err, Result } from '@better-effect/core';
+import { ok } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import ts from 'typescript';
 import { isMethodDeclaration, modifierFlagsOf, nameOfDeclaration } from './airlocks/ts-nodes.ts';
 import { valueOrThrow } from './airlocks/unwrap-edge.ts';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
-import { callbackSignalLast } from './lint-api/callback-signal-last.ts';
-import { casing } from './lint-api/casing.ts';
-import { isExempt, mirroredDeclarations, mirrorsTag } from './lint-api/mirrors-tag.ts';
-import { signalInOptions } from './lint-api/signal-in-options.ts';
-import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
+import {
+  AMBIENT_TYPE_ROOT,
+  AMBIENT_TYPES,
+  API_RULES,
+  failed,
+  isRecord,
+  METADATA_EXPORT,
+  RULE_PREFIX,
+  SOURCE_CONDITION,
+} from './lint-api-model.ts';
+import type {
+  ApiCheckError,
+  ApiCheckReport,
+  ApiEntry,
+  ApiFinding,
+  ApiRule,
+  Json,
+  Label,
+  PublicApi,
+  PublicParameter,
+  PublicSignature,
+  Reader,
+  SignatureKind,
+} from './lint-api-model.ts';
+import { isExempt, mirroredDeclarations } from './lint-api/mirrors-tag.ts';
 
-export const SOURCE_CONDITION = '@better-effect/source';
-
-export const METADATA_EXPORT: RegExp = /\.json$/;
-
-export const RULE_PREFIX = 'lint:api/';
-
-export const AMBIENT_TYPES: readonly string[] = ['node'];
-
-export const AMBIENT_TYPE_ROOT: string = path.dirname(
-  path.dirname(createRequire(import.meta.url).resolve('@types/node/package.json')),
-);
-
-export interface ApiEntry {
-  readonly packageName: string;
-  readonly subpath: string;
-  readonly file: string;
-}
-
-export interface PublicParameter {
-  readonly name: string;
-  readonly typeText: string;
-  readonly optional: boolean;
-  readonly rest: boolean;
-}
-
-export type SignatureKind = 'function' | 'method' | 'constructor';
-
-export interface PublicSignature {
-  readonly packageName: string;
-  readonly subpath: string;
-  readonly exportName: string;
-  readonly name: string;
-  readonly kind: SignatureKind;
-  readonly file: string;
-  readonly line: number;
-  readonly parameters: readonly PublicParameter[];
-}
-
-export interface PublicApi {
-  readonly root: string;
-  readonly program: ts.Program;
-  readonly entries: readonly ApiEntry[];
-  readonly signatures: readonly PublicSignature[];
-}
-
-export interface ApiFinding {
-  readonly rule: string;
-  readonly packageName: string;
-  readonly subpath: string;
-  readonly exportName: string;
-  readonly file: string;
-  readonly line: number;
-  readonly name: string;
-  readonly message: string;
-}
-
-export interface ApiRule {
-  readonly id: string;
-  readonly check: (api: PublicApi) => readonly ApiFinding[];
-}
-
-export interface ApiCheckReport {
-  readonly entries: readonly ApiEntry[];
-  readonly signatures: readonly PublicSignature[];
-  readonly findings: readonly ApiFinding[];
-}
-
-export const API_RULES: readonly ApiRule[] = [
-  casing,
-  mirrorsTag,
-  signalInOptions,
-  callbackSignalLast,
-  syncTwinNaming,
-];
-
-export class ApiCheckError extends NamedError('ApiCheckError')<{ readonly message: string }> {}
-
-const failed = (message: string): Err<ApiCheckError> => err(new ApiCheckError({ message }));
-
-type Json = Readonly<Record<string, unknown>>;
-
-interface Reader {
-  readonly root: string;
-  readonly program: ts.Program;
-  readonly checker: ts.TypeChecker;
-  readonly packageName: string;
-  readonly subpath: string;
-}
-
-interface Label {
-  readonly exportName: string;
-  readonly name: string;
-}
-
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+export {
+  AMBIENT_TYPE_ROOT,
+  AMBIENT_TYPES,
+  API_RULES,
+  ApiCheckError,
+  METADATA_EXPORT,
+  RULE_PREFIX,
+  SOURCE_CONDITION,
+} from './lint-api-model.ts';
+export type {
+  ApiCheckReport,
+  ApiEntry,
+  ApiFinding,
+  ApiRule,
+  PublicApi,
+  PublicParameter,
+  PublicSignature,
+  SignatureKind,
+} from './lint-api-model.ts';
 
 function compareText(left: string, right: string): number {
   return left.localeCompare(right, 'en');
 }
 
+function thenBy(first: number, next: () => number): number {
+  return first === 0 ? next() : first;
+}
+
 function byPosition(left: Pick<ApiFinding, 'file' | 'line'>, right: typeof left): number {
-  return compareText(left.file, right.file) || left.line - right.line;
+  return thenBy(compareText(left.file, right.file), () => left.line - right.line);
 }
 
 function packageFolders(root: string): readonly string[] {
@@ -436,8 +381,8 @@ function collectApi(root: string, entries: readonly ApiEntry[]): Result<PublicAp
     if (found.kind !== 'ok') return found;
     collected.push(...found.value);
   }
-  const signatures = collected.toSorted(
-    (left, right) => byPosition(left, right) || compareText(left.name, right.name),
+  const signatures = collected.toSorted((left, right) =>
+    thenBy(byPosition(left, right), () => compareText(left.name, right.name)),
   );
   return ok({ root, program, entries, signatures });
 }
@@ -455,7 +400,9 @@ export function checkRepository(
   const findings = rules
     .flatMap((rule) => rule.check(api))
     .filter((finding) => !isExempt(finding, mirrored))
-    .toSorted((left, right) => byPosition(left, right) || compareText(left.rule, right.rule));
+    .toSorted((left, right) =>
+      thenBy(byPosition(left, right), () => compareText(left.rule, right.rule)),
+    );
   return { entries: api.entries, signatures: api.signatures, findings };
 }
 
