@@ -125,7 +125,11 @@ export interface CheckOptions {
     // (undocumented)
     readonly duplicates?: boolean;
     // (undocumented)
+    readonly files?: readonly string[];
+    // (undocumented)
     readonly fix?: boolean;
+    // (undocumented)
+    readonly fixAgent?: HarnessName;
     // (undocumented)
     readonly json: boolean;
     // (undocumented)
@@ -480,12 +484,16 @@ export interface Fs {
     // (undocumented)
     exists(path: string): Promise<boolean>;
     // (undocumented)
+    readonly link?: ((target: string, path: string) => Promise<void>) | undefined;
+    // (undocumented)
     list(dir: string): Promise<readonly string[]>;
     // (undocumented)
     readText(path: string): Promise<string>;
+    // (undocumented)
     readonly realpath?: ((path: string) => Promise<string>) | undefined;
     // (undocumented)
     remove(path: string): Promise<void>;
+    // (undocumented)
     rename(from: string, to: string): Promise<void>;
     // (undocumented)
     writeText(path: string, content: string): Promise<void>;
@@ -981,7 +989,7 @@ export interface PolishRound {
     readonly round: number;
 }
 
-// @public
+// @public (undocumented)
 export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock'>;
 
 // @public
@@ -1122,10 +1130,10 @@ export function resolveSite(draft: SiteDraft, fate: DraftFate, table: MappingTab
 // @public (undocumented)
 export function runBenchCommand(args: readonly string[], io: Io): Promise<ExitCode>;
 
-// Warning: (ae-forgotten-export) The symbol "CheckFixHooks" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "CheckAgentHooks" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckFixHooks): Promise<CheckCommandOutcome>;
+export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckAgentHooks): Promise<CheckCommandOutcome>;
 
 // @public
 export function runCodemod(options: CodemodOptions, ports: Ports): Promise<CodemodResult>;
