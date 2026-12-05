@@ -4,6 +4,7 @@ import { asNode, asRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { collectEffectBindings } from '../../src/kit/effect-bindings.ts';
 import type { EffectBinding } from '../../src/kit/effect-bindings.ts';
+import { contextOf as fakeContextOf } from '../support/fakes.ts';
 import { findAll, nodeOf, parse } from '../support/parse.ts';
 import type { Parsed } from '../support/parse.ts';
 
@@ -43,8 +44,7 @@ async function bindingsReader(): Promise<BindingsReader> {
 
 const SCOPED = 'function outer() { const inner = 1; read(inner); } read(outside);';
 
-const contextOf = (parsed: Parsed): Context =>
-  ({ sourceCode: parsed.sourceCode }) as unknown as Context;
+const contextOf = (parsed: Parsed): Context => fakeContextOf(parsed.sourceCode);
 
 /** True when `name` is declared in `scope` or above it. */
 function sees(scope: Scope | null, name: string): boolean {
@@ -79,15 +79,12 @@ describe('scopeOf', () => {
         throw new Error('no scope');
       },
     };
-    expect(() => scopeOf({ sourceCode } as unknown as Context, {})).toThrow('no scope');
+    expect(() => scopeOf(fakeContextOf(sourceCode), {})).toThrow('no scope');
   });
 });
 
 const declarationsOf = (code: string, type: string): readonly unknown[] =>
-  findAll(
-    parse(code).program,
-    (node) => (node as unknown as { readonly type: string }).type === type,
-  );
+  findAll(parse(code).program, (node) => asRecord(node)['type'] === type);
 
 describe('importedLocalNames', () => {
   it('[IL-01] importedLocalNames lists the local names of default, aliased, namespace and type imports', async () => {

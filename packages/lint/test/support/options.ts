@@ -2,6 +2,7 @@ import { eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
+import { rulesOf } from '../harness.ts';
 
 /** The rules wrapped the way ESLint loads them, as one plugin, so a test sees what a real host sees. */
 function eslintRulesOf(
@@ -11,7 +12,7 @@ function eslintRulesOf(
     meta: { name: 'better-effect-lint-options' },
     rules: { ...rulesByName },
   });
-  return plugin.rules as unknown as Record<string, Rule.RuleModule>;
+  return rulesOf(plugin);
 }
 
 /**

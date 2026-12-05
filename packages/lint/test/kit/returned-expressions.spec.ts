@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { asRecord } from '../../src/kit/ast.ts';
+import { asRecord, rangeOf } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { nodeOf, parse } from '../support/parse.ts';
 
@@ -21,8 +21,7 @@ async function returnedBy(code: string, type: string, text: string): Promise<rea
   const returnedExpressions = await load();
   const parsed = parse(code);
   return returnedExpressions(asRecord(nodeOf(parsed, type, text))).map((found) => {
-    const range = found['range'] as readonly [number, number];
-    return parsed.text.slice(range[0], range[1]);
+    return parsed.text.slice(...rangeOf(found));
   });
 }
 

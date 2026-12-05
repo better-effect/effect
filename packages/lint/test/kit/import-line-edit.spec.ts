@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import type { Fixer, Node } from '@oxlint/plugins';
+import { asNode } from '../../src/kit/ast.ts';
+import { fixerOf } from '../support/fakes.ts';
 import { parse } from '../support/parse.ts';
 
 interface Edit {
@@ -11,9 +13,9 @@ type ImportLineEdit = (fixer: Fixer, program: Node, line: string) => Edit;
 
 const LINE = "import { flip } from './migrated/flip.ts';";
 
-const FIXER = {
+const FIXER = fixerOf({
   replaceTextRange: (range: readonly [number, number], text: string): Edit => ({ range, text }),
-} as unknown as Fixer;
+});
 
 const isImportLineEdit = (value: unknown): value is ImportLineEdit => typeof value === 'function';
 
@@ -58,7 +60,7 @@ describe('importLineEdit', () => {
 
   it('[LE-03] a program record without a body gets the line at its start', async () => {
     const importLineEdit = await load();
-    expect(importLineEdit(FIXER, { type: 'Program' } as unknown as Node, LINE)).toEqual(AT_START);
+    expect(importLineEdit(FIXER, asNode({ type: 'Program' }), LINE)).toEqual(AT_START);
   });
 
   it('[LE-04] code after the last import on the same line stays after the inserted line', async () => {

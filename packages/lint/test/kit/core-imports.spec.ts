@@ -1,9 +1,11 @@
+import assert from 'node:assert/strict';
 import type { Context, Node } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
-import { asNode, asRecord } from '../../src/kit/ast.ts';
+import { asNode, asRecord, isRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { nodeOf, parse } from '../support/parse.ts';
 import type { Parsed } from '../support/parse.ts';
+import { contextOf } from '../support/fakes.ts';
 
 interface Tracker {
   read(program: Node): void;
@@ -28,8 +30,11 @@ async function load(): Promise<Factory> {
 
 const programOf = (parsed: Parsed): Node => parsed.program;
 
-const calleeOf = (parsed: Parsed, call: string): NodeRecord =>
-  asRecord(nodeOf(parsed, 'CallExpression', call))['callee'] as NodeRecord;
+function calleeOf(parsed: Parsed, call: string): NodeRecord {
+  const callee = asRecord(nodeOf(parsed, 'CallExpression', call))['callee'];
+  assert(isRecord(callee), `the call ${call} has no callee`);
+  return callee;
+}
 
 /** A tracker for the file `code`, which it has not read yet. */
 async function trackerFor(
@@ -37,8 +42,7 @@ async function trackerFor(
 ): Promise<{ readonly core: Tracker; readonly parsed: Parsed }> {
   const create = await load();
   const parsed = parse(code);
-  const context = { sourceCode: parsed.sourceCode } as unknown as Context;
-  return { core: create(context), parsed };
+  return { core: create(contextOf(parsed.sourceCode)), parsed };
 }
 
 async function readerOf(

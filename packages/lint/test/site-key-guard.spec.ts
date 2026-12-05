@@ -1,6 +1,5 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
-import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
@@ -9,6 +8,7 @@ import { MESSAGE_KEYS, MESSAGE_KEY_WINS } from '../src/mapping/site-keys.ts';
 import { plugin } from '../src/presets.ts';
 import { SITE_CASES } from './support/site-cases.ts';
 import type { SiteCase } from './support/site-cases.ts';
+import { ruleOf } from './harness.ts';
 
 /** A report site known to resolve to no MAPPING row, with the task that closes it. */
 interface KnownGap {
@@ -72,7 +72,7 @@ function sitesOf(entry: SiteCase): readonly Site[] {
     meta: { name: 'better-effect-lint-site-keys' },
     rules: { [entry.rule]: rule },
   });
-  const eslintRule = compat.rules[entry.rule] as unknown as Rule.RuleModule;
+  const eslintRule = ruleOf(compat, entry.rule);
   const messages = new Linter().verify(
     entry.code,
     [
