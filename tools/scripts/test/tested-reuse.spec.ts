@@ -340,7 +340,7 @@ describe('tested-reuse runner', () => {
       const report = testedReuse(reader, rstestLister(RUNNER, REPO_ROOT), recipes);
       expect(report.failed).toEqual([]);
       expect(report.packages).toBe(2);
-      expect(report.recipes).toBe(6);
+      expect(report.recipes).toBe(10);
       expect([...report.problems].sort()).toEqual(
         ['sync'].map(noCaseIn).concat(UNTESTED_RECIPES.map(noTitleFor)).sort(),
       );
