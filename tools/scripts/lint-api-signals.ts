@@ -1,5 +1,11 @@
 import path from 'node:path';
 import ts from 'typescript';
+import {
+  isConstructorDeclaration,
+  isMethodDeclaration,
+  modifierFlagsOf,
+  nameOfDeclaration,
+} from './airlocks/ts-nodes.ts';
 import type { ApiEntry, PublicApi } from './lint-api.ts';
 
 export type SiteShape = 'callable' | 'callback';
@@ -72,7 +78,7 @@ function compareText(left: string, right: string): number {
 }
 
 function isHidden(declaration: ts.Declaration): boolean {
-  const flags = ts.getCombinedModifierFlags(declaration);
+  const flags = modifierFlagsOf(declaration);
   return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
@@ -91,12 +97,10 @@ const hasBody = (node: ts.Node): boolean => 'body' in node && node.body !== unde
 
 function overloadKey(node: ts.Node): string | undefined {
   const overloadable =
-    ts.isFunctionDeclaration(node) ||
-    ts.isMethodDeclaration(node) ||
-    ts.isConstructorDeclaration(node);
+    ts.isFunctionDeclaration(node) || isMethodDeclaration(node) || isConstructorDeclaration(node);
   if (!overloadable) return undefined;
-  const isStatic = (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0;
-  return `${String(node.kind)} ${String(isStatic)} ${ts.getNameOfDeclaration(node)?.getText() ?? ''}`;
+  const isStatic = (modifierFlagsOf(node) & ts.ModifierFlags.Static) !== 0;
+  return `${String(node.kind)} ${String(isStatic)} ${nameOfDeclaration(node)?.getText() ?? ''}`;
 }
 
 function withoutImplementations<T extends ts.Node>(nodes: readonly T[]): readonly T[] {
@@ -185,9 +189,9 @@ function addSite(
 function shapeOf(node: ts.SignatureDeclaration): SiteShape | undefined {
   const callable =
     ts.isFunctionDeclaration(node) ||
-    ts.isMethodDeclaration(node) ||
+    isMethodDeclaration(node) ||
     ts.isMethodSignature(node) ||
-    ts.isConstructorDeclaration(node);
+    isConstructorDeclaration(node);
   if (callable) return 'callable';
   const callback =
     ts.isFunctionTypeNode(node) ||
@@ -373,7 +377,7 @@ function visitProperty(walk: Walk, place: Place, node: ts.PropertyDeclaration): 
 }
 
 function memberName(owner: string, member: ts.ClassElement | ts.TypeElement): string {
-  if (ts.isConstructorDeclaration(member)) return `${owner}.constructor`;
+  if (isConstructorDeclaration(member)) return `${owner}.constructor`;
   return member.name === undefined ? owner : `${owner}.${member.name.getText()}`;
 }
 
@@ -419,7 +423,7 @@ function reach(walk: Walk, place: Place, declaration: ts.Declaration): void {
   if (ts.isTypeParameterDeclaration(declaration) || ts.isParameter(declaration)) return;
   if (ts.isSourceFile(declaration) || walk.exported.has(declaration)) return;
   if (!isOurs(walk.root, declaration) || !isFirstVisit(walk, declaration, place.binding)) return;
-  const name = ts.getNameOfDeclaration(declaration)?.getText() ?? place.name;
+  const name = nameOfDeclaration(declaration)?.getText() ?? place.name;
   visit(walk, { ...place, name }, declaration);
 }
 
