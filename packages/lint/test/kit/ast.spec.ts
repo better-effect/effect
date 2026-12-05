@@ -1,14 +1,22 @@
 import { describe, expect, it } from '@rstest/core';
-import { droppedValues, rangeOf } from '../../src/kit/ast.ts';
+import {
+  INERT_NODE,
+  asNode,
+  asRecord,
+  droppedValues,
+  isHostNode,
+  isRecord,
+  rangeOf,
+} from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { nodeOf, parse } from '../support/parse.ts';
 
 function droppedTexts(source: string): readonly string[] {
   const parsed = parse(source);
-  const statement = nodeOf(parsed, 'ExpressionStatement') as unknown as {
-    readonly expression: NodeRecord;
-  };
-  return droppedValues(statement.expression).map((value) => parsed.text.slice(...rangeOf(value)));
+  const expression = asRecord(nodeOf(parsed, 'ExpressionStatement'))['expression'];
+  return isRecord(expression)
+    ? droppedValues(expression).map((value) => parsed.text.slice(...rangeOf(value)))
+    : [];
 }
 
 describe('droppedValues', () => {
@@ -34,5 +42,37 @@ describe('droppedValues', () => {
       left: { type: 'Identifier', name: 'ready' },
     };
     expect(droppedValues(broken)).toEqual([]);
+  });
+});
+
+describe('isHostNode and the total casts', () => {
+  it('[AST-1] isHostNode accepts a parsed node and a record with start and end', () => {
+    const parsed = parse('f(a);');
+    expect(isHostNode(nodeOf(parsed, 'CallExpression'))).toBe(true);
+    expect(isHostNode(parsed.program)).toBe(true);
+    expect(isHostNode({ type: 'Identifier', start: 0, end: 1 })).toBe(true);
+  });
+
+  it('[AST-2] isHostNode rejects a record without type, a numeric type, a record without a span and a non-record', () => {
+    expect(isHostNode({ range: [0, 1] })).toBe(false);
+    expect(isHostNode({ type: 5, range: [0, 1] })).toBe(false);
+    expect(isHostNode({ type: 'Identifier' })).toBe(false);
+    expect(isHostNode({ type: 'Identifier', start: 0 })).toBe(false);
+    expect(isHostNode({ type: 'Identifier', range: 'text' })).toBe(false);
+    expect(isHostNode('Identifier')).toBe(false);
+    expect(isHostNode(null)).toBe(false);
+  });
+
+  it('[AST-3] [regression] asRecord and asNode return a parsed node unchanged', () => {
+    const node = nodeOf(parse('f(a);'), 'CallExpression');
+    const record = asRecord(node);
+    expect(record).toBe(node);
+    expect(asNode(record)).toBe(node);
+  });
+
+  it('[AST-4] asNode gives INERT_NODE for a record that is no host node', () => {
+    expect(asNode({ type: 'Identifier' })).toBe(INERT_NODE);
+    expect(asNode({})).toBe(INERT_NODE);
+    expect(rangeOf(asRecord(INERT_NODE))).toEqual([0, 0]);
   });
 });

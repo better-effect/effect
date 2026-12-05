@@ -1,4 +1,4 @@
-import type { Node } from '@oxlint/plugins';
+import type { ESTree, LineColumn, Node, Range } from '@oxlint/plugins';
 
 /** Loose structural view of an AST node, used by kit helpers that read host-specific fields. */
 export type NodeRecord = { readonly [key: string]: unknown };
@@ -30,6 +30,20 @@ export function identifierName(node: unknown): string | undefined {
 export function isNode(value: unknown): value is NodeRecord & { readonly type: string } {
   return isRecord(value) && typeof value['type'] === 'string';
 }
+
+export function isHostNode(value: unknown): value is ESTree.Node {
+  throw new Error('not implemented');
+}
+
+const ORIGIN_RANGE: Range = [0, 0];
+const ORIGIN: LineColumn = Object.freeze({ line: 1, column: 0 });
+
+export const INERT_NODE: Node = Object.freeze({
+  start: 0,
+  end: 0,
+  range: ORIGIN_RANGE,
+  loc: Object.freeze({ start: ORIGIN, end: ORIGIN }),
+});
 
 /** Views a node as a record. */
 export function asRecord(node: Node): NodeRecord {
