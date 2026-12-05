@@ -4,7 +4,10 @@ import ts from 'typescript';
 
 export type PublicExports = Readonly<Record<string, readonly string[]>>;
 
-export const PUBLIC_ENTRIES: readonly string[] = Object.freeze(['packages/kernel/src/index.ts']);
+export const PUBLIC_ENTRIES: readonly string[] = Object.freeze([
+  'packages/kernel/src/index.ts',
+  'packages/schema/src/index.ts',
+]);
 
 export const NO_PUBLIC_EXPORTS: PublicExports = Object.freeze({});
 
