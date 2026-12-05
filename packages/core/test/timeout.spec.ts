@@ -11,7 +11,10 @@ import { timeout } from '../src/timeout.ts';
 import { map } from '../src/transform.ts';
 import type { Result } from '../../kernel/src/result.ts';
 import type { Op, RunContext } from '../../kernel/src/types.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { classifiedBy } from '../../kernel/test/support/classified-by.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
+import { nextTask } from '../../kernel/test/support/host-timers.ts';
 import { typeOnly } from '../../kernel/test/support/expect-type.ts';
 import type { Deferred } from '../../kernel/test/support/deferred.ts';
 import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
@@ -27,20 +30,19 @@ import {
   reasonOf,
   returning,
   suppressedOf,
+  throwNow,
   throwing,
   untilAborted,
 } from '../../kernel/test/support/ops.ts';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { collectUnhandled, settledProbe } from '../../kernel/test/support/unhandled.ts';
 
-// ---------------------------------------------------------------- fixtures
-
-/** Rstest limit for every test that waits on a cooperative abort: a hang fails fast instead of blocking the run. */
 const SPEC_TIMEOUT_MS = 3000;
 const TEN_TURNS = 10;
+const REAL_TASKS = 50;
 
 class NetFailed extends NamedError('NetFailed')<{ cause: unknown }> {}
 
-/** Runs the body with a gate that is always opened afterwards, so a failing assertion never leaves an op hanging. */
 async function withGate(body: (gate: Deferred<undefined>) => Promise<void>): Promise<void> {
   const gate = deferred<undefined>();
   try {
@@ -50,14 +52,12 @@ async function withGate(body: (gate: Deferred<undefined>) => Promise<void>): Pro
   }
 }
 
-/** Starts a run and lets it reach its first wait. */
 async function started<A, E>(target: Op<A, E>, ctx?: RunContext) {
   const pending = early(run(target, {}, ctx));
   await flushAll();
   return { pending, probe: settledProbe(pending) };
 }
 
-/** An op that ignores its signal: waits on the gate, then ends with the given value. */
 function ignoring<A>(gate: Deferred<undefined>, value: A): Op<A> {
   return op('timeout-420')(async () => {
     await gate.promise;
@@ -65,19 +65,14 @@ function ignoring<A>(gate: Deferred<undefined>, value: A): Op<A> {
   });
 }
 
-/** Waits on the run clock with its own signal and records the reason it saw when aborted. */
 function watching(ms: number, reasons: unknown[]): Op<void> {
   return op('timeout-428')(async (ctx) => {
-    try {
-      await ctx.sleep(ms);
-    } catch (thrown) {
-      reasons.push(thrown);
-      throw thrown;
-    }
+    const reason = await rejectionOf(ctx.sleep(ms));
+    reasons.push(reason);
+    return throwNow(reason);
   });
 }
 
-/** Waits for its signal; records the abort at once and the end of its finally block as cleanup. */
 function neverWithLog(log: string[], label = 'never'): Op<void> {
   return op('timeout-440')(async (ctx) => {
     ctx.signal.addEventListener(
@@ -95,7 +90,6 @@ function neverWithLog(log: string[], label = 'never'): Op<void> {
   });
 }
 
-/** Waits for its signal, then holds the stop open on the gate. */
 function stoppingOnGate(gate: Deferred<undefined>): Op<void> {
   return op('timeout-458')(async (ctx) => {
     try {
@@ -118,8 +112,6 @@ function timeoutMs(value: unknown): number | undefined {
 }
 
 describe('core/timeout', () => {
-  // ------------------------------------------------------------------ op finishes first
-
   it('[B-Effect-coreconc01-51] [B-TestClock-coreconc05-04] an op that finishes first clears the timer and leaves nothing pending', async () => {
     const clock = manualClock();
     expect(await run(timeout(returning(5), 60_000), {}, { clock })).toEqual({
@@ -159,8 +151,6 @@ describe('core/timeout', () => {
     expect(defectOf(outcome)).toBe(boom);
     expect(clock.pending()).toBe(0);
   });
-
-  // ------------------------------------------------------------------ deadline first
 
   it(
     '[B-Cause-coreconc01-06] deadline passes first, no orElse: typed TimeoutLimitError failure and the op is aborted',
@@ -247,13 +237,16 @@ describe('core/timeout', () => {
       await withGate(async (gate) => {
         const clock = manualClock();
         const log: string[] = [];
+        const cleanups: Promise<void>[] = [];
         const target = op('target')(async (ctx) => {
           ctx.signal.addEventListener(
             'abort',
             () => {
-              void gate.promise.then(() => {
-                log.push('cleanup-done');
-              });
+              cleanups.push(
+                gate.promise.then(() => {
+                  log.push('cleanup-done');
+                }),
+              );
             },
             { once: true },
           );
@@ -261,6 +254,7 @@ describe('core/timeout', () => {
             await untilAborted(ctx.signal);
           } finally {
             await gate.promise;
+            await Promise.all(cleanups);
           }
         });
         const { pending, probe } = await started(timeout(target, 10), {
@@ -322,7 +316,7 @@ describe('core/timeout', () => {
         const late = new Error('late-defect');
         const target = op('target')(async () => {
           await gate.promise;
-          throw late;
+          return throwNow(late);
         });
         const seen = await collectUnhandled(async () => {
           const { pending } = await started(settle(timeout(target, 10)), {
@@ -388,8 +382,6 @@ describe('core/timeout', () => {
     },
     SPEC_TIMEOUT_MS,
   );
-
-  // ------------------------------------------------------------------ deadline 0
 
   it('[B-Effect-coreconc01-46] an op that can complete without waiting wins over a 0 ms deadline', async () => {
     const clock = manualClock();
@@ -459,8 +451,6 @@ describe('core/timeout', () => {
     },
     SPEC_TIMEOUT_MS,
   );
-
-  // ------------------------------------------------------------------ fallback
 
   it(
     '[B-Effect-coreconc01-50] orElse returning a plain value replaces the op after the deadline',
@@ -569,7 +559,7 @@ describe('core/timeout', () => {
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock(1234);
-        const controller = new AbortController();
+        const controller = abortController();
         let sourceSignal: AbortSignal | undefined;
         let fallbackSignal: AbortSignal | undefined;
         let seenNow: number | undefined;
@@ -606,7 +596,7 @@ describe('core/timeout', () => {
     '[B-Effect-coreconc01-49] caller abort while the fallback runs aborts the fallback and ends aborted',
     async () => {
       const clock = manualClock();
-      const controller = new AbortController();
+      const controller = abortController();
       const log: string[] = [];
       let calls = 0;
       const fallback = op('fallback')(async (ctx) => {
@@ -647,9 +637,7 @@ describe('core/timeout', () => {
       const broke = new Error('fallback-broke');
       const { pending } = await started(
         timeout(abortAware(), 10, {
-          orElse: () => {
-            throw broke;
-          },
+          orElse: () => throwNow(broke),
         }),
         { clock },
       );
@@ -703,8 +691,6 @@ describe('core/timeout', () => {
     SPEC_TIMEOUT_MS,
   );
 
-  // ------------------------------------------------------------------ http recipe
-
   it(
     '[B-HttpClient-coreother02-03] a read that stalls mid-response is cut at the deadline through the op signal',
     async () => {
@@ -712,14 +698,10 @@ describe('core/timeout', () => {
       const seen: { chunk?: string; aborted?: boolean; reason?: unknown } = {};
       const fetchStub = async (signal: AbortSignal): Promise<string> => {
         seen.chunk = 'chunk-1';
-        try {
-          await untilAborted(signal);
-        } catch (thrown) {
-          seen.aborted = signal.aborted;
-          seen.reason = signal.reason;
-          throw thrown;
-        }
-        return 'unreachable';
+        const thrown = await rejectionOf(untilAborted(signal));
+        seen.aborted = signal.aborted;
+        seen.reason = signal.reason;
+        return throwNow(thrown);
       };
       const read = airlock({ classify: (cause) => new NetFailed({ cause }) })((signal) =>
         fetchStub(signal),
@@ -768,10 +750,13 @@ describe('core/timeout', () => {
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
-        const send = airlock({ classify: (cause) => new NetFailed({ cause }) })(async () => {
-          await gate.promise;
-          return 'reply';
-        });
+        const send = classifiedBy(
+          (cause) => new NetFailed({ cause }),
+          async () => {
+            await gate.promise;
+            return 'reply';
+          },
+        );
         const { pending, probe } = await started(timeout(send, 5_000), {
           clock,
         });
@@ -785,8 +770,6 @@ describe('core/timeout', () => {
     SPEC_TIMEOUT_MS,
   );
 
-  // ------------------------------------------------------------------ stack safety
-
   it('[B-Effect-coreconc01-72] an op that endlessly uses itself runs until the timeout stops it, without stack overflow', async () => {
     const clock = manualClock();
     const log: string[] = [];
@@ -794,7 +777,6 @@ describe('core/timeout', () => {
     const loop: Op<void> = op('loop')(async (ctx) => {
       counter += 1;
       if (counter % 1000 === 0) {
-        // A real macrotask turn: the manual clock cannot serve a sleep(0) here without also moving the deadline.
         await flushAll(1);
       }
       try {
@@ -822,14 +804,11 @@ describe('core/timeout', () => {
     for (let level = 0; level < 100_000; level += 1) {
       nested = map(nested, (n) => n + 1);
     }
-    // Wrapped in an unlimited timeout so the spec exercises this unit as well; Infinity means no deadline.
     expect(await run(timeout(nested, Infinity))).toEqual({
       kind: 'ok',
       value: 100_000,
     });
   }, 10_000);
-
-  // ------------------------------------------------------------------ invalid and exceptional
 
   const invalidLimits: readonly number[] = [-1, -0.5, Number.NaN];
   for (const ms of invalidLimits) {
@@ -870,7 +849,7 @@ describe('core/timeout', () => {
     '[B-Effect-coreconc01-51] caller abort during the op aborts the op with the caller reason and the run ends aborted with it',
     async () => {
       const clock = manualClock();
-      const controller = new AbortController();
+      const controller = abortController();
       const reasons: unknown[] = [];
       const before = abortListenerCount(controller.signal);
       const { pending } = await started(timeout(watching(60_000, reasons), 1_000), {
@@ -890,7 +869,7 @@ describe('core/timeout', () => {
 
   it('[B-Effect-coreconc01-51] an already aborted caller signal means the op is never started', async () => {
     const clock = manualClock();
-    const controller = new AbortController();
+    const controller = abortController();
     controller.abort('gone');
     let bodyCalls = 0;
     const body = op('body')(() => {
@@ -911,9 +890,9 @@ describe('core/timeout', () => {
       const { pending, probe } = await started(timeout(abortAware(), 10), {
         clock,
       });
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 50);
-      });
+      for (let turn = 0; turn < REAL_TASKS; turn += 1) {
+        await nextTask();
+      }
       expect(probe.isDone()).toBe(false);
       await clock.advance(10);
       expectTimeout(await pending, 10);
@@ -930,7 +909,6 @@ describe('core/timeout', () => {
       expect(made.ms).toBe(250);
       expect(made.message).toContain('250');
       expect(made).toBeInstanceOf(Error);
-      // The error that timeout itself reports has the same shape.
       const clock = manualClock();
       const { pending } = await started(timeout(abortAware(), 250), { clock });
       await clock.advance(250);
@@ -946,7 +924,7 @@ describe('core/timeout', () => {
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
-        const controller = new AbortController();
+        const controller = abortController();
         const { pending, probe } = await started(settle(timeout(stoppingOnGate(gate), 10)), {
           clock,
           signal: controller.signal,
@@ -981,9 +959,9 @@ describe('core/timeout', () => {
       expect(await pending).toEqual({ kind: 'ok', value: 'fallback' });
       const target = returning(1);
       typeOnly(() => {
-        // @ts-expect-error a duration string is not a number of milliseconds
+        // @ts-expect-error -- a duration string is not a number of milliseconds
         timeout(target, '100ms');
-        // @ts-expect-error a bare function is not an options object
+        // @ts-expect-error -- a bare function is not an options object
         timeout(target, 100, () => 1);
       });
     },

@@ -289,6 +289,32 @@ describe('lint hosts', () => {
     }
   });
 
+  it('[LH-17] void in front of a promise is reported by the typed hosts', () => {
+    for (const host of TYPED_HOSTS) {
+      const run = runFor(key(host, 'violations'));
+      const verdict = violationVerdict(
+        host,
+        run,
+        'floating-void.ts',
+        '@typescript-eslint/no-floating-promises',
+      );
+      expect(verdict).toEqual(completedViolation(host));
+    }
+  });
+
+  it('[LH-18] a bare async IIFE is reported by the typed hosts', () => {
+    for (const host of TYPED_HOSTS) {
+      const run = runFor(key(host, 'violations'));
+      const verdict = violationVerdict(
+        host,
+        run,
+        'floating-iife.ts',
+        '@typescript-eslint/no-floating-promises',
+      );
+      expect(verdict).toEqual(completedViolation(host));
+    }
+  });
+
   it('[LH-07] code that follows the rules passes every host', () => {
     for (const host of HOSTS) {
       const { result, findings } = runFor(key(host, 'clean'));

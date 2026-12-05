@@ -1,10 +1,7 @@
-/* rslint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
-/* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
-/* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 import { codec, decode, encode, ParseError } from '../src/index.ts';
 import type { StandardSchema } from '../src/index.ts';
 import { expectMutual, expectType, typeOnly } from './support/expect-type.ts';
@@ -15,12 +12,12 @@ const When = z.codec(z.iso.datetime(), z.date(), {
   decode: (text) => new Date(text),
   encode: (date) => date.toISOString(),
 });
-const Event = z.object({ at: When, tags: z.array(z.string()) });
+const Text = z.string();
+const Event = z.object({ at: When, tags: z.array(Text) });
 
 type MoneyWire = { readonly cents: string };
 type MoneyValue = { readonly cents: number };
 
-/** A validator without encode: reads the wire form (text) and yields the value (number). */
 const Money = validator<MoneyWire, MoneyValue>((input) => {
   const text: unknown =
     typeof input === 'object' && input !== null ? Reflect.get(input, 'cents') : undefined;
@@ -82,7 +79,7 @@ describe('schema/encode', () => {
 
   it('[D-32] a zod codec whose own encode throws is a defect', async () => {
     const bad = new Error('bad codec');
-    const faulty = z.codec(z.string(), z.number(), {
+    const faulty = z.codec(Text, z.number(), {
       decode: (text) => Number(text),
       encode: () => {
         throw bad;
@@ -114,7 +111,7 @@ describe('schema/encode', () => {
     const controller = new AbortController();
     const running = run(encode(slow)({ cents: 1 }), {}, { signal: controller.signal });
     let settled = false;
-    void running.then(() => {
+    const watched = running.then(() => {
       settled = true;
     });
     await flushAll();
@@ -125,6 +122,7 @@ describe('schema/encode', () => {
     pendingAnswer.resolve({ cents: 'late' });
     await flushAll();
     expect(reasonOf(await running)).toBe(stop);
+    await watched;
   });
 
   it('[D-32] building the op runs nothing and an encoder is reusable', async () => {
@@ -164,10 +162,10 @@ describe('schema/encode', () => {
       (value: { at: Date; tags: string[] }) => Op<{ at: string; tags: string[] }, ParseError>
     >();
     expectType<StandardSchema<MoneyWire, MoneyValue>>()(codec(Money, toWire));
-    typeOnly(() => {
+    typeOnly(() =>
       // @ts-expect-error -- the wire form (an ISO string for `at`) is not the value type
-      encoder({ at: '1970-01-01T00:00:00.000Z', tags: [] });
-    });
+      encoder({ at: '1970-01-01T00:00:00.000Z', tags: [] }),
+    );
     expect(typeof encoder).toBe('function');
   });
 });
