@@ -10,6 +10,7 @@ const SAMPLE = 'packages/demo/src/sample.ts';
 const SEE = 'https://better-effect.dev/api/core/run';
 const DOC = `/** Runs an op. @see ${SEE} */`;
 const RUN = 'export function run() {}';
+const MIRRORS = '@mirrors @standard-schema/spec';
 
 const BEHAVIOURS = {
   'NC-01': 'a plain comment is reported where it starts',
@@ -26,6 +27,10 @@ const BEHAVIOURS = {
   'NC-12': 'a doc block of a public export outside the DL-217 shape names the first problem',
   'NC-13': 'without a list for the file every doc block is not public',
   'NC-14': 'the file key matches whole path segments, with either separator',
+  'NC-16': 'a doc block of a public export with a @mirrors target needs no summary and no @see',
+  'NC-17': 'a @mirrors tag without a target, with text after it, or twice is a shape problem',
+  'NC-18': '[regression] a @mirrors tag excuses no private block, long summary or look-alike',
+  'NC-19': 'a @mirrors that TypeScript can read as prose excuses no summary and no @see',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -81,6 +86,9 @@ const MANY_SENTENCES = 'its summary is more than one sentence';
 const NO_SEE = 'it has no @see link';
 const TWO_SEE = 'it has more than one @see link';
 const SEE_NOT_HTTPS = 'its @see is not an https link';
+const NO_TARGET = 'its @mirrors tag names no target (write "@mirrors <package or host>")';
+const AFTER_TARGET = 'text follows the target of its @mirrors tag';
+const TWO_MIRRORS = 'it has more than one @mirrors tag';
 const tagNotAllowed = (name: string): string => `the tag @${name} is not allowed`;
 
 const valid: readonly ValidCase[] = [
@@ -143,6 +151,28 @@ const valid: readonly ValidCase[] = [
 
   allowed('NC-14', lines(DOC, RUN), { filename: '/work/repo/packages/demo/src/sample.ts' }),
   allowed('NC-14', lines(DOC, RUN), { filename: 'C:\\work\\repo\\packages\\demo\\src\\sample.ts' }),
+
+  ...[
+    `/** ${MIRRORS} */`,
+    lines('/**', ` * ${MIRRORS}`, ' */'),
+    '/** @mirrors node:fs */',
+    `/** Runs an op. ${MIRRORS} */`,
+    lines(`/** ${MIRRORS}`, ` * @see ${SEE} */`),
+    `/** See {@link run} ${MIRRORS} */`,
+    `/** Wraps \`run\`. ${MIRRORS} */`,
+    `/** ${MIRRORS} @deprecated Use run. */`,
+    '/** @mirrors\u00a0node:fs */',
+    `/** Runs. @deprecated Use \`run\`. ${MIRRORS} */`,
+    `/** @deprecated Use {@link run}. ${MIRRORS} */`,
+    lines('/** @deprecated Use run.', ` * ${MIRRORS} */`),
+    lines('/** @deprecated Use ` run.', ` * ${MIRRORS} */`),
+    `/** @internal ${MIRRORS} */`,
+    `/** @see ${SEE} ${MIRRORS} */`,
+    `/** Runs. @deprecated Use {@link run Label: stable}. ${MIRRORS} */`,
+    `/** See {@link https://better-effect.dev/api docs} ${MIRRORS} */`,
+    `/** @deprecated Use {@link Handle#run \`run\`}. ${MIRRORS} */`,
+    `/** Runs. @deprecated Use {@link run .env}. ${MIRRORS} */`,
+  ].map((block) => allowed('NC-16', lines(block, RUN))),
 ];
 
 const invalid: readonly InvalidCase[] = [
@@ -286,6 +316,32 @@ const invalid: readonly InvalidCase[] = [
   reported('NC-14', lines(DOC, RUN), [notPublic(1, 1)], {
     filename: '/work/repo/xpackages/demo/src/sample.ts',
   }),
+
+  reported('NC-17', lines('/** @mirrors */', RUN), [shape(NO_TARGET)]),
+  reported('NC-17', lines(`/** @mirrors @see ${SEE} */`, RUN), [shape(NO_TARGET)]),
+  reported('NC-17', lines(`/** ${MIRRORS} and more prose */`, RUN), [shape(AFTER_TARGET)]),
+  reported('NC-17', lines(`/** ${MIRRORS} @mirrors node:fs */`, RUN), [shape(TWO_MIRRORS)]),
+  reported('NC-17', lines(`/** ${MIRRORS} @param x The value. */`, RUN), [
+    shape(tagNotAllowed('param')),
+  ]),
+
+  reported('NC-18', lines(`/** ${MIRRORS} */`, 'function helper() {}'), [notPublic(1, 1)]),
+  reported('NC-18', lines(`/** One. Two. ${MIRRORS} */`, RUN), [shape(MANY_SENTENCES)]),
+  reported('NC-18', lines('/** @mirrorsx node:fs */', RUN), [shape(NO_SUMMARY)]),
+
+  ...[
+    `/** See {@link run .env "x} ${MIRRORS} */`,
+    `/** See {@link run "x} ${MIRRORS} */`,
+    `/** See {@link demo-'x} ${MIRRORS} */`,
+    `/** See {@link run /* x} ${MIRRORS} */`,
+    '/** See {@link demo @mirrors node:fs @deprecated old } */',
+    `/** See {@link demo ${MIRRORS} */`,
+    '/** Runs. @deprecated Use ` @mirrors node:fs @internal old ` */',
+    '/** Runs. @deprecated Use {@link a `} ` @mirrors node:fs */',
+    `/** Runs. @deprecated Use {@link run}@internal \` ${MIRRORS} */`,
+    lines('/** Runs. @deprecated Old.', ` * \u2028@internal \` ${MIRRORS} */`),
+  ].map((block) => reported('NC-19', lines(block, RUN), [shape(NO_SEE)])),
+  reported('NC-19', lines('/** See {@link demo', ` * ${MIRRORS} } */`, RUN), [shape(AFTER_TARGET)]),
 ];
 
 runRuleCases('no-comments', noCommentsRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
