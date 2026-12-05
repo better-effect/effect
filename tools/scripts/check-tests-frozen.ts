@@ -1,17 +1,19 @@
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { git, realPath } from './airlocks/git.ts';
+import { git } from './airlocks/git.ts';
 import { listDiffEndpoints, outstandingPaths, frozenChanges } from './frozen-diff.ts';
 import {
   describeOutcome,
   entryOf,
+  EXIT_ERROR,
   historyOf,
   isAncestor,
   isInheritedFromBase,
   knowsCommit,
   ownFrozenChanges,
   refuse,
+  runAsEntry,
   sameEntry,
   worktreeEntry,
 } from './frozen-history.ts';
@@ -24,7 +26,6 @@ const COMMITTED_FLAG = '--committed';
 const SHORT_SHA_LENGTH = 7;
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
-const EXIT_ERROR = 2;
 
 interface Parsed {
   readonly sha: string;
@@ -118,7 +119,7 @@ export async function main(args: readonly string[], cwd: string): Promise<number
   return EXIT_ERROR;
 }
 
-const entry = argv[1] === undefined ? undefined : await realPath(argv[1]);
-if (entry?.kind === 'ok' && entry.value === import.meta.filename) {
-  process.exitCode = await main(argv.slice(2), process.cwd());
-}
+const code = await runAsEntry(argv[1], import.meta.filename, () =>
+  main(argv.slice(2), process.cwd()),
+);
+if (code !== undefined) process.exitCode = code;

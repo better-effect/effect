@@ -1,6 +1,14 @@
 import { err, NamedError, ok } from '@better-effect/core';
 import type { Err, Result } from '@better-effect/core';
-import { git, gitBlob, gitSucceeds, hashBytes, mergeFile, worktreeFile } from './airlocks/git.ts';
+import {
+  git,
+  gitBlob,
+  gitSucceeds,
+  hashBytes,
+  mergeFile,
+  realPath,
+  worktreeFile,
+} from './airlocks/git.ts';
 import type { GitError } from './airlocks/git.ts';
 import { filterEndpoints, frozenChanges, frozenFiles } from './frozen-diff.ts';
 import type { DiffEndpoints, DiffFailure } from './frozen-diff.ts';
@@ -22,6 +30,8 @@ export interface History {
 }
 
 export const REGULAR_FILE_TYPE = 'blob';
+
+export const EXIT_ERROR = 2;
 
 const REGULAR_FILE = '100644';
 const EXECUTABLE_FILE = '100755';
@@ -47,6 +57,20 @@ export function describeOutcome(outcome: Result<unknown, GateFailure>): string {
     default:
       return outcome satisfies never;
   }
+}
+
+export async function runAsEntry(
+  script: string | undefined,
+  own: string,
+  start: () => Promise<number>,
+): Promise<number | undefined> {
+  if (script === undefined) return undefined;
+  const entry = await realPath(script);
+  if (entry.kind !== 'ok') {
+    console.error(describeOutcome(entry));
+    return EXIT_ERROR;
+  }
+  return entry.value === own ? start() : undefined;
 }
 
 export function knowsCommit(cwd: string, sha: string): Promise<Result<boolean, GitError>> {

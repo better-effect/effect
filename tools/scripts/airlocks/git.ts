@@ -19,29 +19,19 @@ const STATUS_YES = 0;
 const STATUS_NO = 1;
 const MERGE_NAMES: readonly string[] = ['ours', 'base', 'theirs'];
 
-function detailOf(thrown: unknown): string {
-  if (!(thrown instanceof Error)) return String(thrown);
-  const stderr: unknown = Reflect.get(thrown, 'stderr');
-  const text =
-    typeof stderr === 'string' || Buffer.isBuffer(stderr) ? stderr.toString().trim() : '';
-  return text === '' ? thrown.message : text;
-}
-
-const failing = (describe: (thrown: unknown) => string): Airlock<GitError> =>
+const failing = (): Airlock<GitError> =>
   airlock({
-    classify: (thrown) => new GitError({ message: describe(thrown) }),
+    classify: (thrown) =>
+      new GitError({ message: thrown instanceof Error ? thrown.message : String(thrown) }),
     retryOnError: false,
   });
-
-const failingGit = (args: readonly string[]): Airlock<GitError> =>
-  failing((thrown) => `git ${args.join(' ')}: ${detailOf(thrown)}`);
 
 export function git(
   cwd: string,
   args: readonly string[],
   input?: string,
 ): Promise<Result<string, GitError>> {
-  const call = failingGit(args);
+  const call = failing();
   return run(
     call(() =>
       execFileSync('git', [...args], {
@@ -56,7 +46,7 @@ export function git(
 }
 
 function statusOf(cwd: string, args: readonly string[]): Promise<Result<number | null, GitError>> {
-  const probe = failingGit(args);
+  const probe = failing();
   return run(probe(() => spawnSync('git', [...args], { cwd, stdio: 'ignore' }).status));
 }
 
@@ -73,11 +63,10 @@ export async function gitSucceeds(
 }
 
 export function gitBlob(cwd: string, id: string): Promise<Result<Buffer, GitError>> {
-  const args = ['cat-file', 'blob', id];
-  const call = failingGit(args);
+  const call = failing();
   return run(
     call(() =>
-      execFileSync('git', args, {
+      execFileSync('git', ['cat-file', 'blob', id], {
         cwd,
         stdio: ['ignore', 'pipe', 'pipe'],
         maxBuffer: GIT_OUTPUT_LIMIT,
@@ -87,11 +76,10 @@ export function gitBlob(cwd: string, id: string): Promise<Result<Buffer, GitErro
 }
 
 export function hashBytes(cwd: string, content: Buffer): Promise<Result<string, GitError>> {
-  const args = ['hash-object', '--stdin'];
-  const call = failingGit(args);
+  const call = failing();
   return run(
     call(() =>
-      execFileSync('git', args, {
+      execFileSync('git', ['hash-object', '--stdin'], {
         cwd,
         input: content,
         encoding: 'utf8',
@@ -105,7 +93,7 @@ export function mergeFile(
   cwd: string,
   versions: { readonly ours: Buffer; readonly base: Buffer; readonly theirs: Buffer },
 ): Promise<Result<Buffer | undefined, GitError>> {
-  const call = failingGit(['merge-file', '-p']);
+  const call = failing();
   return run(
     call(() => {
       const folder = mkdtempSync(path.join(tmpdir(), MERGE_TEMP_PREFIX));
@@ -132,7 +120,7 @@ export function worktreeFile(
   cwd: string,
   file: string,
 ): Promise<Result<WorktreeFile | undefined, GitError>> {
-  const inspect = failing((thrown) => `${file} cannot be inspected: ${detailOf(thrown)}`);
+  const inspect = failing();
   return run(
     inspect((): WorktreeFile | undefined => {
       const absolute = path.join(cwd, file);
@@ -146,6 +134,6 @@ export function worktreeFile(
 }
 
 export function realPath(file: string): Promise<Result<string, GitError>> {
-  const resolve = failing((thrown) => `${file} cannot be resolved: ${detailOf(thrown)}`);
+  const resolve = failing();
   return run(resolve(() => realpathSync(file)));
 }

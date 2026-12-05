@@ -1,16 +1,17 @@
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { realPath } from './airlocks/git.ts';
 import { frozenChanges, readDiffEndpoints } from './frozen-diff.ts';
 import {
   describeOutcome,
+  EXIT_ERROR,
   historyOf,
   isAncestor,
   isInheritedFromBase,
   knowsCommit,
   ownFrozenChanges,
   refuse,
+  runAsEntry,
 } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
 
@@ -21,7 +22,6 @@ export const ENV_BASE = 'BASE_SHA';
 
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
-const EXIT_ERROR = 2;
 const SHORT_SHA_LENGTH = 7;
 const DRAFT_NOTICE = 'draft pull request without RED-SHA: frozen paths are not locked yet';
 const NOT_NEEDED_NOTICE = 'no frozen path changed; no RED-SHA needed';
@@ -140,7 +140,7 @@ export async function main(env: Environment, cwd: string): Promise<number> {
   return EXIT_ERROR;
 }
 
-const entry = argv[1] === undefined ? undefined : await realPath(argv[1]);
-if (entry?.kind === 'ok' && entry.value === import.meta.filename) {
-  process.exitCode = await main(process.env, process.cwd());
-}
+const code = await runAsEntry(argv[1], import.meta.filename, () =>
+  main(process.env, process.cwd()),
+);
+if (code !== undefined) process.exitCode = code;
