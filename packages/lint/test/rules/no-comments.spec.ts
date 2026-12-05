@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from '@rstest/core';
 import { noCommentsRule } from '../../src/rules/no-comments.ts';
 import { runRuleCases } from '../harness.ts';
@@ -10,6 +11,7 @@ const SAMPLE = 'packages/demo/src/sample.ts';
 const SEE = 'https://better-effect.dev/api/core/run';
 const DOC = `/** Runs an op. @see ${SEE} */`;
 const RUN = 'export function run() {}';
+const OXLINT_CONFIG = new URL('../../../../.oxlintrc.json', import.meta.url);
 
 const BEHAVIOURS = {
   'NC-01': 'a plain comment is reported where it starts',
@@ -26,6 +28,7 @@ const BEHAVIOURS = {
   'NC-12': 'a doc block of a public export outside the DL-217 shape names the first problem',
   'NC-13': 'without a list for the file every doc block is not public',
   'NC-14': 'the file key matches whole path segments, with either separator',
+  'NC-16': 'a doc block with @throws or @todo is reported once as a banned tag',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -278,6 +281,19 @@ const invalid: readonly InvalidCase[] = [
     reported('NC-12', lines(`/** Runs an op. @see ${value} */`, RUN), [shape(SEE_NOT_HTTPS)]),
   ),
 
+  {
+    ...reported('NC-16', lines(`/** Runs an op. @throws Boom. @see ${SEE} */`, RUN), [
+      shape(tagNotAllowed('throws')),
+    ]),
+    name: '[NC-16] [regression] a doc block with @throws is reported once as a banned tag (invalid)',
+  },
+  {
+    ...reported('NC-16', lines(`/** Runs an op. @todo Later. @see ${SEE} */`, RUN), [
+      shape(tagNotAllowed('todo')),
+    ]),
+    name: '[NC-16] [regression] a doc block with @todo is reported once as a banned tag (invalid)',
+  },
+
   reported('NC-13', lines(DOC, RUN), [notPublic(1, 1)], { options: [] }),
   reported('NC-13', lines(DOC, RUN), [notPublic(1, 1)], {
     options: [{ publicExports: { 'packages/demo/src/other.ts': ['run'] } }],
@@ -305,5 +321,20 @@ describe(`${NAME} options`, () => {
     expect(
       optionsError(NAME, noCommentsRule, [{ publicExports: { [SAMPLE]: ['run'] } }]),
     ).toBeUndefined();
+  });
+});
+
+describe(`${NAME} and the oxlint config`, () => {
+  it('[NC-17] [regression] the oxlint config enables no jsdoc rule (valid)', () => {
+    const config: unknown = JSON.parse(readFileSync(OXLINT_CONFIG, 'utf8'));
+    const record = typeof config === 'object' && config !== null ? Object.entries(config) : [];
+    const entry = (key: string): unknown => record.find(([name]) => name === key)?.[1];
+    const plugins = entry('plugins');
+    const rules = entry('rules');
+    expect(Array.isArray(plugins)).toBe(true);
+    expect(Array.isArray(plugins) ? plugins : []).not.toContain('jsdoc');
+    const ruleNames = typeof rules === 'object' && rules !== null ? Object.keys(rules) : [];
+    expect(ruleNames.length).toBeGreaterThan(0);
+    expect(ruleNames.filter((rule) => rule.startsWith('jsdoc/'))).toEqual([]);
   });
 });
