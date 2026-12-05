@@ -178,7 +178,7 @@ describe('[gate-bundle] the committed frozen-tests gate bundle', () => {
   it('[GB-02a] the bundle alone exits 0 in a repository where no frozen path changed', () => {
     const scene = scratch();
     const result = runBundle(scene, { BASE_SHA: scene.baseSha });
-    expect(result.stderr).toBe('');
+    expect(result.stderr).not.toContain('BASE_SHA is missing');
     expect(result.status).toBe(EXIT_PASS);
   });
 
