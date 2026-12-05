@@ -25,7 +25,7 @@ export type Encoder<In, Out> = (value: Out) => Op<In, ParseError>;
 // @public (undocumented)
 export function formatIssues(issues: readonly Issue[], options?: FormatIssuesOptions): string;
 
-// @public
+// @public (undocumented)
 export type FormatIssuesOptions = {
     readonly includeInput?: false;
 } | {
@@ -33,13 +33,13 @@ export type FormatIssuesOptions = {
     readonly input: unknown;
 };
 
-// @public
+// @public (undocumented)
 export type InferInput<S extends StandardSchema | StandardJSONSchema> = NonNullable<S['~standard']['types']>['input'];
 
-// @public
+// @public (undocumented)
 export type InferOutput<S extends StandardSchema | StandardJSONSchema> = NonNullable<S['~standard']['types']>['output'];
 
-// @public
+// @public (undocumented)
 export interface Issue {
     // (undocumented)
     readonly message: string;
@@ -50,19 +50,21 @@ export interface Issue {
 // @public (undocumented)
 export function jsonSchema(schema: StandardJSONSchema, options?: JSONSchemaOptions): JSONSchemaDocument;
 
-// @public
+// @public (undocumented)
 export type JSONSchemaDocument = {
     readonly $schema: string;
     readonly [keyword: string]: unknown;
 };
 
-// @public
+// @public (undocumented)
 export interface JSONSchemaOptions {
+    // (undocumented)
     readonly strict?: boolean;
+    // (undocumented)
     readonly target?: JSONSchemaTarget;
 }
 
-// @public
+// @public (undocumented)
 export type JSONSchemaTarget = 'draft-2020-12' | 'draft-07';
 
 // Warning: (ae-forgotten-export) The symbol "ParseErrorBase" needs to be exported by the entry point index.d.ts
@@ -74,7 +76,7 @@ export class ParseError extends ParseErrorBase<{
 }> {
 }
 
-// @public
+// @public (undocumented)
 export interface StandardIssue {
     // (undocumented)
     readonly message: string;
@@ -82,7 +84,7 @@ export interface StandardIssue {
     readonly path?: readonly StandardPathSegment[] | undefined;
 }
 
-// @public
+// @public (undocumented)
 export interface StandardJSONSchema<In = unknown, Out = In> {
     // (undocumented)
     readonly '~standard': {
@@ -99,7 +101,7 @@ export interface StandardJSONSchema<In = unknown, Out = In> {
     };
 }
 
-// @public
+// @public (undocumented)
 export interface StandardJSONSchemaOptions {
     // (undocumented)
     readonly libraryOptions?: Record<string, unknown> | undefined;
@@ -107,12 +109,12 @@ export interface StandardJSONSchemaOptions {
     readonly target: string;
 }
 
-// @public
+// @public (undocumented)
 export type StandardPathSegment = PropertyKey | {
     readonly key: PropertyKey;
 };
 
-// @public
+// @public (undocumented)
 export type StandardResult<Out> = {
     readonly value: Out;
     readonly issues?: undefined;
@@ -120,7 +122,7 @@ export type StandardResult<Out> = {
     readonly issues: readonly StandardIssue[];
 };
 
-// @public
+// @public (undocumented)
 export interface StandardSchema<In = unknown, Out = In> {
     // (undocumented)
     readonly '~standard': {
