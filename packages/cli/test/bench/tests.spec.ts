@@ -8,7 +8,6 @@ import { realPorts } from '../support/project.ts';
 
 const SIDE: Worktree = { path: '/work/before', gitSha: 'aaa111' };
 
-/** A Fs that serves one package.json (or none). */
 function fsWithPackage(testScript: string | undefined): Fs {
   const text = JSON.stringify(
     testScript === undefined ? { name: 'x' } : { name: 'x', scripts: { test: testScript } },
@@ -26,7 +25,6 @@ function fsWithPackage(testScript: string | undefined): Fs {
   };
 }
 
-/** Ports whose Exec plays one scripted stdout per call (the last repeats) and records cwd values. */
 function scripted(
   testScript: string | undefined,
   outputs: readonly string[],
@@ -42,7 +40,6 @@ function scripted(
   return { ports: { ...realPorts, fs: fsWithPackage(testScript), exec }, cwds };
 }
 
-/** JSON result in the jest/vitest shape: file to test name to status. */
 function jsonResult(files: Readonly<Record<string, Readonly<Record<string, string>>>>): string {
   return JSON.stringify({
     testResults: Object.entries(files).map(([name, tests]) => ({
@@ -134,7 +131,7 @@ describe('bench tests', () => {
     const run = await runTests(SIDE, 1, scripted('node --test', [tap]).ports);
     expect(run.runner).toBe('node-test');
     const statuses = run.cases.map((c) => [c.id.includes('adds') ? 'adds' : 'subtracts', c.status]);
-    expect(statuses.sort()).toEqual([
+    expect(statuses.toSorted((left, right) => (String(left) < String(right) ? -1 : 1))).toEqual([
       ['adds', 'passed'],
       ['subtracts', 'failed'],
     ]);
@@ -142,32 +139,23 @@ describe('bench tests', () => {
 
   it('[bench-tests] an unknown runner is a usage error', async () => {
     const { ports, cwds } = scripted('echo no tests', [GOOD]);
-    const error = await runTests(SIDE, 3, ports).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
-    expect(error).toBeInstanceOf(BenchError);
-    expect(error instanceof BenchError && error.exitCode).toBe(2);
-    expect(error instanceof Error && error.message).toContain('echo no tests');
+    const run = runTests(SIDE, 3, ports);
+    await expect(run).rejects.toBeInstanceOf(BenchError);
+    await expect(run).rejects.toMatchObject({ exitCode: 2 });
+    await expect(run).rejects.toThrow('echo no tests');
     expect(cwds).toEqual([]);
   });
 
   it('[bench-tests] a missing package.json or test script is a usage error', async () => {
-    const error = await runTests(SIDE, 1, scripted(undefined, [GOOD]).ports).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
-    expect(error).toBeInstanceOf(BenchError);
-    expect(error instanceof BenchError && error.exitCode).toBe(2);
+    const run = runTests(SIDE, 1, scripted(undefined, [GOOD]).ports);
+    await expect(run).rejects.toBeInstanceOf(BenchError);
+    await expect(run).rejects.toMatchObject({ exitCode: 2 });
   });
 
   it('[bench-tests] output that cannot be read is an internal error', async () => {
-    const error = await runTests(SIDE, 1, scripted('vitest run', ['this is not json']).ports).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
-    expect(error).toBeInstanceOf(BenchError);
-    expect(error instanceof BenchError && error.exitCode).toBe(7);
+    const run = runTests(SIDE, 1, scripted('vitest run', ['this is not json']).ports);
+    await expect(run).rejects.toBeInstanceOf(BenchError);
+    await expect(run).rejects.toMatchObject({ exitCode: 7 });
   });
 
   it('[bench-tests] identical assertions are unchanged', () => {

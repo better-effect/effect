@@ -114,6 +114,15 @@ const EXPECTED: readonly Expectation[] = [
 
 const SUBSET_EXPECTED: readonly SubsetExpectation[] = [
   {
+    id: 'LH-1789',
+    file: 'require-array-sort-compare.ts',
+    title: 'sorting numbers without a compare function is reported by the typed hosts',
+    rules: {
+      rslint: '@typescript-eslint/require-array-sort-compare',
+      eslint: '@typescript-eslint/require-array-sort-compare',
+    },
+  },
+  {
     id: 'LH-1791',
     file: 'extraneous-dependency.ts',
     title: 'an import of a devDependency from package source is reported by rslint',
