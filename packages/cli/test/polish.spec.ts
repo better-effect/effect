@@ -1,3 +1,4 @@
+import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import type { CodemodResult } from '../src/codemod.ts';
 import { ExitCode } from '../src/exit-codes.ts';
@@ -24,7 +25,6 @@ import { fakeWorld } from './support/fake-ports.ts';
 
 const CWD = '/work/app';
 
-/** What one scripted round does to the fake working tree. */
 interface Script {
   readonly after: number;
   readonly changes?: readonly FileChange[];
@@ -42,7 +42,6 @@ interface Fake {
 interface FakeChoices {
   readonly initial: number;
   readonly scripts: readonly Script[];
-  /** Used for every round after the scripts run out. */
   readonly step?: number;
   readonly marked?: ReadonlySet<string>;
   readonly head?: string;
@@ -114,8 +113,7 @@ const ON: PolishOptions = { cwd: CWD, harness: 'claude-code' };
 
 async function outcomeOf(options: PolishOptions, f: Fake) {
   const outcome = await runPolish(options, f.deps);
-  if (outcome === undefined) throw new Error('the loop did not run');
-  return outcome;
+  return outcome ?? unreachable('the loop did not run');
 }
 
 const TEST_FILE = 'test/a.spec.ts';
@@ -151,9 +149,12 @@ describe('[polish]', () => {
     expect(Object.keys(MIGRATION_DEFAULTS)).toEqual(['polishStallLimit']);
     expect(Reflect.get(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(3);
     expect(Object.isFrozen(MIGRATION_DEFAULTS)).toBe(true);
-    expect(() => {
-      Reflect.set(MIGRATION_DEFAULTS, 'polishStallLimit', 1);
-    }).toThrow();
+    expect(Reflect.set(MIGRATION_DEFAULTS, 'polishStallLimit', 1)).toBe(false);
+    expect(() => Object.assign(MIGRATION_DEFAULTS, { polishStallLimit: 1 })).toThrow(TypeError);
+    expect(Reflect.defineProperty(MIGRATION_DEFAULTS, 'polishStallLimit', { value: 1 })).toBe(
+      false,
+    );
+    expect(Reflect.deleteProperty(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(false);
     expect(Reflect.get(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(3);
   });
 
@@ -549,7 +550,6 @@ describe('[polish] inside upgrade', () => {
     exitCode: count === 0 ? 0 : 1,
   });
 
-  /** Stages whose check reads the number of findings left from `state`. */
   function stages(state: { findings: number }, log: string[]): Partial<UpgradeStages> {
     return {
       codemod: () => Promise.resolve(CODEMOD),
