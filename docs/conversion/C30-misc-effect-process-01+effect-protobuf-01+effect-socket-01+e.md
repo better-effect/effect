@@ -846,16 +846,16 @@ Package fate: see package summary (`socket/index`)
 | `BackingAddress` | interface | `platform` | `{ address: string; port: number }` as returned by `sock.address()` | Recipe plumbing upstream; a platform type here |
 | `BackingSocket` | interface | `not-needed` | Nothing to implement: `dgram.Socket` is the native socket (`Bun.udpSocket`, `Deno.listenDatagram` on the other runtimes) | The contract upstream's per-runtime integrations fulfil; without the neutral service there is nothing to adapt to |
 | `BackingEvents` | interface | `platform` | `sock.on('message', onPacket); sock.on('error', onError); sock.on('close', onClose)` | The same four callbacks as events (ICMP-reported errors arrive on `error`) |
-| `IoErrorKind` | type | `core` | `type IoKind = 'MessageTooLarge' \| 'Unreachable' \| 'ConnectionRefused' \| 'PermissionDenied' \| 'Unknown'`, derived from the errno: `const kind = ({ EMSGSIZE: 'MessageTooLarge', ENETUNREACH: 'Unreachable', EHOSTUNREACH: 'Unreachable', ECONNREFUSED: 'ConnectionRefused', EACCES: 'PermissionDenied' } as Record<string, IoKind>)[err.code ?? ''] ?? 'Unknown'` | A field on your `NamedError` failure, not a class per kind |
-| `DatagramSocketOpenError` | class | `core` | `class UdpBindFailed extends NamedError('UdpBindFailed')<{ code: string \| undefined; cause: unknown }> {}`; `airlock({ classify: (cause) => new UdpBindFailed({ code: (cause as NodeJS.ErrnoException).code, cause }) })(() => once(sock, 'listening'))` | `code` is `EADDRINUSE`, `EADDRNOTAVAIL`, `EACCES`, …; upstream's four kinds are these codes renamed |
-| `DatagramSocketReadError` | class | `core` | `class UdpReceiveFailed extends NamedError('UdpReceiveFailed')<{ kind: IoKind; cause: unknown }> {}` | From the socket's `error` event while receiving; `on(sock, 'message')` rejects with it |
-| `DatagramSocketWriteError` | class | `core` | `class UdpSendFailed extends NamedError('UdpSendFailed')<{ kind: IoKind; host: string; port: number; cause: unknown }> {}`; `airlock({ classify: (cause) => new UdpSendFailed({ kind: kindOf(cause), host, port, cause }) })(() => send(payload, port, host))` | Carries the destination, as upstream |
-| `DatagramSocketClosedError` | class | `core` | `class UdpClosed extends NamedError('UdpClosed')<{}> {}` if a caller must react; otherwise the receive loop simply ends when the socket closes | When the close comes from your own abort, the op is `aborted`, not failed |
+| `IoErrorKind` | type | `core` | `type IoErrorKind = 'MessageTooLarge' \| 'Unreachable' \| 'ConnectionRefused' \| 'PermissionDenied' \| 'Unknown'`, derived from the errno by the classifier in the example under "Error classification" | A field on your `NamedError` failure, not a class per kind. An errno outside the table, or no errno, gives `Unknown` |
+| `DatagramSocketOpenError` | class | `core` | `class DatagramSocketOpenError extends NamedError('DatagramSocketOpenError')<{ code?: string; cause: unknown }> {}`; `airlock({ classify: (cause) => toDatagramSocketOpenError(cause) })(() => once(sock, 'listening'))` | `code` is the raw errno (`EADDRINUSE`, `EADDRNOTAVAIL`, `EACCES`, …) and is left out when the cause has none (Q79); upstream's four kinds are these codes renamed |
+| `DatagramSocketReadError` | class | `core` | `class DatagramSocketReadError extends NamedError('DatagramSocketReadError')<{ kind: IoErrorKind; code?: string; cause: unknown }> {}`; `toDatagramSocketReadError(cause)` builds it | From the socket's `error` event while receiving; `on(sock, 'message')` rejects with it. `code` keeps the raw errno and is left out when there is none |
+| `DatagramSocketWriteError` | class | `core` | `class DatagramSocketWriteError extends NamedError('DatagramSocketWriteError')<{ kind: IoErrorKind; code?: string; host: string; port: number; cause: unknown }> {}`; `airlock({ classify: (cause) => toDatagramSocketWriteError(cause, { host, port }) })(() => send(payload, port, host))` | Carries the destination, as upstream. `code` keeps the raw errno and is left out when there is none |
+| `DatagramSocketClosedError` | class | `core` | `class DatagramSocketClosedError extends NamedError('DatagramSocketClosedError')<{}> {}` if a caller must react; otherwise the receive loop simply ends when the socket closes | When the close comes from your own abort, the op is `aborted`, not failed |
 | `DatagramSocketUnsupportedError` | class | `not-needed` | Nothing to declare: a missing capability is a missing method, which TypeScript reports when you compile against that runtime's types | Browsers and Cloudflare Workers have no UDP at all; that is a deployment fact, not a run-time failure to model |
 | `DatagramSocketErrorReason` | const | `open` | Q-C11-09. Today: UDP failures stay in the process that owns the socket; if one must be reported elsewhere, send plain data: `{ name: e.name, kind: e.kind }` | Q-C11-09 (open since C11): does `NamedError` get a schema-backed variant for failures that cross a process boundary? Same dependency as `Socket.SocketErrorReason` |
-| `DatagramSocketErrorReason` | type | `core` | `type UdpFailure = UdpBindFailed \| UdpReceiveFailed \| UdpSendFailed \| UdpClosed` | Flat union (C20 convention) |
+| `DatagramSocketErrorReason` | type | `core` | `type DatagramSocketFailure = DatagramSocketReadError \| DatagramSocketWriteError` | Flat union of the read and write errors (Q73c, C20 convention). The open and closed errors stay separate classes: an op lists them next to it in its `errors` when it can raise them |
 | `DatagramSocketErrorTypeId` | const | `not-needed` | Nothing to write | No runtime type-id brands (CC-08) |
-| `isDatagramSocketError` | const | `core` | `if (r.kind === 'failure' && r.error.name === 'UdpSendFailed') …` | Narrow by `name` (CC-01) |
+| `isDatagramSocketError` | const | `core` | `if (r.kind === 'failure' && r.error.name === 'DatagramSocketWriteError') …` | Narrow by `name` (CC-01) |
 | `DatagramSocketError` | class | `not-needed` | Nothing to write: no wrapper around the union | Flat `NamedError` failures (CC-01) |
 | `makeFromBackingSocket` | const | `not-needed` | Nothing to build: bind a `dgram` socket and, if you want the bounded inbox, add the three lines from `ReceiveBufferOptions` | The constructor that turns a recipe's backing socket into the service |
 
@@ -865,13 +865,13 @@ UDP, the protocol with no connections and no guarantees, given a scoped exclusiv
 
 **In `@better-effect/core`** (`core`, 7)
 
-- `DatagramSocket.IoErrorKind` → `type IoKind = 'MessageTooLarge' | 'Unreachable' | 'ConnectionRefused' | 'PermissionDenied' | 'Unknown'`, derived from the errno: `const kind = ({ EMSGSIZE: 'MessageTooLarge', ENETUNREACH: 'Unreachable', EHOSTUNREACH: 'Unreachable', ECONNREFUSED: 'ConnectionRefused', EACCES: 'PermissionDenied' } as Record<string, IoKind>)[err.code ?? ''] ?? 'Unknown'`
-- `DatagramSocket.DatagramSocketOpenError` → `class UdpBindFailed extends NamedError('UdpBindFailed')<{ code: string | undefined; cause: unknown }> {}`; `airlock({ classify: (cause) => new UdpBindFailed({ code: (cause as NodeJS.ErrnoException).code, cause }) })(() => once(sock, 'listening'))`
-- `DatagramSocket.DatagramSocketReadError` → `class UdpReceiveFailed extends NamedError('UdpReceiveFailed')<{ kind: IoKind; cause: unknown }> {}`
-- `DatagramSocket.DatagramSocketWriteError` → `class UdpSendFailed extends NamedError('UdpSendFailed')<{ kind: IoKind; host: string; port: number; cause: unknown }> {}`; `airlock({ classify: (cause) => new UdpSendFailed({ kind: kindOf(cause), host, port, cause }) })(() => send(payload, port, host))`
-- `DatagramSocket.DatagramSocketClosedError` → `class UdpClosed extends NamedError('UdpClosed')<{}> {}` if a caller must react; otherwise the receive loop simply ends when the socket closes
-- `DatagramSocket.DatagramSocketErrorReason` (type) → `type UdpFailure = UdpBindFailed | UdpReceiveFailed | UdpSendFailed | UdpClosed`
-- `DatagramSocket.isDatagramSocketError` → `if (r.kind === 'failure' && r.error.name === 'UdpSendFailed') …`
+- `DatagramSocket.IoErrorKind` → `type IoErrorKind = 'MessageTooLarge' | 'Unreachable' | 'ConnectionRefused' | 'PermissionDenied' | 'Unknown'`, derived from the errno by the classifier in the example under "Error classification"
+- `DatagramSocket.DatagramSocketOpenError` → `class DatagramSocketOpenError extends NamedError('DatagramSocketOpenError')<{ code?: string; cause: unknown }> {}`; `airlock({ classify: (cause) => toDatagramSocketOpenError(cause) })(() => once(sock, 'listening'))`
+- `DatagramSocket.DatagramSocketReadError` → `class DatagramSocketReadError extends NamedError('DatagramSocketReadError')<{ kind: IoErrorKind; code?: string; cause: unknown }> {}`; `toDatagramSocketReadError(cause)` builds it
+- `DatagramSocket.DatagramSocketWriteError` → `class DatagramSocketWriteError extends NamedError('DatagramSocketWriteError')<{ kind: IoErrorKind; code?: string; host: string; port: number; cause: unknown }> {}`; `airlock({ classify: (cause) => toDatagramSocketWriteError(cause, { host, port }) })(() => send(payload, port, host))`
+- `DatagramSocket.DatagramSocketClosedError` → `class DatagramSocketClosedError extends NamedError('DatagramSocketClosedError')<{}> {}` if a caller must react; otherwise the receive loop simply ends when the socket closes
+- `DatagramSocket.DatagramSocketErrorReason` (type) → `type DatagramSocketFailure = DatagramSocketReadError | DatagramSocketWriteError`
+- `DatagramSocket.isDatagramSocketError` → `if (r.kind === 'failure' && r.error.name === 'DatagramSocketWriteError') …`
 
 **In another `@better-effect/*` package** (`package`, 1)
 
@@ -906,8 +906,61 @@ UDP, the protocol with no connections and no guarantees, given a scoped exclusiv
 
 Nothing to install: `node:dgram` (Node, and Bun and Deno through their Node compatibility), plus `node:events` for `once` / `on`. We list no package: the UDP libraries on npm are either protocol-specific (DNS, mDNS, QUIC, StatsD) or unmaintained, and the built-in covers everything this module does, including source-specific multicast.
 
+### Error classification
+
+One errno table and one classifier build the open, read and write errors. `code` is the raw errno string and is left out when the cause has none; `kind` is then `Unknown`, as it is for an errno outside the table.
+
+```ts
+import { NamedError } from '@better-effect/core';
+
+type IoErrorKind = 'MessageTooLarge' | 'Unreachable' | 'ConnectionRefused' | 'PermissionDenied' | 'Unknown';
+
+class DatagramSocketOpenError extends NamedError('DatagramSocketOpenError')<{ code?: string; cause: unknown }> {}
+class DatagramSocketReadError extends NamedError('DatagramSocketReadError')<{ kind: IoErrorKind; code?: string; cause: unknown }> {}
+class DatagramSocketWriteError extends NamedError('DatagramSocketWriteError')<{ kind: IoErrorKind; code?: string; host: string; port: number; cause: unknown }> {}
+class DatagramSocketClosedError extends NamedError('DatagramSocketClosedError')<{}> {}
+
+type DatagramSocketFailure = DatagramSocketReadError | DatagramSocketWriteError;
+
+const IO_ERROR_KINDS: ReadonlyMap<string, IoErrorKind> = new Map<string, IoErrorKind>([
+  ['EMSGSIZE', 'MessageTooLarge'],
+  ['ENETUNREACH', 'Unreachable'],
+  ['EHOSTUNREACH', 'Unreachable'],
+  ['ECONNREFUSED', 'ConnectionRefused'],
+  ['EACCES', 'PermissionDenied'],
+]);
+
+const errnoOf = (cause: unknown): string | undefined => {
+  if (typeof cause !== 'object' || cause === null) return undefined;
+  const code: unknown = Reflect.get(cause, 'code');
+  return typeof code === 'string' && code !== '' ? code : undefined;
+};
+
+const codeField = (code: string | undefined): { code?: string } => (code === undefined ? {} : { code });
+
+const kindOf = (code: string | undefined): IoErrorKind =>
+  code === undefined ? 'Unknown' : (IO_ERROR_KINDS.get(code) ?? 'Unknown');
+
+const toDatagramSocketOpenError = (cause: unknown): DatagramSocketOpenError =>
+  new DatagramSocketOpenError({ cause, ...codeField(errnoOf(cause)) });
+
+const toDatagramSocketReadError = (cause: unknown): DatagramSocketReadError => {
+  const code = errnoOf(cause);
+  return new DatagramSocketReadError({ kind: kindOf(code), cause, ...codeField(code) });
+};
+
+const toDatagramSocketWriteError = (
+  cause: unknown,
+  to: { host: string; port: number },
+): DatagramSocketWriteError => {
+  const code = errnoOf(cause);
+  return new DatagramSocketWriteError({ kind: kindOf(code), host: to.host, port: to.port, cause, ...codeField(code) });
+};
+```
+
 ## Notes and gaps
 
+- Error lists: `DatagramSocketFailure` holds the read and write errors only. An op lists `DatagramSocketOpenError` in its `errors` when it can raise it. An op lists `DatagramSocketClosedError` in its `errors` when it can raise it. A close caused by the op's own abort ends it as `aborted`.
 - Exclusive reader: upstream allows one reader at a time and re-opens the native socket per reader. With a platform socket there is one object; give it to one consumer (a single `for await` loop) and fan out with a `topic` (`@better-effect/sync`, N-C10-02) if several parts of the app listen.
 - Lifetime: `wire({ udp: () => resource(async () => { const s = createSocket('udp4'); s.bind(41234); await once(s, 'listening'); return s }, (s) => new Promise<void>((done) => s.close(() => done()))) })`.
 - IPv6 zones and address parsing are covered by C23 `net` (platform recipes).
