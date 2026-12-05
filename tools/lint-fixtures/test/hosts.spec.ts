@@ -103,6 +103,13 @@ const EXPECTED: readonly Expectation[] = [
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
   },
+  {
+    id: 'LH-17',
+    file: 'type-assertion.ts',
+    oxlint: 'typescript(consistent-type-assertions)',
+    rslint: '@typescript-eslint/consistent-type-assertions',
+    eslint: '@typescript-eslint/consistent-type-assertions',
+  },
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -265,6 +272,7 @@ describe('lint hosts', () => {
       'LH-10': 'Function constructor is reported by every host',
       'LH-11': 'string handler of setTimeout is reported by every host',
       'LH-12': 'string handler of setInterval is reported by every host',
+      'LH-17': 'type assertion is reported by every host',
     };
     it(`[${expectation.id}] ${titles[expectation.id] ?? expectation.file}`, () => {
       for (const host of HOSTS) {
