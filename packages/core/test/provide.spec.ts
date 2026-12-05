@@ -2,44 +2,14 @@
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { ok } from '../../kernel/src/result.ts';
+import { settle } from '../../kernel/src/outcome.ts';
 import { run } from '../../kernel/src/run.ts';
 import { provide } from '../src/provide.ts';
-import type { Result } from '../../kernel/src/result.ts';
-import type { Op, RunContext } from '../../kernel/src/types.ts';
+import type { Op } from '../../kernel/src/types.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-
-// ---------------------------------------------------------------- local helpers
-
-/** Local stand-in for settle (a later unit owns the real one): wraps an op into one that never fails. */
-function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Result<A, E>, never, R> {
-  return async (deps, ctx) => {
-    try {
-      const result = await target(deps, ctx);
-      return ok(result);
-    } catch (thrown) {
-      const signal = ctx?.signal;
-      if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
-        return ok({ kind: 'aborted' as const, reason: thrown });
-      }
-      return ok({ kind: 'defect' as const, defect: thrown });
-    }
-  };
-}
-
-async function settle<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Result<A, E>> {
-  const result = await run(settleOf(target), {}, ctx);
-  if (result.kind !== 'ok') {
-    throw new Error('settle never fails');
-  }
-  return result.value;
-}
-
-function flush(): Promise<void> {
-  return new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-}
+import { flush, settledPlain } from '../../kernel/test/support/ops.ts';
 
 const readDeps = (): Op<string, never, { tag: string }> =>
   op<{ deps: { tag: string } }>('readDeps')(({ deps }) => Promise.resolve(deps.tag));
@@ -53,7 +23,6 @@ interface Zoned {
   readonly offset: string;
 }
 
-/** Formats the run clock's instant in the time zone given by the dep `timeZone`. */
 const formatNow = (): Op<Zoned, never, { timeZone: string }> =>
   op<{ deps: { timeZone: string } }>('formatNow')(({ deps, now }) => {
     const format = new Intl.DateTimeFormat('en-CA', {
@@ -73,11 +42,7 @@ const formatNow = (): Op<Zoned, never, { timeZone: string }> =>
     });
   });
 
-// ---------------------------------------------------------------- spec
-
 describe('core/provide', () => {
-  // ---------------------------------------------------------------- valid
-
   it('[B-Effect-coreconc01-10] a provided dep is visible inside the op', async () => {
     const result = await run(provide(readDeps(), { tag: 'A' }));
     expect(result).toEqual({ kind: 'ok', value: 'A' });
@@ -155,8 +120,6 @@ describe('core/provide', () => {
     expect(result).toEqual({ kind: 'ok', value: { tag: 'T', n: 5 } });
   });
 
-  // ---------------------------------------------------------------- scoping
-
   it('[B-Effect-coreconc01-95] the override lasts only while the inner op runs (required dep)', async () => {
     const inner = op<{ deps: { n: number } }>('inner')(({ deps }) => Promise.resolve(deps.n));
     const outer = op<{ deps: { n: number } }>('outer')(async ({ deps, use }) => {
@@ -194,7 +157,7 @@ describe('core/provide', () => {
       seen.at = now();
       return Promise.resolve('done');
     });
-    const controller = new AbortController();
+    const controller = abortController();
     const result = await run(
       provide(source, { tag: 'A' }),
       {},
@@ -265,8 +228,6 @@ describe('core/provide', () => {
     expect(viaProvide).toEqual(direct);
   });
 
-  // ---------------------------------------------------------------- invalid / immutability
-
   it("[B-Context-coreother02-01] the caller's deps object is never mutated", async () => {
     const callerDeps = Object.freeze({ a: 'old-a', b: 'old-b' });
     const seen: object[] = [];
@@ -295,7 +256,7 @@ describe('core/provide', () => {
 
   it('[B-Effect-coreconc01-04] aborted before the inner op starts, the original deps are still seen afterwards', async () => {
     const gate = deferred<undefined>();
-    const controller = new AbortController();
+    const controller = abortController();
     const reason = { why: 'stop' };
     let innerStarted = false;
     let recorded: number | undefined;
@@ -312,7 +273,7 @@ describe('core/provide', () => {
         recorded = deps.value;
       }
     });
-    const pending = run(settleOf(outer), callerDeps, { signal: controller.signal });
+    const pending = run(settle(outer), callerDeps, { signal: controller.signal });
     await flush();
     controller.abort(reason);
     gate.resolve(undefined);
@@ -328,31 +289,30 @@ describe('core/provide', () => {
   });
 
   it('[B-Effect-coreconc01-04] a call made while the signal is already aborted never invokes the inner op', async () => {
-    const controller = new AbortController();
+    const controller = abortController();
     controller.abort('early');
     let invoked = 0;
-    // A hand-written op does not check the signal itself, so provide has to.
     const handWritten: Op<number, never, { value: number }> = () => {
       invoked += 1;
       return Promise.resolve(ok(1));
     };
     const callerDeps = {};
-    const outcome = await settle(provide(handWritten, { value: 2 }), { signal: controller.signal });
+    const outcome = await settledPlain(provide(handWritten, { value: 2 }), {
+      signal: controller.signal,
+    });
     expect(outcome).toEqual({ kind: 'aborted', reason: 'early' });
     expect(invoked).toBe(0);
-    const direct = await run(settleOf(provide(handWritten, { value: 2 })), callerDeps, {
+    const direct = await run(settle(provide(handWritten, { value: 2 })), callerDeps, {
       signal: controller.signal,
     });
     expect(direct.kind).toBe('ok');
     expect(callerDeps).toEqual({});
   });
 
-  // ---------------------------------------------------------------- exceptional
-
   it('[B-Effect-coreconc01-10] a defect of the inner op passes through', async () => {
     const x = new Error('X');
     const inner = op<{ deps: { tag: string } }>('inner')(() => Promise.reject(x));
-    const outcome = await settle(provide(inner, { tag: 'A' }));
+    const outcome = await settledPlain(provide(inner, { tag: 'A' }));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, x)).toBe(true);
   });

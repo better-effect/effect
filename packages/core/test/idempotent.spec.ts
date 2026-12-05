@@ -13,7 +13,9 @@ import {
   expectNotAssignable,
   typeOnly,
 } from '../../kernel/test/support/expect-type.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
+import { throwNow } from '../../kernel/test/support/ops.ts';
 
 interface Spec {
   errors: string;
@@ -49,7 +51,7 @@ describe('core/idempotent', () => {
       return Promise.resolve({ kind: 'ok', value: 1 });
     };
     const deps = { id: 7 };
-    const ctx: RunContext = { signal: new AbortController().signal };
+    const ctx: RunContext = { signal: abortController().signal };
     await idempotent(probe)(deps, ctx);
     expect(seen.deps).toBe(deps);
     expect(seen.ctx?.signal).toBe(ctx.signal);
@@ -81,17 +83,15 @@ describe('core/idempotent', () => {
 
   it('[DL-48] a defect of the original passes through the mark', async () => {
     const boom = new Error('boom');
-    const broken = op('broken')<never>(() => {
-      throw boom;
-    });
+    const broken = op('broken')<never>(() => throwNow(boom));
     await expect(idempotent(broken)({})).rejects.toBe(boom);
   });
 
   it('[DL-48] only an op can be marked (checked by the compiler, see typetest-idempotent.ts)', () => {
     typeOnly(() => {
-      // @ts-expect-error a number is not an op
+      // @ts-expect-error -- a number is not an op
       idempotent(42);
-      // @ts-expect-error a plain object is not an op
+      // @ts-expect-error -- a plain object is not an op
       idempotent({});
     });
     expect(typeof idempotent).toBe('function');

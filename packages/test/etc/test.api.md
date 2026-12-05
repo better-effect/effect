@@ -13,12 +13,12 @@ import type { TagOf } from '@better-effect/core';
 
 export { DEFAULT_FAKE_CLOCK_START }
 
-// @public
+// @public (undocumented)
 export function expectFailure<A, E, T extends TagOf<E>>(outcome: Result<A, E>, tag: T): Extract<E, {
     readonly name: T;
 }>;
 
-// @public
+// @public (undocumented)
 export function expectOk<A, E>(outcome: Result<A, E>): A;
 
 export { FakeClock }

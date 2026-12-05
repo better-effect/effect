@@ -1,76 +1,20 @@
 /* eslint-disable @typescript-eslint/unbound-method -- OpContext members are written as methods and are meant to be destructured by bodies */
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
-import { ok } from '../../kernel/src/result.ts';
 import { run } from '../../kernel/src/run.ts';
 import { NamedError } from '../../kernel/src/named-error.ts';
 import { map, mapError, orElse, tap } from '../src/transform.ts';
-import type { Result } from '../../kernel/src/result.ts';
-import type { Op, RunContext } from '../../kernel/src/types.ts';
+import type { Op } from '../../kernel/src/types.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-
-// ---------------------------------------------------------------- local helpers
-
-/** Local stand-in for settle (a later unit owns the real one): wraps an op into one that never fails. */
-function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Result<A, E>, never, R> {
-  return async (deps, ctx) => {
-    try {
-      const result = await target(deps, ctx);
-      return ok(result);
-    } catch (thrown) {
-      const signal = ctx?.signal;
-      if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
-        return ok({ kind: 'aborted' as const, reason: thrown });
-      }
-      return ok({ kind: 'defect' as const, defect: thrown });
-    }
-  };
-}
-
-async function settle<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Result<A, E>> {
-  const result = await run(settleOf(target), {}, ctx);
-  if (result.kind !== 'ok') {
-    throw new Error('settle never fails');
-  }
-  return result.value;
-}
-
-function flush(): Promise<void> {
-  return new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-}
-
-/** Counts calls and remembers the arguments of each call. */
-function spy<Args extends unknown[], Out>(impl: (...args: Args) => Out) {
-  const calls: Args[] = [];
-  const fn = (...args: Args): Out => {
-    calls.push(args);
-    return impl(...args);
-  };
-  return { fn, calls };
-}
+import { abortAware, flush, settledPlain, spy, throwNow } from '../../kernel/test/support/ops.ts';
+import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 
 const returns = <A>(value: A): Op<A> => op('returns')(() => Promise.resolve(value));
 const failsWith = <E>(error: E): Op<never, E> =>
   op<{ errors: E }>('failsWith')(({ fail }) => fail(error));
 const throws = (thrown: Error): Op<never> => op('throws')(() => Promise.reject(thrown));
-
-/** An op that settles only through its signal: it rejects with the abort reason. */
-const waitsForAbort = (): Op<never> =>
-  op('waitsForAbort')(
-    ({ signal }) =>
-      new Promise<never>((_resolve, reject) => {
-        signal.addEventListener(
-          'abort',
-          () => {
-            reject(signal.reason as Error);
-          },
-          { once: true },
-        );
-      }),
-  );
 
 class ConfigProblem extends NamedError('ConfigProblem')<{
   path: string;
@@ -104,11 +48,7 @@ const readKey = (name: string, env: Env): Op<string, ConfigProblem> =>
     return Promise.resolve(value);
   });
 
-// ---------------------------------------------------------------- spec
-
 describe('core/transform', () => {
-  // ---------------------------------------------------------------- map
-
   it('[B-Effect-coreconc02-03] map turns the value of a successful op', async () => {
     const f = spy((n: number) => n * 2);
     const result = await run(map(returns(5), f.fn), {});
@@ -138,7 +78,7 @@ describe('core/transform', () => {
     expect(f.calls.length).toBe(0);
   });
 
-  const failure = { _tag: 'Carried' };
+  const failure = { name: 'Carried' };
   it('[B-Effect-coreconc02-03] map is skipped for a typed failure object and keeps its identity', async () => {
     const f = spy((n: never) => n);
     const result = await run(map(failsWith(failure), f.fn), {});
@@ -147,7 +87,6 @@ describe('core/transform', () => {
     expect(f.calls.length).toBe(0);
   });
 
-  // The arity table of "callbacks receive exactly one argument and no receiver".
   interface Seen {
     readonly args: number;
     readonly self: unknown;
@@ -268,8 +207,6 @@ describe('core/transform', () => {
     expect(inner.calls.length).toBe(0);
   });
 
-  // ---------------------------------------------------------------- mapError
-
   it('[B-Effect-coreconc02-04] mapError leaves a successful op alone', async () => {
     const g = spy((e: never) => e);
     const result = await run(mapError(returns(5), g.fn), {});
@@ -349,8 +286,6 @@ describe('core/transform', () => {
     expect(third).toEqual({ kind: 'failure', error: 'untagged' });
   });
 
-  // ---------------------------------------------------------------- tap
-
   it('[B-Result-coreother04-06] tap observes the value once and passes it on', async () => {
     const f = spy<[string], string>(() => 'ignored');
     const result = await run(tap(returns('v'), f.fn), {});
@@ -364,12 +299,9 @@ describe('core/transform', () => {
       tap(returns('v'), () => gate.promise),
       {},
     );
-    let finished = false;
-    void pending.then(() => {
-      finished = true;
-    });
+    const probe = settledProbe(pending);
     await flush();
-    expect(finished).toBe(false);
+    expect(probe.isDone()).toBe(false);
     gate.resolve(undefined);
     expect(await pending).toEqual({ kind: 'ok', value: 'v' });
   });
@@ -380,8 +312,6 @@ describe('core/transform', () => {
     expect(f.calls.length).toBe(0);
     expect(result).toEqual({ kind: 'failure', error: 'nope' });
   });
-
-  // ---------------------------------------------------------------- orElse
 
   it('[B-Effect-coreconc02-05] orElse passes a success through without calling the handler', async () => {
     const h = spy<[never], number>(() => 0);
@@ -440,7 +370,7 @@ describe('core/transform', () => {
       seen.at = now();
       return Promise.resolve('second');
     });
-    const controller = new AbortController();
+    const controller = abortController();
     const result = await run(
       orElse(source, () => second),
       { greeting: 'hi' },
@@ -453,12 +383,12 @@ describe('core/transform', () => {
   });
 
   const conditionalRows = [
-    { failure: { _tag: 'ErrorA' }, label: 'ErrorA', fixed: true },
-    { failure: { _tag: 'ErrorB' }, label: 'ErrorB', fixed: false },
+    { failure: { name: 'ErrorA' }, label: 'ErrorA', fixed: true },
+    { failure: { name: 'ErrorB' }, label: 'ErrorB', fixed: false },
     { failure: 'e1', label: 'e1', fixed: false },
   ] as const;
   const isErrorA = (e: unknown): boolean =>
-    typeof e === 'object' && e !== null && '_tag' in e && e._tag === 'ErrorA';
+    typeof e === 'object' && e !== null && 'name' in e && e.name === 'ErrorA';
   for (const row of conditionalRows) {
     it(`[B-Effect-coreconc01-83] a conditional handler leaves a non-matching failure unchanged (${row.label})`, async () => {
       const result = await run(
@@ -475,7 +405,7 @@ describe('core/transform', () => {
   }
 
   it('[B-Effect-coreconc01-83] a non-matching failure can be sent on to a chained fallback', async () => {
-    const failure = { _tag: 'ErrorB' };
+    const failure = { name: 'ErrorB' };
     const inner = spy((e: unknown) => (isErrorA(e) ? 'fixed' : failsWith(e)));
     const outer = spy<[unknown], string>(() => 'fallback');
     const result = await run(orElse(orElse(failsWith<unknown>(failure), inner.fn), outer.fn), {});
@@ -501,12 +431,9 @@ describe('core/transform', () => {
       orElse(failsWith('e1'), () => gate.promise),
       {},
     );
-    let finished = false;
-    void pending.then(() => {
-      finished = true;
-    });
+    const probe = settledProbe(pending);
     await flush();
-    expect(finished).toBe(false);
+    expect(probe.isDone()).toBe(false);
     gate.resolve('late value');
     expect(await pending).toEqual({ kind: 'ok', value: 'late value' });
   });
@@ -549,7 +476,6 @@ describe('core/transform', () => {
     expect(called).toEqual([]);
   });
 
-  // The folding recipe: re-based so the handler returns a plain value.
   const foldRows = [
     {
       sub: "returns 'a'",
@@ -636,10 +562,8 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc01-84] a throwing handler in the match recipe is a defect', async () => {
     const e1 = new Error('E1');
     const onFailure = spy<[never], string>(() => 'unused');
-    const recipe = map(orElse(returns(1), onFailure.fn), (): string => {
-      throw e1;
-    });
-    const outcome = await settle(recipe);
+    const recipe = map(orElse(returns(1), onFailure.fn), (): string => throwNow(e1));
+    const outcome = await settledPlain(recipe);
     expect(outcome).toEqual({ kind: 'defect', defect: e1 });
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, e1)).toBe(true);
   });
@@ -648,7 +572,7 @@ describe('core/transform', () => {
     const e2 = new Error('E2');
     const onFailure = spy<[never], string>(() => 'unused');
     const onSuccess = spy((v: unknown) => v);
-    const outcome = await settle(map(orElse(throws(e2), onFailure.fn), onSuccess.fn));
+    const outcome = await settledPlain(map(orElse(throws(e2), onFailure.fn), onSuccess.fn));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, e2)).toBe(true);
     expect(onFailure.calls.length).toBe(0);
@@ -676,7 +600,7 @@ describe('core/transform', () => {
       op<{ errors: string }>('firstSuccess')(async ({ use }) => {
         const [head, ...rest] = candidates;
         if (head === undefined) {
-          throw new RangeError('no candidate');
+          return throwNow(new RangeError('no candidate'));
         }
         let chain: Op<string, string> = head;
         for (const next of rest) {
@@ -701,7 +625,7 @@ describe('core/transform', () => {
       op<{ errors: string }>('firstSuccess')(async ({ use }) => {
         const [head, ...rest] = candidates;
         if (head === undefined) {
-          throw new RangeError('no candidate');
+          return throwNow(new RangeError('no candidate'));
         }
         let chain: Op<string, string> = head;
         for (const next of rest) {
@@ -710,10 +634,9 @@ describe('core/transform', () => {
         }
         return use(chain);
       });
-    const outcome = await settle(firstSuccess([]));
+    const outcome = await settledPlain(firstSuccess([]));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && outcome.defect instanceof RangeError).toBe(true);
-    // The helper itself must not rely on orElse for this check, so also prove orElse is reachable.
     expect(
       await run(
         orElse(returns(1), () => 2),
@@ -721,8 +644,6 @@ describe('core/transform', () => {
       ),
     ).toEqual({ kind: 'ok', value: 1 });
   });
-
-  // ---------------------------------------------------------------- laziness
 
   interface Counters {
     source: number;
@@ -810,8 +731,6 @@ describe('core/transform', () => {
     expect(counters).toEqual({ source: 2, f: 2, g: 2, h: 2 });
   });
 
-  // ---------------------------------------------------------------- config-style recovery
-
   it('[B-Config-coreother01-08] a handler runs for a missing key and for an invalid value', async () => {
     const seen: ConfigProblem[] = [];
     const recovered = (env: Env): Op<string> =>
@@ -862,8 +781,6 @@ describe('core/transform', () => {
     expect(recovered).toEqual({ kind: 'ok', value: 'PORT' });
   });
 
-  // ---------------------------------------------------------------- invalid: defects and aborts pass through
-
   type Wrap = (
     source: Op<unknown, unknown>,
     spyFn: (value: unknown) => unknown,
@@ -879,7 +796,7 @@ describe('core/transform', () => {
     it(`[B-Cause-coreconc01-04] no callback runs for a defect and the same thrown value comes out (${name})`, async () => {
       const x = new Error('X');
       const callback = spy((v: unknown) => v);
-      const outcome = await settle(wrap(throws(x), callback.fn));
+      const outcome = await settledPlain(wrap(throws(x), callback.fn));
       expect(outcome.kind).toBe('defect');
       expect(outcome.kind === 'defect' && Object.is(outcome.defect, x)).toBe(true);
       expect(callback.calls.length).toBe(0);
@@ -887,9 +804,9 @@ describe('core/transform', () => {
 
     it(`[B-Exit-coreconc02-02] no callback runs for an abort and the same reason comes out (${name})`, async () => {
       const reason = { why: 'R' };
-      const controller = new AbortController();
+      const controller = abortController();
       const callback = spy((v: unknown) => v);
-      const pending = settle(wrap(waitsForAbort(), callback.fn), {
+      const pending = settledPlain(wrap(abortAware(), callback.fn), {
         signal: controller.signal,
       });
       await flush();
@@ -903,12 +820,10 @@ describe('core/transform', () => {
 
   it('[B-Cause-coreconc01-04] mapError leaves an ok outcome untouched', async () => {
     const f = spy((e: never) => e);
-    const outcome = await settle(mapError(returns('v'), f.fn));
+    const outcome = await settledPlain(mapError(returns('v'), f.fn));
     expect(outcome).toEqual({ kind: 'ok', value: 'v' });
     expect(f.calls.length).toBe(0);
   });
-
-  // ---------------------------------------------------------------- exceptional: throwing callbacks
 
   const boom = new Error('T');
   const throwingRows: readonly {
@@ -917,37 +832,25 @@ describe('core/transform', () => {
   }[] = [
     {
       name: 'map',
-      build: () =>
-        map(returns(1), (): number => {
-          throw boom;
-        }),
+      build: () => map(returns(1), (): number => throwNow(boom)),
     },
     {
       name: 'mapError',
-      build: () =>
-        mapError(failsWith('e'), (): string => {
-          throw boom;
-        }),
+      build: () => mapError(failsWith('e'), (): string => throwNow(boom)),
     },
     {
       name: 'tap',
-      build: () =>
-        tap(returns(1), () => {
-          throw boom;
-        }),
+      build: () => tap(returns(1), () => throwNow(boom)),
     },
     {
       name: 'orElse',
-      build: () =>
-        orElse(failsWith('e'), (): string => {
-          throw boom;
-        }),
+      build: () => orElse(failsWith('e'), (): string => throwNow(boom)),
     },
   ];
   for (const row of throwingRows) {
     it(`[B-Effect-coreconc01-85] a throw inside a callback is a defect with that value (${row.name})`, async () => {
       const target = row.build();
-      const outcome = await settle(target);
+      const outcome = await settledPlain(target);
       expect(outcome.kind).toBe('defect');
       expect(outcome.kind === 'defect' && Object.is(outcome.defect, boom)).toBe(true);
       const raw = await run(target, {});
@@ -968,20 +871,20 @@ describe('core/transform', () => {
   ];
   for (const row of rejectedRows) {
     it(`[B-Result-coreother04-06] a rejection inside an asynchronous callback is a defect (${row.name})`, async () => {
-      const outcome = await settle(row.build());
+      const outcome = await settledPlain(row.build());
       expect(outcome.kind).toBe('defect');
       expect(outcome.kind === 'defect' && Object.is(outcome.defect, boom)).toBe(true);
     });
   }
 
   it('[B-Effect-coreconc01-56] a callback that aborts its own run stops the next callback', async () => {
-    const controller = new AbortController();
+    const controller = abortController();
     const f1 = spy<[number], number>(() => {
       controller.abort('stop');
       return 2;
     });
     const f2 = spy((n: number) => n);
-    const outcome = await settle(map(map(returns(1), f1.fn), f2.fn), {
+    const outcome = await settledPlain(map(map(returns(1), f1.fn), f2.fn), {
       signal: controller.signal,
     });
     expect(f1.calls.length).toBe(1);
@@ -992,7 +895,7 @@ describe('core/transform', () => {
   const guardRows = ['tap', 'map', 'orElse'] as const;
   for (const next of guardRows) {
     it(`[B-Effect-coreconc01-56] the abort check also guards tap, mapError and orElse (${next})`, async () => {
-      const controller = new AbortController();
+      const controller = abortController();
       const spyFn = spy((v: unknown) => v);
       let wrapped: Op<unknown, unknown>;
       if (next === 'orElse') {
@@ -1008,7 +911,7 @@ describe('core/transform', () => {
         });
         wrapped = next === 'tap' ? tap(inner, spyFn.fn) : map(inner, spyFn.fn);
       }
-      const outcome = await settle(wrapped, { signal: controller.signal });
+      const outcome = await settledPlain(wrapped, { signal: controller.signal });
       expect(spyFn.calls.length).toBe(0);
       expect(outcome).toEqual({ kind: 'aborted', reason: 'stop' });
     });
@@ -1021,9 +924,7 @@ describe('core/transform', () => {
       const below = layer;
       layer = orElse(below, (e) => failsWith(e + 1));
     }
-    const chain = orElse(layer, (): never => {
-      throw last;
-    });
+    const chain = orElse(layer, (): never => throwNow(last));
     let finalized = 0;
     const body = op('body')(async ({ use }) => {
       try {
@@ -1032,7 +933,7 @@ describe('core/transform', () => {
         finalized += 1;
       }
     });
-    const outcome = await settle(body);
+    const outcome = await settledPlain(body);
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, last)).toBe(true);
     expect(outcome.kind === 'defect' && outcome.defect instanceof RangeError).toBe(false);
@@ -1042,11 +943,9 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc01-90] a handler throw is a defect, so outer handlers are not reached', async () => {
     const t = new Error('T');
     const spyOuter = spy<[unknown], string>(() => 'outer');
-    const outcome = await settle(
+    const outcome = await settledPlain(
       orElse(
-        orElse(failsWith('e'), (): never => {
-          throw t;
-        }),
+        orElse(failsWith('e'), (): never => throwNow(t)),
         spyOuter.fn,
       ),
     );

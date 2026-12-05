@@ -75,11 +75,6 @@ export default defineConfig([
       '@better-effect/no-underscore-tag': 'off',
     },
   },
-  // The switch over every Outcome kind is checked exhaustive by its return type; the file is frozen as a test path (T-990).
-  {
-    files: ['packages/test/src/expect.ts'],
-    rules: { '@better-effect/no-nonexhaustive-switch': 'off' },
-  },
   {
     files: [
       'packages/cli/src/bench/runtime.ts',
@@ -106,23 +101,14 @@ export default defineConfig([
       'tools/scripts/check-boundaries.ts',
       'tools/scripts/check-pr-frozen.ts',
       'tools/scripts/lint-parity.ts',
-      'tools/scripts/new-package.ts',
-      'tools/scripts/pack-offline.ts',
       'tools/scripts/release-version.ts',
-      'tools/scripts/render-export-migration.ts',
-      'tools/scripts/render-migration-guide.ts',
       'tools/scripts/size-check.ts',
     ],
     rules: { '@better-effect/no-generic-error': 'off' },
   },
-  // Tagged itself, the test assertion error, the CLI and repo scripts define plain Error subclasses.
+  // Tagged itself, the CLI and repo scripts define plain Error subclasses.
   {
-    files: [
-      'packages/kernel/src/named-error.ts',
-      'packages/test/src/expect.ts',
-      'packages/cli/src/**',
-      'tools/scripts/**',
-    ],
+    files: ['packages/kernel/src/named-error.ts', 'packages/cli/src/**', 'tools/scripts/**'],
     rules: { '@better-effect/no-name-class-mismatch': 'off' },
   },
 ]);
