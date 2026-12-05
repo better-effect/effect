@@ -116,7 +116,6 @@ export default defineConfig([
       'tools/scripts/check-pr-frozen.ts',
       'tools/scripts/lint-parity.ts',
       'tools/scripts/release-version.ts',
-      'tools/scripts/size-check.ts',
     ],
     rules: { '@better-effect/no-generic-error': 'off' },
   },

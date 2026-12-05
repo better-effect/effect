@@ -34,7 +34,7 @@
     "size": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/size-check.ts core"
+        "command": "node --conditions=@better-effect/source tools/scripts/size-check.ts core"
       }
     },
     "api-report": {
