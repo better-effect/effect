@@ -1,4 +1,3 @@
-// Public entry of @better-effect/lint. Named re-exports only (no wildcard re-exports).
 export {
   BORROWED_TYPESCRIPT_FILES,
   OXLINT_PRESET_FILES,
