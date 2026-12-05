@@ -204,7 +204,7 @@ describe('report', () => {
       expect(['high', 'medium', 'low']).toContain(site.confidence);
       expect(['exact', 'inferred', 'defaulted', 'fallback']).toContain(site.outcome);
     }
-    expect(sites.map((s) => s.id)).toEqual(['src/a.ts:3:5', 'src/a.ts:9:1', 'src/b.ts:2:1']);
+    expect(sites.map((s) => s.id)).toStrictEqual(['src/a.ts:3:5', 'src/a.ts:9:1', 'src/b.ts:2:1']);
     expect(sites[1]).toMatchObject({
       group: 'MG-07',
       confidence: 'medium',
@@ -212,13 +212,13 @@ describe('report', () => {
       decisions: ['D-05'],
       row: { id: 'packages/effect/Effect#timeoutOrElse', ref: 'C08:20' },
     });
-    expect(validateReport(report)).toEqual([]);
+    expect(validateReport(report)).toStrictEqual([]);
   });
 
   it('[report] sites are ordered by file, line and column', () => {
     const one = buildReport(parts({ sites: [SLEEP, TIMEOUT, FORK] }));
     const two = buildReport(parts({ sites: [FORK, TIMEOUT, SLEEP] }));
-    expect(two).toEqual(one);
+    expect(two).toStrictEqual(one);
   });
 
   it('[report] the summary counts by outcome, confidence, target kind, group and rule', () => {
@@ -226,9 +226,9 @@ describe('report', () => {
     expect(summary.files).toBe(3);
     expect(summary.filesChanged).toBe(1);
     expect(summary.sites).toBe(3);
-    expect(summary.byOutcome).toEqual({ exact: 1, inferred: 1, defaulted: 0, fallback: 1 });
-    expect(summary.byConfidence).toEqual({ high: 1, medium: 1, low: 1 });
-    expect(summary.byTarget).toEqual({
+    expect(summary.byOutcome).toStrictEqual({ exact: 1, inferred: 1, defaulted: 0, fallback: 1 });
+    expect(summary.byConfidence).toStrictEqual({ high: 1, medium: 1, low: 1 });
+    expect(summary.byTarget).toStrictEqual({
       native: 1,
       'better-effect': 1,
       'added-package': 0,
@@ -237,8 +237,8 @@ describe('report', () => {
       generated: 0,
       deleted: 0,
     });
-    expect(summary.byGroup).toEqual({ 'MG-01': 1, 'MG-07': 1, 'MG-13': 1 });
-    expect(summary.semantics).toEqual({ 'SP-04': 1 });
+    expect(summary.byGroup).toStrictEqual({ 'MG-01': 1, 'MG-07': 1, 'MG-13': 1 });
+    expect(summary.semantics).toStrictEqual({ 'SP-04': 1 });
     expect(summary.repairRounds).toBe(1);
   });
 
@@ -246,7 +246,7 @@ describe('report', () => {
     const report = buildReport(parts());
     const fork = report.files.flatMap((file) => file.sites).find((s) => s.id === 'src/b.ts:2:1');
     expect(fork?.outcome).toBe('fallback');
-    expect(fork?.fallback).toEqual({ kind: 'F1', reason: 'no equivalent runtime' });
+    expect(fork?.fallback).toStrictEqual({ kind: 'F1', reason: 'no equivalent runtime' });
     const markdown = renderMarkdown(report);
     expect(markdown).toContain('## Fallbacks\n- src/b.ts:2:1 F1 no equivalent runtime\n');
   });
@@ -271,13 +271,13 @@ describe('report', () => {
   it('[report] the report carries the schema version, tool name and check result', () => {
     const clean = buildReport(parts());
     expect(clean.schemaVersion).toBe(1);
-    expect(clean.tool).toEqual({
+    expect(clean.tool).toStrictEqual({
       name: '@better-effect/cli',
       version: '0.1.0',
       mappingsHash: 'abc123',
     });
     expect(clean.exitCode).toBe(0);
-    expect(clean.problems).toEqual([]);
+    expect(clean.problems).toStrictEqual([]);
     const dirty = buildReport(
       parts({
         check: {
@@ -322,11 +322,11 @@ describe('report', () => {
     const report = buildReport(parts());
     const { fs, files } = memoryFs();
     const written = await writeReport('/p', report, portsWith(fs));
-    expect(written).toEqual({
+    expect(written).toStrictEqual({
       json: `/p/${REPORT_DIR}/report.json`,
       markdown: `/p/${REPORT_DIR}/report.md`,
     });
-    expect(JSON.parse(files.get(written.json) ?? 'null')).toEqual(report);
+    expect(JSON.parse(files.get(written.json) ?? 'null')).toStrictEqual(report);
     expect(files.get(written.markdown)).toBe(renderMarkdown(report));
   });
 
@@ -389,13 +389,13 @@ const GENERATED: readonly GeneratedNameRow[] = [
 describe('[report sites from mapping rows] (T-1002)', () => {
   it('[report-sites] a site takes group, outcome, confidence and target from the row of its key', () => {
     const { site, row } = resolveSite(DRAFT, 'applied', TABLE, GENERATED);
-    expect(row).toEqual(ROW_RUN);
+    expect(row).toStrictEqual(ROW_RUN);
     expect(row.group).not.toBe(UNMAPPED_GROUP);
     expect(site.key).toBe('Effect.runPromise');
     expect(site.from.module).toBe('Effect.runPromise');
-    expect(site.to).toEqual({ kind: 'better-effect', module: '@better-effect/core' });
+    expect(site.to).toStrictEqual({ kind: 'better-effect', module: '@better-effect/core' });
     expect(site.fallback).toBeUndefined();
-    expect([site.file, site.line, site.column]).toEqual(['src/a.ts', 3, 7]);
+    expect([site.file, site.line, site.column]).toStrictEqual(['src/a.ts', 3, 7]);
   });
 
   it('[report-sites] a row with target platform becomes a native site', () => {
@@ -406,7 +406,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
   it('[report-sites] a site that introduces a generated name is a generated target and is counted', () => {
     const draft: SiteDraft = { ...DRAFT, rule: 'migrate-logging', key: 'Logger.layer' };
     const { site, row } = resolveSite(draft, 'applied', TABLE, GENERATED);
-    expect(site.to).toEqual({
+    expect(site.to).toStrictEqual({
       kind: 'generated',
       module: 'src/migrated/log.ts',
       name: 'consoleLogger',
@@ -418,7 +418,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
       files: [{ file: 'src/a.ts', sha256Before: 'a', sha256After: 'b' }],
     });
     expect(report.summary.byTarget.generated).toBe(1);
-    expect(report.summary.byGroup).toEqual({ 'MG-16': 1 });
+    expect(report.summary.byGroup).toStrictEqual({ 'MG-16': 1 });
   });
 
   it('[report-sites] a name no generated module provides keeps the package target', () => {
@@ -434,7 +434,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
     const { site, row } = resolveSite(DRAFT, 'residual', TABLE, GENERATED);
     expect(row.group).toBe('MG-01');
     expect(site.to.module).toBe('@better-effect/core');
-    expect(site.fallback).toEqual({ kind: 'F3', reason: DRAFT.message });
+    expect(site.fallback).toStrictEqual({ kind: 'F3', reason: DRAFT.message });
   });
 
   it('[report-sites] a draft with no row is unmapped (invalid)', () => {
@@ -470,7 +470,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
       mapping: { [site.key]: row },
       files: [{ file: 'src/a.ts', sha256Before: 'a', sha256After: 'b' }],
     });
-    expect(validateReport(report)).toEqual([]);
+    expect(validateReport(report)).toStrictEqual([]);
   });
 
   it('[report-sites] the lint table reaches the report with target and introduces', async () => {

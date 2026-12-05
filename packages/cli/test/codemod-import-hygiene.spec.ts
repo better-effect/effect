@@ -141,7 +141,7 @@ async function upgradedProject(): Promise<{ readonly dir: string; readonly files
   const files = Object.keys(FILES);
   const plugin = await loadRealPlugin();
   const result = await runCodemod({ cwd: dir, files, plugin }, realPorts);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return { dir, files };
 }
 
@@ -157,7 +157,7 @@ describe('codemod import hygiene', () => {
     const temp = await readFileText(dir, 'src/temp.ts');
     expect(temp).toContain('settle(shield(');
     expect(temp).not.toContain('orElse');
-    expect(importFindings(dir)).toEqual([]);
+    expect(importFindings(dir)).toStrictEqual([]);
   });
 
   it('[T-1390] a second run changes nothing', async () => {
@@ -165,7 +165,7 @@ describe('codemod import hygiene', () => {
     const first = await Promise.all(files.map((file) => readFileText(dir, file)));
     const plugin = await loadRealPlugin();
     const again = await runCodemod({ cwd: dir, files, plugin }, realPorts);
-    expect(again.errors).toEqual([]);
-    expect(await Promise.all(files.map((file) => readFileText(dir, file)))).toEqual(first);
+    expect(again.errors).toStrictEqual([]);
+    expect(await Promise.all(files.map((file) => readFileText(dir, file)))).toStrictEqual(first);
   });
 });

@@ -81,7 +81,7 @@ async function execute(dir: string): Promise<{ stdout: string }> {
 describe('codemod emitted name aliases', () => {
   it('[T-1339] the migrated file imports map, op and wire under aliases and calls them', async () => {
     const { errors, text } = await migrate(WITH_LOCALS);
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
     expect(text).toContain('map as mapOp');
     expect(text).toContain('op as opOp');
     expect(text).toContain('wire as wireOp');
@@ -106,7 +106,7 @@ describe('codemod emitted name aliases', () => {
 
   it('[T-1339] a file without the clash keeps the plain names and runs', async () => {
     const { errors, text, dir } = await migrate(WITHOUT_LOCALS);
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
     expect(text).not.toContain(' as mapOp');
     expect(text).not.toContain('Op(');
     expect(text).toContain('wire(');

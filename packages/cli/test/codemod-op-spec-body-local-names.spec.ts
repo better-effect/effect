@@ -212,9 +212,9 @@ describe('codemod over generators whose callbacks, handlers and operands are bod
     '[T-1395] the multi-pass codemod names no body local and no parameter (valid)',
     async () => {
       const { first, errors, tsc } = await migrated();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       const specs = specsOf(first);
-      expect(Object.values(specs).filter((spec) => spec === '')).toEqual([]);
+      expect(Object.values(specs).filter((spec) => spec === '')).toStrictEqual([]);
       expect(namesNoLocal(specs)).toBe(true);
       expect(specs['viaFnParam']).toContain('typeof send');
       expect(specs['viaHandler']).toContain('Deps<ReturnType<typeof fanOut>>');
@@ -237,7 +237,7 @@ describe('codemod over generators whose callbacks, handlers and operands are bod
     async () => {
       const { repaired, afterRepair, tscAfterRepair } = await migrated();
       expect(repaired.exitCode).toBe(0);
-      expect(repaired.remaining).toEqual([]);
+      expect(repaired.remaining).toStrictEqual([]);
       expect(namesNoLocal(specsOf(afterRepair))).toBe(true);
       expect(tscAfterRepair).toBe('');
     },
@@ -248,14 +248,14 @@ describe('codemod over generators whose callbacks, handlers and operands are bod
     '[T-1395] a body-local callback that alone brings a dep leaves a clear use item (exceptional)',
     async () => {
       const { first, errors, tsc, repaired, afterRepair } = await migratedUncovered();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(specOf(first, 'uncovered')).not.toMatch(/typeof send\b/);
       expect(messagesOf(tsc).length).toBeGreaterThan(0);
       for (const message of messagesOf(tsc))
         expect(message).toMatch(/use: (error|dep) not declared/);
       expect(specOf(afterRepair, 'uncovered')).not.toMatch(/typeof send\b/);
       expect(repaired.exitCode).toBe(3);
-      expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toEqual([
+      expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toStrictEqual([
         expect.stringContaining('use: dep not declared: store'),
       ]);
     },

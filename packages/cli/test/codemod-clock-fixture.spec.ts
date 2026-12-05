@@ -65,9 +65,9 @@ async function migrate(): Promise<{
   const dir = await makeProject({ 'src/fixtures.ts': FIXTURES });
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/fixtures.ts'], plugin };
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/fixtures.ts');
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   return { dir, first, second: await readFileText(dir, 'src/fixtures.ts') };
 }
 
@@ -82,7 +82,7 @@ describe('codemod over a pinned-clock harness', () => {
       ['--conditions=@better-effect/source', 'src/check.ts'],
       { cwd: dir },
     );
-    expect(JSON.parse(stdout)).toEqual({ greeting: 'hello', now: NOW_MS });
+    expect(JSON.parse(stdout)).toStrictEqual({ greeting: 'hello', now: NOW_MS });
   });
 
   it('[T-1333] a second run changes nothing', async () => {

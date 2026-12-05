@@ -163,15 +163,15 @@ describe('[upgrade-format] with fake ports', () => {
     expect(code).toBe(0);
     const calls = formatterCalls(w);
     expect(calls[0]?.command).toBe(OXFMT);
-    expect(sorted(calls[0]?.args ?? [])).toEqual(
+    expect(sorted(calls[0]?.args ?? [])).toStrictEqual(
       sorted([`${CWD}/src/index.ts`, `${CWD}/src/migrated/log.ts`, `${CWD}/src/repaired.ts`]),
     );
-    expect(log.slice(log.indexOf('repair'), log.indexOf('check') + 1)).toEqual([
+    expect(log.slice(log.indexOf('repair'), log.indexOf('check') + 1)).toStrictEqual([
       'repair',
       'format',
       'check',
     ]);
-    expect(sorted(calls.slice(1).flatMap((call) => call.args))).toEqual(
+    expect(sorted(calls.slice(1).flatMap((call) => call.args))).toStrictEqual(
       sorted(reportFiles('be-migration')),
     );
     expect(calls.flatMap((call) => call.args)).not.toContain(`${CWD}/src/keep.ts`);
@@ -190,7 +190,7 @@ describe('[upgrade-format] with fake ports', () => {
           .slice(1)
           .flatMap((call) => call.args),
       ),
-    ).toEqual(sorted(reportFiles('out/rep')));
+    ).toStrictEqual(sorted(reportFiles('out/rep')));
   });
 
   it('[upgrade-format] does not use a prettier without a prettier config', async () => {
@@ -199,7 +199,7 @@ describe('[upgrade-format] with fake ports', () => {
     expect(
       await upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
     ).toBe(0);
-    expect(formatterCalls(w)).toEqual([]);
+    expect(formatterCalls(w)).toStrictEqual([]);
   });
 
   it('[upgrade-format] keeps the written text when the project has no formatter', async () => {
@@ -208,7 +208,7 @@ describe('[upgrade-format] with fake ports', () => {
     expect(
       await upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
     ).toBe(0);
-    expect(formatterCalls(w)).toEqual([]);
+    expect(formatterCalls(w)).toStrictEqual([]);
     expect(isPlainJson(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
   });
 
@@ -336,7 +336,7 @@ describe('[upgrade-format] with the real oxfmt', () => {
       await upgrade(realOptions(dir, ports), ports);
       const first = await sourceTree(dir);
       expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
-      expect(await sourceTree(dir)).toEqual(first);
+      expect(await sourceTree(dir)).toStrictEqual(first);
       expect((await formatCheck(dir)).code).toBe(0);
     },
     REAL_OXFMT_TEST_TIMEOUT_MS,

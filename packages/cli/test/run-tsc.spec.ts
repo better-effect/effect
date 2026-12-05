@@ -37,14 +37,14 @@ describe('runTsc', () => {
     const outcome = await runTsc(PROJECT, { exec });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.cwd).toBe('/p');
-    expect(calls[0]?.args.slice(-5)).toEqual([
+    expect(calls[0]?.args.slice(-5)).toStrictEqual([
       '--noEmit',
       '--pretty',
       'false',
       '-p',
       'tsconfig.json',
     ]);
-    expect(outcome).toEqual({
+    expect(outcome).toStrictEqual({
       result: answer,
       diagnostics: [
         { file: 'src/a.ts', line: 3, column: 7, code: 2322, message: 'Type of x is wrong.' },
@@ -55,7 +55,10 @@ describe('runTsc', () => {
   it('[RT-02] a failure without a diagnostic is returned, not thrown (invalid)', async () => {
     const answer = { code: 1, stdout: '', stderr: 'error: cannot find tsconfig' };
     const { exec } = fakeExec(answer);
-    await expect(runTsc(PROJECT, { exec })).resolves.toEqual({ result: answer, diagnostics: [] });
+    await expect(runTsc(PROJECT, { exec })).resolves.toStrictEqual({
+      result: answer,
+      diagnostics: [],
+    });
   });
 
   it('[RT-03] a compiler that cannot be started rejects (exceptional)', async () => {

@@ -97,14 +97,17 @@ describe('coreCalleeOfFile: namespace members and call-site bindings', () => {
       ].join('\n'),
     );
     const coreOf = coreCalleeOfFile(file);
-    expect(views.map((view) => coreOf(child(view.node, 'callee')))).toEqual(['all', 'race']);
+    expect(views.map((view) => coreOf(child(view.node, 'callee')))).toStrictEqual(['all', 'race']);
     expect(coreOf(member(id('core'), id('all')))).toBe('all');
     expect(coreOf(member(id('kit'), id('race')))).toBe('race');
 
     const [view] = views;
     if (view === undefined) throw new Error('no use(...)');
     const spec = callSpecOf(view.node, coreOf, view.text);
-    expect(spec).toEqual({ error: `ErrorOf<${DELIVER_QUERY}>`, deps: `Deps<${DELIVER_QUERY}>` });
+    expect(spec).toStrictEqual({
+      error: `ErrorOf<${DELIVER_QUERY}>`,
+      deps: `Deps<${DELIVER_QUERY}>`,
+    });
     expect(JSON.stringify(spec)).not.toContain('typeof core');
   });
 
@@ -185,7 +188,7 @@ describe('repair-estree: missing and detached nodes', () => {
     ];
     for (const { source, node } of cases) {
       const { file, view } = onlyView(source);
-      expect(view.node).toEqual(node);
+      expect(view.node).toStrictEqual(node);
       expect(callSpecOf(view.node, coreCalleeOfFile(file), view.text)).toBeUndefined();
     }
   });
@@ -341,12 +344,12 @@ describe('repair loop: call-site resolution end to end', () => {
     );
     expect(text).toContain("op<{ deps: Deps<ReturnType<typeof deliver>> }>('routed')");
     expect(text).not.toContain('typeof core.');
-    expect(result.remaining).toEqual([]);
+    expect(result.remaining).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
 
     const again = await repairLoop(await projectInfo(dir), realPorts);
     expect(again.rounds).toBe(0);
-    expect(again.changedFiles).toEqual([]);
+    expect(again.changedFiles).toStrictEqual([]);
     expect(await readFileText(dir, 'src/a.ts')).toBe(text);
   });
 
@@ -360,14 +363,14 @@ describe('repair loop: call-site resolution end to end', () => {
     expect(text).toContain(
       `op<{ errors: ErrorOf<${DELIVER_QUERY}>; deps: Deps<${DELIVER_QUERY}> }>('kept')`,
     );
-    expect(result.remaining).toEqual([]);
+    expect(result.remaining).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
   it('[T-1379] repair writes no type text from a missing name (exceptional)', async () => {
     const real = await repair({ 'src/a.ts': MISSING });
     expect(real.text).toBe(MISSING);
-    expect(real.result.remaining.map((diagnostic) => diagnostic.message)).toEqual([
+    expect(real.result.remaining.map((diagnostic) => diagnostic.message)).toStrictEqual([
       'Identifier expected.',
     ]);
     expect(real.result.exitCode).toBe(3);

@@ -57,7 +57,7 @@ describe('hintRuleOptions service imports', () => {
       [CONFIG]: CONFIG_SRC,
       [HANDLER]: HANDLER_SRC,
     });
-    expect(result.get(HANDLER)).toEqual({
+    expect(result.get(HANDLER)).toStrictEqual({
       'migrate-services': {
         staticLayerImports: ['Delivery.alb:Delivery'],
         serviceImports: ['Delivery', 'RouterConfig'],
@@ -76,7 +76,7 @@ describe('hintRuleOptions service imports', () => {
         '',
       ].join('\n'),
     });
-    expect(result.get(HANDLER)).toEqual({
+    expect(result.get(HANDLER)).toStrictEqual({
       'migrate-services': { staticLayerImports: ['Post.alb:Delivery'], serviceImports: ['Post'] },
     });
   });
@@ -91,7 +91,7 @@ describe('hintRuleOptions service imports', () => {
         '',
       ].join('\n'),
     });
-    expect(result.get(HANDLER)).toEqual({
+    expect(result.get(HANDLER)).toStrictEqual({
       'migrate-services': {
         staticLayerImports: ['Delivery.alb:Delivery'],
         serviceImports: ['Delivery'],
@@ -114,7 +114,9 @@ describe('hintRuleOptions service imports', () => {
         '',
       ].join('\n'),
     });
-    expect(result.get(HANDLER)).toEqual({ 'migrate-services': { serviceImports: ['Clockwork'] } });
+    expect(result.get(HANDLER)).toStrictEqual({
+      'migrate-services': { serviceImports: ['Clockwork'] },
+    });
   });
 
   it('[T-1310] an older Context.Tag class and a Context.Reference class count as service classes', () => {
@@ -126,7 +128,7 @@ describe('hintRuleOptions service imports', () => {
       [HANDLER]:
         "import { Db } from './db.ts';\nimport { Level } from './level.ts';\nexport const both = (d: Db, l: Level) => [d, l];\n",
     });
-    expect(result.get(HANDLER)).toEqual({
+    expect(result.get(HANDLER)).toStrictEqual({
       'migrate-services': { serviceImports: ['Db', 'Level'] },
     });
   });
@@ -152,7 +154,9 @@ describe('hintRuleOptions service imports', () => {
         '',
       ].join('\n'),
     });
-    expect(other.get(HANDLER)).toEqual({ 'migrate-services': { serviceImports: ['Delivery'] } });
+    expect(other.get(HANDLER)).toStrictEqual({
+      'migrate-services': { serviceImports: ['Delivery'] },
+    });
   });
 
   it('[T-1310] an unparsable importer gives no hint and nothing is thrown', () => {
@@ -182,7 +186,7 @@ describe('codemod with service imports', () => {
       { cwd: dir, files: ['src/delivery.ts', 'src/handler.ts'], plugin },
       realPorts,
     );
-    expect(result.errors).toEqual([]);
+    expect(result.errors).toStrictEqual([]);
     const delivery = await readFileText(dir, 'src/delivery.ts');
     expect(delivery).toContain('interface Delivery');
     expect(delivery).toContain('export const deliveryAlb');
@@ -220,13 +224,13 @@ describe('codemod service import beside a generator rewrite', () => {
     const plugin = await loadRealPlugin();
     const files = ['src/delivery.ts', 'src/config.ts', 'src/handler.ts'];
     const result = await runCodemod({ cwd: dir, files, plugin }, realPorts);
-    expect(result.errors).toEqual([]);
+    expect(result.errors).toStrictEqual([]);
     const handler = await readFileText(dir, 'src/handler.ts');
     expect(handler).toContain('= deliveryAlb');
     expect(handler).not.toContain('Delivery.alb');
     expect(handler).toMatch(/import \{[^}]*\bdeliveryAlb\b[^}]*\} from '\.\/delivery\.ts'/);
     const again = await runCodemod({ cwd: dir, files, plugin }, realPorts);
-    expect(again.errors).toEqual([]);
+    expect(again.errors).toStrictEqual([]);
     expect(await readFileText(dir, 'src/handler.ts')).toBe(handler);
   });
 });

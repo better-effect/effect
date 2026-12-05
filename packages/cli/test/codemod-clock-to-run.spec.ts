@@ -87,10 +87,10 @@ async function migrate(withClock = true): Promise<{
   });
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/handler.ts', 'src/fixtures.ts'], plugin };
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   const handler = await readFileText(dir, 'src/handler.ts');
   const first = await readFileText(dir, 'src/fixtures.ts');
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   return {
     dir,
     handler,
@@ -111,7 +111,7 @@ describe('codemod over a handler module and a pinned-clock fixture module', () =
       ['--conditions=@better-effect/source', 'src/check.ts'],
       { cwd: dir },
     );
-    expect(JSON.parse(stdout)).toEqual({ event: 'evt', now: NOW_MS });
+    expect(JSON.parse(stdout)).toStrictEqual({ event: 'evt', now: NOW_MS });
   });
 
   it('[T-1360] a second run changes nothing', async () => {

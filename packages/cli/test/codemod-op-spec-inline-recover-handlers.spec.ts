@@ -180,7 +180,7 @@ describe('codemod over generators recovering an op through inline-arrow handlers
     '[T-1389] the multi-pass codemod writes the inline handler entries and the file type-checks',
     async () => {
       const { first, errors, tsc } = await migrated();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(first).not.toContain('typeof recover');
       expect(tsc).toBe('');
     },
@@ -201,7 +201,7 @@ describe('codemod over generators recovering an op through inline-arrow handlers
     async () => {
       const { first, repaired, afterRepair } = await migrated();
       expect(repaired.rounds).toBe(0);
-      expect(repaired.changedFiles).toEqual([]);
+      expect(repaired.changedFiles).toStrictEqual([]);
       expect(afterRepair).toBe(first);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -211,7 +211,7 @@ describe('codemod over generators recovering an op through inline-arrow handlers
     '[T-1389] a handler calling a local of the generator body keeps the fallback (invalid)',
     async () => {
       const { first, errors, tsc } = await migratedLocal();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(first).not.toContain('typeof again');
       const messages = messagesOf(tsc);
       expect(messages.length).toBeGreaterThan(0);
@@ -228,8 +228,8 @@ describe('codemod over generators recovering an op through inline-arrow handlers
       const { afterRepair, repaired } = await migratedLocal();
       expect(afterRepair).not.toContain('typeof again');
       expect(repaired.exitCode).toBe(3);
-      expect(repaired.remaining.map((diagnostic) => diagnostic.file)).toEqual(['src/a.ts']);
-      expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toEqual([
+      expect(repaired.remaining.map((diagnostic) => diagnostic.file)).toStrictEqual(['src/a.ts']);
+      expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toStrictEqual([
         expect.stringContaining('use: dep not declared: store'),
       ]);
     },

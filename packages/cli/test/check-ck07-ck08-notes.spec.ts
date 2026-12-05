@@ -140,8 +140,8 @@ function placesOf(notes: readonly CheckFinding[]): readonly string[] {
 }
 
 function expectUntouched(result: CheckResult): void {
-  expect(result.findings).toEqual([]);
-  expect(result.warnings).toEqual([]);
+  expect(result.findings).toStrictEqual([]);
+  expect(result.warnings).toStrictEqual([]);
   expect(result.clean).toBe(true);
   expect(result.exitCode).toBe(0);
 }
@@ -165,7 +165,7 @@ describe('check notes', () => {
   it('[CN-01] each fallback site of the last upgrade report is one CK-07 note', async () => {
     const result = await checked({ [REPORT_PATH]: FALLBACK_REPORT });
     const notes = notesOf(result, 'CK-07');
-    expect(placesOf(notes)).toEqual(['src/a.ts:4', 'src/a.ts:9']);
+    expect(placesOf(notes)).toStrictEqual(['src/a.ts:4', 'src/a.ts:9']);
     expect(result.notes).toHaveLength(2);
     expect(notes[0]?.message).toContain('F1');
     expect(notes[0]?.message).toContain(REASON_RACE);
@@ -178,24 +178,24 @@ describe('check notes', () => {
 
   it('[CN-02] [regression] a project without an upgrade report has no CK-07 note', async () => {
     const result = await checked({});
-    expect(notesOf(result, 'CK-07')).toEqual([]);
+    expect(notesOf(result, 'CK-07')).toStrictEqual([]);
     expectUntouched(result);
   });
 
   for (const [what, report] of FOREIGN_REPORTS) {
     it(`[CN-02] [regression] a report with ${what} gives no CK-07 note and no error`, async () => {
       const result = await checked({ [REPORT_PATH]: report });
-      expect(notesOf(result, 'CK-07')).toEqual([]);
+      expect(notesOf(result, 'CK-07')).toStrictEqual([]);
       expectUntouched(result);
     });
   }
 
   it('[CN-03] each markdown line that names a retired API is one CK-08 note', async () => {
     const keys = new Set(MAPPING.map((row) => row.key));
-    expect(['Effect.tryPromise', 'Effect.gen'].filter((key) => !keys.has(key))).toEqual([]);
+    expect(['Effect.tryPromise', 'Effect.gen'].filter((key) => !keys.has(key))).toStrictEqual([]);
     const result = await checked({ ...MENTIONS, 'docs/names.md': NO_MENTIONS });
     const notes = notesOf(result, 'CK-08');
-    expect(placesOf(notes)).toEqual(['docs/guide.md:1', 'README.md:3']);
+    expect(placesOf(notes)).toStrictEqual(['docs/guide.md:1', 'README.md:3']);
     expect(notes[0]?.message).toContain('Effect.gen');
     expect(notes[1]?.message).toContain('Effect.tryPromise');
     expectUntouched(result);
@@ -203,16 +203,16 @@ describe('check notes', () => {
 
   it('[CN-03] the note names the longest mapping key that matches', async () => {
     const keys = new Set(MAPPING.map((row) => row.key));
-    expect(['pipe', 'Function.pipe'].filter((key) => !keys.has(key))).toEqual([]);
+    expect(['pipe', 'Function.pipe'].filter((key) => !keys.has(key))).toStrictEqual([]);
     const result = await checked({ 'NOTES.md': 'Replace Function.pipe by hand.\n' });
     const notes = notesOf(result, 'CK-08');
-    expect(placesOf(notes)).toEqual(['NOTES.md:1']);
+    expect(placesOf(notes)).toStrictEqual(['NOTES.md:1']);
     expect(notes[0]?.message).toContain('Function.pipe');
   });
 
   it('[CN-03] [regression] a key inside a longer name is not a mention', async () => {
     const result = await checked({ 'docs/names.md': NO_MENTIONS });
-    expect(notesOf(result, 'CK-08')).toEqual([]);
+    expect(notesOf(result, 'CK-08')).toStrictEqual([]);
     expectUntouched(result);
   });
 
@@ -226,12 +226,12 @@ describe('check notes', () => {
       'coverage/a.md': mention,
       '.github/notes.md': mention,
     });
-    expect(placesOf(notesOf(result, 'CK-08'))).toEqual(['README.md:1']);
+    expect(placesOf(notesOf(result, 'CK-08'))).toStrictEqual(['README.md:1']);
   });
 
   it('[CN-05] [regression] markdown with no mention and an empty file give no note', async () => {
     const result = await checked({ 'README.md': 'Nothing old is left here.\n', 'EMPTY.md': '' });
-    expect(notesOf(result, 'CK-08')).toEqual([]);
+    expect(notesOf(result, 'CK-08')).toStrictEqual([]);
     expectUntouched(result);
   });
 
@@ -240,7 +240,7 @@ describe('check notes', () => {
       { 'broken.md': 'Effect.gen\n', 'later.md': 'Effect.gen\n' },
       unreadable('broken.md'),
     );
-    expect(placesOf(notesOf(result, 'CK-08'))).toEqual(['later.md:1']);
+    expect(placesOf(notesOf(result, 'CK-08'))).toStrictEqual(['later.md:1']);
     expectUntouched(result);
   });
 
@@ -248,7 +248,7 @@ describe('check notes', () => {
     '[CN-13] [regression] a run with nothing to note keeps the result keys and the printed lines',
     async () => {
       const result = await checked({});
-      expect(Object.keys(result).toSorted()).toEqual([
+      expect(Object.keys(result).toSorted()).toStrictEqual([
         'clean',
         'exitCode',
         'findings',
@@ -290,10 +290,10 @@ describe('check notes', () => {
       const result = await check(project, OPTIONS, realPorts);
       expect(result.notes).toHaveLength(2);
       const json = await runCheckCommand(['--format=json'], project, realPorts);
-      expect(json.lines).toEqual([JSON.stringify(result.findings)]);
+      expect(json.lines).toStrictEqual([JSON.stringify(result.findings)]);
       const agent = await runCheckCommand(['--format=agent'], project, realPorts);
       const plain = await printed(NOTED_PROJECT, ['--format=agent']);
-      expect(agent.lines).toEqual(plain.lines);
+      expect(agent.lines).toStrictEqual(plain.lines);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -306,7 +306,7 @@ describe('check notes', () => {
       expect(outcome.exitCode).toBe(0);
       expect(outcome.lines.filter((line) => line.startsWith('info: '))).toHaveLength(2);
       const json = await printed(files, ['--format=json']);
-      expect(json).toEqual({ exitCode: 0, lines: ['[]'] });
+      expect(json).toStrictEqual({ exitCode: 0, lines: ['[]'] });
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

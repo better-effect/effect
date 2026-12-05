@@ -75,9 +75,9 @@ describe('consistent dep names', () => {
   });
 
   it('[SP-56] the same name with the same type is silent', async () => {
-    expect(await run({ 'src/a.ts': opWith('a', QUERY), 'src/b.ts': opWith('b', QUERY) })).toEqual(
-      [],
-    );
+    expect(
+      await run({ 'src/a.ts': opWith('a', QUERY), 'src/b.ts': opWith('b', QUERY) }),
+    ).toStrictEqual([]);
   });
 
   it('[SP-56] a type written through an alias equals the same type written inline', async () => {
@@ -87,7 +87,7 @@ describe('consistent dep names', () => {
       "export const a = op<{ deps: { db: Db } }>('a')(async () => 1);",
       '',
     ].join('\n');
-    expect(await run({ 'src/a.ts': aliased, 'src/b.ts': opWith('b', QUERY) })).toEqual([]);
+    expect(await run({ 'src/a.ts': aliased, 'src/b.ts': opWith('b', QUERY) })).toStrictEqual([]);
   });
 
   it('[SP-56] different names with different types are silent', async () => {
@@ -96,7 +96,7 @@ describe('consistent dep names', () => {
       `export const b = op<{ deps: { cache: ${FIND} } }>('b')(async () => 1);`,
       '',
     ].join('\n');
-    expect(await run({ 'src/a.ts': opWith('a', QUERY), 'src/b.ts': cache })).toEqual([]);
+    expect(await run({ 'src/a.ts': opWith('a', QUERY), 'src/b.ts': cache })).toStrictEqual([]);
   });
 
   it('[SP-56] two packages may own the same name with different types', async () => {
@@ -106,7 +106,7 @@ describe('consistent dep names', () => {
       'packages/b/package.json': PACKAGE,
       'packages/b/src/b.ts': opWith('b', FIND),
     });
-    expect(found).toEqual([]);
+    expect(found).toStrictEqual([]);
   });
 
   it('[SP-56] a conflict inside one nested package is found and the other package is not mixed in', async () => {
@@ -143,7 +143,7 @@ describe('consistent dep names', () => {
       "export const a = op<{ deps: { db: Missing } }>('a')(async () => 1);",
       '',
     ].join('\n');
-    expect(await run({ 'src/a.ts': broken, 'src/b.ts': opWith('b', FIND) })).toEqual([]);
+    expect(await run({ 'src/a.ts': broken, 'src/b.ts': opWith('b', FIND) })).toStrictEqual([]);
   });
 
   it('[SP-56] ops without deps or without a literal spec are ignored', async () => {
@@ -153,7 +153,7 @@ describe('consistent dep names', () => {
       "export const b = op('b')(async () => 1);",
       '',
     ].join('\n');
-    expect(await run({ 'src/a.ts': plain, 'src/b.ts': opWith('b', FIND) })).toEqual([]);
+    expect(await run({ 'src/a.ts': plain, 'src/b.ts': opWith('b', FIND) })).toStrictEqual([]);
   });
 
   it('[SP-56] declaration files and node_modules are not read', async () => {
@@ -163,7 +163,7 @@ describe('consistent dep names', () => {
       'node_modules/lib/index.ts': opWith('lib', QUERY),
       'src/b.ts': opWith('b', FIND),
     });
-    expect(found).toEqual([]);
+    expect(found).toStrictEqual([]);
   });
 
   it('[SP-56] a project without a tsconfig has nothing to analyse', async () => {
@@ -173,7 +173,7 @@ describe('consistent dep names', () => {
     });
     const { rm } = await import('node:fs/promises');
     await rm(`${dir}/tsconfig.json`);
-    expect(await checkDepNames(await projectInfo(dir), realPorts)).toEqual([]);
+    expect(await checkDepNames(await projectInfo(dir), realPorts)).toStrictEqual([]);
   });
 
   it('[SP-56] a source file with a syntax error does not stop the step', async () => {

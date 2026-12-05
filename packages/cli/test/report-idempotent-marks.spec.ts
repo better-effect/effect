@@ -75,7 +75,7 @@ function sectionOf(report: MigrationReport): readonly string[] {
 describe('[report idempotent marks] report', () => {
   it('[SP-17] two marks give two entries in JSON and in Markdown', () => {
     const report = buildReport(parts([FETCH_MARK, OTHER_MARK]));
-    expect(report.idempotentMarks).toEqual([OTHER_MARK, FETCH_MARK]);
+    expect(report.idempotentMarks).toStrictEqual([OTHER_MARK, FETCH_MARK]);
     const lines = sectionOf(report);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('src/a.ts:4');
@@ -88,8 +88,8 @@ describe('[report idempotent marks] report', () => {
 
   it('[SP-17] no marks keep the section with a dash', () => {
     for (const report of [buildReport(parts([])), buildReport(parts())]) {
-      expect(report.idempotentMarks).toEqual([]);
-      expect(sectionOf(report)).toEqual(['-']);
+      expect(report.idempotentMarks).toStrictEqual([]);
+      expect(sectionOf(report)).toStrictEqual(['-']);
     }
   });
 
@@ -135,7 +135,7 @@ async function migrate(source: string): Promise<{
 describe('[report idempotent marks] codemod', () => {
   it('[SP-17] the real codemod reports each mark it wrote although the retry is rewritten in a later pass', async () => {
     const { marks, text } = await migrate(RETRIES);
-    expect(marks.map((mark) => mark.op)).toEqual(['fetchUser', 'other']);
+    expect(marks.map((mark) => mark.op)).toStrictEqual(['fetchUser', 'other']);
     const lines = text.split('\n');
     for (const mark of marks) {
       expect(mark.file).toBe('src/a.ts');
@@ -150,13 +150,13 @@ describe('[report idempotent marks] codemod', () => {
 
   it('[SP-17] a project with no retry has no marks', async () => {
     const { marks } = await migrate(NO_RETRY);
-    expect(marks).toEqual([]);
+    expect(marks).toStrictEqual([]);
   });
 });
 
 describe('[report idempotent marks] idempotentCalls', () => {
   it('[SP-17] text that is not valid code has no idempotent calls', () => {
-    expect(idempotentCalls('const = idempotent((')).toEqual([]);
+    expect(idempotentCalls('const = idempotent((')).toStrictEqual([]);
   });
 
   it('[SP-17] the op name is the nearest enclosing op, else the enclosing binding, else a dash', () => {
@@ -170,7 +170,7 @@ describe('[report idempotent marks] idempotentCalls', () => {
       'retry(idempotent(timeout(pong(), 50)), { times: 2 });',
       '',
     ].join('\n');
-    expect(idempotentCalls(text)).toEqual([
+    expect(idempotentCalls(text)).toStrictEqual([
       { line: 2, op: 'fetchUser' },
       { line: 5, op: 'other' },
       { line: 7, op: '-' },
@@ -219,7 +219,7 @@ describe('[report idempotent marks] upgrade', () => {
     const report = JSON.parse(
       await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
     ) as MigrationReport;
-    expect(report.idempotentMarks.map((mark) => [mark.file, mark.op])).toEqual([
+    expect(report.idempotentMarks.map((mark) => [mark.file, mark.op])).toStrictEqual([
       ['src/index.ts', 'fetchUser'],
       ['src/index.ts', 'other'],
     ]);

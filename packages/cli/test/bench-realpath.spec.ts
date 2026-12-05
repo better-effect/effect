@@ -38,17 +38,19 @@ const addedRoot = (args: readonly string[]): string => args[args.indexOf('--deta
 
 describe('bench test ids under a symlinked temp directory', () => {
   it('[bench-tmpdir-realpath] a file reported through a symlinked root is relative to the root', async () => {
-    expect(await idsOf(['/private/var/x/test/a.test.ts'], macResolve)).toEqual([
+    expect(await idsOf(['/private/var/x/test/a.test.ts'], macResolve)).toStrictEqual([
       'test/a.test.ts > adds',
     ]);
   });
 
   it('[bench-tmpdir-realpath] a file reported under the plain root is still relative to the root', async () => {
-    expect(await idsOf(['/var/x/test/a.test.ts'], macResolve)).toEqual(['test/a.test.ts > adds']);
+    expect(await idsOf(['/var/x/test/a.test.ts'], macResolve)).toStrictEqual([
+      'test/a.test.ts > adds',
+    ]);
   });
 
   it('[bench-tmpdir-realpath] a file outside the root keeps its absolute path', async () => {
-    expect(await idsOf(['/elsewhere/test/a.test.ts'], macResolve)).toEqual([
+    expect(await idsOf(['/elsewhere/test/a.test.ts'], macResolve)).toStrictEqual([
       '/elsewhere/test/a.test.ts > adds',
     ]);
   });
@@ -57,7 +59,7 @@ describe('bench test ids under a symlinked temp directory', () => {
     const ids = await idsOf(['/var/x/test/a.test.ts', '/private/var/x/test/b.test.ts'], () =>
       Promise.reject(new Error('ENOENT')),
     );
-    expect(ids).toEqual(['/private/var/x/test/b.test.ts > adds', 'test/a.test.ts > adds']);
+    expect(ids).toStrictEqual(['/private/var/x/test/b.test.ts > adds', 'test/a.test.ts > adds']);
   });
 
   it('[bench-tmpdir-realpath] the before worktree is created under the resolved temp directory', async () => {

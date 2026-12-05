@@ -82,7 +82,7 @@ describe('dist-scan-gate', () => {
     '[DG-01] a clean build passes (valid)',
     () => {
       const run = runGate(demoRoot({ files: { 'dist/index.js': CLEAN_SOURCE } }), ['demo']);
-      expect(run).toEqual({ status: 0, stdout: 'dist scan demo: 0 findings\n', stderr: '' });
+      expect(run).toStrictEqual({ status: 0, stdout: 'dist scan demo: 0 findings\n', stderr: '' });
     },
     CASE_TIMEOUT_MS,
   );

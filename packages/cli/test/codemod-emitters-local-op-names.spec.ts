@@ -101,7 +101,7 @@ function exportText(text: string, name: string): string {
 describe('codemod over ops whose context members are renamed or aliased', () => {
   it("[T-1402] the nested op's rewrites are written through its renamed members (valid)", async () => {
     const { errors, first } = await migrated();
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
     expect(first).not.toContain('Effect.catchCause');
     expect(first).not.toContain('Effect.acquireRelease');
     const outer = exportText(first, 'outer');

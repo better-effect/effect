@@ -657,7 +657,7 @@ function expectSameAsPlain(rows: readonly Described[], id: string): void {
   const plain = rowOf(rows, id);
   const explicit = rowOf(rows, falseId(id));
   expect(plain.name, id).not.toBe('CommitOutcomeUnknown');
-  expect(factsOf(explicit), id).toEqual(factsOf(plain));
+  expect(factsOf(explicit), id).toStrictEqual(factsOf(plain));
   expect(explicit.causeSame, id).toBe(true);
 }
 
@@ -718,7 +718,7 @@ describe('cli/templates-sql', () => {
   it('[SQ-01] an import of one driver airlock writes sql-failures.ts and that driver, in registry order (valid)', async () => {
     for (const module of DRIVER_MODULES) {
       const { dir, result } = await generated({ 'src/a.ts': importOf(module) });
-      expect(result).toEqual([written(FAILURES_ID), written(moduleId(module))]);
+      expect(result).toStrictEqual([written(FAILURES_ID), written(moduleId(module))]);
       for (const id of [FAILURES_ID, moduleId(module)]) {
         const template = sqlTemplate(id === FAILURES_ID ? 'sql-failures' : module);
         expect(await readFileText(dir, id)).toBe(template.text(PACKAGES_STYLE));
@@ -729,7 +729,7 @@ describe('cli/templates-sql', () => {
   it('[SQ-02] an import of all three driver airlocks writes airlocks/sql-failures.ts once and airlocks/pg.ts, airlocks/mysql.ts and airlocks/sqlite.ts, four entries in all (valid)', async () => {
     const source = DRIVER_MODULES.map(importOf).join('');
     const { result } = await generated({ 'src/a.ts': source });
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       written(FAILURES_ID),
       ...DRIVER_MODULES.map((module) => written(moduleId(module))),
     ]);
@@ -740,10 +740,10 @@ describe('cli/templates-sql', () => {
       'src/a.ts': importOf('pg'),
       [FAILURES_ID]: '// mine\n',
     });
-    expect(mineFailures.result).toEqual([present(FAILURES_ID), written(moduleId('pg'))]);
+    expect(mineFailures.result).toStrictEqual([present(FAILURES_ID), written(moduleId('pg'))]);
     expect(await readFileText(mineFailures.dir, FAILURES_ID)).toBe('// mine\n');
     const minePg = await generated({ 'src/a.ts': importOf('pg'), [moduleId('pg')]: '// mine\n' });
-    expect(minePg.result).toEqual([written(FAILURES_ID), present(moduleId('pg'))]);
+    expect(minePg.result).toStrictEqual([written(FAILURES_ID), present(moduleId('pg'))]);
     expect(await readFileText(minePg.dir, moduleId('pg'))).toBe('// mine\n');
   });
 
@@ -904,7 +904,7 @@ describe('cli/templates-sql', () => {
         const found = await described(id);
         expect(found.name, id).toBe(name);
         expect(found.isError, id).toBe(true);
-        expect(found.json, id).toEqual(wireOf(caseById(id)));
+        expect(found.json, id).toStrictEqual(wireOf(caseById(id)));
       }
     },
     FIXTURE_TIMEOUT_MS,
@@ -916,7 +916,7 @@ describe('cli/templates-sql', () => {
       const { rows } = (await fixture()).probe;
       for (const entry of ALL_CASES) {
         if (entry.row.id === 'fields:drizzle' || entry.expected.codeIn !== undefined) continue;
-        expect(rowOf(rows, entry.row.id).json, entry.row.id).toEqual(wireOf(entry));
+        expect(rowOf(rows, entry.row.id).json, entry.row.id).toStrictEqual(wireOf(entry));
       }
     },
     FIXTURE_TIMEOUT_MS,
@@ -926,8 +926,13 @@ describe('cli/templates-sql', () => {
     '[SQ-14] a pg 23503 failure serialises to exactly name, message, code and constraint and keeps kind on the instance (valid)',
     async () => {
       const found = await described('fields:wire');
-      expect(Object.keys(found.json).sort()).toEqual(['code', 'constraint', 'message', 'name']);
-      expect(found.json).toEqual({
+      expect(Object.keys(found.json).sort()).toStrictEqual([
+        'code',
+        'constraint',
+        'message',
+        'name',
+      ]);
+      expect(found.json).toStrictEqual({
         name: 'ConstraintViolation',
         message: 'fk',
         code: '23503',
@@ -942,7 +947,7 @@ describe('cli/templates-sql', () => {
     '[SQ-15] isTransient is true for ConnectionFailed and DatabaseTimeout and false for the other six (valid)',
     async () => {
       const { transient } = (await fixture()).probe;
-      expect(Object.keys(transient).sort()).toEqual(Object.keys(CLASS_ROWS).sort());
+      expect(Object.keys(transient).sort()).toStrictEqual(Object.keys(CLASS_ROWS).sort());
       for (const [name, flagged] of Object.entries(transient)) {
         expect(flagged, name).toBe(FLAGGED_CLASSES.includes(name));
       }
@@ -955,12 +960,12 @@ describe('cli/templates-sql', () => {
     async () => {
       const { tries } = (await fixture()).probe;
       const once = (name: string): Attempt => ({ calls: 1, kind: 'failure', name });
-      expect(tries['pgLost']).toEqual(once('ConnectionFailed'));
-      expect(tries['pgDeadlock']).toEqual(once('Deadlock'));
-      expect(tries['mysqlLost']).toEqual(once('ConnectionFailed'));
-      expect(tries['mysqlDeadlock']).toEqual(once('Deadlock'));
-      expect(tries['sqliteOpen']).toEqual(once('ConnectionFailed'));
-      expect(tries['sqliteBusy']).toEqual(once('DatabaseTimeout'));
+      expect(tries['pgLost']).toStrictEqual(once('ConnectionFailed'));
+      expect(tries['pgDeadlock']).toStrictEqual(once('Deadlock'));
+      expect(tries['mysqlLost']).toStrictEqual(once('ConnectionFailed'));
+      expect(tries['mysqlDeadlock']).toStrictEqual(once('Deadlock'));
+      expect(tries['sqliteOpen']).toStrictEqual(once('ConnectionFailed'));
+      expect(tries['sqliteBusy']).toStrictEqual(once('DatabaseTimeout'));
     },
     FIXTURE_TIMEOUT_MS,
   );
@@ -969,12 +974,12 @@ describe('cli/templates-sql', () => {
     '[SQ-16] a plain core airlock over the classifier retries only the flagged classes (valid)',
     async () => {
       const { tries } = (await fixture()).probe;
-      expect(tries['plainLost']).toEqual({
+      expect(tries['plainLost']).toStrictEqual({
         calls: PLAIN_AIRLOCK_RETRY_CALLS,
         kind: 'failure',
         name: 'ConnectionFailed',
       });
-      expect(tries['plainDeadlock']).toEqual({ calls: 1, kind: 'failure', name: 'Deadlock' });
+      expect(tries['plainDeadlock']).toStrictEqual({ calls: 1, kind: 'failure', name: 'Deadlock' });
     },
     FIXTURE_TIMEOUT_MS,
   );
@@ -983,7 +988,7 @@ describe('cli/templates-sql', () => {
     '[SQ-16] a classifier that passes commitSent runs a lost connection once and returns CommitOutcomeUnknown (exceptional)',
     async () => {
       const { tries } = (await fixture()).probe;
-      expect(tries['afterCommitLost']).toEqual({
+      expect(tries['afterCommitLost']).toStrictEqual({
         calls: 1,
         kind: 'failure',
         name: 'CommitOutcomeUnknown',
@@ -996,13 +1001,13 @@ describe('cli/templates-sql', () => {
     const existing = Object.values(TEMPLATES)
       .map((template) => template.path as string)
       .filter((id) => EXISTING_IDS.includes(id));
-    expect(existing).toEqual(EXISTING_IDS);
+    expect(existing).toStrictEqual(EXISTING_IDS);
     const imports = EXISTING_IDS.map(
       (id, index) =>
         `import { v${String(index)} } from '../${id}';\nexport { v${String(index)} };\n`,
     ).join('');
     const { dir, result } = await generated({ 'src/a.ts': imports });
-    expect(result.map((entry) => entry.module)).toEqual(EXISTING_IDS);
+    expect(result.map((entry) => entry.module)).toStrictEqual(EXISTING_IDS);
     expect(result.every((entry) => entry.status === 'written')).toBe(true);
     for (const template of Object.values(TEMPLATES)) {
       if (!EXISTING_IDS.includes(template.path)) continue;

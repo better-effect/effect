@@ -82,32 +82,32 @@ function member(object: NodeRecord, property: NodeRecord, computed = false): Nod
 
 describe('estreeView: shapes the converter handles', () => {
   it('[T-1373] a bare name and a parenthesised expression (valid)', () => {
-    expect(nodeOf('use(target)')).toEqual(id('target'));
-    expect(nodeOf('use((deliver)(target))')).toEqual(call(id('deliver'), [id('target')]));
+    expect(nodeOf('use(target)')).toStrictEqual(id('target'));
+    expect(nodeOf('use((deliver)(target))')).toStrictEqual(call(id('deliver'), [id('target')]));
   });
 
   it('[T-1373] a call keeps its callee, its arguments and its type arguments (valid)', () => {
-    expect(nodeOf('use(deliver(a, b))')).toEqual(call(id('deliver'), [id('a'), id('b')]));
+    expect(nodeOf('use(deliver(a, b))')).toStrictEqual(call(id('deliver'), [id('a'), id('b')]));
     expect(nodeOf('use(deliver(a, b))')['typeArguments']).toBeUndefined();
 
     const view = viewOf('use(load<Row, Boom>(id))');
     const params = children(child(view.node, 'typeArguments'), 'params');
-    expect(view.node['callee']).toEqual(id('load'));
-    expect(view.node['arguments']).toEqual([id('id')]);
-    expect(params.map((param) => view.text(param))).toEqual(['Row', 'Boom']);
+    expect(view.node['callee']).toStrictEqual(id('load'));
+    expect(view.node['arguments']).toStrictEqual([id('id')]);
+    expect(params.map((param) => view.text(param))).toStrictEqual(['Row', 'Boom']);
   });
 
   it('[T-1373] member access by name and by index (valid)', () => {
-    expect(nodeOf('use(svc.repo.load(id))')).toEqual(
+    expect(nodeOf('use(svc.repo.load(id))')).toStrictEqual(
       call(member(member(id('svc'), id('repo')), id('load')), [id('id')]),
     );
-    expect(nodeOf('use(table[key](id))')).toEqual(
+    expect(nodeOf('use(table[key](id))')).toStrictEqual(
       call(member(id('table'), id('key'), true), [id('id')]),
     );
   });
 
   it('[T-1373] array literals and spreads (valid)', () => {
-    expect(nodeOf('use(all([first(), ...rest]))')).toEqual(
+    expect(nodeOf('use(all([first(), ...rest]))')).toStrictEqual(
       call(id('all'), [{ type: 'ArrayExpression', elements: [call(id('first'), []), SPREAD] }]),
     );
   });
@@ -124,7 +124,7 @@ describe('estreeView: shapes the converter handles', () => {
       value,
       ...flags,
     });
-    expect(nth(children(node, 'arguments'), 1)).toEqual({
+    expect(nth(children(node, 'arguments'), 1)).toStrictEqual({
       type: 'ObjectExpression',
       properties: [
         property(id('db'), id('db'), { shorthand: true }),
@@ -144,9 +144,11 @@ describe('estreeView: shapes the converter handles', () => {
       type: 'ArrowFunctionExpression',
       body: call(id('deliver'), [id('x')]),
     };
-    expect(nodeOf('use(all(xs.map((x) => deliver(x))))')).toEqual(mapped(expressionArrow));
-    expect(nodeOf('use(all(xs.map(async (x) => deliver(x))))')).toEqual(mapped(expressionArrow));
-    expect(nodeOf('use(all(xs.map((x) => { return deliver(x); })))')).toEqual(
+    expect(nodeOf('use(all(xs.map((x) => deliver(x))))')).toStrictEqual(mapped(expressionArrow));
+    expect(nodeOf('use(all(xs.map(async (x) => deliver(x))))')).toStrictEqual(
+      mapped(expressionArrow),
+    );
+    expect(nodeOf('use(all(xs.map((x) => { return deliver(x); })))')).toStrictEqual(
       mapped({ type: 'ArrowFunctionExpression', body: { type: 'BlockStatement' } }),
     );
   });
@@ -194,16 +196,16 @@ describe('coreCalleeOfFile: core callees by their import binding', () => {
     };
     const deliverOp =
       'Op<unknown, ErrorOf<ReturnType<typeof deliver>>, Deps<ReturnType<typeof deliver>>>';
-    expect(specOf('use(all(xs.map((x) => deliver(x))));')).toEqual({
+    expect(specOf('use(all(xs.map((x) => deliver(x))));')).toStrictEqual({
       error: `ErrorOf<${deliverOp}>`,
       deps: `Deps<${deliverOp}>`,
     });
-    expect(specOf('use(rescue(deliver(t), { Boom: () => 0 }));')).toEqual({
+    expect(specOf('use(rescue(deliver(t), { Boom: () => 0 }));')).toStrictEqual({
       error: '',
       deps: 'Deps<ReturnType<typeof deliver>>',
     });
     const migrated = 'ReturnType<ReturnType<typeof op<{ errors: Boom }>>>';
-    expect(specOf("use(op<{ errors: Boom }>('step')(async () => 1));")).toEqual({
+    expect(specOf("use(op<{ errors: Boom }>('step')(async () => 1));")).toStrictEqual({
       error: `ErrorOf<${migrated}>`,
       deps: `Deps<${migrated}>`,
     });
@@ -212,20 +214,20 @@ describe('coreCalleeOfFile: core callees by their import binding', () => {
 
 describe('repair-estree: invalid input', () => {
   it('[T-1373] shapes outside the subset become Unsupported (invalid)', () => {
-    expect(nodeOf('use(deliver?.(a))')).toEqual(UNSUPPORTED);
-    expect(nodeOf('use(svc?.load(a))')).toEqual(call(UNSUPPORTED, [id('a')]));
-    expect(nodeOf('use(svc!.load())')).toEqual(call(member(UNSUPPORTED, id('load')), []));
-    expect(nodeOf('use(this.load())')).toEqual(call(member(UNSUPPORTED, id('load')), []));
-    expect(nodeOf('use(new Client())')).toEqual(UNSUPPORTED);
-    expect(nodeOf('use(task as Op)')).toEqual(UNSUPPORTED);
-    expect(nodeOf('use(function () {})')).toEqual(UNSUPPORTED);
-    expect(nodeOf('use(`text`)')).toEqual(UNSUPPORTED);
-    expect(nodeOf("use(deliver('text'))")).toEqual(call(id('deliver'), [UNSUPPORTED]));
-    expect(nodeOf('use([, a])')).toEqual({
+    expect(nodeOf('use(deliver?.(a))')).toStrictEqual(UNSUPPORTED);
+    expect(nodeOf('use(svc?.load(a))')).toStrictEqual(call(UNSUPPORTED, [id('a')]));
+    expect(nodeOf('use(svc!.load())')).toStrictEqual(call(member(UNSUPPORTED, id('load')), []));
+    expect(nodeOf('use(this.load())')).toStrictEqual(call(member(UNSUPPORTED, id('load')), []));
+    expect(nodeOf('use(new Client())')).toStrictEqual(UNSUPPORTED);
+    expect(nodeOf('use(task as Op)')).toStrictEqual(UNSUPPORTED);
+    expect(nodeOf('use(function () {})')).toStrictEqual(UNSUPPORTED);
+    expect(nodeOf('use(`text`)')).toStrictEqual(UNSUPPORTED);
+    expect(nodeOf("use(deliver('text'))")).toStrictEqual(call(id('deliver'), [UNSUPPORTED]));
+    expect(nodeOf('use([, a])')).toStrictEqual({
       type: 'ArrayExpression',
       elements: [UNSUPPORTED, id('a')],
     });
-    expect(nodeOf('use({ 2n: a, [`k`]: b, m() {} })')).toEqual({
+    expect(nodeOf('use({ 2n: a, [`k`]: b, m() {} })')).toStrictEqual({
       type: 'ObjectExpression',
       properties: [
         { type: 'Property', computed: false, shorthand: false, key: UNSUPPORTED, value: id('a') },
@@ -263,7 +265,7 @@ describe('repair-estree: invalid input', () => {
     const { arg, file } = useArgument(
       `${lookAlikes[0] ?? ''}\nconst deliver = () => 1;\nuse(all([deliver()]));`,
     );
-    expect(callSpecOf(estreeView(arg, file).node, coreCalleeOfFile(file))).toEqual({
+    expect(callSpecOf(estreeView(arg, file).node, coreCalleeOfFile(file))).toStrictEqual({
       error: 'ErrorOf<ReturnType<typeof all>>',
       deps: 'Deps<ReturnType<typeof all>>',
     });
@@ -281,22 +283,22 @@ describe('repair-estree: invalid input', () => {
 
 describe('repair-estree: exceptional input', () => {
   it('[T-1373] empty arguments, literals and type argument lists (exceptional)', () => {
-    expect(nodeOf('use(deliver())')).toEqual(call(id('deliver'), []));
-    expect(nodeOf('use(all([]))')).toEqual(
+    expect(nodeOf('use(deliver())')).toStrictEqual(call(id('deliver'), []));
+    expect(nodeOf('use(all([]))')).toStrictEqual(
       call(id('all'), [{ type: 'ArrayExpression', elements: [] }]),
     );
-    expect(nodeOf('use(provide(op(), {}))')).toEqual(
+    expect(nodeOf('use(provide(op(), {}))')).toStrictEqual(
       call(id('provide'), [call(id('op'), []), { type: 'ObjectExpression', properties: [] }]),
     );
-    expect(nodeOf('use(deliver<>())')).toEqual({
+    expect(nodeOf('use(deliver<>())')).toStrictEqual({
       ...call(id('deliver'), []),
       typeArguments: { params: [] },
     });
   });
 
   it('[T-1373] a malformed argument is converted from what the parser recovered (exceptional)', () => {
-    expect(nodeOf('use(deliver(a)')).toEqual(call(id('deliver'), [id('a')]));
-    expect(nodeOf('use(deliver(, b))')).toEqual(call(id('deliver'), [id('b')]));
+    expect(nodeOf('use(deliver(a)')).toStrictEqual(call(id('deliver'), [id('a')]));
+    expect(nodeOf('use(deliver(, b))')).toStrictEqual(call(id('deliver'), [id('b')]));
   });
 
   it('[T-1373] a file with no usable import declaration knows no core export (exceptional)', () => {
@@ -311,7 +313,7 @@ describe('repair-estree: exceptional input', () => {
 
   it('[T-1373] a node that never came from a source text (exceptional)', () => {
     const view = estreeView(ts.factory.createIdentifier('detached'), parse('use(target);'));
-    expect(view.node).toEqual(id('detached'));
+    expect(view.node).toStrictEqual(id('detached'));
     expect(view.text(view.node)).toBe('');
   });
 });

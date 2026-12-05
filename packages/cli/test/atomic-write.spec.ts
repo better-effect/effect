@@ -106,8 +106,8 @@ describe('writeAtomic', () => {
       expect(temp.startsWith(TARGET)).toBe(true);
       expect(temp).toMatch(TEMP_NAME);
     }
-    expect(pathsOf(calls, 'rename')).toEqual(created);
-    expect(renamed).toEqual([TARGET, TARGET]);
+    expect(pathsOf(calls, 'rename')).toStrictEqual(created);
+    expect(renamed).toStrictEqual([TARGET, TARGET]);
   });
 
   it.each([
@@ -121,8 +121,8 @@ describe('writeAtomic', () => {
 
     await expect(writeAtomic(ports, TARGET, 'text')).rejects.toBe(failure);
 
-    expect(pathsOf(calls, 'remove')).toEqual([]);
-    expect(pathsOf(calls, 'rename')).toEqual([]);
+    expect(pathsOf(calls, 'remove')).toStrictEqual([]);
+    expect(pathsOf(calls, 'rename')).toStrictEqual([]);
   });
 
   it('[AW-03] a failed rename removes the temporary file once and keeps the rename error', async () => {
@@ -131,7 +131,7 @@ describe('writeAtomic', () => {
 
     await expect(writeAtomic(ports, TARGET, 'text')).rejects.toBe(failure);
 
-    expect(pathsOf(calls, 'remove')).toEqual(pathsOf(calls, 'createText'));
+    expect(pathsOf(calls, 'remove')).toStrictEqual(pathsOf(calls, 'createText'));
     expect(pathsOf(calls, 'remove')).toHaveLength(1);
   });
 
@@ -142,7 +142,7 @@ describe('writeAtomic', () => {
     const error = await aggregateOf(() => writeAtomic(ports, TARGET, 'text'));
 
     const temp = pathsOf(calls, 'createText')[0] ?? '';
-    expect(error.errors).toEqual([failure, busy]);
+    expect(error.errors).toStrictEqual([failure, busy]);
     expect(error.errors[0]).toBe(failure);
     expect(error.message).toBe(leftover('rename failed', temp, 'busy'));
   });
@@ -154,9 +154,9 @@ describe('writeAtomic', () => {
     await writeAtomic(working.ports, TARGET, 'text');
     await expect(writeAtomic(failing.ports, TARGET, 'text')).rejects.toBe(diskFull);
 
-    expect(pathsOf(working.calls, 'rename')).toEqual(pathsOf(working.calls, 'writeText'));
-    expect(working.renamed).toEqual([TARGET]);
-    expect(pathsOf(failing.calls, 'remove')).toEqual(pathsOf(failing.calls, 'writeText'));
+    expect(pathsOf(working.calls, 'rename')).toStrictEqual(pathsOf(working.calls, 'writeText'));
+    expect(working.renamed).toStrictEqual([TARGET]);
+    expect(pathsOf(failing.calls, 'remove')).toStrictEqual(pathsOf(failing.calls, 'writeText'));
     expect(pathsOf(failing.calls, 'remove')).toHaveLength(1);
   });
 
@@ -196,9 +196,9 @@ describe('writeAtomic', () => {
       writeExclusive(path, 'abcdef', { writeContent: failAfterFirstChunk, remove }),
     );
 
-    expect(error.errors).toEqual([diskFull, busy]);
+    expect(error.errors).toStrictEqual([diskFull, busy]);
     expect(error.errors[0]).toBe(diskFull);
     expect(error.message).toBe(leftover('disk full', path, 'busy'));
-    expect(removed).toEqual([path]);
+    expect(removed).toStrictEqual([path]);
   });
 });

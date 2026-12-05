@@ -43,7 +43,7 @@ async function convert(source: string): Promise<{ errors: readonly unknown[]; te
 describe('codemod nested yield', () => {
   it('[T-1330] a fan-out body with a clock read inside a logged object is converted in one run', async () => {
     const { errors, text } = await convert(FAN_OUT);
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
     expect(text).not.toContain('yield*');
     expect(text).not.toContain('function*');
     expect(text).toContain('await use(log.emit({');
@@ -57,20 +57,20 @@ describe('codemod nested yield', () => {
     await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
     const first = await readFileText(dir, 'src/handler.ts');
     const second = await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
-    expect(second.errors).toEqual([]);
+    expect(second.errors).toStrictEqual([]);
     expect(await readFileText(dir, 'src/handler.ts')).toBe(first);
   });
 
   it('[T-1330] a failure inside the operand of another yield is not converted and the generator stays', async () => {
     const { errors, text } = await convert(FAILURE_IN_OPERAND);
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
     expect(text).toContain('yield* foo(yield* new Expired())');
     expect(text).toContain('function*');
   });
 
   it('[T-1330] a file with no generator is left alone (exceptional)', async () => {
     const { errors, text } = await convert(PLAIN);
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
     expect(text).toBe(PLAIN);
   });
 });

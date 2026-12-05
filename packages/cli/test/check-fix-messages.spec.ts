@@ -36,7 +36,7 @@ describe('check fix messages', () => {
   it('[DL-49] the shipped plugin has a fix in every message', async () => {
     const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
     const result = await check(await projectInfo(dir), { strict: false, json: false }, realPorts);
-    expect(result.findings.filter((f) => f.rule === FIX_MESSAGE_MISSING)).toEqual([]);
+    expect(result.findings.filter((f) => f.rule === FIX_MESSAGE_MISSING)).toStrictEqual([]);
   });
 
   it('[DL-49] a message without a "Fix:" part is a finding', async () => {
@@ -50,20 +50,20 @@ describe('check fix messages', () => {
 
   it('[DL-49] a message whose "Fix:" part is empty is a finding', async () => {
     const { mine } = await run(pluginOf({ bad: 'Wrong. Fix:  ' }));
-    expect(mine.map((f) => f.file)).toEqual(['demo']);
+    expect(mine.map((f) => f.file)).toStrictEqual(['demo']);
   });
 
   it('[DL-49] the finding is an error in the default mode and in strict mode', async () => {
     for (const strict of [false, true]) {
       const { result, mine } = await run(pluginOf({ bad: 'Something is wrong' }), strict);
       expect(mine).toHaveLength(1);
-      expect(result.warnings.filter((f) => f.rule === FIX_MESSAGE_MISSING)).toEqual([]);
+      expect(result.warnings.filter((f) => f.rule === FIX_MESSAGE_MISSING)).toStrictEqual([]);
     }
   });
 
   it('[DL-49] a plugin whose messages all have a fix adds nothing', async () => {
     const { result, mine } = await run(pluginOf({ ok: 'Wrong. Fix: use the other call' }));
-    expect(mine).toEqual([]);
+    expect(mine).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
