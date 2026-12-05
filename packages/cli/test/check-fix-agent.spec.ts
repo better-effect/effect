@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync } from 'node:fs';
 import { rm, symlink } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { afterAll, describe, expect, it, rs } from '@rstest/core';
+import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import type { CheckAgentHooks } from '../src/check/fix-agent.ts';
 import type { CheckInteraction } from '../src/check/fix.ts';
@@ -259,8 +259,6 @@ const duringLine = (batch: number): string =>
 const batchSubject = (batch: number, before: number, after: number): string =>
   `check --fix agent batch ${String(batch)}: ${String(before)} to ${String(after)} findings`;
 
-rs.setConfig({ testTimeout: AGENT_TEST_TIMEOUT_MS });
-
 afterAll(cleanupProjects);
 
 function asking(answer: string, interactive = true): [string[], CheckInteraction] {
@@ -283,15 +281,19 @@ const twoDurations = {
   'src/two/b.ts': DURATION_SOURCE,
 };
 
-describe('check --fix with a scope', () => {
-  it.each<[string, readonly string[], readonly [string, string, string]]>([
+describe('check --fix with a scope', { timeout: AGENT_TEST_TIMEOUT_MS }, () => {
+  const ag05Cases: readonly [string, readonly string[], readonly [string, string, string]][] = [
     ['inside a file', ['src/one/a.ts'], [NAPPED_SOURCE, DURATION_SOURCE, DURATION_SOURCE]],
     ['inside a folder', ['src/one'], [NAPPED_SOURCE, NAPPED_SOURCE, DURATION_SOURCE]],
-  ])('[AG-05] step 1 writes only %s', async (_title, scope, [a, c, b]) => {
-    const dir = await makeProject(twoDurations);
-    await runAgent(dir, ['--fix', '--yes', ...scope], {});
-    await expectBytes(dir, { 'src/one/a.ts': a, 'src/one/deep/c.ts': c, 'src/two/b.ts': b });
-  });
+  ];
+
+  for (const [title, scope, [a, c, b]] of ag05Cases) {
+    it(`[AG-05] step 1 writes only ${title}`, async () => {
+      const dir = await makeProject(twoDurations);
+      await runAgent(dir, ['--fix', '--yes', ...scope], {});
+      await expectBytes(dir, { 'src/one/a.ts': a, 'src/one/deep/c.ts': c, 'src/two/b.ts': b });
+    });
+  }
 
   it('[AG-05] [regression] without file arguments step 1 covers the project', async () => {
     const dir = await makeProject(twoDurations);
@@ -300,14 +302,15 @@ describe('check --fix with a scope', () => {
   });
 });
 
-describe('check --fix: when the agent step runs', () => {
-  it.each<[string, readonly string[], Record<string, string>, number]>([
+describe('check --fix: when the agent step runs', { timeout: AGENT_TEST_TIMEOUT_MS }, () => {
+  const ag06Cases: readonly [string, readonly string[], Record<string, string>, number][] = [
     ['claude', [], MIXED, 1],
     ['codex', ['claude'], lateFiles(1), 1],
     ['claude', ['codex'], { 'src/a.ts': DURATION_SOURCE }, 0],
-  ])(
-    '[AG-06] %s that is not installed leaves step 1 only (installed %j)',
-    async (agent, installed, files, exitCode) => {
+  ];
+
+  for (const [agent, installed, files, exitCode] of ag06Cases) {
+    it(`[AG-06] ${agent} that is not installed leaves step 1 only (installed ${JSON.stringify(installed)})`, async () => {
       const dir = await gitProject(files);
       const base = head(dir);
       const { harness, requests } = scriptedHarness();
@@ -319,8 +322,8 @@ describe('check --fix: when the agent step runs', () => {
       );
       expect(outcome.lines.join('\n')).not.toContain(CONFINEMENT);
       expect([outcome.exitCode, requests, head(dir)]).toEqual([exitCode, [], base]);
-    },
-  );
+    });
+  }
 
   it('[AG-07] the question lists the installed agents and the answer codex runs codex', async () => {
     const dir = await gitProject(lateFiles(1));
@@ -334,49 +337,59 @@ describe('check --fix: when the agent step runs', () => {
     expect(outcome.exitCode).toBe(0);
   });
 
-  it.each(['none', 'maybe', ''])('[AG-07] the answer "%s" runs step 1 only', async (answer) => {
-    const dir = await gitProject(MIXED);
-    const base = head(dir);
-    const [questions, interaction] = asking(answer);
-    const { harness, requests } = scriptedHarness();
-    const hooks = await agentHooks(harness, { interaction });
-    const outcome = await runAgent(dir, ['--fix', '--yes'], hooks);
-    expect(questions).toHaveLength(1);
-    expect([outcome.exitCode, requests, head(dir)]).toEqual([1, [], base]);
-    await expectBytes(dir, { 'src/a.ts': NAPPED_SOURCE });
-  });
+  for (const answer of ['none', 'maybe', '']) {
+    it(`[AG-07] the answer "${answer}" runs step 1 only`, async () => {
+      const dir = await gitProject(MIXED);
+      const base = head(dir);
+      const [questions, interaction] = asking(answer);
+      const { harness, requests } = scriptedHarness();
+      const hooks = await agentHooks(harness, { interaction });
+      const outcome = await runAgent(dir, ['--fix', '--yes'], hooks);
+      expect(questions).toHaveLength(1);
+      expect([outcome.exitCode, requests, head(dir)]).toEqual([1, [], base]);
+      await expectBytes(dir, { 'src/a.ts': NAPPED_SOURCE });
+    });
+  }
 
-  it.each<[string, boolean, readonly string[]]>([
+  const ag07Cases: readonly [string, boolean, readonly string[]][] = [
     ['without a terminal', false, ['claude', 'codex']],
     ['with no agent installed', true, []],
-  ])('[AG-07] [regression] %s no question is asked', async (_title, interactive, installed) => {
-    const dir = await gitProject(lateFiles(1));
-    const [questions, interaction] = asking('claude', interactive);
-    const { harness, requests } = scriptedHarness();
-    const env = await pathWith(installed);
-    const outcome = await runAgent(dir, ['--fix'], { harness, interaction, env });
-    expect([outcome.exitCode, questions, requests]).toEqual([1, [], []]);
-  });
+  ];
 
-  it.each<[string, string, boolean]>([
+  for (const [title, interactive, installed] of ag07Cases) {
+    it(`[AG-07] [regression] ${title} no question is asked`, async () => {
+      const dir = await gitProject(lateFiles(1));
+      const [questions, interaction] = asking('claude', interactive);
+      const { harness, requests } = scriptedHarness();
+      const env = await pathWith(installed);
+      const outcome = await runAgent(dir, ['--fix'], { harness, interaction, env });
+      expect([outcome.exitCode, questions, requests]).toEqual([1, [], []]);
+    });
+  }
+
+  const ag08Cases: readonly [string, string, boolean][] = [
     ['a modified file', 'src/other.ts', false],
     ['an untracked file', 'src/new.ts', false],
     ['a staged file', 'src/other.ts', true],
-  ])('[AG-08] %s stops the run before anything is written', async (_title, file, stage) => {
-    let before = '';
-    const { dir, base, requests, outcome, text } = await drive({
-      files: { 'src/a.ts': DURATION_SOURCE, 'src/other.ts': OTHER_SOURCE },
-      prepare: async (root) => {
-        await writeTree(root, { [file]: USER_SOURCE });
-        if (stage) git(root, 'add', file);
-        before = status(root);
-      },
+  ];
+
+  for (const [title, file, stage] of ag08Cases) {
+    it(`[AG-08] ${title} stops the run before anything is written`, async () => {
+      let before = '';
+      const { dir, base, requests, outcome, text } = await drive({
+        files: { 'src/a.ts': DURATION_SOURCE, 'src/other.ts': OTHER_SOURCE },
+        prepare: async (root) => {
+          await writeTree(root, { [file]: USER_SOURCE });
+          if (stage) git(root, 'add', file);
+          before = status(root);
+        },
+      });
+      expect(text).toContain('commit or stash');
+      expect(text).toContain('rolls back with git');
+      expect([outcome.exitCode, requests, head(dir), status(dir)]).toEqual([2, [], base, before]);
+      await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
     });
-    expect(text).toContain('commit or stash');
-    expect(text).toContain('rolls back with git');
-    expect([outcome.exitCode, requests, head(dir), status(dir)]).toEqual([2, [], base, before]);
-    await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
-  });
+  }
 
   it('[AG-08] an untracked be-check.jsonl is refused with how to clear it', async () => {
     const { dir, requests, outcome, text } = await drive({
@@ -409,7 +422,7 @@ describe('check --fix: when the agent step runs', () => {
   });
 });
 
-describe('check --fix: the agent loop', () => {
+describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () => {
   it('[AG-10] the step-1 commit holds only what step 1 wrote', async () => {
     const { dir, outcome } = await drive({
       files: { 'src/a.ts': DURATION_SOURCE },
@@ -458,40 +471,46 @@ describe('check --fix: the agent loop', () => {
     expectNoCheckout(dir, requests);
   });
 
-  it.each<[string, (request: PolishRequest) => Promise<void>]>([
+  const ag12Cases: readonly [string, (request: PolishRequest) => Promise<void>][] = [
     ['changes nothing', idle],
     ['adds a finding', (request) => writeTree(request.repo, { 'src/extra.ts': LATE_SOURCE })],
-  ])('[AG-12] a batch that %s never reaches the tree and stops the loop', async (_title, act) => {
-    const { dir, base, requests, outcome } = await drive({ act });
-    expect(outcome.lines).toContain(noProgressLine(1));
-    expect([outcome.exitCode, requests.length, head(dir), status(dir)]).toEqual([1, 1, base, '']);
-    expect(existsSync(join(dir, 'src/extra.ts'))).toBe(false);
-    expectNoCheckout(dir, requests);
-  });
+  ];
 
-  it.each<[string, readonly string[], (repo: string) => Promise<void>, string]>([
-    ['deletes a test', [], (repo) => rm(join(repo, TEST_FILE)), `fence violated: ${TEST_FILE}`],
+  for (const [title, act] of ag12Cases) {
+    it(`[AG-12] a batch that ${title} never reaches the tree and stops the loop`, async () => {
+      const { dir, base, requests, outcome } = await drive({ act });
+      expect(outcome.lines).toContain(noProgressLine(1));
+      expect([outcome.exitCode, requests.length, head(dir), status(dir)]).toEqual([1, 1, base, '']);
+      expect(existsSync(join(dir, 'src/extra.ts'))).toBe(false);
+      expectNoCheckout(dir, requests);
+    });
+  }
+
+  const ag13Cases: readonly [string, readonly string[], (repo: string) => Promise<void>, string][] =
     [
-      'skips a test',
-      [],
-      (repo) => writeTree(repo, { [TEST_FILE]: TEST_SOURCE.replace('it(', 'it.skip(') }),
-      `fence violated: ${TEST_FILE}`,
-    ],
-    [
-      'loosens a matcher',
-      [],
-      (repo) => writeTree(repo, { [TEST_FILE]: WEAKENED }),
-      `fence violated: ${TEST_FILE}`,
-    ],
-    [
-      'edits a file outside the scope',
-      [lateName(1)],
-      (repo) => writeTree(repo, { 'src/other.ts': USER_SOURCE }),
-      'outside the scope: src/other.ts',
-    ],
-  ])(
-    '[AG-13] a batch that %s is dropped with the reason',
-    async (_title, scope, tamper, reason) => {
+      ['deletes a test', [], (repo) => rm(join(repo, TEST_FILE)), `fence violated: ${TEST_FILE}`],
+      [
+        'skips a test',
+        [],
+        (repo) => writeTree(repo, { [TEST_FILE]: TEST_SOURCE.replace('it(', 'it.skip(') }),
+        `fence violated: ${TEST_FILE}`,
+      ],
+      [
+        'loosens a matcher',
+        [],
+        (repo) => writeTree(repo, { [TEST_FILE]: WEAKENED }),
+        `fence violated: ${TEST_FILE}`,
+      ],
+      [
+        'edits a file outside the scope',
+        [lateName(1)],
+        (repo) => writeTree(repo, { 'src/other.ts': USER_SOURCE }),
+        'outside the scope: src/other.ts',
+      ],
+    ];
+
+  for (const [title, scope, tamper, reason] of ag13Cases) {
+    it(`[AG-13] a batch that ${title} is dropped with the reason`, async () => {
       const { dir, base, requests, outcome, text } = await drive({
         files: FENCED,
         scope,
@@ -504,14 +523,14 @@ describe('check --fix: the agent loop', () => {
       expect([outcome.exitCode, requests.length, head(dir), status(dir)]).toEqual([1, 1, base, '']);
       await expectBytes(dir, FENCED);
       expectNoCheckout(dir, requests);
-    },
-  );
+    });
+  }
 
   it('[AG-14] an agent that fails leaves the tree untouched', async () => {
     const { dir, base, requests, outcome, text } = await drive({
       act: async (request) => {
         await fixBatch(request);
-        throw new Error('boom');
+        return Promise.reject(new Error('boom'));
       },
     });
     expect(text).toContain('agent failed: boom');
@@ -537,25 +556,31 @@ describe('check --fix: the agent loop', () => {
     expect([outcome.exitCode, requests.length]).toEqual([1, 2]);
   });
 
-  it.each<[string, boolean, string, number]>([
+  const ag16Cases: readonly [string, boolean, string, number][] = [
     ['in the checkout applies nothing', true, 'checkout boom', 1],
     ['of the live tree after publication keeps the commit', false, 'live boom', 2],
-  ])('[AG-16] a check that throws %s and exits 7', async (_title, inCheckout, boom, commits) => {
-    const { dir, requests, outcome, text } = await drive({
-      hooks: (root, seen) => {
-        const base = head(root);
-        return {
-          check: checkAfter((cwd) => {
-            const due = inCheckout ? seen.length > 0 : head(root) !== base;
-            if (isCheckout(cwd) === inCheckout && due) throw new Error(boom);
-          }),
-        };
-      },
+  ];
+
+  for (const [title, inCheckout, boom, commits] of ag16Cases) {
+    it(`[AG-16] a check that throws ${title} and exits 7`, async () => {
+      const { dir, requests, outcome, text } = await drive({
+        hooks: (root, seen) => {
+          const base = head(root);
+          return {
+            check: checkAfter((cwd) => {
+              const due = inCheckout ? seen.length > 0 : head(root) !== base;
+              return isCheckout(cwd) === inCheckout && due
+                ? Promise.reject(new Error(boom))
+                : undefined;
+            }),
+          };
+        },
+      });
+      expect(text).toContain(`better-effect check: internal error: ${boom}`);
+      expect([outcome.exitCode, subjects(dir).length, status(dir)]).toEqual([7, commits, '']);
+      expectNoCheckout(dir, requests);
     });
-    expect(text).toContain(`better-effect check: internal error: ${boom}`);
-    expect([outcome.exitCode, subjects(dir).length, status(dir)]).toEqual([7, commits, '']);
-    expectNoCheckout(dir, requests);
-  });
+  }
 
   it('[AG-17] findings outside the scope only do not start the agent step', async () => {
     const { dir, base, requests, outcome, text } = await drive({
@@ -587,8 +612,8 @@ describe('check --fix: the agent loop', () => {
   });
 });
 
-describe('check --fix: what a batch may bring back', () => {
-  it.each<[string, Record<string, string>, readonly string[], string]>([
+describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEOUT_MS }, () => {
+  const ag23Cases: readonly [string, Record<string, string>, readonly string[], string][] = [
     [
       'a file outside the scope',
       { 'src/other.ts': USER_SOURCE },
@@ -596,19 +621,23 @@ describe('check --fix: what a batch may bring back', () => {
       'outside the scope: src/other.ts',
     ],
     ['a weakened test', { [TEST_FILE]: WEAKENED }, [], `fence violated: ${TEST_FILE}`],
-  ])('[AG-23] a harness that commits %s is still seen', async (_title, edit, scope, reason) => {
-    const { dir, base, text } = await drive({
-      files: FENCED,
-      scope,
-      act: async (request) => {
-        await fixBatch(request);
-        await writeTree(request.repo, edit);
-        commitInCheckout(request);
-      },
+  ];
+
+  for (const [title, edit, scope, reason] of ag23Cases) {
+    it(`[AG-23] a harness that commits ${title} is still seen`, async () => {
+      const { dir, base, text } = await drive({
+        files: FENCED,
+        scope,
+        act: async (request) => {
+          await fixBatch(request);
+          await writeTree(request.repo, edit);
+          commitInCheckout(request);
+        },
+      });
+      expect(text).toContain(reason);
+      expect([head(dir), status(dir)]).toEqual([base, '']);
     });
-    expect(text).toContain(reason);
-    expect([head(dir), status(dir)]).toEqual([base, '']);
-  });
+  }
 
   it('[AG-23] a good edit that the harness committed is published as one commit', async () => {
     const { dir, base, outcome } = await drive({
@@ -670,155 +699,164 @@ function recordPublication(commands: string[]): Ports {
   });
 }
 
-describe('check --fix: a tree that changes under the loop', () => {
-  it('[AG-25] an edit between two batches stops the loop and is left alone', async () => {
-    const { dir, requests, outcome } = await drive({
-      files: lateFiles(11),
-      hooks: (root) => {
-        const base = head(root);
-        return {
-          check: checkAfter(async (cwd) => {
-            if (!isCheckout(cwd) && head(root) !== base) {
-              await writeTree(root, { 'src/notes.ts': USER_SOURCE });
-            }
-          }),
-        };
-      },
-    });
-    expect(outcome.lines).toContain(BETWEEN_LINE);
-    expect([requests.length, status(dir)]).toEqual([1, '?? src/notes.ts\n']);
-    expect(subjects(dir)).toEqual(['base', batchSubject(1, 11, 1)]);
-    await expectBytes(dir, { 'src/notes.ts': USER_SOURCE });
-  });
-
-  it('[AG-27] a harness that writes into the live project loses its batch', async () => {
-    const { dir, base, requests, outcome } = await drive({
-      act: (_request, root) => writeTree(root, { 'be-sentinel.txt': 'sentinel\n' }),
-    });
-    expect(outcome.lines).toContain(duringLine(1));
-    expect([outcome.exitCode, head(dir), staged(dir)]).toEqual([1, base, '']);
-    expect(status(dir)).toBe('?? be-sentinel.txt\n');
-    await expectBytes(dir, { 'be-sentinel.txt': 'sentinel\n', [lateName(1)]: LATE_SOURCE });
-    expectNoCheckout(dir, requests);
-  });
-
-  it.each<[string, (request: PolishRequest) => Promise<void>]>([
-    ['accepted', fixBatch],
-    ['rejected', idle],
-  ])(
-    '[AG-27] a user edit while the harness runs drops a would-be %s batch',
-    async (_title, act) => {
-      const { dir, base, outcome } = await drive({
-        act: async (request, root) => {
-          await act(request);
-          await writeTree(root, { 'src/user.ts': USER_SOURCE });
+describe(
+  'check --fix: a tree that changes under the loop',
+  { timeout: AGENT_TEST_TIMEOUT_MS },
+  () => {
+    it('[AG-25] an edit between two batches stops the loop and is left alone', async () => {
+      const { dir, requests, outcome } = await drive({
+        files: lateFiles(11),
+        hooks: (root) => {
+          const base = head(root);
+          return {
+            check: checkAfter(async (cwd) => {
+              if (!isCheckout(cwd) && head(root) !== base) {
+                await writeTree(root, { 'src/notes.ts': USER_SOURCE });
+              }
+            }),
+          };
         },
       });
+      expect(outcome.lines).toContain(BETWEEN_LINE);
+      expect([requests.length, status(dir)]).toEqual([1, '?? src/notes.ts\n']);
+      expect(subjects(dir)).toEqual(['base', batchSubject(1, 11, 1)]);
+      await expectBytes(dir, { 'src/notes.ts': USER_SOURCE });
+    });
+
+    it('[AG-27] a harness that writes into the live project loses its batch', async () => {
+      const { dir, base, requests, outcome } = await drive({
+        act: (_request, root) => writeTree(root, { 'be-sentinel.txt': 'sentinel\n' }),
+      });
       expect(outcome.lines).toContain(duringLine(1));
-      expect([head(dir), status(dir)]).toEqual([base, '?? src/user.ts\n']);
-      await expectBytes(dir, { 'src/user.ts': USER_SOURCE, [lateName(1)]: LATE_SOURCE });
-    },
-  );
-
-  it('[AG-27] an edit during the second batch keeps the first batch commit', async () => {
-    const { dir, outcome } = await drive({
-      files: lateFiles(11),
-      act: async (request, root) => {
-        await fixBatch(request);
-        if (request.round === 2) await writeTree(root, { 'src/user.ts': USER_SOURCE });
-      },
+      expect([outcome.exitCode, head(dir), staged(dir)]).toEqual([1, base, '']);
+      expect(status(dir)).toBe('?? be-sentinel.txt\n');
+      await expectBytes(dir, { 'be-sentinel.txt': 'sentinel\n', [lateName(1)]: LATE_SOURCE });
+      expectNoCheckout(dir, requests);
     });
-    expect(outcome.lines).toContain(duringLine(2));
-    expect(subjects(dir)).toEqual(['base', batchSubject(1, 11, 1)]);
-    await expectBytes(dir, { 'src/user.ts': USER_SOURCE, [lateName(11)]: LATE_SOURCE });
-  });
 
-  it('[AG-27] a clean user commit during the harness drops the batch', async () => {
-    let userHead: string | undefined;
-    const publishingCommands: string[] = [];
-    const { dir, base, outcome } = await drive({
-      act: async (request, root) => {
-        await fixBatch(request);
-        userHead = await commitUserNotes(root);
-      },
-      ports: () => recordPublication(publishingCommands),
+    const ag27Cases: readonly [string, (request: PolishRequest) => Promise<void>][] = [
+      ['accepted', fixBatch],
+      ['rejected', idle],
+    ];
+
+    for (const [title, act] of ag27Cases) {
+      it(`[AG-27] a user edit while the harness runs drops a would-be ${title} batch`, async () => {
+        const { dir, base, outcome } = await drive({
+          act: async (request, root) => {
+            await act(request);
+            await writeTree(root, { 'src/user.ts': USER_SOURCE });
+          },
+        });
+        expect(outcome.lines).toContain(duringLine(1));
+        expect([head(dir), status(dir)]).toEqual([base, '?? src/user.ts\n']);
+        await expectBytes(dir, { 'src/user.ts': USER_SOURCE, [lateName(1)]: LATE_SOURCE });
+      });
+    }
+
+    it('[AG-27] an edit during the second batch keeps the first batch commit', async () => {
+      const { dir, outcome } = await drive({
+        files: lateFiles(11),
+        act: async (request, root) => {
+          await fixBatch(request);
+          if (request.round === 2) await writeTree(root, { 'src/user.ts': USER_SOURCE });
+        },
+      });
+      expect(outcome.lines).toContain(duringLine(2));
+      expect(subjects(dir)).toEqual(['base', batchSubject(1, 11, 1)]);
+      await expectBytes(dir, { 'src/user.ts': USER_SOURCE, [lateName(11)]: LATE_SOURCE });
     });
-    expect(outcome.lines).toContain(duringLine(1));
-    expect(head(dir)).toBe(userHead);
-    expect(git(dir, 'rev-parse', 'HEAD^').trim()).toBe(base);
-    expect([outcome.exitCode, status(dir), staged(dir), publishingCommands]).toEqual([
-      1,
-      '',
-      '',
-      [],
-    ]);
-    await expectBytes(dir, { 'src/notes.ts': USER_SOURCE, [lateName(1)]: LATE_SOURCE });
-  });
 
-  async function changedWhileChecked(file: string, stage: boolean, act = fixBatch) {
-    let seen: readonly string[] | undefined;
-    const run = await drive({
-      files: { ...lateFiles(1), 'src/other.ts': OTHER_SOURCE },
-      act,
-      hooks: (root, requests) => ({
-        check: checkAfter(async (cwd) => {
-          if (!isCheckout(cwd) || requests.length === 0 || seen !== undefined) return;
-          await writeTree(root, { [file]: userTextFor(file) });
-          if (stage) git(root, 'add', file);
-          seen = [status(root), staged(root)];
+    it('[AG-27] a clean user commit during the harness drops the batch', async () => {
+      let userHead: string | undefined;
+      const publishingCommands: string[] = [];
+      const { dir, base, outcome } = await drive({
+        act: async (request, root) => {
+          await fixBatch(request);
+          userHead = await commitUserNotes(root);
+        },
+        ports: () => recordPublication(publishingCommands),
+      });
+      expect(outcome.lines).toContain(duringLine(1));
+      expect(head(dir)).toBe(userHead);
+      expect(git(dir, 'rev-parse', 'HEAD^').trim()).toBe(base);
+      expect([outcome.exitCode, status(dir), staged(dir), publishingCommands]).toEqual([
+        1,
+        '',
+        '',
+        [],
+      ]);
+      await expectBytes(dir, { 'src/notes.ts': USER_SOURCE, [lateName(1)]: LATE_SOURCE });
+    });
+
+    async function changedWhileChecked(file: string, stage: boolean, act = fixBatch) {
+      let seen: readonly string[] | undefined;
+      const run = await drive({
+        files: { ...lateFiles(1), 'src/other.ts': OTHER_SOURCE },
+        act,
+        hooks: (root, requests) => ({
+          check: checkAfter(async (cwd) => {
+            if (!isCheckout(cwd) || requests.length === 0 || seen !== undefined) return;
+            await writeTree(root, { [file]: userTextFor(file) });
+            if (stage) git(root, 'add', file);
+            seen = [status(root), staged(root)];
+          }),
         }),
-      }),
+      });
+      expect([status(run.dir), staged(run.dir)]).toEqual(seen);
+      expect(head(run.dir)).toBe(run.base);
+      await expectBytes(run.dir, { [file]: userTextFor(file) });
+      expectNoCheckout(run.dir, run.requests);
+      return run.outcome;
+    }
+
+    const ag29Cases: readonly [string, string, boolean][] = [
+      ['an edit to a file the batch changes', lateName(1), false],
+      ['an unstaged edit to another file', 'src/other.ts', false],
+      ['a staged edit to another file', 'src/other.ts', true],
+      ['a new untracked file', 'src/new.ts', false],
+    ];
+
+    for (const [title, file, stage] of ag29Cases) {
+      it(`[AG-29] ${title} made during the check drops an accepted batch`, async () => {
+        const outcome = await changedWhileChecked(file, stage);
+        expect(outcome.lines).toContain(CHECKED_LINE);
+        expect(outcome.exitCode).toBe(1);
+      });
+    }
+
+    it('[AG-29] an edit made during the check of a useless batch is left alone', async () => {
+      const outcome = await changedWhileChecked(lateName(1), false, idle);
+      expect(outcome.lines).toContain(noProgressLine(1));
     });
-    expect([status(run.dir), staged(run.dir)]).toEqual(seen);
-    expect(head(run.dir)).toBe(run.base);
-    await expectBytes(run.dir, { [file]: userTextFor(file) });
-    expectNoCheckout(run.dir, run.requests);
-    return run.outcome;
-  }
 
-  it.each<[string, string, boolean]>([
-    ['an edit to a file the batch changes', lateName(1), false],
-    ['an unstaged edit to another file', 'src/other.ts', false],
-    ['a staged edit to another file', 'src/other.ts', true],
-    ['a new untracked file', 'src/new.ts', false],
-  ])('[AG-29] %s made during the check drops an accepted batch', async (_title, file, stage) => {
-    const outcome = await changedWhileChecked(file, stage);
-    expect(outcome.lines).toContain(CHECKED_LINE);
-    expect(outcome.exitCode).toBe(1);
-  });
-
-  it('[AG-29] an edit made during the check of a useless batch is left alone', async () => {
-    const outcome = await changedWhileChecked(lateName(1), false, idle);
-    expect(outcome.lines).toContain(noProgressLine(1));
-  });
-
-  it('[AG-29] a clean user commit during checkout validation drops the batch', async () => {
-    let userHead: string | undefined;
-    const publishingCommands: string[] = [];
-    const { dir, base, outcome } = await drive({
-      hooks: (root, requests) => ({
-        check: checkAfter(async (cwd) => {
-          if (isCheckout(cwd) && requests.length > 0 && userHead === undefined) {
-            userHead = await commitUserNotes(root);
-          }
+    it('[AG-29] a clean user commit during checkout validation drops the batch', async () => {
+      let userHead: string | undefined;
+      const publishingCommands: string[] = [];
+      const { dir, base, outcome } = await drive({
+        hooks: (root, requests) => ({
+          check: checkAfter(async (cwd) => {
+            if (isCheckout(cwd) && requests.length > 0 && userHead === undefined) {
+              userHead = await commitUserNotes(root);
+            }
+          }),
         }),
-      }),
-      ports: () => recordPublication(publishingCommands),
+        ports: () => recordPublication(publishingCommands),
+      });
+      expect(outcome.lines).toContain(CHECKED_LINE);
+      expect(head(dir)).toBe(userHead);
+      expect(git(dir, 'rev-parse', 'HEAD^').trim()).toBe(base);
+      expect([outcome.exitCode, status(dir), staged(dir), publishingCommands]).toEqual([
+        1,
+        '',
+        '',
+        [],
+      ]);
+      await expectBytes(dir, { 'src/notes.ts': USER_SOURCE, [lateName(1)]: LATE_SOURCE });
     });
-    expect(outcome.lines).toContain(CHECKED_LINE);
-    expect(head(dir)).toBe(userHead);
-    expect(git(dir, 'rev-parse', 'HEAD^').trim()).toBe(base);
-    expect([outcome.exitCode, status(dir), staged(dir), publishingCommands]).toEqual([
-      1,
-      '',
-      '',
-      [],
-    ]);
-    await expectBytes(dir, { 'src/notes.ts': USER_SOURCE, [lateName(1)]: LATE_SOURCE });
-  });
-});
+  },
+);
 
-describe('check --fix: the agent and the output', () => {
+describe('check --fix: the agent and the output', { timeout: AGENT_TEST_TIMEOUT_MS }, () => {
   it('[AG-28] the output of the whole project comes before the counts of the scope', async () => {
     const { dir, outcome } = await drive({ files: lateFiles(2), scope: [lateName(1)] });
     const at = (part: string): number => outcome.lines.findIndex((line) => line.includes(part));
@@ -832,32 +870,36 @@ describe('check --fix: the agent and the output', () => {
     await expectBytes(dir, { [lateName(2)]: LATE_SOURCE });
   });
 
-  it.each([
+  for (const [agent, flags] of [
     ['claude', ['-p', '--permission-mode', 'acceptEdits']],
     ['codex', ['exec', '--sandbox', 'workspace-write']],
-  ])('[AG-30] %s starts with its confinement flags in the checkout', async (agent, flags) => {
-    const dir = await gitProject(lateFiles(1));
-    const { calls, ports } = agentPrograms();
-    const env = await pathWith(['claude', 'codex']);
-    const outcome = await runAgent(dir, ['--fix', '--yes', `--agent=${agent}`], { env }, ports);
-    const started = calls.map((call) => [call.command, ...call.args.slice(0, -1)]);
-    expect(started).toEqual([[agent, ...flags]]);
-    expect(calls[0]?.args.at(-1)).toContain(lateName(1));
-    expect(calls.map((call) => isCheckout(call.cwd) && call.cwd !== dir)).toEqual([true]);
-    expect(outcome.exitCode).toBe(0);
-  });
+  ] as const) {
+    it(`[AG-30] ${agent} starts with its confinement flags in the checkout`, async () => {
+      const dir = await gitProject(lateFiles(1));
+      const { calls, ports } = agentPrograms();
+      const env = await pathWith(['claude', 'codex']);
+      const outcome = await runAgent(dir, ['--fix', '--yes', `--agent=${agent}`], { env }, ports);
+      const started = calls.map((call) => [call.command, ...call.args.slice(0, -1)]);
+      expect(started).toEqual([[agent, ...flags]]);
+      expect(calls[0]?.args.at(-1)).toContain(lateName(1));
+      expect(calls.map((call) => isCheckout(call.cwd) && call.cwd !== dir)).toEqual([true]);
+      expect(outcome.exitCode).toBe(0);
+    });
+  }
 
-  it.each([
+  for (const [agent, name, flags] of [
     ['claude', 'claude-code', '--permission-mode acceptEdits'],
     ['codex', 'codex', '--sandbox workspace-write'],
-  ] as const)('[AG-31] %s is announced once with its sandbox', async (agent, name, flags) => {
-    const dir = await gitProject(lateFiles(11));
-    const hooks = await agentHooks(scriptedHarness(fixBatch, name).harness);
-    const outcome = await runAgent(dir, ['--fix', '--yes', `--agent=${agent}`], hooks);
-    expect(outcome.lines.filter((line) => line.includes(CONFINEMENT))).toEqual([
-      `check --fix: ${agent} ${CONFINEMENT} under its own sandbox (${flags}); better-effect commits only a verified change`,
-    ]);
-  });
+  ] as const) {
+    it(`[AG-31] ${agent} is announced once with its sandbox`, async () => {
+      const dir = await gitProject(lateFiles(11));
+      const hooks = await agentHooks(scriptedHarness(fixBatch, name).harness);
+      const outcome = await runAgent(dir, ['--fix', '--yes', `--agent=${agent}`], hooks);
+      expect(outcome.lines.filter((line) => line.includes(CONFINEMENT))).toEqual([
+        `check --fix: ${agent} ${CONFINEMENT} under its own sandbox (${flags}); better-effect commits only a verified change`,
+      ]);
+    });
+  }
 
   it('[AG-36] a folder below the root of its repository is refused', async () => {
     const root = await makeProject({

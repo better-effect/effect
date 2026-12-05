@@ -200,9 +200,8 @@ const editing =
   };
 
 describe('check --fix: publishing a batch beside user changes', () => {
-  it.each(['read-tree', 'update-ref'])(
-    '[AG-32] a file staged just before git %s stays staged and out of the batch commit',
-    async (command) => {
+  for (const command of ['read-tree', 'update-ref']) {
+    it(`[AG-32] a file staged just before git ${command} stays staged and out of the batch commit`, async () => {
       const { dir, requests, outcome } = await drive({
         files: FILES,
         ports: atGit(command, editing('src/other.ts', true)),
@@ -212,10 +211,15 @@ describe('check --fix: publishing a batch beside user changes', () => {
       expect(status(dir)).toBe('M  src/other.ts\n');
       await expectBytes(dir, { 'src/other.ts': USER_SOURCE, [lateName(1)]: FIXED_SOURCE });
       expectNoCheckout(dir, requests);
-    },
-  );
+    });
+  }
 
-  it.each<[string, string, boolean, (request: PolishRequest) => Promise<void>]>([
+  const refusedCases: readonly (readonly [
+    string,
+    string,
+    boolean,
+    (request: PolishRequest) => Promise<void>,
+  ])[] = [
     ['a staged edit to a file of the batch', lateName(1), true, fixBatch],
     [
       'an untracked file where the batch adds one',
@@ -226,36 +230,42 @@ describe('check --fix: publishing a batch beside user changes', () => {
         await writeTree(request.repo, { 'src/added.ts': 'export const added = 1;\n' });
       },
     ],
-  ])('[AG-32] %s makes git refuse the batch', async (_title, file, stage, act) => {
-    let seen: readonly string[] = [];
-    const record: Step = (root) => {
-      seen = [status(root), staged(root)];
-      return Promise.resolve(undefined);
-    };
-    const { dir, base, requests, outcome } = await drive({
-      files: FILES,
-      act,
-      ports: atGit('read-tree', editing(file, stage, record)),
+  ];
+
+  for (const [title, file, stage, act] of refusedCases) {
+    it(`[AG-32] ${title} makes git refuse the batch`, async () => {
+      let seen: readonly string[] = [];
+      const record: Step = (root) => {
+        seen = [status(root), staged(root)];
+        return Promise.resolve(undefined);
+      };
+      const { dir, base, requests, outcome } = await drive({
+        files: FILES,
+        act,
+        ports: atGit('read-tree', editing(file, stage, record)),
+      });
+      expect(outcome.lines.filter((line) => COULD_NOT_APPLY.test(line))).toHaveLength(1);
+      expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toEqual([1, base, ...seen]);
+      await expectBytes(dir, { [file]: userTextFor(file) });
+      expectNoCheckout(dir, requests);
     });
-    expect(outcome.lines.filter((line) => COULD_NOT_APPLY.test(line))).toHaveLength(1);
-    expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toEqual([1, base, ...seen]);
-    await expectBytes(dir, { [file]: userTextFor(file) });
-    expectNoCheckout(dir, requests);
-  });
+  }
 });
 
 describe('check --fix: a publication command that fails', () => {
-  it.each([
+  for (const [command, start] of [
     ['commit-tree', 'could not apply batch 1'],
     ['update-ref', 'could not commit batch 1'],
-  ])('[AG-33] a failed git %s leaves the tree at its start', async (command, start) => {
-    const ports = atGit(command, failing);
-    const { dir, base, requests, outcome } = await drive({ files: FILES, ports });
-    expect(outcome.lines).toContain(failureLine(start, 'the batch was not applied'));
-    expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toEqual([1, base, '', '']);
-    await expectBytes(dir, { [lateName(1)]: LATE_SOURCE });
-    expectNoCheckout(dir, requests);
-  });
+  ] as const) {
+    it(`[AG-33] a failed git ${command} leaves the tree at its start`, async () => {
+      const ports = atGit(command, failing);
+      const { dir, base, requests, outcome } = await drive({ files: FILES, ports });
+      expect(outcome.lines).toContain(failureLine(start, 'the batch was not applied'));
+      expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toEqual([1, base, '', '']);
+      await expectBytes(dir, { [lateName(1)]: LATE_SOURCE });
+      expectNoCheckout(dir, requests);
+    });
+  }
 
   it('[AG-33] a restore that git refuses is not forced', async () => {
     const ports = atGit('update-ref', editing(lateName(1), false, failing));
@@ -320,7 +330,7 @@ describe('check --fix: progress is counted alike on both sides', () => {
 });
 
 describe('check --fix: the dependencies of the checkout', () => {
-  it.each<[string, (repo: string) => void]>([
+  const harnessKinds: readonly (readonly [string, (repo: string) => void])[] = [
     ['fixes its batch', () => undefined],
     [
       'also stages everything and commits',
@@ -329,22 +339,26 @@ describe('check --fix: the dependencies of the checkout', () => {
         git(repo, 'commit', '-q', '-m', 'harness commit');
       },
     ],
-  ])('[AG-35] a harness that %s leaves node_modules out of the commit', async (_title, after) => {
-    const linked: boolean[] = [];
-    const { dir, requests, outcome } = await drive({
-      prepare: (root) => writeTree(root, { [MARKER]: MARKER_SOURCE }),
-      act: async (request) => {
-        linked.push(existsSync(join(request.repo, MARKER)));
-        await fixBatch(request);
-        after(request.repo);
-      },
+  ];
+
+  for (const [title, after] of harnessKinds) {
+    it(`[AG-35] a harness that ${title} leaves node_modules out of the commit`, async () => {
+      const linked: boolean[] = [];
+      const { dir, requests, outcome } = await drive({
+        prepare: (root) => writeTree(root, { [MARKER]: MARKER_SOURCE }),
+        act: async (request) => {
+          linked.push(existsSync(join(request.repo, MARKER)));
+          await fixBatch(request);
+          after(request.repo);
+        },
+      });
+      expect([outcome.exitCode, linked]).toEqual([0, [true]]);
+      expect(committedFiles(dir)).toEqual([lateName(1)]);
+      expect(lstatSync(join(dir, 'node_modules')).isDirectory()).toBe(true);
+      expect(readFileSync(join(dir, MARKER), 'utf8')).toBe(MARKER_SOURCE);
+      expectNoCheckout(dir, requests);
     });
-    expect([outcome.exitCode, linked]).toEqual([0, [true]]);
-    expect(committedFiles(dir)).toEqual([lateName(1)]);
-    expect(lstatSync(join(dir, 'node_modules')).isDirectory()).toBe(true);
-    expect(readFileSync(join(dir, MARKER), 'utf8')).toBe(MARKER_SOURCE);
-    expectNoCheckout(dir, requests);
-  });
+  }
 
   it('[AG-35] a project without node_modules gets none in the checkout', async () => {
     const present: boolean[] = [];

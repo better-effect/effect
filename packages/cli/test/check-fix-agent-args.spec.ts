@@ -100,8 +100,6 @@ const NEEDS_FIX = 'needs --fix';
 const NO_REALPATH = 'cannot confirm that paths stay inside the project';
 const NO_LINK = "cannot get the project's dependencies";
 
-rs.setConfig({ testTimeout: PIPELINE_TEST_TIMEOUT_MS });
-
 afterAll(cleanupProjects);
 
 function problemOf(args: readonly string[]): string {
@@ -134,15 +132,17 @@ function answering(answer: string): CheckInteraction {
   return { interactive: true, ask: () => Promise.resolve(answer) };
 }
 
-describe('check --fix --agent arguments', () => {
-  it.each([
+describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS }, () => {
+  for (const [args, fixAgent] of [
     [['--fix', '--agent=claude'], 'claude-code'],
     [['--fix', '--agent=codex'], 'codex'],
     [['--fix', '--yes', '--agent=claude'], 'claude-code'],
     [['--agent=codex', '--fix', '--yes'], 'codex'],
-  ])('[AG-01] the arguments %j choose the agent', (args, fixAgent) => {
-    expect(parseCheckArgs(args)).toMatchObject({ ok: true, options: { fix: true, fixAgent } });
-  });
+  ] as const) {
+    it(`[AG-01] the arguments ${JSON.stringify(args)} choose the agent`, () => {
+      expect(parseCheckArgs(args)).toMatchObject({ ok: true, options: { fix: true, fixAgent } });
+    });
+  }
 
   it('[AG-01] [regression] without --agent the options name no agent', () => {
     expect(parseCheckArgs(['--fix'])).toEqual({
@@ -151,24 +151,22 @@ describe('check --fix --agent arguments', () => {
     });
   });
 
-  it.each([[['--agent=claude']], [['--agent=codex', '--yes']]])(
-    '[AG-02] --agent without --fix (%j) names --fix and runs nothing',
-    async (args) => {
+  for (const args of [['--agent=claude'], ['--agent=codex', '--yes']]) {
+    it(`[AG-02] --agent without --fix (${JSON.stringify(args)}) names --fix and runs nothing`, async () => {
       expect(problemOf(args)).toContain(NEEDS_FIX);
       await expectNoCheckRan(args);
-    },
-  );
+    });
+  }
 
-  it.each(['--agent=gemini', '--agent=', '--agent=Claude'])(
-    '[AG-02] an unknown agent (%s) lists claude and codex and runs nothing',
-    async (argument) => {
+  for (const argument of ['--agent=gemini', '--agent=', '--agent=Claude']) {
+    it(`[AG-02] an unknown agent (${argument}) lists claude and codex and runs nothing`, async () => {
       const problem = problemOf(['--fix', argument]);
       expect(problem).toContain('claude');
       expect(problem).toContain('codex');
       expect(problem).not.toContain('Unknown option');
       await expectNoCheckRan(['--fix', argument]);
-    },
-  );
+    });
+  }
 
   it('[AG-02] an agent given twice is a usage error', async () => {
     const args = ['--fix', '--agent=claude', '--agent=codex'];
@@ -199,32 +197,33 @@ describe('check --fix --agent arguments', () => {
     );
   });
 
-  it.each(['src/missing.ts', '../elsewhere', '/usr'])(
-    '[AG-04] the file argument %s is refused before anything is written',
-    async (path) => {
+  for (const path of ['src/missing.ts', '../elsewhere', '/usr']) {
+    it(`[AG-04] the file argument ${path} is refused before anything is written`, async () => {
       const dir = await makeProject({ 'src/a.ts': DURATION_SOURCE });
       const outcome = await runAgent(dir, ['--fix', '--yes', 'src/a.ts', path], {});
       const text = outcome.lines.join('\n');
       expect([outcome.exitCode, text.includes(path)]).toEqual([2, true]);
       expect(text).not.toContain('Unknown option');
       await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
-    },
-  );
+    });
+  }
 
-  it.each([
+  for (const [title, argument, link, targetFile] of [
     ['a link to a file outside', 'src/link.ts', 'src/link.ts', 'out.ts'],
     ['a file below a linked folder', 'src/linked/out.ts', 'src/linked', ''],
-  ])('[AG-24] %s is refused and its target stays', async (_title, argument, link, targetFile) => {
-    const outside = await makeProject({ 'out.ts': DURATION_SOURCE });
-    const dir = await makeProject({ 'src/a.ts': DURATION_SOURCE });
-    await symlink(join(outside, targetFile), join(dir, link));
-    const outcome = await runAgent(dir, ['--fix', '--yes', argument], {});
-    const text = outcome.lines.join('\n');
-    expect([outcome.exitCode, text.includes(argument)]).toEqual([2, true]);
-    expect(text).not.toContain('Unknown option');
-    await expectBytes(outside, { 'out.ts': DURATION_SOURCE });
-    await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
-  });
+  ] as const) {
+    it(`[AG-24] ${title} is refused and its target stays`, async () => {
+      const outside = await makeProject({ 'out.ts': DURATION_SOURCE });
+      const dir = await makeProject({ 'src/a.ts': DURATION_SOURCE });
+      await symlink(join(outside, targetFile), join(dir, link));
+      const outcome = await runAgent(dir, ['--fix', '--yes', argument], {});
+      const text = outcome.lines.join('\n');
+      expect([outcome.exitCode, text.includes(argument)]).toEqual([2, true]);
+      expect(text).not.toContain('Unknown option');
+      await expectBytes(outside, { 'out.ts': DURATION_SOURCE });
+      await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
+    });
+  }
 
   it('[AG-26] a scoped run on a port without realpath is refused before any write', async () => {
     const dir = await makeProject({ 'src/a.ts': DURATION_SOURCE });
@@ -237,22 +236,27 @@ describe('check --fix --agent arguments', () => {
 
   const byFlag = ['--fix', '--yes', '--agent=claude'];
 
-  it.each<[string, readonly string[], 'realpath' | 'link', string]>([
-    ['--agent and no realpath', byFlag, 'realpath', NO_REALPATH],
-    ['--agent and no link', byFlag, 'link', NO_LINK],
-    ['an answered question and no link', ['--fix', '--yes'], 'link', NO_LINK],
-  ])('[AG-26] %s stops before step 1 writes', async (_title, args, member, line) => {
-    const dir = await gitProject({ 'src/a.ts': DURATION_SOURCE, 'src/f01.ts': LATE_SOURCE });
-    const base = head(dir);
-    const { harness, fix } = scriptedHarness();
-    const hooks = { harness, env: await pathWith(['claude']), interaction: answering('claude') };
-    const outcome = await runAgent(dir, args, hooks, withoutMember(member));
-    expect(outcome.lines.join('\n')).toContain(line);
-    expect([outcome.exitCode, head(dir)]).toEqual([2, base]);
-    expect(fix).not.toHaveBeenCalled();
-    await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
-    expect(git(dir, 'worktree', 'list', '--porcelain').match(/^worktree /gm)).toHaveLength(1);
-  });
+  const stopCases: readonly (readonly [string, readonly string[], 'realpath' | 'link', string])[] =
+    [
+      ['--agent and no realpath', byFlag, 'realpath', NO_REALPATH],
+      ['--agent and no link', byFlag, 'link', NO_LINK],
+      ['an answered question and no link', ['--fix', '--yes'], 'link', NO_LINK],
+    ];
+
+  for (const [title, args, member, line] of stopCases) {
+    it(`[AG-26] ${title} stops before step 1 writes`, async () => {
+      const dir = await gitProject({ 'src/a.ts': DURATION_SOURCE, 'src/f01.ts': LATE_SOURCE });
+      const base = head(dir);
+      const { harness, fix } = scriptedHarness();
+      const hooks = { harness, env: await pathWith(['claude']), interaction: answering('claude') };
+      const outcome = await runAgent(dir, args, hooks, withoutMember(member));
+      expect(outcome.lines.join('\n')).toContain(line);
+      expect([outcome.exitCode, head(dir)]).toEqual([2, base]);
+      expect(fix).not.toHaveBeenCalled();
+      await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
+      expect(git(dir, 'worktree', 'list', '--porcelain').match(/^worktree /gm)).toHaveLength(1);
+    });
+  }
 
   it('[AG-26] [regression] without an agent step 1 runs on a port without link', async () => {
     const dir = await gitProject({ 'src/a.ts': DURATION_SOURCE });

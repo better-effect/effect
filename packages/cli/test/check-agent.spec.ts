@@ -18,7 +18,6 @@ const CLEAN_SOURCE = [
   '',
 ].join('\n');
 
-/** Files src/f01.ts .. src/f<count>.ts that each still import Effect. */
 function lateFiles(count: number): Record<string, string> {
   const files: Record<string, string> = { 'package.json': CLEAN_PACKAGE };
   for (let n = 1; n <= count; n += 1) {
@@ -41,7 +40,6 @@ function manyFindings(count: number): CheckFinding[] {
   return found;
 }
 
-/** The value one above `Number.MAX_SAFE_INTEGER`, one `Number` rounds, one it prints as `1e+21`, one it makes `Infinity`. */
 const TOO_LARGE: readonly (readonly [string, string])[] = [
   ['9007199254740992', '9007199254740992'],
   ['9007199254740993', '9007199254740993'],
@@ -79,7 +77,6 @@ const LOCKFILE = [
   '',
 ].join('\n');
 
-/** Runs the command on a one-finding project through a file system port that records and refuses every call. */
 async function runUnchecked(
   args: readonly string[],
 ): Promise<{ outcome: Awaited<ReturnType<typeof runCheckCommand>>; calls: string[] }> {
@@ -102,7 +99,6 @@ async function runUnchecked(
   return { outcome, calls };
 }
 
-/** Asserts a usage error that names `text`, before any check ran. */
 async function expectUsageError(args: readonly string[], text: string): Promise<void> {
   expect(parseCheckArgs(args).ok).toBe(false);
   const { outcome, calls } = await runUnchecked(args);
