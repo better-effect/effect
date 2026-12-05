@@ -26,7 +26,11 @@
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/eslint.config.ts",
       "{workspaceRoot}/rslint.config.ts",
-      "{workspaceRoot}/tools/lint-local/**/*"
+      "{workspaceRoot}/tools/lint-local/**/*",
+      "{workspaceRoot}/tools/scripts/run-rslint.ts",
+      "{workspaceRoot}/tools/scripts/rslint-report.ts",
+      "{workspaceRoot}/tools/scripts/rslint-error.ts",
+      "{workspaceRoot}/tools/scripts/airlocks/rslint-io.ts"
     ]
   },
   "plugins": [
