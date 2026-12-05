@@ -6,1378 +6,1530 @@ import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 
 const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
-  Object.freeze(plan({
-    id: 'explicit-return-type',
-    goal: 'Exported functions declare their return type, so op types stay visible',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    status: 'built',
-    docRow: 'REPLAN-tooling §3.3',
-    messages: {
-      missingReturnType: [
-        'An exported function has no declared return type',
-        'Declare the return type of this exported function',
-      ],
-      addReturnType: ['The return type is inferred only', 'Add the inferred return type'],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-floating-op',
-    goal: 'A dropped result loses its failure (G1)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'fix',
-    letter: 'R',
-    status: 'built',
-    messages: {
-      floatingCall: [
-        'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
-        'Put `await` (or `return`) in front of it',
-      ],
-      floatingOp: [
-        'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
-        'Put `await` (or `return`) in front of it',
-      ],
-      awaitUse: ['This op is built but never run', 'Wrap it as `await use(<expr>)`'],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'forward-signal',
-    goal: 'Cancellable calls receive the run signal (G3)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'suggestion',
-    letter: 'R',
-    renamedFrom: 'no-dropped-signal',
-    status: 'built',
-    messages: {
-      missingSignal: [
-        'This call can be cancelled but the run signal is not passed, so cancelling will not stop it',
-        'Add `{ signal }` to the call options (options go last)',
-      ],
-      addSignal: ['The run signal is not passed', 'Pass the run signal in the call options'],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-nonexhaustive-switch',
-    renamedFrom: 'no-nonexhaustive-tag-switch',
-    docRow: 'lint-and-tooling-plan §3.1 #3',
-    goal: 'New failures never fall through a tag switch (G1)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'fix',
-    letter: 'R',
-    messages: {
-      nonExhaustiveSwitch: [
-        "A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently",
-        'add `default: return x satisfies never;`',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-duplicate-error-name',
-    renamedFrom: 'unique-tag',
-    docRow: 'lint-and-tooling-plan §3.1 #4',
-    goal: 'Failure tags identify one class and never reuse a platform error name (G1, DL-144)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    engine: 'L1+L3',
-    letter: 'R',
-    messages: {
-      duplicateTag: [
-        'Two failure classes carry the same `name` string, so they merge in `recover` and on the wire',
-        'rename one class; the `name` equals the class name',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-fail-without-return',
-    goal: 'A failure ends the op body (G1)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'fix',
-    letter: 'R',
-    status: 'built',
-    messages: {
-      failNotReturned: [
-        '`fail(...)` is not returned, so the code below it still runs and the op may end ok',
-        'Write `return fail(...)`',
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-throw-in-op',
-    goal: 'A throw in an op body is returned with fail, or ended with unreachable (G1, DL-122)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'suggestion',
-    letter: 'R',
-    renamedFrom: 'no-throw-failure',
-    status: 'built',
-    docRow: 'lint-and-tooling-plan §3.1 #6',
-    messages: {
-      throwInOp: [
-        'A `throw` inside an op body turns an expected failure into a defect, so `recover` and `retryOnError` never see it',
-        'Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`',
-      ],
-      returnFail: [
-        'The failure is thrown, not returned',
-        'Return the failure with `return fail(...)`',
-      ],
-      returnFailAndDeclare: [
-        'The failure is thrown, not returned, and its class is not among the errors the op declares',
-        'Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec',
-      ],
-      callUnreachable: [
-        'A thrown `Error` marks a branch that cannot happen',
-        'Call `return unreachable(...)` to end it as a defect on purpose',
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-nested-run',
-    goal: 'Sub-ops are called with use, not run (G2)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'suggestion',
-    letter: 'R',
-    status: 'built',
-    messages: {
-      nestedRun: [
-        '`run(...)` inside an op starts a fresh call that loses the signal, clock and deps',
-        'Call the sub-op with `await use(sub)`',
-      ],
-      useSub: [
-        'The deps and options of this `run` call are inherited by `use`',
-        'Call the sub-op with `use(sub)`',
-      ],
-      useSubAddBinding: [
-        'The op context does not destructure `use` yet',
-        'Call the sub-op with `use(sub)` and add `use` to the destructured context parameter',
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-instanceof-failure',
-    docRow: 'lint-and-tooling-plan §3.1 #8',
-    goal: 'Failures are compared by tag (G1)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'fix',
-    letter: 'R',
-    messages: {
-      instanceofFailure: [
-        '`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy',
-        "compare `e.name === 'Name'`",
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-name-class-mismatch',
-    docRow: 'lint-and-tooling-plan §3.1 #9',
-    goal: 'A failure class and its tag agree (G1, QG-02)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    renamedFrom: 'no-tag-class-mismatch',
-    status: 'built',
-    messages: {
-      tagMismatch: [
-        'The class name and the string given to `NamedError` differ, so logs and `name` disagree',
-        'make the two equal',
-      ],
-      extendsError: [
-        'A failure class extends an error class directly',
-        'Use `NamedError(name)` as the base class instead of the error class',
-      ],
-      notTagged: [
-        'This class still extends an Effect tagged error',
-        'Rewrite it to `NamedError(name)`',
-      ],
-      renameTag: [
-        'The string given to `NamedError` differs from the class name',
-        'Replace the string with the class name',
-      ],
-      extendTagged: [
-        'The class does not extend `NamedError`',
-        "Use `NamedError('<ClassName>')<{}>` as the base class",
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-tag-on-data',
-    docRow: 'lint-and-tooling-plan §3.1 #10',
-    goal: 'data unions use kind; failures use name',
-    severity: 'warn',
-    needs: 'types',
-    fix: 'none',
-    engine: 'L2',
-    letter: 'S',
-    messages: {
-      tagOnData: [
-        'A `_tag` union is used for plain data, and errors here are told apart by `name`, not `_tag`',
-        'use a `kind` field for data unions',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-ignored-outcome',
-    goal: 'Settled outcomes are branched on kind (G6)',
-    severity: 'warn',
-    needs: 'syntax-subset',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      ignoredOutcome: [
-        'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
-        'check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`',
-      ],
-      expectOk: [
-        'A test drops the result of `run` or `settle`',
-        'wrap the awaited call in `expectOk(...)`',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-signal-swallow',
-    goal: 'Aborts are not swallowed (G3)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    renamedFrom: 'no-swallowed-abort',
-    messages: {
-      abortSwallowed: [
-        'This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened',
-        'Rethrow the abort, or move the recovery into `recover` or `orElse`',
-      ],
-      rethrowAbort: [
-        'Rethrow the abort before the catch block handles the error',
-        'Add a check of the run signal that rethrows the error as the first statement of the catch block',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-promise-all-in-op',
-    goal: 'Concurrency inside ops uses typed combinators (G5)',
-    severity: 'warn',
-    needs: 'syntax-subset',
-    fix: 'suggestion',
-    letter: 'R',
-    renamedFrom: 'no-promise-all-of-ops',
-    messages: {
-      promiseCombinator: [
-        '`Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures',
-        'Use `await use(all([...]))` (or `allSettled`, `race`, `any`)',
-      ],
-      useCombinator: [
-        'Run the ops through the core combinator instead of the `Promise` one',
-        'Replace the call with `use(<combinator>([...]))` of the matching core combinator',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-ambient-clock',
-    goal: 'Time and randomness come from the op context (G2)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      ambientClock: [
-        '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
-        'Use `now()`, `await sleep(ms)` or `random()` from the op context',
-      ],
-      useNow: [
-        'The op context has a clock that tests can control',
-        'Use `now()` from the op context',
-      ],
-      useRandom: [
-        'The op context has a random source that tests can seed',
-        'Use `random()` from the op context',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'require-using',
-    goal: 'Resources, leases and permits are released (G4)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'fix',
-    letter: 'R',
-    renamedFrom: 'no-undisposed-handle',
-    status: 'built',
-    messages: {
-      requireUsing: [
-        'A resource, lease or permit is bound with `const`, so it is never released',
-        'Use `await using x = ...` (resource, lease) or `using x = ...` (permit)',
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-suspicious-duration',
-    goal: 'Durations are written in milliseconds (QG-14)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      suspiciousDuration: [
-        'A number under 50 is passed as milliseconds, which is almost always seconds',
-        'Write the value in ms, for example `30_000`',
-      ],
-      toMilliseconds: [
-        'The number reads as seconds',
-        'Replace it with the value in milliseconds, for example `30_000`',
-      ],
-      markMilliseconds: [
-        'The number is meant in milliseconds',
-        'Add the unit comment `/* ms */` right after the number',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-escaping-lease-value',
-    goal: 'Lease values stay inside the lease block (G4)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'R',
-    messages: {
-      escapingLeaseValue: [
-        '`lease.value` is stored or returned past the lease block, so it may be disposed when used',
-        'Keep every use inside the lease block',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-unannotated-factory',
-    goal: 'Wire factories are typed so the chain infers (G2)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      unannotatedFactory: [
-        'A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain',
-        'Add `satisfies Factories<AppDeps>` to the map',
-      ],
-      addSatisfies: [
-        'The map has no type that anchors inference of its factories',
-        'Add `satisfies Factories<AppDeps>` after the map',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-result-in-factory',
-    goal: 'Factories return the dependency itself (G2)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'none',
-    letter: 'R',
-    messages: {
-      resultInFactory: [
-        'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
-        'Return the value, or raise a typed failure through the factory context `fail`',
-      ],
-      opInFactory: [
-        'A `wire` factory returns an op, which would be stored as the dependency and never run',
-        'Run it with `await use(op)` of the factory context and return its value',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-handle-in-op-body',
-    goal: 'Handles are created once, not per run (G7)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'R',
-    messages: {
-      handleInOpBody: [
-        '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache',
-        'Create it once in a `wire` factory or at module level',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-retry-if',
-    docRow: 'lint-and-tooling-plan §3.1 #21',
-    goal: 'Failures are retried through `retryOnError`, values through `retryIf` (QG-12, type-aware)',
-    severity: 'error',
-    needs: 'types',
-    fix: 'fix',
-    engine: 'L2',
-    letter: 'R',
-    messages: {
-      retryIfTakesError: [
-        '`retryIf` decides on the returned value, but the types show this predicate takes the error',
-        'Rename the key to `retryOnError`',
-      ],
-      retryIfDoesNotFitRetryOnError: [
-        '`retryIf` decides on the returned value, but the types show this predicate takes the error, and as written it does not fit `retryOnError`',
-        'Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a boolean or a promise of one',
-      ],
-      retryOnErrorAlreadySet: [
-        '`retryIf` decides on the returned value, but the types show this predicate takes the error, and `retryOnError` is already set',
-        'Move this check into `retryOnError` and remove `retryIf`',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-unfiltered-retry',
-    docRow: 'lint-and-tooling-plan §3.1 #22',
-    goal: 'Retries skip permanent failures (G1)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'R',
-    messages: {
-      unfilteredRetry: [
-        '`retry` without `retryOnError` retries permanent failures such as `NotFound`',
-        'Add `retryOnError` with the names of the transient errors',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-unbounded-repeat',
-    goal: 'Repeats are bounded (G3)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'R',
-    messages: {
-      unboundedRepeat: [
-        '`repeat` has no `times` and no `until`, so only the signal can end it',
-        'Add a bound, or run it with a signal',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-unbounded-capacity',
-    goal: 'Capacities are finite (G5)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'S',
-    messages: {
-      unboundedCapacity: [
-        '`Infinity` capacity on a channel, topic or semaphore hides a memory risk',
-        'Write a number, or justify `Infinity` in a comment',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-use-in-stream-callback',
-    goal: 'Stream callbacks return ops (G3)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'fix',
-    letter: 'R',
-    messages: {
-      useInStreamCallback: [
-        '`use(...)` inside a stream element callback ties the element to the body and loses the per-element signal',
-        'return the op instead of calling `use`',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-throwing-parse',
-    goal: 'Bad input is a typed failure (G1)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      throwingParse: [
-        '`v.parse` throws, so bad input becomes a defect',
-        'Use `await use(decode(schema)(input))` to get a typed `ParseError`',
-      ],
-      useDecode: [
-        'A typed `ParseError` replaces the thrown library error',
-        'Use `await use(decode(schema)(input))`',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-leaked-secret',
-    goal: 'Secrets are revealed only at the boundary',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'none',
-    letter: 'R',
-    messages: {
-      leakedSecret: [
-        '`reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret',
-        'call `reveal` only at the last step, at the boundary that needs the raw value',
-      ],
-      revealOutsideBoundary: [
-        '`reveal(...)` is called in a file that is not listed in `allowRevealIn`',
-        'move the call into one of the boundary modules',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-unlisted-secret',
-    goal: 'Secret paths are listed in the config schema',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'S',
-    messages: {
-      unlistedSecret: [
-        'The secret at `{{path}}` is wrapped in the schema but its path is not in `secrets`, so validator messages may echo it',
-        'add the path to `config(..., { secrets })`',
-      ],
-      addSecretPath: [
-        'The path `{{path}}` is missing from the `secrets` option',
-        'add it to `secrets`',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-dynamic-span-name',
-    goal: 'Span names have low cardinality (QG-02)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'S',
-    messages: {
-      dynamicSpanName: [
-        'A span name is built at run time, so cardinality explodes in the tracing backend',
-        'use a literal name and put ids in `attributes`',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-unmapped-failure',
-    goal: 'Every failure tag has a mapping entry (G1)',
-    severity: 'error',
-    needs: 'types',
-    fix: 'none',
-    engine: 'L2',
-    letter: 'R',
-    messages: {
-      widenedFailures: [
-        '`failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check',
-        'remove the cast and add the missing tag entry',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-leaky-failure-body',
-    goal: 'HTTP failure bodies expose public fields only',
-    severity: 'warn',
-    needs: 'types',
-    fix: 'none',
-    engine: 'L2',
-    letter: 'S',
-    messages: {
-      leakyFailureBody: [
-        'A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`',
-        'write a mapper that picks the public fields',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-ambient-deps',
-    goal: 'Ops declare every dependency they read (G2)',
-    severity: 'warn',
-    needs: 'syntax-subset',
-    fix: 'none',
-    letter: 'R',
-    docRow: 'lint-and-tooling-plan §3.2 #32',
-    messages: {
-      ambientDep: [
-        'An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency',
-        "add it to the app's `deps.ts` and to the op's declared deps and read it from `deps`",
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-orphan-promise',
-    goal: 'Started promises have an owner (G3)',
-    severity: 'error',
-    needs: 'types',
-    fix: 'none',
-    engine: 'L2',
-    letter: 'R',
-    messages: {
-      orphanPromise: [
-        'A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it (`void p` and `.catch(() => {})` do not count)',
-        'Await it, or wrap it in an airlock op and give that op to `s.spawn(...)` so the scope waits for it',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'require-abandon-after',
-    goal: 'Hard-deadline edges cannot hang (G3)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      missingAbandonAfter: [
-        'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
-        'Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does',
-      ],
-      addAbandonAfter: [
-        'Bound the wait of this scope',
-        'Add `abandonAfter` with the suggested milliseconds to the scope options',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-manual-release',
-    goal: 'Scopes release handles (G4)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      manualRelease: [
-        '`release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped',
-        'Declare it with `using` or `await using` and let the scope release it',
-      ],
-      removeManualRelease: [
-        'The block that declares the binding already releases it',
-        'Delete the manual call',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-floating-spawn',
-    goal: 'Spawned children have an owner (G5)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'none',
-    letter: 'R',
-    messages: {
-      escapingScope: [
-        '`s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it',
-        'Spawn only inside the `scope` callback and keep `s` local',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-detached-work',
-    goal: 'Work runs inside a structured scope (G5)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'none',
-    letter: 'R',
-    messages: {
-      detachedWork: [
-        'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
-        'Use `s.spawn` inside a scope',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'loop-checks-signal',
-    goal: 'Long loops can be cancelled (G5)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      loopIgnoresSignal: [
-        'A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it',
-        'Add `signal.throwIfAborted()` in the loop body, or `await yieldNow()` in a long CPU loop',
-      ],
-      throwIfAborted: [
-        'Check the run signal at the start of each pass',
-        'Add `<signal>.throwIfAborted();` as the first statement of the loop body',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-generic-error',
-    docRow: 'lint-and-tooling-plan §3.2 #39',
-    goal: 'A created error carries a name to recover by (G1, DL-122)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'R',
-    messages: {
-      genericError: [
-        'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
-        "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-comments',
-    docRow: 'D1 DL-216 and DL-217',
-    goal: 'Our own code carries no comments except workaround links, tool directives with a reason and DL-217 doc blocks on public exports (DL-216, DL-217)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'flag',
-    messages: {
-      comment: [
-        'This comment is not a workaround link or a tool directive, and our code carries no other comments',
-        'Delete it and say the same in a name, a type or a test title; keep only a "// workaround: <https URL or #issue>" line for a known bug',
-      ],
-      workaroundTarget: [
-        'This workaround comment is not exactly "workaround: <https URL or #issue>"',
-        'Write "// workaround: <https URL or #issue>" and nothing else on the line',
-      ],
-      directiveReason: [
-        'This tool directive gives no reason',
-        'Add " -- <why the rule or the type error does not apply here>" after it, or remove the directive',
-      ],
-      docNotPublic: [
-        'This doc comment is not on an exported declaration of the public entry',
-        'Delete it; internal code, members and bodies carry no doc comments (DL-217)',
-      ],
-      docShape: [
-        'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
-        'Write one summary sentence and "@see <https link to the doc page>"; move examples and other prose to the doc page',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-catch-all-in-op',
-    docRow: 'lint-and-tooling-plan §3.2 #40',
-    goal: 'Defects stay defects (G6)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      catchAllToFailure: [
-        'A bare `catch` turns every error, including defects, into a typed failure',
-        'use `recover` and list the error names you handle; let defects pass through',
-      ],
-      narrowByName: [
-        'This catch handles every error',
-        'add a check on `name` and rethrow the rest',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-shared-op-state',
-    goal: 'Ops are re-runnable (G7)',
-    severity: 'warn',
-    needs: 'syntax-subset',
-    fix: 'none',
-    letter: 'R',
-    messages: {
-      sharedOpState: [
-        'An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data',
-        'keep the state inside the op body, or put it in a handle created in a `wire` factory',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'name-your-ops',
-    docRow: 'lint-and-tooling-plan §3.2 #42',
-    goal: 'Ops have names in traces (QG-02)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      unnamedOp: [
-        'An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is',
-        "name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span",
-      ],
-      nameFromBinding: [
-        'The constant that holds the op already has a good name',
-        'use `{{name}}` as the name of the op',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-generator-ops',
-    goal: 'Op bodies are plain async functions (QG-11)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'R',
-    status: 'built',
-    messages: {
-      generatorOp: [
-        'An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions',
-        'Rewrite it as `async` with `await use(...)`',
-      ],
-      effectGen: [
-        'An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions',
-        'Run `better-effect upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)`',
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-pipe-chains',
-    goal: 'Ops are built with named steps (QG-11)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'none',
-    letter: 'R',
-    status: 'built',
-    messages: {
-      pipeChain: [
-        'A `pipe(...)` or `flow(...)` chain is used to build an op',
-        'Write the steps as named `const`s and plain `await` calls',
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'max-wrapper-depth',
-    goal: 'Wrappers nest at most two deep (QG-11)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'suggestion',
-    letter: 'R',
-    messages: {
-      wrapperTooDeep: [
-        'Wrappers are nested {{depth}} deep, more than the limit of {{max}}',
-        'name the inner step as a constant, then wrap that constant',
-      ],
-      extractInner: [
-        'The inner wrappers can be a constant of their own',
-        'move them into `const {{name}}` and wrap that constant',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'suggest-extract',
-    docRow: 'lint-and-tooling-plan §3.2 #46',
-    goal: 'Repeated policies are named (QG-11)',
-    severity: 'warn',
-    needs: 'syntax-subset',
-    fix: 'none',
-    engine: 'L1+L3',
-    letter: 'S',
-    messages: {
-      repeatedPolicy: [
-        'The wrapper combination `{{combination}}` appears {{count}} times',
-        'move it into a named policy in `policies.ts` and use that policy',
-      ],
-      repeatedRawCall: [
-        'The library call `{{callee}}` appears {{count}} times outside an airlock',
-        'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-platform-duplicate',
-    goal: 'Platform functions are used where they exist (QG-11, QG-14)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'fix',
-    letter: 'R',
-    messages: {
-      platformDuplicate: [
-        '`{{name}}` from `{{module}}` duplicates a function the platform already has',
-        'use `{{platform}}`',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-unsafe-transient',
-    renamedFrom: 'airlock-transient-safe',
-    docRow: 'lint-and-tooling-plan §3.2 #48',
-    goal: 'Transient lists contain only repeat-safe errors (G7)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'none',
-    letter: 'R',
-    status: 'built',
-    messages: {
-      transientUnjustified: [
-        'The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction',
-        'list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry',
-      ],
-      transientNotLiteral: [
-        '`transient` is not a literal list, so the rule cannot check each error',
-        'Write the errors out in an array literal of classes declared with the `transient` flag',
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-raw-throwing-call',
-    docRow: 'lint-and-tooling-plan §3.2 #49',
-    goal: 'Third-party calls go through an airlock (G1)',
-    severity: 'warn',
-    needs: 'syntax-subset',
-    fix: 'none',
-    letter: 'R',
-    status: 'built',
-    messages: {
-      rawThrowingCall: [
-        'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
-        "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-effect-import',
-    goal: 'Migration is done when no Effect import remains (QG-03)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'M',
-    status: 'built',
-    messages: {
-      effectImport: [
-        'This file still imports Effect (`effect`, `@effect/*`)',
-        'Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide',
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'explicit-scope-exit',
-    goal: 'Scope exits are explicit after migration (DV-05)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'suggestion',
-    letter: 'R',
-    docRow: 'REPLAN-tooling §3.3 (A4)',
-    status: 'built',
-    messages: {
-      missingOnExit: [
-        'A `scope(...)` call does not state how it ends its children, so that is a silent default',
-        "Pass `scope(fn, { onExit: 'abort' })` (aborts children still running, then waits, like Effect) or `scope(fn, { onExit: 'join' })` (waits for them)",
-      ],
-      addOnExitAbort: [
-        'This scope aborts the children still running when its body returns, then waits for them',
-        "State `scope(fn, { onExit: 'abort' })`",
-      ],
-      addOnExitJoin: [
-        'This scope waits for the children still running when its body returns',
-        "State `scope(fn, { onExit: 'join' })`",
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-instant-network-retry',
-    goal: 'Retries wait before the next attempt (DL-33)',
-    severity: 'warn',
-    needs: 'syntax-subset',
-    fix: 'none',
-    letter: 'R',
-    docRow: 'REPLAN-tooling §3.3 (A4)',
-    status: 'built',
-    messages: {
-      instantNetworkRetry: [
-        'A retry of a network call has no delay, so a failing service is hit again at once',
-        'Add `delay: <milliseconds>` or a `policy` to the retry options',
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-duration-string',
-    goal: 'Durations are numbers of milliseconds (CK-05, MR-04)',
-    severity: 'error',
-    needs: 'syntax',
-    letter: 'R',
-    docRow: 'REPLAN-tooling §3.3 (CK-05)',
-    fix: 'fix',
-    status: 'built',
-    messages: {
-      durationString: [
-        'A duration is written as a string such as `"5 seconds"`, but durations are plain milliseconds',
-        'Write the number of milliseconds, for example `5_000`',
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-effect-data-shape',
-    goal: 'Plain data replaces Effect data shapes (CK-05, MR-04)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'R',
-    docRow: 'REPLAN-tooling §3.3 (CK-05)',
-    status: 'built',
-    messages: {
-      effectDataShape: [
-        "An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data",
-        'Use `T | undefined` for a missing value, a `Result` (`ok` / `err`) for success or failure, or `{ kind }` for your own variants',
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'core-mcwa-only',
-    goal: 'Core uses only the WinterTC Minimum Common Web API (C-03, DL-36)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'I',
-    docRow: 'lint-and-tooling-plan §3.2a #54',
-    messages: {
-      nonMcwaGlobal: [
-        '`{{name}}` is a global that is not in the WinterTC Minimum Common Web API, so core would fail on runtimes that lack it',
-        'use the listed web API, or move the code out of core',
-      ],
-      nonMcwaImport: [
-        '`{{source}}` is a Node module, which core must not import',
-        'use a web API, or move the code out of core',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-top-level-await',
-    goal: 'Published packages have no top-level await (C-06, DL-37)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'I',
-    docRow: 'lint-and-tooling-plan §3.2a #55',
-    messages: {
-      topLevelAwait: [
-        '`await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later',
-        'move the work into a function that the caller awaits',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-runtime-sniffing',
-    goal: 'Our library source detects platform features by presence, never by runtime name or version (PC-011)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'I',
-    docRow: 'G8-platform-conventions PC-011',
-    messages: {
-      runtimeSniffing: [
-        '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
-        "check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it",
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-magic-option-values',
-    goal: 'Tunable numbers passed to our functions are named constants (CC-15, DL-122)',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'I',
-    docRow: 'lint-and-tooling-plan §3.2 #65',
-    messages: {
-      magicOptionValue: [
-        'The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place',
-        'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
-      ],
-      magicTimeout: [
-        'The deadline of `timeout` is an inline number, so nobody can find or tune it in one place',
-        'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'kernel-boundary',
-    goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'I',
-    docRow: 'D1 DL-191',
-    messages: {
-      rawThrow: [
-        'a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
-        'return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`',
-      ],
-      rawCatch: [
-        'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
-        'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
-      ],
-      promiseCatch: [
-        '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
-        'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
-      ],
-      cancellationGraph: [
-        '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
-        'use `ctx.signal`, or bound the work with `timeout`',
-      ],
-      hostScheduler: [
-        '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
-        'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-weakmap-side-table',
-    goal: 'Data a module attaches to objects lives under a `Symbol.for` property, not in a module-level side table (DL-226)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'I',
-    docRow: 'D1 DL-226',
-    messages: {
-      sideTable: [
-        'a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)',
-        "put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first",
-      ],
-      disableWithoutDecision: [
-        'this directive turns `no-weakmap-side-table` off without an owner decision id',
-        'add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'airlock-at-edges',
-    goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'I',
-    docRow: 'D1 DL-196',
-    messages: {
-      airlockOutsideEdge: [
-        '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
-        'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'race-semantics',
-    goal: 'Every `race` is confirmed as first-to-settle (⚑ LB-01, DV-11)',
-    severity: 'warn',
-    needs: 'syntax-subset',
-    fix: 'none',
-    letter: 'M',
-    docRow: 'lint-and-tooling-plan §3.2b P2',
-    messages: {
-      raceSemantics: [
-        '`race` here means the first to settle; in code that came from Effect it meant the first to succeed',
-        'Use `any` for the first success; keep `race` only where the first to settle is meant',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'unwrap-at-edges',
-    goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62); with `anywhere`, only a border folder or the kernel calls it (DL-196)',
-    severity: 'error',
-    needs: 'syntax-subset',
-    fix: 'suggestion',
-    letter: 'R',
-    docRow: 'lint-and-tooling-plan §3.2c #57',
-    messages: {
-      unwrapInOp: [
-        '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
-        'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
-      ],
-      unwrapOutsideEdge: [
-        '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
-        'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
-      ],
-      useUse: [
-        'This `unwrap` wraps `await run(...)` inside an op',
-        'write `await use(sub)` instead',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-renamed-api',
-    goal: 'A public name that core has renamed is rewritten to its new name (DL-123)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'fix',
-    letter: 'R',
-    messages: {
-      renamedApi: ['`{{from}}` is the old name of `{{to}}`', 'Write `{{to}}`'],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-underscore-tag',
-    goal: 'The `name` field, not `_tag`, tells errors apart (⚑ LB-02, DL-58)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'fix',
-    letter: 'R',
-    docRow: 'lint-and-tooling-plan §3.2c #58',
-    messages: {
-      underscoreTag: [
-        'A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field',
-        "declare the class with `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`",
-      ],
-      useName: ['This reads `_tag`', 'read `name` instead'],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-unused-deps',
-    goal: 'An op declares only the deps its body reads (G2, G8 EA-07)',
-    severity: 'warn',
-    needs: 'syntax-subset',
-    fix: 'suggestion',
-    letter: 'R',
-    docRow: 'lint-and-tooling-plan §3.2c #59',
-    messages: {
-      unusedDep: [
-        'The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use',
-        'remove the dep from the spec, or read it from `deps`',
-      ],
-    },
-    status: 'built',
-  })),
-  Object.freeze(plan({
-    id: 'no-conflicting-dep-names',
-    renamedFrom: 'consistent-dep-names',
-    goal: 'One dependency has one name in every op (DL-47, whole-program, L3 pass reserved T-993)',
-    severity: 'error',
-    needs: 'types',
-    fix: 'none',
-    engine: 'L1+L3',
-    letter: 'R',
-    docRow: 'D1 DL-47',
-    messages: {
-      inconsistentDepName: [
-        'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
-        'Use one name for the dependency in every op',
-      ],
-    },
-  })),
-  Object.freeze(plan({
-    id: 'no-floating-promises',
-    goal: 'Borrowed: promises are awaited or handled',
-    severity: 'error',
-    needs: 'types',
-    fix: 'none',
-    engine: 'L2',
-    letter: 'R',
-    kind: 'borrowed',
-    status: 'built',
-    docRow: 'lint-and-tooling-plan §4.1',
-    what: 'A promise is created and neither awaited nor handled',
-    how: 'Await it, return it, or hand it to a scope',
-  })),
-  Object.freeze(plan({
-    id: 'no-misused-promises',
-    goal: 'Borrowed: promises are not used where a value is expected',
-    severity: 'error',
-    needs: 'types',
-    fix: 'none',
-    engine: 'L2',
-    letter: 'R',
-    kind: 'borrowed',
-    status: 'built',
-    docRow: 'lint-and-tooling-plan §4.1',
-    what: 'A promise is passed where a plain value or a synchronous callback is expected',
-    how: 'Await the promise first, or pass a synchronous callback',
-  })),
-  Object.freeze(plan({
-    id: 'no-namespace',
-    goal: 'Borrowed: namespaces are not erasable syntax',
-    severity: 'warn',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'R',
-    kind: 'borrowed',
-    status: 'built',
-    docRow: 'lint-and-tooling-plan §4.1',
-    what: 'A namespace is declared, but only erasable syntax is allowed',
-    how: 'Replace it with a module or a plain object',
-  })),
-  Object.freeze(plan({
-    id: 'consistent-type-imports',
-    goal: 'Borrowed: a type-only name comes from import type (DL-166)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'fix',
-    letter: 'R',
-    kind: 'borrowed',
-    status: 'built',
-    docRow: 'lint-and-tooling-plan §4.1',
-    what: 'A name used only as a type is imported as a value, so the import is not erased',
-    how: 'Write a top-level `import type { Name }` statement; with ESLint, register the typescript-eslint plugin for `.ts` files',
-  })),
-  Object.freeze(plan({
-    id: 'no-empty',
-    goal: 'Borrowed: errors are handled, not dropped (G6)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'R',
-    kind: 'borrowed',
-    status: 'built',
-    docRow: 'lint-and-tooling-plan §4.1',
-    renamedFrom: 'no-empty-catch',
-    what: 'A block is empty; an empty `catch` swallows the error and the outcome is lost',
-    how: 'Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled',
-  })),
-  Object.freeze(plan({
-    id: 'no-eval',
-    goal: 'Borrowed: no string is run as code (QG-02)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'RS',
-    kind: 'borrowed',
-    status: 'built',
-    docRow: 'lint-and-tooling-plan §4.2',
-    what: '`eval` runs a string as code, which the type checker, the debugger and type stripping cannot see',
-    how: 'Pass a function instead of a code string; read data with `JSON.parse` or a schema',
-  })),
-  Object.freeze(plan({
-    id: 'no-new-func',
-    goal: 'Borrowed: no string is run as code (QG-02)',
-    severity: 'error',
-    needs: 'syntax',
-    fix: 'none',
-    letter: 'RS',
-    kind: 'borrowed',
-    status: 'built',
-    docRow: 'lint-and-tooling-plan §4.2',
-    what: '`new Function` builds a function from a string of code, which the type checker cannot see',
-    how: 'Write the function in the source and pass it; pick one from a map when the choice is dynamic',
-  })),
+  Object.freeze(
+    plan({
+      id: 'explicit-return-type',
+      goal: 'Exported functions declare their return type, so op types stay visible',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'R',
+      status: 'built',
+      docRow: 'REPLAN-tooling §3.3',
+      messages: {
+        missingReturnType: [
+          'An exported function has no declared return type',
+          'Declare the return type of this exported function',
+        ],
+        addReturnType: ['The return type is inferred only', 'Add the inferred return type'],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-floating-op',
+      goal: 'A dropped result loses its failure (G1)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'fix',
+      letter: 'R',
+      status: 'built',
+      messages: {
+        floatingCall: [
+          'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
+          'Put `await` (or `return`) in front of it',
+        ],
+        floatingOp: [
+          'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
+          'Put `await` (or `return`) in front of it',
+        ],
+        awaitUse: ['This op is built but never run', 'Wrap it as `await use(<expr>)`'],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'forward-signal',
+      goal: 'Cancellable calls receive the run signal (G3)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'suggestion',
+      letter: 'R',
+      renamedFrom: 'no-dropped-signal',
+      status: 'built',
+      messages: {
+        missingSignal: [
+          'This call can be cancelled but the run signal is not passed, so cancelling will not stop it',
+          'Add `{ signal }` to the call options (options go last)',
+        ],
+        addSignal: ['The run signal is not passed', 'Pass the run signal in the call options'],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-nonexhaustive-switch',
+      renamedFrom: 'no-nonexhaustive-tag-switch',
+      docRow: 'lint-and-tooling-plan §3.1 #3',
+      goal: 'New failures never fall through a tag switch (G1)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'fix',
+      letter: 'R',
+      messages: {
+        nonExhaustiveSwitch: [
+          "A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently",
+          'add `default: return x satisfies never;`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-duplicate-error-name',
+      renamedFrom: 'unique-tag',
+      docRow: 'lint-and-tooling-plan §3.1 #4',
+      goal: 'Failure tags identify one class and never reuse a platform error name (G1, DL-144)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      engine: 'L1+L3',
+      letter: 'R',
+      messages: {
+        duplicateTag: [
+          'Two failure classes carry the same `name` string, so they merge in `recover` and on the wire',
+          'rename one class; the `name` equals the class name',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-fail-without-return',
+      goal: 'A failure ends the op body (G1)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'fix',
+      letter: 'R',
+      status: 'built',
+      messages: {
+        failNotReturned: [
+          '`fail(...)` is not returned, so the code below it still runs and the op may end ok',
+          'Write `return fail(...)`',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-throw-in-op',
+      goal: 'A throw in an op body is returned with fail, or ended with unreachable (G1, DL-122)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'suggestion',
+      letter: 'R',
+      renamedFrom: 'no-throw-failure',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §3.1 #6',
+      messages: {
+        throwInOp: [
+          'A `throw` inside an op body turns an expected failure into a defect, so `recover` and `retryOnError` never see it',
+          'Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`',
+        ],
+        returnFail: [
+          'The failure is thrown, not returned',
+          'Return the failure with `return fail(...)`',
+        ],
+        returnFailAndDeclare: [
+          'The failure is thrown, not returned, and its class is not among the errors the op declares',
+          'Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec',
+        ],
+        callUnreachable: [
+          'A thrown `Error` marks a branch that cannot happen',
+          'Call `return unreachable(...)` to end it as a defect on purpose',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-nested-run',
+      goal: 'Sub-ops are called with use, not run (G2)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'suggestion',
+      letter: 'R',
+      status: 'built',
+      messages: {
+        nestedRun: [
+          '`run(...)` inside an op starts a fresh call that loses the signal, clock and deps',
+          'Call the sub-op with `await use(sub)`',
+        ],
+        useSub: [
+          'The deps and options of this `run` call are inherited by `use`',
+          'Call the sub-op with `use(sub)`',
+        ],
+        useSubAddBinding: [
+          'The op context does not destructure `use` yet',
+          'Call the sub-op with `use(sub)` and add `use` to the destructured context parameter',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-instanceof-failure',
+      docRow: 'lint-and-tooling-plan §3.1 #8',
+      goal: 'Failures are compared by tag (G1)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'fix',
+      letter: 'R',
+      messages: {
+        instanceofFailure: [
+          '`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy',
+          "compare `e.name === 'Name'`",
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-name-class-mismatch',
+      docRow: 'lint-and-tooling-plan §3.1 #9',
+      goal: 'A failure class and its tag agree (G1, QG-02)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'R',
+      renamedFrom: 'no-tag-class-mismatch',
+      status: 'built',
+      messages: {
+        tagMismatch: [
+          'The class name and the string given to `NamedError` differ, so logs and `name` disagree',
+          'make the two equal',
+        ],
+        extendsError: [
+          'A failure class extends an error class directly',
+          'Use `NamedError(name)` as the base class instead of the error class',
+        ],
+        notTagged: [
+          'This class still extends an Effect tagged error',
+          'Rewrite it to `NamedError(name)`',
+        ],
+        renameTag: [
+          'The string given to `NamedError` differs from the class name',
+          'Replace the string with the class name',
+        ],
+        extendTagged: [
+          'The class does not extend `NamedError`',
+          "Use `NamedError('<ClassName>')<{}>` as the base class",
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-tag-on-data',
+      docRow: 'lint-and-tooling-plan §3.1 #10',
+      goal: 'data unions use kind; failures use name',
+      severity: 'warn',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'S',
+      messages: {
+        tagOnData: [
+          'A `_tag` union is used for plain data, and errors here are told apart by `name`, not `_tag`',
+          'use a `kind` field for data unions',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-ignored-outcome',
+      goal: 'Settled outcomes are branched on kind (G6)',
+      severity: 'warn',
+      needs: 'syntax-subset',
+      fix: 'suggestion',
+      letter: 'R',
+      messages: {
+        ignoredOutcome: [
+          'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
+          'check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`',
+        ],
+        expectOk: [
+          'A test drops the result of `run` or `settle`',
+          'wrap the awaited call in `expectOk(...)`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-signal-swallow',
+      goal: 'Aborts are not swallowed (G3)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'R',
+      renamedFrom: 'no-swallowed-abort',
+      messages: {
+        abortSwallowed: [
+          'This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened',
+          'Rethrow the abort, or move the recovery into `recover` or `orElse`',
+        ],
+        rethrowAbort: [
+          'Rethrow the abort before the catch block handles the error',
+          'Add a check of the run signal that rethrows the error as the first statement of the catch block',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-promise-all-in-op',
+      goal: 'Concurrency inside ops uses typed combinators (G5)',
+      severity: 'warn',
+      needs: 'syntax-subset',
+      fix: 'suggestion',
+      letter: 'R',
+      renamedFrom: 'no-promise-all-of-ops',
+      messages: {
+        promiseCombinator: [
+          '`Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures',
+          'Use `await use(all([...]))` (or `allSettled`, `race`, `any`)',
+        ],
+        useCombinator: [
+          'Run the ops through the core combinator instead of the `Promise` one',
+          'Replace the call with `use(<combinator>([...]))` of the matching core combinator',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-ambient-clock',
+      goal: 'Time and randomness come from the op context (G2)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'R',
+      messages: {
+        ambientClock: [
+          '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
+          'Use `now()`, `await sleep(ms)` or `random()` from the op context',
+        ],
+        useNow: [
+          'The op context has a clock that tests can control',
+          'Use `now()` from the op context',
+        ],
+        useRandom: [
+          'The op context has a random source that tests can seed',
+          'Use `random()` from the op context',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'require-using',
+      goal: 'Resources, leases and permits are released (G4)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'fix',
+      letter: 'R',
+      renamedFrom: 'no-undisposed-handle',
+      status: 'built',
+      messages: {
+        requireUsing: [
+          'A resource, lease or permit is bound with `const`, so it is never released',
+          'Use `await using x = ...` (resource, lease) or `using x = ...` (permit)',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-suspicious-duration',
+      goal: 'Durations are written in milliseconds (QG-14)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'R',
+      messages: {
+        suspiciousDuration: [
+          'A number under 50 is passed as milliseconds, which is almost always seconds',
+          'Write the value in ms, for example `30_000`',
+        ],
+        toMilliseconds: [
+          'The number reads as seconds',
+          'Replace it with the value in milliseconds, for example `30_000`',
+        ],
+        markMilliseconds: [
+          'The number is meant in milliseconds',
+          'Add the unit comment `/* ms */` right after the number',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-escaping-lease-value',
+      goal: 'Lease values stay inside the lease block (G4)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        escapingLeaseValue: [
+          '`lease.value` is stored or returned past the lease block, so it may be disposed when used',
+          'Keep every use inside the lease block',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-unannotated-factory',
+      goal: 'Wire factories are typed so the chain infers (G2)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'R',
+      messages: {
+        unannotatedFactory: [
+          'A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain',
+          'Add `satisfies Factories<AppDeps>` to the map',
+        ],
+        addSatisfies: [
+          'The map has no type that anchors inference of its factories',
+          'Add `satisfies Factories<AppDeps>` after the map',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-result-in-factory',
+      goal: 'Factories return the dependency itself (G2)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        resultInFactory: [
+          'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
+          'Return the value, or raise a typed failure through the factory context `fail`',
+        ],
+        opInFactory: [
+          'A `wire` factory returns an op, which would be stored as the dependency and never run',
+          'Run it with `await use(op)` of the factory context and return its value',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-handle-in-op-body',
+      goal: 'Handles are created once, not per run (G7)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        handleInOpBody: [
+          '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache',
+          'Create it once in a `wire` factory or at module level',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-retry-if',
+      docRow: 'lint-and-tooling-plan §3.1 #21',
+      goal: 'Failures are retried through `retryOnError`, values through `retryIf` (QG-12, type-aware)',
+      severity: 'error',
+      needs: 'types',
+      fix: 'fix',
+      engine: 'L2',
+      letter: 'R',
+      messages: {
+        retryIfTakesError: [
+          '`retryIf` decides on the returned value, but the types show this predicate takes the error',
+          'Rename the key to `retryOnError`',
+        ],
+        retryIfDoesNotFitRetryOnError: [
+          '`retryIf` decides on the returned value, but the types show this predicate takes the error, and as written it does not fit `retryOnError`',
+          'Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a boolean or a promise of one',
+        ],
+        retryOnErrorAlreadySet: [
+          '`retryIf` decides on the returned value, but the types show this predicate takes the error, and `retryOnError` is already set',
+          'Move this check into `retryOnError` and remove `retryIf`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-unfiltered-retry',
+      docRow: 'lint-and-tooling-plan §3.1 #22',
+      goal: 'Retries skip permanent failures (G1)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        unfilteredRetry: [
+          '`retry` without `retryOnError` retries permanent failures such as `NotFound`',
+          'Add `retryOnError` with the names of the transient errors',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-unbounded-repeat',
+      goal: 'Repeats are bounded (G3)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        unboundedRepeat: [
+          '`repeat` has no `times` and no `until`, so only the signal can end it',
+          'Add a bound, or run it with a signal',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-unbounded-capacity',
+      goal: 'Capacities are finite (G5)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'S',
+      messages: {
+        unboundedCapacity: [
+          '`Infinity` capacity on a channel, topic or semaphore hides a memory risk',
+          'Write a number, or justify `Infinity` in a comment',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-use-in-stream-callback',
+      goal: 'Stream callbacks return ops (G3)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'fix',
+      letter: 'R',
+      messages: {
+        useInStreamCallback: [
+          '`use(...)` inside a stream element callback ties the element to the body and loses the per-element signal',
+          'return the op instead of calling `use`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-throwing-parse',
+      goal: 'Bad input is a typed failure (G1)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'R',
+      messages: {
+        throwingParse: [
+          '`v.parse` throws, so bad input becomes a defect',
+          'Use `await use(decode(schema)(input))` to get a typed `ParseError`',
+        ],
+        useDecode: [
+          'A typed `ParseError` replaces the thrown library error',
+          'Use `await use(decode(schema)(input))`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-leaked-secret',
+      goal: 'Secrets are revealed only at the boundary',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        leakedSecret: [
+          '`reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret',
+          'call `reveal` only at the last step, at the boundary that needs the raw value',
+        ],
+        revealOutsideBoundary: [
+          '`reveal(...)` is called in a file that is not listed in `allowRevealIn`',
+          'move the call into one of the boundary modules',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-unlisted-secret',
+      goal: 'Secret paths are listed in the config schema',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'S',
+      messages: {
+        unlistedSecret: [
+          'The secret at `{{path}}` is wrapped in the schema but its path is not in `secrets`, so validator messages may echo it',
+          'add the path to `config(..., { secrets })`',
+        ],
+        addSecretPath: [
+          'The path `{{path}}` is missing from the `secrets` option',
+          'add it to `secrets`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-dynamic-span-name',
+      goal: 'Span names have low cardinality (QG-02)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'S',
+      messages: {
+        dynamicSpanName: [
+          'A span name is built at run time, so cardinality explodes in the tracing backend',
+          'use a literal name and put ids in `attributes`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-unmapped-failure',
+      goal: 'Every failure tag has a mapping entry (G1)',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'R',
+      messages: {
+        widenedFailures: [
+          '`failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check',
+          'remove the cast and add the missing tag entry',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-leaky-failure-body',
+      goal: 'HTTP failure bodies expose public fields only',
+      severity: 'warn',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'S',
+      messages: {
+        leakyFailureBody: [
+          'A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`',
+          'write a mapper that picks the public fields',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-ambient-deps',
+      goal: 'Ops declare every dependency they read (G2)',
+      severity: 'warn',
+      needs: 'syntax-subset',
+      fix: 'none',
+      letter: 'R',
+      docRow: 'lint-and-tooling-plan §3.2 #32',
+      messages: {
+        ambientDep: [
+          'An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency',
+          "add it to the app's `deps.ts` and to the op's declared deps and read it from `deps`",
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-orphan-promise',
+      goal: 'Started promises have an owner (G3)',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'R',
+      messages: {
+        orphanPromise: [
+          'A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it (`void p` and `.catch(() => {})` do not count)',
+          'Await it, or wrap it in an airlock op and give that op to `s.spawn(...)` so the scope waits for it',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'require-abandon-after',
+      goal: 'Hard-deadline edges cannot hang (G3)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'R',
+      messages: {
+        missingAbandonAfter: [
+          'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
+          'Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does',
+        ],
+        addAbandonAfter: [
+          'Bound the wait of this scope',
+          'Add `abandonAfter` with the suggested milliseconds to the scope options',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-manual-release',
+      goal: 'Scopes release handles (G4)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'R',
+      messages: {
+        manualRelease: [
+          '`release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped',
+          'Declare it with `using` or `await using` and let the scope release it',
+        ],
+        removeManualRelease: [
+          'The block that declares the binding already releases it',
+          'Delete the manual call',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-floating-spawn',
+      goal: 'Spawned children have an owner (G5)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        escapingScope: [
+          '`s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it',
+          'Spawn only inside the `scope` callback and keep `s` local',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-detached-work',
+      goal: 'Work runs inside a structured scope (G5)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        detachedWork: [
+          'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
+          'Use `s.spawn` inside a scope',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'loop-checks-signal',
+      goal: 'Long loops can be cancelled (G5)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'R',
+      messages: {
+        loopIgnoresSignal: [
+          'A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it',
+          'Add `signal.throwIfAborted()` in the loop body, or `await yieldNow()` in a long CPU loop',
+        ],
+        throwIfAborted: [
+          'Check the run signal at the start of each pass',
+          'Add `<signal>.throwIfAborted();` as the first statement of the loop body',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-generic-error',
+      docRow: 'lint-and-tooling-plan §3.2 #39',
+      goal: 'A created error carries a name to recover by (G1, DL-122)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        genericError: [
+          'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
+          "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-comments',
+      docRow: 'D1 DL-216 and DL-217',
+      goal: 'Our own code carries no comments except workaround links, tool directives with a reason and DL-217 doc blocks on public exports (DL-216, DL-217)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'flag',
+      messages: {
+        comment: [
+          'This comment is not a workaround link or a tool directive, and our code carries no other comments',
+          'Delete it and say the same in a name, a type or a test title; keep only a "// workaround: <https URL or #issue>" line for a known bug',
+        ],
+        workaroundTarget: [
+          'This workaround comment is not exactly "workaround: <https URL or #issue>"',
+          'Write "// workaround: <https URL or #issue>" and nothing else on the line',
+        ],
+        directiveReason: [
+          'This tool directive gives no reason',
+          'Add " -- <why the rule or the type error does not apply here>" after it, or remove the directive',
+        ],
+        docNotPublic: [
+          'This doc comment is not on an exported declaration of the public entry',
+          'Delete it; internal code, members and bodies carry no doc comments (DL-217)',
+        ],
+        docShape: [
+          'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
+          'Write one summary sentence and "@see <https link to the doc page>"; move examples and other prose to the doc page',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-catch-all-in-op',
+      docRow: 'lint-and-tooling-plan §3.2 #40',
+      goal: 'Defects stay defects (G6)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'suggestion',
+      letter: 'R',
+      messages: {
+        catchAllToFailure: [
+          'A bare `catch` turns every error, including defects, into a typed failure',
+          'use `recover` and list the error names you handle; let defects pass through',
+        ],
+        narrowByName: [
+          'This catch handles every error',
+          'add a check on `name` and rethrow the rest',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-shared-op-state',
+      goal: 'Ops are re-runnable (G7)',
+      severity: 'warn',
+      needs: 'syntax-subset',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        sharedOpState: [
+          'An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data',
+          'keep the state inside the op body, or put it in a handle created in a `wire` factory',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'name-your-ops',
+      docRow: 'lint-and-tooling-plan §3.2 #42',
+      goal: 'Ops have names in traces (QG-02)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'R',
+      messages: {
+        unnamedOp: [
+          'An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is',
+          "name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span",
+        ],
+        nameFromBinding: [
+          'The constant that holds the op already has a good name',
+          'use `{{name}}` as the name of the op',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-generator-ops',
+      goal: 'Op bodies are plain async functions (QG-11)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      status: 'built',
+      messages: {
+        generatorOp: [
+          'An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions',
+          'Rewrite it as `async` with `await use(...)`',
+        ],
+        effectGen: [
+          'An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions',
+          'Run `better-effect upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)`',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-pipe-chains',
+      goal: 'Ops are built with named steps (QG-11)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'none',
+      letter: 'R',
+      status: 'built',
+      messages: {
+        pipeChain: [
+          'A `pipe(...)` or `flow(...)` chain is used to build an op',
+          'Write the steps as named `const`s and plain `await` calls',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'max-wrapper-depth',
+      goal: 'Wrappers nest at most two deep (QG-11)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'suggestion',
+      letter: 'R',
+      messages: {
+        wrapperTooDeep: [
+          'Wrappers are nested {{depth}} deep, more than the limit of {{max}}',
+          'name the inner step as a constant, then wrap that constant',
+        ],
+        extractInner: [
+          'The inner wrappers can be a constant of their own',
+          'move them into `const {{name}}` and wrap that constant',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'suggest-extract',
+      docRow: 'lint-and-tooling-plan §3.2 #46',
+      goal: 'Repeated policies are named (QG-11)',
+      severity: 'warn',
+      needs: 'syntax-subset',
+      fix: 'none',
+      engine: 'L1+L3',
+      letter: 'S',
+      messages: {
+        repeatedPolicy: [
+          'The wrapper combination `{{combination}}` appears {{count}} times',
+          'move it into a named policy in `policies.ts` and use that policy',
+        ],
+        repeatedRawCall: [
+          'The library call `{{callee}}` appears {{count}} times outside an airlock',
+          'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-platform-duplicate',
+      goal: 'Platform functions are used where they exist (QG-11, QG-14)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'fix',
+      letter: 'R',
+      messages: {
+        platformDuplicate: [
+          '`{{name}}` from `{{module}}` duplicates a function the platform already has',
+          'use `{{platform}}`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-unsafe-transient',
+      renamedFrom: 'airlock-transient-safe',
+      docRow: 'lint-and-tooling-plan §3.2 #48',
+      goal: 'Transient lists contain only repeat-safe errors (G7)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'none',
+      letter: 'R',
+      status: 'built',
+      messages: {
+        transientUnjustified: [
+          'The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction',
+          'list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry',
+        ],
+        transientNotLiteral: [
+          '`transient` is not a literal list, so the rule cannot check each error',
+          'Write the errors out in an array literal of classes declared with the `transient` flag',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-raw-throwing-call',
+      docRow: 'lint-and-tooling-plan §3.2 #49',
+      goal: 'Third-party calls go through an airlock (G1)',
+      severity: 'warn',
+      needs: 'syntax-subset',
+      fix: 'none',
+      letter: 'R',
+      status: 'built',
+      messages: {
+        rawThrowingCall: [
+          'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
+          "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-effect-import',
+      goal: 'Migration is done when no Effect import remains (QG-03)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'M',
+      status: 'built',
+      messages: {
+        effectImport: [
+          'This file still imports Effect (`effect`, `@effect/*`)',
+          'Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'explicit-scope-exit',
+      goal: 'Scope exits are explicit after migration (DV-05)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'suggestion',
+      letter: 'R',
+      docRow: 'REPLAN-tooling §3.3 (A4)',
+      status: 'built',
+      messages: {
+        missingOnExit: [
+          'A `scope(...)` call does not state how it ends its children, so that is a silent default',
+          "Pass `scope(fn, { onExit: 'abort' })` (aborts children still running, then waits, like Effect) or `scope(fn, { onExit: 'join' })` (waits for them)",
+        ],
+        addOnExitAbort: [
+          'This scope aborts the children still running when its body returns, then waits for them',
+          "State `scope(fn, { onExit: 'abort' })`",
+        ],
+        addOnExitJoin: [
+          'This scope waits for the children still running when its body returns',
+          "State `scope(fn, { onExit: 'join' })`",
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-instant-network-retry',
+      goal: 'Retries wait before the next attempt (DL-33)',
+      severity: 'warn',
+      needs: 'syntax-subset',
+      fix: 'none',
+      letter: 'R',
+      docRow: 'REPLAN-tooling §3.3 (A4)',
+      status: 'built',
+      messages: {
+        instantNetworkRetry: [
+          'A retry of a network call has no delay, so a failing service is hit again at once',
+          'Add `delay: <milliseconds>` or a `policy` to the retry options',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-duration-string',
+      goal: 'Durations are numbers of milliseconds (CK-05, MR-04)',
+      severity: 'error',
+      needs: 'syntax',
+      letter: 'R',
+      docRow: 'REPLAN-tooling §3.3 (CK-05)',
+      fix: 'fix',
+      status: 'built',
+      messages: {
+        durationString: [
+          'A duration is written as a string such as `"5 seconds"`, but durations are plain milliseconds',
+          'Write the number of milliseconds, for example `5_000`',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-effect-data-shape',
+      goal: 'Plain data replaces Effect data shapes (CK-05, MR-04)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      docRow: 'REPLAN-tooling §3.3 (CK-05)',
+      status: 'built',
+      messages: {
+        effectDataShape: [
+          "An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data",
+          'Use `T | undefined` for a missing value, a `Result` (`ok` / `err`) for success or failure, or `{ kind }` for your own variants',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'core-mcwa-only',
+      goal: 'Core uses only the WinterTC Minimum Common Web API (C-03, DL-36)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'I',
+      docRow: 'lint-and-tooling-plan §3.2a #54',
+      messages: {
+        nonMcwaGlobal: [
+          '`{{name}}` is a global that is not in the WinterTC Minimum Common Web API, so core would fail on runtimes that lack it',
+          'use the listed web API, or move the code out of core',
+        ],
+        nonMcwaImport: [
+          '`{{source}}` is a Node module, which core must not import',
+          'use a web API, or move the code out of core',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-top-level-await',
+      goal: 'Published packages have no top-level await (C-06, DL-37)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'I',
+      docRow: 'lint-and-tooling-plan §3.2a #55',
+      messages: {
+        topLevelAwait: [
+          '`await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later',
+          'move the work into a function that the caller awaits',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-runtime-sniffing',
+      goal: 'Our library source detects platform features by presence, never by runtime name or version (PC-011)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'I',
+      docRow: 'G8-platform-conventions PC-011',
+      messages: {
+        runtimeSniffing: [
+          '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
+          "check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it",
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-magic-option-values',
+      goal: 'Tunable numbers passed to our functions are named constants (CC-15, DL-122)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'I',
+      docRow: 'lint-and-tooling-plan §3.2 #65',
+      messages: {
+        magicOptionValue: [
+          'The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place',
+          'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+        ],
+        magicTimeout: [
+          'The deadline of `timeout` is an inline number, so nobody can find or tune it in one place',
+          'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'kernel-boundary',
+      goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'I',
+      docRow: 'D1 DL-191',
+      messages: {
+        rawThrow: [
+          'a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+          'return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`',
+        ],
+        rawCatch: [
+          'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+          'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+        ],
+        promiseCatch: [
+          '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
+          'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
+        ],
+        cancellationGraph: [
+          '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+          'use `ctx.signal`, or bound the work with `timeout`',
+        ],
+        hostScheduler: [
+          '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
+          'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-weakmap-side-table',
+      goal: 'Data a module attaches to objects lives under a `Symbol.for` property, not in a module-level side table (DL-226)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'I',
+      docRow: 'D1 DL-226',
+      messages: {
+        sideTable: [
+          'a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)',
+          "put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first",
+        ],
+        disableWithoutDecision: [
+          'this directive turns `no-weakmap-side-table` off without an owner decision id',
+          'add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'airlock-at-edges',
+      goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'I',
+      docRow: 'D1 DL-196',
+      messages: {
+        airlockOutsideEdge: [
+          '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+          'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'race-semantics',
+      goal: 'Every `race` is confirmed as first-to-settle (⚑ LB-01, DV-11)',
+      severity: 'warn',
+      needs: 'syntax-subset',
+      fix: 'none',
+      letter: 'M',
+      docRow: 'lint-and-tooling-plan §3.2b P2',
+      messages: {
+        raceSemantics: [
+          '`race` here means the first to settle; in code that came from Effect it meant the first to succeed',
+          'Use `any` for the first success; keep `race` only where the first to settle is meant',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'unwrap-at-edges',
+      goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62); with `anywhere`, only a border folder or the kernel calls it (DL-196)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'suggestion',
+      letter: 'R',
+      docRow: 'lint-and-tooling-plan §3.2c #57',
+      messages: {
+        unwrapInOp: [
+          '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
+          'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
+        ],
+        unwrapOutsideEdge: [
+          '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
+          'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
+        ],
+        useUse: [
+          'This `unwrap` wraps `await run(...)` inside an op',
+          'write `await use(sub)` instead',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-renamed-api',
+      goal: 'A public name that core has renamed is rewritten to its new name (DL-123)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'fix',
+      letter: 'R',
+      messages: {
+        renamedApi: ['`{{from}}` is the old name of `{{to}}`', 'Write `{{to}}`'],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-underscore-tag',
+      goal: 'The `name` field, not `_tag`, tells errors apart (⚑ LB-02, DL-58)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'fix',
+      letter: 'R',
+      docRow: 'lint-and-tooling-plan §3.2c #58',
+      messages: {
+        underscoreTag: [
+          'A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field',
+          "declare the class with `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`",
+        ],
+        useName: ['This reads `_tag`', 'read `name` instead'],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-unused-deps',
+      goal: 'An op declares only the deps its body reads (G2, G8 EA-07)',
+      severity: 'warn',
+      needs: 'syntax-subset',
+      fix: 'suggestion',
+      letter: 'R',
+      docRow: 'lint-and-tooling-plan §3.2c #59',
+      messages: {
+        unusedDep: [
+          'The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use',
+          'remove the dep from the spec, or read it from `deps`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-conflicting-dep-names',
+      renamedFrom: 'consistent-dep-names',
+      goal: 'One dependency has one name in every op (DL-47, whole-program, L3 pass reserved T-993)',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L1+L3',
+      letter: 'R',
+      docRow: 'D1 DL-47',
+      messages: {
+        inconsistentDepName: [
+          'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
+          'Use one name for the dependency in every op',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-floating-promises',
+      goal: 'Borrowed: promises are awaited or handled',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'R',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A promise is created and neither awaited nor handled',
+      how: 'Await it, return it, or hand it to a scope',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-misused-promises',
+      goal: 'Borrowed: promises are not used where a value is expected',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'R',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A promise is passed where a plain value or a synchronous callback is expected',
+      how: 'Await the promise first, or pass a synchronous callback',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-namespace',
+      goal: 'Borrowed: namespaces are not erasable syntax',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A namespace is declared, but only erasable syntax is allowed',
+      how: 'Replace it with a module or a plain object',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'consistent-type-imports',
+      goal: 'Borrowed: a type-only name comes from import type (DL-166)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'fix',
+      letter: 'R',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A name used only as a type is imported as a value, so the import is not erased',
+      how: 'Write a top-level `import type { Name }` statement; with ESLint, register the typescript-eslint plugin for `.ts` files',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-empty',
+      goal: 'Borrowed: errors are handled, not dropped (G6)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      renamedFrom: 'no-empty-catch',
+      what: 'A block is empty; an empty `catch` swallows the error and the outcome is lost',
+      how: 'Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-eval',
+      goal: 'Borrowed: no string is run as code (QG-02)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.2',
+      what: '`eval` runs a string as code, which the type checker, the debugger and type stripping cannot see',
+      how: 'Pass a function instead of a code string; read data with `JSON.parse` or a schema',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-new-func',
+      goal: 'Borrowed: no string is run as code (QG-02)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.2',
+      what: '`new Function` builds a function from a string of code, which the type checker cannot see',
+      how: 'Write the function in the source and pass it; pick one from a map when the choice is dynamic',
+    }),
+  ),
 ]);
 
 export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([
