@@ -60,7 +60,6 @@
     {
       "files": [
         "packages/kernel/src/named-error.ts",
-        "packages/test/src/expect.ts",
         "packages/cli/src/**",
         "tools/scripts/**"
       ],
@@ -107,12 +106,6 @@
       "files": ["packages/core/test/unreachable.spec.ts"],
       "rules": {
         "import/no-namespace": "off"
-      }
-    },
-    {
-      "files": ["packages/test/src/expect.ts"],
-      "rules": {
-        "@better-effect/no-nonexhaustive-switch": "off"
       }
     }
   ],
