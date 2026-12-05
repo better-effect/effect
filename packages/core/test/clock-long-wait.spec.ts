@@ -7,100 +7,26 @@ import { run } from '../../kernel/src/run.ts';
 import { timeout } from '../src/timeout.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
+import { controlledHost, drain } from '../../kernel/test/support/controlled-host.ts';
+import type { Host } from '../../kernel/test/support/controlled-host.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, untilAborted } from '../../kernel/test/support/ops.ts';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { watch } from './support/started.ts';
 
-/** The longest delay one host timer holds. */
 const LIMIT = 2_147_483_647;
-/** The monotonic reading at the start of every case; not 0, so a reading is never an elapsed time by accident. */
-const START = 5_000;
-/** Microtask turns that let a settled timer travel through the combinators. */
-const TURNS = 50;
-/** How late the late timers fire. */
 const LATE = 60_000;
 
-interface ArmedTimer {
-  readonly delay: number;
-  readonly armedAt: number;
-  readonly callback: () => void;
-  state: 'live' | 'fired' | 'cleared';
-}
-
-interface Host {
-  readonly timers: readonly ArmedTimer[];
-  delays(): readonly number[];
-  live(): number;
-  /** Fires the newest timer after the reading has advanced by exactly its delay. */
-  fireOnTime(): Promise<void>;
-  /** Fires the newest timer at `elapsed` ms after the start of the case. */
-  fireAt(elapsed: number): Promise<void>;
-  restore(): void;
-}
-
-/** Lets pending continuations run with microtasks only: the host timers are replaced. */
-async function drain(): Promise<void> {
-  for (let turn = 0; turn < TURNS; turn += 1) {
-    await Promise.resolve();
-  }
-}
-
-/** Replaces the host timers by a recorder that schedules nothing, and the monotonic reading by one the case sets. */
-function controlledHost(): Host {
-  const realSet = globalThis.setTimeout;
-  const realClear = globalThis.clearTimeout;
-  const timers: ArmedTimer[] = [];
-  let reading = START;
-
-  globalThis.setTimeout = ((callback: () => void, delay: number) => {
-    timers.push({ delay, armedAt: reading, callback, state: 'live' });
-    return timers.length - 1;
-  }) as unknown as typeof setTimeout;
-  globalThis.clearTimeout = (handle: unknown) => {
-    const timer = typeof handle === 'number' ? timers[handle] : undefined;
-    if (timer?.state === 'live') timer.state = 'cleared';
-  };
-  Object.defineProperty(performance, 'now', { value: () => reading, configurable: true });
-
-  const newest = (): ArmedTimer => {
-    const timer = timers.at(-1);
-    if (timer?.state !== 'live') throw new Error('no live timer to fire');
-    return timer;
-  };
-  const fire = async (timer: ArmedTimer, at: number): Promise<void> => {
-    reading = at;
-    timer.state = 'fired';
-    timer.callback();
-    await drain();
-  };
-
-  return {
-    timers,
-    delays: () => timers.map((timer) => timer.delay),
-    live: () => timers.filter((timer) => timer.state === 'live').length,
-    fireOnTime() {
-      const timer = newest();
-      // A delay that is not above 0 (or NaN) must not move the reading.
-      return fire(timer, timer.delay > 0 ? timer.armedAt + timer.delay : timer.armedAt);
-    },
-    fireAt: (elapsed) => fire(newest(), START + elapsed),
-    restore() {
-      globalThis.setTimeout = realSet;
-      globalThis.clearTimeout = realClear;
-      Reflect.deleteProperty(performance, 'now');
-    },
-  };
-}
-
-let installed: Host | undefined;
+const installed: Host[] = [];
 
 function useHost(): Host {
-  installed = controlledHost();
-  return installed;
+  const host = controlledHost();
+  installed.push(host);
+  return host;
 }
 
 afterEach(() => {
-  installed?.restore();
-  installed = undefined;
+  for (const host of installed.splice(0)) host.restore();
 });
 
 interface Running<A, E> {
@@ -108,7 +34,6 @@ interface Running<A, E> {
   readonly isDone: () => boolean;
 }
 
-/** Starts an op on the default clock and returns once its first timer is armed. */
 async function started<A, E>(target: Op<A, E>, signal?: AbortSignal): Promise<Running<A, E>> {
   const pending = early(run(target, {}, signal === undefined ? undefined : { signal }));
   const { isDone } = watch(pending);
@@ -125,11 +50,9 @@ function sleeping(ms: number): Op<string> {
 
 interface Waiting {
   readonly target: Op<never>;
-  /** True once the signal of the op has aborted. */
   isAborted(): boolean;
 }
 
-/** An op that waits until its own signal aborts. */
 function waitingForAbort(): Waiting {
   let seen: AbortSignal | undefined;
   const target = op('long-wait-abort')<never>((ctx) => {
@@ -189,23 +112,21 @@ describe('core/clock-long-wait', () => {
     expect(host.timers).toHaveLength(1);
   });
 
-  it.each([0, -5, Number.NaN, 250])(
-    '[LW-04] [regression] a wait of %s reaches the host as given',
-    async (ms) => {
+  for (const ms of [0, -5, Number.NaN, 250]) {
+    it(`[LW-04] [regression] a wait of ${String(ms)} reaches the host as given`, async () => {
       const host = useHost();
       const sleep = await started(sleeping(ms));
       expect(host.delays()).toEqual([ms]);
       await host.fireOnTime();
       expect(await sleep.pending).toMatchObject(WOKE);
       expect(host.timers).toHaveLength(1);
-    },
-  );
+    });
+  }
 
-  it.each([Number.POSITIVE_INFINITY, Number.MAX_VALUE])(
-    '[LW-05] a wait of %s lasts until its signal aborts',
-    async (ms) => {
+  for (const ms of [Number.POSITIVE_INFINITY, Number.MAX_VALUE]) {
+    it(`[LW-05] a wait of ${String(ms)} lasts until its signal aborts`, async () => {
       const host = useHost();
-      const controller = new AbortController();
+      const controller = abortController();
       const sleep = await started(sleeping(ms), controller.signal);
       const listening = abortListenerCount(controller.signal);
       expect(listening).toBeGreaterThan(0);
@@ -221,12 +142,12 @@ describe('core/clock-long-wait', () => {
       expect(host.timers.at(-1)?.state).toBe('cleared');
       expect(host.live()).toBe(0);
       expect(abortListenerCount(controller.signal)).toBe(0);
-    },
-  );
+    });
+  }
 
   it('[LW-06] an abort during a later part ends the wait', async () => {
     const host = useHost();
-    const controller = new AbortController();
+    const controller = abortController();
     const sleep = await started(sleeping(2 * LIMIT + 5), controller.signal);
     const listening = abortListenerCount(controller.signal);
     expect(listening).toBeGreaterThan(0);
@@ -244,13 +165,10 @@ describe('core/clock-long-wait', () => {
 
   it('[LW-07] [regression] a long wait on an aborted signal arms no timer', async () => {
     const host = useHost();
-    const controller = new AbortController();
+    const controller = abortController();
     controller.abort('halt');
     const refused = op('long-wait-refused')((ctx) =>
-      ctx.sleep(LIMIT + 1, { signal: controller.signal }).then(
-        () => 'woke',
-        (reason: unknown) => reason,
-      ),
+      rejectionOf(ctx.sleep(LIMIT + 1, { signal: controller.signal })),
     );
     const sleep = await started(refused);
     expect(await sleep.pending).toMatchObject({ kind: 'ok', value: 'halt' });
@@ -310,13 +228,16 @@ describe('core/clock-long-wait', () => {
     expect(await sleep.pending).toMatchObject(WOKE);
   });
 
-  it.each([
+  const restRows: readonly (readonly [string, number, number, bigint])[] = [
     ['L + 0.5', LIMIT + 0.5, 0, BigInt(LIMIT) + 1n],
     ['L + 1', LIMIT + 1, LIMIT - 0.5, 2n],
     ['L + 10', LIMIT + 10, LIMIT + LATE, -59_990n],
     ['2 ** 54', 2 ** 54, LIMIT, 2n ** 54n - BigInt(LIMIT)],
     ['Number.MAX_VALUE', Number.MAX_VALUE, LIMIT, BigInt(Number.MAX_VALUE) - BigInt(LIMIT)],
-  ])('[LW-11] the rest of a wait of %s is exact', (_name, ms, elapsed, rest) => {
-    expect(restOfWait(ms, elapsed)).toBe(rest);
-  });
+  ];
+  for (const [name, ms, elapsed, rest] of restRows) {
+    it(`[LW-11] the rest of a wait of ${name} is exact`, () => {
+      expect(restOfWait(ms, elapsed)).toBe(rest);
+    });
+  }
 });
