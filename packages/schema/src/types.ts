@@ -1,14 +1,18 @@
+/** @mirrors @standard-schema/spec */
 export type StandardPathSegment = PropertyKey | { readonly key: PropertyKey };
 
+/** @mirrors @standard-schema/spec */
 export interface StandardIssue {
   readonly message: string;
   readonly path?: readonly StandardPathSegment[] | undefined;
 }
 
+/** @mirrors @standard-schema/spec */
 export type StandardResult<Out> =
   | { readonly value: Out; readonly issues?: undefined }
   | { readonly issues: readonly StandardIssue[] };
 
+/** @mirrors @standard-schema/spec */
 export interface StandardSchema<In = unknown, Out = In> {
   readonly '~standard': {
     readonly version: 1;
@@ -18,11 +22,13 @@ export interface StandardSchema<In = unknown, Out = In> {
   };
 }
 
+/** @mirrors @standard-schema/spec */
 export interface StandardJSONSchemaOptions {
   readonly target: string;
   readonly libraryOptions?: Record<string, unknown> | undefined;
 }
 
+/** @mirrors @standard-schema/spec */
 export interface StandardJSONSchema<In = unknown, Out = In> {
   readonly '~standard': {
     readonly version: 1;

@@ -76,7 +76,7 @@ export class ParseError extends ParseErrorBase<{
 }> {
 }
 
-// @public (undocumented)
+// @public
 export interface StandardIssue {
     // (undocumented)
     readonly message: string;
@@ -84,7 +84,7 @@ export interface StandardIssue {
     readonly path?: readonly StandardPathSegment[] | undefined;
 }
 
-// @public (undocumented)
+// @public
 export interface StandardJSONSchema<In = unknown, Out = In> {
     // (undocumented)
     readonly '~standard': {
@@ -101,7 +101,7 @@ export interface StandardJSONSchema<In = unknown, Out = In> {
     };
 }
 
-// @public (undocumented)
+// @public
 export interface StandardJSONSchemaOptions {
     // (undocumented)
     readonly libraryOptions?: Record<string, unknown> | undefined;
@@ -109,12 +109,12 @@ export interface StandardJSONSchemaOptions {
     readonly target: string;
 }
 
-// @public (undocumented)
+// @public
 export type StandardPathSegment = PropertyKey | {
     readonly key: PropertyKey;
 };
 
-// @public (undocumented)
+// @public
 export type StandardResult<Out> = {
     readonly value: Out;
     readonly issues?: undefined;
@@ -122,7 +122,7 @@ export type StandardResult<Out> = {
     readonly issues: readonly StandardIssue[];
 };
 
-// @public (undocumented)
+// @public
 export interface StandardSchema<In = unknown, Out = In> {
     // (undocumented)
     readonly '~standard': {
