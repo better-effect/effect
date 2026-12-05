@@ -1,23 +1,23 @@
 import { spawnSync } from 'node:child_process';
 import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
-import { airlock } from '../src/airlock.ts';
+import { airlock } from '../../kernel/src/airlock.ts';
 import { all } from '../src/all.ts';
 import type { HookFields, RunContext, RunHook } from '../src/index.ts';
-import { NamedError } from '../src/named-error.ts';
-import { op } from '../src/op.ts';
+import { NamedError } from '../../kernel/src/named-error.ts';
+import { op } from '../../kernel/src/op.ts';
 import { any, race } from '../src/race-any.ts';
 import { resource } from '../src/resource.ts';
-import { err, ok } from '../src/result.ts';
-import { run } from '../src/run.ts';
-import { scope } from '../src/scope.ts';
+import { err, ok } from '../../kernel/src/result.ts';
+import { run } from '../../kernel/src/run.ts';
+import { scope } from '../../kernel/src/scope.ts';
 import { shield } from '../src/shield.ts';
 import { timeout } from '../src/timeout.ts';
-import type { Op } from '../src/types.ts';
-import { deferred } from './support/deferred.ts';
-import { typeOnly } from './support/expect-type.ts';
-import { manualClock } from './support/manual-clock.ts';
-import { failing, flush, settledPlain, throwing, throwNow } from './support/ops.ts';
+import type { Op } from '../../kernel/src/types.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import { typeOnly } from '../../kernel/test/support/expect-type.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
+import { failing, flush, settledPlain, throwing, throwNow } from '../../kernel/test/support/ops.ts';
 import { watch } from './support/started.ts';
 
 class NotFound extends NamedError('NotFound') {}
@@ -25,7 +25,7 @@ class NotFound extends NamedError('NotFound') {}
 const LONG_MS = 60_000;
 const CHILD_TIMEOUT_MS = 60_000;
 const GRACE_MS = 60_000;
-const ENTRY_URL = new URL('../src/index.ts', import.meta.url).href;
+const ENTRY_URL = new URL('../../kernel/src/index.ts', import.meta.url).href;
 const NESTED_THROW = [
   `const { op, run } = await import(${JSON.stringify(ENTRY_URL)});`,
   "const inner = op('stackInner')(() => { throw new Error('deep'); });",
