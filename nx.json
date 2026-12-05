@@ -49,7 +49,11 @@
   },
   "targetDefaults": {
     "typecheck": {
-      "cache": true
+      "cache": true,
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "node node_modules/typescript-7/bin/tsc --build {projectRoot} --emitDeclarationOnly"
+      }
     },
     "build": {
       "cache": true,
