@@ -48,13 +48,13 @@ describe('DL-95 rule renames', () => {
     }
   });
 
-  it('[RN-02] the new ids keep the severity of the old ones', () => {
+  it('[RN-02] the new ids keep the severity of the old ones, and no-nonexhaustive-switch is an error everywhere', () => {
     for (const id of ['no-duplicate-error-name', 'no-name-class-mismatch', 'no-unsafe-transient']) {
       expect(presets.recommended[full(id)]).toBe('error');
       expect(presets.strict[full(id)]).toBe('error');
       expect(presets['migrate-from-effect'][full(id)]).toBe('error');
     }
-    expect(presets.recommended[full('no-nonexhaustive-switch')]).toBe('warn');
+    expect(presets.recommended[full('no-nonexhaustive-switch')]).toBe('error');
     expect(presets.strict[full('no-nonexhaustive-switch')]).toBe('error');
     expect(presets['migrate-from-effect'][full('no-nonexhaustive-switch')]).toBe('error');
   });
