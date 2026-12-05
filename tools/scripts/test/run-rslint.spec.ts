@@ -84,7 +84,7 @@ function projectFiles(): readonly string[] {
   return ['tools/project.json', ...packages];
 }
 
-function runCommand(script: string): void {
+function expectCommandReports(script: string): void {
   const result = spawnSync(process.execPath, [SOURCE_CONDITION, script, '--quiet', VIOLATIONS], {
     cwd: ROOT,
     encoding: 'utf8',
@@ -124,24 +124,27 @@ describe('run-rslint', () => {
   });
 
   it('[RR-03] only the statuses the launcher encodes for a signal get a hint', async () => {
-    const cases = [
+    const lineFor = async (status: number): Promise<string> => {
+      reported = [];
+      await expect(main(['p'], launcher(`process.exit(${String(status)});`))).resolves.toBe(status);
+      return reportedLine();
+    };
+    const hinted = [
       { status: 129, signal: 'SIGHUP' },
       { status: 137, signal: 'SIGKILL' },
       { status: 143, signal: 'SIGTERM' },
-      { status: 128, signal: undefined },
-      { status: 134, signal: undefined },
     ];
-    for (const { status, signal } of cases) {
-      reported = [];
-      await expect(main(['p'], launcher(`process.exit(${String(status)});`))).resolves.toBe(status);
-      const line = reportedLine();
+    const unhinted = [128, 134];
+    for (const { status, signal } of hinted) {
+      const line = await lineFor(status);
       expect(line).toContain(`exited with status ${String(status)}`);
-      if (signal === undefined) {
-        expect(line).not.toContain('128 +');
-      } else {
-        const hint = `(128 + ${signal}: rslint or its engine was probably ended by that signal)`;
-        expect(line.endsWith(hint)).toBe(true);
-      }
+      const hint = `(128 + ${signal}: rslint or its engine was probably ended by that signal)`;
+      expect(line.endsWith(hint)).toBe(true);
+    }
+    for (const status of unhinted) {
+      const line = await lineFor(status);
+      expect(line).toContain(`exited with status ${String(status)}`);
+      expect(line).not.toContain('128 +');
     }
   });
 
@@ -171,7 +174,7 @@ describe('run-rslint', () => {
   });
 
   it('[RR-08] the command on a folder with violations shows the diagnostics and the report line', () => {
-    runCommand('tools/scripts/run-rslint.ts');
+    expectCommandReports('tools/scripts/run-rslint.ts');
   });
 
   it('[RR-09] every lint target of the workspace runs rslint through the report script', () => {
@@ -202,7 +205,7 @@ describe('run-rslint', () => {
   it('[RR-13] the command behaves the same when its path goes through a link', () => {
     const link = path.join(folder, 'scripts');
     symlinkSync(path.join(ROOT, 'tools/scripts'), link);
-    runCommand(path.join(link, 'run-rslint.ts'));
+    expectCommandReports(path.join(link, 'run-rslint.ts'));
   });
 
   it('[RR-14] [regression] importing the report module runs nothing', () => {

@@ -184,11 +184,19 @@ describe('core/outcome', () => {
       expect(outcome.kind).toBe('defect');
       expect(defectOf(outcome)).toBe(thrown);
       expect(Object.keys(outcome)).toEqual(['kind', 'defect']);
-      if (thrown instanceof Error) {
-        expect(stackOf(thrown)).toBe(stackBefore);
-        expect(thrown instanceof AggregateError).toBe(false);
-        expect(Object.getPrototypeOf(defectOf(outcome))).toBe(Object.getPrototypeOf(thrown));
-      }
+      const errorFacts =
+        thrown instanceof Error
+          ? {
+              stack: stackOf(thrown),
+              aggregate: thrown instanceof AggregateError,
+              sameProto: Object.getPrototypeOf(defectOf(outcome)) === Object.getPrototypeOf(thrown),
+            }
+          : undefined;
+      expect(errorFacts).toEqual(
+        thrown instanceof Error
+          ? { stack: stackBefore, aggregate: false, sameProto: true }
+          : undefined,
+      );
     });
   }
 
@@ -289,12 +297,8 @@ describe('core/outcome', () => {
       expect(typeof o).toBe('object');
       expect(o).not.toBeNull();
       expect(log).toEqual([branch]);
-      if (branch === 'defect') {
-        expect(seen[0]).toBeInstanceOf(Error);
-        expect((seen[0] as Error).message).toBe('E');
-      } else {
-        expect(seen).toEqual([data]);
-      }
+      const reasons = seen.map((reason) => (reason instanceof Error ? reason.message : reason));
+      expect(reasons).toEqual(branch === 'defect' ? ['E'] : [data]);
     });
   }
 

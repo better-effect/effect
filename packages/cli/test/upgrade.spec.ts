@@ -836,13 +836,15 @@ describe('[upgrade args]', () => {
   it('[upgrade args] an unknown flag is a usage error naming it', () => {
     const parsed = parseUpgradeArgs(['--frobnicate']);
     expect(parsed.ok).toBe(false);
-    if (!parsed.ok) expect(parsed.message).toContain('--frobnicate');
+    if (parsed.ok) throw new Error('expected a usage error');
+    expect(parsed.message).toContain('--frobnicate');
   });
 
   it('[upgrade args] a missing value is a usage error', () => {
     const parsed = parseUpgradeArgs(['--only']);
     expect(parsed.ok).toBe(false);
-    if (!parsed.ok) expect(parsed.message).toContain('--only');
+    if (parsed.ok) throw new Error('expected a usage error');
+    expect(parsed.message).toContain('--only');
   });
 
   it('[upgrade args] a bad enum value is a usage error', () => {

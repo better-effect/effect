@@ -278,9 +278,9 @@ describe('mapping table', () => {
     for (const entry of MAPPING) {
       expect(RULE_IDS.has(entry.rule), entry.key).toBe(true);
       expect(FIX_KINDS.has(entry.fix), entry.key).toBe(true);
-      if (entry.fix === 'auto') {
-        expect(entry.replacement.trim().length, entry.key).toBeGreaterThan(0);
-      }
+    }
+    for (const entry of MAPPING.filter((candidate) => candidate.fix === 'auto')) {
+      expect(entry.replacement.trim().length, entry.key).toBeGreaterThan(0);
     }
   });
 
@@ -314,12 +314,17 @@ describe('mapping table', () => {
   it('[mapping] KNOWN_NAMES matches the public surface', () => {
     expect(KNOWN_NAMES.length).toBeGreaterThan(0);
     const core = new Set([...coreNames(), ...WAVE_A_CORE_NAMES, ...WAVE_B_CORE_NAMES]);
-    for (const entry of KNOWN_NAMES) {
-      if (entry.from === '@better-effect/core') {
-        expect(core.has(entry.name), `core does not export ${entry.name}`).toBe(true);
-      } else if (entry.from !== '@better-effect/test') {
-        expect(OTHER_PACKAGE_NAMES.has(entry.name), `${entry.from} ${entry.name}`).toBe(true);
-      }
+    for (const entry of KNOWN_NAMES.filter(
+      (candidate) => candidate.from === '@better-effect/core',
+    )) {
+      expect(core.has(entry.name), `core does not export ${entry.name}`).toBe(true);
+    }
+    const others = KNOWN_NAMES.filter(
+      (candidate) =>
+        candidate.from !== '@better-effect/core' && candidate.from !== '@better-effect/test',
+    );
+    for (const entry of others) {
+      expect(OTHER_PACKAGE_NAMES.has(entry.name), `${entry.from} ${entry.name}`).toBe(true);
     }
   });
 
@@ -332,17 +337,16 @@ describe('mapping table', () => {
 
   it('[mapping] dual is true only for allow-listed functions', () => {
     expect(MAPPING.length).toBeGreaterThan(0);
-    for (const entry of MAPPING) {
-      if (entry.dual) {
-        expect(DUAL_ALLOW_LIST.has(entry.key), `${entry.key} must not be dual`).toBe(true);
-      }
+    for (const entry of MAPPING.filter((candidate) => candidate.dual)) {
+      expect(DUAL_ALLOW_LIST.has(entry.key), `${entry.key} must not be dual`).toBe(true);
     }
-    for (const key of DUAL_ALLOW_LIST) {
+    const listed = [...DUAL_ALLOW_LIST].flatMap((key) => {
       const dot = key.indexOf('.');
       const entry = lookup(key.slice(0, dot), key.slice(dot + 1));
-      if (entry !== undefined) {
-        expect(entry.dual, key).toBe(true);
-      }
+      return entry === undefined ? [] : [{ key, entry }];
+    });
+    for (const { key, entry } of listed) {
+      expect(entry.dual, key).toBe(true);
     }
     expect(MAPPING.some((entry) => entry.dual)).toBe(true);
   });
@@ -359,9 +363,9 @@ describe('mapping table [phase3]', () => {
     expect(GROUP_IDS.size).toBe(103);
     for (const entry of MAPPING) {
       expect(GROUP_IDS.has(entry.group) || entry.group === IMPORT_LEVEL, entry.key).toBe(true);
-      if (entry.rule !== 'migrate-imports') {
-        expect(entry.group, `${entry.key} needs a real group`).not.toBe(IMPORT_LEVEL);
-      }
+    }
+    for (const entry of MAPPING.filter((candidate) => candidate.rule !== 'migrate-imports')) {
+      expect(entry.group, `${entry.key} needs a real group`).not.toBe(IMPORT_LEVEL);
     }
   });
 

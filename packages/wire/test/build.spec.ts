@@ -328,10 +328,9 @@ describe('wire/build', () => {
     });
     const defect = defectOf(await run(app.deps));
     expect(defect).toBeInstanceOf(SuppressedError);
-    if (defect instanceof SuppressedError) {
-      expect(defect.error).toBe('cleanup bad');
-      expect(defect.suppressed).toBe('build bad');
-    }
+    if (!(defect instanceof SuppressedError)) throw new Error('expected a SuppressedError');
+    expect(defect.error).toBe('cleanup bad');
+    expect(defect.suppressed).toBe('build bad');
 
     const order: string[] = [];
     const chained = wire({
@@ -514,13 +513,15 @@ describe('wire/build', () => {
     valueOf(await run(app.deps));
     await app[Symbol.asyncDispose]();
     const outcome = await run(app.deps);
-    if (outcome.kind === 'defect') {
-      expect(
-        String(outcome.defect instanceof Error ? outcome.defect.message : outcome.defect),
-      ).toContain('disposed');
-    } else {
-      expect(outcome.kind).toBe('aborted');
-    }
+    const defectText =
+      outcome.kind === 'defect'
+        ? String(outcome.defect instanceof Error ? outcome.defect.message : outcome.defect)
+        : '';
+    const label =
+      outcome.kind === 'defect' && defectText.includes('disposed')
+        ? 'defect that names the disposal'
+        : outcome.kind;
+    expect(['defect that names the disposal', 'aborted']).toContain(label);
     expect(factoryRuns).toBe(1);
   });
 

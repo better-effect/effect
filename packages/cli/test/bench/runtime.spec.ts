@@ -83,7 +83,7 @@ describe('bench runtime', () => {
     expect(elapsed).toBeGreaterThanOrEqual(15);
     expect(elapsed).toBeLessThan(1000);
     await upstream[Symbol.asyncDispose]();
-    await expect(fetch(upstream.url)).rejects.toThrow();
+    await expect(fetch(upstream.url)).rejects.toThrow('fetch failed');
   });
 
   it('[bench-runtime] the driver makes N invocations with concurrency C', async () => {

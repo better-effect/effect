@@ -682,7 +682,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 
   it('[presets] the dropped explicit-concurrency (DL-59) is not registered and in no preset (exceptional)', () => {
     expect(Object.keys(rules)).not.toContain('explicit-concurrency');
-    expect(() => row('explicit-concurrency')).toThrow();
+    expect(() => row('explicit-concurrency')).toThrow('no row explicit-concurrency');
     for (const name of [...PRESET_NAMES, 'internal'] as const) {
       expect(Object.keys(presets[name])).not.toContain(fullId('explicit-concurrency'));
     }

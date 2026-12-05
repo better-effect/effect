@@ -1084,8 +1084,8 @@ describe('catalogue messages', () => {
     }
     expect(sentences.length).toBeGreaterThan(0);
     const upstream = existsSync(upstreamRoot) ? api.collectLines(upstreamRoot, 40) : new Map();
-    for (const sentence of sentences) {
-      if (sentence.length >= 40) expect(upstream.has(sentence)).toBe(false);
+    for (const sentence of sentences.filter((candidate) => candidate.length >= 40)) {
+      expect(upstream.has(sentence)).toBe(false);
     }
   });
 });
@@ -1431,10 +1431,12 @@ describe('catalogue presets', () => {
     );
     expect(builtMigrate.length).toBeGreaterThan(0);
     for (const row of builtMigrate) expect(members).toContain(row.id);
-    for (const id of ['no-effect-import', ...CK05_IDS]) {
-      const row = rowOf(id);
-      expect(row?.presets).toContain('migrate-from-effect');
-      if (row?.status === 'built') expect(members).toContain(id);
+    const ids = ['no-effect-import', ...CK05_IDS];
+    for (const id of ids) {
+      expect(rowOf(id)?.presets).toContain('migrate-from-effect');
+    }
+    for (const id of ids.filter((candidate) => rowOf(candidate)?.status === 'built')) {
+      expect(members).toContain(id);
     }
   });
 
@@ -1442,8 +1444,8 @@ describe('catalogue presets', () => {
     for (const id of presetMembers('recommended')) {
       expect(rowOf(id)?.kind).not.toBe('migrate');
     }
-    for (const row of CATALOGUE) {
-      if (row.kind === 'migrate') expect(row.presets).not.toContain('recommended');
+    for (const row of CATALOGUE.filter((candidate) => candidate.kind === 'migrate')) {
+      expect(row.presets).not.toContain('recommended');
     }
     expect(presetMembers('recommended').length).toBeGreaterThan(0);
   });

@@ -469,13 +469,13 @@ describe('core/index', () => {
       kind: 'failure',
       error: new NotFound({ id: 'none' }),
     });
-    if (missing.kind === 'failure') expect(missing.error).toBeInstanceOf(NotFound);
+    if (missing.kind !== 'failure') throw new Error('expected outcome kind failure');
+    expect(missing.error).toBeInstanceOf(NotFound);
     const boom = await run(page('boom'), { db });
     expect(boom.kind).toBe('failure');
-    if (boom.kind === 'failure') {
-      expect(boom.error).toBeInstanceOf(DbError);
-      expect(boom.error).toHaveProperty('cause', new Error('down'));
-    }
+    if (boom.kind !== 'failure') throw new Error('expected outcome kind failure');
+    expect(boom.error).toBeInstanceOf(DbError);
+    expect(boom.error).toHaveProperty('cause', new Error('down'));
   });
 
   it('[new] ex1 a row of the wrong shape is a defect, not a typed failure', async () => {
@@ -484,10 +484,9 @@ describe('core/index', () => {
       db: fakeDb({ bad: [{ id: 7 }] }),
     });
     expect(outcome.kind).toBe('defect');
-    if (outcome.kind === 'defect') {
-      expect(outcome.defect).toBeInstanceOf(Error);
-      expect(outcome.defect).toHaveProperty('message', 'users row has an unexpected shape');
-    }
+    if (outcome.kind !== 'defect') throw new Error('expected outcome kind defect');
+    expect(outcome.defect).toBeInstanceOf(Error);
+    expect(outcome.defect).toHaveProperty('message', 'users row has an unexpected shape');
   });
 
   it('[new] ex1 an admin user passes through', async () => {
@@ -582,8 +581,9 @@ describe('core/index', () => {
         const reported: unknown[] = [];
         const result = await handler(build(), controller.signal, (e) => reported.push(e));
         expect(result).toEqual(reply);
-        if (reply?.status === 500) expect(reported[0]).toBe(bug);
-        else expect(reported).toEqual([]);
+        const bugReply = reply?.status === 500;
+        expect(bugReply ? reported[0] : undefined).toBe(bugReply ? bug : undefined);
+        expect(bugReply ? [] : reported).toEqual([]);
       },
     );
 
@@ -709,7 +709,8 @@ describe('core/index', () => {
       );
       expect(refunds).toEqual(['ch-1']);
       expect(outcome).toEqual({ kind: 'defect', defect: crash });
-      if (outcome.kind === 'defect') expect(outcome.defect).toBe(crash);
+      if (outcome.kind !== 'defect') throw new Error('expected outcome kind defect');
+      expect(outcome.defect).toBe(crash);
     });
 
     it('[new] ex3 refund also happens for an abort of reserve', async () => {
@@ -773,7 +774,8 @@ describe('core/index', () => {
       });
       const outcome = await run(target);
       expect(outcome.kind).toBe('defect');
-      if (outcome.kind === 'defect') expect(outcome.defect).toBe(m);
+      if (outcome.kind !== 'defect') throw new Error('expected outcome kind defect');
+      expect(outcome.defect).toBe(m);
     });
   });
 
@@ -826,9 +828,8 @@ describe('core/index', () => {
       await clock.advance(10);
       const outcome = await pending;
       expect(outcome.kind).toBe('ok');
-      if (outcome.kind === 'ok') {
-        expect(outcome.value.users).toEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
-      }
+      if (outcome.kind !== 'ok') throw new Error('expected outcome kind ok');
+      expect(outcome.value.users).toEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
       expect(log.peak).toBeLessThanOrEqual(4);
     });
 
@@ -839,7 +840,8 @@ describe('core/index', () => {
       await clock.advance(2000);
       const outcome = await pending;
       expect(outcome.kind).toBe('ok');
-      if (outcome.kind === 'ok') expect(outcome.value.first).toBeUndefined();
+      if (outcome.kind !== 'ok') throw new Error('expected outcome kind ok');
+      expect(outcome.value.first).toBeUndefined();
       expect(log.stopped).toContain('slow');
       expect(log.inFlight).toBe(0);
     });
@@ -902,10 +904,9 @@ describe('core/index', () => {
       await clock.advance(STUBBORN_ABANDON_MS);
       const outcome = await pending;
       expect(outcome.kind).toBe('defect');
-      if (outcome.kind === 'defect') {
-        expect(outcome.defect).toBeInstanceOf(AbandonedWork);
-        expect(outcome.defect).toMatchObject({ names: ['stuck'], ms: STUBBORN_ABANDON_MS });
-      }
+      if (outcome.kind !== 'defect') throw new Error('expected outcome kind defect');
+      expect(outcome.defect).toBeInstanceOf(AbandonedWork);
+      expect(outcome.defect).toMatchObject({ names: ['stuck'], ms: STUBBORN_ABANDON_MS });
       gate.resolve(undefined);
       await flush();
     });
@@ -976,10 +977,9 @@ describe('core/index', () => {
       const { ConnectFailed, countUsers } = ex5(() => Promise.reject(refused));
       const outcome = await run(countUsers);
       expect(outcome.kind).toBe('failure');
-      if (outcome.kind === 'failure') {
-        expect(outcome.error).toBeInstanceOf(ConnectFailed);
-        expect(outcome.error).toHaveProperty('cause', refused);
-      }
+      if (outcome.kind !== 'failure') throw new Error('expected outcome kind failure');
+      expect(outcome.error).toBeInstanceOf(ConnectFailed);
+      expect(outcome.error).toHaveProperty('cause', refused);
       expect(c.closed.count).toBe(0);
     });
   });
@@ -1015,7 +1015,8 @@ describe('core/index', () => {
     });
     const outcome = await run(measured);
     expect(outcome.kind).toBe('ok');
-    if (outcome.kind === 'ok') expect(outcome.value).toBeGreaterThanOrEqual(0);
+    if (outcome.kind !== 'ok') throw new Error('expected outcome kind ok');
+    expect(outcome.value).toBeGreaterThanOrEqual(0);
   });
 
   // ------------------------------------------------------------ smoke

@@ -223,8 +223,9 @@ describe('render-migration-guide', () => {
     const out = valueOf(renderGuide(INPUT));
     for (const name of RETIRED_NAMES) {
       expect(out.markdownBlocks['retired']).toContain(name);
-      for (const [block, body] of Object.entries(out.markdownBlocks)) {
-        if (block !== 'retired') expect(body).not.toContain(name);
+      const others = Object.entries(out.markdownBlocks).filter(([block]) => block !== 'retired');
+      for (const [, body] of others) {
+        expect(body).not.toContain(name);
       }
       expect(out.llms).not.toContain(name);
     }

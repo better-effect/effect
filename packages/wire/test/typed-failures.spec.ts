@@ -68,7 +68,7 @@ interface Siblings {
   readonly slow: (deps: object, context: FactoryContext) => Promise<Disposable>;
 }
 
-async function endsWithoutSlowSibling(
+async function expectEndsWithoutSlowSibling(
   kind: 'failure' | 'defect',
   ending: Error,
   depsOf: (siblings: Siblings, clock: VirtualClock) => Op<unknown, unknown>,
@@ -236,7 +236,7 @@ describe('wire/typed-failures', () => {
 
   it('[DL-32] a failed build reports without waiting for pending siblings, and disposes what arrives later', async () => {
     const failure = new ConfigInvalid({ field: 'A' });
-    await endsWithoutSlowSibling('failure', failure, ({ z, slow }, clock) => {
+    await expectEndsWithoutSlowSibling('failure', failure, ({ z, slow }, clock) => {
       const app = wire({
         z,
         a: (_deps: object, { use }: FactoryContext<ConfigInvalid>) =>
@@ -261,7 +261,7 @@ describe('wire/typed-failures', () => {
 
   it('[DL-32] a build that ends in a defect reports without waiting for pending siblings, and disposes what arrives later', async () => {
     const boom = new Error('boom');
-    await endsWithoutSlowSibling('defect', boom, ({ z, slow }, clock) => {
+    await expectEndsWithoutSlowSibling('defect', boom, ({ z, slow }, clock) => {
       const app = wire({
         z,
         a: () =>

@@ -297,6 +297,38 @@ const THIRD_COPY_COLUMN = 22;
 const COMBINATION = 'timeout(·,9000)';
 const COPY_COUNT = 3;
 
+function expectThirdCopyReportedUnderOxlint(): void {
+  OxlintRuleTester.describe = (_title, run) => {
+    run();
+  };
+  OxlintRuleTester.it = (_title, run) => {
+    run();
+  };
+  const tester = new OxlintRuleTester({
+    eslintCompat: true,
+    languageOptions: { parserOptions: { lang: 'ts' } },
+  });
+
+  tester.run('suggest-extract factory', createSuggestExtractRule(), {
+    valid: [],
+    invalid: [
+      {
+        code: THREE_COPIES,
+        filename: FACTORY_FILE,
+        output: null,
+        errors: [
+          {
+            messageId: 'repeatedPolicy',
+            line: THIRD_COPY_LINE,
+            column: THIRD_COPY_COLUMN,
+            data: { combination: COMBINATION, count: COPY_COUNT },
+          },
+        ],
+      },
+    ],
+  });
+}
+
 describe('suggest-extract rule factory', () => {
   it('[suggest-extract] the factory returns a new rule object on every call, with the meta of the shared rule', () => {
     const first = createSuggestExtractRule();
@@ -320,35 +352,7 @@ describe('suggest-extract rule factory', () => {
   });
 
   it('[suggest-extract] a rule from the factory reports the third copy under oxlint', () => {
-    OxlintRuleTester.describe = (_title, run) => {
-      run();
-    };
-    OxlintRuleTester.it = (_title, run) => {
-      run();
-    };
-    const tester = new OxlintRuleTester({
-      eslintCompat: true,
-      languageOptions: { parserOptions: { lang: 'ts' } },
-    });
-
-    tester.run('suggest-extract factory', createSuggestExtractRule(), {
-      valid: [],
-      invalid: [
-        {
-          code: THREE_COPIES,
-          filename: FACTORY_FILE,
-          output: null,
-          errors: [
-            {
-              messageId: 'repeatedPolicy',
-              line: THIRD_COPY_LINE,
-              column: THIRD_COPY_COLUMN,
-              data: { combination: COMBINATION, count: COPY_COUNT },
-            },
-          ],
-        },
-      ],
-    });
+    expectThirdCopyReportedUnderOxlint();
   });
 
   it('[suggest-extract] a rule from the factory accepts the defaults and rejects one repeat', () => {
