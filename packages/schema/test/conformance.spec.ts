@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -58,6 +59,33 @@ const MATRIX: readonly (readonly [string, Family, string])[] = SUITE_FAMILIES.fl
   ),
 );
 
+const CASE_KINDS: readonly unknown[] = ['ok', 'failure', 'defect', 'aborted'];
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isCaseSummary(value: unknown): value is CaseSummary {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    CASE_KINDS.includes(value['kind']) &&
+    (value['errorName'] === undefined || typeof value['errorName'] === 'string') &&
+    (value['issuePaths'] === undefined || Array.isArray(value['issuePaths'])) &&
+    (value['checks'] === undefined || isRecord(value['checks']))
+  );
+}
+
+function isChildReport(value: unknown): value is ChildReport {
+  return (
+    isRecord(value) &&
+    (value['codegen'] === 'allowed' || value['codegen'] === 'blocked') &&
+    typeof value['jitless'] === 'boolean' &&
+    Array.isArray(value['summaries']) &&
+    value['summaries'].every(isCaseSummary)
+  );
+}
+
 interface ChildOptions {
   readonly disallowCodegen: boolean;
   readonly setup?: string;
@@ -81,7 +109,9 @@ function runChild(family: ChildFamily, options: ChildOptions): ChildReport {
     },
   );
   expect(done.status, done.stderr).toBe(0);
-  return JSON.parse(done.stdout) as ChildReport;
+  const parsed: unknown = JSON.parse(done.stdout);
+  assert(isChildReport(parsed), `the child of ${family} printed no report: ${done.stdout}`);
+  return parsed;
 }
 
 const reports = new Map<string, ChildReport>();
@@ -138,10 +168,14 @@ function tableRows(text: string): string[][] {
 }
 
 function pinnedZod(): string {
-  const manifest = JSON.parse(readFileSync(join(SCHEMA_DIR, 'package.json'), 'utf8')) as {
-    readonly devDependencies: { readonly zod: string };
-  };
-  return manifest.devDependencies.zod;
+  const manifest: unknown = JSON.parse(readFileSync(join(SCHEMA_DIR, 'package.json'), 'utf8'));
+  assert(
+    isRecord(manifest) && isRecord(manifest['devDependencies']),
+    'package.json has no devDependencies',
+  );
+  const zod = manifest['devDependencies']['zod'];
+  assert(typeof zod === 'string', 'package.json does not pin zod');
+  return zod;
 }
 
 describe('the case table without code generation', () => {

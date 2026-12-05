@@ -1,6 +1,7 @@
 /* rslint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
 /* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
 /* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import * as z from 'zod/mini';
@@ -108,9 +109,10 @@ describe('schema/json-schema', () => {
   it('[D-33] a validator without the JSON Schema interface is a TypeError naming its vendor', () => {
     const plain = z.string();
     for (const options of [undefined, { strict: true }]) {
-      const thrown = thrownBy(() => jsonSchema(plain as never, options));
+      const thrown = thrownBy(() => Reflect.apply(jsonSchema, undefined, [plain, options]));
       expect(thrown).toBeInstanceOf(TypeError);
-      expect(String(Reflect.get(thrown as object, 'message'))).toContain('zod');
+      assert(thrown instanceof TypeError, 'jsonSchema did not throw a TypeError');
+      expect(thrown.message).toContain('zod');
     }
     typeOnly(() => {
       // @ts-expect-error -- zod/mini does not implement the Standard JSON Schema interface
@@ -120,9 +122,9 @@ describe('schema/json-schema', () => {
 
   it('[D-33] an unsupported target at run time is a TypeError', () => {
     const person = withConverter(() => ({ ...personShape }));
-    expect(thrownBy(() => jsonSchema(person, { target: 'draft-04' as never }))).toBeInstanceOf(
-      TypeError,
-    );
+    expect(
+      thrownBy(() => Reflect.apply(jsonSchema, undefined, [person, { target: 'draft-04' }])),
+    ).toBeInstanceOf(TypeError);
     expect(person.calls).toHaveLength(0);
   });
 
