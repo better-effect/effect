@@ -1,8 +1,9 @@
-import { spawnSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from '@rstest/core';
+import { hostRunProblems, runLintHost } from '../../scripts/lint-host-run.ts';
+import type { HostExpectation, HostRunResult } from '../../scripts/lint-host-run.ts';
 
 type HostName = 'oxlint' | 'rslint' | 'eslint';
 
@@ -12,7 +13,7 @@ interface Finding {
 }
 
 interface HostRun {
-  readonly status: number | null;
+  readonly result: HostRunResult;
   readonly findings: readonly Finding[];
 }
 
@@ -20,7 +21,6 @@ const repoRoot = path.resolve(import.meta.dirname, '../../..');
 const fixturesRoot = 'tools/lint-fixtures';
 const HOSTS: readonly HostName[] = ['oxlint', 'rslint', 'eslint'];
 
-/** Rule id as each host prints it; oxlint wraps the plugin prefix in parentheses. */
 const idFor = (host: HostName, rule: string): string =>
   host === 'oxlint' ? `@better-effect(${rule})` : `@better-effect/${rule}`;
 
@@ -141,16 +141,46 @@ const parseFor = (host: HostName, stdout: string): Finding[] => {
 };
 
 const runHost = (host: HostName, target: string, extra: readonly string[] = []): HostRun => {
-  const bin = path.join(repoRoot, 'node_modules/.bin', host);
-  const result = spawnSync(bin, argsFor(host, target, extra), {
+  const result = runLintHost({
+    bin: path.join(repoRoot, 'node_modules/.bin', host),
+    args: argsFor(host, target, extra),
     cwd: repoRoot,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
+    label: `${host} ${target}`,
   });
-  return { status: result.status, findings: parseFor(host, result.stdout) };
+  return { result, findings: parseFor(host, result.stdout) };
 };
 
 const runs = new Map<string, HostRun>();
+
+const VIOLATION_RUN: HostExpectation = { status: 1 };
+const CLEAN_RUN: HostExpectation = { status: 0 };
+
+const runFor = (name: string): HostRun => {
+  const run = runs.get(name);
+  if (run === undefined) {
+    throw new Error(`no host run for ${name}`);
+  }
+  return run;
+};
+
+const syntheticRun = (fields: Partial<HostRunResult>): HostRunResult => ({
+  status: 1,
+  signal: null,
+  errorCode: undefined,
+  stdout: '',
+  stderr: '',
+  attempts: 1,
+  crash: undefined,
+  ...fields,
+});
+
+const violationVerdict = (host: HostName, run: HostRun, file: string, rule: string) => ({
+  host,
+  problems: hostRunProblems(run.result, VIOLATION_RUN),
+  reported: run.findings.some((finding) => finding.file === file && finding.rule === rule),
+});
+
+const completedViolation = (host: HostName) => ({ host, problems: [], reported: true });
 
 describe('lint hosts load the recommended preset', () => {
   beforeAll(() => {
@@ -163,13 +193,10 @@ describe('lint hosts load the recommended preset', () => {
   for (const probe of PROBES) {
     it(`[${probe.id}] ${probe.rule} is reported on ${probe.file} by every host`, () => {
       for (const host of HOSTS) {
-        const rules = (runs.get(`${host}:violations`)?.findings ?? [])
-          .filter((finding) => finding.file === probe.file)
-          .map((finding) => finding.rule);
-        expect({ host, reported: rules.includes(idFor(host, probe.rule)) }).toEqual({
-          host,
-          reported: true,
-        });
+        const run = runFor(`${host}:violations`);
+        expect(violationVerdict(host, run, probe.file, idFor(host, probe.rule))).toEqual(
+          completedViolation(host),
+        );
       }
     });
   }
@@ -197,12 +224,31 @@ describe('lint hosts load the recommended preset', () => {
 
   it('[YP-02] clean fixtures stay clean with the preset enabled', () => {
     for (const host of HOSTS) {
-      const run = runs.get(`${host}:clean`);
-      expect({ host, status: run?.status, findings: run?.findings }).toEqual({
+      const { result, findings } = runFor(`${host}:clean`);
+      expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toEqual({
         host,
-        status: 0,
+        problems: [],
         findings: [],
       });
     }
+  });
+});
+
+describe('preset host verdicts', () => {
+  it('[YP-04] findings from a crashed engine are not a completed run', () => {
+    const rule = idFor('rslint', 'no-floating-op');
+    const verdict = (status: number) => {
+      const run = {
+        result: syntheticRun({ status }),
+        findings: [{ file: 'floating-op.ts', rule }],
+      };
+      return violationVerdict('rslint', run, 'floating-op.ts', rule);
+    };
+    expect(verdict(1)).toEqual(completedViolation('rslint'));
+    expect(verdict(137)).toEqual({
+      host: 'rslint',
+      problems: ['exit status 137, expected 1'],
+      reported: true,
+    });
   });
 });
