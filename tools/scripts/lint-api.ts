@@ -49,6 +49,8 @@ export interface PublicSignature {
   readonly file: string;
   readonly line: number;
   readonly parameters: readonly PublicParameter[];
+  readonly returnTypeText?: string;
+  readonly guardedParameter?: string | undefined;
 }
 
 export interface PublicApi {
