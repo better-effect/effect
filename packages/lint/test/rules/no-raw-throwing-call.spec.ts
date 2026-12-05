@@ -194,8 +194,8 @@ runRuleCases(
 
 describe('no-raw-throwing-call options', () => {
   it('[no-raw-throwing-call] the exported defaults are the documented ones', () => {
-    expect(DEFAULT_ALLOW).toEqual([]);
-    expect(DEFAULT_AIRLOCK_DIRS).toEqual(['airlocks']);
+    expect(DEFAULT_ALLOW).toStrictEqual([]);
+    expect(DEFAULT_AIRLOCK_DIRS).toStrictEqual(['airlocks']);
   });
 
   it('[no-raw-throwing-call] valid option values are accepted', () => {

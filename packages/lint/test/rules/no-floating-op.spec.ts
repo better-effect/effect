@@ -485,6 +485,6 @@ describe('[no-floating-op] typed: with two installations of core in one program,
   });
 
   it.each(CONSUMER_FOLDERS)('reports floatingOp in %s/consumer.ts', (folder) => {
-    expect(lintConsumer(root, folder)).toEqual(['floatingOp@4:1']);
+    expect(lintConsumer(root, folder)).toStrictEqual(['floatingOp@4:1']);
   });
 });

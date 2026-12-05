@@ -47,7 +47,7 @@ describe('lint/recipe-fix-text', () => {
   it('[recipe-fix-text:1] no-raw-throwing-call reports the recipe pointer on a raw SDK call in an op', () => {
     expect(
       reportedDiagnostics('no-raw-throwing-call', noRawThrowingCallRule, RAW, 'src/save.js'),
-    ).toEqual([
+    ).toStrictEqual([
       {
         ruleId: 'h/no-raw-throwing-call',
         message: `A third-party call inside an op does not go through an airlock, so its errors arrive untyped. Fix: ${RAW_THROWING_FIX}`,
@@ -66,7 +66,7 @@ describe('lint/recipe-fix-text', () => {
       THREE_COPIES,
       'src/pay.js',
     );
-    expect(found).toEqual([
+    expect(found).toStrictEqual([
       {
         ruleId: 'h/suggest-extract',
         message: `The library call \`stripe.charges.create\` appears 3 times outside an airlock. Fix: ${REPEATED_RAW_CALL_FIX}`,
@@ -82,13 +82,13 @@ describe('lint/recipe-fix-text', () => {
   it('[recipe-fix-text:3] the same SDK call inside an inline airlock is not reported', () => {
     expect(
       reportedDiagnostics('no-raw-throwing-call', noRawThrowingCallRule, INLINE, 'src/save.js'),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[recipe-fix-text:4] two copies of a library call are not reported', () => {
     expect(
       reportedDiagnostics('suggest-extract', suggestExtractRule, TWO_COPIES, 'src/pay.js'),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[recipe-fix-text:5] a source ESLint cannot parse makes the helper throw (exceptional)', () => {

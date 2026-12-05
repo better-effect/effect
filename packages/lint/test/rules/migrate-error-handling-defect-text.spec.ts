@@ -167,6 +167,6 @@ describe('migrate-error-handling defect text with migrate-imports on a whole mod
   it('[migrate-error-handling] the error helper of a feedback worker is migrated and loses its Cause import', () => {
     const result = fixToFixpoint(WHOLE_SOURCE);
     expect(result.output).toBe(WHOLE_EXPECTED);
-    expect(result.left).toEqual([]);
+    expect(result.left).toStrictEqual([]);
   });
 });
