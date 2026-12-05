@@ -108,7 +108,7 @@ describe('render-rules-page text', () => {
       ]),
     );
     expect(text).toMatch(FRONT_MATTER);
-    expect(sectionOf(text, 'brand-new-rule')).toEqual([
+    expect(sectionOf(text, 'brand-new-rule')).toStrictEqual([
       'brand-new-rule',
       'Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict.',
       '- the first thing is reported',
@@ -131,7 +131,7 @@ describe('render-rules-page text', () => {
         row('later-rule', { kind: 'enforce', status: 'backlog' }),
       ]),
     );
-    expect(idsOf(text)).toEqual(['foreign-rule', 'moving-rule', 'own-rule']);
+    expect(idsOf(text)).toStrictEqual(['foreign-rule', 'moving-rule', 'own-rule']);
     expect(factsOf(text, 'foreign-rule')).toBe(
       `Severity: error. Autofix: none. Presets: recommended. ${THIRD_PARTY}`,
     );
@@ -147,7 +147,7 @@ describe('render-rules-page text', () => {
     const rows = ['ab-rule', 'a-z', 'Zed', 'a-b'].map((id) => row(id));
     const first = textOf(renderRulesPage(rows));
     const second = textOf(renderRulesPage([...rows].reverse()));
-    expect(idsOf(first)).toEqual(['Zed', 'a-b', 'a-z', 'ab-rule']);
+    expect(idsOf(first)).toStrictEqual(['Zed', 'a-b', 'a-z', 'ab-rule']);
     expect(second).toBe(first);
   });
 
@@ -156,7 +156,7 @@ describe('render-rules-page text', () => {
       main: message('a <Tag> outside and `<inside>` a span', 'keep `a<b` and drop <it>'),
     };
     const text = textOf(renderRulesPage([row('angle-rule', { messages })]));
-    expect(sectionOf(text, 'angle-rule').slice(2)).toEqual([
+    expect(sectionOf(text, 'angle-rule').slice(2)).toStrictEqual([
       '- a \\<Tag> outside and `<inside>` a span',
       '  - Fix: keep `a<b` and drop \\<it>',
     ]);
@@ -171,7 +171,7 @@ describe('render-rules-page text', () => {
       row('later-rule', { status: 'backlog', messages: {} }),
     ]);
     expect(page.kind).toBe('incomplete');
-    expect(page.kind === 'incomplete' ? [...page.ids].sort() : []).toEqual([
+    expect(page.kind === 'incomplete' ? [...page.ids].sort() : []).toStrictEqual([
       'blank-fix-rule',
       'empty-fix-rule',
       'silent-rule',
@@ -217,7 +217,7 @@ describe('render-rules-page command', () => {
       ['--write', '--file'],
       ['--write', '--file', target, '--unknown'],
     ].map((args) => runScript(args, folder));
-    expect(runs.map((run) => run.status)).toEqual([2, 2, 2, 2]);
+    expect(runs.map((run) => run.status)).toStrictEqual([2, 2, 2, 2]);
     for (const run of runs) expect(run.stderr).toMatch(USAGE);
     expect(existsSync(target)).toBe(false);
     expect(committedPage()).toBe(before);
@@ -238,6 +238,6 @@ describe('render-rules-page command', () => {
     expect(await runRulesPage(write, noFix)).toBe(1);
     expect(existsSync(target)).toBe(false);
     expect(await runRulesPage(write, usable)).toBe(0);
-    expect(idsOf(readFileSync(target, 'utf8'))).toEqual(['usable-rule']);
+    expect(idsOf(readFileSync(target, 'utf8'))).toStrictEqual(['usable-rule']);
   });
 });

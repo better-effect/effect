@@ -191,7 +191,7 @@ describe('check-boundaries', () => {
     ];
     const result = await run(makeWorkspace([CORE], edges));
     expect(result.code).toBe(0);
-    expect(parseGraph(nxGraph([CORE], edges)).edges).toEqual([]);
+    expect(parseGraph(nxGraph([CORE], edges)).edges).toStrictEqual([]);
   });
 
   it('[BD-07] tags are mandatory', async () => {

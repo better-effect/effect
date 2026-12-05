@@ -250,7 +250,13 @@ describe('size-check', () => {
     const result = await run(workspace, ['demo', '--json']);
     expect(result.code).toBe(0);
     const parsed = parseObject(result.text);
-    expect(Object.keys(parsed).sort()).toEqual(['entry', 'gzip', 'minified', 'project', 'raw']);
+    expect(Object.keys(parsed).sort()).toStrictEqual([
+      'entry',
+      'gzip',
+      'minified',
+      'project',
+      'raw',
+    ]);
     expect(parsed).toMatchObject({ project: 'demo', entry: 'dist/index.js' });
     expect(typeof parsed['gzip']).toBe('number');
   });
@@ -260,7 +266,7 @@ describe('size-check', () => {
     const parsed = valueOf(
       await parseBudgets(JSON.stringify({ demo: { entry: 'dist/index.js' } })),
     );
-    expect(parsed.get('demo')).toEqual({ entry: 'dist/index.js' });
+    expect(parsed.get('demo')).toStrictEqual({ entry: 'dist/index.js' });
     expect(messageOf(await parseBudgets(JSON.stringify({ demo: {} })))).toContain(
       'invalid size budgets',
     );
@@ -310,16 +316,16 @@ describe('size-check', () => {
     const workspace = makeWorkspace();
     const result = await run(workspace, ['demo', '--bogus']);
     expect(result.code).toBe(EXIT_USAGE);
-    expect(capture.errors).toEqual(['unknown option: --bogus']);
-    expect(capture.logs).toEqual([]);
+    expect(capture.errors).toStrictEqual(['unknown option: --bogus']);
+    expect(capture.logs).toStrictEqual([]);
   });
 
   it('[SZ-14] [regression] --budgets without a value exits 2 with a message on stderr only', async () => {
     const workspace = makeWorkspace();
     const result = await run(workspace, ['demo', '--budgets'], false);
     expect(result.code).toBe(EXIT_USAGE);
-    expect(capture.errors).toEqual(['missing value for --budgets']);
-    expect(capture.logs).toEqual([]);
+    expect(capture.errors).toStrictEqual(['missing value for --budgets']);
+    expect(capture.logs).toStrictEqual([]);
   });
 
   it('[SZ-15] [regression] a budgets file that is not JSON exits 2 with the fixed message', async () => {
@@ -327,8 +333,8 @@ describe('size-check', () => {
     write(workspace.tmp, 'budgets.json', '{ not json');
     const result = await run(workspace);
     expect(result.code).toBe(EXIT_USAGE);
-    expect(capture.errors).toEqual(['invalid size budgets: not valid JSON']);
-    expect(capture.logs).toEqual([]);
+    expect(capture.errors).toStrictEqual(['invalid size budgets: not valid JSON']);
+    expect(capture.logs).toStrictEqual([]);
   });
 
   it('[SZ-16] [regression] a missing budgets file exits 2 with the raw read message', async () => {
@@ -339,7 +345,7 @@ describe('size-check', () => {
     expect(capture.errors).toHaveLength(1);
     expect(result.text).toMatch(/^ENOENT: no such file or directory/);
     expect(result.text).toContain(absent);
-    expect(capture.logs).toEqual([]);
+    expect(capture.logs).toStrictEqual([]);
   });
 
   it('[SZ-17] an entry esbuild cannot parse exits 1 with the build message, without a rejection', async () => {
@@ -348,7 +354,7 @@ describe('size-check', () => {
     const result = await run(workspace);
     expect(result.code).toBe(EXIT_FAILED);
     expect(result.text).toContain('Build failed with 1 error');
-    expect(capture.logs).toEqual([]);
+    expect(capture.logs).toStrictEqual([]);
   });
 
   it('[SZ-18] [regression] the script runs as a command with the source condition', () => {
@@ -381,6 +387,8 @@ describe('size-check', () => {
   it('[SZ-20] the size cache key covers every source file the script loads', () => {
     const nxJson = readJson(path.join(ROOT, 'nx.json'));
     const inputs = field(field(field(nxJson, 'targetDefaults'), 'size'), 'inputs');
-    expect(Array.isArray(inputs) ? inputs : []).toEqual(expect.arrayContaining([...SIZE_SOURCES]));
+    expect(Array.isArray(inputs) ? inputs : []).toStrictEqual(
+      expect.arrayContaining([...SIZE_SOURCES]),
+    );
   });
 });

@@ -17,7 +17,7 @@ describe('dogfood/core-race-any', () => {
   it(
     `[new] ${TARGET} has no finding under the full rule set and no inline disable`,
     () => {
-      expect(findingsOf(TARGET)).toEqual([]);
+      expect(findingsOf(TARGET)).toStrictEqual([]);
     },
     CASE_TIMEOUT_MS,
   );

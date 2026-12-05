@@ -41,11 +41,11 @@ const defaultTest = field(field(readJson('nx.json'), 'targetDefaults'), 'test');
 describe('[nx-inputs] tools:test cache inputs', () => {
   it('[nx-inputs] the effective tools:test inputs cover every path the tools specs read', () => {
     const effective = inputsOf(toolsTest) ?? inputsOf(defaultTest) ?? [];
-    expect(missing(effective)).toEqual([]);
+    expect(missing(effective)).toStrictEqual([]);
   });
 
   it('[nx-inputs] the nx.json targetDefaults.test inputs alone miss those paths', () => {
-    expect(missing(inputsOf(defaultTest) ?? [])).toEqual([
+    expect(missing(inputsOf(defaultTest) ?? [])).toStrictEqual([
       '{workspaceRoot}/packages/**/*',
       '{workspaceRoot}/docs/**/*',
       '{workspaceRoot}/pnpm-lock.yaml',

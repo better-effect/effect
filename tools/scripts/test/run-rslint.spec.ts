@@ -110,7 +110,11 @@ afterEach(() => {
 describe('run-rslint', () => {
   it('[RR-01] a passing launcher gets the arguments unchanged and nothing is reported', async () => {
     await expect(main(['--quiet', 'a b', '--x=1'], recordingLauncher())).resolves.toBe(0);
-    expect(JSON.parse(readFileSync(argumentsFile(), 'utf8'))).toEqual(['--quiet', 'a b', '--x=1']);
+    expect(JSON.parse(readFileSync(argumentsFile(), 'utf8'))).toStrictEqual([
+      '--quiet',
+      'a b',
+      '--x=1',
+    ]);
     expect(reported).toHaveLength(0);
   });
 
@@ -180,7 +184,7 @@ describe('run-rslint', () => {
     for (const file of files) {
       const calls = lintCommands(file).filter((command) => command.includes('rslint'));
       const expected = file === 'tools/project.json' ? TOOLS_COMMAND : PACKAGE_COMMAND;
-      expect({ file, calls }).toEqual({ file, calls: [expected] });
+      expect({ file, calls }).toStrictEqual({ file, calls: [expected] });
     }
   });
 

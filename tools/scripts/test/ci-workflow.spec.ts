@@ -262,12 +262,12 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
   it('[CI-01] the workflow token can only read', () => {
     const text = workflow();
     expect(text).toMatch(/^\s*permissions:\s*\{?\s*contents:\s*read\b/m);
-    expect(yamlLines(text).filter((line) => /:\s*write/.test(line))).toEqual([]);
+    expect(yamlLines(text).filter((line) => /:\s*write/.test(line))).toStrictEqual([]);
   });
 
   it('[CI-02] the workflow runs the same gate targets as pnpm check', () => {
     const text = workflow();
-    expect(targetsIn(text)).toEqual([...checkTargets()].sort());
+    expect(targetsIn(text)).toStrictEqual([...checkTargets()].sort());
     const steps = stepsOf(text);
     const owners = GATE_COMMANDS.map((command) =>
       steps.findIndex((step) => gateScript(step) === command),
@@ -279,11 +279,11 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
 
   it('[CI-03] a gate dropped from the workflow is reported', () => {
     const dropped = workflow().replaceAll('banned-words', '');
-    expect(missingTargets(checkTargets(), dropped)).toEqual(['banned-words']);
+    expect(missingTargets(checkTargets(), dropped)).toStrictEqual(['banned-words']);
 
     const toolsTargets = ['banned-words', 'clean-room'];
     const real = sampleJob([sampleStep('tools', [`${TOOLS_COMMAND} --output-style=static`])]);
-    expect(missingTargets(toolsTargets, real)).toEqual([]);
+    expect(missingTargets(toolsTargets, real)).toStrictEqual([]);
     const idle = [
       sampleJob([sampleStep('quoted', [`echo "${TOOLS_COMMAND}"`])]),
       sampleJob([sampleStep('here-document', ['cat <<TEXT', TOOLS_COMMAND, 'TEXT'])]),
@@ -292,7 +292,7 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
       sampleJob([sampleStep('tolerated', [TOOLS_COMMAND], ['continue-on-error: true'])]),
       sampleJob([sampleStep('skipped job', [TOOLS_COMMAND])], ['if: false']),
     ];
-    expect(idle.map(targetsIn)).toEqual(idle.map(() => []));
+    expect(idle.map(targetsIn)).toStrictEqual(idle.map(() => []));
   });
 
   it('[CI-04] pnpm check runs banned-words and leaves frozen-tests out', () => {
@@ -304,32 +304,34 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     const text = workflow();
     const pin = pinOf(readRepoFile(PROCESS_FILE)) ?? '';
     expect(pin).toMatch(FULL_SHA);
-    expect(fetchedPins(text)).toEqual([pin]);
+    expect(fetchedPins(text)).toStrictEqual([pin]);
 
-    expect(fetchTimeline(text)).toEqual(FETCH_ORDER);
+    expect(fetchTimeline(text)).toStrictEqual(FETCH_ORDER);
 
     const clone = 'git clone https://example.invalid/reference.git ai-plans/upstream/effect-src';
     const checkout = `git -C ai-plans/upstream/effect-src checkout ${OTHER_SHA}`;
     const gate = sampleStep('gate', [TOOLS_COMMAND]);
     const timelineOf = (...steps: readonly (readonly string[])[]): readonly string[] =>
       fetchTimeline(sampleJob(steps));
-    expect(timelineOf(sampleStep('fetch', [`${clone} && ${checkout}`]), gate)).toEqual(FETCH_ORDER);
-    expect(timelineOf(sampleStep('fetch', [`${checkout} && ${clone}`]), gate)).toEqual([
+    expect(timelineOf(sampleStep('fetch', [`${clone} && ${checkout}`]), gate)).toStrictEqual(
+      FETCH_ORDER,
+    );
+    expect(timelineOf(sampleStep('fetch', [`${checkout} && ${clone}`]), gate)).toStrictEqual([
       'checkout',
       'clone',
       'clean-room',
     ]);
-    expect(timelineOf(gate, sampleStep('fetch', [clone, checkout]))).toEqual([
+    expect(timelineOf(gate, sampleStep('fetch', [clone, checkout]))).toStrictEqual([
       'clean-room',
       'clone',
       'checkout',
     ]);
-    expect(timelineOf(sampleStep('print', [`echo "${clone} && ${checkout}"`]), gate)).toEqual([
-      'clean-room',
-    ]);
+    expect(timelineOf(sampleStep('print', [`echo "${clone} && ${checkout}"`]), gate)).toStrictEqual(
+      ['clean-room'],
+    );
 
     const drifted = fetchedPins(text.replaceAll(pin, OTHER_SHA));
-    expect(drifted).toEqual([OTHER_SHA]);
+    expect(drifted).toStrictEqual([OTHER_SHA]);
     expect(drifted).not.toContain(pin);
     expect(pinOf('git clone https://example.invalid/reference.git')).toBeUndefined();
   });
@@ -337,9 +339,11 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
   it('[CI-06] every action is pinned to a commit and names its version', () => {
     const text = workflow();
     expect(usesOf(text).length).toBeGreaterThan(0);
-    expect(unpinnedActions(text)).toEqual([]);
-    expect(unpinnedActions('      - uses: actions/checkout@v7')).toEqual(['actions/checkout@v7']);
-    expect(unpinnedActions(`      - uses: actions/checkout@${OTHER_SHA}`)).toEqual([
+    expect(unpinnedActions(text)).toStrictEqual([]);
+    expect(unpinnedActions('      - uses: actions/checkout@v7')).toStrictEqual([
+      'actions/checkout@v7',
+    ]);
+    expect(unpinnedActions(`      - uses: actions/checkout@${OTHER_SHA}`)).toStrictEqual([
       `actions/checkout@${OTHER_SHA}`,
     ]);
   });
@@ -347,39 +351,39 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
   it('[CI-07] every pull request to main is checked with the full history', () => {
     const text = workflow();
     const triggers = under(yamlLines(text), 'on');
-    expect(ownKeys(triggers)).toEqual(['pull_request']);
+    expect(ownKeys(triggers)).toStrictEqual(['pull_request']);
     const filters = under(triggers, 'pull_request');
-    expect(ownKeys(filters)).toEqual(['branches']);
+    expect(ownKeys(filters)).toStrictEqual(['branches']);
     expect(valueOf(filters, 'branches')).toBe('[main]');
     const checkouts = stepsOf(text).filter((step) => step.uses.startsWith('actions/checkout@'));
-    expect(checkouts.map((step) => valueOf(under(step.lines, 'with'), 'fetch-depth'))).toEqual([
-      '0',
-    ]);
+    expect(
+      checkouts.map((step) => valueOf(under(step.lines, 'with'), 'fetch-depth')),
+    ).toStrictEqual(['0']);
   });
 
   it('[CI-08] the one job has the name of the required check', () => {
     const jobs = jobsOf(workflow());
     const ids = ownKeys(jobs);
     expect(ids).toHaveLength(1);
-    expect(ids.map((id) => valueOf(under(jobs, id), 'name'))).toEqual(['CI']);
+    expect(ids.map((id) => valueOf(under(jobs, id), 'name'))).toStrictEqual(['CI']);
   });
 
   it('[CI-09] the name of a failing step says how to reproduce it', () => {
     const text = workflow();
     expect(stepsOf(text).filter((step) => step.run !== '').length).toBeGreaterThan(0);
-    expect(unreproducible(text)).toEqual([]);
+    expect(unreproducible(text)).toStrictEqual([]);
 
     const install = 'pnpm install --frozen-lockfile';
     const named = sampleJob([
       sampleStep(`Sync (${SYNC_COMMAND})`, [`${SYNC_COMMAND} --output-style=static`]),
       sampleStep(`Install (${install})`, [install]),
     ]);
-    expect(unreproducible(named)).toEqual([]);
+    expect(unreproducible(named)).toStrictEqual([]);
     const vague = sampleJob([
       sampleStep('pnpm checks', [SYNC_COMMAND]),
       sampleStep('pnpm', [install]),
     ]);
-    expect(unreproducible(vague)).toEqual(['pnpm checks', 'pnpm']);
+    expect(unreproducible(vague)).toStrictEqual(['pnpm checks', 'pnpm']);
   });
 
   it('[CI-11] the release check is a root script outside pnpm check', () => {

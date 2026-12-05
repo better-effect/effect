@@ -164,10 +164,10 @@ describe('[jscpd-gate] config and target', () => {
   it('[JG-01] the config pins the DL-95 flags and the package-source scope', () => {
     expect(config['minTokens']).toBe(50);
     expect(config['minLines']).toBe(5);
-    expect(config['format']).toEqual(['typescript']);
-    expect(config['path']).toEqual(['packages']);
+    expect(config['format']).toStrictEqual(['typescript']);
+    expect(config['path']).toStrictEqual(['packages']);
     expect(config['pattern']).toBe('*/src/**/*.ts');
-    expect(config['ignore']).toEqual(
+    expect(config['ignore']).toStrictEqual(
       expect.arrayContaining(['**/test/**', '**/*.spec.ts', '**/*.d.ts', '**/*.generated.ts']),
     );
     expect(config['baselineFromRef']).toBe(BASE_REF);
@@ -176,7 +176,7 @@ describe('[jscpd-gate] config and target', () => {
     expect(Object.hasOwn(config, 'threshold')).toBe(false);
     expect(
       Object.keys(config).filter((key) => /^(baseline|updateBaseline|exitCode)$|allow/i.test(key)),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[JG-02] tools:jscpd runs the pinned binary with that config and is never served from the Nx cache', () => {

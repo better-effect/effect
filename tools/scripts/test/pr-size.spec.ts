@@ -246,7 +246,7 @@ describe('[pr-size] added lines', () => {
       new Set(['gen/a.ts']),
     );
 
-    expect([...counted]).toEqual([['src/a.ts', 4]]);
+    expect([...counted]).toStrictEqual([['src/a.ts', 4]]);
   });
 });
 
@@ -343,7 +343,7 @@ describe('[pr-size] spec files are not counted', () => {
 
     const printed = run(repo).stdout.split('\n');
 
-    expect(printed.filter((line) => line.startsWith(NOTICE))).toEqual([notice(4)]);
+    expect(printed.filter((line) => line.startsWith(NOTICE))).toStrictEqual([notice(4)]);
     expect(printed.indexOf(notice(4))).toBeLessThan(
       printed.findIndex((line) => line.startsWith('pr-size: 3 added lines')),
     );
@@ -384,7 +384,7 @@ describe('[pr-size] spec files are not counted', () => {
 
     const counted = countAddedLines(numstat, new Set());
 
-    expect([...counted]).toEqual([
+    expect([...counted]).toStrictEqual([
       ['src/b.ts', 5],
       ['src/d.spec.ts.bak', 1],
       ['src/e.ts', 3],
@@ -540,15 +540,15 @@ describe('[pr-size] generated paths', () => {
     const exported = Object.keys(await import('../pr-size.ts'));
 
     expect(attributes.length).toBeGreaterThan(0);
-    expect(attributes.filter((line) => !/\slinguist-generated=true(?:\s|$)/u.test(line))).toEqual(
-      [],
-    );
-    expect(answers.trim().split('\n')).toEqual([
+    expect(
+      attributes.filter((line) => !/\slinguist-generated=true(?:\s|$)/u.test(line)),
+    ).toStrictEqual([]);
+    expect(answers.trim().split('\n')).toStrictEqual([
       'docs/api-map/README.md: linguist-generated: true',
       'pnpm-lock.yaml: linguist-generated: true',
       'tools/scripts/pr-size.ts: linguist-generated: unspecified',
     ]);
-    expect(exported.filter((name) => name.includes('GENERATED_PATHS'))).toEqual([]);
+    expect(exported.filter((name) => name.includes('GENERATED_PATHS'))).toStrictEqual([]);
   });
 
   it.each(['-diff', 'binary'])(
@@ -640,10 +640,10 @@ describe('[pr-size] exceptions', () => {
       [SAMPLE_EXCEPTION, SAMPLE_EXCEPTION],
     ];
 
-    expect(problemsOf([SAMPLE_EXCEPTION])).toEqual([]);
-    expect(broken.map((list) => problemsOf(list).length)).toEqual(broken.map(() => 1));
-    expect(problemsOf(SIZE_EXCEPTIONS)).toEqual([]);
-    expect(SIZE_EXCEPTIONS).toEqual(
+    expect(problemsOf([SAMPLE_EXCEPTION])).toStrictEqual([]);
+    expect(broken.map((list) => problemsOf(list).length)).toStrictEqual(broken.map(() => 1));
+    expect(problemsOf(SIZE_EXCEPTIONS)).toStrictEqual([]);
+    expect(SIZE_EXCEPTIONS).toStrictEqual(
       expect.arrayContaining([
         expect.objectContaining({ repository: REPOSITORY, pr: 938, issue: 740 }),
         expect.objectContaining({ repository: REPOSITORY, pr: 866, issue: 743 }),
@@ -678,7 +678,7 @@ describe('[pr-size] pull request identity', () => {
 
   for (const [name, env, queue] of identified) {
     it(`[PS-19] ${name} gives the identity`, () => {
-      expect(prIdentity(env)).toEqual({ pr: 938, queue, note: undefined });
+      expect(prIdentity(env)).toStrictEqual({ pr: 938, queue, note: undefined });
     });
   }
 
@@ -697,7 +697,7 @@ describe('[pr-size] pull request identity', () => {
       const identity = prIdentity(env);
 
       expect(identity.pr).toBeUndefined();
-      expect(identity.note).toEqual(expect.stringMatching(/\S/u));
+      expect(identity.note).toStrictEqual(expect.stringMatching(/\S/u));
     });
   }
 });
@@ -721,8 +721,8 @@ describe('[pr-size] formatter-only commits', () => {
   it('[PS-15] a credit is capped by the whitespace-only part of its own path', () => {
     expect(
       reconcile(new Map([['a.ts', 10]]), new Map([['a.ts', 4]]), new Map([['a.ts', 100]])),
-    ).toEqual({ total: 4, applied: 6 });
-    expect(reconcile(new Map([['a.ts', 300]]), new Map(), new Map([['a.ts', 300]]))).toEqual({
+    ).toStrictEqual({ total: 4, applied: 6 });
+    expect(reconcile(new Map([['a.ts', 300]]), new Map(), new Map([['a.ts', 300]]))).toStrictEqual({
       total: 0,
       applied: 300,
     });
@@ -731,7 +731,7 @@ describe('[pr-size] formatter-only commits', () => {
   it('[PS-15] a credit on a path that the final diff does not have is dropped', () => {
     expect(
       reconcile(new Map([['b.ts', 5]]), new Map([['b.ts', 5]]), new Map([['a.ts', 300]])),
-    ).toEqual({ total: 5, applied: 0 });
+    ).toStrictEqual({ total: 5, applied: 0 });
   });
 
   const refusedKinds: readonly (readonly [string, RegExp, number])[] = [
@@ -982,7 +982,7 @@ describe('[pr-size] wiring', () => {
     );
 
     expect(step.run).toBe('pnpm check');
-    expect(step.env).toEqual(
+    expect(step.env).toStrictEqual(
       expect.arrayContaining([
         'PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}',
         'PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
@@ -993,10 +993,10 @@ describe('[pr-size] wiring', () => {
   it('[PS-12] [PS-21] [regression] a variable that sits in another value or in another step is not an env entry of the step', () => {
     const step = stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Full gate (pnpm check)');
 
-    expect(step.env).toEqual(['NOTE: |']);
+    expect(step.env).toStrictEqual(['NOTE: |']);
     expect(step.env).not.toContain('PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}');
-    expect(stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Repository gates').env).toEqual([]);
-    expect(stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Other').env).toEqual([
+    expect(stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Repository gates').env).toStrictEqual([]);
+    expect(stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Other').env).toStrictEqual([
       'PR_NUMBER: ${{ github.event.pull_request.number }}',
     ]);
   });

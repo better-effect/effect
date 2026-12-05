@@ -194,7 +194,7 @@ describe('tools/check-no-stubs', () => {
     const text = existsSync(DECLARATION) ? readFileSync(DECLARATION, 'utf8') : '';
     expect(text).toContain(DECLARED);
     expect(text).not.toMatch(/^\s*(?:import|export)\b/m);
-    expect(readRepoJson('tsconfig.base.json')['files']).toEqual([`./${DECLARATION_PATH}`]);
+    expect(readRepoJson('tsconfig.base.json')['files']).toStrictEqual([`./${DECLARATION_PATH}`]);
   });
 
   it('[NS-02] every tracked config that extends the base and compiles source has the declaration', () => {
@@ -203,7 +203,7 @@ describe('tools/check-no-stubs', () => {
       .filter(({ parsed }) => extendsBase(parsed) && verdictOf(parsed) !== 'exempt');
     expect(compiling.length).toBeGreaterThan(0);
     const without = compiling.filter(({ parsed }) => verdictOf(parsed) === 'reported');
-    expect(without.map(({ file }) => file)).toEqual([]);
+    expect(without.map(({ file }) => file)).toStrictEqual([]);
   });
 
   it('[NS-02] a config has the declaration unless its files setting replaces the one of the base', () => {
@@ -225,7 +225,7 @@ describe('tools/check-no-stubs', () => {
     const verdicts = Object.keys(configs)
       .filter((name) => name !== 'files-only.json')
       .map((name) => [name, verdictOf(effectiveConfig(path.join(root, name)))]);
-    expect(Object.fromEntries(verdicts)).toEqual({
+    expect(Object.fromEntries(verdicts)).toStrictEqual({
       'include.json': 'has the declaration',
       'two-levels.json': 'has the declaration',
       'own-files.json': 'reported',
@@ -255,8 +255,8 @@ describe('tools/check-no-stubs', () => {
           '',
         ].join('\n'),
       );
-      expect(configOptionCodes(compiled.codes)).toEqual([]);
-      expect(compiled).toEqual({ status: 0, codes: [] });
+      expect(configOptionCodes(compiled.codes)).toStrictEqual([]);
+      expect(compiled).toStrictEqual({ status: 0, codes: [] });
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -267,15 +267,15 @@ describe('tools/check-no-stubs', () => {
       const compiled = compileStubFile(
         'export function wrong(): string {\n  return notImplemented();\n}\n',
       );
-      expect(configOptionCodes(compiled.codes)).toEqual([]);
-      expect(compiled).toEqual({ status: 2, codes: ['TS2322'] });
+      expect(configOptionCodes(compiled.codes)).toStrictEqual([]);
+      expect(compiled).toStrictEqual({ status: 2, codes: ['TS2322'] });
     },
     COMPILE_TIMEOUT_MS,
   );
 
   it.each([undefined, '', 'warn'])('[SC-01] a stub only warns when STUBS is %s', (stubs) => {
     const root = makeTree({ 'packages/demo/src/a.ts': STUB });
-    expect(runCheck(root, stubs)).toEqual({
+    expect(runCheck(root, stubs)).toStrictEqual({
       status: 0,
       stdout: '',
       stderr: report('warning', ['packages/demo/src/a.ts:2']),
@@ -284,7 +284,7 @@ describe('tools/check-no-stubs', () => {
 
   it('[SC-02] a stub fails the check in error mode', () => {
     const root = makeTree({ 'packages/demo/src/a.ts': STUB });
-    expect(runCheck(root, 'error')).toEqual({
+    expect(runCheck(root, 'error')).toStrictEqual({
       status: 1,
       stdout: '',
       stderr: report('error', ['packages/demo/src/a.ts:2']),
@@ -296,7 +296,7 @@ describe('tools/check-no-stubs', () => {
     const bare = makeTree({ 'README.md': 'nothing here\n' });
     const runs = [clean, bare].flatMap((root) => [runCheck(root), runCheck(root, 'error')]);
     const passed = { status: 0, stdout: `${PASS_LINE}\n`, stderr: '' };
-    expect(runs).toEqual([passed, passed, passed, passed]);
+    expect(runs).toStrictEqual([passed, passed, passed, passed]);
   });
 
   it('[SC-04] tool scripts, nested sources and a package named test are all scanned', () => {
@@ -305,7 +305,7 @@ describe('tools/check-no-stubs', () => {
       'packages/demo/src/deep/c.ts': STUB,
       'packages/test/src/d.ts': STUB,
     });
-    expect(runCheck(root, 'error')).toEqual({
+    expect(runCheck(root, 'error')).toStrictEqual({
       status: 1,
       stdout: '',
       stderr: report('error', [
@@ -332,7 +332,11 @@ describe('tools/check-no-stubs', () => {
       'tools/lint-local/z.ts': STUB,
       'docs/x.md': 'throw notImplemented();\n',
     });
-    expect(runCheck(root, 'error')).toEqual({ status: 0, stdout: `${PASS_LINE}\n`, stderr: '' });
+    expect(runCheck(root, 'error')).toStrictEqual({
+      status: 0,
+      stdout: `${PASS_LINE}\n`,
+      stderr: '',
+    });
   });
 
   it('[SC-06] the check and its declaration never trip the check itself', () => {
@@ -340,7 +344,11 @@ describe('tools/check-no-stubs', () => {
     const root = makeTree({ 'tools/scripts/keep.ts': 'export const one = 1;\n' });
     copyFileSync(CHECK, path.join(root, 'tools/scripts/check-no-stubs.ts'));
     copyFileSync(DECLARATION, path.join(root, DECLARATION_PATH));
-    expect(runCheck(root, 'error')).toEqual({ status: 0, stdout: `${PASS_LINE}\n`, stderr: '' });
+    expect(runCheck(root, 'error')).toStrictEqual({
+      status: 0,
+      stdout: `${PASS_LINE}\n`,
+      stderr: '',
+    });
   });
 
   it('[SC-07] every line with a reference is listed once, sorted by file and then line', () => {
@@ -376,7 +384,7 @@ describe('tools/check-no-stubs', () => {
     const root = makeTree({
       'packages/demo/src/a.ts': 'export const broken = (;\nthrow notImplemented();\n',
     });
-    expect(runCheck(root, 'error')).toEqual({
+    expect(runCheck(root, 'error')).toStrictEqual({
       status: 1,
       stdout: '',
       stderr: report('error', ['packages/demo/src/a.ts:2']),
@@ -385,12 +393,16 @@ describe('tools/check-no-stubs', () => {
 
   it('[SC-08] an argument or an unknown mode is refused', () => {
     const root = makeTree({ 'packages/demo/src/a.ts': STUB });
-    expect(runCheck(root, undefined, ['--help'])).toEqual({
+    expect(runCheck(root, undefined, ['--help'])).toStrictEqual({
       status: 2,
       stdout: '',
       stderr: `${USAGE}\n`,
     });
-    expect(runCheck(root, 'eror')).toEqual({ status: 2, stdout: '', stderr: `${BAD_MODE}\n` });
+    expect(runCheck(root, 'eror')).toStrictEqual({
+      status: 2,
+      stdout: '',
+      stderr: `${BAD_MODE}\n`,
+    });
   });
 
   it('[SC-10] the helper definition and its root re-export are not stubs', () => {
@@ -403,7 +415,11 @@ describe('tools/check-no-stubs', () => {
       ].join('\n'),
       'packages/kernel/src/index.ts': ROOT_REEXPORT,
     });
-    expect(runCheck(root, 'error')).toEqual({ status: 0, stdout: `${PASS_LINE}\n`, stderr: '' });
+    expect(runCheck(root, 'error')).toStrictEqual({
+      status: 0,
+      stdout: `${PASS_LINE}\n`,
+      stderr: '',
+    });
   });
 
   it('[SC-11] [regression] a call, a renamed re-export and a re-export elsewhere are listed', () => {
@@ -413,7 +429,7 @@ describe('tools/check-no-stubs', () => {
       'packages/kernel/src/op.ts': STUB,
       'packages/demo/src/index.ts': ROOT_REEXPORT,
     });
-    expect(runCheck(root, 'error')).toEqual({
+    expect(runCheck(root, 'error')).toStrictEqual({
       status: 1,
       stdout: '',
       stderr: report('error', [
@@ -447,11 +463,11 @@ describe('tools/check-no-stubs', () => {
     expect(readRepo('.github/workflows/ci.yml')).not.toContain('STUBS');
     expect(
       workflowStep('No notImplemented() stub remains (pnpm nx run-many -t no-stubs -p tools)'),
-    ).toEqual(['run: pnpm nx run-many -t no-stubs -p tools --output-style=static']);
+    ).toStrictEqual(['run: pnpm nx run-many -t no-stubs -p tools --output-style=static']);
     const shared = jsonAt(readRepoJson('nx.json')['namedInputs'], 'namedInputs')['sharedGlobals'];
     expect(listAt(shared, 'sharedGlobals')).toContain(`{workspaceRoot}/${DECLARATION_PATH}`);
     const inputs = listAt(jsonAt(tools['test'], 'targets.test')['inputs'], 'targets.test.inputs');
-    expect(inputs).toEqual(
+    expect(inputs).toStrictEqual(
       expect.arrayContaining([
         'default',
         '^production',

@@ -188,15 +188,15 @@ describe('tested-reuse checks', () => {
       cli: ['writes airlocks/x.ts and airlocks/y.ts'],
     });
     const report = testedReuse(reader, lister, [recipe('airlocks/x.ts'), recipe('airlocks/y.ts')]);
-    expect(report).toEqual({ packages: 2, recipes: 2, problems: [], failed: [] });
-    expect([...asked].sort()).toEqual(['a', 'cli']);
+    expect(report).toStrictEqual({ packages: 2, recipes: 2, problems: [], failed: [] });
+    expect([...asked].sort()).toStrictEqual(['a', 'cli']);
   });
 
   it('[TR-02] a published package without a runnable case is reported', () => {
     const reader = memoryReader({ a: manifest('@sample/a') });
     const report = testedReuse(reader, fakeLister({ a: [] }).lister, []);
-    expect(report.problems).toEqual([noCaseIn('a')]);
-    expect(report.failed).toEqual([]);
+    expect(report.problems).toStrictEqual([noCaseIn('a')]);
+    expect(report.failed).toStrictEqual([]);
   });
 
   it('[TR-03] a recipe counts only when a cli case name contains its id', () => {
@@ -205,9 +205,9 @@ describe('tested-reuse checks', () => {
       const { lister } = fakeLister({ a: ['covers airlocks/x.ts'], cli: [name] });
       return testedReuse(reader, lister, [recipe('airlocks/x.ts')]).problems;
     };
-    expect(problemsFor('writes the files')).toEqual([noTitleFor('airlocks/x.ts')]);
-    expect(problemsFor('recipes > airlocks/x.ts > generates')).toEqual([]);
-    expect(problemsFor('generate > writes airlocks/x.ts')).toEqual([]);
+    expect(problemsFor('writes the files')).toStrictEqual([noTitleFor('airlocks/x.ts')]);
+    expect(problemsFor('recipes > airlocks/x.ts > generates')).toStrictEqual([]);
+    expect(problemsFor('generate > writes airlocks/x.ts')).toStrictEqual([]);
   });
 
   it('[TR-04] a private package is neither checked nor counted', () => {
@@ -217,14 +217,14 @@ describe('tested-reuse checks', () => {
     });
     const { lister, asked } = fakeLister({ a: ['a works'] });
     const report = testedReuse(reader, lister, []);
-    expect(report).toEqual({ packages: 1, recipes: 0, problems: [], failed: [] });
-    expect(asked).toEqual(['a']);
+    expect(report).toStrictEqual({ packages: 1, recipes: 0, problems: [], failed: [] });
+    expect(asked).toStrictEqual(['a']);
   });
 
   it('[TR-05] a manifest that is no object with a name is reported and the rest is checked', () => {
     const reader = memoryReader({ a: '[]', b: manifest('@sample/b') });
     const report = testedReuse(reader, fakeLister({ b: [] }).lister, []);
-    expect([...report.problems].sort()).toEqual([
+    expect([...report.problems].sort()).toStrictEqual([
       'packages/a: package.json is not an object with a name',
       noCaseIn('b'),
     ]);
@@ -233,8 +233,8 @@ describe('tested-reuse checks', () => {
   it('[TR-06] a package whose listing failed is listed as failed, not as untested', () => {
     const reader = memoryReader({ a: manifest('@sample/a'), b: manifest('@sample/b') });
     const report = testedReuse(reader, fakeLister({ a: ['a works'], b: undefined }).lister, []);
-    expect(report.failed).toEqual(['packages/b']);
-    expect(report.problems).toEqual([]);
+    expect(report.failed).toStrictEqual(['packages/b']);
+    expect(report.problems).toStrictEqual([]);
   });
 });
 
@@ -244,8 +244,8 @@ describe('tested-reuse command', () => {
     const { lister } = fakeLister({ cli: ['writes airlocks/x.ts'] });
     const result = await runMain(root, registryOf('airlocks/x.ts'), lister);
     expect(result.code).toBe(0);
-    expect(result.out).toEqual(['tested-reuse: 1 packages, 1 recipes, 0 without tests']);
-    expect(result.err).toEqual([]);
+    expect(result.out).toStrictEqual(['tested-reuse: 1 packages, 1 recipes, 0 without tests']);
+    expect(result.err).toStrictEqual([]);
   });
 
   it('[TR-08] untested items are printed in path order and fail the run', async () => {
@@ -253,8 +253,8 @@ describe('tested-reuse command', () => {
     const { lister } = fakeLister({ cli: ['writes the files'], zulu: [] });
     const result = await runMain(root, registryOf('airlocks/x.ts'), lister);
     expect(result.code).toBe(1);
-    expect(result.err).toEqual([noTitleFor('airlocks/x.ts'), noCaseIn('zulu')]);
-    expect(result.out).toEqual(['tested-reuse: 2 packages, 1 recipes, 2 without tests']);
+    expect(result.err).toStrictEqual([noTitleFor('airlocks/x.ts'), noCaseIn('zulu')]);
+    expect(result.out).toStrictEqual(['tested-reuse: 2 packages, 1 recipes, 2 without tests']);
   });
 
   it('[TR-09] a setup failure exits 2 and says that nothing was checked', async () => {
@@ -265,10 +265,10 @@ describe('tested-reuse command', () => {
       await runMain(workspaceOf('cli'), () => Promise.resolve('airlocks/x.ts'), passing),
       await runMain(workspaceOf('b', 'cli'), registryOf('airlocks/x.ts'), failing),
     ];
-    expect(setups.map((result) => result.code)).toEqual([2, 2, 2]);
+    expect(setups.map((result) => result.code)).toStrictEqual([2, 2, 2]);
     const lines = setups.map((result) => [...result.out, ...result.err]);
-    for (const line of lines) expect(line).toEqual([expect.stringMatching(SETUP_FAILURE)]);
-    expect(lines[2]).toEqual([
+    for (const line of lines) expect(line).toStrictEqual([expect.stringMatching(SETUP_FAILURE)]);
+    expect(lines[2]).toStrictEqual([
       'tested-reuse: rstest list failed in packages/b; nothing was checked',
     ]);
   });
@@ -314,11 +314,11 @@ describe('tested-reuse runner', () => {
       'packages/forms/test/focus.spec.ts': FOCUS_SPEC,
     });
     const cases = rstestLister(RUNNER, root)('forms');
-    expect(namesIn(cases, 'forms.spec.ts')).toEqual([
+    expect(namesIn(cases, 'forms.spec.ts')).toStrictEqual([
       'plain > control airlocks/a.ts',
       'plain > row airlocks/b.ts 1',
     ]);
-    expect(namesIn(cases, 'focus.spec.ts')).toEqual(['focused airlocks/h.ts']);
+    expect(namesIn(cases, 'focus.spec.ts')).toStrictEqual(['focused airlocks/h.ts']);
     expect(cases).toHaveLength(3);
   });
 
@@ -338,10 +338,10 @@ describe('tested-reuse runner', () => {
       };
       const recipes = (await templateIds()).map(recipe);
       const report = testedReuse(reader, rstestLister(RUNNER, REPO_ROOT), recipes);
-      expect(report.failed).toEqual([]);
+      expect(report.failed).toStrictEqual([]);
       expect(report.packages).toBe(2);
       expect(report.recipes).toBe(10);
-      expect([...report.problems].sort()).toEqual(
+      expect([...report.problems].sort()).toStrictEqual(
         ['sync'].map(noCaseIn).concat(UNTESTED_RECIPES.map(noTitleFor)).sort(),
       );
     },

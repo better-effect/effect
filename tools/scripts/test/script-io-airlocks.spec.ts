@@ -63,7 +63,7 @@ describe('script io airlocks', () => {
     const { readBytes } = await loadIo();
     const file = path.join(root, 'bytes.bin');
     writeFileSync(file, Uint8Array.from(NOT_UTF8));
-    expect([...valueOf(await readBytes(file, 'tarball'))]).toEqual([...NOT_UTF8]);
+    expect([...valueOf(await readBytes(file, 'tarball'))]).toStrictEqual([...NOT_UTF8]);
   });
 
   it('[SIO-02] readText returns the text of a file (valid)', async () => {
@@ -100,7 +100,7 @@ describe('script io airlocks', () => {
     const { parseJson } = await loadIo();
     expect(
       valueOf(await parseJson('{"filename":"a.tgz","files":[{"path":"x"}]}', 'pack output')),
-    ).toEqual({
+    ).toStrictEqual({
       filename: 'a.tgz',
       files: [{ path: 'x' }],
     });

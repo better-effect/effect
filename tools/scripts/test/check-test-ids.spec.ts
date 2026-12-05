@@ -68,7 +68,7 @@ describe('check-test-ids', () => {
   it('[TI-01] rows that each have a proving title or harness mention give no finding and are counted', () => {
     const rows = [row('a'), row('b', 'migrate')];
 
-    expect(checkTestIds(rows, [title('a', 3), harness('b', 8)])).toEqual({
+    expect(checkTestIds(rows, [title('a', 3), harness('b', 8)])).toStrictEqual({
       findings: [],
       required: 2,
       mapSize: 2,
@@ -81,7 +81,7 @@ describe('check-test-ids', () => {
   ] as const)('[TI-02] a required rule with %s is a rule without test', (_what, mentions) => {
     const check = checkTestIds([row('a')], mentions);
 
-    expect(check.findings).toEqual([
+    expect(check.findings).toStrictEqual([
       { code: 'be/rule-without-test', id: 'a', location: undefined },
     ]);
     expect(
@@ -97,7 +97,7 @@ describe('check-test-ids', () => {
       [title('a', 2), title('nope', 4), title('nope', 9, false), harness('nope-label', 12)],
     );
 
-    expect(check.findings).toEqual([
+    expect(check.findings).toStrictEqual([
       { code: 'be/unknown-rule-in-test', id: 'nope', location: 'x.spec.ts:4' },
       { code: 'be/unknown-rule-in-test', id: 'nope', location: 'x.spec.ts:9' },
     ]);
@@ -112,7 +112,7 @@ describe('check-test-ids', () => {
       [title('no-throw-in-op', 3), title('no-throw-in-op-extra', 7)],
     );
 
-    expect(check.findings.map(({ code, id }) => [code, id])).toEqual([
+    expect(check.findings.map(({ code, id }) => [code, id])).toStrictEqual([
       ['be/unknown-rule-in-test', 'no-throw-in-op-extra'],
       ['be/rule-without-test', 'no-throw'],
     ]);
@@ -121,7 +121,7 @@ describe('check-test-ids', () => {
   it('[TI-05] a backlog row and a borrowed row are never required, and a proving title may name the borrowed id', () => {
     const rows = [row('later', 'enforce', 'backlog'), row('lent', 'borrowed')];
 
-    expect(checkTestIds(rows, [title('lent', 5)])).toEqual({
+    expect(checkTestIds(rows, [title('lent', 5)])).toStrictEqual({
       findings: [],
       required: 0,
       mapSize: 1,
@@ -134,7 +134,7 @@ describe('check-test-ids', () => {
         [row('a')],
         [title('a', 2), title('regression', 5), title('regression', 8, false)],
       ),
-    ).toEqual({ findings: [], required: 1, mapSize: 1 });
+    ).toStrictEqual({ findings: [], required: 1, mapSize: 1 });
   });
 
   it.each([
@@ -158,14 +158,14 @@ describe('check-test-ids', () => {
   ] as const)(
     '[TI-07] a loaded catalogue that is %s is rejected with one line',
     (_what, value, line) => {
-      expect(readCatalogueRows(value)).toEqual({ rows: [], errors: [line] });
+      expect(readCatalogueRows(value)).toStrictEqual({ rows: [], errors: [line] });
     },
   );
 
   it('[TI-07] a valid two-row catalogue is read as it is', () => {
     const rows = [row('a'), row('b', 'migrate', 'backlog')];
 
-    expect(readCatalogueRows(rows)).toEqual({ rows, errors: [] });
+    expect(readCatalogueRows(rows)).toStrictEqual({ rows, errors: [] });
   });
 
   it(
@@ -182,8 +182,8 @@ describe('check-test-ids', () => {
       expect(Number(files)).toBeGreaterThan(0);
       expect(Number(covered)).toBeGreaterThan(0);
       expect(Number(named)).toBeGreaterThanOrEqual(Number(covered));
-      expect(absolute).toEqual(plain);
-      expect(relative).toEqual(plain);
+      expect(absolute).toStrictEqual(plain);
+      expect(relative).toStrictEqual(plain);
     },
     SCAN_TIMEOUT_MS,
   );

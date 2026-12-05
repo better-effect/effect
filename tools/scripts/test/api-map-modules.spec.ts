@@ -322,7 +322,7 @@ describe('api-map input modules', () => {
       const result = runCommand();
       expect(result.status).toBe(0);
       const expected = ['README.md', ...SPEC_MAP.map((entry) => `${entry.key}.md`)].sort();
-      expect(readdirSync(path.join(root, OUT)).sort()).toEqual(expected);
+      expect(readdirSync(path.join(root, OUT)).sort()).toStrictEqual(expected);
       expect(result.stdout).toBe(`api-map: wrote ${String(expected.length)} files to ${OUT}\n`);
     },
     COMMAND_TIMEOUT_MS,
@@ -336,18 +336,18 @@ describe('api-map input modules', () => {
       const result = runCommand();
       expect(result.status).toBe(2);
       expect(result.stderr).toContain('invalid tracking.json: not valid JSON');
-      expect(readdirSync(path.join(root, OUT))).toEqual(['tracking.json']);
+      expect(readdirSync(path.join(root, OUT))).toStrictEqual(['tracking.json']);
     },
     COMMAND_TIMEOUT_MS,
   );
 
   it('[AMM-04] each module exports its own names and the entry passes the public ones on (valid)', async () => {
-    expect(MODULE_NAMES.filter((name) => !existsSync(modulePath(name)))).toEqual([]);
+    expect(MODULE_NAMES.filter((name) => !existsSync(modulePath(name)))).toStrictEqual([]);
     const entry = await load(ENTRY_PATH);
     const modules = new Map<string, Readonly<Record<string, unknown>>>();
     for (const name of MODULE_NAMES) modules.set(name, await load(modulePath(name)));
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
-      expect(Object.keys(modules.get(name) ?? {}).sort()).toEqual([...exported].sort());
+      expect(Object.keys(modules.get(name) ?? {}).sort()).toStrictEqual([...exported].sort());
     }
     for (const [exported, owner] of PASSED_ON) {
       expect(entry[exported]).toBeDefined();
@@ -358,12 +358,12 @@ describe('api-map input modules', () => {
   it('[AMM-05] each file of the generator stays small (valid)', () => {
     const files = generatorFiles();
     expect(files).toContain(ENTRY_NAME);
-    expect(files.filter((name) => lineCount(name) > MODULE_LINE_LIMIT)).toEqual([]);
+    expect(files.filter((name) => lineCount(name) > MODULE_LINE_LIMIT)).toStrictEqual([]);
   });
 
   it('[AMM-06] no module depends on the entry (invalid)', () => {
     const modules = generatorFiles().filter((name) => name !== ENTRY_NAME);
-    expect(modules).toEqual(expect.arrayContaining([...MODULE_NAMES]));
+    expect(modules).toStrictEqual(expect.arrayContaining([...MODULE_NAMES]));
     for (const name of modules) {
       expect(relativeTargets(modulePath(name)), name).not.toContain(ENTRY_PATH);
     }
@@ -385,7 +385,9 @@ describe('api-map input modules', () => {
     const expected = ['cast', 'dynamic', 'parenthesized', 'passed', 'plain', 'typed'].map((name) =>
       path.join(root, 'scan', `${name}.ts`),
     );
-    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
+    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toStrictEqual(
+      expected,
+    );
   });
 
   it('[AMM-08] the dependency scan of AMM-06 sees a literal behind type syntax that is erased (invalid)', () => {
@@ -400,7 +402,9 @@ describe('api-map input modules', () => {
     const expected = ['asserted', 'marked', 'wrapped'].map((name) =>
       path.join(root, 'scan', `${name}.ts`),
     );
-    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
+    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toStrictEqual(
+      expected,
+    );
   });
 
   it('[AMM-09] the dependency scan of AMM-06 sees a namespace re-export (invalid)', () => {
@@ -409,6 +413,8 @@ describe('api-map input modules', () => {
       lines("export * as whole from './value.ts';", "export type * as shapes from './types.ts';"),
     );
     const expected = ['types', 'value'].map((name) => path.join(root, 'scan', `${name}.ts`));
-    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
+    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toStrictEqual(
+      expected,
+    );
   });
 });

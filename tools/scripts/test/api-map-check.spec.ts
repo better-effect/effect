@@ -100,12 +100,12 @@ describe('tools/api-map-check', () => {
     await generatedFixture();
     const before = agedSnapshot();
     const pages = readdirSync(path.join(root, OUT_DIR)).filter((name) => name.endsWith('.md'));
-    expect(await check()).toEqual({
+    expect(await check()).toStrictEqual({
       code: 0,
       out: [`api-map: ${String(pages.length)} files in ${OUT_DIR} are current`],
       err: [],
     });
-    expect(snapshot()).toEqual(before);
+    expect(snapshot()).toStrictEqual(before);
   });
 
   it('[MC-02] a new export makes pages stale (invalid)', async () => {
@@ -114,8 +114,8 @@ describe('tools/api-map-check', () => {
     const before = agedSnapshot();
     const result = await check();
     expect(result.code).toBe(1);
-    expect(result.err).toEqual([stale('README.md'), stale('core.md')]);
-    expect(snapshot()).toEqual(before);
+    expect(result.err).toStrictEqual([stale('README.md'), stale('core.md')]);
+    expect(snapshot()).toStrictEqual(before);
   });
 
   it('[MC-03] an export that moves inside its file leaves the map current (valid)', async () => {
@@ -124,8 +124,8 @@ describe('tools/api-map-check', () => {
     const before = agedSnapshot();
     const result = await check();
     expect(result.code).toBe(0);
-    expect(result.err).toEqual([]);
-    expect(snapshot()).toEqual(before);
+    expect(result.err).toStrictEqual([]);
+    expect(snapshot()).toStrictEqual(before);
     const page = readFileSync(path.join(root, CORE_PAGE), 'utf8');
     expect(page).toContain('[index.ts](../../packages/core/src/index.ts)');
     expect(page).toContain('core.d.ts#L1');
@@ -139,11 +139,11 @@ describe('tools/api-map-check', () => {
     const before = agedSnapshot();
     const result = await check();
     expect(result.code).toBe(1);
-    expect(result.err).toEqual([
+    expect(result.err).toStrictEqual([
       `api-map: ${CORE_PAGE} is missing; run pnpm nx run tools:api-map`,
       `api-map: ${OUT_DIR}/old.md is not generated any more; delete it`,
     ]);
-    expect(snapshot()).toEqual(before);
+    expect(snapshot()).toStrictEqual(before);
   });
 
   it.each([
@@ -156,16 +156,16 @@ describe('tools/api-map-check', () => {
       writeFixture();
       const before = agedSnapshot();
       const result = await command(...args.map((arg) => (arg === '<root>' ? root : arg)));
-      expect(result).toEqual({ code: 2, out: [], err: [`api-map: ${problem}; ${USAGE}`] });
-      expect(snapshot()).toEqual(before);
+      expect(result).toStrictEqual({ code: 2, out: [], err: [`api-map: ${problem}; ${USAGE}`] });
+      expect(snapshot()).toStrictEqual(before);
     },
   );
 
   it('[MC-06] [regression] check on a root without specs fails and creates nothing (exceptional)', async () => {
     const result = await check();
     expect(result.code).toBe(2);
-    expect(result.err).toEqual([`${SPECS_DIR} not found`]);
-    expect(snapshot()).toEqual({});
+    expect(result.err).toStrictEqual([`${SPECS_DIR} not found`]);
+    expect(snapshot()).toStrictEqual({});
   });
 
   it(
@@ -173,7 +173,7 @@ describe('tools/api-map-check', () => {
     async () => {
       const migration = valueOf(await loadMigration(REPO_ROOT));
       const pages = valueOf(await generate(REPO_ROOT, SPEC_MAP, migration));
-      expect(valueOf(await staleMessages(REPO_ROOT, OUT_DIR, pages))).toEqual([]);
+      expect(valueOf(await staleMessages(REPO_ROOT, OUT_DIR, pages))).toStrictEqual([]);
     },
     REPOSITORY_TIMEOUT_MS,
   );
@@ -185,10 +185,10 @@ describe('tools/api-map-check', () => {
     const before = agedSnapshot();
     const result = await check();
     expect(result.code).toBe(2);
-    expect(result.out).toEqual([]);
+    expect(result.out).toStrictEqual([]);
     expect(result.err).toHaveLength(1);
     expect(result.err[0]?.startsWith(`api-map: ${CORE_PAGE} cannot be read: `)).toBe(true);
     expect(result.err[0]).not.toContain('\n');
-    expect(snapshot()).toEqual(before);
+    expect(snapshot()).toStrictEqual(before);
   });
 });

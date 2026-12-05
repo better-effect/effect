@@ -21,7 +21,7 @@ describe('dogfood/schedule-retry', () => {
     it(
       `[new] ${file} has no finding under the full rule set and no inline disable`,
       () => {
-        expect(findingsOf(file)).toEqual([]);
+        expect(findingsOf(file)).toStrictEqual([]);
       },
       CASE_TIMEOUT_MS,
     );

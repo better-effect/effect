@@ -23,7 +23,7 @@ describe('dogfood/cli-bench-readers', () => {
           cwd: ROOT,
           encoding: 'utf8',
         });
-        expect(JSON.parse(stdout)).toEqual([]);
+        expect(JSON.parse(stdout)).toStrictEqual([]);
       },
       CASE_TIMEOUT_MS,
     );

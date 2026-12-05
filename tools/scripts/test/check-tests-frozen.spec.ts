@@ -214,7 +214,7 @@ function mergeMainChange(scene: Scene, change: (dir: string) => void): Scene {
 }
 
 async function expectGateAndBothModes(scene: Scene, expected: Output): Promise<void> {
-  expect(await gateRun(scene)).toEqual(expected);
+  expect(await gateRun(scene)).toStrictEqual(expected);
   await expectBothModes(scene, expected);
 }
 
@@ -240,15 +240,15 @@ function changed(scene: Scene, files: readonly string[]): Output {
 
 async function expectBothModes(scene: Scene, expected: Output): Promise<void> {
   for (const mode of MODES) {
-    expect(await localRun(scene, mode), mode.join(' ')).toEqual(expected);
+    expect(await localRun(scene, mode), mode.join(' ')).toStrictEqual(expected);
   }
 }
 
 async function expectWorkingTreeOnly(scene: Scene, files: readonly string[]): Promise<void> {
-  expect(await localRun(scene, [])).toEqual(changed(scene, files));
+  expect(await localRun(scene, [])).toStrictEqual(changed(scene, files));
   const committed = await localRun(scene, ['--committed']);
-  expect(committed).toEqual(clean(scene));
-  expect(committed).toEqual(await gateRun(scene));
+  expect(committed).toStrictEqual(clean(scene));
+  expect(committed).toStrictEqual(await gateRun(scene));
 }
 
 useIsolatedGit();
@@ -500,12 +500,12 @@ describe('check-tests-frozen', () => {
     track(dir, MOVED_TEST, EDITED_TEXT);
     const staged = await run([redSha], dir);
     expect(staged.code, staged.text).toBe(1);
-    expect(listedPaths(staged)).toEqual([MOVED_TEST, RED_TEST]);
+    expect(listedPaths(staged)).toStrictEqual([MOVED_TEST, RED_TEST]);
 
     commitStaged(dir, 'move and edit the spec');
     const committed = await run([redSha, '--committed'], dir);
     expect(committed.code, committed.text).toBe(1);
-    expect(listedPaths(committed)).toEqual([MOVED_TEST, RED_TEST]);
+    expect(listedPaths(committed)).toStrictEqual([MOVED_TEST, RED_TEST]);
   });
 
   it('[FT-33] identical frozen files pair one to one and an unrelated move of the same bytes does not split a move', async () => {
@@ -540,14 +540,14 @@ describe('check-tests-frozen', () => {
     commitStaged(inward.dir, 'move a source file into a test folder');
     const intoTest = await run([inward.redSha, '--committed'], inward.dir);
     expect(intoTest.code, intoTest.text).toBe(1);
-    expect(listedPaths(intoTest)).toEqual([FREE_SOURCE_INTO_TEST]);
+    expect(listedPaths(intoTest)).toStrictEqual([FREE_SOURCE_INTO_TEST]);
 
     const outward = makeRepo();
     moveFile(outward.dir, RED_TEST, TEST_INTO_SOURCE);
     commitStaged(outward.dir, 'move a spec into the source folder');
     const outOfTest = await run([outward.redSha, '--committed'], outward.dir);
     expect(outOfTest.code, outOfTest.text).toBe(1);
-    expect(listedPaths(outOfTest)).toEqual([RED_TEST]);
+    expect(listedPaths(outOfTest)).toStrictEqual([RED_TEST]);
   });
 
   it('[FT-35] [regression] a move that also makes the spec executable reports both paths', async () => {
@@ -558,7 +558,7 @@ describe('check-tests-frozen', () => {
     expect(git(dir, ['ls-tree', 'HEAD', '--', MOVED_TEST])).toContain('100755 blob');
     const result = await run([redSha, '--committed'], dir);
     expect(result.code, result.text).toBe(1);
-    expect(listedPaths(result)).toEqual([MOVED_TEST, RED_TEST]);
+    expect(listedPaths(result)).toStrictEqual([MOVED_TEST, RED_TEST]);
   });
 
   it('[FT-36] a spec with a non-ASCII name and a space moved with the same bytes counts as unchanged', async () => {
@@ -594,13 +594,13 @@ describe('check-tests-frozen', () => {
     renameSync(path.join(dir, RED_TEST), path.join(dir, MOVED_TEST));
     const result = await run([redSha], dir);
     expect(result.code, result.text).toBe(1);
-    expect(listedPaths(result)).toEqual([MOVED_TEST, RED_TEST]);
+    expect(listedPaths(result)).toStrictEqual([MOVED_TEST, RED_TEST]);
   });
 
   it('[FT-38] the raw diff reader reads every record by position and refuses a broken one', () => {
-    expect(parseRawDiff('')).toEqual(ok([]));
+    expect(parseRawDiff('')).toStrictEqual(ok([]));
     const output = [RAW_MODIFY, COLON_PATH, RAW_RENAME, RED_TEST, MOVED_TEST, ''].join('\0');
-    expect(parseRawDiff(output)).toEqual(
+    expect(parseRawDiff(output)).toStrictEqual(
       ok([
         {
           status: 'M',
@@ -636,7 +636,7 @@ describe('check-tests-frozen', () => {
 describe('check-tests-frozen after a merge of main', () => {
   it('[FT-21] a merge of main brings in frozen files and the local check does not report them', async () => {
     const scene = mergedScene();
-    expect(await gateRun(scene)).toEqual(clean(scene));
+    expect(await gateRun(scene)).toStrictEqual(clean(scene));
     await expectBothModes(scene, clean(scene));
   });
 
@@ -644,7 +644,7 @@ describe('check-tests-frozen after a merge of main', () => {
     const scene = mergedScene();
     write(scene.dir, OWN_SPEC, 'export const own = 2;\n');
     commitAll(scene.dir, 'edit own spec');
-    expect(await gateRun(scene)).toEqual(changed(scene, [OWN_SPEC]));
+    expect(await gateRun(scene)).toStrictEqual(changed(scene, [OWN_SPEC]));
     await expectBothModes(scene, changed(scene, [OWN_SPEC]));
   });
 
@@ -652,7 +652,7 @@ describe('check-tests-frozen after a merge of main', () => {
     const scene = mergedScene();
     write(scene.dir, NEW_SPEC, 'export const edited = 1;\n');
     commitAll(scene.dir, 'edit inherited spec');
-    expect(await gateRun(scene)).toEqual(changed(scene, [NEW_SPEC]));
+    expect(await gateRun(scene)).toStrictEqual(changed(scene, [NEW_SPEC]));
     await expectBothModes(scene, changed(scene, [NEW_SPEC]));
   });
 
@@ -685,7 +685,7 @@ describe('check-tests-frozen after a merge of main', () => {
     const scene = mergedScene({ ownSpec: accented });
     write(scene.dir, accented, 'export const own = 2;\n');
     commitAll(scene.dir, 'edit accented spec');
-    expect(await gateRun(scene)).toEqual(changed(scene, [accented]));
+    expect(await gateRun(scene)).toStrictEqual(changed(scene, [accented]));
     await expectBothModes(scene, changed(scene, [accented]));
   });
 
@@ -705,7 +705,7 @@ describe('check-tests-frozen after a merge of main', () => {
   it('[FT-29] a checkout that converts line endings still matches what main brought in', async () => {
     const scene = mergedScene({ autocrlf: true });
     expect(readFileSync(path.join(scene.dir, OLD_SPEC), 'utf8')).toContain('\r\n');
-    expect(await gateRun(scene)).toEqual(clean(scene));
+    expect(await gateRun(scene)).toStrictEqual(clean(scene));
     await expectBothModes(scene, clean(scene));
     write(scene.dir, OLD_SPEC, 'export const edited = 1;\r\n');
     await expectWorkingTreeOnly(scene, [OLD_SPEC]);

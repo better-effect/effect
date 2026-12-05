@@ -399,8 +399,8 @@ describe('api-report: messages', { timeout: CHECK_TIMEOUT_MS }, () => {
 
 describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () => {
   it('[AR-09] every published package of the repository takes part in the report gate (valid)', () => {
-    expect(reportedPackages(REPOSITORY_ROOT)).toEqual(publishedFolders());
-    expect(reportProblems(REPOSITORY_ROOT)).toEqual([]);
+    expect(reportedPackages(REPOSITORY_ROOT)).toStrictEqual(publishedFolders());
+    expect(reportProblems(REPOSITORY_ROOT)).toStrictEqual([]);
   });
 
   it.each([
@@ -426,7 +426,7 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
   ])(
     '[AR-10] a package that leaves the report gate is a problem: %s (invalid)',
     (_what, tree, named) => {
-      expect(reportProblems(gateTree())).toEqual([]);
+      expect(reportProblems(gateTree())).toStrictEqual([]);
       const problems = reportProblems(gateTree(tree));
       expect(problems).toHaveLength(1);
       expect(problems[0]?.startsWith('@better-effect/demo:')).toBe(true);
@@ -457,7 +457,7 @@ describe('api-report: exact comparison', { timeout: CHECK_TIMEOUT_MS }, () => {
     write(root, { [DECLARATIONS]: TWO_SPACES });
     const result = checkApiReport(root, 'demo', 'check');
     expect(result.status).toBe('changed');
-    expect(changedLines(result.diff)).toEqual(PHRASE_LINES);
+    expect(changedLines(result.diff)).toStrictEqual(PHRASE_LINES);
     expect(command(root).status).toBe(1);
     expect(checkApiReport(root, 'demo', 'write').status).toBe('written');
     expect(checkApiReport(root, 'demo', 'check').status).toBe('unchanged');
@@ -479,7 +479,7 @@ describe('api-report: exact comparison', { timeout: CHECK_TIMEOUT_MS }, () => {
     appendFileSync(path.join(root, DECLARATIONS), ADDED);
     const result = checkApiReport(root, 'demo', 'check');
     expect(result.status).toBe('changed');
-    expect(changedLines(result.diff)).toEqual(ADDED_LINES);
+    expect(changedLines(result.diff)).toStrictEqual(ADDED_LINES);
     write(root, { gitconfig: '[diff]\n\texternal = true\n[core]\n\tautocrlf = true\n' });
     const run = command(root, ['demo'], {
       GIT_EXTERNAL_DIFF: 'true',
