@@ -6,6 +6,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import local from '../lint-local/plugin.ts';
 import { DEFAULT_BASE, EXIT_FINDINGS, EXIT_SETUP, changedFiles } from './changed-lint-files.ts';
+import { publicExportsOf } from './changed-lint-public.ts';
 import { fullSet } from './changed-lint-rules.ts';
 import type { BorrowedEntry } from './changed-lint-rules.ts';
 
@@ -108,7 +109,12 @@ async function lint(root: string, files: readonly string[]): Promise<number> {
     overrideConfigFile: true,
     overrideConfig: [
       ...base,
-      ...fullSet({ ours: plugin, local, borrowed: [...borrowed.recommended, ...borrowed.typed] }),
+      ...fullSet({
+        ours: plugin,
+        local,
+        borrowed: [...borrowed.recommended, ...borrowed.typed],
+        publicExports: publicExportsOf(root),
+      }),
     ],
   });
   const findings = report(root, await eslint.lintFiles([...files]));

@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- the rest parameter exists only for the type check */
-// recover: handles typed failures by their name; handled tags leave the failure union.
 import { invoke } from '@better-effect/kernel';
 import { runReturned } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
@@ -18,6 +16,7 @@ export function recover<A, E, R, H extends Handlers<E>>(
   handlers: H,
   ..._unknownTags: UnknownTags<E, H>
 ): NoInfer<Recovered<Op<A, E, R>, H>> {
+  _unknownTags satisfies readonly unknown[];
   const run = async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> => {
     const r = await invoke(op as unknown as Op<unknown, unknown, unknown>, deps, ctx);
     if (r.kind === 'ok') {

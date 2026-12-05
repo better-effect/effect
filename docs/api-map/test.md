@@ -25,7 +25,7 @@ Upgrade from Effect: 1 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | seeded | function | [test.d.ts:113](../specs/api-sources/test.d.ts#L113) | no |  | [#484](https://github.com/better-effect/effect/issues/484) | [D-09](https://docs.google.com/document/d/1k4RWIUF-sEsekBgTpIuvoEAipgPjszxatFBF10eoVG4/edit) (offset 1564, line 19) |  |
 | expectFailure | function | [test.d.ts:201](../specs/api-sources/test.d.ts#L201) | function [expect.ts](../../packages/test/src/expect.ts) | [`vitest/utils.assertFailure`](../migration/exports/vitest/utils.md#assertFailure) | [#486](https://github.com/better-effect/effect/issues/486) |  |  |
 | expectOk | function | [test.d.ts:190](../specs/api-sources/test.d.ts#L190) | function [expect.ts](../../packages/test/src/expect.ts) | [`vitest/utils.assertSuccess`](../migration/exports/vitest/utils.md#assertSuccess), used in 1 more | [#486](https://github.com/better-effect/effect/issues/486) | [DL-27](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 1230, line 16), [DL-62](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 13880, line 61), [DL-91](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 5541, line 35), [D-53](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23718, line 561) |  |
-| fakeClock | function | [test.d.ts:93](../specs/api-sources/test.d.ts#L93) | function [fake-clock.ts](../../packages/test/src/fake-clock.ts) | used in 2 more |  |  |  |
+| fakeClock | function | [test.d.ts:93](../specs/api-sources/test.d.ts#L93) | function [fake-clock.ts](../../packages/kernel/src/fake-clock.ts) | used in 2 more |  |  |  |
 
 ## Classes
 
@@ -41,7 +41,7 @@ Upgrade from Effect: 1 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| DEFAULT_FAKE_CLOCK_START | const |  | const [fake-clock.ts](../../packages/test/src/fake-clock.ts) |  |  |  |  |
+| DEFAULT_FAKE_CLOCK_START | const |  | const [fake-clock.ts](../../packages/kernel/src/fake-clock.ts) |  |  |  |  |
 
 ## Interfaces
 
@@ -50,8 +50,8 @@ Upgrade from Effect: 1 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | TestAssertionError | interface | [test.d.ts:170](../specs/api-sources/test.d.ts#L170) | no |  | [#486](https://github.com/better-effect/effect/issues/486) |  |  |
-| FakeClock | interface | [test.d.ts:50](../specs/api-sources/test.d.ts#L50) | interface [fake-clock.ts](../../packages/test/src/fake-clock.ts) |  | [#274](https://github.com/better-effect/effect/issues/274) | [D-11](https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit) (offset 10241, line 56), [D-53](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23718, line 561) |  |
-| FakeClockOptions | interface | [test.d.ts:29](../specs/api-sources/test.d.ts#L29) | interface [fake-clock.ts](../../packages/test/src/fake-clock.ts) |  |  |  |  |
+| FakeClock | interface | [test.d.ts:50](../specs/api-sources/test.d.ts#L50) | interface [fake-clock.ts](../../packages/kernel/src/fake-clock.ts) |  | [#274](https://github.com/better-effect/effect/issues/274) | [D-11](https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit) (offset 10241, line 56), [D-53](https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit) (offset 23718, line 561) |  |
+| FakeClockOptions | interface | [test.d.ts:29](../specs/api-sources/test.d.ts#L29) | interface [fake-clock.ts](../../packages/kernel/src/fake-clock.ts) |  |  |  |  |
 
 ## Types
 

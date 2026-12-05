@@ -1,4 +1,3 @@
-// transform: map, mapError, tap and orElse over ops.
 import { runReturned } from '@better-effect/kernel';
 import { invoke } from '@better-effect/kernel';
 import { err, ok } from '@better-effect/kernel';
@@ -11,7 +10,6 @@ import type {
   RunContext,
 } from '@better-effect/kernel';
 
-// Runs before every user callback so an aborted run never reaches one.
 function checkAbort(ctx: RunContext | undefined): void {
   ctx?.signal?.throwIfAborted();
 }
