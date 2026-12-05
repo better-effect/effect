@@ -1,13 +1,576 @@
 // tools/scripts/check-pr-frozen.ts
-import { realpathSync } from "node:fs";
-import { argv as argv2 } from "node:process";
+import { argv } from "node:process";
 
-// tools/scripts/check-tests-frozen.ts
+// packages/kernel/src/result.ts
+function ok(value) {
+  return { kind: "ok", value };
+}
+function err(error) {
+  return { kind: "failure", error };
+}
+
+// packages/kernel/src/named-error.ts
+var messageHooks = /* @__PURE__ */ new WeakMap();
+function NamedError(tag) {
+  class NamedBase extends Error {
+    constructor(fields = {}) {
+      const own = Reflect.get(fields, "message");
+      const hook = messageHooks.get(new.target);
+      super(typeof own === "string" ? own : hook !== void 0 ? hook(fields) : tag);
+      for (const key of Reflect.ownKeys(fields)) {
+        if (!Object.prototype.propertyIsEnumerable.call(fields, key)) continue;
+        if (key === "name") continue;
+        Object.defineProperty(this, key, {
+          value: Reflect.get(fields, key),
+          enumerable: true,
+          writable: false,
+          configurable: false
+        });
+      }
+    }
+    toJSON() {
+      const wire = { name: tag };
+      for (const key of Object.keys(this)) wire[key] = Reflect.get(this, key);
+      return wire;
+    }
+  }
+  Object.defineProperty(NamedBase.prototype, "name", {
+    value: tag,
+    enumerable: false,
+    writable: false,
+    configurable: true
+  });
+  return NamedBase;
+}
+var TimeoutBase = NamedError("TimeoutLimitError");
+var TimeoutLimitError = class extends TimeoutBase {
+};
+messageHooks.set(
+  TimeoutLimitError,
+  (fields) => `timed out after ${String(Reflect.get(fields, "ms"))} ms`
+);
+
+// packages/kernel/src/internal/context.ts
+var NEVER_ABORTED_SIGNAL = new AbortController().signal;
+function abortReason(signal) {
+  return signal.reason;
+}
+var HOST_TIMER_LIMIT = 2147483647;
+function restOfWait(ms, elapsed) {
+  return BigInt(Math.ceil(ms)) - BigInt(Math.floor(elapsed));
+}
+function monotonicReading() {
+  return performance.now();
+}
+function sleepOnce(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted === true) {
+      reject(abortReason(signal));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal === void 0 ? void 0 : abortReason(signal));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+async function sleepLong(ms, signal) {
+  if (ms === Infinity) {
+    for (; ; ) await sleepOnce(HOST_TIMER_LIMIT, signal);
+  }
+  const start = monotonicReading();
+  const limit = BigInt(HOST_TIMER_LIMIT);
+  for (let rest = restOfWait(ms, 0); rest > 0n; rest = restOfWait(ms, monotonicReading() - start)) {
+    await sleepOnce(rest > limit ? HOST_TIMER_LIMIT : Number(rest), signal);
+  }
+}
+function sleepOn(ms, options) {
+  const signal = options?.signal ?? void 0;
+  return ms > HOST_TIMER_LIMIT ? sleepLong(ms, signal) : sleepOnce(ms, signal);
+}
+var REAL_CLOCK = {
+  now: () => Date.now(),
+  sleep: sleepOn,
+  monotonic: monotonicReading
+};
+var DEFAULT_RANDOM = () => Math.random();
+function wholeAttempt(ctx) {
+  const attempt = ctx?.attempt ?? 1;
+  if (!Number.isInteger(attempt) || attempt < 1) {
+    throw new RangeError("attempt must be a whole number of 1 or more");
+  }
+  return attempt;
+}
+function resolveContext(ctx) {
+  return {
+    ...ctx,
+    signal: ctx?.signal ?? NEVER_ABORTED_SIGNAL,
+    clock: ctx?.clock ?? REAL_CLOCK,
+    random: ctx?.random ?? DEFAULT_RANDOM,
+    attempt: wholeAttempt(ctx)
+  };
+}
+function monotonicNow(clock) {
+  return clock.monotonic === void 0 ? clock.now() : clock.monotonic();
+}
+function isAborted(signal) {
+  return signal?.aborted === true;
+}
+
+// packages/kernel/src/internal/invoke.ts
+var MAX_SYNC_DEPTH = 1e3;
+var depth = 0;
+function invoke(op, deps, ctx) {
+  if (depth >= MAX_SYNC_DEPTH) {
+    return Promise.resolve().then(async () => direct(await op(deps, ctx)));
+  }
+  depth += 1;
+  try {
+    return op(deps, ctx).then(direct);
+  } catch (thrown) {
+    return rejectWith(thrown);
+  } finally {
+    depth -= 1;
+  }
+}
+function direct(result) {
+  if (result.kind === "ok" || result.kind === "failure") return result;
+  throw result.kind === "defect" ? result.defect : result.reason;
+}
+function rejectWith(reason) {
+  return new Promise((_resolve, reject) => {
+    reject(reason);
+  });
+}
+
+// packages/kernel/src/internal/ending.ts
+var ENDING_SINK = /* @__PURE__ */ Symbol.for("@better-effect/core/ending");
+function reportEnding(ctx, record) {
+  const sink = ctx?.[ENDING_SINK];
+  sink?.(record);
+}
+var DISPATCHERS = /* @__PURE__ */ new WeakMap();
+function attach(ctx, listener) {
+  if (ctx !== void 0 && Object.isExtensible(ctx)) {
+    let listeners = DISPATCHERS.get(ctx);
+    if (listeners === void 0) {
+      const fresh = /* @__PURE__ */ new Set();
+      listeners = fresh;
+      DISPATCHERS.set(ctx, fresh);
+      Object.defineProperty(ctx, ENDING_SINK, {
+        value: (record) => {
+          for (const each of fresh) {
+            each(record);
+          }
+        },
+        writable: true,
+        configurable: true,
+        enumerable: true
+      });
+    }
+    const active = listeners;
+    active.add(listener);
+    return {
+      ctx,
+      detach: () => {
+        active.delete(listener);
+      }
+    };
+  }
+  return { ctx: { ...ctx, [ENDING_SINK]: listener }, detach: () => void 0 };
+}
+function withSink(ctx) {
+  const records = [];
+  const attached = attach(ctx, (record) => {
+    records.push(record);
+  });
+  return {
+    ctx: attached.ctx,
+    release: attached.detach,
+    find: (value) => {
+      for (let i = records.length - 1; i >= 0; i -= 1) {
+        const record = records[i];
+        if (record !== void 0 && Object.is(record.value, value)) {
+          return record;
+        }
+      }
+      return void 0;
+    }
+  };
+}
+
+// packages/kernel/src/internal/join.ts
+var DEFAULT_DETACH_GRACE_MS = 3e4;
+var JOIN_LIST = /* @__PURE__ */ Symbol.for("@better-effect/core/join");
+function checkedGrace(ctx) {
+  const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE_MS;
+  if (!(grace >= 0)) {
+    throw new RangeError("detachGraceMs must be 0 or more (Infinity waits)");
+  }
+  return grace;
+}
+function startGrace(ctx, controller) {
+  const grace = checkedGrace(ctx);
+  const owners = [ctx?.signal, ctx?.shutdown].filter(
+    (signal) => signal !== void 0
+  );
+  const stop = new AbortController();
+  if (grace === Infinity || owners.length === 0)
+    return () => {
+      stop.abort();
+    };
+  const owner = AbortSignal.any(owners);
+  const begin = () => {
+    (ctx?.clock ?? REAL_CLOCK).sleep(grace, { signal: stop.signal }).then(
+      () => {
+        controller.abort(owner.reason);
+      },
+      () => void 0
+    );
+  };
+  if (owner.aborted) begin();
+  else owner.addEventListener("abort", begin, { once: true, signal: stop.signal });
+  return () => {
+    stop.abort();
+  };
+}
+async function drainWork(work, release) {
+  try {
+    while (work.size > 0) {
+      const batch = [...work];
+      await Promise.all(batch);
+      for (const settled of batch) work.delete(settled);
+    }
+  } finally {
+    release();
+  }
+}
+function joinable(ctx) {
+  if (ctx?.waitUntil !== void 0) {
+    return { ctx, drain: () => drainWork(/* @__PURE__ */ new Set(), () => void 0) };
+  }
+  const existing = ctx?.[JOIN_LIST];
+  let target = ctx;
+  let join;
+  if (existing !== void 0) {
+    join = existing;
+    existing.users += 1;
+  } else {
+    let controller;
+    let stopGrace = () => void 0;
+    join = {
+      work: /* @__PURE__ */ new Set(),
+      signal: () => {
+        if (controller === void 0) {
+          const fresh = new AbortController();
+          stopGrace = startGrace(ctx, fresh);
+          controller = fresh;
+        }
+        return controller.signal;
+      },
+      stop: () => {
+        stopGrace();
+      },
+      users: 1
+    };
+    if (ctx !== void 0 && Object.isExtensible(ctx)) {
+      Object.defineProperty(ctx, JOIN_LIST, { value: join, configurable: true, enumerable: true });
+    } else {
+      target = { ...ctx, [JOIN_LIST]: join };
+    }
+  }
+  const mine = join;
+  const release = () => {
+    mine.users -= 1;
+    if (mine.users === 0) {
+      mine.stop();
+      if (ctx !== void 0) Reflect.deleteProperty(ctx, JOIN_LIST);
+    }
+  };
+  const { work } = join;
+  return {
+    ctx: target,
+    drain: () => drainWork(work, release)
+  };
+}
+
+// packages/kernel/src/outcome.ts
+function withLost(ending, lost) {
+  return lost === void 0 || lost.length === 0 ? ending : { ...ending, errors: lost };
+}
+function thrownResult(thrown, record, signal) {
+  const ending = isAborted(signal) && thrown === signal?.reason || record?.kind === "aborted" ? { kind: "aborted", reason: thrown } : { kind: "defect", defect: thrown };
+  return withLost(ending, record?.errors);
+}
+function settle(target) {
+  return async (deps, ctx) => {
+    const sink = withSink(ctx);
+    try {
+      const result = await invoke(target, deps, sink.ctx);
+      if (result.kind === "ok") {
+        return ok({ kind: "ok", value: result.value });
+      }
+      const record = sink.find(result.error);
+      return ok(
+        withLost(
+          { kind: "failure", error: result.error },
+          record?.kind === "failure" ? record.errors : void 0
+        )
+      );
+    } catch (thrown) {
+      return ok(thrownResult(thrown, sink.find(thrown), ctx?.signal));
+    } finally {
+      sink.release();
+    }
+  };
+}
+
+// packages/kernel/src/run.ts
+async function run(target, ...args) {
+  const [deps, ctx] = args;
+  const joined = joinable(ctx);
+  try {
+    const result = await settle(target)(deps ?? {}, joined.ctx);
+    if (result.kind === "ok") {
+      return result.value;
+    }
+  } catch (thrown) {
+    return { kind: "defect", defect: thrown };
+  } finally {
+    await joined.drain();
+  }
+  return { kind: "defect", defect: new TypeError("settle failed") };
+}
+
+// packages/kernel/src/airlock.ts
+var AIRLOCK_RETRY_TIMES = 3;
+var AIRLOCK_RETRY_BASE = 100;
+var AIRLOCK_RETRY_FACTOR = 2;
+var AIRLOCK_RETRY_MAX_DELAY = 2e3;
+var TIMES_MESSAGE = "airlock: times must be a count";
+var DELAY_MESSAGE = "airlock: delay must be whole milliseconds";
+var SPACING_MESSAGE = "airlock: give delay or policy, not both";
+var POLICY_MESSAGE = "airlock: policy must return milliseconds of 0 or more, or undefined";
+function propertyOf(value, key) {
+  return typeof value === "object" && value !== null ? Reflect.get(value, key) : void 0;
+}
+var isTransient = (failure) => propertyOf(failure, "transient") === true;
+function isAbortEcho(thrown, signal) {
+  return isAborted(signal) && (Object.is(thrown, signal.reason) || thrown instanceof Error && thrown.name === "AbortError");
+}
+function checkTimes(times) {
+  if (!Number.isSafeInteger(times) || times < 0) {
+    throw new RangeError(TIMES_MESSAGE);
+  }
+}
+function checkSpacing(delay, policy) {
+  if (delay === void 0) return;
+  if (policy !== void 0) {
+    throw new RangeError(SPACING_MESSAGE);
+  }
+  if (!Number.isInteger(delay) || delay < 0) {
+    throw new RangeError(DELAY_MESSAGE);
+  }
+}
+function selects(choice, error) {
+  if (choice === false) return false;
+  if (typeof choice === "function") return choice(error);
+  const tags = typeof choice === "string" ? [choice] : choice;
+  return tags.includes(propertyOf(error, "name"));
+}
+function backoffWait(attempt, random) {
+  const ceiling = Math.min(
+    AIRLOCK_RETRY_MAX_DELAY,
+    AIRLOCK_RETRY_BASE * AIRLOCK_RETRY_FACTOR ** (attempt - 1)
+  );
+  return random() * ceiling;
+}
+function plannedWait(rules, info) {
+  if (rules.policy === void 0) return rules.delay ?? backoffWait(info.attempt, info.random);
+  const asked = rules.policy(info);
+  if (asked !== void 0 && !(Number.isFinite(asked) && asked >= 0)) {
+    throw new RangeError(POLICY_MESSAGE);
+  }
+  return asked;
+}
+function hintedWait(error) {
+  const hint = propertyOf(error, "retryAfter");
+  return typeof hint === "number" && Number.isFinite(hint) && hint > 0 ? hint : 0;
+}
+function waitOf(rules, info) {
+  const planned = plannedWait(rules, info);
+  return planned === void 0 ? void 0 : Math.ceil(Math.max(planned, hintedWait(info.error)));
+}
+function startRun(ctx) {
+  const { signal, clock, random } = resolveContext(ctx);
+  const startedAt = clock.now();
+  const begun = monotonicNow(clock);
+  return {
+    signal,
+    clock,
+    infoOf: (attempt, error) => ({
+      attempt,
+      elapsed: monotonicNow(clock) - begun,
+      startedAt,
+      random,
+      error
+    })
+  };
+}
+async function waitedForRetry(rules, { signal, clock, infoOf }, attempt, error) {
+  if (!await selects(rules.retryOnError, error)) return false;
+  signal.throwIfAborted();
+  if (attempt > rules.times) return false;
+  const wait = waitOf(rules, infoOf(attempt, error));
+  if (wait === void 0) return false;
+  if (wait > 0) await clock.sleep(wait, { signal });
+  return true;
+}
+function airlock(options) {
+  const { classify, retryOnError = isTransient, times = AIRLOCK_RETRY_TIMES } = options;
+  const rules = {
+    retryOnError,
+    times,
+    delay: options.delay,
+    policy: options.policy
+  };
+  checkTimes(rules.times);
+  checkSpacing(rules.delay, rules.policy);
+  return (call) => async (_deps, ctx) => {
+    const current = startRun(ctx);
+    const { signal } = current;
+    for (let attempt = 1; ; attempt += 1) {
+      signal.throwIfAborted();
+      let value;
+      try {
+        value = await call(signal);
+      } catch (thrown) {
+        if (isAbortEcho(thrown, signal)) {
+          throw signal.reason;
+        }
+        const error = classify(thrown);
+        if (await waitedForRetry(rules, current, attempt, error)) continue;
+        if (isAborted(signal)) {
+          reportEnding(ctx, { kind: "failure", value: error, errors: [signal.reason] });
+        }
+        return err(error);
+      }
+      signal.throwIfAborted();
+      return ok(value);
+    }
+  };
+}
+
+// tools/scripts/airlocks/git.ts
 import { execFileSync, spawnSync } from "node:child_process";
-import { lstatSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdtempSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { argv } from "node:process";
+var GitError = class extends NamedError("GitError") {
+};
+var GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
+var MERGE_TEMP_PREFIX = "pr-frozen-";
+var STATUS_YES = 0;
+var STATUS_NO = 1;
+var MERGE_NAMES = ["ours", "base", "theirs"];
+function detailOf(thrown) {
+  if (!(thrown instanceof Error)) return String(thrown);
+  const stderr = Reflect.get(thrown, "stderr");
+  const text = typeof stderr === "string" || Buffer.isBuffer(stderr) ? stderr.toString().trim() : "";
+  return text === "" ? thrown.message : text;
+}
+var failing = (describe) => airlock({
+  classify: (thrown) => new GitError({ message: describe(thrown) }),
+  retryOnError: false
+});
+var failingGit = (args) => failing((thrown) => `git ${args.join(" ")}: ${detailOf(thrown)}`);
+function git(cwd, args, input) {
+  const call = failingGit(args);
+  return run(
+    call(
+      () => execFileSync("git", [...args], {
+        cwd,
+        encoding: "utf8",
+        input,
+        stdio: ["pipe", "pipe", "pipe"],
+        maxBuffer: GIT_OUTPUT_LIMIT
+      })
+    )
+  );
+}
+function statusOf(cwd, args) {
+  const probe = failingGit(args);
+  return run(probe(() => spawnSync("git", [...args], { cwd, stdio: "ignore" }).status));
+}
+async function gitSucceeds(cwd, args) {
+  const status = await statusOf(cwd, args);
+  if (status.kind !== "ok") return status;
+  if (status.value === STATUS_YES) return ok(true);
+  if (status.value === STATUS_NO) return ok(false);
+  const message = `git ${args.join(" ")}: ended with status ${String(status.value)}`;
+  return err(new GitError({ message }));
+}
+function gitBlob(cwd, id) {
+  const args = ["cat-file", "blob", id];
+  const call = failingGit(args);
+  return run(
+    call(
+      () => execFileSync("git", args, {
+        cwd,
+        stdio: ["ignore", "pipe", "pipe"],
+        maxBuffer: GIT_OUTPUT_LIMIT
+      })
+    )
+  );
+}
+function hashBytes(cwd, content) {
+  const args = ["hash-object", "--stdin"];
+  const call = failingGit(args);
+  return run(
+    call(
+      () => execFileSync("git", args, {
+        cwd,
+        input: content,
+        encoding: "utf8",
+        maxBuffer: GIT_OUTPUT_LIMIT
+      }).trim()
+    )
+  );
+}
+function mergeFile(cwd, versions) {
+  const call = failingGit(["merge-file", "-p"]);
+  return run(
+    call(() => {
+      const folder = mkdtempSync(path.join(tmpdir(), MERGE_TEMP_PREFIX));
+      try {
+        const files = MERGE_NAMES.map((name) => path.join(folder, name));
+        const contents = [versions.ours, versions.base, versions.theirs];
+        files.forEach((file, index) => {
+          writeFileSync(file, contents[index] ?? Buffer.alloc(0));
+        });
+        const merged = spawnSync("git", ["merge-file", "-p", ...files], {
+          cwd,
+          stdio: ["ignore", "pipe", "pipe"],
+          maxBuffer: GIT_OUTPUT_LIMIT
+        });
+        return merged.status === STATUS_YES ? merged.stdout : void 0;
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    })
+  );
+}
+function realPath(file) {
+  const resolve = failing((thrown) => `${file} cannot be resolved: ${detailOf(thrown)}`);
+  return run(resolve(() => realpathSync(file)));
+}
+
+// tools/scripts/frozen-diff.ts
 var FROZEN_PATTERNS = [
   /(^|\/)(fixtures|fixture|__snapshots__)\//,
   /(^|\/)(?<!^packages\/)test\//,
@@ -15,233 +578,232 @@ var FROZEN_PATTERNS = [
   /^tools\/lint-fixtures\//
 ];
 var LEGACY_FEATURE_FILES = /^ai-plans\/bdd\/.+\.feature\.md$/u;
-var DEFAULT_BASE_REF = "origin/main";
-var MERGE_TEMP_PREFIX = "pr-frozen-";
-var REGULAR_FILE_TYPE = "blob";
-var GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
-var USAGE = "usage: check-tests-frozen <red-sha> [--committed]";
-var SHORT_SHA_LENGTH = 7;
-var REGULAR_FILE = "100644";
-var EXECUTABLE_FILE = "100755";
-var SYMLINK = "120000";
-var GitHistoryError = class extends Error {
-  name = "GitHistoryError";
+var RawDiffError = class extends NamedError("RawDiffError") {
 };
+var RAW_HEADER_FIELDS = 5;
+var UNREADABLE_RECORD = "unreadable raw diff record";
+var ZERO_ID = /^0+$/u;
 function isFrozenPath(filePath) {
   if (LEGACY_FEATURE_FILES.test(filePath)) {
     return false;
   }
   return FROZEN_PATTERNS.some((pattern) => pattern.test(filePath));
 }
-function git(cwd, args, input) {
-  return execFileSync("git", [...args], {
-    cwd,
-    encoding: "utf8",
-    input,
-    stdio: ["pipe", "pipe", "pipe"],
-    maxBuffer: GIT_OUTPUT_LIMIT
-  });
-}
-function knowsCommit(cwd, sha) {
-  const args = ["rev-parse", "--verify", "--quiet", `${sha}^{commit}`];
-  return spawnSync("git", args, { cwd, stdio: "ignore" }).status === 0;
-}
-function isAncestor(cwd, ancestor, descendant) {
-  const args = ["merge-base", "--is-ancestor", ancestor, descendant];
-  const { status } = spawnSync("git", args, { cwd, stdio: "ignore" });
-  if (status !== 0 && status !== 1) {
-    throw new GitHistoryError(
-      `git cannot tell whether ${ancestor} is in the history of ${descendant}`
-    );
-  }
-  return status === 0;
-}
-function mergeBase(cwd, left, right) {
-  return git(cwd, ["merge-base", left, right]).trim();
-}
-function changedPaths(cwd, revisions) {
-  const output = git(cwd, ["diff", "-z", "--name-only", "--no-renames", ...revisions, "--"]);
+function nulPaths(output) {
   return output.split("\0").filter((file) => file !== "");
 }
-function entryOf(cwd, commit, file) {
+var unreadable = (header) => err(new RawDiffError({ message: `${UNREADABLE_RECORD}: ${header}` }));
+function rawHeader(header) {
+  const fields = header.startsWith(":") ? header.slice(1).split(" ") : [];
+  return fields.length < RAW_HEADER_FIELDS ? [] : fields;
+}
+function recordAt(tokens, index) {
+  const [sourceMode = "", targetMode = "", sourceId = "", targetId = "", status = ""] = rawHeader(
+    String(tokens[index])
+  );
+  const count = status.startsWith("R") || status.startsWith("C") ? 2 : 1;
+  const paths = tokens.slice(index + 1, index + 1 + count);
+  if (status === "" || paths.length !== count) return void 0;
+  return { status, sourceMode, targetMode, sourceId, targetId, paths };
+}
+function parseRawDiff(output) {
+  const tokens = nulPaths(output);
+  const records = [];
+  let index = 0;
+  while (index < tokens.length) {
+    const record = recordAt(tokens, index);
+    if (record === void 0) return unreadable(String(tokens[index]));
+    records.push(record);
+    index += 1 + record.paths.length;
+  }
+  return ok(records);
+}
+function endpointOf(record) {
+  const [file = ""] = record.paths;
+  if (!isFrozenPath(file)) return {};
+  if (record.status === "D" && !ZERO_ID.test(record.sourceId)) {
+    return { removed: { path: file, key: `${record.sourceMode} ${record.sourceId}` } };
+  }
+  if (record.status === "A" && !ZERO_ID.test(record.targetId)) {
+    return { added: { path: file, key: `${record.targetMode} ${record.targetId}` } };
+  }
+  return {};
+}
+function endpointsOf(records) {
+  const listed = [];
+  const removed = [];
+  const added = [];
+  for (const record of records) {
+    const endpoint = endpointOf(record);
+    if (endpoint.removed !== void 0) removed.push(endpoint.removed);
+    else if (endpoint.added !== void 0) added.push(endpoint.added);
+    else listed.push(...record.paths);
+  }
+  return { listed, removed, added };
+}
+async function readDiffEndpoints(cwd, revisions) {
+  const output = await git(cwd, [
+    "diff",
+    "-z",
+    "--raw",
+    "--no-abbrev",
+    "--no-renames",
+    ...revisions,
+    "--"
+  ]);
+  if (output.kind !== "ok") return output;
+  const records = parseRawDiff(output.value);
+  return records.kind === "ok" ? ok(endpointsOf(records.value)) : records;
+}
+function groupByKey(endpoints) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const { path: file, key } of endpoints) {
+    groups.set(key, [...groups.get(key) ?? [], file].sort());
+  }
+  return groups;
+}
+function unpairedPaths(removed, added) {
+  const removedGroups = groupByKey(removed);
+  const addedGroups = groupByKey(added);
+  const keys = /* @__PURE__ */ new Set([...removedGroups.keys(), ...addedGroups.keys()]);
+  return [...keys].flatMap((key) => {
+    const gone = removedGroups.get(key) ?? [];
+    const came = addedGroups.get(key) ?? [];
+    const paired = Math.min(gone.length, came.length);
+    return [...gone.slice(paired), ...came.slice(paired)];
+  });
+}
+function filterEndpoints(endpoints, keep) {
+  return {
+    listed: endpoints.listed.filter(keep),
+    removed: endpoints.removed.filter((endpoint) => keep(endpoint.path)),
+    added: endpoints.added.filter((endpoint) => keep(endpoint.path))
+  };
+}
+function frozenChanges(endpoints) {
+  const listed = endpoints.listed.filter(isFrozenPath);
+  const unpaired = unpairedPaths(endpoints.removed, endpoints.added);
+  return [.../* @__PURE__ */ new Set([...listed, ...unpaired])].sort();
+}
+function frozenFiles(endpoints) {
+  const files = [
+    ...endpoints.listed,
+    ...endpoints.removed.map((endpoint) => endpoint.path),
+    ...endpoints.added.map((endpoint) => endpoint.path)
+  ];
+  return [...new Set(files.filter(isFrozenPath))];
+}
+
+// tools/scripts/frozen-history.ts
+var FrozenGateError = class extends NamedError("FrozenGateError") {
+};
+var REGULAR_FILE_TYPE = "blob";
+var refuse = (message) => err(new FrozenGateError({ message }));
+function messageOf(thrown) {
+  return thrown instanceof Error ? thrown.message : String(thrown);
+}
+function describeOutcome(outcome) {
+  switch (outcome.kind) {
+    case "ok":
+      return "";
+    case "failure":
+      return outcome.error.message;
+    case "defect":
+      return messageOf(outcome.defect);
+    case "aborted":
+      return messageOf(outcome.reason);
+    default:
+      return outcome;
+  }
+}
+function knowsCommit(cwd, sha) {
+  return gitSucceeds(cwd, ["rev-parse", "--verify", "--quiet", `${sha}^{commit}`]);
+}
+async function isAncestor(cwd, ancestor, descendant) {
+  const answer = await gitSucceeds(cwd, ["merge-base", "--is-ancestor", ancestor, descendant]);
+  return answer.kind === "failure" ? refuse(`git cannot tell whether ${ancestor} is in the history of ${descendant}`) : answer;
+}
+async function mergeBase(cwd, left, right) {
+  const output = await git(cwd, ["merge-base", left, right]);
+  return output.kind === "ok" ? ok(output.value.trim()) : output;
+}
+async function entryOf(cwd, commit, file) {
   const args = ["--literal-pathspecs", "ls-tree", "-z", "--full-tree", commit, "--", file];
-  const output = git(cwd, args);
-  if (output === "") return void 0;
-  const [record = "", ...rest] = output.split("\0").filter((part) => part !== "");
+  const output = await git(cwd, args);
+  if (output.kind !== "ok") return output;
+  if (output.value === "") return ok(void 0);
+  const [record = "", ...rest] = output.value.split("\0").filter((part) => part !== "");
   const tab = record.indexOf("	");
   const [mode, type, id] = record.slice(0, tab).split(" ");
   const isOneEntry = rest.length === 0 && record.slice(tab + 1) === file;
   if (!isOneEntry || mode === void 0 || type === void 0 || id === void 0) {
-    throw new GitHistoryError(`git ls-tree gave no single entry for ${file} in ${commit}`);
+    return refuse(`git ls-tree gave no single entry for ${file} in ${commit}`);
   }
-  return { mode, type, id };
+  return ok({ mode, type, id });
 }
 function sameEntry(left, right) {
   if (left === void 0 || right === void 0) return left === right;
   return left.mode === right.mode && left.type === right.type && left.id === right.id;
 }
-function historyOf(cwd, red, base) {
-  const mergedBase = mergeBase(cwd, base, "HEAD");
-  return { red, redFork: mergeBase(cwd, red, mergedBase), mergedBase };
+async function historyOf(cwd, red, base) {
+  const mergedBase = await mergeBase(cwd, base, "HEAD");
+  if (mergedBase.kind !== "ok") return mergedBase;
+  const redFork = await mergeBase(cwd, red, mergedBase.value);
+  if (redFork.kind !== "ok") return redFork;
+  return ok({ red, redFork: redFork.value, mergedBase: mergedBase.value });
 }
-function isInheritedFromBase(cwd, file, history) {
-  const headEntry = entryOf(cwd, "HEAD", file);
-  return keepsBaseEntry(cwd, file, history, headEntry) || isCleanMergeOfBase(cwd, file, history, headEntry);
+async function versionsOf(cwd, file, history) {
+  const red = await entryOf(cwd, history.red, file);
+  if (red.kind !== "ok") return red;
+  const fork = await entryOf(cwd, history.redFork, file);
+  if (fork.kind !== "ok") return fork;
+  const base = await entryOf(cwd, history.mergedBase, file);
+  if (base.kind !== "ok") return base;
+  const head = await entryOf(cwd, "HEAD", file);
+  if (head.kind !== "ok") return head;
+  return ok({ red: red.value, fork: fork.value, base: base.value, head: head.value });
 }
-function keepsBaseEntry(cwd, file, history, headEntry) {
-  const atFork = entryOf(cwd, history.redFork, file);
-  const atBase = entryOf(cwd, history.mergedBase, file);
-  return sameEntry(entryOf(cwd, history.red, file), atFork) && !sameEntry(atFork, atBase) && sameEntry(headEntry, atBase);
+function isRegularFile(entry2) {
+  return entry2 !== void 0 && entry2.type === REGULAR_FILE_TYPE;
 }
-function isRegularFile(entry) {
-  return entry !== void 0 && entry.type === REGULAR_FILE_TYPE;
+function keepsBaseEntry({ red, fork, base, head }) {
+  return sameEntry(red, fork) && !sameEntry(fork, base) && sameEntry(head, base);
 }
-function blobBytes(cwd, id) {
-  return execFileSync("git", ["cat-file", "blob", id], {
-    cwd,
-    stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: GIT_OUTPUT_LIMIT
-  });
+async function cleanMergeId(cwd, ids) {
+  const ours = await gitBlob(cwd, ids.red);
+  if (ours.kind !== "ok") return ours;
+  const base = await gitBlob(cwd, ids.fork);
+  if (base.kind !== "ok") return base;
+  const theirs = await gitBlob(cwd, ids.base);
+  if (theirs.kind !== "ok") return theirs;
+  const merged = await mergeFile(cwd, { ours: ours.value, base: base.value, theirs: theirs.value });
+  if (merged.kind !== "ok" || merged.value === void 0)
+    return merged.kind === "ok" ? ok(void 0) : merged;
+  return hashBytes(cwd, merged.value);
 }
-function cleanMerge(cwd, red, fork, base) {
-  const folder = mkdtempSync(path.join(tmpdir(), MERGE_TEMP_PREFIX));
-  try {
-    const paths = ["ours", "base", "theirs"].map((name) => path.join(folder, name));
-    [red, fork, base].forEach((id, index) => {
-      writeFileSync(String(paths[index]), blobBytes(cwd, id));
-    });
-    const merged = spawnSync("git", ["merge-file", "-p", ...paths], {
-      cwd,
-      stdio: ["ignore", "pipe", "pipe"],
-      maxBuffer: GIT_OUTPUT_LIMIT
-    });
-    return merged.status === 0 ? merged.stdout : void 0;
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
-function hashOf(cwd, content) {
-  return execFileSync("git", ["hash-object", "--stdin"], {
-    cwd,
-    input: content,
-    encoding: "utf8",
-    maxBuffer: GIT_OUTPUT_LIMIT
-  }).trim();
-}
-function isCleanMergeOfBase(cwd, file, history, head) {
-  const red = entryOf(cwd, history.red, file);
-  const fork = entryOf(cwd, history.redFork, file);
-  const base = entryOf(cwd, history.mergedBase, file);
+async function isCleanMergeOfBase(cwd, { red, fork, base, head }) {
   if (!isRegularFile(red) || !isRegularFile(fork) || !isRegularFile(base) || !isRegularFile(head)) {
-    return false;
+    return ok(false);
   }
-  const sameMode = [fork, base, head].every((entry) => entry.mode === red.mode);
-  if (!sameMode || sameEntry(red, fork) || sameEntry(fork, base)) return false;
-  const merged = cleanMerge(cwd, red.id, fork.id, base.id);
-  return merged !== void 0 && hashOf(cwd, merged) === head.id;
+  const sameMode = [fork, base, head].every((entry2) => entry2.mode === red.mode);
+  if (!sameMode || sameEntry(red, fork) || sameEntry(fork, base)) return ok(false);
+  const merged = await cleanMergeId(cwd, { red: red.id, fork: fork.id, base: base.id });
+  return merged.kind === "ok" ? ok(merged.value === head.id) : merged;
 }
-function nulPaths(output) {
-  return output.split("\0").filter((file) => file !== "");
+async function isInheritedFromBase(cwd, file, history) {
+  const versions = await versionsOf(cwd, file, history);
+  if (versions.kind !== "ok") return versions;
+  if (keepsBaseEntry(versions.value)) return ok(true);
+  return isCleanMergeOfBase(cwd, versions.value);
 }
-function outstandingPaths(cwd) {
-  const untracked = nulPaths(git(cwd, ["ls-files", "-z", "--others", "--exclude-standard"]));
-  return [...changedPaths(cwd, ["--cached"]), ...changedPaths(cwd, []), ...untracked];
-}
-function listChangedPaths(options) {
-  const { cwd, sha, committed } = options;
-  const outstanding = committed ? [] : outstandingPaths(cwd);
-  return [.../* @__PURE__ */ new Set([...changedPaths(cwd, [sha, "HEAD"]), ...outstanding])].sort();
-}
-function worktreeEntry(cwd, file) {
-  const absolute = path.join(cwd, file);
-  let stats;
-  try {
-    stats = lstatSync(absolute);
-  } catch {
-    return void 0;
+async function ownFrozenChanges(endpoints, isInherited) {
+  const inherited = /* @__PURE__ */ new Set();
+  for (const file of frozenFiles(endpoints)) {
+    const verdict = await isInherited(file);
+    if (verdict.kind !== "ok") return verdict;
+    if (verdict.value) inherited.add(file);
   }
-  if (stats.isSymbolicLink()) {
-    const id2 = git(cwd, ["hash-object", "--stdin"], readlinkSync(absolute)).trim();
-    return { mode: SYMLINK, type: "blob", id: id2 };
-  }
-  if (!stats.isFile()) return void 0;
-  const mode = (stats.mode & 73) === 0 ? REGULAR_FILE : EXECUTABLE_FILE;
-  const id = git(cwd, ["hash-object", `--path=${file}`, "--", file]).trim();
-  return { mode, type: "blob", id };
-}
-function exemption(cwd, red) {
-  if (!knowsCommit(cwd, DEFAULT_BASE_REF)) return void 0;
-  if (isAncestor(cwd, red, DEFAULT_BASE_REF)) return void 0;
-  try {
-    return historyOf(cwd, red, DEFAULT_BASE_REF);
-  } catch {
-    return "incomparable";
-  }
-}
-function findings(cwd, sha, committed) {
-  const history = exemption(cwd, sha);
-  if (history === "incomparable") return history;
-  const changed = listChangedPaths({ cwd, sha, committed }).filter(isFrozenPath);
-  if (history === void 0) return changed;
-  const outstanding = new Set(committed ? [] : outstandingPaths(cwd));
-  return changed.filter(
-    (file) => outstanding.has(file) || !isInheritedFromBase(cwd, file, history) || !(committed || holdsHeadEntry(cwd, file))
-  );
-}
-function holdsHeadEntry(cwd, file) {
-  return sameEntry(worktreeEntry(cwd, file), entryOf(cwd, "HEAD", file));
-}
-function parseArgs(args) {
-  const flags = args.filter((arg) => arg.startsWith("--"));
-  const positional = args.filter((arg) => !arg.startsWith("--"));
-  const sha = positional[0];
-  if (sha === void 0 || flags.some((flag) => flag !== "--committed")) return void 0;
-  return { sha, committed: flags.includes("--committed") };
-}
-function resolveCommit(cwd, sha) {
-  try {
-    git(cwd, ["rev-parse", "--is-inside-work-tree"]);
-  } catch {
-    console.error("not a git repository");
-    return void 0;
-  }
-  try {
-    return git(cwd, ["rev-parse", "--verify", "--quiet", `${sha}^{commit}`]).trim();
-  } catch {
-    console.error(`unknown commit ${sha}`);
-    return void 0;
-  }
-}
-function report(full, violations) {
-  const short = full.slice(0, SHORT_SHA_LENGTH);
-  if (violations.length > 0) {
-    console.error(`frozen paths changed since ${short}:`);
-    for (const file of violations) console.error(file);
-    return 1;
-  }
-  console.log(`frozen paths unchanged since ${short}`);
-  return 0;
-}
-function run(args, cwd) {
-  const parsed = parseArgs(args);
-  if (parsed === void 0) {
-    console.error(USAGE);
-    return 2;
-  }
-  const full = resolveCommit(cwd, parsed.sha);
-  if (full === void 0) return 2;
-  const outcome = findings(cwd, full, parsed.committed);
-  if (outcome === "incomparable") {
-    console.error(`cannot compare with ${DEFAULT_BASE_REF}`);
-    return 2;
-  }
-  return report(full, outcome);
-}
-function main(args, cwd) {
-  return Promise.resolve(run(args, cwd));
-}
-if (argv[1] === import.meta.filename) {
-  process.exitCode = await main(argv.slice(2), process.cwd());
+  return ok(frozenChanges(filterEndpoints(endpoints, (file) => !inherited.has(file))));
 }
 
 // tools/scripts/check-pr-frozen.ts
@@ -252,7 +814,7 @@ var ENV_BASE = "BASE_SHA";
 var EXIT_PASS = 0;
 var EXIT_VIOLATION = 1;
 var EXIT_ERROR = 2;
-var SHORT_SHA_LENGTH2 = 7;
+var SHORT_SHA_LENGTH = 7;
 var DRAFT_NOTICE = "draft pull request without RED-SHA: frozen paths are not locked yet";
 var NOT_NEEDED_NOTICE = "no frozen path changed; no RED-SHA needed";
 var NEEDS_BASELINE = "a ready pull request that changes frozen paths needs a RED-SHA line from RED review";
@@ -261,14 +823,14 @@ function readBaseline(body) {
     Array.from(body.matchAll(RED_SHA_LINE), (match) => String(match[1]).toLowerCase())
   );
   if (shas.size > 1) {
-    throw new Error(
+    return refuse(
       `the pull request body holds different RED-SHA lines (${[...shas].join(", ")}); RED review keeps one`
     );
   }
   const [sha] = shas;
-  return sha;
+  return ok(sha);
 }
-function report2(heading, files) {
+function report(heading, files) {
   console.log(heading);
   for (const file of [...files].sort()) {
     console.log(file);
@@ -279,60 +841,73 @@ function pass(notice) {
   console.log(notice);
   return EXIT_PASS;
 }
-function checkWithoutBaseline(cwd, baseSha, isDraft) {
-  if (isDraft) return pass(DRAFT_NOTICE);
-  const prFrozen = changedPaths(cwd, [`${baseSha}...HEAD`]).filter(isFrozenPath);
-  return prFrozen.length === 0 ? pass(NOT_NEEDED_NOTICE) : report2(NEEDS_BASELINE, prFrozen);
+async function checkWithoutBaseline(cwd, baseSha, isDraft) {
+  if (isDraft) return ok(pass(DRAFT_NOTICE));
+  const endpoints = await readDiffEndpoints(cwd, [`${baseSha}...HEAD`]);
+  if (endpoints.kind !== "ok") return endpoints;
+  const prFrozen = frozenChanges(endpoints.value);
+  return ok(prFrozen.length === 0 ? pass(NOT_NEEDED_NOTICE) : report(NEEDS_BASELINE, prFrozen));
 }
-function verifyBaseline(cwd, redSha, baseSha) {
-  if (!knowsCommit(cwd, redSha)) {
-    return { code: EXIT_ERROR, message: `unknown commit ${redSha}` };
+async function verifyBaseline(cwd, redSha, baseSha) {
+  const known = await knowsCommit(cwd, redSha);
+  if (known.kind !== "ok") return known;
+  if (!known.value) return ok({ code: EXIT_ERROR, message: `unknown commit ${redSha}` });
+  const inHead = await isAncestor(cwd, redSha, "HEAD");
+  if (inHead.kind !== "ok") return inHead;
+  if (!inHead.value) {
+    const message2 = `RED-SHA ${redSha} is not in the history of the pull request head`;
+    return ok({ code: EXIT_VIOLATION, message: message2 });
   }
-  if (!isAncestor(cwd, redSha, "HEAD")) {
-    const message = `RED-SHA ${redSha} is not in the history of the pull request head`;
-    return { code: EXIT_VIOLATION, message };
-  }
-  if (isAncestor(cwd, redSha, baseSha)) {
-    const message = `RED-SHA ${redSha} is in the history of the base branch; it must name the RED commit of this pull request`;
-    return { code: EXIT_VIOLATION, message };
-  }
-  return void 0;
+  const inBase = await isAncestor(cwd, redSha, baseSha);
+  if (inBase.kind !== "ok") return inBase;
+  if (!inBase.value) return ok(void 0);
+  const message = `RED-SHA ${redSha} is in the history of the base branch; it must name the RED commit of this pull request`;
+  return ok({ code: EXIT_VIOLATION, message });
 }
-function checkAgainstBaseline(cwd, redSha, baseSha) {
-  const refusal = verifyBaseline(cwd, redSha, baseSha);
-  if (refusal !== void 0) {
-    console.log(refusal.message);
-    return refusal.code;
+async function checkAgainstBaseline(cwd, redSha, baseSha) {
+  const refusal = await verifyBaseline(cwd, redSha, baseSha);
+  if (refusal.kind !== "ok") return refusal;
+  if (refusal.value !== void 0) {
+    console.log(refusal.value.message);
+    return ok(refusal.value.code);
   }
-  const history = historyOf(cwd, redSha, baseSha);
-  const violations = changedPaths(cwd, [redSha, "HEAD"]).filter(isFrozenPath).filter((file) => !isInheritedFromBase(cwd, file, history));
-  const short = redSha.slice(0, SHORT_SHA_LENGTH2);
-  return violations.length === 0 ? pass(`frozen paths unchanged since ${short}`) : report2(`frozen paths changed since ${short}:`, violations);
+  const history = await historyOf(cwd, redSha, baseSha);
+  if (history.kind !== "ok") return history;
+  const endpoints = await readDiffEndpoints(cwd, [redSha, "HEAD"]);
+  if (endpoints.kind !== "ok") return endpoints;
+  const violations = await ownFrozenChanges(
+    endpoints.value,
+    (file) => isInheritedFromBase(cwd, file, history.value)
+  );
+  if (violations.kind !== "ok") return violations;
+  const short = redSha.slice(0, SHORT_SHA_LENGTH);
+  return ok(
+    violations.value.length === 0 ? pass(`frozen paths unchanged since ${short}`) : report(`frozen paths changed since ${short}:`, violations.value)
+  );
 }
-function gate(env, cwd) {
+async function gate(env, cwd) {
   const baseSha = env[ENV_BASE];
   if (baseSha === void 0 || baseSha === "") {
-    console.error(`${ENV_BASE} is missing; usage: set ${ENV_BODY}, ${ENV_DRAFT} and ${ENV_BASE}`);
-    return EXIT_ERROR;
+    return refuse(`${ENV_BASE} is missing; usage: set ${ENV_BODY}, ${ENV_DRAFT} and ${ENV_BASE}`);
   }
   const redSha = readBaseline(env[ENV_BODY] ?? "");
-  return redSha === void 0 ? checkWithoutBaseline(cwd, baseSha, env[ENV_DRAFT] === "true") : checkAgainstBaseline(cwd, redSha, baseSha);
+  if (redSha.kind !== "ok") return redSha;
+  return redSha.value === void 0 ? checkWithoutBaseline(cwd, baseSha, env[ENV_DRAFT] === "true") : checkAgainstBaseline(cwd, redSha.value, baseSha);
 }
-function main2(env, cwd) {
-  try {
-    return Promise.resolve(gate(env, cwd));
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    return Promise.resolve(EXIT_ERROR);
-  }
+async function main(env, cwd) {
+  const outcome = await gate(env, cwd);
+  if (outcome.kind === "ok") return outcome.value;
+  console.error(describeOutcome(outcome));
+  return EXIT_ERROR;
 }
-if (argv2[1] !== void 0 && realpathSync(argv2[1]) === import.meta.filename) {
-  process.exitCode = await main2(process.env, process.cwd());
+var entry = argv[1] === void 0 ? void 0 : await realPath(argv[1]);
+if (entry?.kind === "ok" && entry.value === import.meta.filename) {
+  process.exitCode = await main(process.env, process.cwd());
 }
 export {
   ENV_BASE,
   ENV_BODY,
   ENV_DRAFT,
   RED_SHA_LINE,
-  main2 as main
+  main
 };
