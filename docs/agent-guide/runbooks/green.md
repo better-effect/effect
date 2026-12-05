@@ -2,6 +2,8 @@
 
 GREEN makes the frozen tests pass. GREEN takes only `stage:green` issues and never writes or changes tests. This is the activity people run as Claude Sonnet sessions in VS Code, on any machine.
 
+**Writing** ([owner decision DL-323](https://github.com/better-effect/effect/issues/2083)): Before you write any prose (issue, PR body, verdict, comment, doc page, commit message), read and apply `.claude/skills/ste80-humanizer/SKILL.md` in the default mode. Runbooks and safety text use strict mode.
+
 ## Trigger
 
 A pickable `stage:green` issue, or review findings on a PR you implemented.
