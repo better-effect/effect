@@ -169,6 +169,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-tag-on-data': 'lint-and-tooling-plan §3.1 #10',
   'no-unfiltered-retry': 'lint-and-tooling-plan §3.1 #22',
   'consistent-type-imports': 'lint-and-tooling-plan §4.1',
+  'consistent-type-assertions': 'D1 DL-219 and #1748',
   'no-empty': 'lint-and-tooling-plan §4.1',
   'no-ambient-deps': 'lint-and-tooling-plan §3.2 #32',
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
@@ -993,7 +994,7 @@ describe('catalogue and the registered rules', () => {
     for (const row of built) expect(isRegisteredByRow(row)).toBe(true);
   });
 
-  it('[catalogue] every built borrowed row has its third-party id in borrowed.recommended or borrowed.typed', () => {
+  it('[catalogue] every built borrowed row with a user preset has its third-party id in borrowed.recommended or borrowed.typed', () => {
     const lists: Readonly<Record<string, readonly { readonly id: string }[] | undefined>> = {
       ...borrowed,
     };
@@ -1004,6 +1005,7 @@ describe('catalogue and the registered rules', () => {
       (row) => row.kind === 'borrowed' && row.status === 'built',
     );
     expect(builtBorrowed.map((row) => row.id).sort()).toEqual([
+      'consistent-type-assertions',
       'consistent-type-imports',
       'no-empty',
       'no-eval',
@@ -1016,7 +1018,9 @@ describe('catalogue and the registered rules', () => {
     const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
     const thirdPartyId = (id: string): string =>
       CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
-    for (const row of builtBorrowed) expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
+    for (const row of builtBorrowed.filter((candidate) => candidate.presets.length > 0)) {
+      expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
+    }
   });
 
   it('[catalogue] meta messages of a registered rule equal messagesOf (drift)', () => {
@@ -1401,6 +1405,7 @@ describe('catalogue row attributes', () => {
 
   it('[catalogue] borrowed rows are built config-only rows and keep their kind', () => {
     for (const id of [
+      'consistent-type-assertions',
       'consistent-type-imports',
       'no-floating-promises',
       'no-misused-promises',
