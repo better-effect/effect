@@ -1,4 +1,5 @@
-/* eslint-disable @better-effect/kernel-boundary, @better-effect/no-generic-error, @typescript-eslint/no-unused-vars -- RED stub: GREEN replaces every body (docs/process.md, RED scope) */
+/* eslint-disable @typescript-eslint/no-unused-vars -- RED stub: GREEN replaces every body (docs/process.md, RED scope) */
+import { unreachable } from '@better-effect/core';
 import type { LintReport } from './unused-disables.ts';
 
 export const REPORT_PREFIX = 'unused-disables:';
@@ -17,5 +18,5 @@ export interface UnusedDisablesIo {
 }
 
 export function main(_args: readonly string[], _io?: UnusedDisablesIo): Promise<number> {
-  throw new Error('not implemented');
+  return unreachable('not implemented');
 }
