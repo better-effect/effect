@@ -164,6 +164,12 @@ const SUBSET_EXPECTED: readonly SubsetExpectation[] = [
     title: 'global isNaN call is reported by rslint',
     rules: { rslint: 'unicorn/prefer-number-properties' },
   },
+  {
+    id: 'LH-1909',
+    file: 'extraneous-type-dependency.ts',
+    title: 'a type-only import of an undeclared package from package source is reported by rslint',
+    rules: { rslint: 'import/no-extraneous-dependencies' },
+  },
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

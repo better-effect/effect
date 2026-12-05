@@ -20,6 +20,7 @@ const LINKED_SECTIONS: readonly string[] = ['dependencies', 'peerDependencies'];
 const LOADS = 'loads';
 const NOT_FOUND = 'Cannot find package';
 const CATALOG = 'catalog:';
+const LINT_TYPESCRIPT_PEER = '^5.9.3';
 /** A child that has not exited by then is stopped and reported for its package. */
 const LOAD_TIMEOUT_MS = 30_000;
 
@@ -102,7 +103,9 @@ function loadCopy(root: string): string {
   return missing ?? [run.error?.message ?? `exit ${String(run.status)}`, stderr].join('\n');
 }
 
-const dependenciesOf = (folder: string): Manifest => record(manifestOf(folder)['dependencies']);
+const sectionOf = (folder: string, field: string): Manifest => record(manifestOf(folder)[field]);
+
+const dependenciesOf = (folder: string): Manifest => sectionOf(folder, 'dependencies');
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
@@ -147,4 +150,11 @@ describe('each published package loads with only its declared dependencies', () 
     },
     CASE_TIMEOUT_MS,
   );
+
+  it('[DD-05] declares typescript as a peer and as a dev dependency of the lint package', () => {
+    expect(sectionOf('lint', 'peerDependencies')).toMatchObject({
+      typescript: LINT_TYPESCRIPT_PEER,
+    });
+    expect(sectionOf('lint', 'devDependencies')).toMatchObject({ typescript: CATALOG });
+  });
 });
