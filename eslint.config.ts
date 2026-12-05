@@ -124,11 +124,7 @@ export default defineConfig([
   },
   // Tagged itself, the CLI and repo scripts define plain Error subclasses.
   {
-    files: [
-      'packages/kernel/src/named-error.ts',
-      'packages/cli/src/**',
-      'tools/scripts/**',
-    ],
+    files: ['packages/kernel/src/named-error.ts', 'packages/cli/src/**', 'tools/scripts/**'],
     rules: { '@better-effect/no-name-class-mismatch': 'off' },
   },
 ]);
