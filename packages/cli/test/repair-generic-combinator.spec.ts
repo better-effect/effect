@@ -9,6 +9,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { lineOf, remainingSites, siteAt } from './support/use-diagnostics.ts';
 
 afterAll(cleanupProjects);
 
@@ -92,6 +93,9 @@ const EXCEPTIONAL = [
   '',
 ].join('\n');
 
+const FILE = 'src/a.ts';
+const siteOf = (source: string, needle: string): string => siteAt(FILE, lineOf(source, needle));
+
 const DELIVER_QUERY =
   'Op<unknown, ErrorOf<ReturnType<typeof deliver>>, Deps<ReturnType<typeof deliver>>>';
 const PROVIDE_QUERY =
@@ -122,20 +126,12 @@ const valid = once({ 'src/a.ts': VALID, 'src/check.ts': CONSUMER });
 const invalid = once({ 'src/a.ts': INVALID });
 const exceptional = once({ 'src/a.ts': EXCEPTIONAL });
 
-/** Names of the `import type { ... } from '@better-effect/core'` statements of `text`. */
 function coreTypeImports(text: string): readonly string[] {
   const names: string[] = [];
   for (const match of text.matchAll(/import type \{ ([^}]*) \} from '@better-effect\/core';/g)) {
     names.push(...(match[1] ?? '').split(',').map((name) => name.trim()));
   }
   return names.sort();
-}
-
-/** The `use: ... not declared` messages of the diagnostics left after repair, sorted. */
-function remainingUses(result: RepairResult): readonly string[] {
-  return result.remaining
-    .map((diagnostic) => /"(use: [^"]+)"/.exec(diagnostic.message)?.[1] ?? diagnostic.message)
-    .sort();
 }
 
 describe('repair of a generic core combinator in use(...)', () => {
@@ -181,17 +177,17 @@ describe('repair of a generic core combinator in use(...)', () => {
     const { result, text } = await invalid();
     expect(text).toContain("op<{ errors: Boom }>('unknown_keys')");
     expect(text).not.toContain('typeof provide');
-    expect(remainingUses(result)).toContain('use: dep not declared: log');
+    expect(remainingSites(result)).toContain(siteOf(INVALID, "op('unknown_keys')"));
   });
 
   it('[T-1371] a combinator whose result the syntax cannot state adds no deps entry (invalid)', async () => {
     const { result, text } = await invalid();
     expect(text).toContain("op<{ errors: Bang }>('renamed')");
     expect(text).not.toContain('typeof mapError');
-    expect(remainingUses(result)).toEqual([
-      'use: dep not declared: db',
-      'use: dep not declared: db',
-      'use: dep not declared: log',
+    expect(remainingSites(result)).toEqual([
+      siteOf(INVALID, "op('unknown_keys')"),
+      siteOf(INVALID, "op('renamed')"),
+      siteOf(INVALID, "op('via_clients')"),
     ]);
     expect(result.exitCode).toBe(3);
   });
