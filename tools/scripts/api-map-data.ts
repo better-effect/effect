@@ -7,7 +7,9 @@ import { ApiMapError } from './api-map-error.ts';
 import { parseJson } from './airlocks/api-map-io.ts';
 import { byName, CATALOGUE_SOURCE, isRecord, MAPPING_SOURCE } from './api-map-model.ts';
 import type { Migration, Tracking, TrackingEntry, UpgradeRow } from './api-map-model.ts';
+import type { ExportMigrationError } from './export-migration-error.ts';
 import { BUNDLES_DIR, parseBundle, readBundles } from './render-export-migration.ts';
+import type { ModuleDoc } from './render-export-migration.ts';
 
 const failure = (message: string): Result<never, ApiMapError> => err(new ApiMapError({ message }));
 
@@ -79,6 +81,22 @@ async function loadRows<A>(
   return rows.kind === 'ok' ? ok(rows.value.flatMap(read)) : rows;
 }
 
+const carried = <A>(result: Result<A, ExportMigrationError>): Result<A, ApiMapError> =>
+  result.kind === 'failure' ? failure(result.error.message) : result;
+
+function loadDocs(root: string): Result<readonly ModuleDoc[], ApiMapError> {
+  if (!existsSync(path.join(root, BUNDLES_DIR))) return ok([]);
+  const bundles = carried(readBundles(root));
+  if (bundles.kind !== 'ok') return bundles;
+  const docs: ModuleDoc[] = [];
+  for (const [name, content] of bundles.value) {
+    const parsed = carried(parseBundle(name, content));
+    if (parsed.kind !== 'ok') return parsed;
+    docs.push(...parsed.value);
+  }
+  return ok(docs);
+}
+
 export async function loadMigration(root: string): Promise<Result<Migration, ApiMapError>> {
   const upgrade = await loadRows(path.join(root, MAPPING_SOURCE), 'MAPPING', (entry) =>
     isRecord(entry) ? [upgradeRowOf(entry)] : [],
@@ -86,14 +104,12 @@ export async function loadMigration(root: string): Promise<Result<Migration, Api
   if (upgrade.kind !== 'ok') return upgrade;
   const rules = await loadRows(path.join(root, CATALOGUE_SOURCE), 'CATALOGUE', adoptRuleOf);
   if (rules.kind !== 'ok') return rules;
-  const bundlesDir = path.join(root, BUNDLES_DIR);
-  const docs = existsSync(bundlesDir)
-    ? [...readBundles(root)].flatMap(([name, content]) => parseBundle(name, content))
-    : [];
+  const docs = loadDocs(root);
+  if (docs.kind !== 'ok') return docs;
   return ok({
     upgrade: upgrade.value,
     adopt: { rules: [...rules.value].sort(byName) },
-    docs,
+    docs: docs.value,
     links: new Map(),
   });
 }
