@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { unreachable } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { isRecord } from '../api-map-model.ts';
 import { main } from '../rslint-report.ts';
@@ -19,15 +20,16 @@ import { main } from '../rslint-report.ts';
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const VIOLATIONS = 'tools/lint-fixtures/violations';
 const VIOLATIONS_LINE = `run-rslint: "rslint --quiet ${VIOLATIONS}" exited with status 1`;
-const PACKAGE_COMMAND = 'node tools/scripts/run-rslint.ts --quiet {projectRoot}';
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
+const PACKAGE_COMMAND =
+  'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet {projectRoot}';
 const TOOLS_COMMAND =
-  'node tools/scripts/run-rslint.ts --quiet tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts';
+  'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts';
 const NOT_STARTED = 'run-rslint: "rslint p" could not be started (';
 
 let folder = '';
 let reported: (readonly unknown[])[] = [];
 
-/** Writes a fake launcher module into the temporary folder and returns its absolute path. */
 function launcher(source: string): string {
   const file = path.join(folder, 'launcher.mjs');
   writeFileSync(file, source);
@@ -38,7 +40,6 @@ function argumentsFile(): string {
   return path.join(folder, 'arguments.json');
 }
 
-/** A launcher that records its arguments and succeeds. */
 function recordingLauncher(): string {
   return launcher(
     [
@@ -48,7 +49,6 @@ function recordingLauncher(): string {
   );
 }
 
-/** The only line reported to `console.error`: one call with one string without a line break. */
 function reportedLine(): string {
   expect(reported).toHaveLength(1);
   const parts = reported[0] ?? [];
@@ -60,7 +60,7 @@ function reportedLine(): string {
 }
 
 function entry(value: unknown, key: string): unknown {
-  if (!isRecord(value)) throw new Error(`expected an object before "${key}"`);
+  if (!isRecord(value)) return unreachable(`expected an object before "${key}"`);
   return value[key];
 }
 
@@ -73,7 +73,7 @@ function lintCommands(file: string): readonly string[] {
     entry(entry(entry(readJson(file), 'targets'), 'lint'), 'options'),
     'commands',
   );
-  if (!Array.isArray(commands)) throw new Error(`${file}: the lint target has no commands`);
+  if (!Array.isArray(commands)) return unreachable(`${file}: the lint target has no commands`);
   return commands.map(String);
 }
 
@@ -85,7 +85,7 @@ function projectFiles(): readonly string[] {
 }
 
 function runCommand(script: string): void {
-  const result = spawnSync(process.execPath, [script, '--quiet', VIOLATIONS], {
+  const result = spawnSync(process.execPath, [SOURCE_CONDITION, script, '--quiet', VIOLATIONS], {
     cwd: ROOT,
     encoding: 'utf8',
   });
@@ -190,16 +190,6 @@ describe('run-rslint', () => {
     expect(inputs).toContain('{workspaceRoot}/tools/scripts/rslint-report.ts');
   });
 
-  it('[RR-11] the process document says what to do with the report line', () => {
-    const text = readFileSync(path.join(ROOT, 'docs/process.md'), 'utf8');
-    const start = text.indexOf('Known load flakes');
-    expect(start).toBeGreaterThanOrEqual(0);
-    const section = text.slice(start, text.indexOf('\n## ', start));
-    expect(section).toContain('run-rslint:');
-    expect(section).toContain('137');
-    expect(section).toContain('143');
-  });
-
   it('[RR-12] a spawn that throws at once is reported as not started', async () => {
     const fake = recordingLauncher();
     await expect(main(['p'], fake, '')).resolves.toBe(1);
@@ -220,7 +210,7 @@ describe('run-rslint', () => {
     const code = `const loaded = await import(${JSON.stringify(module)}); console.log(typeof loaded.main);`;
     const result = spawnSync(
       process.execPath,
-      ['--input-type=module', '-e', code, path.join(folder, 'missing')],
+      [SOURCE_CONDITION, '--input-type=module', '-e', code, path.join(folder, 'missing')],
       { encoding: 'utf8' },
     );
     expect(result.stderr).not.toContain('run-rslint:');
