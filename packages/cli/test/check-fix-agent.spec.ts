@@ -861,7 +861,7 @@ describe('check --fix: the agent and the output', { timeout: AGENT_TEST_TIMEOUT_
     const { dir, outcome } = await drive({ files: lateFiles(2), scope: [lateName(1)] });
     const at = (part: string): number => outcome.lines.findIndex((line) => line.includes(part));
     const outside = at(`${lateName(2)}:1: `);
-    const summary = at('files still use Effect; 1 findings');
+    const summary = at('1 errors, 1 warnings, 0 autofixable.');
     expect(at(CONFINEMENT)).toBeGreaterThanOrEqual(0);
     expect(outside).toBeGreaterThan(at(CONFINEMENT));
     expect(summary).toBeGreaterThan(outside);
