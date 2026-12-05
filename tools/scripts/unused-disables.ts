@@ -1,4 +1,4 @@
-/* eslint-disable @better-effect/no-generic-error, @typescript-eslint/no-unused-vars -- RED stub: GREEN replaces every body (docs/process.md, RED scope) */
+/* eslint-disable @better-effect/kernel-boundary, @better-effect/no-generic-error, @typescript-eslint/no-unused-vars -- RED stub: GREEN replaces every body (docs/process.md, RED scope) */
 export type DirectiveKind = 'disable' | 'disable-line' | 'disable-next-line' | 'enable';
 
 export interface DisableDirective {

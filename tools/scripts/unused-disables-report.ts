@@ -1,4 +1,4 @@
-/* eslint-disable @better-effect/no-generic-error, @typescript-eslint/no-unused-vars -- RED stub: GREEN replaces every body (docs/process.md, RED scope) */
+/* eslint-disable @better-effect/kernel-boundary, @better-effect/no-generic-error, @typescript-eslint/no-unused-vars -- RED stub: GREEN replaces every body (docs/process.md, RED scope) */
 import type { LintReport } from './unused-disables.ts';
 
 export const REPORT_PREFIX = 'unused-disables:';
