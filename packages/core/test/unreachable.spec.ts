@@ -20,7 +20,7 @@ describe('core/unreachable', () => {
     expect(caught).toBeInstanceOf(Error);
     expect((caught as Error).message).toBe('unreachable');
     expect((caught as Error).name).toBe('Error');
-    expect(Object.keys(caught as Error)).toEqual([]);
+    expect(Object.keys(caught as Error)).toStrictEqual([]);
   });
 
   it('[DL-122] the message argument is appended', () => {

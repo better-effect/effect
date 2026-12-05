@@ -139,7 +139,7 @@ function moduleUrl(path: string): string {
 describe('core/index', () => {
   it('[new] the entry exports exactly the 36 runtime names', async () => {
     const keys = Object.keys(await entryNamespace()).sort();
-    expect(keys).toEqual([...WAVE_A_NAMES].sort());
+    expect(keys).toStrictEqual([...WAVE_A_NAMES].sort());
     expect(keys).toHaveLength(ENTRY_NAME_COUNT);
   });
 
@@ -196,7 +196,7 @@ describe('core/index', () => {
     const constants = Object.entries(ns)
       .filter(([, value]) => typeof value !== 'function')
       .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
-    expect(constants).toEqual([
+    expect(constants).toStrictEqual([
       ['AIRLOCK_RETRY_BASE', 100],
       ['AIRLOCK_RETRY_FACTOR', 2],
       ['AIRLOCK_RETRY_MAX_DELAY', 2000],
@@ -242,7 +242,10 @@ describe('core/index', () => {
   it(
     '[PS-02] the scope options and failure class types are importable from the entry',
     () => {
-      expect(compileScratch(SCRATCH_PROJECT, TYPE_CONSUMER)).toEqual({ status: 0, codes: [] });
+      expect(compileScratch(SCRATCH_PROJECT, TYPE_CONSUMER)).toStrictEqual({
+        status: 0,
+        codes: [],
+      });
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -297,7 +300,7 @@ describe('core/index', () => {
     // @ts-expect-error -- runOrThrow is not exported any more
     expect(ns.runOrThrow).toBeUndefined();
     const outcome = await run(op('index-618')(() => Promise.resolve(1)));
-    expect(outcome).toEqual({ kind: 'ok', value: 1 });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: 1 });
   });
 
   it('[new] the package has only the root entry', () => {
@@ -306,7 +309,7 @@ describe('core/index', () => {
     const keys = Object.keys(exportsMap as Record<string, unknown>).filter(
       (key) => key !== './package.json',
     );
-    expect(keys).toEqual(['.']);
+    expect(keys).toStrictEqual(['.']);
     expect(keys.some((key) => key.startsWith('./'))).toBe(false);
   });
 
@@ -324,7 +327,7 @@ describe('core/index', () => {
   });
 
   it('[new] running under an older Node without disposal support is not supported', () => {
-    expect(readJson(PACKAGE_PATH)['engines']).toEqual({ node: '>=24' });
+    expect(readJson(PACKAGE_PATH)['engines']).toStrictEqual({ node: '>=24' });
     for (const file of typescriptFilesUnder(join(CORE_DIR, 'src'))) {
       const text = readText(file);
       expect(text).not.toMatch(/Symbol\.asyncDispose\s*=[^=]/);

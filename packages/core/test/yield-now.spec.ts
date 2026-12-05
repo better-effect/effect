@@ -36,7 +36,7 @@ beforeAll(() => {
 });
 afterAll(() => {
   restoreDescriptor(processDescriptor);
-  expect(currentDescriptor()).toEqual(processDescriptor);
+  expect(currentDescriptor()).toStrictEqual(processDescriptor);
 });
 
 describe('core/yield-now', () => {
@@ -44,7 +44,7 @@ describe('core/yield-now', () => {
     const ns: Record<string, unknown> = { ...(await import('../src/index.ts')) };
     expect(ns['yieldNow']).toBe(yieldNow);
     expect(yieldNow).toHaveLength(0);
-    expect(Object.keys(ns).sort()).toEqual([...NAMES, 'yieldNow'].sort());
+    expect(Object.keys(ns).sort()).toStrictEqual([...NAMES, 'yieldNow'].sort());
   });
 
   it('[DL-19] the type is a function of no arguments returning Promise<void>', () => {
@@ -75,7 +75,7 @@ describe('core/yield-now', () => {
       afterEach(() => {
         rs.restoreAllMocks();
         restoreDescriptor(hostDescriptor);
-        expect(currentDescriptor()).toEqual(hostDescriptor);
+        expect(currentDescriptor()).toStrictEqual(hostDescriptor);
       });
 
       it('[DL-19] on the fallback path a queued timer runs before the call resumes', async () => {
@@ -87,8 +87,8 @@ describe('core/yield-now', () => {
         const { pending, timerCalls } = startYieldNow();
         await pending;
         log.push('after');
-        expect(timerCalls).toEqual([[expect.any(Function), 0]]);
-        expect(log).toEqual(['other', 'after']);
+        expect(timerCalls).toStrictEqual([[expect.any(Function), 0]]);
+        expect(log).toStrictEqual(['other', 'after']);
       });
 
       it('[DL-19] a CPU loop that awaits yieldNow lets a queued timer run before it ends', async () => {
@@ -121,7 +121,7 @@ describe('core/yield-now', () => {
           expect(outcome().state).toBe('pending');
           expect(receivers).toHaveLength(1);
           expect(receivers[0]).toBe(installed);
-          expect(timerCalls).toEqual([]);
+          expect(timerCalls).toStrictEqual([]);
         } finally {
           held.resolve(undefined);
         }
@@ -138,7 +138,7 @@ describe('core/yield-now', () => {
           installScheduler(value);
           const { pending, timerCalls } = startYieldNow();
           await expect(pending).resolves.toBeUndefined();
-          expect(timerCalls).toEqual([[expect.any(Function), 0]]);
+          expect(timerCalls).toStrictEqual([[expect.any(Function), 0]]);
         });
       }
 
@@ -174,7 +174,7 @@ describe('core/yield-now', () => {
           afterTask(() => {
             controller.abort('halt');
           });
-          expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
+          expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'halt' });
           expect(lastIndex).toBeLessThan(999_999);
         });
       }
@@ -195,7 +195,7 @@ describe('core/yield-now', () => {
       });
 
       it('[DL-19] the host scheduler is as it was before the suite', () => {
-        expect(currentDescriptor()).toEqual(hostSetup);
+        expect(currentDescriptor()).toStrictEqual(hostSetup);
         expect(currentDescriptor()?.value).toBe(hostValue);
       });
     });

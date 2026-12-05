@@ -125,7 +125,7 @@ describe('core/all', () => {
 
   it('[B-Effect-coreconc01-22] a tuple of ops gives a tuple of values typed per position', async () => {
     const result = await run(all([returning(1), returning(2), returning(3)]));
-    expect(result).toEqual({ kind: 'ok', value: [1, 2, 3] });
+    expect(result).toStrictEqual({ kind: 'ok', value: [1, 2, 3] });
     if (result.kind === 'ok') {
       expectType<[number, number, number]>()(result.value);
     }
@@ -133,7 +133,7 @@ describe('core/all', () => {
 
   it('[B-Effect-coreconc01-22] a record of ops gives a record typed per key', async () => {
     const result = await run(all({ a: returning(1), b: returning('2'), c: returning(true) }));
-    expect(result).toEqual({ kind: 'ok', value: { a: 1, b: '2', c: true } });
+    expect(result).toStrictEqual({ kind: 'ok', value: { a: 1, b: '2', c: true } });
     if (result.kind === 'ok') {
       expectType<{ a: number; b: string; c: boolean }>()(result.value);
     }
@@ -153,7 +153,7 @@ describe('core/all', () => {
       const ops = [delayed(20, 'a'), delayed(5, 'b'), delayed(1, 'c')];
       const started = await start(all(ops, row.options));
       await started.clock.advance(30);
-      expect(await started.pending).toEqual({
+      expect(await started.pending).toStrictEqual({
         kind: 'ok',
         value: ['a', 'b', 'c'],
       });
@@ -164,8 +164,8 @@ describe('core/all', () => {
     const clock = manualClock();
     const controller = new AbortController();
     const ctx = { clock, signal: controller.signal };
-    expect(await run(all([]), {}, ctx)).toEqual({ kind: 'ok', value: [] });
-    expect(await run(all({}), {}, ctx)).toEqual({ kind: 'ok', value: {} });
+    expect(await run(all([]), {}, ctx)).toStrictEqual({ kind: 'ok', value: [] });
+    expect(await run(all({}), {}, ctx)).toStrictEqual({ kind: 'ok', value: {} });
     expect(clock.pending()).toBe(0);
     expect(abortListenerCount(controller.signal)).toBe(0);
     expect(controller.signal.aborted).toBe(false);
@@ -178,19 +178,19 @@ describe('core/all', () => {
       const result = await run(all({ a: returning(1), [sym]: returning(2) }, options));
       expect(result.kind).toBe('ok');
       const value = valueOf(result);
-      expect(Reflect.ownKeys(value)).toEqual(['a', sym]);
+      expect(Reflect.ownKeys(value)).toStrictEqual(['a', sym]);
       expect(Reflect.get(value, 'a')).toBe(1);
       expect(Reflect.get(value, sym)).toBe(2);
 
       const failed = await run(all({ a: returning(1), [sym]: failing('boom') }, options));
-      expect(failed).toEqual({ kind: 'failure', error: 'boom' });
+      expect(failed).toStrictEqual({ kind: 'failure', error: 'boom' });
 
       const settledRecord = valueOf(
         await run(allSettled({ a: returning(1), [sym]: returning(2) })),
       );
-      expect(Reflect.ownKeys(settledRecord)).toEqual(['a', sym]);
-      expect(Reflect.get(settledRecord, 'a')).toEqual(ok(1));
-      expect(Reflect.get(settledRecord, sym)).toEqual(ok(2));
+      expect(Reflect.ownKeys(settledRecord)).toStrictEqual(['a', sym]);
+      expect(Reflect.get(settledRecord, 'a')).toStrictEqual(ok(1));
+      expect(Reflect.get(settledRecord, sym)).toStrictEqual(ok(2));
     });
   }
 
@@ -206,14 +206,14 @@ describe('core/all', () => {
     const first = await together.pending;
     const second = await settledRun.pending;
     const third = await withFailure.pending;
-    expect(first).toEqual({ kind: 'ok', value: { a: 'A', b: 'B' } });
-    expect(first.kind === 'ok' ? Object.keys(first.value) : []).toEqual(['a', 'b']);
-    expect(second.kind === 'ok' ? Object.keys(second.value) : []).toEqual(['a', 'b']);
-    expect(third).toEqual({
+    expect(first).toStrictEqual({ kind: 'ok', value: { a: 'A', b: 'B' } });
+    expect(first.kind === 'ok' ? Object.keys(first.value) : []).toStrictEqual(['a', 'b']);
+    expect(second.kind === 'ok' ? Object.keys(second.value) : []).toStrictEqual(['a', 'b']);
+    expect(third).toStrictEqual({
       kind: 'ok',
       value: { a: ok('A'), b: err('boom') },
     });
-    expect(third.kind === 'ok' ? Object.keys(third.value) : []).toEqual(['a', 'b']);
+    expect(third.kind === 'ok' ? Object.keys(third.value) : []).toStrictEqual(['a', 'b']);
   });
 
   it('[B-Effect-coreconc01-25] the filter recipe keeps input order', async () => {
@@ -225,10 +225,10 @@ describe('core/all', () => {
       });
     const five = await start(filterOdd([1, 2, 3, 4, 5]));
     await five.clock.advance(20);
-    expect(await five.pending).toEqual({ kind: 'ok', value: [1, 3, 5] });
+    expect(await five.pending).toStrictEqual({ kind: 'ok', value: [1, 3, 5] });
     const two = await start(filterOdd([1, 2]));
     await two.clock.advance(20);
-    expect(await two.pending).toEqual({ kind: 'ok', value: [1] });
+    expect(await two.pending).toStrictEqual({ kind: 'ok', value: [1] });
   });
 
   it("[B-Effect-coreconc01-15] ops share the caller's deps, signal and clock", async () => {
@@ -249,7 +249,7 @@ describe('core/all', () => {
     const seen = valueOf(result);
     expect(seen).toHaveLength(3);
     for (const entry of seen) {
-      expect(entry).toEqual({ tag: 'T', at: 100, aborted: false });
+      expect(entry).toStrictEqual({ tag: 'T', at: 100, aborted: false });
     }
   });
 
@@ -258,12 +258,12 @@ describe('core/all', () => {
   it('[B-Effect-coreconc01-86] without options all ops start at once', async () => {
     const log: string[] = [];
     const started = await start(all([named('x', 50, 'a', log), named('y', 1, 1, log)]));
-    expect(log).toEqual(['x start', 'y start']);
+    expect(log).toStrictEqual(['x start', 'y start']);
     await started.clock.advance(1);
-    expect(log).toEqual(['x start', 'y start', 'y done']);
+    expect(log).toStrictEqual(['x start', 'y start', 'y done']);
     await started.clock.advance(49);
-    expect(log).toEqual(['x start', 'y start', 'y done', 'x done']);
-    expect(await started.pending).toEqual({ kind: 'ok', value: ['a', 1] });
+    expect(log).toStrictEqual(['x start', 'y start', 'y done', 'x done']);
+    expect(await started.pending).toStrictEqual({ kind: 'ok', value: ['a', 1] });
   });
 
   it('[B-Effect-coreconc01-86] with concurrency 1 x runs first and y after it', async () => {
@@ -273,14 +273,14 @@ describe('core/all', () => {
         concurrency: 1,
       }),
     );
-    expect(log).toEqual(['x start']);
+    expect(log).toStrictEqual(['x start']);
     await started.clock.advance(49);
-    expect(log).toEqual(['x start']);
+    expect(log).toStrictEqual(['x start']);
     await started.clock.advance(1);
-    expect(log).toEqual(['x start', 'x done', 'y start']);
+    expect(log).toStrictEqual(['x start', 'x done', 'y start']);
     await started.clock.advance(1);
-    expect(log).toEqual(['x start', 'x done', 'y start', 'y done']);
-    expect(await started.pending).toEqual({ kind: 'ok', value: ['a', 1] });
+    expect(log).toStrictEqual(['x start', 'x done', 'y start', 'y done']);
+    expect(await started.pending).toStrictEqual({ kind: 'ok', value: ['a', 1] });
   });
 
   it('[B-Effect-coreconc01-86] concurrency 2 runs both at once and a failure of y aborts x', async () => {
@@ -290,12 +290,12 @@ describe('core/all', () => {
     const started = await start(all([x, failAfter(10, 'boom')], { concurrency: 2 }));
     await started.clock.advance(10);
     expect(log).toContain('abort x');
-    expect(await started.pending).toEqual({ kind: 'failure', error: 'boom' });
+    expect(await started.pending).toStrictEqual({ kind: 'failure', error: 'boom' });
   });
 
   it('[B-Effect-coreconc01-86] combining values is plain code over the result', async () => {
     const combined = map(all([returning('a'), returning(1)]), ([a, b]) => a + String(b));
-    expect(await run(combined)).toEqual({ kind: 'ok', value: 'a1' });
+    expect(await run(combined)).toStrictEqual({ kind: 'ok', value: 'a1' });
   });
 
   for (const n of [1, 2, 3]) {
@@ -312,12 +312,12 @@ describe('core/all', () => {
           return i;
         });
       const started = await start(all([1, 2, 3, 4, 5].map(slow), { concurrency: n }));
-      expect(starts).toEqual([1, 2, 3, 4, 5].slice(0, n));
+      expect(starts).toStrictEqual([1, 2, 3, 4, 5].slice(0, n));
       await started.clock.advance(100);
-      expect(starts).toEqual([1, 2, 3, 4, 5].slice(0, Math.min(5, 2 * n)));
+      expect(starts).toStrictEqual([1, 2, 3, 4, 5].slice(0, Math.min(5, 2 * n)));
       await started.clock.advance(1000);
       expect(state.max).toBe(n);
-      expect(await started.pending).toEqual({
+      expect(await started.pending).toStrictEqual({
         kind: 'ok',
         value: [1, 2, 3, 4, 5],
       });
@@ -335,11 +335,11 @@ describe('core/all', () => {
     await started.clock.advance(800);
     started.controller.abort('halt');
     const outcome = await started.pending;
-    expect(finishedOf(log)).toEqual([1, 2]);
+    expect(finishedOf(log)).toStrictEqual([1, 2]);
     expect(log).toContain('start 3');
     expect(log).toContain('abort 3');
     expect(log).not.toContain('start 4');
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   it('[B-Effect-coreconc01-16] unbounded run aborted early records nothing', async () => {
@@ -348,11 +348,11 @@ describe('core/all', () => {
     await started.clock.advance(50);
     started.controller.abort('halt');
     const outcome = await started.pending;
-    expect(finishedOf(log)).toEqual([]);
+    expect(finishedOf(log)).toStrictEqual([]);
     for (const i of [1, 2, 3]) {
       expect(log).toContain(`abort ${String(i)}`);
     }
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   it('[B-Effect-coreconc01-16] concurrency 2 aborted at 350 ms', async () => {
@@ -366,13 +366,13 @@ describe('core/all', () => {
     await started.clock.advance(350);
     started.controller.abort('halt');
     const outcome = await started.pending;
-    expect(finishedOf(log)).toEqual([1, 2]);
+    expect(finishedOf(log)).toStrictEqual([1, 2]);
     expect(log).toContain('start 3');
     expect(log).toContain('start 4');
     expect(log).toContain('abort 3');
     expect(log).toContain('abort 4');
     expect(log.filter((entry) => entry.startsWith('start '))).toHaveLength(4);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   // ------------------------------------------------------------------ fail-fast
@@ -396,10 +396,10 @@ describe('core/all', () => {
       });
     const started = await start(all([1, 2, 3, 4, 5].map(sleeper)));
     await started.clock.advance(300);
-    expect(await started.pending).toEqual({ kind: 'failure', error: 'boom' });
+    expect(await started.pending).toStrictEqual({ kind: 'failure', error: 'boom' });
     expect(started.clock.monotonic()).toBe(300);
-    expect(recorded).toEqual([1, 2, 3]);
-    expect(aborted.toSorted()).toEqual([4, 5]);
+    expect(recorded).toStrictEqual([1, 2, 3]);
+    expect(aborted.toSorted()).toStrictEqual([4, 5]);
   });
 
   it('[B-Effect-coreconc01-24] bounded fail-fast aborts the running children in start order and never starts the rest', async () => {
@@ -418,9 +418,9 @@ describe('core/all', () => {
     const started = await start(all(ops, { concurrency: 3 }));
     await started.clock.advance(100);
     const outcome = await started.pending;
-    expect(log).toEqual(['abort 1', 'clean 1', 'abort 3', 'clean 3']);
+    expect(log).toStrictEqual(['abort 1', 'clean 1', 'abort 3', 'clean 3']);
     expect(log).not.toContain('start 4');
-    expect(outcome).toEqual({ kind: 'failure', error: 'boom' });
+    expect(outcome).toStrictEqual({ kind: 'failure', error: 'boom' });
     expect(suppressedOf(outcome)).toBeUndefined();
     expect('errors' in outcome).toBe(false);
   });
@@ -450,17 +450,17 @@ describe('core/all', () => {
     const started = await start(all([sibling, failAfter(10, 'boom')]));
     await started.clock.advance(10);
     expect(started.isDone()).toBe(false);
-    expect(log).toEqual(['abort sibling']);
+    expect(log).toStrictEqual(['abort sibling']);
     await started.clock.advance(30);
-    expect(log).toEqual(['abort sibling', 'clean sibling']);
-    expect(await started.pending).toEqual({ kind: 'failure', error: 'boom' });
+    expect(log).toStrictEqual(['abort sibling', 'clean sibling']);
+    expect(await started.pending).toStrictEqual({ kind: 'failure', error: 'boom' });
   });
 
   it('[B-Cause-coreconc01-02] when only aborts end the run, the outcome is aborted with the first reason', async () => {
     const started = await start(all([abortAware(), abortAware(), abortAware()]));
     started.controller.abort('halt');
     const outcome = await started.pending;
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
     expect(suppressedOf(outcome)).toBeUndefined();
 
     const mixed = await start(all([abortAware(), failAfter(10, 'boom')]));
@@ -478,7 +478,7 @@ describe('core/all', () => {
     const outcome = await settledPlain(all([failing('boom'), throwing(x)]));
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(x);
-    expect(suppressedOf(outcome)).toEqual(['boom']);
+    expect(suppressedOf(outcome)).toStrictEqual(['boom']);
   });
 
   it('[B-Cause-coreconc01-03] a failure wins over an independent abort and the abort is errors', async () => {
@@ -489,7 +489,7 @@ describe('core/all', () => {
     await started.clock.advance(10);
     started.controller.abort('halt');
     await started.clock.advance(30);
-    expect(await started.pending).toEqual({
+    expect(await started.pending).toStrictEqual({
       kind: 'failure',
       error: 'boom',
       errors: ['halt'],
@@ -534,7 +534,7 @@ describe('core/all', () => {
     expect(defectOf(outcome)).toBe(x);
     const lost = suppressedOf(outcome) ?? [];
     expect(lost).toHaveLength(3);
-    expect(new Set(lost)).toEqual(new Set(['f1', 'f2', 'halt']));
+    expect(new Set(lost)).toStrictEqual(new Set(['f1', 'f2', 'halt']));
     expect(lost.indexOf('f1')).toBeLessThan(lost.indexOf('f2'));
   });
 
@@ -546,7 +546,7 @@ describe('core/all', () => {
     const outcome = await started.pending;
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(cleanupError);
-    expect(suppressedOf(outcome)).toEqual(['halt']);
+    expect(suppressedOf(outcome)).toStrictEqual(['halt']);
   });
 
   it('[B-Effect-coreconc01-18] an external abort arriving after a sibling already failed', async () => {
@@ -554,10 +554,10 @@ describe('core/all', () => {
     const started = await start(
       all([lingering('slow', log, [], { cleanupMs: 30 }), failing('boom')]),
     );
-    expect(log).toEqual(['abort slow']);
+    expect(log).toStrictEqual(['abort slow']);
     started.controller.abort('halt');
     await started.clock.advance(30);
-    expect(await started.pending).toEqual({
+    expect(await started.pending).toStrictEqual({
       kind: 'failure',
       error: 'boom',
       errors: ['halt'],
@@ -570,7 +570,7 @@ describe('core/all', () => {
     const outcome = await started.pending;
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(cleanupError);
-    expect(suppressedOf(outcome)).toEqual(['boom']);
+    expect(suppressedOf(outcome)).toStrictEqual(['boom']);
   });
 
   const wrapperRows: ReadonlyArray<string> = [
@@ -607,8 +607,8 @@ describe('core/all', () => {
       const outcome = await settledPlain(target);
       expect(outcome.kind).toBe('defect');
       expect(defectOf(outcome)).toBe(x);
-      expect(handler.calls).toEqual([]);
-      expect(onSuccess.calls).toEqual([]);
+      expect(handler.calls).toStrictEqual([]);
+      expect(onSuccess.calls).toStrictEqual([]);
     });
   }
 
@@ -621,15 +621,15 @@ describe('core/all', () => {
 
     const a = await start(orElse(make(), plain.fn));
     await a.clock.advance(10);
-    expect(await a.pending).toEqual({ kind: 'ok', value: 'recovered boom' });
+    expect(await a.pending).toStrictEqual({ kind: 'ok', value: 'recovered boom' });
 
     const b = await start(map(orElse(make(), onFailure.fn), onSuccess.fn));
     await b.clock.advance(10);
-    expect(await b.pending).toEqual({ kind: 'ok', value: 'folded f:boom' });
+    expect(await b.pending).toStrictEqual({ kind: 'ok', value: 'folded f:boom' });
 
     const c = await start(orElse(make(), undef.fn));
     await c.clock.advance(10);
-    expect(await c.pending).toEqual({ kind: 'ok', value: undefined });
+    expect(await c.pending).toStrictEqual({ kind: 'ok', value: undefined });
 
     expect(plain.calls).toHaveLength(1);
     expect(onFailure.calls).toHaveLength(1);
@@ -641,7 +641,7 @@ describe('core/all', () => {
     const mapper = spy((e: string) => `mapped:${e}`);
     const x = new Error('defect-x');
     const failed = await settledPlain(mapError(all([failing('boom')]), mapper.fn));
-    expect(failed).toEqual({ kind: 'failure', error: 'mapped:boom' });
+    expect(failed).toStrictEqual({ kind: 'failure', error: 'mapped:boom' });
     const defect = await settledPlain(mapError(all([throwing(x)]), mapper.fn));
     expect(defect.kind).toBe('defect');
     expect(defectOf(defect)).toBe(x);
@@ -649,7 +649,7 @@ describe('core/all', () => {
     started.controller.abort('halt');
     const aborted = await started.pending;
     expect(reasonOf(aborted)).toBe('halt');
-    expect(mapper.calls).toEqual([['boom']]);
+    expect(mapper.calls).toStrictEqual([['boom']]);
   });
 
   // ------------------------------------------------------------------ iterables
@@ -679,7 +679,7 @@ describe('core/all', () => {
   ];
   for (const row of iterableRows) {
     it(`[B-Effect-coreconc01-19] any iterable of ops is accepted: ${row.name}`, async () => {
-      expect(await run(all(row.make()))).toEqual({ kind: 'ok', value: [1, 2] });
+      expect(await run(all(row.make()))).toStrictEqual({ kind: 'ok', value: [1, 2] });
     });
   }
 
@@ -692,11 +692,11 @@ describe('core/all', () => {
       }
     };
     const started = await start(all(generator(), { concurrency: 2 }));
-    expect(log).toEqual(['pull 1', 'pull 2']);
+    expect(log).toStrictEqual(['pull 1', 'pull 2']);
     await started.clock.advance(100);
-    expect(log).toEqual(['pull 1', 'pull 2', 'pull 3', 'pull 4']);
+    expect(log).toStrictEqual(['pull 1', 'pull 2', 'pull 3', 'pull 4']);
     await started.clock.advance(1000);
-    expect(await started.pending).toEqual({
+    expect(await started.pending).toStrictEqual({
       kind: 'ok',
       value: [1, 2, 3, 4, 5],
     });
@@ -714,16 +714,16 @@ describe('core/all', () => {
     const plainLog: string[] = [];
     const plain = await start(all(make(undefined, plainLog), { concurrency: 2 }));
     const plainOutcome = await plain.pending;
-    expect(plainLog).toEqual(['abort long', 'clean long']);
+    expect(plainLog).toStrictEqual(['abort long', 'clean long']);
     expect(plainOutcome.kind).toBe('defect');
     expect(defectOf(plainOutcome)).toBe(producerError);
 
     const throwingLog: string[] = [];
     const withCleanup = await start(all(make({ cleanupError }, throwingLog), { concurrency: 2 }));
     const cleanupOutcome = await withCleanup.pending;
-    expect(throwingLog).toEqual(['abort long']);
+    expect(throwingLog).toStrictEqual(['abort long']);
     expect(defectOf(cleanupOutcome)).toBe(cleanupError);
-    expect(suppressedOf(cleanupOutcome)).toEqual([producerError]);
+    expect(suppressedOf(cleanupOutcome)).toStrictEqual([producerError]);
   });
 
   it('[B-Effect-coreconc01-19] a single-use generator is consumed per run', async () => {
@@ -732,8 +732,8 @@ describe('core/all', () => {
       yield returning(2);
     })();
     const o = all(source);
-    expect(await run(o)).toEqual({ kind: 'ok', value: [1, 2] });
-    expect(await run(o)).toEqual({ kind: 'ok', value: [] });
+    expect(await run(o)).toStrictEqual({ kind: 'ok', value: [1, 2] });
+    expect(await run(o)).toStrictEqual({ kind: 'ok', value: [] });
   });
 
   it('[B-Effect-coreconc01-19] a bounded run does not pull the iterable once the run has failed', async () => {
@@ -745,8 +745,8 @@ describe('core/all', () => {
       }
     };
     const result = await run(all(generator(), { concurrency: 1 }));
-    expect(result).toEqual({ kind: 'failure', error: 'boom' });
-    expect(log).toEqual(['pull 1']);
+    expect(result).toStrictEqual({ kind: 'failure', error: 'boom' });
+    expect(log).toStrictEqual(['pull 1']);
   });
 
   // ------------------------------------------------------------------ allSettled
@@ -766,15 +766,15 @@ describe('core/all', () => {
       return Promise.resolve(3);
     });
     const result = await run(allSettled([a, b, c], { concurrency: 1 }));
-    expect(log).toEqual(['one', 'two', 'three']);
-    expect(result).toEqual({ kind: 'ok', value: [ok(1), err('boom'), ok(3)] });
+    expect(log).toStrictEqual(['one', 'two', 'three']);
+    expect(result).toStrictEqual({ kind: 'ok', value: [ok(1), err('boom'), ok(3)] });
   });
 
   it('[B-Effect-coreconc01-23] allSettled on a record gives one Result per key in key order', async () => {
     const result = await run(
       allSettled({ a: returning(1), b: failing('boom'), c: returning(true) }),
     );
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       kind: 'ok',
       value: { a: ok(1), b: err('boom'), c: ok(true) },
     });
@@ -784,7 +784,7 @@ describe('core/all', () => {
         b: Result<never, string>;
         c: Result<boolean, never>;
       }>()(result.value);
-      expect(Object.keys(result.value)).toEqual(['a', 'b', 'c']);
+      expect(Object.keys(result.value)).toStrictEqual(['a', 'b', 'c']);
     }
   });
 
@@ -807,24 +807,24 @@ describe('core/all', () => {
           failures.push(r.error);
         }
       }
-      expect(values).toEqual([1, 3, 5]);
-      expect(failures).toEqual([0, 2, 4]);
+      expect(values).toStrictEqual([1, 3, 5]);
+      expect(failures).toStrictEqual([0, 2, 4]);
     });
   }
 
   it('[B-Effect-coreconc01-23] all-success and all-failure partitions', async () => {
     const good = valueOf(await run(allSettled([1, 3, 5].map(numberOp))));
-    expect(good).toEqual([ok(1), ok(3), ok(5)]);
+    expect(good).toStrictEqual([ok(1), ok(3), ok(5)]);
     expect(good.filter((r) => r.kind !== 'ok')).toHaveLength(0);
     const bad = valueOf(await run(allSettled([0, 2, 4].map(numberOp))));
-    expect(bad).toEqual([err(0), err(2), err(4)]);
+    expect(bad).toStrictEqual([err(0), err(2), err(4)]);
     expect(bad.filter((r) => r.kind === 'ok')).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc01-23] allSettled with an empty input and with every shape', async () => {
-    expect(await run(allSettled([]))).toEqual({ kind: 'ok', value: [] });
-    expect(await run(allSettled({}))).toEqual({ kind: 'ok', value: {} });
-    expect(await run(allSettled(new Set([returning(1)])))).toEqual({
+    expect(await run(allSettled([]))).toStrictEqual({ kind: 'ok', value: [] });
+    expect(await run(allSettled({}))).toStrictEqual({ kind: 'ok', value: {} });
+    expect(await run(allSettled(new Set([returning(1)])))).toStrictEqual({
       kind: 'ok',
       value: [ok(1)],
     });
@@ -851,9 +851,9 @@ describe('core/all', () => {
     );
     started.controller.abort('halt');
     const outcome = await started.pending;
-    expect(reasons).toEqual(['halt', 'halt', 'halt']);
+    expect(reasons).toStrictEqual(['halt', 'halt', 'halt']);
     expect(log.filter((entry) => entry.startsWith('clean '))).toHaveLength(3);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   // ------------------------------------------------------------------ invalid
@@ -900,9 +900,9 @@ describe('core/all', () => {
     expect(started.isDone()).toBe(false);
     await started.clock.advance(20);
     const outcome = await started.pending;
-    expect(reasons).toEqual(['halt', 'halt', 'halt']);
+    expect(reasons).toStrictEqual(['halt', 'halt', 'halt']);
     expect(log.filter((entry) => entry.startsWith('clean '))).toHaveLength(3);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   it("[B-Effect-coreconc01-16] no abort listener is left on the caller's signal", async () => {
@@ -910,19 +910,19 @@ describe('core/all', () => {
     const success = await settledPlain(all([returning(1), returning(2)]), {
       signal: successSignal.signal,
     });
-    expect(success).toEqual({ kind: 'ok', value: [1, 2] });
+    expect(success).toStrictEqual({ kind: 'ok', value: [1, 2] });
     expect(abortListenerCount(successSignal.signal)).toBe(0);
 
     const failureSignal = new AbortController();
     const failed = await settledPlain(all([abortAware(), failing('boom')]), {
       signal: failureSignal.signal,
     });
-    expect(failed).toEqual({ kind: 'failure', error: 'boom' });
+    expect(failed).toStrictEqual({ kind: 'failure', error: 'boom' });
     expect(abortListenerCount(failureSignal.signal)).toBe(0);
 
     const abortedRun = await start(all([abortAware(), abortAware()]));
     abortedRun.controller.abort('halt');
-    expect(await abortedRun.pending).toEqual({
+    expect(await abortedRun.pending).toStrictEqual({
       kind: 'aborted',
       reason: 'halt',
     });
@@ -943,7 +943,7 @@ describe('core/all', () => {
       }
       expect(abortListenerCount(longLived.signal)).toBe(0);
       await flushAll();
-      expect(warnings.filter((name) => name === 'MaxListenersExceededWarning')).toEqual([]);
+      expect(warnings.filter((name) => name === 'MaxListenersExceededWarning')).toStrictEqual([]);
     } finally {
       process.off('warning', onWarning);
     }
@@ -960,14 +960,14 @@ describe('core/all', () => {
     const o = all(ops);
     const fromGenerator = all(generator);
     const settledOp = allSettled(ops);
-    expect(counters.map((c) => c.n)).toEqual([0, 0]);
+    expect(counters.map((c) => c.n)).toStrictEqual([0, 0]);
     expect(pulled).toBe(0);
     expect(typeof o).toBe('function');
     expect(typeof fromGenerator).toBe('function');
     expect(typeof settledOp).toBe('function');
-    expect(await run(o)).toEqual({ kind: 'ok', value: [0, 1] });
-    expect(await run(o)).toEqual({ kind: 'ok', value: [0, 1] });
-    expect(counters.map((c) => c.n)).toEqual([2, 2]);
+    expect(await run(o)).toStrictEqual({ kind: 'ok', value: [0, 1] });
+    expect(await run(o)).toStrictEqual({ kind: 'ok', value: [0, 1] });
+    expect(counters.map((c) => c.n)).toStrictEqual([2, 2]);
   });
 });
 
