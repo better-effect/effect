@@ -21,6 +21,7 @@ Why each file may use raw primitives (reason letters of #855):
 | `src/result.ts`               | `Result`                          | a, f       |
 | `src/internal/fail-signal.ts` | fail marker                       | a          |
 | `src/named-error.ts`          | `NamedError`, `TimeoutLimitError` | f, d       |
+| `src/not-implemented.ts`      | `notImplemented`                  | a          |
 | `src/internal/context.ts`     | clock and abort plumbing          | a, b, c    |
 | `src/internal/invoke.ts`      | call protocol                     | a, c, d    |
 | `src/internal/ending.ts`      | lost-error channel                | a, d       |
@@ -83,6 +84,7 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/internal/join.ts`    | `startGrace`           | `AbortSignal.any`      | 1     | b      | joins the run and shutdown signals into one owner signal                                                  |
 | `src/internal/join.ts`    | `startGrace`           | `new AbortController`  | 1     | b      | the handle that stops the grace timer and its listener                                                    |
 | `src/named-error.ts`      | `NamedError`           | `extends Error`        | 1     | f      | the base class of every named error, so instanceof Error holds                                            |
+| `src/not-implemented.ts`  | `notImplemented`       | `throw`                | 1     | a      | a RED placeholder must end the call with a named defect and have the return type never                    |
 | `src/op.ts`               | `op`                   | `.then`                | 1     | a      | unwraps the settled value of a waitUntil promise                                                          |
 | `src/op.ts`               | `op`                   | `new Promise`          | 1     | a      | the promise of waitUntil must reach the sink before the op starts, so a refusing sink leaves it unstarted |
 | `src/op.ts`               | `op`                   | `Promise.reject`       | 1     | a      | turns a synchronous throw of the body into a rejection without an extra microtask turn                    |
@@ -108,6 +110,11 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 
 ## Entry points
 
-| Import path             | Contents                                 |
-| ----------------------- | ---------------------------------------- |
-| `@better-effect/kernel` | every export of the files above, by name |
+| Import path                      | Contents                                    |
+| -------------------------------- | ------------------------------------------- |
+| `@better-effect/kernel`          | every export of the files above, by name    |
+| `@better-effect/kernel/internal` | plumbing that core builds on; not for users |
+
+## RED placeholders
+
+A stub that RED leaves in source uses `notImplemented` from the root entry, in one of two forms. A function with a declared result type returns the call: `return notImplemented();`. A stub that has parameters is a constant typed with its final signature, also a generic one, and assigned the helper: `export const load: (id: string) => Promise<string> = notImplemented;`.
