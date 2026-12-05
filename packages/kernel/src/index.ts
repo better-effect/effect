@@ -53,7 +53,6 @@ export {
   restOfWait,
 } from './internal/context.ts';
 export type { ResolvedContext } from './internal/context.ts';
-export { MAX_SYNC_DEPTH, invoke } from './internal/invoke.ts';
 export { ENDING_SINK, reportEnding, rethrowDefect, withSink } from './internal/ending.ts';
 export type { EndingContext, EndingKind, EndingRecord, EndingSink } from './internal/ending.ts';
 export { NO_ENDINGS_MESSAGE, combineEndings, endWith } from './internal/combine.ts';
@@ -92,3 +91,4 @@ export { unreachable } from './unreachable.ts';
 export { yieldNow } from './yield-now.ts';
 export { DEFAULT_FAKE_CLOCK_START, fakeClock } from './fake-clock.ts';
 export type { FakeClock, FakeClockOptions } from './fake-clock.ts';
+export { notImplemented } from './not-implemented.ts';
