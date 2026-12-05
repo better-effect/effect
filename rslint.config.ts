@@ -13,7 +13,7 @@ export default defineConfig([
   {
     files: ['**/*.ts'],
     languageOptions: { parserOptions: { projectService: true } },
-    plugins: ['@typescript-eslint', 'import'],
+    plugins: ['@typescript-eslint', 'import', 'node', 'unicorn'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-non-null-assertion': 'error',
@@ -23,6 +23,10 @@ export default defineConfig([
       ],
       'import/consistent-type-specifier-style': ['error', 'prefer-top-level'],
       'import/no-namespace': 'error',
+      'prefer-const': 'error',
+      'import/no-default-export': 'error',
+      'import/no-mutable-exports': 'error',
+      'unicorn/prefer-number-properties': 'error',
       // QG-02.2 (DL-20): no string evaluation in our source, lint plan §3.4.
       'no-eval': 'error',
       'no-new-func': 'error',
@@ -36,7 +40,31 @@ export default defineConfig([
       ],
     },
   },
+  {
+    files: [
+      'packages/*/src/**/*.ts',
+      'tools/lint-fixtures/violations/published-package/src/**/*.ts',
+    ],
+    rules: {
+      'import/no-extraneous-dependencies': [
+        'error',
+        { devDependencies: false, optionalDependencies: false },
+      ],
+      'node/no-unpublished-import': [
+        'error',
+        { convertPath: { 'src/**/*.ts': ['^src/(.+)\\.ts$', 'dist/$1.js'] } },
+      ],
+    },
+  },
   ...configs.recommended,
+  {
+    files: ['**/*.config.ts', 'packages/lint/src/index.ts', 'tools/lint-local/plugin.ts'],
+    rules: { 'import/no-default-export': 'off' },
+  },
+  {
+    files: ['packages/*/src/**/*.ts', 'tools/lint-fixtures/violations/console-call.ts'],
+    rules: { 'no-console': 'error' },
+  },
   // EA-01 limits (D-H7-06, T-1144): no allow-list, no per-file disables; core source is held to 8, its tests to 10.
   {
     files: ['packages/**/*.ts', 'tools/**/*.ts'],
