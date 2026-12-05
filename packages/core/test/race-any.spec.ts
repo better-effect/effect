@@ -6,7 +6,7 @@ import { any, race } from '../src/race-any.ts';
 import { run } from '../../kernel/src/run.ts';
 import { shield } from '../src/shield.ts';
 import type { Result } from '../../kernel/src/result.ts';
-import type { AnyOp, Op } from '../../kernel/src/types.ts';
+import type { Op } from '../../kernel/src/types.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
@@ -367,19 +367,19 @@ describe('core/race-any', () => {
 
   const emptyRows: ReadonlyArray<{
     readonly name: string;
-    readonly make: () => Op<unknown, unknown, never>;
+    readonly make: () => Op<unknown, unknown>;
   }> = [
     { name: 'race []', make: () => race([]) },
     { name: 'any []', make: () => any([]) },
-    { name: 'race new Set<AnyOp>()', make: () => race(new Set<AnyOp>()) },
+    { name: 'race new Set<AnyOp>()', make: () => race(new Set<Op<unknown, unknown>>()) },
     {
       name: 'any (function* () {})()',
-      make: () => any((function* (): Generator<AnyOp> {})()),
+      make: () => any((function* (): Generator<Op<unknown, unknown>> {})()),
     },
   ];
   for (const row of emptyRows) {
     it(`[B-Effect-coreconc01-31] race and any with empty input are a misuse defect: ${row.name}`, async () => {
-      const outcome = await settledPlain(row.make() as unknown as Op<unknown, unknown>);
+      const outcome = await settledPlain(row.make());
       expect(outcome.kind).toBe('defect');
       expect(defectOf(outcome)).toBeInstanceOf(RangeError);
     });

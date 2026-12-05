@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -495,8 +496,9 @@ describe('core/resource', () => {
         expect(outcome.kind).toBe('defect');
         const error = defectOf(outcome);
         expect(error).toBeInstanceOf(Error);
-        expect(error instanceof Error ? error.message : '').toContain('500');
-        expect(Reflect.get(error as object, '_tag')).toBeUndefined();
+        assert(error instanceof Error, 'the release defect is not an Error');
+        expect(error.message).toContain('500');
+        expect(Reflect.get(error, '_tag')).toBeUndefined();
         gates['release']?.resolve(undefined);
       });
     },

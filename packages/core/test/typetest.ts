@@ -51,6 +51,7 @@ type Equal<X, Y> =
 declare function expectType<Expected>(): <Actual>(
   value: Actual & (Equal<Actual, Expected> extends true ? unknown : never),
 ) => void;
+declare function placeholder<Value>(): Value;
 
 // ---- fixtures ----
 type User = { id: string; admin: boolean };
@@ -118,9 +119,9 @@ declare const cache: Cache;
   type V = ValueOf<ReturnType<typeof loadUser>>;
   type E = ErrorOf<ReturnType<typeof loadUser>>;
   type R = Deps<ReturnType<typeof loadUser>>;
-  expectType<User>()(null as unknown as V);
-  expectType<NotFound | DbError>()(null as unknown as E);
-  expectType<{ db: Db }>()(null as unknown as R);
+  expectType<User>()(placeholder<V>());
+  expectType<NotFound | DbError>()(placeholder<E>());
+  expectType<{ db: Db }>()(placeholder<R>());
 
   const plain = op('plain')(async ({ now }) => now());
   expectType<Op<number, never, {}>>()(plain);
@@ -507,7 +508,7 @@ async function observing() {
     expectType<Conn>()(db2.value);
     return await db2.value.query('select 1');
   });
-  const lease = null as unknown as Resource<Conn>;
+  const lease = placeholder<Resource<Conn>>();
   const disposable: AsyncDisposable = lease;
   void disposable;
 
@@ -628,15 +629,13 @@ async function observing() {
 
 // @scenario any-op
 {
-  expectType<AnyOp>()(null as unknown as Op<unknown, unknown, never>);
+  expectType<AnyOp>()(placeholder<Op<unknown, unknown, never>>());
   type V = ValueOf<AnyOp>;
   type E = ErrorOf<AnyOp>;
   type R = Deps<AnyOp>;
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- V is unknown on purpose
-  expectType<unknown>()(null as unknown as V);
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- E is unknown on purpose
-  expectType<unknown>()(null as unknown as E);
-  expectType<never>()(null as unknown as R);
+  expectType<unknown>()(placeholder<V>());
+  expectType<unknown>()(placeholder<E>());
+  expectType<never>()(placeholder<R>());
   const members: AnyOp[] = [
     loadUser('1'),
     adminPage('1'),
