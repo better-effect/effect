@@ -3,7 +3,6 @@ import {
   checkMs,
   endWith,
   err,
-  invoke,
   ok,
   reportEnding,
   resolveContext,
@@ -11,6 +10,7 @@ import {
   scope,
   settle,
 } from '@better-effect/kernel';
+import { invoke } from '@better-effect/kernel/internal';
 import { idempotent } from './idempotent.ts';
 import type { Idempotent } from './idempotent.ts';
 import type {

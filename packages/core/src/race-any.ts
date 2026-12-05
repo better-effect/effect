@@ -1,13 +1,5 @@
-import {
-  endWith,
-  invoke,
-  isAborted,
-  ok,
-  op,
-  reportEnding,
-  scope,
-  settle,
-} from '@better-effect/kernel';
+import { endWith, isAborted, ok, op, reportEnding, scope, settle } from '@better-effect/kernel';
+import { invoke } from '@better-effect/kernel/internal';
 import type {
   AnyOp,
   DepsOfAll,
