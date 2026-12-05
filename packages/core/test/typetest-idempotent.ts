@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- compile-time fixture: values exist only to be checked by the type checker */
+/* rslint-disable @typescript-eslint/no-unused-vars -- compile-time fixture: values exist only to be checked by the type checker */
 import { idempotent } from '../src/idempotent.ts';
 import type { Idempotent } from '../src/idempotent.ts';
 import { timeout } from '../src/timeout.ts';

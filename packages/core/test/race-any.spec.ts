@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons are arbitrary values by design */
+/* rslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons are arbitrary values by design */
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { settle } from '../../kernel/src/outcome.ts';
@@ -29,14 +29,9 @@ import {
 } from '../../kernel/test/support/ops.ts';
 import { start } from './support/started.ts';
 
-// ---------------------------------------------------------------- fixtures
-
 interface Recorder {
-  /** Labels whose signal aborted, in abort order. */
   readonly aborted: string[];
-  /** Labels whose body has returned or thrown, in order, plus 'settled' once the run is observed. */
   readonly timeline: string[];
-  /** Labels whose body started. */
   readonly bodies: string[];
 }
 
@@ -44,7 +39,6 @@ function recorder(): Recorder {
   return { aborted: [], timeline: [], bodies: [] };
 }
 
-/** Succeeds with `value` after `ms` on the run clock; records its start, abort and end. */
 function racer<A>(label: string, ms: number, value: A, rec: Recorder): Op<A> {
   return op('race-any-296')(async (ctx) => {
     rec.bodies.push(label);
@@ -64,7 +58,6 @@ function racer<A>(label: string, ms: number, value: A, rec: Recorder): Op<A> {
   });
 }
 
-/** Fails with `error` after `ms`; records start, abort and end like `racer`. */
 function failingRacer<E>(label: string, ms: number, error: E, rec: Recorder): Op<never, E> {
   return op<{ errors: E }>('race-any-316')(async (ctx) => {
     rec.bodies.push(label);
@@ -84,8 +77,8 @@ function failingRacer<E>(label: string, ms: number, error: E, rec: Recorder): Op
   });
 }
 
-/** Notes in the timeline when the observed promise settles (attached before the test awaits it). */
 function markSettled<T>(rec: Recorder, pending: Promise<T>): Promise<T> {
+  // oxlint-disable-next-line @better-effect/kernel-boundary -- the test reads the settled promise by hand
   const noted = pending.then(
     (value) => {
       rec.timeline.push('settled');
@@ -93,17 +86,15 @@ function markSettled<T>(rec: Recorder, pending: Promise<T>): Promise<T> {
     },
     (reason: unknown) => {
       rec.timeline.push('settled');
+      // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
       throw reason;
     },
   );
+  // oxlint-disable-next-line @better-effect/kernel-boundary -- the test reads the settled promise by hand
   void noted.catch(() => undefined);
   return noted;
 }
 
-/**
- * A signal-aware single-slot queue. `take` always wakes on a later macrotask and then
- * checks its signal first, so an item offered in the same turn as an abort is not consumed.
- */
 function slotQueue<T>() {
   const items: T[] = [];
   return {
@@ -115,6 +106,7 @@ function slotQueue<T>() {
       return new Promise<T>((resolve, reject) => {
         const finish = (): void => {
           signal.removeEventListener('abort', finish);
+          // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario yields to the event loop on purpose
           setImmediate(() => {
             if (signal.aborted) {
               reject(signal.reason);
@@ -139,13 +131,13 @@ function slotQueue<T>() {
           },
           { once: true },
         );
+        // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario yields to the event loop on purpose
         setImmediate(finish);
       });
     },
   };
 }
 
-/** Wraps an op: settles it and stores the outcome it ended with, then returns that outcome. */
 function recording<A, E>(inner: Op<A, E>, outcomes: Result<A, E>[]): Op<Result<A, E>> {
   return op('race-any-397')(async (ctx) => {
     const outcome = await ctx.use(settle(inner));
@@ -159,8 +151,6 @@ function sorted(values: readonly string[]): string[] {
 }
 
 describe('core/race-any', () => {
-  // ---------------------------------------------------------------- race
-
   it('[B-Effect-coreconc01-31] race decides by the first op to end and aborts the started losers', async () => {
     const rec = recorder();
     const ops = [
@@ -292,6 +282,7 @@ describe('core/race-any', () => {
   });
 
   it('[B-Effect-coreconc01-32] caller aborted while racers are being started aborts every started racer', async () => {
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const rec = recorder();
     const state = { body2: false };
@@ -393,13 +384,16 @@ describe('core/race-any', () => {
         try {
           await ctx.sleep(ms);
           return label;
+          // oxlint-disable-next-line @better-effect/kernel-boundary -- the test inspects the raw thrown value
         } catch (thrown) {
           reasons.push(thrown);
+          // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
           throw thrown;
         } finally {
           rec.timeline.push(`ended ${label}`);
         }
       });
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const clock = manualClock();
     const pending = early(
@@ -429,6 +423,7 @@ describe('core/race-any', () => {
 
   it('[B-Effect-coreconc01-31] an already aborted caller signal means no racer body is called', async () => {
     const rec = recorder();
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     controller.abort('gone');
     const clock = manualClock();
@@ -444,8 +439,6 @@ describe('core/race-any', () => {
     expect(outcome.kind === 'aborted' ? outcome.reason : undefined).toBe('gone');
     expect(rec.bodies).toEqual([]);
   });
-
-  // ---------------------------------------------------------------- any
 
   it('[B-Effect-coreconc01-27] any lets a success win over an earlier failure and aborts and awaits the losers', async () => {
     const rec = recorder();
@@ -530,11 +523,14 @@ describe('core/race-any', () => {
         try {
           await ctx.sleep(ms);
           return ms;
+          // oxlint-disable-next-line @better-effect/kernel-boundary -- the test inspects the raw thrown value
         } catch (thrown) {
           reasons.push(thrown);
+          // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
           throw thrown;
         }
       });
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const clock = manualClock();
     const pending = early(

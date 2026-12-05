@@ -1,6 +1,4 @@
 /* rslint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
-/* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
-/* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
@@ -15,12 +13,12 @@ const When = z.codec(z.iso.datetime(), z.date(), {
   decode: (text) => new Date(text),
   encode: (date) => date.toISOString(),
 });
+// oxlint-disable-next-line @better-effect/suggest-extract -- the repeated call is the scenario itself
 const Event = z.object({ at: When, tags: z.array(z.string()) });
 
 type MoneyWire = { readonly cents: string };
 type MoneyValue = { readonly cents: number };
 
-/** A validator without encode: reads the wire form (text) and yields the value (number). */
 const Money = validator<MoneyWire, MoneyValue>((input) => {
   const text: unknown =
     typeof input === 'object' && input !== null ? Reflect.get(input, 'cents') : undefined;
@@ -73,6 +71,7 @@ describe('schema/encode', () => {
   it('[D-32] a function that throws is a defect, not a ParseError', async () => {
     const exploded = new Error('encoder exploded');
     const broken = codec(Money, () => {
+      // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
       throw exploded;
     });
     const outcome = await run(encode(broken)({ cents: 1 }));
@@ -82,9 +81,11 @@ describe('schema/encode', () => {
 
   it('[D-32] a zod codec whose own encode throws is a defect', async () => {
     const bad = new Error('bad codec');
+    // oxlint-disable-next-line @better-effect/suggest-extract -- the repeated call is the scenario itself
     const faulty = z.codec(z.string(), z.number(), {
       decode: (text) => Number(text),
       encode: () => {
+        // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
         throw bad;
       },
     });
@@ -100,6 +101,7 @@ describe('schema/encode', () => {
       return toWire(money);
     });
     const stop = new Error('stop');
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     controller.abort(stop);
     const outcome = await run(encode(counting)({ cents: 1 }), {}, { signal: controller.signal });
@@ -111,9 +113,11 @@ describe('schema/encode', () => {
     const pendingAnswer = deferred<MoneyWire>();
     const slow = codec(Money, () => pendingAnswer.promise);
     const stop = new Error('stop');
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const running = run(encode(slow)({ cents: 1 }), {}, { signal: controller.signal });
     let settled = false;
+    // rslint-disable-next-line @typescript-eslint/no-floating-promises -- the promise is left pending on purpose
     void running.then(() => {
       settled = true;
     });
@@ -165,8 +169,10 @@ describe('schema/encode', () => {
     >();
     expectType<StandardSchema<MoneyWire, MoneyValue>>()(codec(Money, toWire));
     typeOnly(() => {
+      /* eslint-disable @better-effect/no-floating-op -- the op is built only to check its type and is never run */
       // @ts-expect-error -- the wire form (an ISO string for `at`) is not the value type
       encoder({ at: '1970-01-01T00:00:00.000Z', tags: [] });
+      /* eslint-enable @better-effect/no-floating-op */
     });
     expect(typeof encoder).toBe('function');
   });

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/only-throw-error -- factory parameters name the keys a factory reads; the scenarios throw plain values on purpose */
+/* rslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/only-throw-error -- factory parameters name the keys a factory reads; the scenarios throw plain values on purpose */
 import { describe, expect, it } from '@rstest/core';
 import { op, provide, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
@@ -310,6 +310,7 @@ describe('wire/build', () => {
       s1: () => acquire(log, '1'),
       s2: (_deps: { readonly s1: unknown }) => acquire(log, '2'),
       s3: (_deps: { readonly s2: unknown }): string => {
+        // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
         throw failure;
       },
     });
@@ -323,6 +324,7 @@ describe('wire/build', () => {
     const app = wire({
       s1: () => failingRelease(log, '1', 'cleanup bad'),
       s2: (_deps: { readonly s1: unknown }): string => {
+        // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
         throw 'build bad';
       },
     });
@@ -341,6 +343,7 @@ describe('wire/build', () => {
     });
     valueOf(await run(chained.deps));
     order.length = 0;
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test reads the settled promise by hand
     const rejection: unknown = await chained[Symbol.asyncDispose]().then(
       () => undefined,
       (thrown: unknown) => thrown,
@@ -354,14 +357,17 @@ describe('wire/build', () => {
     const log: string[] = [];
     async function main(signal: AbortSignal): Promise<void> {
       await using app = wire({ s1: () => acquire(log, '1') });
+      // oxlint-disable-next-line @better-effect/no-ignored-outcome -- only the side effect of the run is checked, not its outcome
       await run(app.deps, {}, { signal });
       await untilAborted(signal);
     }
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const running = early(main(controller.signal));
     await flushAll();
     expect(log).toEqual(['acquire 1']);
     controller.abort(new Error('shutdown'));
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test reads the settled promise by hand
     await running.catch(() => undefined);
     expect(log).toEqual(['acquire 1', 'release 1']);
   });
@@ -412,6 +418,7 @@ describe('wire/build', () => {
       }),
     });
     valueOf(await run(app.deps));
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const disposing = early(app[Symbol.asyncDispose]());
     const caller = early(Promise.race([disposing, untilAborted(controller.signal)]));
@@ -432,6 +439,7 @@ describe('wire/build', () => {
       a: () => acquire(log, 'a'),
       b: (_deps: { readonly a: unknown }) => {
         attempts += 1;
+        // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
         if (attempts === 1) throw new Error('transient');
         const made = acquire(log, 'b');
         lastB = made;
@@ -451,6 +459,7 @@ describe('wire/build', () => {
   it('[B-wire-misc02-03] a late or failed build never leaks acquired entries', async () => {
     const log: string[] = [];
     const slowGate = gate();
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const app = wire({
       fast: () => acquire(log, 'fast'),
@@ -475,6 +484,7 @@ describe('wire/build', () => {
       one: () => acquire(failedLog, 'one'),
       two: (_deps: { readonly one: unknown }) => acquire(failedLog, 'two'),
       three: (_deps: { readonly two: unknown }): string => {
+        // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
         throw new Error('late failure');
       },
     });
@@ -555,6 +565,7 @@ describe('wire/build', () => {
     const app = wire({
       a: () => acquire(log, 'a'),
       b: (_deps: { readonly a: unknown }): string => {
+        // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
         throw new Error('boom');
       },
     });
@@ -601,6 +612,7 @@ describe('wire/build', () => {
         return { n: 1 };
       },
     });
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const reason = new Error('caller 1 left');
     const one = early(run(app.deps, {}, { signal: controller.signal }));
@@ -759,10 +771,11 @@ describe('wire/build', () => {
     const app = wire(
       {
         config: (): string => {
+          // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
           throw new Error('bad env');
         },
       },
-      // @ts-expect-error there is no eager build option
+      // @ts-expect-error -- there is no eager build option
       { eager: true },
     );
     const outcome = await run(app.deps);
@@ -770,13 +783,13 @@ describe('wire/build', () => {
   });
 
   it('[DL-32] invalid input', () => {
-    // @ts-expect-error a plain value is not a factory
+    // @ts-expect-error -- a plain value is not a factory
     expect(() => wire({ a: 5 })).toThrow(TypeError);
-    // @ts-expect-error null is not a factory map
+    // @ts-expect-error -- null is not a factory map
     expect(() => wire(null)).toThrow(TypeError);
-    // @ts-expect-error a factory is missing for key b
+    // @ts-expect-error -- a factory is missing for key b
     const missing: Factories<{ a: number; b: string }> = { a: () => 1 };
-    // @ts-expect-error the factory value type does not match the key type
+    // @ts-expect-error -- the factory value type does not match the key type
     const wrongType: Factories<{ a: number }> = { a: () => 'x' };
     const complete: Factories<{ a: number; b: string }> = { a: () => 1, b: () => 'x' };
     expect(() => wire(complete)).not.toThrow();

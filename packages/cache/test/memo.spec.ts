@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- factories under test ignore their key argument on purpose */
+/* rslint-disable @typescript-eslint/no-unused-vars -- factories under test ignore their key argument on purpose */
 import { op, race, run, NamedError } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
@@ -28,10 +28,12 @@ const DISCOVERY_CACHE_MS = 10 * MINUTE;
 const WAIT_FLOOR_MS = 5;
 
 interface Failure {
+  // oxlint-disable-next-line @better-effect/no-effect-data-shape -- a plain value that carries a tag is the case under test
   readonly _tag: 'Failure';
   readonly n: number;
 }
 function failure(n: number): Failure {
+  // oxlint-disable-next-line @better-effect/no-effect-data-shape -- a plain value that carries a tag is the case under test
   return { _tag: 'Failure', n };
 }
 class SecretUnavailable extends NamedError('SecretUnavailable') {}
@@ -149,8 +151,6 @@ describe('cache/memo', () => {
         };
       };
       await timed(200);
-      // three samples each: the fastest large run against the slowest small run keeps the
-      // linear-scaling check while tolerating scheduler noise on a loaded machine
       const smalls = [await timed(2000), await timed(2000), await timed(2000)];
       const larges = [await timed(20000), await timed(20000), await timed(20000)];
       const small = Math.max(...smalls.map((r) => r.ms));
@@ -159,8 +159,6 @@ describe('cache/memo', () => {
         expect(r.loads).toBe(1);
         expect(r.ok).toBe(true);
       }
-      // linear cost gives about 10x for 10x the waiters and a per-waiter cost that grows with the
-      // queue gives about 100x; 30x sits between the two, so scheduler noise cannot trip it
       expect(large).toBeLessThanOrEqual(30 * Math.max(small, WAIT_FLOOR_MS));
     },
     SPEC_TIMEOUT_MS,
@@ -288,6 +286,7 @@ describe('cache/memo', () => {
     ]);
     expect(l.loads).toHaveLength(3);
 
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const hanging = loader<string, string, Failure>(always(succeed('never', HOUR)));
     const mh = memo(hanging.factory, { key: id, ttl });
@@ -439,6 +438,7 @@ describe('cache/memo', () => {
   });
 
   it('[B-Cache-coreconc01-09] an aborted load is never stored', async () => {
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     let loads = 0;
     const m = memo(
@@ -462,10 +462,12 @@ describe('cache/memo', () => {
     const clock = fakeClock();
     let raced = 0;
     const fast = op('fast')(async (ctx) => {
+      // eslint-disable-next-line @better-effect/forward-signal -- the test op sleeps on purpose and is never cancelled mid-sleep
       await ctx.sleep(10);
       return 'fast';
     });
     const slow = op('slow')(async (ctx) => {
+      // eslint-disable-next-line @better-effect/forward-signal -- the test op sleeps on purpose and is never cancelled mid-sleep
       await ctx.sleep(HOUR);
       return 'slow';
     });
@@ -473,6 +475,7 @@ describe('cache/memo', () => {
       (_k: string) =>
         op('mr')(async (ctx) => {
           raced += 1;
+          // oxlint-disable-next-line @better-effect/race-semantics -- the test races two ops on purpose
           const winner = await call(race([fast, slow]), {
             clock,
             signal: ctx.signal,
@@ -514,6 +517,7 @@ describe('cache/memo', () => {
     const clock = fakeClock();
     const l = loader<string, string, never>(always(succeed('value', 100)));
     const m = memo(l.factory, { key: id });
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controllers = [new AbortController(), new AbortController(), new AbortController()];
     const waiters = controllers.map((c) => call(m('k'), { clock, signal: c.signal }));
     await flush();
@@ -532,6 +536,7 @@ describe('cache/memo', () => {
         started += 1;
         loadSignals.push(ctx.signal);
         try {
+          // eslint-disable-next-line @better-effect/forward-signal -- the test op sleeps on purpose and is never cancelled mid-sleep
           await ctx.sleep(100);
           return `load-${String(started)}`;
         } finally {
@@ -539,6 +544,7 @@ describe('cache/memo', () => {
         }
       });
     const second = memo(slowCleanup, { key: id });
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const all = [new AbortController(), new AbortController(), new AbortController()];
     const calls = all.map((c) => call(second('k'), { clock, signal: c.signal }));
     await flush();
@@ -560,6 +566,7 @@ describe('cache/memo', () => {
       succeed(`v-${String(n)}`, n === 1 ? 100 : 0),
     );
     const before = memo(l1.factory, { key: id });
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const early = new AbortController();
     early.abort('early');
     expect((await call(before('k'), { clock, signal: early.signal })).kind).toBe('aborted');
@@ -572,6 +579,7 @@ describe('cache/memo', () => {
       succeed(`v-${String(n)}`, n === 1 ? 100 : 0),
     );
     const during = memo(l2.factory, { key: id });
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const mid = new AbortController();
     const interrupted = call(during('k'), { clock, signal: mid.signal });
     await flush();
@@ -581,6 +589,7 @@ describe('cache/memo', () => {
 
     const l3 = loader<string, string, never>(always(succeed('done', 100)));
     const after = memo(l3.factory, { key: id });
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const late = new AbortController();
     const finished = call(after('k'), { clock, signal: late.signal });
     await flush();
@@ -598,6 +607,7 @@ describe('cache/memo', () => {
     let runs = 0;
     const sub = op('sub')(async (ctx) => {
       runs += 1;
+      // eslint-disable-next-line @better-effect/forward-signal -- the test op sleeps on purpose and is never cancelled mid-sleep
       await ctx.sleep(10);
       return 1;
     });
@@ -614,6 +624,7 @@ describe('cache/memo', () => {
     const joining = memo((): Op<number> =>
       op('joining')(() => {
         innerRuns += 1;
+        // eslint-disable-next-line @better-effect/forward-signal, @better-effect/no-orphan-promise -- the started call is awaited later through the outer variable; the test op sleeps on purpose and is never cancelled mid-sleep
         joined = call(joiningCall());
         return Promise.resolve(42);
       }),
@@ -683,12 +694,14 @@ describe('cache/memo', () => {
           if (key === 1) {
             const gate = gates[keyOneLoads];
             keyOneLoads += 1;
+            // oxlint-disable-next-line @better-effect/no-promise-all-in-op -- the gate op waits on a raw race on purpose
             await Promise.race([gate?.promise, untilAborted(ctx.signal)]);
           }
           return `value-${String(key)}`;
         }),
       { key: id, capacity: 1 },
     );
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const a = call(m(1), { signal: controller.signal });
     await flush();
@@ -713,6 +726,7 @@ describe('cache/memo', () => {
       (_k: string) =>
         op<{ deps: { config: { value: number } } }>('m')(async (ctx) => {
           loads += 1;
+          // eslint-disable-next-line @better-effect/forward-signal -- the test op sleeps on purpose and is never cancelled mid-sleep
           await ctx.sleep(10);
           return ctx.deps.config.value;
         }),
@@ -797,6 +811,7 @@ describe('cache/memo', () => {
       (_k: string) =>
         op('m')(async (ctx) => {
           state.field = 'half';
+          // eslint-disable-next-line @better-effect/forward-signal -- the test op sleeps on purpose and is never cancelled mid-sleep
           await ctx.sleep(100);
           state.field = 'done';
           return state.field;
@@ -818,6 +833,7 @@ describe('cache/memo', () => {
 
     const l = loader<string, string, never>((_k, n) => succeed(`load-${String(n)}`, 100));
     const mc = memo(l.factory, { key: id });
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const aborted = call(mc('k'), { clock, signal: controller.signal });
     await flush();

@@ -1,18 +1,16 @@
-// Shared fixtures for the memo spec: loaders that count their runs, gates and turn flushing.
-// Test code only; frozen once committed.
-/* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons are arbitrary values by design */
+/* rslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons are arbitrary values by design */
 import { op, run } from '@better-effect/core';
 import type { Op, OpContext, Result, RunContext } from '@better-effect/core';
 
-/** Lets promise continuations and queued macrotasks run. */
 export function flush(): Promise<void> {
   return new Promise((resolve) => {
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario yields to the event loop on purpose
     setImmediate(resolve);
   });
 }
 
-/** Throws from a call so a callback can throw without a throw statement. */
 export function throwNow(thrown: unknown): never {
+  // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
   throw thrown;
 }
 
@@ -29,7 +27,6 @@ export function deferred<T>(): Deferred<T> {
   return { promise, resolve };
 }
 
-/** Rejects with the signal's reason as soon as it fires. */
 export function untilAborted(signal: AbortSignal): Promise<never> {
   return new Promise((_resolve, reject) => {
     const stop = (): void => {
@@ -40,12 +37,10 @@ export function untilAborted(signal: AbortSignal): Promise<never> {
   });
 }
 
-/** Runs an op that needs no deps. */
 export function call<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Result<A, E>> {
   return run(target, {}, ctx);
 }
 
-/** How one load ends. `wait` sleeps on the run clock first (skipped when 0 or absent). */
 export type Step<A, E> =
   | { readonly kind: 'ok'; readonly value: A; readonly wait?: number }
   | { readonly kind: 'fail'; readonly error: E; readonly wait?: number }
@@ -63,17 +58,16 @@ export function blow(thrown: unknown, wait?: number): Step<never, never> {
 
 export interface Loader<K, A, E> {
   readonly factory: (key: K) => Op<A, E>;
-  /** Keys of the loads that have started, in order. */
   readonly loads: K[];
 }
 
-/** A factory whose n-th load overall (1-based) ends as `plan(key, n)` says. */
 export function loader<K, A, E>(plan: (key: K, load: number) => Step<A, E>): Loader<K, A, E> {
   const loads: K[] = [];
   const factory = (key: K): Op<A, E> =>
     op<{ errors: E }>('factory')(async (ctx: OpContext<E, object>): Promise<A> => {
       loads.push(key);
       const step = plan(key, loads.length);
+      // eslint-disable-next-line @better-effect/forward-signal -- the test op sleeps on purpose and is never cancelled mid-sleep
       if (step.wait !== undefined && step.wait > 0) await ctx.sleep(step.wait);
       if (step.kind === 'throw') return throwNow(step.thrown);
       if (step.kind === 'fail') return ctx.fail(step.error);
@@ -82,7 +76,6 @@ export function loader<K, A, E>(plan: (key: K, load: number) => Step<A, E>): Loa
   return { factory, loads };
 }
 
-/** Plan that always ends the same way. */
 export function always<A, E>(step: Step<A, E>): () => Step<A, E> {
   return () => step;
 }

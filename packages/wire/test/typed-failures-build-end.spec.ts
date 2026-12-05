@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
+/* rslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { op, run } from '@better-effect/core';

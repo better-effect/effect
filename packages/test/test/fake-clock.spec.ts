@@ -10,6 +10,7 @@ const HOUR = 3_600_000;
 
 function sleeping(ms: number, after: () => void = () => {}) {
   return op('sleeping')(async (ctx) => {
+    // eslint-disable-next-line @better-effect/forward-signal -- the test op sleeps on purpose and is never cancelled mid-sleep
     await ctx.sleep(ms);
     after();
     return 'done';
@@ -136,7 +137,7 @@ describe('test/fake-clock', () => {
 
   it('[B-TestClock-coreconc05-10] detached methods work', async () => {
     const clock = fakeClock({ now: 7 });
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- the scenario is about detached use
+    // rslint-disable-next-line @typescript-eslint/unbound-method -- the scenario is about detached use
     const { advance } = clock;
     const copy = { ...clock };
     const child: typeof clock = Object.create(clock) as typeof clock;
@@ -169,12 +170,14 @@ describe('test/fake-clock', () => {
     const loop = (counter: { n: number }) =>
       op('loop')(async (ctx) => {
         for (;;) {
+          // eslint-disable-next-line @better-effect/forward-signal -- the test op sleeps on purpose and is never cancelled mid-sleep
           await ctx.sleep(1000);
           counter.n += 1;
         }
       });
     const first = fakeClock();
     const byAdvance = { n: 0 };
+    // rslint-disable-next-line @typescript-eslint/no-floating-promises -- the promise is left pending on purpose
     void early(run(loop(byAdvance), {}, { clock: first }));
     await flush();
     await first.advance(5000);
@@ -182,6 +185,7 @@ describe('test/fake-clock', () => {
 
     const second = fakeClock();
     const bySet = { n: 0 };
+    // rslint-disable-next-line @typescript-eslint/no-floating-promises -- the promise is left pending on purpose
     void early(run(loop(bySet), {}, { clock: second }));
     await flush();
     await second.set(5000);
@@ -190,6 +194,7 @@ describe('test/fake-clock', () => {
     const third = fakeClock();
     const nested = { n: 0 };
     const child = op('child')(async (ctx) => {
+      // eslint-disable-next-line @better-effect/forward-signal -- the test op sleeps on purpose and is never cancelled mid-sleep
       await ctx.sleep(1000);
       nested.n += 1;
     });
@@ -198,6 +203,7 @@ describe('test/fake-clock', () => {
         await ctx.use(child);
       }
     });
+    // rslint-disable-next-line @typescript-eslint/no-floating-promises -- the promise is left pending on purpose
     void early(run(parent, {}, { clock: third }));
     await flush();
     await third.advance(5000);
@@ -206,13 +212,16 @@ describe('test/fake-clock', () => {
 
   it('[B-TestClock-coreconc05-01] pending lists absolute deadlines', () => {
     const clock = fakeClock();
+    // rslint-disable-next-line @typescript-eslint/no-floating-promises -- the promise is left pending on purpose
     void early(clock.sleep(2 * 60_000));
+    // rslint-disable-next-line @typescript-eslint/no-floating-promises -- the promise is left pending on purpose
     void early(clock.sleep(60_000));
     expect(clock.pending).toEqual([60_000, 120_000]);
   });
 
   it('[B-TestClock-coreconc05-03] an aborted sleep disappears', async () => {
     const clock = fakeClock();
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const reason = new Error('stop');
     const seen: number[] = [];
@@ -259,6 +268,7 @@ describe('test/fake-clock', () => {
         log.push('cleanup finished');
       }
     });
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const reason = new Error('abort reason');
     const pending: Promise<Result<never, never>> = early(
@@ -348,6 +358,7 @@ describe('test/fake-clock', () => {
     };
     try {
       const clock = fakeClock();
+      // rslint-disable-next-line @typescript-eslint/no-floating-promises -- the promise is left pending on purpose
       void early(clock.sleep(1000));
       await flushAll(10);
       expect(written).toEqual([]);
@@ -365,6 +376,7 @@ describe('test/fake-clock', () => {
     expect(performance.now() - began).toBeGreaterThanOrEqual(45);
     expect(clock.now()).toBe(NOW);
     expect(clock.monotonic() - mono0).toBeGreaterThanOrEqual(45);
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const reason = new Error('stop');
     const aborted = early(clock.sleep(10_000, { signal: controller.signal }));
@@ -390,6 +402,7 @@ describe('test/fake-clock', () => {
     const clock = fakeClock();
     const began = Date.now();
     const target = op('target')(async (ctx) => {
+      // eslint-disable-next-line @better-effect/forward-signal -- the test op sleeps on purpose and is never cancelled mid-sleep
       await ctx.sleep(100_000);
       return 'woke';
     });
@@ -416,6 +429,7 @@ describe('test/fake-clock', () => {
   it('[B-fakeClock-misc02-02] without a clock run option ops use real timers', async () => {
     const untouched = fakeClock();
     const target = op('target')(async (ctx) => {
+      // eslint-disable-next-line @better-effect/forward-signal -- the test op sleeps on purpose and is never cancelled mid-sleep
       await ctx.sleep(1);
       return 'real';
     });
@@ -425,7 +439,7 @@ describe('test/fake-clock', () => {
 
   it('[new] the removed tick name is not offered', async () => {
     const clock = fakeClock();
-    // @ts-expect-error tick was dropped in favour of advance (CF-18)
+    // @ts-expect-error -- tick was dropped in favour of advance (CF-18)
     expect(clock.tick).toBeUndefined();
     expect(typeof clock.advance).toBe('function');
     expect(typeof clock.set).toBe('function');
@@ -441,11 +455,11 @@ describe('test/fake-clock', () => {
   });
 
   it('[new] a Date is not a time input', () => {
-    // @ts-expect-error a Date is not epoch milliseconds (DL-58)
+    // @ts-expect-error -- a Date is not epoch milliseconds (DL-58)
     const options: FakeClockOptions = { now: new Date(0) };
     expect(options).toBeDefined();
     const clock = fakeClock();
-    // @ts-expect-error set takes epoch milliseconds only (DL-58)
+    // @ts-expect-error -- set takes epoch milliseconds only (DL-58)
     expect(() => clock.set(new Date(0))).toThrow(RangeError);
   });
 
@@ -466,6 +480,7 @@ describe('test/fake-clock', () => {
 
   it('[new] an aborted sleep removes its timer and rejects with the reason', async () => {
     const clock = fakeClock();
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const reason = new Error('R');
     let ran = false;

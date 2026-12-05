@@ -1,6 +1,4 @@
 /* rslint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
-/* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
-/* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
 import { describe, expect, it } from '@rstest/core';
 import { op, recover, run } from '@better-effect/core';
 import * as z from 'zod/mini';
@@ -10,7 +8,6 @@ import { typeOnly } from './support/expect-type.ts';
 import { failureOf, valueOf } from './support/outcomes.ts';
 import { validator } from './support/validators.ts';
 
-/** Decodes with a validator that reports the given issues, and returns the failure. */
 async function parseFailure(issues: readonly StandardIssue[]): Promise<ParseError> {
   const rejecting = validator<unknown, never>(() => ({ issues }));
   return failureOf(await run(decode(rejecting)('input')));
@@ -95,6 +92,7 @@ describe('schema/parse-error', () => {
   });
 
   it('[D-32] by default the rejected input never appears in the message', async () => {
+    // oxlint-disable-next-line @better-effect/suggest-extract -- the repeated call is the scenario itself
     const Login = z.object({ password: z.string().check(z.minLength(8, 'too short')) });
     const failure = failureOf(await run(decode(Login)({ password: 'hunter2' })));
     expect(failure.message).toBe('password: too short');
@@ -124,6 +122,7 @@ describe('schema/parse-error', () => {
   it('[D-32] includeInput reads own properties only and never throws', () => {
     const hostile = {
       get bad(): string {
+        // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
         throw new Error('getter exploded');
       },
     };
