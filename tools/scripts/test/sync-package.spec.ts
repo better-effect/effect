@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -21,8 +22,7 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 }
 
 function record(value: unknown): Readonly<Record<string, unknown>> {
-  if (!isRecord(value)) throw new Error('expected a JSON object');
-  return value;
+  return isRecord(value) ? value : unreachable('expected a JSON object');
 }
 
 function expectExists(file: string): void {
@@ -44,7 +44,6 @@ interface ChildResult {
   readonly stderr: string;
 }
 
-/** Runs the module script in a fresh Node process inside the package, so its own name resolves. */
 function child(script: string, conditions: readonly string[] = []): ChildResult {
   const run = spawnSync(process.execPath, [...conditions, '--input-type=module', '-e', script], {
     cwd: SYNC_DIR,
