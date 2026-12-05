@@ -1,13 +1,13 @@
 // timeout: a deadline for an op; at the deadline the op is aborted and waited for, then the run ends with a typed TimeoutLimitError failure or the fallback.
-import { checkMs, isAborted, linkAbort, resolveContext } from './internal/context.ts';
+import { checkMs, isAborted, linkAbort, resolveContext } from '@better-effect/kernel';
 import { idempotent } from './idempotent.ts';
 import type { Idempotent } from './idempotent.ts';
-import { reportEnding, withSink } from './internal/ending.ts';
-import { invoke } from './internal/invoke.ts';
-import { runReturned } from './internal/returned.ts';
-import { err } from './result.ts';
-import type { OpResult } from './result.ts';
-import { TimeoutLimitError } from './named-error.ts';
+import { reportEnding, withSink } from '@better-effect/kernel';
+import { invoke } from '@better-effect/kernel';
+import { runReturned } from '@better-effect/kernel';
+import { err } from '@better-effect/kernel';
+import type { OpResult } from '@better-effect/kernel';
+import { TimeoutLimitError } from '@better-effect/kernel';
 import type {
   Op,
   ReturnedDeps,
@@ -15,7 +15,7 @@ import type {
   ReturnedValue,
   RunContext,
   TimeoutOptions,
-} from './types.ts';
+} from '@better-effect/kernel';
 
 export const INVALID_TIMEOUT_MESSAGE = 'timeout needs a limit of 0 or more milliseconds (not NaN)';
 

@@ -1,15 +1,15 @@
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../src/op.ts';
-import { asResult, settle } from '../src/outcome.ts';
+import { op } from '../../kernel/src/op.ts';
+import { asResult, settle } from '../../kernel/src/outcome.ts';
 import { recover } from '../src/recover.ts';
-import { run } from '../src/run.ts';
-import { airlock } from '../src/airlock.ts';
-import { NamedError } from '../src/named-error.ts';
+import { run } from '../../kernel/src/run.ts';
+import { airlock } from '../../kernel/src/airlock.ts';
+import { NamedError } from '../../kernel/src/named-error.ts';
 import { map, orElse } from '../src/transform.ts';
-import type { Result } from '../src/result.ts';
-import type { Op, OpContext, RunContext, SleepOptions } from '../src/types.ts';
-import { deferred } from './support/deferred.ts';
-import { manualClock } from './support/manual-clock.ts';
+import type { Result } from '../../kernel/src/result.ts';
+import type { Op, OpContext, RunContext, SleepOptions } from '../../kernel/src/types.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 
 // ---------------------------------------------------------------- fixtures
 

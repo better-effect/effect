@@ -1,10 +1,10 @@
 // all / allSettled: run several ops together, results in the input's shape and order.
-import { endWith } from './internal/combine.ts';
-import type { ObservedEnding } from './internal/combine.ts';
-import { isAborted, linkAbort } from './internal/context.ts';
-import { invoke } from './internal/invoke.ts';
-import { ok } from './result.ts';
-import type { OpResult, Result } from './result.ts';
+import { endWith } from '@better-effect/kernel';
+import type { ObservedEnding } from '@better-effect/kernel';
+import { isAborted, linkAbort } from '@better-effect/kernel';
+import { invoke } from '@better-effect/kernel';
+import { ok } from '@better-effect/kernel';
+import type { OpResult, Result } from '@better-effect/kernel';
 import type {
   AllOptions,
   DepsOfAll,
@@ -15,7 +15,7 @@ import type {
   ResultsOf,
   RunContext,
   ValuesOf,
-} from './types.ts';
+} from '@better-effect/kernel';
 
 export const UNBOUNDED_CONCURRENCY = 'unbounded';
 export const INVALID_CONCURRENCY_MESSAGE =

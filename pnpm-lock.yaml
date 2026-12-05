@@ -226,6 +226,9 @@ importers:
 
   .:
     devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:packages/core
       '@better-effect/lint':
         specifier: workspace:*
         version: link:packages/lint
@@ -314,7 +317,13 @@ importers:
         specifier: 'catalog:'
         version: 8.74.0(eslint@10.15.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
+
+  packages/kernel: {}
 
   packages/lint:
     dependencies:
@@ -343,6 +352,10 @@ importers:
   packages/sync: {}
 
   packages/test:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
     devDependencies:
       '@better-effect/core':
         specifier: workspace:*

@@ -1,20 +1,20 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-class-instance-assignment -- {} is the empty deps default; the type check deliberately hands the scope an op with an undeclared error */
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../src/op.ts';
-import { settle } from '../src/outcome.ts';
-import { run } from '../src/run.ts';
-import { ok } from '../src/result.ts';
-import { AbandonedWork, scope } from '../src/scope.ts';
-import type { ScopeOptions } from '../src/scope.ts';
+import { op } from '../../kernel/src/op.ts';
+import { settle } from '../../kernel/src/outcome.ts';
+import { run } from '../../kernel/src/run.ts';
+import { ok } from '../../kernel/src/result.ts';
+import { AbandonedWork, scope } from '../../kernel/src/scope.ts';
+import type { ScopeOptions } from '../../kernel/src/scope.ts';
 import { shield } from '../src/shield.ts';
-import { NamedError } from '../src/named-error.ts';
-import type { Result } from '../src/result.ts';
-import type { Op, RunContext, Scope, Task } from '../src/types.ts';
-import { deferred } from './support/deferred.ts';
-import type { Deferred } from './support/deferred.ts';
-import { expectType, typeOnly } from './support/expect-type.ts';
-import { abortListenerCount } from './support/listeners.ts';
-import { manualClock } from './support/manual-clock.ts';
+import { NamedError } from '../../kernel/src/named-error.ts';
+import type { Result } from '../../kernel/src/result.ts';
+import type { Op, RunContext, Scope, Task } from '../../kernel/src/types.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import type { Deferred } from '../../kernel/test/support/deferred.ts';
+import { expectType, typeOnly } from '../../kernel/test/support/expect-type.ts';
+import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import {
   early,
   failing,
@@ -23,7 +23,7 @@ import {
   settledPlain,
   throwing,
   untilAborted,
-} from './support/ops.ts';
+} from '../../kernel/test/support/ops.ts';
 
 // ---------------------------------------------------------------- fixtures
 
@@ -1131,7 +1131,7 @@ describe('core/scope', () => {
   });
 
   it('[SD-02] the scope defaults are named, and passing them equals leaving them out', async () => {
-    const source: Record<string, unknown> = { ...(await import('../src/scope.ts')) };
+    const source: Record<string, unknown> = { ...(await import('../../kernel/src/scope.ts')) };
     expect(source['DEFAULT_ON_EXIT']).toBe('abort');
     expect(source['DEFAULT_ABANDON_AFTER']).toBe(Number.POSITIVE_INFINITY);
     await waitsWithoutLimit({

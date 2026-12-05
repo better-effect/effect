@@ -1,4 +1,5 @@
 docs/api-map/** linguist-generated=true
 docs/migration/exports/** linguist-generated=true
+tools/gates/** linguist-generated=true
 /pnpm-lock.yaml linguist-generated=true
 **/__snapshots__/** linguist-generated=true
