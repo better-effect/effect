@@ -559,7 +559,9 @@ export async function writeReport(
   dir: string,
   report: MigrationReport,
   ports: Ports,
+  scrubText?: (text: string) => string,
 ): Promise<{ readonly json: string; readonly markdown: string }> {
+  if (scrubText !== undefined) throw notImplemented(dir, report, ports, scrubText);
   const json = join(dir, REPORT_DIR, 'report.json');
   const markdown = join(dir, REPORT_DIR, 'report.md');
   await writeAtomic(ports, json, `${JSON.stringify(report, null, 2)}\n`);

@@ -154,7 +154,6 @@ const EXPECTED_MARKDOWN = [
   '',
 ].join('\n');
 
-/** A fake Fs that keeps written files in a map. */
 function memoryFs(failWrites = false): { fs: Fs; files: Map<string, string> } {
   const files = new Map<string, string>();
   const missing = (path: string): Error => new Error(`missing: ${path}`);
@@ -328,6 +327,19 @@ describe('report', () => {
     });
     expect(JSON.parse(files.get(written.json) ?? 'null')).toEqual(report);
     expect(files.get(written.markdown)).toBe(renderMarkdown(report));
+  });
+
+  it('[report] writing the report with a text filter applies it to the JSON and the Markdown', async () => {
+    const report = buildReport(parts());
+    const { fs, files } = memoryFs();
+    const filter = (text: string): string => text.replaceAll('src/a.ts', 'SRC/A');
+    const written = await writeReport('/p', report, portsWith(fs), filter);
+    const jsonText = files.get(written.json) ?? '';
+    expect(jsonText).toBe(filter(`${JSON.stringify(report, null, 2)}\n`));
+    expect(jsonText).toContain('SRC/A');
+    expect(jsonText).not.toContain('src/a.ts');
+    expect(files.get(written.markdown)).toBe(filter(renderMarkdown(report)));
+    expect(files.get(written.markdown)).not.toContain('src/a.ts');
   });
 
   it('[report] a write failure rejects with the cause', async () => {
