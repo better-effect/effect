@@ -1,18 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method -- OpContext members are written as methods and are meant to be destructured by bodies */
-/* eslint-disable @typescript-eslint/require-await -- async bodies model ops without awaits */
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unnecessary-type-arguments -- `{}` is the "no deps" type */
-/* eslint-disable @typescript-eslint/only-throw-error -- a classifier may throw any value by design */
-/* eslint-disable @typescript-eslint/return-await -- ops return the awaited use inside bodies */
-import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
@@ -32,19 +17,40 @@ import {
 } from '../src/index.ts';
 import type { Clock, ErrorOf, Op, Result } from '../src/index.ts';
 import { AbandonedWork, scope } from '../../kernel/src/scope.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { classifyingAirlock } from '../../kernel/test/support/classifying-airlock.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
+import {
+  parseJsonObject,
+  pathExists,
+  readJson,
+  readText,
+  typescriptFilesUnder,
+} from '../../kernel/test/support/files.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import { flush, flushAll, untilAborted } from '../../kernel/test/support/ops.ts';
+import { runNode } from '../../kernel/test/support/node-child.ts';
+import {
+  flush,
+  flushAll,
+  throwNow,
+  throwing,
+  untilAborted,
+} from '../../kernel/test/support/ops.ts';
+import { COMPILE_TIMEOUT_MS, compileScratch } from '../../kernel/test/support/scratch-compile.ts';
+import type { ScratchProject } from '../../kernel/test/support/scratch-compile.ts';
 
 const CORE_DIR = fileURLToPath(new URL('..', import.meta.url));
 const ENTRY_PATH = join(CORE_DIR, 'src', 'index.ts');
 const DIST_PATH = join(CORE_DIR, 'dist', 'index.js');
 const SMOKE_PATH = join(CORE_DIR, 'test', 'smoke.ts');
-const CHILD_TIMEOUT_MS = 30000;
-const COMPILE_TIMEOUT_MS = 120000;
-const TSC_PATH = join(CORE_DIR, '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
-const TYPETEST_CONFIG_PATH = join(CORE_DIR, 'test', 'tsconfig.typetest.json');
-const SCRATCH_ROOT = join(CORE_DIR, 'node_modules');
+const PACKAGE_PATH = join(CORE_DIR, 'package.json');
+const REPOSITORY_DIR = join(CORE_DIR, '..', '..');
+const SCRATCH_PROJECT: ScratchProject = {
+  scratchRoot: join(CORE_DIR, 'node_modules'),
+  typetestConfigPath: join(CORE_DIR, 'test', 'tsconfig.typetest.json'),
+  baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
+  tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
+};
 const STUBBORN_ABANDON_MS = 100;
 const ENTRY_NAME_COUNT = 36;
 
@@ -69,6 +75,29 @@ const SOURCE_BINDINGS: [string, 'airlock' | 'scope'][] = [
   ['scope', 'scope'],
 ];
 
+const REMOVED_NAMES: readonly string[] = [
+  'runOrThrow',
+  'OpFailure',
+  'fromPromise',
+  'TYPED_FAILURE_MESSAGE',
+  'START_SETTLE_TURNS',
+];
+
+const INTERNAL_NAMES: readonly string[] = [
+  'FailSignal',
+  'invoke',
+  'NEVER_ABORTED_SIGNAL',
+  'DEFAULT_CONCURRENCY',
+  'MAX_SYNC_DEPTH',
+  'LOSER_ABORT_MESSAGE',
+  'linkAbort',
+  'combine',
+  'settleTurns',
+  'REAL_CLOCK',
+  'INVALID_ON_EXIT_MESSAGE',
+  'INVALID_ABANDON_AFTER_MESSAGE',
+];
+
 const TYPE_CONSUMER = [
   "import type { FailureClass, ScopeOptions } from '../../src/index.ts';",
   "import type { FailureClass as AirlockFailureClass } from '../../../kernel/src/airlock.ts';",
@@ -79,34 +108,6 @@ const TYPE_CONSUMER = [
   'expectEqual<ScopeOptions, ScopeModuleOptions>();',
   '',
 ].join('\n');
-
-function compileScratch(source: string): { status: number | null; codes: string[] } {
-  mkdirSync(SCRATCH_ROOT, { recursive: true });
-  const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
-  try {
-    writeFileSync(join(dir, 'consumer.ts'), source);
-    const typetest = JSON.parse(readFileSync(TYPETEST_CONFIG_PATH, 'utf8')) as {
-      compilerOptions: Record<string, unknown>;
-    };
-    writeFileSync(
-      join(dir, 'tsconfig.json'),
-      JSON.stringify({
-        extends: '../../../../tsconfig.base.json',
-        compilerOptions: typetest.compilerOptions,
-        files: ['consumer.ts'],
-      }),
-    );
-    const child = spawnSync(
-      process.execPath,
-      [TSC_PATH, '-p', join(dir, 'tsconfig.json'), '--pretty', 'false'],
-      { encoding: 'utf8', timeout: COMPILE_TIMEOUT_MS },
-    );
-    const codes = [...child.stdout.matchAll(/error (TS\d+):/g)].map((found) => found[1] ?? '');
-    return { status: child.status, codes };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
 
 const WAVE_A_NAMES = [
   'AIRLOCK_RETRY_BASE',
@@ -151,29 +152,9 @@ async function namespace(): Promise<Record<string, unknown>> {
   return { ...(await import('../src/index.ts')) };
 }
 
-function runChild(args: readonly string[], env: Record<string, string> = {}) {
-  return spawnSync(process.execPath, [...args], {
-    encoding: 'utf8',
-    timeout: CHILD_TIMEOUT_MS,
-    env: { ...process.env, ...env },
-  });
+function moduleUrl(path: string): string {
+  return JSON.stringify(pathToFileURL(path).href);
 }
-
-function readJson(path: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
-}
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory()
-      ? sourceFiles(join(dir, entry.name))
-      : entry.name.endsWith('.ts')
-        ? [join(dir, entry.name)]
-        : [],
-  );
-}
-
-// ---- example fixtures: every class and op is built inside the test that uses it ----
 
 interface User {
   readonly id: string;
@@ -222,36 +203,33 @@ function userFixtures() {
   type NotFoundError = InstanceType<typeof NotFound>;
   type DbFailure = InstanceType<typeof DbError>;
   type ForbiddenError = InstanceType<typeof Forbidden>;
-  const dbCall = airlock({ classify: (cause) => new DbError({ cause }) });
+  const dbCall = classifyingAirlock((cause) => new DbError({ cause }));
   const decodeUser = (row: unknown) =>
-    op('decodeUser')(async () => {
-      if (!isUserRow(row)) throw new Error('users row has an unexpected shape');
-      return row;
-    });
-  const loadUser = (id: string) =>
-    op<{ errors: NotFoundError | DbFailure; deps: { db: Db } }>('loadUser')(
-      async ({ deps, use, fail }) => {
-        const rows = await use(dbCall((signal) => deps.db.query('select', [id], { signal })));
-        if (rows.length === 0) return fail(new NotFound({ id }));
-        return use(decodeUser(rows[0]));
-      },
+    op('decodeUser')(() =>
+      isUserRow(row)
+        ? Promise.resolve(row)
+        : throwNow(new Error('users row has an unexpected shape')),
     );
+  const loadUser = (id: string) =>
+    op<{ errors: NotFoundError | DbFailure; deps: { db: Db } }>('loadUser')(async (ctx) => {
+      const rows = await ctx.use(dbCall((signal) => ctx.deps.db.query('select', [id], { signal })));
+      if (rows.length === 0) return ctx.fail(new NotFound({ id }));
+      return ctx.use(decodeUser(rows[0]));
+    });
   const adminPage = (id: string) =>
     op<{
       errors: NotFoundError | DbFailure | ForbiddenError;
       deps: { db: Db };
-    }>('adminPage')(async ({ use, fail, now }) => {
-      const user = await use(loadUser(id));
-      if (!user.admin) return fail(new Forbidden());
-      return { user, at: now() };
+    }>('adminPage')(async (ctx) => {
+      const user = await ctx.use(loadUser(id));
+      if (!user.admin) return ctx.fail(new Forbidden());
+      return { user, at: ctx.now() };
     });
   const page = (id: string) => recover(adminPage(id), { Forbidden: () => '/login' as const });
   return { NotFound, DbError, Forbidden, loadUser, adminPage, page };
 }
 
 describe('core/index', () => {
-  // ------------------------------------------------------------ surface
-
   it('[new] the entry exports exactly the 36 runtime names', async () => {
     const keys = Object.keys(await namespace()).sort();
     expect(keys).toEqual([...WAVE_A_NAMES].sort());
@@ -264,28 +242,25 @@ describe('core/index', () => {
     expect(Reflect.get(await namespace(), 'isTransient')).toBe(own);
   });
 
-  it.each(SOURCE_BINDINGS)('[PS-01] %s is the binding of the %s module', async (name, module) => {
-    const source: Record<string, unknown> = {
-      ...(module === 'airlock'
-        ? await import('../../kernel/src/airlock.ts')
-        : await import('../../kernel/src/scope.ts')),
-    };
-    expect(source[name]).toBeDefined();
-    expect((await namespace())[name]).toBe(source[name]);
-  });
+  for (const [name, module] of SOURCE_BINDINGS) {
+    it(`[PS-01] ${name} is the binding of the ${module} module`, async () => {
+      const source: Record<string, unknown> = {
+        ...(module === 'airlock'
+          ? await import('../../kernel/src/airlock.ts')
+          : await import('../../kernel/src/scope.ts')),
+      };
+      expect(source[name]).toBeDefined();
+      expect((await namespace())[name]).toBe(source[name]);
+    });
+  }
 
-  it.each([
-    'runOrThrow',
-    'OpFailure',
-    'fromPromise',
-    'TYPED_FAILURE_MESSAGE',
-    'START_SETTLE_TURNS',
-  ])('[new] removed names are not exported: %s', async (removed) => {
-    const ns = await namespace();
-    expect(Object.keys(ns)).not.toContain(removed);
-    // a wave A entry exists (otherwise this row would pass against the bootstrap entry)
-    expect(Object.keys(ns)).toContain('run');
-  });
+  for (const removed of REMOVED_NAMES) {
+    it(`[new] removed names are not exported: ${removed}`, async () => {
+      const ns = await namespace();
+      expect(Object.keys(ns)).not.toContain(removed);
+      expect(Object.keys(ns)).toContain('run');
+    });
+  }
 
   it('[new] there is no default export and no namespace object', async () => {
     const ns = await namespace();
@@ -296,24 +271,13 @@ describe('core/index', () => {
     }
   });
 
-  it.each([
-    'FailSignal',
-    'invoke',
-    'NEVER_ABORTED_SIGNAL',
-    'DEFAULT_CONCURRENCY',
-    'MAX_SYNC_DEPTH',
-    'LOSER_ABORT_MESSAGE',
-    'linkAbort',
-    'combine',
-    'settleTurns',
-    'REAL_CLOCK',
-    'INVALID_ON_EXIT_MESSAGE',
-    'INVALID_ABANDON_AFTER_MESSAGE',
-  ])('[new] internal helpers and defaults are not exported: %s', async (internal) => {
-    const ns = await namespace();
-    expect(Object.keys(ns)).not.toContain(internal);
-    expect(Object.keys(ns)).toContain('run');
-  });
+  for (const internal of INTERNAL_NAMES) {
+    it(`[new] internal helpers and defaults are not exported: ${internal}`, async () => {
+      const ns = await namespace();
+      expect(Object.keys(ns)).not.toContain(internal);
+      expect(Object.keys(ns)).toContain('run');
+    });
+  }
 
   it('[new] the public release bound is the number 30000', () => {
     expect(DEFAULT_RELEASE_DEADLINE_MS).toBe(30000);
@@ -371,13 +335,13 @@ describe('core/index', () => {
   it(
     '[PS-02] the scope options and failure class types are importable from the entry',
     () => {
-      expect(compileScratch(TYPE_CONSUMER)).toEqual({ status: 0, codes: [] });
+      expect(compileScratch(SCRATCH_PROJECT, TYPE_CONSUMER)).toEqual({ status: 0, codes: [] });
     },
     COMPILE_TIMEOUT_MS,
   );
 
   it('[new] the entry file has no wildcard re-export and no namespace import', () => {
-    const text = readFileSync(ENTRY_PATH, 'utf8');
+    const text = readText(ENTRY_PATH);
     expect(text).not.toMatch(/export\s+(type\s+)?\*/);
     expect(text).not.toMatch(/import\s+\*\s+as/);
     const exportLines = text.split('\n').filter((line) => line.startsWith('export'));
@@ -385,45 +349,35 @@ describe('core/index', () => {
     for (const line of exportLines) {
       expect(line).toMatch(/^export (type )?\{/);
     }
-    // the wave A runtime names are re-exported by name
     for (const name of WAVE_A_NAMES) expect(text).toContain(name);
   });
 
   it('[new] importing the entry has no side effects', () => {
-    const child = runChild([
-      '--input-type=module',
-      '-e',
-      `await import(${JSON.stringify(pathToFileURL(ENTRY_PATH).href)});`,
-    ]);
+    const child = runNode(['--input-type=module', '-e', `await import(${moduleUrl(ENTRY_PATH)});`]);
     expect(child.stdout).toBe('');
     expect(child.stderr).toBe('');
     expect(child.status).toBe(0);
-    // the entry must be the wave A entry, not the bootstrap one
-    const listed = runChild([
+    const listed = runNode([
       '--input-type=module',
       '-e',
-      `const ns = await import(${JSON.stringify(pathToFileURL(ENTRY_PATH).href)}); process.stdout.write(Object.keys(ns).length.toString());`,
+      `const ns = await import(${moduleUrl(ENTRY_PATH)}); process.stdout.write(Object.keys(ns).length.toString());`,
     ]);
     expect(listed.stdout).toBe(String(ENTRY_NAME_COUNT));
   });
 
   it('[new] the built entry has no side effects either', () => {
-    const manifest = readJson(join(CORE_DIR, 'package.json'));
-    expect(manifest['sideEffects']).toBe(false);
-    if (!existsSync(DIST_PATH)) return; // built by the build target; the manifest check above still ran
-    const child = runChild([
+    expect(readJson(PACKAGE_PATH)['sideEffects']).toBe(false);
+    if (!pathExists(DIST_PATH)) return;
+    const child = runNode([
       '--input-type=module',
       '-e',
-      `const ns = await import(${JSON.stringify(pathToFileURL(DIST_PATH).href)}); process.stdout.write(JSON.stringify({ count: Object.keys(ns).length, active: process.getActiveResourcesInfo() }));`,
+      `const ns = await import(${moduleUrl(DIST_PATH)}); process.stdout.write(JSON.stringify({ count: Object.keys(ns).length, active: process.getActiveResourcesInfo() }));`,
     ]);
     expect(child.stderr).toBe('');
     expect(child.status).toBe(0);
-    const report = JSON.parse(child.stdout) as {
-      count: number;
-      active: string[];
-    };
-    expect(report.active).not.toContain('Timeout');
-    expect(report.active).not.toContain('Immediate');
+    const report = parseJsonObject(child.stdout);
+    expect(report['active']).not.toContain('Timeout');
+    expect(report['active']).not.toContain('Immediate');
   });
 
   it('[new] PR 55 style import works with the phase 3 names', async () => {
@@ -431,27 +385,23 @@ describe('core/index', () => {
       expect(typeof fn).toBe('function');
     }
     const ns = await import('../src/index.ts');
-    // @ts-expect-error fromPromise is not exported any more
+    // @ts-expect-error -- fromPromise is not exported any more
     expect(ns.fromPromise).toBeUndefined();
-    // @ts-expect-error runOrThrow is not exported any more
+    // @ts-expect-error -- runOrThrow is not exported any more
     expect(ns.runOrThrow).toBeUndefined();
-    const outcome = await run(op('index-618')(async () => 1));
+    const outcome = await run(op('index-618')(() => Promise.resolve(1)));
     expect(outcome).toEqual({ kind: 'ok', value: 1 });
   });
 
   it('[new] the package has only the root entry', () => {
-    const manifest = readJson(join(CORE_DIR, 'package.json'));
-    const exportsMap = manifest['exports'];
+    const exportsMap = readJson(PACKAGE_PATH)['exports'];
     expect(typeof exportsMap).toBe('object');
-    // "./package.json" is metadata access, not an API subpath; every other key must be the root
     const keys = Object.keys(exportsMap as Record<string, unknown>).filter(
       (key) => key !== './package.json',
     );
     expect(keys).toEqual(['.']);
     expect(keys.some((key) => key.startsWith('./'))).toBe(false);
   });
-
-  // ------------------------------------------------------------ examples
 
   it('[new] ex1 declared errors and deps, recover removes the handled tag', async () => {
     const { NotFound, DbError, page } = userFixtures();
@@ -510,7 +460,7 @@ describe('core/index', () => {
       readonly body?: unknown;
     }
     async function handler(
-      target: Op<unknown, { readonly name: string }, {}>,
+      target: Op<unknown, { readonly name: string }>,
       signal: AbortSignal,
       report: (error: unknown) => void,
     ): Promise<Reply> {
@@ -530,17 +480,15 @@ describe('core/index', () => {
       }
     }
 
-    const endings: readonly (readonly [
-      string,
-      () => Op<unknown, { readonly name: string }, {}>,
-    ])[] = [
-      ['with a value', () => op('index-706')(async () => 'v')],
+    const bug = new Error('bug');
+    const endings: readonly (readonly [string, () => Op<unknown, { readonly name: string }>])[] = [
+      ['with a value', () => op('index-706')(() => Promise.resolve('v'))],
       [
         'with NotFound',
         () => {
           const { NotFound } = errors();
-          return op<{ errors: InstanceType<typeof NotFound> }>('index-711')(async ({ fail }) =>
-            fail(new NotFound({ id: 'x' })),
+          return op<{ errors: InstanceType<typeof NotFound> }>('index-711')((ctx) =>
+            ctx.fail(new NotFound({ id: 'x' })),
           );
         },
       ],
@@ -548,24 +496,17 @@ describe('core/index', () => {
         'with DbError',
         () => {
           const { DbError } = errors();
-          return op<{ errors: InstanceType<typeof DbError> }>('index-720')(async ({ fail }) =>
-            fail(new DbError({ cause: 1 })),
+          return op<{ errors: InstanceType<typeof DbError> }>('index-720')((ctx) =>
+            ctx.fail(new DbError({ cause: 1 })),
           );
         },
       ],
       [
         'because the request signal is aborted',
-        () => op('index-727')(async ({ signal }) => untilAborted(signal)),
+        () => op('index-727')((ctx) => untilAborted(ctx.signal)),
       ],
-      [
-        'with a defect Error("bug")',
-        () =>
-          op('index-732')(async () => {
-            throw bug;
-          }),
-      ],
+      ['with a defect Error("bug")', () => throwing(bug)],
     ];
-    const bug = new Error('bug');
     const expected: readonly Reply[] = [
       { status: 200, body: 'v' },
       { status: 404 },
@@ -574,36 +515,32 @@ describe('core/index', () => {
       { status: 500 },
     ];
 
-    it.each(endings.map(([label, build], index) => [label, build, expected[index]] as const))(
-      '[new] the handler maps the ending %s',
-      async (_label, build, reply) => {
-        const controller = new AbortController();
-        if (_label.startsWith('because')) controller.abort('stop');
+    for (const [index, [label, build]] of endings.entries()) {
+      const reply = expected[index];
+      it(`[new] the handler maps the ending ${label}`, async () => {
+        const controller = abortController();
+        if (label.startsWith('because')) controller.abort('stop');
         const reported: unknown[] = [];
         const result = await handler(build(), controller.signal, (e) => reported.push(e));
         expect(result).toEqual(reply);
         if (reply?.status === 500) expect(reported[0]).toBe(bug);
         else expect(reported).toEqual([]);
-      },
-    );
+      });
+    }
 
     it('[new] ex2 run never rejects for any ending and the switch is exhaustive', async () => {
-      const controller = new AbortController();
+      const controller = abortController();
       controller.abort('stop');
       const { NotFound } = errors();
-      const failing = op<{ errors: InstanceType<typeof NotFound> }>('failing')(async ({ fail }) =>
-        fail(new NotFound({ id: 'x' })),
+      const failing = op<{ errors: InstanceType<typeof NotFound> }>('failing')((ctx) =>
+        ctx.fail(new NotFound({ id: 'x' })),
       );
       const outcomes = [
-        await run(op('index-767')(async () => 1)),
+        await run(op('index-767')(() => Promise.resolve(1))),
         await run(failing),
+        await run(throwing(new Error('bug'))),
         await run(
-          op('index-770')(async () => {
-            throw new Error('bug');
-          }),
-        ),
-        await run(
-          op('index-775')(async () => 1),
+          op('index-775')(() => Promise.resolve(1)),
           {},
           { signal: controller.signal },
         ),
@@ -627,12 +564,10 @@ describe('core/index', () => {
       type ChargeFailure = InstanceType<typeof ChargeFailed>;
       type Stock = InstanceType<typeof OutOfStock>;
       const refunds: string[] = [];
-      const chargeCall = airlock({
-        classify: (cause) => new ChargeFailed({ cause }),
-      });
+      const chargeCall = classifyingAirlock((cause) => new ChargeFailed({ cause }));
       const charge = (orderId: string) =>
-        op<{ errors: ChargeFailure; deps: { pay: Payments } }>('charge')(async ({ deps, use }) =>
-          use(chargeCall((signal) => deps.pay.charge(orderId, { signal }))),
+        op<{ errors: ChargeFailure; deps: { pay: Payments } }>('charge')((ctx) =>
+          ctx.use(chargeCall((signal) => ctx.deps.pay.charge(orderId, { signal }))),
         );
       const pay: Payments = {
         charge: () => Promise.resolve('ch-1'),
@@ -641,31 +576,29 @@ describe('core/index', () => {
           return Promise.resolve();
         },
       };
-      const placeOrder = (orderId: string, reserve: (id: string) => Op<void, Stock, {}>) =>
-        op<{ errors: ChargeFailure | Stock; deps: { pay: Payments } }>('index-808')(
-          async ({ use, fail, deps }) => {
-            const chargeId = await use(charge(orderId));
-            const reserved = await use(settle(reserve(orderId)));
-            if (reserved.kind !== 'ok') await deps.pay.refund(chargeId);
-            switch (reserved.kind) {
-              case 'ok':
-                return { orderId, chargeId };
-              case 'failure':
-                return fail(reserved.error);
-              case 'defect':
-                throw reserved.defect;
-              case 'aborted':
-                throw reserved.reason;
-              default:
-                return reserved satisfies never;
-            }
-          },
-        );
+      const placeOrder = (orderId: string, reserve: (id: string) => Op<void, Stock>) =>
+        op<{ errors: ChargeFailure | Stock; deps: { pay: Payments } }>('index-808')(async (ctx) => {
+          const chargeId = await ctx.use(charge(orderId));
+          const reserved = await ctx.use(settle(reserve(orderId)));
+          if (reserved.kind !== 'ok') await ctx.deps.pay.refund(chargeId);
+          switch (reserved.kind) {
+            case 'ok':
+              return { orderId, chargeId };
+            case 'failure':
+              return ctx.fail(reserved.error);
+            case 'defect':
+              return throwNow(reserved.defect);
+            case 'aborted':
+              return throwNow(reserved.reason);
+            default:
+              return reserved satisfies never;
+          }
+        });
       const tryCharge = (orderId: string) =>
-        op<{ deps: { pay: Payments } }>('tryCharge')(async ({ use }) => {
-          const r = await use(asResult(charge(orderId)));
+        op<{ deps: { pay: Payments } }>('tryCharge')(async (ctx) => {
+          const r = await ctx.use(asResult(charge(orderId)));
           if (r.kind === 'failure') return { paid: false as const, why: r.error.name };
-          if (r.kind !== 'ok') throw new Error(`unexpected ${r.kind}`);
+          if (r.kind !== 'ok') return throwNow(new Error(`unexpected ${r.kind}`));
           return { paid: true as const, chargeId: r.value };
         });
       return {
@@ -683,8 +616,8 @@ describe('core/index', () => {
       const { OutOfStock, refunds, pay, placeOrder } = ex3();
       const outcome = await run(
         placeOrder('o1', () =>
-          op<{ errors: InstanceType<typeof OutOfStock> }>('index-841')(async ({ fail }) =>
-            fail(new OutOfStock({ sku: 's1' })),
+          op<{ errors: InstanceType<typeof OutOfStock> }>('index-841')((ctx) =>
+            ctx.fail(new OutOfStock({ sku: 's1' })),
           ),
         ),
         { pay },
@@ -700,11 +633,7 @@ describe('core/index', () => {
       const { refunds, pay, placeOrder } = ex3();
       const crash = new Error('db-crash');
       const outcome = await run(
-        placeOrder('o1', () =>
-          op('index-856')(async () => {
-            throw crash;
-          }),
-        ),
+        placeOrder('o1', () => throwing(crash)),
         { pay },
       );
       expect(refunds).toEqual(['ch-1']);
@@ -714,9 +643,9 @@ describe('core/index', () => {
 
     it('[new] ex3 refund also happens for an abort of reserve', async () => {
       const { refunds, pay, placeOrder } = ex3();
-      const controller = new AbortController();
+      const controller = abortController();
       const pending = run(
-        placeOrder('o1', () => op('index-871')(async ({ signal }) => untilAborted(signal))),
+        placeOrder('o1', () => op('index-871')((ctx) => untilAborted(ctx.signal))),
         { pay },
         { signal: controller.signal },
       );
@@ -729,7 +658,7 @@ describe('core/index', () => {
     it('[new] ex3 refund is not called when reserve succeeds', async () => {
       const { refunds, pay, placeOrder } = ex3();
       const outcome = await run(
-        placeOrder('o1', () => op('index-884')(async () => undefined)),
+        placeOrder('o1', () => op('index-884')(() => Promise.resolve(undefined))),
         { pay },
       );
       expect(outcome).toEqual({
@@ -739,16 +668,16 @@ describe('core/index', () => {
       expect(refunds).toEqual([]);
     });
 
-    it.each([
+    const chargeBehaviours = [
       ['resolves "ch-9"', () => Promise.resolve('ch-9'), { paid: true, chargeId: 'ch-9' }],
       [
         'rejects with Error("x")',
         () => Promise.reject(new Error('x')),
         { paid: false, why: 'ChargeFailed' },
       ],
-    ] as const)(
-      '[new] ex3 tryCharge turns the typed failure into data: %s',
-      async (_label, behave, value) => {
+    ] as const;
+    for (const [label, behave, value] of chargeBehaviours) {
+      it(`[new] ex3 tryCharge turns the typed failure into data: ${label}`, async () => {
         const { tryCharge } = ex3();
         const pay: Payments = {
           charge: behave,
@@ -758,19 +687,15 @@ describe('core/index', () => {
           kind: 'ok',
           value,
         });
-      },
-    );
+      });
+    }
 
     it('[new] ex3 tryCharge still reports a defect as a defect', async () => {
       const m = { code: 1 };
-      const classifier = airlock({
-        classify: (): never => {
-          throw m;
-        },
-      });
-      const target = op('target')(async ({ use }) => {
-        return use(asResult(classifier(() => Promise.reject(new Error('x')))));
-      });
+      const classifier = classifyingAirlock((): never => throwNow(m));
+      const target = op('target')((ctx) =>
+        ctx.use(asResult(classifier(() => Promise.reject(new Error('x'))))),
+      );
       const outcome = await run(target);
       expect(outcome.kind).toBe('defect');
       if (outcome.kind === 'defect') expect(outcome.defect).toBe(m);
@@ -789,22 +714,22 @@ describe('core/index', () => {
         aborted: [] as string[],
       };
       const loadUser = (id: string, ms: number | undefined = delays[id]) =>
-        op<{ errors: NotFoundError | DbFailure }>('index-930')(async ({ sleep, signal, fail }) => {
+        op<{ errors: NotFoundError | DbFailure }>('index-930')(async (ctx) => {
           log.inFlight += 1;
           log.peak = Math.max(log.peak, log.inFlight);
-          try {
-            if (id === 'b-fails') return fail(new NotFound({ id }));
-            await sleep(ms ?? 0);
-            return { id };
-          } finally {
+          using finalizers = new DisposableStack();
+          finalizers.defer(() => {
             log.inFlight -= 1;
             log.stopped.push(id);
-            if (signal.aborted) log.aborted.push(id);
-          }
+            if (ctx.signal.aborted) log.aborted.push(id);
+          });
+          if (id === 'b-fails') return ctx.fail(new NotFound({ id }));
+          await ctx.sleep(ms ?? 0);
+          return { id };
         });
       const dashboard = (ids: readonly string[]) =>
-        op<{ errors: NotFoundError | DbFailure }>('dashboard')(async ({ use }) => {
-          const users = await use(
+        op<{ errors: NotFoundError | DbFailure }>('dashboard')(async (ctx) => {
+          const users = await ctx.use(
             all(
               ids.map((id) => loadUser(id)),
               { concurrency: 4 },
@@ -812,7 +737,7 @@ describe('core/index', () => {
           );
           const bounded = timeout(loadUser(ids[0] ?? '', firstDelay), 2000);
           const guarded = recover(bounded, { TimeoutLimitError: () => undefined });
-          const first = await use(guarded);
+          const first = await ctx.use(guarded);
           return { users, first };
         });
       return { NotFound, log, loadUser, dashboard };
@@ -864,7 +789,9 @@ describe('core/index', () => {
         async (group) => {
           const tasks = ['a', 'b', 'c'].map((id) => group.spawn(loadUser(id)));
           sizes.push(group.size);
-          return await Promise.all(tasks.map((task) => task.done));
+          const results: Result<{ id: string }, LoadError>[] = [];
+          for (const task of tasks) results.push(await task.done);
+          return results;
         },
         { onExit: 'join' },
       );
@@ -920,15 +847,12 @@ describe('core/index', () => {
       class ConnectFailed extends NamedError('ConnectFailed')<{
         readonly cause: unknown;
       }> {}
-      const connect = airlock({
-        classify: (cause) => new ConnectFailed({ cause }),
-      })(dial);
-      const countUsers = op<{ errors: InstanceType<typeof ConnectFailed> }>('countUsers')(async ({
-        use,
-        signal,
-      }) => {
-        await using lease = await use(resource(connect, (conn) => conn.close()));
-        return lease.value.query(signal);
+      const connect = classifyingAirlock((cause) => new ConnectFailed({ cause }))(dial);
+      const countUsers = op<{ errors: InstanceType<typeof ConnectFailed> }>('countUsers')(async (
+        ctx,
+      ) => {
+        await using lease = await ctx.use(resource(connect, (conn) => conn.close()));
+        return await lease.value.query(ctx.signal);
       });
       return { ConnectFailed, countUsers };
     }
@@ -962,7 +886,7 @@ describe('core/index', () => {
     it('[new] ex5 close runs when the run is aborted', async () => {
       const c = conn((signal) => untilAborted(signal));
       const { countUsers } = ex5(() => Promise.resolve(c.value));
-      const controller = new AbortController();
+      const controller = abortController();
       const pending = run(countUsers, {}, { signal: controller.signal });
       await flush();
       controller.abort('stop');
@@ -985,19 +909,19 @@ describe('core/index', () => {
   });
 
   it('[new] ex6 poll runs on a manual clock without real waiting', async () => {
-    let t = 0;
+    const time = { now: 0 };
     const clock: Clock = {
-      now: () => t,
+      now: () => time.now,
       sleep: (ms) => {
-        t += ms;
+        time.now += ms;
         return Promise.resolve();
       },
-      monotonic: () => t,
+      monotonic: () => time.now,
     };
-    const poll = op('poll')(async ({ now, sleep }) => {
-      const started = now();
-      await sleep(5 * 60000);
-      return now() - started;
+    const poll = op('poll')(async (ctx) => {
+      const started = ctx.now();
+      await ctx.sleep(5 * 60000);
+      return ctx.now() - started;
     });
     const began = performance.now();
     expect(await run(poll, {}, { clock })).toEqual({
@@ -1008,36 +932,33 @@ describe('core/index', () => {
   });
 
   it('[new] ex6 a run without a clock uses the real one and still works', async () => {
-    const measured = op('measured')(async ({ now, sleep }) => {
-      const started = now();
-      await sleep(1);
-      return now() - started;
+    const measured = op('measured')(async (ctx) => {
+      const started = ctx.now();
+      await ctx.sleep(1);
+      return ctx.now() - started;
     });
     const outcome = await run(measured);
     expect(outcome.kind).toBe('ok');
     if (outcome.kind === 'ok') expect(outcome.value).toBeGreaterThanOrEqual(0);
   });
 
-  // ------------------------------------------------------------ smoke
-
   it('[new] the package runs under native type stripping with no loader and no build', () => {
-    const child = runChild([SMOKE_PATH]);
+    const child = runNode([SMOKE_PATH]);
     expect(child.status).toBe(0);
     expect(child.stdout).toContain('core smoke ok');
     expect(child.stderr).toBe('');
   });
 
   it('[new] any mismatch in the smoke file makes the child exit non-zero', () => {
-    const child = runChild([SMOKE_PATH], { CORE_SMOKE_BREAK: '1' });
+    const child = runNode([SMOKE_PATH], { env: { CORE_SMOKE_BREAK: '1' } });
     expect(child.status).toBe(1);
     expect(child.stdout).not.toContain('core smoke ok');
   });
 
   it('[new] running under an older Node without disposal support is not supported', () => {
-    const manifest = readJson(join(CORE_DIR, 'package.json'));
-    expect(manifest['engines']).toEqual({ node: '>=24' });
-    for (const file of sourceFiles(join(CORE_DIR, 'src'))) {
-      const text = readFileSync(file, 'utf8');
+    expect(readJson(PACKAGE_PATH)['engines']).toEqual({ node: '>=24' });
+    for (const file of typescriptFilesUnder(join(CORE_DIR, 'src'))) {
+      const text = readText(file);
       expect(text).not.toMatch(/Symbol\.asyncDispose\s*=[^=]/);
       expect(text).not.toMatch(/Symbol\.dispose\s*=[^=]/);
       expect(text).not.toMatch(/defineProperty\(\s*Symbol\s*,\s*['"](async)?[dD]ispose/);
