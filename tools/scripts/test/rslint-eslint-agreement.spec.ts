@@ -62,7 +62,10 @@ const readString = (record: Record<string, unknown>, key: string): string | unde
 
 const readNumber = (record: Record<string, unknown>, key: string): number | undefined => {
   const value = record[key];
-  return typeof value === 'number' ? value : undefined;
+  if (typeof value === 'number') {
+    return value;
+  }
+  return undefined;
 };
 
 const parsePayload = async (text: string): Promise<unknown> => {
