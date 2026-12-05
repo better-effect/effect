@@ -70,7 +70,7 @@ function reportedIds(name: 'recommended' | 'strict', code: string): readonly (st
 /** The one message of a borrowed row says what is wrong and how to fix it, without a full stop. */
 function expectOurMessage(id: string): void {
   const messages = rowOf(id)?.messages ?? {};
-  expect(Object.keys(messages), id).toEqual(['found']);
+  expect(Object.keys(messages), id).toStrictEqual(['found']);
   const what = messages['found']?.what ?? '';
   const fix = messages['found']?.fix ?? '';
   expect(what, id).toMatch(/string/i);
@@ -86,7 +86,7 @@ describe('borrowed no-eval and no-new-func', () => {
     for (const id of EVAL_RULES) {
       const row = rowOf(id);
       expect(row, id).toMatchObject(ROW_SHAPE);
-      expect(row?.presets, id).toEqual(['recommended', 'strict']);
+      expect(row?.presets, id).toStrictEqual(['recommended', 'strict']);
       expectOurMessage(id);
     }
     for (const name of PRESET_KEYS)
@@ -100,7 +100,7 @@ describe('borrowed no-eval and no-new-func', () => {
     for (const id of EVAL_RULES) {
       const entry = borrowed.recommended.find((rule) => rule.id === id);
       expect(entry?.level, id).toBe('error');
-      expect(entry?.options, id).toEqual([]);
+      expect(entry?.options, id).toStrictEqual([]);
       expect(entry?.note, id).toMatch(/pass/i);
       expect(entry?.note, id).toMatch(/function/i);
       expect(
@@ -147,10 +147,10 @@ describe('borrowed no-eval and no-new-func', () => {
   // @B-EV-05 @QG-02
   it('[EV-05] string evaluation is reported under recommended and strict, a passed function is not', () => {
     for (const name of ['recommended', 'strict'] as const) {
-      expect(reportedIds(name, EVAL), name).toEqual(['no-eval']);
-      expect(reportedIds(name, NEW_FUNC), name).toEqual(['no-new-func']);
-      expect(reportedIds(name, BARE_FUNC), name).toEqual(['no-new-func']);
-      expect(reportedIds(name, PASSED), name).toEqual([]);
+      expect(reportedIds(name, EVAL), name).toStrictEqual(['no-eval']);
+      expect(reportedIds(name, NEW_FUNC), name).toStrictEqual(['no-new-func']);
+      expect(reportedIds(name, BARE_FUNC), name).toStrictEqual(['no-new-func']);
+      expect(reportedIds(name, PASSED), name).toStrictEqual([]);
     }
   });
 });

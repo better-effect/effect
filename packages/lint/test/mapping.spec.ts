@@ -366,14 +366,14 @@ describe('mapping table [phase3]', () => {
   });
 
   it('[mapping-phase3] every entry owned by a migrate rule is auto', () => {
-    expect(nonAutoMigrateKeys(MAPPING)).toEqual([]);
+    expect(nonAutoMigrateKeys(MAPPING)).toStrictEqual([]);
   });
 
   it('[mapping-phase3] the table property rejects a migrate entry with suggest or manual', () => {
     const base = entryOf('Effect', 'gen');
-    expect(nonAutoMigrateKeys([{ ...base, fix: 'suggest' }])).toEqual(['Effect.gen']);
-    expect(nonAutoMigrateKeys([{ ...base, fix: 'manual' }])).toEqual(['Effect.gen']);
-    expect(nonAutoMigrateKeys([base])).toEqual([]);
+    expect(nonAutoMigrateKeys([{ ...base, fix: 'suggest' }])).toStrictEqual(['Effect.gen']);
+    expect(nonAutoMigrateKeys([{ ...base, fix: 'manual' }])).toStrictEqual(['Effect.gen']);
+    expect(nonAutoMigrateKeys([base])).toStrictEqual([]);
   });
 
   it('[mapping-phase3] the generic C08 rows stay manual with outcome fallback', () => {
@@ -489,8 +489,8 @@ describe('mapping table [phase3]', () => {
 
   it('[mapping-phase3] every generated name maps to exactly one generated module', () => {
     const names = GENERATED_NAMES.map((entry) => entry.name);
-    expect([...names].sort()).toEqual(Object.keys(EXPECTED_GENERATED).sort());
-    expect(duplicates(names)).toEqual([]);
+    expect([...names].sort()).toStrictEqual(Object.keys(EXPECTED_GENERATED).sort());
+    expect(duplicates(names)).toStrictEqual([]);
     for (const [name, module] of Object.entries(EXPECTED_GENERATED)) {
       expect(generatedModuleOf(name), name).toBe(module);
     }
@@ -505,7 +505,7 @@ describe('mapping table [phase3]', () => {
   });
 
   it('[mapping-phase3] a duplicate name is detected and an unknown name has no module', () => {
-    expect(duplicates(['a', 'b', 'a'])).toEqual(['a']);
+    expect(duplicates(['a', 'b', 'a'])).toStrictEqual(['a']);
     expect(generatedModuleOf('noSuchGeneratedName')).toBeUndefined();
   });
 });
@@ -525,7 +525,7 @@ describe('[mapping T-1191] generated helpers are introduced by their rows', () =
       expect(introduces, member).toContain('consoleLogger');
       expect(introduces, member).toContain('MigratedLogger');
     }
-    expect(entryOf('Effect', 'flip').introduces).toEqual(['asResult', 'flip']);
+    expect(entryOf('Effect', 'flip').introduces).toStrictEqual(['asResult', 'flip']);
     for (const member of ['tryPromise', 'try']) {
       const { introduces } = entryOf('Effect', member);
       expect(introduces, member).toContain('UnknownFailure');
@@ -545,7 +545,7 @@ describe('[mapping T-1191] generated helpers are introduced by their rows', () =
       ['Duration', 'zero'],
     ] as const) {
       const hits = entryOf(module, member).introduces.filter((name) => generated.has(name));
-      expect(hits, `${module}.${member}`).toEqual([]);
+      expect(hits, `${module}.${member}`).toStrictEqual([]);
     }
   });
 
@@ -665,12 +665,12 @@ function fateOffenders(): readonly string[] {
 describe('mapping provenance', () => {
   it('points every MAPPING source at a line that mentions the member', () => {
     const offenders = mappingOffenders();
-    expect(offenders.slice(0, 20), `${String(offenders.length)} offenders`).toEqual([]);
+    expect(offenders.slice(0, 20), `${String(offenders.length)} offenders`).toStrictEqual([]);
   });
 
   it('points every module fate at its Module disposition line', () => {
     const offenders = fateOffenders();
-    expect(offenders.slice(0, 20), `${String(offenders.length)} offenders`).toEqual([]);
+    expect(offenders.slice(0, 20), `${String(offenders.length)} offenders`).toStrictEqual([]);
   });
 });
 
@@ -697,7 +697,7 @@ describe('mapping H7 content', () => {
         (fate) => fate.module,
       ),
     ];
-    expect(offenders).toEqual([]);
+    expect(offenders).toStrictEqual([]);
   });
 
   it('[h7-content] the stale-token check flags stale text and accepts current text', () => {
@@ -707,9 +707,9 @@ describe('mapping H7 content', () => {
     expect(staleTokens('Q-C08-03: open')).toHaveLength(1);
     expect(staleTokens('`keyed((key) => open(key))`')).toHaveLength(1);
     expect(staleTokens('`leaseMap(open)`')).toHaveLength(1);
-    expect(staleTokens('a keyed lookup')).toEqual([]);
-    expect(staleTokens('')).toEqual([]);
-    expect(staleTokens("if (r.kind === 'ok') return")).toEqual([]);
+    expect(staleTokens('a keyed lookup')).toStrictEqual([]);
+    expect(staleTokens('')).toStrictEqual([]);
+    expect(staleTokens("if (r.kind === 'ok') return")).toStrictEqual([]);
   });
 
   it('[h7-content] LayerMap, RcMap and ScopedCache become resourceMap from the wire package (DL-241)', () => {

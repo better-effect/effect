@@ -88,16 +88,16 @@ function declaredVariables(file: string, text: string): readonly string[] {
 describe('lint/migrate-cache-modules', () => {
   it('[MC-01] [regression] the entry keeps its two runtime exports (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).sort()).toStrictEqual([...ENTRY_EXPORTS].sort());
     expect(entry[KEY_NAME]).toBe(KEY_VALUE);
   });
 
   it('[MC-02] each module exports its own names and the entry passes the key name on (valid)', async () => {
-    expect(missingModules()).toEqual([]);
+    expect(missingModules()).toStrictEqual([]);
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).sort()).toStrictEqual([...ENTRY_EXPORTS].sort());
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
-      expect(Object.keys(await load(name)).sort(), name).toEqual([...exported].sort());
+      expect(Object.keys(await load(name)).sort(), name).toStrictEqual([...exported].sort());
     }
     const keyModule = await load(KEY_MODULE);
     expect(entry[KEY_NAME]).toBe(keyModule[KEY_NAME]);
@@ -113,20 +113,20 @@ describe('lint/migrate-cache-modules', () => {
     expect(lineCount(full)).toBe(MODULE_LINE_LIMIT);
     expect(lineCount('')).toBe(0);
 
-    expect(missingModules()).toEqual([]);
+    expect(missingModules()).toStrictEqual([]);
     const tooLong = [ENTRY_NAME, ...MODULE_NAMES].filter(
       (name) => lineCount(readFileSync(rulePath(name), 'utf8')) > MODULE_LINE_LIMIT,
     );
-    expect(tooLong).toEqual([]);
+    expect(tooLong).toStrictEqual([]);
   });
 
   it('[MC-04] no extracted module depends on the entry (invalid)', () => {
     for (const [spelling, text] of ENTRY_SPELLINGS) {
-      expect(relativeTargets(join(MODULE_DIR, 'spelling.ts'), text), spelling).toEqual([
+      expect(relativeTargets(join(MODULE_DIR, 'spelling.ts'), text), spelling).toStrictEqual([
         ENTRY_PATH,
       ]);
     }
-    expect(missingModules()).toEqual([]);
+    expect(missingModules()).toStrictEqual([]);
     for (const name of MODULE_NAMES) {
       const file = rulePath(name);
       expect(relativeTargets(file, readFileSync(file, 'utf8')), name).not.toContain(ENTRY_PATH);

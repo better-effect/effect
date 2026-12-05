@@ -138,7 +138,9 @@ function addedWildcards(input: string, output: string): readonly string[] {
 
 describe('migrate output writes named imports only', () => {
   it('[MN-01] [regression] every migrate rule has a fixture', () => {
-    expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toEqual(MIGRATE_RULES.toSorted());
+    expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toStrictEqual(
+      MIGRATE_RULES.toSorted(),
+    );
   });
 
   it('[MN-02] [regression] every wildcard form counts and a named import does not', () => {
@@ -150,27 +152,29 @@ describe('migrate output writes named imports only', () => {
       "export * as e from 'e';",
     ];
 
-    expect(addedWildcards('', lines(...wildcards, "import { f } from 'f';"))).toEqual(wildcards);
-    expect(addedWildcards(lines(...wildcards), lines(...wildcards))).toEqual([]);
+    expect(addedWildcards('', lines(...wildcards, "import { f } from 'f';"))).toStrictEqual(
+      wildcards,
+    );
+    expect(addedWildcards(lines(...wildcards), lines(...wildcards))).toStrictEqual([]);
   });
 
   it('[MN-02] [regression] a wildcard declaration that spans lines counts, and each output declaration needs its own input declaration', () => {
     const spanning = lines('import *', "  as g from 'g';");
     const twice = lines("export * from 'c';", "export * from 'c';");
 
-    expect(addedWildcards('', spanning)).toEqual([spanning]);
-    expect(addedWildcards(spanning, spanning)).toEqual([]);
-    expect(addedWildcards("import * as g from 'g';", spanning)).toEqual([spanning]);
-    expect(addedWildcards("export * from 'c';", twice)).toEqual(["export * from 'c';"]);
-    expect(addedWildcards(twice, twice)).toEqual([]);
+    expect(addedWildcards('', spanning)).toStrictEqual([spanning]);
+    expect(addedWildcards(spanning, spanning)).toStrictEqual([]);
+    expect(addedWildcards("import * as g from 'g';", spanning)).toStrictEqual([spanning]);
+    expect(addedWildcards("export * from 'c';", twice)).toStrictEqual(["export * from 'c';"]);
+    expect(addedWildcards(twice, twice)).toStrictEqual([]);
   });
 
   it('[MN-02] [regression] a wildcard declaration with another module specifier is a new one, spaces inside the specifier included', () => {
     const input = 'import * as ns from "one  two";';
     const output = 'import * as ns from "one two";';
 
-    expect(addedWildcards(input, output)).toEqual([output]);
-    expect(addedWildcards(input, input)).toEqual([]);
+    expect(addedWildcards(input, output)).toStrictEqual([output]);
+    expect(addedWildcards(input, input)).toStrictEqual([]);
   });
 
   for (const { rule, mark, code } of FIXTURES) {
@@ -178,7 +182,7 @@ describe('migrate output writes named imports only', () => {
       const output = fixed([rule], code);
 
       expect(output).not.toBe(code);
-      expect(addedWildcards(code, output)).toEqual([]);
+      expect(addedWildcards(code, output)).toStrictEqual([]);
     });
   }
 
@@ -196,7 +200,7 @@ describe('migrate output writes named imports only', () => {
     const output = fixed(MIGRATE_RULES, code);
 
     expect(output).toContain('export const R = z.object({ id: z.string() });');
-    expect(addedWildcards(code, output)).toEqual([]);
+    expect(addedWildcards(code, output)).toStrictEqual([]);
   });
 
   it("[MN-05] an unbound z ends as import { z } from 'zod/mini' after the other imports", () => {

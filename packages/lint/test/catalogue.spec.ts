@@ -1003,7 +1003,7 @@ describe('catalogue and the registered rules', () => {
     const builtBorrowed = CATALOGUE.filter(
       (row) => row.kind === 'borrowed' && row.status === 'built',
     );
-    expect(builtBorrowed.map((row) => row.id).sort()).toEqual([
+    expect(builtBorrowed.map((row) => row.id).sort()).toStrictEqual([
       'consistent-type-imports',
       'no-empty',
       'no-eval',
@@ -1024,7 +1024,7 @@ describe('catalogue and the registered rules', () => {
     for (const name of registeredNames) {
       if (rowOf(name) === undefined) continue;
       const messages = rules[name]?.meta?.messages;
-      expect(messages).toEqual(messagesOf(name));
+      expect(messages).toStrictEqual(messagesOf(name));
       compared += 1;
     }
     expect(compared).toBeGreaterThan(0);
@@ -1051,7 +1051,7 @@ describe('catalogue messages', () => {
     expect(CATALOGUE.length).toBeGreaterThan(0);
     for (const row of CATALOGUE) {
       const texts = messagesOf(row.id);
-      expect(Object.keys(texts).sort()).toEqual(Object.keys(row.messages).sort());
+      expect(Object.keys(texts).sort()).toStrictEqual(Object.keys(row.messages).sort());
       for (const [messageId, message] of Object.entries(row.messages)) {
         expect(texts[messageId]).toBe(`${message.what}. Fix: ${message.fix}`);
       }
@@ -1137,7 +1137,7 @@ describe('catalogue H7 texts', () => {
 
   it('[DL-58][T-1172] migrate-tagged-error has the tag-read message and the wire note, its other ids stay', () => {
     const row = rowOf('migrate-tagged-error');
-    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+    expect(Object.keys(row?.messages ?? {}).sort()).toStrictEqual([
       'autoDataClass',
       'autoDataError',
       'autoErrorTagRead',
@@ -1149,11 +1149,11 @@ describe('catalogue H7 texts', () => {
       'noteEquality',
       'noteErrorWire',
     ]);
-    expect(row?.messages['autoErrorTagRead']).toEqual({
+    expect(row?.messages['autoErrorTagRead']).toStrictEqual({
       what: 'A failure is told apart by `name`, not by the old `_tag` field',
       fix: "Compare `e.name === 'Name'` or `switch (e.name)`; see `#tagged-errors`",
     });
-    expect(row?.messages['noteErrorWire']).toEqual({
+    expect(row?.messages['noteErrorWire']).toStrictEqual({
       what: 'This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag`',
       fix: 'Check the wire format and write the encoder for the fields it needs by hand; see `#tagged-errors`',
     });
@@ -1163,7 +1163,7 @@ describe('catalogue H7 texts', () => {
 
   it('[T-1317] migrate-cache has the hoist message, its other ids stay', () => {
     const row = rowOf('migrate-cache');
-    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+    expect(Object.keys(row?.messages ?? {}).sort()).toStrictEqual([
       'autoCacheGet',
       'autoCacheMember',
       'autoMemo',
@@ -1172,7 +1172,7 @@ describe('catalogue H7 texts', () => {
       'fallbackCacheShape',
       'fallbackTtl',
     ]);
-    expect(row?.messages['autoMemoHoist']).toEqual({
+    expect(row?.messages['autoMemoHoist']).toStrictEqual({
       what: 'A cache made inside an op is built again on every run',
       fix: 'Create it once at module level and read it in the op; if it needs a value of the op, build it in a `wire` factory by hand; see `#cache-memo`',
     });
@@ -1181,7 +1181,7 @@ describe('catalogue H7 texts', () => {
 
   it('[SP-17][T-1177] migrate-schedule has the idempotent-mark message, its other ids stay', () => {
     const row = rowOf('migrate-schedule');
-    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+    expect(Object.keys(row?.messages ?? {}).sort()).toStrictEqual([
       'autoRepeat',
       'autoRetry',
       'autoRetryIdempotent',
@@ -1190,11 +1190,11 @@ describe('catalogue H7 texts', () => {
       'retryOnValue',
       'suggestRetryOnValue',
     ]);
-    expect(row?.messages['autoRetryIdempotent']).toEqual({
+    expect(row?.messages['autoRetryIdempotent']).toStrictEqual({
       what: 'A retry around a deadline needs the `idempotent` mark',
       fix: 'Check that the call is safe to repeat, or remove the retry; see `#retry`',
     });
-    expect(row?.messages['autoRetry']).toEqual({
+    expect(row?.messages['autoRetry']).toStrictEqual({
       what: "Effect's schedule options map to explicit `retry` options",
       fix: 'Write `times`, `delay` or `policy`, and `retryOnError`; see `#retry`',
     });
@@ -1211,7 +1211,7 @@ describe('catalogue H7 texts', () => {
 
   it('[DL-54] no-unsafe-transient names the flag and the statement-level deadlock', () => {
     const row = rowOf('no-unsafe-transient');
-    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+    expect(Object.keys(row?.messages ?? {}).sort()).toStrictEqual([
       'transientNotLiteral',
       'transientUnjustified',
     ]);
@@ -1238,7 +1238,7 @@ describe('catalogue H7 texts', () => {
     const row = rowOf('no-unused-deps');
     expect(row?.status).toBe('built');
     expect(row?.kind).toBe('enforce');
-    expect(row?.presets).toEqual(['recommended', 'strict', 'migrate-from-effect']);
+    expect(row?.presets).toStrictEqual(['recommended', 'strict', 'migrate-from-effect']);
     expect(Object.keys(row?.messages ?? {})).not.toContain('found');
     for (const preset of ['recommended', 'strict', 'migrate-from-effect'] as const) {
       expect(membersOf(preset)).toContain('no-unused-deps');
@@ -1257,7 +1257,7 @@ describe('catalogue H7 texts', () => {
       engine: 'L1',
       presets: ['recommended', 'strict', 'migrate-from-effect'],
     });
-    expect(Object.keys(row?.messages ?? {})).toEqual(['renamedApi']);
+    expect(Object.keys(row?.messages ?? {})).toStrictEqual(['renamedApi']);
     expect(row?.messages['renamedApi']?.fix).toMatch(/^Write /);
     for (const preset of ['recommended', 'strict', 'migrate-from-effect'] as const) {
       expect(membersOf(preset)).toContain('no-renamed-api');
@@ -1278,7 +1278,7 @@ describe('catalogue H7 texts', () => {
       docRow: 'lint-and-tooling-plan §3.1 #21',
       goal: 'Failures are retried through `retryOnError`, values through `retryIf` (QG-12, type-aware)',
     });
-    expect(Object.keys(row?.messages ?? {})).toEqual([
+    expect(Object.keys(row?.messages ?? {})).toStrictEqual([
       'retryIfTakesError',
       'retryIfDoesNotFitRetryOnError',
       'retryOnErrorAlreadySet',
@@ -1305,7 +1305,7 @@ describe('catalogue H7 texts', () => {
     };
     for (const [id, [severity, needs, fix, engine]] of Object.entries(before)) {
       const row = rowOf(id);
-      expect([row?.severity, row?.needs, row?.fix, row?.engine], id).toEqual([
+      expect([row?.severity, row?.needs, row?.fix, row?.engine], id).toStrictEqual([
         severity,
         needs,
         fix,
@@ -1323,9 +1323,11 @@ describe('catalogue message contracts', () => {
       const found = rowOf(id);
       expect(found, id).toBeDefined();
       const expected = MESSAGE_CONTRACTS[id] ?? {};
-      expect(Object.keys(found?.messages ?? {}).sort(), id).toEqual(Object.keys(expected).sort());
+      expect(Object.keys(found?.messages ?? {}).sort(), id).toStrictEqual(
+        Object.keys(expected).sort(),
+      );
       for (const [messageId, [what, fix]] of Object.entries(expected)) {
-        expect(found?.messages[messageId], `${id}.${messageId}`).toEqual({
+        expect(found?.messages[messageId], `${id}.${messageId}`).toStrictEqual({
           what,
           fix,
         });
@@ -1357,7 +1359,7 @@ describe('no-comments row', () => {
   it('[NC-16] is one built enforce row with the five message ids of the DL-216 rule, in the rules record', () => {
     const found = rowOf('no-comments');
     expect(found?.kind).toBe('enforce');
-    expect(Object.keys(found?.messages ?? {})).toEqual([
+    expect(Object.keys(found?.messages ?? {})).toStrictEqual([
       'comment',
       'workaroundTarget',
       'directiveReason',
@@ -1376,14 +1378,14 @@ describe('catalogue row attributes', () => {
       expect(found, id).toBeDefined();
       const actual: Readonly<Record<string, unknown>> = { ...found };
       for (const [key, value] of Object.entries(expected))
-        expect(actual[key], `${id}.${key}`).toEqual(value);
+        expect(actual[key], `${id}.${key}`).toStrictEqual(value);
     });
   }
 
   it('[catalogue] repo-only rows are in the internal preset only', () => {
     for (const id of REPO_ONLY_IDS) {
       const found = rowOf(id);
-      expect(found?.presets, id).toEqual(['internal']);
+      expect(found?.presets, id).toStrictEqual(['internal']);
       for (const preset of ['recommended', 'strict', 'migrate-from-effect']) {
         expect(found?.presets, `${id} in ${preset}`).not.toContain(preset);
       }
@@ -1392,11 +1394,11 @@ describe('catalogue row attributes', () => {
 
   it('[T-1139] the promoted H7 rows carry the preset letters of the plan', () => {
     const recommended = ['recommended', 'strict', 'migrate-from-effect'];
-    expect(rowOf('race-semantics')?.presets).toEqual(['migrate-from-effect']);
-    expect(rowOf('unwrap-at-edges')?.presets).toEqual(recommended);
-    expect(rowOf('no-underscore-tag')?.presets).toEqual(recommended);
-    expect(rowOf('no-unused-deps')?.presets).toEqual(recommended);
-    expect(rowOf('no-conflicting-dep-names')?.presets).toEqual([...recommended, 'typed']);
+    expect(rowOf('race-semantics')?.presets).toStrictEqual(['migrate-from-effect']);
+    expect(rowOf('unwrap-at-edges')?.presets).toStrictEqual(recommended);
+    expect(rowOf('no-underscore-tag')?.presets).toStrictEqual(recommended);
+    expect(rowOf('no-unused-deps')?.presets).toStrictEqual(recommended);
+    expect(rowOf('no-conflicting-dep-names')?.presets).toStrictEqual([...recommended, 'typed']);
   });
 
   it('[catalogue] borrowed rows are built config-only rows and keep their kind', () => {
@@ -1496,7 +1498,7 @@ describe('formatFinding', () => {
         .filter(([, message]) => oldCommand.test(message.what) || oldCommand.test(message.fix))
         .map(([id]) => `${row.id}.${id}`),
     );
-    expect(offenders).toEqual([]);
+    expect(offenders).toStrictEqual([]);
   });
 
   it('[T-1289] onExit appears only inside a code span that contains scope(', () => {
@@ -1513,7 +1515,7 @@ describe('formatFinding', () => {
         })
         .map(([where]) => where),
     );
-    expect(offenders).toEqual([]);
+    expect(offenders).toStrictEqual([]);
   });
 
   it('[T-1289] the explicit-scope-exit fixes show the whole scope call', () => {
@@ -1614,7 +1616,7 @@ describe('formatFinding', () => {
         )
         .map(([id]) => `${row.id}.${id}`),
     );
-    expect(offenders).toEqual([]);
+    expect(offenders).toStrictEqual([]);
   });
 
   it('[T-1167] the Outcome check catches the word in a text (exceptional)', () => {

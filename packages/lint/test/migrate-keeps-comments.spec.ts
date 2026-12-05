@@ -158,18 +158,18 @@ const sweptRules = plugin.rules as unknown as Rules;
 describe('migrate rules keep comments', () => {
   it('[MK-01] [regression] has a fixture for every migrate rule of the plugin', () => {
     const migrating = Object.keys(plugin.rules).filter((name) => name.startsWith(MIGRATE));
-    expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toEqual(migrating.toSorted());
+    expect(FIXTURES.map((fixture) => fixture.rule).toSorted()).toStrictEqual(migrating.toSorted());
   });
 
   for (const fixture of FIXTURES) {
     it(`[MK-02] ${fixture.rule} keeps a block comment from every position`, () => {
-      expect(sweep(sweptRules, fixture, blockComment)).toEqual([]);
+      expect(sweep(sweptRules, fixture, blockComment)).toStrictEqual([]);
     });
   }
 
   for (const fixture of FIXTURES) {
     it(`[MK-03] ${fixture.rule} keeps a line comment from every position`, () => {
-      expect(sweep(sweptRules, fixture, lineComment)).toEqual([]);
+      expect(sweep(sweptRules, fixture, lineComment)).toStrictEqual([]);
     });
   }
 
@@ -194,8 +194,12 @@ describe('migrate rules keep comments', () => {
       { rule, code: 'old(a);' },
       blockComment,
     );
-    expect(failures.map((failure) => `${failure.rule} ${failure.kind} ${failure.comment}`)).toEqual(
-      ['migrate-probe dropped kept1', 'migrate-probe dropped kept2', 'migrate-probe dropped kept3'],
-    );
+    expect(
+      failures.map((failure) => `${failure.rule} ${failure.kind} ${failure.comment}`),
+    ).toStrictEqual([
+      'migrate-probe dropped kept1',
+      'migrate-probe dropped kept2',
+      'migrate-probe dropped kept3',
+    ]);
   });
 });

@@ -63,7 +63,7 @@ describe('no clones in the package sources', () => {
   it(
     '[LC-01] the 7 clones of the last slice are gone',
     () => {
-      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toEqual([]);
+      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toStrictEqual([]);
     },
     SCAN_TIMEOUT_MS,
   );
@@ -71,7 +71,7 @@ describe('no clones in the package sources', () => {
   it(
     '[LC-02] the whole report is empty',
     () => {
-      expect(clonePairs()).toEqual([]);
+      expect(clonePairs()).toStrictEqual([]);
     },
     SCAN_TIMEOUT_MS,
   );
