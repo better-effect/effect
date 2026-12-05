@@ -14,8 +14,8 @@ const HELLO_TEXT = 'hello\n';
 const HELLO_BLOB_ID = 'ce013625030ba8dba906f756967f9e9ca394464a';
 const UNKNOWN_OBJECT = 'deadbeef';
 const MISSING_FOLDER = 'absent';
-const COUNTER_FILE = 'calls.txt';
-const FAKE_GIT = `#!/bin/sh\necho call >> "$(dirname "$0")/${COUNTER_FILE}"\necho broken >&2\nexit 1\n`;
+const COUNTER_FILE = 'git.calls';
+const FAKE_GIT = `#!/bin/sh\necho call >> "$0.calls"\necho broken >&2\nexit 1\n`;
 const EXECUTABLE = 0o755;
 const GIT_ERROR_NAME = 'GitError';
 
