@@ -12,6 +12,7 @@
         "{workspaceRoot}/packages/**/*",
         "{workspaceRoot}/docs/**/*",
         "{workspaceRoot}/nx.json",
+        "{workspaceRoot}/AGENTS.md",
         "{workspaceRoot}/pnpm-lock.yaml",
         "{workspaceRoot}/.changeset/**/*"
       ],
