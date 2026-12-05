@@ -24,7 +24,7 @@
       "options": {
         "commands": [
           "oxlint --deny-warnings {projectRoot}",
-          "rslint --quiet {projectRoot}",
+          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet {projectRoot}",
           "eslint --max-warnings 0 {projectRoot}"
         ],
         "parallel": false

@@ -72,6 +72,11 @@ const reported = (
   options,
 });
 
+const pinned = (id: Behaviour, entry: InvalidCase, what: string): InvalidCase => ({
+  ...entry,
+  name: `[${id}][regression] ${BEHAVIOURS[id]} (invalid), ${what}`,
+});
+
 const outside = (line: number, column: number, borders: string = DEFAULT_BORDERS) =>
   reportAt(OUTSIDE, line, column, { borders });
 
@@ -145,6 +150,14 @@ const OFFERED_AT: ExpectedReport = {
   suggestions: [{ messageId: 'useUse', output: withUse.replace(OP_CALL, 'await use(g())') }],
 };
 
+const AIRLOCK_AT: ExpectedReport = { ...reportAt(IN_OP, 4, 40), suggestions: [] };
+const AIRLOCK_CALL = lines(
+  "import { airlock, op, run, unwrap } from '@better-effect/core';",
+  'const job = op()(async () => 1);',
+  "const guard = airlock({ classify: () => 'defect' });",
+  'export const value = guard(async () => unwrap(await run(job, {})));',
+);
+
 const places: readonly InvalidCase[] = [
   reported('UE-01', FILE, TOP, [outside(2, 22)]),
   reported('UE-02', 'test/policy.spec.ts', TOP, [outside(2, 22)]),
@@ -170,9 +183,24 @@ const places: readonly InvalidCase[] = [
     lines(CORE, 'const open = unwrap;', 'export const delay = open(check(1));'),
     [outside(3, 22)],
   ),
+  pinned(
+    'UE-05',
+    reported(
+      'UE-05',
+      FILE,
+      lines(NAMESPACE, 'const { unwrap: open } = be;', 'export const delay = open(check(1));'),
+      [outside(3, 22)],
+    ),
+    'a namespace object pattern',
+  ),
   reported('UE-06', 'packages/core/test/a.spec.ts', bareFrom('../src/index.ts'), [outside(2, 1)]),
   reported('UE-06', 'packages/core/src/scope.ts', bareFrom('./result.ts'), [outside(2, 1)]),
   reported('UE-08', OP_FILE, withUse, [OFFERED_AT]),
+  pinned(
+    'UE-08',
+    reported('UE-08', FILE, AIRLOCK_CALL, [AIRLOCK_AT]),
+    'inside an airlock callback',
+  ),
 ];
 
 const names: readonly InvalidCase[] = [
