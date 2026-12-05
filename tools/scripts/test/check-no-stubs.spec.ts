@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { rmSync, writeFileSync } from 'node:fs';
@@ -60,14 +61,14 @@ function report(label: 'warning' | 'error', findings: readonly string[]): string
 function effectiveConfig(configPath: string): ts.ParsedCommandLine {
   const fail = (diagnostic: ts.Diagnostic): never => {
     const text = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n');
-    throw new Error(`invalid tsconfig ${configPath}: ${text}`);
+    assert.fail(`invalid tsconfig ${configPath}: ${text}`);
   };
   const parsed = ts.getParsedCommandLineOfConfigFile(
     configPath,
     {},
     { ...ts.sys, onUnRecoverableConfigFileDiagnostic: fail },
   );
-  if (parsed === undefined) throw new Error(`invalid tsconfig ${configPath}: no result`);
+  if (parsed === undefined) assert.fail(`invalid tsconfig ${configPath}: no result`);
   const [first] = parsed.errors;
   return first === undefined ? parsed : fail(first);
 }
@@ -136,17 +137,17 @@ const isJson = (value: unknown): value is Json =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function jsonAt(value: unknown, field: string): Json {
-  if (!isJson(value)) throw new Error(`${field} is no object`);
+  if (!isJson(value)) assert.fail(`${field} is no object`);
   return value;
 }
 
 function listAt(value: unknown, field: string): readonly unknown[] {
-  if (!Array.isArray(value)) throw new Error(`${field} is no list`);
+  if (!Array.isArray(value)) assert.fail(`${field} is no list`);
   return value as readonly unknown[];
 }
 
 function textAt(value: unknown, field: string): string {
-  if (typeof value !== 'string') throw new Error(`${field} is no string`);
+  if (typeof value !== 'string') assert.fail(`${field} is no string`);
   return value;
 }
 
@@ -163,14 +164,14 @@ function lineStarting(file: string, start: string): string {
   const found = readRepo(file)
     .split('\n')
     .find((line) => line.startsWith(start));
-  if (found === undefined) throw new Error(`${file} has no line that starts with "${start}"`);
+  if (found === undefined) assert.fail(`${file} has no line that starts with "${start}"`);
   return found;
 }
 
 function gatesSection(): readonly string[] {
   const lines = readRepo('docs/process.md').split('\n');
   const start = lines.indexOf('## Gates');
-  if (start === -1) throw new Error('docs/process.md has no "## Gates" section');
+  if (start === -1) assert.fail('docs/process.md has no "## Gates" section');
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => line.startsWith('## '));
   return end === -1 ? rest : rest.slice(0, end);
@@ -179,7 +180,7 @@ function gatesSection(): readonly string[] {
 function workflowStep(name: string): readonly string[] {
   const lines = readRepo('.github/workflows/ci.yml').split('\n');
   const start = lines.findIndex((line) => line.trim() === `- name: ${name}`);
-  if (start === -1) throw new Error(`ci.yml has no step "${name}"`);
+  if (start === -1) assert.fail(`ci.yml has no step "${name}"`);
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => line.trim().startsWith('- '));
   return (end === -1 ? rest : rest.slice(0, end))
