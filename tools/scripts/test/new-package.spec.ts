@@ -327,4 +327,16 @@ describe('new-package', () => {
       expect(stdout).toContain(file.path);
     }
   });
+
+  it('[NP-19] the generated lint target runs rslint through the report script', () => {
+    for (const kind of ['core', 'package', 'plugin'] as const) {
+      const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
+      const lint = child(child(json(files, 'project.json'), 'targets'), 'lint');
+      expect(child(lint, 'options')['commands']).toEqual([
+        'oxlint --deny-warnings {projectRoot}',
+        'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet {projectRoot}',
+        'eslint --max-warnings 0 {projectRoot}',
+      ]);
+    }
+  });
 });
