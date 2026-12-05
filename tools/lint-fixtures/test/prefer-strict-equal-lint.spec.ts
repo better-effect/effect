@@ -1,11 +1,11 @@
 import path from 'node:path';
-import { Rslint } from '@rslint/lint';
-import { afterAll, describe, expect, it } from '@rstest/lint';
+import { Rslint } from '@rslint/core';
+import { afterAll, describe, expect, it } from '@rstest/core';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 const PROBE_FILE = 'packages/lint/test/prefer-strict-equal-probe.spec.ts';
 const RULE_ID = 'rstest/prefer-strict-equal';
-const HEADER = "import { describe, expect, it } from '@rstest/lint';\n";
+const HEADER = "import { describe, expect, it } from '@rstest/core';\n";
 
 const rslint = new Rslint({ cwd: repoRoot, overrideConfigFile: 'rslint.config.ts' });
 
