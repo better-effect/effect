@@ -18,6 +18,14 @@ interface HostRun {
   readonly findings: readonly Finding[];
 }
 
+interface OwnedExpectation {
+  readonly id: string;
+  readonly title: string;
+  readonly file: string;
+  readonly host: HostName;
+  readonly rule: string;
+}
+
 interface Expectation {
   readonly id: string;
   readonly file: string;
@@ -102,6 +110,58 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
+  },
+];
+
+const OWNED: readonly OwnedExpectation[] = [
+  {
+    id: 'LH-1801-01',
+    title: 'generic Array type is reported by rslint',
+    file: 'array-generic.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/array-type',
+  },
+  {
+    id: 'LH-1801-02',
+    title: 'object type alias is reported by rslint',
+    file: 'interface-style.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/consistent-type-definitions',
+  },
+  {
+    id: 'LH-1801-03',
+    title: 'index signature object is reported by rslint',
+    file: 'indexed-signature.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/consistent-indexed-object-style',
+  },
+  {
+    id: 'LH-1801-04',
+    title: 'generic arguments on the constructor are reported by rslint',
+    file: 'generic-constructor.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/consistent-generic-constructors',
+  },
+  {
+    id: 'LH-1801-05',
+    title: 'annotation that repeats the literal type is reported by rslint',
+    file: 'inferrable-type.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/no-inferrable-types',
+  },
+  {
+    id: 'LH-1801-06',
+    title: 'public modifier is reported by rslint',
+    file: 'public-modifier.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/explicit-member-accessibility',
+  },
+  {
+    id: 'LH-1801-07',
+    title: 'getter that returns a literal is reported by rslint',
+    file: 'literal-getter.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/class-literal-property-style',
   },
 ];
 
@@ -273,6 +333,15 @@ describe('lint hosts', () => {
           completedViolation(host),
         );
       }
+    });
+  }
+
+  for (const owned of OWNED) {
+    it(`[${owned.id}] ${owned.title}`, () => {
+      const run = runFor(key(owned.host, 'violations'));
+      expect(violationVerdict(owned.host, run, owned.file, owned.rule)).toEqual(
+        completedViolation(owned.host),
+      );
     });
   }
 
