@@ -48,7 +48,6 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'presetRowIds',
   'presets',
   'renderOxlintPreset',
-  'repoConfigs',
   'rowOf',
 ];
 

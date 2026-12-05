@@ -1,0 +1,404 @@
+{
+  "eslint": {
+    "packages/core/src/index.ts": {
+      "count": 133,
+      "digest": "a7feeacd2f8dc9fb6318f14a49ca6b076c8a4f87441e902a42f8d0b553e46ad3"
+    },
+    "packages/kernel/src/index.ts": {
+      "count": 133,
+      "digest": "a7feeacd2f8dc9fb6318f14a49ca6b076c8a4f87441e902a42f8d0b553e46ad3"
+    },
+    "packages/kernel/src/named-error.ts": {
+      "count": 132,
+      "digest": "b7f64a8d706f5728ccfd7c5056bdfb0f68ad39a9dd6c8b077c9744a66d3fc347"
+    },
+    "packages/cli/src/index.ts": {
+      "count": 132,
+      "digest": "70bc127886b17f0ec61c8e18bb0ae86d61e42a817e452c0bfda03676b93b5d9c"
+    },
+    "packages/lint/src/rules/index.ts": {
+      "count": 133,
+      "digest": "990a2c0f1e981ffe893d4811ac60fec48381dc2f93901e9121b611d6753843fe"
+    },
+    "packages/wire/src/index.ts": {
+      "count": 133,
+      "digest": "990a2c0f1e981ffe893d4811ac60fec48381dc2f93901e9121b611d6753843fe"
+    },
+    "packages/core/test/named-error.spec.ts": {
+      "count": 121,
+      "digest": "42abef8370e3bdf951d7ec4cc22b4fb244f173ad69ee48442f67cdbf102da323"
+    },
+    "packages/core/test/unreachable.spec.ts": {
+      "count": 119,
+      "digest": "a8d0761c3d520005c168af9eec0d64313bae8a2e30e6ec1a1d8d7dfb28085b1e"
+    },
+    "packages/cli/test/support/project.ts": {
+      "count": 121,
+      "digest": "42abef8370e3bdf951d7ec4cc22b4fb244f173ad69ee48442f67cdbf102da323"
+    },
+    "tools/scripts/changed-lint.ts": {
+      "count": 132,
+      "digest": "413f52da2d8967f682d182b9789e10b8b7521f1cfd09353a9fcc77e7c1d5fdfb"
+    },
+    "tools/scripts/test/check-built-globals.spec.ts": {
+      "count": 121,
+      "digest": "42abef8370e3bdf951d7ec4cc22b4fb244f173ad69ee48442f67cdbf102da323"
+    },
+    "packages/cli/src/bench/runtime.ts": {
+      "count": 131,
+      "digest": "ecf186c642711c6cd111fdd7a0939c983f8eeecff5715a47314d5e915cdfd44c"
+    },
+    "packages/cli/src/bench/tests-read.ts": {
+      "count": 131,
+      "digest": "ecf186c642711c6cd111fdd7a0939c983f8eeecff5715a47314d5e915cdfd44c"
+    },
+    "packages/cli/src/codemod.ts": {
+      "count": 131,
+      "digest": "ecf186c642711c6cd111fdd7a0939c983f8eeecff5715a47314d5e915cdfd44c"
+    },
+    "packages/cli/src/deps.ts": {
+      "count": 131,
+      "digest": "ecf186c642711c6cd111fdd7a0939c983f8eeecff5715a47314d5e915cdfd44c"
+    },
+    "packages/cli/src/polish.ts": {
+      "count": 131,
+      "digest": "ecf186c642711c6cd111fdd7a0939c983f8eeecff5715a47314d5e915cdfd44c"
+    },
+    "packages/cli/src/polish/launchers.ts": {
+      "count": 131,
+      "digest": "ecf186c642711c6cd111fdd7a0939c983f8eeecff5715a47314d5e915cdfd44c"
+    },
+    "packages/cli/src/repair.ts": {
+      "count": 131,
+      "digest": "ecf186c642711c6cd111fdd7a0939c983f8eeecff5715a47314d5e915cdfd44c"
+    },
+    "packages/cli/src/worktree.ts": {
+      "count": 131,
+      "digest": "ecf186c642711c6cd111fdd7a0939c983f8eeecff5715a47314d5e915cdfd44c"
+    },
+    "packages/core/src/resource.ts": {
+      "count": 132,
+      "digest": "54bde5838dc50c4b375f4d2ec8f4041247fdbdf6648ce684a5db446893db53cc"
+    },
+    "packages/kernel/src/result.ts": {
+      "count": 132,
+      "digest": "54bde5838dc50c4b375f4d2ec8f4041247fdbdf6648ce684a5db446893db53cc"
+    },
+    "packages/kernel/src/unreachable.ts": {
+      "count": 132,
+      "digest": "54bde5838dc50c4b375f4d2ec8f4041247fdbdf6648ce684a5db446893db53cc"
+    },
+    "packages/lint/src/catalogue.ts": {
+      "count": 132,
+      "digest": "b68aaab3d0f9e5eb75cbb6b242bfe494ee56d81139d4cb03e8602e6a12689377"
+    },
+    "packages/lint/src/catalogue/rows.ts": {
+      "count": 132,
+      "digest": "b68aaab3d0f9e5eb75cbb6b242bfe494ee56d81139d4cb03e8602e6a12689377"
+    },
+    "packages/lint/src/kit/create-rule.ts": {
+      "count": 132,
+      "digest": "b68aaab3d0f9e5eb75cbb6b242bfe494ee56d81139d4cb03e8602e6a12689377"
+    },
+    "packages/lint/src/kit/typed.ts": {
+      "count": 132,
+      "digest": "b68aaab3d0f9e5eb75cbb6b242bfe494ee56d81139d4cb03e8602e6a12689377"
+    },
+    "packages/lint/src/presets.ts": {
+      "count": 132,
+      "digest": "b68aaab3d0f9e5eb75cbb6b242bfe494ee56d81139d4cb03e8602e6a12689377"
+    },
+    "packages/lint/src/rules/migrate-gen/sync.ts": {
+      "count": 132,
+      "digest": "b68aaab3d0f9e5eb75cbb6b242bfe494ee56d81139d4cb03e8602e6a12689377"
+    },
+    "packages/wire/src/wire.ts": {
+      "count": 132,
+      "digest": "b68aaab3d0f9e5eb75cbb6b242bfe494ee56d81139d4cb03e8602e6a12689377"
+    },
+    "tools/scripts/behaviour-coverage.ts": {
+      "count": 131,
+      "digest": "a7d5038416b46aaf5328f9327d8286b9a97acae276bbe07d340a390690506106"
+    },
+    "tools/scripts/check-boundaries.ts": {
+      "count": 131,
+      "digest": "a7d5038416b46aaf5328f9327d8286b9a97acae276bbe07d340a390690506106"
+    },
+    "tools/scripts/lint-parity.ts": {
+      "count": 131,
+      "digest": "a7d5038416b46aaf5328f9327d8286b9a97acae276bbe07d340a390690506106"
+    },
+    "tools/scripts/release-version.ts": {
+      "count": 131,
+      "digest": "a7d5038416b46aaf5328f9327d8286b9a97acae276bbe07d340a390690506106"
+    }
+  },
+  "rslint": {
+    "packages/core/src/index.ts": {
+      "count": 63,
+      "digest": "64e752d73445b9cf7607bc80d7fb1630cacd386941e55268f955747ccb3156f0"
+    },
+    "packages/kernel/src/index.ts": {
+      "count": 63,
+      "digest": "64e752d73445b9cf7607bc80d7fb1630cacd386941e55268f955747ccb3156f0"
+    },
+    "packages/kernel/src/named-error.ts": {
+      "count": 62,
+      "digest": "ec94b34bc17abca52a111895de9166588df547b974976198c9164c36495c190a"
+    },
+    "packages/cli/src/index.ts": {
+      "count": 62,
+      "digest": "76aed7b8909f5a1ebf5ef3f764f8a5096f061acec65e0501c722b0fcc75d19f5"
+    },
+    "packages/lint/src/rules/index.ts": {
+      "count": 63,
+      "digest": "c5dbbb1165325b24d94d789e048386062a79a739d1a910006c0a6b514ea5d873"
+    },
+    "packages/wire/src/index.ts": {
+      "count": 63,
+      "digest": "c5dbbb1165325b24d94d789e048386062a79a739d1a910006c0a6b514ea5d873"
+    },
+    "packages/core/test/named-error.spec.ts": {
+      "count": 51,
+      "digest": "8c3967b85f62d29318d0ff7382f9456e182427bb9c68d179bb5542e122d15b4d"
+    },
+    "packages/core/test/unreachable.spec.ts": {
+      "count": 50,
+      "digest": "7e0392183f2f2c2d628d85eed4b1f6793848cd56fb15eb677d8cca0ca2dcfde3"
+    },
+    "packages/cli/test/support/project.ts": {
+      "count": 51,
+      "digest": "8c3967b85f62d29318d0ff7382f9456e182427bb9c68d179bb5542e122d15b4d"
+    },
+    "tools/scripts/changed-lint.ts": {
+      "count": 62,
+      "digest": "eb018e142b3259ace89823b1f9b4a1bee013eba1fb6fa3e703fd654dd482db94"
+    },
+    "tools/scripts/test/check-built-globals.spec.ts": {
+      "count": 51,
+      "digest": "8c3967b85f62d29318d0ff7382f9456e182427bb9c68d179bb5542e122d15b4d"
+    },
+    "packages/cli/src/bench/runtime.ts": {
+      "count": 61,
+      "digest": "0fcc2e267d66acf0ccefbf48b3a82b793faa1021dfc65640ad1aa9d28ef6e95f"
+    },
+    "packages/cli/src/bench/tests-read.ts": {
+      "count": 61,
+      "digest": "0fcc2e267d66acf0ccefbf48b3a82b793faa1021dfc65640ad1aa9d28ef6e95f"
+    },
+    "packages/cli/src/codemod.ts": {
+      "count": 61,
+      "digest": "0fcc2e267d66acf0ccefbf48b3a82b793faa1021dfc65640ad1aa9d28ef6e95f"
+    },
+    "packages/cli/src/deps.ts": {
+      "count": 61,
+      "digest": "0fcc2e267d66acf0ccefbf48b3a82b793faa1021dfc65640ad1aa9d28ef6e95f"
+    },
+    "packages/cli/src/polish.ts": {
+      "count": 61,
+      "digest": "0fcc2e267d66acf0ccefbf48b3a82b793faa1021dfc65640ad1aa9d28ef6e95f"
+    },
+    "packages/cli/src/polish/launchers.ts": {
+      "count": 61,
+      "digest": "0fcc2e267d66acf0ccefbf48b3a82b793faa1021dfc65640ad1aa9d28ef6e95f"
+    },
+    "packages/cli/src/repair.ts": {
+      "count": 61,
+      "digest": "0fcc2e267d66acf0ccefbf48b3a82b793faa1021dfc65640ad1aa9d28ef6e95f"
+    },
+    "packages/cli/src/worktree.ts": {
+      "count": 61,
+      "digest": "0fcc2e267d66acf0ccefbf48b3a82b793faa1021dfc65640ad1aa9d28ef6e95f"
+    },
+    "packages/core/src/resource.ts": {
+      "count": 62,
+      "digest": "cf44ddc1703e7287b6ee1dbbdd190c5e452235ed7539b04df76757353d010c4d"
+    },
+    "packages/kernel/src/result.ts": {
+      "count": 62,
+      "digest": "cf44ddc1703e7287b6ee1dbbdd190c5e452235ed7539b04df76757353d010c4d"
+    },
+    "packages/kernel/src/unreachable.ts": {
+      "count": 62,
+      "digest": "cf44ddc1703e7287b6ee1dbbdd190c5e452235ed7539b04df76757353d010c4d"
+    },
+    "packages/lint/src/catalogue.ts": {
+      "count": 62,
+      "digest": "d444cb11be9e6a8893cb899ad6c55dbf903a8f3bae79b50cb0ff49f68145adef"
+    },
+    "packages/lint/src/catalogue/rows.ts": {
+      "count": 62,
+      "digest": "d444cb11be9e6a8893cb899ad6c55dbf903a8f3bae79b50cb0ff49f68145adef"
+    },
+    "packages/lint/src/kit/create-rule.ts": {
+      "count": 62,
+      "digest": "d444cb11be9e6a8893cb899ad6c55dbf903a8f3bae79b50cb0ff49f68145adef"
+    },
+    "packages/lint/src/kit/typed.ts": {
+      "count": 62,
+      "digest": "d444cb11be9e6a8893cb899ad6c55dbf903a8f3bae79b50cb0ff49f68145adef"
+    },
+    "packages/lint/src/presets.ts": {
+      "count": 62,
+      "digest": "d444cb11be9e6a8893cb899ad6c55dbf903a8f3bae79b50cb0ff49f68145adef"
+    },
+    "packages/lint/src/rules/migrate-gen/sync.ts": {
+      "count": 62,
+      "digest": "d444cb11be9e6a8893cb899ad6c55dbf903a8f3bae79b50cb0ff49f68145adef"
+    },
+    "packages/wire/src/wire.ts": {
+      "count": 62,
+      "digest": "d444cb11be9e6a8893cb899ad6c55dbf903a8f3bae79b50cb0ff49f68145adef"
+    },
+    "tools/scripts/behaviour-coverage.ts": {
+      "count": 61,
+      "digest": "e34e588cd6f026a102b8ca42236d1c2e2439266ae463c1632963ccdf3219e05d"
+    },
+    "tools/scripts/check-boundaries.ts": {
+      "count": 61,
+      "digest": "e34e588cd6f026a102b8ca42236d1c2e2439266ae463c1632963ccdf3219e05d"
+    },
+    "tools/scripts/lint-parity.ts": {
+      "count": 61,
+      "digest": "e34e588cd6f026a102b8ca42236d1c2e2439266ae463c1632963ccdf3219e05d"
+    },
+    "tools/scripts/release-version.ts": {
+      "count": 61,
+      "digest": "e34e588cd6f026a102b8ca42236d1c2e2439266ae463c1632963ccdf3219e05d"
+    }
+  },
+  "oxlint": {
+    "packages/core/src/index.ts": {
+      "count": 61,
+      "digest": "c6b2769e2e12f6c5d19210d2d1b983975d133e9b38b257efd17ae82e2bc1b71c"
+    },
+    "packages/kernel/src/index.ts": {
+      "count": 61,
+      "digest": "c6b2769e2e12f6c5d19210d2d1b983975d133e9b38b257efd17ae82e2bc1b71c"
+    },
+    "packages/kernel/src/named-error.ts": {
+      "count": 60,
+      "digest": "e5cc005fdbf2ffb957cd7ca754bfcdbe6f58008b82edbca1270da86f58fa51d5"
+    },
+    "packages/cli/src/index.ts": {
+      "count": 60,
+      "digest": "f058a3adf3e9da548f892b9029e280915cceedf80d96a6aa6a38b55895b31fa2"
+    },
+    "packages/lint/src/rules/index.ts": {
+      "count": 61,
+      "digest": "aaec383555d33a1aaaa9c1e3dac037e9a54236f26b8db8ad207e5ee11ce293cb"
+    },
+    "packages/wire/src/index.ts": {
+      "count": 61,
+      "digest": "aaec383555d33a1aaaa9c1e3dac037e9a54236f26b8db8ad207e5ee11ce293cb"
+    },
+    "packages/core/test/named-error.spec.ts": {
+      "count": 50,
+      "digest": "9e822af5530494926a24397096a7e2557b7892f3fc5722c846e82ce0c15f0e7d"
+    },
+    "packages/core/test/unreachable.spec.ts": {
+      "count": 49,
+      "digest": "9575b3bbe332bee595f5015182a3558b05cef4960f6efcd68163c85275b49759"
+    },
+    "packages/cli/test/support/project.ts": {
+      "count": 50,
+      "digest": "9e822af5530494926a24397096a7e2557b7892f3fc5722c846e82ce0c15f0e7d"
+    },
+    "tools/scripts/changed-lint.ts": {
+      "count": 60,
+      "digest": "44aff17f2793608629676e29c69f6322f2df626a1b5386ab49b2bc336354e885"
+    },
+    "tools/scripts/test/check-built-globals.spec.ts": {
+      "count": 50,
+      "digest": "9e822af5530494926a24397096a7e2557b7892f3fc5722c846e82ce0c15f0e7d"
+    },
+    "packages/cli/src/bench/runtime.ts": {
+      "count": 59,
+      "digest": "6009c73d8718b21e22499fbd2c6285464e14434d8bfcf425cf7107a327a1addc"
+    },
+    "packages/cli/src/bench/tests-read.ts": {
+      "count": 59,
+      "digest": "6009c73d8718b21e22499fbd2c6285464e14434d8bfcf425cf7107a327a1addc"
+    },
+    "packages/cli/src/codemod.ts": {
+      "count": 59,
+      "digest": "6009c73d8718b21e22499fbd2c6285464e14434d8bfcf425cf7107a327a1addc"
+    },
+    "packages/cli/src/deps.ts": {
+      "count": 59,
+      "digest": "6009c73d8718b21e22499fbd2c6285464e14434d8bfcf425cf7107a327a1addc"
+    },
+    "packages/cli/src/polish.ts": {
+      "count": 59,
+      "digest": "6009c73d8718b21e22499fbd2c6285464e14434d8bfcf425cf7107a327a1addc"
+    },
+    "packages/cli/src/polish/launchers.ts": {
+      "count": 59,
+      "digest": "6009c73d8718b21e22499fbd2c6285464e14434d8bfcf425cf7107a327a1addc"
+    },
+    "packages/cli/src/repair.ts": {
+      "count": 59,
+      "digest": "6009c73d8718b21e22499fbd2c6285464e14434d8bfcf425cf7107a327a1addc"
+    },
+    "packages/cli/src/worktree.ts": {
+      "count": 59,
+      "digest": "6009c73d8718b21e22499fbd2c6285464e14434d8bfcf425cf7107a327a1addc"
+    },
+    "packages/core/src/resource.ts": {
+      "count": 60,
+      "digest": "5e6ab444ad11ffb86840021bfa256765fbb50d086f2c29296009cd0abbda074b"
+    },
+    "packages/kernel/src/result.ts": {
+      "count": 60,
+      "digest": "5e6ab444ad11ffb86840021bfa256765fbb50d086f2c29296009cd0abbda074b"
+    },
+    "packages/kernel/src/unreachable.ts": {
+      "count": 60,
+      "digest": "5e6ab444ad11ffb86840021bfa256765fbb50d086f2c29296009cd0abbda074b"
+    },
+    "packages/lint/src/catalogue.ts": {
+      "count": 60,
+      "digest": "8d4f7bba4d6d74581468abb74865869154b4b4d92e82739d30a8b52f39f20f2a"
+    },
+    "packages/lint/src/catalogue/rows.ts": {
+      "count": 60,
+      "digest": "8d4f7bba4d6d74581468abb74865869154b4b4d92e82739d30a8b52f39f20f2a"
+    },
+    "packages/lint/src/kit/create-rule.ts": {
+      "count": 60,
+      "digest": "8d4f7bba4d6d74581468abb74865869154b4b4d92e82739d30a8b52f39f20f2a"
+    },
+    "packages/lint/src/kit/typed.ts": {
+      "count": 60,
+      "digest": "8d4f7bba4d6d74581468abb74865869154b4b4d92e82739d30a8b52f39f20f2a"
+    },
+    "packages/lint/src/presets.ts": {
+      "count": 60,
+      "digest": "8d4f7bba4d6d74581468abb74865869154b4b4d92e82739d30a8b52f39f20f2a"
+    },
+    "packages/lint/src/rules/migrate-gen/sync.ts": {
+      "count": 60,
+      "digest": "8d4f7bba4d6d74581468abb74865869154b4b4d92e82739d30a8b52f39f20f2a"
+    },
+    "packages/wire/src/wire.ts": {
+      "count": 60,
+      "digest": "8d4f7bba4d6d74581468abb74865869154b4b4d92e82739d30a8b52f39f20f2a"
+    },
+    "tools/scripts/behaviour-coverage.ts": {
+      "count": 59,
+      "digest": "e901cdacb1cf40afeee60df05b4f7a319c02a498b59ea9dbd01b4b6c4879df7c"
+    },
+    "tools/scripts/check-boundaries.ts": {
+      "count": 59,
+      "digest": "e901cdacb1cf40afeee60df05b4f7a319c02a498b59ea9dbd01b4b6c4879df7c"
+    },
+    "tools/scripts/lint-parity.ts": {
+      "count": 59,
+      "digest": "e901cdacb1cf40afeee60df05b4f7a319c02a498b59ea9dbd01b4b6c4879df7c"
+    },
+    "tools/scripts/release-version.ts": {
+      "count": 59,
+      "digest": "e901cdacb1cf40afeee60df05b4f7a319c02a498b59ea9dbd01b4b6c4879df7c"
+    }
+  }
+}
