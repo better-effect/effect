@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import { describe, expect, it } from '@rstest/core';
-import { op, run, NamedError } from '@better-effect/core';
+import { op, run, scope, NamedError } from '@better-effect/core';
 import { WIRE_DEFAULTS, wire } from '../src/index.ts';
 import type { FactoryContext, WireOptions } from '../src/index.ts';
 import { early, flushAll, gate, untilAborted } from './support/async.ts';
@@ -11,7 +11,6 @@ class RetryConfigInvalid extends NamedError('RetryConfigInvalid')<{
   readonly field: string;
 }> {}
 
-/** A `config` factory that fails typed on its first attempt and succeeds afterwards. */
 function flaky() {
   const counter = { attempts: 0 };
   const failure = new RetryConfigInvalid({ field: 'URL' });
@@ -39,7 +38,7 @@ describe('wire/retry-failed-build', () => {
       {
         config: () => {
           attempts += 1;
-          if (attempts === 1) throw new Error('boom');
+          if (attempts === 1) return Promise.reject(new Error('boom'));
           return { url: 'https://x' };
         },
       },
@@ -65,7 +64,7 @@ describe('wire/retry-failed-build', () => {
       {
         config: () => {
           attempts += 1;
-          if (attempts === 1) throw boom;
+          if (attempts === 1) return Promise.reject(boom);
           return { url: 'https://x' };
         },
       },
@@ -86,8 +85,8 @@ describe('wire/retry-failed-build', () => {
       },
       { retryFailedBuild: false },
     );
-    await run(app.deps);
-    await run(app.deps);
+    expect(defectOf(await run(app.deps))).toEqual(new Error('bad config'));
+    expect(defectOf(await run(app.deps))).toEqual(new Error('bad config'));
     await app[Symbol.asyncDispose]();
     expect(log).toEqual(['acquire a', 'release a']);
   });
@@ -160,11 +159,18 @@ describe('wire/retry-failed-build', () => {
       },
       { retryFailedBuild: false },
     );
-    const controller = new AbortController();
-    const pending = early(run(app.deps, {}, { signal: controller.signal }));
-    await flushAll();
-    controller.abort(new Error('caller gave up'));
-    expect(reasonOf(await pending)).toEqual(new Error('caller gave up'));
+    const abandoned = await run(
+      scope(
+        async (children) => {
+          const task = children.spawn(app.deps);
+          await flushAll();
+          task.abort(new Error('caller gave up'));
+          return task.done;
+        },
+        { onExit: 'abort' },
+      ),
+    );
+    expect(reasonOf(valueOf(abandoned))).toEqual(new Error('caller gave up'));
     expect(valueOf(await run(app.deps)).config).toEqual({ url: 'https://x' });
     expect(attempts).toBe(2);
   });
