@@ -2,6 +2,8 @@
 
 RED review decides whether the failing tests are the right tests, and freezes them. The reviewer's vendor differs from the RED author's (`model=` in `RED READY`).
 
+**Writing** ([owner decision DL-323](https://github.com/better-effect/effect/issues/2083)): Before you write any prose (issue, PR body, verdict, comment, doc page, commit message), read and apply `.claude/skills/ste80-humanizer/SKILL.md` in the default mode. Runbooks and safety text use strict mode. Prose in the artifact that breaks the skill is a non-critical finding (DL-213).
+
 ## Trigger
 
 A pickable `stage:red-review` issue (every `Depends on` issue closed).
