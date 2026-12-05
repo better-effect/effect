@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { op, run, unreachable } from '@better-effect/core';
 import ts from 'typescript';
 import { checkRepository, formatFinding } from '../lint-api.ts';
 import type {
@@ -14,7 +15,6 @@ import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.t
 import type { FixturePackage } from './support/lint-api-root.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-// Each case builds a TypeScript program; the default timeout is too short on a loaded runner.
 const CHECK_TIMEOUT_MS = 60_000;
 const INDEX_FILE = 'packages/demo/src/index.ts';
 
@@ -52,7 +52,6 @@ const VALUE_WILDCARD_ROUTES: readonly (readonly [string, Readonly<Record<string,
   ],
 ];
 
-/** The documented fields of a signature, so later fields do not break these cases. */
 function brief(signature: PublicSignature) {
   const { packageName, name, kind, file, line, parameters } = signature;
   return {
@@ -79,7 +78,7 @@ const required = (name: string, typeText: string) => ({
 
 function at<T>(list: readonly T[], index: number): T {
   const found = list[index];
-  if (found === undefined) throw new Error(`no item at ${String(index)}`);
+  if (found === undefined) return unreachable(`no item at ${String(index)}`);
   return found;
 }
 
@@ -100,11 +99,10 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 
 function readRecord(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  if (!isRecord(parsed)) throw new Error(`${file} is not an object`);
+  if (!isRecord(parsed)) return unreachable(`${file} is not an object`);
   return parsed;
 }
 
-/** The declaration lines TypeScript itself emits for a source text under the repository's options. */
 function emittedFunctions(source: string): readonly string[] {
   const config: unknown = readRecord(path.join(REPO_ROOT, 'tsconfig.base.json'))['compilerOptions'];
   const { options } = ts.convertCompilerOptionsFromJson(config, REPO_ROOT);
@@ -143,14 +141,12 @@ function reporting(rule: string, name: string, message: string): ApiRule {
   };
 }
 
-function thrownBy(act: () => unknown): Error {
-  try {
-    act();
-  } catch (error) {
-    if (error instanceof Error) return error;
-    throw new Error('something that is not an Error was thrown');
-  }
-  throw new Error('expected a throw, but a value came back');
+async function thrownBy(act: () => unknown): Promise<Error> {
+  const outcome = await run(op('thrown-by')(() => Promise.resolve(act())));
+  if (outcome.kind !== 'defect') return unreachable(`expected a throw, got ${outcome.kind}`);
+  if (!(outcome.defect instanceof Error))
+    return unreachable('a value that is not an Error was thrown');
+  return outcome.defect;
 }
 
 const sourceShape = (file: string): Readonly<Record<string, string>> => ({
@@ -166,7 +162,6 @@ const publishedShape = (file: string): Readonly<Record<string, string>> => ({
   default: `./dist/${file}.js`,
 });
 
-/** A package with one source file and a hand-written manifest. */
 function rawPackage(
   name: string,
   manifest: Readonly<Record<string, unknown>>,
@@ -295,7 +290,6 @@ const entryNames = (
 ): ReadonlyArray<{ readonly packageName: string; readonly subpath: string }> =>
   report.entries.map(({ packageName, subpath }) => ({ packageName, subpath }));
 
-/** The shipped code entries of the repository, read from the manifests without the module under test. */
 function shippedEntries(): ReadonlyArray<{
   readonly packageName: string;
   readonly subpath: string;
@@ -309,7 +303,7 @@ function shippedEntries(): ReadonlyArray<{
     .flatMap((manifest) => {
       const publish = manifest['publishConfig'];
       const map = (isRecord(publish) ? publish['exports'] : undefined) ?? manifest['exports'];
-      if (!isRecord(map)) throw new Error('a published package without an export map');
+      if (!isRecord(map)) return unreachable('a published package without an export map');
       return Object.entries(map)
         .filter(([, value]) => !(typeof value === 'string' && value.endsWith('.json')))
         .map(([subpath]) => ({ packageName: String(manifest['name']), subpath }));
@@ -556,9 +550,9 @@ describe('lint-api', () => {
 
   it.each(BROKEN_ROOTS)(
     '[LA-08] a root that cannot be checked throws ApiCheckError: $name (exceptional)',
-    ({ build, fragments }) => {
+    async ({ build, fragments }) => {
       const root = build();
-      const error = thrownBy(() => checkRepository(root, []));
+      const error = await thrownBy(() => checkRepository(root, []));
       expect(error.name).toBe('ApiCheckError');
       for (const fragment of fragments) expect(error.message).toContain(fragment);
     },
@@ -602,10 +596,11 @@ describe('lint-api', () => {
       const shared = { packageName: '@better-effect/demo', file: INDEX_FILE };
       const inherited = { ...shared, name: 'Derived.constructor', kind: 'constructor', line: 1 };
       const message = { name: 'message', typeText: 'string', optional: true, rest: false };
-      const sorted = report.signatures.toSorted(
-        (left, right) =>
-          left.name.localeCompare(right.name) || left.parameters.length - right.parameters.length,
-      );
+      const sorted = report.signatures.toSorted((left, right) => {
+        const byName = left.name.localeCompare(right.name);
+        if (byName !== 0) return byName;
+        return left.parameters.length - right.parameters.length;
+      });
       expect(sorted.map(brief)).toEqual([
         { ...inherited, parameters: [message] },
         {
@@ -672,35 +667,39 @@ describe('lint-api', () => {
     CHECK_TIMEOUT_MS,
   );
 
-  it.each(TYPE_WILDCARD_ROUTES)(
-    '[LA-14] a name that only a type-only wildcard carries is not callable: %s (invalid)',
-    (_route, files) => {
-      const root = createFixtureRoot({
-        demo: { files: { ...files, 'src/factory.ts': FACTORY_LINES } },
-      });
-      const report = checkRepository(root, []);
-      expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toEqual([
-        { name: 'Factory.build', file: FACTORY_FILE, line: 1 },
-      ]);
-    },
-    CHECK_TIMEOUT_MS,
-  );
+  for (const [route, files] of TYPE_WILDCARD_ROUTES) {
+    it(
+      `[LA-14] a name that only a type-only wildcard carries is not callable: ${route} (invalid)`,
+      () => {
+        const root = createFixtureRoot({
+          demo: { files: { ...files, 'src/factory.ts': FACTORY_LINES } },
+        });
+        const report = checkRepository(root, []);
+        expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toEqual([
+          { name: 'Factory.build', file: FACTORY_FILE, line: 1 },
+        ]);
+      },
+      CHECK_TIMEOUT_MS,
+    );
+  }
 
-  it.each(VALUE_WILDCARD_ROUTES)(
-    '[LA-15] [regression] a name that a value wildcard carries is callable: %s (valid)',
-    (_route, files) => {
-      const root = createFixtureRoot({
-        demo: { files: { ...files, 'src/factory.ts': FACTORY_LINES } },
-      });
-      const report = checkRepository(root, []);
-      expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toEqual([
-        { name: 'Factory.build', file: FACTORY_FILE, line: 1 },
-        { name: 'Factory.constructor', file: FACTORY_FILE, line: 1 },
-        { name: 'make', file: FACTORY_FILE, line: 2 },
-      ]);
-    },
-    CHECK_TIMEOUT_MS,
-  );
+  for (const [route, files] of VALUE_WILDCARD_ROUTES) {
+    it(
+      `[LA-15] [regression] a name that a value wildcard carries is callable: ${route} (valid)`,
+      () => {
+        const root = createFixtureRoot({
+          demo: { files: { ...files, 'src/factory.ts': FACTORY_LINES } },
+        });
+        const report = checkRepository(root, []);
+        expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toEqual([
+          { name: 'Factory.build', file: FACTORY_FILE, line: 1 },
+          { name: 'Factory.constructor', file: FACTORY_FILE, line: 1 },
+          { name: 'make', file: FACTORY_FILE, line: 2 },
+        ]);
+      },
+      CHECK_TIMEOUT_MS,
+    );
+  }
 
   it(
     '[LA-09] the repository passes the check with the default rules (valid)',

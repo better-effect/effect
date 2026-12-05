@@ -6,8 +6,10 @@ import { err, ok } from '../../kernel/src/result.ts';
 import type { Result } from '../../kernel/src/result.ts';
 import { run } from '../../kernel/src/run.ts';
 import { NamedError } from '../../kernel/src/named-error.ts';
+import { unreachable } from '../../kernel/src/unreachable.ts';
 import { map, mapError, orElse } from '../src/transform.ts';
 import type { AllOptions, Op, OpContext } from '../../kernel/src/types.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { expectType } from '../../kernel/test/support/expect-type.ts';
 import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
@@ -29,13 +31,11 @@ import {
   throwNow,
   throwing,
 } from '../../kernel/test/support/ops.ts';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { start } from './support/started.ts';
-
-// ---------------------------------------------------------------- fixtures
 
 class Boom extends NamedError('Boom')<{ n: number }> {}
 
-/** Logs start, waits `ms` on the run clock, logs done and returns `index`. Logs 'abort i' when its signal fires. */
 function child(index: number, ms: number, log: string[]): Op<number> {
   return op('all-468')(async (ctx) => {
     log.push(`start ${String(index)}`);
@@ -52,7 +52,6 @@ function child(index: number, ms: number, log: string[]): Op<number> {
   });
 }
 
-/** Like `child` for named values: logs '<name> start' and '<name> done'. */
 function named<A>(name: string, ms: number, value: A, log: string[]): Op<A> {
   return op('all-485')(async (ctx) => {
     log.push(`${name} start`);
@@ -63,13 +62,10 @@ function named<A>(name: string, ms: number, value: A, log: string[]): Op<A> {
 }
 
 interface LingerOptions {
-  /** How long the abort cleanup waits (not tied to any signal). */
   readonly cleanupMs?: number;
-  /** When present the cleanup throws this instead of rethrowing the abort reason. */
   readonly cleanupError?: unknown;
 }
 
-/** Waits long; on abort records the reason seen, optionally cleans up for a while, then rethrows. */
 function lingering(
   label: string,
   log: string[],
@@ -77,25 +73,20 @@ function lingering(
   options: LingerOptions = {},
 ): Op<string> {
   return op('all-507')(async (ctx) => {
-    try {
-      await ctx.sleep(1_000_000);
-      return label;
-    } catch (thrown) {
-      reasons.push(thrown);
-      log.push(`abort ${label}`);
-      if (options.cleanupMs !== undefined) {
-        await ctx.sleep(options.cleanupMs, { signal: null });
-      }
-      if ('cleanupError' in options) {
-        throwNow(options.cleanupError);
-      }
-      log.push(`clean ${label}`);
-      throw thrown;
+    const thrown = await rejectionOf(ctx.sleep(1_000_000));
+    reasons.push(thrown);
+    log.push(`abort ${label}`);
+    if (options.cleanupMs !== undefined) {
+      await ctx.sleep(options.cleanupMs, { signal: null });
     }
+    if ('cleanupError' in options) {
+      throwNow(options.cleanupError);
+    }
+    log.push(`clean ${label}`);
+    return throwNow(thrown);
   });
 }
 
-/** Counts how often its body ran. */
 function counted(counter: { n: number }, value: number): Op<number> {
   return op('all-528')(() => {
     counter.n += 1;
@@ -115,14 +106,12 @@ function finishedOf(log: string[]): number[] {
 
 function valueOf<A, E>(outcome: Result<A, E>): A {
   if (outcome.kind !== 'ok') {
-    throw new Error('expected an ok outcome');
+    return unreachable('expected an ok outcome');
   }
   return outcome.value;
 }
 
 describe('core/all', () => {
-  // ------------------------------------------------------------------ shape and order
-
   it('[B-Effect-coreconc01-22] a tuple of ops gives a tuple of values typed per position', async () => {
     const result = await run(all([returning(1), returning(2), returning(3)]));
     expect(result).toEqual({ kind: 'ok', value: [1, 2, 3] });
@@ -162,7 +151,7 @@ describe('core/all', () => {
 
   it('[B-Effect-coreconc01-15] the empty list and the empty record', async () => {
     const clock = manualClock();
-    const controller = new AbortController();
+    const controller = abortController();
     const ctx = { clock, signal: controller.signal };
     expect(await run(all([]), {}, ctx)).toEqual({ kind: 'ok', value: [] });
     expect(await run(all({}), {}, ctx)).toEqual({ kind: 'ok', value: {} });
@@ -221,7 +210,7 @@ describe('core/all', () => {
     const filterOdd = (xs: number[]): Op<number[]> =>
       op('filterOdd')(async (ctx) => {
         const keep = await ctx.use(all(xs.map(check), { concurrency: 2 }));
-        return xs.filter((_, i) => keep[i]);
+        return xs.filter((_, i) => keep[i] === true);
       });
     const five = await start(filterOdd([1, 2, 3, 4, 5]));
     await five.clock.advance(20);
@@ -240,7 +229,7 @@ describe('core/all', () => {
           aborted: ctx.signal.aborted,
         }),
       );
-    const controller = new AbortController();
+    const controller = abortController();
     const result = await run(
       all([reader(), reader(), reader()]),
       { tag: 'T' },
@@ -252,8 +241,6 @@ describe('core/all', () => {
       expect(entry).toEqual({ tag: 'T', at: 100, aborted: false });
     }
   });
-
-  // ------------------------------------------------------------------ concurrency
 
   it('[B-Effect-coreconc01-86] without options all ops start at once', async () => {
     const log: string[] = [];
@@ -375,18 +362,15 @@ describe('core/all', () => {
     expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
   });
 
-  // ------------------------------------------------------------------ fail-fast
-
   it('[B-Effect-coreconc01-17] the first failure aborts the running ops and prevents later ones', async () => {
     const recorded: number[] = [];
     const aborted: number[] = [];
     const sleeper = (i: number): Op<number, string> =>
       op<{ errors: string }>('sleeper')(async (ctx) => {
-        try {
-          await ctx.sleep(i * 100);
-        } catch (thrown) {
+        const slept = await settledPlain(op('sleep')(() => ctx.sleep(i * 100)));
+        if (slept.kind !== 'ok') {
           aborted.push(i);
-          throw thrown;
+          return throwNow(defectOf(slept));
         }
         recorded.push(i);
         if (i === 3) {
@@ -470,8 +454,6 @@ describe('core/all', () => {
     expect(mixedOutcome.kind).not.toBe('aborted');
     expect(failureOf(mixedOutcome)).toBe('boom');
   });
-
-  // ------------------------------------------------------------------ precedence and aggregate
 
   it('[B-Cause-coreconc01-03] a defect wins over a failure and the failure is errors', async () => {
     const x = new Error('defect-x');
@@ -652,8 +634,6 @@ describe('core/all', () => {
     expect(mapper.calls).toEqual([['boom']]);
   });
 
-  // ------------------------------------------------------------------ iterables
-
   const iterableRows: ReadonlyArray<{
     readonly name: string;
     readonly make: () => Iterable<Op<number>>;
@@ -708,7 +688,7 @@ describe('core/all', () => {
     const make = (cleanup: { cleanupError: unknown } | undefined, log: string[]) =>
       (function* (): Generator<Op<string>> {
         yield lingering('long', log, [], cleanup ?? {});
-        throw producerError;
+        return throwNow(producerError);
       })();
 
     const plainLog: string[] = [];
@@ -748,8 +728,6 @@ describe('core/all', () => {
     expect(result).toEqual({ kind: 'failure', error: 'boom' });
     expect(log).toEqual(['pull 1']);
   });
-
-  // ------------------------------------------------------------------ allSettled
 
   it('[B-Effect-coreconc01-23] allSettled runs every op even after a failure', async () => {
     const log: string[] = [];
@@ -856,8 +834,6 @@ describe('core/all', () => {
     expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
   });
 
-  // ------------------------------------------------------------------ invalid
-
   const invalidValues: ReadonlyArray<unknown> = [0, -1, 1.5, Number.NaN, 'x', Infinity];
   for (const value of invalidValues) {
     it(`[B-Effect-coreconc01-15] an invalid concurrency rejects with RangeError when the op runs: ${String(value)}`, async () => {
@@ -886,8 +862,6 @@ describe('core/all', () => {
     expect(result.kind === 'failure' ? result.error : undefined).toBe(bad);
   });
 
-  // ------------------------------------------------------------------ exceptional
-
   it("[B-Effect-coreconc01-16] caller abort aborts every running op with the caller's reason and awaits them", async () => {
     const log: string[] = [];
     const reasons: unknown[] = [];
@@ -906,14 +880,14 @@ describe('core/all', () => {
   });
 
   it("[B-Effect-coreconc01-16] no abort listener is left on the caller's signal", async () => {
-    const successSignal = new AbortController();
+    const successSignal = abortController();
     const success = await settledPlain(all([returning(1), returning(2)]), {
       signal: successSignal.signal,
     });
     expect(success).toEqual({ kind: 'ok', value: [1, 2] });
     expect(abortListenerCount(successSignal.signal)).toBe(0);
 
-    const failureSignal = new AbortController();
+    const failureSignal = abortController();
     const failed = await settledPlain(all([abortAware(), failing('boom')]), {
       signal: failureSignal.signal,
     });
@@ -934,11 +908,11 @@ describe('core/all', () => {
     };
     process.on('warning', onWarning);
     try {
-      const longLived = new AbortController();
+      const longLived = abortController();
       for (let i = 0; i < 10_000; i += 1) {
         const result = await run(all([returning(i)]), {}, { signal: longLived.signal });
         if (result.kind !== 'ok' || result.value[0] !== i) {
-          throw new Error(`run ${String(i)} did not produce its value`);
+          unreachable(`run ${String(i)} did not produce its value`);
         }
       }
       expect(abortListenerCount(longLived.signal)).toBe(0);
@@ -971,7 +945,6 @@ describe('core/all', () => {
   });
 });
 
-/** A defect thrown after 10 ms on the run clock. */
 function throwAfter10(thrown: unknown): Op<never> {
   return op('all-1369')<never>(async (ctx: OpContext<never, object>) => {
     await ctx.sleep(10);

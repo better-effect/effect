@@ -289,6 +289,32 @@ describe('lint hosts', () => {
     }
   });
 
+  it('[LH-19] a string used as a condition is reported by the typed hosts', () => {
+    for (const host of TYPED_HOSTS) {
+      const run = runFor(key(host, 'violations'));
+      const verdict = violationVerdict(
+        host,
+        run,
+        'strict-boolean-string.ts',
+        '@typescript-eslint/strict-boolean-expressions',
+      );
+      expect(verdict).toEqual(completedViolation(host));
+    }
+  });
+
+  it('[LH-20] a nullable boolean used as a condition is reported by the typed hosts', () => {
+    for (const host of TYPED_HOSTS) {
+      const run = runFor(key(host, 'violations'));
+      const verdict = violationVerdict(
+        host,
+        run,
+        'strict-boolean-nullable.ts',
+        '@typescript-eslint/strict-boolean-expressions',
+      );
+      expect(verdict).toEqual(completedViolation(host));
+    }
+  });
+
   it('[LH-07] code that follows the rules passes every host', () => {
     for (const host of HOSTS) {
       const { result, findings } = runFor(key(host, 'clean'));
