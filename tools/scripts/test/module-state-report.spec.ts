@@ -4,15 +4,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 
-// the `tools` test target runs in `tools/`, so every path starts at the workspace root
 const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
 const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
 const FIXTURES = path.join(WORKSPACE, 'tools/fixtures/module-state');
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const GLOB = 'packages/*/src/**/*.ts';
 const ROOT_CONFIGS = ['.oxlintrc.json', 'eslint.config.ts', 'rslint.config.ts'];
 const ALPHA = 'packages/alpha/src/state.ts';
 const BETA = 'packages/beta/src/tables.ts';
-/** Path, position and id of every finding of the fixture tree `findings`, in report order. */
 const EXPECTED: readonly string[] = [
   `${ALPHA}:1:5 moduleLet`,
   `${ALPHA}:2:25 unfrozenLiteral`,
@@ -30,14 +29,17 @@ interface Run {
 const tempDirs: string[] = [];
 
 function runScript(args: readonly string[], cwd: string): Run {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, ...args], {
-    cwd,
-    encoding: 'utf8',
-  });
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [SOURCE_CONDITION, SCRIPT, ...args],
+    {
+      cwd,
+      encoding: 'utf8',
+    },
+  );
   return { status, stdout, stderr };
 }
 
-/** Runs the report on `root`, named with `--root`, from the workspace root. */
 function report(root: string): Run {
   return runScript(['--root', root], WORKSPACE);
 }
@@ -65,7 +67,6 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
 }
 
-/** The value below the given keys of a JSON file, or undefined. */
 function jsonValue(file: string, ...keys: readonly string[]): unknown {
   let value: unknown = JSON.parse(read(file));
   for (const key of keys) value = isRecord(value) ? value[key] : undefined;
@@ -79,7 +80,6 @@ afterEach(() => {
 describe('module-state-report', () => {
   it('[MR-01] findings in two packages are listed and counted', () => {
     const root = path.join(FIXTURES, 'findings');
-    // the Nx target passes no argument, so the default must scan the current folder
     for (const result of [report(root), runScript([], root)]) {
       expect(result.status, result.stderr).toBe(0);
       const lines = linesOf(result.stdout);
@@ -114,7 +114,9 @@ describe('module-state-report', () => {
     const target = jsonValue('tools/project.json', 'targets', 'module-state');
     expect(target).toMatchObject({
       cache: false,
-      options: { command: 'node tools/scripts/module-state-report.ts' },
+      options: {
+        command: `node ${SOURCE_CONDITION} tools/scripts/module-state-report.ts`,
+      },
     });
   });
 
@@ -124,5 +126,19 @@ describe('module-state-report', () => {
     expect(check).not.toContain('module-state');
     for (const config of ROOT_CONFIGS)
       expect(read(config), config).not.toContain('no-module-state');
+  });
+
+  it('[MR-07] [regression] an unknown option is not a clean run (invalid)', () => {
+    const result = runScript(['--bogus'], WORKSPACE);
+    expect(result.status, result.stderr).toBe(2);
+    expect(result.stderr).toContain("Unknown option '--bogus'");
+    expect(result.stdout).not.toContain('total:');
+  });
+
+  it('[MR-08] [regression] --root without a value is not a clean run (invalid)', () => {
+    const result = runScript(['--root'], WORKSPACE);
+    expect(result.status, result.stderr).toBe(2);
+    expect(result.stderr).toContain("Option '--root <value>' argument missing");
+    expect(result.stdout).not.toContain('total:');
   });
 });

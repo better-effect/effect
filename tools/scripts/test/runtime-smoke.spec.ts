@@ -17,6 +17,7 @@ import { RUNTIMES, STAGE_PREFIX, smokeEntries, smokeRuntime } from '../runtime-s
 import type { Runtime, SmokeOptions, SmokeReport } from '../runtime-smoke.ts';
 
 const SCRIPT = path.resolve(import.meta.dirname, '../runtime-smoke.ts');
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const LOG_VARIABLE = 'SMOKE_FIXTURE_LOG';
 const NODE: Runtime = { command: process.execPath, args: [], blocking: true };
 const NODE_TOLERATED: Runtime = { command: process.execPath, args: [], blocking: false };
@@ -445,18 +446,24 @@ describe('tools/runtime-smoke', () => {
   it('[RS-11] no runtime name or an unknown one gives a usage line and exit code 2', () => {
     const root = makeRoot([coreWith()]);
     for (const args of [[], ['nope']]) {
-      const ran = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: root, encoding: 'utf8' });
+      const ran = spawnSync(process.execPath, [SOURCE_CONDITION, SCRIPT, ...args], {
+        cwd: root,
+        encoding: 'utf8',
+      });
       expect(ran.status).toBe(2);
       expect(`${ran.stdout}${ran.stderr}`).toMatch(/usage/i);
     }
-    const named = spawnSync(process.execPath, [SCRIPT, 'nope'], { cwd: root, encoding: 'utf8' });
+    const named = spawnSync(process.execPath, [SOURCE_CONDITION, SCRIPT, 'nope'], {
+      cwd: root,
+      encoding: 'utf8',
+    });
     expect(`${named.stdout}${named.stderr}`).toContain('nope');
   });
 
   it('[RS-11] two names both run and the worse exit code wins', () => {
     const root = makeRoot([coreWith()]);
     const noRuntimes = scratch();
-    const ran = spawnSync(process.execPath, [SCRIPT, 'bun', 'deno'], {
+    const ran = spawnSync(process.execPath, [SOURCE_CONDITION, SCRIPT, 'bun', 'deno'], {
       cwd: root,
       encoding: 'utf8',
       env: { ...process.env, PATH: noRuntimes },

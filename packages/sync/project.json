@@ -33,7 +33,7 @@
     "size": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/size-check.ts sync"
+        "command": "node --conditions=@better-effect/source tools/scripts/size-check.ts sync"
       }
     },
     "api-report": {

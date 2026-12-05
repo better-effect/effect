@@ -27,7 +27,7 @@ const member = (property: unknown, computed: boolean): Record<string, unknown> =
   computed,
 });
 
-describe('[kit][T-1385] keyName and the bracketed spellings', () => {
+describe('kit [T-1385] keyName and the bracketed spellings', () => {
   it("reads `kind` from r.kind, r['kind'] and r[`kind`]", () => {
     expect(keyName(member({ type: 'Identifier', name: 'kind' }, false))).toBe('kind');
     expect(keyName(member({ type: 'Literal', value: 'kind' }, true))).toBe('kind');

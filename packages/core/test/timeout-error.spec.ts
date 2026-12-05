@@ -1,12 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../src/op.ts';
+import { op } from '../../kernel/src/op.ts';
 import { recover } from '../src/recover.ts';
-import { run } from '../src/run.ts';
-import { settle } from '../src/outcome.ts';
+import { run } from '../../kernel/src/run.ts';
+import { settle } from '../../kernel/src/outcome.ts';
 import { timeout } from '../src/timeout.ts';
-import type { Op, RunContext } from '../src/types.ts';
-import { manualClock } from './support/manual-clock.ts';
-import { delayed, early, flushAll } from './support/ops.ts';
+import type { Op, RunContext } from '../../kernel/src/types.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
+import { delayed, early, flushAll } from '../../kernel/test/support/ops.ts';
 
 const SPEC_TIMEOUT_MS = 3000;
 

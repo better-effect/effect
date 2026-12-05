@@ -38,6 +38,13 @@
         "parallel": false
       }
     },
+    "gate-bundle": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "esbuild tools/scripts/check-pr-frozen.ts --bundle --platform=node --format=esm --target=node24 --conditions=@better-effect/source --log-level=warning --outfile=tools/gates/check-pr-frozen.mjs"
+      }
+    },
     "frozen-tests": {
       "executor": "nx:run-commands",
       "options": {
@@ -59,7 +66,10 @@
     "pack": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": ["nx run-many -t build", "node tools/scripts/pack-offline.ts"],
+        "commands": [
+          "nx run-many -t build",
+          "node --conditions=@better-effect/source tools/scripts/pack-offline.ts"
+        ],
         "parallel": false
       }
     },
@@ -67,7 +77,10 @@
       "executor": "nx:run-commands",
       "cache": false,
       "options": {
-        "commands": ["nx run-many -t build", "node tools/scripts/runtime-smoke.ts bun deno"],
+        "commands": [
+          "nx run-many -t build",
+          "node --conditions=@better-effect/source tools/scripts/runtime-smoke.ts bun deno"
+        ],
         "parallel": false
       }
     },
@@ -95,7 +108,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-map.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-map.ts"
       }
     },
     "llms": {
@@ -109,7 +122,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/render-export-migration.ts --write"
+        "command": "node --conditions=@better-effect/source tools/scripts/render-export-migration.ts --write"
       }
     },
     "banned-words": {
@@ -117,6 +130,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/banned-words.ts"
+      }
+    },
+    "pr-size": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/pr-size.ts"
       }
     },
     "vocabulary": {
@@ -140,11 +160,19 @@
         "command": "node tools/scripts/changed-lint.ts --base origin/main"
       }
     },
+    "built-globals": {
+      "cache": false,
+      "dependsOn": [{ "projects": ["packages/*"], "target": "build" }],
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/check-built-globals.ts"
+      }
+    },
     "module-state": {
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/module-state-report.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/module-state-report.ts"
       }
     }
   }

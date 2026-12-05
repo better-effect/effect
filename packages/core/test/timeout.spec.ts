@@ -1,21 +1,21 @@
 import { describe, expect, it } from '@rstest/core';
-import { airlock } from '../src/airlock.ts';
-import { op } from '../src/op.ts';
-import { settle } from '../src/outcome.ts';
+import { airlock } from '../../kernel/src/airlock.ts';
+import { op } from '../../kernel/src/op.ts';
+import { settle } from '../../kernel/src/outcome.ts';
 import { provide } from '../src/provide.ts';
 import { recover } from '../src/recover.ts';
-import { run } from '../src/run.ts';
+import { run } from '../../kernel/src/run.ts';
 import { shield } from '../src/shield.ts';
-import { NamedError, TimeoutLimitError } from '../src/named-error.ts';
+import { NamedError, TimeoutLimitError } from '../../kernel/src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
 import { map } from '../src/transform.ts';
-import type { Result } from '../src/result.ts';
-import type { Op, RunContext } from '../src/types.ts';
-import { deferred } from './support/deferred.ts';
-import { typeOnly } from './support/expect-type.ts';
-import type { Deferred } from './support/deferred.ts';
-import { abortListenerCount } from './support/listeners.ts';
-import { manualClock } from './support/manual-clock.ts';
+import type { Result } from '../../kernel/src/result.ts';
+import type { Op, RunContext } from '../../kernel/src/types.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import { typeOnly } from '../../kernel/test/support/expect-type.ts';
+import type { Deferred } from '../../kernel/test/support/deferred.ts';
+import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import {
   abortAware,
   defectOf,
@@ -29,8 +29,8 @@ import {
   suppressedOf,
   throwing,
   untilAborted,
-} from './support/ops.ts';
-import { collectUnhandled, settledProbe } from './support/unhandled.ts';
+} from '../../kernel/test/support/ops.ts';
+import { collectUnhandled, settledProbe } from '../../kernel/test/support/unhandled.ts';
 
 // ---------------------------------------------------------------- fixtures
 
