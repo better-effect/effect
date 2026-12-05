@@ -380,16 +380,20 @@ describe(`${NAME} options`, () => {
   });
 });
 
+const entryOf = (value: unknown, key: string): unknown =>
+  typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
+const keysOf = (value: unknown): readonly string[] =>
+  typeof value === 'object' && value !== null ? Object.keys(value) : [];
+
 describe(`${NAME} and the oxlint config`, () => {
-  it('[NC-21] [regression] the oxlint config enables no jsdoc rule (valid)', () => {
+  it('[NC-21] [regression] the oxlint config enables no jsdoc rule, overrides included (valid)', () => {
     const config: unknown = JSON.parse(readFileSync(OXLINT_CONFIG, 'utf8'));
-    const record = typeof config === 'object' && config !== null ? Object.entries(config) : [];
-    const entry = (key: string): unknown => record.find(([name]) => name === key)?.[1];
-    const plugins = entry('plugins');
-    const rules = entry('rules');
-    expect(Array.isArray(plugins)).toBe(true);
-    expect(Array.isArray(plugins) ? plugins : []).not.toContain('jsdoc');
-    const ruleNames = typeof rules === 'object' && rules !== null ? Object.keys(rules) : [];
+    const sections = [config, ...listOf(entryOf(config, 'overrides'))];
+    const plugins = sections.flatMap((section) => listOf(entryOf(section, 'plugins')));
+    const ruleNames = sections.flatMap((section) => keysOf(entryOf(section, 'rules')));
+    expect(plugins).toContain('typescript');
+    expect(plugins).not.toContain('jsdoc');
     expect(ruleNames.length).toBeGreaterThan(0);
     expect(ruleNames.filter((rule) => rule.startsWith('jsdoc/'))).toEqual([]);
   });
