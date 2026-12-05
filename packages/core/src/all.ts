@@ -1,7 +1,6 @@
 import {
   endWith,
   err,
-  invoke,
   isAborted,
   ok,
   op,
@@ -9,6 +8,7 @@ import {
   scope,
   settle,
 } from '@better-effect/kernel';
+import { invoke } from '@better-effect/kernel/internal';
 import type {
   AllOptions,
   DepsOfAll,
