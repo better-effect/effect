@@ -122,32 +122,6 @@ function isAborted(signal) {
   return signal?.aborted === true;
 }
 
-// packages/kernel/src/internal/invoke.ts
-var MAX_SYNC_DEPTH = 1e3;
-var depth = 0;
-function invoke(op, deps, ctx) {
-  if (depth >= MAX_SYNC_DEPTH) {
-    return Promise.resolve().then(async () => direct(await op(deps, ctx)));
-  }
-  depth += 1;
-  try {
-    return op(deps, ctx).then(direct);
-  } catch (thrown) {
-    return rejectWith(thrown);
-  } finally {
-    depth -= 1;
-  }
-}
-function direct(result) {
-  if (result.kind === "ok" || result.kind === "failure") return result;
-  throw result.kind === "defect" ? result.defect : result.reason;
-}
-function rejectWith(reason) {
-  return new Promise((_resolve, reject) => {
-    reject(reason);
-  });
-}
-
 // packages/kernel/src/internal/ending.ts
 var ENDING_SINK = /* @__PURE__ */ Symbol.for("@better-effect/core/ending");
 function reportEnding(ctx, record) {
@@ -297,6 +271,32 @@ function joinable(ctx) {
     ctx: target,
     drain: () => drainWork(work, release)
   };
+}
+
+// packages/kernel/src/internal/invoke.ts
+var MAX_SYNC_DEPTH = 1e3;
+var depth = 0;
+function invoke(op, deps, ctx) {
+  if (depth >= MAX_SYNC_DEPTH) {
+    return Promise.resolve().then(async () => direct(await op(deps, ctx)));
+  }
+  depth += 1;
+  try {
+    return op(deps, ctx).then(direct);
+  } catch (thrown) {
+    return rejectWith(thrown);
+  } finally {
+    depth -= 1;
+  }
+}
+function direct(result) {
+  if (result.kind === "ok" || result.kind === "failure") return result;
+  throw result.kind === "defect" ? result.defect : result.reason;
+}
+function rejectWith(reason) {
+  return new Promise((_resolve, reject) => {
+    reject(reason);
+  });
 }
 
 // packages/kernel/src/outcome.ts

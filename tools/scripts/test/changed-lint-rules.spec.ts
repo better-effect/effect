@@ -20,7 +20,20 @@ const KERNEL_FILE = 'packages/kernel/src/a.ts';
 const KERNEL_SPEC = 'packages/kernel/test/a.spec.ts';
 const SPEC_FILE = 'packages/core/test/a.spec.ts';
 const TOOL_FILE = 'tools/scripts/a.ts';
+const TOOL_SPEC_FILE = 'tools/scripts/test/a.spec.ts';
 const BORROWED_OPTIONS = { prefer: 'type-imports' };
+const STRICT_BOOLEAN_NAME = 'strict-boolean-expressions';
+const STRICT_BOOLEAN = `${TYPESCRIPT}/${STRICT_BOOLEAN_NAME}`;
+const STRICT_BOOLEAN_OPTIONS = {
+  allowString: false,
+  allowNumber: false,
+  allowNullableObject: true,
+  allowNullableBoolean: false,
+  allowNullableString: false,
+  allowNullableNumber: false,
+  allowNullableEnum: false,
+  allowAny: false,
+};
 const PUBLIC_EXPORTS: PublicExports = { 'packages/kernel/src/a.ts': ['a'] };
 const NEVER_ASSERT = { assertionStyle: 'never' };
 const ASSERTED_FILES: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
@@ -70,6 +83,7 @@ const HOST: Linter.Config = {
     [TYPESCRIPT]: plugin({
       'consistent-type-imports': rule('prefer'),
       'consistent-type-assertions': rule('assertionStyle'),
+      [STRICT_BOOLEAN_NAME]: rule(...Object.keys(STRICT_BOOLEAN_OPTIONS)),
     }),
   },
 };
@@ -173,7 +187,11 @@ describe('[changed-lint-rules] the full rule set', () => {
       local: plugin({ 'no-export-all': rule() }),
       borrowed: [],
     });
-    expect([...new Set(named)].toSorted()).toEqual([`${OURS}/alpha`, 'local/no-export-all']);
+    expect([...new Set(named)].toSorted()).toEqual([
+      `${OURS}/alpha`,
+      STRICT_BOOLEAN,
+      'local/no-export-all',
+    ]);
   });
 
   it('[CLR-6] the publicExports option reaches only a rule whose schema declares it', async () => {
@@ -220,5 +238,16 @@ describe('[changed-lint-rules] the full rule set', () => {
     expect(RULE_HINTS[TYPE_ASSERTION_RULE]).toMatch(/type guard/);
     expect(RULE_HINTS['no-eval']).toBeUndefined();
     expect(Object.keys(RULE_HINTS)).toEqual([TYPE_ASSERTION_RULE]);
+  });
+
+  it('[SB-5] strict-boolean-expressions is an error with its options on source and tool scripts only', async () => {
+    for (const file of [CORE_FILE, TOOL_FILE]) {
+      const entry = (await rulesAt(file, SOURCES))[STRICT_BOOLEAN];
+      expect(severity(entry)).toBe(ERROR);
+      expect(options(entry)).toEqual([STRICT_BOOLEAN_OPTIONS]);
+    }
+    for (const file of [SPEC_FILE, TOOL_SPEC_FILE]) {
+      expect((await rulesAt(file, SOURCES))[STRICT_BOOLEAN]).toBeUndefined();
+    }
   });
 });
