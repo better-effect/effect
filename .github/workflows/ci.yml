@@ -58,6 +58,9 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
 
+      - name: No notImplemented() stub remains (pnpm nx run-many -t no-stubs -p tools)
+        run: pnpm nx run-many -t no-stubs -p tools --output-style=static
+
       - name: Vocabulary check (pnpm nx run-many -t vocabulary -p tools)
         run: pnpm nx run-many -t vocabulary -p tools --output-style=static
 
