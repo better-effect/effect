@@ -4,7 +4,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
-import { fullSet } from '../changed-lint-rules.ts';
+import { REPO_BORROWED, RULE_HINTS, TYPE_ASSERTION_RULE, fullSet } from '../changed-lint-rules.ts';
 import type { RuleSources } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -22,6 +22,8 @@ const SPEC_FILE = 'packages/core/test/a.spec.ts';
 const TOOL_FILE = 'tools/scripts/a.ts';
 const BORROWED_OPTIONS = { prefer: 'type-imports' };
 const PUBLIC_EXPORTS: PublicExports = { 'packages/kernel/src/a.ts': ['a'] };
+const NEVER_ASSERT = { assertionStyle: 'never' };
+const ASSERTED_FILES: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
 const SCOPED: readonly string[] = [
   `${OURS}/core-mcwa-only`,
   `${OURS}/no-runtime-sniffing`,
@@ -64,7 +66,12 @@ const SOURCES: RuleSources = {
 
 const HOST: Linter.Config = {
   files: ['**/*.ts'],
-  plugins: { [TYPESCRIPT]: plugin({ 'consistent-type-imports': rule('prefer') }) },
+  plugins: {
+    [TYPESCRIPT]: plugin({
+      'consistent-type-imports': rule('prefer'),
+      'consistent-type-assertions': rule('assertionStyle'),
+    }),
+  },
 };
 
 async function rulesAt(
@@ -187,5 +194,31 @@ describe('[changed-lint-rules] the full rule set', () => {
       expect(severity(rules[`${OURS}/documented`])).toBe(ERROR);
       expect(options(rules[`${OURS}/documented`])).toEqual([]);
     }
+  });
+
+  it('[CLR-7] REPO_BORROWED carries the assertion ban, and fullSet turns it into an error on every kind of file', async () => {
+    expect(REPO_BORROWED).toEqual([{ id: TYPE_ASSERTION_RULE, options: [NEVER_ASSERT] }]);
+    const sources: RuleSources = { ...SOURCES, borrowed: [...SOURCES.borrowed, ...REPO_BORROWED] };
+    for (const file of ASSERTED_FILES) {
+      const rules = await rulesAt(file, sources);
+      expect(severity(rules[TYPE_ASSERTION_RULE]), file).toBe(ERROR);
+      expect(options(rules[TYPE_ASSERTION_RULE]), file).toEqual([NEVER_ASSERT]);
+    }
+  });
+
+  it('[CLR-8] [regression] fullSet names no assertion rule for a caller that passes no borrowed entry', () => {
+    const named = namedIn({
+      ours: plugin({ alpha: rule() }),
+      local: plugin({}),
+      borrowed: [],
+    });
+    expect(named).not.toContain(TYPE_ASSERTION_RULE);
+    expect(namedIn(SOURCES)).not.toContain(TYPE_ASSERTION_RULE);
+  });
+
+  it('[CLR-9] the hint table has one sentence for the assertion rule and none for a rule without a hint', () => {
+    expect(RULE_HINTS[TYPE_ASSERTION_RULE]).toMatch(/type guard/);
+    expect(RULE_HINTS['no-eval']).toBeUndefined();
+    expect(Object.keys(RULE_HINTS)).toEqual([TYPE_ASSERTION_RULE]);
   });
 });
