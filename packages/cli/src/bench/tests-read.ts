@@ -1,13 +1,15 @@
 import { relative, sep } from 'node:path';
+import { NamedError } from '@better-effect/core';
+import { attempt } from '../airlocks/attempt.ts';
+import { refuse } from '../airlocks/refuse.ts';
 import type { Ports } from '../ports.ts';
 
-/** Runners the harness knows how to start and read. */
+class RunnerOutputError extends NamedError('RunnerOutputError')<{ readonly message: string }> {}
+
 export type RunnerName = 'rstest' | 'vitest' | 'jest' | 'node-test' | 'mocha';
 
-/** Status of one test in one run. */
 export type TestStatus = 'passed' | 'failed' | 'skipped';
 
-/** How each runner is started: the command prefix and the flags that make it print a machine-readable result. */
 export interface RunnerSpec {
   readonly name: RunnerName;
   readonly command: string;
@@ -15,30 +17,39 @@ export interface RunnerSpec {
   readonly flags: readonly string[];
 }
 
-export const RUNNER_SPECS: Readonly<Record<RunnerName, RunnerSpec>> = {
-  rstest: {
+export const RUNNER_SPECS: Readonly<Record<RunnerName, RunnerSpec>> = Object.freeze({
+  rstest: Object.freeze({
     name: 'rstest',
     command: 'pnpm',
-    prefix: ['exec', 'rstest'],
-    flags: ['--reporter=json'],
-  },
-  vitest: {
+    prefix: Object.freeze(['exec', 'rstest']),
+    flags: Object.freeze(['--reporter=json']),
+  }),
+  vitest: Object.freeze({
     name: 'vitest',
     command: 'pnpm',
-    prefix: ['exec', 'vitest'],
-    flags: ['--reporter=json'],
-  },
-  jest: { name: 'jest', command: 'pnpm', prefix: ['exec', 'jest'], flags: ['--json'] },
-  mocha: {
+    prefix: Object.freeze(['exec', 'vitest']),
+    flags: Object.freeze(['--reporter=json']),
+  }),
+  jest: Object.freeze({
+    name: 'jest',
+    command: 'pnpm',
+    prefix: Object.freeze(['exec', 'jest']),
+    flags: Object.freeze(['--json']),
+  }),
+  mocha: Object.freeze({
     name: 'mocha',
     command: 'pnpm',
-    prefix: ['exec', 'mocha'],
-    flags: ['--reporter', 'json'],
-  },
-  'node-test': { name: 'node-test', command: 'node', prefix: [], flags: ['--test-reporter=tap'] },
-};
+    prefix: Object.freeze(['exec', 'mocha']),
+    flags: Object.freeze(['--reporter', 'json']),
+  }),
+  'node-test': Object.freeze({
+    name: 'node-test',
+    command: 'node',
+    prefix: Object.freeze([]),
+    flags: Object.freeze(['--test-reporter=tap']),
+  }),
+});
 
-/** Arguments of the project's own script that follow the runner name (for example `run` of `vitest run`). */
 export function detectRunner(
   script: string,
 ): { spec: RunnerSpec; args: readonly string[] } | undefined {
@@ -80,25 +91,20 @@ function statusOf(raw: unknown): TestStatus {
   return 'skipped';
 }
 
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    const start = text.indexOf('{');
-    const end = text.lastIndexOf('}');
-    if (start < 0 || end <= start) throw new Error('no JSON object in the output');
-    return JSON.parse(text.slice(start, end + 1));
+async function parseJson(text: string): Promise<unknown> {
+  const whole = await attempt((): unknown => JSON.parse(text));
+  if (whole.ok) return whole.value;
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) {
+    return refuse(new RunnerOutputError({ message: 'no JSON object in the output' }));
   }
+  return JSON.parse(text.slice(start, end + 1));
 }
 
-/** The roots a runner may report files under: the side path and its symlink-resolved form. */
 export async function rootsOf(path: string, ports: Ports): Promise<readonly string[]> {
-  try {
-    const real = (await ports.fs.realpath?.(path)) ?? path;
-    return real === path ? [path] : [path, real];
-  } catch {
-    return [path];
-  }
+  const real = await attempt(async () => (await ports.fs.realpath?.(path)) ?? path);
+  return real.ok && real.value !== path ? [path, real.value] : [path];
 }
 
 function relativeId(roots: readonly string[], file: string): string {
@@ -107,7 +113,6 @@ function relativeId(roots: readonly string[], file: string): string {
   return inside.split(sep).join('/');
 }
 
-/** Tests of a jest or vitest JSON result (`testResults[].assertionResults[]`). */
 function readJestShape(
   data: Readonly<Record<string, unknown>>,
   root: readonly string[],
@@ -127,7 +132,6 @@ function readJestShape(
   return found;
 }
 
-/** Tests of the rstest JSON reporter (`files[].results[]`, nested results included). */
 function readRstestShape(data: Readonly<Record<string, unknown>>): Map<string, Observed> {
   const found = new Map<string, Observed>();
   const visit = (file: string, entries: readonly unknown[]): void => {
@@ -147,7 +151,6 @@ function readRstestShape(data: Readonly<Record<string, unknown>>): Map<string, O
   return found;
 }
 
-/** Tests of the mocha JSON reporter (`tests[]` with `err` when failed, `pending` list for skipped). */
 function readMochaShape(
   data: Readonly<Record<string, unknown>>,
   root: readonly string[],
@@ -168,9 +171,9 @@ function readMochaShape(
   return found;
 }
 
-const TAP_PLAN = /^\s*(TAP version|1\.\.\d+)/;
-const TAP_TIMING = /^\s*duration_ms:\s*([\d.]+)/;
-const TAP_RESULT = /^(\s*)(not ok|ok)\s+\d+\s*-?\s*(.*)$/;
+const TAP_PLAN = Object.freeze(/^\s*(TAP version|1\.\.\d+)/);
+const TAP_TIMING = Object.freeze(/^\s*duration_ms:\s*([\d.]+)/);
+const TAP_RESULT = Object.freeze(/^(\s*)(not ok|ok)\s+\d+\s*-?\s*(.*)$/);
 
 interface TapState {
   readonly found: Map<string, Observed>;
@@ -179,7 +182,6 @@ interface TapState {
   last: string | undefined;
 }
 
-/** A `duration_ms:` line gives the duration of the test read just before it. */
 function applyTapTiming(state: TapState, line: string): boolean {
   const timing = TAP_TIMING.exec(line);
   const known = state.last === undefined ? undefined : state.found.get(state.last);
@@ -193,7 +195,6 @@ function tapStatus(word: string | undefined, text: string): TestStatus {
   return word === 'ok' ? 'passed' : 'failed';
 }
 
-/** An `ok` or `not ok` line: the nesting depth is the indent divided by four. */
 function applyTapResult(state: TapState, match: RegExpExecArray): void {
   state.sawPlan = true;
   const depth = Math.floor((match[1] ?? '').length / 4);
@@ -205,7 +206,6 @@ function applyTapResult(state: TapState, match: RegExpExecArray): void {
   state.last = id;
 }
 
-/** Tests of TAP output: `ok`/`not ok` lines, subtests indented by four spaces, `# SKIP`/`# TODO` directives. */
 function readTap(text: string): Map<string, Observed> {
   const state: TapState = { found: new Map(), parents: [], sawPlan: false, last: undefined };
   for (const line of text.split(/\r?\n/)) {
@@ -214,19 +214,22 @@ function readTap(text: string): Map<string, Observed> {
     const match = TAP_RESULT.exec(line);
     if (match !== null) applyTapResult(state, match);
   }
-  if (!state.sawPlan) throw new Error('no TAP lines in the output');
+  if (!state.sawPlan) {
+    return refuse(new RunnerOutputError({ message: 'no TAP lines in the output' }));
+  }
   return state.found;
 }
 
-/** Reads the machine-readable result of `runner`; `root` are the paths a runner may report files under. */
-export function readOutput(
+export async function readOutput(
   runner: RunnerName,
   stdout: string,
   root: readonly string[],
-): Map<string, Observed> {
+): Promise<Map<string, Observed>> {
   if (runner === 'node-test') return readTap(stdout);
-  const data = parseJson(stdout);
-  if (!isRecord(data)) throw new Error('the result is not a JSON object');
+  const data = await parseJson(stdout);
+  if (!isRecord(data)) {
+    return refuse(new RunnerOutputError({ message: 'the result is not a JSON object' }));
+  }
   if (runner === 'rstest') return readRstestShape(data);
   if (runner === 'mocha') return readMochaShape(data, root);
   return readJestShape(data, root);

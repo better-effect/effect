@@ -1,8 +1,9 @@
 import type { Node } from '@oxlint/plugins';
 import type { Type } from 'typescript';
-import { asNode, asRecord, isRecord, parentOf } from '../kit/ast.ts';
+import { asNode, asRecord, droppedValues, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
+  FLOATING_RESULT_EXPORTS,
   airlockWrappers,
   coreMemberOf,
   coreNames,
@@ -13,14 +14,12 @@ import {
   opContextAt,
 } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
+import { floatingOwnedCall } from '../kit/core-callee.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
 import { messagesOf } from '../catalogue.ts';
-
-/** Core calls whose dropped result belongs to `no-floating-op`. */
-export const FLOATING_OP_OWNED: ReadonlySet<string> = new Set(['run', 'settle', 'asResult']);
 
 /** True when the type, or one member of a union, has a callable `then`. */
 export function isThenable(services: TypedServices, node: Node): boolean {
@@ -35,6 +34,12 @@ export function isThenable(services: TypedServices, node: Node): boolean {
       checker.getTypeOfSymbolAtLocation(then, tsNode).getCallSignatures().length > 0
     );
   });
+}
+
+function peelVoid(expression: NodeRecord): unknown {
+  return expression['type'] === 'UnaryExpression' && expression['operator'] === 'void'
+    ? expression['argument']
+    : expression;
 }
 
 /** Reports a thenable statement in an op body (typed). */
@@ -80,7 +85,7 @@ export const noOrphanPromiseRule: YagniRule = defineYagniRule({
         return true;
       }
       const member = coreMemberOf(callee, names, namespaces);
-      return member !== undefined && FLOATING_OP_OWNED.has(member);
+      return member !== undefined && FLOATING_RESULT_EXPORTS.has(member);
     };
 
     /** True when the chain starts at an op-context `use` or a core `run`, `settle` or `asResult`. */
@@ -103,6 +108,29 @@ export const noOrphanPromiseRule: YagniRule = defineYagniRule({
       return false;
     };
 
+    const checkValues = (values: readonly NodeRecord[], services: TypedServices): void => {
+      for (const value of values) {
+        const owned =
+          value['type'] === 'CallExpression' &&
+          floatingOwnedCall(context.sourceCode, value, names) !== undefined;
+        if (!owned && isThenable(services, asNode(value))) {
+          context.report({ node: asNode(value), messageId: 'orphanPromise' });
+        }
+      }
+    };
+
+    const checkDropped = (expression: NodeRecord, peeled: NodeRecord): void => {
+      const values = droppedValues(peeled);
+      const plain = values.length === 1 && values[0] === peeled;
+      if (plain && startsAtOwnedCall(peeled)) return;
+      const services = getTypedServices(context);
+      if (services === undefined) return;
+      if (!plain) checkValues(values, services);
+      else if (isThenable(services, asNode(peeled))) {
+        context.report({ node: asNode(expression), messageId: 'orphanPromise' });
+      }
+    };
+
     return {
       Program(program: Node): void {
         names = coreNames(program);
@@ -113,14 +141,8 @@ export const noOrphanPromiseRule: YagniRule = defineYagniRule({
         const statement = asRecord(node);
         const expression = statement['expression'];
         if (!isRecord(expression) || !inOpBody(statement)) return;
-        const peeled =
-          expression['type'] === 'UnaryExpression' && expression['operator'] === 'void'
-            ? expression['argument']
-            : expression;
-        if (!isRecord(peeled) || startsAtOwnedCall(peeled)) return;
-        const services = getTypedServices(context);
-        if (services === undefined || !isThenable(services, asNode(peeled))) return;
-        context.report({ node: asNode(expression), messageId: 'orphanPromise' });
+        const peeled = peelVoid(expression);
+        if (isRecord(peeled)) checkDropped(expression, peeled);
       },
     };
   },

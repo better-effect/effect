@@ -11,6 +11,7 @@
         "^production",
         "{workspaceRoot}/packages/**/*",
         "{workspaceRoot}/docs/**/*",
+        "{workspaceRoot}/nx.json",
         "{workspaceRoot}/pnpm-lock.yaml",
         "{workspaceRoot}/.changeset/**/*",
         "{workspaceRoot}/.github/workflows/ci.yml",
@@ -33,10 +34,17 @@
       "options": {
         "commands": [
           "oxlint --deny-warnings tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "rslint --quiet tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
+          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
           "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts"
         ],
         "parallel": false
+      }
+    },
+    "gate-bundle": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "esbuild tools/scripts/check-pr-frozen.ts --bundle --platform=node --format=esm --target=node24 --conditions=@better-effect/source --log-level=warning --outfile=tools/gates/check-pr-frozen.mjs"
       }
     },
     "frozen-tests": {
@@ -48,7 +56,7 @@
     "behaviour-coverage": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/behaviour-coverage.ts"
+        "command": "node tools/scripts/behaviour-coverage.ts --base origin/main"
       }
     },
     "boundaries": {
@@ -60,7 +68,21 @@
     "pack": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": ["nx run-many -t build", "node tools/scripts/pack-offline.ts"],
+        "commands": [
+          "nx run-many -t build",
+          "node --conditions=@better-effect/source tools/scripts/pack-offline.ts"
+        ],
+        "parallel": false
+      }
+    },
+    "runtime-smoke": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "commands": [
+          "nx run-many -t build",
+          "node --conditions=@better-effect/source tools/scripts/runtime-smoke.ts bun deno"
+        ],
         "parallel": false
       }
     },
@@ -77,18 +99,32 @@
         "command": "jscpd --config .jscpd.json || { echo 'jscpd gate failed. A [NEW] clone can also be an edit inside a clone that origin/main already has: remove that duplication (extract a shared helper) instead of working around it. Baseline clean-up: #669, #687-#690.' >&2; exit 1; }"
       }
     },
+    "api-changeset": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/api-changeset.ts"
+      }
+    },
     "api-map": {
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-map.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-map.ts"
+      }
+    },
+    "llms": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/llms.ts"
       }
     },
     "export-migration": {
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/render-export-migration.ts --write"
+        "command": "node --conditions=@better-effect/source tools/scripts/render-export-migration.ts --write"
       }
     },
     "banned-words": {
@@ -105,11 +141,47 @@
         "command": "node tools/scripts/check-no-stubs.ts"
       }
     },
+    "pr-size": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/pr-size.ts"
+      }
+    },
+    "vocabulary": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/vocabulary-check.ts"
+      }
+    },
+    "tested-reuse": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/tested-reuse.ts"
+      }
+    },
+    "changed-lint": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/changed-lint.ts --base origin/main"
+      }
+    },
+    "built-globals": {
+      "cache": false,
+      "dependsOn": [{ "projects": ["packages/*"], "target": "build" }],
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/check-built-globals.ts"
+      }
+    },
     "module-state": {
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/module-state-report.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/module-state-report.ts"
       }
     }
   }

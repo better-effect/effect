@@ -1,65 +1,16 @@
-/*
-Feature: core combinators keep their behaviour while their functions are split (T-1241)
-  As a maintainer who splits long core functions into small helpers
-  I want the abort-related branches that no other spec reaches pinned
-  So that the refactor changes no ending, no errors list and no start order
-
-  Scenario: airlock checks the abort before it checks the retry count
-    Given an airlock whose transient class is Busy, with retry { times: 0 } and a counting random source
-    And a call that rejects with a plain Error("busy") once the caller aborts with "halt"
-    When the run starts and the caller aborts during the call
-    Then the run ends aborted with "halt" (not a defect carrying the Busy failure)
-    And the random source is never asked
-
-  Scenario: race and any treat a throwing producer as a defect
-    Given an iterable whose next() throws Error("boom") before it yields any op
-    When race(iterable) runs, and when any(iterable) runs
-    Then each run ends as the defect Error("boom") (not the empty-input RangeError)
-    And given an iterable that yields one waiting op and then throws Error("boom")
-    When any(iterable) runs
-    Then the run ends as the defect Error("boom") and the started op was aborted
-
-  Scenario: any stops starting ops once the caller is aborted
-    Given a caller controller and an iterable that yields a waiting op "a", then aborts the caller with "halt" and yields "b"
-    When any(iterable) runs under that caller
-    Then the run ends aborted with "halt"
-    And "b" was never started
-
-  Scenario: a race that started nothing because the caller aborted is aborted, not empty
-    Given a caller controller and an iterable whose next() aborts the caller with "halt" and then reports done
-    When race(iterable) runs under that caller, and when any(iterable) runs under a fresh one
-    Then each run ends aborted with "halt" (not the empty-input RangeError)
-
-  Scenario: settle trusts an aborted ending the op recorded for the value it throws
-    Given an op that records an aborted ending { value: Error("gone"), errors: ["lost"] } on its context and then rejects with that Error
-    When settle(op) runs with no aborted caller
-    Then the result is { kind: 'aborted', reason: that Error, errors: ["lost"] }
-
-  Scenario: resource keeps the abort reason when the shielded acquire throws after the abort
-    Given an acquire that waits for a gate and then throws Error("acquire")
-    When the run starts, the caller aborts with "halt" and the gate opens
-    Then the run ends as the defect Error("acquire") with errors ["halt"]
-
-  Scenario: resource keeps the abort reason when the release after an aborted acquire throws
-    Given an acquire that waits for a gate and then succeeds with 1, and a release that throws Error("release")
-    When the run starts, the caller aborts with "halt" and the gate opens
-    Then the run ends as the defect Error("release") with errors ["halt"]
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
-import { airlock } from '../src/airlock.ts';
-import { reportEnding } from '../src/internal/ending.ts';
-import { op } from '../src/op.ts';
-import { settle } from '../src/outcome.ts';
+import { airlock } from '../../kernel/src/airlock.ts';
+import { reportEnding } from '../../kernel/src/internal/ending.ts';
+import { op } from '../../kernel/src/op.ts';
+import { settle } from '../../kernel/src/outcome.ts';
 import { any, race } from '../src/race-any.ts';
 import { resource } from '../src/resource.ts';
-import { run } from '../src/run.ts';
-import { NamedError } from '../src/named-error.ts';
-import type { Op } from '../src/types.ts';
-import { deferred } from './support/deferred.ts';
-import { manualClock } from './support/manual-clock.ts';
-import { untilAborted } from './support/ops.ts';
+import { run } from '../../kernel/src/run.ts';
+import { NamedError } from '../../kernel/src/named-error.ts';
+import type { Op } from '../../kernel/src/types.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
+import { untilAborted } from '../../kernel/test/support/ops.ts';
 
 const boom = new Error('boom');
 const gone = new Error('gone');
@@ -98,8 +49,7 @@ describe('core/src characterization (T-1241)', () => {
     };
     const busy = airlock({
       classify: (thrown) => new Busy({ cause: thrown }),
-      transient: [Busy],
-      retry: { times: 0 },
+      times: 0,
     })((signal) => untilAborted(signal).catch(() => Promise.reject(new Error('busy'))));
     const pending = run(busy, {}, { clock: manualClock(), random, signal: controller.signal });
     controller.abort('halt');

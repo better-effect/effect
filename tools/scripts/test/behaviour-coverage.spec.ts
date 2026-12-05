@@ -1,90 +1,3 @@
-/*
-Feature: Behaviour coverage of in-scope ledger rows
-  Each in-scope row of kind "spec" must be referenced by at least one spec title "[B-<id>]"
-  under packages/*\/test, unless the out-of-scope allow-list names it.
-
-  Scenario: [BC-01] all spec rows of an enforced package are covered
-    Given rows/core.jsonl has spec rows B-a-01 and B-a-02 and core is enforced
-    And packages/core/test/a.spec.ts contains "[B-a-01]" and "[B-a-02]"
-    When the report runs
-    Then it exits 0 and prints "core: 2/2 spec rows covered"
-
-  Scenario: [BC-02] an uncovered spec row of an enforced package fails
-    Given core is enforced and B-a-02 is not referenced by any spec
-    When the report runs
-    Then it exits 1 and lists "B-a-02" under "core"
-
-  Scenario: [BC-03] an uncovered row of a package that is not enforced is only pending
-    Given schedule is not enforced and B-s-01 is not referenced
-    When the report runs
-    Then it exits 0 and prints "schedule: 0/1 spec rows covered (pending)"
-
-  Scenario: [BC-04] allow-listed rows count as accounted for
-    Given B-a-02 is listed in the allow-list with a reason
-    When the report runs with core enforced
-    Then it exits 0 and prints "1 allowed"
-
-  Scenario: [BC-05] rows of kind open and na are reported but never required
-    Given rows/core.jsonl also holds an open row and an na row
-    When the report runs
-    Then they are counted in the "open" and "na" totals and do not cause failure
-
-  Scenario: [BC-06] out-of-scope row files are skipped
-    Given rows/out-of-scope-wire-keyed.jsonl exists
-    When the report runs
-    Then no package named "out-of-scope-wire-keyed" appears in the report
-
-  Scenario: [BC-07] a spec title with an id unknown to the ledger fails
-    Given a spec contains "[B-does-not-exist]"
-    When the report runs
-    Then it exits 1 and prints "unknown ledger id B-does-not-exist"
-
-  Scenario: [BC-08] an allow-list entry unknown to the ledger fails
-    Given the allow-list names B-missing
-    When the report runs
-    Then it exits 1
-
-  Scenario: [BC-09] a malformed row line is an error with its location
-    Given line 2 of rows/core.jsonl is not valid JSON
-    When the report runs
-    Then it exits 2 and prints "rows/core.jsonl:2"
-
-  Scenario: [BC-10] a missing rows folder skips coverage but still checks ids
-    Given the rows folder does not exist
-    When the report runs
-    Then it prints a warning containing "rows not found" and exits 0 when all spec ids exist in the ledger
-
-  Scenario: [BC-11] JSON output
-    When the report runs with "--json"
-    Then stdout is one JSON object with a "packages" array of { name, enforced, spec, covered, allowed, uncovered, open, na }
-
-  Scenario: [BC-12] id extraction
-    Then scanSpecIds("it('[B-Effect-coreconc01-01] runs', …) // @B-x-01") returns ["B-Effect-coreconc01-01"]
-
-  # phase3 (T-601): the default ledger is the 2,152-row behaviour-ledger-all.jsonl
-
-  @phase3
-  Scenario: [BC-13] default ledger is the 2,152-row ledger
-    Then DEFAULT_LEDGER is "docs/architecture/specs/behaviour-ledger-all.jsonl"
-    And that file at the repository root holds 2,152 rows
-
-  @phase3
-  Scenario: [BC-14] an id only in the new ledger (B-scope-misc02-01) is accepted
-    Given the working directory holds both ledger files and only the new one has B-scope-misc02-01
-    And a spec contains "[B-scope-misc02-01]"
-    When the report runs without a "--ledger" option
-    Then it exits 0 and prints no "unknown ledger id"
-
-  @phase3
-  Scenario: [BC-15] an unknown id still fails with the default ledger
-    Given the working directory holds the new ledger without B-does-not-exist
-    And a spec contains "[B-does-not-exist]"
-    When the report runs without a "--ledger" option
-    Then it exits 1 and prints "unknown ledger id B-does-not-exist"
-
-Unit tests are generated from this BDD description.
-*/
-
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -360,7 +273,7 @@ describe('behaviour-coverage', () => {
   });
 
   it('[BC-13] default ledger is the 2,152-row ledger', () => {
-    expect(DEFAULT_LEDGER).toBe('docs/architecture/specs/behaviour-ledger-all.jsonl');
+    expect(DEFAULT_LEDGER).toBe('docs/specs/behaviour-ledger-all.jsonl');
     const repoRoot = path.resolve(import.meta.dirname, '../../..');
     const lines = readFileSync(path.join(repoRoot, DEFAULT_LEDGER), 'utf8')
       .split('\n')
@@ -373,10 +286,10 @@ describe('behaviour-coverage', () => {
       rows: { core: specRows('B-a-01') },
       specs: { 'core/test/a.spec.ts': "it('[B-scope-misc02-01] spawn', () => {});\n" },
     });
-    write(tree.tmp, 'docs/architecture/specs/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
+    write(tree.tmp, 'docs/specs/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
     write(
       tree.tmp,
-      'docs/architecture/specs/behaviour-ledger-all.jsonl',
+      'docs/specs/behaviour-ledger-all.jsonl',
       jsonl(specRows('B-a-01', 'B-scope-misc02-01')),
     );
     const result = await runWithDefaultLedger(tree);
@@ -389,10 +302,10 @@ describe('behaviour-coverage', () => {
       rows: { core: specRows('B-a-01') },
       specs: { 'core/test/a.spec.ts': "it('[B-does-not-exist] ghost', () => {});\n" },
     });
-    write(tree.tmp, 'docs/architecture/specs/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
+    write(tree.tmp, 'docs/specs/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
     write(
       tree.tmp,
-      'docs/architecture/specs/behaviour-ledger-all.jsonl',
+      'docs/specs/behaviour-ledger-all.jsonl',
       jsonl(specRows('B-a-01', 'B-scope-misc02-01')),
     );
     const result = await runWithDefaultLedger(tree);

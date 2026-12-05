@@ -19,9 +19,9 @@ const READ_ONLY: ProxyHandler<object> = {
 };
 
 /** Named defaults of the migration (CC-15); frozen, and writes throw. */
-export const MIGRATION_DEFAULTS: Readonly<{ readonly polishMaxRounds: number }> = new Proxy<{
-  readonly polishMaxRounds: number;
-}>(Object.freeze({ polishMaxRounds: 5 }), READ_ONLY);
+export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = new Proxy<{
+  readonly polishStallLimit: number;
+}>(Object.freeze({ polishStallLimit: 3 }), READ_ONLY);
 
 /** AI harnesses the CLI can launch headless. */
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
@@ -77,7 +77,6 @@ export interface PolishDeps {
 export interface PolishOptions {
   readonly cwd: string;
   readonly harness?: 'off' | 'auto' | HarnessName;
-  readonly maxRounds?: number;
   readonly reportDir?: string;
 }
 
@@ -97,12 +96,7 @@ export interface PolishResult {
   readonly promptHash: string;
   readonly gitBeforePolish: string;
   readonly rounds: readonly PolishRound[];
-  readonly stoppedBecause:
-    | 'zero-findings'
-    | 'max-rounds'
-    | 'no-progress'
-    | 'harness-failed'
-    | 'fence-violated';
+  readonly stoppedBecause: 'zero-findings' | 'no-progress' | 'harness-failed' | 'fence-violated';
   readonly assertionsUnchanged: boolean;
 }
 
@@ -287,12 +281,22 @@ interface LoopState {
   assertionsUnchanged: boolean;
   stoppedBecause: PolishResult['stoppedBecause'];
   batch: PolishBatch;
+  stalled: number;
 }
 
 interface LoopContext {
   readonly options: PolishOptions;
   readonly deps: PolishDeps;
   readonly reportDir: string;
+}
+
+/** Discards a round that did not lower the findings; the loop stops once enough rounds in a row did that. */
+async function discardWithoutProgress(ctx: LoopContext, state: LoopState): Promise<boolean> {
+  await ctx.deps.git.discard(ctx.options.cwd);
+  state.stalled += 1;
+  if (state.stalled < MIGRATION_DEFAULTS.polishStallLimit) return true;
+  state.stoppedBecause = 'no-progress';
+  return false;
 }
 
 /** Runs one round; resolves with true when the loop goes on and false when it stopped (the reason is on the state). */
@@ -331,11 +335,8 @@ async function runRound(round: number, ctx: LoopContext, state: LoopState): Prom
     findingsAfter: after.total,
     filesChanged,
   });
-  if (after.total >= batch.total) {
-    await git.discard(cwd);
-    state.stoppedBecause = 'no-progress';
-    return false;
-  }
+  if (after.total >= batch.total) return discardWithoutProgress(ctx, state);
+  state.stalled = 0;
   await git.commit(
     cwd,
     `polish round ${String(round)}: ${String(batch.total)} to ${String(after.total)} findings`,
@@ -356,10 +357,6 @@ export async function runPolish(
   deps: PolishDeps,
 ): Promise<PolishOutcome | undefined> {
   if (options.harness === undefined || options.harness === 'off') return undefined;
-  const maxRounds = options.maxRounds ?? MIGRATION_DEFAULTS.polishMaxRounds;
-  if (!Number.isInteger(maxRounds) || maxRounds < 1) {
-    throw new RangeError(`maxRounds must be a positive integer, got ${String(maxRounds)}`);
-  }
   const ctx: LoopContext = { options, deps, reportDir: options.reportDir ?? 'be-migration' };
   const { harness, git } = deps;
   const gitBeforePolish = await git.head(options.cwd);
@@ -369,14 +366,11 @@ export async function runPolish(
     testsRewritten: [],
     violations: [],
     assertionsUnchanged: true,
-    stoppedBecause: 'max-rounds',
+    stoppedBecause: 'zero-findings',
     batch: await deps.batch(),
+    stalled: 0,
   };
-  for (let round = 1; round <= maxRounds; round += 1) {
-    if (state.batch.total === 0) {
-      state.stoppedBecause = 'zero-findings';
-      break;
-    }
+  for (let round = 1; state.batch.total > 0; round += 1) {
     if (!(await runRound(round, ctx, state))) break;
   }
   const { rounds, testsRewritten, violations, assertionsUnchanged, stoppedBecause } = state;

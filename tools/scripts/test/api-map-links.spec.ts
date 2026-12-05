@@ -1,33 +1,3 @@
-/*
-Feature: Effect exports linked to better-effect exports by their replacement text (tools/scripts/api-map-links.ts)
-  As a maintainer reading the API map
-  I want each better-effect export to name the Effect exports that become it
-  So that the upgrade from Effect 3 and 4 can be followed from either side
-
-  These unit tests are generated from this BDD description; they run on small modules built in the test.
-
-  Scenario: [AL-01] the code spans of a cell are the text between backticks (valid, edge)
-    Given a cell with prose and two code spans, and a cell with no code
-    Then only the code is read; a cell without code has no identifiers
-
-  Scenario: [AL-02] identifiers skip member names and object keys (edge)
-    Given `a.map(f)`, `{ timeout: 5 }` and `fn(timeout)`
-    Then `map` and the key `timeout` are skipped, `fn` and the argument `timeout` are read, and a name appears once
-
-  Scenario: [AL-03] the leading name is the first word of the first code span after keywords (valid, edge)
-    Given `await run(op, deps)`, `const x = await settle(sub)`, `new Thing()` and prose without code
-    Then the names are run, settle, Thing and none
-
-  Scenario: [AL-04] packages named in a replacement text, default core (valid)
-    Given a text naming @better-effect/schedule and @better-effect/core, and a text naming none
-    Then the first gives both packages, the second gives @better-effect/core
-
-  Scenario: [AL-05] a name is linked only when its package exports it, and primary only when it leads (valid, invalid)
-    Given Effect modules and the export lists of two packages
-    Then run leads in runSync and is "used" in log; an identifier the package does not export is never linked
-    And the label has the module and the name, with the package folder for a package other than effect
-    And an unknown package or no export list gives no link
-*/
 import { describe, expect, it } from '@rstest/core';
 import {
   buildLinks,
@@ -37,6 +7,7 @@ import {
   packagesNamed,
 } from '../api-map-links.ts';
 import { parseBundle } from '../render-export-migration.ts';
+import { valueOf } from './support/api-map-results.ts';
 
 const module = (id: string, rows: string[]): string =>
   [
@@ -86,15 +57,19 @@ describe('text reading', () => {
 
 describe('buildLinks', () => {
   const docs = [
-    ...parseBundle(
-      'C01.md',
-      module('effect/Effect', [
-        '| `runSync` | const | `not-needed` | `await run(op, deps)` | |',
-        '| `log` | const | `platform` | `const o = await use(run(sub)); console.info(o, mystery)` | |',
-        '| `retry` | const | `package` | `retry(op, { times })` from `@better-effect/schedule` | |',
-      ]),
+    ...valueOf(
+      parseBundle(
+        'C01.md',
+        module('effect/Effect', [
+          '| `runSync` | const | `not-needed` | `await run(op, deps)` | |',
+          '| `log` | const | `platform` | `const o = await use(run(sub)); console.info(o, mystery)` | |',
+          '| `retry` | const | `package` | `retry(op, { times })` from `@better-effect/schedule` | |',
+        ]),
+      ),
     ),
-    ...parseBundle('C02.md', module('ai/Chat', ['| `send` | const | `core` | `run(chat)` | |'])),
+    ...valueOf(
+      parseBundle('C02.md', module('ai/Chat', ['| `send` | const | `core` | `run(chat)` | |'])),
+    ),
   ];
   const exportsOf = new Map([
     ['@better-effect/core', new Set(['run', 'op'])],

@@ -240,6 +240,7 @@ const KEY_META: Readonly<Record<string, Partial<Meta>>> = {
   'Run.provide': { testOnly: [] },
   'Imports.add': { outcome: 'exact', confidence: 'high' },
   'Imports.remove': { outcome: 'exact', confidence: 'high' },
+  'Checks.canThrow': { semantics: ['SP-35'], decisions: ['DL-132', 'D-32'] },
 };
 
 function metaOf(key: string, rule: Spec['rule']): Meta {
@@ -358,6 +359,15 @@ const SCHEMA_SEED_ENTRIES: readonly MappingEntry[] = [
     rule: 'migrate-schema',
     anchor: 'rule-migrate-schema',
     source: 'docs/architecture/arc42/G2.md',
+  }),
+  build('Checks', 'canThrow', {
+    replacement: 'the check is kept; a throw inside it is now a defect, not an issue (SP-35)',
+    target: '@better-effect/schema',
+    introduces: [],
+    fix: 'auto',
+    rule: 'migrate-schema',
+    anchor: 'rule-migrate-schema',
+    source: 'docs/architecture/plans/migration-automatic-supplement.md',
   }),
   build('Schema', 'Type', {
     replacement: 'z.infer<typeof S> and z.input<typeof S>',
@@ -557,7 +567,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   }),
   build(E, 'tryPromise', {
     replacement:
-      "airlock({ classify, retry: false })((signal) => call) written inline; the old mapper becomes classify, and `retry: false` keeps Effect's no-retry behaviour (DL-54)",
+      "airlock({ classify, retryOnError: false })((signal) => call) written inline; the old mapper becomes classify, and `retryOnError: false` keeps Effect's no-retry behaviour (DL-54)",
     introduces: ['airlock', 'UnknownFailure'],
     fix: 'auto',
     rule: 'migrate-promise-interop',
@@ -566,7 +576,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   }),
   ...many(E, ['try', 'promise'], {
     replacement:
-      'airlock({ classify, retry: false })((signal) => call) written inline; the old mapper becomes classify and `retry: false` keeps the no-retry behaviour (DL-54)',
+      'airlock({ classify, retryOnError: false })((signal) => call) written inline; the old mapper becomes classify and `retryOnError: false` keeps the no-retry behaviour (DL-54)',
     introduces: ['airlock'],
     fix: 'auto',
     rule: 'migrate-promise-interop',
@@ -579,7 +589,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
   ),
   build(E, 'callback', {
     replacement:
-      'airlock({ classify, retry: false })((signal) => new Promise(…)) written inline; `retry: false` keeps the no-retry behaviour (DL-54)',
+      'airlock({ classify, retryOnError: false })((signal) => new Promise(…)) written inline; `retryOnError: false` keeps the no-retry behaviour (DL-54)',
     introduces: ['airlock'],
     fix: 'auto',
     rule: 'migrate-promise-interop',
@@ -632,7 +642,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-error-handling',
     anchor: 'error-handling',
-    source: 'docs/architecture/conversion/C08-effect-core-01.md',
+    source: 'docs/conversion/C08-effect-core-01.md',
   }),
   ...many(E, ['exit', 'catchCause', 'failCause'], {
     replacement: 'settle(op) and branch on the outcome kind',
@@ -878,7 +888,7 @@ export const SEED_ENTRIES: readonly MappingEntry[] = [
     fix: 'auto',
     rule: 'migrate-services',
     anchor: 'services-wire',
-    source: 'docs/architecture/conversion/C08-effect-core-01.md',
+    source: 'docs/conversion/C08-effect-core-01.md',
   }),
   ...many('Context', ['Tag'], {
     replacement: 'an interface plus a key in the deps type',
