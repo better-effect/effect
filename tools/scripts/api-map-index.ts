@@ -1,4 +1,3 @@
-/** The overview pages: README.md and upgrade.md. */
 import {
   byKey,
   cell,
@@ -36,7 +35,6 @@ function migrationSection(migration: Migration, unlisted: readonly string[]): st
   ];
 }
 
-/** `upgrade.md`: every Effect API of the mapping table, one table per target (a package, or platform for native code). */
 export function renderUpgrade(upgrade: readonly UpgradeRow[]): string {
   const targets = [...new Set(upgrade.map((row) => row.target))].sort(byName);
   return [
@@ -65,7 +63,6 @@ export function renderUpgrade(upgrade: readonly UpgradeRow[]): string {
   ].join('\n');
 }
 
-/** The State cell of a README row. */
 function stateOf({ entry, absent }: PackageReport): string {
   if (entry.pkg === undefined) return noPackage(entry);
   return entry.partOf === undefined ? (absent ?? 'compared') : `part of ${entry.partOf}`;
@@ -80,7 +77,6 @@ export function renderIndex(
   const total = { built: 0, missing: 0, extra: 0 };
   const rows = reports.map((report) => {
     const count = counts(report);
-    // The names of a part are counted by the spec that covers the whole entry.
     if (report.entry.partOf === undefined) {
       total.built += count.built;
       total.missing += count.missing;

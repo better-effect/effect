@@ -16,7 +16,8 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "rstest run",
-        "cwd": "{projectRoot}"
+        "cwd": "{projectRoot}",
+        "env": { "NODE_OPTIONS": "--conditions=@better-effect/source" }
       }
     },
     "lint": {
@@ -33,7 +34,7 @@
     "size": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/size-check.ts core"
+        "command": "node --conditions=@better-effect/source tools/scripts/size-check.ts core"
       }
     },
     "api-report": {

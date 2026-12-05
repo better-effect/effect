@@ -10,6 +10,7 @@ import ts from 'typescript';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
 import { callbackSignalLast } from './lint-api/callback-signal-last.ts';
 import { casing } from './lint-api/casing.ts';
+import { isExempt, mirroredDeclarations, mirrorsTag } from './lint-api/mirrors-tag.ts';
 import { signalInOptions } from './lint-api/signal-in-options.ts';
 import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
 
@@ -51,6 +52,8 @@ export type SignatureKind = 'function' | 'method' | 'constructor';
 /** One public call signature. */
 export interface PublicSignature {
   readonly packageName: string;
+  readonly subpath: string;
+  readonly exportName: string;
   /** Export name, or `<Type>.<member>`. */
   readonly name: string;
   readonly kind: SignatureKind;
@@ -72,6 +75,9 @@ export interface PublicApi {
 /** One broken rule at one declaration. */
 export interface ApiFinding {
   readonly rule: string;
+  readonly packageName: string;
+  readonly subpath: string;
+  readonly exportName: string;
   readonly file: string;
   readonly line: number;
   readonly name: string;
@@ -95,6 +101,7 @@ export interface ApiCheckReport {
 /** The rules of a run that names none. */
 export const API_RULES: readonly ApiRule[] = [
   casing,
+  mirrorsTag,
   signalInOptions,
   callbackSignalLast,
   syncTwinNaming,
@@ -113,6 +120,12 @@ interface Reader {
   readonly program: ts.Program;
   readonly checker: ts.TypeChecker;
   readonly packageName: string;
+  readonly subpath: string;
+}
+
+interface Label {
+  readonly exportName: string;
+  readonly name: string;
 }
 
 function isRecord(value: unknown): value is Json {
@@ -259,7 +272,7 @@ function placeOf(program: ts.Program, signature: ts.Signature, fallback?: ts.Dec
 
 function toSignature(
   reader: Reader,
-  name: string,
+  label: Label,
   kind: SignatureKind,
   signature: ts.Signature,
   fallback: ts.Declaration | undefined,
@@ -276,7 +289,8 @@ function toSignature(
   return [
     {
       packageName: reader.packageName,
-      name,
+      subpath: reader.subpath,
+      ...label,
       kind,
       file: relativeFile(reader.root, source.fileName),
       line: source.getLineAndCharacterOfPosition(declaration.getStart(source)).line + 1,
@@ -287,7 +301,7 @@ function toSignature(
 
 function signaturesOf(
   reader: Reader,
-  name: string,
+  label: Label,
   kind: SignatureKind,
   symbol: ts.Symbol,
 ): readonly PublicSignature[] {
@@ -296,7 +310,7 @@ function signaturesOf(
   const wanted = kind === 'constructor' ? ts.SignatureKind.Construct : ts.SignatureKind.Call;
   return checker
     .getSignaturesOfType(type, wanted)
-    .flatMap((signature) => toSignature(reader, name, kind, signature, symbol.valueDeclaration));
+    .flatMap((signature) => toSignature(reader, label, kind, signature, symbol.valueDeclaration));
 }
 
 /** A method written in one of the export's own declarations, or in the type literal of its alias. */
@@ -318,15 +332,15 @@ function isOwnStaticMethod(
 
 function keptMethods(
   reader: Reader,
-  typeName: string,
+  exportName: string,
   type: ts.Type,
   keeps: (node: ts.Declaration) => boolean,
 ): readonly PublicSignature[] {
   return reader.checker.getPropertiesOfType(type).flatMap((member) => {
     const method = member.declarations?.find(keeps);
     if (method === undefined) return [];
-    const name = `${typeName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
-    return signaturesOf(reader, name, 'method', member);
+    const name = `${exportName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
+    return signaturesOf(reader, { exportName, name }, 'method', member);
   });
 }
 
@@ -363,9 +377,16 @@ function exportSignatures(
   const { Function: Func, Variable, Class, Interface, TypeAlias } = ts.SymbolFlags;
   const value = isValueExport(reader.checker, moduleSymbol, name);
   return [
-    ...(value && is(Func | Variable) ? signaturesOf(reader, name, 'function', symbol) : []),
+    ...(value && is(Func | Variable)
+      ? signaturesOf(reader, { exportName: name, name }, 'function', symbol)
+      : []),
     ...(value && is(Class)
-      ? signaturesOf(reader, `${name}.constructor`, 'constructor', symbol)
+      ? signaturesOf(
+          reader,
+          { exportName: name, name: `${name}.constructor` },
+          'constructor',
+          symbol,
+        )
       : []),
     ...(is(Class | Interface | TypeAlias)
       ? methodSignatures(reader, name, symbol, value && is(Class))
@@ -392,7 +413,8 @@ function entrySignatures(
   const checker = program.getTypeChecker();
   const moduleSymbol = checker.getSymbolAtLocation(sourceFileOf(root, program, entry));
   if (moduleSymbol === undefined) return [];
-  const reader: Reader = { root, program, checker, packageName: entry.packageName };
+  const { packageName, subpath } = entry;
+  const reader: Reader = { root, program, checker, packageName, subpath };
   return checker
     .getExportsOfModule(moduleSymbol)
     .flatMap((exported) => exportSignatures(reader, moduleSymbol, exported));
@@ -416,8 +438,10 @@ export function checkRepository(
   rules: readonly ApiRule[] = API_RULES,
 ): ApiCheckReport {
   const api = readPublicApi(root, publicEntries(root));
+  const mirrored = mirroredDeclarations(api);
   const findings = rules
     .flatMap((rule) => rule.check(api))
+    .filter((finding) => !isExempt(finding, mirrored))
     .toSorted((left, right) => byPosition(left, right) || compareText(left.rule, right.rule));
   return { entries: api.entries, signatures: api.signatures, findings };
 }

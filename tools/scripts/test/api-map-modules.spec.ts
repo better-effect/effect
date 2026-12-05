@@ -11,20 +11,22 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { unreachable } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 import { generate, loadMigration, SPEC_MAP } from '../api-map.ts';
+import { valueOf } from './support/api-map-results.ts';
 
 const SCRIPTS_DIR = path.resolve(import.meta.dirname, '..');
 const ENTRY_NAME = 'api-map.ts';
 const ENTRY_PATH = path.join(SCRIPTS_DIR, ENTRY_NAME);
-/** The entry and every module beside it. */
 const FILE_PREFIX = 'api-map';
 const TSCONFIG_PATH = path.resolve(SCRIPTS_DIR, '..', 'tsconfig.lib.json');
 const SPECS = 'docs/specs/api-sources';
 const OUT = 'docs/api-map';
 const MODULE_LINE_LIMIT = 400;
 const COMMAND_TIMEOUT_MS = 60_000;
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const USES_OF_ONE_EXPORT = 14;
 const BECOMES_ONE_EXPORT = 6;
 
@@ -64,7 +66,6 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   'api-map-index.ts': ['renderIndex', 'renderUpgrade'],
 };
 
-/** The names the entry passes on, by the module that owns them. */
 const PASSED_ON: ReadonlyArray<readonly [string, string]> = [
   ['SPEC_MAP', 'api-map-specs.ts'],
   ['discoverEntries', 'api-map-specs.ts'],
@@ -181,7 +182,6 @@ function writeMigrationSources(): void {
   );
 }
 
-/** One conversion bundle: several Effect exports become `run`, and many more only use `added`. */
 function writeBundle(): void {
   const row = (name: string, instead: string): string =>
     `| \`${name}\` | const | \`core\` | ${instead} | |`;
@@ -225,20 +225,18 @@ const FIXTURE_MAP = [
   { key: 'gamma', spec: 'gamma.d.ts', pkg: '@better-effect/gamma', subpath: '.' },
 ];
 
-/** A workspace with an empty spec file for every entry of the spec map. */
 function writeEverySpec(): void {
   for (const entry of SPEC_MAP) write(`${SPECS}/${entry.spec}`, lines('export {};'));
 }
 
 const runCommand = () =>
-  spawnSync(process.execPath, [ENTRY_PATH, '--root', root], {
+  spawnSync(process.execPath, [SOURCE_CONDITION, ENTRY_PATH, '--root', root], {
     encoding: 'utf8',
     timeout: COMMAND_TIMEOUT_MS,
   });
 
 const modulePath = (name: string): string => path.join(SCRIPTS_DIR, name);
 
-/** The file names of the generator: the entry and every module beside it. */
 const generatorFiles = (): readonly string[] =>
   readdirSync(SCRIPTS_DIR)
     .filter((name) => name.startsWith(FILE_PREFIX) && name.endsWith('.ts'))
@@ -251,26 +249,21 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
 }
 
-/** Loads one script by a computed path, so the spec compiles before the module exists. */
 async function load(file: string): Promise<Readonly<Record<string, unknown>>> {
   const loaded: unknown = await import(pathToFileURL(file).href);
-  if (!isObject(loaded)) throw new Error(`${file} did not load as a module`);
-  return loaded;
+  return isObject(loaded) ? loaded : unreachable(`${file} did not load as a module`);
 }
 
-/** The module resolution options that the repository type-checks these scripts with. */
 function compilerOptions(): ts.CompilerOptions {
   const config = ts.readConfigFile(TSCONFIG_PATH, (file) => ts.sys.readFile(file));
   return ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(TSCONFIG_PATH)).options;
 }
 
-/** The file a relative specifier names for TypeScript, or the spelled path when it names none. */
 function targetOf(specifier: string, file: string, options: ts.CompilerOptions): string {
   const resolved = ts.resolveModuleName(specifier, file, options, ts.sys).resolvedModule;
   return path.resolve(path.dirname(file), resolved?.resolvedFileName ?? specifier);
 }
 
-/** The expression inside parentheses and the type syntax that is erased, which change nothing about what is loaded. */
 function unwrapped(expression: ts.Expression): ts.Expression {
   return ts.isParenthesizedExpression(expression) ||
     ts.isAssertionExpression(expression) ||
@@ -280,7 +273,6 @@ function unwrapped(expression: ts.Expression): ts.Expression {
     : expression;
 }
 
-/** The expression that names the module of an `export ... from` declaration or of a dynamic import. */
 function namedModule(node: ts.Node): ts.Expression | undefined {
   if (ts.isExportDeclaration(node)) return node.moduleSpecifier;
   if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword) {
@@ -290,7 +282,6 @@ function namedModule(node: ts.Node): ts.Expression | undefined {
   return argument === undefined ? undefined : unwrapped(argument);
 }
 
-/** The specifiers that the pre-processing of TypeScript misses (a namespace re-export) or cannot read (a wrapped literal). */
 function treeSpecifiers(file: string, text: string): readonly string[] {
   const found: string[] = [];
   const visit = (node: ts.Node): void => {
@@ -302,7 +293,6 @@ function treeSpecifiers(file: string, text: string): readonly string[] {
   return found;
 }
 
-/** The files that the relative specifiers of a module resolve to, each once. */
 function relativeTargets(file: string): readonly string[] {
   const options = compilerOptions();
   const text = readFileSync(file, 'utf8');
@@ -320,7 +310,8 @@ describe('api-map input modules', () => {
     writeTracking();
     writeMigrationSources();
     writeBundle();
-    const files = generate(root, FIXTURE_MAP, await loadMigration(root));
+    const migration = valueOf(await loadMigration(root));
+    const files = valueOf(await generate(root, FIXTURE_MAP, migration));
     expect(Object.fromEntries(files)).toMatchSnapshot();
   });
 

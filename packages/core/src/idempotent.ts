@@ -1,5 +1,4 @@
-// idempotent: a marker for ops that are safe to repeat. Nothing checks it at run time; types read it.
-import type { Op, RunContext } from './types.ts';
+import type { Op, RunContext } from '@better-effect/kernel';
 
 export interface Idempotent {
   readonly idempotent: true;

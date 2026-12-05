@@ -8,6 +8,7 @@ export const AIRLOCK_SOURCES: readonly string[] = BORDER_EXPORT_SOURCES;
 
 export const DEFAULT_AIRLOCK_MODULES: readonly string[] = [
   'packages/core/src/airlock',
+  'packages/kernel/src/airlock',
   'packages/core/src/index',
 ];
 

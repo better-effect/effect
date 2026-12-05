@@ -12,28 +12,34 @@ import type { Op } from '@better-effect/core';
 import type { TagOf } from '@better-effect/core';
 import type { ValueOf } from '@better-effect/core';
 
-// @public
+// @public (undocumented)
 export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
 
-// @public
+// @public (undocumented)
 export interface PolicyInfo<E = unknown, A = unknown> {
+    // (undocumented)
     readonly attempt: number;
+    // (undocumented)
     readonly elapsed: number;
+    // (undocumented)
     readonly error?: E;
+    // (undocumented)
     random(): number;
+    // (undocumented)
     readonly startedAt: number;
+    // (undocumented)
     readonly value?: A;
 }
 
-// @public
+// @public (undocumented)
 export function retry<O extends AnyOp>(target: O, options: RetryOptions<ValueOf<O>, ErrorOf<O>>, ..._idempotency: RetrySafe<O>): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 
-// @public
+// @public (undocumented)
 export type RetryOnError<E> = TagOf<E> | readonly TagOf<E>[] | ((error: E) => boolean | Promise<boolean>);
 
 // Warning: (ae-forgotten-export) The symbol "RetryBase" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public (undocumented)
 export type RetryOptions<A, E> = RetryBase<A, E> & ({
     readonly times: number;
     readonly policy?: Policy<E, A>;
@@ -42,7 +48,7 @@ export type RetryOptions<A, E> = RetryBase<A, E> & ({
     readonly policy: Policy<E, A>;
 });
 
-// @public
+// @public (undocumented)
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O> ? [] : [Extract<ErrorOf<O>, {
     readonly name: 'TimeoutLimitError';
 }>] extends [never] ? [] : O extends Idempotent ? [] : [markTheOpIdempotent: never];
