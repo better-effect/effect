@@ -37,7 +37,10 @@ export default defineConfig([
     },
   },
   {
-    files: ['packages/*/src/**/*.ts', 'tools/lint-fixtures/violations/published-package/src/**/*.ts'],
+    files: [
+      'packages/*/src/**/*.ts',
+      'tools/lint-fixtures/violations/published-package/src/**/*.ts',
+    ],
     rules: {
       'import/no-extraneous-dependencies': [
         'error',
