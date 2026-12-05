@@ -35,24 +35,29 @@ function bodyExpression(body: ts.ConciseBody): ts.Expression | undefined {
   return statement && ts.isExpressionStatement(statement) ? statement.expression : undefined;
 }
 
+function isCall(node: ts.Node): node is ts.CallExpression {
+  return ts.isCallExpression(node);
+}
+
+function isIdentifier(node: ts.Node): node is ts.Identifier {
+  return ts.isIdentifier(node);
+}
+
 function forwardsClassifier(body: ts.Expression, failure: string): boolean {
-  if (!ts.isCallExpression(body) || !namesCallee(body.expression, 'error')) return false;
+  if (!isCall(body) || !namesCallee(body.expression, 'error')) return false;
   const [forwarded] = body.arguments;
-  if (!forwarded || !ts.isCallExpression(forwarded)) return false;
-  if (
-    !ts.isIdentifier(forwarded.expression) ||
-    forwarded.expression.text !== 'toGeolocationFailure'
-  ) {
+  if (!forwarded || !isCall(forwarded)) return false;
+  if (!isIdentifier(forwarded.expression) || forwarded.expression.text !== 'toGeolocationFailure') {
     return false;
   }
   const [cause] = forwarded.arguments;
-  return cause !== undefined && ts.isIdentifier(cause) && cause.text === failure;
+  return cause !== undefined && isIdentifier(cause) && cause.text === failure;
 }
 
 function isWatchCallback(node: ts.Node): node is ts.ArrowFunction {
   if (!ts.isArrowFunction(node) || node.parameters.length !== 1) return false;
   const parent = node.parent;
-  return ts.isCallExpression(parent) && namesCallee(parent.expression, 'watchPosition');
+  return isCall(parent) && namesCallee(parent.expression, 'watchPosition');
 }
 
 function watchForwardsClassifier(): boolean {
@@ -60,7 +65,7 @@ function watchForwardsClassifier(): boolean {
   const visit = (node: ts.Node): void => {
     if (forwards) return;
     const [parameter] = ts.isArrowFunction(node) ? node.parameters : [];
-    if (isWatchCallback(node) && parameter && ts.isIdentifier(parameter.name)) {
+    if (isWatchCallback(node) && parameter && isIdentifier(parameter.name)) {
       const body = bodyExpression(node.body);
       if (body && forwardsClassifier(body, parameter.name.text)) forwards = true;
     }
