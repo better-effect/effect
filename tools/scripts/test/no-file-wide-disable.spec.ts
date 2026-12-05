@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -27,7 +28,7 @@ function lint(code: string): readonly Linter.LintMessage[] {
   expect(rule, `the plugin has the rule ${RULE_NAME}`).toBeDefined();
   const loaded: unknown = plugin;
   if (!isPlugin(loaded)) {
-    throw new Error('the local plugin has no rules');
+    return unreachable('the local plugin has no rules');
   }
   const config: Linter.Config = {
     files: ['**/*.ts'],
