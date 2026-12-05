@@ -2,6 +2,8 @@
 
 Plan review decides whether a plan is good enough to write tests from. The reviewer's vendor differs from the planner's (`model=` in `PLAN READY`). If it does not, stop and tell the supervisor.
 
+**Writing** ([owner decision DL-323](https://github.com/better-effect/effect/issues/2083)): Before you write any prose (issue, PR body, verdict, comment, doc page, commit message), read and apply `.claude/skills/ste80-humanizer/SKILL.md` in the default mode. Runbooks and safety text use strict mode. Prose in the artifact that breaks the skill is a non-critical finding (DL-213).
+
 ## Trigger
 
 A pickable `stage:plan-review` issue (every `Depends on` issue closed).
