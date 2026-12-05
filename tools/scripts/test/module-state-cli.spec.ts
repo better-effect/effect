@@ -23,7 +23,9 @@ describe('module state of cli', () => {
     '[MSC-01] the report lists nothing below packages/cli/src (valid)',
     async () => {
       const report = await runModuleStateReport({ root: WORKSPACE });
-      const inCli = report.findings
+      expect(report.kind).toBe('ok');
+      const findings = report.kind === 'ok' ? report.value.findings : [];
+      const inCli = findings
         .filter((finding) => finding.file.startsWith(`${CLI_SOURCES}/`))
         .map((finding) => `${finding.file}:${String(finding.line)} ${finding.messageId}`);
       expect(inCli).toEqual([]);
