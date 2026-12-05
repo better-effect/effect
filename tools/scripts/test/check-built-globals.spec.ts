@@ -50,8 +50,8 @@ function publishing(map: ExportMap, files: Readonly<Record<string, string>>): Fi
   return { files, packageJson: { type: 'module', publishConfig: { exports: map } } };
 }
 
-function built(built: string, source = CLEAN): FixturePackage {
-  return { files: { 'src/index.ts': source, 'dist/index.js': built } };
+function built(builtSource: string, source = CLEAN): FixturePackage {
+  return { files: { 'src/index.ts': source, 'dist/index.js': builtSource } };
 }
 
 const finding = (file: string): string => `packages/alpha/${file}: added globalThis.leakedByBuild`;

@@ -25,7 +25,7 @@ import type {
   ReturnedError,
   ReturnedValue,
   RunArgs,
-  RunContext,
+  RunContext as MergedRunContext,
   Scope,
   SleepOptions,
   SpawnOptions,
@@ -104,7 +104,7 @@ describe('core/types', () => {
   it('[types:RunArgs] deps are optional when none are required', async () => {
     const noDeps: Op<number> = async () => ok(1);
     typeOnly(() => {
-      expectEqual<RunArgs<{}>, [deps?: {}, ctx?: RunContext]>();
+      expectEqual<RunArgs<{}>, [deps?: {}, ctx?: MergedRunContext]>();
       void run(noDeps);
       void run(noDeps, {});
     });
@@ -115,7 +115,7 @@ describe('core/types', () => {
     const needsDb: Op<string, never, { db: Db }> = async (deps) => ok(deps.db.query('select 1'));
     const db: Db = { query: (sql) => sql };
     typeOnly(() => {
-      expectEqual<RunArgs<{ db: Db }>, [deps: { db: Db }, ctx?: RunContext]>();
+      expectEqual<RunArgs<{ db: Db }>, [deps: { db: Db }, ctx?: MergedRunContext]>();
       // @ts-expect-error deps argument is required
       void run(needsDb);
       // @ts-expect-error "db" is missing
@@ -159,7 +159,7 @@ describe('core/types', () => {
   });
 
   it('[types:Op] a hand-written function is an op', async () => {
-    const hand = (deps: { n: number }, _ctx?: RunContext) => Promise.resolve(ok(deps.n + 1));
+    const hand = (deps: { n: number }, _ctx?: MergedRunContext) => Promise.resolve(ok(deps.n + 1));
     typeOnly(() => {
       expectAssignable<Op<number, never, { n: number }>, typeof hand>();
     });
@@ -168,9 +168,9 @@ describe('core/types', () => {
 
   it('[types:Op] an op has no brand', () => {
     const built = op<{ deps: { n: number } }>('built')(async (ctx) => ctx.deps.n);
-    type Plain = (deps: { n: number }, ctx?: RunContext) => Promise<Result<number, never>>;
+    type Plain = (deps: { n: number }, ctx?: MergedRunContext) => Promise<Result<number, never>>;
     type Other = {
-      (deps: { n: number }, ctx?: RunContext): Promise<Result<number, never>>;
+      (deps: { n: number }, ctx?: MergedRunContext): Promise<Result<number, never>>;
     };
     typeOnly(() => {
       expectEqual<typeof built, Op<number, never, { n: number }>>();
@@ -373,23 +373,23 @@ describe('core/types', () => {
 
   it('[types:Clock] every context field is optional', () => {
     const clock: Clock = { now: () => 0, sleep: () => Promise.resolve() };
-    const ctx: RunContext = {
+    const ctx: MergedRunContext = {
       signal: new AbortController().signal,
       clock,
       random: () => 0.5,
     };
     typeOnly(() => {
-      const empty: RunContext = {};
+      const empty: MergedRunContext = {};
       void empty;
       expectEqual<{} extends Pick<Clock, 'monotonic'> ? true : false, true>();
       expectEqual<{} extends Pick<Clock, 'now'> ? true : false, false>();
       expectEqual<{} extends Pick<Clock, 'sleep'> ? true : false, false>();
       expectEqual<
-        {} extends Pick<RunContext, 'signal' | 'clock' | 'random'> ? true : false,
+        {} extends Pick<MergedRunContext, 'signal' | 'clock' | 'random'> ? true : false,
         true
       >();
       // @ts-expect-error random must be a function
-      const bad: RunContext = { random: 4 };
+      const bad: MergedRunContext = { random: 4 };
       void bad;
     });
     expect(Object.keys(ctx)).toEqual(['signal', 'clock', 'random']);
@@ -397,14 +397,14 @@ describe('core/types', () => {
 
   it('[types:RunContext] RunContext is open to declaration merging', () => {
     typeOnly(() => {
-      const spanned: RunContext = { span: 1 };
-      const still: RunContext = {};
+      const spanned: MergedRunContext = { span: 1 };
+      const still: MergedRunContext = {};
       void spanned;
       void still;
-      expectEqual<RunContext['span'], number | undefined>();
-      expectEqual<RunContext['signal'], AbortSignal | undefined>();
+      expectEqual<MergedRunContext['span'], number | undefined>();
+      expectEqual<MergedRunContext['signal'], AbortSignal | undefined>();
       // @ts-expect-error span is a number
-      const bad: RunContext = { span: 'x' };
+      const bad: MergedRunContext = { span: 'x' };
       void bad;
     });
     expect(true).toBe(true);

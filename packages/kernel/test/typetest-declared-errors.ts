@@ -36,6 +36,7 @@ typeOnly(() => {
 typeOnly(() => {
   const fail = (): string => 'missing';
   fail();
+  // rslint-disable-next-line @typescript-eslint/no-shadow -- fixture: the case checks that the op's own fail shadows the outer binding
   op<{ errors: NotFound }>('t')(async ({ fail }) => {
     return fail(new NotFound({ id }));
   });
@@ -66,6 +67,7 @@ typeOnly(() => {
   op<{ errors: Gone | NotFound }>('n')(async (ctx) => {
     void ctx;
     {
+      // rslint-disable-next-line @typescript-eslint/no-shadow -- fixture: the case checks that a local binding shadows the op's own context
       const ctx = local;
       // @ts-expect-error the local ctx takes a number
       return ctx.fail(new NotFound({ id }));
@@ -74,6 +76,7 @@ typeOnly(() => {
   op<{ errors: Gone | NotFound }>('o')(async ({ fail }) => {
     void fail;
     {
+      // rslint-disable-next-line @typescript-eslint/no-shadow -- fixture: the case checks that a local binding shadows the op's own fail
       const fail = local.fail;
       // @ts-expect-error the local fail takes a number
       return fail(new NotFound({ id }));

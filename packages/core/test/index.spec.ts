@@ -927,7 +927,7 @@ describe('core/index', () => {
         use,
         signal,
       }) => {
-        await using lease = await use(resource(connect, (conn) => conn.close()));
+        await using lease = await use(resource(connect, (connection) => connection.close()));
         return lease.value.query(signal);
       });
       return { ConnectFailed, countUsers };

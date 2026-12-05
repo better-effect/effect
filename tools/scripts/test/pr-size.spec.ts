@@ -129,19 +129,19 @@ function run(repo: Repo, variables: GitEnvironment = {}): Outcome {
   };
 }
 
-function expectPass(outcome: Outcome, added: number): void {
-  expect(outcome.output).toContain(`pr-size: ${String(added)} added lines ${PASS_TAIL}`);
+function expectPass(outcome: Outcome, lineCount: number): void {
+  expect(outcome.output).toContain(`pr-size: ${String(lineCount)} added lines ${PASS_TAIL}`);
   expect(outcome.output).not.toContain(WARNING);
   expect(outcome.status, outcome.output).toBe(0);
 }
 
-function expectWarning(outcome: Outcome, added: number): void {
-  expect(outcome.output).toContain(`pr-size: ${String(added)} ${WARNING} (limit 2000)`);
+function expectWarning(outcome: Outcome, lineCount: number): void {
+  expect(outcome.output).toContain(`pr-size: ${String(lineCount)} ${WARNING} (limit 2000)`);
   expect(outcome.status, outcome.output).toBe(0);
 }
 
-function expectFailure(outcome: Outcome, added: number): void {
-  expect(outcome.output).toContain(`pr-size: ${String(added)} ${FAILURE} 2000;`);
+function expectFailure(outcome: Outcome, lineCount: number): void {
+  expect(outcome.output).toContain(`pr-size: ${String(lineCount)} ${FAILURE} 2000;`);
   expect(outcome.status, outcome.output).toBe(1);
 }
 
@@ -756,9 +756,9 @@ interface WorkflowStep {
   readonly env: readonly string[];
 }
 
-function ownEntry(block: readonly string[], key: string): readonly string[] | undefined {
-  const depth = indentOf(block[0] ?? '') + 2;
-  const own = block.map((line, index) => (index === 0 ? line.replace('- ', '  ') : line));
+function ownEntry(entryLines: readonly string[], key: string): readonly string[] | undefined {
+  const depth = indentOf(entryLines[0] ?? '') + 2;
+  const own = entryLines.map((line, index) => (index === 0 ? line.replace('- ', '  ') : line));
   const start = own.findIndex(
     (line) => indentOf(line) === depth && line.trim().startsWith(`${key}:`),
   );
@@ -786,8 +786,8 @@ function stepOf(workflow: string, name: string): WorkflowStep {
   const depth = indentOf(all[start] ?? '');
   const rest = all.slice(start + 1);
   const end = rest.findIndex((line) => line.trim() !== '' && indentOf(line) <= depth);
-  const block = [all[start] ?? '', ...(end === -1 ? rest : rest.slice(0, end))];
-  return { run: runOf(ownEntry(block, 'run')), env: directLines(ownEntry(block, 'env')) };
+  const stepBlock = [all[start] ?? '', ...(end === -1 ? rest : rest.slice(0, end))];
+  return { run: runOf(ownEntry(stepBlock, 'run')), env: directLines(ownEntry(stepBlock, 'env')) };
 }
 
 const WORKFLOW_STEP_THAT_HIDES_VARIABLES = [

@@ -405,14 +405,14 @@ describe('core/transform', () => {
   }
 
   it('[B-Effect-coreconc01-83] a non-matching failure can be sent on to a chained fallback', async () => {
-    const failure = { name: 'ErrorB' };
+    const unmatched = { name: 'ErrorB' };
     const inner = spy((e: unknown) => (isErrorA(e) ? 'fixed' : failsWith(e)));
     const outer = spy<[unknown], string>(() => 'fallback');
-    const result = await run(orElse(orElse(failsWith<unknown>(failure), inner.fn), outer.fn), {});
+    const result = await run(orElse(orElse(failsWith<unknown>(unmatched), inner.fn), outer.fn), {});
     expect(result).toEqual({ kind: 'ok', value: 'fallback' });
     expect(inner.calls.length).toBe(1);
     expect(outer.calls.length).toBe(1);
-    expect(outer.calls[0]?.[0]).toBe(failure);
+    expect(outer.calls[0]?.[0]).toBe(unmatched);
   });
 
   it('[B-Effect-coreconc01-83] orElse on success passes the value and a handler that re-fails with the same error leaves it unchanged', async () => {

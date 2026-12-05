@@ -35,13 +35,13 @@ const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 const moduleId = (module: SqlModule): string => `airlocks/${module}.ts`;
 const importOf = (module: SqlModule): string =>
   `import { ${module} } from '../airlocks/${module}.ts';\nexport const used = ${module};\n`;
-const entry = (id: string, status: GeneratedFile['status']): GeneratedFile => ({
+const generatedFile = (id: string, status: GeneratedFile['status']): GeneratedFile => ({
   module: id as GeneratedFile['module'],
   path: id,
   status,
 });
-const written = (id: string): GeneratedFile => entry(id, 'written');
-const present = (id: string): GeneratedFile => entry(id, 'present');
+const written = (id: string): GeneratedFile => generatedFile(id, 'written');
+const present = (id: string): GeneratedFile => generatedFile(id, 'present');
 
 type Fields = Readonly<Record<string, unknown>>;
 

@@ -399,8 +399,8 @@ describe('check-tests-frozen', () => {
       .split('\0')
       .filter((file) => file.length > 0);
     expect(tracked.length).toBeGreaterThan(0);
-    const changed = tracked.filter((file) => isFrozenPath(file) !== frozenAtMain(file));
-    for (const file of changed) {
+    const flipped = tracked.filter((file) => isFrozenPath(file) !== frozenAtMain(file));
+    for (const file of flipped) {
       expect(file.startsWith('packages/test/'), file).toBe(true);
       expect(file.startsWith('packages/test/test/'), file).toBe(false);
       expect(isFrozenPath(file), file).toBe(false);

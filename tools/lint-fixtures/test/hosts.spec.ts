@@ -18,6 +18,14 @@ interface HostRun {
   readonly findings: readonly Finding[];
 }
 
+interface OwnedExpectation {
+  readonly id: string;
+  readonly title: string;
+  readonly file: string;
+  readonly host: HostName;
+  readonly rule: string;
+}
+
 interface Expectation {
   readonly id: string;
   readonly file: string;
@@ -102,6 +110,30 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
+  },
+];
+
+const OWNED: readonly OwnedExpectation[] = [
+  {
+    id: 'LH-1799-01',
+    title: 'inner name that repeats an outer name is reported by rslint',
+    file: 'shadowed-name.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/no-shadow',
+  },
+  {
+    id: 'LH-1799-02',
+    title: 'private field that is never reassigned is reported by rslint',
+    file: 'private-never-reassigned.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/prefer-readonly',
+  },
+  {
+    id: 'LH-1799-03',
+    title: 'and-chain guard is reported by rslint',
+    file: 'optional-chain-guard.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/prefer-optional-chain',
   },
 ];
 
@@ -273,6 +305,15 @@ describe('lint hosts', () => {
           completedViolation(host),
         );
       }
+    });
+  }
+
+  for (const owned of OWNED) {
+    it(`[${owned.id}] ${owned.title}`, () => {
+      const run = runFor(key(owned.host, 'violations'));
+      expect(violationVerdict(owned.host, run, owned.file, owned.rule)).toEqual(
+        completedViolation(owned.host),
+      );
     });
   }
 

@@ -32,18 +32,18 @@ declare module '@better-effect/core' {
   export function runOrThrow<A, D>(op: Op<A, unknown, D>, deps?: D): Promise<A>;
   // Added for the backlog typed rules (T-900): tagged failures, outcomes, scopes.
   export type Tag<E> = E extends { readonly _tag: infer T extends string } ? T : never;
-  export interface NamedError<Tag extends string> extends Error {
-    readonly _tag: Tag;
-    readonly name: Tag;
+  export interface NamedError<Label extends string> extends Error {
+    readonly _tag: Label;
+    readonly name: Label;
   }
-  export interface NamedErrorConstructor<Tag extends string> {
+  export interface NamedErrorConstructor<Label extends string> {
     // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` fields default
     new <Fields extends object = {}>(
       // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` check
       ...args: {} extends Fields ? [fields?: Fields] : [fields: Fields]
-    ): NamedError<Tag> & Readonly<Fields>;
+    ): NamedError<Label> & Readonly<Fields>;
   }
-  export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
+  export function NamedError<Label extends string>(tag: Label): NamedErrorConstructor<Label>;
   export function fail<E>(error: E): Op<never, E>;
   export type Outcome<A, E = never> =
     | { readonly kind: 'ok'; readonly value: A }
