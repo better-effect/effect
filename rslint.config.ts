@@ -43,7 +43,7 @@ export default defineConfig([
     rules: { complexity: ['error', 10], 'max-depth': ['error', 3] },
   },
   {
-    files: ['packages/core/src/**/*.ts'],
+    files: ['packages/core/src/**/*.ts', 'packages/kernel/src/**/*.ts'],
     rules: { complexity: ['error', 8] },
   },
   {
@@ -75,19 +75,40 @@ export default defineConfig([
       '@better-effect/no-underscore-tag': 'off',
     },
   },
-  // The switch over every Outcome kind is checked exhaustive by its return type; the file is frozen as a test path (T-990).
-  {
-    files: ['packages/test/src/expect.ts'],
-    rules: { '@better-effect/no-nonexhaustive-switch': 'off' },
-  },
-  // Tagged itself, the test assertion error, the CLI and repo scripts define plain Error subclasses.
   {
     files: [
-      'packages/core/src/named-error.ts',
-      'packages/test/src/expect.ts',
-      'packages/cli/src/**',
-      'tools/scripts/**',
+      'packages/cli/src/bench/runtime.ts',
+      'packages/cli/src/bench/tests-read.ts',
+      'packages/cli/src/check/fix.ts',
+      'packages/cli/src/codemod.ts',
+      'packages/cli/src/deps.ts',
+      'packages/cli/src/dist-scan.ts',
+      'packages/cli/src/polish.ts',
+      'packages/cli/src/polish/launchers.ts',
+      'packages/cli/src/repair.ts',
+      'packages/cli/src/worktree.ts',
+      'packages/core/src/resource.ts',
+      'packages/kernel/src/result.ts',
+      'packages/kernel/src/unreachable.ts',
+      'packages/lint/src/catalogue.ts',
+      'packages/lint/src/catalogue/rows.ts',
+      'packages/lint/src/kit/create-rule.ts',
+      'packages/lint/src/kit/typed.ts',
+      'packages/lint/src/presets.ts',
+      'packages/lint/src/rules/migrate-gen/sync.ts',
+      'packages/wire/src/wire.ts',
+      'tools/scripts/behaviour-coverage.ts',
+      'tools/scripts/check-boundaries.ts',
+      'tools/scripts/check-pr-frozen.ts',
+      'tools/scripts/lint-parity.ts',
+      'tools/scripts/release-version.ts',
+      'tools/scripts/size-check.ts',
     ],
+    rules: { '@better-effect/no-generic-error': 'off' },
+  },
+  // Tagged itself, the CLI and repo scripts define plain Error subclasses.
+  {
+    files: ['packages/kernel/src/named-error.ts', 'packages/cli/src/**', 'tools/scripts/**'],
     rules: { '@better-effect/no-name-class-mismatch': 'off' },
   },
 ]);

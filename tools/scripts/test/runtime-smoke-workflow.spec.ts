@@ -169,7 +169,9 @@ describe('tools/runtime-smoke-workflow', () => {
     expect(commands).toHaveLength(2);
     const [build, smoke] = commands as readonly string[];
     expect(build).toBe(BUILD_COMMAND);
-    expect(smoke).toBe('node tools/scripts/runtime-smoke.ts bun deno');
+    expect(smoke).toBe(
+      'node --conditions=@better-effect/source tools/scripts/runtime-smoke.ts bun deno',
+    );
   });
 
   it('[RW-03] .tool-versions pins one exact version of bun and one of deno', () => {

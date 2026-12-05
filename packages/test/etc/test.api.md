@@ -4,43 +4,28 @@
 
 ```ts
 
-import type { Clock } from '@better-effect/core';
+import { DEFAULT_FAKE_CLOCK_START } from '@better-effect/kernel';
+import { FakeClock } from '@better-effect/kernel';
+import { fakeClock } from '@better-effect/kernel';
+import { FakeClockOptions } from '@better-effect/kernel';
 import type { Result } from '@better-effect/core';
 import type { TagOf } from '@better-effect/core';
 
-// @public
-export const DEFAULT_FAKE_CLOCK_START = 0;
+export { DEFAULT_FAKE_CLOCK_START }
 
-// @public
+// @public (undocumented)
 export function expectFailure<A, E, T extends TagOf<E>>(outcome: Result<A, E>, tag: T): Extract<E, {
     readonly name: T;
 }>;
 
-// @public
+// @public (undocumented)
 export function expectOk<A, E>(outcome: Result<A, E>): A;
 
-// @public (undocumented)
-export interface FakeClock extends Clock {
-    // (undocumented)
-    advance(ms: number): Promise<void>;
-    // (undocumented)
-    monotonic(): number;
-    // (undocumented)
-    readonly pending: readonly number[];
-    // (undocumented)
-    set(time: number): Promise<void>;
-}
+export { FakeClock }
 
-// @public (undocumented)
-export function fakeClock(options?: FakeClockOptions): FakeClock;
+export { fakeClock }
 
-// @public (undocumented)
-export interface FakeClockOptions {
-    // (undocumented)
-    readonly now?: number;
-    // (undocumented)
-    readonly sleep?: 'virtual' | 'real';
-}
+export { FakeClockOptions }
 
 // (No @packageDocumentation comment for this package)
 

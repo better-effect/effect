@@ -15,6 +15,7 @@ import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { main } from '../export-drift-report.ts';
+import { useConsoleCapture } from './support/console.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const DEFAULT_DIR = 'ai-plans/upstream/effect-4.2.0';
@@ -26,6 +27,7 @@ const LACKING = 'table modules the release lacks';
 const OUTSIDE = 'modules that re-export a package outside the release';
 const GROUPED = 'modules covered by a grouping row';
 const DUMMY = 'noSuchName';
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const COLOR_VARIABLES: ReadonlySet<string> = new Set(['FORCE_COLOR', 'NO_COLOR']);
 
 type Files = Readonly<Record<string, string>>;
@@ -54,11 +56,15 @@ function write(base: string, files: Files): void {
 }
 
 function isolateGit(): void {
-  for (const name of Object.keys(process.env)) {
-    if (name.startsWith('GIT_')) rs.stubEnv(name, undefined);
-  }
-  rs.stubEnv('GIT_CONFIG_GLOBAL', devNull);
-  rs.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+  const inherited = Object.keys(process.env)
+    .filter((name) => name.startsWith('GIT_'))
+    .map((name): readonly [string, string | undefined] => [name, undefined]);
+  const stubs: readonly (readonly [string, string | undefined])[] = [
+    ...inherited,
+    ['GIT_CONFIG_GLOBAL', devNull],
+    ['GIT_CONFIG_NOSYSTEM', '1'],
+  ];
+  for (const [name, value] of stubs) rs.stubEnv(name, value);
 }
 
 function git(dir: string, args: readonly string[], input?: string): string {
@@ -129,25 +135,19 @@ function argumentsOf(made: Fixture): readonly string[] {
   return ['--root', made.root, '--upstream', made.checkout, '--pin', made.pin];
 }
 
-function run(args: readonly string[], cwd: string = folder): Run {
-  const out: string[] = [];
-  const err: string[] = [];
-  const into =
-    (target: string[]) =>
-    (...parts: readonly unknown[]): void => {
-      target.push(`${parts.map(String).join(' ')}\n`);
-    };
-  rs.spyOn(console, 'log').mockImplementation(into(out));
-  rs.spyOn(console, 'error').mockImplementation(into(err));
-  try {
-    return { code: main(args, cwd), out: out.join(''), err: err.join('') };
-  } finally {
-    rs.restoreAllMocks();
-  }
+const capture = useConsoleCapture();
+
+const linesOf = (entries: readonly string[]): string => entries.map((line) => `${line}\n`).join('');
+
+async function run(args: readonly string[], cwd: string = folder): Promise<Run> {
+  capture.logs.splice(0);
+  capture.errors.splice(0);
+  const code = await main(args, cwd);
+  return { code, out: linesOf(capture.logs), err: linesOf(capture.errors) };
 }
 
-function reportOf(made: Fixture): string {
-  const result = run(argumentsOf(made));
+async function reportOf(made: Fixture): Promise<string> {
+  const result = await run(argumentsOf(made));
   expect({ code: result.code, err: result.err }).toEqual({ code: 0, err: '' });
   expect(result.out.split('\n')[0]).toBe(`export drift against ${made.pin}`);
   return result.out;
@@ -262,43 +262,43 @@ afterEach(() => {
 });
 
 describe('export-drift', () => {
-  it('[ED-01] an export that no row of its module names is listed', () => {
+  it('[ED-01] an export that no row of its module names is listed', async () => {
     const made = fixture(SMALL, { 'fix/Alpha': [quoted('one')], 'fix/Beta': [quoted('three')] });
-    expect(section(reportOf(made), MISSING)).toEqual(['fix/Alpha.two']);
+    expect(section(await reportOf(made), MISSING)).toEqual(['fix/Alpha.two']);
   });
 
-  it('[ED-02] a row that names nothing the release exports is listed', () => {
+  it('[ED-02] a row that names nothing the release exports is listed', async () => {
     const made = fixture(SMALL, {
       'fix/Alpha': [quoted('one'), quoted('two'), quoted('ghost')],
       'fix/Beta': [quoted('three')],
     });
-    expect(section(reportOf(made), UNKNOWN)).toEqual(['fix/Alpha.ghost']);
+    expect(section(await reportOf(made), UNKNOWN)).toEqual(['fix/Alpha.ghost']);
   });
 
-  it('[ED-03] modules without a table and tables without a module are listed', () => {
+  it('[ED-03] modules without a table and tables without a module are listed', async () => {
     const made = fixture(SMALL, {
       'fix/Beta': [quoted('three')],
       'fix/Gone': [quoted('old')],
     });
-    const report = reportOf(made);
+    const report = await reportOf(made);
     const untabled = section(report, UNTABLED);
     expect(untabled).toHaveLength(1);
     expect(untabled[0]).toMatch(/^fix\/Alpha\D+2\D*$/);
     expect(section(report, LACKING)).toEqual(['fix/Gone']);
   });
 
-  it('[ED-04] a grouping row covers its module', () => {
+  it('[ED-04] a grouping row covers its module', async () => {
     const made = fixture(SMALL, {
       'fix/Alpha': [quoted('*Fixture'), quoted('ghost')],
       'fix/Beta': [quoted('three')],
     });
-    const report = reportOf(made);
+    const report = await reportOf(made);
     expect(section(report, MISSING)).toEqual([]);
     expect(section(report, UNKNOWN)).toEqual([]);
     expect(report.split('\n')).toContain(`${GROUPED}: 1`);
   });
 
-  it('[ED-05] an internal declaration is never drift', () => {
+  it('[ED-05] an internal declaration is never drift', async () => {
     const files = pack('fix', {
       'Hidden.ts': '/** @internal */\nexport const secret = 1;\nexport const open = 2;',
       'Named.ts': "export * from './Hidden.ts';",
@@ -309,12 +309,12 @@ describe('export-drift', () => {
       'fix/Named': [quoted('open'), quoted('secret')],
       'fix/Silent': [quoted('open')],
     });
-    const report = reportOf(made);
+    const report = await reportOf(made);
     expect(section(report, MISSING)).toEqual([]);
     expect(section(report, UNKNOWN)).toEqual([]);
   });
 
-  it('[ED-06] a name cell with a kind or a destructuring counts for its names', () => {
+  it('[ED-06] a name cell with a kind or a destructuring counts for its names', async () => {
     const files = pack('fix', {
       'Kinds.ts': [
         'export class Config {}',
@@ -325,12 +325,12 @@ describe('export-drift', () => {
     const made = fixture(files, {
       'fix/Kinds': ['`Config` (class)', quoted('{ $match: match, Added }')],
     });
-    const report = reportOf(made);
+    const report = await reportOf(made);
     expect(section(report, MISSING)).toEqual([]);
     expect(section(report, UNKNOWN)).toEqual([]);
   });
 
-  it('[ED-07] every export form is read', () => {
+  it('[ED-07] every export form is read', async () => {
     const files = {
       ...pack('fix', {
         'Forms.ts': [
@@ -348,7 +348,7 @@ describe('export-drift', () => {
       ...pack('group/leaf', { 'Deep.ts': 'export const deep = 8;' }, 'group-leaf'),
     };
     const ids = ['fix/Forms', 'fix/Other', 'fix/Types', 'group/Top', 'group/leaf/Deep'];
-    const report = reportOf(fixture(files, dummyTables(ids)));
+    const report = await reportOf(fixture(files, dummyTables(ids)));
     expect(section(report, MISSING)).toEqual([
       'fix/Forms.Space',
       'fix/Forms.default',
@@ -366,7 +366,7 @@ describe('export-drift', () => {
     expect(report).not.toContain('internal/');
   });
 
-  it('[ED-08] drift of any kind is a report, not a failure', () => {
+  it('[ED-08] drift of any kind is a report, not a failure', async () => {
     const files = pack('fix', {
       'Both.ts': 'export const zulu = 1;\nexport const Yankee = 2;',
       'alone.ts': 'export const a = 3;',
@@ -379,7 +379,7 @@ describe('export-drift', () => {
       'fix/lost': [quoted('old')],
       'fix/Missing': [quoted('old')],
     });
-    const report = reportOf(made);
+    const report = await reportOf(made);
     for (const title of [UNTABLED, LACKING, MISSING, UNKNOWN]) {
       const entries = section(report, title);
       expect(entries.length).toBeGreaterThanOrEqual(2);
@@ -389,40 +389,40 @@ describe('export-drift', () => {
     expect(section(report, MISSING)).toEqual(['fix/Both.Yankee', 'fix/Both.zulu']);
     expect(section(report, UNKNOWN)).toEqual(['fix/Both.Uniform', 'fix/Both.victor']);
     const outside = section(
-      reportOf(fixture(files, dummyTables(['fix/outA', 'fix/OutB']), 'outside')),
+      await reportOf(fixture(files, dummyTables(['fix/outA', 'fix/OutB']), 'outside')),
       OUTSIDE,
     );
     expect(outside).toEqual(['fix/OutB', 'fix/outA']);
   });
 
-  it('[ED-09] a folder that is not the top of a checkout is refused', () => {
+  it('[ED-09] a folder that is not the top of a checkout is refused', async () => {
     const made = fixture(SMALL, SMALL_TABLES);
     const empty = path.join(folder, 'empty');
     mkdirSync(empty);
     for (const dir of [path.join(folder, 'absent'), empty, path.join(made.checkout, 'packages')]) {
-      const result = run(['--root', made.root, '--upstream', dir, '--pin', made.pin]);
+      const result = await run(['--root', made.root, '--upstream', dir, '--pin', made.pin]);
       expectToolError(result, dir, fetchCommand(dir, made.pin));
     }
   });
 
-  it('[ED-10] a checkout of another commit is refused', () => {
+  it('[ED-10] a checkout of another commit is refused', async () => {
     const made = fixture(SMALL, SMALL_TABLES);
     const head = commit(made.checkout, { 'packages/fix/src/Gamma.ts': 'export const g = 1;\n' });
-    const result = run(argumentsOf(made));
+    const result = await run(argumentsOf(made));
     expectToolError(result, made.pin, head, fetchCommand(made.checkout, made.pin));
   });
 
-  it('[ED-11] a root without the bundles folder is refused', () => {
+  it('[ED-11] a root without the bundles folder is refused', async () => {
     const made = fixture(SMALL, SMALL_TABLES);
     const bare = path.join(folder, 'bare');
     mkdirSync(bare);
-    const result = run(['--root', bare, '--upstream', made.checkout, '--pin', made.pin]);
+    const result = await run(['--root', bare, '--upstream', made.checkout, '--pin', made.pin]);
     expectToolError(result, 'docs/conversion');
   });
 
-  it('[ED-12] the default checkout and pin are named when they are missing', () => {
+  it('[ED-12] the default checkout and pin are named when they are missing', async () => {
     const made = fixture(SMALL, SMALL_TABLES);
-    const result = run(['--root', made.root]);
+    const result = await run(['--root', made.root]);
     expectToolError(result, DEFAULT_DIR, DEFAULT_PIN);
   });
 
@@ -439,32 +439,32 @@ describe('export-drift', () => {
     }
   });
 
-  it('[ED-14] the report reads the pinned commit, not the working tree', () => {
+  it('[ED-14] the report reads the pinned commit, not the working tree', async () => {
     const made = fixture(SMALL, SMALL_TABLES);
-    const clean = reportOf(made);
+    const clean = await reportOf(made);
     write(made.checkout, {
       'packages/fix/src/Alpha.ts': 'export const one = 1;\nexport const gained = 2;\n',
       'packages/fix/src/Untracked.ts': 'export const stray = 3;\n',
     });
     rmSync(path.join(made.checkout, 'packages/fix/src/Beta.ts'));
-    expect(reportOf(made)).toBe(clean);
+    expect(await reportOf(made)).toBe(clean);
   });
 
-  it('[ED-15] a missing blob is an error that names the file and is never fetched', () => {
+  it('[ED-15] a missing blob is an error that names the file and is never fetched', async () => {
     const made = fixture(SMALL, SMALL_TABLES);
     const blob = git(made.checkout, ['rev-parse', `${made.pin}:packages/fix/src/Beta.ts`]);
     promise(made);
     rmSync(path.join(made.checkout, '.git/objects', blob.slice(0, 2), blob.slice(2)));
     expect(holds(made.checkout, blob)).toBe(false);
-    expectToolError(run(argumentsOf(made)), 'packages/fix/src/Beta.ts');
+    expectToolError(await run(argumentsOf(made)), 'packages/fix/src/Beta.ts');
     expect(holds(made.checkout, blob)).toBe(false);
     expect(git(made.checkout, ['cat-file', 'blob', blob])).toBe('export const three = 3;');
     expect(holds(made.checkout, blob)).toBe(true);
   });
 
-  it('[ED-16] star re-exports follow the rules of ES modules', () => {
+  it('[ED-16] star re-exports follow the rules of ES modules', async () => {
     const barrels = ['conflict', 'same', 'explicit', 'outer', 'nsmix', 'nsdiff'];
-    const report = reportOf(
+    const report = await reportOf(
       fixture(pack('fix', BARRELS), dummyTables(barrels.map((name) => `fix/${name}`))),
     );
     expect(
@@ -479,7 +479,7 @@ describe('export-drift', () => {
     });
   });
 
-  it('[ED-17] a star of a package of the checkout resolves through its exports map', () => {
+  it('[ED-17] a star of a package of the checkout resolves through its exports map', async () => {
     const files = {
       ...SHARED,
       ...pack(
@@ -498,7 +498,7 @@ describe('export-drift', () => {
       }),
     };
     const ids = ['fix/viaRoot', 'fix/viaPattern', 'fix/viaFeature', 'fix/viaCondition'];
-    const report = reportOf(fixture(files, dummyTables(ids)));
+    const report = await reportOf(fixture(files, dummyTables(ids)));
     expect(ids.map((id) => namesOf(report, id))).toEqual([
       ['rootName'],
       ['plainName'],
@@ -507,7 +507,7 @@ describe('export-drift', () => {
     ]);
   });
 
-  it('[ED-17] a subpath that the exports map does not give is an error', () => {
+  it('[ED-17] a subpath that the exports map does not give is an error', async () => {
     const narrow = pack('narrow', { 'index.ts': 'export const only = 1;' }, 'fixture-narrow', {
       '.': './src/index.ts',
     });
@@ -523,21 +523,21 @@ describe('export-drift', () => {
         ...pack('fix', { 'broken.ts': `export * from '${specifier}';` }),
       };
       const made = fixture(files, dummyTables(['fix/broken']), `broken-${String(index)}`);
-      expectToolError(run(argumentsOf(made)), 'fix/broken', specifier);
+      expectToolError(await run(argumentsOf(made)), 'fix/broken', specifier);
     }
   });
 
-  it('[ED-18] a star of a package outside the release marks its module', () => {
+  it('[ED-18] a star of a package outside the release marks its module', async () => {
     const files = pack('fix', { 'wrapper.ts': "export * from 'outside';" });
-    const report = reportOf(fixture(files, { 'fix/wrapper': [quoted('borrowed')] }));
+    const report = await reportOf(fixture(files, { 'fix/wrapper': [quoted('borrowed')] }));
     expect(section(report, OUTSIDE)).toEqual(['fix/wrapper']);
     expect(section(report, LACKING)).toEqual([]);
     expect(section(report, UNKNOWN)).toEqual([]);
   });
 
-  it('[ED-19] a replacement ref cannot swap the pinned content', () => {
+  it('[ED-19] a replacement ref cannot swap the pinned content', async () => {
     const made = fixture(SMALL, SMALL_TABLES);
-    const clean = reportOf(made);
+    const clean = await reportOf(made);
     const pinned = git(made.checkout, ['rev-parse', `${made.pin}:packages/fix/src/Alpha.ts`]);
     const swapped = git(
       made.checkout,
@@ -545,17 +545,17 @@ describe('export-drift', () => {
       'export const swapped = 1;\n',
     );
     git(made.checkout, ['replace', pinned, swapped]);
-    expect(reportOf(made)).toBe(clean);
+    expect(await reportOf(made)).toBe(clean);
   });
 
-  it('[ED-20] modules that star each other share their names', () => {
+  it('[ED-20] modules that star each other share their names', async () => {
     const orders: readonly (readonly [string, string])[] = [
       ['cycA', 'cycB'],
       ['zcyc', 'acyc'],
     ];
     for (const [first, second] of orders) {
       const ids = [`fix/${first}`, `fix/${second}`, 'fix/top'];
-      const report = reportOf(fixture(cycle(first, second), dummyTables(ids), first));
+      const report = await reportOf(fixture(cycle(first, second), dummyTables(ids), first));
       expect(ids.map((id) => namesOf(report, id))).toEqual([
         ['p', 'q'],
         ['p', 'q'],
@@ -564,17 +564,17 @@ describe('export-drift', () => {
     }
   });
 
-  it('[ED-21] the command works through a linked folder', () => {
+  it('[ED-21] the command works through a linked folder', async () => {
     const made = fixture(SMALL, SMALL_TABLES);
     const link = path.join(folder, 'scripts');
     symlinkSync(path.join(REPO_ROOT, 'tools/scripts'), link, 'dir');
     const command = spawnSync(
       process.execPath,
-      [path.join(link, 'export-drift.ts'), ...argumentsOf(made)],
+      [SOURCE_CONDITION, path.join(link, 'export-drift.ts'), ...argumentsOf(made)],
       { encoding: 'utf8' },
     );
     expect(command.status).toBe(0);
-    const direct = run(argumentsOf(made));
+    const direct = await run(argumentsOf(made));
     expect({ status: command.status, stdout: command.stdout }).toEqual({
       status: direct.code,
       stdout: direct.out,
@@ -589,6 +589,7 @@ describe('export-drift', () => {
     const result = spawnSync(
       process.execPath,
       [
+        SOURCE_CONDITION,
         '--disable-warning=ExperimentalWarning',
         '--input-type=module',
         '-e',
