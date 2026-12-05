@@ -2,8 +2,12 @@ import { describe, expect, it } from '@rstest/core';
 
 import { NamedError, TimeoutLimitError } from '../../kernel/src/named-error.ts';
 
-type Resource = { readonly resource: string };
-type Loose = { x?: unknown };
+interface Resource {
+  readonly resource: string;
+}
+interface Loose {
+  x?: unknown;
+}
 
 function isResourceFields(value: unknown): value is Resource {
   return (
