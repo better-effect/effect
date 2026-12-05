@@ -11,16 +11,19 @@ import {
   rename,
   rm,
   stat,
+  symlink,
   writeFile,
 } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { createInterface } from 'node:readline/promises';
+import { attempt } from './airlocks/attempt.ts';
+import { rethrow } from './airlocks/rethrow.ts';
 import { incompleteFileError } from './atomic-write.ts';
 import type { DistFs, EntryKind } from './dist-scan.ts';
 import type { Clock, Exec, Fs, Git, Io } from './ports.ts';
 
-export const nodeExec: Exec = {
+export const nodeExec: Exec = Object.freeze<Exec>({
   run: (command, args, cwd) =>
     new Promise((resolve) => {
       execFile(command, [...args], { cwd }, (error, stdout, stderr) => {
@@ -28,46 +31,43 @@ export const nodeExec: Exec = {
         resolve({ code, stdout, stderr });
       });
     }),
-};
+});
 
-export const nodeFs: Fs = {
+export const nodeFs: Fs = Object.freeze<Fs>({
   readText: (path) => readFile(path, 'utf8'),
   writeText: async (path, content) => {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, content, 'utf8');
   },
-  exists: (path) =>
-    access(path).then(
-      () => true,
-      () => false,
-    ),
+  exists: async (path) => (await attempt(() => access(path))).ok,
   list: (dir) => readdir(dir),
   rename: (from, to) => rename(from, to),
   remove: (path) => rm(path, { force: true, recursive: true }),
   realpath: (path) => realpath(path),
-  entryExists: (path) =>
-    lstat(path).then(
-      () => true,
-      (error: unknown) => {
-        if (isMissingPath(error)) return false;
-        throw error;
-      },
-    ),
+  entryExists: async (path) => {
+    const found = await attempt(() => lstat(path));
+    if (found.ok) return true;
+    return isMissingPath(found.error) ? false : rethrow(found.error);
+  },
   createText: async (path, content) => {
     await mkdir(dirname(path), { recursive: true });
     await writeExclusive(path, content);
   },
-};
+  link: async (target, path) => {
+    await mkdir(dirname(path), { recursive: true });
+    await symlink(target, path, 'dir');
+  },
+});
 
 export interface ExclusiveWriteSteps {
   readonly writeContent: (handle: FileHandle, content: string) => Promise<void>;
   readonly remove: (path: string) => Promise<void>;
 }
 
-export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = {
+export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = Object.freeze<ExclusiveWriteSteps>({
   writeContent: (handle, content) => handle.writeFile(content, 'utf8'),
   remove: (path) => rm(path, { force: true }),
-};
+});
 
 export async function writeExclusive(
   path: string,
@@ -76,22 +76,19 @@ export async function writeExclusive(
 ): Promise<void> {
   const { writeContent, remove } = { ...EXCLUSIVE_WRITE_STEPS, ...steps };
   const handle = await open(path, 'wx');
-  try {
+  const written = await attempt(async () => {
     await writeContent(handle, content);
     await handle.close();
-  } catch (cause) {
-    await handle.close().catch(() => undefined);
-    try {
-      await remove(path);
-    } catch (removal) {
-      throw incompleteFileError(path, cause, removal);
-    }
-    throw cause;
-  }
+  });
+  if (written.ok) return;
+  await attempt(() => handle.close());
+  const removed = await attempt(() => remove(path));
+  return rethrow(
+    removed.ok ? written.error : incompleteFileError(path, written.error, removed.error),
+  );
 }
 
-/** The error codes that mean the path is not there; any other failure of `stat` is passed on. */
-const MISSING_PATH_CODES: readonly string[] = ['ENOENT', 'ENOTDIR'];
+const MISSING_PATH_CODES: readonly string[] = Object.freeze(['ENOENT', 'ENOTDIR']);
 
 function isMissingPath(error: unknown): boolean {
   return (
@@ -107,27 +104,23 @@ function kindOf(stats: Stats): EntryKind {
   return stats.isDirectory() ? 'directory' : 'other';
 }
 
-export const nodeDistFs: DistFs = {
+export const nodeDistFs: DistFs = Object.freeze<DistFs>({
   list: (dir) => nodeFs.list(dir),
   readText: (path) => nodeFs.readText(path),
   realpath: (path) => realpath(path),
-  // `stat` follows links, so a broken link counts as missing.
   entryKind: async (path) => {
-    try {
-      return kindOf(await stat(path));
-    } catch (error) {
-      if (isMissingPath(error)) return 'missing';
-      throw error;
-    }
+    const found = await attempt(() => stat(path));
+    if (found.ok) return kindOf(found.value);
+    return isMissingPath(found.error) ? 'missing' : rethrow(found.error);
   },
-};
+});
 
-export const nodeGit: Git = {
+export const nodeGit: Git = Object.freeze<Git>({
   isClean: async (cwd) => (await nodeExec.run('git', ['status', '--porcelain'], cwd)).stdout === '',
   headSha: async (cwd) => (await nodeExec.run('git', ['rev-parse', 'HEAD'], cwd)).stdout.trim(),
-};
+});
 
-export const nodeClock: Clock = { nowMs: () => Date.now() };
+export const nodeClock: Clock = Object.freeze<Clock>({ nowMs: () => Date.now() });
 
 async function askOnTerminal(question: string): Promise<string> {
   const lines = createInterface({ input: process.stdin, output: process.stdout });
