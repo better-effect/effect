@@ -159,6 +159,7 @@ export interface MigrationReport {
   readonly polish?: PolishResult;
   /** Why repair ran no widening round while problems remain; present only then (T-1599). */
   readonly repairNote?: string;
+  readonly spansNote?: string;
   /** Tests the polish loop rewrote because they were tied to old internals; present with `polish`. */
   readonly testsRewritten?: readonly TestRewrite[];
   /** Every `idempotent(...)` the codemod wrote, ordered by file then line (SP-17). */
@@ -193,6 +194,7 @@ export interface ReportParts {
   readonly harness?: Readonly<Record<string, unknown>>;
   readonly polish?: PolishResult;
   readonly repairNote?: string;
+  readonly spansNote?: string;
   readonly testsRewritten?: readonly TestRewrite[];
   /** Marks the codemod wrote; absent means none. */
   readonly idempotentMarks?: readonly IdempotentMark[];
@@ -317,6 +319,7 @@ function summaryOf(
 function optionalSections(parts: ReportParts): Partial<MigrationReport> {
   return {
     ...(parts.harness === undefined ? {} : { harness: parts.harness }),
+    ...(parts.spansNote === undefined ? {} : { spansNote: parts.spansNote }),
     ...(parts.repairNote === undefined ? {} : { repairNote: parts.repairNote }),
     ...(parts.polish === undefined
       ? {}
@@ -439,6 +442,7 @@ function summaryLines(report: MigrationReport): string[] {
     countsLine('Target', summary.byTarget, TARGETS),
     `Semantic rules applied ${listOrDash(semantics)}`,
     `Check ${report.check.clean ? 'clean' : 'not clean'} (${plural(report.check.findings.length, 'finding', 'findings')}) · repair rounds ${String(summary.repairRounds)}`,
+    ...(report.spansNote === undefined ? [] : [report.spansNote]),
     ...(report.repairNote === undefined ? [] : [report.repairNote]),
     ...polishLines(report),
     '',

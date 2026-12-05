@@ -1,4 +1,5 @@
 import type { YagniRule } from '../kit/create-rule.ts';
+import { keepingComments, MIGRATION_RULE_PREFIX } from '../kit/keep-comments.ts';
 import { noUnsafeTransientRule } from './no-unsafe-transient.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
@@ -27,6 +28,7 @@ import { nameYourOpsRule } from './name-your-ops.ts';
 import { noAmbientClockRule } from './no-ambient-clock.ts';
 import { noAmbientDepsRule } from './no-ambient-deps.ts';
 import { noCatchAllInOpRule } from './no-catch-all-in-op.ts';
+import { noCommentsRule } from './no-comments.ts';
 import { noDetachedWorkRule } from './no-detached-work.ts';
 import { noDurationStringRule } from './no-duration-string.ts';
 import { noDynamicSpanNameRule } from './no-dynamic-span-name.ts';
@@ -44,6 +46,7 @@ import { noInstanceofFailureRule } from './no-instanceof-failure.ts';
 import { noInstantNetworkRetryRule } from './no-instant-network-retry.ts';
 import { noLeakedSecretRule } from './no-leaked-secret.ts';
 import { noLeakyFailureBodyRule } from './no-leaky-failure-body.ts';
+import { noMagicOptionValuesRule } from './no-magic-option-values.ts';
 import { noManualReleaseRule } from './no-manual-release.ts';
 import { noNestedRunRule } from './no-nested-run.ts';
 import { noNonexhaustiveSwitchRule } from './no-nonexhaustive-switch.ts';
@@ -74,6 +77,7 @@ import { noUnlistedSecretRule } from './no-unlisted-secret.ts';
 import { noUnmappedFailureRule } from './no-unmapped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
 import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
+import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
 import { requireAbandonAfterRule } from './require-abandon-after.ts';
 import { requireUsingRule } from './require-using.ts';
@@ -81,8 +85,7 @@ import { suggestExtractRule } from './suggest-extract.ts';
 import { noDuplicateErrorNameRule } from './no-duplicate-error-name.ts';
 import { unwrapAtEdgesRule } from './unwrap-at-edges.ts';
 
-/** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
-export const rules: Readonly<Record<string, YagniRule>> = {
+const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unsafe-transient': noUnsafeTransientRule,
   'core-mcwa-only': coreMcwaOnlyRule,
   'explicit-return-type': explicitReturnTypeRule,
@@ -111,6 +114,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-ambient-clock': noAmbientClockRule,
   'no-ambient-deps': noAmbientDepsRule,
   'no-catch-all-in-op': noCatchAllInOpRule,
+  'no-comments': noCommentsRule,
   'no-detached-work': noDetachedWorkRule,
   'no-duration-string': noDurationStringRule,
   'no-dynamic-span-name': noDynamicSpanNameRule,
@@ -128,6 +132,7 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-instant-network-retry': noInstantNetworkRetryRule,
   'no-leaked-secret': noLeakedSecretRule,
   'no-leaky-failure-body': noLeakyFailureBodyRule,
+  'no-magic-option-values': noMagicOptionValuesRule,
   'no-manual-release': noManualReleaseRule,
   'no-nested-run': noNestedRunRule,
   'no-nonexhaustive-switch': noNonexhaustiveSwitchRule,
@@ -158,10 +163,21 @@ export const rules: Readonly<Record<string, YagniRule>> = {
   'no-unmapped-failure': noUnmappedFailureRule,
   'no-unused-deps': noUnusedDepsRule,
   'no-use-in-stream-callback': noUseInStreamCallbackRule,
+  'no-weakmap-side-table': noWeakmapSideTableRule,
   'race-semantics': raceSemanticsRule,
   'require-abandon-after': requireAbandonAfterRule,
   'require-using': requireUsingRule,
   'suggest-extract': suggestExtractRule,
   'no-duplicate-error-name': noDuplicateErrorNameRule,
   'unwrap-at-edges': unwrapAtEdgesRule,
-};
+});
+
+/** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
+export const rules: Readonly<Record<string, YagniRule>> = Object.freeze(
+  Object.fromEntries(
+    Object.entries(written).map(([name, rule]) => [
+      name,
+      name.startsWith(MIGRATION_RULE_PREFIX) ? keepingComments(rule) : rule,
+    ]),
+  ),
+);

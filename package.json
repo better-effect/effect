@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "nx sync:check && nx run-many -t format-check,lint,typecheck,test,build,size,dist-scan,boundaries,clean-room,jscpd,behaviour-coverage,banned-words --output-style=static",
+    "check": "nx sync:check && nx run-many -t format-check,lint,typecheck,test,build,size,dist-scan,api-report,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,vocabulary,pr-size,built-globals --output-style=static",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "lint": "nx run-many -t lint",
@@ -13,11 +13,14 @@
     "format:check": "nx run tools:format-check",
     "pack:offline": "nx run tools:pack",
     "changeset": "changeset",
-    "release:version": "node tools/scripts/release-version.ts"
+    "release:version": "node tools/scripts/release-version.ts",
+    "release:check": "nx run tools:tested-reuse"
   },
   "devDependencies": {
+    "@better-effect/core": "workspace:*",
     "@better-effect/lint": "workspace:*",
     "@changesets/cli": "catalog:",
+    "@microsoft/api-extractor": "catalog:",
     "@nx/js": "catalog:",
     "@oxlint/plugins": "catalog:",
     "@rslib/core": "catalog:",

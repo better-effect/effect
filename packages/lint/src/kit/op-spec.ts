@@ -1,5 +1,13 @@
 import type { Context, Scope, SourceCode } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, nameOrValueOf, parentOf, rangeOf } from './ast.ts';
+import {
+  asNode,
+  asRecord,
+  identifierName,
+  isRecord,
+  nameOrValueOf,
+  parentOf,
+  rangeOf,
+} from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { accessOfParam } from './core-ops.ts';
 import type { Edit } from './edits.ts';
@@ -131,6 +139,7 @@ type Variable = Scope['variables'][number];
 interface Definition {
   readonly type: string;
   readonly node: NodeRecord;
+  readonly name: NodeRecord;
 }
 
 function variableAt(scope: Scope | null, name: string): Variable | undefined {
@@ -164,13 +173,37 @@ const hasRestProperty = (param: unknown): boolean =>
     (property) => property['type'] === 'RestElement',
   );
 
-function bindsFailParameter(context: Context, statement: NodeRecord, fn: NodeRecord): boolean {
-  const existing = accessOfParam(firstParamOf(fn), 'fail');
-  const found = definitionOf(variableAt(scopeOf(context, statement), existing?.name ?? 'fail'));
-  if (existing !== undefined) {
-    return found?.type === 'Parameter' && rangeOf(found.node)[0] === rangeOf(fn)[0];
-  }
-  if (hasRestProperty(firstParamOf(fn))) return false;
+const isThisParameter = (param: unknown): boolean => isRecord(param) && param['name'] === 'this';
+
+const isStrictWithoutParameters = (fn: NodeRecord): boolean =>
+  firstParamOf(fn) === undefined &&
+  ((fn['body'] as NodeRecord)['body'] as readonly NodeRecord[]).some(
+    (statement) => statement['directive'] === 'use strict',
+  );
+
+function isUnassignedParameter(variable: Variable | undefined, fn: NodeRecord): boolean {
+  const definition = definitionOf(variable);
+  if (variable === undefined || definition?.type !== 'Parameter') return false;
+  if (rangeOf(definition.node)[0] !== rangeOf(fn)[0]) return false;
+  if (variable.defs.some((other) => other.type === 'FunctionName')) return false;
+  const declared = rangeOf(definition.name)[0];
+  return variable.references.every(
+    (reference) => !reference.isWrite() || rangeOf(asRecord(reference.identifier))[0] === declared,
+  );
+}
+
+export function reachesContextFail(
+  context: Context,
+  statement: NodeRecord,
+  fn: NodeRecord,
+): boolean {
+  const first = firstParamOf(fn);
+  if (isThisParameter(first) || isStrictWithoutParameters(fn)) return false;
+  const existing = accessOfParam(first, 'fail');
+  const variable = variableAt(scopeOf(context, statement), existing?.name ?? 'fail');
+  if (existing !== undefined) return isUnassignedParameter(variable, fn);
+  const found = definitionOf(variable);
+  if (hasRestProperty(first)) return false;
   const captured = scopeOf(context, fn)?.through.some((use) => use.identifier.name === 'fail');
   return captured === false && (found === undefined || isOutside(found.node, fn));
 }
@@ -196,7 +229,6 @@ export function declarationEdits(context: Context, thrown: ThrownClass): readonl
     thrown.declaration['typeParameters'] == null &&
     namesTheClass(context, thrown, builderName) &&
     isImportedCallee(context, builderName) &&
-    hasPlainContext(thrown.fn) &&
-    bindsFailParameter(context, thrown.statement, thrown.fn);
+    hasPlainContext(thrown.fn);
   return safe ? (declareErrorEdits(builder, String(thrown.callee['name'])) ?? []) : [];
 }

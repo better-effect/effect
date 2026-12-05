@@ -28,6 +28,9 @@
       "./package.json": "./package.json"
     }
   },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:^"
+  },
   "engines": {
     "node": ">=24"
   }
