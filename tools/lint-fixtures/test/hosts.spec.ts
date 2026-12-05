@@ -18,6 +18,14 @@ interface HostRun {
   readonly findings: readonly Finding[];
 }
 
+interface OwnedExpectation {
+  readonly id: string;
+  readonly title: string;
+  readonly file: string;
+  readonly host: HostName;
+  readonly rule: string;
+}
+
 interface Expectation {
   readonly id: string;
   readonly file: string;
@@ -102,6 +110,72 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
+  },
+];
+
+const OWNED: readonly OwnedExpectation[] = [
+  {
+    id: 'LH-1802-01',
+    title: 'indexOf comparison is reported by rslint',
+    file: 'index-of-check.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/prefer-includes',
+  },
+  {
+    id: 'LH-1802-02',
+    title: 'slice comparison is reported by rslint',
+    file: 'string-slice-prefix.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/prefer-string-starts-ends-with',
+  },
+  {
+    id: 'LH-1802-03',
+    title: 'match used as a test is reported by rslint',
+    file: 'match-for-test.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/prefer-regexp-exec',
+  },
+  {
+    id: 'LH-1802-04',
+    title: 'filter then first element is reported by rslint',
+    file: 'filter-first.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/prefer-find',
+  },
+  {
+    id: 'LH-1802-05',
+    title: 'counting loop is reported by rslint',
+    file: 'counting-loop.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/prefer-for-of',
+  },
+  {
+    id: 'LH-1802-06',
+    title: 'call-only interface is reported by rslint',
+    file: 'call-only-interface.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/prefer-function-type',
+  },
+  {
+    id: 'LH-1802-07',
+    title: 'separated overloads are reported by rslint',
+    file: 'split-overloads.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/adjacent-overload-signatures',
+  },
+  {
+    id: 'LH-1802-08',
+    title: 'empty export in a module with exports is reported by rslint',
+    file: 'useless-empty-export.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/no-useless-empty-export',
+  },
+  {
+    id: 'LH-1802-09',
+    title: 'default parameter before a required one is reported by rslint',
+    file: 'default-before-required.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/default-param-last',
   },
 ];
 
@@ -273,6 +347,15 @@ describe('lint hosts', () => {
           completedViolation(host),
         );
       }
+    });
+  }
+
+  for (const owned of OWNED) {
+    it(`[${owned.id}] ${owned.title}`, () => {
+      const run = runFor(key(owned.host, 'violations'));
+      expect(violationVerdict(owned.host, run, owned.file, owned.rule)).toEqual(
+        completedViolation(owned.host),
+      );
     });
   }
 
