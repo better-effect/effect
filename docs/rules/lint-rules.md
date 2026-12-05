@@ -738,7 +738,7 @@ Severity: error. Autofix: none. Presets: recommended, strict. A configured third
 
 ## no-nonexhaustive-switch
 
-Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
+Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
 
 - A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently
   - Fix: add `default: return x satisfies never;`
