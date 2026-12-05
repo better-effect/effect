@@ -31,6 +31,18 @@
         "parallel": false
       }
     },
+    "api-report": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/api-report.ts cli"
+      }
+    },
+    "api-report-write": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/api-report.ts cli --write"
+      }
+    },
     "dist-scan": {
       "executor": "nx:run-commands",
       "options": {

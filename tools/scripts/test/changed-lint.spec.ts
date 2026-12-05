@@ -35,6 +35,14 @@ const NO_MERGE_BASE =
 const NOT_ENFORCED = 'changed-lint: not enforced until packages/kernel is on the base (DL-224)';
 const KERNEL: Readonly<Record<string, string>> = { 'packages/kernel/package.json': '{}\n' };
 const NO_KERNEL: Readonly<Record<string, string>> = {};
+const KERNEL_ENTRY = 'packages/kernel/src/index.ts';
+const ANSWER = 'packages/kernel/src/internal/answer.ts';
+const OTHER = 'packages/kernel/src/internal/other.ts';
+const ENTRY_TEXT = "export { answer } from './internal/answer.ts';\n";
+const DOC_BLOCK =
+  '/** Gives the fixed answer. @internal @see https://github.com/better-effect/effect/issues/1054 */\n';
+const NOT_PUBLIC = /^packages\/kernel\/src\/internal\/other\.ts:1:1 @better-effect\/no-comments /;
+const FOREIGN_DOC = /^packages\/cache\/src\/memo\.ts:1:1 @better-effect\/no-comments /;
 
 const CONFIG = `import tseslint from 'typescript-eslint';
 
@@ -365,6 +373,52 @@ describe('[changed-lint] the full rule set on the changed files', () => {
         findings,
         /^packages\/cache\/src\/memo\.ts:3:\d+ @typescript-eslint\/no-floating-promises /,
       );
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-17] a doc block on a declaration the kernel entry re-exports passes without a directive',
+    () => {
+      const fixture = changed({
+        [KERNEL_ENTRY]: ENTRY_TEXT,
+        [ANSWER]: `${DOC_BLOCK}export const answer = 42;\n`,
+      });
+      expectPass(run(fixture), 'changed-lint: 2 files, 0 findings');
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-18] [regression] a doc block on a kernel declaration the entry does not export is reported',
+    () => {
+      const fixture = repository({
+        [KERNEL_ENTRY]: ENTRY_TEXT,
+        [ANSWER]: `${DOC_BLOCK}export const answer = 42;\n`,
+      });
+      commitAll(
+        fixture.root,
+        { [OTHER]: `${DOC_BLOCK}export const answer = 1;\n` },
+        fixture.environment,
+      );
+      expectLine(expectFindings(run(fixture), 1), NOT_PUBLIC);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-19] [regression] a doc block in another package is reported although the kernel entry exports',
+    () => {
+      const fixture = repository({
+        [KERNEL_ENTRY]: ENTRY_TEXT,
+        [ANSWER]: `${DOC_BLOCK}export const answer = 42;\n`,
+      });
+      commitAll(
+        fixture.root,
+        { [MEMO]: `${DOC_BLOCK}export const memo = 1;\n` },
+        fixture.environment,
+      );
+      expectLine(expectFindings(run(fixture), 1), FOREIGN_DOC);
     },
     PROCESS_TIMEOUT_MS,
   );

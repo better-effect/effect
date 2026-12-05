@@ -1,4 +1,3 @@
-/** What the report of one spec says: its rows, their counts and the names it takes from them. */
 import { byName } from './api-map-model.ts';
 import type {
   ExportInfo,
@@ -34,7 +33,6 @@ export function buildReport(
         ? row(info.name, 'missing', info)
         : row(info.name, 'built', info, found);
     }),
-    // The spec of a part is not the whole entry: its other names are counted on the whole's page.
     ...(spec.partOf === undefined ? (mainExports ?? []) : [])
       .filter((info) => !specNames.has(info.name))
       .map((info) => row(info.name, 'extra', undefined, info)),
@@ -50,7 +48,6 @@ export function buildReport(
   return { entry: spec, ...(absent === undefined ? {} : { absent }), rows, unknownTracking };
 }
 
-/** How many of the rows have each status. */
 export function countRows(rows: readonly Row[]): Readonly<Record<RowStatus, number>> {
   const result = { built: 0, missing: 0, extra: 0 };
   for (const row of rows) {
@@ -63,7 +60,6 @@ export function counts(report: PackageReport): Readonly<Record<RowStatus, number
   return countRows(report.rows);
 }
 
-/** Names a mapping row says the upgrade introduces into a package, that no page of that package lists. */
 export function unlistedIntroduces(
   reports: readonly PackageReport[],
   upgrade: readonly UpgradeRow[],
@@ -84,7 +80,6 @@ export function unlistedIntroduces(
   ].sort(byName);
 }
 
-/** Export names of each better-effect package: spec and main of every page of the package. */
 export function exportListsOf(
   reports: readonly PackageReport[],
 ): ReadonlyMap<string, ReadonlySet<string>> {

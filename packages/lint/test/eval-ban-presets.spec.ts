@@ -18,7 +18,7 @@ import type { FlatConfigEntry } from '../src/presets.ts';
 const EVAL_RULES = ['no-eval', 'no-new-func'] as const;
 const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed', 'internal'] as const;
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
-const MIGRATE_OXLINT_ENTRIES = 67;
+const MIGRATE_OXLINT_ENTRIES = 68;
 const ROW_SHAPE = {
   kind: 'borrowed',
   status: 'built',

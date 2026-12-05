@@ -1,57 +1,54 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-class-instance-assignment -- {} is the empty deps default; the type check deliberately hands the scope an op with an undeclared error */
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../src/op.ts';
-import { settle } from '../src/outcome.ts';
-import { run } from '../src/run.ts';
-import { ok } from '../src/result.ts';
-import { AbandonedWork, scope } from '../src/scope.ts';
-import type { ScopeOptions } from '../src/scope.ts';
+import { op } from '../../kernel/src/op.ts';
+import { settle } from '../../kernel/src/outcome.ts';
+import { run } from '../../kernel/src/run.ts';
+import { ok } from '../../kernel/src/result.ts';
+import { AbandonedWork, scope } from '../../kernel/src/scope.ts';
+import type { ScopeOptions } from '../../kernel/src/scope.ts';
 import { shield } from '../src/shield.ts';
-import { NamedError } from '../src/named-error.ts';
-import type { Result } from '../src/result.ts';
-import type { Op, RunContext, Scope, Task } from '../src/types.ts';
-import { deferred } from './support/deferred.ts';
-import type { Deferred } from './support/deferred.ts';
-import { expectType, typeOnly } from './support/expect-type.ts';
-import { abortListenerCount } from './support/listeners.ts';
-import { manualClock } from './support/manual-clock.ts';
+import { NamedError } from '../../kernel/src/named-error.ts';
+import type { Result } from '../../kernel/src/result.ts';
+import type { Op, RunContext, Scope, Task } from '../../kernel/src/types.ts';
+import { unreachable } from '../../kernel/src/unreachable.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import type { Deferred } from '../../kernel/test/support/deferred.ts';
+import { expectType, typeOnly } from '../../kernel/test/support/expect-type.ts';
+import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import {
   early,
   failing,
   flushAll,
+  onAbort,
   returning,
   settledPlain,
+  throwNow,
   throwing,
   untilAborted,
-} from './support/ops.ts';
-
-// ---------------------------------------------------------------- fixtures
+} from '../../kernel/test/support/ops.ts';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
+import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 
 const thrownByChild = new Error('child-broke');
 
 class NotFound extends NamedError('NotFound')<{ id: string }> {}
-class Unrelated extends NamedError('Unrelated')<{ why: string }> {}
 interface Db {
   readonly query: (sql: string) => string;
 }
 
-/** Waits on its own signal, logs '<name>:aborted', optionally waits for `cleanup`, logs '<name>:cleanup end', rethrows. */
 function watcher(name: string, log: string[], cleanup?: Promise<unknown>): Op<never> {
   return op(name)<never>(async (ctx) => {
-    try {
-      return await untilAborted(ctx.signal);
-    } catch (thrown) {
-      log.push(`${name}:aborted`);
-      if (cleanup !== undefined) {
-        await cleanup;
-        log.push(`${name}:cleanup end`);
-      }
-      throw thrown;
+    const thrown = await rejectionOf(untilAborted(ctx.signal));
+    log.push(`${name}:aborted`);
+    if (cleanup !== undefined) {
+      await cleanup;
+      log.push(`${name}:cleanup end`);
     }
+    return throwNow(thrown);
   });
 }
 
-/** Ignores its signal and ends ok after the gate. */
 function stubborn(name: string, gate: Deferred<undefined>): Op<string> {
   return op(name)(async () => {
     await gate.promise;
@@ -59,24 +56,18 @@ function stubborn(name: string, gate: Deferred<undefined>): Op<string> {
   });
 }
 
-/** Fails with `error` at once. */
 function failingAs<E>(name: string, error: E): Op<never, E> {
   return op<{ errors: E }>(name)((ctx) => ctx.fail(error));
 }
 
-/** Records the abort reason it sees, then rethrows it. */
 function reasonRecorder(name: string, reasons: unknown[]): Op<never> {
   return op(name)<never>(async (ctx) => {
-    try {
-      return await untilAborted(ctx.signal);
-    } catch (thrown) {
-      reasons.push(thrown);
-      throw thrown;
-    }
+    const thrown = await rejectionOf(untilAborted(ctx.signal));
+    reasons.push(thrown);
+    return throwNow(thrown);
   });
 }
 
-/** Sleeps `ms` on the run's clock, then logs `entry`. */
 function sleeper(name: string, ms: number, log: string[], entry: string): Op<string> {
   return op(name)(async (ctx) => {
     await ctx.sleep(ms);
@@ -85,39 +76,20 @@ function sleeper(name: string, ms: number, log: string[], entry: string): Op<str
   });
 }
 
-/** Watches whether a promise has settled yet, without changing how it settles. */
-function watch<T>(pending: Promise<T>): { readonly isDone: () => boolean } {
-  let done = false;
-  void pending.then(
-    () => {
-      done = true;
-    },
-    () => {
-      done = true;
-    },
-  );
-  return { isDone: () => done };
-}
-
-/** Starts the settle of an op and lets it get going. */
 async function started<A, E>(target: Op<A, E>, ctx?: RunContext) {
   const pending = early(settledPlain(target, ctx));
   await flushAll();
-  return { pending, watcher: watch(pending) };
+  return { pending, watcher: settledProbe(pending) };
 }
 
 function abandonedOf(outcome: Result<unknown, unknown>): AbandonedWork {
   if (outcome.kind !== 'defect' || !(outcome.defect instanceof AbandonedWork)) {
-    throw new Error(`expected an AbandonedWork defect, got ${outcome.kind}`);
+    return unreachable(`expected an AbandonedWork defect, got ${outcome.kind}`);
   }
   return outcome.defect;
 }
 
-// ---------------------------------------------------------------- specs
-
 describe('core/scope', () => {
-  // ------------------------------------------------------------------ ending the children
-
   it("[DL-28] onExit 'join' waits for every child and does not abort them", async () => {
     const gate = deferred<undefined>();
     let abortedAfter: boolean | undefined;
@@ -158,7 +130,8 @@ describe('core/scope', () => {
     expect(log).toEqual(['w:aborted', 'w:cleanup end']);
   });
 
-  type Build = (body: (s: Scope<never, {}>) => Promise<number>) => Op<number>;
+  type NoDeps = object;
+  type Build = (body: (s: Scope<never, NoDeps>) => Promise<number>) => Op<number>;
   const defaultForms: ReadonlyArray<readonly [string, Build]> = [
     ['scope(body)', (body) => scope(body)],
     ['scope(body, {})', (body) => scope(body, {})],
@@ -290,8 +263,6 @@ describe('core/scope', () => {
     });
   });
 
-  // ------------------------------------------------------------------ size and the handle
-
   it('[DL-28] s.size counts running children and goes back to 0', async () => {
     const gateA = deferred<undefined>();
     const gateB = deferred<undefined>();
@@ -397,8 +368,6 @@ describe('core/scope', () => {
     expect(failed).toEqual({ kind: 'failure', error: 'bad' });
   });
 
-  // ------------------------------------------------------------------ spawn
-
   it('[DL-28] spawn runs the child body synchronously up to its first await', async () => {
     const log: string[] = [];
     const gate = deferred<undefined>();
@@ -427,7 +396,7 @@ describe('core/scope', () => {
 
   it('[DL-28] spawning into a closed scope runs nothing and done resolves aborted', async () => {
     const log: string[] = [];
-    let leaked: Scope<never, {}> | undefined;
+    let leaked: Scope<never, NoDeps> | undefined;
     const target = scope((s) => {
       leaked = s;
       return Promise.resolve(1);
@@ -449,7 +418,7 @@ describe('core/scope', () => {
 
   it('[DL-28] a child whose own signal is already aborted never starts its body', async () => {
     const log: string[] = [];
-    const own = new AbortController();
+    const own = abortController();
     own.abort('pre');
     let outcome: Result<number, never> | undefined;
     const target = scope(async (s) => {
@@ -470,16 +439,13 @@ describe('core/scope', () => {
   it('[DL-28] a child that aborts the caller while it starts is still owned and waited for', async () => {
     const log: string[] = [];
     const gate = deferred<undefined>();
-    const controller = new AbortController();
+    const controller = abortController();
     const starter = op('starter')<never>(async (ctx) => {
       controller.abort('halt');
-      try {
-        return await untilAborted(ctx.signal);
-      } catch (thrown) {
-        await gate.promise;
-        log.push('child cleanup');
-        throw thrown;
-      }
+      const thrown = await rejectionOf(untilAborted(ctx.signal));
+      await gate.promise;
+      log.push('child cleanup');
+      return throwNow(thrown);
     });
     const target = scope((s) => {
       s.spawn(starter);
@@ -526,12 +492,10 @@ describe('core/scope', () => {
     expect(size).toBe(1);
   });
 
-  // ------------------------------------------------------------------ own aborts do not fail the scope
-
   it('[DL-28] aborting a child through its spawn signal does not fail the scope', async () => {
     const gate = deferred<undefined>();
     const log: string[] = [];
-    const mine = new AbortController();
+    const mine = abortController();
     let outcome: Result<never, never> | undefined;
     let scopeAborted: boolean | undefined;
     const target = scope(
@@ -579,14 +543,11 @@ describe('core/scope', () => {
     const log: string[] = [];
     const child = op('child')<never>(async (ctx) => {
       log.push('acquired');
-      try {
-        return await untilAborted(ctx.signal);
-      } catch (thrown) {
-        log.push('cleanup start');
-        await Promise.resolve();
-        log.push('cleanup end');
-        throw thrown;
-      }
+      const thrown = await rejectionOf(untilAborted(ctx.signal));
+      log.push('cleanup start');
+      await Promise.resolve();
+      log.push('cleanup end');
+      return throwNow(thrown);
     });
     let outcome: Result<never, never> | undefined;
     const target = scope(async (s) => {
@@ -600,8 +561,6 @@ describe('core/scope', () => {
     expect(log).toEqual(['acquired', 'cleanup start', 'cleanup end', 'parent resumed']);
     expect(outcome).toEqual({ kind: 'aborted', reason: 'x' });
   });
-
-  // ------------------------------------------------------------------ fail-fast
 
   it('[DL-28] a child failure aborts the siblings and the scope ends with that failure', async () => {
     const reasons: unknown[] = [];
@@ -699,7 +658,7 @@ describe('core/scope', () => {
     const thrown = new Error('X');
     const target = scope<number, string>(async (s) => {
       await s.spawn(failingAs('early', 'early')).done;
-      throw thrown;
+      return throwNow(thrown);
     });
     const outcome = await settledPlain(target);
     expect(outcome.kind === 'defect' && outcome.defect === thrown).toBe(true);
@@ -709,7 +668,7 @@ describe('core/scope', () => {
   it('[DL-46] a failure that already ended the scope wins over a later caller abort', async () => {
     const log: string[] = [];
     const cleanup = deferred<undefined>();
-    const controller = new AbortController();
+    const controller = abortController();
     const target = scope<number, string>(
       (s) => {
         s.spawn(watcher('slow', log, cleanup.promise));
@@ -740,7 +699,7 @@ describe('core/scope', () => {
   ];
   for (const [trigger, reason] of signalTriggers) {
     it(`[DL-28] s.signal aborts exactly when its trigger happens: ${trigger}`, async () => {
-      const controller = new AbortController();
+      const controller = abortController();
       let before: boolean | undefined;
       let after: boolean | undefined;
       let seen: unknown;
@@ -764,11 +723,9 @@ describe('core/scope', () => {
     });
   }
 
-  // ------------------------------------------------------------------ caller abort
-
   it('[DL-28] caller abort while the scope waits aborts the children and ends aborted', async () => {
     const log: string[] = [];
-    const controller = new AbortController();
+    const controller = abortController();
     const target = scope(
       (s) => {
         s.spawn(watcher('a', log));
@@ -787,15 +744,15 @@ describe('core/scope', () => {
   });
 
   it("[DL-28] caller abort reaches the children with the caller's reason, once", async () => {
-    const controller = new AbortController();
+    const controller = abortController();
     let parentCalls = 0;
     let childCalls = 0;
     let childReason: unknown;
-    controller.signal.addEventListener('abort', () => {
+    onAbort(controller.signal, () => {
       parentCalls += 1;
     });
     const child = op('child')<never>((ctx) => {
-      ctx.signal.addEventListener('abort', () => {
+      onAbort(ctx.signal, () => {
         childCalls += 1;
         childReason = ctx.signal.reason;
       });
@@ -840,21 +797,15 @@ describe('core/scope', () => {
     let cleanupDone = false;
     let seenWhenResolved: boolean | undefined;
     const slow = op('slow')<never>(async (ctx) => {
-      try {
-        return await untilAborted(ctx.signal);
-      } catch (thrown) {
-        await gate.promise;
-        cleanupDone = true;
-        throw thrown;
-      }
+      const thrown = await rejectionOf(untilAborted(ctx.signal));
+      await gate.promise;
+      cleanupDone = true;
+      return throwNow(thrown);
     });
     const opener = op('opener')<never>(async (ctx) => {
-      try {
-        return await untilAborted(ctx.signal);
-      } catch (thrown) {
-        gate.resolve(undefined);
-        throw thrown;
-      }
+      const thrown = await rejectionOf(untilAborted(ctx.signal));
+      gate.resolve(undefined);
+      return throwNow(thrown);
     });
     const target = scope(async (s) => {
       s.spawn(slow);
@@ -868,7 +819,7 @@ describe('core/scope', () => {
   });
 
   it('[DL-28] a caller signal that is already aborted means the body never runs', async () => {
-    const controller = new AbortController();
+    const controller = abortController();
     controller.abort('gone');
     let called = false;
     const target = scope(() => {
@@ -883,7 +834,7 @@ describe('core/scope', () => {
   });
 
   it("[DL-28] listeners on the caller's signal are removed when the scope ends", async () => {
-    const controller = new AbortController();
+    const controller = abortController();
     const start = abortListenerCount(controller.signal);
     const plain = scope((s) => {
       s.spawn(returning(1));
@@ -901,12 +852,10 @@ describe('core/scope', () => {
     expect(abortListenerCount(controller.signal)).toBe(start);
   });
 
-  // ------------------------------------------------------------------ shield
-
   it('[DL-28] shield around a scope lets its children finish when the caller aborts, then ends aborted', async () => {
     const log: string[] = [];
     const clock = manualClock();
-    const controller = new AbortController();
+    const controller = abortController();
     const target = shield(
       scope(
         (s) => {
@@ -945,8 +894,6 @@ describe('core/scope', () => {
     expect(log).toEqual(['own done']);
     expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
   });
-
-  // ------------------------------------------------------------------ abandonAfter
 
   it('[DL-17][DL-50] abandonAfter ends the scope with AbandonedWork naming the child that did not stop', async () => {
     const gate = deferred<undefined>();
@@ -1024,12 +971,9 @@ describe('core/scope', () => {
   it('[DL-17] children that stop in time end the scope normally and the timer is cancelled', async () => {
     const clock = manualClock();
     const slowCleanup = op('slow-cleanup')<never>(async (ctx) => {
-      try {
-        return await untilAborted(ctx.signal);
-      } catch (thrown) {
-        await ctx.sleep(50, { signal: null });
-        throw thrown;
-      }
+      const thrown = await rejectionOf(untilAborted(ctx.signal));
+      await ctx.sleep(50, { signal: null });
+      return throwNow(thrown);
     });
     const target = scope(
       (s) => {
@@ -1066,7 +1010,7 @@ describe('core/scope', () => {
   it('[DL-17][DL-46] an abandoned scope after a caller abort keeps the abort reason in errors', async () => {
     const gate = deferred<undefined>();
     const clock = manualClock();
-    const controller = new AbortController();
+    const controller = abortController();
     const target = scope(
       (s) => {
         s.spawn(stubborn('stuck', gate));
@@ -1131,7 +1075,7 @@ describe('core/scope', () => {
   });
 
   it('[SD-02] the scope defaults are named, and passing them equals leaving them out', async () => {
-    const source: Record<string, unknown> = { ...(await import('../src/scope.ts')) };
+    const source: Record<string, unknown> = { ...(await import('../../kernel/src/scope.ts')) };
     expect(source['DEFAULT_ON_EXIT']).toBe('abort');
     expect(source['DEFAULT_ABANDON_AFTER']).toBe(Number.POSITIVE_INFINITY);
     await waitsWithoutLimit({
@@ -1150,8 +1094,6 @@ describe('core/scope', () => {
     expect(abandoned.message).toContain('b');
     expect(abandoned.message).toContain('250');
   });
-
-  // ------------------------------------------------------------------ invalid options
 
   for (const value of ['detach', '', true]) {
     it(`[DL-28] an unknown onExit is refused when the scope is built: ${String(value)}`, () => {
@@ -1177,22 +1119,21 @@ describe('core/scope', () => {
     });
   }
 
-  // ------------------------------------------------------------------ types
-
   it('[DL-28] the scope op carries the body value, the declared errors and the deps', async () => {
     typeOnly(() => {
       const explicit = scope<number, NotFound, { db: Db }>(() => Promise.resolve(1));
       expectType<Op<number, NotFound, { db: Db }>>()(explicit);
-      scope<number, NotFound, { db: Db }>((s) => {
+      const nested = scope<number, NotFound, { db: Db }>((s) => {
         const inside = op<{ errors: NotFound; deps: { db: Db } }>('inside')(() =>
           Promise.resolve('x'),
         );
         expectType<Task<string, NotFound>>()(s.spawn(inside));
-        const other = op<{ errors: Unrelated }>('other')(() => Promise.resolve('x'));
-        // @ts-expect-error the scope does not declare this error
+        const other = op<{ errors: string }>('other')(() => Promise.resolve('x'));
+        // @ts-expect-error -- the scope does not declare this error
         s.spawn(other);
         return Promise.resolve(1);
       });
+      return [explicit, nested];
     });
     const missing = new NotFound({ id: '1' });
     const child = op<{ errors: NotFound }>('child')((ctx) => ctx.fail(missing));

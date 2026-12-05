@@ -526,7 +526,7 @@ const scriptNamespaceInvalid: readonly InvalidCase[] = [
 ];
 
 runRuleCases(
-  NAME,
+  'no-runtime-sniffing',
   noRuntimeSniffingRule,
   {
     valid: [...valid, ...silentNamespaceCases(MODULE_READ), ...dottedSilentCases('module')],

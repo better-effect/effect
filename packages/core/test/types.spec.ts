@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/no-generated-empty-object-type, @typescript-eslint/require-await, @typescript-eslint/no-unused-vars, @typescript-eslint/no-meaningless-void-operator -- the spec states empty deps ({}) and async op bodies on purpose; values exist only for typeof */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../src/op.ts';
+import { op } from '../../kernel/src/op.ts';
 import { ok } from '../src/index.ts';
-import { run } from '../src/run.ts';
-import { NamedError } from '../src/named-error.ts';
+import { run } from '../../kernel/src/run.ts';
+import { NamedError } from '../../kernel/src/named-error.ts';
 import type {
   AnyOp,
   Clock,
@@ -44,11 +44,11 @@ import {
   expectNotAssignable,
   expectType,
   typeOnly,
-} from './support/expect-type.ts';
-import type { KeysOfUnion } from './support/expect-type.ts';
+} from '../../kernel/test/support/expect-type.ts';
+import type { KeysOfUnion } from '../../kernel/test/support/expect-type.ts';
 
 // RunContext is an interface, so a module can add fields to it (Q-API-core-02).
-declare module '../src/types.ts' {
+declare module '../../kernel/src/types.ts' {
   interface RunContext {
     readonly span?: number;
   }
@@ -60,7 +60,7 @@ type NotFound = NamedError<'NotFound'>;
 type Denied = NamedError<'Denied'>;
 type Offline = NamedError<'Offline'>;
 
-const TYPES_SOURCE = readFileSync(new URL('../src/types.ts', import.meta.url), 'utf8');
+const TYPES_SOURCE = readFileSync(new URL('../../kernel/src/types.ts', import.meta.url), 'utf8');
 
 describe('core/types', () => {
   it('[types:ValueOf] the three parameters of an op can be extracted', () => {

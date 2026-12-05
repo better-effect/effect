@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 89 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 91 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 ## airlock-at-edges
 
@@ -620,7 +620,7 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 ## no-generic-error
 
-Severity: error. Autofix: none. Presets: none.
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
 - A bare `new Error(...)` in app code has no name to recover by and no typed fields
   - Fix: Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt
@@ -670,6 +670,15 @@ Severity: warn. Autofix: none. Presets: strict, typed.
 
 - A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`
   - Fix: write a mapper that picks the public fields
+
+## no-magic-option-values
+
+Severity: warn. Autofix: none. Presets: internal.
+
+- The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place
+  - Fix: move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline
+- The deadline of `timeout` is an inline number, so nobody can find or tune it in one place
+  - Fix: move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline
 
 ## no-manual-release
 
@@ -945,6 +954,15 @@ Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migra
 
 - `use(...)` inside a stream element callback ties the element to the body and loses the per-element signal
   - Fix: return the op instead of calling `use`
+
+## no-weakmap-side-table
+
+Severity: error. Autofix: none. Presets: internal.
+
+- a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)
+  - Fix: put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first
+- this directive turns `no-weakmap-side-table` off without an owner decision id
+  - Fix: add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property
 
 ## race-semantics
 

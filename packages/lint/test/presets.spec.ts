@@ -389,12 +389,24 @@ describe('[presets] strict, internal, borrowed and flagged rows', () => {
     expect('internal' in plugin.configs).toBe(false);
     const loaded: Readonly<Record<string, unknown>> = await import('../src/presets.ts');
     const repoConfigs = loaded['repoConfigs'] as
-      | Readonly<Record<string, readonly { readonly plugins: Readonly<Record<string, unknown>> }[]>>
+      | Readonly<
+          Record<
+            string,
+            readonly {
+              readonly plugins: Readonly<Record<string, unknown>>;
+              readonly rules: Readonly<Record<string, unknown>>;
+            }[]
+          >
+        >
       | undefined;
     expect(repoConfigs).toBeDefined();
     const entries = repoConfigs?.['internal'] ?? [];
     expect(entries.length).toBeGreaterThan(0);
     for (const entry of entries) expect(entry.plugins[PLUGIN_PREFIX]).toBe(plugin);
+    const id = `${PLUGIN_PREFIX}/no-magic-option-values`;
+    expect(entries.map((entry) => entry.rules[id]).findLast((level) => level !== undefined)).toBe(
+      'error',
+    );
   });
 });
 
@@ -440,6 +452,7 @@ const RECOMMENDED_IDS: readonly string[] = [
   'no-floating-op',
   'no-floating-spawn',
   'no-generator-ops',
+  'no-generic-error',
   'no-handle-in-op-body',
   'no-ignored-outcome',
   'no-instanceof-failure',
@@ -533,6 +546,8 @@ const INTERNAL_EXTRA: readonly string[] = [
   'no-runtime-sniffing',
   'kernel-boundary',
   'airlock-at-edges',
+  'no-magic-option-values',
+  'no-weakmap-side-table',
 ];
 
 const TYPES_ROWS: readonly string[] = [
@@ -554,8 +569,8 @@ function plainIds(rulesOfPreset: PresetRules): string[] {
 }
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] recommended holds exactly the listed rules (50) with the listed warnings', () => {
-    expect(RECOMMENDED_IDS).toHaveLength(50);
+  it('[presets] recommended holds exactly the listed rules (51) with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(51);
     expect(plainIds(presets.recommended)).toEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
@@ -566,7 +581,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 
   it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(56);
+    expect(Object.keys(presets.strict)).toHaveLength(57);
     expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
   });
 
@@ -575,7 +590,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets['migrate-from-effect'])).toEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(68);
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(69);
     expect(new Set(Object.values(presets['migrate-from-effect']))).toEqual(new Set(['error']));
   });
 
@@ -583,11 +598,11 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
   });
 
-  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await, no-runtime-sniffing, kernel-boundary and airlock-at-edges (61), all at error', () => {
+  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await, no-runtime-sniffing, kernel-boundary, airlock-at-edges, no-magic-option-values and no-weakmap-side-table (64), all at error', () => {
     expect(plainIds(presets.internal)).toEqual(
       sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA, ...INTERNAL_EXTRA]),
     );
-    expect(Object.keys(presets.internal)).toHaveLength(61);
+    expect(Object.keys(presets.internal)).toHaveLength(64);
     expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
   });
 
@@ -612,10 +627,10 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    // 47 and 65 plugin rows, plus the core borrowed entries (no-empty in both; no-eval and
-    // no-new-func in recommended only) and typescript/consistent-type-imports in both (51 and 67).
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(51);
-    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(67);
+    // 48 and 66 plugin rows, plus the core borrowed entries (no-empty in both; no-eval and
+    // no-new-func in recommended only) and typescript/consistent-type-imports in both (52 and 68).
+    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(52);
+    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(68);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toEqual([
         'error',
@@ -646,14 +661,14 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
   });
 
-  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15) and the flagged no-generic-error (until #611) and no-comments (until #1158)', () => {
+  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15) and the flagged no-comments (until #1158)', () => {
     const inSome = new Set(
       [...PRESET_NAMES, 'internal' as const].flatMap((name) => Object.keys(presets[name])),
     );
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
-    expect(left).toEqual(['explicit-return-type', 'no-generic-error', 'no-comments']);
+    expect(left).toEqual(['explicit-return-type', 'no-comments']);
   });
 
   it('[NC-17][regression] no-comments is in no generated preset and in neither oxlint JSON preset', () => {
