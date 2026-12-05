@@ -1,9 +1,9 @@
-// Internal precedence helper: several endings observed in order become one winner plus the rest as errors.
 import { err } from '../result.ts';
 import type { OpResult } from '../result.ts';
 import type { RunContext } from '../types.ts';
 import { reportEnding } from './ending.ts';
 import type { EndingKind } from './ending.ts';
+import { unreachable } from '../unreachable.ts';
 
 export interface ObservedEnding {
   readonly kind: EndingKind;
@@ -18,7 +18,6 @@ export interface CombinedEnding {
 
 export const NO_ENDINGS_MESSAGE = 'combineEndings needs at least one ending';
 
-// Precedence: defect over failure over aborted. Several defects become one AggregateError (the thrown objects stay untouched).
 export function combineEndings(observed: readonly ObservedEnding[]): CombinedEnding {
   const defects = observed.filter((ending) => ending.kind === 'defect');
   if (defects.length > 0) {
@@ -36,7 +35,7 @@ export function combineEndings(observed: readonly ObservedEnding[]): CombinedEnd
     observed.find((ending) => ending.kind === 'failure') ??
     observed.find((ending) => ending.kind === 'aborted');
   if (winner === undefined) {
-    throw new RangeError(NO_ENDINGS_MESSAGE);
+    return unreachable(NO_ENDINGS_MESSAGE);
   }
   return {
     kind: winner.kind,
@@ -45,7 +44,6 @@ export function combineEndings(observed: readonly ObservedEnding[]): CombinedEnd
   };
 }
 
-// The shared tail of every combinator run: report the combined ending, then fail with it or throw it.
 export function endWith(
   ctx: RunContext | undefined,
   observed: readonly ObservedEnding[],

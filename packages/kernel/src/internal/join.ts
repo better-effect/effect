@@ -1,28 +1,20 @@
-// Internal join list: a run with no host sink collects detached work here and waits for it before it resolves.
 import type { Result } from '../result.ts';
 import type { RunContext } from '../types.ts';
 import { NEVER_ABORTED_SIGNAL, REAL_CLOCK } from './context.ts';
 
 export type Work = Promise<Result<unknown, unknown>>;
-
-/** How long detached work of a cancelled run may keep going when the run owns it (user decision S4-15, DL-142). */
 export const DEFAULT_DETACH_GRACE_MS = 30_000;
 
 export const JOIN_LIST: unique symbol = Symbol.for('@better-effect/core/join');
 
 interface Join {
   readonly work: Set<Work>;
-  /** The signal detached work runs on; it aborts when the grace period after a cancellation has passed. Built on first use. */
   readonly signal: () => AbortSignal;
-  /** Stops the grace timer, when one was started. */
   readonly stop: () => void;
-  /** How many runs use this join; the last one to finish stops the timer and removes it. */
   users: number;
 }
 
 type JoinContext = RunContext & { readonly [JOIN_LIST]?: Join };
-
-// The host's sink, else the join list of the enclosing run; a direct call with neither is a programming error.
 export function sinkOf(ctx: RunContext): (work: Work) => void {
   const join = (ctx as JoinContext)[JOIN_LIST];
   return (
@@ -36,7 +28,6 @@ export function sinkOf(ctx: RunContext): (work: Work) => void {
   );
 }
 
-// The signal detached work gets: the owner's shutdown signal under a host sink, else the run's grace signal.
 export function detachedSignalOf(ctx: RunContext): AbortSignal {
   if (ctx.waitUntil !== undefined) {
     return ctx.shutdown ?? NEVER_ABORTED_SIGNAL;
@@ -52,7 +43,6 @@ function checkedGrace(ctx: RunContext | undefined): number {
   return grace;
 }
 
-// Aborts `controller` once the run's owners have been cancelled for the grace period; the result stops the timer.
 function startGrace(ctx: RunContext | undefined, controller: AbortController): () => void {
   const grace = checkedGrace(ctx);
   const owners = [ctx?.signal, ctx?.shutdown].filter(
@@ -79,13 +69,24 @@ function startGrace(ctx: RunContext | undefined, controller: AbortController): (
   };
 }
 
-// Installs the join on the caller's own context object so the op sees that very object; a frozen object gets a copy.
+async function drainWork(work: Set<Work>, release: () => void): Promise<void> {
+  try {
+    while (work.size > 0) {
+      const batch = [...work];
+      await Promise.all(batch);
+      for (const settled of batch) work.delete(settled);
+    }
+  } finally {
+    release();
+  }
+}
+
 export function joinable(ctx: RunContext | undefined): {
   readonly ctx: RunContext | undefined;
   readonly drain: () => Promise<void>;
 } {
   if (ctx?.waitUntil !== undefined) {
-    return { ctx, drain: () => Promise.resolve() };
+    return { ctx, drain: () => drainWork(new Set<Work>(), () => undefined) };
   }
   const existing = (ctx as JoinContext | undefined)?.[JOIN_LIST];
   let target = ctx;
@@ -94,7 +95,6 @@ export function joinable(ctx: RunContext | undefined): {
     join = existing;
     existing.users += 1;
   } else {
-    // The abort controller and the grace timer are only built when detached work asks for its signal.
     let controller: AbortController | undefined;
     let stopGrace = (): void => undefined;
     join = {
@@ -129,16 +129,6 @@ export function joinable(ctx: RunContext | undefined): {
   const { work } = join;
   return {
     ctx: target,
-    drain: async () => {
-      try {
-        while (work.size > 0) {
-          const batch = [...work];
-          await Promise.all(batch);
-          for (const settled of batch) work.delete(settled);
-        }
-      } finally {
-        release();
-      }
-    },
+    drain: () => drainWork(work, release),
   };
 }
