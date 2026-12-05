@@ -24,12 +24,12 @@ export function runLauncher(
   node: string,
 ): Promise<Result<LauncherEnd, RslintStartError>> {
   return run(
-    starter(async () => {
+    starter(async (signal) => {
       const launcher = createRequire(import.meta.url).resolve(bin);
-      const child = spawn(node, [launcher, ...args], { stdio: 'inherit' });
-      const ended: unknown[] = await once(child, 'exit');
-      const [code, signal] = ended;
-      return { code, signal };
+      const child = spawn(node, [launcher, ...args], { stdio: 'inherit', signal });
+      const ended: unknown[] = await once(child, 'exit', { signal });
+      const [code, endSignal] = ended;
+      return { code, signal: endSignal };
     }),
   );
 }
