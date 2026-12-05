@@ -31,84 +31,84 @@ export const DEFAULT_SUGGEST_EXTRACT_OPTIONS: SuggestExtractOptions = Object.fre
 
 export const createSuggestExtractRule = (): YagniRule =>
   defineYagniRule({
-  name: 'suggest-extract',
-  meta: {
-    type: 'suggestion',
-    schema: [
-      {
-        type: 'object',
-        properties: {
-          minRepeats: { type: 'integer', minimum: 2 },
-          policyFiles: { type: 'array', items: { type: 'string', minLength: 1 } },
+    name: 'suggest-extract',
+    meta: {
+      type: 'suggestion',
+      schema: [
+        {
+          type: 'object',
+          properties: {
+            minRepeats: { type: 'integer', minimum: 2 },
+            policyFiles: { type: 'array', items: { type: 'string', minLength: 1 } },
+          },
+          additionalProperties: false,
         },
-        additionalProperties: false,
-      },
-    ],
-    docs: { description: 'Report a repeated wrapper combination or raw library call.' },
-    messages: messagesOf('suggest-extract'),
-  },
-  defaultOptions: [DEFAULT_SUGGEST_EXTRACT_OPTIONS],
-  createOnce: (context) => {
-    let options: SuggestExtractOptions = DEFAULT_SUGGEST_EXTRACT_OPTIONS;
-    const isPolicyFile = (filename: string): boolean => {
-      const segments = filename.replaceAll('\\', '/').split('/');
-      const base = (segments.pop() ?? '').replace(/\.[^.]+$/, '');
-      return [base, ...segments].some((segment) => options.policyFiles.includes(segment));
-    };
+      ],
+      docs: { description: 'Report a repeated wrapper combination or raw library call.' },
+      messages: messagesOf('suggest-extract'),
+    },
+    defaultOptions: [DEFAULT_SUGGEST_EXTRACT_OPTIONS],
+    createOnce: (context) => {
+      let options: SuggestExtractOptions = DEFAULT_SUGGEST_EXTRACT_OPTIONS;
+      const isPolicyFile = (filename: string): boolean => {
+        const segments = filename.replaceAll('\\', '/').split('/');
+        const base = (segments.pop() ?? '').replace(/\.[^.]+$/, '');
+        return [base, ...segments].some((segment) => options.policyFiles.includes(segment));
+      };
 
-    return {
-      before(): void {
-        [options] = readOptions<readonly [SuggestExtractOptions]>(context, [
-          DEFAULT_SUGGEST_EXTRACT_OPTIONS,
-        ]);
-      },
-      Program(program: Node): void {
-        const file = context.filename;
-        const registry = registryFor<string>(REGISTRY_ID);
-        if (isPolicyFile(file)) {
-          registry.replaceFile(REGISTRY_KEY, file, []);
-          return;
-        }
-        const occurrences = collectOccurrences(
-          asRecord(program),
-          context.sourceCode.text,
-          betterEffectNames(program),
-          betterEffectNamespaces(program),
-          importSources(program),
-          !isEdgeFile(file, context.cwd, DEFAULT_EDGE_DIRS),
-        );
-        const counts = new Map<string, number>();
-        for (const entry of registry.others(REGISTRY_KEY, file)) {
-          counts.set(entry.value, (counts.get(entry.value) ?? 0) + 1);
-        }
-        for (const occurrence of occurrences) {
-          const key = `${occurrence.kind}:${occurrence.text}`;
-          const count = (counts.get(key) ?? 0) + 1;
-          counts.set(key, count);
-          if (count < options.minRepeats) continue;
-          context.report(
-            occurrence.kind === 'policy'
-              ? {
-                  node: asNode(occurrence.node),
-                  messageId: 'repeatedPolicy',
-                  data: { combination: occurrence.text, count },
-                }
-              : {
-                  node: asNode(occurrence.node),
-                  messageId: 'repeatedRawCall',
-                  data: { callee: occurrence.text, count },
-                },
+      return {
+        before(): void {
+          [options] = readOptions<readonly [SuggestExtractOptions]>(context, [
+            DEFAULT_SUGGEST_EXTRACT_OPTIONS,
+          ]);
+        },
+        Program(program: Node): void {
+          const file = context.filename;
+          const registry = registryFor<string>(REGISTRY_ID);
+          if (isPolicyFile(file)) {
+            registry.replaceFile(REGISTRY_KEY, file, []);
+            return;
+          }
+          const occurrences = collectOccurrences(
+            asRecord(program),
+            context.sourceCode.text,
+            betterEffectNames(program),
+            betterEffectNamespaces(program),
+            importSources(program),
+            !isEdgeFile(file, context.cwd, DEFAULT_EDGE_DIRS),
           );
-        }
-        registry.replaceFile(
-          REGISTRY_KEY,
-          file,
-          occurrences.map((occurrence) => `${occurrence.kind}:${occurrence.text}`),
-        );
-      },
-    };
-  },
-});
+          const counts = new Map<string, number>();
+          for (const entry of registry.others(REGISTRY_KEY, file)) {
+            counts.set(entry.value, (counts.get(entry.value) ?? 0) + 1);
+          }
+          for (const occurrence of occurrences) {
+            const key = `${occurrence.kind}:${occurrence.text}`;
+            const count = (counts.get(key) ?? 0) + 1;
+            counts.set(key, count);
+            if (count < options.minRepeats) continue;
+            context.report(
+              occurrence.kind === 'policy'
+                ? {
+                    node: asNode(occurrence.node),
+                    messageId: 'repeatedPolicy',
+                    data: { combination: occurrence.text, count },
+                  }
+                : {
+                    node: asNode(occurrence.node),
+                    messageId: 'repeatedRawCall',
+                    data: { callee: occurrence.text, count },
+                  },
+            );
+          }
+          registry.replaceFile(
+            REGISTRY_KEY,
+            file,
+            occurrences.map((occurrence) => `${occurrence.kind}:${occurrence.text}`),
+          );
+        },
+      };
+    },
+  });
 
 const withEslintCreate = (rule: YagniRule): YagniRule => {
   eslintCompatPlugin({ rules: { [REGISTRY_ID]: rule } });
