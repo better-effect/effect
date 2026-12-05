@@ -79,7 +79,7 @@ describe('bench runtime', () => {
     const body: unknown = await response.json();
     const elapsed = performance.now() - started;
     expect(response.status).toBe(200);
-    expect(body).toEqual({ ok: true });
+    expect(body).toStrictEqual({ ok: true });
     expect(elapsed).toBeGreaterThanOrEqual(15);
     expect(elapsed).toBeLessThan(1000);
     await upstream[Symbol.asyncDispose]();

@@ -62,13 +62,13 @@ describe('bench tests characterization', () => {
       ],
     });
     const run = await read('vitest run', out);
-    expect(sorted(summary(run))).toEqual([
+    expect(sorted(summary(run))).toStrictEqual([
       ['src/a.test.ts > adds', 'passed', 4],
       ['src/a.test.ts > odd', 'skipped', 0],
       ['src/a.test.ts > titled', 'failed', 2],
     ]);
     expect(run.runner).toBe('vitest');
-    expect([run.total, run.passed, run.failed]).toEqual([3, 1, 1]);
+    expect([run.total, run.passed, run.failed]).toStrictEqual([3, 1, 1]);
     expect((await read('jest --ci', out)).runner).toBe('jest');
   });
 
@@ -91,7 +91,7 @@ describe('bench tests characterization', () => {
       ],
     });
     const run = await read('rstest run', out);
-    expect(sorted(summary(run))).toEqual([
+    expect(sorted(summary(run))).toStrictEqual([
       ['a.spec.ts > outer', 'passed', 3],
       ['a.spec.ts > outer inner', 'failed', 1],
     ]);
@@ -108,7 +108,7 @@ describe('bench tests characterization', () => {
       pending: [{ fullTitle: 'later' }, 'junk'],
     });
     const run = await read('mocha', out);
-    expect(sorted(summary(run))).toEqual([
+    expect(sorted(summary(run))).toStrictEqual([
       ['t.js > bad', 'failed', 5],
       ['t.js > fine', 'passed', 1],
       ['t.js > later', 'skipped', 0],
@@ -132,7 +132,7 @@ describe('bench tests characterization', () => {
     ].join('\r\n');
     const run = await read('node --test', tap);
     // Subtests print before their parent, so their ids start with an empty parent.
-    expect(summary(run)).toEqual([
+    expect(summary(run)).toStrictEqual([
       [' > broken', 'failed', 0],
       [' > inner', 'passed', 12.5],
       ['later', 'skipped', 0],
@@ -140,11 +140,15 @@ describe('bench tests characterization', () => {
       ['todo', 'skipped', 3],
     ]);
     const nested = await read('node --test', 'ok 1 - top\n    ok 1 - child\n        ok 1 - leaf\n');
-    expect(nested.cases.map((c) => c.id)).toEqual(['top', 'top > child', 'top > child > leaf']);
+    expect(nested.cases.map((c) => c.id)).toStrictEqual([
+      'top',
+      'top > child',
+      'top > child > leaf',
+    ]);
   });
 
   it('[bench-tests-char] a lone duration line before any test is ignored and a plan alone is fine', async () => {
-    expect((await read('node --test', 'duration_ms: 4\n1..0\n')).cases).toEqual([]);
+    expect((await read('node --test', 'duration_ms: 4\n1..0\n')).cases).toStrictEqual([]);
   });
 
   it('[bench-tests-char] output that is no TAP, no JSON object or no JSON is an internal error', async () => {
@@ -183,7 +187,7 @@ describe('bench tests characterization', () => {
       failed: 0,
     });
     const result = compareTests(run('passed', ['z', 'b']), run('failed', ['b', 'a2']));
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       equal: false,
       differences: [{ id: 'a', kind: 'status', before: 'passed', after: 'failed' }],
       flaky: ['a2', 'b', 'z'],
@@ -213,8 +217,8 @@ describe('bench tests characterization', () => {
       '});',
     ].join('\n');
     const diff = assertionsUnchanged({ 't.ts': before }, { 't.ts': after });
-    expect(diff.allowed).toEqual([]);
-    expect(diff.changed.map((c) => [c.before, c.after])).toEqual([
+    expect(diff.allowed).toStrictEqual([]);
+    expect(diff.changed.map((c) => [c.before, c.after])).toStrictEqual([
       ['expect(b).toBe(2)', 'expect(x).toBe(9)'],
       ['expect(d).toBe(4)', 'expect(y).toBe(8)'],
       ['', 'expect(z).toBe(7)'],
@@ -227,7 +231,7 @@ describe('bench tests characterization', () => {
       { 't.ts': 'expect(a).toBe(1);\nexpect(b).toBe(2);\nexpect(c).toBe(3);\n' },
       { 't.ts': 'expect(c).toBe(3);\n' },
     );
-    expect(diff.changed.map((c) => [c.before, c.after])).toEqual([
+    expect(diff.changed.map((c) => [c.before, c.after])).toStrictEqual([
       ['expect(a).toBe(1)', ''],
       ['expect(b).toBe(2)', ''],
     ]);
@@ -254,13 +258,13 @@ describe('bench tests characterization', () => {
     const before = 'expect(foo(Effect)).resolves.toBe(1);\nexpect(Effect(2)).toBe(Other.run(1));\n';
     const after = 'expect(foo(Effect)).resolves.toBe(2);\nexpect(Effect(2)).toBe(Other.run(2));\n';
     const diff = assertionsUnchanged({ 't.ts': before }, { 't.ts': after });
-    expect(diff.allowed).toEqual([]);
+    expect(diff.allowed).toStrictEqual([]);
     expect(diff.changed).toHaveLength(2);
   });
 
   it('[bench-tests-char] a file present on one side only is compared against nothing', () => {
     const diff = assertionsUnchanged({}, { 'new.test.ts': 'expect(a).toBe(1);\n' });
-    expect(diff).toEqual({
+    expect(diff).toStrictEqual({
       unchanged: false,
       changed: [{ file: 'new.test.ts', before: '', after: 'expect(a).toBe(1)' }],
       allowed: [],

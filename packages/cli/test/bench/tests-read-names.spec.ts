@@ -30,13 +30,13 @@ describe('bench test report names', () => {
     const root = await packageRoot('jest');
     const assertionResults = [{ fullName: '', title: 'titled', status: 'passed' }];
     const report = { testResults: [{ name: join(root, 'a.test.ts'), assertionResults }] };
-    expect(await idsOf(root, report)).toEqual(['a.test.ts > titled']);
+    expect(await idsOf(root, report)).toStrictEqual(['a.test.ts > titled']);
   });
 
   it('[bench-tests-names] [regression] an empty full name falls back to the name in the rstest shape', async () => {
     const root = await packageRoot('rstest run');
     const results = [{ fullName: '', name: 'named', status: 'pass' }];
     const report = { files: [{ testPath: 'a.spec.ts', results }] };
-    expect(await idsOf(root, report)).toEqual(['a.spec.ts > named']);
+    expect(await idsOf(root, report)).toStrictEqual(['a.spec.ts > named']);
   });
 });
