@@ -16,6 +16,16 @@ const CLASSIFICATION_HEADING = /^### .*error classification/i;
 const HEADING = /^#{1,3} /;
 const OLD_IDENTIFIERS =
   /\b(?:IoKind|UdpFailure|UdpBindFailed|UdpReceiveFailed|UdpSendFailed|UdpClosed)\b/g;
+const GUARD_NAME_FIRST =
+  /\berror\s*(?:\?\.|\.)\s*name\s*[!=]==?\s*(['"\x60])DatagramSocket(?:Read|Write)Error\1/;
+const GUARD_CLASS_FIRST =
+  /(['"\x60])DatagramSocket(?:Read|Write)Error\1\s*[!=]==?\s*(?:[\w$]+\s*(?:\?\.|\.)\s*)*\berror\s*(?:\?\.|\.)\s*name\b/;
+const LIFECYCLE_NAMES = Object.freeze(['DatagramSocketOpenError', 'DatagramSocketClosedError']);
+const LIFECYCLE_INCLUSION = /\b(?:adds?|belongs?|declares?|includes?|lists?|puts?)\b/i;
+const LIFECYCLE_CONDITION =
+  /\b(?:if|when(?:ever)?|for an op that)\b[^.!?]*\b(?:(?:can|could|may)\s+(?:raise|fail|return|produce|report)|raises|fails)\b/i;
+const LIFECYCLE_EXCLUSION =
+  /\b(?:omit|exclude|leave out|(?:do not|don't|never|may)\s+(?:add|declare|include|list)|never\s+(?:raises|fails))\b/i;
 const CELL_BORDER = /(?<!\\)\|/;
 const HOST = '192.0.2.7';
 const PORT = 41_234;
@@ -294,16 +304,26 @@ describe('the rendered DatagramSocket page', () => {
   }
 
   it('[DS-05] the error guard row narrows by a decided class name', () => {
-    expect(apiRow('isDatagramSocketError', 'const').instead).toMatch(
-      /r\.error\.name === 'DatagramSocket(?:Read|Write)Error'/,
-    );
+    const guard = apiRow('isDatagramSocketError', 'const').instead;
+    expect(GUARD_NAME_FIRST.test(guard) || GUARD_CLASS_FIRST.test(guard), guard).toBe(true);
   });
 
   it('[DS-05] the notes say an op lists the open or closed class in its errors', () => {
     const notes = linesUnder(readPage(), /^## Notes and gaps$/, /^## /).join('\n');
-    expect(notes).toContain('DatagramSocketOpenError');
-    expect(notes).toContain('DatagramSocketClosedError');
-    expect(notes).toContain('`errors`');
+    const statements = notes.split(/(?<=[.!?])\s+|\n(?=\s*[-*]\s)/);
+    for (const name of LIFECYCLE_NAMES) {
+      expect(
+        statements.some(
+          (line) =>
+            line.includes(name) &&
+            line.includes('`errors`') &&
+            LIFECYCLE_INCLUSION.test(line) &&
+            LIFECYCLE_CONDITION.test(line) &&
+            !LIFECYCLE_EXCLUSION.test(line),
+        ),
+        name,
+      ).toBe(true);
+    }
   });
 
   it('[DS-05] no replaced recipe identifier is left on the page', () => {
