@@ -9,7 +9,8 @@ describe('kernel/support-airlock-helpers', () => {
   });
 
   it('[new] awaiting thenableOf of undefined gives undefined', async () => {
-    expect(await thenableOf(undefined)).toBeUndefined();
+    const value = await thenableOf<number | undefined>(undefined);
+    expect(value).toBeUndefined();
   });
 
   it('[new] a thenable is no promise and has only a then key', () => {
