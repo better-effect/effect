@@ -468,7 +468,6 @@ export function toDatabaseFailure(cause: unknown, options?: ClassifyOptions): Da
 }
 `;
 
-/** The text of `airlocks/sql-failures.ts`: the database failure classes and their classifier. */
 export function sqlFailuresText(options: {
   readonly importStyle: ImportStyle;
   readonly extension: ImportExtension;

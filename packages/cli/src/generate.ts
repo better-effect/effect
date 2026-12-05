@@ -15,29 +15,25 @@ import type {
   ProjectInfo,
 } from './types.ts';
 
-/** A generated module: where it goes and the TypeScript source text written there. */
 export interface Template {
-  /** Path relative to the project root. */
   readonly path: GeneratedModuleId;
   text(options: { readonly importStyle: ImportStyle; readonly extension: ImportExtension }): string;
 }
 
-/** Template per generated module id. */
-export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = {
+export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.freeze({
   'airlocks/unknown.ts': unknownTemplate,
   'src/migrated/flip.ts': flipTemplate,
   'src/migrated/duration.ts': durationTemplate,
   'src/migrated/log.ts': logTemplate,
   'airlocks/lambda.ts': lambdaTemplate,
   'airlocks/main.ts': mainTemplate,
-  'airlocks/sql-failures.ts': sqlTemplate('sql-failures'),
-  'airlocks/pg.ts': sqlTemplate('pg'),
-  'airlocks/mysql.ts': sqlTemplate('mysql'),
-  'airlocks/sqlite.ts': sqlTemplate('sqlite'),
-};
+  'airlocks/sql-failures.ts': Object.freeze(sqlTemplate('sql-failures')),
+  'airlocks/pg.ts': Object.freeze(sqlTemplate('pg')),
+  'airlocks/mysql.ts': Object.freeze(sqlTemplate('mysql')),
+  'airlocks/sqlite.ts': Object.freeze(sqlTemplate('sqlite')),
+});
 
-const IMPORT_SPECIFIER = /(?:from|import)\s*\(?\s*(['"])(\.{1,2}\/[^'"]+)\1/g;
-const SOURCE_EXTENSION = /\.(?:ts|mts|js|mjs)$/;
+const SOURCE_EXTENSION = Object.freeze(/\.(?:ts|mts|js|mjs)$/);
 
 function templateIds(): readonly GeneratedModuleId[] {
   const ids: GeneratedModuleId[] = [];
@@ -45,10 +41,9 @@ function templateIds(): readonly GeneratedModuleId[] {
   return ids;
 }
 
-/** Project-relative module paths (extension `.ts`) that the relative imports of one file point at. */
 function importedPaths(file: string, text: string): readonly string[] {
   const found: string[] = [];
-  for (const match of text.matchAll(IMPORT_SPECIFIER)) {
+  for (const match of text.matchAll(/(?:from|import)\s*\(?\s*(['"])(\.{1,2}\/[^'"]+)\1/g)) {
     const specifier = match[2];
     if (specifier === undefined) continue;
     const resolved = posix.normalize(posix.join(posix.dirname(file), specifier));
@@ -73,7 +68,6 @@ function addTemplateImports(wanted: Set<GeneratedModuleId>, project: ProjectInfo
   }
 }
 
-/** Writes every template module that the migrated files import and that does not exist yet; never overwrites. */
 export async function generateModules(
   project: ProjectInfo,
   migratedFiles: readonly string[],
