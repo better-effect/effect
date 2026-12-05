@@ -1,7 +1,9 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { unreachable } from '@better-effect/core';
 import { beforeAll, describe, expect, it } from '@rstest/core';
+import { parseJson } from '../../scripts/airlocks/script-io.ts';
 import { hostRunProblems, runLintHost } from '../../scripts/lint-host-run.ts';
 import type { HostExpectation, HostRunResult } from '../../scripts/lint-host-run.ts';
 
@@ -69,16 +71,13 @@ const loadFlatConfig = async (file: string): Promise<readonly unknown[]> => {
 const toFinding = (file: string | undefined, rule: string | undefined): Finding[] =>
   file === undefined || rule === undefined ? [] : [{ file: path.basename(file), rule }];
 
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
+const parsePayload = async (text: string): Promise<unknown> => {
+  const parsed = await parseJson(text, 'lint host output');
+  return parsed.kind === 'ok' ? parsed.value : undefined;
 };
 
-const parseOxlint = (stdout: string): Finding[] => {
-  const parsed = parseJson(stdout);
+const parseOxlint = async (stdout: string): Promise<Finding[]> => {
+  const parsed = await parsePayload(stdout);
   if (!isRecord(parsed) || !Array.isArray(parsed['diagnostics'])) {
     return [];
   }
@@ -88,20 +87,23 @@ const parseOxlint = (stdout: string): Finding[] => {
   );
 };
 
-const parseRslint = (stdout: string): Finding[] =>
-  stdout
+const parseRslint = async (stdout: string): Promise<Finding[]> => {
+  const lines = stdout
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .flatMap((line) => {
-      const entry = parseJson(line);
-      return isRecord(entry)
-        ? toFinding(readString(entry, 'filePath'), readString(entry, 'ruleName'))
-        : [];
-    });
+    .filter((line) => line.length > 0);
+  const findings: Finding[] = [];
+  for (const line of lines) {
+    const entry = await parsePayload(line);
+    if (isRecord(entry)) {
+      findings.push(...toFinding(readString(entry, 'filePath'), readString(entry, 'ruleName')));
+    }
+  }
+  return findings;
+};
 
-const parseEslint = (stdout: string): Finding[] => {
-  const parsed = parseJson(stdout);
+const parseEslint = async (stdout: string): Promise<Finding[]> => {
+  const parsed = await parsePayload(stdout);
   if (!Array.isArray(parsed)) {
     return [];
   }
@@ -129,7 +131,7 @@ const argsFor = (host: HostName, target: string, extra: readonly string[]): stri
   }
 };
 
-const parseFor = (host: HostName, stdout: string): Finding[] => {
+const parseFor = (host: HostName, stdout: string): Promise<Finding[]> => {
   switch (host) {
     case 'oxlint':
       return parseOxlint(stdout);
@@ -140,14 +142,18 @@ const parseFor = (host: HostName, stdout: string): Finding[] => {
   }
 };
 
-const runHost = (host: HostName, target: string, extra: readonly string[] = []): HostRun => {
+const runHost = async (
+  host: HostName,
+  target: string,
+  extra: readonly string[] = [],
+): Promise<HostRun> => {
   const result = runLintHost({
     bin: path.join(repoRoot, 'node_modules/.bin', host),
     args: argsFor(host, target, extra),
     cwd: repoRoot,
     label: `${host} ${target}`,
   });
-  return { result, findings: parseFor(host, result.stdout) };
+  return { result, findings: await parseFor(host, result.stdout) };
 };
 
 const runs = new Map<string, HostRun>();
@@ -155,13 +161,7 @@ const runs = new Map<string, HostRun>();
 const VIOLATION_RUN: HostExpectation = { status: 1 };
 const CLEAN_RUN: HostExpectation = { status: 0 };
 
-const runFor = (name: string): HostRun => {
-  const run = runs.get(name);
-  if (run === undefined) {
-    throw new Error(`no host run for ${name}`);
-  }
-  return run;
-};
+const runFor = (name: string): HostRun => runs.get(name) ?? unreachable(`no host run for ${name}`);
 
 const syntheticRun = (fields: Partial<HostRunResult>): HostRunResult => ({
   status: 1,
@@ -183,10 +183,10 @@ const violationVerdict = (host: HostName, run: HostRun, file: string, rule: stri
 const completedViolation = (host: HostName) => ({ host, problems: [], reported: true });
 
 describe('lint hosts load the recommended preset', () => {
-  beforeAll(() => {
+  beforeAll(async () => {
     for (const host of HOSTS) {
-      runs.set(`${host}:violations`, runHost(host, `${fixturesRoot}/violations`));
-      runs.set(`${host}:clean`, runHost(host, `${fixturesRoot}/clean`));
+      runs.set(`${host}:violations`, await runHost(host, `${fixturesRoot}/violations`));
+      runs.set(`${host}:clean`, await runHost(host, `${fixturesRoot}/clean`));
     }
   });
 
@@ -204,7 +204,7 @@ describe('lint hosts load the recommended preset', () => {
   it('[YP-03] the three root configs switch no-generic-error off with one block each, for the same exact files (until #609)', async () => {
     const eslintBlocks = offBlocks(await loadFlatConfig('eslint.config.ts'));
     const rslintBlocks = offBlocks(await loadFlatConfig('rslint.config.ts'));
-    const oxlintConfig: unknown = parseJson(
+    const oxlintConfig: unknown = await parsePayload(
       readFileSync(path.join(repoRoot, '.oxlintrc.json'), 'utf8'),
     );
     const oxlintBlocks = offBlocks(isRecord(oxlintConfig) ? asList(oxlintConfig['overrides']) : []);
