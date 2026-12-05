@@ -1530,6 +1530,36 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       how: 'Write the function in the source and pass it; pick one from a map when the choice is dynamic',
     }),
   ),
+  Object.freeze(
+    plan({
+      id: 'no-promise-executor-return',
+      goal: 'Borrowed: a lost value or cause is reported',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'S',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'kernel-types and lint-strictness review of 5 Dec 2026 (epic #1747)',
+      what: 'The executor of `new Promise` returns a value, which is ignored, so the promise is never resolved with it',
+      how: 'Call `resolve(value)` inside a block body and return nothing',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'preserve-caught-error',
+      goal: 'Borrowed: a lost value or cause is reported',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'S',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'kernel-types and lint-strictness review of 5 Dec 2026 (epic #1747)',
+      what: 'A `throw` inside `catch` drops the caught error, so the original failure is lost',
+      how: 'Pass the caught error as `{ cause: error }` to the new error',
+    }),
+  ),
 ]);
 
 export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([
