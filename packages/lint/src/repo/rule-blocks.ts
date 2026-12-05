@@ -2,7 +2,12 @@ import type { RuleEntry } from '../presets.ts';
 
 export type LintHost = 'eslint' | 'rslint' | 'oxlint';
 
-export type CompilerFlag = 'isolatedDeclarations';
+export type CompilerFlag = 'isolatedDeclarations' | 'strictNullChecks';
+
+export interface CompilerFlagNeed {
+  readonly flag: CompilerFlag;
+  readonly value: boolean;
+}
 
 export type InternalGate = 'root' | 'changed';
 
@@ -21,7 +26,7 @@ export interface RuleRow {
   readonly id: string;
   readonly host: readonly string[];
   readonly internal: readonly InternalSetting[];
-  readonly requires?: readonly CompilerFlag[];
+  readonly requires?: readonly CompilerFlagNeed[];
   readonly ids?: Readonly<Partial<Record<LintHost, string>>>;
 }
 

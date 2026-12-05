@@ -4,6 +4,7 @@ import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { CATALOGUE } from '../src/catalogue.ts';
+import { borrowed } from '../src/presets.ts';
 import { renderOxlintrc } from '../src/repo/oxlint-config.ts';
 import { buildHostBlocks } from '../src/repo/rule-blocks.ts';
 import type {
@@ -98,6 +99,25 @@ const firstDifference = (generated: string, checkedIn: string): string => {
 };
 
 const readRequires = (candidate: object): unknown => Reflect.get(candidate, 'requires');
+
+const listOf = (value: unknown): readonly unknown[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const list: readonly unknown[] = value;
+  return list;
+};
+
+const rootOptionsOf = (id: string): unknown => {
+  const found = CATALOGUE.find((candidate) => candidate.id === id);
+  const first = listOf(found === undefined ? undefined : Reflect.get(found, 'internal')).find(
+    (entry) => isRecord(entry) && entry['gate'] === 'root',
+  );
+  return isRecord(first) ? first['options'] : undefined;
+};
+
+const recommendedOptionsOf = (id: string): unknown =>
+  borrowed.recommended.find((candidate) => candidate.id === id)?.options;
 
 describe('[repo-config][DL-219] the repository lint config is generated from the rows', () => {
   it('[RC-01] a row limited to ESLint appears in the ESLint blocks only', () => {
@@ -237,10 +257,12 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
     }
   });
 
-  it('[RC-14] explicit-return-type is the only catalogue row that requires a compiler flag', () => {
+  it('[RC-14] explicit-return-type is the only catalogue row that requires a compiler flag, and it is { flag: isolatedDeclarations, value: false }', () => {
     const required = CATALOGUE.filter((candidate) => readRequires(candidate) !== undefined);
     expect(required.map((candidate) => candidate.id)).toEqual(['explicit-return-type']);
-    expect(readRequires(required[0] ?? {})).toEqual(['isolatedDeclarations']);
+    expect(readRequires(required[0] ?? {})).toEqual([
+      { flag: 'isolatedDeclarations', value: false },
+    ]);
   });
 
   it('[RC-15] our own rows are spelled with the plugin prefix in every host', () => {
@@ -260,5 +282,33 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
     expect(await eslintEntryAt(blocks, OTHER_SPEC_FILE, 'no-eval')).toEqual([2]);
     expect(await eslintEntryAt(blocks, SPEC_FILE, 'no-eval')).toEqual([0]);
     expect(await eslintEntryAt(blocks, CORE_FILE, 'no-eval')).toBeUndefined();
+  });
+
+  it('[RC-17] a row written for TEST then SRC still gives the SRC block first, as one written for SRC then TEST', () => {
+    const testFirst = [row('a', [setting({ files: TEST }), setting({ files: SRC })])];
+    const srcFirst = [row('a', [setting({ files: SRC }), setting({ files: TEST })])];
+    for (const rows of [testFirst, srcFirst]) {
+      const blocks = buildHostBlocks('eslint', [], rows, 'root');
+      expect(blocks.map((block) => block.files)).toEqual([SRC, TEST]);
+    }
+  });
+
+  it('[RC-18] the options of the root settings of no-empty and consistent-type-imports equal the ones of borrowed.recommended', () => {
+    const noEmpty = rootOptionsOf('no-empty');
+    expect(noEmpty).toEqual([{ allowEmptyCatch: false }]);
+    expect(noEmpty).toEqual(recommendedOptionsOf('no-empty'));
+    const typeImports = rootOptionsOf('consistent-type-imports');
+    expect(typeImports).toEqual([{ prefer: 'type-imports', fixStyle: 'separate-type-imports' }]);
+    expect(typeImports).toEqual(recommendedOptionsOf('@typescript-eslint/consistent-type-imports'));
+  });
+
+  it('[RC-19] invalid: a setting with an unknown gate fails with a message naming the row', () => {
+    const unknownGate = Object.assign({}, setting(), { gate: 'sometimes' });
+    const rows = [row('bad-gate', [unknownGate])];
+    for (const host of HOSTS) {
+      for (const gate of GATES) {
+        expect(() => buildHostBlocks(host, [], rows, gate), `${host} ${gate}`).toThrow(/bad-gate/);
+      }
+    }
   });
 });

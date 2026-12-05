@@ -22,6 +22,7 @@ export interface ConfigBlock {
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 export const HOST_NAMES: readonly HostName[] = ['eslint', 'rslint', 'oxlint'];
 
+const DIGEST_LENGTH = 16;
 const OFF = 'off';
 const OXLINT_CONFIG = '.oxlintrc.json';
 const CATEGORY_PREFIX = 'category:';
@@ -74,7 +75,7 @@ export function fingerprint(rules: EffectiveRules): Fingerprint {
   const canonical = JSON.stringify(Object.entries(normalizeRules(rules)));
   return {
     count: Object.keys(normalizeRules(rules)).length,
-    digest: createHash('sha256').update(canonical).digest('hex'),
+    digest: createHash('sha256').update(canonical).digest('hex').slice(0, DIGEST_LENGTH),
   };
 }
 

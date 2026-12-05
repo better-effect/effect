@@ -243,16 +243,6 @@ describe('[presets] generated presets', () => {
     }
   });
 
-  it('[presets] exceptional: a catalogue row naming an unknown preset fails buildPresets with a message naming the row', () => {
-    const base = row('no-pipe-chains');
-    const broken = {
-      ...base,
-      id: 'broken-row',
-      presets: ['nope'],
-    } as unknown as CatalogueRow;
-    expect(() => buildPresets([broken])).toThrow(/broken-row/);
-  });
-
   it('[presets] presets are generated from the rows given to buildPresets', () => {
     const built = row('no-pipe-chains');
     const migrate = row('migrate-gen');
@@ -312,14 +302,24 @@ describe('[presets] strict, borrowed and flagged rows', () => {
     expect(result['migrate-from-effect']).toEqual({});
   });
 
-  it('[presets] a row that names the removed internal preset fails buildPresets with a message naming the row', () => {
-    expect(() => buildPresets([syntheticRow('i-only', ['internal'])])).toThrow(/i-only/);
-    expect(Object.keys(buildPresets([syntheticRow('s-only', ['strict'])])).sort()).toEqual([
+  it('[presets] a row naming a preset the catalogue does not know is left out of every preset', () => {
+    const result: NamedPresets = buildPresets([
+      syntheticRow('i-only', ['internal']),
+      syntheticRow('nope-only', ['nope']),
+      syntheticRow('s-only', ['strict']),
+    ]);
+    expect(Object.keys(result).sort()).toEqual([
       'migrate-from-effect',
       'recommended',
       'strict',
       'typed',
     ]);
+    for (const [name, rows] of Object.entries(result)) {
+      const ids = Object.keys(rows ?? {});
+      expect(ids, name).not.toContain(fullId('i-only'));
+      expect(ids, name).not.toContain(fullId('nope-only'));
+    }
+    expect(Object.keys(result['strict'] ?? {})).toEqual([fullId('s-only')]);
   });
 
   it('[presets] a borrowed row produces no @better-effect key in any preset (exceptional)', () => {

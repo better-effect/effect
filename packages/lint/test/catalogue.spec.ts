@@ -955,16 +955,27 @@ describe('catalogue rows', () => {
   it('[catalogue] looks up nothing for an unknown id (exceptional)', () => {
     expect(CATALOGUE.length).toBeGreaterThan(0);
     expect(rowOf('no-such-rule-anywhere')).toBeUndefined();
-    expect(() => messagesOf('no-such-rule-anywhere')).toThrow(/no-such-rule-anywhere/);
+    expect(messagesOf('no-such-rule-anywhere')).toEqual({});
   });
 
   it('[Q22] the dropped no-effect-construct is unknown to rowOf and messagesOf (exceptional)', () => {
     expect(rowOf('no-effect-construct')).toBeUndefined();
-    expect(() => messagesOf('no-effect-construct')).toThrow(/no-effect-construct/);
+    expect(messagesOf('no-effect-construct')).toEqual({});
   });
 });
 
 describe('catalogue and the registered rules', () => {
+  it('[catalogue][regression] every rule of the plugin has a row with messages', () => {
+    for (const name of registeredNames) {
+      const found = rowsOfRegistered(name);
+      expect(found.length, name).toBeGreaterThan(0);
+      for (const row of found) {
+        expect(Object.keys(row.messages).length, row.id).toBeGreaterThan(0);
+        expect(Object.keys(messagesOf(row.id)), row.id).toEqual(Object.keys(row.messages));
+      }
+    }
+  });
+
   it('[catalogue] every registered rule has a built catalogue row', () => {
     expect(registeredNames.length).toBeGreaterThan(0);
     for (const name of registeredNames) {
@@ -1708,7 +1719,7 @@ describe('formatFinding', () => {
   it('[catalogue] rejects a severity outside the union at compile time', () => {
     const invalid: Finding = {
       ...base,
-      // @ts-expect-error severity must be "error" or "warn"
+      // @ts-expect-error -- severity must be "error" or "warn"
       severity: 'info',
     };
     expect(invalid.severity).toBe('info');
