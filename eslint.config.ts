@@ -123,8 +123,6 @@ export default defineConfig([
       'tools/scripts/new-package.ts',
       'tools/scripts/pack-offline.ts',
       'tools/scripts/release-version.ts',
-      'tools/scripts/render-export-migration.ts',
-      'tools/scripts/render-migration-guide.ts',
       'tools/scripts/size-check.ts',
     ],
     rules: { '@better-effect/no-generic-error': 'off' },
