@@ -122,7 +122,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/render-export-migration.ts --write"
+        "command": "node --conditions=@better-effect/source tools/scripts/render-export-migration.ts --write"
       }
     },
     "banned-words": {

@@ -432,7 +432,7 @@ describe('From Effect from the conversion bundles', () => {
     '- none',
     '',
   ].join('\n');
-  const docs = parseBundle('C01-x.md', BUNDLE);
+  const docs = valueOf(parseBundle('C01-x.md', BUNDLE));
 
   const coreWorkspace = (): void => {
     write(

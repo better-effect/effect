@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { scenario as clockScenario } from '../../../docs/migration/examples/clock/after.ts';
 import { scenario as cacheMemoScenario } from '../../../docs/migration/examples/cache-memo/after.ts';
@@ -22,6 +23,7 @@ import {
   slugify,
 } from '../render-migration-guide.ts';
 import type { GuideInput } from '../render-migration-guide.ts';
+import { messageOf, valueOf } from './support/api-map-results.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 const guidePath = path.join(root, 'docs/migration/effect-to-better-effect.md');
@@ -116,7 +118,7 @@ async function loadLint(): Promise<{
   const base = isRecord(mappingModule) ? mappingModule['GUIDE_URL_BASE'] : undefined;
   const catalogue = isRecord(catalogueModule) ? catalogueModule['CATALOGUE'] : undefined;
   if (!Array.isArray(mapping) || !Array.isArray(catalogue) || typeof base !== 'string') {
-    throw new Error('lint exports MAPPING, CATALOGUE and GUIDE_URL_BASE are not readable');
+    return unreachable('lint exports MAPPING, CATALOGUE and GUIDE_URL_BASE are not readable');
   }
   const deviations = parseDeviations(
     readFileSync(path.join(root, 'docs/architecture/arc42/effect-deviations.md'), 'utf8'),
@@ -251,7 +253,7 @@ describe('migration guide', () => {
     const guide = readOrEmpty(guidePath);
     expect(guide).not.toBe('');
     const { input } = await loadLint();
-    const findings = checkDrift({ markdown: guide, llms: readOrEmpty(llmsPath), input });
+    const findings = valueOf(checkDrift({ markdown: guide, llms: readOrEmpty(llmsPath), input }));
     expect(findings).toEqual([]);
     const previous = process.cwd();
     process.chdir(root);
@@ -317,7 +319,7 @@ describe('migration guide', () => {
     expect(guide).not.toBe('');
     const { input } = await loadLint();
     const broken = guide.replace('<!-- /generated:rules -->', '');
-    expect(() => checkDrift({ markdown: broken, llms: '', input })).toThrow(/rules/);
+    expect(messageOf(checkDrift({ markdown: broken, llms: '', input }))).toMatch(/rules/);
   });
 
   it('[MG-09] a hand-edited generated row is drift', async () => {
@@ -326,7 +328,7 @@ describe('migration guide', () => {
     const { input } = await loadLint();
     const edited = guide.replace(/(<!-- generated:naming -->\n(?:.*\n){2})\| /, '$1| hand-edited ');
     expect(edited).not.toBe(guide);
-    const findings = checkDrift({ markdown: edited, llms: '', input });
+    const findings = valueOf(checkDrift({ markdown: edited, llms: '', input }));
     expect(findings.some((f) => f.kind === 'drift' && f.block === 'naming')).toBe(true);
   });
 
@@ -340,7 +342,7 @@ describe('migration guide', () => {
       .split('\n')
       .filter((line) => !(/^#{1,6}\s/.test(line) && slugify(line.replace(/^#+\s+/, '')) === anchor))
       .join('\n');
-    const findings = checkDrift({ markdown: stripped, llms: '', input });
+    const findings = valueOf(checkDrift({ markdown: stripped, llms: '', input }));
     expect(findings.some((f) => f.kind === 'missing-anchor' && f.message.includes(anchor))).toBe(
       true,
     );
@@ -426,7 +428,7 @@ describe('migration guide', () => {
     const section = bestPracticesSection(guide);
     const without = section === '' ? guide : guide.replace(section, '');
     for (const markdown of [guide, without]) {
-      expect(checkDrift({ markdown, llms: readOrEmpty(llmsPath), input })).toEqual([]);
+      expect(valueOf(checkDrift({ markdown, llms: readOrEmpty(llmsPath), input }))).toEqual([]);
     }
   });
 });
