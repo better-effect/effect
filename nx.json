@@ -9,6 +9,7 @@
   "namedInputs": {
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
+      "{workspaceRoot}/tools/scripts/not-implemented.d.ts",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/tools/rslib/lowered-using.json"
@@ -104,7 +105,12 @@
     },
     "dist-scan": {
       "cache": false,
-      "dependsOn": ["build"]
+      "dependsOn": ["build"],
+      "options": {
+        "env": {
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
+      }
     },
     "format-check": {
       "cache": false
