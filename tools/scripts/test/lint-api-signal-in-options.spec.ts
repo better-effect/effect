@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { publicSignatureSites } from '../lint-api-signals.ts';
@@ -44,9 +45,8 @@ const byName = <T extends { readonly name: string }>(list: readonly T[]): readon
 
 function only<T>(list: readonly T[]): T {
   const [first] = list;
-  if (first === undefined || list.length !== 1) {
-    throw new Error(`expected exactly one item, got ${String(list.length)}`);
-  }
+  expect(list).toHaveLength(1);
+  ok(first !== undefined);
   return first;
 }
 
