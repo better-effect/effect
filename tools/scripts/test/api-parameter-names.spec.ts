@@ -18,6 +18,7 @@ const ADVICE = Object.freeze({
   opts: 'options',
   cfg: 'config',
 });
+const FIRST_NAMED = new RegExp('\\b(' + Object.keys(ADVICE).join('|') + ')\\b');
 
 function expectFinding(
   findings: readonly string[],
@@ -48,9 +49,14 @@ describe('lint:api/parameter-names', () => {
       const findings = result.stdout.trimEnd().split('\n');
       expect(findings).toHaveLength(parameters.length);
 
+      const prefix = 'packages/demo/src/index.ts:1: ' + RULE + ' configure: ';
+      const messages = findings
+        .filter((line) => line.startsWith(prefix))
+        .map((line) => line.slice(prefix.length));
       for (const [parameter, advice] of Object.entries(ADVICE)) {
-        const parameterAndAdvice = new RegExp('\\b' + parameter + '\\b.*\\b' + advice + '\\b');
-        expectFinding(findings, 'packages/demo/src/index.ts:1', 'configure', parameterAndAdvice);
+        const own = messages.filter((message) => FIRST_NAMED.exec(message)?.[1] === parameter);
+        expect(own).toHaveLength(1);
+        expect(own[0]).toMatch(new RegExp('\\b' + advice + '\\b'));
       }
     },
     TIMEOUT_MS,
