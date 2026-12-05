@@ -17,6 +17,7 @@
     "release:check": "nx run tools:tested-reuse"
   },
   "devDependencies": {
+    "@better-effect/core": "workspace:*",
     "@better-effect/lint": "workspace:*",
     "@changesets/cli": "catalog:",
     "@microsoft/api-extractor": "catalog:",

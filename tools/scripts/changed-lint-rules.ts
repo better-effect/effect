@@ -9,6 +9,9 @@ export const TOOLING_PACKAGES: readonly string[] = Object.freeze([
   'packages/lint/**',
 ]);
 export const KERNEL_FILES: readonly string[] = Object.freeze(['packages/kernel/**']);
+export const KERNEL_DIR = 'packages/kernel';
+export const TOOLS_AIRLOCK_DIR = 'tools/scripts/airlocks';
+export const BORDER_ALLOW_DIRS: readonly string[] = Object.freeze([KERNEL_DIR, TOOLS_AIRLOCK_DIR]);
 export const SOURCE_RULES: readonly string[] = Object.freeze([
   'no-top-level-await',
   'no-weakmap-side-table',
@@ -22,11 +25,8 @@ export const KERNEL_RULE = 'kernel-boundary';
 export const PUBLIC_EXPORTS_OPTION = 'publicExports';
 export const BORDER_OPTIONS: Readonly<Record<string, Readonly<Record<string, unknown>>>> =
   Object.freeze({
-    'airlock-at-edges': Object.freeze({ allowDirs: Object.freeze(['packages/kernel']) }),
-    'unwrap-at-edges': Object.freeze({
-      allowDirs: Object.freeze(['packages/kernel']),
-      anywhere: true,
-    }),
+    'airlock-at-edges': Object.freeze({ allowDirs: BORDER_ALLOW_DIRS }),
+    'unwrap-at-edges': Object.freeze({ allowDirs: BORDER_ALLOW_DIRS, anywhere: true }),
   });
 
 export interface BorrowedEntry {

@@ -38,6 +38,13 @@
         "parallel": false
       }
     },
+    "gate-bundle": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "esbuild tools/scripts/check-pr-frozen.ts --bundle --platform=node --format=esm --target=node24 --conditions=@better-effect/source --log-level=warning --outfile=tools/gates/check-pr-frozen.mjs"
+      }
+    },
     "frozen-tests": {
       "executor": "nx:run-commands",
       "options": {
@@ -95,7 +102,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-map.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-map.ts"
       }
     },
     "llms": {

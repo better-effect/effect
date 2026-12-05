@@ -1,4 +1,3 @@
-/** The pieces of Markdown that the package pages and the overview pages share. */
 import { byName, GUIDE_PATH } from './api-map-model.ts';
 import type { SpecEntry, UpgradeRow } from './api-map-model.ts';
 
@@ -15,7 +14,6 @@ export const outcomeCounts = (rows: readonly UpgradeRow[]): string =>
     .map((outcome) => `${outcome} ${String(rows.filter((row) => row.outcome === outcome).length)}`)
     .join(', ');
 
-/** The upgrade table: one row per Effect API, with what it becomes and how sure the rewrite is. */
 export function upgradeTable(rows: readonly UpgradeRow[]): string[] {
   return [
     '| Effect API | Becomes | Introduces | Outcome | Confidence | Fix | Group | Guide | Deviations | Decisions |',
