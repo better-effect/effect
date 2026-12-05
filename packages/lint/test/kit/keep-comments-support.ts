@@ -2,9 +2,10 @@ import assert from 'node:assert';
 import { defineRule, eslintCompatPlugin } from '@oxlint/plugins';
 import type { ESTree, FixFn, Fixer, Rule } from '@oxlint/plugins';
 import { Linter } from 'eslint';
-import type { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
+import { isRecord } from '../../src/kit/ast.ts';
 import { keepingComments } from '../../src/kit/keep-comments.ts';
+import { eslintPluginOf } from '../harness.ts';
 
 export type Fixing = (call: ESTree.CallExpression, source: string) => FixFn;
 
@@ -30,14 +31,6 @@ export interface Report {
   readonly offered: number;
 }
 
-interface CommentParser {
-  parseForESLint(
-    code: string,
-    options: Readonly<Record<string, unknown>>,
-  ): { readonly ast: { readonly comments: ReadonlyArray<{ readonly value: string }> } };
-}
-
-const commentParser = tseslint.parser as unknown as CommentParser;
 const RULE_ID = 'probe/site';
 const WITHHELD: readonly Report[] = [{ rule: RULE_ID, fixable: false, offered: 0 }];
 export const TSX = 'file.tsx';
@@ -121,7 +114,7 @@ function configOf(rule: Rule, directivesChecked: boolean): Linter.Config[] {
       files: ['**/*.ts', '**/*.tsx'],
       languageOptions: { parser: tseslint.parser, globals: { old: 'readonly', next: 'readonly' } },
       linterOptions: { reportUnusedDisableDirectives: directivesChecked ? 'error' : 'off' },
-      plugins: { probe: plugin as unknown as ESLint.Plugin },
+      plugins: { probe: eslintPluginOf(plugin) },
       rules: { [RULE_ID]: 'error', ...(directivesChecked ? { 'no-undef': 'error' } : {}) },
     },
   ];
@@ -158,12 +151,19 @@ export const untouched = (code: string): { output: string; reports: readonly Rep
 });
 
 export function commentValues(code: string, filename = 'file.ts'): string[] {
-  const { ast } = commentParser.parseForESLint(code, {
-    comment: true,
-    filePath: filename,
-    ecmaFeatures: { jsx: filename.endsWith('.tsx') },
+  const parse: unknown = Reflect.get(tseslint.parser, 'parseForESLint');
+  assert(typeof parse === 'function', 'the parser has no parseForESLint');
+  const parsed: unknown = Reflect.apply(parse, tseslint.parser, [
+    code,
+    { comment: true, filePath: filename, ecmaFeatures: { jsx: filename.endsWith('.tsx') } },
+  ]);
+  assert(isRecord(parsed) && isRecord(parsed['ast']), 'the parser returned no syntax tree');
+  const comments = parsed['ast']['comments'];
+  assert(Array.isArray(comments), 'the syntax tree holds no comment list');
+  return comments.map((comment: unknown) => {
+    assert(isRecord(comment) && typeof comment['value'] === 'string', 'a comment has no text');
+    return comment['value'];
   });
-  return ast.comments.map((comment) => comment.value);
 }
 
 export function offeredResult(rule: Rule, code: string): string {
