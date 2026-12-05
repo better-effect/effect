@@ -9,6 +9,7 @@
   "namedInputs": {
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
+      "{workspaceRoot}/tools/scripts/not-implemented.d.ts",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/tools/rslib/lowered-using.json"
@@ -26,7 +27,11 @@
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/eslint.config.ts",
       "{workspaceRoot}/rslint.config.ts",
-      "{workspaceRoot}/tools/lint-local/**/*"
+      "{workspaceRoot}/tools/lint-local/**/*",
+      "{workspaceRoot}/tools/scripts/run-rslint.ts",
+      "{workspaceRoot}/tools/scripts/rslint-report.ts",
+      "{workspaceRoot}/tools/scripts/rslint-error.ts",
+      "{workspaceRoot}/tools/scripts/airlocks/rslint-io.ts"
     ]
   },
   "plugins": [
@@ -45,7 +50,11 @@
   },
   "targetDefaults": {
     "typecheck": {
-      "cache": true
+      "cache": true,
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "node node_modules/typescript-7/bin/tsc --build {projectRoot} --emitDeclarationOnly"
+      }
     },
     "build": {
       "cache": true,
@@ -67,7 +76,15 @@
       "dependsOn": ["build"],
       "inputs": [
         "production",
+        "{workspaceRoot}/packages/core/package.json",
+        "{workspaceRoot}/packages/core/src/**/*",
+        "{workspaceRoot}/packages/kernel/package.json",
+        "{workspaceRoot}/packages/kernel/src/**/*",
         "{workspaceRoot}/tools/scripts/size-check.ts",
+        "{workspaceRoot}/tools/scripts/size-check-error.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/size-check-io.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
+        "{workspaceRoot}/tools/scripts/script-io-error.ts",
         "{workspaceRoot}/tools/scripts/size-budgets.json",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
@@ -88,7 +105,12 @@
     },
     "dist-scan": {
       "cache": false,
-      "dependsOn": ["build"]
+      "dependsOn": ["build"],
+      "options": {
+        "env": {
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
+      }
     },
     "format-check": {
       "cache": false

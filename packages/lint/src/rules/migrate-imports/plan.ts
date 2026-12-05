@@ -24,7 +24,6 @@ interface AddFinding {
   readonly group: ImportGroup | NodeRecord;
 }
 
-/** Names to add, grouped by package and kind, or merged into an existing declaration. */
 export interface AdditionPlan {
   readonly newGroups: Map<string, ImportGroup>;
   readonly mergeGroups: Map<NodeRecord, string[]>;
@@ -74,7 +73,6 @@ function isMergeTarget(
   );
 }
 
-/** `run` for a name imported as itself, `run as runOp` for the alias a fixer wrote where the file declares `run`. */
 function specifierText(known: KnownName, local: string): string {
   return local === known.name ? local : `${known.name} as ${local}`;
 }
@@ -126,7 +124,6 @@ export function planAdditions(
         source: ZOD_NAMESPACE.source,
         generated: false,
         kind: 'value',
-        namespace: ZOD_NAMESPACE.local,
       });
       continue;
     }

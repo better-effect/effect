@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import type { GuideLink } from '../render-export-migration.ts';
 import {
   drift,
@@ -13,6 +13,8 @@ import {
   readBundles,
   splitRow,
 } from '../render-export-migration.ts';
+import { messageOf, valueOf } from './support/api-map-results.ts';
+import { useConsoleCapture } from './support/console.ts';
 
 const HEADER =
   '| Export | Kind | Disposition | better-effect equivalent | Note |\n|---|---|---|---|---|';
@@ -81,7 +83,7 @@ const write = (file: string, content: string): void => {
 
 describe('parseBundle', () => {
   it('[EM-01] splits modules and keeps the sections after the table', () => {
-    const docs = parseBundle('C01-x.md', bundle());
+    const docs = valueOf(parseBundle('C01-x.md', bundle()));
     expect(docs.map((d) => d.id)).toEqual(['effect/Effect', 'effect/Option']);
     expect(docs[0]?.purpose).toBe('Runs things.');
     expect(docs[0]?.moduleDisposition).toContain('@better-effect/core');
@@ -93,51 +95,57 @@ describe('parseBundle', () => {
 
   it('[EM-02] an escaped pipe stays inside its cell', () => {
     expect(splitRow('| `a` | b | `c` | `T \\| undefined` | n |')).toHaveLength(5);
-    const flat = parseBundle('C01-x.md', bundle())[0]?.rows.find((r) => r.name === 'flatMap');
+    const flat = valueOf(parseBundle('C01-x.md', bundle()))[0]?.rows.find(
+      (r) => r.name === 'flatMap',
+    );
     expect(flat?.instead).toContain('T \\| undefined');
   });
 
   it('[EM-03] value and type of one name are one row; differing text stays apart', () => {
-    const doc = parseBundle('C01-x.md', bundle())[0];
+    const doc = valueOf(parseBundle('C01-x.md', bundle()))[0];
     expect(doc?.rows.filter((r) => r.name === 'TypeId')).toHaveLength(1);
     expect(doc?.rows.find((r) => r.name === 'TypeId')?.kinds).toEqual(['const', 'type']);
-    const split = parseBundle(
-      'C01-x.md',
-      moduleFile('effect/A', [
-        '| `x` | const | `core` | `one` | |',
-        '| `x` | const | `core` | `two` | |',
-      ]),
+    const split = valueOf(
+      parseBundle(
+        'C01-x.md',
+        moduleFile('effect/A', [
+          '| `x` | const | `core` | `one` | |',
+          '| `x` | const | `core` | `two` | |',
+        ]),
+      ),
     )[0];
     expect(split?.rows).toHaveLength(2);
   });
 
   it('[EM-04] a different declared count is listed in the index', () => {
-    const doc = parseBundle('C01-x.md', moduleFile('effect/A', rows, 3))[0];
+    const doc = valueOf(parseBundle('C01-x.md', moduleFile('effect/A', rows, 3)))[0];
     expect(doc?.declared).toBe(3);
     expect(doc?.listed).toBe(7);
     const readme =
-      generate(new Map([['C01-x.md', moduleFile('effect/A', rows, 3)]])).get('README.md') ?? '';
+      valueOf(generate(new Map([['C01-x.md', moduleFile('effect/A', rows, 3)]]))).get(
+        'README.md',
+      ) ?? '';
     expect(readme).toContain('- [effect/A](effect/A.md): heading 3, table 7');
-    expect(generate(new Map([['C01-x.md', bundle()]])).get('README.md')).toContain(
+    expect(valueOf(generate(new Map([['C01-x.md', bundle()]]))).get('README.md')).toContain(
       '## Count differences in the source\n\nnone',
     );
   });
 
   it('[EM-05] a short row is an error', () => {
-    expect(() =>
-      parseBundle('C01-x.md', moduleFile('effect/A', ['| `x` | const | `core` |'])),
-    ).toThrow('row has 3 cells');
+    expect(
+      messageOf(parseBundle('C01-x.md', moduleFile('effect/A', ['| `x` | const | `core` |']))),
+    ).toContain('row has 3 cells');
   });
 
   it('[EM-06] a module without an Exports section is an error', () => {
-    expect(() => parseBundle('C01-x.md', '<!-- file: api/packages/effect/A.md -->\n# a\n')).toThrow(
-      'has no "## Exports" section',
-    );
+    expect(
+      messageOf(parseBundle('C01-x.md', '<!-- file: api/packages/effect/A.md -->\n# a\n')),
+    ).toContain('has no "## Exports" section');
   });
 
   it('[EM-06] text before the first file marker and files outside api/packages are ignored (edge)', () => {
     const text = `intro\n<!-- file: other/X.md -->\nbody\n${moduleFile('effect/A', [])}`;
-    expect(parseBundle('C01-x.md', text).map((d) => d.id)).toEqual(['effect/A']);
+    expect(valueOf(parseBundle('C01-x.md', text)).map((d) => d.id)).toEqual(['effect/A']);
   });
 });
 
@@ -155,7 +163,8 @@ describe('ids', () => {
 
 describe('generate', () => {
   it('[EM-08] groups the exports, with use-instead, reason, ids and an anchor', () => {
-    const page = generate(new Map([['C01-x.md', bundle()]]), guide).get('effect/Effect.md') ?? '';
+    const page =
+      valueOf(generate(new Map([['C01-x.md', bundle()]]), guide)).get('effect/Effect.md') ?? '';
     const heads = [...page.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
     expect(heads).toEqual([
       'Becomes a better-effect API',
@@ -174,20 +183,22 @@ describe('generate', () => {
   });
 
   it('[EM-08] a group without exports has no table', () => {
-    const page = generate(new Map([['C01-x.md', bundle()]])).get('effect/Option.md') ?? '';
+    const page = valueOf(generate(new Map([['C01-x.md', bundle()]]))).get('effect/Option.md') ?? '';
     expect(page).toContain('## Becomes a better-effect API');
     expect(page).not.toContain('## Removed');
   });
 
   it('[EM-09] links the guide for the effect package only, never to the placeholder section', () => {
-    const out = generate(
-      new Map([
-        [
-          'C01-x.md',
-          bundle() + moduleFile('other/Effect', ['| `runSync` | const | `core` | `x` | |']),
-        ],
-      ]),
-      guide,
+    const out = valueOf(
+      generate(
+        new Map([
+          [
+            'C01-x.md',
+            bundle() + moduleFile('other/Effect', ['| `runSync` | const | `core` | `x` | |']),
+          ],
+        ]),
+        guide,
+      ),
     );
     const effect = out.get('effect/Effect.md') ?? '';
     expect(effect).toContain('[running](../../effect-to-better-effect.md#running) (exact, high)');
@@ -196,7 +207,8 @@ describe('generate', () => {
   });
 
   it('[EM-10] the index counts exports and lists Effect 3 names', () => {
-    const readme = generate(new Map([['C01-x.md', bundle()]]), guide).get('README.md') ?? '';
+    const readme =
+      valueOf(generate(new Map([['C01-x.md', bundle()]]), guide)).get('README.md') ?? '';
     expect(readme).toContain('7 export rows in 2 modules of 1 packages.');
     expect(readme).toContain('| [Effect](effect/Effect.md) | 6 |');
     expect(readme).toContain(
@@ -206,34 +218,35 @@ describe('generate', () => {
   });
 
   it('[EM-10] without mapping data the Effect 3 list says none', () => {
-    expect(generate(new Map([['C01-x.md', bundle()]])).get('README.md')).toContain(
+    expect(valueOf(generate(new Map([['C01-x.md', bundle()]]))).get('README.md')).toContain(
       '## Effect 3 names with no Effect 4 export\n\nnone',
     );
   });
 
   it('[EM-07] the same module in two bundles is an error', () => {
-    expect(() =>
-      generate(
-        new Map([
-          ['C01-x.md', bundle()],
-          ['C02-y.md', moduleFile('effect/Option', [])],
-        ]),
+    expect(
+      messageOf(
+        generate(
+          new Map([
+            ['C01-x.md', bundle()],
+            ['C02-y.md', moduleFile('effect/Option', [])],
+          ]),
+        ),
       ),
-    ).toThrow('module effect/Option appears in two bundles');
+    ).toContain('module effect/Option appears in two bundles');
   });
 });
 
 describe('drift and main', () => {
+  const capture = useConsoleCapture();
   const setup = (): void => {
     write('docs/conversion/C01-x.md', bundle());
   };
 
   it('[EM-11] reports missing, changed and stale files', async () => {
     setup();
-    rs.spyOn(console, 'log').mockImplementation(() => undefined);
-    const errors = rs.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await main(['--write', '--root', root], '/')).toBe(0);
-    const out = generate(readBundles(root));
+    const out = valueOf(generate(valueOf(readBundles(root))));
     expect(drift(root, out)).toEqual([]);
     expect(await main(['--check', '--root', root], '/')).toBe(0);
     rmSync(path.join(root, 'docs/migration/exports/effect/Option.md'));
@@ -245,21 +258,20 @@ describe('drift and main', () => {
       'stale effect/Old.md',
     ]);
     expect(await main(['--check', '--root', root], '/')).toBe(1);
-    expect(errors).toHaveBeenCalled();
+    expect(capture.errors.length).toBeGreaterThan(0);
     expect(await main(['--write', '--root', root], '/')).toBe(0);
     expect(drift(root, out)).toEqual([]);
   });
 
   it('[EM-12] a missing bundle folder is exit code 2', async () => {
-    const errors = rs.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await main(['--root', root], '/')).toBe(2);
-    expect(errors).toHaveBeenCalledWith('docs/conversion not found');
+    expect(capture.errors).toEqual(['docs/conversion not found']);
   });
 
   it('[EM-12] a mapping module that exports no array is an error', async () => {
     write('packages/lint/src/mapping.ts', 'export const MAPPING = 1;\n');
-    await expect(loadGuide(root)).rejects.toThrow('does not export an array "MAPPING"');
-    expect((await loadGuide(path.join(root, 'nowhere'))).size).toBe(0);
+    expect(messageOf(await loadGuide(root))).toContain('does not export an array "MAPPING"');
+    expect(valueOf(await loadGuide(path.join(root, 'nowhere'))).size).toBe(0);
   });
 
   it('[EM-12] reads mapping rows with a guide anchor and skips the others', async () => {
@@ -271,15 +283,31 @@ describe('drift and main', () => {
         'junk',
       ])};\n`,
     );
-    expect([...(await loadGuide(root)).keys()]).toEqual(['Effect.gen']);
+    expect([...valueOf(await loadGuide(root)).keys()]).toEqual(['Effect.gen']);
+  });
+
+  it('[EM-14] a root without the bundle folder gives a named failure value', () => {
+    const missing = readBundles(root);
+    expect(missing.kind === 'failure' ? missing.error.name : missing.kind).toBe(
+      'ExportMigrationError',
+    );
+    expect(messageOf(missing)).toBe('docs/conversion not found');
+  });
+
+  it('[EM-15] [regression] a mapping module that throws on import is exit code 2 with its message', async () => {
+    setup();
+    write('packages/lint/src/mapping.ts', "throw new Error('mapping failed to load');\n");
+    expect(await main(['--check', '--root', root], '/')).toBe(2);
+    expect(capture.errors).toEqual(['mapping failed to load']);
+    expect(capture.logs).toEqual([]);
   });
 });
 
 describe('this repository', () => {
   it('[EM-13] the committed pages equal a fresh render of the committed bundles', async () => {
     const repo = path.resolve(import.meta.dirname, '../../..');
-    const bundles = readBundles(repo);
-    const out = generate(bundles, await loadGuide(repo));
+    const bundles = valueOf(readBundles(repo));
+    const out = valueOf(generate(bundles, valueOf(await loadGuide(repo))));
     expect(drift(repo, out)).toEqual([]);
     expect(out.size).toBeGreaterThan(bundles.size);
     expect(readFileSync(path.join(repo, 'docs/migration/exports/README.md'), 'utf8')).toContain(
