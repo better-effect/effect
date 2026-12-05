@@ -6,14 +6,15 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import local from '../../../lint-local/plugin.ts';
 import { publicExportsOf } from '../../changed-lint-public.ts';
-import { fullSet } from '../../changed-lint-rules.ts';
-import type { BorrowedEntry } from '../../changed-lint-rules.ts';
+import { REPO_ROWS, fullSet } from '../../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const CONFIG_FILE = path.join(ROOT, 'eslint.config.ts');
 const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/index.ts');
+const CHANGED_BLOCKS_ENTRY = path.join(ROOT, 'packages/lint/src/repo/changed-blocks.ts');
 const MISSING_CONFIG = 'eslint.config.ts did not load';
 const MISSING_LINT = 'packages/lint/src/index.ts did not load';
+const MISSING_BLOCKS = 'packages/lint/src/repo/changed-blocks.ts did not load';
 const INLINE_DISABLE = 'inline disable';
 const DIRECTIVE_NAMES: readonly string[] = [
   ['eslint', 'disable'].join('-'),
@@ -36,21 +37,6 @@ function isPlugin(value: unknown): value is ESLint.Plugin {
   return isRecord(value) && isRecord(value['rules']);
 }
 
-function isBorrowedList(value: unknown): value is readonly BorrowedEntry[] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (entry) =>
-        isRecord(entry) && typeof entry['id'] === 'string' && Array.isArray(entry['options']),
-    )
-  );
-}
-
-function borrowedOf(entry: unknown, key: string): readonly BorrowedEntry[] {
-  const list: unknown = Reflect.get(Object(Reflect.get(Object(entry), 'borrowed')), key);
-  return isBorrowedList(list) ? list : [];
-}
-
 function hasDirective(file: string): boolean {
   const text = readFileSync(path.resolve(ROOT, file), 'utf8');
   return DIRECTIVE_NAMES.some((name) => text.includes(name));
@@ -63,6 +49,11 @@ async function findingsOf(files: readonly string[]): Promise<readonly string[]> 
   const entry: unknown = await import(pathToFileURL(LINT_ENTRY).href);
   const ours: unknown = Reflect.get(Object(entry), 'plugin');
   if (!isPlugin(ours) || !isPlugin(local)) return [MISSING_LINT];
+  const changed: unknown = await import(pathToFileURL(CHANGED_BLOCKS_ENTRY).href);
+  const build: unknown = Reflect.get(Object(changed), 'changedBlocks');
+  const blocks: unknown =
+    typeof build === 'function' ? Reflect.apply(build, undefined, [REPO_ROWS]) : undefined;
+  if (!isConfigList(blocks)) return [MISSING_BLOCKS];
   const eslint = new ESLint({
     cwd: ROOT,
     overrideConfigFile: true,
@@ -71,7 +62,7 @@ async function findingsOf(files: readonly string[]): Promise<readonly string[]> 
       ...fullSet({
         ours,
         local,
-        borrowed: [...borrowedOf(entry, 'recommended'), ...borrowedOf(entry, 'typed')],
+        blocks,
         publicExports: publicExportsOf(ROOT),
       }),
     ],
