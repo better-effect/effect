@@ -68,6 +68,8 @@ const CODEX_STEP_FLAGS: readonly string[] = Object.freeze(['--sandbox', 'workspa
 
 const CODEX_PROGRAM = 'codex';
 
+const NO_ENV: DetectEnv = Object.freeze({});
+
 const STEP_ONE_MESSAGE = 'check --fix: step 1 mechanical fixes';
 
 const NO_LINK_LINE =
@@ -111,7 +113,11 @@ async function harnessOf(
   ports: Ports,
   hooks: CheckAgentHooks | undefined,
 ): Promise<PolishHarness | undefined> {
-  const found = await resolveHarness(FIX_AGENTS[name], stepPorts(ports), hooks?.env ?? process.env);
+  const found = await resolveHarness(
+    FIX_AGENTS[name],
+    stepPorts(ports),
+    hooks?.env ?? ports.env ?? NO_ENV,
+  );
   return found.harness === undefined ? undefined : (hooks?.harness ?? found.harness);
 }
 

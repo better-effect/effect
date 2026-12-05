@@ -38,8 +38,9 @@ export interface Io {
   readonly fs: Fs;
   readonly git: Git;
   readonly clock: Clock;
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   readonly interactive?: boolean;
   readonly ask?: (question: string) => Promise<string>;
 }
 
-export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock'>;
+export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock' | 'env'>;
