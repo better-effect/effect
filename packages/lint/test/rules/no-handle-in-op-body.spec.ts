@@ -1,3 +1,4 @@
+import { ok as assert } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
@@ -31,7 +32,6 @@ const MEMO = "import { memo } from '@better-effect/cache';";
 const WIRE = "import { wire } from '@better-effect/wire';";
 const HEAD = [OP, MEMO, WIRE, ...DECLS];
 
-/** One expected report: position in the feature source and covered text. */
 type Hit = readonly [line: number, column: number, covering: string];
 
 function reports(
@@ -41,9 +41,10 @@ function reports(
 ): ExpectedReport[] {
   return hits.map(([line, column, covering]) => {
     const row = body[line - 1] ?? '';
-    if (!row.startsWith(covering, column - 1)) {
-      throw new Error(`bad position ${String(line)}:${String(column)} "${covering}"`);
-    }
+    assert(
+      row.startsWith(covering, column - 1),
+      `bad position ${String(line)}:${String(column)} "${covering}"`,
+    );
     return { messageId: 'handleInOpBody', line: head.length + line, column };
   });
 }
@@ -129,6 +130,11 @@ const valid: ValidCase[] = [
     '  return [first, second]',
     '})',
   ]),
+  valid1(
+    '[regression] the retired keyed name is not reported',
+    ['op()(async () => {', '  const entry = keyed(loadOne)', '  return entry', '})'],
+    { head: [...HEAD, "import { keyed } from '@better-effect/wire';"] },
+  ),
   valid1(
     'an empty names option disables the rule',
     ['op()(async () => {', '  const hit = memo(loadAll)', '  return hit', '})'],
