@@ -26,7 +26,11 @@
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/eslint.config.ts",
       "{workspaceRoot}/rslint.config.ts",
-      "{workspaceRoot}/tools/lint-local/**/*"
+      "{workspaceRoot}/tools/lint-local/**/*",
+      "{workspaceRoot}/tools/scripts/run-rslint.ts",
+      "{workspaceRoot}/tools/scripts/rslint-report.ts",
+      "{workspaceRoot}/tools/scripts/rslint-error.ts",
+      "{workspaceRoot}/tools/scripts/airlocks/rslint-io.ts"
     ]
   },
   "plugins": [
@@ -67,10 +71,32 @@
       "dependsOn": ["build"],
       "inputs": [
         "production",
+        "{workspaceRoot}/packages/core/package.json",
+        "{workspaceRoot}/packages/core/src/**/*",
+        "{workspaceRoot}/packages/kernel/package.json",
+        "{workspaceRoot}/packages/kernel/src/**/*",
         "{workspaceRoot}/tools/scripts/size-check.ts",
+        "{workspaceRoot}/tools/scripts/size-check-error.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/size-check-io.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
+        "{workspaceRoot}/tools/scripts/script-io-error.ts",
         "{workspaceRoot}/tools/scripts/size-budgets.json",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
+    },
+    "api-report": {
+      "cache": true,
+      "dependsOn": ["build", "^build"],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/tools/scripts/api-report.ts",
+        "{workspaceRoot}/pnpm-lock.yaml"
+      ]
+    },
+    "api-report-write": {
+      "cache": false,
+      "dependsOn": ["build", "^build"]
     },
     "dist-scan": {
       "cache": false,

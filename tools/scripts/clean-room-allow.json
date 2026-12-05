@@ -137,8 +137,28 @@
       "reason": "generic TypeScript project configuration; owner decision 2026-12-02 Q1"
     },
     {
+      "text": "return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol)",
+      "reason": "generic TS-API idiom; Q137 rule; #631"
+    },
+    {
       "text": "const symbol = source === undefined ? undefined : checker.getSymbolAtLocation(source)",
       "reason": "generic TS-API idiom; Q137 rule; #529"
+    },
+    {
+      "text": "function memberName(member: ts.TypeElement | ts.ClassElement): string {",
+      "reason": "generic TS-API idiom; Q137 rule; #623"
+    },
+    {
+      "text": "if (problem !== undefined) return problem",
+      "reason": "generic JS idiom; Q137 rule; #707"
+    },
+    {
+      "text": "if (left === undefined || right === undefined) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #492"
+    },
+    {
+      "text": "let timer: ReturnType<typeof setTimeout> | undefined",
+      "reason": "generic TS-API idiom; Q137 rule; #276"
     }
   ]
 }

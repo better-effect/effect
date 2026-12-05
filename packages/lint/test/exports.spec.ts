@@ -4,6 +4,7 @@ import type { RuleName } from '../src/index.ts';
 import plugin from '../src/index.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
+import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
 
 const ENTRY = '../src/index.ts';
@@ -81,6 +82,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-ambient-clock': true,
   'no-ambient-deps': true,
   'no-catch-all-in-op': true,
+  'no-comments': true,
   'no-detached-work': true,
   'no-duration-string': true,
   'no-dynamic-span-name': true,
@@ -98,6 +100,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-instant-network-retry': true,
   'no-leaked-secret': true,
   'no-leaky-failure-body': true,
+  'no-magic-option-values': true,
   'no-manual-release': true,
   'no-nested-run': true,
   'no-nonexhaustive-switch': true,
@@ -111,6 +114,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-retry-if': true,
   'no-runtime-sniffing': true,
   'kernel-boundary': true,
+  'no-weakmap-side-table': true,
   'airlock-at-edges': true,
   'no-shared-op-state': true,
   'no-signal-swallow': true,
@@ -203,5 +207,9 @@ describe('lint public entry', () => {
 
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {
     expect(registry['kernel-boundary']).toBe(kernelBoundaryRule);
+  });
+
+  it('[registry] no-weakmap-side-table is registered as the no-weakmap-side-table rule module', () => {
+    expect(registry['no-weakmap-side-table']).toBe(noWeakmapSideTableRule);
   });
 });

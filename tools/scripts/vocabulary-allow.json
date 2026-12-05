@@ -1,0 +1,317 @@
+[
+  {
+    "path": "docs/conversion/C01-ai-docs-01.md",
+    "names": ["windowMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/conversion/C02-ai-docs-02.md",
+    "names": ["traced"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/conversion/C07-effect-ai-01.md",
+    "names": ["expiresInMs", "mcpTool", "opTool", "retryAfterMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/conversion/C25-effect-persistence-01.md",
+    "names": ["Kv", "ttlMs", "windowMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/conversion/C27-effect-rpc-01.md",
+    "names": ["traced"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/conversion/C29-effect-sql-01.md",
+    "names": ["traced"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/conversion/C30-misc-effect-process-01+effect-protobuf-01+effect-socket-01+e.md",
+    "names": ["openTimeoutMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/conversion/C32-platform-01.md",
+    "names": ["GeoFailure", "Kv", "toGeoFailure"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/conversion/C34-platform-03.md",
+    "names": ["openTimeoutMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/conversion/P02-docs-v4.md",
+    "names": ["traced"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/conversion/P03-docs-v4.md",
+    "names": ["delayMs", "retryAfterMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/architecture/plans/migration-automatic.md",
+    "names": ["ttlMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/adapter-ai.d.ts",
+    "names": ["AdapterOwnedOption", "opTool", "retryAfterMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/adapter-ai.mcp.d.ts",
+    "names": ["mcpTool"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/adapter-lambda.d.ts",
+    "names": ["deadlineMarginMs", "getRemainingTimeInMillis"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/adapter-node.d.ts",
+    "names": ["exitTimeoutMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/adapter-workers.d.ts",
+    "names": ["delaySeconds", "retryDelaySeconds"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/cache.d.ts",
+    "names": ["Kv", "ttlMs", "windowMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/core.d.ts",
+    "names": ["RunContext", "TimeoutError"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/lint.d.ts",
+    "names": ["minMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/otel.d.ts",
+    "names": ["RunContext", "traced"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/schedule.d.ts",
+    "names": ["StateStore", "durationMs", "openMs", "retryAfterMs", "ttlMs", "windowMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/stream.d.ts",
+    "names": ["mapOp"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/test.d.ts",
+    "names": ["expectFailure", "expectOk", "set"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-sources/wire.d.ts",
+    "names": ["backgroundDeadlineMs", "keyedIdleTtlMs", "lazyIdleTtlMs", "leaseDrainDeadlineMs"],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/specs/api-spec-all.md",
+    "names": [
+      "AdapterOwnedOption",
+      "Kv",
+      "RunContext",
+      "StateStore",
+      "TimeoutError",
+      "backgroundDeadlineMs",
+      "deadlineMarginMs",
+      "delaySeconds",
+      "durationMs",
+      "exitTimeoutMs",
+      "expectFailure",
+      "expectOk",
+      "expiresInMs",
+      "getRemainingTimeInMillis",
+      "keyedIdleTtlMs",
+      "lazyIdleTtlMs",
+      "leaseDrainDeadlineMs",
+      "mapOp",
+      "opTool",
+      "openMs",
+      "retryAfterMs",
+      "retryDelaySeconds",
+      "set",
+      "traced",
+      "ttlMs",
+      "windowMs"
+    ],
+    "reason": "owner's Drive edit (#829)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/migration/exports/effect/ai/LanguageModel.md",
+    "names": ["retryAfterMs"],
+    "reason": "renamed by #738 (retryAfterMs)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/migration/exports/effect/ai/McpServer.md",
+    "names": ["mcpTool"],
+    "reason": "renamed by #722 (mcpTool)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/migration/exports/effect/ai/Tool.md",
+    "names": ["opTool"],
+    "reason": "renamed by #722 (opTool)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/migration/exports/effect/ai/WorkloadIdentity.md",
+    "names": ["expiresInMs"],
+    "reason": "renamed by #738 (expiresInMs)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/migration/exports/effect/persistence/KeyValueStore.md",
+    "names": ["Kv", "ttlMs"],
+    "reason": "renamed by #719 (Kv), #738 (ttlMs)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/migration/exports/effect/persistence/RateLimiter.md",
+    "names": ["windowMs"],
+    "reason": "renamed by #738 (windowMs)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/migration/exports/effect/rpc/RpcClient.md",
+    "names": ["traced"],
+    "reason": "renamed by #768 (traced)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/migration/exports/effect/socket/Socket.md",
+    "names": ["openTimeoutMs"],
+    "reason": "renamed by #738 (openTimeoutMs)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/migration/exports/effect/sql/SqlModel.md",
+    "names": ["traced"],
+    "reason": "renamed by #768 (traced)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/migration/exports/platform/browser/BrowserKeyValueStore.md",
+    "names": ["Kv"],
+    "reason": "renamed by #719 (Kv)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/migration/exports/platform/browser/Geolocation.md",
+    "names": ["GeoFailure", "toGeoFailure"],
+    "reason": "renamed by #725 (GeoFailure toGeoFailure)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "docs/migration/exports/platform/deno/DenoSocket.md",
+    "names": ["openTimeoutMs"],
+    "reason": "renamed by #738 (openTimeoutMs)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "packages/cli/src/bench/driver.ts",
+    "names": ["elapsedMs", "latenciesMs"],
+    "reason": "renamed by elapsedMs (#738), latenciesMs (#738)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "packages/cli/src/bench/fakes-http.ts",
+    "names": ["latencyMs"],
+    "reason": "renamed by latencyMs (#738)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "packages/cli/src/bench/runtime.ts",
+    "names": ["latencyMs"],
+    "reason": "renamed by latencyMs (#738)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "packages/cli/src/bench/tests.ts",
+    "names": ["durationMs"],
+    "reason": "renamed by durationMs (#738)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "packages/cli/src/bench/typecheck.ts",
+    "names": ["checkTimeMs", "totalTimeMs"],
+    "reason": "renamed by checkTimeMs (#738), totalTimeMs (#738)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "packages/cli/src/ports.ts",
+    "names": ["nowMs"],
+    "reason": "renamed by nowMs (#738)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "packages/kernel/src/types.ts",
+    "names": ["RunContext", "detachGraceMs"],
+    "reason": "renamed by RunContext (#823), detachGraceMs (#738)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "packages/lint/src/types.ts",
+    "names": ["minMs"],
+    "reason": "renamed by minMs (#738)",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "packages/test/src/expect.ts",
+    "names": ["expectFailure", "expectOk"],
+    "reason": "renamed by #824",
+    "expires": "2027-01-31"
+  },
+  {
+    "path": "packages/kernel/src/fake-clock.ts",
+    "names": ["set"],
+    "reason": "renamed by #825",
+    "expires": "2027-01-31"
+  }
+]

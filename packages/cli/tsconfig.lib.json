@@ -10,6 +10,9 @@
   "references": [
     {
       "path": "../lint/tsconfig.lib.json"
+    },
+    {
+      "path": "../core/tsconfig.lib.json"
     }
   ]
 }

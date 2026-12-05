@@ -169,7 +169,7 @@ function idlePolish(): UpgradePolish {
       return Promise.resolve();
     },
   };
-  return { harness, git, maxRounds: 1 };
+  return { harness, git };
 }
 
 const PORTS: Ports = {
@@ -274,7 +274,7 @@ describe('rule 1: the repair note fires only when repair did nothing at all', ()
     expect(note).not.toContain('check findings');
   });
 
-  it('[T-1599d] polish ran and findings remain: the note says "after the polish loop"', async () => {
+  it('[PL-11] [T-1599d] [regression] polish ran and findings remain: the note says "after the polish loop"', async () => {
     const out = await run(await project({ 'src/index.ts': INLINE }), {
       codemod: codemodOf(INDEX, tryPromiseIn('src/index.ts')),
       findings: 3,

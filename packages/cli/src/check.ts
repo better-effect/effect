@@ -8,6 +8,15 @@ import { fallbackNotes } from './check/fallback-notes.ts';
 import { fixMessageFindings } from './check/fix-messages.ts';
 import { checkDuplicates } from './check/jscpd.ts';
 import {
+  CHECK_OUTPUT_LIMIT,
+  capOutput,
+  formatFinding,
+  outputEntries,
+  reportText,
+  writeOutputFile,
+  writeWarningLines,
+} from './check/output.ts';
+import {
   CONFIRM_ANSWERS,
   FIX_GENERATORS,
   applyMechanicalFixes,
@@ -26,7 +35,7 @@ import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
 
-export { PROBE_SUFFIX };
+export { PROBE_SUFFIX, formatFinding };
 
 /** Options of `better-effect check`. */
 export interface CheckOptions {
@@ -159,13 +168,6 @@ export async function checkWithLookup(
   return withCatalogueCheck(assembled, source, lookup);
 }
 
-/** Formats one finding as `<file>[:<line>]: <rule>: <message>`. */
-export function formatFinding(finding: CheckFinding): string {
-  const place =
-    finding.line === undefined ? finding.file : `${finding.file}:${String(finding.line)}`;
-  return `${place}: ${finding.rule}: ${finding.message}`;
-}
-
 function byPlace(a: CheckFinding, b: CheckFinding): number {
   if (a.file !== b.file) return a.file < b.file ? -1 : 1;
   const line = (a.line ?? 0) - (b.line ?? 0);
@@ -186,13 +188,31 @@ function summaryLine(errors: number, warnings: number, autofixable: number): str
   return `${String(errors)} errors, ${String(warnings)} warnings, ${String(autofixable)} autofixable.${next}`;
 }
 
-export function textReport(result: CheckResult, lookup: CatalogueLookup): readonly string[] {
+function sortedResult(result: CheckResult): CheckResult {
+  return {
+    ...result,
+    findings: sortFindings(result.findings),
+    warnings: sortFindings(result.warnings),
+  };
+}
+
+export function textReport(
+  result: CheckResult,
+  lookup: CatalogueLookup,
+  failure?: string,
+): readonly string[] {
   const { files, filesWithEffect } = result.progress;
   const autofixable = autofixableCount([...result.findings, ...result.warnings], lookup);
+  const { lines, note } = capOutput(
+    outputEntries(sortedResult(result)),
+    CHECK_OUTPUT_LIMIT,
+    failure === undefined,
+  );
   return [
-    ...sortFindings(result.findings).map(formatFinding),
-    ...sortFindings(result.warnings).map((warning) => `warning: ${formatFinding(warning)}`),
-    ...(result.notes ?? []).map((note) => `info: ${formatFinding(note)}`),
+    ...lines,
+    ...(note === undefined ? [] : [note]),
+    ...(result.notes ?? []).map((info) => `info: ${formatFinding(info)}`),
+    ...writeWarningLines(failure),
     `${String(filesWithEffect)} of ${String(files)} files still use Effect`,
     summaryLine(result.findings.length, result.warnings.length, autofixable),
   ];
@@ -388,6 +408,11 @@ async function applyFixes(
   ];
 }
 
+function agentLines(result: CheckResult, options: CheckOptions): readonly string[] {
+  const batch = agentBatch(result.findings, options.batchSize ?? CHECK_DEFAULTS.agentBatchSize);
+  return [...batch.shown.map(formatFinding), agentLastLine(batch, options)];
+}
+
 /** The whole command: parse arguments, run `check`, print, map to an exit code (exceptions become 7). */
 export async function runCheckCommand(
   args: readonly string[],
@@ -403,23 +428,22 @@ export async function runCheckCommand(
         ? await applyFixes(project, ports, hooks, parsed.options.yes === true)
         : [];
     const result = await check(project, parsed.options, ports);
+    const failure = await writeOutputFile(
+      ports,
+      project.cwd,
+      reportText(outputEntries(sortedResult(result))),
+    );
     if (parsed.options.json) {
       return {
         exitCode: result.exitCode,
         lines: [JSON.stringify(sortFindings(result.findings))],
       };
     }
-    if (parsed.options.agent === true) {
-      const batch = agentBatch(
-        result.findings,
-        parsed.options.batchSize ?? CHECK_DEFAULTS.agentBatchSize,
-      );
-      return {
-        exitCode: result.exitCode,
-        lines: [...batch.shown.map(formatFinding), agentLastLine(batch, parsed.options)],
-      };
-    }
-    return { exitCode: result.exitCode, lines: [...fixLines, ...textReport(result, rowOf)] };
+    const lines =
+      parsed.options.agent === true
+        ? [...agentLines(result, parsed.options), ...writeWarningLines(failure)]
+        : [...fixLines, ...textReport(result, rowOf, failure)];
+    return { exitCode: result.exitCode, lines };
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };

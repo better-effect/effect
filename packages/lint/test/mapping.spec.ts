@@ -16,7 +16,8 @@ import type { GeneratedModuleId, MappingEntry, RuleId } from '../src/mapping.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../..');
-const ARCH = resolve(REPO_ROOT, 'docs/architecture');
+const SPECS_DIR = resolve(REPO_ROOT, 'docs/specs');
+const BUNDLES_DIR = resolve(REPO_ROOT, 'docs/conversion');
 const BUNDLES = [
   'C08-effect-core-01.md',
   'C09-effect-core-02.md',
@@ -223,13 +224,13 @@ function mentionsName(entry: MappingEntry, name: string): boolean {
 }
 
 function readText(...segments: readonly string[]): string {
-  return readFileSync(resolve(ARCH, ...segments), 'utf8');
+  return readFileSync(resolve(SPECS_DIR, ...segments), 'utf8');
 }
 
 function bundleModules(): ReadonlySet<string> {
   const modules = new Set<string>();
   for (const file of BUNDLES) {
-    for (const line of readText('conversion', file).split('\n')) {
+    for (const line of readFileSync(resolve(BUNDLES_DIR, file), 'utf8').split('\n')) {
       const match = /^# packages\/effect\/(\S+) → better-effect/.exec(line);
       if (match?.[1] !== undefined) {
         modules.add(match[1]);
@@ -241,7 +242,7 @@ function bundleModules(): ReadonlySet<string> {
 
 function coreNames(): ReadonlySet<string> {
   const names = new Set<string>();
-  for (const line of readText('specs', 'api-sources', 'core.d.ts').split('\n')) {
+  for (const line of readText('api-sources', 'core.d.ts').split('\n')) {
     const match = /^export (?:declare (?:function|const|class)|type|interface) (\w+)/.exec(line);
     if (match?.[1] !== undefined) {
       names.add(match[1]);
@@ -587,7 +588,8 @@ function linesOf(bundle: string): readonly string[] {
     return cached;
   }
   const file = BUNDLES.find((name) => name.startsWith(`${bundle}-`));
-  const lines = file === undefined ? [] : readText('conversion', file).split('\n');
+  const lines =
+    file === undefined ? [] : readFileSync(resolve(BUNDLES_DIR, file), 'utf8').split('\n');
   bundleLines.set(bundle, lines);
   return lines;
 }
@@ -672,7 +674,14 @@ describe('mapping provenance', () => {
   });
 });
 
-const STALE_TOKENS: readonly RegExp[] = [/\.ok\b/, /_tag/, /adapter/i, /Q-C08-03/];
+const STALE_TOKENS: readonly RegExp[] = [
+  /\.ok\b/,
+  /_tag/,
+  /adapter/i,
+  /Q-C08-03/,
+  /\bkeyed\(/,
+  /\bleaseMap\b/,
+];
 
 function staleTokens(text: string): readonly string[] {
   return STALE_TOKENS.filter((token) => token.test(text)).map((token) => token.source);
@@ -696,8 +705,21 @@ describe('mapping H7 content', () => {
     expect(staleTokens('warn(e._tag)')).toHaveLength(1);
     expect(staleTokens('waitUntil in adapters')).toHaveLength(1);
     expect(staleTokens('Q-C08-03: open')).toHaveLength(1);
+    expect(staleTokens('`keyed((key) => open(key))`')).toHaveLength(1);
+    expect(staleTokens('`leaseMap(open)`')).toHaveLength(1);
+    expect(staleTokens('a keyed lookup')).toEqual([]);
     expect(staleTokens('')).toEqual([]);
     expect(staleTokens("if (r.kind === 'ok') return")).toEqual([]);
+  });
+
+  it('[h7-content] LayerMap, RcMap and ScopedCache become resourceMap from the wire package (DL-241)', () => {
+    for (const module of ['LayerMap', 'RcMap', 'ScopedCache']) {
+      const fate = MODULE_FATES.find((candidate) => candidate.module === module);
+      expect(fate, module).toBeDefined();
+      expect(fate?.target, module).toContain('`@better-effect/wire` `resourceMap(');
+    }
+    const scoped = MODULE_FATES.find((candidate) => candidate.module === 'ScopedCache');
+    expect(scoped?.target).not.toMatch(/lease/i);
   });
 
   it('[h7-content] raceFirst and raceAllFirst are decided by DL-59', () => {
