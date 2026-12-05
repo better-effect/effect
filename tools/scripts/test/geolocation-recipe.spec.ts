@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
+import ts from 'typescript';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PAGE = 'docs/migration/exports/platform/browser/Geolocation.md';
@@ -15,6 +16,59 @@ const page = readFileSync(path.join(ROOT, PAGE), 'utf8');
 const recipe = page.split(SECTION)[1]?.split('\n## ')[0] ?? '';
 const introduction = recipe.split('\n```')[0] ?? '';
 const sample = FENCE.exec(recipe)?.[1] ?? '';
+
+const recipeSource = ts.createSourceFile(
+  'recipe.ts',
+  sample,
+  ts.ScriptTarget.Latest,
+  true,
+  ts.ScriptKind.TS,
+);
+
+function namesCallee(expression: ts.Expression, name: string): boolean {
+  return ts.isPropertyAccessExpression(expression) && expression.name.text === name;
+}
+
+function bodyExpression(body: ts.ConciseBody): ts.Expression | undefined {
+  if (!ts.isBlock(body)) return body;
+  const [statement] = body.statements;
+  return statement && ts.isExpressionStatement(statement) ? statement.expression : undefined;
+}
+
+function forwardsClassifier(body: ts.Expression, failure: string): boolean {
+  if (!ts.isCallExpression(body) || !namesCallee(body.expression, 'error')) return false;
+  const [forwarded] = body.arguments;
+  if (!forwarded || !ts.isCallExpression(forwarded)) return false;
+  if (
+    !ts.isIdentifier(forwarded.expression) ||
+    forwarded.expression.text !== 'toGeolocationFailure'
+  ) {
+    return false;
+  }
+  const [cause] = forwarded.arguments;
+  return cause !== undefined && ts.isIdentifier(cause) && cause.text === failure;
+}
+
+function isWatchCallback(node: ts.Node): node is ts.ArrowFunction {
+  if (!ts.isArrowFunction(node) || node.parameters.length !== 1) return false;
+  const parent = node.parent;
+  return ts.isCallExpression(parent) && namesCallee(parent.expression, 'watchPosition');
+}
+
+function watchForwardsClassifier(): boolean {
+  let forwards = false;
+  const visit = (node: ts.Node): void => {
+    if (forwards) return;
+    const [parameter] = ts.isArrowFunction(node) ? node.parameters : [];
+    if (isWatchCallback(node) && parameter && ts.isIdentifier(parameter.name)) {
+      const body = bodyExpression(node.body);
+      if (body && forwardsClassifier(body, parameter.name.text)) forwards = true;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(recipeSource);
+  return forwards;
+}
 
 const TSCONFIG = {
   extends: path.join(ROOT, 'tsconfig.base.json'),
@@ -165,8 +219,8 @@ describe('the Geolocation migration recipe', () => {
   });
 
   it('[GL-01] the current-position airlock and the watch callback both call the full classifier name', () => {
+    expect(watchForwardsClassifier()).toBe(true);
     expect(sample).toContain('classify: toGeolocationFailure');
-    expect(sample).toContain('c.error(toGeolocationFailure(e))');
   });
 
   it('[GL-01] the recipe introduces a flat union of three error classes with no wrapper around it', () => {
