@@ -1,4 +1,3 @@
-/* eslint-disable @better-effect/no-generic-error, @typescript-eslint/no-unused-vars -- RED stub: GREEN replaces every body (docs/process.md, RED scope) */
 export type Environment = Readonly<Record<string, string | undefined>>;
 
 export type ToolRun =
@@ -16,15 +15,15 @@ export interface Tools {
   readonly rslint: (files: readonly string[]) => Promise<ToolRun>;
 }
 
-export function defaultTools(_root: string): Tools {
-  throw new Error('not implemented');
+export function defaultTools(root: string): Tools {
+  throw notImplemented(root);
 }
 
 export function main(
-  _args: readonly string[],
-  _root: string,
-  _tools: Tools,
-  _env: Environment,
+  args: readonly string[],
+  root: string,
+  tools: Tools,
+  env: Environment,
 ): Promise<number> {
-  throw new Error('not implemented');
+  throw notImplemented(args, root, tools, env);
 }

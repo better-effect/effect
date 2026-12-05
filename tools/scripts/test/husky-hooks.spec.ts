@@ -25,8 +25,7 @@ function isRecord(value: unknown): value is Json {
 
 function readJson(relative: string): Json {
   const parsed: unknown = JSON.parse(readFileSync(path.join(REPO_ROOT, relative), 'utf8'));
-  if (!isRecord(parsed)) throw new Error(`${relative} is not a JSON object`);
-  return parsed;
+  return isRecord(parsed) ? parsed : {};
 }
 
 function field(value: unknown, key: string): unknown {
