@@ -33,7 +33,7 @@ const isFinding = (value: unknown): value is ParityFinding =>
   typeof value['line'] === 'number' &&
   typeof value['col'] === 'number';
 
-function findingsOf(text: string, file: string): readonly ParityFinding[] {
+function listedFindingsOf(text: string, file: string): readonly ParityFinding[] {
   const parsed: unknown = JSON.parse(text);
   if (!Array.isArray(parsed) || !parsed.every(isFinding)) {
     return unreachable(`${file} is not a list of findings`);
@@ -82,7 +82,7 @@ function loadExpected(fixture: FixtureName): readonly ParityFinding[] {
   return readdirSync(dir)
     .filter((name) => name.endsWith('.json'))
     .sort()
-    .flatMap((name) => findingsOf(readFileSync(path.join(dir, name), 'utf8'), name));
+    .flatMap((name) => listedFindingsOf(readFileSync(path.join(dir, name), 'utf8'), name));
 }
 
 const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
