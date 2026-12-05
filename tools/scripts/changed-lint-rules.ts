@@ -29,6 +29,10 @@ export const BORDER_OPTIONS: Readonly<Record<string, Readonly<Record<string, unk
     'unwrap-at-edges': Object.freeze({ allowDirs: BORDER_ALLOW_DIRS, anywhere: true }),
   });
 
+export function promiseAsyncSet(): readonly Linter.Config[] {
+  throw notImplemented();
+}
+
 export interface BorrowedEntry {
   readonly id: string;
   readonly options: readonly unknown[];
