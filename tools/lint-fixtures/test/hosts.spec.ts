@@ -1,22 +1,16 @@
-import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { beforeAll, describe, expect, it } from '@rstest/core';
-import { parseJson } from '../../scripts/airlocks/script-io.ts';
-import { hostRunProblems, runLintHost } from '../../scripts/lint-host-run.ts';
-import type { HostExpectation, HostRunResult } from '../../scripts/lint-host-run.ts';
-
-type HostName = 'oxlint' | 'rslint' | 'eslint';
-type Folder = 'violations' | 'clean';
-
-interface Finding {
-  readonly file: string;
-  readonly rule: string;
-}
-
-interface HostRun {
-  readonly result: HostRunResult;
-  readonly findings: readonly Finding[];
-}
+import { hostRunProblems } from '../../scripts/lint-host-run.ts';
+import {
+  CLEAN_RUN,
+  CONFIG_REJECTION,
+  HOSTS,
+  completedViolation,
+  fixturesRoot,
+  runHost,
+  violationVerdict,
+} from './support/host-run.ts';
+import type { Folder, HostName, HostRun } from './support/host-run.ts';
 
 interface Expectation {
   readonly id: string;
@@ -33,9 +27,6 @@ interface SubsetExpectation {
   readonly rules: Partial<Record<HostName, string>>;
 }
 
-const repoRoot = path.resolve(import.meta.dirname, '../../..');
-const fixturesRoot = 'tools/lint-fixtures';
-const HOSTS: readonly HostName[] = ['oxlint', 'rslint', 'eslint'];
 const TYPED_HOSTS: readonly HostName[] = ['rslint', 'eslint'];
 const FOLDERS: readonly Folder[] = ['violations', 'clean'];
 
@@ -166,144 +157,10 @@ const SUBSET_EXPECTED: readonly SubsetExpectation[] = [
   },
 ];
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const readString = (record: Record<string, unknown>, key: string): string | undefined => {
-  const value = record[key];
-  return typeof value === 'string' ? value : undefined;
-};
-
-const toFinding = (file: string | undefined, rule: string | undefined): Finding[] =>
-  file === undefined || rule === undefined ? [] : [{ file: path.basename(file), rule }];
-
-const parsePayload = async (text: string): Promise<unknown> => {
-  const parsed = await parseJson(text, 'lint host output');
-  return parsed.kind === 'ok' ? parsed.value : undefined;
-};
-
-const parseOxlint = async (stdout: string): Promise<Finding[]> => {
-  const parsed = await parsePayload(stdout);
-  if (!isRecord(parsed) || !Array.isArray(parsed['diagnostics'])) {
-    return [];
-  }
-  const diagnostics: readonly unknown[] = parsed['diagnostics'];
-  return diagnostics.flatMap((entry) =>
-    isRecord(entry) ? toFinding(readString(entry, 'filename'), readString(entry, 'code')) : [],
-  );
-};
-
-const parseRslint = async (stdout: string): Promise<Finding[]> => {
-  const lines = stdout
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  const findings: Finding[] = [];
-  for (const line of lines) {
-    const entry = await parsePayload(line);
-    if (isRecord(entry)) {
-      findings.push(...toFinding(readString(entry, 'filePath'), readString(entry, 'ruleName')));
-    }
-  }
-  return findings;
-};
-
-const parseEslint = async (stdout: string): Promise<Finding[]> => {
-  const parsed = await parsePayload(stdout);
-  if (!Array.isArray(parsed)) {
-    return [];
-  }
-  const files: readonly unknown[] = parsed;
-  return files.flatMap((fileEntry) => {
-    if (!isRecord(fileEntry) || !Array.isArray(fileEntry['messages'])) {
-      return [];
-    }
-    const filePath = readString(fileEntry, 'filePath');
-    const messages: readonly unknown[] = fileEntry['messages'];
-    return messages.flatMap((message) =>
-      isRecord(message) ? toFinding(filePath, readString(message, 'ruleId')) : [],
-    );
-  });
-};
-
-const argsFor = (host: HostName, target: string, extra: readonly string[]): string[] => {
-  switch (host) {
-    case 'oxlint':
-      return ['-f', 'json', ...extra, target];
-    case 'rslint':
-      return ['--format', 'jsonline', ...extra, target];
-    case 'eslint':
-      return ['-f', 'json', ...extra, target];
-  }
-};
-
-const parseFor = (host: HostName, stdout: string): Promise<Finding[]> => {
-  switch (host) {
-    case 'oxlint':
-      return parseOxlint(stdout);
-    case 'rslint':
-      return parseRslint(stdout);
-    case 'eslint':
-      return parseEslint(stdout);
-  }
-};
-
-const runHost = async (
-  host: HostName,
-  target: string,
-  extra: readonly string[] = [],
-): Promise<HostRun> => {
-  const result = runLintHost({
-    bin: path.join(repoRoot, 'node_modules/.bin', host),
-    args: argsFor(host, target, extra),
-    cwd: repoRoot,
-    label: `${host} ${target}`,
-  });
-  return { result, findings: await parseFor(host, result.stdout) };
-};
-
 const runs = new Map<string, HostRun>();
 const key = (host: HostName, folder: Folder): string => `${host}:${folder}`;
 
-const VIOLATION_RUN: HostExpectation = { status: 1 };
-const CLEAN_RUN: HostExpectation = { status: 0 };
-
 const runFor = (name: string): HostRun => runs.get(name) ?? unreachable(`no host run for ${name}`);
-
-const syntheticRun = (fields: Partial<HostRunResult>): HostRunResult => ({
-  status: 1,
-  signal: null,
-  errorCode: undefined,
-  stdout: '',
-  stderr: '',
-  attempts: 1,
-  crash: undefined,
-  ...fields,
-});
-
-const violationVerdict = (host: HostName, run: HostRun, file: string, rule: string) => ({
-  host,
-  problems: hostRunProblems(run.result, VIOLATION_RUN),
-  reported: run.findings.some((finding) => finding.file === file && finding.rule === rule),
-});
-
-const completedViolation = (host: HostName) => ({ host, problems: [], reported: true });
-
-const CONFIG_REJECTION: Readonly<Record<HostName, HostExpectation>> = {
-  oxlint: { status: 1, attempts: 1, diagnostic: /Failed to parse config .*does-not-exist\.json/ },
-  rslint: { status: 1, attempts: 1, diagnostic: /config file not found: .*does-not-exist\.ts/ },
-  eslint: {
-    status: 2,
-    attempts: 1,
-    diagnostic: /ENOENT: no such file or directory, stat '.*does-not-exist\.ts'/,
-  },
-};
-
-const rejectionProblems = (host: HostName, fields: Partial<HostRunResult>): readonly string[] =>
-  hostRunProblems(syntheticRun(fields), CONFIG_REJECTION[host]);
-
-const noDiagnostic = (host: HostName, output: string): string =>
-  `output does not match ${String(CONFIG_REJECTION[host].diagnostic)}: ${output}`;
 
 describe('lint hosts', () => {
   beforeAll(async () => {
@@ -419,62 +276,5 @@ describe('lint hosts', () => {
         problems: [],
       });
     }
-  });
-});
-
-describe('lint host verdicts', () => {
-  it('[LH-14] a wrapped engine crash or an unrelated failure is not a config rejection', () => {
-    const named = 'Error: config file not found: /repo/does-not-exist.ts';
-    const unrelated = 'Error: no files matched';
-    const spawnFailure = 'rslint: Go spawn/runtime error: spawn EAGAIN';
-    const problems = (fields: Partial<HostRunResult>) => rejectionProblems('rslint', fields);
-    expect(problems({ stderr: named })).toEqual([]);
-    expect(problems({ stderr: named, status: 137 })).toEqual(['exit status 137, expected 1']);
-    expect(problems({ stderr: unrelated })).toEqual([noDiagnostic('rslint', unrelated)]);
-    expect(problems({ status: 137 })).toEqual([
-      'exit status 137, expected 1',
-      noDiagnostic('rslint', '(empty)'),
-    ]);
-    expect(problems({ status: 128 })).toEqual([
-      'exit status 128, expected 1',
-      noDiagnostic('rslint', '(empty)'),
-    ]);
-    expect(problems({ status: 2, stderr: spawnFailure })).toEqual([
-      'exit status 2, expected 1',
-      noDiagnostic('rslint', spawnFailure),
-    ]);
-    expect(problems({ stderr: named, attempts: 2 })).toEqual(['attempts 2, expected 1']);
-  });
-
-  it('[LH-15] a config rejection at a path with spaces is accepted', () => {
-    const rejections: Readonly<Record<HostName, Partial<HostRunResult>>> = {
-      oxlint: { stdout: 'Failed to parse config /tmp/repo with space/does-not-exist.json' },
-      rslint: { stdout: 'Error: config file not found: /tmp/repo with space/does-not-exist.ts' },
-      eslint: {
-        status: 2,
-        stdout:
-          "Error: ENOENT: no such file or directory, stat '/tmp/repo with space/does-not-exist.ts'",
-      },
-    };
-    for (const host of HOSTS) {
-      expect({ host, problems: rejectionProblems(host, rejections[host]) }).toEqual({
-        host,
-        problems: [],
-      });
-    }
-  });
-
-  it('[LH-16] findings printed before an engine crash do not prove a completed run', () => {
-    const finding = { file: 'export-all.ts', rule: 'no-restricted-syntax' };
-    const verdict = (status: number) => {
-      const run = { result: syntheticRun({ status }), findings: [finding] };
-      return violationVerdict('rslint', run, finding.file, finding.rule);
-    };
-    expect(verdict(1)).toEqual(completedViolation('rslint'));
-    expect(verdict(137)).toEqual({
-      host: 'rslint',
-      problems: ['exit status 137, expected 1'],
-      reported: true,
-    });
   });
 });
