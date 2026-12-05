@@ -1,8 +1,9 @@
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { createRequire } from 'node:module';
 import { constants } from 'node:os';
 import process from 'node:process';
+import type { Result } from '@better-effect/core';
+import { runLauncher } from './airlocks/rslint-io.ts';
+import type { LauncherEnd } from './airlocks/rslint-io.ts';
+import type { RslintStartError } from './rslint-error.ts';
 
 export const REPORT_PREFIX = 'run-rslint:';
 export const RSLINT_BIN_ID = '@rslint/core/bin';
@@ -26,9 +27,6 @@ const isSignal = (value: unknown): value is NodeJS.Signals =>
 
 const statusOf = (signal: NodeJS.Signals): number => SIGNAL_EXIT_BASE + constants.signals[signal];
 
-const firstLine = (error: unknown): string =>
-  String(error instanceof Error ? error.message : error).split('\n')[0] ?? '';
-
 function hintFor(code: number): string {
   const signal = LAUNCHER_ENCODED_SIGNALS.find((name) => statusOf(name) === code);
   return signal === undefined
@@ -47,19 +45,25 @@ function describeEnd(code: unknown, signal: unknown): End {
   return { status: code, text: `exited with status ${String(code)}${hintFor(code)}` };
 }
 
-async function runLauncher(
-  args: readonly string[],
-  bin: string,
-  node: string,
-): Promise<End | undefined> {
-  try {
-    const launcher = createRequire(import.meta.url).resolve(bin);
-    const child = spawn(node, [launcher, ...args], { stdio: 'inherit' });
-    const ended: unknown[] = await once(child, 'exit');
-    const [code, signal] = ended;
-    return code === 0 ? undefined : describeEnd(code, signal);
-  } catch (error) {
-    return { status: UNKNOWN_EXIT_STATUS, text: `could not be started (${firstLine(error)})` };
+const startFailure = (reason: unknown): End => ({
+  status: UNKNOWN_EXIT_STATUS,
+  text: `could not be started (${String(reason instanceof Error ? reason.message : reason)})`,
+});
+
+function endOf(outcome: Result<LauncherEnd, RslintStartError>): End | undefined {
+  switch (outcome.kind) {
+    case 'ok':
+      return outcome.value.code === 0
+        ? undefined
+        : describeEnd(outcome.value.code, outcome.value.signal);
+    case 'failure':
+      return startFailure(outcome.error);
+    case 'defect':
+      return startFailure(outcome.defect);
+    case 'aborted':
+      return startFailure(outcome.reason);
+    default:
+      return outcome satisfies never;
   }
 }
 
@@ -68,7 +72,7 @@ export async function main(
   bin: string = RSLINT_BIN_ID,
   node: string = process.execPath,
 ): Promise<number> {
-  const end = await runLauncher(args, bin, node);
+  const end = endOf(await runLauncher(args, bin, node));
   if (end === undefined) return 0;
   const line = `${REPORT_PREFIX} "${['rslint', ...args].join(' ')}" ${end.text}`;
   console.error(line.replaceAll(/\r?\n|\r/gu, ' '));
