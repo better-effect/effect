@@ -88,13 +88,13 @@ describe('cli/bench-failure-paths', () => {
   });
 
   it('[regression] a failure that is not an Error is reported as text with the internal exit code and the worktree is removed', async () => {
-    const reason = 'boom' as unknown as Error;
+    const reason = 'boom';
     let reads = 0;
     const run = benchIo(succeed, () => {
       reads += 1;
       return new Promise((resolve, reject) => {
         if (reads === 1) resolve('abc1234');
-        else reject(reason);
+        else Reflect.apply(reject, undefined, [reason]);
       });
     });
     expect(await runBenchCommand(ENTRY_ARGS, run.io)).toBe(ExitCode.INTERNAL);

@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { main, USAGE } from '../src/main.ts';
 import { nodeIo } from '../src/node-ports.ts';
@@ -9,7 +10,6 @@ afterAll(cleanupProjects);
 
 const CLI_DIR = join(PACKAGES_DIR, 'cli');
 
-/** The old short name followed by a command, an option or the `<command>` placeholder, or quoted alone. */
 const OLD_COMMAND = /(^|[^\w./@-])be (check|upgrade|bench|report|--|<command>)|`be`/;
 
 function capture(): { out: string[]; err: string[]; io: ReturnType<typeof nodeIo> } {
@@ -23,14 +23,30 @@ function capture(): { out: string[]; err: string[]; io: ReturnType<typeof nodeIo
   return { out, err, io };
 }
 
+const fieldOf = (value: unknown, key: string): unknown =>
+  typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+
+const isStringMap = (value: unknown): value is Readonly<Record<string, string>> =>
+  typeof value === 'object' &&
+  value !== null &&
+  Object.values(value).every((item: unknown) => typeof item === 'string');
+
 interface Manifest {
-  readonly bin?: Readonly<Record<string, string>>;
-  readonly description?: string;
+  readonly bin?: Readonly<Record<string, string>> | undefined;
+  readonly description?: string | undefined;
 }
 
 async function readManifest(): Promise<Manifest> {
   const parsed: unknown = JSON.parse(await readFile(join(CLI_DIR, 'package.json'), 'utf8'));
-  return parsed as Manifest;
+  const bin = fieldOf(parsed, 'bin');
+  const description = fieldOf(parsed, 'description');
+  if (bin !== undefined && !isStringMap(bin)) {
+    return unreachable('package.json "bin" must map command names to paths');
+  }
+  if (description !== undefined && typeof description !== 'string') {
+    return unreachable('package.json "description" must be a string');
+  }
+  return { bin, description };
 }
 
 async function sourceFiles(dir: string): Promise<readonly string[]> {

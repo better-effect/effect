@@ -1,11 +1,12 @@
 import { chmod, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { expect } from '@rstest/core';
 import type { CodemodResult } from '../../src/codemod.ts';
 import { ExitCode } from '../../src/exit-codes.ts';
 import type { ExecResult, Ports } from '../../src/ports.ts';
 import type { CheckResult, GeneratedFile } from '../../src/types.ts';
-import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../../src/upgrade.ts';
+import type { UpgradeOptions, UpgradeStages } from '../../src/upgrade.ts';
 import { fakeWorld } from './fake-ports.ts';
 import type { ExecCall, FakeWorld } from './fake-ports.ts';
 import { OXFMT_WRAPPER, makeProject, readFileText, realPorts } from './project.ts';
@@ -134,10 +135,42 @@ export function formattedArgs(w: FakeWorld): readonly (readonly string[])[] {
   return formatterCalls(w).map((call) => call.args.toSorted());
 }
 
-export function record(w: FakeWorld): UpgradeRecord {
+export interface StoredUpgrade {
+  readonly exitCode: number;
+  readonly notes: readonly string[];
+  readonly filesRewritten: boolean;
+  readonly node: { readonly mismatch: boolean; readonly allowed: boolean };
+  readonly harness: { readonly exitCode: number } | undefined;
+}
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const isStoredNode = (value: unknown): value is StoredUpgrade['node'] =>
+  isRecord(value) &&
+  typeof value['mismatch'] === 'boolean' &&
+  typeof value['allowed'] === 'boolean';
+
+const isStoredHarness = (value: unknown): value is { readonly exitCode: number } =>
+  isRecord(value) && typeof value['exitCode'] === 'number';
+
+export function record(w: FakeWorld): StoredUpgrade {
   const text = w.files.get(RECORD);
   expect(text, 'no upgrade.json written').toBeDefined();
-  return JSON.parse(String(text)) as UpgradeRecord;
+  const parsed: unknown = JSON.parse(String(text));
+  if (!isRecord(parsed)) return unreachable('upgrade.json is not an object');
+  const { exitCode, notes, filesRewritten, node, harness } = parsed;
+  if (
+    typeof exitCode !== 'number' ||
+    !Array.isArray(notes) ||
+    !notes.every((note: unknown) => typeof note === 'string') ||
+    typeof filesRewritten !== 'boolean' ||
+    !isStoredNode(node) ||
+    (harness !== undefined && !isStoredHarness(harness))
+  ) {
+    return unreachable('upgrade.json lacks exitCode, notes, filesRewritten, node or harness');
+  }
+  return { exitCode, notes, filesRewritten, node, harness };
 }
 
 export const inSrc = (file: string): string => `${CWD}/${file}`;

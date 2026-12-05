@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import { idempotentCalls } from '../src/idempotent-marks.ts';
@@ -18,6 +19,14 @@ import {
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
+
+const isMark = (value: unknown): value is IdempotentMark =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof Reflect.get(value, 'file') === 'string' &&
+  typeof Reflect.get(value, 'line') === 'number' &&
+  typeof Reflect.get(value, 'op') === 'string' &&
+  typeof Reflect.get(value, 'oldRetry') === 'string';
 
 const SECTION = '## Marked idempotent, not proven';
 
@@ -62,7 +71,6 @@ function parts(idempotentMarks?: readonly IdempotentMark[]): ReportParts {
   };
 }
 
-/** The lines of the Markdown section, up to the next heading. */
 function sectionOf(report: MigrationReport): readonly string[] {
   const lines = renderMarkdown(report).split('\n');
   const start = lines.indexOf(SECTION);
@@ -216,10 +224,17 @@ describe('[report idempotent marks] upgrade', () => {
       },
       ports,
     );
-    const report = JSON.parse(
+    const written: unknown = JSON.parse(
       await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
-    ) as MigrationReport;
-    expect(report.idempotentMarks.map((mark) => [mark.file, mark.op])).toEqual([
+    );
+    const marks: unknown =
+      typeof written === 'object' && written !== null
+        ? Reflect.get(written, 'idempotentMarks')
+        : undefined;
+    if (!Array.isArray(marks) || !marks.every(isMark)) {
+      return unreachable('report.json has no idempotentMarks list');
+    }
+    expect(marks.map((mark) => [mark.file, mark.op])).toEqual([
       ['src/index.ts', 'fetchUser'],
       ['src/index.ts', 'other'],
     ]);

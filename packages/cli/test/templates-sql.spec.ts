@@ -1,5 +1,6 @@
 import { ok as assert } from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
 import { sqlTemplate } from '../src/templates/sql.ts';
@@ -32,16 +33,16 @@ const NO_RETRY_TEXT = 'retryOnError: false';
 const FIXTURE_TIMEOUT_MS = 60_000;
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 
-const moduleId = (module: SqlModule): string => `airlocks/${module}.ts`;
+const moduleId = (module: SqlModule): `airlocks/${SqlModule}.ts` => `airlocks/${module}.ts`;
 const importOf = (module: SqlModule): string =>
   `import { ${module} } from '../airlocks/${module}.ts';\nexport const used = ${module};\n`;
-const entry = (id: string, status: GeneratedFile['status']): GeneratedFile => ({
-  module: id as GeneratedFile['module'],
+const entry = (id: GeneratedFile['module'], status: GeneratedFile['status']): GeneratedFile => ({
+  module: id,
   path: id,
   status,
 });
-const written = (id: string): GeneratedFile => entry(id, 'written');
-const present = (id: string): GeneratedFile => entry(id, 'present');
+const written = (id: GeneratedFile['module']): GeneratedFile => entry(id, 'written');
+const present = (id: GeneratedFile['module']): GeneratedFile => entry(id, 'present');
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -590,6 +591,62 @@ interface Probe {
   readonly tries: Readonly<Record<string, Attempt>>;
 }
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const isOptional = (value: unknown, type: 'string' | 'boolean'): boolean =>
+  value === undefined || typeof value === type;
+
+const hasDescribedTexts = (value: Readonly<Record<string, unknown>>): boolean =>
+  typeof value['id'] === 'string' &&
+  typeof value['name'] === 'string' &&
+  typeof value['message'] === 'string' &&
+  isOptional(value['code'], 'string') &&
+  isOptional(value['constraint'], 'string') &&
+  isOptional(value['kind'], 'string');
+
+const isDescribed = (value: unknown): value is Described =>
+  isRecord(value) &&
+  hasDescribedTexts(value) &&
+  typeof value['causeSame'] === 'boolean' &&
+  isOptional(value['causeInner'], 'boolean') &&
+  typeof value['isError'] === 'boolean' &&
+  typeof value['transient'] === 'boolean' &&
+  isRecord(value['json']);
+
+const isAttempt = (value: unknown): value is Attempt =>
+  isRecord(value) &&
+  typeof value['calls'] === 'number' &&
+  typeof value['kind'] === 'string' &&
+  isOptional(value['name'], 'string');
+
+const isFlags = (value: unknown): value is Readonly<Record<string, boolean>> =>
+  isRecord(value) && Object.values(value).every((item: unknown) => typeof item === 'boolean');
+
+const isAttempts = (value: unknown): value is Readonly<Record<string, Attempt>> =>
+  isRecord(value) && Object.values(value).every(isAttempt);
+
+function probeOf(text: string): Probe {
+  const parsed: unknown = JSON.parse(text);
+  if (!isRecord(parsed)) return unreachable('the probe did not print an object');
+  const { rows, specials, getterRuns, nodeSqlite, transient, tries } = parsed;
+  if (
+    !Array.isArray(rows) ||
+    !rows.every(isDescribed) ||
+    !Array.isArray(specials) ||
+    !specials.every(isDescribed) ||
+    typeof getterRuns !== 'number' ||
+    !isDescribed(nodeSqlite) ||
+    !isFlags(transient) ||
+    !isAttempts(tries)
+  ) {
+    return unreachable(
+      'the probe output lacks rows, specials, getterRuns, nodeSqlite, transient or tries',
+    );
+  }
+  return { rows, specials, getterRuns, nodeSqlite, transient, tries };
+}
+
 interface Fixture {
   readonly tsc: { readonly code: number; readonly output: string };
   readonly probe: Probe;
@@ -633,7 +690,7 @@ function fixture(): Promise<Fixture> {
     assert(ran.code === 0, `probe failed (${String(ran.code)}): ${ran.stderr}`);
     return {
       tsc: { code: checked.code, output: checked.stdout + checked.stderr },
-      probe: JSON.parse(ran.stdout) as Probe,
+      probe: probeOf(ran.stdout),
     };
   })();
   return fixturePromise;
@@ -994,7 +1051,7 @@ describe('cli/templates-sql', () => {
 
   it('[SQ-17] [regression] a file that imports the six existing modules writes exactly those six, in registry order, with the current texts (valid)', async () => {
     const existing = Object.values(TEMPLATES)
-      .map((template) => template.path as string)
+      .map((template) => template.path)
       .filter((id) => EXISTING_IDS.includes(id));
     expect(existing).toEqual(EXISTING_IDS);
     const imports = EXISTING_IDS.map(

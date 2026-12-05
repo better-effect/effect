@@ -30,11 +30,8 @@ const FILES: Readonly<Record<string, string>> = {
 type Layout = 'root' | 'nested' | 'none';
 
 interface Place {
-  /** Temp directory as `mkdtemp` made it. */
   readonly top: string;
-  /** Its resolved path (macOS `/var` is `/private/var`). */
   readonly realTop: string;
-  /** The parent of the repo or project; its name is the personal marker. */
   readonly base: string;
   readonly project: string;
 }
@@ -142,9 +139,17 @@ async function readReportDir(project: string, dir = 'be-migration'): Promise<Wri
   return { 'report.json': json ?? '', 'report.md': markdown ?? '', 'upgrade.json': record ?? '' };
 }
 
+function pathOf(value: unknown, ...keys: readonly string[]): unknown {
+  return keys.reduce<unknown>(
+    (current, key) =>
+      typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined,
+    value,
+  );
+}
+
 function rootOf(written: Written): string | undefined {
-  const report = JSON.parse(written['report.json']) as { project: { root?: string } };
-  return report.project.root;
+  const root = pathOf(JSON.parse(written['report.json']), 'project', 'root');
+  return typeof root === 'string' ? root : undefined;
 }
 
 async function runIn(
@@ -207,10 +212,10 @@ describe('what the written files may quote', () => {
       },
     );
     expectNoLeak(written, where);
-    const report = JSON.parse(written['report.json']) as {
-      check: { findings: { message: string }[] };
-    };
-    const message = report.check.findings[0]?.message ?? '';
+    const findings = pathOf(JSON.parse(written['report.json']), 'check', 'findings');
+    const first: unknown = Array.isArray(findings) ? findings[0] : undefined;
+    const reported = pathOf(first, 'message');
+    const message = typeof reported === 'string' ? reported : '';
     expect(message).toContain('tsc: src/index.ts(1,1): TS2307 cannot find ../shared/x.ts');
     expect(message).toContain('cache ~/.cache/x');
   });
@@ -400,16 +405,20 @@ describe('what the stages and the harness see', () => {
       ],
     };
     await upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ codemod }) }, w.ports);
-    const report = JSON.parse(w.files.get(`${FAKE_DIR}/be-migration/report.json`) ?? '{}') as {
-      tool: { mappingsHash: string };
-      project: { root: string };
-      files: { file: string; sites: { line: number; outcome: string; row: { id: string } }[] }[];
-    };
-    expect(report.tool.mappingsHash).toMatch(/^[0-9a-f]{8,}$/);
-    expect(report.project.root).toBe('.');
-    const site = report.files.flatMap((file) => file.sites)[0];
-    expect(site?.row.id).toBe('Effect.runPromise');
-    expect(site?.line).toBe(2);
-    expect(site?.outcome).not.toBe('fallback');
+    const report: unknown = JSON.parse(w.files.get(`${FAKE_DIR}/be-migration/report.json`) ?? '{}');
+    const hash = pathOf(report, 'tool', 'mappingsHash');
+    expect(typeof hash === 'string' ? hash : '').toMatch(/^[0-9a-f]{8,}$/);
+    expect(pathOf(report, 'project', 'root')).toBe('.');
+    const files = pathOf(report, 'files');
+    const sites: readonly unknown[] = Array.isArray(files)
+      ? files.flatMap((file: unknown): readonly unknown[] => {
+          const own = pathOf(file, 'sites');
+          return Array.isArray(own) ? own : [];
+        })
+      : [];
+    const site = sites[0];
+    expect(pathOf(site, 'row', 'id')).toBe('Effect.runPromise');
+    expect(pathOf(site, 'line')).toBe(2);
+    expect(pathOf(site, 'outcome')).not.toBe('fallback');
   });
 });
