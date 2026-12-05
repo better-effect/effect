@@ -104,7 +104,12 @@
     },
     "dist-scan": {
       "cache": false,
-      "dependsOn": ["build"]
+      "dependsOn": ["build"],
+      "options": {
+        "env": {
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
+      }
     },
     "format-check": {
       "cache": false
