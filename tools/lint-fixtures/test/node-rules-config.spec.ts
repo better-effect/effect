@@ -1,0 +1,127 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { describe, expect, it } from '@rstest/core';
+import { parseJson } from '../../scripts/airlocks/script-io.ts';
+
+const repoRoot = path.resolve(import.meta.dirname, '../../..');
+
+const NODE_PLUGIN = 'node';
+const NODE_RULES: readonly string[] = [
+  'node/no-process-exit',
+  'node/no-deprecated-api',
+  'node/no-unsupported-features/node-builtins',
+  'node/no-unsupported-features/es-builtins',
+  'node/no-unsupported-features/es-syntax',
+];
+const CLI_PACKAGE = 'cli';
+const CLI_FLOOR = '>=24.8.0';
+const DEFAULT_FLOOR = '>=24';
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const asList = (value: unknown): readonly unknown[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const list: readonly unknown[] = value;
+  return list;
+};
+
+const rulesOf = (block: Record<string, unknown>): Record<string, unknown> => {
+  const rules = block['rules'];
+  return isRecord(rules) ? rules : {};
+};
+
+const parseText = async (file: string, what: string): Promise<unknown> => {
+  const parsed = await parseJson(readFileSync(path.join(repoRoot, file), 'utf8'), what);
+  return parsed.kind === 'ok' ? parsed.value : undefined;
+};
+
+const loadRslintBlocks = async (): Promise<readonly Record<string, unknown>[]> => {
+  const loaded: unknown = await import(pathToFileURL(path.join(repoRoot, 'rslint.config.ts')).href);
+  return asList(isRecord(loaded) ? loaded['default'] : undefined).filter(isRecord);
+};
+
+const blocksSetting = (
+  blocks: readonly Record<string, unknown>[],
+  rule: string,
+): Record<string, unknown>[] => blocks.filter((block) => rule in rulesOf(block));
+
+const isNodeRuleId = (id: string): boolean => id.startsWith('node/');
+
+const packageNames = (): readonly string[] =>
+  readdirSync(path.join(repoRoot, 'packages'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => {
+      try {
+        readFileSync(path.join(repoRoot, 'packages', name, 'package.json'), 'utf8');
+        return true;
+      } catch {
+        return false;
+      }
+    });
+
+const nodeFloorOf = async (name: string): Promise<unknown> => {
+  const manifest = await parseText(`packages/${name}/package.json`, `${name} package.json`);
+  const engines = isRecord(manifest) ? manifest['engines'] : undefined;
+  return isRecord(engines) ? engines['node'] : undefined;
+};
+
+describe('node rules in the root configs', () => {
+  it('[ND-01] the rslint config declares the node plugin and holds the five node rules at error with no options', async () => {
+    const blocks = await loadRslintBlocks();
+    const declaring = blocks.filter((block) => asList(block['plugins']).includes(NODE_PLUGIN));
+    expect(declaring.length).toBeGreaterThan(0);
+    for (const rule of NODE_RULES) {
+      const holders = blocksSetting(blocks, rule);
+      expect({ rule, holders: holders.length }).toEqual({ rule, holders: 1 });
+      expect({ rule, value: rulesOf(holders[0] ?? {})[rule] }).toEqual({ rule, value: 'error' });
+      expect(declaring).toContain(holders[0]);
+    }
+  });
+
+  it('[ND-02] [regression] no rslint block turns a node rule off, sets a version or lists ignores', async () => {
+    const blocks = await loadRslintBlocks();
+    const offenders = blocks.flatMap((block) =>
+      Object.entries(rulesOf(block))
+        .filter(([id, value]) => isNodeRuleId(id) && value !== 'error')
+        .map(([id]) => id),
+    );
+    expect(offenders).toEqual([]);
+    const nodeRulesInExceptionBlocks = blocks
+      .filter((block) => 'files' in block && block['files'] !== undefined)
+      .filter((block) => NODE_RULES.some((rule) => rule in rulesOf(block)))
+      .filter((block) => asList(block['files']).some((entry) => entry !== '**/*.ts'));
+    expect(nodeRulesInExceptionBlocks).toEqual([]);
+  });
+
+  it('[ND-03] [regression] the oxlint config enables no node rule and no node plugin', async () => {
+    const config = await parseText('.oxlintrc.json', 'oxlint config');
+    const top = isRecord(config) ? config : {};
+    const overrides = asList(top['overrides']).filter(isRecord);
+    const everyRule = [top, ...overrides].flatMap((block) => Object.keys(rulesOf(block)));
+    expect(everyRule.length).toBeGreaterThan(0);
+    expect(everyRule.filter(isNodeRuleId)).toEqual([]);
+    const plugins = [top, ...overrides].flatMap((block) => asList(block['plugins']));
+    expect(plugins).not.toContain(NODE_PLUGIN);
+  });
+
+  it('[ND-04] the CLI states the Node 24.8 floor and every other package keeps Node 24', async () => {
+    const names = packageNames();
+    expect(names).toContain(CLI_PACKAGE);
+    expect(names.length).toBe(10);
+    const floors = await Promise.all(
+      names.map(async (name) => ({ name, node: await nodeFloorOf(name) })),
+    );
+    expect(floors.map((entry) => entry.name).toSorted()).toEqual(names.toSorted());
+    for (const { name, node } of floors) {
+      expect({ name, node }).toEqual({
+        name,
+        node: name === CLI_PACKAGE ? CLI_FLOOR : DEFAULT_FLOOR,
+      });
+    }
+  });
+});

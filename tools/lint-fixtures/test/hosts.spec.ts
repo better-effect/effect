@@ -18,6 +18,14 @@ interface HostRun {
   readonly findings: readonly Finding[];
 }
 
+interface OwnedRow {
+  readonly id: string;
+  readonly file: string;
+  readonly host: HostName;
+  readonly rule: string;
+  readonly title: string;
+}
+
 interface Expectation {
   readonly id: string;
   readonly file: string;
@@ -102,6 +110,30 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
+  },
+];
+
+const OWNED_BY_ONE_HOST: readonly OwnedRow[] = [
+  {
+    id: 'LH-1807-01',
+    file: 'process-exit.ts',
+    host: 'rslint',
+    rule: 'node/no-process-exit',
+    title: 'process.exit is reported by rslint',
+  },
+  {
+    id: 'LH-1807-02',
+    file: 'deprecated-api.ts',
+    host: 'rslint',
+    rule: 'node/no-deprecated-api',
+    title: 'a deprecated Node API is reported by rslint',
+  },
+  {
+    id: 'LH-1807-03',
+    file: 'unsupported-node-builtin.ts',
+    host: 'rslint',
+    rule: 'node/no-unsupported-features/node-builtins',
+    title: 'a Node builtin newer than the package floor is reported by rslint',
   },
 ];
 
@@ -273,6 +305,15 @@ describe('lint hosts', () => {
           completedViolation(host),
         );
       }
+    });
+  }
+
+  for (const row of OWNED_BY_ONE_HOST) {
+    it(`[${row.id}] ${row.title}`, () => {
+      const run = runFor(key(row.host, 'violations'));
+      expect(violationVerdict(row.host, run, row.file, row.rule)).toEqual(
+        completedViolation(row.host),
+      );
     });
   }
 
