@@ -21,9 +21,9 @@ interface HostRun {
 interface Expectation {
   readonly id: string;
   readonly file: string;
-  readonly oxlint: string;
-  readonly rslint: string;
-  readonly eslint: string;
+  readonly oxlint?: string;
+  readonly rslint?: string;
+  readonly eslint?: string;
 }
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
@@ -102,6 +102,12 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
+  },
+  { id: 'LH-1794-1', file: 'prefer-global-this.ts', rslint: 'unicorn/prefer-global-this' },
+  {
+    id: 'LH-1794-2',
+    file: 'prefer-add-event-listener.ts',
+    oxlint: 'unicorn(prefer-add-event-listener)',
   },
 ];
 
@@ -265,11 +271,17 @@ describe('lint hosts', () => {
       'LH-10': 'Function constructor is reported by every host',
       'LH-11': 'string handler of setTimeout is reported by every host',
       'LH-12': 'string handler of setInterval is reported by every host',
+      'LH-1794-1': 'window instead of globalThis is reported by rslint',
+      'LH-1794-2': 'an on-property handler is reported by oxlint',
     };
     it(`[${expectation.id}] ${titles[expectation.id] ?? expectation.file}`, () => {
       for (const host of HOSTS) {
+        const rule = expectation[host];
+        if (rule === undefined) {
+          continue;
+        }
         const run = runFor(key(host, 'violations'));
-        expect(violationVerdict(host, run, expectation.file, expectation[host])).toEqual(
+        expect(violationVerdict(host, run, expectation.file, rule)).toEqual(
           completedViolation(host),
         );
       }
