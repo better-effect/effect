@@ -478,19 +478,12 @@ var MERGE_TEMP_PREFIX = "pr-frozen-";
 var STATUS_YES = 0;
 var STATUS_NO = 1;
 var MERGE_NAMES = ["ours", "base", "theirs"];
-function detailOf(thrown) {
-  if (!(thrown instanceof Error)) return String(thrown);
-  const stderr = Reflect.get(thrown, "stderr");
-  const text = typeof stderr === "string" || Buffer.isBuffer(stderr) ? stderr.toString().trim() : "";
-  return text === "" ? thrown.message : text;
-}
-var failing = (describe) => airlock({
-  classify: (thrown) => new GitError({ message: describe(thrown) }),
+var failing = () => airlock({
+  classify: (thrown) => new GitError({ message: thrown instanceof Error ? thrown.message : String(thrown) }),
   retryOnError: false
 });
-var failingGit = (args) => failing((thrown) => `git ${args.join(" ")}: ${detailOf(thrown)}`);
 function git(cwd, args, input) {
-  const call = failingGit(args);
+  const call = failing();
   return run(
     call(
       () => execFileSync("git", [...args], {
@@ -504,7 +497,7 @@ function git(cwd, args, input) {
   );
 }
 function statusOf(cwd, args) {
-  const probe = failingGit(args);
+  const probe = failing();
   return run(probe(() => spawnSync("git", [...args], { cwd, stdio: "ignore" }).status));
 }
 async function gitSucceeds(cwd, args) {
@@ -516,11 +509,10 @@ async function gitSucceeds(cwd, args) {
   return err(new GitError({ message }));
 }
 function gitBlob(cwd, id) {
-  const args = ["cat-file", "blob", id];
-  const call = failingGit(args);
+  const call = failing();
   return run(
     call(
-      () => execFileSync("git", args, {
+      () => execFileSync("git", ["cat-file", "blob", id], {
         cwd,
         stdio: ["ignore", "pipe", "pipe"],
         maxBuffer: GIT_OUTPUT_LIMIT
@@ -529,11 +521,10 @@ function gitBlob(cwd, id) {
   );
 }
 function hashBytes(cwd, content) {
-  const args = ["hash-object", "--stdin"];
-  const call = failingGit(args);
+  const call = failing();
   return run(
     call(
-      () => execFileSync("git", args, {
+      () => execFileSync("git", ["hash-object", "--stdin"], {
         cwd,
         input: content,
         encoding: "utf8",
@@ -543,7 +534,7 @@ function hashBytes(cwd, content) {
   );
 }
 function mergeFile(cwd, versions) {
-  const call = failingGit(["merge-file", "-p"]);
+  const call = failing();
   return run(
     call(() => {
       const folder = mkdtempSync(path.join(tmpdir(), MERGE_TEMP_PREFIX));
@@ -566,7 +557,7 @@ function mergeFile(cwd, versions) {
   );
 }
 function realPath(file) {
-  const resolve = failing((thrown) => `${file} cannot be resolved: ${detailOf(thrown)}`);
+  const resolve = failing();
   return run(resolve(() => realpathSync(file)));
 }
 
@@ -698,6 +689,7 @@ function frozenFiles(endpoints) {
 var FrozenGateError = class extends NamedError("FrozenGateError") {
 };
 var REGULAR_FILE_TYPE = "blob";
+var EXIT_ERROR = 2;
 var refuse = (message) => err(new FrozenGateError({ message }));
 function messageOf(thrown) {
   return thrown instanceof Error ? thrown.message : String(thrown);
@@ -715,6 +707,15 @@ function describeOutcome(outcome) {
     default:
       return outcome;
   }
+}
+async function runAsEntry(script, own, start) {
+  if (script === void 0) return void 0;
+  const entry = await realPath(script);
+  if (entry.kind !== "ok") {
+    console.error(describeOutcome(entry));
+    return EXIT_ERROR;
+  }
+  return entry.value === own ? start() : void 0;
 }
 function knowsCommit(cwd, sha) {
   return gitSucceeds(cwd, ["rev-parse", "--verify", "--quiet", `${sha}^{commit}`]);
@@ -763,8 +764,8 @@ async function versionsOf(cwd, file, history) {
   if (head.kind !== "ok") return head;
   return ok({ red: red.value, fork: fork.value, base: base.value, head: head.value });
 }
-function isRegularFile(entry2) {
-  return entry2 !== void 0 && entry2.type === REGULAR_FILE_TYPE;
+function isRegularFile(entry) {
+  return entry !== void 0 && entry.type === REGULAR_FILE_TYPE;
 }
 function keepsBaseEntry({ red, fork, base, head }) {
   return sameEntry(red, fork) && !sameEntry(fork, base) && sameEntry(head, base);
@@ -785,7 +786,7 @@ async function isCleanMergeOfBase(cwd, { red, fork, base, head }) {
   if (!isRegularFile(red) || !isRegularFile(fork) || !isRegularFile(base) || !isRegularFile(head)) {
     return ok(false);
   }
-  const sameMode = [fork, base, head].every((entry2) => entry2.mode === red.mode);
+  const sameMode = [fork, base, head].every((entry) => entry.mode === red.mode);
   if (!sameMode || sameEntry(red, fork) || sameEntry(fork, base)) return ok(false);
   const merged = await cleanMergeId(cwd, { red: red.id, fork: fork.id, base: base.id });
   return merged.kind === "ok" ? ok(merged.value === head.id) : merged;
@@ -813,7 +814,6 @@ var ENV_DRAFT = "PR_DRAFT";
 var ENV_BASE = "BASE_SHA";
 var EXIT_PASS = 0;
 var EXIT_VIOLATION = 1;
-var EXIT_ERROR = 2;
 var SHORT_SHA_LENGTH = 7;
 var DRAFT_NOTICE = "draft pull request without RED-SHA: frozen paths are not locked yet";
 var NOT_NEEDED_NOTICE = "no frozen path changed; no RED-SHA needed";
@@ -900,10 +900,12 @@ async function main(env, cwd) {
   console.error(describeOutcome(outcome));
   return EXIT_ERROR;
 }
-var entry = argv[1] === void 0 ? void 0 : await realPath(argv[1]);
-if (entry?.kind === "ok" && entry.value === import.meta.filename) {
-  process.exitCode = await main(process.env, process.cwd());
-}
+var code = await runAsEntry(
+  argv[1],
+  import.meta.filename,
+  () => main(process.env, process.cwd())
+);
+if (code !== void 0) process.exitCode = code;
 export {
   ENV_BASE,
   ENV_BODY,
