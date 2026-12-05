@@ -26,6 +26,13 @@ interface Expectation {
   readonly eslint: string;
 }
 
+interface SubsetExpectation {
+  readonly id: string;
+  readonly file: string;
+  readonly title: string;
+  readonly rules: Partial<Record<HostName, string>>;
+}
+
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 const fixturesRoot = 'tools/lint-fixtures';
 const HOSTS: readonly HostName[] = ['oxlint', 'rslint', 'eslint'];
@@ -102,6 +109,21 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
+  },
+];
+
+const SUBSET_EXPECTED: readonly SubsetExpectation[] = [
+  {
+    id: 'LH-1791',
+    file: 'extraneous-dependency.ts',
+    title: 'an import of a devDependency from package source is reported by rslint',
+    rules: { rslint: 'import/no-extraneous-dependencies' },
+  },
+  {
+    id: 'LH-1791-unpublished',
+    file: 'extraneous-dependency.ts',
+    title: 'an import of an unpublished package from package source is reported by rslint',
+    rules: { rslint: 'node/no-unpublished-import' },
   },
 ];
 
@@ -275,6 +297,26 @@ describe('lint hosts', () => {
       }
     });
   }
+
+  for (const expectation of SUBSET_EXPECTED) {
+    it(`[${expectation.id}] ${expectation.title}`, () => {
+      for (const host of HOSTS) {
+        const rule = expectation.rules[host];
+        if (rule === undefined) {
+          continue;
+        }
+        const run = runFor(key(host, 'violations'));
+        expect(violationVerdict(host, run, expectation.file, rule)).toEqual(
+          completedViolation(host),
+        );
+      }
+    });
+  }
+
+  it('[LH-1791-test] [regression] a devDependency import in the package test folder is not reported', () => {
+    const { findings } = runFor(key('rslint', 'violations'));
+    expect(findings.filter((finding) => finding.file === 'dev-dependency.ts')).toEqual([]);
+  });
 
   it('[LH-13] string-typed handler of setTimeout is reported by the typed hosts', () => {
     for (const host of TYPED_HOSTS) {
