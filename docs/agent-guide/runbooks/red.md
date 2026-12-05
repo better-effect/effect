@@ -10,8 +10,11 @@ A pickable `stage:red` issue: new, sent back by RED review, or disputed by GREEN
 
 Each pass, collect these candidates and take the first in the DL-254 order of the runbooks README (open PR first, then priority, then `Depends on`, then age; nothing else sorts):
 
-1. Issues you worked on before that are back in `stage:red`.
-2. New issues that are pickable (runbooks README).
+1. **Your open PRs with findings.** Issues back in `stage:red` with an open PR whose RED you wrote: a RED-review verdict, a `DISPUTE`, a test repair (Q75), red CI or a merge conflict on the RED side.
+2. **Other open PRs that need RED work ([owner decision DL-272](https://github.com/better-effect/effect/issues/1566)).** Any open PR in `stage:red` with findings, red CI, a conflict or a queue ejection and no live RED claim.
+3. **Open PRs that need GREEN work, when you did not write their RED.** First a PR in `stage:green` that needs repair (findings, red CI, a conflict or a queue ejection), then a RED-approved PR waiting for its first GREEN. Both have no live GREEN claim. Do the work as `green.md` says, under `claim/green-<n>`; RED and GREEN stay different workers.
+4. **Issues you worked on before** that are back in `stage:red` without an open PR.
+5. **New issues** that are pickable (runbooks README), only when 1 to 4 are empty.
 
 An adopted PR (I30): claim `claim/red-<n>` and work on its head branch ("Claiming"). Otherwise, claim: if the branch `issue-<n>` does not exist, create it through the claim command with `ref=refs/heads/issue-<n>`; that is the claim. If it exists, claim `claim/red-<n>`, but only when the first RED claim is no longer live (`docs/process.md`, "Claiming"). Post the `CLAIM` comment right after either claim. Release as "Claiming" says; a first RED claim that stops without `RED READY` ends with its `RELEASED` comment.
 
