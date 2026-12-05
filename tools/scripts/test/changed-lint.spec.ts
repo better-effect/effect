@@ -43,6 +43,7 @@ const DOC_BLOCK =
   '/** Gives the fixed answer. @internal @see https://github.com/better-effect/effect/issues/1054 */\n';
 const NOT_PUBLIC = /^packages\/kernel\/src\/internal\/other\.ts:1:1 @better-effect\/no-comments /;
 const FOREIGN_DOC = /^packages\/cache\/src\/memo\.ts:1:1 @better-effect\/no-comments /;
+const THROWING_CONFIG = "throw new Error('config boom');\n";
 
 const CONFIG = `import tseslint from 'typescript-eslint';
 
@@ -157,6 +158,11 @@ function expectPass(result: Run, line: string): void {
   expect(result.status, result.stderr).toBe(0);
 }
 
+function expectNotEnforced(result: Run): void {
+  expectPass(result, NOT_ENFORCED);
+  expect(result.stderr).toBe('');
+}
+
 function expectRefusal(result: Run, message: RegExp): void {
   expect(`${result.stdout}${result.stderr}`).toMatch(message);
   expect(result.stdout).not.toMatch(/^changed-lint: \d+ files/m);
@@ -234,11 +240,14 @@ describe('[changed-lint] the full rule set on the changed files', () => {
   );
 
   it(
-    '[CL-6] a missing base ref is a setup problem and never a pass',
+    '[CL-6] [regression] a missing base ref is a setup problem and never a pass, with or without the kernel',
     () => {
-      const fixture = changed({ [MEMO]: CLEAN });
-      fixtureGit(fixture.root, ['update-ref', '-d', BASE_REF], fixture.environment);
-      expectRefusal(run(fixture), NO_MERGE_BASE);
+      const kernelless = repository({}, CONFIG, NO_KERNEL);
+      commitAll(kernelless.root, { [MEMO]: CLEAN }, kernelless.environment);
+      for (const fixture of [changed({ [MEMO]: CLEAN }), kernelless]) {
+        fixtureGit(fixture.root, ['update-ref', '-d', BASE_REF], fixture.environment);
+        expectRefusal(run(fixture), NO_MERGE_BASE);
+      }
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -342,12 +351,16 @@ describe('[changed-lint] the full rule set on the changed files', () => {
   );
 
   it(
-    '[CL-15] over a base without the kernel the gate is not enforced, with a finding or no change',
+    '[CL-15] [regression] over a base without the kernel the gate is not enforced and loads no config, with a finding or no change',
     () => {
-      const fixture = repository({}, CONFIG, NO_KERNEL);
-      expectPass(run(fixture), NOT_ENFORCED);
+      const created = repository({}, THROWING_CONFIG, NO_KERNEL);
+      const fixture: Fixture = {
+        ...created,
+        environment: { ...created.environment, FORCE_COLOR: undefined, NO_COLOR: undefined },
+      };
+      expectNotEnforced(run(fixture));
       commitAll(fixture.root, { [MEMO]: FINDING }, fixture.environment);
-      expectPass(run(fixture), NOT_ENFORCED);
+      expectNotEnforced(run(fixture));
     },
     PROCESS_TIMEOUT_MS,
   );

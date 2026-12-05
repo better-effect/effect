@@ -52,8 +52,6 @@ export interface BorrowedRule {
     readonly options: readonly unknown[];
 }
 
-// Warning: (ae-forgotten-export) The symbol "CatalogueRow" needs to be exported by the entry point index.d.ts
-//
 // @public
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets;
 
@@ -67,6 +65,44 @@ export interface CallSpec {
 
 // @public (undocumented)
 export function callSpecOf(node: NodeRecord, coreOf: CoreCallee, text?: TextOf, site?: NodeRecord, hoisted?: ReadonlySet<string>): CallSpec | undefined;
+
+// @public
+export interface CatalogueRow {
+    // (undocumented)
+    readonly docRow: string;
+    // Warning: (ae-forgotten-export) The symbol "RuleEngine" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly engine: RuleEngine;
+    // Warning: (ae-forgotten-export) The symbol "RuleFix" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly fix: RuleFix;
+    // (undocumented)
+    readonly goal: string;
+    // (undocumented)
+    readonly id: string;
+    // Warning: (ae-forgotten-export) The symbol "RuleKind" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly kind: RuleKind;
+    // Warning: (ae-forgotten-export) The symbol "CatalogueMessage" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly messages: Readonly<Record<string, CatalogueMessage>>;
+    // (undocumented)
+    readonly needs: RuleNeeds;
+    // Warning: (ae-forgotten-export) The symbol "PresetName" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly presets: readonly PresetName[];
+    // (undocumented)
+    readonly renamedFrom?: string;
+    // (undocumented)
+    readonly severity: 'error' | 'warn';
+    // (undocumented)
+    readonly status: 'built' | 'backlog';
+}
 
 // @public (undocumented)
 export const CHECK_DEFAULTS: CheckDefaults;
@@ -203,8 +239,6 @@ export type NodeRecord = {
     readonly [key: string]: unknown;
 };
 
-// Warning: (ae-forgotten-export) The symbol "PresetName" needs to be exported by the entry point index.d.ts
-//
 // @public
 export const OXLINT_PRESET_FILES: readonly PresetName[];
 
@@ -240,6 +274,9 @@ export const repoConfigs: {
 };
 
 // @public
+export function rowOf(id: string): CatalogueRow | undefined;
+
+// @public
 export interface RuleHints {
     readonly memoExports: readonly string[];
     readonly providedDepsExports: readonly string[];
@@ -254,8 +291,6 @@ export type RuleLevel = 'error' | 'warn' | 'off';
 // @public
 export interface RuleMeta {
     readonly cites: readonly string[];
-    // Warning: (ae-forgotten-export) The symbol "RuleFix" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     readonly fix: RuleFix;
     readonly fixMessage: string;

@@ -12,8 +12,11 @@
         "{workspaceRoot}/packages/**/*",
         "{workspaceRoot}/docs/**/*",
         "{workspaceRoot}/nx.json",
+        "{workspaceRoot}/AGENTS.md",
         "{workspaceRoot}/pnpm-lock.yaml",
-        "{workspaceRoot}/.changeset/**/*"
+        "{workspaceRoot}/.changeset/**/*",
+        "{workspaceRoot}/.github/workflows/ci.yml",
+        "{workspaceRoot}/**/tsconfig*.json"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -32,7 +35,7 @@
       "options": {
         "commands": [
           "oxlint --deny-warnings tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "rslint --quiet tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
+          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
           "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts"
         ],
         "parallel": false
@@ -48,7 +51,7 @@
     "frozen-tests": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/check-tests-frozen.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts"
       }
     },
     "behaviour-coverage": {
@@ -104,6 +107,13 @@
         "command": "node tools/scripts/api-changeset.ts"
       }
     },
+    "api-parameter-names": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-parameter-names.ts"
+      }
+    },
     "api-map": {
       "cache": false,
       "executor": "nx:run-commands",
@@ -130,6 +140,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/banned-words.ts"
+      }
+    },
+    "no-stubs": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/check-no-stubs.ts"
       }
     },
     "pr-size": {
