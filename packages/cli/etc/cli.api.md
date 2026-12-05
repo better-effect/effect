@@ -93,45 +93,58 @@ export interface BundleSize {
 // @public (undocumented)
 export type BundleSizes = Readonly<Record<string, BundleSize>>;
 
-// @public
+// @public (undocumented)
 export function check(project: ProjectInfo, options: CheckOptions, ports: Ports, plugin?: FixMessagePlugin): Promise<CheckResult>;
 
-// @public
+// @public (undocumented)
 export interface CheckCommandOutcome {
+    // (undocumented)
     readonly exitCode: 0 | 1 | 2 | 7;
+    // (undocumented)
     readonly lines: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export interface CheckFinding {
+    // (undocumented)
     readonly file: string;
     // (undocumented)
     readonly line?: number;
+    // (undocumented)
     readonly message: string;
+    // (undocumented)
     readonly rule: string;
 }
 
-// @public
+// @public (undocumented)
 export interface CheckOptions {
+    // (undocumented)
     readonly agent?: boolean;
+    // (undocumented)
     readonly batchSize?: number;
+    // (undocumented)
     readonly duplicates?: boolean;
     // (undocumented)
     readonly fix?: boolean;
+    // (undocumented)
     readonly json: boolean;
+    // (undocumented)
     readonly strict: boolean;
     // (undocumented)
     readonly yes?: boolean;
 }
 
-// @public
+// @public (undocumented)
 export interface CheckResult {
+    // (undocumented)
     readonly clean: boolean;
+    // (undocumented)
     readonly exitCode: 0 | 1;
     // (undocumented)
     readonly findings: readonly CheckFinding[];
     // (undocumented)
     readonly notes?: readonly CheckFinding[];
+    // (undocumented)
     readonly progress: {
         readonly files: number;
         readonly filesWithEffect: number;
@@ -237,7 +250,7 @@ export const DEFAULT_MAX_PASSES = 10;
 // @public
 export const DEFAULT_STAGES: UpgradeStages;
 
-// @public
+// @public (undocumented)
 export interface DependencyChange {
     // (undocumented)
     readonly action: 'added' | 'removed';
@@ -245,6 +258,7 @@ export interface DependencyChange {
     readonly field: 'dependencies' | 'devDependencies' | 'peerDependencies' | 'optionalDependencies' | 'overrides' | 'pnpm.overrides' | 'resolutions';
     // (undocumented)
     readonly name: string;
+    // (undocumented)
     readonly spec: string;
 }
 
@@ -500,17 +514,18 @@ export interface GateMiss {
     readonly measure?: 'min' | 'minGzip';
 }
 
-// @public
+// @public (undocumented)
 export interface GeneratedFile {
     // (undocumented)
     readonly module: GeneratedModuleId;
     // (undocumented)
     readonly path: string;
+    // (undocumented)
     readonly status: 'written' | 'present';
 }
 
-// @public
-export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts';
+// @public (undocumented)
+export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts';
 
 // @public
 export interface GeneratedNameRow {
@@ -522,7 +537,7 @@ export interface GeneratedNameRow {
     readonly typeOnly: boolean;
 }
 
-// @public
+// @public (undocumented)
 export function generateModules(project: ProjectInfo, migratedFiles: readonly string[], ports: Ports): Promise<readonly GeneratedFile[]>;
 
 // @public (undocumented)
@@ -611,10 +626,10 @@ export interface HarnessResult {
     };
 }
 
-// @public
+// @public (undocumented)
 export type ImportExtension = '.ts' | '.js' | '';
 
-// @public
+// @public (undocumented)
 export type ImportStyle = 'packages' | 'kit';
 
 // @public (undocumented)
@@ -824,7 +839,7 @@ export type ParsedBenchArgs = {
     readonly message: string;
 };
 
-// @public
+// @public (undocumented)
 export type ParsedCheckArgs = {
     readonly ok: true;
     readonly options: CheckOptions;
@@ -997,15 +1012,19 @@ export interface PreflightResult {
 // @public
 export const PROBE_SUFFIX = ".be-probe.ts";
 
-// @public
+// @public (undocumented)
 export interface ProjectInfo {
+    // (undocumented)
     readonly bundlerEntries: readonly string[];
+    // (undocumented)
     readonly cwd: string;
     // (undocumented)
     readonly extension: ImportExtension;
     // (undocumented)
     readonly importStyle: ImportStyle;
+    // (undocumented)
     readonly packageJson: Readonly<Record<string, unknown>>;
+    // (undocumented)
     readonly tsconfig: string;
 }
 
@@ -1105,7 +1124,7 @@ export function runBenchCommand(args: readonly string[], io: Io): Promise<ExitCo
 
 // Warning: (ae-forgotten-export) The symbol "CheckFixHooks" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public (undocumented)
 export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckFixHooks): Promise<CheckCommandOutcome>;
 
 // @public
@@ -1214,11 +1233,13 @@ export interface Series {
 // @public (undocumented)
 export function series(values: readonly number[], unit: string): Series;
 
-// @public
+// @public (undocumented)
 export interface SiteDraft {
     // (undocumented)
     readonly column: number;
+    // (undocumented)
     readonly file: string;
+    // (undocumented)
     readonly key: string | undefined;
     // (undocumented)
     readonly line: number;
@@ -1226,6 +1247,7 @@ export interface SiteDraft {
     readonly message: string;
     // (undocumented)
     readonly messageId: string;
+    // (undocumented)
     readonly rule: string;
 }
 
@@ -1289,8 +1311,9 @@ export function startFakeUpstreams(latencyMs: number): Promise<FakeUpstreams>;
 // @public
 export type TargetKind = 'native' | 'better-effect' | 'added-package' | 'byo-package' | 'airlock' | 'generated' | 'deleted';
 
-// @public
+// @public (undocumented)
 export interface Template {
+    // (undocumented)
     readonly path: GeneratedModuleId;
     // (undocumented)
     text(options: {
@@ -1299,7 +1322,7 @@ export interface Template {
     }): string;
 }
 
-// @public
+// @public (undocumented)
 export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>>;
 
 // @public (undocumented)
@@ -1370,7 +1393,7 @@ export type TestStatus = 'passed' | 'failed' | 'skipped';
 // @public
 export type TimeoutSemantics = 'wait-for-cleanup' | 'deadline';
 
-// @public
+// @public (undocumented)
 export interface TsDiagnostic {
     // (undocumented)
     readonly code: number;
