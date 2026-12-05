@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/prefer-promise-reject-errors, @typescript-eslint/only-throw-error, @typescript-eslint/unbound-method, @typescript-eslint/no-unused-vars -- rejections and throws carry arbitrary values on purpose; unused parameters pin call shapes */
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { airlock } from '../src/airlock.ts';
 import type { Airlock } from '../src/airlock.ts';
@@ -511,7 +512,9 @@ describe('core/airlock', () => {
         options.signal.addEventListener(
           'abort',
           () => {
-            onError(options.signal.reason as Error);
+            const reason: unknown = options.signal.reason;
+            assert(reason instanceof Error, 'the abort reason is not an Error');
+            onError(reason);
           },
           { once: true },
         );
@@ -553,8 +556,8 @@ describe('core/airlock', () => {
 
   it('[new] the call may be synchronous code such as reading a file with a sync API', async () => {
     const pg = airlock({ classify: toQueryFailed });
-    const first = await run(pg(() => JSON.parse('{"a":1}') as unknown));
-    const second = await run(pg(() => JSON.parse('{') as unknown));
+    const first = await run(pg((): unknown => JSON.parse('{"a":1}')));
+    const second = await run(pg((): unknown => JSON.parse('{')));
     expect(first).toEqual({ kind: 'ok', value: { a: 1 } });
     expect(second.kind).toBe('failure');
     expect(second.kind === 'failure' && second.error.cause instanceof SyntaxError).toBe(true);
