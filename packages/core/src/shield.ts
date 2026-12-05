@@ -1,5 +1,5 @@
-import { NEVER_ABORTED_SIGNAL, reportEnding, settle } from '@better-effect/kernel';
-import { invoke } from '@better-effect/kernel/internal';
+import { settle } from '@better-effect/kernel';
+import { NEVER_ABORTED_SIGNAL, invoke, reportEnding } from '@better-effect/kernel/internal';
 import type { Ok, Op, OpResult, Result, RunContext } from '@better-effect/kernel';
 
 function endingValue<A, E>(outcome: Exclude<Result<A, E>, Ok<A>>): unknown {

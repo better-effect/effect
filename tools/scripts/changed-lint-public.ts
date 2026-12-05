@@ -6,6 +6,7 @@ export type PublicExports = Readonly<Record<string, readonly string[]>>;
 
 export const PUBLIC_ENTRIES: readonly string[] = Object.freeze([
   'packages/kernel/src/index.ts',
+  'packages/kernel/src/internal/index.ts',
   'packages/schema/src/index.ts',
 ]);
 

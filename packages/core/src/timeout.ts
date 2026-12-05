@@ -1,16 +1,12 @@
+import { TimeoutLimitError, err, ok, scope, settle } from '@better-effect/kernel';
 import {
-  TimeoutLimitError,
   checkMs,
   endWith,
-  err,
-  ok,
+  invoke,
   reportEnding,
   resolveContext,
   runReturned,
-  scope,
-  settle,
-} from '@better-effect/kernel';
-import { invoke } from '@better-effect/kernel/internal';
+} from '@better-effect/kernel/internal';
 import { idempotent } from './idempotent.ts';
 import type { Idempotent } from './idempotent.ts';
 import type {
