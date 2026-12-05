@@ -235,7 +235,6 @@ runRuleCases(
   { hosts: ['eslint', 'oxlint'] },
 );
 
-/** Runs `migrate-schema` and `migrate-imports` over `code`, applying fixes until nothing changes (ESLint multipass). */
 function fixToFixpoint(code: string): {
   readonly output: string;
   readonly left: readonly string[];
