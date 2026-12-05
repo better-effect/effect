@@ -339,17 +339,21 @@ describe('lint hosts', () => {
       'tools/rstest.config.ts',
     ];
     for (const target of targets) {
-      const { findings } = await runHost('rslint', target);
+      const { result, findings } = await runHost('rslint', target);
       expect({
         target,
+        problems: hostRunProblems(result, CLEAN_RUN),
         findings: findings.filter((finding) => finding.rule === 'import/no-default-export'),
-      }).toEqual({ target, findings: [] });
+      }).toEqual({ target, problems: [], findings: [] });
     }
   });
 
   it('[LH-1798-07] [regression] a console call outside package source is not reported', async () => {
-    const { findings } = await runHost('rslint', 'packages/cli/scripts/dist-scan-gate.ts');
-    expect(findings.filter((finding) => finding.rule === 'no-console')).toEqual([]);
+    const { result, findings } = await runHost('rslint', 'packages/cli/scripts/dist-scan-gate.ts');
+    expect({
+      problems: hostRunProblems(result, CLEAN_RUN),
+      findings: findings.filter((finding) => finding.rule === 'no-console'),
+    }).toEqual({ problems: [], findings: [] });
   });
 
   it('[LH-13] string-typed handler of setTimeout is reported by the typed hosts', () => {
