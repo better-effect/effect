@@ -21,9 +21,9 @@ interface HostRun {
 interface Expectation {
   readonly id: string;
   readonly file: string;
-  readonly oxlint: string;
-  readonly rslint: string;
-  readonly eslint: string;
+  readonly oxlint?: string;
+  readonly rslint?: string;
+  readonly eslint?: string;
 }
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
@@ -103,6 +103,25 @@ const EXPECTED: readonly Expectation[] = [
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
   },
+  { id: 'LH-1796-1', file: 'rstest-test-rules.spec.ts', rslint: 'rstest/no-focused-tests' },
+  { id: 'LH-1796-2', file: 'rstest-test-rules.spec.ts', rslint: 'rstest/no-disabled-tests' },
+  { id: 'LH-1796-3', file: 'rstest-test-rules.spec.ts', rslint: 'rstest/expect-expect' },
+  { id: 'LH-1796-4', file: 'rstest-test-rules.spec.ts', rslint: 'rstest/valid-expect' },
+  { id: 'LH-1796-5', file: 'rstest-test-rules.spec.ts', rslint: 'rstest/valid-expect-in-promise' },
+  { id: 'LH-1796-6', file: 'rstest-test-rules.spec.ts', rslint: 'rstest/no-standalone-expect' },
+  { id: 'LH-1796-7', file: 'rstest-test-rules.spec.ts', rslint: 'rstest/no-conditional-expect' },
+  { id: 'LH-1796-8', file: 'rstest-test-rules.spec.ts', rslint: 'rstest/no-commented-out-tests' },
+  {
+    id: 'LH-1796-9',
+    file: 'rstest-test-rules.spec.ts',
+    rslint: 'rstest/require-awaited-expect-poll',
+  },
+  {
+    id: 'LH-1796-10',
+    file: 'rstest-test-rules.spec.ts',
+    rslint: 'rstest/require-to-throw-message',
+  },
+  { id: 'LH-1796-11', file: 'rstest-test-rules.spec.ts', rslint: 'rstest/no-identical-title' },
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -265,11 +284,26 @@ describe('lint hosts', () => {
       'LH-10': 'Function constructor is reported by every host',
       'LH-11': 'string handler of setTimeout is reported by every host',
       'LH-12': 'string handler of setInterval is reported by every host',
+      'LH-1796-1': 'a focused test is reported by rslint',
+      'LH-1796-2': 'a skipped test is reported by rslint',
+      'LH-1796-3': 'a test without an expect is reported by rslint',
+      'LH-1796-4': 'an assertion on a promise that is not awaited is reported by rslint',
+      'LH-1796-5': 'an expect inside an unreturned promise chain is reported by rslint',
+      'LH-1796-6': 'an expect outside a test is reported by rslint',
+      'LH-1796-7': 'an expect behind a condition is reported by rslint',
+      'LH-1796-8': 'a commented-out test is reported by rslint',
+      'LH-1796-9': 'an expect.poll that is not awaited is reported by rslint',
+      'LH-1796-10': 'toThrow without a message is reported by rslint',
+      'LH-1796-11': 'two tests with one title are reported by rslint',
     };
     it(`[${expectation.id}] ${titles[expectation.id] ?? expectation.file}`, () => {
       for (const host of HOSTS) {
+        const rule = expectation[host];
+        if (rule === undefined) {
+          continue;
+        }
         const run = runFor(key(host, 'violations'));
-        expect(violationVerdict(host, run, expectation.file, expectation[host])).toEqual(
+        expect(violationVerdict(host, run, expectation.file, rule)).toEqual(
           completedViolation(host),
         );
       }
