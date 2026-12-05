@@ -26,7 +26,6 @@ async function turns(): Promise<void> {
   }
 }
 
-/** Tracks whether a promise has settled, without awaiting it. */
 function track(promise: Promise<unknown>): { readonly settled: () => boolean } {
   let done = false;
   const finish = (): void => {
@@ -36,7 +35,6 @@ function track(promise: Promise<unknown>): { readonly settled: () => boolean } {
   return { settled: () => done };
 }
 
-/** Runs the body while recording every unhandled rejection of the process. */
 async function watchUnhandled(body: () => Promise<void>): Promise<unknown[]> {
   const seen: unknown[] = [];
   const record = (reason: unknown): void => {
@@ -52,7 +50,6 @@ async function watchUnhandled(body: () => Promise<void>): Promise<unknown[]> {
   return seen;
 }
 
-/** Hands the body a gate that is opened in a finally block, so a failing assertion never leaves a call hanging. */
 async function withGate<T>(body: (gate: ReturnType<typeof deferred<T>>) => Promise<void>, open: T) {
   const gate = deferred<T>();
   try {
@@ -62,9 +59,9 @@ async function withGate<T>(body: (gate: ReturnType<typeof deferred<T>>) => Promi
   }
 }
 
-describe('core/airlock', () => {
-  // ------------------------------------------------------------ valid: the three endings of a call
+const keep = (_built: unknown): void => undefined;
 
+describe('core/airlock', () => {
   it('[B-Effect-coreconc01-12] a resolved call ends ok with the value and classify is not called', async () => {
     const classify = spy(toQueryFailed);
     const pg = airlock({ classify: classify.fn });
@@ -86,10 +83,12 @@ describe('core/airlock', () => {
       returned: 'a hand-made object with only a then method resolving 8',
       value: 8,
       make: (): unknown => ({
-        // oxlint-disable-next-line unicorn/no-thenable -- the scenario needs a hand-made thenable
+        /* oxlint-disable unicorn/no-thenable -- the scenario needs a hand-made thenable */
+        // rslint-disable-next-line unicorn/no-thenable -- the scenario needs a hand-made thenable
         then(onFulfilled: (value: number) => void): void {
           onFulfilled(8);
         },
+        /* oxlint-enable unicorn/no-thenable */
       }),
     },
   ])(
@@ -192,8 +191,6 @@ describe('core/airlock', () => {
     expect(log).toEqual([]);
   });
 
-  // ------------------------------------------------------------ invalid and exceptional: classify itself
-
   it('[new] a classify that throws ends the op as a defect with the thrown value', async () => {
     const m = { code: 1 };
     const pg = airlock<QueryFailed>({
@@ -226,7 +223,7 @@ describe('core/airlock', () => {
     const call = spy(() => Promise.resolve(1));
     const classify = spy(toQueryFailed);
     const pg = airlock({ classify: classify.fn });
-    pg(call.fn);
+    keep(pg(call.fn));
     expect(call.calls).toHaveLength(0);
     expect(classify.calls).toHaveLength(0);
   });
@@ -240,8 +237,6 @@ describe('core/airlock', () => {
     expect(first.kind).toBe('ok');
     expect(second.kind).toBe('ok');
   });
-
-  // ------------------------------------------------------------ the run's own signal
 
   it("[B-Effect-coreconc01-13] the call receives the run's own signal", async () => {
     const controller = new AbortController();
@@ -300,8 +295,6 @@ describe('core/airlock', () => {
     }, 0);
   }, 5000);
 
-  // ------------------------------------------------------------ cooperative abort (Q-RP-07)
-
   it('[B-Effect-coreconc01-61] after an abort the airlock waits for the call to settle, then ends aborted with the reason', async () => {
     await withGate<number>(async (gate) => {
       const reason = new Error('R');
@@ -342,8 +335,6 @@ describe('core/airlock', () => {
     expect(classify.calls).toHaveLength(0);
   }, 5000);
 
-  // Orchestrator ruling 1 (findings.md, phase3 BDD rulings): a non-abort rejection after the abort is classified,
-  // the typed failure wins and the abort reason is kept as errors.
   it('[B-Effect-coreconc01-61] a late non-abort rejection after the abort is classified, the failure wins and the reason is errors', async () => {
     await withGate<number>(async (gate) => {
       const reason = new Error('R');
@@ -463,8 +454,6 @@ describe('core/airlock', () => {
     expect(received?.aborted).toBe(true);
   }, 5000);
 
-  // ------------------------------------------------------------ the module shape (CC-17)
-
   it('[new] an airlock is reusable and classifies each call independently', async () => {
     const pg = airlock<PgError>({
       classify: (thrown) =>
@@ -560,8 +549,6 @@ describe('core/airlock', () => {
     expect(second.kind === 'failure' && second.error.cause instanceof SyntaxError).toBe(true);
   });
 
-  // ------------------------------------------------------------ type level
-
   it('[new] an explicit exported union is checked against classify by assignment', () => {
     const pg: Airlock<PgError> = airlock({ classify: toQueryFailed });
     const wide: Airlock<PgError> = airlock<PgError>({
@@ -582,11 +569,11 @@ describe('core/airlock', () => {
   it('[new] classify is required and must be a function', () => {
     typeOnly(() => {
       // @ts-expect-error classify is required
-      airlock();
+      keep(airlock());
       // @ts-expect-error classify is required
-      airlock({});
+      keep(airlock({}));
       // @ts-expect-error classify must be a function
-      airlock({ classify: 'x' });
+      keep(airlock({ classify: 'x' }));
     });
     expect(typeof airlock({ classify: toQueryFailed })).toBe('function');
   });
@@ -594,12 +581,12 @@ describe('core/airlock', () => {
   it('[new] the call must take at most the signal and return a value or a promise', () => {
     const pg = airlock({ classify: toQueryFailed });
     typeOnly(() => {
-      pg((signal) => Promise.resolve(signal.aborted));
-      pg(() => 1);
+      keep(pg((signal) => Promise.resolve(signal.aborted)));
+      keep(pg(() => 1));
       // @ts-expect-error a required second parameter is not allowed
-      pg((_signal, _extra: number) => 1);
+      keep(pg((_signal, _extra: number) => 1));
       // @ts-expect-error the call must be a function
-      pg(42);
+      keep(pg(42));
     });
     expect(typeof pg).toBe('function');
   });

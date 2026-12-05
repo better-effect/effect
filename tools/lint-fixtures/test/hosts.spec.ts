@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { unreachable } from '@better-effect/core';
 import { beforeAll, describe, expect, it } from '@rstest/core';
+import { ESLint } from 'eslint';
+import type { Linter } from 'eslint';
 import { parseJson } from '../../scripts/airlocks/script-io.ts';
 import { hostRunProblems, runLintHost } from '../../scripts/lint-host-run.ts';
 import type { HostExpectation, HostRunResult } from '../../scripts/lint-host-run.ts';
@@ -21,6 +25,7 @@ interface HostRun {
 interface Expectation {
   readonly id: string;
   readonly file: string;
+  readonly owner: HostName;
   readonly oxlint: string;
   readonly rslint: string;
   readonly eslint: string;
@@ -29,13 +34,13 @@ interface Expectation {
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 const fixturesRoot = 'tools/lint-fixtures';
 const HOSTS: readonly HostName[] = ['oxlint', 'rslint', 'eslint'];
-const TYPED_HOSTS: readonly HostName[] = ['rslint', 'eslint'];
 const FOLDERS: readonly Folder[] = ['violations', 'clean'];
 
 const EXPECTED: readonly Expectation[] = [
   {
     id: 'LH-01',
     file: 'export-all.ts',
+    owner: 'rslint',
     oxlint: 'local(no-export-all)',
     rslint: 'no-restricted-syntax',
     eslint: 'no-restricted-syntax',
@@ -43,6 +48,7 @@ const EXPECTED: readonly Expectation[] = [
   {
     id: 'LH-02',
     file: 'namespace-import.ts',
+    owner: 'rslint',
     oxlint: 'import(no-namespace)',
     rslint: 'import/no-namespace',
     eslint: 'no-restricted-syntax',
@@ -50,6 +56,7 @@ const EXPECTED: readonly Expectation[] = [
   {
     id: 'LH-03',
     file: 'inline-type-specifier.ts',
+    owner: 'rslint',
     oxlint: 'import(consistent-type-specifier-style)',
     rslint: 'import/consistent-type-specifier-style',
     eslint: 'no-restricted-syntax',
@@ -57,6 +64,7 @@ const EXPECTED: readonly Expectation[] = [
   {
     id: 'LH-04',
     file: 'value-import-of-type.ts',
+    owner: 'rslint',
     oxlint: 'typescript(consistent-type-imports)',
     rslint: '@typescript-eslint/consistent-type-imports',
     eslint: '@typescript-eslint/consistent-type-imports',
@@ -64,6 +72,7 @@ const EXPECTED: readonly Expectation[] = [
   {
     id: 'LH-05',
     file: 'explicit-any.ts',
+    owner: 'rslint',
     oxlint: 'typescript(no-explicit-any)',
     rslint: '@typescript-eslint/no-explicit-any',
     eslint: '@typescript-eslint/no-explicit-any',
@@ -71,6 +80,7 @@ const EXPECTED: readonly Expectation[] = [
   {
     id: 'LH-06',
     file: 'non-null-assertion.ts',
+    owner: 'rslint',
     oxlint: 'typescript(no-non-null-assertion)',
     rslint: '@typescript-eslint/no-non-null-assertion',
     eslint: '@typescript-eslint/no-non-null-assertion',
@@ -78,6 +88,7 @@ const EXPECTED: readonly Expectation[] = [
   {
     id: 'LH-09',
     file: 'eval-call.ts',
+    owner: 'rslint',
     oxlint: 'eslint(no-eval)',
     rslint: 'no-eval',
     eslint: 'no-eval',
@@ -85,6 +96,7 @@ const EXPECTED: readonly Expectation[] = [
   {
     id: 'LH-10',
     file: 'function-constructor.ts',
+    owner: 'rslint',
     oxlint: 'eslint(no-new-func)',
     rslint: 'no-new-func',
     eslint: 'no-new-func',
@@ -92,6 +104,7 @@ const EXPECTED: readonly Expectation[] = [
   {
     id: 'LH-11',
     file: 'implied-eval.ts',
+    owner: 'rslint',
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
@@ -99,6 +112,7 @@ const EXPECTED: readonly Expectation[] = [
   {
     id: 'LH-12',
     file: 'implied-eval-interval.ts',
+    owner: 'rslint',
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
@@ -244,6 +258,86 @@ const rejectionProblems = (host: HostName, fields: Partial<HostRunResult>): read
 const noDiagnostic = (host: HostName, output: string): string =>
   `output does not match ${String(CONFIG_REJECTION[host].diagnostic)}: ${output}`;
 
+const ESLINT_ONLY_RULES: readonly string[] = [
+  '@typescript-eslint/no-generated-empty-object-type',
+  '@typescript-eslint/no-unsafe-class-instance-assignment',
+  '@typescript-eslint/no-unsafe-enum-assignment',
+];
+
+const violationRuns = (): Readonly<Record<HostName, HostRun>> => ({
+  oxlint: runFor(key('oxlint', 'violations')),
+  rslint: runFor(key('rslint', 'violations')),
+  eslint: runFor(key('eslint', 'violations')),
+});
+
+const ownershipVerdict = (
+  expectation: Expectation,
+  byHost: Readonly<Record<HostName, HostRun>>,
+) => ({
+  owner: violationVerdict(
+    expectation.owner,
+    byHost[expectation.owner],
+    expectation.file,
+    expectation[expectation.owner],
+  ),
+  others: HOSTS.filter((host) => host !== expectation.owner).map((host) => ({
+    host,
+    reported: byHost[host].findings.some(
+      (finding) => finding.file === expectation.file && finding.rule === expectation[host],
+    ),
+  })),
+});
+
+const ownedViolation = (expectation: Expectation) => ({
+  owner: completedViolation(expectation.owner),
+  others: HOSTS.filter((host) => host !== expectation.owner).map((host) => ({
+    host,
+    reported: false,
+  })),
+});
+
+const asList = (value: unknown): readonly unknown[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const list: readonly unknown[] = value;
+  return list;
+};
+
+const levelOf = (entry: unknown): unknown => {
+  const level = Array.isArray(entry) ? asList(entry)[0] : entry;
+  return level === 2 ? 'error' : level;
+};
+
+const loadFlatConfig = async (file: string): Promise<readonly unknown[]> => {
+  const loaded: unknown = await import(pathToFileURL(path.join(repoRoot, file)).href);
+  return isRecord(loaded) ? asList(loaded['default']) : [];
+};
+
+const rulesOfBlocks = (blocks: readonly unknown[]): Record<string, unknown> =>
+  Object.fromEntries(
+    blocks.flatMap((block) =>
+      isRecord(block) && isRecord(block['rules']) ? Object.entries(block['rules']) : [],
+    ),
+  );
+
+const oxlintRulesOfRoot = (): Record<string, unknown> => {
+  const parsed: unknown = JSON.parse(readFileSync(path.join(repoRoot, '.oxlintrc.json'), 'utf8'));
+  return isRecord(parsed) && isRecord(parsed['rules']) ? { ...parsed['rules'] } : {};
+};
+
+const eslintRulesFor = async (file: string): Promise<Record<string, unknown>> => {
+  const eslint = new ESLint({
+    cwd: repoRoot,
+    overrideConfigFile: true,
+    overrideConfig: (await loadFlatConfig('eslint.config.ts'))
+      .filter(isRecord)
+      .map((entry): Linter.Config => ({ ...entry })),
+  });
+  const calculated: unknown = await eslint.calculateConfigForFile(path.join(repoRoot, file));
+  return isRecord(calculated) && isRecord(calculated['rules']) ? { ...calculated['rules'] } : {};
+};
+
 describe('lint hosts', () => {
   beforeAll(async () => {
     for (const host of HOSTS) {
@@ -255,37 +349,59 @@ describe('lint hosts', () => {
 
   for (const expectation of EXPECTED) {
     const titles: Record<string, string> = {
-      'LH-01': 'export-star re-export is reported by every host',
-      'LH-02': 'namespace import is reported by every host',
-      'LH-03': 'inline type specifier is reported by every host',
-      'LH-04': 'value import used only as a type is reported by every host',
-      'LH-05': 'explicit any is reported by every host',
-      'LH-06': 'non-null assertion is reported by every host',
-      'LH-09': 'direct eval is reported by every host',
-      'LH-10': 'Function constructor is reported by every host',
-      'LH-11': 'string handler of setTimeout is reported by every host',
-      'LH-12': 'string handler of setInterval is reported by every host',
+      'LH-01': 'export-star re-export is reported by its owning tool',
+      'LH-02': 'namespace import is reported by its owning tool',
+      'LH-03': 'inline type specifier is reported by its owning tool',
+      'LH-04': 'value import used only as a type is reported by its owning tool',
+      'LH-05': 'explicit any is reported by its owning tool',
+      'LH-06': 'non-null assertion is reported by its owning tool',
+      'LH-09': 'direct eval is reported by its owning tool',
+      'LH-10': 'Function constructor is reported by its owning tool',
+      'LH-11': 'string handler of setTimeout is reported by its owning tool',
+      'LH-12': 'string handler of setInterval is reported by its owning tool',
     };
     it(`[${expectation.id}] ${titles[expectation.id] ?? expectation.file}`, () => {
-      for (const host of HOSTS) {
-        const run = runFor(key(host, 'violations'));
-        expect(violationVerdict(host, run, expectation.file, expectation[host])).toEqual(
-          completedViolation(host),
-        );
-      }
+      expect(ownershipVerdict(expectation, violationRuns())).toEqual(ownedViolation(expectation));
     });
   }
 
-  it('[LH-13] string-typed handler of setTimeout is reported by the typed hosts', () => {
-    for (const host of TYPED_HOSTS) {
-      const run = runFor(key(host, 'violations'));
-      const verdict = violationVerdict(
-        host,
-        run,
-        'implied-eval-variable.ts',
-        '@typescript-eslint/no-implied-eval',
-      );
-      expect(verdict).toEqual(completedViolation(host));
+  it('[LH-13] string-typed handler of setTimeout is reported by rslint only', () => {
+    const implied: Expectation = {
+      id: 'LH-13',
+      file: 'implied-eval-variable.ts',
+      owner: 'rslint',
+      oxlint: 'eslint(no-implied-eval)',
+      rslint: '@typescript-eslint/no-implied-eval',
+      eslint: '@typescript-eslint/no-implied-eval',
+    };
+    expect(ownershipVerdict(implied, violationRuns())).toEqual(ownedViolation(implied));
+  });
+
+  it('[LH-17][regression] a rule only oxlint has is reported by oxlint only', () => {
+    const oxcOnly: Expectation = {
+      id: 'LH-17',
+      file: 'bad-char-at-comparison.ts',
+      owner: 'oxlint',
+      oxlint: 'oxc(bad-char-at-comparison)',
+      rslint: 'oxc/bad-char-at-comparison',
+      eslint: 'oxc/bad-char-at-comparison',
+    };
+    expect(ownershipVerdict(oxcOnly, violationRuns())).toEqual(ownedViolation(oxcOnly));
+  });
+
+  it('[LH-18][regression] the three typescript-eslint rules rslint lacks are enabled in the ESLint config only', async () => {
+    const eslintRules = await eslintRulesFor('packages/core/src/index.ts');
+    const rslintRules = rulesOfBlocks(await loadFlatConfig('rslint.config.ts'));
+    const oxlintRules = oxlintRulesOfRoot();
+    for (const rule of ESLINT_ONLY_RULES) {
+      expect({
+        rule,
+        eslint: levelOf(eslintRules[rule]),
+        rslintHasIt: rule in rslintRules,
+        oxlintHasIt: [rule, rule.replace('@typescript-eslint/', 'typescript/')].some(
+          (id) => id in oxlintRules,
+        ),
+      }).toEqual({ rule, eslint: 'error', rslintHasIt: false, oxlintHasIt: false });
     }
   });
 
@@ -370,5 +486,42 @@ describe('lint host verdicts', () => {
       problems: ['exit status 137, expected 1'],
       reported: true,
     });
+  });
+
+  const firstExpectation = (): Expectation =>
+    EXPECTED.find((entry) => entry.id === 'LH-01') ?? unreachable('LH-01 is missing');
+
+  const quiet = (): HostRun => ({ result: syntheticRun({}), findings: [] });
+
+  it('[LH-19][regression] a host that reports a rule it does not own breaks the ownership check and is named', () => {
+    const expectation = firstExpectation();
+    const reporting = (rule: string): HostRun => ({
+      result: syntheticRun({}),
+      findings: [{ file: expectation.file, rule }],
+    });
+    const verdict = ownershipVerdict(expectation, {
+      oxlint: quiet(),
+      rslint: reporting(expectation.rslint),
+      eslint: reporting(expectation.eslint),
+    });
+    expect(verdict).not.toEqual(ownedViolation(expectation));
+    expect(verdict.others).toEqual([
+      { host: 'oxlint', reported: false },
+      { host: 'eslint', reported: true },
+    ]);
+  });
+
+  it('[LH-20][regression] an owner that crashed with status 137 is not counted as having reported', () => {
+    const expectation = firstExpectation();
+    const verdict = ownershipVerdict(expectation, {
+      oxlint: quiet(),
+      rslint: {
+        result: syntheticRun({ status: 137 }),
+        findings: [{ file: expectation.file, rule: expectation.rslint }],
+      },
+      eslint: quiet(),
+    });
+    expect(verdict.owner.problems).toEqual(['exit status 137, expected 1']);
+    expect(verdict).not.toEqual(ownedViolation(expectation));
   });
 });
