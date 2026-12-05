@@ -144,8 +144,8 @@ export function computeCoverage(input: CoverageInput): readonly PackageCoverage[
 
 /** Defaults, relative to the working directory. */
 export const DEFAULT_ROWS_DIR = 'ai-plans/rows';
-export const DEFAULT_LEDGER = 'docs/architecture/specs/behaviour-ledger-all.jsonl';
-export const DEFAULT_ALLOW_FILE = 'docs/architecture/specs/out-of-scope.json';
+export const DEFAULT_LEDGER = 'docs/specs/behaviour-ledger-all.jsonl';
+export const DEFAULT_ALLOW_FILE = 'docs/specs/out-of-scope.json';
 export const DEFAULT_ENFORCED_FILE = 'tools/scripts/coverage-enforced.json';
 export const DEFAULT_PACKAGES_ROOT = 'packages';
 

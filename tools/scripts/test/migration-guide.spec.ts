@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { scenario as clockScenario } from '../../../docs/migration/examples/clock/after.ts';
 import { scenario as cacheMemoScenario } from '../../../docs/migration/examples/cache-memo/after.ts';
@@ -22,6 +23,7 @@ import {
   slugify,
 } from '../render-migration-guide.ts';
 import type { GuideInput } from '../render-migration-guide.ts';
+import { messageOf, valueOf } from './support/api-map-results.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 const guidePath = path.join(root, 'docs/migration/effect-to-better-effect.md');
@@ -116,7 +118,7 @@ async function loadLint(): Promise<{
   const base = isRecord(mappingModule) ? mappingModule['GUIDE_URL_BASE'] : undefined;
   const catalogue = isRecord(catalogueModule) ? catalogueModule['CATALOGUE'] : undefined;
   if (!Array.isArray(mapping) || !Array.isArray(catalogue) || typeof base !== 'string') {
-    throw new Error('lint exports MAPPING, CATALOGUE and GUIDE_URL_BASE are not readable');
+    return unreachable('lint exports MAPPING, CATALOGUE and GUIDE_URL_BASE are not readable');
   }
   const deviations = parseDeviations(
     readFileSync(path.join(root, 'docs/architecture/arc42/effect-deviations.md'), 'utf8'),
@@ -138,6 +140,84 @@ function headingSlugs(markdown: string): Set<string> {
     if (text !== undefined) slugs.add(slugify(text.replaceAll('`', '')));
   }
   return slugs;
+}
+
+const BEST_PRACTICES_HEADING = '## best-practices';
+const POINT_START = /^ {0,2}\d+[.)](?:[ \t]|$)/;
+const TITLED_POINT = /^(\d+)\. \*\*[^*]+\*\*(?:\s|$)/;
+const TOP_LEVEL_HEADING = /^#{1,2} /;
+const BEST_PRACTICE_TERMS: readonly (readonly string[])[] = [
+  [
+    'leaf modules',
+    'providers before consumers',
+    'Do not build a new feature on a call through the bridge',
+  ],
+  [
+    'tests green before and after',
+    '`all`',
+    '`race`',
+    '`retryOnError: false`',
+    'Delete `retryOnError: false` airlock by airlock, only where the call is known safe to repeat, after an explicit safety review of that airlock',
+    'Without the option the airlock uses the default `isTransient` and retries a failure whose `transient` property is `true`',
+    'no lint rule checks that choice for you',
+  ],
+  [
+    '`airlocks/main.ts`',
+    'handler recipes',
+    'polish loop',
+    'still fails when the behaviour it guards is broken',
+  ],
+  [
+    "Run the old clients' contract tests against the migrated server",
+    'RPC',
+    'AI parts',
+    'protobuf',
+  ],
+  [
+    'Start from the report, not the diff: read `Fallbacks` and `Marked idempotent, not proven` first',
+    "Review the polish loop's diff apart from the codemod's",
+  ],
+];
+const APPROVED_POINTS: readonly string[] = [
+  '1. **Keep the bridge short.** Migrate leaf modules first and providers before consumers. Do not build a new feature on a call through the bridge; the bridge is there to be deleted.',
+  '2. **Modernize one default at a time.** The codemod writes the old behaviour out, so keep those options until the tests are green, then change one in a separate commit. `all`, `race` and the airlock retry are decided defaults (DL-54, DL-59), but removing an explicit option is still a behaviour change: tests green before and after. Delete `retryOnError: false` airlock by airlock, only where the call is known safe to repeat, after an explicit safety review of that airlock and with tests green before and after. Without the option the airlock uses the default `isTransient` and retries a failure whose `transient` property is `true` (`packages/core/src/airlock.ts`); no lint rule checks that choice for you, so the review is yours.',
+  "3. **Review generated recipes and rewritten tests.** A generated recipe is your code from the first commit: read `airlocks/main.ts` and the handler recipes once (exit codes, shutdown order, the defect report to the platform's error channel). A test the polish loop rewrote needs the same review as production code: check that it still fails when the behaviour it guards is broken, and never accept a weakened assertion.",
+  "4. **Run the old clients' contract tests.** The low-confidence groups touch wire formats (RPC, AI parts, protobuf). Run the old clients' contract tests against the migrated server before merging. Search logs and client code for `_tag` too, because the codemod cannot see another repository.",
+  "5. **Read the polish report first.** Start from the report, not the diff: read `Fallbacks` and `Marked idempotent, not proven` first; the accepted loss of parity SP-35 has no other trace. Review the polish loop's diff apart from the codemod's, one batch at a time, like a pull request from a colleague.",
+];
+const TEST_TALK = /\b(?:tests?|assertions?)\b/i;
+const SENTENCE_BREAK = /(?<=[.!?])\s+/;
+const GENERATED_PAIR = /<!-- generated:(\w+) -->[\s\S]*?<!-- \/generated:\1 -->/g;
+
+function bestPracticesSection(guide: string): string {
+  const lines = guide.split('\n');
+  const start = lines.indexOf(BEST_PRACTICES_HEADING);
+  if (start === -1) return '';
+  const length = lines.slice(start + 1).findIndex((line) => TOP_LEVEL_HEADING.test(line));
+  const end = length === -1 ? lines.length : start + 1 + length;
+  const section = lines.slice(start, end);
+  return section.join('\n');
+}
+
+function numberedPoints(section: string): readonly string[] {
+  const lines = section.split('\n');
+  const starts = lines.flatMap((line, index) => (POINT_START.test(line) ? [index] : []));
+  return starts.map((start, position) => lines.slice(start, starts[position + 1]).join('\n'));
+}
+
+function pointsOfGuide(): readonly string[] {
+  const points = numberedPoints(bestPracticesSection(readOrEmpty(guidePath)));
+  return points.map((point) => point.replaceAll(/\s+/g, ' '));
+}
+
+function onOneLine(text: string): string {
+  return text.replaceAll(/\s+/g, ' ').trim();
+}
+
+function leadOfSection(section: string): string {
+  const lines = section.split('\n').slice(1);
+  const first = lines.findIndex((line) => POINT_START.test(line));
+  return onOneLine(lines.slice(0, Math.max(first, 0)).join('\n'));
 }
 
 function builtRuleAnchors(input: GuideInput): readonly string[] {
@@ -173,7 +253,7 @@ describe('migration guide', () => {
     const guide = readOrEmpty(guidePath);
     expect(guide).not.toBe('');
     const { input } = await loadLint();
-    const findings = checkDrift({ markdown: guide, llms: readOrEmpty(llmsPath), input });
+    const findings = valueOf(checkDrift({ markdown: guide, llms: readOrEmpty(llmsPath), input }));
     expect(findings).toEqual([]);
     const previous = process.cwd();
     process.chdir(root);
@@ -239,7 +319,7 @@ describe('migration guide', () => {
     expect(guide).not.toBe('');
     const { input } = await loadLint();
     const broken = guide.replace('<!-- /generated:rules -->', '');
-    expect(() => checkDrift({ markdown: broken, llms: '', input })).toThrow(/rules/);
+    expect(messageOf(checkDrift({ markdown: broken, llms: '', input }))).toMatch(/rules/);
   });
 
   it('[MG-09] a hand-edited generated row is drift', async () => {
@@ -248,7 +328,7 @@ describe('migration guide', () => {
     const { input } = await loadLint();
     const edited = guide.replace(/(<!-- generated:naming -->\n(?:.*\n){2})\| /, '$1| hand-edited ');
     expect(edited).not.toBe(guide);
-    const findings = checkDrift({ markdown: edited, llms: '', input });
+    const findings = valueOf(checkDrift({ markdown: edited, llms: '', input }));
     expect(findings.some((f) => f.kind === 'drift' && f.block === 'naming')).toBe(true);
   });
 
@@ -262,7 +342,7 @@ describe('migration guide', () => {
       .split('\n')
       .filter((line) => !(/^#{1,6}\s/.test(line) && slugify(line.replace(/^#+\s+/, '')) === anchor))
       .join('\n');
-    const findings = checkDrift({ markdown: stripped, llms: '', input });
+    const findings = valueOf(checkDrift({ markdown: stripped, llms: '', input }));
     expect(findings.some((f) => f.kind === 'missing-anchor' && f.message.includes(anchor))).toBe(
       true,
     );
@@ -289,6 +369,67 @@ describe('migration guide', () => {
     expect(section).toContain(
       '`@better-effect/no-empty-catch` switches to the core rule `no-empty`',
     );
+  });
+
+  it('[MG-13] the best-practices section sits between fallbacks and the mapping groups and has five titled points', () => {
+    const guide = readOrEmpty(guidePath);
+    expect(guide).not.toBe('');
+    expect(headingSlugs(guide).has('best-practices')).toBe(true);
+    const fallbacks = guide.indexOf('\n## fallbacks\n');
+    const section = guide.indexOf(`\n${BEST_PRACTICES_HEADING}\n`);
+    const groups = guide.indexOf('\n# Sections by mapping group\n');
+    expect(fallbacks).toBeGreaterThan(-1);
+    expect(section).toBeGreaterThan(fallbacks);
+    expect(groups).toBeGreaterThan(section);
+    const enclosing = [...guide.matchAll(GENERATED_PAIR)].filter(
+      (pair) => section > pair.index && section < pair.index + pair[0].length,
+    );
+    expect(enclosing).toEqual([]);
+    const openings = numberedPoints(bestPracticesSection(guide)).map(
+      (point) => point.split('\n')[0] ?? '',
+    );
+    const numbers = openings.map((line) => TITLED_POINT.exec(line)?.[1]);
+    expect(numbers).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  it('[MG-14] each point says what to do and names its key terms', () => {
+    const points = pointsOfGuide();
+    expect(points).toHaveLength(5);
+    points.forEach((point, position) => {
+      const missing = (BEST_PRACTICE_TERMS[position] ?? []).filter((term) => !point.includes(term));
+      expect(missing).toEqual([]);
+    });
+    expect(points[1]).toMatch(/one (?:option|default) at a time|change one/);
+    expect(points[1]).toMatch(/separate (?:change|commit)/);
+  });
+
+  it('[MG-15] the points never allow a weaker test, name a removed export, or send the reader to docs/architecture', () => {
+    const points = pointsOfGuide();
+    expect(points).toHaveLength(5);
+    expect(points.map(onOneLine)).toEqual(APPROVED_POINTS);
+    const lead = leadOfSection(bestPracticesSection(readOrEmpty(guidePath)));
+    expect(lead).not.toMatch(TEST_TALK);
+    expect(lead.split(SENTENCE_BREAK)).toHaveLength(1);
+    const text = points.join('\n');
+    for (const forbidden of [
+      'runOrThrow',
+      'fromPromise',
+      'docs/architecture',
+      'no-unsafe-transient',
+    ]) {
+      expect(text).not.toContain(forbidden);
+    }
+  });
+
+  it('[MG-16] [regression] the drift check reports nothing with or without the best-practices section', async () => {
+    const guide = readOrEmpty(guidePath);
+    expect(guide).not.toBe('');
+    const { input } = await loadLint();
+    const section = bestPracticesSection(guide);
+    const without = section === '' ? guide : guide.replace(section, '');
+    for (const markdown of [guide, without]) {
+      expect(valueOf(checkDrift({ markdown, llms: readOrEmpty(llmsPath), input }))).toEqual([]);
+    }
   });
 });
 

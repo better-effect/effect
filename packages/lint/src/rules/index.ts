@@ -46,6 +46,7 @@ import { noInstanceofFailureRule } from './no-instanceof-failure.ts';
 import { noInstantNetworkRetryRule } from './no-instant-network-retry.ts';
 import { noLeakedSecretRule } from './no-leaked-secret.ts';
 import { noLeakyFailureBodyRule } from './no-leaky-failure-body.ts';
+import { noMagicOptionValuesRule } from './no-magic-option-values.ts';
 import { noManualReleaseRule } from './no-manual-release.ts';
 import { noNestedRunRule } from './no-nested-run.ts';
 import { noNonexhaustiveSwitchRule } from './no-nonexhaustive-switch.ts';
@@ -76,6 +77,7 @@ import { noUnlistedSecretRule } from './no-unlisted-secret.ts';
 import { noUnmappedFailureRule } from './no-unmapped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
 import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
+import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
 import { requireAbandonAfterRule } from './require-abandon-after.ts';
 import { requireUsingRule } from './require-using.ts';
@@ -130,6 +132,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-instant-network-retry': noInstantNetworkRetryRule,
   'no-leaked-secret': noLeakedSecretRule,
   'no-leaky-failure-body': noLeakyFailureBodyRule,
+  'no-magic-option-values': noMagicOptionValuesRule,
   'no-manual-release': noManualReleaseRule,
   'no-nested-run': noNestedRunRule,
   'no-nonexhaustive-switch': noNonexhaustiveSwitchRule,
@@ -160,6 +163,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unmapped-failure': noUnmappedFailureRule,
   'no-unused-deps': noUnusedDepsRule,
   'no-use-in-stream-callback': noUseInStreamCallbackRule,
+  'no-weakmap-side-table': noWeakmapSideTableRule,
   'race-semantics': raceSemanticsRule,
   'require-abandon-after': requireAbandonAfterRule,
   'require-using': requireUsingRule,

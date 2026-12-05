@@ -5,6 +5,8 @@ import {
   beCallee,
   betterEffectNamespaces,
   betterEffectNames,
+  importedNames,
+  importedNamespaces,
   importsEffect,
   isBeCall,
 } from '../../src/kit/better-effect-imports.ts';
@@ -120,6 +122,39 @@ describe('betterEffectNamespaces', () => {
       `import type * as t from '@better-effect/core';\nimport * as other from 'other';`,
     );
     expect(namespaces.size).toBe(0);
+  });
+});
+
+describe('a given package list', () => {
+  const OWN: readonly string[] = ['cli', 'lint'];
+
+  it('importedNames resolves the listed packages only and skips type-only specifiers', () => {
+    const { program } = parse(
+      [
+        `import { check } from '@better-effect/cli';`,
+        `import { fix as repair } from '@better-effect/kit/lint';`,
+        `import { op } from '@better-effect/core';`,
+        `import type { Options } from '@better-effect/cli';`,
+      ].join('\n'),
+    );
+    expect([...importedNames(program, OWN)]).toEqual([
+      ['check', { pkg: 'cli', name: 'check' }],
+      ['repair', { pkg: 'lint', name: 'fix' }],
+    ]);
+  });
+
+  it('importedNamespaces resolves the listed packages only', () => {
+    const { program } = parse(
+      [
+        `import * as cli from '@better-effect/cli';`,
+        `import * as kitLint from '@better-effect/kit/lint';`,
+        `import * as be from '@better-effect/core';`,
+      ].join('\n'),
+    );
+    expect([...importedNamespaces(program, OWN)]).toEqual([
+      ['cli', 'cli'],
+      ['kitLint', 'lint'],
+    ]);
   });
 });
 

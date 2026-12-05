@@ -10,10 +10,12 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { staleMessages } from '../api-map-check.ts';
 import { OUT_DIR, SPECS_DIR } from '../api-map-model.ts';
 import { generate, loadMigration, main, SPEC_MAP } from '../api-map.ts';
+import { valueOf } from './support/api-map-results.ts';
+import { useConsoleCapture } from './support/console.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const REPOSITORY_TIMEOUT_MS = 120_000;
@@ -21,19 +23,18 @@ const MAIN_FILE = 'packages/core/src/index.ts';
 const MAIN_SOURCE = 'export function run(): void {}\n';
 const CORE_PAGE = `${OUT_DIR}/core.md`;
 const USAGE = 'usage: api-map.ts [--check] [--root <dir>]';
-/** The date every file gets before a command runs: a later write moves it, also with the same text. */
 const LONG_AGO = new Date('2000-01-01T00:00:00Z');
 
 const stale = (page: string): string =>
   `api-map: ${OUT_DIR}/${page} is stale; run pnpm nx run tools:api-map`;
 
 let root = '';
+const capture = useConsoleCapture();
 
 beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'api-map-check-'));
 });
 afterEach(() => {
-  rs.restoreAllMocks();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -56,7 +57,6 @@ function writeFixture(): void {
 const entries = (): readonly string[] =>
   readdirSync(root, { recursive: true, encoding: 'utf8' }).sort();
 
-/** Every entry below the fixture root by relative path: time and text of a file, or a mark for a folder. */
 function snapshot(): Readonly<Record<string, string>> {
   return Object.fromEntries(
     entries().map((name) => {
@@ -68,7 +68,6 @@ function snapshot(): Readonly<Record<string, string>> {
   );
 }
 
-/** Dates every file below the fixture root long ago, then takes the snapshot. */
 function agedSnapshot(): Readonly<Record<string, string>> {
   for (const name of entries()) {
     const full = path.join(root, name);
@@ -83,19 +82,9 @@ interface Outcome {
   readonly err: readonly string[];
 }
 
-/** Runs the command from the fixture root and keeps what it prints. */
 async function command(...args: readonly string[]): Promise<Outcome> {
-  const out: string[] = [];
-  const err: string[] = [];
-  rs.spyOn(console, 'log').mockImplementation((...parts: readonly unknown[]) => {
-    out.push(parts.join(' '));
-  });
-  rs.spyOn(console, 'error').mockImplementation((...parts: readonly unknown[]) => {
-    err.push(parts.join(' '));
-  });
   const code = await main(args, root);
-  rs.restoreAllMocks();
-  return { code, out, err };
+  return { code, out: capture.logs.splice(0), err: capture.errors.splice(0) };
 }
 
 const check = (): Promise<Outcome> => command('--check', '--root', root);
@@ -182,8 +171,9 @@ describe('tools/api-map-check', () => {
   it(
     '[MC-07] the pages committed in the repository are the generated ones (valid)',
     async () => {
-      const pages = generate(REPO_ROOT, SPEC_MAP, await loadMigration(REPO_ROOT));
-      expect(staleMessages(REPO_ROOT, OUT_DIR, pages)).toEqual([]);
+      const migration = valueOf(await loadMigration(REPO_ROOT));
+      const pages = valueOf(await generate(REPO_ROOT, SPEC_MAP, migration));
+      expect(valueOf(await staleMessages(REPO_ROOT, OUT_DIR, pages))).toEqual([]);
     },
     REPOSITORY_TIMEOUT_MS,
   );
