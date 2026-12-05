@@ -18,6 +18,14 @@ interface HostRun {
   readonly findings: readonly Finding[];
 }
 
+interface OwnedRow {
+  readonly id: string;
+  readonly file: string;
+  readonly host: HostName;
+  readonly rule: string;
+  readonly title: string;
+}
+
 interface Expectation {
   readonly id: string;
   readonly file: string;
@@ -102,6 +110,16 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
+  },
+];
+
+const OWNED_BY_ONE_HOST: readonly OwnedRow[] = [
+  {
+    id: 'LH-1805-01',
+    file: 'too-long-file.ts',
+    host: 'rslint',
+    rule: 'max-lines',
+    title: 'a file of 401 lines is reported by rslint',
   },
 ];
 
@@ -273,6 +291,15 @@ describe('lint hosts', () => {
           completedViolation(host),
         );
       }
+    });
+  }
+
+  for (const row of OWNED_BY_ONE_HOST) {
+    it(`[${row.id}] ${row.title}`, () => {
+      const run = runFor(key(row.host, 'violations'));
+      expect(violationVerdict(row.host, run, row.file, row.rule)).toEqual(
+        completedViolation(row.host),
+      );
     });
   }
 
