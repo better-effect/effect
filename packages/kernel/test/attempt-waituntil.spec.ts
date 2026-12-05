@@ -3,7 +3,7 @@ import { op } from '../src/op.ts';
 import { run } from '../src/run.ts';
 import { abortController } from './support/abort-controller.ts';
 import { NotFound, recordingSink } from './support/attempt-waituntil.ts';
-import type { Ctx, Sink, Work } from './support/attempt-waituntil.ts';
+import type { Ctx, Sink } from './support/attempt-waituntil.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
 import { early, flushAll, onAbort, throwNow } from './support/ops.ts';
@@ -101,7 +101,8 @@ describe('core/attempt-waituntil', () => {
     expect(seenDuringCall).toBe(1);
     expect(seen[0]).toBeInstanceOf(Promise);
     expect(startedDuringCall).toBe(true);
-    expect(settledProbe(seen[0] as Work).isDone()).toBe(false);
+    const [first] = seen;
+    expect(first === undefined ? undefined : settledProbe(first).isDone()).toBe(false);
     gate.resolve(undefined);
     await seen[0];
   });
@@ -314,7 +315,8 @@ describe('core/attempt-waituntil', () => {
       kind: 'ok',
       value: 1,
     });
-    expect(settledProbe(seen[0] as Work).isDone()).toBe(false);
+    const [first] = seen;
+    expect(first === undefined ? undefined : settledProbe(first).isDone()).toBe(false);
     gate.resolve(undefined);
     await seen[0];
   });

@@ -31,6 +31,15 @@ function abortable(): AbortController {
 
 const NONE = {};
 
+interface DepsBypass<A, E> {
+  call(deps: unknown, ctx?: RunContext): Promise<Result<A, E>>;
+}
+
+function untypedDeps<A, E, R>(target: Op<A, E, R>): Op<A, E, unknown> {
+  const bypass: DepsBypass<A, E> = { call: target };
+  return (deps, ctx) => bypass.call(deps, ctx);
+}
+
 describe('core/op', () => {
   it('[B-Effect-coreconc02-01] building an op and calling a factory runs nothing', () => {
     let counter = 0;
@@ -519,11 +528,11 @@ describe('core/op', () => {
       Promise.resolve(deps.db.query('q')),
     );
     const idle = op<{ deps: { db: Db } }>('idle')(async () => Promise.resolve('idle'));
-    const broken = { db: undefined } as unknown as { db: Db };
-    const outcome = unwrap(await run(settle(querying), broken));
+    const broken = { db: undefined };
+    const outcome = unwrap(await run(untypedDeps(settle(querying)), broken));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && outcome.defect).toBeInstanceOf(TypeError);
-    expect(await idle(broken)).toEqual(ok('idle'));
+    expect(await untypedDeps(idle)(broken)).toEqual(ok('idle'));
   });
 
   it('[B-Effect-coreconc02-01] deps are passed by reference, never copied or frozen', async () => {
@@ -984,8 +993,11 @@ describe('core/op', () => {
     expect(calls[0]?.ms).toBe(75);
     const options = calls[0]?.options;
     expect(typeof options).toBe('object');
-    expect(options !== null && typeof options === 'object' && 'signal' in options).toBe(true);
-    expect((options as { signal: unknown }).signal).toBe(controller.signal);
+    const signal =
+      options !== null && typeof options === 'object' && 'signal' in options
+        ? options.signal
+        : undefined;
+    expect(signal).toBe(controller.signal);
   });
 
   it('[new] the op schedules no timer of its own on abort and leaves no listener behind', async () => {
@@ -994,10 +1006,10 @@ describe('core/op', () => {
     const realSetTimeout = globalThis.setTimeout;
     let aborted = false;
     let timersAfterAbort = 0;
-    globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => {
+    Reflect.set(globalThis, 'setTimeout', (...args: Parameters<typeof setTimeout>) => {
       if (aborted) timersAfterAbort += 1;
       return realSetTimeout(...args);
-    }) as typeof setTimeout;
+    });
     try {
       const before = timeouts();
       const controller = abortable();

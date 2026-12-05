@@ -21,7 +21,7 @@ export function trackTimers(): TimerTracker {
   const realClear = globalThis.clearTimeout;
   const handles = new Set<unknown>();
   let created = 0;
-  globalThis.setTimeout = ((handler: () => void, ms?: number) => {
+  Reflect.set(globalThis, 'setTimeout', (handler: () => void, ms?: number) => {
     created += 1;
     const handle = realSet(() => {
       handles.delete(handle);
@@ -29,7 +29,7 @@ export function trackTimers(): TimerTracker {
     }, ms);
     handles.add(handle);
     return handle;
-  }) as typeof setTimeout;
+  });
   globalThis.clearTimeout = (handle: NodeJS.Timeout | string | number | undefined) => {
     handles.delete(handle);
     realClear(handle);
