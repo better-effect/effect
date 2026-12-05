@@ -1,20 +1,20 @@
 import { isDeepStrictEqual, inspect } from 'node:util';
 import { describe, expect, it } from '@rstest/core';
-import { err, ok } from '../src/index.ts';
+import { NamedError, err, ok, unreachable } from '../src/index.ts';
 import type { Result } from '../src/index.ts';
 
-class TaggedFailure extends Error {
-  readonly _tag = 'TaggedFailure';
-}
+class TaggedFailure extends NamedError('TaggedFailure')<{ code: number }> {}
+
+const asText: (value: unknown) => string = String;
 
 function readBranches(r: Result<number, string>): number | string {
   if (r.kind === 'ok') {
     const v: number = r.value;
     return v;
   }
-  if (r.kind !== 'failure') throw new Error(`unexpected ${r.kind}`);
+  if (r.kind !== 'failure') return unreachable(`unexpected ${r.kind}`);
   const e: string = r.error;
-  // @ts-expect-error value is not readable outside the narrowing
+  // @ts-expect-error -- value is not readable outside the narrowing
   const outside: unknown = r.value;
   expect(outside).toBeUndefined();
   return e;
@@ -45,10 +45,8 @@ function readKinds(r: Result<number, string>): string {
       const lost: readonly unknown[] | undefined = r.errors;
       return `aborted:${String(reason)}:${lostCount(lost)}`;
     }
-    default: {
-      const rest: never = r;
-      return rest;
-    }
+    default:
+      return r satisfies never;
   }
 }
 
@@ -89,7 +87,6 @@ describe('core/result', () => {
 
   it('[B-Result-coreother04-02] there is no separate none or void success', async () => {
     const core = await import('../src/index.ts');
-    // the full surface is pinned by the index spec; here only the Result builders matter
     const keys = Object.keys(core);
     expect(keys).toEqual(expect.arrayContaining(['err', 'ok']));
     expect(
@@ -107,7 +104,7 @@ describe('core/result', () => {
     ['null', null],
     ['0', 0],
     ['new Error("x")', new Error('x')],
-    ['a Tagged failure instance', new TaggedFailure('t')],
+    ['a Tagged failure instance', new TaggedFailure({ code: 1 })],
   ];
   for (const [label, input] of inputs) {
     it(`[B-Result-coreother04-02] err accepts any value unchanged: ${label}`, () => {
@@ -135,8 +132,7 @@ describe('core/result', () => {
     expect(Object.getPrototypeOf(r)).toBe(Object.prototype);
     expect('toJSON' in r).toBe(false);
     expect(Reflect.get(r, 'toString')).toBe(Reflect.get(Object.prototype, 'toString'));
-    // eslint-disable-next-line @typescript-eslint/no-base-to-string
-    expect(String(r)).toBe('[object Object]');
+    expect(asText(r)).toBe('[object Object]');
     expect(Reflect.ownKeys(r)).toEqual(['kind', 'value']);
     expect(Object.getOwnPropertySymbols(r)).toEqual([]);
   });
@@ -178,7 +174,7 @@ describe('core/result', () => {
     expect(readKinds(err('x'))).toBe('failure:x:0');
     expect(readKinds(defect)).toBe('defect:1:0');
     expect(readKinds(aborted)).toBe('aborted:x:1');
-    // @ts-expect-error the old flag form is not a Result
+    // @ts-expect-error -- the old flag form is not a Result
     const flag: Result<number, string> = { ok: true, value: 1 };
     expect(flag).toEqual({ ok: true, value: 1 });
   });

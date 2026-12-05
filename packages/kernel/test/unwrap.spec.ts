@@ -1,18 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, ok, op, run, NamedError, unwrap } from '../src/index.ts';
-import type { Result } from '../src/index.ts';
+import { NamedError } from '../src/named-error.ts';
+import { op } from '../src/op.ts';
+import { err, ok, unwrap } from '../src/result.ts';
+import type { Result } from '../src/result.ts';
+import { run } from '../src/run.ts';
+import { thrownBy } from './support/thrown-by.ts';
 
 class NotFound extends NamedError('NotFound')<{ id: string }> {}
-
-/** Runs a thunk that must throw and returns what it threw. */
-function thrownBy(thunk: () => unknown): unknown {
-  try {
-    thunk();
-  } catch (thrown) {
-    return thrown;
-  }
-  throw new Error('expected a throw');
-}
 
 function ownKeys(value: unknown): readonly PropertyKey[] {
   return typeof value === 'object' && value !== null ? Reflect.ownKeys(value) : [];
@@ -30,14 +24,9 @@ describe('core/unwrap', () => {
     expect(unwrap(empty)).toBeUndefined();
   });
 
-  it('[DL-62] a failure that is an Error is thrown as it is', () => {
+  it('[DL-62] a failure that is an Error is thrown as it is', async () => {
     const f = new NotFound({ id: '1' });
-    expect(
-      Object.is(
-        thrownBy(() => unwrap(err(f))),
-        f,
-      ),
-    ).toBe(true);
+    expect(Object.is(await thrownBy(() => unwrap(err(f))), f)).toBe(true);
   });
 
   const plain: readonly [string, unknown][] = [
@@ -48,8 +37,8 @@ describe('core/unwrap', () => {
     ['a plain object', { code: 'bad' }],
   ];
   for (const [label, value] of plain) {
-    it(`[DL-62] a failure that is not an Error is thrown as an Error whose cause is that value: ${label}`, () => {
-      const thrown = thrownBy(() => unwrap(err(value)));
+    it(`[DL-62] a failure that is not an Error is thrown as an Error whose cause is that value: ${label}`, async () => {
+      const thrown = await thrownBy(() => unwrap(err(value)));
       expect(thrown).toBeInstanceOf(Error);
       expect(thrown instanceof Error && Object.is(thrown.cause, value)).toBe(true);
     });
@@ -60,29 +49,19 @@ describe('core/unwrap', () => {
     ['"plain"', 'plain'],
   ];
   for (const [label, value] of defects) {
-    it(`[DL-62] a defect is thrown as the same object: ${label}`, () => {
+    it(`[DL-62] a defect is thrown as the same object: ${label}`, async () => {
       const result: Result<number, never> = { kind: 'defect', defect: value };
-      expect(
-        Object.is(
-          thrownBy(() => unwrap(result)),
-          value,
-        ),
-      ).toBe(true);
+      expect(Object.is(await thrownBy(() => unwrap(result)), value)).toBe(true);
     });
   }
 
-  it('[DL-62] an aborted result throws its reason', () => {
+  it('[DL-62] an aborted result throws its reason', async () => {
     const r = new Error('stop');
     const result: Result<number, never> = { kind: 'aborted', reason: r };
-    expect(
-      Object.is(
-        thrownBy(() => unwrap(result)),
-        r,
-      ),
-    ).toBe(true);
+    expect(Object.is(await thrownBy(() => unwrap(result)), r)).toBe(true);
   });
 
-  it('[DL-62] the errors list is not attached to the thrown object', () => {
+  it('[DL-62] the errors list is not attached to the thrown object', async () => {
     const f = new Error('f');
     const d = new Error('d');
     const r = new Error('r');
@@ -93,7 +72,7 @@ describe('core/unwrap', () => {
     ];
     for (const [result, own] of results) {
       const before = ownKeys(own);
-      const thrown = thrownBy(() => unwrap(result));
+      const thrown = await thrownBy(() => unwrap(result));
       expect(Object.is(thrown, own)).toBe(true);
       expect(ownKeys(thrown)).toEqual(before);
       for (const key of ['errors', 'suppressed', 'cause']) {
@@ -110,12 +89,7 @@ describe('core/unwrap', () => {
     );
     expect(unwrap(await run(seven))).toBe(7);
     const result = await run(missing);
-    expect(
-      Object.is(
-        thrownBy(() => unwrap(result)),
-        n,
-      ),
-    ).toBe(true);
+    expect(Object.is(await thrownBy(() => unwrap(result)), n)).toBe(true);
   });
 
   it('[types:DL-62] unwrap takes a Result only', () => {
@@ -123,9 +97,9 @@ describe('core/unwrap', () => {
     const value: number = unwrap(r);
     expect(value).toBe(1);
     const target = op('target')(async () => Promise.resolve(1));
-    // @ts-expect-error a Promise of a result is not a Result
+    // @ts-expect-error -- a Promise of a result is not a Result
     const fromPromise = (): unknown => unwrap(Promise.resolve(r));
-    // @ts-expect-error an op is not a Result
+    // @ts-expect-error -- an op is not a Result
     const fromOp = (): unknown => unwrap(target);
     expect([fromPromise, fromOp]).toHaveLength(2);
   });
