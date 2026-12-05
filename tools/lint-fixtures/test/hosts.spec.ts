@@ -114,6 +114,15 @@ const EXPECTED: readonly Expectation[] = [
 
 const SUBSET_EXPECTED: readonly SubsetExpectation[] = [
   {
+    id: 'LH-1787',
+    file: 'prefer-nullish-coalescing.ts',
+    title: 'a nullable default written with || is reported by the typed hosts',
+    rules: {
+      rslint: '@typescript-eslint/prefer-nullish-coalescing',
+      eslint: '@typescript-eslint/prefer-nullish-coalescing',
+    },
+  },
+  {
     id: 'LH-1791',
     file: 'extraneous-dependency.ts',
     title: 'an import of a devDependency from package source is reported by rslint',
