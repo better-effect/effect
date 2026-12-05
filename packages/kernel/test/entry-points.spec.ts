@@ -230,6 +230,10 @@ function packageSources(): string[] {
     });
 }
 
+function missingFrom(expected: readonly string[], actual: readonly string[]): string[] {
+  return expected.filter((name) => !actual.includes(name));
+}
+
 function sorted(names: readonly string[]): string[] {
   return [...names].sort();
 }
@@ -280,10 +284,10 @@ describe('kernel/entry-points', () => {
 
   it('[regression] every non-plumbing root export from the base remains in the root', async () => {
     const root = readSource(new URL('src/index.ts', KERNEL_FOLDER));
-    expect(Object.keys(await import('../src/index.ts'))).toEqual(
-      expect.arrayContaining([...ROOT_RUNTIME_KEPT]),
+    expect(missingFrom(ROOT_RUNTIME_KEPT, Object.keys(await import('../src/index.ts')))).toEqual(
+      [],
     );
-    expect(exportedNames(root, true)).toEqual(expect.arrayContaining([...ROOT_TYPES_KEPT]));
+    expect(missingFrom(ROOT_TYPES_KEPT, exportedNames(root, true))).toEqual([]);
   });
 
   it('[regression] the manifest maps ./internal to its source, types, import and default files', () => {
@@ -314,7 +318,7 @@ describe('kernel/entry-points', () => {
     '[new] %s imports its remaining plumbing from the kernel internal subpath',
     (file, names) => {
       const source = readSource(new URL(`../../core/src/${file}.ts`, import.meta.url));
-      expect(importedFrom(source, INTERNAL_SPECIFIER)).toEqual(expect.arrayContaining([...names]));
+      expect(missingFrom(names, importedFrom(source, INTERNAL_SPECIFIER))).toEqual([]);
       expect(importedFrom(source, KERNEL_SPECIFIER).filter((name) => names.includes(name))).toEqual(
         [],
       );
