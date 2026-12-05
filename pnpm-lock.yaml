@@ -226,6 +226,9 @@ importers:
 
   .:
     devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:packages/core
       '@better-effect/lint':
         specifier: workspace:*
         version: link:packages/lint
