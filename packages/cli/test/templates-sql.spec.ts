@@ -1,3 +1,4 @@
+import { ok as assert } from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
@@ -352,7 +353,7 @@ const BASE_CASES: readonly Case[] = [
 
 const baseCase = (id: string): Case => {
   const found = BASE_CASES.find((candidate) => candidate.row.id === id);
-  if (found === undefined) throw new Error(`no base case ${id}`);
+  assert(found !== undefined, `no base case ${id}`);
   return found;
 };
 
@@ -429,7 +430,7 @@ const CLASS_ROWS: Readonly<Record<string, string>> = {
 
 const caseById = (id: string): Case => {
   const found = ALL_CASES.find((candidate) => candidate.row.id === id);
-  if (found === undefined) throw new Error(`no case ${id}`);
+  assert(found !== undefined, `no case ${id}`);
   return found;
 };
 
@@ -629,7 +630,7 @@ function fixture(): Promise<Fixture> {
       ['--conditions=@better-effect/source', 'probe.ts'],
       dir,
     );
-    if (ran.code !== 0) throw new Error(`probe failed (${String(ran.code)}): ${ran.stderr}`);
+    assert(ran.code === 0, `probe failed (${String(ran.code)}): ${ran.stderr}`);
     return {
       tsc: { code: checked.code, output: checked.stdout + checked.stderr },
       probe: JSON.parse(ran.stdout) as Probe,
@@ -640,7 +641,7 @@ function fixture(): Promise<Fixture> {
 
 function rowOf(rows: readonly Described[], id: string): Described {
   const found = rows.find((candidate) => candidate.id === id);
-  if (found === undefined) throw new Error(`the probe has no row ${id}`);
+  assert(found !== undefined, `the probe has no row ${id}`);
   return found;
 }
 
@@ -672,7 +673,7 @@ function expectKeptFields(found: Described, entry: Case): void {
 
 async function described(id: string): Promise<Described> {
   const found = (await fixture()).probe.rows.find((candidate) => candidate.id === id);
-  if (found === undefined) throw new Error(`the probe has no row ${id}`);
+  assert(found !== undefined, `the probe has no row ${id}`);
   return found;
 }
 
