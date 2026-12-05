@@ -75,14 +75,19 @@ function directiveFiles(): readonly string[] {
     .map((file) => file.split(path.sep).join('/'));
 }
 
+function severityOf(entry: unknown): unknown {
+  if (!Array.isArray(entry)) {
+    return entry;
+  }
+  const values: readonly unknown[] = entry;
+  return values[0];
+}
+
 async function severities(file: string, ruleIds: readonly string[]): Promise<readonly unknown[]> {
   const eslint = new ESLint({ cwd: ROOT });
   const config: unknown = await eslint.calculateConfigForFile(path.join(ROOT, file));
   const rules: unknown = Reflect.get(Object(config), 'rules');
-  return ruleIds.map((id) => {
-    const entry: unknown = Reflect.get(Object(rules), id);
-    return Array.isArray(entry) ? Reflect.get(entry, 0) : entry;
-  });
+  return ruleIds.map((id): unknown => severityOf(Reflect.get(Object(rules), id)));
 }
 
 describe('no-file-wide-disable', () => {
