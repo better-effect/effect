@@ -7,7 +7,7 @@ import type { RepoConfigs } from '../src/internal/index.ts';
 import { plugin } from '../src/presets.ts';
 import { buildHostBlocks } from '../src/repo/rule-blocks.ts';
 import type { InternalSetting, RuleRow } from '../src/repo/rule-blocks.ts';
-import { REPO_ROOT, normalizeRules, rulesFromBlocks } from './support/effective-rules.ts';
+import { REPO_ROOT, rulesFromBlocks } from './support/effective-rules.ts';
 import type { EffectiveRules } from './support/effective-rules.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
@@ -64,16 +64,15 @@ const ownKeysOnly = (rules: EffectiveRules): EffectiveRules =>
     Object.entries(rules).filter(([name]) => name.startsWith(`${PLUGIN_PREFIX}/`)),
   );
 
+const mustBeFrozen = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null && value !== plugin;
+
 const frozenProblems = (value: unknown, label: string): readonly string[] => {
-  if (typeof value !== 'object' || value === null) {
+  if (!mustBeFrozen(value)) {
     return [];
   }
-  const own = Object.isFrozen(value) ? [] : [label];
-  if (value === plugin) {
-    return own;
-  }
   return [
-    ...own,
+    ...(Object.isFrozen(value) ? [] : [label]),
     ...Object.entries(value).flatMap(([key, child]) => frozenProblems(child, `${label}.${key}`)),
   ];
 };
@@ -116,7 +115,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
       const blocks = buildHostBlocks(host, ownRows(), [], 'root');
       for (const file of SAMPLE_FILES) {
         expect(ownKeysOnly(rulesFromBlocks(entries, file)), `${host} ${file}`).toEqual(
-          normalizeRules(rulesFromBlocks(blocks, file)),
+          rulesFromBlocks(blocks, file),
         );
       }
     }

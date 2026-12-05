@@ -12,7 +12,10 @@
     "tools/scripts/release-version.ts": [132, "ab5c421d378bb5e0"],
     "eslint.config.ts": [132, "8de0d37e45412afd"],
     "tools/lint-fixtures/violations/console-call.ts": [134, "454ddfd6a61c07bb"],
-    "tools/lint-fixtures/violations/published-package/src/extraneous-dependency.ts": [134, "454ddfd6a61c07bb"]
+    "tools/lint-fixtures/violations/published-package/src/extraneous-dependency.ts": [
+      134,
+      "454ddfd6a61c07bb"
+    ]
   },
   "rslint": {
     "packages/core/src/index.ts": [71, "a0f7f18f2dc144a9"],
@@ -27,7 +30,10 @@
     "tools/scripts/release-version.ts": [66, "aad3f15b1b1f9310"],
     "eslint.config.ts": [65, "424e2914dbcbc0ae"],
     "tools/lint-fixtures/violations/console-call.ts": [69, "b20de8e96b21d24f"],
-    "tools/lint-fixtures/violations/published-package/src/extraneous-dependency.ts": [70, "83bb4e97fa0d8506"]
+    "tools/lint-fixtures/violations/published-package/src/extraneous-dependency.ts": [
+      70,
+      "83bb4e97fa0d8506"
+    ]
   },
   "oxlint": {
     "packages/core/src/index.ts": [61, "c6b2769e2e12f6c5"],
@@ -42,6 +48,9 @@
     "tools/scripts/release-version.ts": [59, "e901cdacb1cf40af"],
     "eslint.config.ts": [61, "c6559b764b9a53dd"],
     "tools/lint-fixtures/violations/console-call.ts": [61, "c6559b764b9a53dd"],
-    "tools/lint-fixtures/violations/published-package/src/extraneous-dependency.ts": [61, "c6559b764b9a53dd"]
+    "tools/lint-fixtures/violations/published-package/src/extraneous-dependency.ts": [
+      61,
+      "c6559b764b9a53dd"
+    ]
   }
 }
