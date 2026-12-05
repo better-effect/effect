@@ -1,5 +1,6 @@
-import { CHECK_DEFAULTS } from '@better-effect/lint';
+import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
 import { join } from 'node:path';
+import { attempt } from './airlocks/attempt.ts';
 import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
@@ -27,51 +28,39 @@ import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
 import { readReport } from './check/migration-report.ts';
 import { checkPackageJson } from './check/package-json.ts';
+import { autofixableCount, withCatalogueCheck } from './check/catalogue.ts';
+import type { CatalogueLookup } from './check/catalogue.ts';
 import { removedExportFindings } from './check/removed-exports.ts';
 import { effectStillImported, listSourceFiles } from './project.ts';
-import type { OutputEntry } from './check/output.ts';
 import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
 
 export { PROBE_SUFFIX, formatFinding };
 
-/** Options of `better-effect check`. */
 export interface CheckOptions {
-  /** Treat lockfile findings (CK-03) as errors. */
   readonly strict: boolean;
-  /** Print the findings as one JSON array (`--format=json`). */
   readonly json: boolean;
-  /** Print one batch of findings and what to run next (`--format=agent`, DL-49). */
   readonly agent?: boolean;
-  /** Findings per batch in agent mode; default `CHECK_DEFAULTS.agentBatchSize`. */
   readonly batchSize?: number;
   readonly fix?: boolean;
   readonly yes?: boolean;
-  /** Run the duplicate scan (step 5a); default true. */
   readonly duplicates?: boolean;
 }
 
-/** One batch of findings for agent mode. */
 export interface AgentBatch {
-  /** The first findings in stable order (file, then line). */
   readonly shown: readonly CheckFinding[];
   readonly total: number;
   readonly left: number;
-  /** "N of M findings shown, K left. Fix these, commit, run again." */
   readonly summary: string;
 }
 
-/** Result of reading the arguments of `better-effect check`. */
 export type ParsedCheckArgs =
   | { readonly ok: true; readonly options: CheckOptions }
   | { readonly ok: false; readonly message: string };
 
-/** What the command prints and returns. */
 export interface CheckCommandOutcome {
-  /** 0 clean, 1 findings, 2 usage error, 7 internal error. */
   readonly exitCode: 0 | 1 | 2 | 7;
-  /** Lines for stdout (findings and summary) or the error text. */
   readonly lines: readonly string[];
 }
 
@@ -107,15 +96,23 @@ async function migrationChecks(
   return { findings, notes: [...fallbacks, ...(await docMentions(project.cwd, ports))] };
 }
 
-/** Runs CK-01 to CK-08, CK-12 and the whole-program dep-name check on a project; resolves with the findings (never throws for findings). */
-export async function check(
+export function check(
   project: ProjectInfo,
   options: CheckOptions,
   ports: Ports,
   plugin?: FixMessagePlugin,
 ): Promise<CheckResult> {
+  return checkWithLookup(project, options, ports, plugin, rowOf);
+}
+
+export async function checkWithLookup(
+  project: ProjectInfo,
+  options: CheckOptions,
+  ports: Ports,
+  plugin: FixMessagePlugin | undefined,
+  lookup: CatalogueLookup,
+): Promise<CheckResult> {
   const source = await lintSources(project.cwd);
-  // a listed Effect package that a source still imports is kept on purpose (T-873); the residue is the finding
   const files = await listSourceFiles(project.cwd, ports);
   const imported = new Set(await effectStillImported(project.cwd, files, ports));
   const manifest = checkPackageJson(project.packageJson, 'package.json', imported);
@@ -146,7 +143,7 @@ export async function check(
     ...(options.strict ? [] : duplicates.duplicates),
     ...duplicates.unavailable,
   ];
-  return {
+  const assembled: CheckResult = {
     findings,
     warnings,
     ...(migration.notes.length === 0 ? {} : { notes: migration.notes }),
@@ -154,6 +151,7 @@ export async function check(
     progress: { files: source.files, filesWithEffect: source.filesWithEffect },
     exitCode: findings.length === 0 ? 0 : 1,
   };
+  return withCatalogueCheck(assembled, source, lookup);
 }
 
 function byPlace(a: CheckFinding, b: CheckFinding): number {
@@ -165,7 +163,47 @@ function byPlace(a: CheckFinding, b: CheckFinding): number {
   return a.message < b.message ? -1 : 1;
 }
 
-/** Sorts the findings (file, line, rule, message) and takes the first `size`. */
+export function sortFindings(findings: readonly CheckFinding[]): readonly CheckFinding[] {
+  return [...findings].sort(byPlace);
+}
+
+export const SUMMARY_NEXT_STEP = ' Next: better-effect check --fix';
+
+function summaryLine(errors: number, warnings: number, autofixable: number): string {
+  const next = autofixable > 0 ? SUMMARY_NEXT_STEP : '';
+  return `${String(errors)} errors, ${String(warnings)} warnings, ${String(autofixable)} autofixable.${next}`;
+}
+
+function sortedResult(result: CheckResult): CheckResult {
+  return {
+    ...result,
+    findings: sortFindings(result.findings),
+    warnings: sortFindings(result.warnings),
+  };
+}
+
+export function textReport(
+  result: CheckResult,
+  lookup: CatalogueLookup,
+  failure?: string,
+): readonly string[] {
+  const { files, filesWithEffect } = result.progress;
+  const autofixable = autofixableCount([...result.findings, ...result.warnings], lookup);
+  const { lines, note } = capOutput(
+    outputEntries(sortedResult(result)),
+    CHECK_OUTPUT_LIMIT,
+    failure === undefined,
+  );
+  return [
+    ...lines,
+    ...(note === undefined ? [] : [note]),
+    ...(result.notes ?? []).map((info) => `info: ${formatFinding(info)}`),
+    ...writeWarningLines(failure),
+    `${String(filesWithEffect)} of ${String(files)} files still use Effect`,
+    summaryLine(result.findings.length, result.warnings.length, autofixable),
+  ];
+}
+
 export function agentBatch(findings: readonly CheckFinding[], size: number): AgentBatch {
   const shown = [...findings].sort(byPlace).slice(0, size);
   const total = findings.length;
@@ -185,12 +223,10 @@ type CheckFormat = 'text' | 'json' | 'agent';
 
 const CHECK_FORMATS: readonly CheckFormat[] = Object.freeze(['text', 'json', 'agent']);
 
-/** The output format of `better-effect check` when no `--format` is given. */
 export const DEFAULT_CHECK_FORMAT = 'text';
 
 const FORMAT_FLAG = '--format';
 
-// Removed options and what to write instead; neither of them runs the check.
 const REPLACED_FLAGS: ReadonlyMap<string, string> = new Map([
   ['--agent', '--format=agent'],
   ['--json', '--format=json'],
@@ -206,7 +242,6 @@ interface ScannedArgs {
 
 type ReadFormat = { readonly format: CheckFormat } | { readonly message: string };
 
-// A size that Number cannot hold exactly is refused, so it is never rounded.
 function isBatchSize(value: string): boolean {
   return /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value));
 }
@@ -219,7 +254,6 @@ function isFormatArg(arg: string): boolean {
   return arg === FORMAT_FLAG || arg.startsWith(`${FORMAT_FLAG}=`);
 }
 
-/** Reads one `--format` argument; `current` is the format an earlier argument gave. */
 function readFormat(arg: string, current: CheckFormat | undefined): ReadFormat {
   if (current !== undefined) return { message: `${FORMAT_FLAG} is given twice. ${USAGE_TEXT}` };
   const value = arg === FORMAT_FLAG ? undefined : arg.slice(FORMAT_FLAG.length + 1);
@@ -238,7 +272,6 @@ function unknownArgError(arg: string): string {
   return `${problem}. ${USAGE_TEXT}`;
 }
 
-/** Walks the arguments; returns what they say or the first usage error message. */
 function scanCheckArgs(args: readonly string[]): ScannedArgs | string {
   let strict = false;
   let format: CheckFormat | undefined;
@@ -300,14 +333,12 @@ export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
   };
 }
 
-/** The command that repeats an agent-mode run with the options it was given. */
 function rerunCommand(options: CheckOptions): string {
   const strict = options.strict ? ' --strict' : '';
   const size = options.batchSize === undefined ? '' : ` --batch-size ${String(options.batchSize)}`;
   return `better-effect check${strict} --format=agent${size}`;
 }
 
-/** The last line of agent mode. Only a run with no findings does not ask for another run. */
 function agentLastLine(batch: AgentBatch, options: CheckOptions): string {
   if (batch.total === 0) return 'No findings remain.';
   const command = rerunCommand(options);
@@ -360,22 +391,30 @@ function agentLines(result: CheckResult, options: CheckOptions): readonly string
   return [...batch.shown.map(formatFinding), agentLastLine(batch, options)];
 }
 
-function textLines(
-  result: CheckResult,
-  entries: readonly OutputEntry[],
-  written: boolean,
-): readonly string[] {
-  const { lines, note } = capOutput(entries, CHECK_OUTPUT_LIMIT, written);
-  const { files, filesWithEffect } = result.progress;
-  return [
-    ...lines,
-    ...(note === undefined ? [] : [note]),
-    ...(result.notes ?? []).map((info) => `info: ${formatFinding(info)}`),
-    `${String(filesWithEffect)} of ${String(files)} files still use Effect; ${String(result.findings.length)} findings, ${String(result.warnings.length)} warnings`,
-  ];
+async function runParsed(
+  options: CheckOptions,
+  project: ProjectInfo,
+  ports: Ports,
+  hooks: CheckFixHooks | undefined,
+): Promise<CheckCommandOutcome> {
+  const fixLines =
+    options.fix === true ? await applyFixes(project, ports, hooks, options.yes === true) : [];
+  const result = await check(project, options, ports);
+  const failure = await writeOutputFile(
+    ports,
+    project.cwd,
+    reportText(outputEntries(sortedResult(result))),
+  );
+  if (options.json) {
+    return { exitCode: result.exitCode, lines: [JSON.stringify(sortFindings(result.findings))] };
+  }
+  const lines =
+    options.agent === true
+      ? [...agentLines(result, options), ...writeWarningLines(failure)]
+      : [...fixLines, ...textReport(result, rowOf, failure)];
+  return { exitCode: result.exitCode, lines };
 }
 
-/** The whole command: parse arguments, run `check`, print, map to an exit code (exceptions become 7). */
 export async function runCheckCommand(
   args: readonly string[],
   project: ProjectInfo,
@@ -384,24 +423,8 @@ export async function runCheckCommand(
 ): Promise<CheckCommandOutcome> {
   const parsed = parseCheckArgs(args);
   if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };
-  try {
-    const fixLines =
-      parsed.options.fix === true
-        ? await applyFixes(project, ports, hooks, parsed.options.yes === true)
-        : [];
-    const result = await check(project, parsed.options, ports);
-    const entries = outputEntries(result);
-    const failure = await writeOutputFile(ports, project.cwd, reportText(entries));
-    if (parsed.options.json) {
-      return { exitCode: result.exitCode, lines: [JSON.stringify(result.findings)] };
-    }
-    const lines =
-      parsed.options.agent === true
-        ? agentLines(result, parsed.options)
-        : [...fixLines, ...textLines(result, entries, failure === undefined)];
-    return { exitCode: result.exitCode, lines: [...lines, ...writeWarningLines(failure)] };
-  } catch (cause) {
-    const message = cause instanceof Error ? cause.message : String(cause);
-    return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };
-  }
+  const outcome = await attempt(() => runParsed(parsed.options, project, ports, hooks));
+  if (outcome.ok) return outcome.value;
+  const message = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
+  return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };
 }
