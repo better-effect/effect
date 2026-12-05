@@ -144,6 +144,35 @@ describe('parseTracking', () => {
     expect(messageOf(await parseTracking('{"core":1}'))).toContain('"core" must map');
     expect(messageOf(await parseTracking('{"core":{"a":1}}'))).toContain('"core" must map');
   });
+
+  it('[AM-18] an entry whose issues are not numbers is rejected', async () => {
+    const texts = [
+      '{"core":{"a":{"issues":["x"]}}}',
+      '{"core":{"a":{"issues":"7"}}}',
+      '{"core":{"a":{"notes":3}}}',
+    ];
+    for (const text of texts) {
+      expect(messageOf(await parseTracking(text))).toContain('"core" must map');
+    }
+  });
+
+  it('[AM-19] a decision without a url is rejected and one with offset and line is accepted', async () => {
+    expect(messageOf(await parseTracking('{"core":{"a":{"decisions":[{"id":"D1"}]}}}'))).toContain(
+      '"core" must map',
+    );
+    expect(messageOf(await parseTracking('{"core":{"a":{"decisions":[{"url":"u"}]}}}'))).toContain(
+      '"core" must map',
+    );
+    const decision = { id: 'D1', url: 'https://example.test/d1', offset: 3, line: 4 };
+    const text = JSON.stringify({ core: { a: { decisions: [decision] } } });
+    expect(valueOf(await parseTracking(text))).toEqual({ core: { a: { decisions: [decision] } } });
+  });
+
+  it('[AM-20] [regression] an entry with only notes is accepted', async () => {
+    expect(valueOf(await parseTracking('{"core":{"a":{"notes":"n"}}}'))).toEqual({
+      core: { a: { notes: 'n' } },
+    });
+  });
 });
 
 describe('resolveMainEntry', () => {
