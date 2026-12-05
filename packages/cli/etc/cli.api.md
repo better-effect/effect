@@ -15,7 +15,7 @@ export type AirlockTransientSemantics = 'preserve' | 'enable';
 // @public
 export function applyDependencies(project: ProjectInfo, plan: DependencyPlan, ports: Ports): Promise<DependencyOutcome>;
 
-// @public
+// @public (undocumented)
 export interface AssertionChange {
     // (undocumented)
     readonly after: string;
@@ -25,14 +25,17 @@ export interface AssertionChange {
     readonly file: string;
 }
 
-// @public
+// @public (undocumented)
 export interface AssertionDiff {
+    // (undocumented)
     readonly allowed: readonly AssertionChange[];
+    // (undocumented)
     readonly changed: readonly AssertionChange[];
+    // (undocumented)
     readonly unchanged: boolean;
 }
 
-// @public
+// @public (undocumented)
 export function assertionsUnchanged(beforeFiles: Readonly<Record<string, string>>, afterFiles: Readonly<Record<string, string>>): AssertionDiff;
 
 // @public
@@ -192,7 +195,7 @@ export function coldStart(entry: RuntimeEntry, event: unknown, runs: number, por
 // @public (undocumented)
 export const COMMANDS: readonly string[];
 
-// @public
+// @public (undocumented)
 export function compareTests(before: TestRun, after: TestRun): TestComparison;
 
 // @public
@@ -696,7 +699,7 @@ export const MAPPINGS_HASH_UNAVAILABLE = "unavailable";
 // @public
 export const MAX_REPAIR_ROUNDS = 5;
 
-// @public
+// @public (undocumented)
 export const MAX_RERUNS = 2;
 
 // Warning: (ae-forgotten-export) The symbol "BundleOptions" needs to be exported by the entry point index.d.ts
@@ -707,7 +710,7 @@ export function measureBundles(side: Worktree, entries: EntryMap, ports: Ports, 
 // @public (undocumented)
 export function measureRuntime(side: Worktree, entry: RuntimeEntry, fixtures: readonly RuntimeFixture[], ports: Ports, options?: RuntimeOptions): Promise<RuntimeSeries>;
 
-// @public
+// @public (undocumented)
 export function measureTypecheck(side: Worktree, runs: number, ports: Ports): Promise<TypecheckSeries>;
 
 // @public
@@ -803,7 +806,7 @@ export const nodeGit: Git;
 // @public (undocumented)
 export function nodeIo(cwd: string): Io;
 
-// @public
+// @public (undocumented)
 export const NOISE_CV = 0.05;
 
 // @public (undocumented)
@@ -839,7 +842,7 @@ export type ParsedUpgradeArgs = {
     readonly message: string;
 };
 
-// @public
+// @public (undocumented)
 export function parseExtendedDiagnostics(text: string): TypecheckStats;
 
 // @public
@@ -1114,13 +1117,13 @@ export function runHarness(before: Worktree, after: Worktree, options: HarnessOp
 // @public (undocumented)
 export function runInvocations(invoke: Invoke, event: unknown, plan: DrivePlan, clock: Clock): Promise<DriveResult>;
 
-// @public
+// @public (undocumented)
 export type RunnerName = 'rstest' | 'vitest' | 'jest' | 'node-test' | 'mocha';
 
 // @public
 export function runPolish(options: PolishOptions, deps: PolishDeps): Promise<PolishOutcome | undefined>;
 
-// @public
+// @public (undocumented)
 export function runTests(side: Worktree, runs: number, ports: Ports): Promise<TestRun>;
 
 // @public (undocumented)
@@ -1190,20 +1193,25 @@ export interface RuntimeSeries {
 // @public
 export function satisfiesRange(version: string, range: string): boolean;
 
-// @public
+// @public (undocumented)
 export interface Series {
+    // (undocumented)
     readonly cv: number;
+    // (undocumented)
     readonly mad: number;
     // (undocumented)
     readonly median: number;
+    // (undocumented)
     readonly n: number;
+    // (undocumented)
     readonly noisy: boolean;
+    // (undocumented)
     readonly p95: number;
     // (undocumented)
     readonly unit: string;
 }
 
-// @public
+// @public (undocumented)
 export function series(values: readonly number[], unit: string): Series;
 
 // @public
@@ -1294,25 +1302,29 @@ export interface Template {
 // @public
 export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>>;
 
-// @public
+// @public (undocumented)
 export interface TestCase {
+    // (undocumented)
     readonly durationMs: number;
+    // (undocumented)
     readonly id: string;
     // (undocumented)
     readonly status: TestStatus;
 }
 
-// @public
+// @public (undocumented)
 export interface TestComparison {
     // (undocumented)
     readonly differences: readonly TestDifference[];
     // (undocumented)
     readonly equal: boolean;
+    // (undocumented)
     readonly exitCode: 0 | 4;
+    // (undocumented)
     readonly flaky: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export interface TestDifference {
     // (undocumented)
     readonly after?: TestStatus;
@@ -1334,22 +1346,25 @@ export interface TestRewrite {
     readonly testId: string;
 }
 
-// @public
+// @public (undocumented)
 export interface TestRun {
+    // (undocumented)
     readonly cases: readonly TestCase[];
     // (undocumented)
     readonly failed: number;
+    // (undocumented)
     readonly flaky: readonly string[];
     // (undocumented)
     readonly passed: number;
     // (undocumented)
     readonly runner: RunnerName;
+    // (undocumented)
     readonly runs: number;
     // (undocumented)
     readonly total: number;
 }
 
-// @public
+// @public (undocumented)
 export type TestStatus = 'passed' | 'failed' | 'skipped';
 
 // @public
@@ -1369,7 +1384,7 @@ export interface TsDiagnostic {
     readonly message: string;
 }
 
-// @public
+// @public (undocumented)
 export interface TypecheckSeries {
     // (undocumented)
     readonly checkTime: Series;
@@ -1377,16 +1392,19 @@ export interface TypecheckSeries {
     readonly files: number;
     // (undocumented)
     readonly instantiations: number;
+    // (undocumented)
     readonly memoryKb: number;
     // (undocumented)
     readonly totalTime: Series;
+    // (undocumented)
     readonly typeErrors: boolean;
     // (undocumented)
     readonly types: number;
 }
 
-// @public
+// @public (undocumented)
 export interface TypecheckStats {
+    // (undocumented)
     readonly checkTimeMs: number;
     // (undocumented)
     readonly files: number;
@@ -1394,6 +1412,7 @@ export interface TypecheckStats {
     readonly instantiations: number;
     // (undocumented)
     readonly memoryKb: number;
+    // (undocumented)
     readonly totalTimeMs: number;
     // (undocumented)
     readonly types: number;
