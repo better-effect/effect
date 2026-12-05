@@ -47,7 +47,6 @@ const LOCKFILE = [
   '',
 ].join('\n');
 
-/** The first document of a lockfile pnpm writes: its own install, with nothing of the project. */
 const PNPM_SELF_DOCUMENT: readonly string[] = [
   '---',
   "lockfileVersion: '9.0'",
@@ -71,7 +70,6 @@ const AIRLOCK_SOURCE = [
   '',
 ].join('\n');
 
-/** An Exec that prints one fixed tsc output and records the calls. */
 function fixedTsc(stdout: string): { ports: Ports; calls: string[][] } {
   const calls: string[][] = [];
   const exec: Exec = {
@@ -85,7 +83,6 @@ function fixedTsc(stdout: string): { ports: Ports; calls: string[][] } {
 
 const NO_FLAGS = { strict: false, json: false } as const;
 
-/** One clean source, one leftover import and a lockfile warning: every kind of line of the text output. */
 function textOutputProject(): Record<string, string> {
   return {
     'src/a.ts': CLEAN_SOURCE,

@@ -26,7 +26,6 @@ function asEntries(value: unknown): readonly Record<string, unknown>[] {
   return rows;
 }
 
-/** The runtime export names before the public types were added; the types must not change this list. */
 const RUNTIME_EXPORTS: readonly string[] = [
   'BORROWED_TYPESCRIPT_FILES',
   'CHECK_DEFAULTS',
@@ -53,7 +52,6 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'rowOf',
 ];
 
-/** Every registered rule name; the exhaustive record type makes a missing or extra name a compile error. */
 const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-unsafe-transient': true,
   'core-mcwa-only': true,
