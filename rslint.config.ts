@@ -13,7 +13,7 @@ export default defineConfig([
   {
     files: ['**/*.ts'],
     languageOptions: { parserOptions: { projectService: true } },
-    plugins: ['@typescript-eslint', 'import', 'unicorn'],
+    plugins: ['@typescript-eslint', 'import', 'node', 'unicorn'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-non-null-assertion': 'error',
@@ -37,6 +37,22 @@ export default defineConfig([
           selector: 'ExportAllDeclaration',
           message: 'Use named re-exports instead of "export *".',
         },
+      ],
+    },
+  },
+  {
+    files: [
+      'packages/*/src/**/*.ts',
+      'tools/lint-fixtures/violations/published-package/src/**/*.ts',
+    ],
+    rules: {
+      'import/no-extraneous-dependencies': [
+        'error',
+        { devDependencies: false, optionalDependencies: false },
+      ],
+      'node/no-unpublished-import': [
+        'error',
+        { convertPath: { 'src/**/*.ts': ['^src/(.+)\\.ts$', 'dist/$1.js'] } },
       ],
     },
   },
