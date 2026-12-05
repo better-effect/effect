@@ -74,7 +74,7 @@ describe('kernel/invoke', () => {
     const names = invokeDeclaration().parameters.map((parameter) =>
       ts.isIdentifier(parameter.name) ? parameter.name.text : '',
     );
-    expect(names).toEqual(['op', 'deps', 'ctx']);
+    expect(names).toStrictEqual(['op', 'deps', 'ctx']);
   });
 
   it('[regression] the kernel entry exports invoke and MAX_SYNC_DEPTH and no pass', async () => {
@@ -114,6 +114,6 @@ describe('kernel/invoke', () => {
       nested = (deps) => invoke(inner, deps, undefined);
     }
     const result = await invoke(nested, { tag: 'deps' }, undefined);
-    expect(result).toEqual(ok('innermost'));
+    expect(result).toStrictEqual(ok('innermost'));
   });
 });

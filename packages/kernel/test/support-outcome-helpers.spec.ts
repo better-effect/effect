@@ -44,7 +44,7 @@ describe('kernel/support-outcome-helpers', () => {
   });
 
   it('[new] classifiedBy runs a call that returns to the ok ending', async () => {
-    expect(await run(classifiedBy(String, () => 5))).toEqual({ kind: 'ok', value: 5 });
+    expect(await run(classifiedBy(String, () => 5))).toStrictEqual({ kind: 'ok', value: 5 });
   });
 
   it('[new] classifiedBy turns a throw of the call into the classifier value as the failure', async () => {
@@ -55,7 +55,7 @@ describe('kernel/support-outcome-helpers', () => {
         () => throwNow(thrown),
       ),
     );
-    expect(outcome).toEqual({ kind: 'failure', error: { wrapped: thrown } });
+    expect(outcome).toStrictEqual({ kind: 'failure', error: { wrapped: thrown } });
   });
 
   it('[new] classifiedBy turns a rejection of the call into the classifier value as the failure', async () => {
@@ -65,7 +65,7 @@ describe('kernel/support-outcome-helpers', () => {
         () => rejecting('r'),
       ),
     );
-    expect(outcome).toEqual({ kind: 'failure', error: { wrapped: 'r' } });
+    expect(outcome).toStrictEqual({ kind: 'failure', error: { wrapped: 'r' } });
   });
 
   it('[new] classifiedBy ends in a defect with the thrown value when the classifier throws', async () => {

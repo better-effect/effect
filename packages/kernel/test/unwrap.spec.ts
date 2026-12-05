@@ -74,7 +74,7 @@ describe('core/unwrap', () => {
       const before = ownKeys(own);
       const thrown = await thrownBy(() => unwrap(result));
       expect(Object.is(thrown, own)).toBe(true);
-      expect(ownKeys(thrown)).toEqual(before);
+      expect(ownKeys(thrown)).toStrictEqual(before);
       for (const key of ['errors', 'suppressed', 'cause']) {
         expect(Object.hasOwn(own, key)).toBe(false);
       }

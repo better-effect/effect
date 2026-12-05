@@ -68,7 +68,7 @@ describe('core/airlock', () => {
   it('[B-Effect-coreconc01-12] a resolved call ends ok with the value and classify is not called', async () => {
     const classify = spy(toQueryFailed);
     const pg = airlock({ classify: classify.fn });
-    expect(await run(pg(() => Promise.resolve(5)))).toEqual({
+    expect(await run(pg(() => Promise.resolve(5)))).toStrictEqual({
       kind: 'ok',
       value: 5,
     });
@@ -97,7 +97,7 @@ describe('core/airlock', () => {
     async ({ value, make }) => {
       const classify = spy(toQueryFailed);
       const pg = airlock({ classify: classify.fn });
-      expect(await run(pg(make))).toEqual({ kind: 'ok', value });
+      expect(await run(pg(make))).toStrictEqual({ kind: 'ok', value });
       expect(classify.calls).toHaveLength(0);
     },
   );
@@ -108,7 +108,7 @@ describe('core/airlock', () => {
     const classify = spy((thrown: unknown) => (thrown === c ? q : toQueryFailed(thrown)));
     const pg = airlock({ classify: classify.fn });
     const outcome = await run(pg(() => Promise.reject(c)));
-    expect(outcome).toEqual({ kind: 'failure', error: q });
+    expect(outcome).toStrictEqual({ kind: 'failure', error: q });
     expect(outcome.kind === 'failure' && outcome.error === q).toBe(true);
     expect(Object.is(q.cause, c)).toBe(true);
     expect(classify.calls).toHaveLength(1);
@@ -165,11 +165,11 @@ describe('core/airlock', () => {
     const pg = airlock({ classify });
     await run(pg(call));
     await run(pg(call));
-    expect(seen.filter((entry) => entry.who === 'call')).toEqual([
+    expect(seen.filter((entry) => entry.who === 'call')).toStrictEqual([
       { who: 'call', count: 1, self: undefined },
       { who: 'call', count: 1, self: undefined },
     ]);
-    expect(seen.filter((entry) => entry.who === 'classify')).toEqual([
+    expect(seen.filter((entry) => entry.who === 'classify')).toStrictEqual([
       { who: 'classify', count: 1, self: undefined },
     ]);
   });
@@ -189,7 +189,7 @@ describe('core/airlock', () => {
       expect(outcome.error).toBeInstanceOf(QueryFailed);
       expect(Object.is(outcome.error.cause, c)).toBe(true);
     }
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
   });
 
   // ------------------------------------------------------------ invalid and exceptional: classify itself
@@ -202,7 +202,7 @@ describe('core/airlock', () => {
       },
     });
     const outcome = await run(pg(() => Promise.reject(new Error('c'))));
-    expect(outcome).toEqual({ kind: 'defect', defect: m });
+    expect(outcome).toStrictEqual({ kind: 'defect', defect: m });
     expect(outcome.kind === 'defect' && outcome.defect === m).toBe(true);
   });
 
@@ -296,7 +296,7 @@ describe('core/airlock', () => {
       expect(recorded?.aborted).toBe(true);
       expect(Object.is(recorded?.reason, reason)).toBe(true);
       gate.resolve(1);
-      expect(await running).toEqual({ kind: 'aborted', reason });
+      expect(await running).toStrictEqual({ kind: 'aborted', reason });
     }, 0);
   }, 5000);
 
@@ -320,7 +320,7 @@ describe('core/airlock', () => {
       expect(state.settled()).toBe(false);
       gate.resolve(99);
       const outcome = await running;
-      expect(outcome).toEqual({ kind: 'aborted', reason });
+      expect(outcome).toStrictEqual({ kind: 'aborted', reason });
       expect(outcome.kind === 'aborted' && outcome.reason === reason).toBe(true);
       expect(classify.calls).toHaveLength(0);
     }, 0);
@@ -338,7 +338,7 @@ describe('core/airlock', () => {
     );
     await flush();
     controller.abort(reason);
-    expect(await running).toEqual({ kind: 'aborted', reason });
+    expect(await running).toStrictEqual({ kind: 'aborted', reason });
     expect(classify.calls).toHaveLength(0);
   }, 5000);
 
@@ -366,11 +366,11 @@ describe('core/airlock', () => {
         if (outcome.kind === 'failure') {
           expect(outcome.error).toBeInstanceOf(QueryFailed);
           expect(Object.is(outcome.error.cause, late)).toBe(true);
-          expect(outcome.errors).toEqual([reason]);
+          expect(outcome.errors).toStrictEqual([reason]);
         }
         expect(classify.calls).toHaveLength(1);
       });
-      expect(seen).toEqual([]);
+      expect(seen).toStrictEqual([]);
     }, 0);
   }, 5000);
 
@@ -385,7 +385,7 @@ describe('core/airlock', () => {
       {},
       { signal: controller.signal },
     );
-    expect(outcome).toEqual({ kind: 'aborted', reason });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason });
     expect(call.calls).toHaveLength(0);
     expect(classify.calls).toHaveLength(0);
   });
@@ -421,7 +421,7 @@ describe('core/airlock', () => {
     );
     await flush();
     controller.abort(reason);
-    expect(await running).toEqual({ kind: 'aborted', reason });
+    expect(await running).toStrictEqual({ kind: 'aborted', reason });
     expect(abortListenerCount(signal)).toBe(0);
   }, 5000);
 
@@ -436,7 +436,7 @@ describe('core/airlock', () => {
     );
     controller.abort(reason);
     const outcome = await running;
-    expect(outcome).toEqual({ kind: 'aborted', reason });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason });
     expect(outcome.kind).not.toBe('ok');
   });
 
@@ -457,7 +457,7 @@ describe('core/airlock', () => {
     );
     await flush();
     controller.abort(reason);
-    expect(await running).toEqual({ kind: 'aborted', reason });
+    expect(await running).toStrictEqual({ kind: 'aborted', reason });
     expect(classify.calls).toHaveLength(0);
     expect(received === controller.signal).toBe(true);
     expect(received?.aborted).toBe(true);
@@ -492,7 +492,7 @@ describe('core/airlock', () => {
       airlock({
         classify: (thrown: unknown) => new AwsCallFailed({ cause: thrown }),
       })((signal) => sdk.send('cmd', { abortSignal: signal }));
-    expect(await run(build(), {}, { signal: controller.signal })).toEqual({
+    expect(await run(build(), {}, { signal: controller.signal })).toStrictEqual({
       kind: 'ok',
       value: 'sent',
     });
@@ -555,7 +555,7 @@ describe('core/airlock', () => {
     const pg = airlock({ classify: toQueryFailed });
     const first = await run(pg(() => JSON.parse('{"a":1}') as unknown));
     const second = await run(pg(() => JSON.parse('{') as unknown));
-    expect(first).toEqual({ kind: 'ok', value: { a: 1 } });
+    expect(first).toStrictEqual({ kind: 'ok', value: { a: 1 } });
     expect(second.kind).toBe('failure');
     expect(second.kind === 'failure' && second.error.cause instanceof SyntaxError).toBe(true);
   });

@@ -21,9 +21,9 @@ interface HostRun {
 interface Expectation {
   readonly id: string;
   readonly file: string;
-  readonly oxlint: string;
-  readonly rslint: string;
-  readonly eslint: string;
+  readonly oxlint?: string;
+  readonly rslint?: string;
+  readonly eslint?: string;
 }
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
@@ -103,6 +103,13 @@ const EXPECTED: readonly Expectation[] = [
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
   },
+  { id: 'LH-1808-1', file: 'rstest-one-way.spec.ts', rslint: 'rstest/prefer-to-be' },
+  { id: 'LH-1808-2', file: 'rstest-one-way.spec.ts', rslint: 'rstest/prefer-strict-equal' },
+  { id: 'LH-1808-3', file: 'rstest-one-way.spec.ts', rslint: 'rstest/prefer-to-have-length' },
+  { id: 'LH-1808-4', file: 'rstest-one-way.spec.ts', rslint: 'rstest/consistent-test-it' },
+  { id: 'LH-1808-5', file: 'rstest-one-way.spec.ts', rslint: 'rstest/no-alias-methods' },
+  { id: 'LH-1808-6', file: 'rstest-one-way.spec.ts', rslint: 'rstest/no-duplicate-hooks' },
+  { id: 'LH-1808-7', file: 'rstest-one-way.spec.ts', rslint: 'rstest/valid-title' },
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -265,11 +272,22 @@ describe('lint hosts', () => {
       'LH-10': 'Function constructor is reported by every host',
       'LH-11': 'string handler of setTimeout is reported by every host',
       'LH-12': 'string handler of setInterval is reported by every host',
+      'LH-1808-1': 'toEqual on a primitive is reported by rslint',
+      'LH-1808-2': 'toEqual on an object is reported by rslint',
+      'LH-1808-3': 'a length read compared with toBe is reported by rslint',
+      'LH-1808-4': 'test inside a describe is reported by rslint',
+      'LH-1808-5': 'an alias matcher is reported by rslint',
+      'LH-1808-6': 'two beforeEach in one describe are reported by rslint',
+      'LH-1808-7': 'an empty test title is reported by rslint',
     };
     it(`[${expectation.id}] ${titles[expectation.id] ?? expectation.file}`, () => {
       for (const host of HOSTS) {
+        const rule = expectation[host];
+        if (rule === undefined) {
+          continue;
+        }
         const run = runFor(key(host, 'violations'));
-        expect(violationVerdict(host, run, expectation.file, expectation[host])).toEqual(
+        expect(violationVerdict(host, run, expectation.file, rule)).toStrictEqual(
           completedViolation(host),
         );
       }
@@ -285,14 +303,14 @@ describe('lint hosts', () => {
         'implied-eval-variable.ts',
         '@typescript-eslint/no-implied-eval',
       );
-      expect(verdict).toEqual(completedViolation(host));
+      expect(verdict).toStrictEqual(completedViolation(host));
     }
   });
 
   it('[LH-07] code that follows the rules passes every host', () => {
     for (const host of HOSTS) {
       const { result, findings } = runFor(key(host, 'clean'));
-      expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toEqual({
+      expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toStrictEqual({
         host,
         problems: [],
         findings: [],
@@ -308,7 +326,7 @@ describe('lint hosts', () => {
     };
     for (const host of HOSTS) {
       const { result } = await runHost(host, `${fixturesRoot}/clean`, missing[host]);
-      expect({ host, problems: hostRunProblems(result, CONFIG_REJECTION[host]) }).toEqual({
+      expect({ host, problems: hostRunProblems(result, CONFIG_REJECTION[host]) }).toStrictEqual({
         host,
         problems: [],
       });
@@ -322,22 +340,22 @@ describe('lint host verdicts', () => {
     const unrelated = 'Error: no files matched';
     const spawnFailure = 'rslint: Go spawn/runtime error: spawn EAGAIN';
     const problems = (fields: Partial<HostRunResult>) => rejectionProblems('rslint', fields);
-    expect(problems({ stderr: named })).toEqual([]);
-    expect(problems({ stderr: named, status: 137 })).toEqual(['exit status 137, expected 1']);
-    expect(problems({ stderr: unrelated })).toEqual([noDiagnostic('rslint', unrelated)]);
-    expect(problems({ status: 137 })).toEqual([
+    expect(problems({ stderr: named })).toStrictEqual([]);
+    expect(problems({ stderr: named, status: 137 })).toStrictEqual(['exit status 137, expected 1']);
+    expect(problems({ stderr: unrelated })).toStrictEqual([noDiagnostic('rslint', unrelated)]);
+    expect(problems({ status: 137 })).toStrictEqual([
       'exit status 137, expected 1',
       noDiagnostic('rslint', '(empty)'),
     ]);
-    expect(problems({ status: 128 })).toEqual([
+    expect(problems({ status: 128 })).toStrictEqual([
       'exit status 128, expected 1',
       noDiagnostic('rslint', '(empty)'),
     ]);
-    expect(problems({ status: 2, stderr: spawnFailure })).toEqual([
+    expect(problems({ status: 2, stderr: spawnFailure })).toStrictEqual([
       'exit status 2, expected 1',
       noDiagnostic('rslint', spawnFailure),
     ]);
-    expect(problems({ stderr: named, attempts: 2 })).toEqual(['attempts 2, expected 1']);
+    expect(problems({ stderr: named, attempts: 2 })).toStrictEqual(['attempts 2, expected 1']);
   });
 
   it('[LH-15] a config rejection at a path with spaces is accepted', () => {
@@ -351,7 +369,7 @@ describe('lint host verdicts', () => {
       },
     };
     for (const host of HOSTS) {
-      expect({ host, problems: rejectionProblems(host, rejections[host]) }).toEqual({
+      expect({ host, problems: rejectionProblems(host, rejections[host]) }).toStrictEqual({
         host,
         problems: [],
       });
@@ -364,8 +382,8 @@ describe('lint host verdicts', () => {
       const run = { result: syntheticRun({ status }), findings: [finding] };
       return violationVerdict('rslint', run, finding.file, finding.rule);
     };
-    expect(verdict(1)).toEqual(completedViolation('rslint'));
-    expect(verdict(137)).toEqual({
+    expect(verdict(1)).toStrictEqual(completedViolation('rslint'));
+    expect(verdict(137)).toStrictEqual({
       host: 'rslint',
       problems: ['exit status 137, expected 1'],
       reported: true,

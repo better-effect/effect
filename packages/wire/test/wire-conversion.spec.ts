@@ -75,7 +75,7 @@ describe('wire/conversion', () => {
       await flushAll();
       await app[Symbol.asyncDispose]();
     });
-    expect(seen).toEqual([]);
+    expect(seen).toStrictEqual([]);
   });
 
   it('[wire-conv:5] [regression] a value whose dispose member is not callable ends the build in a TypeError defect', async () => {
@@ -96,7 +96,7 @@ describe('wire/conversion', () => {
     valueOf(await run(app.deps));
     expect(seen[0]?.aborted).toBe(false);
     await app[Symbol.asyncDispose]();
-    expect(log).toEqual(['acquire a', 'release a']);
+    expect(log).toStrictEqual(['acquire a', 'release a']);
     expect(seen[0]?.aborted).toBe(false);
   });
 });

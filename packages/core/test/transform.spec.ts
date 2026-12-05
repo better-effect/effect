@@ -53,7 +53,7 @@ describe('core/transform', () => {
     const f = spy((n: number) => n * 2);
     const result = await run(map(returns(5), f.fn), {});
     expect(result).toEqual({ kind: 'ok', value: 10 });
-    expect(f.calls.length).toBe(1);
+    expect(f.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc02-03] map after a delay on the manual clock', async () => {
@@ -65,17 +65,17 @@ describe('core/transform', () => {
     });
     const pending = run(map(source, f.fn), {}, { clock });
     await flush();
-    expect(f.calls.length).toBe(0);
+    expect(f.calls).toHaveLength(0);
     await clock.advance(1);
     expect(await pending).toEqual({ kind: 'ok', value: 15 });
-    expect(f.calls.length).toBe(1);
+    expect(f.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc02-03] map is skipped for a typed failure', async () => {
     const f = spy((n: never) => n);
     const result = await run(map(failsWith('error'), f.fn), {});
     expect(result).toEqual({ kind: 'failure', error: 'error' });
-    expect(f.calls.length).toBe(0);
+    expect(f.calls).toHaveLength(0);
   });
 
   const failure = { name: 'Carried' };
@@ -84,7 +84,7 @@ describe('core/transform', () => {
     const result = await run(map(failsWith(failure), f.fn), {});
     expect(result.kind).toBe('failure');
     expect(result.kind === 'failure' ? result.error : undefined).toBe(failure);
-    expect(f.calls.length).toBe(0);
+    expect(f.calls).toHaveLength(0);
   });
 
   interface Seen {
@@ -178,7 +178,7 @@ describe('core/transform', () => {
             ).kind === 'ok';
           break;
       }
-      expect(seen.length).toBe(1);
+      expect(seen).toHaveLength(1);
       expect(seen[0]?.args).toBe(1);
       expect(seen[0]?.self).toBeUndefined();
       expect(seen[0]?.extras.every((extra) => extra === undefined)).toBe(true);
@@ -204,14 +204,14 @@ describe('core/transform', () => {
     );
     expect(result.kind).toBe('ok');
     expect(result.kind === 'ok' ? result.value : undefined).toBe(inner.fn);
-    expect(inner.calls.length).toBe(0);
+    expect(inner.calls).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc02-04] mapError leaves a successful op alone', async () => {
     const g = spy((e: never) => e);
     const result = await run(mapError(returns(5), g.fn), {});
     expect(result).toEqual({ kind: 'ok', value: 5 });
-    expect(g.calls.length).toBe(0);
+    expect(g.calls).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc02-04] mapError rewrites a typed failure', async () => {
@@ -256,8 +256,8 @@ describe('core/transform', () => {
       const g = spy((e: string) => e.toUpperCase());
       const source: Op<number, string> = row.gCalls === 1 ? failsWith('bad') : returns(3);
       const result = await run(map(mapError(source, g.fn), f.fn), {});
-      expect(f.calls.length).toBe(row.fCalls);
-      expect(g.calls.length).toBe(row.gCalls);
+      expect(f.calls).toHaveLength(row.fCalls);
+      expect(g.calls).toHaveLength(row.gCalls);
       expect(result).toEqual(row.expected);
     });
   }
@@ -309,7 +309,7 @@ describe('core/transform', () => {
   it('[B-Result-coreother04-06] tap is not called for a typed failure', async () => {
     const f = spy<[never], number>(() => 1);
     const result = await run(tap(failsWith('nope'), f.fn), {});
-    expect(f.calls.length).toBe(0);
+    expect(f.calls).toHaveLength(0);
     expect(result).toEqual({ kind: 'failure', error: 'nope' });
   });
 
@@ -317,7 +317,7 @@ describe('core/transform', () => {
     const h = spy<[never], number>(() => 0);
     const result = await run(orElse(returns(42), h.fn), {});
     expect(result).toEqual({ kind: 'ok', value: 42 });
-    expect(h.calls.length).toBe(0);
+    expect(h.calls).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc02-05] orElse with a plain value handler recovers', async () => {
@@ -337,10 +337,10 @@ describe('core/transform', () => {
     });
     const pending = run(orElse(source, h.fn), {}, { clock });
     await flush();
-    expect(h.calls.length).toBe(0);
+    expect(h.calls).toHaveLength(0);
     await clock.advance(20);
     expect(await pending).toEqual({ kind: 'ok', value: 'recovered: slow' });
-    expect(h.calls.length).toBe(1);
+    expect(h.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc01-83] orElse handler returning an op that fails replaces the failure', async () => {
@@ -410,8 +410,8 @@ describe('core/transform', () => {
     const outer = spy<[unknown], string>(() => 'fallback');
     const result = await run(orElse(orElse(failsWith<unknown>(failure), inner.fn), outer.fn), {});
     expect(result).toEqual({ kind: 'ok', value: 'fallback' });
-    expect(inner.calls.length).toBe(1);
-    expect(outer.calls.length).toBe(1);
+    expect(inner.calls).toHaveLength(1);
+    expect(outer.calls).toHaveLength(1);
     expect(outer.calls[0]?.[0]).toBe(failure);
   });
 
@@ -419,10 +419,10 @@ describe('core/transform', () => {
     const h = spy((e: string) => failsWith(e));
     const first = await run(orElse(returns(1), h.fn), {});
     expect(first).toEqual({ kind: 'ok', value: 1 });
-    expect(h.calls.length).toBe(0);
+    expect(h.calls).toHaveLength(0);
     const second = await run(orElse(failsWith('same'), h.fn), {});
     expect(second).toEqual({ kind: 'failure', error: 'same' });
-    expect(h.calls.length).toBe(1);
+    expect(h.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc01-83] an asynchronous handler is awaited before it decides', async () => {
@@ -505,8 +505,8 @@ describe('core/transform', () => {
       const result = await run(recipe, {});
       expect(result).toEqual({ kind: 'ok', value: row.value });
       const failed = row.sub !== "returns 'a'";
-      expect(onFailure.calls.length).toBe(failed ? 1 : 0);
-      expect(onSuccess.calls.length).toBe(1);
+      expect(onFailure.calls).toHaveLength(failed ? 1 : 0);
+      expect(onSuccess.calls).toHaveLength(1);
       expect(onSuccess.calls[0]?.length).toBe(1);
       if (failed) {
         expect(onFailure.calls[0]?.length).toBe(1);
@@ -531,12 +531,12 @@ describe('core/transform', () => {
       { clock },
     );
     await flush();
-    expect(onFailure.calls.length).toBe(0);
-    expect(onSuccess.calls.length).toBe(0);
+    expect(onFailure.calls).toHaveLength(0);
+    expect(onSuccess.calls).toHaveLength(0);
     await clock.advance(5);
     expect(await pending).toEqual({ kind: 'ok', value: 'got failed with bad' });
-    expect(onFailure.calls.length).toBe(1);
-    expect(onSuccess.calls.length).toBe(1);
+    expect(onFailure.calls).toHaveLength(1);
+    expect(onSuccess.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc02-06] the folding recipe can be run twice and picks one branch each time', async () => {
@@ -555,8 +555,8 @@ describe('core/transform', () => {
     const second = await run(recipe, {});
     expect(first).toEqual({ kind: 'ok', value: 'got a' });
     expect(second).toEqual({ kind: 'ok', value: 'got failed with b' });
-    expect(onFailure.calls.length).toBe(1);
-    expect(onSuccess.calls.length).toBe(2);
+    expect(onFailure.calls).toHaveLength(1);
+    expect(onSuccess.calls).toHaveLength(2);
   });
 
   it('[B-Effect-coreconc01-84] a throwing handler in the match recipe is a defect', async () => {
@@ -575,8 +575,8 @@ describe('core/transform', () => {
     const outcome = await settledPlain(map(orElse(throws(e2), onFailure.fn), onSuccess.fn));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, e2)).toBe(true);
-    expect(onFailure.calls.length).toBe(0);
-    expect(onSuccess.calls.length).toBe(0);
+    expect(onFailure.calls).toHaveLength(0);
+    expect(onSuccess.calls).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc01-89] first-success chain stops at the first success', async () => {
@@ -739,13 +739,13 @@ describe('core/transform', () => {
         return 'default for ' + error.message;
       });
     const missing = await run(recovered({}), {});
-    expect(seen.length).toBe(1);
+    expect(seen).toHaveLength(1);
     expect(seen[0]).toBeInstanceOf(ConfigProblem);
     expect(seen[0]?.reason).toBe('missing');
     expect(missing.kind).toBe('ok');
     expect(missing.kind === 'ok' ? missing.value : '').toContain('PORT');
     const invalid = await run(recovered({ PORT: 'abc' }), {});
-    expect(seen.length).toBe(2);
+    expect(seen).toHaveLength(2);
     expect(seen[1]?.reason).toBe('invalid');
     expect(invalid.kind === 'ok' ? invalid.value : '').toContain('PORT');
   });
@@ -756,10 +756,10 @@ describe('core/transform', () => {
     );
     const present = await run(orElse(readKey('PORT', { PORT: '80' }), handler.fn), {});
     expect(present).toEqual({ kind: 'ok', value: '80' });
-    expect(handler.calls.length).toBe(0);
+    expect(handler.calls).toHaveLength(0);
     const absent = await run(orElse(readKey('PORT', {}), handler.fn), {});
     expect(absent).toEqual({ kind: 'ok', value: '81' });
-    expect(handler.calls.length).toBe(1);
+    expect(handler.calls).toHaveLength(1);
   });
 
   it('[B-Config-coreother01-08] sequential reads fail with their own path', async () => {
@@ -799,7 +799,7 @@ describe('core/transform', () => {
       const outcome = await settledPlain(wrap(throws(x), callback.fn));
       expect(outcome.kind).toBe('defect');
       expect(outcome.kind === 'defect' && Object.is(outcome.defect, x)).toBe(true);
-      expect(callback.calls.length).toBe(0);
+      expect(callback.calls).toHaveLength(0);
     });
 
     it(`[B-Exit-coreconc02-02] no callback runs for an abort and the same reason comes out (${name})`, async () => {
@@ -814,7 +814,7 @@ describe('core/transform', () => {
       const outcome = await pending;
       expect(outcome.kind).toBe('aborted');
       expect(outcome.kind === 'aborted' && Object.is(outcome.reason, reason)).toBe(true);
-      expect(callback.calls.length).toBe(0);
+      expect(callback.calls).toHaveLength(0);
     });
   }
 
@@ -822,7 +822,7 @@ describe('core/transform', () => {
     const f = spy((e: never) => e);
     const outcome = await settledPlain(mapError(returns('v'), f.fn));
     expect(outcome).toEqual({ kind: 'ok', value: 'v' });
-    expect(f.calls.length).toBe(0);
+    expect(f.calls).toHaveLength(0);
   });
 
   const boom = new Error('T');
@@ -887,8 +887,8 @@ describe('core/transform', () => {
     const outcome = await settledPlain(map(map(returns(1), f1.fn), f2.fn), {
       signal: controller.signal,
     });
-    expect(f1.calls.length).toBe(1);
-    expect(f2.calls.length).toBe(0);
+    expect(f1.calls).toHaveLength(1);
+    expect(f2.calls).toHaveLength(0);
     expect(outcome).toEqual({ kind: 'aborted', reason: 'stop' });
   });
 
@@ -912,7 +912,7 @@ describe('core/transform', () => {
         wrapped = next === 'tap' ? tap(inner, spyFn.fn) : map(inner, spyFn.fn);
       }
       const outcome = await settledPlain(wrapped, { signal: controller.signal });
-      expect(spyFn.calls.length).toBe(0);
+      expect(spyFn.calls).toHaveLength(0);
       expect(outcome).toEqual({ kind: 'aborted', reason: 'stop' });
     });
   }
@@ -951,6 +951,6 @@ describe('core/transform', () => {
     );
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, t)).toBe(true);
-    expect(spyOuter.calls.length).toBe(0);
+    expect(spyOuter.calls).toHaveLength(0);
   });
 });
