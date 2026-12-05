@@ -21,7 +21,6 @@ function groupLines(
   return lines;
 }
 
-/** Text of the new import declarations: better-effect packages in order, then generated modules by specifier. */
 export function importBlock(
   plan: AdditionPlan,
   packageOrder: readonly string[],
@@ -30,25 +29,19 @@ export function importBlock(
   const groups = [...plan.newGroups.values()];
   const lines: string[] = [];
   for (const pkg of packageOrder) {
-    lines.push(
-      ...groupLines(
-        groups,
-        (group) => !group.generated && group.namespace === undefined && group.pkg === pkg,
-      ),
-    );
+    lines.push(...groupLines(groups, (group) => !group.generated && group.pkg === pkg));
   }
-  const namespaces = groups.filter((group) => group.namespace !== undefined);
+  const externals = groups.filter((group) => !group.generated && !packageOrder.includes(group.pkg));
   const generatedSources = [
     ...new Set(groups.filter((group) => group.generated).map((group) => group.source)),
   ].sort();
   for (const source of generatedSources) {
     lines.push(...groupLines(groups, (group) => group.generated && group.source === source));
   }
-  lines.push(...namespaces.map(groupText));
+  lines.push(...externals.map(groupText));
   return lines.join(eol);
 }
 
-/** Where the import block goes: over a fully dead declaration, after the last import, or at the top. */
 export function blockEdit(
   block: string,
   placed: NodeRecord | undefined,
@@ -72,7 +65,6 @@ export function blockEdit(
   return { start: position, end: position, text: `${block}${eol}` };
 }
 
-/** Rewrites of existing declarations that receive additional names. */
 export function mergeEditsOf(
   sourceCode: SourceCode,
   mergeGroups: ReadonlyMap<NodeRecord, readonly string[]>,
@@ -105,7 +97,6 @@ function fullRemovalEdit(
   if (entry.declaration === placed && placeEdit !== undefined) return placeEdit;
   const [start, end] = rangeOf(entry.declaration);
   const lineEnd = withLineBreak(text, end);
-  // A removed import at the top of the file, or after a blank line, takes the blank lines that follow it, so no double gap (T-1597).
   const afterBlank = start === 0 || /\n[ \t]*\r?\n$/.test(text.slice(0, start));
   const rest = afterBlank ? (/^(?:[ \t]*\r?\n)*/.exec(text.slice(lineEnd))?.[0].length ?? 0) : 0;
   return { start, end: lineEnd + rest, text: '' };
@@ -123,7 +114,6 @@ function partialRemovalEdit(sourceCode: SourceCode, entry: DeadDeclaration): Edi
   };
 }
 
-/** Rewrites of effect declarations that lose specifiers (or the whole declaration). */
 export function declarationEditsOf(
   sourceCode: SourceCode,
   deadDeclarations: readonly DeadDeclaration[],

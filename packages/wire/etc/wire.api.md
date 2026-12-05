@@ -6,41 +6,45 @@
 
 import type { Op } from '@better-effect/core';
 
-// @public
+// @public (undocumented)
 export type BadInputs<F> = {
     [K in keyof F]: WiredDeps<F> extends InputOf<F[K]> ? never : K;
 }[keyof F];
 
-// @public
+// @public (undocumented)
 export type Factories<D, E = never> = {
     readonly [K in keyof D]: (deps: D, context: FactoryContext<E>) => D[K] | PromiseLike<D[K]>;
 };
 
-// @public
+// @public (undocumented)
 export interface FactoryContext<E = never> {
     // (undocumented)
-    fail(this: void, error: E): never;
+    readonly fail: {
+        bivariant(error: E): never;
+    }['bivariant'];
     // (undocumented)
     readonly signal: AbortSignal;
     // (undocumented)
-    use<A>(this: void, sub: Op<A, E>): Promise<A>;
+    readonly use: {
+        bivariant<A>(sub: Op<A, E>): Promise<A>;
+    }['bivariant'];
 }
 
-// @public
+// @public (undocumented)
 export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unknown ? unknown extends C ? never : C extends FactoryContext<infer E> ? E : never : never;
 
-// @public
+// @public (undocumented)
 export type FactoryRecord = {
     readonly [key: string]: (deps: never, context: FactoryContext) => unknown;
 };
 
-// @public
+// @public (undocumented)
 export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;
 
 // @public (undocumented)
 export function wire<const F extends FactoryRecord>(factories: F, options?: WireOptions): WireResult<F>;
 
-// @public
+// @public (undocumented)
 export const WIRE_DEFAULTS: {
     readonly retryFailedBuild: true;
 };
@@ -51,17 +55,17 @@ export interface Wired<D, E = never> extends AsyncDisposable {
     readonly deps: Op<D, E>;
 }
 
-// @public
+// @public (undocumented)
 export type WiredDeps<F> = {
     readonly [K in keyof F]: F[K] extends (...args: never[]) => infer R ? Awaited<R> : never;
 };
 
-// @public
+// @public (undocumented)
 export type WireErrors<F> = F extends unknown ? {
     [K in keyof F]-?: FactoryError<F[K]>;
 }[keyof F] : never;
 
-// @public
+// @public (undocumented)
 export interface WireInputError<K> {
     // (undocumented)
     readonly "wire: these factories read a missing dep, a dep of the wrong type, or the reserved key 'background'": K;
@@ -69,6 +73,7 @@ export interface WireInputError<K> {
 
 // @public (undocumented)
 export interface WireOptions {
+    // (undocumented)
     readonly retryFailedBuild?: boolean;
     // (undocumented)
     readonly signal?: AbortSignal;
@@ -76,7 +81,7 @@ export interface WireOptions {
 
 // Warning: (ae-forgotten-export) The symbol "WireProblems" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public (undocumented)
 export type WireResult<F> = [WireProblems<F>] extends [never] ? Wired<WiredDeps<F>, WireErrors<F>> : WireInputError<WireProblems<F>>;
 
 // (No @packageDocumentation comment for this package)
