@@ -18,6 +18,14 @@ interface HostRun {
   readonly findings: readonly Finding[];
 }
 
+interface OwnedExpectation {
+  readonly id: string;
+  readonly title: string;
+  readonly file: string;
+  readonly host: HostName;
+  readonly rule: string;
+}
+
 interface Expectation {
   readonly id: string;
   readonly file: string;
@@ -102,6 +110,23 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
+  },
+];
+
+const OWNED: readonly OwnedExpectation[] = [
+  {
+    id: 'LH-1797-01',
+    title: 'rule-named file-wide disable is reported by oxlint',
+    file: 'file-wide-disable.ts',
+    host: 'oxlint',
+    rule: 'local(no-file-wide-disable)',
+  },
+  {
+    id: 'LH-1797-02',
+    title: 'blanket disable is reported by oxlint',
+    file: 'abusive-disable.ts',
+    host: 'oxlint',
+    rule: 'unicorn(no-abusive-eslint-disable)',
   },
 ];
 
@@ -273,6 +298,15 @@ describe('lint hosts', () => {
           completedViolation(host),
         );
       }
+    });
+  }
+
+  for (const owned of OWNED) {
+    it(`[${owned.id}] ${owned.title}`, () => {
+      const run = runFor(key(owned.host, 'violations'));
+      expect(violationVerdict(owned.host, run, owned.file, owned.rule)).toEqual(
+        completedViolation(owned.host),
+      );
     });
   }
 
