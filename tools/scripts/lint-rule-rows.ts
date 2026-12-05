@@ -1,7 +1,3 @@
-import { NamedError } from '@better-effect/core';
-
-class RowsStubError extends NamedError('RowsStubError')<{ readonly message: string }> {}
-
 export type LintTool = 'eslint' | 'rslint' | 'oxlint';
 
 export interface MissingRow {
@@ -16,32 +12,28 @@ export const LOCAL_PREFIX = 'local/';
 export const ROWS_FILE = 'packages/lint/src/catalogue/borrowed.ts';
 
 export function canonicalId(id: string): string {
-  throw new RowsStubError({ message: `not implemented: ${id}` });
+  throw notImplemented(id);
 }
 
 export function enabledFromEslint(configs: readonly unknown[]): readonly string[] {
-  throw new RowsStubError({ message: `not implemented: ${String(configs.length)} configs` });
+  throw notImplemented(configs);
 }
 
 export function enabledFromRslint(entries: unknown): readonly string[] {
-  throw new RowsStubError({ message: `not implemented: ${typeof entries}` });
+  throw notImplemented(entries);
 }
 
 export function enabledFromOxlint(printedConfig: string, ruleList: string): readonly string[] {
-  throw new RowsStubError({
-    message: `not implemented: ${String(printedConfig.length)} ${String(ruleList.length)}`,
-  });
+  throw notImplemented(printedConfig, ruleList);
 }
 
 export function missingRows(
   enabled: Readonly<Record<LintTool, readonly string[]>>,
   rowIds: readonly string[],
 ): readonly MissingRow[] {
-  throw new RowsStubError({
-    message: `not implemented: ${String(enabled.eslint.length)} ${String(rowIds.length)}`,
-  });
+  throw notImplemented(enabled, rowIds);
 }
 
 export function formatMissing(missing: MissingRow): string {
-  throw new RowsStubError({ message: `not implemented: ${missing.rule}` });
+  throw notImplemented(missing);
 }
