@@ -97,7 +97,9 @@ describe('wire/retry-failed-build', () => {
     const app = wire({ config }, { retryFailedBuild: false });
     failureOf(await run(app.deps));
     await app[Symbol.asyncDispose]();
-    expect(reasonOf(await run(app.deps))).toEqual(new Error('wire: disposed'));
+    const reason = reasonOf(await run(app.deps));
+    expect(reason).toBeInstanceOf(Error);
+    expect(reason).toMatchObject({ name: 'WireDisposedError', message: 'wire: disposed' });
   });
 
   it('[DL-61][DV-34] with false a successful build is still kept as usual', async () => {
