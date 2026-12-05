@@ -7,6 +7,7 @@ import {
   packagesNamed,
 } from '../api-map-links.ts';
 import { parseBundle } from '../render-export-migration.ts';
+import { valueOf } from './support/api-map-results.ts';
 
 const module = (id: string, rows: string[]): string =>
   [
@@ -56,15 +57,19 @@ describe('text reading', () => {
 
 describe('buildLinks', () => {
   const docs = [
-    ...parseBundle(
-      'C01.md',
-      module('effect/Effect', [
-        '| `runSync` | const | `not-needed` | `await run(op, deps)` | |',
-        '| `log` | const | `platform` | `const o = await use(run(sub)); console.info(o, mystery)` | |',
-        '| `retry` | const | `package` | `retry(op, { times })` from `@better-effect/schedule` | |',
-      ]),
+    ...valueOf(
+      parseBundle(
+        'C01.md',
+        module('effect/Effect', [
+          '| `runSync` | const | `not-needed` | `await run(op, deps)` | |',
+          '| `log` | const | `platform` | `const o = await use(run(sub)); console.info(o, mystery)` | |',
+          '| `retry` | const | `package` | `retry(op, { times })` from `@better-effect/schedule` | |',
+        ]),
+      ),
     ),
-    ...parseBundle('C02.md', module('ai/Chat', ['| `send` | const | `core` | `run(chat)` | |'])),
+    ...valueOf(
+      parseBundle('C02.md', module('ai/Chat', ['| `send` | const | `core` | `run(chat)` | |'])),
+    ),
   ];
   const exportsOf = new Map([
     ['@better-effect/core', new Set(['run', 'op'])],
