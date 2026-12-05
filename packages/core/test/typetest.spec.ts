@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
-// Repository-wide scans skip this folder, so none of them can list a scratch file that is gone a moment later.
 const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
 const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
 const FIXTURE_NAME = 'typetest.ts';
@@ -20,7 +19,6 @@ interface Diagnostic {
   readonly line: number;
   readonly code: string;
   readonly message: string;
-  /** Indented lines that follow the first line of a diagnostic (an elaboration chain). */
   readonly continuation: readonly string[];
 }
 
@@ -67,13 +65,17 @@ function compileFixture(): Compiled {
   return mainCompile;
 }
 
-/** Compiles one source text as a file of a scratch folder under `SCRATCH_ROOT`, and removes the folder. */
-function compileSource(name: string, source: string): Compiled {
-  // The package has no dependency, so an install does not create its node_modules.
+function compileSource(
+  name: string,
+  source: string,
+  extraFiles: Readonly<Record<string, string>> = {},
+): Compiled {
   mkdirSync(SCRATCH_ROOT, { recursive: true });
   const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
   try {
-    writeFileSync(join(dir, name), source);
+    for (const [file, text] of Object.entries({ ...extraFiles, [name]: source })) {
+      writeFileSync(join(dir, file), text);
+    }
     const tsconfig = JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) as {
       compilerOptions: Record<string, unknown>;
     };
@@ -82,7 +84,7 @@ function compileSource(name: string, source: string): Compiled {
       JSON.stringify({
         extends: '../../../../tsconfig.base.json',
         compilerOptions: tsconfig.compilerOptions,
-        files: [name],
+        include: [name],
       }),
     );
     return compileConfig(join(dir, 'tsconfig.json'));
@@ -109,7 +111,6 @@ function regionOf(key: string): Region | undefined {
   return { start, end: next === -1 ? fixtureLines.length : next };
 }
 
-/** Diagnostics inside one scenario region of the fixture, and how many expected-error directives it holds. */
 function inspectRegion(key: string): {
   diagnostics: Diagnostic[];
   expectedErrors: number;
@@ -366,13 +367,11 @@ describe('core/typetest', () => {
   it(
     '[new] a weakened signature is caught',
     () => {
-      // the untouched fixture is clean on that line ...
       expect(fixtureText).toContain(LOOSENED_LINE);
       const line = fixtureLines.indexOf(LOOSENED_LINE.trimEnd()) + 1;
       expect(
         compileFixture().diagnostics.filter((d) => d.line === line || d.line === line - 1),
       ).toEqual([]);
-      // ... and the copy in which the deps check is gone reports the unused directive on the line above
       const loosened = fixtureText
         .replace(LOOSENED_LINE, LOOSENED_REPLACEMENT)
         .replace("'../src/index.ts'", "'../../src/index.ts'")
@@ -411,6 +410,23 @@ describe('core/typetest', () => {
       expect(basename(dirname(file))).toMatch(/^\.work-/);
       expect(dirname(dirname(file))).toBe(join(TEST_DIR, '..', 'node_modules'));
       expect(existsSync(dirname(file))).toBe(false);
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[new] a scratch probe that imports a notImplemented() stub compiles clean',
+    () => {
+      const compiled = compileSource(
+        'probe.ts',
+        "import { greet } from './stubbed.ts'; export const greeting: string = greet('x');\n",
+        {
+          'stubbed.ts':
+            'export function greet(name: string): string { throw notImplemented(name); }\n',
+        },
+      );
+      expect(compiled.diagnostics).toEqual([]);
+      expect(compiled.status).toBe(0);
     },
     COMPILE_TIMEOUT_MS,
   );
