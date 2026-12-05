@@ -23,9 +23,9 @@ const GUARD_CLASS_FIRST =
 const LIFECYCLE_NAMES = Object.freeze(['DatagramSocketOpenError', 'DatagramSocketClosedError']);
 const LIFECYCLE_INCLUSION = /\b(?:adds?|belongs?|declares?|includes?|lists?|puts?)\b/i;
 const LIFECYCLE_CONDITION =
-  /\b(?:if|when(?:ever)?|for an op that)\b[^.!?]*\b(?:(?:can|could|may)\s+(?:raise|fail|return|produce|report)|raises|fails)\b/i;
-const LIFECYCLE_EXCLUSION =
-  /\b(?:omit|exclude|leave out|(?:do not|don't|never|may)\s+(?:add|declare|include|list)|never\s+(?:raises|fails))\b/i;
+  /\b(?:if|when(?:ever)?|(?:for|of) an op that)\b[^.!?]*\b(?:(?:can|could|may)\s+(?:raise|fail|return|produce|report)|raises|fails)\b/i;
+const LIFECYCLE_NEGATION =
+  /\b(?:not|never|no|none|without|cannot|can't|isn't|aren't|doesn't|don't|may|omit\w*|exclud\w*|leaves? out|left out)\b/i;
 const CELL_BORDER = /(?<!\\)\|/;
 const HOST = '192.0.2.7';
 const PORT = 41_234;
@@ -273,6 +273,37 @@ describe('the DatagramSocket recipe example', () => {
   });
 });
 
+const LIFECYCLE_STATEMENTS: readonly (readonly [string, boolean])[] = Object.freeze([
+  ['An op lists `DatagramSocketClosedError` in its `errors` when it can raise it.', true],
+  ['When an op can fail with `DatagramSocketClosedError`, it adds it to its `errors`.', true],
+  ['List `DatagramSocketClosedError` in the `errors` of an op that can raise it.', true],
+  ['An op includes `DatagramSocketClosedError` in its `errors` if it can return it.', true],
+  ['An op lists `DatagramSocketOpenError` in its `errors` when it can raise it.', false],
+  ['An op lists `DatagramSocketClosedError` when it can raise it.', false],
+  ['An op lists `DatagramSocketClosedError` in its `errors`.', false],
+  ['An op does not list `DatagramSocketClosedError` in its `errors` when it can raise it.', false],
+  ['An op never lists `DatagramSocketClosedError` in its `errors` when it can raise it.', false],
+  [
+    'An op does not include `DatagramSocketClosedError` in its `errors` when it can raise it.',
+    false,
+  ],
+  ['An op does not add `DatagramSocketClosedError` to its `errors` when it can raise it.', false],
+  ["`DatagramSocketClosedError` does not belong in an op's `errors` when it can raise it.", false],
+  ['An op omits `DatagramSocketClosedError` from its `errors` when it can raise it.', false],
+  ['An op lists `DatagramSocketClosedError` in its `errors` only when it cannot raise it.', false],
+  ['An op may list `DatagramSocketClosedError` in its `errors` when it can raise it.', false],
+]);
+
+const splitStatements = (notes: string): readonly string[] =>
+  notes.split(/(?<=[.!?])\s+|\n(?=\s*[-*]\s)/);
+
+const isLifecycleGuidance = (statement: string, name: string): boolean =>
+  statement.includes(name) &&
+  statement.includes('`errors`') &&
+  LIFECYCLE_INCLUSION.test(statement) &&
+  LIFECYCLE_CONDITION.test(statement) &&
+  !LIFECYCLE_NEGATION.test(statement);
+
 interface PageRow {
   readonly instead: string;
   readonly why: string;
@@ -310,21 +341,19 @@ describe('the rendered DatagramSocket page', () => {
 
   it('[DS-05] the notes say an op lists the open or closed class in its errors', () => {
     const notes = linesUnder(readPage(), /^## Notes and gaps$/, /^## /).join('\n');
-    const statements = notes.split(/(?<=[.!?])\s+|\n(?=\s*[-*]\s)/);
     for (const name of LIFECYCLE_NAMES) {
       expect(
-        statements.some(
-          (line) =>
-            line.includes(name) &&
-            line.includes('`errors`') &&
-            LIFECYCLE_INCLUSION.test(line) &&
-            LIFECYCLE_CONDITION.test(line) &&
-            !LIFECYCLE_EXCLUSION.test(line),
-        ),
+        splitStatements(notes).some((statement) => isLifecycleGuidance(statement, name)),
         name,
       ).toBe(true);
     }
   });
+
+  for (const [statement, accepted] of LIFECYCLE_STATEMENTS) {
+    it(`[DS-05] [regression] lifecycle guidance check ${accepted ? 'accepts' : 'rejects'}: ${statement}`, () => {
+      expect(isLifecycleGuidance(statement, 'DatagramSocketClosedError')).toBe(accepted);
+    });
+  }
 
   it('[DS-05] no replaced recipe identifier is left on the page', () => {
     expect(readPage().match(OLD_IDENTIFIERS) ?? []).toEqual([]);
