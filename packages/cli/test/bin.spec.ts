@@ -32,8 +32,8 @@ const isStringMap = (value: unknown): value is Readonly<Record<string, string>> 
   Object.values(value).every((item: unknown) => typeof item === 'string');
 
 interface Manifest {
-  readonly bin?: Readonly<Record<string, string>> | undefined;
-  readonly description?: string | undefined;
+  readonly bin?: Readonly<Record<string, string>>;
+  readonly description?: string;
 }
 
 async function readManifest(): Promise<Manifest> {
@@ -46,7 +46,10 @@ async function readManifest(): Promise<Manifest> {
   if (description !== undefined && typeof description !== 'string') {
     return unreachable('package.json "description" must be a string');
   }
-  return { bin, description };
+  return {
+    ...(bin === undefined ? {} : { bin }),
+    ...(description === undefined ? {} : { description }),
+  };
 }
 
 async function sourceFiles(dir: string): Promise<readonly string[]> {
