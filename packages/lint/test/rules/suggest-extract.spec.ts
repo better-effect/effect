@@ -11,7 +11,6 @@ import { createSuggestExtractRule, suggestExtractRule } from '../../src/rules/su
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] valid, two copies are below the default threshold',
     code: lines(
@@ -22,7 +21,6 @@ const valid: ValidCase[] = [
       'export const two = retry(timeout(a, 7_000), { times: 2 });',
     ),
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] valid, three combinations that differ in a literal are different combinations',
     code: lines(
@@ -34,7 +32,6 @@ const valid: ValidCase[] = [
       'export const three = retry(timeout(a, 2_000), { times: 2 });',
     ),
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] valid, chains that are not policy-like are never counted',
     code: lines(
@@ -53,7 +50,6 @@ const valid: ValidCase[] = [
       'export const r3 = retry(a, policy);',
     ),
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] valid, different callees, relative imports, node: builtins and better-effect calls are not counted',
     code: lines(
@@ -76,7 +72,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42 @DL-16
   {
     name: '[suggest-extract] valid, the same raw calls inside an airlock file are not judged',
     code: lines(
@@ -90,7 +85,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'src/airlocks/stripe.ts',
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] valid, repeats inside the policies module are exempt and not counted',
     code: lines(
@@ -104,7 +98,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'src/policies.ts',
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] option policyFiles names another exempt module',
     code: lines(
@@ -120,7 +113,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] the third copy of the same wrapper combination is reported',
     code: lines(
@@ -141,7 +133,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] from the threshold on every further copy is reported with a running count',
     code: lines(
@@ -159,7 +150,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] a raw library call repeated three times outside an airlock is reported on the third',
     code: lines(
@@ -174,7 +164,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('repeatedRawCall', 6, 10, { callee: 'stripe.charges.create', count: 3 })],
     output: null,
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] option minRepeats: 2 reports the second copy',
     code: lines(
@@ -187,7 +176,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('repeatedPolicy', 4, 20, { combination: 'timeout(·,3000)', count: 2 })],
     output: null,
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] option policyFiles: the default module is no longer exempt',
     code: lines(
@@ -202,7 +190,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('repeatedPolicy', 5, 22, { combination: 'timeout(·,6000)', count: 3 })],
     output: null,
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] same output in all hosts',
     code: lines(
@@ -219,7 +206,6 @@ const invalid: InvalidCase[] = [
   },
 ];
 
-// The cross-file registry is module state: every case starts empty (RuleTester cases share one process).
 beforeEach(() => {
   resetRegistries();
 });
