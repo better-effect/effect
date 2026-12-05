@@ -18,6 +18,14 @@ interface HostRun {
   readonly findings: readonly Finding[];
 }
 
+interface OwnedExpectation {
+  readonly id: string;
+  readonly title: string;
+  readonly file: string;
+  readonly host: HostName;
+  readonly rule: string;
+}
+
 interface Expectation {
   readonly id: string;
   readonly file: string;
@@ -102,6 +110,16 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
+  },
+];
+
+const OWNED: readonly OwnedExpectation[] = [
+  {
+    id: 'LH-1800-01',
+    title: 'known property in bracket form is reported by rslint',
+    file: 'dot-notation.ts',
+    host: 'rslint',
+    rule: '@typescript-eslint/dot-notation',
   },
 ];
 
@@ -275,6 +293,22 @@ describe('lint hosts', () => {
       }
     });
   }
+
+  for (const owned of OWNED) {
+    it(`[${owned.id}] ${owned.title}`, () => {
+      const run = runFor(key(owned.host, 'violations'));
+      expect(violationVerdict(owned.host, run, owned.file, owned.rule)).toEqual(
+        completedViolation(owned.host),
+      );
+    });
+  }
+
+  it('[LH-1800-02] [regression] a key that an index signature covers is not reported', async () => {
+    const { findings } = await runHost('rslint', `${fixturesRoot}/clean/index-signature-access.ts`);
+    expect(
+      findings.filter((finding) => finding.rule === '@typescript-eslint/dot-notation'),
+    ).toEqual([]);
+  });
 
   it('[LH-13] string-typed handler of setTimeout is reported by the typed hosts', () => {
     for (const host of TYPED_HOSTS) {
