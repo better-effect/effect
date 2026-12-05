@@ -28,7 +28,7 @@ function field(value: unknown, key: string): unknown {
 
 function inputsOf(target: unknown): readonly unknown[] | undefined {
   const inputs = field(target, 'inputs');
-  return Array.isArray(inputs) ? (inputs as readonly unknown[]) : undefined;
+  return Array.isArray(inputs) ? inputs : undefined;
 }
 
 function missing(inputs: readonly unknown[]): readonly string[] {

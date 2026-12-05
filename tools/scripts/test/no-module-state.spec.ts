@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import type { ESLint } from 'eslint';
@@ -20,13 +21,29 @@ type Expected = readonly [id: MessageId, at: string, after?: string];
 
 type Report = readonly [id: string, line: number, column: number];
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isEslintPlugin(value: unknown): value is ESLint.Plugin {
+  return (
+    isRecord(value) &&
+    isRecord(value['rules']) &&
+    Object.values(value['rules']).every(
+      (rule) => isRecord(rule) && typeof rule['create'] === 'function',
+    )
+  );
+}
+
 function lint(code: string): readonly Linter.LintMessage[] {
+  const loaded: unknown = plugin;
+  assert(isEslintPlugin(loaded), 'the local plugin is not an ESLint plugin of rule objects');
   const rule: unknown = Reflect.get(plugin.rules, RULE_NAME);
   expect(rule, `the plugin has the rule ${RULE_NAME}`).toBeDefined();
   const config: Linter.Config = {
     files: ['**/*.ts'],
     languageOptions: { parser: tseslint.parser },
-    plugins: { local: plugin as unknown as ESLint.Plugin },
+    plugins: { local: loaded },
     rules: { [RULE_ID]: 'error' },
   };
   return new Linter({ configType: 'flat' }).verify(code, [config], { filename: 'sample.ts' });

@@ -56,11 +56,15 @@ function built(built: string, source = CLEAN): FixturePackage {
 
 const finding = (file: string): string => `packages/alpha/${file}: added globalThis.leakedByBuild`;
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function record(value: unknown): Readonly<Record<string, unknown>> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  if (!isRecord(value)) {
     throw new Error(`not an object: ${JSON.stringify(value)}`);
   }
-  return value as Readonly<Record<string, unknown>>;
+  return value;
 }
 
 const readText = (file: string): string => readFileSync(path.join(REPOSITORY, file), 'utf8');
