@@ -93,12 +93,14 @@ export interface BundleSize {
 // @public (undocumented)
 export type BundleSizes = Readonly<Record<string, BundleSize>>;
 
-// @public
+// @public (undocumented)
 export function check(project: ProjectInfo, options: CheckOptions, ports: Ports, plugin?: FixMessagePlugin): Promise<CheckResult>;
 
-// @public
+// @public (undocumented)
 export interface CheckCommandOutcome {
+    // (undocumented)
     readonly exitCode: 0 | 1 | 2 | 7;
+    // (undocumented)
     readonly lines: readonly string[];
 }
 
@@ -114,14 +116,19 @@ export interface CheckFinding {
     readonly rule: string;
 }
 
-// @public
+// @public (undocumented)
 export interface CheckOptions {
+    // (undocumented)
     readonly agent?: boolean;
+    // (undocumented)
     readonly batchSize?: number;
+    // (undocumented)
     readonly duplicates?: boolean;
     // (undocumented)
     readonly fix?: boolean;
+    // (undocumented)
     readonly json: boolean;
+    // (undocumented)
     readonly strict: boolean;
     // (undocumented)
     readonly yes?: boolean;
@@ -832,7 +839,7 @@ export type ParsedBenchArgs = {
     readonly message: string;
 };
 
-// @public
+// @public (undocumented)
 export type ParsedCheckArgs = {
     readonly ok: true;
     readonly options: CheckOptions;
@@ -1117,7 +1124,7 @@ export function runBenchCommand(args: readonly string[], io: Io): Promise<ExitCo
 
 // Warning: (ae-forgotten-export) The symbol "CheckFixHooks" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public (undocumented)
 export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckFixHooks): Promise<CheckCommandOutcome>;
 
 // @public
