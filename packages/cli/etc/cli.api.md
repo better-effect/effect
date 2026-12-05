@@ -652,6 +652,8 @@ export interface Io {
     // (undocumented)
     readonly cwd: string;
     // (undocumented)
+    readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+    // (undocumented)
     readonly err: (text: string) => void;
     // (undocumented)
     readonly exec: Exec;
@@ -990,7 +992,7 @@ export interface PolishRound {
 }
 
 // @public (undocumented)
-export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock'>;
+export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock' | 'env'>;
 
 // @public
 export function preflight(project: ProjectInfo, ports: Ports, options?: PreflightOptions): Promise<PreflightResult>;
