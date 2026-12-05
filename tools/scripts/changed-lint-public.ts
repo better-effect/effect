@@ -19,7 +19,7 @@ type Listing = readonly (readonly [string, readonly string[]])[];
 function relativeSpecifier(statement: ts.ExportDeclaration): string | undefined {
   const specifier = statement.moduleSpecifier;
   return specifier !== undefined &&
-    ts.isStringLiteral(specifier) &&
+    ts.isStringLiteralLike(specifier) &&
     specifier.text.startsWith(RELATIVE_SPECIFIER_PREFIX)
     ? specifier.text
     : undefined;
