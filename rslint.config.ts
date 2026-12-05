@@ -99,7 +99,6 @@ export default defineConfig([
       'packages/wire/src/wire.ts',
       'tools/scripts/behaviour-coverage.ts',
       'tools/scripts/check-boundaries.ts',
-      'tools/scripts/check-pr-frozen.ts',
       'tools/scripts/lint-parity.ts',
       'tools/scripts/release-version.ts',
     ],
