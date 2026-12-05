@@ -8,25 +8,25 @@ export interface CallNode extends NodeRecord {
 }
 
 export function listOf(value: unknown): readonly unknown[] {
-  throw new Error('not implemented');
+  throw notImplemented(value);
 }
 
 export function childOf(node: NodeRecord, key: string): NodeRecord | undefined {
-  throw new Error('not implemented');
+  throw notImplemented(node, key);
 }
 
 export function isProgramNode(value: unknown): value is ESTree.Program {
-  throw new Error('not implemented');
+  throw notImplemented(value);
 }
 
 export function isCallNode(value: unknown): value is CallNode {
-  throw new Error('not implemented');
+  throw notImplemented(value);
 }
 
 export function scopeAt(sourceCode: SourceCode, node: unknown): Scope | null {
-  throw new Error('not implemented');
+  throw notImplemented(sourceCode, node);
 }
 
 export function declaredVariablesAt(sourceCode: SourceCode, node: unknown): readonly Variable[] {
-  throw new Error('not implemented');
+  throw notImplemented(sourceCode, node);
 }

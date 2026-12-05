@@ -32,7 +32,7 @@ export function isNode(value: unknown): value is NodeRecord & { readonly type: s
 }
 
 export function isHostNode(value: unknown): value is ESTree.Node {
-  throw new Error('not implemented');
+  throw notImplemented(value);
 }
 
 const ORIGIN_RANGE: Range = [0, 0];

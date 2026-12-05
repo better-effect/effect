@@ -12,11 +12,13 @@ export interface AssertionScan {
   readonly sites: readonly string[];
 }
 
+const ASSERTION_ENTRY: Linter.RuleEntry = ['error', { assertionStyle: 'never' }];
+
 const ASSERTION_CONFIG: Linter.Config = Object.freeze({
   files: ['**/*.ts'],
   plugins: Object.freeze({ '@typescript-eslint': tseslint.plugin }),
   languageOptions: Object.freeze({ parser: tseslint.parser }),
-  rules: Object.freeze({ [ASSERTION_RULE]: ['error', { assertionStyle: 'never' }] }),
+  rules: Object.freeze({ [ASSERTION_RULE]: ASSERTION_ENTRY }),
 });
 
 function siteOf(file: string, message: Linter.LintMessage): string {
