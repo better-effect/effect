@@ -18,6 +18,14 @@ interface HostRun {
   readonly findings: readonly Finding[];
 }
 
+interface OwnedExpectation {
+  readonly id: string;
+  readonly title: string;
+  readonly file: string;
+  readonly host: HostName;
+  readonly rule: string;
+}
+
 interface Expectation {
   readonly id: string;
   readonly file: string;
@@ -102,6 +110,44 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
+  },
+];
+
+const OWNED: readonly OwnedExpectation[] = [
+  {
+    id: 'LH-1798-01',
+    title: 'default export is reported by rslint',
+    file: 'default-export.ts',
+    host: 'rslint',
+    rule: 'import/no-default-export',
+  },
+  {
+    id: 'LH-1798-02',
+    title: 'console call in package source is reported by rslint',
+    file: 'console-call.ts',
+    host: 'rslint',
+    rule: 'no-console',
+  },
+  {
+    id: 'LH-1798-03',
+    title: 'let that is never reassigned is reported by rslint',
+    file: 'let-never-reassigned.ts',
+    host: 'rslint',
+    rule: 'prefer-const',
+  },
+  {
+    id: 'LH-1798-04',
+    title: 'exported let is reported by rslint',
+    file: 'mutable-export.ts',
+    host: 'rslint',
+    rule: 'import/no-mutable-exports',
+  },
+  {
+    id: 'LH-1798-05',
+    title: 'global isNaN call is reported by rslint',
+    file: 'number-global.ts',
+    host: 'rslint',
+    rule: 'unicorn/prefer-number-properties',
   },
 ];
 
@@ -275,6 +321,36 @@ describe('lint hosts', () => {
       }
     });
   }
+
+  for (const owned of OWNED) {
+    it(`[${owned.id}] ${owned.title}`, () => {
+      const run = runFor(key(owned.host, 'violations'));
+      expect(violationVerdict(owned.host, run, owned.file, owned.rule)).toEqual(
+        completedViolation(owned.host),
+      );
+    });
+  }
+
+  it('[LH-1798-06] [regression] the exempt files keep their default export without a finding', async () => {
+    const targets = [
+      'packages/lint/src/index.ts',
+      'tools/lint-local/plugin.ts',
+      'packages/lint/rslib.config.ts',
+      'tools/rstest.config.ts',
+    ];
+    for (const target of targets) {
+      const { findings } = await runHost('rslint', target);
+      expect({
+        target,
+        findings: findings.filter((finding) => finding.rule === 'import/no-default-export'),
+      }).toEqual({ target, findings: [] });
+    }
+  });
+
+  it('[LH-1798-07] [regression] a console call outside package source is not reported', async () => {
+    const { findings } = await runHost('rslint', 'packages/cli/scripts/dist-scan-gate.ts');
+    expect(findings.filter((finding) => finding.rule === 'no-console')).toEqual([]);
+  });
 
   it('[LH-13] string-typed handler of setTimeout is reported by the typed hosts', () => {
     for (const host of TYPED_HOSTS) {
