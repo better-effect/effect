@@ -36,7 +36,7 @@ function invalid1(
   name: string,
   head: readonly string[],
   body: readonly string[],
-  errors: ReadonlyArray<readonly [number, number]>,
+  errors: readonly (readonly [number, number])[],
   options?: unknown[],
 ): InvalidCase {
   return {

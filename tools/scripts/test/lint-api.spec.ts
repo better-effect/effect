@@ -292,14 +292,14 @@ const byEntry = (
 
 const entryNames = (
   report: ApiCheckReport,
-): ReadonlyArray<{ readonly packageName: string; readonly subpath: string }> =>
+): readonly { readonly packageName: string; readonly subpath: string }[] =>
   report.entries.map(({ packageName, subpath }) => ({ packageName, subpath }));
 
 /** The shipped code entries of the repository, read from the manifests without the module under test. */
-function shippedEntries(): ReadonlyArray<{
+function shippedEntries(): readonly {
   readonly packageName: string;
   readonly subpath: string;
-}> {
+}[] {
   const packages = path.join(REPO_ROOT, 'packages');
   return readdirSync(packages)
     .map((folder) => path.join(packages, folder, 'package.json'))

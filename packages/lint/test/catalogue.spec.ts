@@ -864,7 +864,7 @@ const CK05_IDS: readonly string[] = [
   'no-effect-data-shape',
 ];
 
-const RENAMES: ReadonlyArray<readonly [string, string]> = [
+const RENAMES: readonly (readonly [string, string])[] = [
   ['no-name-class-mismatch', 'no-tag-class-mismatch'],
   ['no-duplicate-error-name', 'unique-tag'],
   ['no-nonexhaustive-switch', 'no-nonexhaustive-tag-switch'],

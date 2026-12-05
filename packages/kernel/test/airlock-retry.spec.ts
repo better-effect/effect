@@ -93,14 +93,15 @@ const thenableOf = (answer: boolean): PromiseLike<boolean> => ({
   then: (onFulfilled, onRejected) => Promise.resolve(answer).then(onFulfilled, onRejected),
 });
 
-const LATER_ANSWERS: ReadonlyArray<readonly [string, (answer: boolean) => PromiseLike<boolean>]> = [
+const LATER_ANSWERS: readonly (readonly [string, (answer: boolean) => PromiseLike<boolean>])[] = [
   ['a promise', (answer) => Promise.resolve(answer)],
   ['a thenable that is no promise', thenableOf],
 ];
 
-const TAG_OPTIONS: ReadonlyArray<
-  readonly [string, 'QueryFailed' | readonly ('QueryFailed' | 'Refused')[]]
-> = [
+const TAG_OPTIONS: readonly (readonly [
+  string,
+  'QueryFailed' | readonly ('QueryFailed' | 'Refused')[],
+])[] = [
   ["'QueryFailed'", 'QueryFailed'],
   ["['QueryFailed', 'Refused']", ['QueryFailed', 'Refused']],
 ];
@@ -126,9 +127,10 @@ const throttled =
     return error;
   };
 
-const FAILING_CALLBACKS: ReadonlyArray<
-  readonly [string, (classify: (thrown: unknown) => Failure, k: Error) => Airlock<Failure>]
-> = [
+const FAILING_CALLBACKS: readonly (readonly [
+  string,
+  (classify: (thrown: unknown) => Failure, k: Error) => Airlock<Failure>,
+])[] = [
   [
     'a predicate that throws',
     (classify, k) =>

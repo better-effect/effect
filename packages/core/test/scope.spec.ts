@@ -132,7 +132,7 @@ describe('core/scope', () => {
 
   type NoDeps = object;
   type Build = (body: (s: Scope<never, NoDeps>) => Promise<number>) => Op<number>;
-  const defaultForms: ReadonlyArray<readonly [string, Build]> = [
+  const defaultForms: readonly (readonly [string, Build])[] = [
     ['scope(body)', (body) => scope(body)],
     ['scope(body, {})', (body) => scope(body, {})],
     ['scope(body, { abandonAfter: 1000 })', (body) => scope(body, { abandonAfter: 1000 })],
@@ -286,12 +286,12 @@ describe('core/scope', () => {
     expect(sizes).toEqual([2, 1, 0]);
   });
 
-  const endings: ReadonlyArray<{
+  const endings: readonly {
     readonly name: string;
     readonly child: () => Op<unknown, unknown>;
     readonly abort: boolean;
     readonly expected: Result<unknown, unknown>;
-  }> = [
+  }[] = [
     {
       name: "returning 'v'",
       child: () => returning('v'),
@@ -692,7 +692,7 @@ describe('core/scope', () => {
     });
   });
 
-  const signalTriggers: ReadonlyArray<readonly [string, unknown]> = [
+  const signalTriggers: readonly (readonly [string, unknown])[] = [
     ["a child fails with 'f'", 'f'],
     ["the caller aborts with 'halt'", 'halt'],
     ["the body calls s.abort('stop')", 'stop'],

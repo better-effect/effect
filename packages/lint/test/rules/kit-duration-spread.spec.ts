@@ -19,7 +19,7 @@ function convert(expression: string): string | undefined {
   const parsed = parse(withHeader(`const d = ${expression};`));
   const bindings = collectEffectBindings(parsed.program);
   const declaration = parsed.program.body[1] as unknown as {
-    declarations: ReadonlyArray<{ init: Node }>;
+    declarations: readonly { init: Node }[];
   };
   const init = declaration.declarations[0]?.init;
   if (init === undefined) throw new Error('no initializer');

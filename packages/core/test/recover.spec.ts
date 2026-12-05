@@ -77,7 +77,7 @@ type Anything =
   | { _tag: string };
 
 describe('core/recover', () => {
-  const dispatch: ReadonlyArray<readonly [string, FailA | FailB, number, 'FailA' | 'FailB']> = [
+  const dispatch: readonly (readonly [string, FailA | FailB, number, 'FailA' | 'FailB'])[] = [
     ['FailA', new FailA({ n: 10 }), 1, 'FailA'],
     ['FailB', new FailB({ n: 20 }), 2, 'FailB'],
   ];
@@ -321,7 +321,7 @@ describe('core/recover', () => {
     });
   });
 
-  const unmatched: ReadonlyArray<readonly [string, Anything]> = [
+  const unmatched: readonly (readonly [string, Anything])[] = [
     ['FailB', new FailB({ n: 1 })],
     ['a plain object, no tag', { code: 7 }],
     ['a plain string', 'plain string'],

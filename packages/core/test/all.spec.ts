@@ -139,10 +139,10 @@ describe('core/all', () => {
     }
   });
 
-  const orderRows: ReadonlyArray<{
+  const orderRows: readonly {
     readonly name: string;
     readonly options?: AllOptions;
-  }> = [
+  }[] = [
     { name: 'concurrency 1', options: { concurrency: 1 } },
     { name: 'concurrency 2', options: { concurrency: 2 } },
     { name: "concurrency 'unbounded'", options: { concurrency: 'unbounded' } },
@@ -573,7 +573,7 @@ describe('core/all', () => {
     expect(suppressedOf(outcome)).toEqual(['boom']);
   });
 
-  const wrapperRows: ReadonlyArray<string> = [
+  const wrapperRows: readonly string[] = [
     'orElse(all, spy)',
     'recover(all, { Boom: spy }) with a tagged failure',
     'map(orElse(all, onFailure), onSuccess)',
@@ -654,10 +654,10 @@ describe('core/all', () => {
 
   // ------------------------------------------------------------------ iterables
 
-  const iterableRows: ReadonlyArray<{
+  const iterableRows: readonly {
     readonly name: string;
     readonly make: () => Iterable<Op<number>>;
-  }> = [
+  }[] = [
     { name: 'an array', make: () => [returning(1), returning(2)] },
     { name: 'a Set of ops', make: () => new Set([returning(1), returning(2)]) },
     {
@@ -788,10 +788,10 @@ describe('core/all', () => {
     }
   });
 
-  const partitionRows: ReadonlyArray<{
+  const partitionRows: readonly {
     readonly name: string;
     readonly options: AllOptions;
-  }> = [
+  }[] = [
     { name: 'concurrency 1', options: { concurrency: 1 } },
     { name: "concurrency 'unbounded'", options: { concurrency: 'unbounded' } },
   ];
@@ -858,7 +858,7 @@ describe('core/all', () => {
 
   // ------------------------------------------------------------------ invalid
 
-  const invalidValues: ReadonlyArray<unknown> = [0, -1, 1.5, Number.NaN, 'x', Infinity];
+  const invalidValues: readonly unknown[] = [0, -1, 1.5, Number.NaN, 'x', Infinity];
   for (const value of invalidValues) {
     it(`[B-Effect-coreconc01-15] an invalid concurrency rejects with RangeError when the op runs: ${String(value)}`, async () => {
       const counter = { n: 0 };
