@@ -18,6 +18,14 @@ interface HostRun {
   readonly findings: readonly Finding[];
 }
 
+interface OwnedRow {
+  readonly id: string;
+  readonly file: string;
+  readonly host: HostName;
+  readonly rule: string;
+  readonly title: string;
+}
+
 interface Expectation {
   readonly id: string;
   readonly file: string;
@@ -102,6 +110,100 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
+  },
+];
+
+const OWNED_BY_ONE_HOST: readonly OwnedRow[] = [
+  {
+    id: 'LH-1803-01',
+    file: 'array-for-each.ts',
+    host: 'oxlint',
+    rule: 'unicorn(no-array-for-each)',
+    title: 'forEach over an array is reported by oxlint',
+  },
+  {
+    id: 'LH-1803-02',
+    file: 'array-reduce.ts',
+    host: 'oxlint',
+    rule: 'unicorn(no-array-reduce)',
+    title: 'reduce with a reducer that fills a record is reported by oxlint',
+  },
+  {
+    id: 'LH-1803-03',
+    file: 'array-last.ts',
+    host: 'oxlint',
+    rule: 'unicorn(prefer-at)',
+    title: 'indexing with length minus one is reported by oxlint',
+  },
+  {
+    id: 'LH-1803-04',
+    file: 'string-replace-all.ts',
+    host: 'oxlint',
+    rule: 'unicorn(prefer-string-replace-all)',
+    title: 'replace with a global pattern is reported by oxlint',
+  },
+  {
+    id: 'LH-1803-05',
+    file: 'module-globals.ts',
+    host: 'oxlint',
+    rule: 'unicorn(prefer-module)',
+    title: 'the __dirname global is reported by oxlint',
+  },
+  {
+    id: 'LH-1803-06',
+    file: 'catch-name.ts',
+    host: 'rslint',
+    rule: 'unicorn/catch-error-name',
+    title: 'a catch parameter not named error is reported by rslint',
+  },
+  {
+    id: 'LH-1803-07',
+    file: 'structured-clone.ts',
+    host: 'rslint',
+    rule: 'unicorn/prefer-structured-clone',
+    title: 'a JSON round trip copy is reported by rslint',
+  },
+  {
+    id: 'LH-1803-08',
+    file: 'node-protocol.ts',
+    host: 'rslint',
+    rule: 'unicorn/prefer-node-protocol',
+    title: 'a built-in module imported without the node: prefix is reported by rslint',
+  },
+  {
+    id: 'LH-1803-09',
+    file: 'BadFileName.ts',
+    host: 'rslint',
+    rule: 'unicorn/filename-case',
+    title: 'a file name that is not kebab-case is reported by rslint',
+  },
+  {
+    id: 'LH-1803-10',
+    file: 'promise-then.ts',
+    host: 'rslint',
+    rule: 'promise/prefer-await-to-then',
+    title: 'a then call is reported by rslint',
+  },
+  {
+    id: 'LH-1803-11',
+    file: 'promise-param-names.ts',
+    host: 'rslint',
+    rule: 'promise/param-names',
+    title: 'a promise executor with other parameter names is reported by rslint',
+  },
+  {
+    id: 'LH-1803-12',
+    file: 'promise-nesting.ts',
+    host: 'rslint',
+    rule: 'promise/no-nesting',
+    title: 'a then nested in a then is reported by rslint',
+  },
+  {
+    id: 'LH-1803-13',
+    file: 'promise-return-wrap.ts',
+    host: 'rslint',
+    rule: 'promise/no-return-wrap',
+    title: 'a resolved promise returned from then is reported by rslint',
   },
 ];
 
@@ -273,6 +375,15 @@ describe('lint hosts', () => {
           completedViolation(host),
         );
       }
+    });
+  }
+
+  for (const row of OWNED_BY_ONE_HOST) {
+    it(`[${row.id}] ${row.title}`, () => {
+      const run = runFor(key(row.host, 'violations'));
+      expect(violationVerdict(row.host, run, row.file, row.rule)).toEqual(
+        completedViolation(row.host),
+      );
     });
   }
 
