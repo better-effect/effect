@@ -228,7 +228,7 @@ function readText(...segments: readonly string[]): string {
 }
 
 function bundleModules(): ReadonlySet<string> {
-  const modules = new Set<string>();
+  const modules: Set<string> = new Set();
   for (const file of BUNDLES) {
     for (const line of readFileSync(resolve(BUNDLES_DIR, file), 'utf8').split('\n')) {
       const match = /^# packages\/effect\/(\S+) → better-effect/.exec(line);
@@ -241,7 +241,7 @@ function bundleModules(): ReadonlySet<string> {
 }
 
 function coreNames(): ReadonlySet<string> {
-  const names = new Set<string>();
+  const names: Set<string> = new Set();
   for (const line of readText('api-sources', 'core.d.ts').split('\n')) {
     const match = /^export (?:declare (?:function|const|class)|type|interface) (\w+)/.exec(line);
     if (match?.[1] !== undefined) {
@@ -263,7 +263,7 @@ describe('mapping table', () => {
 
   it('[mapping] keys are unique and equal module.member', () => {
     expect(MAPPING.length).toBeGreaterThan(0);
-    const seen = new Set<string>();
+    const seen: Set<string> = new Set();
     for (const entry of MAPPING) {
       expect(entry.key).toBe(
         entry.member === '' ? entry.module : `${entry.module}.${entry.member}`,
@@ -580,7 +580,7 @@ function parseSource(source: string): readonly CitedLine[] {
   return cited;
 }
 
-const bundleLines = new Map<string, readonly string[]>();
+const bundleLines: Map<string, readonly string[]> = new Map();
 
 function linesOf(bundle: string): readonly string[] {
   const cached = bundleLines.get(bundle);

@@ -53,7 +53,7 @@ function recording(bundleError?: BenchError): {
   readonly measures: Partial<HarnessMeasures>;
 } {
   const log: string[] = [];
-  const built = new Set<string>();
+  const built: Set<string> = new Set();
   return {
     log,
     measures: {
@@ -80,7 +80,7 @@ function recording(bundleError?: BenchError): {
 /** Ports whose `rslib build` writes the next queued output to `/w/dist/lambda.mjs`. */
 function building(config: string, outputs: readonly string[]) {
   const queue = [...outputs];
-  const files = new Map<string, string>([['/w/rslib.config.ts', config]]);
+  const files: Map<string, string> = new Map([['/w/rslib.config.ts', config]]);
   const w = fakeWorld({
     exec: (call) => {
       if (call.args.includes('build')) files.set('/w/dist/lambda.mjs', queue.shift() ?? '');

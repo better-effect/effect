@@ -477,7 +477,7 @@ describe('core/outcome', () => {
   });
 
   function counter() {
-    const counts = new Map<string, number>();
+    const counts: Map<string, number> = new Map();
     return {
       add(n: number, attrs: { outcome: string }): void {
         counts.set(attrs.outcome, (counts.get(attrs.outcome) ?? 0) + n);

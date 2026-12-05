@@ -398,7 +398,7 @@ interface Ended {
   readonly overran: boolean;
 }
 
-const children = new Set<ChildProcess>();
+const children: Set<ChildProcess> = new Set();
 
 function runHung(dir: string, args: readonly string[]): Promise<Ended> {
   return new Promise((resolve, reject) => {

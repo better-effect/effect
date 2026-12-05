@@ -83,7 +83,7 @@ const unresolvedEdges = (file: string, targets: readonly ModuleTarget[]): readon
     .map((target) => `${relative(RULES_DIR, file)} -> ${target.specifier} (unresolved)`);
 
 function reachable(start: string, targetsOf: TargetsOf): ReadonlySet<string> {
-  const seen = new Set<string>();
+  const seen: Set<string> = new Set();
   const pending = [...targetsOf(start)];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     if (seen.has(next)) continue;

@@ -177,7 +177,7 @@ export function projectPorts(): Ports {
 }
 
 export async function sourceTree(dir: string): Promise<ReadonlyMap<string, string>> {
-  const tree = new Map<string, string>();
+  const tree: Map<string, string> = new Map();
   for (const path of await readdir(dir, { recursive: true })) {
     if (path.startsWith('node_modules') || path.startsWith('be-migration')) continue;
     if (!(await stat(join(dir, path))).isFile()) continue;

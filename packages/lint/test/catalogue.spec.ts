@@ -907,7 +907,7 @@ function withFix(base: Finding, what: string, fix: string): Finding {
 describe('catalogue rows', () => {
   it('[catalogue] holds rows with valid field values and unique ids', () => {
     expect(CATALOGUE.length).toBeGreaterThan(0);
-    const ids = new Set<string>();
+    const ids: Set<string> = new Set();
     for (const row of CATALOGUE) {
       expect(ids.has(row.id)).toBe(false);
       ids.add(row.id);

@@ -261,7 +261,7 @@ const runHost = async (
   return { result, findings: await parseFor(host, result.stdout) };
 };
 
-const runs = new Map<string, HostRun>();
+const runs: Map<string, HostRun> = new Map();
 const key = (host: HostName, folder: Folder): string => `${host}:${folder}`;
 
 const VIOLATION_RUN: HostExpectation = { status: 1 };

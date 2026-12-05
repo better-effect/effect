@@ -31,7 +31,7 @@ const formatNow = (): Op<Zoned, never, { timeZone: string }> =>
       timeStyle: 'long',
       hourCycle: 'h23',
     });
-    const parts = new Map<string, string>();
+    const parts: Map<string, string> = new Map();
     for (const part of format.formatToParts(now())) {
       parts.set(part.type, part.value);
     }

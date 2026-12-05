@@ -244,7 +244,7 @@ function compileScratch(name: string, source: string): Compiled {
   }
 }
 
-const compiles = new Map<string, Compiled>();
+const compiles: Map<string, Compiled> = new Map();
 function compileOnce(name: string, source: string): Compiled {
   const compiled = compiles.get(name) ?? compileScratch(name, source);
   compiles.set(name, compiled);

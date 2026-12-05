@@ -52,7 +52,7 @@ export interface RunOptions {
 
 function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: InvalidCase[] } {
   const valid: ValidCase[] = [];
-  const seen = new Set<string>();
+  const seen: Set<string> = new Set();
   const add = (candidate: ValidCase): void => {
     const key = JSON.stringify([candidate.code, candidate.options, candidate.filename]);
     if (seen.has(key)) return;

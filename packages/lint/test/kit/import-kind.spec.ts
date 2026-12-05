@@ -59,7 +59,7 @@ function rewrite(
   added: readonly string[] = [],
 ): string {
   const { declaration } = fixture(text);
-  const map = new Map<NodeRecord, SpecifierFate>(
+  const map: Map<NodeRecord, SpecifierFate> = new Map(
     Object.entries(fates).map(([name, fate]) => [specifierNamed(declaration, name), fate]),
   );
   return apply(text, importRewriteEdits(text, declaration, map, added));
@@ -198,13 +198,13 @@ describe('importRewriteEdits', () => {
   it('[T-1390] no edit when nothing changes, and none for an import type declaration (exceptional)', () => {
     const { text, declaration } = fixture("import { Store, type Page } from './s';\n");
     expect(importRewriteEdits(text, declaration, new Map())).toEqual([]);
-    const same = new Map<NodeRecord, SpecifierFate>([
+    const same: Map<NodeRecord, SpecifierFate> = new Map([
       [specifierNamed(declaration, 'Store'), 'value'],
       [specifierNamed(declaration, 'Page'), 'type'],
     ]);
     expect(importRewriteEdits(text, declaration, same)).toEqual([]);
     const typed = fixture("import type { Store } from './s';\n");
-    const fates = new Map<NodeRecord, SpecifierFate>([
+    const fates: Map<NodeRecord, SpecifierFate> = new Map([
       [specifierNamed(typed.declaration, 'Store'), 'drop'],
     ]);
     expect(importRewriteEdits(typed.text, typed.declaration, fates, ['x'])).toEqual([]);

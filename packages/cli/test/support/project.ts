@@ -174,7 +174,7 @@ export async function loadMappingTable(): Promise<ReadonlyMap<string, MappingFac
   }
   const rows: unknown = loaded.MAPPING;
   if (!Array.isArray(rows)) throw new Error('MAPPING is not an array');
-  const table = new Map<string, MappingFacts>();
+  const table: Map<string, MappingFacts> = new Map();
   for (const row of rows as unknown[]) {
     const entry = readMappingRow(row);
     if (entry !== undefined) table.set(entry.key, entry.facts);

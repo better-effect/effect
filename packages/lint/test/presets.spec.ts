@@ -83,7 +83,7 @@ function trustedStdout(run: CommandRun): string {
 
 /** Rule ids as configs spell them: bare for the core `eslint` scope, `scope/value` for the rest. */
 function ruleIdsOf(parsed: unknown): Set<string> {
-  const ids = new Set<string>();
+  const ids: Set<string> = new Set();
   const entries: readonly unknown[] = Array.isArray(parsed) ? parsed : [];
   for (const entry of entries) {
     if (!isRecord(entry)) continue;
