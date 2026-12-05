@@ -4,21 +4,16 @@ import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
-import { runRuleCases } from '../harness.ts';
+import { ruleOf, runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt, reportWithSuggestions } from '../support/cases.ts';
 import { migrateScheduleRule } from '../../src/rules/migrate-schedule.ts';
 import { noSuspiciousDurationRule } from '../../src/rules/no-suspicious-duration.ts';
 
-// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
-// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
-// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Duration, Effect, Schedule } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
-// T-1177: the better-effect names the operand of a retry can be built from (the deadline and the combinators
-// that keep the error type, or change it).
 const CORE_HEADER = `${HEADER}import { map, mapError, recover, timeout } from '@better-effect/core';\n`;
 const withCore = (code: string): string => `${CORE_HEADER}${code}`;
 
@@ -431,8 +426,6 @@ runRuleCases(
   { hosts: ['eslint', 'oxlint'] },
 );
 
-// Cross-rule scenarios (T-1051): migrate-schedule fixes the source, then no-suspicious-duration lints the
-// output. ESLint 10 only: the harness compares hosts per rule; both rules are syntax-only text rewrites.
 const CROSS_HEADER =
   "import { retry } from '@better-effect/schedule';\nimport { Effect, Schedule } from 'effect';\n";
 
@@ -441,7 +434,7 @@ function eslintRuleOf(name: string, rule: YagniRule): Rule.RuleModule {
     meta: { name: 'better-effect-lint-cross' },
     rules: { [name]: rule },
   });
-  return plugin.rules[name] as unknown as Rule.RuleModule;
+  return ruleOf(plugin, name);
 }
 
 function configFor(name: string, rule: YagniRule): Linter.Config[] {
@@ -455,7 +448,6 @@ function configFor(name: string, rule: YagniRule): Linter.Config[] {
   ];
 }
 
-/** Output of migrate-schedule (fixed) and the message ids no-suspicious-duration reports on it. */
 function migrateThenCheck(code: string): {
   readonly output: string;
   readonly findings: readonly string[];

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +12,7 @@ import {
   rowOf,
 } from '../src/catalogue.ts';
 import type { CatalogueRow, Finding, PresetName } from '../src/catalogue.ts';
+import { isRecord } from '../src/kit/ast.ts';
 import { borrowed } from '../src/presets.ts';
 import { rules } from '../src/rules/index.ts';
 
@@ -883,8 +885,18 @@ function isRegisteredByRow(row: CatalogueRow): boolean {
   return registeredNames.includes(row.id) || registeredNames.includes(row.renamedFrom ?? '');
 }
 
+const PRESET_NAMES: readonly PresetName[] = [
+  'recommended',
+  'strict',
+  'migrate-from-effect',
+  'typed',
+  'internal',
+];
+
 function membersOf(preset: string): readonly string[] {
-  return presetMembers(preset as PresetName);
+  const known = PRESET_NAMES.find((name) => name === preset);
+  assert(known !== undefined, `${preset} is not a preset name`);
+  return presetMembers(known);
 }
 
 function firstWord(text: string): string {
@@ -1061,10 +1073,8 @@ describe('catalogue messages', () => {
       'test',
     );
     const loaded: unknown = await import(script);
-    const api = loaded as {
-      readonly collectLines: (root: string, min: number) => ReadonlyMap<string, unknown>;
-      readonly normaliseLine: (line: string) => string;
-    };
+    assert(isCloneApi(loaded), 'the clone script exports no collectLines and normaliseLine');
+    const api = loaded;
     expect(typeof api.collectLines).toBe('function');
     const sentences: string[] = [];
     for (const row of CATALOGUE) {
@@ -1079,6 +1089,19 @@ describe('catalogue messages', () => {
     }
   });
 });
+
+interface CloneApi {
+  readonly collectLines: (root: string, min: number) => ReadonlyMap<string, unknown>;
+  readonly normaliseLine: (line: string) => string;
+}
+
+function isCloneApi(value: unknown): value is CloneApi {
+  return (
+    isRecord(value) &&
+    typeof value['collectLines'] === 'function' &&
+    typeof value['normaliseLine'] === 'function'
+  );
+}
 
 describe('catalogue H7 texts', () => {
   it('[DL-58] failure rows say name and kind, never _tag', () => {

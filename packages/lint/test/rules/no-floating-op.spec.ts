@@ -1,21 +1,18 @@
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
-import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { runRuleCases, TYPED_FIXTURE_DIR } from '../harness.ts';
+import { ruleOf, runRuleCases, TYPED_FIXTURE_DIR } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt, reportWithSuggestions } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { noFloatingOpRule } from '../../src/rules/no-floating-op.ts';
+import { isRecord } from '../../src/kit/ast.ts';
 
-// Syntactic table: every host (ESLint, oxlint). Fix cases carry the fixed text as `output`; the harness adds
-// an idempotency case for each. Reports without a fix use `output: null`. The typed table is ESLint only
-// (projectService against the typed fixture): its report has a suggestion and no autofix. The untyped hosts
-// must stay silent for the @typed scenario (it is also a valid case of the first table).
 const lines = (...rows: string[]): string => rows.join('\n');
 const call = (line: number, column: number): ExpectedReport =>
   reportAt('floatingCall', line, column);
@@ -254,7 +251,6 @@ const invalid: InvalidCase[] = [
   },
 ];
 
-/** Expected `floatingOp` report at a 1-based position that carries the given suggestions. */
 function awaitUse(
   line: number,
   column: number,
@@ -412,8 +408,6 @@ runRuleCases(
   { hosts: ['eslint'], typed: true },
 );
 
-// Two installations of core in one program: ESLint only. The workspace is built outside the repository,
-// because every `node_modules` folder is ignored by git.
 const CONSUMER_FOLDERS: readonly string[] = ['a', 'b'];
 const twoCoresConsumer = lines(
   "import type { Op } from '@better-effect/core';",
@@ -434,7 +428,8 @@ function writeTwoCores(root: string): void {
     readFileSync(join(TYPED_FIXTURE_DIR, 'tsconfig.json'), 'utf8'),
   );
   const include = CONSUMER_FOLDERS.map((folder) => `${folder}/*.ts`);
-  writeFileSync(join(root, 'tsconfig.json'), JSON.stringify({ ...(fixture as object), include }));
+  assert(isRecord(fixture), 'the typed fixture tsconfig is not an object');
+  writeFileSync(join(root, 'tsconfig.json'), JSON.stringify({ ...fixture, include }));
   CONSUMER_FOLDERS.forEach((folder, index) => {
     const core = join(root, folder, 'node_modules', '@better-effect', 'core');
     const version = `0.1.0-alpha.${String(index + 1)}`;
@@ -448,13 +443,12 @@ function writeTwoCores(root: string): void {
   });
 }
 
-/** The reports of the rule on the consumer of one folder, as `messageId@line:column`. */
 function lintConsumer(root: string, folder: string): readonly string[] {
   const plugin = eslintCompatPlugin({
     meta: { name: 'better-effect-lint-harness' },
     rules: { 'no-floating-op': noFloatingOpRule },
   });
-  const eslintRule = plugin.rules['no-floating-op'] as unknown as Rule.RuleModule;
+  const eslintRule = ruleOf(plugin, 'no-floating-op');
   const config: Linter.Config[] = [
     {
       files: ['**/*.ts'],

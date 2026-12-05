@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
-import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { resetRegistries } from '../../src/kit/program-registry.ts';
 import { noDuplicateErrorNameRule } from '../../src/rules/no-duplicate-error-name.ts';
+import { ruleOf } from '../harness.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -25,7 +25,7 @@ function lintPasses(
     meta: { name: 'better-effect-lint-harness' },
     rules: { 'no-duplicate-error-name': noDuplicateErrorNameRule },
   });
-  const eslintRule = plugin.rules['no-duplicate-error-name'] as unknown as Rule.RuleModule;
+  const eslintRule = ruleOf(plugin, 'no-duplicate-error-name');
   const linter = new Linter({ cwd: cwd ?? process.cwd() });
   const config: Linter.Config[] = [
     {

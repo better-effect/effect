@@ -2,7 +2,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
-import type { ESLint } from 'eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import {
   borrowed,
@@ -13,6 +12,7 @@ import {
   repoConfigs,
 } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
+import { eslintPluginOf } from './harness.ts';
 
 const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed', 'internal'] as const;
 const SOURCE_ROOT = path.resolve(import.meta.dirname, '../src');
@@ -23,7 +23,6 @@ const REMOVAL_NAMES = [
   'REMOVED_RULE_MESSAGE_ID',
 ] as const;
 
-/** Rule map of the rendered oxlint preset text. */
 function oxlintRulesOf(
   name: 'recommended' | 'migrate-from-effect',
 ): Readonly<Record<string, unknown>> {
@@ -33,7 +32,6 @@ function oxlintRulesOf(
 }
 
 describe('DL-85 catalogue', () => {
-  // @DL-85
   it('[DL-85] the enforce row no-empty-catch is gone and a borrowed row no-empty replaces it', () => {
     expect(CATALOGUE.some((row) => row.id === 'no-empty-catch')).toBe(false);
     const row = rowOf('no-empty');
@@ -46,7 +44,6 @@ describe('DL-85 catalogue', () => {
     expect(row?.renamedFrom).toBe('no-empty-catch');
   });
 
-  // @DL-85
   it('[DL-85] the fix note is ours: a what about the catch block and a how naming recover by name and rethrow', () => {
     const found = rowOf('no-empty')?.messages['found'];
     expect(Object.keys(rowOf('no-empty')?.messages ?? {})).toEqual(['found']);
@@ -59,7 +56,6 @@ describe('DL-85 catalogue', () => {
 });
 
 describe('DL-85 borrowed list', () => {
-  // @DL-85
   it('[DL-85] borrowed.recommended holds core no-empty at error with allowEmptyCatch false and a note', () => {
     const entry = borrowed.recommended.find((rule) => rule.id === 'no-empty');
     expect(entry?.level).toBe('error');
@@ -71,7 +67,6 @@ describe('DL-85 borrowed list', () => {
 });
 
 describe('DL-85 presets', () => {
-  // @DL-85
   it('[DL-85] no generated preset names the old rule or the borrowed one', () => {
     for (const name of PRESET_KEYS) {
       expect(Object.keys(presets[name]), name).not.toContain('@better-effect/no-empty-catch');
@@ -79,7 +74,6 @@ describe('DL-85 presets', () => {
     }
   });
 
-  // @DL-85
   it('[DL-85] the flat configs and the oxlint presets switch the core rule on', () => {
     const expected = ['error', { allowEmptyCatch: false }];
     for (const name of ['recommended', 'strict', 'migrate-from-effect'] as const) {
@@ -92,7 +86,6 @@ describe('DL-85 presets', () => {
     expect(configs.typed[0]?.rules['no-empty']).toBeUndefined();
   });
 
-  // @DL-85
   it('[DL-85] the shipped oxlint preset files do not name the old rule', () => {
     for (const file of ['recommended.json', 'migrate-from-effect.json']) {
       const text = readFileSync(
@@ -105,12 +98,10 @@ describe('DL-85 presets', () => {
 });
 
 describe('Q23 no stand-in for the removed rule', () => {
-  // @Q23 @DL-85
   it('[Q23-01] the old rule id is not registered', () => {
     expect(Object.keys(plugin.rules)).not.toContain('no-empty-catch');
   });
 
-  // @Q23
   it('[Q23-02] no source file keeps the removal table or its builder', () => {
     const files = readdirSync(SOURCE_ROOT, { recursive: true, encoding: 'utf8' }).filter((file) =>
       file.endsWith('.ts'),
@@ -124,12 +115,11 @@ describe('Q23 no stand-in for the removed rule', () => {
     expect(existsSync(path.join(SOURCE_ROOT, 'kit', 'removed-rule.ts'))).toBe(false);
   });
 
-  // @Q23
   it('[Q23-03] exceptional: a config that names the old id finds no rule', () => {
     const linter = new Linter({ cwd: process.cwd() });
     const config: Linter.Config[] = [
       {
-        plugins: { '@better-effect': plugin as unknown as ESLint.Plugin },
+        plugins: { '@better-effect': eslintPluginOf(plugin) },
         rules: { '@better-effect/no-empty-catch': 'error' },
       },
     ];

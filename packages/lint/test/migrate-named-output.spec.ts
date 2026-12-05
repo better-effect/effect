@@ -1,18 +1,16 @@
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
-import type { ESLint } from 'eslint';
 import ts from 'typescript';
 import tseslint from 'typescript-eslint';
 import { plugin } from '../src/index.ts';
 import { rules } from '../src/rules/index.ts';
+import { rulesOf } from './harness.ts';
 
 interface Fixture {
   readonly rule: string;
   readonly mark: '' | ' [regression]';
   readonly code: string;
 }
-
-type Rules = NonNullable<ESLint.Plugin['rules']>;
 
 const FILENAME = 'src/sample.ts';
 const GUARD = ' [regression]';
@@ -96,7 +94,7 @@ const MIGRATE_RULES: readonly string[] = Object.keys(rules).filter((name) =>
   name.startsWith('migrate-'),
 );
 
-const pluginRules = plugin.rules as unknown as Rules;
+const pluginRules = rulesOf(plugin);
 
 function fixed(names: readonly string[], code: string): string {
   const config: Linter.Config[] = [
