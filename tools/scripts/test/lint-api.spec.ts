@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
-import { checkRepository, formatFinding } from '../lint-api.ts';
+import { checkRepository, formatFinding, publicEntries } from '../lint-api.ts';
 import type {
   ApiCheckReport,
   ApiFinding,
@@ -10,6 +10,7 @@ import type {
   PublicApi,
   PublicSignature,
 } from '../lint-api.ts';
+import { signalInOptions } from '../lint-api/signal-in-options.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import type { FixturePackage } from './support/lint-api-root.ts';
 
@@ -196,18 +197,28 @@ interface BrokenRoot {
   readonly name: string;
   readonly build: () => string;
   readonly fragments: readonly string[];
+  readonly read?: (root: string) => unknown;
 }
+
+const checkWithoutRules = (root: string): unknown => checkRepository(root, []);
 
 const BROKEN_ROOTS: readonly BrokenRoot[] = [
   {
-    name: 'no packages',
+    name: 'no packages for the published entries [regression]',
     build: () => createFixtureRoot({}),
     fragments: ['no published package', 'nothing to check'],
+    read: publicEntries,
   },
   {
-    name: 'only private packages',
+    name: 'no packages for the checked entries',
+    build: () => createFixtureRoot({}),
+    fragments: ['no package under packages/', 'nothing to check'],
+  },
+  {
+    name: 'only private packages for the published entries [regression]',
     build: () => createFixtureRoot({ hidden: privatePackage }),
     fragments: ['no published package', 'nothing to check'],
+    read: publicEntries,
   },
   {
     name: 'missing entry file',
@@ -305,13 +316,13 @@ function shippedEntries(): ReadonlyArray<{
     .map((folder) => path.join(packages, folder, 'package.json'))
     .filter((file) => existsSync(file))
     .map((file) => readRecord(file))
-    .filter((manifest) => manifest['private'] !== true)
     .flatMap((manifest) => {
       const publish = manifest['publishConfig'];
       const map = (isRecord(publish) ? publish['exports'] : undefined) ?? manifest['exports'];
       if (!isRecord(map)) throw new Error('a published package without an export map');
       return Object.entries(map)
         .filter(([, value]) => !(typeof value === 'string' && value.endsWith('.json')))
+        .filter(([subpath]) => subpath !== './internal')
         .map(([subpath]) => ({ packageName: String(manifest['name']), subpath }));
     });
 }
@@ -514,11 +525,13 @@ describe('lint-api', () => {
       ).toEqual([
         entry('demo', '.', 'index.ts'),
         entry('demo', './extra', 'extra.ts'),
+        entry('hidden', '.', 'index.ts'),
         entry('other', '.', 'index.ts'),
       ]);
       expect(report.signatures.map(({ packageName, name }) => ({ packageName, name }))).toEqual([
         { packageName: '@better-effect/demo', name: 'two' },
         { packageName: '@better-effect/demo', name: 'one' },
+        { packageName: '@better-effect/hidden', name: 'four' },
         { packageName: '@better-effect/other', name: 'three' },
       ]);
     },
@@ -556,9 +569,9 @@ describe('lint-api', () => {
 
   it.each(BROKEN_ROOTS)(
     '[LA-08] a root that cannot be checked throws ApiCheckError: $name (exceptional)',
-    ({ build, fragments }) => {
+    ({ build, fragments, read = checkWithoutRules }) => {
       const root = build();
-      const error = thrownBy(() => checkRepository(root, []));
+      const error = thrownBy(() => read(root));
       expect(error.name).toBe('ApiCheckError');
       for (const fragment of fragments) expect(error.message).toContain(fragment);
     },
@@ -697,6 +710,84 @@ describe('lint-api', () => {
         { name: 'Factory.build', file: FACTORY_FILE, line: 1 },
         { name: 'Factory.constructor', file: FACTORY_FILE, line: 1 },
         { name: 'make', file: FACTORY_FILE, line: 2 },
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-16] [new] a private package is checked like a published one',
+    () => {
+      const hidden = rawPackage(
+        'hidden',
+        { private: true, exports: { '.': sourceShape('index') } },
+        'export function abortWhen(cancelCall: AbortSignal): void {}\n',
+      );
+      const report = checkRepository(createFixtureRoot({ hidden }), [signalInOptions]);
+      expect(entryNames(report)).toEqual([{ packageName: '@better-effect/hidden', subpath: '.' }]);
+      expect(
+        report.findings.map(({ rule, file, line, name }) => ({ rule, file, line, name })),
+      ).toEqual([
+        {
+          rule: 'signal-in-options',
+          file: 'packages/hidden/src/index.ts',
+          line: 1,
+          name: 'abortWhen',
+        },
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-17] [new] the subpath ./internal of a package is not read as public API',
+    () => {
+      const root = createFixtureRoot({
+        demo: {
+          files: {
+            'src/index.ts': ONE,
+            'src/internal.ts':
+              'export function isAborted(signal: AbortSignal): boolean { return signal.aborted; }\n',
+          },
+          exports: { '.': './src/index.ts', './internal': './src/internal.ts' },
+        },
+      });
+      const report = checkRepository(root, [signalInOptions]);
+      expect(report.findings).toEqual([]);
+      expect(entryNames(report)).toEqual([{ packageName: '@better-effect/demo', subpath: '.' }]);
+      expect(report.signatures.map(({ name }) => name)).toEqual(['one']);
+      expect(publicEntries(root).map(({ subpath }) => subpath)).toEqual(['.']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-18] [regression] publicEntries lists published packages only',
+    () => {
+      const root = createFixtureRoot({ demo: ONE, hidden: privatePackage });
+      expect(
+        publicEntries(root).map(({ packageName, subpath }) => ({ packageName, subpath })),
+      ).toEqual([{ packageName: '@better-effect/demo', subpath: '.' }]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-19] [regression] only the exact subpath ./internal is skipped, a longer name is read',
+    () => {
+      const root = createFixtureRoot({
+        demo: {
+          files: {
+            'src/index.ts': ONE,
+            'src/internals.ts': 'export function abortWhen(cancelCall: AbortSignal): void {}\n',
+          },
+          exports: { '.': './src/index.ts', './internals': './src/internals.ts' },
+        },
+      });
+      const report = checkRepository(root, [signalInOptions]);
+      expect(entryNames(report).map(({ subpath }) => subpath)).toEqual(['.', './internals']);
+      expect(report.findings.map(({ file, name }) => ({ file, name }))).toEqual([
+        { file: 'packages/demo/src/internals.ts', name: 'abortWhen' },
       ]);
     },
     CHECK_TIMEOUT_MS,

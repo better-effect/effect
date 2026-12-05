@@ -45,6 +45,7 @@ interface GateTree {
   readonly checkDefault?: object;
   readonly writeDefault?: object;
   readonly tracked?: boolean;
+  readonly privatePackage?: boolean;
 }
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -183,10 +184,14 @@ function gateTree(tree: GateTree = {}): string {
       },
     }),
     [MANIFEST]: DEMO_MANIFEST,
-    'packages/secret/package.json': JSON.stringify({
-      name: '@better-effect/secret',
-      private: true,
-    }),
+    ...(tree.privatePackage === true
+      ? {
+          'packages/secret/package.json': JSON.stringify({
+            name: '@better-effect/secret',
+            private: true,
+          }),
+        }
+      : {}),
     ...(project === null ? {} : { [PROJECT]: project }),
   });
   git(root, 'init', '-q', '-b', 'main');
@@ -198,11 +203,10 @@ function gateTree(tree: GateTree = {}): string {
   return root;
 }
 
-function publishedFolders(): readonly string[] {
+function packageFolders(): readonly string[] {
   const packages = path.join(REPOSITORY_ROOT, 'packages');
   return readdirSync(packages)
     .filter((folder) => existsSync(path.join(packages, folder, 'package.json')))
-    .filter((folder) => !/"private":\s*true/.test(read(packages, `${folder}/package.json`)))
     .sort();
 }
 
@@ -398,8 +402,9 @@ describe('api-report: messages', { timeout: CHECK_TIMEOUT_MS }, () => {
 });
 
 describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () => {
-  it('[AR-09] every published package of the repository takes part in the report gate (valid)', () => {
-    expect(reportedPackages(REPOSITORY_ROOT)).toEqual(publishedFolders());
+  it('[AR-09] every package of the repository, private ones too, takes part in the report gate (valid)', () => {
+    expect(reportedPackages(REPOSITORY_ROOT)).toEqual(packageFolders());
+    expect(reportedPackages(REPOSITORY_ROOT)).toContain('kernel');
     expect(reportProblems(REPOSITORY_ROOT)).toEqual([]);
   });
 
@@ -433,6 +438,17 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
       expect(problems[0]).toMatch(named);
     },
   );
+
+  it('[AR-14] [new] a private package takes part in the report gate (invalid)', () => {
+    const problems = reportProblems(gateTree({ privatePackage: true }));
+    expect(problems).toHaveLength(3);
+    expect(problems.every((problem) => problem.startsWith('@better-effect/secret:'))).toBe(true);
+    expect(problems.some((problem) => CHECK_NAMED.test(problem))).toBe(true);
+    expect(problems.some((problem) => WRITE_NAMED.test(problem))).toBe(true);
+    expect(problems.some((problem) => /packages\/secret\/etc\/secret\.api\.md/.test(problem))).toBe(
+      true,
+    );
+  });
 
   it('[AR-11] a package without project.json has one problem per target (exceptional)', () => {
     const problems = reportProblems(gateTree({ projectText: null }));
