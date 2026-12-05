@@ -47,6 +47,7 @@ export interface Run {
   harness?: HarnessResult;
   polished?: PolishOutcome;
   before?: BeforeWorktree;
+  failure?: string;
 }
 
 export function messageOf(cause: unknown): string {
