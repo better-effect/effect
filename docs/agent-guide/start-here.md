@@ -46,7 +46,7 @@ Q110 cutover (once). The docs name labels that exist only after the migration, s
 
 1. Disable the scheduled supervisor. Tell running workers to stop after their pass.
 2. Merge the PR of #814.
-3. Run its label migration on a fresh inventory. Convert every live legacy label by its meaning:
+3. Run its label migration on a fresh inventory. The migration converts every live legacy label by its meaning:
    - `red-dispute` becomes `stage:red` plus a `DISPUTE` comment.
    - `blocked`, `needs-human` and `owner-merge` become `wait:owner` with their marker comment.
    - `blocked-by-decision` on a work issue whose review decision has its own issue (for example #402 and #778) becomes a `Depends on` link to that issue (row I11, no `wait:owner` on the work issue). The decision issue gets `kind:decision`, `wait:owner` and a `QUESTION` comment.
