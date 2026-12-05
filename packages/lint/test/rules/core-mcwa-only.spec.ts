@@ -243,7 +243,8 @@ describe('core-mcwa-only options', () => {
     for (const accepted of [{}, { allow: ['Buffer'] }]) {
       expect(acceptsOptions(NAME, coreMcwaOnlyRule, [accepted])).toBe(true);
     }
-    for (const rejected of [{ allow: 'Buffer' }, { allow: [1] }, { unknown: [] }] as unknown[]) {
+    const rejections: readonly unknown[] = [{ allow: 'Buffer' }, { allow: [1] }, { unknown: [] }];
+    for (const rejected of rejections) {
       expect(acceptsOptions(NAME, coreMcwaOnlyRule, [rejected])).toBe(false);
     }
   });
