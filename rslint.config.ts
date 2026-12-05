@@ -1,5 +1,5 @@
 import { configs } from '@better-effect/lint';
-import { defineConfig, globalIgnores } from '@rslint/core';
+import { defineConfig, globalIgnores, ts } from '@rslint/core';
 
 export default defineConfig([
   globalIgnores([
@@ -10,6 +10,7 @@ export default defineConfig([
     'ai-plans/**',
     'artifacts/**',
   ]),
+  ...ts.configs.strictTypeChecked,
   {
     files: ['**/*.ts'],
     languageOptions: { parserOptions: { projectService: true } },
@@ -82,7 +83,7 @@ export default defineConfig([
   // The unreachable spec reads the whole entry namespace to check the export and its count (T-1525).
   {
     files: ['packages/core/test/unreachable.spec.ts'],
-    rules: { 'import/no-namespace': 'off' },
+    rules: { 'import/no-namespace': 'off', '@typescript-eslint/require-await': 'off' },
   },
   // Test code builds floating ops, Effect-shaped data and plain failure classes on purpose.
   {
