@@ -2,12 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { refuse } from '../src/airlocks/refuse.ts';
 import { scanBuiltText } from '../src/dist-scan.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { exitCodeOf } from '../src/main.ts';
 
 const MAIN_PATH = resolve(import.meta.dirname, '../src/main.ts');
-// Deliberately no Error: the rejection lint rule reads the type, and the value must not turn into text.
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const unshowable = (): Error => Object.create(null) as Error;
 
 describe('the cli bin entry', () => {
@@ -28,11 +29,15 @@ describe('the cli bin entry', () => {
   });
 
   it('[BE-03] [regression] the bin keeps exit codes 0 for --help and 2 for an unknown flag', () => {
-    const help = spawnSync(process.execPath, [MAIN_PATH, '--help'], { encoding: 'utf8' });
-    expect(help.status).toBe(ExitCode.OK);
-    const unknown = spawnSync(process.execPath, [MAIN_PATH, 'check', '--frobnicate'], {
+    const help = spawnSync(process.execPath, [SOURCE_CONDITION, MAIN_PATH, '--help'], {
       encoding: 'utf8',
     });
+    expect(help.status).toBe(ExitCode.OK);
+    const unknown = spawnSync(
+      process.execPath,
+      [SOURCE_CONDITION, MAIN_PATH, 'check', '--frobnicate'],
+      { encoding: 'utf8' },
+    );
     expect(unknown.status).toBe(ExitCode.USAGE);
   });
 
@@ -49,7 +54,7 @@ describe('the cli bin entry', () => {
     let calls = 0;
     const report = (): void => {
       calls += 1;
-      throw new Error('sink');
+      refuse(new Error('sink'));
     };
     expect(await exitCodeOf(Promise.reject(new Error('boom')), report)).toBe(ExitCode.INTERNAL);
     expect(calls).toBe(1);

@@ -170,7 +170,7 @@ describe('new-package', () => {
     ]);
     expectReportTargets(targets, 'core');
     expect(child(targets, 'size')['options']).toEqual({
-      command: 'node tools/scripts/size-check.ts core',
+      command: 'node --conditions=@better-effect/source tools/scripts/size-check.ts core',
     });
     expect(child(targets, 'dist-scan')).toEqual(distScanTarget('core'));
   });

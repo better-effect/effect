@@ -1,85 +1,32 @@
 /* eslint-disable @typescript-eslint/unbound-method -- OpContext members are written as methods and are meant to be destructured by bodies */
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
-import { ok } from '../../kernel/src/result.ts';
 import { run } from '../../kernel/src/run.ts';
 import { provide } from '../src/provide.ts';
 import { recover } from '../src/recover.ts';
 import { NamedError } from '../../kernel/src/named-error.ts';
 import { orElse } from '../src/transform.ts';
 import type { Result } from '../../kernel/src/result.ts';
-import type { ErrorOf, Op, RunContext } from '../../kernel/src/types.ts';
+import type { ErrorOf, Op } from '../../kernel/src/types.ts';
+import { unreachable } from '../../kernel/src/unreachable.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { expectEqual } from '../../kernel/test/support/expect-type.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
+import { flush, settledPlain, spy, throwNow, untilAborted } from '../../kernel/test/support/ops.ts';
+import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 
-// ---------------------------------------------------------------- local helpers
+const failureIn = <A, E>(outcome: Result<A, E>): E =>
+  outcome.kind === 'failure'
+    ? outcome.error
+    : unreachable(`expected a failure outcome, got ${outcome.kind}`);
 
-/** Local stand-in for settle (a later unit owns the real one): wraps an op into one that never fails. */
-function settleOf<A, E, R extends object>(target: Op<A, E, R>): Op<Result<A, E>, never, R> {
-  return async (deps, ctx) => {
-    try {
-      const result = await target(deps, ctx);
-      return ok(result);
-    } catch (thrown) {
-      const signal = ctx?.signal;
-      if (signal?.aborted === true && Object.is(thrown, signal.reason)) {
-        return ok({ kind: 'aborted' as const, reason: thrown });
-      }
-      return ok({ kind: 'defect' as const, defect: thrown });
-    }
-  };
-}
-
-async function settle<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Result<A, E>> {
-  const result = await run(settleOf(target), {}, ctx);
-  if (result.kind !== 'ok') {
-    throw new Error('settle never fails');
-  }
-  return result.value;
-}
-
-function flush(): Promise<void> {
-  return new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-}
-
-/** Counts calls and remembers the arguments of each call. */
-function spy<Args extends unknown[], Out>(impl: (...args: Args) => Out) {
-  const calls: Args[] = [];
-  const fn = (...args: Args): Out => {
-    calls.push(args);
-    return impl(...args);
-  };
-  return { fn, calls };
-}
-
-/** The failure of a failure outcome; throws for any other kind so a wrong shape fails the test. */
-function failureOf<A, E>(outcome: Result<A, E>): E {
-  if (outcome.kind !== 'failure') {
-    throw new Error(`expected a failure outcome, got ${outcome.kind}`);
-  }
-  return outcome.error;
-}
+const legacyTagged = (tag: string): { readonly _tag: string } => ({ _tag: tag });
 
 const returns = <A>(value: A): Op<A> => op('returns')(() => Promise.resolve(value));
 const failsWith = <E>(error: E): Op<never, E> =>
   op<{ errors: E }>('failsWith')(({ fail }) => fail(error));
 const throws = (thrown: Error): Op<never> => op('throws')(() => Promise.reject(thrown));
-
-/** Settles only through the signal: rejects with the abort reason. */
-function waitForAbort(signal: AbortSignal): Promise<never> {
-  return new Promise<never>((_resolve, reject) => {
-    signal.addEventListener(
-      'abort',
-      () => {
-        reject(signal.reason as Error);
-      },
-      { once: true },
-    );
-  });
-}
 
 class FailA extends NamedError('FailA')<{ n: number }> {}
 class FailB extends NamedError('FailB')<{ n: number }> {}
@@ -88,16 +35,10 @@ class Forbidden extends NamedError('Forbidden')<{ detail: string }> {}
 class NotFound extends NamedError('NotFound')<{ resource: string }> {}
 
 interface DecodeOptions {
-  /** When true the op has a later step that logs 'later' and upper-cases the value. */
   readonly withLater?: boolean;
-  /** Value returned for valid input; defaults to the input itself. */
   readonly validValue?: string;
 }
 
-/**
- * Runs a side-effecting step (logs 'transform'), then fails with ParseError for the input 'bad'
- * or returns the input. An optional later step logs 'later' and upper-cases the value.
- */
 const decodeLike = (
   input: string,
   log: string[],
@@ -115,10 +56,11 @@ const decodeLike = (
     return Promise.resolve(options.validValue ?? input);
   });
 
-type Defaults = { defaults: { fallback: string } };
+type Fallbacks = { fallback: string };
 
-/** Needs deps.defaults and returns its fallback. */
-const lookupDefault = (): Op<string, never, Defaults> =>
+type Defaults = { defaults: Fallbacks };
+
+const lookupDefault = (): Op<string, never, { defaults: Fallbacks }> =>
   op<{ deps: Defaults }>('lookupDefault')(({ deps }) => Promise.resolve(deps.defaults.fallback));
 
 type InheritedTag = { name: string };
@@ -134,11 +76,7 @@ type Anything =
   | { name: number }
   | { _tag: string };
 
-// ---------------------------------------------------------------- spec
-
 describe('core/recover', () => {
-  // ---------------------------------------------------------------- valid
-
   const dispatch: ReadonlyArray<readonly [string, FailA | FailB, number, 'FailA' | 'FailB']> = [
     ['FailA', new FailA({ n: 10 }), 1, 'FailA'],
     ['FailB', new FailB({ n: 20 }), 2, 'FailB'],
@@ -208,7 +146,7 @@ describe('core/recover', () => {
     const recovered = recover(decodeLike('bad', log), {
       ParseError: () => lookup,
     });
-    const controller = new AbortController();
+    const controller = abortController();
     const result = await run(
       recovered,
       { defaults: { fallback: 'dflt' } },
@@ -226,7 +164,7 @@ describe('core/recover', () => {
     });
     let reads = 0;
     const deps = {
-      get defaults(): Defaults['defaults'] {
+      get defaults(): Fallbacks {
         reads += 1;
         return { fallback: 'dflt' };
       },
@@ -240,7 +178,7 @@ describe('core/recover', () => {
     const recovered = recover(decodeLike('good', log), {
       ParseError: () => lookupDefault(),
     });
-    // @ts-expect-error the recovered op requires `defaults`, which is missing here
+    // @ts-expect-error -- the recovered op requires `defaults`, which is missing here
     const result = await run(recovered, {});
     expect(result).toEqual({ kind: 'ok', value: 'good' });
   });
@@ -250,7 +188,6 @@ describe('core/recover', () => {
     const recovered = recover(decodeLike('bad', log), {
       ParseError: () => provide(lookupDefault(), { defaults: { fallback: 'own' } }),
     });
-    // no deps argument at all: the recovered op requires none
     expect(await run(recovered)).toEqual({ kind: 'ok', value: 'own' });
     expect(await run(recovered, {})).toEqual({ kind: 'ok', value: 'own' });
   });
@@ -275,13 +212,10 @@ describe('core/recover', () => {
     const recovered = recover(decodeLike('bad', []), {
       ParseError: handler.fn,
     });
-    let settled = false;
-    const pending = run(recovered, {}, { clock }).then((r) => {
-      settled = true;
-      return r;
-    });
+    const pending = run(recovered, {}, { clock });
+    const probe = settledProbe(pending);
     await flush();
-    expect(settled).toBe(false);
+    expect(probe.isDone()).toBe(false);
     await clock.advance(100);
     expect(await pending).toEqual({ kind: 'ok', value: 'b' });
     expect(handler.calls.length).toBe(1);
@@ -292,13 +226,10 @@ describe('core/recover', () => {
     const recovered = recover(decodeLike('bad', []), {
       ParseError: () => gate.promise,
     });
-    let settled = false;
-    const pending = run(recovered, {}).then((r) => {
-      settled = true;
-      return r;
-    });
+    const pending = run(recovered, {});
+    const probe = settledProbe(pending);
     await flush();
-    expect(settled).toBe(false);
+    expect(probe.isDone()).toBe(false);
     gate.resolve('b');
     expect(await pending).toEqual({ kind: 'ok', value: 'b' });
   });
@@ -310,14 +241,13 @@ describe('core/recover', () => {
     const recovered = recover(decodeLike('bad', []), {
       ParseError: handler.fn,
     });
-    const failure = failureOf(await run(recovered, {}));
+    const failure = failureIn(await run(recovered, {}));
     expect(failure).toBeInstanceOf(Forbidden);
     expect(failure.name).toBe('Forbidden');
     expect(failure.detail).toBe('my message');
     expect(handler.calls.length).toBe(1);
     expect(handler.calls[0]?.[0]).toBeInstanceOf(ParseError);
 
-    // a handler may re-raise the ParseError for some inputs and recover for others
     const reraise = (e: ParseError): Op<string, ParseError> | string =>
       e.input === 'bad' ? 'recovered' : failsWith(e);
     const mixed = (input: string): Op<string, ParseError> =>
@@ -327,7 +257,7 @@ describe('core/recover', () => {
       value: 'recovered',
     });
     const other = mixed('worse');
-    const reraised = failureOf(await run(recover(other, { ParseError: reraise }), {}));
+    const reraised = failureIn(await run(recover(other, { ParseError: reraise }), {}));
     expect(reraised).toBeInstanceOf(ParseError);
     expect(reraised.input).toBe('worse');
   });
@@ -380,8 +310,6 @@ describe('core/recover', () => {
     expect(handler.calls.length).toBe(0);
   });
 
-  // ---------------------------------------------------------------- data failure end to end
-
   it('[B-Effect-coreconc01-81] the value returned by a handler is used as is, a function is run as an op', async () => {
     const source: Op<never, FailA> = failsWith(new FailA({ n: 1 }));
     const viaOp = recover(source, { FailA: () => returns('from op') });
@@ -393,8 +321,6 @@ describe('core/recover', () => {
     });
   });
 
-  // ---------------------------------------------------------------- invalid: other failures pass through
-
   const unmatched: ReadonlyArray<readonly [string, Anything]> = [
     ['FailB', new FailB({ n: 1 })],
     ['a plain object, no tag', { code: 7 }],
@@ -403,7 +329,7 @@ describe('core/recover', () => {
     ['undefined', undefined],
     ['a number', 42],
     ['a tag that is not a string', { name: 123 }],
-    ['the old _tag discriminant', { _tag: 'FailA' }],
+    ['the old _tag discriminant', legacyTagged('FailA')],
   ];
   for (const [label, failure] of unmatched) {
     it(`[B-Effect-coreconc01-81] a failure that no handler matches passes through unchanged (${label})`, async () => {
@@ -411,7 +337,7 @@ describe('core/recover', () => {
       const source: Op<never, Anything> = failsWith(failure);
       const result = await run(recover(source, { FailA: handler.fn }), {});
       expect(result.kind).toBe('failure');
-      expect(Object.is(failureOf(result), failure)).toBe(true);
+      expect(Object.is(failureIn(result), failure)).toBe(true);
       expect(handler.calls.length).toBe(0);
     });
   }
@@ -429,14 +355,14 @@ describe('core/recover', () => {
       const source: Op<never, FailA | InheritedTag> = failsWith(failure);
       const result = await run(recover(source, { FailA: handler.fn }), {});
       expect(result.kind).toBe('failure');
-      expect(Object.is(failureOf(result), failure)).toBe(true);
+      expect(Object.is(failureIn(result), failure)).toBe(true);
       expect(handler.calls.length).toBe(0);
     });
   }
 
   it('[B-Effect-coreconc01-81] an unknown handler key is a compile error', async () => {
     const source: Op<never, FailA | FailB> = failsWith(new FailA({ n: 1 }));
-    // @ts-expect-error FailZ is not a tag of the failures, so an `unknownTag` argument is demanded
+    // @ts-expect-error -- FailZ is not a tag of the failures, so an `unknownTag` argument is demanded
     const unknownKey = recover(source, { FailZ: () => 1 });
     const unmatchedResult = await run(unknownKey, {});
     expect(unmatchedResult.kind).toBe('failure');
@@ -463,16 +389,14 @@ describe('core/recover', () => {
 
     const otherHandler = spy<[FailA], string>(() => 'unused');
     const untouched = await run(recover(source, { FailA: otherHandler.fn }), {});
-    expect(Object.is(failureOf(untouched), failure)).toBe(true);
+    expect(Object.is(failureIn(untouched), failure)).toBe(true);
     expect(otherHandler.calls.length).toBe(0);
   });
-
-  // ---------------------------------------------------------------- exceptional
 
   const cleaningOp = (log: string[]): Op<never, FailA> =>
     op<{ errors: FailA }>('cleaningOp')(async ({ signal }) => {
       try {
-        return await waitForAbort(signal);
+        return await untilAborted(signal);
       } finally {
         log.push('cleanup');
       }
@@ -481,8 +405,8 @@ describe('core/recover', () => {
   it('[B-Effect-coreconc01-59] an aborted op runs no handler but its cleanup still runs', async () => {
     const log: string[] = [];
     const handler = spy<[FailA], string>(() => 'handled');
-    const controller = new AbortController();
-    const pending = settle(recover(cleaningOp(log), { FailA: handler.fn }), {
+    const controller = abortController();
+    const pending = settledPlain(recover(cleaningOp(log), { FailA: handler.fn }), {
       signal: controller.signal,
     });
     await flush();
@@ -495,8 +419,8 @@ describe('core/recover', () => {
   it('[B-Effect-coreconc01-59] orElse behaves the same for an aborted op', async () => {
     const log: string[] = [];
     const handler = spy<[FailA], string>(() => 'handled');
-    const controller = new AbortController();
-    const pending = settle(orElse(cleaningOp(log), handler.fn), {
+    const controller = abortController();
+    const pending = settledPlain(orElse(cleaningOp(log), handler.fn), {
       signal: controller.signal,
     });
     await flush();
@@ -505,10 +429,9 @@ describe('core/recover', () => {
     expect(handler.calls.length).toBe(0);
     expect(log.join(',')).toBe('cleanup');
 
-    // recover over the same op ends the same way as orElse
     const recoverLog: string[] = [];
-    const recoverController = new AbortController();
-    const recoverPending = settle(recover(cleaningOp(recoverLog), { FailA: handler.fn }), {
+    const recoverController = abortController();
+    const recoverPending = settledPlain(recover(cleaningOp(recoverLog), { FailA: handler.fn }), {
       signal: recoverController.signal,
     });
     await flush();
@@ -528,10 +451,10 @@ describe('core/recover', () => {
         },
       };
       log.push(typeof res);
-      return await waitForAbort(signal);
+      return await untilAborted(signal);
     });
-    const controller = new AbortController();
-    const pending = settle(recover(source, { FailA: handler.fn }), {
+    const controller = abortController();
+    const pending = settledPlain(recover(source, { FailA: handler.fn }), {
       signal: controller.signal,
     });
     await flush();
@@ -545,7 +468,7 @@ describe('core/recover', () => {
     const x = new Error('X');
     const handler = spy<[FailA], string>(() => 'handled');
     const thrower: Op<never, FailA> = throws(x);
-    const outcome = await settle(recover(thrower, { FailA: handler.fn }));
+    const outcome = await settledPlain(recover(thrower, { FailA: handler.fn }));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, x)).toBe(true);
     expect(handler.calls.length).toBe(0);
@@ -554,11 +477,9 @@ describe('core/recover', () => {
   it('[B-Effect-coreconc01-81] a throw inside a handler is a defect with that value', async () => {
     const h = new Error('H');
     const source: Op<never, FailA> = failsWith(new FailA({ n: 1 }));
-    const outcome = await settle(
+    const outcome = await settledPlain(
       recover(source, {
-        FailA: (): string => {
-          throw h;
-        },
+        FailA: (): string => throwNow(h),
       }),
     );
     expect(outcome.kind).toBe('defect');
@@ -568,7 +489,7 @@ describe('core/recover', () => {
   it('[B-Effect-coreconc01-81] a rejection inside an asynchronous handler is a defect', async () => {
     const h = new Error('H');
     const source: Op<never, FailA> = failsWith(new FailA({ n: 1 }));
-    const outcome = await settle(recover(source, { FailA: () => Promise.reject(h) }));
+    const outcome = await settledPlain(recover(source, { FailA: () => Promise.reject(h) }));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, h)).toBe(true);
   });
