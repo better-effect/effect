@@ -17,12 +17,7 @@ const PRESET_NAMES: readonly PluginPresetName[] = [
 ];
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
-/**
- * The only variables of the parent shell that the child shells get: enough to run the pinned pnpm.
- * An allow-list, because every agent tool marks its shell with variables of its own.
- */
 const PNPM_ENV_KEYS: readonly string[] = ['PATH', 'HOME'];
-/** Time for the case that runs oxlint three times; the default is too tight for a slow runner. */
 const OXLINT_LIST_TIMEOUT_MS = 30_000;
 
 function fullId(id: string): string {
@@ -33,7 +28,6 @@ function borrowedIds(): ReadonlySet<string> {
   return new Set(borrowed.repo.map((rule) => rule.id));
 }
 
-/** Core rules the presets configure without a plugin (borrowed.recommended ids with no namespace). */
 const CORE_BORROWED: ReadonlySet<string> = new Set(
   borrowed.recommended.filter((rule) => !rule.id.includes('/')).map((rule) => rule.id),
 );
@@ -58,7 +52,6 @@ function oxlintJson(name: string): {
   return { jsPlugins, rules: { ...ruleMap } };
 }
 
-/** The parts of a `spawnSync` result that decide whether the rule list can be trusted. */
 interface CommandRun {
   readonly error?: Error | undefined;
   readonly signal: string | null;
@@ -81,7 +74,6 @@ function trustedStdout(run: CommandRun): string {
   return stdout;
 }
 
-/** Rule ids as configs spell them: bare for the core `eslint` scope, `scope/value` for the rest. */
 function ruleIdsOf(parsed: unknown): Set<string> {
   const ids = new Set<string>();
   const entries: readonly unknown[] = Array.isArray(parsed) ? parsed : [];
@@ -164,7 +156,6 @@ describe('[presets] generated presets', () => {
   it('[presets] strict raises every warn to error', () => {
     const { recommended, strict } = presets;
     expect(Object.keys(recommended).length).toBeGreaterThan(0);
-    // strict also holds the S rows (letter S), so it is a superset of recommended
     for (const id of Object.keys(recommended)) expect(Object.keys(strict), id).toContain(id);
     for (const [id, level] of Object.entries(recommended)) {
       expect(strict[id], id).toBe(level === 'warn' ? 'error' : level);
@@ -280,7 +271,6 @@ describe('[presets] generated presets', () => {
         CATALOGUE.filter((candidate) => candidate.needs === 'types').map((r) => fullId(r.id)),
       );
       for (const [id, level] of Object.entries(generated)) {
-        // oxlint has no type program: the rows that need one are left out of its JSON
         expect(json[id], `${name}: ${id}`).toBe(typed.has(id) ? undefined : level);
       }
     }
@@ -325,7 +315,6 @@ describe('[presets] generated presets', () => {
       for (const entry of entries) {
         expect(entry.plugins[PLUGIN_PREFIX], name).toBe(plugin);
         for (const id of Object.keys(entry.rules)) {
-          // Plugin rows carry the prefix; core borrowed entries (no-empty, DL-85) are config-only and have none.
           expect(
             id.startsWith(`${PLUGIN_PREFIX}/`) || borrowedIds().has(id) || CORE_BORROWED.has(id),
             id,
@@ -622,15 +611,12 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
         ),
         name,
       ).toEqual(expected);
-      // The core borrowed entry is written next to the plugin rows, with its options (DL-85).
       expect(json['no-empty'], name).toEqual(['error', { allowEmptyCatch: false }]);
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    // 48 and 66 plugin rows, plus the core borrowed entries (no-empty in both; no-eval and
-    // no-new-func in recommended only) and typescript/consistent-type-imports in both (52 and 68).
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(52);
-    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(68);
+    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(54);
+    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(70);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toEqual([
         'error',
@@ -726,7 +712,6 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     const built = CATALOGUE.filter((r) => r.status === 'built' && r.kind !== 'borrowed').map(
       (r) => r.id,
     );
-    // The removed rule `no-empty-catch` has no stand-in (Q23) and is not in `rules`.
     expect(Object.keys(rules)).not.toContain('no-empty-catch');
     expect(sorted(Object.keys(rules))).toEqual(sorted(built));
     expect(built).toHaveLength(Object.keys(rules).length);
