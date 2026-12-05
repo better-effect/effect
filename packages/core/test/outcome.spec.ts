@@ -381,7 +381,7 @@ describe('core/outcome', () => {
   });
 
   it('[B-Effect-coreconc01-87] conditional recovery on a matching failure', async () => {
-    const recipe = onlyFailureE1(failing('e1'), (error) => 'recovered: ' + error);
+    const recipe = onlyFailureE1(failing('e1'), (error) => `recovered: ${error}`);
     expect(await run(recipe)).toEqual({ kind: 'ok', value: 'recovered: e1' });
   });
 
@@ -433,7 +433,7 @@ describe('core/outcome', () => {
       const recipe = op<{ errors: string }>('recipe')(async (ctx) => {
         const outcome = await ctx.use(settle(build()));
         log.push(
-          outcome.kind === 'ok' ? 'success:' + String(outcome.value) : 'other:' + outcome.kind,
+          outcome.kind === 'ok' ? `success:${String(outcome.value)}` : `other:${outcome.kind}`,
         );
         return passOn(outcome, ctx);
       });
@@ -683,7 +683,7 @@ describe('core/outcome', () => {
     expect(failure.name).toBe('NotFound');
     expect(failure.resource).toBe('/test');
     const recovered = recover(source, {
-      NotFound: (e) => 'caught: ' + e.resource,
+      NotFound: (e) => `caught: ${e.resource}`,
     });
     expect(await run(recovered)).toEqual({
       kind: 'ok',

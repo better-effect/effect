@@ -18,6 +18,14 @@ interface HostRun {
   readonly findings: readonly Finding[];
 }
 
+interface OwnedRow {
+  readonly id: string;
+  readonly file: string;
+  readonly host: HostName;
+  readonly rule: string;
+  readonly title: string;
+}
+
 interface Expectation {
   readonly id: string;
   readonly file: string;
@@ -102,6 +110,135 @@ const EXPECTED: readonly Expectation[] = [
     oxlint: 'eslint(no-implied-eval)',
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
+  },
+];
+
+const OWNED_BY_ONE_HOST: readonly OwnedRow[] = [
+  {
+    id: 'LH-1804-01',
+    file: 'object-shorthand.ts',
+    host: 'rslint',
+    rule: 'object-shorthand',
+    title: 'a property written name: name is reported by rslint',
+  },
+  {
+    id: 'LH-1804-02',
+    file: 'prefer-template.ts',
+    host: 'rslint',
+    rule: 'prefer-template',
+    title: 'string concatenation with a variable is reported by rslint',
+  },
+  {
+    id: 'LH-1804-03',
+    file: 'object-has-own.ts',
+    host: 'rslint',
+    rule: 'prefer-object-has-own',
+    title: 'hasOwnProperty through the prototype is reported by rslint',
+  },
+  {
+    id: 'LH-1804-04',
+    file: 'logical-assignment.ts',
+    host: 'rslint',
+    rule: 'logical-assignment-operators',
+    title: 'a = a || b is reported by rslint',
+  },
+  {
+    id: 'LH-1804-05',
+    file: 'nested-ternary.ts',
+    host: 'rslint',
+    rule: 'no-nested-ternary',
+    title: 'a nested conditional expression is reported by rslint',
+  },
+  {
+    id: 'LH-1804-06',
+    file: 'return-assign.ts',
+    host: 'rslint',
+    rule: 'no-return-assign',
+    title: 'an assignment in a return statement is reported by rslint',
+  },
+  {
+    id: 'LH-1804-07',
+    file: 'sequences.ts',
+    host: 'rslint',
+    rule: 'no-sequences',
+    title: 'the comma operator is reported by rslint',
+  },
+  {
+    id: 'LH-1804-08',
+    file: 'multi-assign.ts',
+    host: 'rslint',
+    rule: 'no-multi-assign',
+    title: 'a chained assignment is reported by rslint',
+  },
+  {
+    id: 'LH-1804-09',
+    file: 'labels.ts',
+    host: 'rslint',
+    rule: 'no-labels',
+    title: 'a labeled statement is reported by rslint',
+  },
+  {
+    id: 'LH-1804-10',
+    file: 'implicit-coercion.ts',
+    host: 'rslint',
+    rule: 'no-implicit-coercion',
+    title: 'double negation is reported by rslint',
+  },
+  {
+    id: 'LH-1804-11',
+    file: 'yoda.ts',
+    host: 'rslint',
+    rule: 'yoda',
+    title: 'a comparison with the literal first is reported by rslint',
+  },
+  {
+    id: 'LH-1804-12',
+    file: 'else-return.ts',
+    host: 'rslint',
+    rule: 'no-else-return',
+    title: 'an else after a return is reported by rslint',
+  },
+  {
+    id: 'LH-1804-13',
+    file: 'lonely-if.ts',
+    host: 'rslint',
+    rule: 'no-lonely-if',
+    title: 'an if alone in an else block is reported by rslint',
+  },
+  {
+    id: 'LH-1804-14',
+    file: 'useless-return.ts',
+    host: 'rslint',
+    rule: 'no-useless-return',
+    title: 'a return with no value at the end of a function is reported by rslint',
+  },
+  {
+    id: 'LH-1804-15',
+    file: 'array-callback-return.ts',
+    host: 'rslint',
+    rule: 'array-callback-return',
+    title: 'a map callback that returns nothing is reported by rslint',
+  },
+  {
+    id: 'LH-1804-16',
+    file: 'self-compare.ts',
+    host: 'rslint',
+    rule: 'no-self-compare',
+    title: 'comparing a value with itself is reported by rslint',
+  },
+  {
+    id: 'LH-1804-17',
+    file: 'radix.ts',
+    host: 'rslint',
+    rule: 'radix',
+    title: 'parseInt without a radix is reported by rslint',
+  },
+  {
+    id: 'LH-1804-18',
+    file: 'symbol-description.ts',
+    host: 'rslint',
+    rule: 'symbol-description',
+    title: 'Symbol without a description is reported by rslint',
   },
 ];
 
@@ -273,6 +410,15 @@ describe('lint hosts', () => {
           completedViolation(host),
         );
       }
+    });
+  }
+
+  for (const row of OWNED_BY_ONE_HOST) {
+    it(`[${row.id}] ${row.title}`, () => {
+      const run = runFor(key(row.host, 'violations'));
+      expect(violationVerdict(row.host, run, row.file, row.rule)).toEqual(
+        completedViolation(row.host),
+      );
     });
   }
 
