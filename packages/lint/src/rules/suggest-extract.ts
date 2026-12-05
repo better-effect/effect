@@ -1,3 +1,4 @@
+import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord } from '../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
@@ -9,34 +10,27 @@ import { importSources } from '../kit/imports.ts';
 import { collectOccurrences } from './suggest-extract/collect.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Number of copies from which a repeat is reported. */
 export const DEFAULT_MIN_REPEATS = 3;
 
-/** Base or directory names of the modules that hold extracted policies (DL-42). */
-export const DEFAULT_POLICY_FILES: readonly string[] = ['policies'];
+export const DEFAULT_POLICY_FILES: readonly string[] = Object.freeze(['policies']);
 
 const REGISTRY_ID = 'suggest-extract';
 
-/** Registry key: counts span every file one process lints. */
 export const SUGGEST_EXTRACT_REGISTRY_KEY = '*';
 const REGISTRY_KEY = SUGGEST_EXTRACT_REGISTRY_KEY;
 
-/** Options of `suggest-extract`. */
 export interface SuggestExtractOptions {
-  /** Number of copies from which a repeat is reported. */
   readonly minRepeats: number;
-  /** Base or directory names of exempt policy modules. */
   readonly policyFiles: readonly string[];
 }
 
-/** Default options. */
-export const DEFAULT_SUGGEST_EXTRACT_OPTIONS: SuggestExtractOptions = {
+export const DEFAULT_SUGGEST_EXTRACT_OPTIONS: SuggestExtractOptions = Object.freeze({
   minRepeats: DEFAULT_MIN_REPEATS,
   policyFiles: DEFAULT_POLICY_FILES,
-};
+});
 
-/** Reports a wrapper combination or a raw library call that repeats and should be extracted. */
-export const suggestExtractRule: YagniRule = defineYagniRule({
+export const createSuggestExtractRule = (): YagniRule =>
+  defineYagniRule({
   name: 'suggest-extract',
   meta: {
     type: 'suggestion',
@@ -56,8 +50,6 @@ export const suggestExtractRule: YagniRule = defineYagniRule({
   defaultOptions: [DEFAULT_SUGGEST_EXTRACT_OPTIONS],
   createOnce: (context) => {
     let options: SuggestExtractOptions = DEFAULT_SUGGEST_EXTRACT_OPTIONS;
-
-    /** The file is a policy module: base name or a directory name equals an entry. */
     const isPolicyFile = (filename: string): boolean => {
       const segments = filename.replaceAll('\\', '/').split('/');
       const base = (segments.pop() ?? '').replace(/\.[^.]+$/, '');
@@ -118,6 +110,11 @@ export const suggestExtractRule: YagniRule = defineYagniRule({
   },
 });
 
-export const createSuggestExtractRule = (): YagniRule => {
-  throw new Error('not implemented');
+const withEslintCreate = (rule: YagniRule): YagniRule => {
+  eslintCompatPlugin({ rules: { [REGISTRY_ID]: rule } });
+  return rule;
 };
+
+export const suggestExtractRule: YagniRule = Object.freeze(
+  withEslintCreate(createSuggestExtractRule()),
+);
