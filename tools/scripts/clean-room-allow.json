@@ -159,6 +159,18 @@
     {
       "text": "let timer: ReturnType<typeof setTimeout> | undefined",
       "reason": "generic TS-API idiom; Q137 rule; #276"
+    },
+    {
+      "text": "rmSync(directory, { recursive: true, force: true })",
+      "reason": "generic JS idiom; Q137 rule; #723"
+    },
+    {
+      "text": "return typeof value === 'string' && value !== '' ? value : undefined",
+      "reason": "generic JS idiom; Q137 rule; #419"
+    },
+    {
+      "text": "...(message === undefined ? {} : { message })",
+      "reason": "generic JS idiom; Q137 rule; #419"
     }
   ]
 }

@@ -1,10 +1,12 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -12,16 +14,19 @@ import { devNull, tmpdir } from 'node:os';
 import path from 'node:path';
 import { env, execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { containsAll } from './support/matchers.ts';
 
 const GATE_SCRIPT = fileURLToPath(new URL('../check-pr-frozen.ts', import.meta.url));
-const HELPER_SCRIPT = fileURLToPath(new URL('../check-tests-frozen.ts', import.meta.url));
+const BUNDLE_FILE = fileURLToPath(new URL('../../gates/check-pr-frozen.mjs', import.meta.url));
 const WORKFLOW_FILE = fileURLToPath(
   new URL('../../../.github/workflows/frozen-tests.yml', import.meta.url),
 );
 
-const GATE_PATH = 'tools/scripts/check-pr-frozen.ts';
-const HELPER_PATH = 'tools/scripts/check-tests-frozen.ts';
+const BUNDLE_PATH = 'tools/gates/check-pr-frozen.mjs';
+const NODE_ARGS: readonly string[] = ['--conditions=@better-effect/source'];
+const USAGE_LINE = 'usage: check-tests-frozen';
 const WORKFLOW_PATH = '.github/workflows/frozen-tests.yml';
 const RUNNER_GATE_DIR = '$RUNNER_TEMP/gate';
 
@@ -43,6 +48,24 @@ const SPREAD_STRIPPED_TEXT = 'body\nred case\nmiddle\ngap\ntail\n';
 const SPREAD_STRIPPED_MAIN_TEXT = 'body\nmiddle\ngap\ntail\n';
 const SPREAD_TAIL_MAIN_TEXT = 'body\nmiddle\ngap\ntail moved\n';
 
+const MOVED_BASE_SPEC = 'pkg/test/x.spec.ts';
+const MOVED_RED_SPEC = 'pkg/test/moved/a.spec.ts';
+const SOURCE_INTO_TEST = 'pkg/test/a.ts';
+const SPEC_INTO_SOURCE = 'src/moved.ts';
+const RED_TEXT = 'red a\n';
+const BASE_TEXT = 'base x\n';
+const EDITED_TEXT = 'weakened\n';
+const SHARED_TEXT = 'shared\n';
+const FIRST_COPY = 'pkg/test/one.spec.ts';
+const SECOND_COPY = 'pkg/test/two.spec.ts';
+const FIRST_FROZEN = 'pkg/test/first.ts';
+const FIRST_FROZEN_MOVED = 'pkg/test/moved/second.ts';
+const SECOND_SOURCE = 'src/second.ts';
+const SECOND_SOURCE_MOVED = 'src/first.ts';
+const ACCENT_SPACED_SPEC = 'pkg/é a.spec.ts';
+const MOVED_ACCENT_SPEC = 'pkg/test/é a.spec.ts';
+const OWN_COPY = 'pkg/test/y.spec.ts';
+const MAIN_MOVED_SPEC = 'other/test/moved/x.spec.ts';
 const UNKNOWN_SHA = 'f'.repeat(40);
 const SHORT_SHA_LENGTH = 7;
 const PLAIN_BODY = 'Closes #1';
@@ -73,23 +96,21 @@ const FULL_HISTORY = /^\s*fetch-depth:\s*0\s*(?:#.*)?$/u;
 const TIP_ASSIGNMENT =
   /\bbase_tip="\$\(git rev-parse --verify(?: --quiet)? "refs\/remotes\/origin\/\$BASE_REF\^\{commit\}"\)"/u;
 const NO_GATE_ERROR =
-  '::error::base branch main does not hold the frozen-tests gate; restore tools/scripts/check-pr-frozen.ts on that branch';
+  '::error::base branch main does not hold the frozen-tests gate; restore tools/gates/check-pr-frozen.mjs on that branch';
 const STALE_ADVICE = /\b(?:push a commit|edit or reopen)\b/iu;
 const PRINT_BASE_SHA = "process.stdout.write(process.env['BASE_SHA'] ?? 'unset');\n";
-/** The columns of the own keys of the job "frozen-tests" and of its gate step. */
 const JOB_KEY_COLUMN = 4;
 const STEP_KEY_COLUMN = 8;
-/** Keys that can skip the job or the step, or let its failure pass. */
 const JOB_ESCAPES: readonly string[] = ['if', 'needs', 'continue-on-error'];
 const STEP_ESCAPES: readonly string[] = ['if', 'shell', 'continue-on-error'];
 const YAML_KEY = /^\s*(?:- )?["']?(?<key>[\w-]+)["']?\s*:/u;
 const ERREXIT_OFF = /\bset\s+\+(?:[a-z]*e|o\s+errexit)/u;
 const TRAP = /(?:^|[;&|]\s*)\s*trap\s/mu;
-const GATE_RUN_LAST = /(?:^|\n)(?:BASE_SHA="\$base_tip" )?node "[^"\n]*\/check-pr-frozen\.ts"\n$/u;
+const GATE_RUN_LAST = /(?:^|\n)(?:BASE_SHA="\$base_tip" )?node "[^"\n]*\/check-pr-frozen\.mjs"\n$/u;
 const JOB_NAME_LINE = /^ {4}name: frozen-tests$/mu;
 const STEP_ID_LINE = /^ {8}id: frozen-gate$/mu;
 const GATE_RUN_LINE =
-  /^(?<indent> +)(?<run>(?:BASE_SHA="\$base_tip" )?node "[^"\n]*check-pr-frozen\.ts")$/mu;
+  /^(?<indent> +)(?<run>(?:BASE_SHA="\$base_tip" )?node "[^"\n]*check-pr-frozen\.mjs")$/mu;
 
 type Files = Readonly<Record<string, string>>;
 type Variables = Readonly<Record<string, string>>;
@@ -135,10 +156,6 @@ function tempDir(prefix: string): string {
   return dir;
 }
 
-/**
- * The environment of every fixture process: no inherited `GIT_*` or gate variable, and no global or
- * system git config, so a developer's hooks, ignore file or CI variables cannot reach a case.
- */
 function cleanEnv(variables: Variables = {}): NodeJS.ProcessEnv {
   const inherited = Object.fromEntries(
     Object.entries(env).filter(
@@ -169,7 +186,6 @@ function identify(cwd: string): void {
   git(cwd, ['config', 'user.name', 't']);
 }
 
-/** Writes and stages the given files only, so a mode set in the index survives the commit. */
 function commit(cwd: string, message: string, files: Files = {}): string {
   for (const [relative, content] of Object.entries(files)) {
     const target = path.join(cwd, relative);
@@ -205,13 +221,35 @@ function remove(cwd: string, message: string, paths: readonly string[]): string 
   return git(cwd, ['rev-parse', 'HEAD']);
 }
 
-/** Commits on `main` and merges it into the issue branch; returns the new tip of `main`. */
 function mergeMain(repo: Repo, files: Files, strategy: readonly string[] = []): string {
   git(repo.cwd, ['checkout', '-q', 'main']);
   const tip = commit(repo.cwd, 'main moves', files);
   git(repo.cwd, ['checkout', '-q', 'issue-1']);
   git(repo.cwd, ['merge', '-q', '--no-ff', '--no-edit', ...strategy, 'main']);
   return tip;
+}
+
+function stageMove(cwd: string, from: string, to: string): void {
+  mkdirSync(path.dirname(path.join(cwd, to)), { recursive: true });
+  git(cwd, ['mv', '--', from, to]);
+}
+
+function move(cwd: string, message: string, moves: readonly (readonly [string, string])[]): string {
+  for (const [from, to] of moves) stageMove(cwd, from, to);
+  return commit(cwd, message);
+}
+
+function mergeMainWith(repo: Repo, change: () => string): string {
+  git(repo.cwd, ['checkout', '-q', 'main']);
+  const tip = change();
+  git(repo.cwd, ['checkout', '-q', 'issue-1']);
+  git(repo.cwd, ['merge', '-q', '--no-ff', '--no-edit', 'main']);
+  return tip;
+}
+
+function listedAfter(result: ProcessResult, heading: string): readonly string[] {
+  const lines = linesOf(result.stdout).filter((line) => line !== '');
+  return lines.slice(lines.findIndex((line) => line.startsWith(heading)) + 1);
 }
 
 function runProcess(
@@ -233,7 +271,7 @@ function runProcess(
 }
 
 function runGate(cwd: string, variables: Variables): ProcessResult {
-  return runProcess(execPath, [GATE_SCRIPT], cwd, variables);
+  return runProcess(execPath, [...NODE_ARGS, GATE_SCRIPT], cwd, variables);
 }
 
 function ready(body: string, baseSha: string): Variables {
@@ -265,15 +303,14 @@ function expectEnding(result: ProcessResult, status: number, message: string): v
   expect(result.status).toBe(status);
 }
 
-/** One line of the output names `subject` and also says what is wrong with it. */
 function expectDiagnosis(result: ProcessResult, subject: string, wrong: RegExp): void {
   const naming = linesOf(result.output).filter((line) => line.includes(subject));
-  expect(naming).toEqual(expect.arrayContaining([expect.stringMatching(wrong)]));
+  expect(naming.some((line) => wrong.test(line))).toBe(true);
   expect(result.status).toBe(2);
 }
 
 function expectListed(result: ProcessResult, paths: readonly string[]): void {
-  expect(linesOf(result.output)).toEqual(expect.arrayContaining([...paths]));
+  containsAll(linesOf(result.output), paths);
 }
 
 interface MergedMain {
@@ -557,6 +594,143 @@ describe('check-pr-frozen paths and baselines', () => {
     const result = runGate(repo.cwd, ready(baseline(repo.baseSha), repo.baseSha));
     expectEnding(result, 1, refusedBaseline(repo.baseSha));
   });
+
+  it('[PF-27] a ready pull request whose only frozen change is a move with the same bytes needs no baseline (valid)', () => {
+    const repo = makeRepo();
+    git(repo.cwd, ['checkout', '-q', '-b', 'move-only', repo.baseSha]);
+    move(repo.cwd, 'move a spec', [[BASE_SPEC, MOVED_BASE_SPEC]]);
+    expectEnding(runGate(repo.cwd, ready(PLAIN_BODY, repo.baseSha)), 0, NOT_NEEDED_NOTICE);
+  });
+
+  it('[PF-27] [regression] a moved spec with one changed line still needs a baseline (invalid)', () => {
+    const repo = makeRepo();
+    git(repo.cwd, ['checkout', '-q', '-b', 'move-only', repo.baseSha]);
+    stageMove(repo.cwd, BASE_SPEC, MOVED_BASE_SPEC);
+    commit(repo.cwd, 'move and edit a spec', { [MOVED_BASE_SPEC]: EDITED_TEXT });
+    const result = runGate(repo.cwd, ready(PLAIN_BODY, repo.baseSha));
+    expectEnding(result, 1, NEEDS_BASELINE);
+    expect(listedAfter(result, NEEDS_BASELINE)).toEqual([BASE_SPEC, MOVED_BASE_SPEC]);
+  });
+
+  it('[PF-28] a RED spec moved with the same bytes after the RED commit counts as unchanged (valid)', () => {
+    const repo = makeRepo();
+    move(repo.cwd, 'move the RED spec', [[RED_SPEC, MOVED_RED_SPEC]]);
+    const result = runGate(repo.cwd, ready(baseline(repo.redSha), repo.baseSha));
+    expectEnding(result, 0, unchangedSince(repo.redSha));
+  });
+
+  it('[PF-28] [regression] a moved RED spec with one changed line reports both paths (invalid)', () => {
+    const repo = makeRepo();
+    stageMove(repo.cwd, RED_SPEC, MOVED_RED_SPEC);
+    commit(repo.cwd, 'move and edit the RED spec', { [MOVED_RED_SPEC]: EDITED_TEXT });
+    const result = runGate(repo.cwd, ready(baseline(repo.redSha), repo.baseSha));
+    expectEnding(result, 1, changedSince(repo.redSha));
+    expect(listedAfter(result, changedSince(repo.redSha))).toEqual([RED_SPEC, MOVED_RED_SPEC]);
+  });
+
+  it('[PF-29] [regression] a move across the frozen boundary or with a mode change is reported (invalid)', () => {
+    const inward = makeRepo();
+    move(inward.cwd, 'move a source file into a test folder', [[SOURCE, SOURCE_INTO_TEST]]);
+    const intoTest = runGate(inward.cwd, ready(baseline(inward.redSha), inward.baseSha));
+    expectEnding(intoTest, 1, changedSince(inward.redSha));
+    expect(listedAfter(intoTest, changedSince(inward.redSha))).toEqual([SOURCE_INTO_TEST]);
+
+    const outward = makeRepo();
+    move(outward.cwd, 'move the RED spec into the source folder', [[RED_SPEC, SPEC_INTO_SOURCE]]);
+    const outOfTest = runGate(outward.cwd, ready(baseline(outward.redSha), outward.baseSha));
+    expectEnding(outOfTest, 1, changedSince(outward.redSha));
+    expect(listedAfter(outOfTest, changedSince(outward.redSha))).toEqual([RED_SPEC]);
+
+    const executable = makeRepo();
+    stageMove(executable.cwd, RED_SPEC, MOVED_RED_SPEC);
+    git(executable.cwd, ['update-index', '--chmod=+x', '--', MOVED_RED_SPEC]);
+    commit(executable.cwd, 'move and chmod the RED spec');
+    expect(git(executable.cwd, ['ls-tree', 'HEAD', '--', MOVED_RED_SPEC])).toContain('100755 blob');
+    const result = runGate(executable.cwd, ready(baseline(executable.redSha), executable.baseSha));
+    expectEnding(result, 1, changedSince(executable.redSha));
+    expect(listedAfter(result, changedSince(executable.redSha))).toEqual([
+      RED_SPEC,
+      MOVED_RED_SPEC,
+    ]);
+  });
+
+  it('[PF-30] identical frozen files pair one to one and an unrelated move of the same bytes does not split a move (valid, invalid)', () => {
+    const twins = makeRepo({ red: { [RED_SPEC]: SHARED_TEXT, [SECOND_RED_SPEC]: SHARED_TEXT } });
+    move(twins.cwd, 'move both RED specs', [
+      [RED_SPEC, MOVED_RED_SPEC],
+      [SECOND_RED_SPEC, FIRST_COPY],
+    ]);
+    const moved = runGate(twins.cwd, ready(baseline(twins.redSha), twins.baseSha));
+    expectEnding(moved, 0, unchangedSince(twins.redSha));
+
+    const copied = makeRepo();
+    git(copied.cwd, ['rm', '-q', '--', RED_SPEC]);
+    commit(copied.cwd, 'one RED spec becomes two copies', {
+      [FIRST_COPY]: RED_TEXT,
+      [SECOND_COPY]: RED_TEXT,
+    });
+    const extra = runGate(copied.cwd, ready(baseline(copied.redSha), copied.baseSha));
+    expectEnding(extra, 1, changedSince(copied.redSha));
+    const listed = listedAfter(extra, changedSince(copied.redSha));
+    expect(listed).toHaveLength(1);
+    expect([FIRST_COPY, SECOND_COPY]).toContain(listed[0]);
+
+    const crossed = makeRepo({
+      red: { [FIRST_FROZEN]: SHARED_TEXT, [SECOND_SOURCE]: SHARED_TEXT },
+    });
+    move(crossed.cwd, 'two moves of the same bytes', [
+      [FIRST_FROZEN, FIRST_FROZEN_MOVED],
+      [SECOND_SOURCE, SECOND_SOURCE_MOVED],
+    ]);
+    const split = runGate(crossed.cwd, ready(baseline(crossed.redSha), crossed.baseSha));
+    expectEnding(split, 0, unchangedSince(crossed.redSha));
+  });
+
+  it('[PF-31] a spec with a non-ASCII name and a space moved with the same bytes counts as unchanged (valid)', () => {
+    const repo = makeRepo({ red: { [ACCENT_SPACED_SPEC]: RED_TEXT } });
+    move(repo.cwd, 'move the accented spec', [[ACCENT_SPACED_SPEC, MOVED_ACCENT_SPEC]]);
+    const result = runGate(repo.cwd, ready(baseline(repo.redSha), repo.baseSha));
+    expectEnding(result, 0, unchangedSince(repo.redSha));
+  });
+
+  it('[PF-31] [regression] an edited moved non-ASCII spec is reported as stored (invalid)', () => {
+    const repo = makeRepo({ red: { [ACCENT_SPACED_SPEC]: RED_TEXT } });
+    move(repo.cwd, 'move the accented spec', [[ACCENT_SPACED_SPEC, MOVED_ACCENT_SPEC]]);
+    commit(repo.cwd, 'edit the moved accented spec', { [MOVED_ACCENT_SPEC]: EDITED_TEXT });
+    const result = runGate(repo.cwd, ready(baseline(repo.redSha), repo.baseSha));
+    expectStoredName(result, MOVED_ACCENT_SPEC);
+  });
+
+  it('[PF-32] [regression] a base sha the repository does not know is an error (exceptional)', () => {
+    const repo = makeRepo();
+    const result = runGate(repo.cwd, ready(PLAIN_BODY, UNKNOWN_SHA));
+    expectEnding(result, 2, UNKNOWN_SHA);
+  });
+
+  it('[PF-33] [regression] a frozen file that main deleted, added or moved never pairs with an own change (valid, invalid)', () => {
+    const deleted = makeRepo();
+    const deletedTip = mergeMainWith(deleted, () =>
+      remove(deleted.cwd, 'main deletes a spec', [BASE_SPEC]),
+    );
+    commit(deleted.cwd, 'own copy of the spec main deleted', { [OWN_COPY]: BASE_TEXT });
+    const ownAddition = runGate(deleted.cwd, ready(baseline(deleted.redSha), deletedTip));
+    expectEnding(ownAddition, 1, changedSince(deleted.redSha));
+    expect(listedAfter(ownAddition, changedSince(deleted.redSha))).toEqual([OWN_COPY]);
+
+    const added = makeRepo();
+    const addedTip = mergeMain(added, { [MERGE_SPEC]: RED_TEXT });
+    remove(added.cwd, 'own RED spec deleted', [RED_SPEC]);
+    const ownDeletion = runGate(added.cwd, ready(baseline(added.redSha), addedTip));
+    expectEnding(ownDeletion, 1, changedSince(added.redSha));
+    expect(listedAfter(ownDeletion, changedSince(added.redSha))).toEqual([RED_SPEC]);
+
+    const moved = makeRepo();
+    const movedTip = mergeMainWith(moved, () =>
+      move(moved.cwd, 'main moves a spec', [[BASE_SPEC, MAIN_MOVED_SPEC]]),
+    );
+    const inherited = runGate(moved.cwd, ready(baseline(moved.redSha), movedTip));
+    expectEnding(inherited, 0, unchangedSince(moved.redSha));
+  });
 });
 
 function workflowText(): string {
@@ -571,51 +745,40 @@ function isContent(line: string): boolean {
   return line.trim() !== '' && !line.trimStart().startsWith('#');
 }
 
-/** The lines up to the first YAML content line that is indented no deeper than `limit`. */
 function deeperThan(lines: readonly string[], limit: number): readonly string[] {
   const end = lines.findIndex((line) => isContent(line) && indentOf(line) <= limit);
   return end < 0 ? lines : lines.slice(0, end);
 }
 
-/** The column where the key of a line starts, behind a list dash if there is one. */
 function keyColumn(line: string): number {
   return indentOf(line) + (line.trimStart().startsWith('- ') ? 2 : 0);
 }
 
-/** The first line that matches `key` and the lines nested under it. */
 function entryOf(lines: readonly string[], key: RegExp): readonly [string, ...string[]] {
   const at = lines.findIndex((line) => key.test(line));
   const head = lines[at];
-  if (head === undefined) {
-    throw new Error(`the workflow has no line that matches ${key.source}`);
-  }
-  return [head, ...deeperThan(lines.slice(at + 1), keyColumn(head))];
+  return head === undefined
+    ? unreachable(`the workflow has no line that matches ${key.source}`)
+    : [head, ...deeperThan(lines.slice(at + 1), keyColumn(head))];
 }
 
-/** The list step that holds the first line matching `marker`. */
 function stepHolding(lines: readonly string[], marker: RegExp): readonly string[] {
   const at = lines.findIndex((line) => marker.test(line));
   const start = lines.slice(0, at + 1).findLastIndex((line) => line.trimStart().startsWith('- '));
   const first = lines[start];
-  if (at < 0 || first === undefined) {
-    throw new Error(`the workflow has no step with a line that matches ${marker.source}`);
-  }
-  return [first, ...deeperThan(lines.slice(start + 1), indentOf(first))];
+  return at < 0 || first === undefined
+    ? unreachable(`the workflow has no step with a line that matches ${marker.source}`)
+    : [first, ...deeperThan(lines.slice(start + 1), indentOf(first))];
 }
 
-/** The gate step, looked for only in the job whose result is the required check. */
 function gateStepLines(text?: string): readonly string[] {
   return stepHolding(frozenTestsJob(text), /^\s*(?:- )?id:\s*frozen-gate\s*$/u);
 }
 
-/** The `run: |` block of the gate step, with its common indent removed. */
 function gateStepScript(text?: string): string {
   const step = gateStepLines(text);
   const run = step.findIndex((line) => /^\s*(?:- )?run:\s*\|[-+]?\s*$/u.test(line));
-  const key = step[run];
-  if (key === undefined) {
-    throw new Error('the gate step has no "run: |" block');
-  }
+  const key = step[run] ?? unreachable('the gate step has no "run: |" block');
   const body = deeperThan(step.slice(run + 1), key.indexOf('run:'));
   const common = Math.min(...body.filter((line) => line.trim() !== '').map(indentOf));
   return `${body
@@ -624,14 +787,12 @@ function gateStepScript(text?: string): string {
     .trimEnd()}\n`;
 }
 
-/** Replaces a `$gate` shell variable by the folder it is set to, when the script sets it. */
 function expandGateFolder(script: string): string {
   return script.includes(`gate="${RUNNER_GATE_DIR}"`)
     ? script.replaceAll(/\$\{gate\}|\$gate\b/gu, () => RUNNER_GATE_DIR)
     : script;
 }
 
-/** The entries of the list under `key`, written inline or one per line. */
 function listOf(lines: readonly string[], key: string): readonly string[] {
   const [head, ...nested] = entryOf(lines, new RegExp(`^\\s*${key}:`, 'u'));
   const inline = /\[(?<list>[^\]]*)\]/u.exec(head)?.groups?.['list'];
@@ -653,7 +814,6 @@ function keysAt(lines: readonly string[], column: number): readonly string[] {
     .map((line) => YAML_KEY.exec(line)?.groups?.['key'] ?? '');
 }
 
-/** What would let the required check pass although the gate did not run or did not succeed. */
 function gateWeaknesses(text: string): readonly string[] {
   const job = keysAt(frozenTestsJob(text), JOB_KEY_COLUMN);
   const step = keysAt(gateStepLines(text), STEP_KEY_COLUMN);
@@ -667,7 +827,6 @@ function gateWeaknesses(text: string): readonly string[] {
   ];
 }
 
-/** Copies of the workflow, each weakened in one way, with the report each one must get. */
 function weakenedWorkflows(text: string): readonly (readonly [string, string])[] {
   const onJob = (line: string): string =>
     text.replace(JOB_NAME_LINE, (name) => `${name}\n    ${line}`);
@@ -704,7 +863,6 @@ function makeClone(): Clone {
   return { cwd, runnerTemp };
 }
 
-/** Commits on `main` and pushes it, so that every pull request branch forks from a pushed commit. */
 function pushMain(clone: Clone, files: Files): string {
   if (git(clone.cwd, ['branch', '--list', 'main']) !== '') {
     git(clone.cwd, ['checkout', '-q', 'main']);
@@ -714,13 +872,11 @@ function pushMain(clone: Clone, files: Files): string {
   return sha;
 }
 
-/** Starts the pull request branch at `start` with one commit and returns that commit. */
 function branchOff(clone: Clone, start: string, files: Files): string {
   git(clone.cwd, ['checkout', '-q', '-b', 'issue-1', start]);
   return commit(clone.cwd, 'pull request', files);
 }
 
-/** Merges the pushed base branch into the pull request branch. */
 function mergeBaseBranch(clone: Clone): void {
   git(clone.cwd, ['checkout', '-q', 'issue-1']);
   git(clone.cwd, ['merge', '-q', '--no-ff', '--no-edit', 'origin/main']);
@@ -730,20 +886,14 @@ function fakeGate(text: string, code: number): string {
   return `process.stdout.write('${text}'); process.exitCode = ${String(code)};\n`;
 }
 
-/** The files of a gate that prints `text` and ends with `code`, with the helper script beside it. */
 function gateFiles(text: string, code: number): Files {
-  return { [GATE_PATH]: fakeGate(text, code), [HELPER_PATH]: 'export {};\n' };
+  return { [BUNDLE_PATH]: fakeGate(text, code) };
 }
 
-/** The two gate scripts of this repository, as the base branch of a fixture holds them. */
 function realGate(): Files {
-  return {
-    [GATE_PATH]: readFileSync(GATE_SCRIPT, 'utf8'),
-    [HELPER_PATH]: readFileSync(HELPER_SCRIPT, 'utf8'),
-  };
+  return { [BUNDLE_PATH]: readFileSync(BUNDLE_FILE, 'utf8') };
 }
 
-/** Runs the gate step. BASE_SHA carries the commit of the event, which the step must not use. */
 function runStep(clone: Clone, eventSha: string, options: StepOptions = {}): ProcessResult {
   const { baseRef = 'main', body = PLAIN_BODY } = options;
   const script = path.join(clone.runnerTemp, 'step.sh');
@@ -763,7 +913,6 @@ function expectOnlyTipGate(result: ProcessResult, status: number): void {
   expect(result.output).not.toContain('head gate');
 }
 
-/** A base branch without the gate fails for this head, whatever the head adds. */
 function noGateOnBranch(files: Files): void {
   const clone = makeClone();
   const base = pushMain(clone, { 'README.md': 'base\n' });
@@ -779,7 +928,7 @@ describe('frozen-tests workflow', () => {
     const events = entryOf(linesOf(workflowText()), /^on:\s*$/u);
     const pullRequest = entryOf(events, /^\s+pull_request:\s*$/u);
     expect(listOf(pullRequest, 'branches')).toEqual(['main']);
-    expect(listOf(pullRequest, 'types')).toEqual(expect.arrayContaining([...EVENT_TYPES]));
+    containsAll(listOf(pullRequest, 'types'), EVENT_TYPES);
   });
 
   it('[WF-02] pull request data reaches the gate step only through its environment (valid)', () => {
@@ -798,16 +947,16 @@ describe('frozen-tests workflow', () => {
   it('[WF-03] the gate and its base come from the tip of the base branch (valid)', () => {
     const script = expandGateFolder(gateStepScript()).replaceAll(/[ \t]*>[ \t]*/gu, ' > ');
     const resolved = script.search(TIP_ASSIGNMENT);
-    const run = script.indexOf(`BASE_SHA="$base_tip" node "${RUNNER_GATE_DIR}/check-pr-frozen.ts"`);
+    const run = script.indexOf(
+      `BASE_SHA="$base_tip" node "${RUNNER_GATE_DIR}/check-pr-frozen.mjs"`,
+    );
     expect(resolved).toBeGreaterThan(-1);
     expect(run).toBeGreaterThan(resolved);
-    for (const file of [GATE_PATH, HELPER_PATH]) {
-      const copy = script.indexOf(
-        `git show "$base_tip:${file}" > "${RUNNER_GATE_DIR}/${path.posix.basename(file)}"`,
-      );
-      expect(copy).toBeGreaterThan(resolved);
-      expect(copy).toBeLessThan(run);
-    }
+    const copy = script.indexOf(
+      `git show "$base_tip:${BUNDLE_PATH}" > "${RUNNER_GATE_DIR}/${path.posix.basename(BUNDLE_PATH)}"`,
+    );
+    expect(copy).toBeGreaterThan(resolved);
+    expect(copy).toBeLessThan(run);
   });
 
   it('[WF-05] the workflow is locked down and has the required check name (valid)', () => {
@@ -823,9 +972,9 @@ describe('frozen-tests workflow', () => {
     expect(job.map((line) => line.trimEnd())).toContain('    name: frozen-tests');
     const checkout = stepHolding(job, /uses:\s*actions\/checkout@/u);
     const inputs = entryOf(checkout, /^\s*(?:- )?with:\s*$/u);
-    expect(inputs).toEqual(expect.arrayContaining([expect.stringMatching(HEAD_REF)]));
-    expect(inputs).toEqual(expect.arrayContaining([expect.stringMatching(FULL_HISTORY)]));
-    expect(gateStepScript()).toContain('check-pr-frozen.ts');
+    expect(inputs.some((line) => HEAD_REF.test(line))).toBe(true);
+    expect(inputs.some((line) => FULL_HISTORY.test(line))).toBe(true);
+    expect(gateStepScript()).toContain('check-pr-frozen.mjs');
   });
 
   it('[WF-07] [regression] the gate cannot be skipped and its failure fails the required check (valid, invalid)', () => {
@@ -849,7 +998,7 @@ describe('frozen-tests gate step', () => {
 
   it('[WF-04b] the gate receives the tip of the base branch as BASE_SHA (valid)', () => {
     const clone = makeClone();
-    const event = pushMain(clone, { ...gateFiles('', 0), [GATE_PATH]: PRINT_BASE_SHA });
+    const event = pushMain(clone, { [BUNDLE_PATH]: PRINT_BASE_SHA });
     const tip = pushMain(clone, { 'README.md': 'next\n' });
     branchOff(clone, event, { [SOURCE]: 'export const a = 1;\n' });
     const result = runStep(clone, event);
@@ -860,7 +1009,7 @@ describe('frozen-tests gate step', () => {
   it('[WF-04c] a base branch without the gate fails, also for a pull request that adds it (invalid)', () => {
     noGateOnBranch({ [SOURCE]: 'export const a = 1;\n' });
     noGateOnBranch({
-      [GATE_PATH]: fakeGate('head gate', 0),
+      [BUNDLE_PATH]: fakeGate('head gate', 0),
       [WORKFLOW_PATH]: 'name: frozen-tests\n',
     });
   });
@@ -869,14 +1018,14 @@ describe('frozen-tests gate step', () => {
     const clone = makeClone();
     const event = pushMain(clone, gateFiles('base gate', 3));
     pushMain(clone, gateFiles('tip gate', 4));
-    branchOff(clone, event, { [GATE_PATH]: fakeGate('head gate', 0) });
+    branchOff(clone, event, gateFiles('head gate', 0));
     expectOnlyTipGate(runStep(clone, event), 4);
   });
 
   it('[WF-04e] a base branch that cannot be resolved fails (exceptional)', () => {
     const clone = makeClone();
     const event = pushMain(clone, gateFiles('base gate', 0));
-    branchOff(clone, event, { [GATE_PATH]: fakeGate('head gate', 0) });
+    branchOff(clone, event, gateFiles('head gate', 0));
     const result = runStep(clone, event, { baseRef: 'gone' });
     expectEnding(
       result,
@@ -891,7 +1040,7 @@ describe('frozen-tests gate step', () => {
     const clone = makeClone();
     const event = pushMain(clone, gateFiles('base gate', 2));
     pushMain(clone, gateFiles('tip gate', 3));
-    branchOff(clone, event, { [GATE_PATH]: fakeGate('head gate', 0) });
+    branchOff(clone, event, gateFiles('head gate', 0));
     git(clone.cwd, ['tag', 'origin/main', 'HEAD']);
     expectOnlyTipGate(runStep(clone, event), 3);
   });
@@ -926,5 +1075,69 @@ describe('frozen-tests gate step', () => {
     expectEnding(result, 1, changedSince(red));
     expectListed(result, [RED_SPEC]);
     expect(linesOf(result.output)).not.toContain(MAIN_SPEC);
+  });
+});
+
+interface Scene {
+  readonly cwd: string;
+  readonly variables: Variables;
+}
+
+function moveOnlyScene(edited: boolean): Scene {
+  const repo = makeRepo();
+  git(repo.cwd, ['checkout', '-q', '-b', 'move-only', repo.baseSha]);
+  stageMove(repo.cwd, BASE_SPEC, MOVED_BASE_SPEC);
+  commit(repo.cwd, 'move a spec', edited ? { [MOVED_BASE_SPEC]: EDITED_TEXT } : {});
+  return { cwd: repo.cwd, variables: ready(PLAIN_BODY, repo.baseSha) };
+}
+
+function movedRedScene(edited: boolean): Scene {
+  const repo = makeRepo();
+  stageMove(repo.cwd, RED_SPEC, MOVED_RED_SPEC);
+  commit(repo.cwd, 'move the RED spec', edited ? { [MOVED_RED_SPEC]: EDITED_TEXT } : {});
+  return { cwd: repo.cwd, variables: ready(baseline(repo.redSha), repo.baseSha) };
+}
+
+function inheritedScene(ownCopy: boolean): Scene {
+  const repo = makeRepo();
+  const tip = mergeMainWith(repo, () =>
+    ownCopy
+      ? remove(repo.cwd, 'main deletes a spec', [BASE_SPEC])
+      : move(repo.cwd, 'main moves a spec', [[BASE_SPEC, MAIN_MOVED_SPEC]]),
+  );
+  if (ownCopy) commit(repo.cwd, 'own copy of the spec main deleted', { [OWN_COPY]: BASE_TEXT });
+  return { cwd: repo.cwd, variables: ready(baseline(repo.redSha), tip) };
+}
+
+function bundleCopy(): string {
+  const file = path.join(realpathSync(tempDir('pr-frozen-bundle-')), path.basename(BUNDLE_FILE));
+  copyFileSync(BUNDLE_FILE, file);
+  return file;
+}
+
+describe('frozen-tests gate bundle', () => {
+  it('[WF-08] the bundle alone in an empty folder answers like the source on the move scenes (valid, invalid)', () => {
+    const scenes = [
+      moveOnlyScene(false),
+      moveOnlyScene(true),
+      movedRedScene(false),
+      movedRedScene(true),
+      inheritedScene(true),
+      inheritedScene(false),
+    ];
+    const bundle = bundleCopy();
+    for (const { cwd, variables } of scenes) {
+      const fromSource = runProcess(execPath, [...NODE_ARGS, GATE_SCRIPT], cwd, variables);
+      const fromBundle = runProcess(execPath, [bundle], cwd, variables);
+      expect(fromBundle).toEqual(fromSource);
+    }
+  });
+
+  it('[WF-09] the bundle runs the pull request gate once and prints no usage line of the local gate (invalid)', () => {
+    const repo = makeRepo();
+    const variables = { PR_BODY: PLAIN_BODY, PR_DRAFT: 'true', BASE_SHA: repo.baseSha };
+    const result = runProcess(execPath, [bundleCopy()], repo.cwd, variables);
+    expectEnding(result, 0, DRAFT_NOTICE);
+    expect(result.output).not.toContain(USAGE_LINE);
   });
 });
