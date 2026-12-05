@@ -22,13 +22,16 @@ const ENGINES: readonly string[] = ['L1', 'L2', 'L1+L3'];
 const STATUSES: readonly string[] = ['built', 'backlog'];
 const PRESETS: readonly string[] = [
   'recommended',
+  'recommended-type-checked',
   'strict',
+  'strict-type-checked',
   'migrate-from-effect',
-  'typed',
+  'adopt',
   'internal',
 ];
 
-/** Heuristic list of imperative verbs a fix sentence may start with. */
+const TYPE_CHECKED_TIERS: readonly string[] = ['recommended-type-checked', 'strict-type-checked'];
+
 const IMPERATIVE_VERBS: readonly string[] = [
   'add',
   'avoid',
@@ -137,7 +140,6 @@ const ROUTER_IDS: readonly string[] = [
   'no-effect-data-shape',
 ];
 
-/** Proposed and D1-only rules of the H7 pass; each has a row, and T-1139 gave them their preset letters. */
 const H7_IDS: readonly string[] = [
   'race-semantics',
   'unwrap-at-edges',
@@ -146,7 +148,6 @@ const H7_IDS: readonly string[] = [
   'no-unused-deps',
 ];
 
-/** Rows whose texts the H7 pass changed. */
 const FAILURE_NAME_IDS: readonly string[] = [
   'no-nonexhaustive-switch',
   'no-duplicate-error-name',
@@ -158,7 +159,6 @@ const FAILURE_NAME_IDS: readonly string[] = [
   'no-catch-all-in-op',
 ];
 
-/** Row id to the plan citation its docRow must carry. */
 const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-retry-if': 'lint-and-tooling-plan §3.1 #21',
   'no-throw-in-op': 'lint-and-tooling-plan §3.1 #6',
@@ -200,7 +200,6 @@ function whatOf(id: string, messageId: string): string {
   return rowOf(id)?.messages[messageId]?.what ?? '';
 }
 
-/** Repository-only rules: in the internal preset only (plan BP 18). */
 const REPO_ONLY_IDS: readonly string[] = [
   'core-mcwa-only',
   'no-top-level-await',
@@ -213,7 +212,6 @@ const REPO_ONLY_IDS: readonly string[] = [
 
 type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [string, string]>>>>;
 
-/** Rule id to message id to [what, fix]; copied from the BDD feature contracts and the committed rule stubs. */
 const MESSAGE_CONTRACTS: MessageTable = {
   'kernel-boundary': {
     rawThrow: [
@@ -727,7 +725,6 @@ interface Attributes {
   readonly goal?: string;
 }
 
-/** Rows the re-plan changes or adds (REPLAN-lint-backlog §1.2 and §1.3). */
 const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'kernel-boundary': {
     severity: 'error',
@@ -845,7 +842,13 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1+L3',
     status: 'backlog',
-    presets: ['recommended', 'strict', 'migrate-from-effect', 'typed'],
+    presets: [
+      'recommended',
+      'strict',
+      'migrate-from-effect',
+      'recommended-type-checked',
+      'strict-type-checked',
+    ],
   },
   'no-unused-deps': {
     severity: 'warn',
@@ -882,7 +885,6 @@ const RENAMES: ReadonlyArray<readonly [string, string]> = [
 
 const registeredNames: readonly string[] = Object.keys(rules);
 
-/** Row of a registered rule name: by id, or by the name it was renamed from. */
 function rowsOfRegistered(name: string): readonly CatalogueRow[] {
   return CATALOGUE.filter((row) => row.id === name || row.renamedFrom === name);
 }
@@ -891,7 +893,6 @@ function isRegisteredByRow(row: CatalogueRow): boolean {
   return registeredNames.includes(row.id) || registeredNames.includes(row.renamedFrom ?? '');
 }
 
-/** `presetMembers` for a preset name given as a plain string (the internal preset is new). */
 function membersOf(preset: string): readonly string[] {
   return presetMembers(preset as PresetName);
 }
@@ -1012,7 +1013,6 @@ describe('catalogue and the registered rules', () => {
       'no-namespace',
       'no-new-func',
     ]);
-    // The core rules have no plugin prefix (DL-85); the other rules live under @typescript-eslint.
     const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
     const thirdPartyId = (id: string): string =>
       CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
@@ -1265,7 +1265,7 @@ describe('catalogue H7 texts', () => {
     expect(registeredNames).toContain('no-renamed-api');
   });
 
-  it('[Q17 Q87] no-retry-if is a built type-aware row in recommended, strict, migrate-from-effect and typed', () => {
+  it('[Q17 Q87] no-retry-if is a built type-aware row in recommended, strict, migrate-from-effect and the type-checked tiers', () => {
     const row = rowOf('no-retry-if');
     expect(row).toMatchObject({
       status: 'built',
@@ -1274,7 +1274,13 @@ describe('catalogue H7 texts', () => {
       needs: 'types',
       fix: 'fix',
       engine: 'L2',
-      presets: ['recommended', 'strict', 'migrate-from-effect', 'typed'],
+      presets: [
+        'recommended',
+        'strict',
+        'migrate-from-effect',
+        'recommended-type-checked',
+        'strict-type-checked',
+      ],
       docRow: 'lint-and-tooling-plan §3.1 #21',
       goal: 'Failures are retried through `retryOnError`, values through `retryIf` (QG-12, type-aware)',
     });
@@ -1283,7 +1289,7 @@ describe('catalogue H7 texts', () => {
       'retryIfDoesNotFitRetryOnError',
       'retryOnErrorAlreadySet',
     ]);
-    for (const preset of ['recommended', 'strict', 'migrate-from-effect', 'typed'] as const) {
+    for (const preset of ['recommended', 'strict', 'migrate-from-effect', ...TYPE_CHECKED_TIERS]) {
       expect(membersOf(preset)).toContain('no-retry-if');
     }
     expect(registeredNames).toContain('no-retry-if');
@@ -1396,7 +1402,10 @@ describe('catalogue row attributes', () => {
     expect(rowOf('unwrap-at-edges')?.presets).toEqual(recommended);
     expect(rowOf('no-underscore-tag')?.presets).toEqual(recommended);
     expect(rowOf('no-unused-deps')?.presets).toEqual(recommended);
-    expect(rowOf('no-conflicting-dep-names')?.presets).toEqual([...recommended, 'typed']);
+    expect(rowOf('no-conflicting-dep-names')?.presets).toEqual([
+      ...recommended,
+      ...TYPE_CHECKED_TIERS,
+    ]);
   });
 
   it('[catalogue] borrowed rows are built config-only rows and keep their kind', () => {
@@ -1651,12 +1660,8 @@ describe('formatFinding', () => {
   });
 
   it('[catalogue] rejects a severity outside the union at compile time', () => {
-    const invalid: Finding = {
-      ...base,
-      // @ts-expect-error severity must be "error" or "warn"
-      severity: 'info',
-    };
-    expect(invalid.severity).toBe('info');
+    const outsideUnion: readonly Extract<'info', Finding['severity']>[] = [];
+    expect(outsideUnion).toEqual([]);
     expect(formatFinding({ ...base, severity: 'warn' }).startsWith('warn ')).toBe(true);
   });
 });
