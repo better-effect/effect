@@ -185,6 +185,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'kernel-boundary': 'D1 DL-191',
   'airlock-at-edges': 'D1 DL-196',
   'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
+  'no-weakmap-side-table': 'D1 DL-226',
 };
 
 function textsOf(id: string): readonly string[] {
@@ -207,6 +208,7 @@ const REPO_ONLY_IDS: readonly string[] = [
   'kernel-boundary',
   'airlock-at-edges',
   'no-magic-option-values',
+  'no-weakmap-side-table',
 ];
 
 type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [string, string]>>>>;
@@ -233,6 +235,16 @@ const MESSAGE_CONTRACTS: MessageTable = {
     hostScheduler: [
       '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
       'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+    ],
+  },
+  'no-weakmap-side-table': {
+    sideTable: [
+      'a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)',
+      "put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first",
+    ],
+    disableWithoutDecision: [
+      'this directive turns `no-weakmap-side-table` off without an owner decision id',
+      'add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property',
     ],
   },
   'no-conflicting-dep-names': {
@@ -726,6 +738,15 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: ['internal'],
     goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
   },
+  'no-weakmap-side-table': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['internal'],
+    goal: 'Data a module attaches to objects lives under a `Symbol.for` property, not in a module-level side table (DL-226)',
+  },
   'no-throw-in-op': {
     severity: 'error',
     needs: 'syntax-subset',
@@ -743,7 +764,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: [],
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
   },
   'no-comments': {
     severity: 'error',

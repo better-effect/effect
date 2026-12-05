@@ -1424,7 +1424,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
     severity: 'error',
     needs: 'syntax',
     fix: 'none',
-    letter: 'flag',
+    letter: 'R',
     messages: {
       genericError: [
         'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
@@ -1833,6 +1833,26 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = [
       hostScheduler: [
         '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
         'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+      ],
+    },
+    status: 'built',
+  }),
+  plan({
+    id: 'no-weakmap-side-table',
+    goal: 'Data a module attaches to objects lives under a `Symbol.for` property, not in a module-level side table (DL-226)',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    letter: 'I',
+    docRow: 'D1 DL-226',
+    messages: {
+      sideTable: [
+        'a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)',
+        "put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first",
+      ],
+      disableWithoutDecision: [
+        'this directive turns `no-weakmap-side-table` off without an owner decision id',
+        'add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property',
       ],
     },
     status: 'built',

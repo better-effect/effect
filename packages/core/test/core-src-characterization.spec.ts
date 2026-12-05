@@ -1,16 +1,16 @@
 import { describe, expect, it } from '@rstest/core';
-import { airlock } from '../src/airlock.ts';
-import { reportEnding } from '../src/internal/ending.ts';
-import { op } from '../src/op.ts';
-import { settle } from '../src/outcome.ts';
+import { airlock } from '../../kernel/src/airlock.ts';
+import { reportEnding } from '../../kernel/src/internal/ending.ts';
+import { op } from '../../kernel/src/op.ts';
+import { settle } from '../../kernel/src/outcome.ts';
 import { any, race } from '../src/race-any.ts';
 import { resource } from '../src/resource.ts';
-import { run } from '../src/run.ts';
-import { NamedError } from '../src/named-error.ts';
-import type { Op } from '../src/types.ts';
-import { deferred } from './support/deferred.ts';
-import { manualClock } from './support/manual-clock.ts';
-import { untilAborted } from './support/ops.ts';
+import { run } from '../../kernel/src/run.ts';
+import { NamedError } from '../../kernel/src/named-error.ts';
+import type { Op } from '../../kernel/src/types.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
+import { untilAborted } from '../../kernel/test/support/ops.ts';
 
 const boom = new Error('boom');
 const gone = new Error('gone');

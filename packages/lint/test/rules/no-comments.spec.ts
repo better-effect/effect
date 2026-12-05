@@ -288,7 +288,7 @@ const invalid: readonly InvalidCase[] = [
   }),
 ];
 
-runRuleCases(NAME, noCommentsRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+runRuleCases('no-comments', noCommentsRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
 
 describe(`${NAME} options`, () => {
   it('[NC-15][regression] ESLint rejects a wrong option shape (exceptional)', () => {

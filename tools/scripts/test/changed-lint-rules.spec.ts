@@ -2,6 +2,8 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
+import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
+import type { PublicExports } from '../changed-lint-public.ts';
 import { fullSet } from '../changed-lint-rules.ts';
 import type { RuleSources } from '../changed-lint-rules.ts';
 
@@ -10,7 +12,7 @@ const ERROR = 2;
 const OFF = 0;
 const OURS = '@better-effect';
 const TYPESCRIPT = '@typescript-eslint';
-const KERNEL_DIRS: readonly string[] = ['packages/kernel'];
+const BORDER_DIRS: readonly string[] = ['packages/kernel', 'tools/scripts/airlocks'];
 const CORE_FILE = 'packages/core/src/a.ts';
 const CLI_FILE = 'packages/cli/src/a.ts';
 const LINT_FILE = 'packages/lint/src/a.ts';
@@ -19,10 +21,12 @@ const KERNEL_SPEC = 'packages/kernel/test/a.spec.ts';
 const SPEC_FILE = 'packages/core/test/a.spec.ts';
 const TOOL_FILE = 'tools/scripts/a.ts';
 const BORROWED_OPTIONS = { prefer: 'type-imports' };
+const PUBLIC_EXPORTS: PublicExports = { 'packages/kernel/src/a.ts': ['a'] };
 const SCOPED: readonly string[] = [
   `${OURS}/core-mcwa-only`,
   `${OURS}/no-runtime-sniffing`,
   `${OURS}/no-top-level-await`,
+  `${OURS}/no-weakmap-side-table`,
   'local/no-module-state',
 ];
 
@@ -48,6 +52,7 @@ const SOURCES: RuleSources = {
     'core-mcwa-only': rule(),
     'no-runtime-sniffing': rule(),
     'no-top-level-await': rule(),
+    'no-weakmap-side-table': rule(),
     'explicit-return-type': rule(),
   }),
   local: plugin({ 'no-export-all': rule(), 'no-module-state': rule() }),
@@ -112,12 +117,12 @@ describe('[changed-lint-rules] the full rule set', () => {
 
   it('[CLR-2] the repository-only rules run only on the folders they were made for', async () => {
     const expected: readonly (readonly [string, readonly number[]])[] = [
-      [CORE_FILE, [ERROR, ERROR, ERROR, ERROR]],
-      [CLI_FILE, [OFF, OFF, ERROR, ERROR]],
-      [LINT_FILE, [OFF, OFF, ERROR, ERROR]],
-      [KERNEL_FILE, [ERROR, ERROR, ERROR, OFF]],
-      [SPEC_FILE, [OFF, OFF, OFF, OFF]],
-      [TOOL_FILE, [OFF, OFF, OFF, OFF]],
+      [CORE_FILE, [ERROR, ERROR, ERROR, ERROR, ERROR]],
+      [CLI_FILE, [OFF, OFF, ERROR, ERROR, ERROR]],
+      [LINT_FILE, [OFF, OFF, ERROR, ERROR, ERROR]],
+      [KERNEL_FILE, [ERROR, ERROR, ERROR, ERROR, OFF]],
+      [SPEC_FILE, [OFF, OFF, OFF, OFF, OFF]],
+      [TOOL_FILE, [OFF, OFF, OFF, OFF, OFF]],
     ];
     const found = await Promise.all(
       expected.map(async ([file]) => [file, await severities(file, SCOPED)]),
@@ -128,9 +133,9 @@ describe('[changed-lint-rules] the full rule set', () => {
 
   it('[CLR-3] a border option is passed only when the schema of the border rule declares it', async () => {
     const declared = await rulesAt(CORE_FILE, SOURCES);
-    expect(options(declared[`${OURS}/airlock-at-edges`])).toEqual([{ allowDirs: KERNEL_DIRS }]);
+    expect(options(declared[`${OURS}/airlock-at-edges`])).toEqual([{ allowDirs: BORDER_DIRS }]);
     expect(options(declared[`${OURS}/unwrap-at-edges`])).toEqual([
-      { allowDirs: KERNEL_DIRS, anywhere: true },
+      { allowDirs: BORDER_DIRS, anywhere: true },
     ]);
     expect(options(declared[`${OURS}/alpha`])).toEqual([]);
     const older = await rulesAt(CORE_FILE, {
@@ -138,7 +143,7 @@ describe('[changed-lint-rules] the full rule set', () => {
       ours: plugin({ 'airlock-at-edges': rule('edgeDirs'), 'unwrap-at-edges': rule('allowDirs') }),
     });
     expect(options(older[`${OURS}/airlock-at-edges`])).toEqual([]);
-    expect(options(older[`${OURS}/unwrap-at-edges`])).toEqual([{ allowDirs: KERNEL_DIRS }]);
+    expect(options(older[`${OURS}/unwrap-at-edges`])).toEqual([{ allowDirs: BORDER_DIRS }]);
   });
 
   it('[CLR-4] kernel-boundary is on outside the kernel when the plugin has it, and unnamed when it does not', async () => {
@@ -162,5 +167,25 @@ describe('[changed-lint-rules] the full rule set', () => {
       borrowed: [],
     });
     expect([...new Set(named)].toSorted()).toEqual([`${OURS}/alpha`, 'local/no-export-all']);
+  });
+
+  it('[CLR-6] the publicExports option reaches only a rule whose schema declares it', async () => {
+    const sources: RuleSources = {
+      ...SOURCES,
+      ours: plugin({ documented: rule('publicExports'), plain: rule() }),
+      publicExports: PUBLIC_EXPORTS,
+    };
+    for (const file of [CORE_FILE, SPEC_FILE, TOOL_FILE]) {
+      const rules = await rulesAt(file, sources);
+      expect(severity(rules[`${OURS}/documented`])).toBe(ERROR);
+      expect(options(rules[`${OURS}/documented`])).toEqual([{ publicExports: PUBLIC_EXPORTS }]);
+      expect(options(rules[`${OURS}/plain`])).toEqual([]);
+    }
+    const bare: RuleSources = { ...SOURCES, ours: sources.ours };
+    for (const given of [bare, { ...bare, publicExports: NO_PUBLIC_EXPORTS }]) {
+      const rules = await rulesAt(CORE_FILE, given);
+      expect(severity(rules[`${OURS}/documented`])).toBe(ERROR);
+      expect(options(rules[`${OURS}/documented`])).toEqual([]);
+    }
   });
 });

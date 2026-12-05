@@ -3,58 +3,23 @@ import { describe, expect, it } from '@rstest/core';
 import { diskReader } from '../deviations-audit-disk.ts';
 import { audit, auditText, formatFinding, splitRow } from '../deviations-audit.ts';
 import type { DeviationFinding, DeviationsReader } from '../deviations-audit.ts';
-
-interface RowCells {
-  readonly kind?: string;
-  readonly reason?: string;
-  readonly enforcedBy?: string;
-  readonly betterEffect?: string;
-  readonly migration?: string;
-  readonly padded?: boolean;
-}
-
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const DIRECTORY = 'docs/architecture/arc42';
-const FILE = `${DIRECTORY}/effect-deviations.md`;
-const PART2_FILE = `${DIRECTORY}/effect-deviations-part2.md`;
-const PART3_FILE = `${DIRECTORY}/effect-deviations-part3.md`;
-const OTHER_FILE = `${DIRECTORY}/G6.md`;
-const PART1_HEADER =
-  '| ID | Effect default | better-effect | Kind | Reason | Enforced by | Migration |';
-const PART2_HEADER = '| DV | Effect | better-effect | Kind | Why | Enforced by | Migration |';
-const DELIMITER = '|---|---|---|---|---|---|---|';
-
-function deviationRow(id: string, cells: RowCells = {}): string {
-  const values = [
-    id,
-    'Their default',
-    cells.betterEffect ?? 'Our default',
-    cells.kind ?? 'behaviour',
-    cells.reason ?? 'QG-02 easier to debug',
-    cells.enforcedBy ?? 'Test QS-06',
-    cells.migration ?? 'Nothing to do',
-  ];
-  const space = cells.padded === true ? '  ' : ' ';
-  return `|${values.map((value) => `${space}${value}${space}`).join('|')}|`;
-}
-
-function table(header: string, rows: readonly string[]): string {
-  return [header, DELIMITER, ...rows].join('\n');
-}
+import {
+  DIRECTORY,
+  FILE,
+  OTHER_FILE,
+  PART1_HEADER,
+  PART2_FILE,
+  PART2_HEADER,
+  PART3_FILE,
+  REPO_ROOT,
+  deviationRow,
+  memoryReader,
+  table,
+} from './support/deviations.ts';
 
 function brief(finding: DeviationFinding): Omit<DeviationFinding, 'message'> {
   const { file, line, row, problem } = finding;
   return { file, line, row, problem };
-}
-
-function memoryReader(files: Readonly<Record<string, string>>): DeviationsReader {
-  return {
-    listFiles: (directory) =>
-      Object.keys(files)
-        .filter((file) => path.posix.dirname(file) === directory)
-        .map((file) => path.posix.basename(file)),
-    readFile: (file) => files[file] ?? '',
-  };
 }
 
 function messages(findings: readonly DeviationFinding[]): string {
@@ -234,7 +199,7 @@ describe('deviations-audit', () => {
     expect(messages(report.findings)).toContain('no deviation rows found');
   });
 
-  it('[DA-12] every row of the synced deviations tables has a reason and an enforced-by', () => {
+  it('[DA-12] every row of the synced deviations tables has a reason and an enforced-by, and the planned rows are printed, not failed', () => {
     const reader = diskReader(REPO_ROOT);
     const expected = reader
       .listFiles(DIRECTORY)
@@ -243,6 +208,7 @@ describe('deviations-audit', () => {
       .filter((line) => /^\|\s*DV-\d+\s*\|/u.test(line)).length;
 
     const report = audit(reader);
+    process.stderr.write(report.planned.map((item) => `${formatFinding(item)}\n`).join(''));
 
     expect(report.findings.map(formatFinding)).toEqual([]);
     expect(report.rows).toBe(expected);

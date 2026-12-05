@@ -2,15 +2,15 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../src/op.ts';
+import { op } from '../../kernel/src/op.ts';
 import { DEFAULT_RELEASE_DEADLINE_MS, resource } from '../src/resource.ts';
-import { run } from '../src/run.ts';
+import { run } from '../../kernel/src/run.ts';
 import { shield } from '../src/shield.ts';
-import type { Result } from '../src/result.ts';
-import type { Op, OpContext, Resource, RunContext } from '../src/types.ts';
-import { deferred } from './support/deferred.ts';
-import type { Deferred } from './support/deferred.ts';
-import { manualClock } from './support/manual-clock.ts';
+import type { Result } from '../../kernel/src/result.ts';
+import type { Op, OpContext, Resource, RunContext } from '../../kernel/src/types.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import type { Deferred } from '../../kernel/test/support/deferred.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import {
   defectOf,
   delayed,
@@ -25,8 +25,8 @@ import {
   throwNow,
   throwing,
   untilAborted,
-} from './support/ops.ts';
-import { settledProbe } from './support/unhandled.ts';
+} from '../../kernel/test/support/ops.ts';
+import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 
 // ---------------------------------------------------------------- fixtures
 

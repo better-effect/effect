@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 
-import { NamedError, TimeoutLimitError } from '../src/named-error.ts';
+import { NamedError, TimeoutLimitError } from '../../kernel/src/named-error.ts';
 
 type Resource = { readonly resource: string };
 type Loose = { x?: unknown };
