@@ -13,7 +13,6 @@ const lines = (...rows: string[]): string => rows.join('\n');
 const HEAD = "import { Schema } from 'effect';";
 const withHead = (...rows: string[]): string => lines(HEAD, ...rows);
 
-/** The wrapper of a rewritten filter (T-1597), around the function text `fn`. */
 const checkOf = (type: string, fn: string): string =>
   lines(
     `z.check<${type}>((ctx) => {`,
@@ -163,7 +162,6 @@ runRuleCases(
   { hosts: ['eslint', 'oxlint'] },
 );
 
-/** Runs `migrate-schema` and `migrate-imports` over `code`, applying fixes until nothing changes (ESLint multipass). */
 function fixToFixpoint(code: string): {
   readonly output: string;
   readonly left: readonly string[];
@@ -211,7 +209,7 @@ const WHOLE_SOURCE = lines(
 );
 
 const WHOLE_EXPECTED = lines(
-  "import * as z from 'zod/mini';",
+  "import { z } from 'zod/mini';",
   '',
   `const isHttpUrl = ${checkOf('string', HTTP_BODY_TYPED)};`,
   '',
