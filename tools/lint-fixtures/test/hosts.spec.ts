@@ -21,9 +21,9 @@ interface HostRun {
 interface Expectation {
   readonly id: string;
   readonly file: string;
-  readonly oxlint: string;
-  readonly rslint: string;
-  readonly eslint: string;
+  readonly oxlint?: string;
+  readonly rslint?: string;
+  readonly eslint?: string;
 }
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
@@ -103,6 +103,8 @@ const EXPECTED: readonly Expectation[] = [
     rslint: '@typescript-eslint/no-implied-eval',
     eslint: '@typescript-eslint/no-implied-eval',
   },
+  { id: 'LH-1795-1', file: 'multiple-resolved.ts', rslint: 'promise/no-multiple-resolved' },
+  { id: 'LH-1795-2', file: 'accumulating-spread.ts', oxlint: 'oxc(no-accumulating-spread)' },
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -265,11 +267,17 @@ describe('lint hosts', () => {
       'LH-10': 'Function constructor is reported by every host',
       'LH-11': 'string handler of setTimeout is reported by every host',
       'LH-12': 'string handler of setInterval is reported by every host',
+      'LH-1795-1': 'a promise resolved twice is reported by rslint',
+      'LH-1795-2': 'a spread of the reduce accumulator is reported by oxlint',
     };
     it(`[${expectation.id}] ${titles[expectation.id] ?? expectation.file}`, () => {
       for (const host of HOSTS) {
+        const rule = expectation[host];
+        if (rule === undefined) {
+          continue;
+        }
         const run = runFor(key(host, 'violations'));
-        expect(violationVerdict(host, run, expectation.file, expectation[host])).toEqual(
+        expect(violationVerdict(host, run, expectation.file, rule)).toEqual(
           completedViolation(host),
         );
       }
