@@ -433,7 +433,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'LayerMap',
     disposition: 'new-in-be',
     target:
-      '`@better-effect/wire` `keyed((key) => wire({…}), { idleTtl, capacity })` (proposal N-C09-04)',
+      '`@better-effect/wire` `resourceMap((key) => wire({…}), { idleTtl, capacity })` (proposal N-C09-04)',
     anchor: 'not-yet-covered',
     source: 'C09:2009',
   },
@@ -680,7 +680,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'RcMap',
     disposition: 'new-in-be',
     target:
-      '`@better-effect/wire` `keyed((key) => resource, { idleTtl, capacity })` (proposal N-C09-04, reused)',
+      '`@better-effect/wire` `resourceMap((key) => resource, { idleTtl, capacity })` (proposal N-C09-04, reused)',
     anchor: 'not-yet-covered',
     source: 'C10:2196',
   },
@@ -870,7 +870,7 @@ export const MODULE_FATES_TABLE: readonly ModuleFate[] = [
     module: 'ScopedCache',
     disposition: 'new-in-be',
     target:
-      '`@better-effect/wire` `keyed((key) => wire({…}), { idleTtl, capacity })` with leases (proposal N-C09-04)',
+      '`@better-effect/wire` `resourceMap((key) => wire({…}), { idleTtl, capacity })` (proposal N-C09-04)',
     anchor: 'not-yet-covered',
     source: 'C11:3705',
   },

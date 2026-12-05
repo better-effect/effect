@@ -3,13 +3,11 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
-import { noHandleInOpBodyRule } from '../../src/rules/no-handle-in-op-body.ts';
+import {
+  DEFAULT_HANDLE_NAMES,
+  noHandleInOpBodyRule,
+} from '../../src/rules/no-handle-in-op-body.ts';
 
-// No fix and no suggestion (`output: null`, no `suggestions` key). The feature shows each source without imports
-// (stated in the Background): every case prepends a head and the positions below are the feature's positions
-// shifted by the head length. Dormant branches (`batch`, `lazy`, `keyed`) use the documented module names
-// `@better-effect/cache` and `@better-effect/wire`. Each expected report names the text it covers; `invalid1`
-// checks that text at the position, so a wrong column fails at load. Syntax only, so no typed table.
 const lines = (...rows: string[]): string => rows.join('\n');
 const NAME = 'no-handle-in-op-body';
 
@@ -185,25 +183,25 @@ const invalid: InvalidCase[] = [
     [[2, 16, 'wire(factories)']],
   ),
   invalid1(
-    'batch, lazy and keyed are matched by their exported names',
+    'batch, lazy and resourceMap are matched by their exported names',
     [
       'op()(async () => {',
       '  const b = batch(loadMany)',
       '  const l = lazy(() => makeThing())',
-      '  const k = keyed(loadOne)',
+      '  const k = resourceMap(loadOne)',
       '  return [b, l, k]',
       '})',
     ],
     [
       [2, 13, 'batch(loadMany)'],
       [3, 13, 'lazy(() => makeThing())'],
-      [4, 13, 'keyed(loadOne)'],
+      [4, 13, 'resourceMap(loadOne)'],
     ],
     {
       head: [
         OP,
-        "import { memo, batch, keyed } from '@better-effect/cache';",
-        "import { wire, lazy } from '@better-effect/wire';",
+        "import { memo, batch } from '@better-effect/cache';",
+        "import { wire, lazy, resourceMap } from '@better-effect/wire';",
         ...DECLS,
       ],
     },
@@ -270,6 +268,9 @@ const invalid: InvalidCase[] = [
 runRuleCases(NAME, noHandleInOpBodyRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
 
 describe('no-handle-in-op-body options', () => {
+  it('[no-handle-in-op-body] the default handle names are exactly memo, batch, lazy, resourceMap and wire', () => {
+    expect(DEFAULT_HANDLE_NAMES).toEqual(['memo', 'batch', 'lazy', 'resourceMap', 'wire']);
+  });
   it('[no-handle-in-op-body] accepts no option and a list of exported names', () => {
     expect(acceptsOptions(NAME, noHandleInOpBodyRule, [])).toBe(true);
     expect(acceptsOptions(NAME, noHandleInOpBodyRule, [{ names: ['memo'] }])).toBe(true);

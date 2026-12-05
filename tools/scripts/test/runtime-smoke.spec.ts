@@ -17,6 +17,7 @@ import { RUNTIMES, STAGE_PREFIX, smokeEntries, smokeRuntime } from '../runtime-s
 import type { Runtime, SmokeOptions, SmokeReport } from '../runtime-smoke.ts';
 
 const SCRIPT = path.resolve(import.meta.dirname, '../runtime-smoke.ts');
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const LOG_VARIABLE = 'SMOKE_FIXTURE_LOG';
 const NODE: Runtime = { command: process.execPath, args: [], blocking: true };
 const NODE_TOLERATED: Runtime = { command: process.execPath, args: [], blocking: false };
@@ -232,6 +233,24 @@ describe('tools/runtime-smoke', () => {
     expect(outputOf(other)).toMatch(/op probe/);
   });
 
+  it('[RS-03] [regression] an op that throws or a run that rejects fails the run with the op probe line naming the message', () => {
+    const rejecting = [
+      'export const op = (...args) => (typeof args[0] === "function" ? args[0] : (body) => body);',
+      'export const run = async () => { throw new Error("runner rejected"); };',
+    ].join('\n');
+    const rejected = smoke(makeRoot([coreWith(rejecting), goodPackage('good')]));
+    expect(rejected.exitCode).toBe(1);
+    expect(outputOf(rejected)).toContain('op probe: the op check threw: runner rejected');
+
+    const throwing = [
+      'export const op = () => { throw new Error("op threw"); };',
+      'export const run = async (target) => ({ kind: "ok", value: await target({}) });',
+    ].join('\n');
+    const thrown = smoke(makeRoot([coreWith(throwing), goodPackage('good')]));
+    expect(thrown.exitCode).toBe(1);
+    expect(outputOf(thrown)).toContain('op probe: the op check threw: op threw');
+  });
+
   it('[RS-04] every JavaScript file the conditions name is an entry, once, and nothing else', () => {
     const multi = packageOf('multi', logged('multi'), {
       publishConfig: {
@@ -427,18 +446,24 @@ describe('tools/runtime-smoke', () => {
   it('[RS-11] no runtime name or an unknown one gives a usage line and exit code 2', () => {
     const root = makeRoot([coreWith()]);
     for (const args of [[], ['nope']]) {
-      const ran = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: root, encoding: 'utf8' });
+      const ran = spawnSync(process.execPath, [SOURCE_CONDITION, SCRIPT, ...args], {
+        cwd: root,
+        encoding: 'utf8',
+      });
       expect(ran.status).toBe(2);
       expect(`${ran.stdout}${ran.stderr}`).toMatch(/usage/i);
     }
-    const named = spawnSync(process.execPath, [SCRIPT, 'nope'], { cwd: root, encoding: 'utf8' });
+    const named = spawnSync(process.execPath, [SOURCE_CONDITION, SCRIPT, 'nope'], {
+      cwd: root,
+      encoding: 'utf8',
+    });
     expect(`${named.stdout}${named.stderr}`).toContain('nope');
   });
 
   it('[RS-11] two names both run and the worse exit code wins', () => {
     const root = makeRoot([coreWith()]);
     const noRuntimes = scratch();
-    const ran = spawnSync(process.execPath, [SCRIPT, 'bun', 'deno'], {
+    const ran = spawnSync(process.execPath, [SOURCE_CONDITION, SCRIPT, 'bun', 'deno'], {
       cwd: root,
       encoding: 'utf8',
       env: { ...process.env, PATH: noRuntimes },

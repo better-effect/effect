@@ -15,7 +15,7 @@ Feature: Package skeleton generator
   Scenario: [NP-03] Nx project carries tags and explicit targets
     Then project.json has name "core", tags ["scope:lib","type:core"] and targets build, test, lint, size,
     dist-scan
-    And the size target runs "node tools/scripts/size-check.ts core"
+    And the size target runs "node --conditions=@better-effect/source tools/scripts/size-check.ts core"
     And the dist-scan target is the executor "nx:run-commands" with the one option
     "command": "node packages/cli/scripts/dist-scan-gate.ts core"
 
