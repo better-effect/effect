@@ -9,11 +9,15 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { devNull, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { ok } from '@better-effect/core';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import { main as gate } from '../check-pr-frozen.ts';
-import { isFrozenPath, main, parseRawDiff } from '../check-tests-frozen.ts';
+import { main } from '../check-tests-frozen.ts';
+import { isFrozenPath, parseRawDiff } from '../frozen-diff.ts';
+import { useConsoleCapture } from './support/console-capture.ts';
+import { useIsolatedGit } from './support/git-environment.ts';
 
 interface Repo {
   readonly dir: string;
@@ -25,7 +29,6 @@ interface Output {
   readonly text: string;
 }
 
-/** The frozen patterns of main at 83b2197, the reference that Q49 narrows. */
 const MAIN_FROZEN_PATTERNS: readonly RegExp[] = [
   /(^|\/)(test|fixtures|fixture|__snapshots__)\//,
   /\.spec\.ts$/,
@@ -37,22 +40,8 @@ const LEGACY_FEATURE_FILE = /^ai-plans\/bdd\/.+\.feature\.md$/u;
 const frozenAtMain = (file: string): boolean =>
   !LEGACY_FEATURE_FILE.test(file) && MAIN_FROZEN_PATTERNS.some((pattern) => pattern.test(file));
 
-const ISOLATED_GIT: Readonly<Record<string, string>> = {
-  GIT_CONFIG_GLOBAL: devNull,
-  GIT_CONFIG_NOSYSTEM: '1',
-  HOME: devNull,
-  XDG_CONFIG_HOME: devNull,
-};
-
 const tempDirs: string[] = [];
-let logged: string[] = [];
-
-function isolateGit(): void {
-  for (const name of Object.keys(process.env).filter((key) => key.startsWith('GIT_'))) {
-    rs.stubEnv(name, undefined);
-  }
-  for (const [name, value] of Object.entries(ISOLATED_GIT)) rs.stubEnv(name, value);
-}
+const capture = useConsoleCapture();
 
 function git(cwd: string, args: readonly string[]): string {
   return execFileSync('git', [...args], { cwd, encoding: 'utf8' }).trim();
@@ -109,14 +98,23 @@ function redRepo(files: Readonly<Record<string, string>>): Repo {
   return { dir, redSha: git(dir, ['rev-parse', 'HEAD']) };
 }
 
+function failureOf(
+  output: string,
+): { readonly name: string; readonly message: string } | undefined {
+  const parsed = parseRawDiff(output);
+  return parsed.kind === 'failure'
+    ? { name: parsed.error.name, message: parsed.error.message }
+    : undefined;
+}
+
 function listedPaths(result: Output): readonly string[] {
   return result.text.split('\n').slice(1);
 }
 
 async function run(args: readonly string[], cwd: string): Promise<Output> {
-  logged = [];
+  capture.lines.splice(0);
   const code = await main(args, cwd);
-  return { code, text: logged.join('\n') };
+  return { code, text: capture.lines.join('\n') };
 }
 
 const RED_TEST = 'test/a.spec.ts';
@@ -148,6 +146,7 @@ const UNREADABLE_RECORD = 'unreadable raw diff record';
 const FIXTURE_COPY = 'pkg/test/f.json';
 const OWN_SPEC_COPY = 'other/test/copy.spec.ts';
 const UNRELATED_BASE = 'cannot compare with origin/main';
+const RAW_DIFF_ERROR = 'RawDiffError';
 
 interface SceneOptions {
   readonly ownSpec?: string;
@@ -220,10 +219,10 @@ async function expectGateAndBothModes(scene: Scene, expected: Output): Promise<v
 }
 
 async function gateRun(scene: Scene, baseSha: string = scene.mainSha): Promise<Output> {
-  logged = [];
+  capture.lines.splice(0);
   const environment = { PR_BODY: `RED-SHA: ${scene.redSha}`, PR_DRAFT: 'false', BASE_SHA: baseSha };
   const code = await gate(environment, scene.dir);
-  return { code, text: logged.join('\n') };
+  return { code, text: capture.lines.join('\n') };
 }
 
 async function localRun(scene: Scene, mode: readonly string[]): Promise<Output> {
@@ -252,19 +251,9 @@ async function expectWorkingTreeOnly(scene: Scene, files: readonly string[]): Pr
   expect(committed).toEqual(await gateRun(scene));
 }
 
-beforeEach(() => {
-  isolateGit();
-  const capture = (...parts: readonly unknown[]): void => {
-    logged.push(parts.map(String).join(' '));
-  };
-  rs.spyOn(console, 'log').mockImplementation(capture);
-  rs.spyOn(console, 'error').mockImplementation(capture);
-  rs.spyOn(console, 'warn').mockImplementation(capture);
-});
+useIsolatedGit();
 
 afterEach(() => {
-  rs.restoreAllMocks();
-  rs.unstubAllEnvs();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -609,33 +598,37 @@ describe('check-tests-frozen', () => {
   });
 
   it('[FT-38] the raw diff reader reads every record by position and refuses a broken one', () => {
-    expect(parseRawDiff('')).toEqual([]);
+    expect(parseRawDiff('')).toEqual(ok([]));
     const output = [RAW_MODIFY, COLON_PATH, RAW_RENAME, RED_TEST, MOVED_TEST, ''].join('\0');
-    expect(parseRawDiff(output)).toEqual([
-      {
-        status: 'M',
-        sourceMode: '100644',
-        targetMode: '100644',
-        sourceId: RAW_SOURCE_ID,
-        targetId: RAW_TARGET_ID,
-        paths: [COLON_PATH],
-      },
-      {
-        status: 'R100',
-        sourceMode: '100644',
-        targetMode: '100644',
-        sourceId: RAW_SOURCE_ID,
-        targetId: RAW_SOURCE_ID,
-        paths: [RED_TEST, MOVED_TEST],
-      },
-    ]);
+    expect(parseRawDiff(output)).toEqual(
+      ok([
+        {
+          status: 'M',
+          sourceMode: '100644',
+          targetMode: '100644',
+          sourceId: RAW_SOURCE_ID,
+          targetId: RAW_TARGET_ID,
+          paths: [COLON_PATH],
+        },
+        {
+          status: 'R100',
+          sourceMode: '100644',
+          targetMode: '100644',
+          sourceId: RAW_SOURCE_ID,
+          targetId: RAW_SOURCE_ID,
+          paths: [RED_TEST, MOVED_TEST],
+        },
+      ]),
+    );
     const broken = [
       `${RAW_MODIFY}\0`,
       `${RAW_RENAME}\0${RED_TEST}\0`,
       `${RAW_SHORT}\0${RED_TEST}\0`,
     ];
     for (const record of broken) {
-      expect(() => parseRawDiff(record), record).toThrow(UNREADABLE_RECORD);
+      const refused = failureOf(record);
+      expect(refused?.name, record).toBe(RAW_DIFF_ERROR);
+      expect(refused?.message, record).toContain(UNREADABLE_RECORD);
     }
   });
 });
