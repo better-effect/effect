@@ -10,7 +10,7 @@ const CHANGED_LINT = 'changed-lint';
 const CHANGED_LINT_COMMAND = 'node tools/scripts/changed-lint.ts --base origin/main';
 const SYNC_COMMAND = 'pnpm nx sync:check';
 const TOOLS_COMMAND =
-  'pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset -p tools';
+  'pnpm nx run-many -t format-check,test,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals -p tools';
 const GATE_COMMANDS: readonly string[] = [
   SYNC_COMMAND,
   'pnpm nx run-many -t build -p lint',

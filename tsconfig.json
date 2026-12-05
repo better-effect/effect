@@ -6,6 +6,7 @@
     { "path": "./packages/cache" },
     { "path": "./packages/cli" },
     { "path": "./packages/core" },
+    { "path": "./packages/kernel" },
     { "path": "./packages/lint" },
     { "path": "./packages/schedule" },
     { "path": "./packages/schema" },

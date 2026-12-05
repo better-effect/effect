@@ -18,8 +18,8 @@ Built 23, missing 3, extra 0.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | NoRetryAirlockOptions | interface | [core-types.d.ts:414](../specs/api-sources/core-types.d.ts#L414) | no |  |  |  |  |
 | TransientAirlockOptions | interface | [core-types.d.ts:390](../specs/api-sources/core-types.d.ts#L390) | no |  |  |  |  |
-| Airlock | interface | [core-types.d.ts:425](../specs/api-sources/core-types.d.ts#L425) | type [airlock.ts](../../packages/core/src/airlock.ts) |  |  |  | kind differs: spec interface, main type |
-| NamedErrorConstructor | interface | [core-types.d.ts:484](../specs/api-sources/core-types.d.ts#L484) | interface [named-error.ts](../../packages/core/src/named-error.ts) |  |  |  |  |
+| Airlock | interface | [core-types.d.ts:425](../specs/api-sources/core-types.d.ts#L425) | type [airlock.ts](../../packages/kernel/src/airlock.ts) |  |  |  | kind differs: spec interface, main type |
+| NamedErrorConstructor | interface | [core-types.d.ts:484](../specs/api-sources/core-types.d.ts#L484) | interface [named-error.ts](../../packages/kernel/src/named-error.ts) |  |  |  |  |
 
 ## Types
 
@@ -28,27 +28,27 @@ Built 23, missing 3, extra 0.
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | TransientClass | type | [core-types.d.ts:349](../specs/api-sources/core-types.d.ts#L349) | no |  |  |  |  |
-| AnyOp | type | [core-types.d.ts:188](../specs/api-sources/core-types.d.ts#L188) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| Deps | type | [core-types.d.ts:197](../specs/api-sources/core-types.d.ts#L197) | type [types.ts](../../packages/core/src/types.ts) | [`Tool.HandlerServices`](../migration/exports/effect/ai/Tool.md#HandlerServices), [`Context.ServiceClass`](../migration/exports/effect/Context.md#ServiceClass), [`Context.Service`](../migration/exports/effect/Context.md#Service), [`Effect.Services`](../migration/exports/effect/Effect.md#Services), 5 more, used in 24 more |  |  |  |
-| DepsOfAll | type | [core-types.d.ts:768](../specs/api-sources/core-types.d.ts#L768) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| ErrorOf | type | [core-types.d.ts:194](../specs/api-sources/core-types.d.ts#L194) | type [types.ts](../../packages/core/src/types.ts) | [`Tool.Failure`](../migration/exports/effect/ai/Tool.md#Failure), [`Effect.Error`](../migration/exports/effect/Effect.md#Error), [`Request.Error`](../migration/exports/effect/Request.md#Error), [`Stream.Error`](../migration/exports/effect/Stream.md#Error), 7 more, used in 5 more |  |  |  |
-| FailureClass | type | [core-types.d.ts:337](../specs/api-sources/core-types.d.ts#L337) | type [airlock.ts](../../packages/core/src/airlock.ts) |  |  |  |  |
-| HandlerReturn | type | [core-types.d.ts:591](../specs/api-sources/core-types.d.ts#L591) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| Intersect | type | [core-types.d.ts:765](../specs/api-sources/core-types.d.ts#L765) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| MemberOf | type | [core-types.d.ts:762](../specs/api-sources/core-types.d.ts#L762) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| OpCollection | type | [core-types.d.ts:759](../specs/api-sources/core-types.d.ts#L759) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| Recovered | type | [core-types.d.ts:614](../specs/api-sources/core-types.d.ts#L614) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| ResultsOf | type | [core-types.d.ts:774](../specs/api-sources/core-types.d.ts#L774) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| ReturnedDeps | type | [core-types.d.ts:540](../specs/api-sources/core-types.d.ts#L540) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| ReturnedError | type | [core-types.d.ts:538](../specs/api-sources/core-types.d.ts#L538) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| ReturnedValue | type | [core-types.d.ts:536](../specs/api-sources/core-types.d.ts#L536) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| RunArgs | type | [core-types.d.ts:311](../specs/api-sources/core-types.d.ts#L311) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| SpecDeps | type | [core-types.d.ts:209](../specs/api-sources/core-types.d.ts#L209) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| SpecErrors | type | [core-types.d.ts:206](../specs/api-sources/core-types.d.ts#L206) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| TagOf | type | [core-types.d.ts:577](../specs/api-sources/core-types.d.ts#L577) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| UnknownTags | type | [core-types.d.ts:586](../specs/api-sources/core-types.d.ts#L586) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
-| ValueOf | type | [core-types.d.ts:191](../specs/api-sources/core-types.d.ts#L191) | type [types.ts](../../packages/core/src/types.ts) | [`Effect.Success`](../migration/exports/effect/Effect.md#Success), [`Request.Success`](../migration/exports/effect/Request.md#Success), [`Sink.Sink`](../migration/exports/effect/Sink.md#Sink), [`Event.SuccessWithTag`](../migration/exports/effect/eventlog/Event.md#SuccessWithTag), used in 5 more |  |  |  |
-| ValuesOf | type | [core-types.d.ts:771](../specs/api-sources/core-types.d.ts#L771) | type [types.ts](../../packages/core/src/types.ts) |  |  |  |  |
+| AnyOp | type | [core-types.d.ts:188](../specs/api-sources/core-types.d.ts#L188) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| Deps | type | [core-types.d.ts:197](../specs/api-sources/core-types.d.ts#L197) | type [types.ts](../../packages/kernel/src/types.ts) | [`Tool.HandlerServices`](../migration/exports/effect/ai/Tool.md#HandlerServices), [`Context.ServiceClass`](../migration/exports/effect/Context.md#ServiceClass), [`Context.Service`](../migration/exports/effect/Context.md#Service), [`Effect.Services`](../migration/exports/effect/Effect.md#Services), 5 more, used in 24 more |  |  |  |
+| DepsOfAll | type | [core-types.d.ts:768](../specs/api-sources/core-types.d.ts#L768) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| ErrorOf | type | [core-types.d.ts:194](../specs/api-sources/core-types.d.ts#L194) | type [types.ts](../../packages/kernel/src/types.ts) | [`Tool.Failure`](../migration/exports/effect/ai/Tool.md#Failure), [`Effect.Error`](../migration/exports/effect/Effect.md#Error), [`Request.Error`](../migration/exports/effect/Request.md#Error), [`Stream.Error`](../migration/exports/effect/Stream.md#Error), 7 more, used in 5 more |  |  |  |
+| FailureClass | type | [core-types.d.ts:337](../specs/api-sources/core-types.d.ts#L337) | type [airlock.ts](../../packages/kernel/src/airlock.ts) |  |  |  |  |
+| HandlerReturn | type | [core-types.d.ts:591](../specs/api-sources/core-types.d.ts#L591) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| Intersect | type | [core-types.d.ts:765](../specs/api-sources/core-types.d.ts#L765) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| MemberOf | type | [core-types.d.ts:762](../specs/api-sources/core-types.d.ts#L762) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| OpCollection | type | [core-types.d.ts:759](../specs/api-sources/core-types.d.ts#L759) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| Recovered | type | [core-types.d.ts:614](../specs/api-sources/core-types.d.ts#L614) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| ResultsOf | type | [core-types.d.ts:774](../specs/api-sources/core-types.d.ts#L774) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| ReturnedDeps | type | [core-types.d.ts:540](../specs/api-sources/core-types.d.ts#L540) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| ReturnedError | type | [core-types.d.ts:538](../specs/api-sources/core-types.d.ts#L538) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| ReturnedValue | type | [core-types.d.ts:536](../specs/api-sources/core-types.d.ts#L536) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| RunArgs | type | [core-types.d.ts:311](../specs/api-sources/core-types.d.ts#L311) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| SpecDeps | type | [core-types.d.ts:209](../specs/api-sources/core-types.d.ts#L209) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| SpecErrors | type | [core-types.d.ts:206](../specs/api-sources/core-types.d.ts#L206) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| TagOf | type | [core-types.d.ts:577](../specs/api-sources/core-types.d.ts#L577) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| UnknownTags | type | [core-types.d.ts:586](../specs/api-sources/core-types.d.ts#L586) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| ValueOf | type | [core-types.d.ts:191](../specs/api-sources/core-types.d.ts#L191) | type [types.ts](../../packages/kernel/src/types.ts) | [`Effect.Success`](../migration/exports/effect/Effect.md#Success), [`Request.Success`](../migration/exports/effect/Request.md#Success), [`Sink.Sink`](../migration/exports/effect/Sink.md#Sink), [`Event.SuccessWithTag`](../migration/exports/effect/eventlog/Event.md#SuccessWithTag), used in 5 more |  |  |  |
+| ValuesOf | type | [core-types.d.ts:771](../specs/api-sources/core-types.d.ts#L771) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
 
 ## From Effect
 

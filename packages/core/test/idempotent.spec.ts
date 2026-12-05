@@ -1,15 +1,19 @@
 import { describe, expect, it } from '@rstest/core';
 import { idempotent } from '../src/idempotent.ts';
 import type { Idempotent } from '../src/idempotent.ts';
-import { op } from '../src/op.ts';
-import { run } from '../src/run.ts';
-import { settle } from '../src/outcome.ts';
-import { TimeoutLimitError } from '../src/named-error.ts';
+import { op } from '../../kernel/src/op.ts';
+import { run } from '../../kernel/src/run.ts';
+import { settle } from '../../kernel/src/outcome.ts';
+import { TimeoutLimitError } from '../../kernel/src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
 import { map, mapError, tap } from '../src/transform.ts';
-import type { Op, RunContext } from '../src/types.ts';
-import { expectAssignable, expectNotAssignable, typeOnly } from './support/expect-type.ts';
-import { manualClock } from './support/manual-clock.ts';
+import type { Op, RunContext } from '../../kernel/src/types.ts';
+import {
+  expectAssignable,
+  expectNotAssignable,
+  typeOnly,
+} from '../../kernel/test/support/expect-type.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 
 interface Spec {
   errors: string;
