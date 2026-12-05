@@ -1,10 +1,11 @@
+import { spawnSync } from 'node:child_process';
 import process from 'node:process';
-import { op, run } from '@better-effect/core';
-import type { Op, Result } from '@better-effect/core';
-import { checkRepository, formatFinding } from './lint-api.ts';
+import type { Result } from '@better-effect/core';
 import type { ApiFinding, ApiRule, PublicParameter, PublicSignature } from './lint-api.ts';
 
 export const PARAMETER_NAMES_RULE = 'parameter-names';
+
+export const SOURCE_CONDITION = '--conditions=@better-effect/source';
 
 export const EXIT_REPORTED = 0;
 
@@ -59,13 +60,32 @@ export const parameterNames: ApiRule = {
   check: (api) => api.signatures.flatMap(findingsOf),
 };
 
-export function parameterNameReport(root: string): readonly string[] {
-  const { findings } = checkRepository(root, [parameterNames]);
-  return [...new Set(findings.map(formatFinding))];
+export async function parameterNameReport(root: string): Promise<Result<readonly string[], never>> {
+  const { op, run } = await import('@better-effect/core');
+  const { checkRepository, formatFinding } = await import('./lint-api.ts');
+  return run(
+    op('api-parameter-names')(() => {
+      const { findings } = checkRepository(root, [parameterNames]);
+      return Promise.resolve([...new Set(findings.map(formatFinding))]);
+    }),
+  );
 }
 
-const report = (root: string): Op<readonly string[]> =>
-  op('api-parameter-names')(() => Promise.resolve(parameterNameReport(root)));
+export function hasSourceCondition(
+  execArgv: readonly string[],
+  nodeOptions: string | undefined,
+): boolean {
+  return [...execArgv, ...(nodeOptions ?? '').split(/\s+/)].includes(SOURCE_CONDITION);
+}
+
+function relaunchWithSourceCondition(): number {
+  const child = spawnSync(
+    process.execPath,
+    [SOURCE_CONDITION, ...process.execArgv, import.meta.filename, ...process.argv.slice(2)],
+    { stdio: 'inherit' },
+  );
+  return child.status ?? EXIT_UNREADABLE;
+}
 
 function describe(outcome: Result<readonly string[], never>): string {
   switch (outcome.kind) {
@@ -83,7 +103,7 @@ function describe(outcome: Result<readonly string[], never>): string {
 }
 
 export async function main(root: string): Promise<number> {
-  const outcome = await run(report(root));
+  const outcome = await parameterNameReport(root);
   if (outcome.kind !== 'ok') {
     process.stderr.write(`${describe(outcome)}\n`);
     return EXIT_UNREADABLE;
@@ -93,5 +113,7 @@ export async function main(root: string): Promise<number> {
 }
 
 if (process.argv[1] === import.meta.filename) {
-  process.exitCode = await main(process.cwd());
+  process.exitCode = hasSourceCondition(process.execArgv, process.env['NODE_OPTIONS'])
+    ? await main(process.cwd())
+    : relaunchWithSourceCondition();
 }
