@@ -321,9 +321,9 @@ describe('core/named-error', () => {
   it('[DL-58] a fields object that declares name cannot construct', () => {
     class Bad extends NamedError('Bad')<{ readonly name: string }> {}
     class MaybeBad extends NamedError('MaybeBad')<{ readonly name?: string }> {}
-    // @ts-expect-error the constructor argument has the type never
+    // @ts-expect-error -- the constructor argument has the type never
     const attempt = () => new Bad({ name: 'x' });
-    // @ts-expect-error an optional name is rejected as well
+    // @ts-expect-error -- an optional name is rejected as well
     const maybe = () => new MaybeBad({});
     expect(typeof attempt).toBe('function');
     expect(typeof maybe).toBe('function');
