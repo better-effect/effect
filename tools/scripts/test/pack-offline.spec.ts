@@ -1,8 +1,23 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import { formatSums, main, validatePacked } from '../pack-offline.ts';
+import { useConsoleCapture } from './support/console.ts';
+
+const PROJECT_JSON = path.resolve(import.meta.dirname, '../../project.json');
+const PACK_COMMANDS = [
+  'nx run-many -t build',
+  'node --conditions=@better-effect/source tools/scripts/pack-offline.ts',
+];
 
 interface Output {
   readonly code: number;
@@ -26,7 +41,7 @@ const GOOD_MANIFEST = {
 const GOOD_FILES = ['package.json', 'dist/index.js', 'dist/index.d.ts'];
 
 const tempDirs: string[] = [];
-let logged: string[] = [];
+const capture = useConsoleCapture();
 
 function write(dir: string, relative: string, content: string): void {
   const target = path.join(dir, relative);
@@ -34,13 +49,13 @@ function write(dir: string, relative: string, content: string): void {
   writeFileSync(target, content);
 }
 
-function demoManifest(): string {
+function demoManifest(publishedExports: unknown = EXPORTS): string {
   return JSON.stringify({
     name: 'demo',
     version: '0.0.0',
     type: 'module',
     exports: { '.': { '@better-effect/source': './src/index.ts', ...EXPORTS['.'] } },
-    publishConfig: { exports: EXPORTS },
+    publishConfig: { exports: publishedExports },
     files: ['dist'],
   });
 }
@@ -64,29 +79,19 @@ function makeWorkspace(options: { readonly built: boolean }): Workspace {
 }
 
 async function run(workspace: Workspace): Promise<Output> {
-  logged = [];
+  capture.lines.splice(0);
   const code = await main(
     ['--out', workspace.out, '--packages-root', workspace.root],
     workspace.tmp,
   );
-  return { code, text: logged.join('\n') };
+  return { code, text: capture.lines.splice(0).join('\n') };
 }
 
 function tarballs(dir: string): readonly string[] {
   return readdirSync(dir).filter((name) => name.endsWith('.tgz'));
 }
 
-beforeEach(() => {
-  const capture = (...parts: readonly unknown[]): void => {
-    logged.push(parts.map(String).join(' '));
-  };
-  rs.spyOn(console, 'log').mockImplementation(capture);
-  rs.spyOn(console, 'error').mockImplementation(capture);
-  rs.spyOn(console, 'warn').mockImplementation(capture);
-});
-
 afterEach(() => {
-  rs.restoreAllMocks();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -212,5 +217,44 @@ describe('pack-offline', () => {
       { file: 'a.tgz', sha256: hashA },
     ]);
     expect(text).toBe(`${hashA}  a.tgz\n${hashB}  b.tgz\n`);
+  });
+
+  it('[PK-13] [regression] an argument the script does not know is refused with exit 2', async () => {
+    const workspace = makeWorkspace({ built: true });
+    capture.lines.splice(0);
+    const code = await main(['--bogus'], workspace.tmp);
+    expect(code).toBe(2);
+    expect(capture.lines.splice(0).join('\n')).toBe('invalid argument: --bogus');
+    expect(existsSync(workspace.out)).toBe(false);
+  });
+
+  it('[PK-14] [regression] a packed manifest with a problem exits 1 and still writes the sums (invalid)', async () => {
+    const workspace = makeWorkspace({ built: true });
+    write(
+      workspace.root,
+      'demo/package.json',
+      demoManifest({ '.': { types: './dist/index.d.ts', default: './dist/missing.js' } }),
+    );
+    const result = await run(workspace);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('demo: exported file ./dist/missing.js is not in the tarball');
+    const sums = readFileSync(path.join(workspace.out, 'SHA256SUMS'), 'utf8');
+    expect(sums).toMatch(/^[0-9a-f]{64} {2}demo-0\.0\.0\.tgz$/m);
+  });
+
+  it('[PK-15] [regression] a package that pnpm refuses to pack exits 2 and writes no sums (exceptional)', async () => {
+    const workspace = makeWorkspace({ built: true });
+    write(workspace.root, 'demo/package.json', JSON.stringify({ name: 'demo', files: ['dist'] }));
+    const result = await run(workspace);
+    expect(result.code).toBe(2);
+    expect(result.text).not.toBe('');
+    expect(existsSync(path.join(workspace.out, 'SHA256SUMS'))).toBe(false);
+  });
+
+  it('[PK-16] the pack target builds all packages, then runs the script with the source condition', () => {
+    const project: unknown = JSON.parse(readFileSync(PROJECT_JSON, 'utf8'));
+    expect(project).toMatchObject({
+      targets: { pack: { options: { commands: PACK_COMMANDS, parallel: false } } },
+    });
   });
 });
