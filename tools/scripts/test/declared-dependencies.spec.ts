@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
@@ -21,7 +22,6 @@ const LOADS = 'loads';
 const NOT_FOUND = 'Cannot find package';
 const CATALOG = 'catalog:';
 const LINT_TYPESCRIPT_PEER = '^5.9.3';
-/** A child that has not exited by then is stopped and reported for its package. */
 const LOAD_TIMEOUT_MS = 30_000;
 
 type Manifest = Readonly<Record<string, unknown>>;
@@ -36,7 +36,6 @@ const tempDirs: string[] = [];
 const isRecord = (value: unknown): value is Manifest =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The value as an object; anything else counts as an empty one. */
 const record = (value: unknown): Manifest => (isRecord(value) ? value : {});
 
 function manifestOf(folder: string): Manifest {
@@ -53,13 +52,11 @@ function publishablePackages(): readonly Package[] {
     .map(({ folder, manifest }) => ({ folder, name: String(manifest['name']) }));
 }
 
-/** The child calls block the worker, so a case allows every one of them its full time. */
 const CASE_TIMEOUT_MS = LOAD_TIMEOUT_MS * (publishablePackages().length + 1);
 
 const declaredNames = (manifest: Manifest): readonly string[] =>
   LINKED_SECTIONS.flatMap((section) => Object.keys(record(manifest[section])));
 
-/** A new folder with the manifest and the sources of the package, and links to its declared dependencies only. */
 function declaredOnlyCopy(folder: string, omit?: string): string {
   const source = path.join(PACKAGES_DIR, folder);
   const root = mkdtempSync(path.join(tmpdir(), `declared-${folder}-`));
@@ -75,20 +72,18 @@ function declaredOnlyCopy(folder: string, omit?: string): string {
   return root;
 }
 
-/** The file that the source condition of the root export names. */
 function entryOf(root: string): string {
   const parsed: unknown = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   const entry = record(record(record(parsed)['exports'])['.'])[SOURCE_CONDITION];
-  if (typeof entry !== 'string') {
-    throw new Error(`${root}: the root export has no "${SOURCE_CONDITION}" file`);
-  }
+  assert(
+    typeof entry === 'string',
+    `${root}: the root export has no "${SOURCE_CONDITION}" file`,
+  );
   return path.join(root, entry);
 }
 
-/** Output of a child process; one that never started has none, whatever the declared type says. */
 const textOf = (output: unknown): string => (typeof output === 'string' ? output : '');
 
-/** `loads`, or the line of the error output that names the package that cannot be found. */
 function loadCopy(root: string): string {
   const script = `await import(${JSON.stringify(pathToFileURL(entryOf(root)).href)});`;
   const run = spawnSync(
@@ -99,7 +94,6 @@ function loadCopy(root: string): string {
   if (run.status === 0) return LOADS;
   const stderr = textOf(run.stderr);
   const missing = stderr.split('\n').find((line) => line.includes(NOT_FOUND));
-  // a child that was stopped or never started may have written nothing, so its process error is kept
   return missing ?? [run.error?.message ?? `exit ${String(run.status)}`, stderr].join('\n');
 }
 
