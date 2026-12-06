@@ -1,5 +1,5 @@
-import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import type { Fixer, Node, SourceCode } from '@oxlint/plugins';
+import { asNode, asRecord, isRecord, nodesOf, rangeOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -8,6 +8,7 @@ import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
 import { emittedName, isEmitted } from '../kit/emitted-names.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
+import { isProgramNode } from '../kit/node-guards.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import { guideUrl } from '../mapping.ts';
@@ -26,9 +27,9 @@ const SIMPLE_RECEIVERS: ReadonlySet<string> = new Set([
   'ArrayExpression',
   'ThisExpression',
 ]);
-/** Printed type names that are iterable but have no `.map`. */
-const NON_ARRAY_ITERABLE =
-  /^(Readonly)?(Set|Map)<|^(Iterable|IterableIterator|Generator|MapIterator|SetIterator|ArrayIterator)</;
+const NON_ARRAY_ITERABLE = Object.freeze(
+  /^(Readonly)?(Set|Map)<|^(Iterable|IterableIterator|Generator|MapIterator|SetIterator|ArrayIterator)</,
+);
 
 function isSpreadConstruction(node: NodeRecord): boolean {
   const callee = node['callee'];
@@ -51,7 +52,6 @@ function isSpreadMethodCall(node: NodeRecord): boolean {
     : false;
 }
 
-/** True when the expression is, by syntax alone, a `new Set(..)`, `new Map(..)` or a `.values()` style call. */
 function isSyntacticNonArray(node: NodeRecord): boolean {
   if (node['type'] === 'NewExpression') return isSpreadConstruction(node);
   return node['type'] === 'CallExpression' && isSpreadMethodCall(node);
@@ -71,7 +71,7 @@ function resolveCallee(call: NodeRecord, bindings: Bindings): EffectMember | und
 
 function propertyNamed(object: NodeRecord, name: string): NodeRecord | undefined {
   if (object['type'] !== 'ObjectExpression') return undefined;
-  for (const property of object['properties'] as readonly NodeRecord[]) {
+  for (const property of nodesOf(object['properties'])) {
     const key = property['key'];
     if (
       property['type'] === 'Property' &&
@@ -85,7 +85,6 @@ function propertyNamed(object: NodeRecord, name: string): NodeRecord | undefined
   return undefined;
 }
 
-/** True when the call is an already migrated `op()(...)` call. */
 function isMigratedOpCall(body: NodeRecord): boolean {
   const outer = body['callee'];
   return (
@@ -97,19 +96,14 @@ function isMigratedOpCall(body: NodeRecord): boolean {
   );
 }
 
-/** The value of an `Effect.succeed(v)` call, when the call has exactly that shape. */
 function succeedValueOf(body: NodeRecord, bindings: Bindings): NodeRecord | undefined {
   const use = resolveCallee(body, bindings);
-  const args = body['arguments'] as readonly NodeRecord[];
+  const args = nodesOf(body['arguments']);
   const value = args[0];
   if (use?.module !== 'Effect' || use.member !== 'succeed' || args.length !== 1) return undefined;
   return value === undefined || value['type'] === 'SpreadElement' ? undefined : value;
 }
 
-/**
- * Text of an `orElse` function whose body is `Effect.succeed(v)`, rewritten to return `v`, or whose body is an
- * already migrated `op()(...)` call (core `timeout` runs a returned op), copied as it is; undefined otherwise.
- */
 function succeedFallbackText(
   sourceCode: SourceCode,
   fn: NodeRecord,
@@ -122,7 +116,8 @@ function succeedFallbackText(
   const value = succeedValueOf(body, bindings);
   if (value === undefined) return undefined;
   const valueText = sourceCode.getText(asNode(value));
-  const text = value['type'] === 'ObjectExpression' ? `(${valueText})` : valueText;
+  const valueExpression = value['type'] === 'ObjectExpression' ? `(${valueText})` : valueText;
+  const text = `${emittedName(sourceCode, 'op')}()(async () => ${valueExpression})`;
   const [fnStart] = rangeOf(fn);
   const [bodyStart, bodyEnd] = rangeOf(body);
   const [, fnEnd] = rangeOf(fn);
@@ -130,7 +125,6 @@ function succeedFallbackText(
   return `${source.slice(0, bodyStart - fnStart)}${text}${source.slice(bodyEnd - fnStart, fnEnd - fnStart)}`;
 }
 
-/** Arguments of `forEach` / `all` split into source, mapper and options; undefined when the shape is unsupported. */
 function allOperands(
   args: readonly NodeRecord[],
   isForEach: boolean,
@@ -154,7 +148,6 @@ function allOperands(
   return { source, mapper, options };
 }
 
-/** Milliseconds of the `duration` option of `timeoutOrElse`, written as a duration call or a template. */
 function optionDurationMs(
   durationValue: unknown,
   bindings: Bindings,
@@ -168,7 +161,6 @@ function optionDurationMs(
     : undefined;
 }
 
-/** Operand, `orElse` function and milliseconds of `timeoutOrElse`; undefined when the shape is unsupported. */
 function timeoutOrElseOperands(
   args: readonly NodeRecord[],
   bindings: Bindings,
@@ -179,7 +171,7 @@ function timeoutOrElseOperands(
     args.length !== 2 ||
     operand === undefined ||
     options === undefined ||
-    (options['properties'] as readonly unknown[]).length !== 2
+    nodesOf(options['properties']).length !== 2
   ) {
     return undefined;
   }
@@ -190,8 +182,7 @@ function timeoutOrElseOperands(
     : undefined;
 }
 
-/** Rewrites Effect concurrency (forEach, all, race, timeout, fork) into `all`, `any`, `timeout` and `scope`. */
-export const migrateConcurrencyRule: YagniRule = defineYagniRule({
+export const migrateConcurrencyRule: YagniRule = Object.freeze(defineYagniRule({
   name: 'migrate-concurrency',
   meta: {
     type: 'problem',
@@ -210,17 +201,13 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
     let consumed = new WeakSet<object>();
 
     const replaceCall = (node: NodeRecord, text: string) => (fixer: Fixer) =>
-      fixer.replaceTextRange([...rangeOf(node)] as [number, number], text);
+      fixer.replaceTextRange(span(node), text);
 
     const isTypedNonArray = (operand: NodeRecord): boolean => {
       const services = getTypedServices(context);
       if (services === undefined) return false;
-      try {
-        const type = services.checker.getTypeAtLocation(services.toTsNode(asNode(operand)));
-        return NON_ARRAY_ITERABLE.test(services.checker.typeToString(type));
-      } catch {
-        return false;
-      }
+      const type = services.checker.getTypeAtLocation(services.toTsNode(asNode(operand)));
+      return NON_ARRAY_ITERABLE.test(services.checker.typeToString(type));
     };
 
     const fallback = (node: Node, messageId: string): void => {
@@ -234,7 +221,7 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
 
     const migrateAll = (node: NodeRecord, member: string): void => {
       const code = context.sourceCode;
-      const args = node['arguments'] as readonly NodeRecord[];
+      const args = nodesOf(node['arguments']);
       const isForEach = member === 'forEach';
       const operands = allOperands(args, isForEach);
       if (operands === undefined) {
@@ -265,7 +252,7 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
 
     const migrateRace = (node: NodeRecord, member: string): void => {
       const code = context.sourceCode;
-      const args = node['arguments'] as readonly NodeRecord[];
+      const args = nodesOf(node['arguments']);
       const wanted = member === 'race' ? 2 : 1;
       if (args.length !== wanted || args.some((arg) => arg['type'] === 'SpreadElement')) {
         fallback(asNode(node), 'fallbackConcurrency');
@@ -280,7 +267,6 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
       context.report({ node: asNode(node), messageId: 'autoAny', fix: replaceCall(node, text) });
     };
 
-    /** Reports the `timeout` rewrite of `node`: the call of the operand, followed by `rest`. */
     const reportTimeout = (node: NodeRecord, operand: NodeRecord, rest: string): void => {
       const code = context.sourceCode;
       context.report({
@@ -295,7 +281,7 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
 
     const migrateTimeout = (node: NodeRecord): void => {
       const code = context.sourceCode;
-      const args = node['arguments'] as readonly NodeRecord[];
+      const args = nodesOf(node['arguments']);
       const [operand, duration] = args;
       const ms =
         duration === undefined ? undefined : durationToMs(asNode(duration), bindings, code);
@@ -310,7 +296,7 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
     const migrateTimeoutOrElse = (node: NodeRecord): void => {
       const code = context.sourceCode;
       const operands = timeoutOrElseOperands(
-        node['arguments'] as readonly NodeRecord[],
+        nodesOf(node['arguments']),
         bindings,
         code,
       );
@@ -363,12 +349,11 @@ export const migrateConcurrencyRule: YagniRule = defineYagniRule({
     return {
       Program(program: Node): void {
         consumed = new WeakSet<object>();
-        bindings = collectBindingsWithGlobals(
-          context.sourceCode,
-          program as unknown as ESTree.Program,
-        );
+        if (isProgramNode(program)) {
+          bindings = collectBindingsWithGlobals(context.sourceCode, program);
+        }
       },
       CallExpression: check,
     };
   },
-});
+}));

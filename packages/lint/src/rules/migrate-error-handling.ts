@@ -1,6 +1,6 @@
-import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { enclosingFunction, localNameOf } from '../kit/core-ops.ts';
 import { reportExitRewrite } from '../kit/exit-report.ts';
@@ -9,13 +9,14 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { isInsideEffectGenerator, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
-import { canIntroduceName } from '../kit/names.ts';
+import { isProgramNode } from '../kit/node-guards.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { planCatchCause, queryOf, returnQueryOf } from './migrate-error-handling/catch-cause.ts';
 import { isCausePretty, planDefectText } from './migrate-error-handling/defect-text.ts';
 import {
+  freshErrorName,
   isFunction,
   isMemberCallee,
   planCatchTag,
@@ -33,16 +34,15 @@ interface CalleeSwap {
   readonly arity: number;
 }
 
-const CALLEE_SWAPS: Readonly<Record<string, CalleeSwap>> = {
-  mapError: { name: 'mapError', messageId: 'autoMapError', arity: 2 },
-  orElseSucceed: { name: 'orElse', messageId: 'autoOrElse', arity: 2 },
-  catch: { name: 'orElse', messageId: 'autoOrElse', arity: 2 },
-  catchAll: { name: 'orElse', messageId: 'autoOrElse', arity: 2 },
-  result: { name: 'asResult', messageId: 'autoAsResult', arity: 1 },
-  either: { name: 'asResult', messageId: 'autoAsResult', arity: 1 },
-};
+const CALLEE_SWAPS: Readonly<Record<string, CalleeSwap>> = Object.freeze({
+  mapError: Object.freeze({ name: 'mapError', messageId: 'autoMapError', arity: 2 }),
+  orElseSucceed: Object.freeze({ name: 'orElse', messageId: 'autoOrElse', arity: 2 }),
+  catch: Object.freeze({ name: 'orElse', messageId: 'autoOrElse', arity: 2 }),
+  catchAll: Object.freeze({ name: 'orElse', messageId: 'autoOrElse', arity: 2 }),
+  result: Object.freeze({ name: 'asResult', messageId: 'autoAsResult', arity: 1 }),
+  either: Object.freeze({ name: 'asResult', messageId: 'autoAsResult', arity: 1 }),
+});
 
-/** What a rewrite of one call needs to know: the call, its Effect member, its arguments and callee range. */
 interface CallSite {
   readonly node: Node;
   readonly call: NodeRecord;
@@ -60,8 +60,7 @@ function insideYieldOperand(node: NodeRecord): boolean {
   return false;
 }
 
-/** Rewrites Effect error handling (catchTag(s), catch, mapError, result, catchCause, exit) into better-effect. */
-export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
+export const migrateErrorHandlingRule: YagniRule = Object.freeze(defineYagniRule({
   name: 'migrate-error-handling',
   meta: {
     type: 'problem',
@@ -77,24 +76,23 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let bindings: Bindings = new Map();
 
-    /** SP-15 name of an op written at `call`: the explicit name, else the binding, else the site name. */
     const opNameFor = (call: NodeRecord, explicit?: string): string =>
       explicit ?? opNameAt(call, context.filename, context.sourceCode.text);
 
-    type ScopeArgument = Parameters<typeof context.sourceCode.getScope>[0];
-
-    /** Declarator that receives `Effect.exit(x)` directly or as `await use(Effect.exit(x))` (`use` under its local name). */
-    const exitDeclarator = (call: NodeRecord): NodeRecord | undefined => {
-      let holder = parentOf(call);
+    const isUseCall = (call: NodeRecord, holder: NodeRecord | undefined): boolean => {
       const callee = holder?.['callee'];
-      if (
+      return (
         holder?.['type'] === 'CallExpression' &&
         isRecord(callee) &&
-        callee['name'] === localNameOf(enclosingFunction(call), 'use') &&
-        parentOf(holder)?.['type'] === 'AwaitExpression'
-      ) {
-        holder = parentOf(parentOf(holder) as NodeRecord);
-      }
+        callee['name'] === localNameOf(enclosingFunction(call), 'use')
+      );
+    };
+
+    const exitDeclarator = (call: NodeRecord): NodeRecord | undefined => {
+      const direct = parentOf(call);
+      const awaited = direct === undefined ? undefined : parentOf(direct);
+      const viaUse = isUseCall(call, direct) && awaited?.['type'] === 'AwaitExpression';
+      const holder = viaUse ? parentOf(awaited) : direct;
       return holder?.['type'] === 'VariableDeclarator' ? holder : undefined;
     };
 
@@ -134,10 +132,7 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
         return;
       }
       const code = context.sourceCode;
-      const scope = code.getScope(asNode(call) as unknown as ScopeArgument);
-      let name = 'e';
-      for (let counter = 2; !canIntroduceName(scope, name); counter += 1)
-        name = `e${String(counter)}`;
+      const name = freshErrorName(code, call);
       const callable = (arg: NodeRecord): string =>
         arg['type'] === 'Identifier' || arg['type'] === 'MemberExpression'
           ? code.getText(asNode(arg))
@@ -218,7 +213,7 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
     };
 
     const checkCatchTag = ({ node, call, args }: CallSite): void => {
-      reportRecover(node, call, planCatchTag(recoverContext(), args));
+      reportRecover(node, call, planCatchTag(recoverContext(), call, args));
     };
 
     const checkCatchTags = ({ node, call, args, calleeRange }: CallSite): void => {
@@ -263,7 +258,7 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
       const site: CallSite = {
         node,
         call,
-        args: call['arguments'] as readonly NodeRecord[],
+        args: nodesOf(call['arguments']),
         calleeRange: rangeOf(callee),
       };
       const swap = CALLEE_SWAPS[used.member];
@@ -276,12 +271,11 @@ export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
 
     return {
       Program(program: Node): void {
-        bindings = collectBindingsWithGlobals(
-          context.sourceCode,
-          program as unknown as ESTree.Program,
-        );
+        if (isProgramNode(program)) {
+          bindings = collectBindingsWithGlobals(context.sourceCode, program);
+        }
       },
       CallExpression: check,
     };
   },
-});
+}));
