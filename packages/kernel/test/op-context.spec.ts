@@ -237,7 +237,7 @@ describe('core/op', () => {
       const failure = await failing(NONE);
       expect(failure.kind === 'ok').toBe(false);
       expect(counting.count()).toBe(1);
-      const throwing = op('throwing')((): Promise<number> => throwNow(new Error('x')));
+      const throwing = op('throwing')<number>(() => throwNow(new Error('x')));
       const outcome = await settledPlain(throwing);
       expect(outcome.kind).toBe('defect');
       expect(counting.count()).toBe(2);

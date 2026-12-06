@@ -146,7 +146,9 @@ describe('core/op', () => {
   }
 
   const TURNS = 10;
-  const turns = (): Promise<void> => flushAll(TURNS);
+  const turns = async (): Promise<void> => {
+    await flushAll(TURNS);
+  };
 
   it('[new] a body awaiting a promise that ignores the signal keeps the op pending after the abort', async () => {
     await withGate(async (gate) => {
@@ -288,9 +290,9 @@ describe('core/op', () => {
     const calls: { ms: number; options: unknown }[] = [];
     const clock: Clock = {
       now: () => 0,
-      sleep(ms, options) {
+      async sleep(ms, options) {
         calls.push({ ms, options });
-        return Promise.resolve();
+        await Promise.resolve();
       },
     };
     const controller = abortable();
@@ -304,7 +306,7 @@ describe('core/op', () => {
     const options = calls[0]?.options;
     expect(typeof options).toBe('object');
     expect(options !== null && typeof options === 'object' && 'signal' in options).toBe(true);
-    expect((options as { signal: unknown }).signal).toBe(controller.signal);
+    expect(Reflect.get(Object(options), 'signal')).toBe(controller.signal);
   });
 
   it('[new] the op schedules no timer of its own on abort and leaves no listener behind', async () => {
@@ -313,10 +315,10 @@ describe('core/op', () => {
     const realSetTimeout = globalThis.setTimeout;
     let aborted = false;
     let timersAfterAbort = 0;
-    globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => {
+    globalThis.setTimeout = Object.assign((...args: Parameters<typeof setTimeout>) => {
       if (aborted) timersAfterAbort += 1;
       return realSetTimeout(...args);
-    }) as typeof setTimeout;
+    }, realSetTimeout);
     try {
       const before = timeouts();
       const controller = abortable();

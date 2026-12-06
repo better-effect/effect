@@ -5,6 +5,7 @@ import { op } from '../src/op.ts';
 import { settle } from '../src/outcome.ts';
 import { ok, unwrap } from '../src/result.ts';
 import { run } from '../src/run.ts';
+import { unreachable } from '../src/unreachable.ts';
 import { settledPlain, throwNow } from './support/ops.ts';
 import { NONE } from './support/op-fixtures.ts';
 
@@ -164,11 +165,10 @@ describe('core/op', () => {
             file === '' ? new MigrationFailed({ cause }) : new MigrationFailed({ file, cause }),
         });
         await ctx.use(
-          importing(() =>
-            file === ''
-              ? throwNow(new TypeError('empty path'))
-              : importer(`file:///migrations/${file}.js`),
-          ),
+          importing(async () => {
+            if (file === '') throwNow(new TypeError('empty path'));
+            await importer(`file:///migrations/${file}.js`);
+          }),
         );
         applied.push(file);
       }
@@ -177,7 +177,10 @@ describe('core/op', () => {
 
   it('[B-Migrator-coreother03-01] a failing migration file import is a typed failure, not a defect', async () => {
     const importError = new Error('cannot import');
-    const importer = (): Promise<void> => Promise.reject(importError);
+    const importer = async (): Promise<void> => {
+      await Promise.resolve();
+      throwNow(importError);
+    };
     const outcome = await settledPlain(migrate(['001-init'], importer));
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.name).toBe('MigrationFailed');
@@ -186,14 +189,20 @@ describe('core/op', () => {
   });
 
   it('[B-Migrator-coreother03-01] a path that cannot become a module URL fails without a name', async () => {
-    const outcome = await settledPlain(migrate([''], () => Promise.resolve()));
+    const outcome = await settledPlain(
+      migrate([''], async () => {
+        await Promise.resolve();
+      }),
+    );
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.name).toBe('MigrationFailed');
     expect(outcome.kind === 'failure' && outcome.error.file).toBeUndefined();
   });
 
   it('[B-Migrator-coreother03-01] a clean migration ends ok with the applied names', async () => {
-    const result = await migrate(['001-init', '002-users'], () => Promise.resolve())(NONE);
+    const result = await migrate(['001-init', '002-users'], async () => {
+      await Promise.resolve();
+    })(NONE);
     expect(result).toEqual(ok(['001-init', '002-users']));
   });
 
@@ -223,7 +232,11 @@ describe('core/op', () => {
       Promise.resolve(deps.db.query('q')),
     );
     const idle = op<{ deps: { db: Db } }>('idle')(async () => Promise.resolve('idle'));
-    const broken = { db: undefined } as unknown as { db: Db };
+    const hollow: unknown = { db: undefined };
+    const isDeps = (value: unknown): value is { db: Db } =>
+      typeof value === 'object' && value !== null;
+    if (!isDeps(hollow)) return unreachable('the hollow deps are an object');
+    const broken = hollow;
     const outcome = unwrap(await run(settle(querying), broken));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && outcome.defect).toBeInstanceOf(TypeError);

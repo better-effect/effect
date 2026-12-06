@@ -100,7 +100,7 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc02-01] the call returns a promise and never throws synchronously', async () => {
     const boom = new Error('before first await');
-    const throwing = op('throwing')((): Promise<number> => throwNow(boom));
+    const throwing = op('throwing')<number>(() => throwNow(boom));
     const pending = throwing(NONE);
     expect(pending).toBeInstanceOf(Promise);
     await expect(pending).rejects.toBe(boom);
@@ -184,7 +184,7 @@ describe('core/op', () => {
 
   it('[B-Effect-coreconc02-02] a plain Error thrown before the first await is a defect', async () => {
     const boom = new Error('sync');
-    const main = op('main')((): Promise<number> => throwNow(boom));
+    const main = op('main')<number>(() => throwNow(boom));
     let pending: Promise<unknown> | undefined;
     expect(() => {
       pending = main(NONE);
@@ -204,7 +204,7 @@ describe('core/op', () => {
     process.on('uncaughtException', onReport);
     try {
       const thrown = { message: 'boom' };
-      const main = op('main')((): Promise<number> => throwNow(thrown));
+      const main = op('main')<number>(() => throwNow(thrown));
       const outcome = await settledPlain(main);
       expect(outcome.kind).toBe('defect');
       expect(outcome.kind === 'defect' && Object.is(outcome.defect, thrown)).toBe(true);
@@ -239,7 +239,7 @@ describe('core/op', () => {
   for (const [label, make] of thrownValues) {
     it(`[B-Effect-coreconc01-01] any thrown value is kept as it is (${label})`, async () => {
       const value = make();
-      const main = op('main')((): Promise<number> => throwNow(value));
+      const main = op('main')<number>(() => throwNow(value));
       await expect(main(NONE)).rejects.toBe(value);
     });
   }
