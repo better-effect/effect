@@ -14,7 +14,6 @@ const mappedSpec = (path: string): string =>
   `<{ errors: ErrorOf<${opOf(path)}>; deps: Deps<${opOf(path)}> }>`;
 const settled = `Op<unknown, never, Deps<${opOf('deliver')}>>`;
 
-/** One generator returning `yield* <operand>`, rewritten to `op<spec>('<name>')` returning `await use(<operand>)`. */
 function genCase(title: string, name: string, operand: string, spec: string): InvalidCase {
   return {
     name: `[migrate-gen] ${title}`,
