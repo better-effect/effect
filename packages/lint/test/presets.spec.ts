@@ -179,7 +179,7 @@ describe('[presets] generated presets', () => {
       (r) => r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed',
     );
     expect(Object.keys(presets.typed).sort()).toEqual(typedRows.map((r) => fullId(r.id)).sort());
-    expect(typedRows).toHaveLength(5);
+    expect(typedRows).toHaveLength(6);
   });
 
   it('[presets] borrowed holds the recommended and typed lists only: the repository rules live in the catalogue rows', () => {
@@ -447,6 +447,7 @@ const RECOMMENDED_IDS: readonly string[] = [
   'no-unbounded-repeat',
   'no-underscore-tag',
   'no-unfiltered-retry',
+  'no-undeclared-use',
   'no-unmapped-failure',
   'no-unused-deps',
   'no-use-in-stream-callback',
@@ -522,6 +523,7 @@ const TYPES_ROWS: readonly string[] = [
   'no-orphan-promise',
   'no-retry-if',
   'no-tag-on-data',
+  'no-undeclared-use',
   'no-unmapped-failure',
 ];
 
@@ -536,8 +538,8 @@ function plainIds(rulesOfPreset: PresetRules): string[] {
 }
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] recommended holds exactly the listed rules (51) with the listed warnings', () => {
-    expect(RECOMMENDED_IDS).toHaveLength(51);
+  it('[presets] recommended holds exactly the listed rules (52) with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(52);
     expect(plainIds(presets.recommended)).toEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
@@ -548,7 +550,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 
   it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(57);
+    expect(Object.keys(presets.strict)).toHaveLength(58);
     expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
   });
 
@@ -557,11 +559,11 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets['migrate-from-effect'])).toEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(69);
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(70);
     expect(new Set(Object.values(presets['migrate-from-effect']))).toEqual(new Set(['error']));
   });
 
-  it('[presets] typed holds exactly the five needs-types rows', () => {
+  it('[presets] typed holds exactly the six needs-types rows', () => {
     expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
   });
 

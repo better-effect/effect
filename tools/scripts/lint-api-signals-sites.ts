@@ -1,4 +1,3 @@
-import path from 'node:path';
 import ts from 'typescript';
 import {
   isConstructorDeclaration,
@@ -6,6 +5,7 @@ import {
   modifierFlagsOf,
   nameOfDeclaration,
 } from './airlocks/ts-nodes.ts';
+import { isHidden, relativeFile } from './lint-api-symbols.ts';
 
 export type SiteShape = 'callable' | 'callback';
 
@@ -68,21 +68,12 @@ export interface Shown {
   readonly lineage: Lineage;
 }
 
-function relativeFile(root: string, file: string): string {
-  return path.relative(root, file).split(path.sep).join('/');
-}
-
 export function compareText(left: string, right: string): number {
   return left.localeCompare(right, 'en');
 }
 
 export function thenBy(first: number, next: () => number): number {
   return first === 0 ? next() : first;
-}
-
-function isHidden(declaration: ts.Declaration): boolean {
-  const flags = modifierFlagsOf(declaration);
-  return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
 export function isOurs(root: string, node: ts.Node): boolean {
