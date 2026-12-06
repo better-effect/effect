@@ -6,7 +6,15 @@ import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import type { CatalogueRow, PresetName } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
-import { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from '../src/presets.ts';
+import {
+  PLUGIN_PREFIX,
+  borrowed,
+  buildPresets,
+  configs,
+  plugin,
+  presets,
+  renderOxlintPreset,
+} from '../src/presets.ts';
 import type { BorrowedRule, PresetRules } from '../src/presets.ts';
 
 const PRESET_NAMES: readonly PresetName[] = [
@@ -580,7 +588,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(53);
+    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(55);
     expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(69);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toEqual([
@@ -686,5 +694,63 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 describe('[presets] plugin prefix (user decision 2026-11-30: @better-effect/lint)', () => {
   it('[presets] rule ids use the @better-effect prefix', () => {
     expect(PLUGIN_PREFIX).toBe('@better-effect');
+  });
+});
+
+const FINALLY_RULE_IDS: readonly string[] = ['no-unsafe-finally', 'no-async-promise-executor'];
+
+function renderedRules(name: 'recommended' | 'migrate-from-effect'): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(renderOxlintPreset(name));
+  const found = isRecord(parsed) ? parsed['rules'] : undefined;
+  return isRecord(found) ? { ...found } : {};
+}
+
+function isFinallyRow(candidate: CatalogueRow | undefined): boolean {
+  return (
+    candidate?.kind === 'borrowed' &&
+    candidate.status === 'built' &&
+    candidate.needs === 'syntax' &&
+    candidate.severity === 'error' &&
+    candidate.presets.join() === 'recommended,strict'
+  );
+}
+
+describe('[FX] recommended core rules for finally and promise executors', () => {
+  it('[FX-01] recommended and strict switch on no-unsafe-finally and no-async-promise-executor, migrate-from-effect and typed do not', () => {
+    for (const id of FINALLY_RULE_IDS) {
+      for (const entries of [configs.recommended, configs.strict]) {
+        expect(entries[0]?.rules[id], id).toBe('error');
+      }
+      for (const entries of [configs['migrate-from-effect'], configs.typed]) {
+        expect(Object.keys(entries[0]?.rules ?? {}), id).not.toContain(id);
+      }
+    }
+  });
+
+  it('[FX-02] the oxlint recommended file and its render name both rules at error and migrate-from-effect names neither', () => {
+    for (const id of FINALLY_RULE_IDS) {
+      expect(oxlintJson('recommended').rules[id], id).toBe('error');
+      expect(renderedRules('recommended')[id], id).toBe('error');
+      expect(Object.keys(oxlintJson('migrate-from-effect').rules), id).not.toContain(id);
+      expect(Object.keys(renderedRules('migrate-from-effect')), id).not.toContain(id);
+    }
+  });
+
+  it('[FX-03] both rules have a built borrowed row with needs syntax and presets recommended and strict, and a note in borrowed.recommended', () => {
+    for (const id of FINALLY_RULE_IDS) {
+      expect(isFinallyRow(row(id)), id).toBe(true);
+      const entry = borrowed.recommended.find((rule) => rule.id === id);
+      expect(entry, id).toBeDefined();
+      expect(entry?.note.trim() ?? '', id).not.toBe('');
+    }
+  });
+
+  it('[FX-03][regression] a row that also lists migrate-from-effect does not match (invalid)', () => {
+    const listed = { ...BASE_ROW, kind: 'borrowed' as const, severity: 'error' as const };
+    expect(isFinallyRow({ ...listed, presets: ['recommended', 'strict'] })).toBe(true);
+    expect(
+      isFinallyRow({ ...listed, presets: ['recommended', 'strict', 'migrate-from-effect'] }),
+    ).toBe(false);
+    expect(isFinallyRow(undefined)).toBe(false);
   });
 });
