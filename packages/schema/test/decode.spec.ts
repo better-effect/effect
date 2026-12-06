@@ -177,7 +177,9 @@ describe('schema/decode', () => {
       { '~standard': { version: 1, vendor: 'fixture' } },
     ];
     for (const candidate of notValidators) {
-      expect(() => decode(candidate as never)).toThrow(TypeError);
+      expect(() => {
+        Reflect.apply(decode, undefined, [candidate]);
+      }).toThrow(TypeError);
     }
     typeOnly(() => {
       // @ts-expect-error -- not a Standard Schema validator

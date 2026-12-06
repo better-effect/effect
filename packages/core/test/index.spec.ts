@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
@@ -301,11 +302,13 @@ describe('core/index', () => {
   });
 
   it('[new] the package has only the root entry', () => {
-    const exportsMap = readJson(PACKAGE_PATH)['exports'];
+    const exportsMap: unknown = readJson(PACKAGE_PATH)['exports'];
     expect(typeof exportsMap).toBe('object');
-    const keys = Object.keys(exportsMap as Record<string, unknown>).filter(
-      (key) => key !== './package.json',
+    assert(
+      typeof exportsMap === 'object' && exportsMap !== null,
+      'package exports is not an object',
     );
+    const keys = Object.keys(exportsMap).filter((key) => key !== './package.json');
     expect(keys).toEqual(['.']);
     expect(keys.some((key) => key.startsWith('./'))).toBe(false);
   });

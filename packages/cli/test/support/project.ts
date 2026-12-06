@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -10,6 +11,7 @@ import { refuse } from '../../src/airlocks/refuse.ts';
 import { nodeClock, nodeExec, nodeFs, nodeGit } from '../../src/node-ports.ts';
 import type { Fs, Ports } from '../../src/ports.ts';
 import type { ProjectInfo } from '../../src/types.ts';
+import { isRecord } from './json-read.ts';
 
 export const PACKAGES_DIR: string = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -37,9 +39,6 @@ export const FIXTURE_TSCONFIG = JSON.stringify({
 const created: string[] = [];
 
 class FixtureError extends NamedError('FixtureError')<{ readonly message: string }> {}
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export async function makeProject(files: Readonly<Record<string, string>>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'be-cli-'));
@@ -141,11 +140,34 @@ export async function loadRealPlugin(): Promise<ESLint.Plugin> {
   if (typeof loaded !== 'object' || loaded === null || !('rules' in loaded)) {
     return refuse(new FixtureError({ message: 'lint rules index has no `rules` export' }));
   }
-  const compat: unknown = eslintCompatPlugin({
-    meta: { name: 'be' },
-    rules: loaded.rules,
-  } as Parameters<typeof eslintCompatPlugin>[0]);
-  return compat as ESLint.Plugin;
+  const rules: unknown = loaded.rules;
+  assert(isRuleMap(rules), 'lint rules index `rules` is not a map of rule objects');
+  const compat: unknown = eslintCompatPlugin({ meta: { name: 'be' }, rules });
+  assert(isEslintPlugin(compat), 'the compat plugin holds no rule objects');
+  return compat;
+}
+
+type CompatRules = Parameters<typeof eslintCompatPlugin>[0]['rules'];
+
+function isRuleMap(value: unknown): value is CompatRules {
+  return (
+    isRecord(value) &&
+    Object.values(value).every(
+      (rule) =>
+        isRecord(rule) &&
+        (typeof rule['create'] === 'function' || typeof rule['createOnce'] === 'function'),
+    )
+  );
+}
+
+function isEslintPlugin(value: unknown): value is ESLint.Plugin {
+  return (
+    isRecord(value) &&
+    isRecord(value['rules']) &&
+    Object.values(value['rules']).every(
+      (rule) => isRecord(rule) && typeof rule['create'] === 'function',
+    )
+  );
 }
 
 export interface MappingFacts {
@@ -163,7 +185,7 @@ export async function loadMappingTable(): Promise<ReadonlyMap<string, MappingFac
   const rows: unknown = loaded.MAPPING;
   if (!Array.isArray(rows)) return refuse(new FixtureError({ message: 'MAPPING is not an array' }));
   const table = new Map<string, MappingFacts>();
-  for (const row of rows as unknown[]) {
+  for (const row of rows) {
     const entry = readMappingRow(row);
     if (entry !== undefined) table.set(entry.key, entry.facts);
   }
@@ -171,8 +193,8 @@ export async function loadMappingTable(): Promise<ReadonlyMap<string, MappingFac
 }
 
 function readMappingRow(row: unknown): { key: string; facts: MappingFacts } | undefined {
-  if (typeof row !== 'object' || row === null) return undefined;
-  const { key, group, outcome, confidence } = { ...row } as Record<string, unknown>;
+  if (!isRecord(row)) return undefined;
+  const { key, group, outcome, confidence } = row;
   if (
     typeof key !== 'string' ||
     typeof group !== 'string' ||

@@ -14,15 +14,21 @@ const SPEC_TIMEOUT_MS = 3000;
  * The class is read through a dynamic import so that this file compiles before the rename. Until DL-114 is built
  * the export is missing and every test fails on the missing name, which is the reason this spec exists.
  */
-async function loadClass(): Promise<
-  new (fields: { readonly ms: number; readonly message?: string }) => Error
-> {
+interface ErrorClass {
+  new (fields: { readonly ms: number; readonly message?: string }): Error;
+}
+
+function isErrorClass(value: unknown): value is ErrorClass {
+  return typeof value === 'function' && Reflect.get(value, 'prototype') instanceof Error;
+}
+
+async function loadClass(): Promise<ErrorClass> {
   const loaded: Record<string, unknown> = await import('../src/index.ts');
   const found = loaded['TimeoutLimitError'];
-  if (typeof found !== 'function') {
+  if (!isErrorClass(found)) {
     throw new Error('core does not export TimeoutLimitError');
   }
-  return found as new (fields: { readonly ms: number; readonly message?: string }) => Error;
+  return found;
 }
 
 async function started<A, E>(target: Op<A, E>, ctx?: RunContext) {

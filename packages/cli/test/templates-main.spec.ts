@@ -5,6 +5,17 @@ import { afterAll, afterEach, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
 import type { Template } from '../src/generate.ts';
 import {
+  hasFields,
+  isBoolean,
+  isListOf,
+  isNumber,
+  isRecord,
+  isString,
+  isStringList,
+  readJson,
+} from './support/json-read.ts';
+import type { Guarded } from './support/json-read.ts';
+import {
   cleanupProjects,
   FIXTURE_TSCONFIG,
   linkWorkspace,
@@ -23,11 +34,9 @@ const HUNG_DEADLINE = 15_000;
 const HUNG_LIMIT = 10_000;
 
 function mainTemplate(): Template {
-  const found = (Object.entries(TEMPLATES) as ReadonlyArray<readonly [string, Template]>).find(
-    ([id]) => id === MAIN_ID,
-  );
+  const found = Object.values(TEMPLATES).find((template) => template.path === MAIN_ID);
   if (found === undefined) throw new Error('no template for airlocks/main.ts');
-  return found[1];
+  return found;
 }
 
 const PROBE = String.raw`
@@ -287,66 +296,65 @@ void runMain(needsDeps);
 
 const TSC_ERROR = /^([^\s(]+)\((\d+),\d+\): error (TS\d+): (.*)$/gm;
 
-interface Run {
-  readonly code: number;
-  readonly exitCode: number;
-  readonly printed: number;
-  readonly printedThrown: number;
-}
+const isRun = hasFields({
+  code: isNumber,
+  exitCode: isNumber,
+  printed: isNumber,
+  printedThrown: isNumber,
+});
 
-interface Counts {
-  readonly sigint: number;
-  readonly sigterm: number;
-  readonly sighup: number;
-}
+const isCounts = hasFields({ sigint: isNumber, sigterm: isNumber, sighup: isNumber });
 
-interface Stop {
-  readonly code: number;
-  readonly during: Counts;
-  readonly after: Counts;
-  readonly printed: number;
-}
+const isStop = hasFields({
+  code: isNumber,
+  during: isCounts,
+  after: isCounts,
+  printed: isNumber,
+});
 
-interface Rejection {
-  readonly name: string;
-  readonly message: string;
-  readonly during: Counts;
-  readonly after: Counts;
-}
+const isRejection = hasFields({
+  name: isString,
+  message: isString,
+  during: isCounts,
+  after: isCounts,
+});
 
-interface Probe {
-  readonly ok: Run;
-  readonly config: Run;
-  readonly busy: Run;
-  readonly unmapped: Run;
-  readonly nameless: Run;
-  readonly broken: Run;
-  readonly silentFailure: Run;
-  readonly silentDefect: Run;
-  readonly custom: Run;
-  readonly reportedFailure: readonly string[];
-  readonly reportedFinal: readonly string[];
-  readonly term: Stop;
-  readonly interrupt: Stop;
-  readonly hangup: Stop;
-  readonly order: readonly string[];
-  readonly orderCode: number;
-  readonly hookThrows: number;
-  readonly disposedAfterHook: boolean;
-  readonly disposeThrows: number;
-  readonly badTimeouts: readonly Rejection[];
-  readonly badCodes: readonly Rejection[];
-  readonly sentinelRan: boolean;
-  readonly lowest: number;
-  readonly highest: number;
-  readonly okReportThrows: Run;
-  readonly failureReportThrows: Run;
-  readonly longBound: number;
-  readonly timersBefore: number;
-  readonly timersAfter: number;
-  readonly warnings: readonly string[];
-  readonly constants: Readonly<Record<string, unknown>>;
-}
+const isProbe = hasFields({
+  ok: isRun,
+  config: isRun,
+  busy: isRun,
+  unmapped: isRun,
+  nameless: isRun,
+  broken: isRun,
+  silentFailure: isRun,
+  silentDefect: isRun,
+  custom: isRun,
+  reportedFailure: isStringList,
+  reportedFinal: isStringList,
+  term: isStop,
+  interrupt: isStop,
+  hangup: isStop,
+  order: isStringList,
+  orderCode: isNumber,
+  hookThrows: isNumber,
+  disposedAfterHook: isBoolean,
+  disposeThrows: isNumber,
+  badTimeouts: isListOf(isRejection),
+  badCodes: isListOf(isRejection),
+  sentinelRan: isBoolean,
+  lowest: isNumber,
+  highest: isNumber,
+  okReportThrows: isRun,
+  failureReportThrows: isRun,
+  longBound: isNumber,
+  timersBefore: isNumber,
+  timersAfter: isNumber,
+  warnings: isStringList,
+  constants: isRecord,
+});
+
+type Counts = Guarded<typeof isCounts>;
+type Probe = Guarded<typeof isProbe>;
 
 const NO_LISTENERS: Counts = { sigint: 0, sigterm: 0, sighup: 0 };
 
@@ -385,7 +393,7 @@ function probe(): Promise<Probe> {
       await project(),
     );
     if (ran.code !== 0) throw new Error(`probe failed (${String(ran.code)}): ${ran.stderr}`);
-    return JSON.parse(ran.stdout) as Probe;
+    return readJson(ran.stdout, isProbe, 'the probe output');
   })();
   return probePromise;
 }
@@ -463,7 +471,7 @@ describe('templates-main', () => {
   it(
     '[PM-03] a missing or unknown exit-code name and missing deps are compile errors',
     async () => {
-      const base = JSON.parse(FIXTURE_TSCONFIG) as Record<string, unknown>;
+      const base = readJson(FIXTURE_TSCONFIG, isRecord, 'the fixture tsconfig');
       const dir = await makeProject({
         'tsconfig.json': JSON.stringify({ ...base, include: ['airlocks', 'missing.ts'] }),
         'missing.ts': MISSING,

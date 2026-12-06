@@ -502,7 +502,7 @@ describe('core/all', () => {
     const outcome = await settledPlain(all([throwing(x1), throwing(x2)]));
     const aggregate = defectOf(outcome);
     expect(aggregate).toBeInstanceOf(AggregateError);
-    const errors = aggregate instanceof AggregateError ? (aggregate.errors as unknown[]) : [];
+    const errors: unknown[] = aggregate instanceof AggregateError ? aggregate.errors : [];
     expect(errors).toHaveLength(2);
     expect(errors[0]).toBe(x1);
     expect(errors[1]).toBe(x2);
@@ -862,7 +862,7 @@ describe('core/all', () => {
   for (const value of invalidValues) {
     it(`[B-Effect-coreconc01-15] an invalid concurrency rejects with RangeError when the op runs: ${String(value)}`, async () => {
       const counter = { n: 0 };
-      const options = { concurrency: value } as AllOptions;
+      const options: AllOptions = Object.fromEntries([['concurrency', value]]);
       const o = all([counted(counter, 1), counted(counter, 2)], options);
       const outcome = await settledPlain(o);
       expect(outcome.kind).toBe('defect');

@@ -5,9 +5,11 @@ import type { CodemodResult } from '../src/codemod.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import type { CheckResult, GeneratedFile } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
-import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../src/upgrade.ts';
+import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { ExecCall, FakeWorld } from './support/fake-ports.ts';
+import { hasFields, isStringList, readJson } from './support/json-read.ts';
+import type { Guarded } from './support/json-read.ts';
 import {
   OXFMT_WRAPPER,
   REAL_OXFMT_TEST_TIMEOUT_MS,
@@ -139,10 +141,12 @@ function formatterCalls(w: FakeWorld): readonly ExecCall[] {
   return w.execCalls.filter((call) => call.command.startsWith(`${CWD}/node_modules/.bin/`));
 }
 
-function record(w: FakeWorld, dir = 'be-migration'): UpgradeRecord {
+const isNotes = hasFields({ notes: isStringList });
+
+function record(w: FakeWorld, dir = 'be-migration'): Guarded<typeof isNotes> {
   const text = w.files.get(`${CWD}/${dir}/upgrade.json`);
   if (text === undefined) throw new Error('no upgrade.json written');
-  return JSON.parse(text) as UpgradeRecord;
+  return readJson(text, isNotes, 'upgrade.json');
 }
 
 function isPlainJson(text: string | undefined): boolean {

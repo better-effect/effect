@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { op, run, timeout } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
@@ -7,6 +8,10 @@ import { early, flush, flushAll, untilAborted, watch } from './support/async.ts'
 import { RESOLVED, hostTimerTurn, microtasks, observe } from './support/clock-contract.ts';
 
 const HOUR = 3_600_000;
+
+function inheritsFrom<Parent extends object>(value: unknown, parent: Parent): value is Parent {
+  return Object.getPrototypeOf(value) === parent;
+}
 
 function sleeping(ms: number, after: () => void = () => {}) {
   return op('sleeping')(async (ctx) => {
@@ -139,7 +144,8 @@ describe('test/fake-clock', () => {
     // eslint-disable-next-line @typescript-eslint/unbound-method -- the scenario is about detached use
     const { advance } = clock;
     const copy = { ...clock };
-    const child: typeof clock = Object.create(clock) as typeof clock;
+    const child: unknown = Object.create(clock);
+    assert(inheritsFrom(child, clock), 'Object.create did not link the clock as prototype');
     await advance(1000);
     await copy.advance(1000);
     await child.advance(1000);
@@ -450,10 +456,16 @@ describe('test/fake-clock', () => {
   });
 
   it('[new] a Date that gets past the types is rejected like any non-finite time', () => {
-    const smuggled = new Date(0) as unknown as number;
-    expect(() => fakeClock({ now: smuggled })).toThrow(RangeError);
+    const smuggled = new Date(0);
+    expect(() => {
+      Reflect.apply(fakeClock, undefined, [{ now: smuggled }]);
+    }).toThrow(RangeError);
     const clock = fakeClock({ now: 7 });
-    expect(() => clock.set(smuggled)).toThrow(RangeError);
+    const setter: unknown = Reflect.get(clock, 'set');
+    assert(typeof setter === 'function', 'the fake clock has no set method');
+    expect(() => {
+      Reflect.apply(setter, clock, [smuggled]);
+    }).toThrow(RangeError);
     expect(clock.now()).toBe(7);
   });
 

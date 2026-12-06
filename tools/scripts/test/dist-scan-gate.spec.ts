@@ -80,7 +80,10 @@ function suppliedSyntaxes(files: readonly string[]): readonly (readonly [string,
   if (!Array.isArray(found) || found.length !== files.length) {
     throw new Error(`unexpected answer: ${run.stdout}`);
   }
-  return files.map((file, index): readonly [string, unknown] => [file, found[index] as unknown]);
+  return files.map((file, index): readonly [string, unknown] => {
+    const answer: unknown = found[index];
+    return [file, answer];
+  });
 }
 
 /** The name of a property written as a plain identifier; undefined for a spread, a quoted or a computed name. */

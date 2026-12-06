@@ -344,8 +344,8 @@ const codegenFixture: StandardSchema = {
     vendor: 'fixture',
     validate: (value) => {
       // eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func -- generating code is what this fixture is for
-      const generated = new Function('return true') as () => boolean;
-      generated();
+      const generated = new Function('return true');
+      Reflect.apply(generated, undefined, []);
       return { value };
     },
   },

@@ -1,6 +1,7 @@
 /* rslint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
 /* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
 /* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
@@ -10,6 +11,10 @@ import type { StandardSchema } from '../src/index.ts';
 import { expectMutual, expectType, typeOnly } from './support/expect-type.ts';
 import { defectOf, failureOf, reasonOf, valueOf } from './support/outcomes.ts';
 import { deferred, flushAll, validator } from './support/validators.ts';
+
+function isEncodedOp(value: unknown): value is Op<unknown, ParseError> {
+  return typeof value === 'function';
+}
 
 const When = z.codec(z.iso.datetime(), z.date(), {
   decode: (text) => new Date(text),
@@ -41,7 +46,9 @@ describe('schema/encode', () => {
 
   it('[D-32] a value the codec cannot encode ends in a ParseError failure with flattened issues', async () => {
     const wrong: unknown = { at: 'not a date', tags: ['a'] };
-    const outcome = await run(encode(Event)(wrong as never));
+    const encoded: unknown = Reflect.apply(encode(Event), undefined, [wrong]);
+    assert(isEncodedOp(encoded), 'encoding did not return an op');
+    const outcome = await run(encoded);
     const failure = failureOf(outcome);
     expect(failure).toBeInstanceOf(ParseError);
     expect(failure.issues.map((issue) => issue.path)).toContainEqual(['at']);
@@ -149,7 +156,9 @@ describe('schema/encode', () => {
       { '~standard': { version: 1, vendor: 'fixture' } },
     ];
     for (const candidate of notValidators) {
-      expect(() => encode(candidate as never)).toThrow(TypeError);
+      expect(() => {
+        Reflect.apply(encode, undefined, [candidate]);
+      }).toThrow(TypeError);
     }
     typeOnly(() => {
       // @ts-expect-error -- not a Standard Schema validator

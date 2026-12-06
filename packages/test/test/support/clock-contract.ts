@@ -71,11 +71,12 @@ function recordHostTimers<T>(act: () => T) {
   const realClear = globalThis.clearTimeout;
   const started: unknown[] = [];
   const cleared: unknown[] = [];
-  globalThis.setTimeout = ((handler: () => void, ms?: number) => {
+  const recordingSet = (handler: () => void, ms?: number): ReturnType<typeof setTimeout> => {
     const handle = realSet(handler, ms);
     started.push(handle);
     return handle;
-  }) as typeof setTimeout;
+  };
+  Reflect.set(globalThis, 'setTimeout', recordingSet);
   globalThis.clearTimeout = (handle: Parameters<typeof clearTimeout>[0]) => {
     cleared.push(handle);
     realClear(handle);

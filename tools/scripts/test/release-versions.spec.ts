@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
@@ -106,8 +107,14 @@ function read(root: string, file: string): string {
   return readFileSync(path.join(root, file), 'utf8');
 }
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function readObject(root: string, file: string): Readonly<Record<string, unknown>> {
-  return JSON.parse(read(root, file)) as Readonly<Record<string, unknown>>;
+  const parsed: unknown = JSON.parse(read(root, file));
+  assert(isRecord(parsed), `${file} is not a JSON object`);
+  return parsed;
 }
 
 function makeTree(files: Files): string {
@@ -338,9 +345,9 @@ describe('release-versions: the repository', () => {
       changeset: 'changeset',
       'release:version': 'node tools/scripts/release-version.ts',
     });
-    expect(Object.keys(root['devDependencies'] as Readonly<Record<string, string>>)).toContain(
-      '@changesets/cli',
-    );
+    const devDependencies = root['devDependencies'];
+    assert(isRecord(devDependencies), 'the root manifest has no devDependencies');
+    expect(Object.keys(devDependencies)).toContain('@changesets/cli');
     expect(readObject(REPO_ROOT, 'node_modules/@changesets/cli/package.json')['version']).toBe(
       '3.1.0',
     );

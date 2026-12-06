@@ -15,12 +15,9 @@ const STUBBORN_ABANDON_MS = 100;
 describe('core/index', () => {
   describe('ex4 concurrency', () => {
     function ex4(delays: Record<string, number>, firstDelay = 0) {
-      const log = {
-        inFlight: 0,
-        peak: 0,
-        stopped: [] as string[],
-        aborted: [] as string[],
-      };
+      const stopped: string[] = [];
+      const aborted: string[] = [];
+      const log = { inFlight: 0, peak: 0, stopped, aborted };
       const loadUser = (id: string, ms: number | undefined = delays[id]) =>
         op<{ errors: NotFound | DbError }>('index-930')(async (ctx) => {
           log.inFlight += 1;
