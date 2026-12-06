@@ -38,7 +38,7 @@ export interface AssertionDiff {
 // @public (undocumented)
 export function assertionsUnchanged(beforeFiles: Readonly<Record<string, string>>, afterFiles: Readonly<Record<string, string>>): AssertionDiff;
 
-// @public
+// @public (undocumented)
 export function batchOf(result: CheckResult, size?: number): PolishBatch;
 
 // Warning: (ae-forgotten-export) The symbol "BenchBase" needs to be exported by the entry point index.d.ts
@@ -319,10 +319,10 @@ export type DepSource = {
     readonly files: readonly string[];
 };
 
-// @public
+// @public (undocumented)
 export type DetectEnv = Readonly<Record<string, string | undefined>>;
 
-// @public
+// @public (undocumented)
 export function detectHarness(ports: Ports, env: DetectEnv): Promise<HarnessName | undefined>;
 
 // @public
@@ -370,7 +370,7 @@ export interface Exec {
     run(command: string, args: readonly string[], cwd: string): Promise<ExecResult>;
 }
 
-// @public
+// @public (undocumented)
 export function execPolishGit(ports: Ports): PolishGit;
 
 // @public (undocumented)
@@ -428,10 +428,10 @@ export type FakeUpstreams = AsyncDisposable & {
     readonly url: string;
 };
 
-// @public
+// @public (undocumented)
 export function fenceCheck(changes: readonly FileChange[], marked: ReadonlySet<string>, reportDir: string): FenceReport;
 
-// @public
+// @public (undocumented)
 export interface FenceReport {
     // (undocumented)
     readonly assertionsRemoved: boolean;
@@ -441,7 +441,7 @@ export interface FenceReport {
     readonly violations: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export interface FileChange {
     // (undocumented)
     readonly after?: string | undefined;
@@ -554,13 +554,13 @@ export const GZIP_LEVEL = 9;
 // @public (undocumented)
 export function gzipSize(bytes: Uint8Array): number;
 
-// @public
+// @public (undocumented)
 export const HARNESS_ORDER: readonly HarnessName[];
 
-// @public
+// @public (undocumented)
 export const HARNESS_PROGRAM: Readonly<Record<HarnessName, string>>;
 
-// @public
+// @public (undocumented)
 export interface HarnessChoice {
     // (undocumented)
     readonly harness?: PolishHarness;
@@ -582,7 +582,7 @@ export interface HarnessMeasures {
     readonly runTests: typeof runTests;
 }
 
-// @public
+// @public (undocumented)
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
 
 // @public
@@ -657,7 +657,7 @@ export interface Io {
     readonly out: (text: string) => void;
 }
 
-// @public
+// @public (undocumented)
 export function launcherFor(name: HarnessName, ports: Ports): PolishHarness;
 
 // @public
@@ -728,7 +728,7 @@ export function measureRuntime(side: Worktree, entry: RuntimeEntry, fixtures: re
 // @public (undocumented)
 export function measureTypecheck(side: Worktree, runs: number, ports: Ports): Promise<TypecheckSeries>;
 
-// @public
+// @public (undocumented)
 export const MIGRATION_DEFAULTS: Readonly<{
     readonly polishStallLimit: number;
 }>;
@@ -873,7 +873,7 @@ export function planDependencies(project: ProjectInfo, usedImports: readonly Use
     readonly projectImports?: readonly UsedImport[];
 }): DependencyPlan;
 
-// @public
+// @public (undocumented)
 export interface PolishBatch {
     // (undocumented)
     readonly text: string;
@@ -881,7 +881,7 @@ export interface PolishBatch {
     readonly total: number;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishDeps {
     // (undocumented)
     batch(): Promise<PolishBatch>;
@@ -889,10 +889,11 @@ export interface PolishDeps {
     readonly git: PolishGit;
     // (undocumented)
     readonly harness: PolishHarness;
+    // (undocumented)
     readonly markedTests?: ReadonlySet<string>;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishGit {
     // (undocumented)
     changes(cwd: string): Promise<readonly FileChange[]>;
@@ -904,8 +905,9 @@ export interface PolishGit {
     head(cwd: string): Promise<string>;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishHarness {
+    // (undocumented)
     fix(request: PolishRequest): Promise<void>;
     // (undocumented)
     readonly name: HarnessName;
@@ -917,7 +919,7 @@ export interface PolishHarness {
     version(): Promise<string>;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishOptions {
     // (undocumented)
     readonly cwd: string;
@@ -927,7 +929,7 @@ export interface PolishOptions {
     readonly reportDir?: string;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishOutcome {
     // (undocumented)
     readonly exitCode: 0 | 1 | 3 | 4;
@@ -939,7 +941,7 @@ export interface PolishOutcome {
     readonly violations: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export interface PolishRequest {
     // (undocumented)
     readonly batch: string;
@@ -949,7 +951,7 @@ export interface PolishRequest {
     readonly round: number;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishResult {
     // (undocumented)
     readonly assertionsUnchanged: boolean;
@@ -969,7 +971,7 @@ export interface PolishResult {
     readonly stoppedBecause: 'zero-findings' | 'no-progress' | 'harness-failed' | 'fence-violated';
 }
 
-// @public
+// @public (undocumented)
 export interface PolishRound {
     // (undocumented)
     readonly filesChanged: readonly string[];
@@ -1111,7 +1113,7 @@ export interface ResolvedSite {
     readonly site: SiteInput;
 }
 
-// @public
+// @public (undocumented)
 export function resolveHarness(choice: 'off' | 'auto' | HarnessName, ports: Ports, env: DetectEnv): Promise<HarnessChoice>;
 
 // Warning: (ae-forgotten-export) The symbol "MappingTable" needs to be exported by the entry point index.d.ts
@@ -1139,7 +1141,7 @@ export function runInvocations(invoke: Invoke, event: unknown, plan: DrivePlan, 
 // @public (undocumented)
 export type RunnerName = 'rstest' | 'vitest' | 'jest' | 'node-test' | 'mocha';
 
-// @public
+// @public (undocumented)
 export function runPolish(options: PolishOptions, deps: PolishDeps): Promise<PolishOutcome | undefined>;
 
 // @public (undocumented)
@@ -1359,7 +1361,7 @@ export interface TestDifference {
     readonly kind: 'status' | 'missing' | 'added';
 }
 
-// @public
+// @public (undocumented)
 export interface TestRewrite {
     // (undocumented)
     readonly file: string;
