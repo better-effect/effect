@@ -29,6 +29,9 @@ export default defineConfig([
       'import/no-default-export': 'error',
       'import/no-mutable-exports': 'error',
       'unicorn/prefer-number-properties': 'error',
+      'no-param-reassign': 'error',
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
+      'no-template-curly-in-string': 'error',
       // QG-02.2 (DL-20): no string evaluation in our source, lint plan §3.4.
       'no-eval': 'error',
       'no-new-func': 'error',
@@ -89,6 +92,7 @@ export default defineConfig([
   {
     files: ['**/test/**', '**/*.spec.ts'],
     rules: {
+      'no-template-curly-in-string': 'off',
       '@better-effect/no-floating-op': 'off',
       '@better-effect/forward-signal': 'off',
       '@better-effect/no-effect-data-shape': 'off',
