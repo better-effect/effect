@@ -106,7 +106,8 @@ function ownsUse(checker: TypeChecker, call: CallExpression, use: Type): boolean
 function owningOp(checker: TypeChecker, callee: Node): CallExpression | undefined {
   const symbol = checker.getSymbolAtLocation(leftmostIdentifier(callee));
   const use = checker.getTypeAtLocation(callee);
-  for (let node = symbol?.declarations?.[0]?.parent; node !== undefined; node = node.parent) {
+  const [declaration] = symbol?.declarations ?? [];
+  for (let node = declaration?.parent; node !== undefined; node = node.parent) {
     if (isCall(node) && ownsUse(checker, node, use)) return node;
   }
   return undefined;
