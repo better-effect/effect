@@ -166,12 +166,12 @@ describe('cli/bench-reader-failures', () => {
   it('[regression] an empty series throws a RangeError synchronously', () => {
     const empty = () => series([], 'ms');
     expect(empty).toThrow(RangeError);
-    expect(empty).toThrow('series needs at least one value');
+    expect(empty).toThrow(/^series needs at least one value$/);
   });
 
   it('[regression] missing compiler diagnostics throws a BenchError synchronously', () => {
     const missing = () => parseExtendedDiagnostics('compiler output');
     expect(missing).toThrow(BenchError);
-    expect(missing).toThrow('the compiler output has no --extendedDiagnostics block');
+    expect(missing).toThrow(/^the compiler output has no --extendedDiagnostics block$/);
   });
 });
