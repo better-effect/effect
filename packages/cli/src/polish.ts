@@ -10,16 +10,11 @@ import type { CheckResult } from './types.ts';
 
 const READ_ONLY_MESSAGE = 'MIGRATION_DEFAULTS is read-only';
 
-const READ_ONLY: ProxyHandler<object> = Object.freeze({
-  set: (): never => refuse(new TypeError(READ_ONLY_MESSAGE)),
-  deleteProperty: (): never => refuse(new TypeError(READ_ONLY_MESSAGE)),
-});
-
 export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze(
-  new Proxy<{ readonly polishStallLimit: number }>(
-    Object.freeze({ polishStallLimit: 3 }),
-    READ_ONLY,
-  ),
+  new Proxy<{ readonly polishStallLimit: number }>(Object.freeze({ polishStallLimit: 3 }), {
+    set: (): never => refuse(new TypeError(READ_ONLY_MESSAGE)),
+    deleteProperty: (): never => refuse(new TypeError(READ_ONLY_MESSAGE)),
+  }),
 );
 
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
