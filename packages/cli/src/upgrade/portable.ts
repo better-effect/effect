@@ -25,6 +25,8 @@ export interface Portable {
   readonly text: (value: string) => string;
   /** A copy of the data whose strings went through `text`; keys too. */
   readonly scrub: <T>(value: T) => T;
+  /** JSON text with every absolute path of this machine made relative, keys and values alike. */
+  readonly scrubJson: (json: string) => string;
 }
 
 const posixOf = (path: string): string => path.split(sep).join('/');
@@ -126,5 +128,8 @@ export async function portableOf(
     root: root === '' ? '.' : root,
     text,
     scrub: <T>(value: T): T => walk(value, text) as T,
+    scrubJson: (json: string): string => {
+      throw notImplemented(json);
+    },
   };
 }
