@@ -1,0 +1,1 @@
+node --conditions=@better-effect/source tools/scripts/run-staged-checks.ts
