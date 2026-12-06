@@ -32,7 +32,6 @@ import { isTransient } from '@better-effect/kernel';
 import { MemberOf } from '@better-effect/kernel';
 import { NamedError } from '@better-effect/kernel';
 import { NamedErrorConstructor } from '@better-effect/kernel';
-import { NameOf } from '@better-effect/kernel';
 import { Ok } from '@better-effect/kernel';
 import { ok } from '@better-effect/kernel';
 import { Op } from '@better-effect/kernel';
@@ -59,6 +58,7 @@ import { SleepOptions } from '@better-effect/kernel';
 import { SpawnOptions } from '@better-effect/kernel';
 import { SpecDeps } from '@better-effect/kernel';
 import { SpecErrors } from '@better-effect/kernel';
+import { TagOf } from '@better-effect/kernel';
 import { Task } from '@better-effect/kernel';
 import { TimeoutLimitError } from '@better-effect/kernel';
 import { TimeoutOptions } from '@better-effect/kernel';
@@ -162,8 +162,6 @@ export { NamedError }
 
 export { NamedErrorConstructor }
 
-export { NameOf }
-
 export { Ok }
 
 export { ok }
@@ -236,6 +234,8 @@ export { SpawnOptions }
 export { SpecDeps }
 
 export { SpecErrors }
+
+export { TagOf }
 
 // @public (undocumented)
 export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): NoInfer<Op<A, E, R>>;

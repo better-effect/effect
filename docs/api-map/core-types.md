@@ -36,7 +36,6 @@ Built 23, missing 3, extra 0.
 | HandlerReturn | type | [core-types.d.ts:595](../specs/api-sources/core-types.d.ts#L595) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
 | Intersect | type | [core-types.d.ts:769](../specs/api-sources/core-types.d.ts#L769) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
 | MemberOf | type | [core-types.d.ts:766](../specs/api-sources/core-types.d.ts#L766) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
-| NameOf | type | [core-types.d.ts:578](../specs/api-sources/core-types.d.ts#L578) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
 | OpCollection | type | [core-types.d.ts:763](../specs/api-sources/core-types.d.ts#L763) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
 | Recovered | type | [core-types.d.ts:618](../specs/api-sources/core-types.d.ts#L618) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
 | ResultsOf | type | [core-types.d.ts:778](../specs/api-sources/core-types.d.ts#L778) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
@@ -46,6 +45,7 @@ Built 23, missing 3, extra 0.
 | RunArgs | type | [core-types.d.ts:312](../specs/api-sources/core-types.d.ts#L312) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
 | SpecDeps | type | [core-types.d.ts:210](../specs/api-sources/core-types.d.ts#L210) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
 | SpecErrors | type | [core-types.d.ts:207](../specs/api-sources/core-types.d.ts#L207) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
+| TagOf | type | [core-types.d.ts:578](../specs/api-sources/core-types.d.ts#L578) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
 | UnknownTags | type | [core-types.d.ts:588](../specs/api-sources/core-types.d.ts#L588) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
 | ValueOf | type | [core-types.d.ts:192](../specs/api-sources/core-types.d.ts#L192) | type [types.ts](../../packages/kernel/src/types.ts) | [`Effect.Success`](../migration/exports/effect/Effect.md#Success), [`Request.Success`](../migration/exports/effect/Request.md#Success), [`Sink.Sink`](../migration/exports/effect/Sink.md#Sink), [`Event.SuccessWithTag`](../migration/exports/effect/eventlog/Event.md#SuccessWithTag), used in 5 more |  |  |  |
 | ValuesOf | type | [core-types.d.ts:775](../specs/api-sources/core-types.d.ts#L775) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
