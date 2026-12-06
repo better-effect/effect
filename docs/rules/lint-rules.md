@@ -4,6 +4,14 @@ title: Lint rules
 
 This page lists the 91 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
+Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
+
+```sh
+eslint --max-warnings 0 .
+oxlint --max-warnings 0 .
+rslint --max-warnings 0 .
+```
+
 ## airlock-at-edges
 
 Severity: error. Autofix: none. Presets: internal.
@@ -212,6 +220,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Remove the specifier
 - `{{api}}` has no automatic migration
   - Fix: Rewrite it by hand; see the guide section `#{{anchor}}`
+- `{{api}}` has no automatic migration
+  - Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see the guide section `#runtime-lazy`
 - The effect module `{{module}}` has no automatic path ({{fate}})
   - Fix: Rewrite it by hand; see `#not-yet-covered`
 - A default import of effect cannot be migrated automatically

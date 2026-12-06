@@ -15,6 +15,9 @@ import {
   realPorts,
 } from './support/project.ts';
 
+const draftWith = (fields: Readonly<Record<string, unknown>>): unknown =>
+  expect.objectContaining(fields);
+
 const EFFECT_A = [
   "import { Effect, pipe } from 'effect';",
   'export const load = (id: string) =>',
@@ -43,7 +46,6 @@ const AFTER_A = [
   '',
 ].join('\n');
 
-/** The migrated tree of EFFECT_A that still imports a module with no automatic path (T-1399). */
 const LEFTOVER_A = `import { Stream } from 'effect';\n${AFTER_A}`;
 
 const EFFECT_B = [
@@ -58,7 +60,6 @@ const AFTER_B = [
   '',
 ].join('\n');
 
-/** A rule that rewrites its own output forever: the marker alternates between `a` and `b`. */
 const flipRule: Rule.RuleModule = {
   meta: {
     type: 'problem',
@@ -136,7 +137,6 @@ const CACHE_IN_OP = [
   '',
 ].join('\n');
 
-/** A fixable rule that quotes `made-up` in its message, which no mapping row has. */
 const quotingRule: Rule.RuleModule = {
   meta: {
     type: 'problem',
@@ -163,7 +163,6 @@ const QUOTING_PLUGIN: ESLint.Plugin = {
   rules: { 'migrate-quote': quotingRule },
 };
 
-/** A rule whose message has no back-quoted token and which reports at a location outside the text. */
 const malformedRule: Rule.RuleModule = {
   meta: { type: 'problem', schema: [], messages: {} },
   create(context) {
@@ -286,7 +285,7 @@ describe('codemod', () => {
     const plugin = await loadRealPlugin();
     const result = await runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts);
     expect(result.residual).toStrictEqual([
-      expect.objectContaining({
+      draftWith({
         rule: 'migrate-imports',
         messageId: 'fallbackModule',
         file: 'src/a.ts',
@@ -312,9 +311,7 @@ describe('codemod', () => {
     const known = new Set(MAPPING.map((entry) => entry.key));
     const applied = result.applied ?? [];
     expect(applied.length).toBeGreaterThan(0);
-    expect(
-      applied.filter((draft) => draft.key === undefined || !known.has(draft.key)),
-    ).toStrictEqual([]);
+    expect(applied.filter((draft) => draft.key === undefined || !known.has(draft.key))).toStrictEqual([]);
     expect(applied.map((draft) => draft.rule)).toStrictEqual(
       expect.arrayContaining(['migrate-pipe', 'migrate-run', 'migrate-services']),
     );
@@ -332,12 +329,8 @@ describe('codemod', () => {
       (draft) =>
         draft.rule === 'migrate-cache' && draft.messageId === 'autoMemo' && draft.line === 5,
     );
-    expect(read).toStrictEqual(
-      expect.objectContaining({ file: 'src/m.ts', key: 'Cache.makeWith' }),
-    );
-    expect(
-      applied.filter((draft) => draft.key === undefined || !known.has(draft.key)),
-    ).toStrictEqual([]);
+    expect(read).toStrictEqual(draftWith({ file: 'src/m.ts', key: 'Cache.makeWith' }));
+    expect(applied.filter((draft) => draft.key === undefined || !known.has(draft.key))).toStrictEqual([]);
   });
 
   it('[codemod] a retry over a deadline gets the idempotent mark (T-1177)', async () => {
@@ -360,9 +353,9 @@ describe('codemod', () => {
     expect(plain).toContain('retry(fetchRow, { times: 2,');
     expect(plain).not.toContain('idempotent');
     const known = new Set(MAPPING.map((entry) => entry.key));
-    expect(
-      (result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key)),
-    ).toStrictEqual([]);
+    expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toStrictEqual(
+      [],
+    );
     const again = await runCodemod(
       { cwd: dir, files: ['src/a.ts', 'src/b.ts', 'src/c.ts'], plugin },
       realPorts,
@@ -383,13 +376,11 @@ describe('codemod', () => {
     const draft = (result.applied ?? []).find(
       (entry) => entry.rule === 'migrate-cache' && entry.line === 4,
     );
-    expect(draft).toStrictEqual(
-      expect.objectContaining({ file: 'src/h.ts', key: 'Cache.makeWith' }),
-    );
+    expect(draft).toStrictEqual(draftWith({ file: 'src/h.ts', key: 'Cache.makeWith' }));
     const known = new Set(MAPPING.map((entry) => entry.key));
-    expect(
-      (result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key)),
-    ).toStrictEqual([]);
+    expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toStrictEqual(
+      [],
+    );
   });
 
   it("[codemod] a failure's tag read becomes name and its site keeps the Data.TaggedError key (T-1172)", async () => {
@@ -403,13 +394,11 @@ describe('codemod', () => {
     const read = (result.applied ?? []).find(
       (draft) => draft.rule === 'migrate-tagged-error' && draft.messageId === 'autoErrorTagRead',
     );
-    expect(read).toStrictEqual(
-      expect.objectContaining({ file: 'src/t.ts', key: 'Data.TaggedError' }),
-    );
+    expect(read).toStrictEqual(draftWith({ file: 'src/t.ts', key: 'Data.TaggedError' }));
     const known = new Set(MAPPING.map((entry) => entry.key));
-    expect(
-      (result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key)),
-    ).toStrictEqual([]);
+    expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toStrictEqual(
+      [],
+    );
   });
 
   it('[codemod] a fixture clock layer derived from the real clock becomes fakeClock and stays put (T-1315)', async () => {
@@ -444,7 +433,8 @@ describe('codemod', () => {
     const known = new Set(MAPPING.map((entry) => entry.key));
     expect(result.errors).toStrictEqual([]);
     expect(result.applied).toHaveLength(1);
-    const key = result.applied?.[0]?.key;
+    const [applied] = result.applied ?? [];
+    const key = applied?.key;
     expect(key === undefined || !known.has(key)).toBe(true);
     expect(key).toBeUndefined();
   });
@@ -457,7 +447,7 @@ describe('codemod', () => {
     );
     expect(result.errors).toStrictEqual([]);
     expect(result.residual).toStrictEqual([
-      expect.objectContaining({
+      draftWith({
         rule: 'migrate-malformed',
         messageId: '',
         key: undefined,
@@ -498,7 +488,6 @@ describe('codemod', () => {
       '',
     ].join('\n');
 
-    /** A formatter stand-in that appends a marker line to every file argument. */
     const FAKE_FORMATTER =
       '#!/bin/sh\nfor f in "$@"; do case "$f" in -*) ;; *) echo "// formatted" >> "$f";; esac; done\n';
     const FAILING_FORMATTER = '#!/bin/sh\necho boom >&2\nexit 2\n';
