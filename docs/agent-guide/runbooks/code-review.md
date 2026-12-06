@@ -1,6 +1,6 @@
 # Runbook: Code review
 
-Code review is the last check before the merge, and the code reviewer is the one who merges. The reviewer's vendor differs from the GREEN author's (`model=` in `GREEN READY`). The reviewer never pushes to the branch.
+Code review is the last check before the merge. The code reviewer adds the PR to the merge queue, and the queue merges it. The reviewer's vendor differs from the GREEN author's (`model=` in `GREEN READY`). The reviewer never pushes to the branch.
 
 **Writing** ([owner decision DL-323](https://github.com/better-effect/effect/issues/2083)): Before you write any prose (issue, PR body, verdict, comment, doc page, commit message), read and apply `.claude/skills/ste80-humanizer/SKILL.md` in the default mode. Runbooks and safety text use strict mode. Prose in the artifact that breaks the skill is a non-critical finding (DL-213).
 
