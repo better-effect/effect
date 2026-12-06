@@ -43,6 +43,12 @@ const DOC_BLOCK =
   '/** Gives the fixed answer. @internal @see https://github.com/better-effect/effect/issues/1054 */\n';
 const NOT_PUBLIC = /^packages\/kernel\/src\/internal\/other\.ts:1:1 @better-effect\/no-comments /;
 const FOREIGN_DOC = /^packages\/cache\/src\/memo\.ts:1:1 @better-effect\/no-comments /;
+const PROMISED = 'export function load(): Promise<number> {\n  return Promise.resolve(1);\n}\n';
+const AWAITED =
+  'export async function load(): Promise<number> {\n  const value = await Promise.resolve(1);\n  return value;\n}\n\nexport function size(): number {\n  return 1;\n}\n';
+const PROMISE_ASYNC = ' @typescript-eslint/promise-function-async ';
+const SYNC_CONTRACT = 'packages/kernel/src/fake-clock.ts';
+const CHECKED_NEIGHBOUR = 'packages/kernel/src/other-clock.ts';
 const THROWING_CONFIG = "throw new Error('config boom');\n";
 
 const CONFIG = `import tseslint from 'typescript-eslint';
@@ -432,6 +438,48 @@ describe('[changed-lint] the full rule set on the changed files', () => {
         fixture.environment,
       );
       expectLine(expectFindings(run(fixture), 1), FOREIGN_DOC);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-1786] a changed function that returns a promise without async is reported with its place',
+    () => {
+      const findings = expectFindings(run(changed({ [MEMO]: PROMISED })), 1);
+      expectLine(
+        findings,
+        /^packages\/cache\/src\/memo\.ts:1:\d+ @typescript-eslint\/promise-function-async Functions that return promises must be async\./,
+      );
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-1786-clean] [regression] an async function and a function without a promise pass this rule',
+    () => {
+      const result = run(changed({ [MEMO]: AWAITED }));
+      expect(linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC))).toEqual([]);
+      expect(result.stdout).toMatch(PASS_LINE);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-1786-sync] the fake clock file keeps its synchronous contract while its neighbour is checked',
+    () => {
+      const result = run(changed({ [SYNC_CONTRACT]: PROMISED, [CHECKED_NEIGHBOUR]: PROMISED }));
+      const reported = linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC));
+      expect(pathsOf(reported)).toEqual([CHECKED_NEIGHBOUR]);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-1786-unchanged] [regression] an unchanged file with a finding does not fail a clean change',
+    () => {
+      const fixture = repository({ 'packages/cache/src/old.ts': PROMISED });
+      commitAll(fixture.root, { [MEMO]: CLEAN }, fixture.environment);
+      expectPass(run(fixture), 'changed-lint: 1 files, 0 findings');
     },
     PROCESS_TIMEOUT_MS,
   );
