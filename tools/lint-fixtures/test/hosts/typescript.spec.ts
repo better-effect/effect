@@ -42,6 +42,24 @@ const ROWS: readonly HostRow[] = [
       eslint: '@typescript-eslint/prefer-nullish-coalescing',
     },
   },
+  {
+    id: 'LH-17',
+    file: 'floating-void.ts',
+    title: 'void in front of a promise is reported by the typed hosts',
+    rules: {
+      rslint: '@typescript-eslint/no-floating-promises',
+      eslint: '@typescript-eslint/no-floating-promises',
+    },
+  },
+  {
+    id: 'LH-18',
+    file: 'floating-iife.ts',
+    title: 'a bare async IIFE is reported by the typed hosts',
+    rules: {
+      rslint: '@typescript-eslint/no-floating-promises',
+      eslint: '@typescript-eslint/no-floating-promises',
+    },
+  },
 ];
 
 describe('lint hosts', () => {

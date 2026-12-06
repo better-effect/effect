@@ -1,10 +1,7 @@
-/* rslint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
-/* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
-/* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
 import { describe, expect, it } from '@rstest/core';
 import { op, recover, run, NamedError } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import * as z from 'zod/mini';
+import { z } from 'zod/mini';
 import { decode, ParseError } from '../src/index.ts';
 import type { Decoder } from '../src/index.ts';
 import { expectMutual, expectType, typeOnly } from './support/expect-type.ts';
@@ -19,8 +16,9 @@ import {
 
 class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}
 
+const Word = z.string('name must be text');
 const User = z.object({
-  name: z.string('name must be text'),
+  name: Word,
   age: z.number('age must be a number'),
 });
 type UserValue = { name: string; age: number };
@@ -32,7 +30,7 @@ describe('schema/decode', () => {
   });
 
   it('[D-32] the output of a transforming schema is what the op yields', async () => {
-    const numeric = z.pipe(z.string(), z.transform(Number));
+    const numeric = z.pipe(Word, z.transform(Number));
     const outcome = await run(decode(numeric)('42'));
     expect(valueOf(outcome)).toBe(42);
   });
@@ -54,10 +52,10 @@ describe('schema/decode', () => {
     const fallback: UserValue = { name: 'anon', age: 0 };
     const recovered = recover(decode(User)({ name: 1 }), { ParseError: () => fallback });
     expect(valueOf(await run(recovered))).toEqual(fallback);
-    typeOnly(() => {
+    typeOnly(() =>
       // @ts-expect-error -- decode cannot fail with NotFound, so handling it is a type error
-      recover(decode(User)({}), { NotFound: () => null });
-    });
+      recover(decode(User)({}), { NotFound: () => null }),
+    );
   });
 
   it('[D-32] building the op runs nothing, each run validates once, and a decoder is reusable', async () => {
@@ -66,9 +64,8 @@ describe('schema/decode', () => {
     const first = decoder('a');
     const second = decoder('b');
     expect(counting.seen).toEqual([]);
-    await run(first);
-    await run(first);
-    await run(second);
+    const outcomes = [await run(first), await run(first), await run(second)];
+    expect(outcomes.map((outcome) => outcome.kind)).toEqual(['ok', 'ok', 'ok']);
     expect(counting.seen).toEqual(['a', 'a', 'b']);
   });
 
@@ -118,7 +115,7 @@ describe('schema/decode', () => {
     const controller = new AbortController();
     const running = run(decode(slow)('x'), {}, { signal: controller.signal });
     let settled = false;
-    void running.then(() => {
+    const watched = running.then(() => {
       settled = true;
     });
     await flushAll();
@@ -130,6 +127,7 @@ describe('schema/decode', () => {
     pendingAnswer.resolve({ value: 'late' });
     await flushAll();
     expect(reasonOf(await running)).toBe(stop);
+    await watched;
   });
 
   it('[D-32] a late failure of an abandoned validator does not leak', async () => {
@@ -157,16 +155,17 @@ describe('schema/decode', () => {
   });
 
   it("[D-32] abort-early is the schema's business: whatever issues the schema reports are all reported", async () => {
-    const early = z
-      .string()
-      .check(z.minLength(5, { error: 'short', abort: true }), z.regex(/^[a-z]+$/, 'lower'));
-    const all = z.string().check(z.minLength(5, 'short'), z.regex(/^[a-z]+$/, 'lower'));
+    const early = Word.check(
+      z.minLength(5, { error: 'short', abort: true }),
+      z.regex(/^[a-z]+$/, 'lower'),
+    );
+    const all = Word.check(z.minLength(5, 'short'), z.regex(/^[a-z]+$/, 'lower'));
     expect(failureOf(await run(decode(early)('A'))).issues).toHaveLength(1);
     expect(failureOf(await run(decode(all)('A'))).issues).toHaveLength(2);
-    typeOnly(() => {
+    typeOnly(() =>
       // @ts-expect-error -- no per-call options: abort-early lives in the schema
-      decode(User)({ name: 'Ada', age: 1 }, { abortEarly: true });
-    });
+      decode(User)({ name: 'Ada', age: 1 }, { abortEarly: true }),
+    );
   });
 
   it('[D-32] something that is not a Standard Schema validator is refused when decode is called', () => {

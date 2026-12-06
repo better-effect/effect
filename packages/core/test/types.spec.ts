@@ -46,8 +46,8 @@ import {
   typeOnly,
 } from '../../kernel/test/support/expect-type.ts';
 import type { KeysOfUnion } from '../../kernel/test/support/expect-type.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 
-// RunContext is an interface, so a module can add fields to it (Q-API-core-02).
 declare module '../../kernel/src/types.ts' {
   interface RunContext {
     readonly span?: number;
@@ -103,10 +103,10 @@ describe('core/types', () => {
 
   it('[types:RunArgs] deps are optional when none are required', async () => {
     const noDeps: Op<number> = async () => ok(1);
-    typeOnly(() => {
+    typeOnly(async () => {
       expectEqual<RunArgs<{}>, [deps?: {}, ctx?: RunContext]>();
-      void run(noDeps);
-      void run(noDeps, {});
+      await run(noDeps);
+      await run(noDeps, {});
     });
     expect(await run(noDeps)).toEqual({ kind: 'ok', value: 1 });
   });
@@ -114,14 +114,14 @@ describe('core/types', () => {
   it('[types:RunArgs] deps are required when the op needs some', async () => {
     const needsDb: Op<string, never, { db: Db }> = async (deps) => ok(deps.db.query('select 1'));
     const db: Db = { query: (sql) => sql };
-    typeOnly(() => {
+    typeOnly(async () => {
       expectEqual<RunArgs<{ db: Db }>, [deps: { db: Db }, ctx?: RunContext]>();
-      // @ts-expect-error deps argument is required
-      void run(needsDb);
-      // @ts-expect-error "db" is missing
-      void run(needsDb, {});
+      // @ts-expect-error -- deps argument is required
+      await run(needsDb);
+      // @ts-expect-error -- "db" is missing
+      await run(needsDb, {});
       const withExtra = { db, extra: 1 };
-      void run(needsDb, withExtra);
+      await run(needsDb, withExtra);
     });
     expect(await run(needsDb, { db })).toEqual({
       kind: 'ok',
@@ -197,11 +197,11 @@ describe('core/types', () => {
     typeOnly(() => {
       typeOnly((o: Result<number, NotFound>) => {
         if (o.kind === 'failure') {
-          // @ts-expect-error value belongs to kind "ok"
+          // @ts-expect-error -- value belongs to kind "ok"
           void o.value;
-          // @ts-expect-error defect belongs to kind "defect"
+          // @ts-expect-error -- defect belongs to kind "defect"
           void o.defect;
-          // @ts-expect-error reason belongs to kind "aborted"
+          // @ts-expect-error -- reason belongs to kind "aborted"
           void o.reason;
         }
       });
@@ -222,7 +222,7 @@ describe('core/types', () => {
       expectEqual<Aborted['errors'], readonly unknown[] | undefined>();
       expectEqual<{} extends Pick<Failure, 'errors'> ? true : false, true>();
       typeOnly((f: Failure) => {
-        // @ts-expect-error errors is readonly
+        // @ts-expect-error -- errors is readonly
         f.errors = [];
       });
     });
@@ -242,10 +242,8 @@ describe('core/types', () => {
             return 3;
           case 'aborted':
             return 4;
-          default: {
-            const unreachable: never = o;
-            return unreachable;
-          }
+          default:
+            return o satisfies never;
         }
       });
     });
@@ -374,7 +372,7 @@ describe('core/types', () => {
   it('[types:Clock] every context field is optional', () => {
     const clock: Clock = { now: () => 0, sleep: () => Promise.resolve() };
     const ctx: RunContext = {
-      signal: new AbortController().signal,
+      signal: abortController().signal,
       clock,
       random: () => 0.5,
     };
@@ -388,7 +386,7 @@ describe('core/types', () => {
         {} extends Pick<RunContext, 'signal' | 'clock' | 'random'> ? true : false,
         true
       >();
-      // @ts-expect-error random must be a function
+      // @ts-expect-error -- random must be a function
       const bad: RunContext = { random: 4 };
       void bad;
     });
@@ -403,7 +401,7 @@ describe('core/types', () => {
       void still;
       expectEqual<RunContext['span'], number | undefined>();
       expectEqual<RunContext['signal'], AbortSignal | undefined>();
-      // @ts-expect-error span is a number
+      // @ts-expect-error -- span is a number
       const bad: RunContext = { span: 'x' };
       void bad;
     });
@@ -419,11 +417,11 @@ describe('core/types', () => {
     ) =>
       op<{ errors: NotFound; deps: { db: Db } }>('types-648')(async (ctx) => {
         await ctx.use(subOk);
-        // @ts-expect-error Denied is not declared
+        // @ts-expect-error -- Denied is not declared
         await ctx.use(subDenied);
-        // @ts-expect-error net is not in the deps
+        // @ts-expect-error -- net is not in the deps
         await ctx.use(subNet);
-        // @ts-expect-error a settled Result is not an op
+        // @ts-expect-error -- a settled Result is not an op
         await ctx.use(settled);
         return 1;
       });
@@ -441,29 +439,31 @@ describe('core/types', () => {
       expectEqual<Parameters<OpContext<NotFound, {}>['fail']>[0], NotFound>();
       typeOnly((notFound: NotFound) =>
         op<{ errors: NotFound }>('types-671')(async (ctx) => {
-          // @ts-expect-error only declared failures can be raised
+          // @ts-expect-error -- only declared failures can be raised
           ctx.fail('text');
           return ctx.fail(notFound);
         }),
       );
-      op('types-677')(async (ctx) => {
-        // @ts-expect-error no errors declared
-        return ctx.fail(new Error('x'));
-      });
+      typeOnly(() =>
+        op('types-677')(async (ctx) => {
+          // @ts-expect-error -- no errors declared
+          return ctx.fail(new Error('x'));
+        }),
+      );
     });
     const built = op('built')(async () => 1);
     expect(typeof built).toBe('function');
   });
 
   it('[types:SleepOptions] sleep options allow a null signal', () => {
-    const signal = new AbortController().signal;
+    const signal = abortController().signal;
     const a: SleepOptions = { signal: null };
     const b: SleepOptions = { signal };
     const c: SleepOptions = {};
     const d: SleepOptions = { signal: undefined };
     typeOnly(() => {
       expectEqual<SleepOptions['signal'], AbortSignal | null | undefined>();
-      // @ts-expect-error a string is not a signal
+      // @ts-expect-error -- a string is not a signal
       const bad: SleepOptions = { signal: 'x' };
       void bad;
     });
@@ -482,7 +482,7 @@ describe('core/types', () => {
       expectEqual<NonNullable<SpawnOptions['key']>, PropertyKey>();
       expectEqual<NonNullable<SpawnOptions['signal']>, AbortSignal>();
       typeOnly((s: Scope<NotFound, {}>) => {
-        // @ts-expect-error size is readonly
+        // @ts-expect-error -- size is readonly
         s.size = 1;
       });
     });
@@ -496,7 +496,7 @@ describe('core/types', () => {
       expectEqual<{} extends Pick<ResourceOptions, 'releaseDeadline'> ? true : false, true>();
       expectEqual<NonNullable<ResourceOptions['releaseDeadline']>, number>();
       typeOnly((r: Resource<number>) => {
-        // @ts-expect-error value is readonly
+        // @ts-expect-error -- value is readonly
         r.value = 2;
       });
     });
@@ -511,9 +511,9 @@ describe('core/types', () => {
       expectEqual<typeof a.name, 'A'>();
       expectEqual<typeof a.name, 'A'>();
       expectEqual<typeof a.n, number>();
-      // @ts-expect-error fields are required
+      // @ts-expect-error -- fields are required
       void new A();
-      // @ts-expect-error n must be a number
+      // @ts-expect-error -- n must be a number
       void new A({ n: 'x' });
       void new B();
     });
@@ -524,9 +524,9 @@ describe('core/types', () => {
     class A extends NamedError('A')<{ n: number }> {}
     const a = new A({ n: 1 });
     typeOnly(() => {
-      // @ts-expect-error n is readonly
+      // @ts-expect-error -- n is readonly
       a.n = 2;
-      // @ts-expect-error name is readonly
+      // @ts-expect-error -- name is readonly
       a.name = 'x';
     });
     expect(a.name).toBe('A');
