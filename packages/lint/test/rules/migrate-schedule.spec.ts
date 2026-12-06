@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@rstest/core';
+import { assert, describe, expect, it } from '@rstest/core';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
@@ -306,12 +306,18 @@ runRuleCases(
 const CROSS_HEADER =
   "import { retry } from '@better-effect/schedule';\nimport { Effect, Schedule } from 'effect';\n";
 
+function isRuleModule(value: unknown): value is Rule.RuleModule {
+  return typeof value === 'object' && value !== null && 'create' in value;
+}
+
 function eslintRuleOf(name: string, rule: YagniRule): Rule.RuleModule {
   const plugin = eslintCompatPlugin({
     meta: { name: 'better-effect-lint-cross' },
     rules: { [name]: rule },
   });
-  return plugin.rules[name] as unknown as Rule.RuleModule;
+  const converted: unknown = plugin.rules[name];
+  assert(isRuleModule(converted), `${name} has no create function`);
+  return converted;
 }
 
 function configFor(name: string, rule: YagniRule): Linter.Config[] {
