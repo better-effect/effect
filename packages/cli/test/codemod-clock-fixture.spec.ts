@@ -18,7 +18,6 @@ afterAll(cleanupProjects);
 const run = promisify(execFile);
 const NOW_MS = 1_800_000_000_000;
 
-// Router shape (T-852 run 2, test/fixtures.ts): a pinned-clock helper merged with a service layer.
 const FIXTURES = [
   "import { Clock, Effect, Layer } from 'effect';",
   '',
@@ -46,7 +45,6 @@ const FIXTURES = [
   '',
 ].join('\n');
 
-// The migrated "test": build the deps over the harness map and read them.
 const CHECK = [
   "import { run, unwrap } from '@better-effect/core';",
   "import { wire } from '@better-effect/wire';",

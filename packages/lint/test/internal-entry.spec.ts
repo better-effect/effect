@@ -94,9 +94,14 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     expect(Object.keys(loaded)).not.toContain('repoConfigs');
   });
 
-  it('[IE-03][regression] ./internal exports repoConfigs and nothing else at run time', async () => {
+  it('[IE-03] ./internal exports findUndeclaredUses and repoConfigs and nothing else at run time', async () => {
     const loaded = await loadEntry('../src/internal/index.ts');
-    expect(Object.keys(loaded)).toEqual(['repoConfigs']);
+    expect(Object.keys(loaded)).toEqual(['findUndeclaredUses', 'repoConfigs']);
+  });
+
+  it('[IE-08][regression] the root entry exports no findUndeclaredUses', async () => {
+    const loaded = await loadEntry('../src/index.ts');
+    expect(Object.keys(loaded)).not.toContain('findUndeclaredUses');
   });
 
   it('[IE-04] repoConfigs.eslint and repoConfigs.rslint hold the root-gate blocks of the generator, each entry named and carrying the plugin, with typescript-eslint rows spelled with the prefix and no-empty bare', () => {

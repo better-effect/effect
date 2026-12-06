@@ -16,7 +16,7 @@
  * core import below reads `"@better-effect/core"`; here it is the sibling spec file.
  */
 import type { Attributes, Context, Link, SpanContext, SpanKind, Tracer } from "@opentelemetry/api";
-import type { AnyOp, Deps, ErrorOf, Op, TagOf, ValueOf } from "./core.js";
+import type { AnyOp, Deps, ErrorOf, Op, NameOf, ValueOf } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. The span on the op context (declaration merging into core's RunContext)
@@ -80,7 +80,7 @@ export interface TracedBaseOptions<E> {
    * `error.type`. Only tags of the op's own failure union are accepted (compile-time check).
    * ⚑ D-42 / Q-U-P02-21, D-35 (recommended, not decided).
    */
-  readonly expected?: readonly (unknown extends E ? string : TagOf<E>)[];
+  readonly expected?: readonly (unknown extends E ? string : NameOf<E>)[];
 }
 
 /** New trace: the span has no parent even when one is active or carried on the op context. */
