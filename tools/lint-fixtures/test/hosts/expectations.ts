@@ -25,13 +25,13 @@ export interface HostRow {
   readonly rules: Partial<Record<HostName, string>>;
 }
 
-const repoRoot = path.resolve(import.meta.dirname, '../../../..');
+export const repoRoot = path.resolve(import.meta.dirname, '../../../..');
 export const fixturesRoot = 'tools/lint-fixtures';
 export const HOSTS: readonly HostName[] = ['oxlint', 'rslint', 'eslint'];
 export const TYPED_HOSTS: readonly HostName[] = ['rslint', 'eslint'];
 export const FOLDERS: readonly Folder[] = ['violations', 'clean'];
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const readString = (record: Record<string, unknown>, key: string): string | undefined => {
@@ -42,7 +42,7 @@ const readString = (record: Record<string, unknown>, key: string): string | unde
 const toFinding = (file: string | undefined, rule: string | undefined): Finding[] =>
   file === undefined || rule === undefined ? [] : [{ file: path.basename(file), rule }];
 
-const parsePayload = async (text: string): Promise<unknown> => {
+export const parsePayload = async (text: string): Promise<unknown> => {
   const parsed = await parseJson(text, 'lint host output');
   return parsed.kind === 'ok' ? parsed.value : undefined;
 };
