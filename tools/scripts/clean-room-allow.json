@@ -262,7 +262,7 @@
     },
     {
       "text": "readonly authorization: string | undefined",
-      "reason": "TypeScript-annotated generic line; DL-287; #1972"
+      "reason": "generic TS idiom; DL-287; #1972"
     }
   ]
 }
