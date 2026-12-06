@@ -1,8 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import type { Result } from '@better-effect/core';
-import { parseJson, readText } from './airlocks/script-io.ts';
-import type { ScriptIoError } from './script-io-error.ts';
+import { parseJsonText, readTextFile } from './airlocks/listed-io.ts';
 
 export const LISTED_FILE = 'tools/scripts/changed-lint-listed.json';
 export const INLINE_DISABLE = 'inline disable';
@@ -24,26 +22,13 @@ function isStringList(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
 }
 
-function failureOf(result: Exclude<Result<unknown, ScriptIoError>, { kind: 'ok' }>): string {
-  switch (result.kind) {
-    case 'failure':
-      return result.error.message;
-    case 'defect':
-      return String(result.defect);
-    case 'aborted':
-      return String(result.reason);
-    default:
-      return result satisfies never;
-  }
-}
-
 export async function readListed(root: string): Promise<Listed> {
   const file = path.join(root, LISTED_FILE);
   if (!existsSync(file)) return { ok: true, files: [] };
-  const text = await readText(file, LISTED_FILE);
-  if (text.kind !== 'ok') return { ok: false, reason: failureOf(text) };
-  const parsed = await parseJson(text.value, LISTED_FILE);
-  if (parsed.kind !== 'ok') return { ok: false, reason: failureOf(parsed) };
+  const text = await readTextFile(file, LISTED_FILE);
+  if (!text.ok) return { ok: false, reason: text.reason };
+  const parsed = await parseJsonText(text.value, LISTED_FILE);
+  if (!parsed.ok) return { ok: false, reason: parsed.reason };
   if (!isStringList(parsed.value)) {
     return { ok: false, reason: `${LISTED_FILE} is not an array of strings` };
   }
@@ -61,9 +46,9 @@ export async function directiveFindings(
       lines.push(`${file} ${MISSING_LISTED}`);
       continue;
     }
-    const text = await readText(location, file);
-    if (text.kind !== 'ok') {
-      lines.push(failureOf(text));
+    const text = await readTextFile(location, file);
+    if (!text.ok) {
+      lines.push(text.reason);
     } else if (DIRECTIVE_NAMES.some((name) => text.value.includes(name))) {
       lines.push(`${file} ${INLINE_DISABLE}`);
     }
