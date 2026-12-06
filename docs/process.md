@@ -1,15 +1,29 @@
 # Process — how better-effect is built
 
-The source of truth for _what_ to build is the GitHub issues and epics of this repository, and `docs/architecture/`. One issue is one concern and one pull request. An epic groups issues as its GitHub sub-issues, or as its checklist. `docs/architecture/` is a read-only mirror of the Google Drive documents. Drive is the master of specs and decisions. The source of truth for _how_ is this file, `AGENTS.md` (the rules every agent loads) and the runbooks in `docs/agent-guide/runbooks/`. API tracking per package: `docs/api-map/`.
+This document says how work moves through the team: the roles, the labels, the tables of transitions (issue, PR and worker rows), claiming, reviews, gates and merging. `AGENTS.md` holds the hard rules every agent loads. The runbooks in `docs/agent-guide/runbooks/` say what each role does and name the rows of this document. What to build lives in the GitHub issues and in `docs/architecture/`.
 
-This version replaces the single-orchestrator process of 30 Nov 2026. It records the owner's decisions of 1 Dec 2026, the findings of the research pass of the same day (section "Why it is built this way"), and the one-meaning labels and transition tables of owner decision Q110 (DL-189, #813). This file holds the tables, the runbooks name their rows, and `AGENTS.md` holds the hard rules.
+## Contents
 
-## Goal
-
-1. Nx + pnpm monorepo `@better-effect/{core,schedule,cache,wire,test}`: enough to replace every Effect use in zephyr-iac-ephemeral PR #55 (`lambda/stripe-webhook-router`).
-2. `eslint-plugin-yagni-effect`: migration **lint + autofix** (Effect → better-effect) and an enforcer rule set. The plugin runs in ESLint 10, oxlint (jsPlugins) and rslint. The `yagni-effect migrate` CLI runs the lint → fix → typecheck loop to a fixpoint.
-3. `docs/migration/effect-to-better-effect.md`: covers only what the fixers can't. Every rule message links into it.
-4. Router migrated on branch `refactor/stripe-router-better-effect` (off PR #55 head `5e583e2`), better-effect from offline tarballs, rslib bundle kept.
+- [The team: activities, not fixed agents](#the-team-activities-not-fixed-agents)
+- [Labels and state (owner decision Q110, DL-189)](#labels-and-state-owner-decision-q110-dl-189)
+- [Pickable](#pickable)
+- [Checks and merge-ready](#checks-and-merge-ready)
+- [Issue table](#issue-table)
+- [PR table](#pr-table)
+- [Worker table](#worker-table)
+- [Claiming](#claiming)
+- [Pipeline per issue](#pipeline-per-issue)
+- [5W1H](#5w1h)
+- [Reviews and verdicts](#reviews-and-verdicts)
+- [Owner questions](#owner-questions)
+- [Follow-up work](#follow-up-work)
+- [Code migration rules](#code-migration-rules)
+- [Cross-repo work](#cross-repo-work)
+- [Gates](#gates)
+- [Worktree and pull request flow](#worktree-and-pull-request-flow)
+- [Set-up](#set-up)
+- [Open items (owner decides)](#open-items-owner-decides)
+- [Why it is built this way](#why-it-is-built-this-way)
 
 ## The team: activities, not fixed agents
 
