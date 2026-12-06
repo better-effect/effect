@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import {
   API_RULES,
@@ -13,6 +14,7 @@ import { mirroredDeclarations, mirrorsTag } from '../lint-api/mirrors-tag.ts';
 import type { MirroredDeclaration } from '../lint-api/mirrors-tag.ts';
 import { syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -40,10 +42,10 @@ const kvAndPlain = (tag: string): string =>
   );
 
 const mirrored = (root: string): readonly MirroredDeclaration[] =>
-  mirroredDeclarations(readPublicApi(root, publicEntries(root)));
+  mirroredDeclarations(readPublicApi(root, publicEntries(root), SOURCES));
 
 const check = (root: string, ...rules: readonly ApiRule[]): readonly ApiFinding[] =>
-  checkRepository(root, rules).findings;
+  checkRepository(root, rules, SOURCES).findings;
 
 interface ProbeEntry {
   readonly name: string;
@@ -88,8 +90,7 @@ const places = (findings: readonly ApiFinding[]) =>
 
 function first(findings: readonly ApiFinding[]): ApiFinding {
   const [found] = findings;
-  if (found === undefined) throw new Error('there is no finding');
-  return found;
+  return found ?? unreachable('there is no finding');
 }
 
 const mirroredKv = (subpath: string): MirroredDeclaration => ({
@@ -326,7 +327,7 @@ describe('lint:api/mirrors-tag', () => {
           },
         },
       });
-      const report = checkRepository(root, [mirrorsTag]);
+      const report = checkRepository(root, [mirrorsTag], SOURCES);
       expect(report.signatures.map(({ name }) => name)).toContain('Own.b');
       expect(report.findings).toEqual([]);
       expect(mirrored(root)).toEqual([]);
@@ -454,7 +455,7 @@ describe('lint:api/mirrors-tag', () => {
         '}',
         'export type { Local as "Kv.extra" };',
       );
-      const { signatures } = readPublicApi(root, publicEntries(root));
+      const { signatures } = readPublicApi(root, publicEntries(root), SOURCES);
       expect(signatures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ name: 'Kv.set', exportName: 'Kv', subpath: '.' }),
