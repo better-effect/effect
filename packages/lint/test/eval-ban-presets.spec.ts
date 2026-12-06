@@ -34,12 +34,10 @@ const NEW_FUNC = "export const build = (body: string): unknown => new Function('
 const BARE_FUNC = 'export const build = (body: string): unknown => Function(body);\n';
 const PASSED = 'export const later = (task: () => void): number => setTimeout(task, 10);\n';
 
-/** Rule map of the first entry of a flat config; empty when there is none. */
 function rulesOf(entries: readonly FlatConfigEntry[]): Readonly<Record<string, unknown>> {
   return { ...entries[0]?.rules };
 }
 
-/** Rule map of an oxlint preset text. */
 function oxlintRulesOf(text: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(text);
   const found = isRecord(parsed) ? parsed['rules'] : undefined;
@@ -50,7 +48,6 @@ function shippedPreset(file: 'recommended' | 'migrate-from-effect'): string {
   return readFileSync(path.join(PACKAGE_ROOT, 'presets', 'oxlint', `${file}.json`), 'utf8');
 }
 
-/** Rule ids ESLint reports for a snippet when only the eval entries of a preset are switched on. */
 function reportedIds(name: 'recommended' | 'strict', code: string): readonly (string | null)[] {
   const entries = rulesOf(configs[name]);
   const picked: Linter.RulesRecord = {};
@@ -67,7 +64,6 @@ function reportedIds(name: 'recommended' | 'strict', code: string): readonly (st
     .map((message) => message.ruleId ?? message.message);
 }
 
-/** The one message of a borrowed row says what is wrong and how to fix it, without a full stop. */
 function expectOurMessage(id: string): void {
   const messages = rowOf(id)?.messages ?? {};
   expect(Object.keys(messages), id).toEqual(['found']);
@@ -81,7 +77,6 @@ function expectOurMessage(id: string): void {
 }
 
 describe('borrowed no-eval and no-new-func', () => {
-  // @B-EV-01 @QG-02 @DL-85
   it('[EV-01] the two borrowed rows exist and stay config only', () => {
     for (const id of EVAL_RULES) {
       const row = rowOf(id);
@@ -95,7 +90,6 @@ describe('borrowed no-eval and no-new-func', () => {
     for (const id of EVAL_RULES) expect(Object.keys(plugin.rules)).not.toContain(id);
   });
 
-  // @B-EV-02 @QG-02 @DL-85
   it('[EV-02] the borrowed list carries both rules with our note', () => {
     for (const id of EVAL_RULES) {
       const entry = borrowed.recommended.find((rule) => rule.id === id);
@@ -114,7 +108,6 @@ describe('borrowed no-eval and no-new-func', () => {
     }
   });
 
-  // @B-EV-03 @QG-02
   it('[EV-03] only recommended, strict and internal switch them on', () => {
     const on = [
       ['recommended', configs.recommended],
@@ -128,7 +121,6 @@ describe('borrowed no-eval and no-new-func', () => {
         expect(Object.keys(rulesOf(configs[name])), name).not.toContain(id);
   });
 
-  // @B-EV-04 @QG-02
   it('[EV-04] only the recommended oxlint preset switches them on', () => {
     for (const text of [renderOxlintPreset('recommended'), shippedPreset('recommended')])
       for (const id of EVAL_RULES) expect(oxlintRulesOf(text)[id], id).toBe('error');
@@ -144,7 +136,6 @@ describe('borrowed no-eval and no-new-func', () => {
       expect(shippedPreset(name), name).toBe(renderOxlintPreset(name));
   });
 
-  // @B-EV-05 @QG-02
   it('[EV-05] string evaluation is reported under recommended and strict, a passed function is not', () => {
     for (const name of ['recommended', 'strict'] as const) {
       expect(reportedIds(name, EVAL), name).toEqual(['no-eval']);
