@@ -144,12 +144,7 @@ describe('core/yield-now', () => {
 
       it('[DL-19] a rejection of the platform yield passes through unchanged', async () => {
         const reason = Symbol('R');
-        installScheduler({
-          yield: async () => {
-            await Promise.resolve();
-            return throwNow(reason);
-          },
-        });
+        installScheduler({ yield: async () => Promise.resolve().then(() => throwNow(reason)) });
         await expect(yieldNow()).rejects.toBe(reason);
       });
 
@@ -188,8 +183,9 @@ describe('core/yield-now', () => {
         removeScheduler();
         const aborted = abortController();
         aborted.abort('stop');
-        const withOptions: (options: unknown) => Promise<void> = yieldNow;
-        await expect(withOptions({ signal: aborted.signal })).resolves.toBeUndefined();
+        await expect(
+          Reflect.apply(yieldNow, undefined, [{ signal: aborted.signal }]),
+        ).resolves.toBeUndefined();
       });
 
       it('[DL-19] the fallback leaves no timer behind', async () => {

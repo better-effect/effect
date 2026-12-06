@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { MESSAGE_KEYS } from '@better-effect/lint';
 import { runCodemod } from '../src/codemod.ts';
@@ -101,6 +102,12 @@ const applied = (result: CodemodResult): NonNullable<CodemodResult['applied']> =
 const provideSites = (result: CodemodResult, messageId: string) =>
   applied(result).filter((site) => site.rule === 'migrate-run' && site.messageId === messageId);
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const isCounts = (value: unknown): value is Readonly<Record<string, number>> =>
+  isRecord(value) && Object.values(value).every((item: unknown) => typeof item === 'number');
+
 interface ReportSite {
   readonly from: { readonly module: string };
   readonly group: string;
@@ -117,7 +124,44 @@ interface ReportJson {
   readonly files: readonly { readonly file: string; readonly sites: readonly ReportSite[] }[];
 }
 
-/** Runs the whole upgrade with the real codemod and returns report.json and report.md. */
+const isSite = (value: unknown): value is ReportSite =>
+  isRecord(value) &&
+  isRecord(value['from']) &&
+  typeof value['from']['module'] === 'string' &&
+  typeof value['group'] === 'string' &&
+  typeof value['outcome'] === 'string' &&
+  typeof value['confidence'] === 'string';
+
+const isFileEntry = (value: unknown): value is ReportJson['files'][number] =>
+  isRecord(value) &&
+  typeof value['file'] === 'string' &&
+  Array.isArray(value['sites']) &&
+  value['sites'].every(isSite);
+
+function reportJsonOf(text: string): ReportJson {
+  const parsed: unknown = JSON.parse(text);
+  const summary = isRecord(parsed) ? parsed['summary'] : undefined;
+  const files = isRecord(parsed) ? parsed['files'] : undefined;
+  if (
+    !isRecord(summary) ||
+    !isCounts(summary['byOutcome']) ||
+    !isCounts(summary['byConfidence']) ||
+    !isCounts(summary['byGroup']) ||
+    !Array.isArray(files) ||
+    !files.every(isFileEntry)
+  ) {
+    return unreachable('report.json lacks the summary counts or the per-file sites');
+  }
+  return {
+    summary: {
+      byOutcome: summary['byOutcome'],
+      byConfidence: summary['byConfidence'],
+      byGroup: summary['byGroup'],
+    },
+    files,
+  };
+}
+
 async function reportOf(
   files: Readonly<Record<string, string>>,
 ): Promise<{ readonly json: ReportJson; readonly markdown: string }> {
@@ -125,7 +169,10 @@ async function reportOf(
   const plugin = await loadRealPlugin();
   const ports = {
     ...realPorts,
-    git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+    git: {
+      isClean: async () => Promise.resolve(true),
+      headSha: async () => Promise.resolve('abc1234'),
+    },
   };
   const options: UpgradeOptions = {
     cwd: dir,
@@ -137,12 +184,13 @@ async function reportOf(
     importStyle: 'packages',
     allowNodeMismatch: false,
     nodeVersion: 'v24.0.0',
-    stages: { codemod: (opts, p) => runCodemod({ ...opts, plugin }, p) },
+    stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
   };
   await upgrade(options, ports);
-  const read = (name: string): Promise<string> => readFile(join(dir, 'be-migration', name), 'utf8');
+  const read = async (name: string): Promise<string> =>
+    readFile(join(dir, 'be-migration', name), 'utf8');
   return {
-    json: JSON.parse(await read('report.json')) as ReportJson,
+    json: reportJsonOf(await read('report.json')),
     markdown: await read('report.md'),
   };
 }
@@ -209,10 +257,12 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
   it('[T-1415] a second run changes nothing and lists nothing again (idempotent)', async () => {
     const dir = await projectWith(BASE);
     await codemodOf(dir, BASE_FILES);
-    const before = await Promise.all(BASE_FILES.map((file) => readFileText(dir, file)));
+    const before = await Promise.all(BASE_FILES.map(async (file) => readFileText(dir, file)));
     const second = await codemodOf(dir, BASE_FILES);
     expect(applied(second)).toEqual([]);
     expect(second.changedFiles).toEqual([]);
-    expect(await Promise.all(BASE_FILES.map((file) => readFileText(dir, file)))).toEqual(before);
+    expect(await Promise.all(BASE_FILES.map(async (file) => readFileText(dir, file)))).toEqual(
+      before,
+    );
   }, 90_000);
 });
