@@ -30,6 +30,11 @@ export default defineConfig([
       'import/no-mutable-exports': 'error',
       'unicorn/prefer-number-properties': 'error',
       'promise/no-multiple-resolved': 'error',
+      'node/no-process-exit': 'error',
+      'node/no-deprecated-api': 'error',
+      'node/no-unsupported-features/node-builtins': 'error',
+      'node/no-unsupported-features/es-builtins': 'error',
+      'node/no-unsupported-features/es-syntax': 'error',
       // QG-02.2 (DL-20): no string evaluation in our source, lint plan §3.4.
       'no-eval': 'error',
       'no-new-func': 'error',
