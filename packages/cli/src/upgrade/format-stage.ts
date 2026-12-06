@@ -18,16 +18,16 @@ async function formatPresent(run: Run, files: Iterable<string>): Promise<void> {
   noteFailure(run, await formatFiles(run.cwd, present, run.ports));
 }
 
-export function formatChanged(run: Run): Promise<void> {
-  return formatPresent(run, run.changed);
+export async function formatChanged(run: Run): Promise<void> {
+  await formatPresent(run, run.changed);
 }
 
 export function keptRounds(result: PolishResult): PolishResult['rounds'] {
   return result.rounds.filter((round) => round.findingsAfter < round.findingsBefore);
 }
 
-export function formatPolished(run: Run, result: PolishResult): Promise<void> {
-  return formatPresent(run, new Set(keptRounds(result).flatMap((round) => round.filesChanged)));
+export async function formatPolished(run: Run, result: PolishResult): Promise<void> {
+  await formatPresent(run, new Set(keptRounds(result).flatMap((round) => round.filesChanged)));
 }
 
 export async function formatReports(run: Run): Promise<void> {
