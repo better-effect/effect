@@ -18,21 +18,21 @@
     ]
   },
   "rslint": {
-    "packages/core/src/index.ts": [145, "da1fab1fb990e807"],
-    "packages/kernel/src/index.ts": [145, "da1fab1fb990e807"],
-    "packages/kernel/src/named-error.ts": [144, "3aa79eea87dca0d3"],
-    "packages/cli/src/index.ts": [144, "16a11e46d7789558"],
-    "packages/lint/src/rules/index.ts": [145, "4cedb73a15456a8c"],
-    "packages/core/test/named-error.spec.ts": [130, "7b76c74519a03b37"],
-    "packages/core/test/unreachable.spec.ts": [128, "33d34fe28af8a820"],
-    "tools/scripts/changed-lint.ts": [141, "217ee5c9b65b8cf1"],
-    "packages/core/src/resource.ts": [144, "4adfbf5104be2fb6"],
-    "tools/scripts/release-version.ts": [140, "0bd24108e314eaba"],
-    "eslint.config.ts": [139, "dc12adea3f784158"],
-    "tools/lint-fixtures/violations/console-call.ts": [143, "252a40b893c55595"],
+    "packages/core/src/index.ts": [148, "69018ca0b2c68a06"],
+    "packages/kernel/src/index.ts": [148, "69018ca0b2c68a06"],
+    "packages/kernel/src/named-error.ts": [147, "6fed0eaa90044c30"],
+    "packages/cli/src/index.ts": [147, "7e98a35aeb76e924"],
+    "packages/lint/src/rules/index.ts": [148, "ef4fd072a2daf797"],
+    "packages/core/test/named-error.spec.ts": [132, "4f7fa8a6b2f9f5f2"],
+    "packages/core/test/unreachable.spec.ts": [130, "8a4c0b824581463a"],
+    "tools/scripts/changed-lint.ts": [144, "0955bdd0e86b0951"],
+    "packages/core/src/resource.ts": [147, "b6c2432d31e72348"],
+    "tools/scripts/release-version.ts": [143, "0a48da7090a09f21"],
+    "eslint.config.ts": [142, "f26764f4a654f33c"],
+    "tools/lint-fixtures/violations/console-call.ts": [146, "7ef3c609d350df90"],
     "tools/lint-fixtures/violations/published-package/src/extraneous-dependency.ts": [
-      144,
-      "961577b9468a9335"
+      147,
+      "20ade455be9b8cc8"
     ]
   },
   "oxlint": {
