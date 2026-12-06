@@ -8,7 +8,6 @@ import { noSharedOpStateRule } from '../../src/rules/no-shared-op-state.ts';
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] valid, locals of the body, writes through the parameters and reads of outer constants are accepted',
     code: lines(
@@ -26,7 +25,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] exceptional, a body-local variable that shadows an outer name is not reported',
     code: lines(
@@ -43,7 +41,6 @@ const valid: ValidCase[] = [
       'export const keep = hits + cache.size;',
     ),
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] valid, writes outside any op body and in functions that are not op bodies are accepted',
     code: lines(
@@ -56,7 +53,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] valid, a mutating-looking method on a binding whose initialiser is not a collection is not judged',
     code: lines(
@@ -69,7 +65,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28 @T-1318
   {
     name: '[no-shared-op-state] valid, a test fake in test/fixtures.ts may record into captured state',
     code: lines(
@@ -84,7 +79,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'test/fixtures.ts',
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28 @T-1318
   {
     name: '[no-shared-op-state] valid, a test fake in src/router.test.ts may record into captured state',
     code: lines(
@@ -99,7 +93,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'src/router.test.ts',
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28 @T-1318
   {
     name: '[no-shared-op-state] valid, a test fake in src/__tests__/fake.ts may record into captured state',
     code: lines(
@@ -117,7 +110,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28 @T-1318
   {
     name: '[no-shared-op-state] exceptional, src/latest.ts only resembles a test path and is still judged',
     code: lines(
@@ -134,7 +126,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('sharedOpState', 6, 5), reportAt('sharedOpState', 7, 5)],
     output: null,
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28 @T-1318
   {
     name: '[no-shared-op-state] exceptional, src/testing/fake.ts only resembles a test path and is still judged',
     code: lines(
@@ -151,7 +142,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('sharedOpState', 6, 5), reportAt('sharedOpState', 7, 5)],
     output: null,
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] an update of a module-level counter in an op body is reported',
     code: lines(
@@ -165,7 +155,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('sharedOpState', 4, 3)],
     output: null,
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] assignments to a module-level variable are reported, compound operators included',
     code: lines(
@@ -179,7 +168,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('sharedOpState', 4, 3), reportAt('sharedOpState', 5, 3)],
     output: null,
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] a mutating method on a module-level Map is reported',
     code: lines(
@@ -195,7 +183,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('sharedOpState', 5, 3), reportAt('sharedOpState', 6, 3)],
     output: null,
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] a push on a module-level array literal is reported',
     code: lines(
@@ -208,7 +195,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('sharedOpState', 4, 3)],
     output: null,
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] member writes on an outer object are reported',
     code: lines(
@@ -229,7 +215,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] a let of the enclosing function captured and assigned by the op body is reported',
     code: lines(
@@ -245,7 +230,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('sharedOpState', 5, 5)],
     output: null,
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] a write inside a callback nested in the op body is reported',
     code: lines(
@@ -259,7 +243,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('sharedOpState', 4, 30)],
     output: null,
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] option mutatingMethods replaces the default list',
     code: lines(
@@ -275,7 +258,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('sharedOpState', 5, 3)],
     output: null,
   },
-  // @rule:no-shared-op-state @phase3 @catalogue:41 @fix:none @QG-10 @DV-28
   {
     name: '[no-shared-op-state] same output in all hosts',
     code: lines(
