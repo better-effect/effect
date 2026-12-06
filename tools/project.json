@@ -17,6 +17,7 @@
         "{workspaceRoot}/.husky/*",
         "{workspaceRoot}/.changeset/**/*",
         "{workspaceRoot}/.github/workflows/ci.yml",
+        "{workspaceRoot}/.github/workflows/merge-queue.yml",
         "{workspaceRoot}/**/tsconfig*.json"
       ],
       "executor": "nx:run-commands",
@@ -157,6 +158,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/pr-size.ts"
+      }
+    },
+    "queue-verdict": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/run-queue-verdict.ts"
       }
     },
     "vocabulary": {
