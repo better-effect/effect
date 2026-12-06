@@ -48,7 +48,7 @@ jobs:
       - name: Fetch the clean-room reference (git clone <reference> && git checkout <pin>)
         run: >-
           git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src &&
-          git -C ai-plans/upstream/effect-src checkout 584c9e090c744210543fae05d03ef1082a0f5489
+          git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9
 
       # The lint hosts load the built plugin.
       - name: Build the lint plugin (pnpm nx run-many -t build -p lint)

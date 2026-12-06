@@ -17,7 +17,7 @@
         "{workspaceRoot}/.husky/*",
         "{workspaceRoot}/.changeset/**/*",
         "{workspaceRoot}/.github/workflows/ci.yml",
-        "{workspaceRoot}/.github/workflows/merge-queue.yml",
+        "{workspaceRoot}/.github/workflows/**/*",
         "{workspaceRoot}/**/tsconfig*.json"
       ],
       "executor": "nx:run-commands",
