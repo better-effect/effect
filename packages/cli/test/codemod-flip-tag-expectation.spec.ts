@@ -64,13 +64,21 @@ describe('full codemod over the router aws-secrets test', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1363] a second run changes nothing', async () => {
-    const { first, second } = await migrate();
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1363] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate();
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1363] a _tag of plain data stays (exceptional)', async () => {
-    const { first } = await migrate();
-    expect(first).toContain("expect(payload).toMatchObject({ _tag: 'Data' })");
-  });
+  it(
+    '[T-1363] a _tag of plain data stays (exceptional)',
+    async () => {
+      const { first } = await migrate();
+      expect(first).toContain("expect(payload).toMatchObject({ _tag: 'Data' })");
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

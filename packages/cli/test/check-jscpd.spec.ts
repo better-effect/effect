@@ -130,67 +130,95 @@ describe('check jscpd step', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[DL-42] a duplicated block gives one finding that names both places', async () => {
-    const { result } = await run(SRC_ONLY, one);
-    const entries = [...result.findings, ...result.warnings].filter(
-      (entry) => entry.rule === 'jscpd/duplicate',
-    );
-    expect(entries).toHaveLength(1);
-    expect(entries[0]?.file).toBe('src/a.ts');
-    expect(entries[0]?.line).toBe(3);
-    expect(entries[0]?.message).toContain('src/a.ts:3-12');
-    expect(entries[0]?.message).toContain('src/b.ts:20-29');
-    expect(entries[0]?.message.toLowerCase()).toContain('shared function');
-  });
+  it(
+    '[DL-42] a duplicated block gives one finding that names both places',
+    async () => {
+      const { result } = await run(SRC_ONLY, one);
+      const entries = [...result.findings, ...result.warnings].filter(
+        (entry) => entry.rule === 'jscpd/duplicate',
+      );
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.file).toBe('src/a.ts');
+      expect(entries[0]?.line).toBe(3);
+      expect(entries[0]?.message).toContain('src/a.ts:3-12');
+      expect(entries[0]?.message).toContain('src/b.ts:20-29');
+      expect(entries[0]?.message.toLowerCase()).toContain('shared function');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-42 Q-LT-21] the duplicate is a warning in the default mode', async () => {
-    const { result } = await run(SRC_ONLY, one);
-    expect(result.findings).toEqual([]);
-    expect(result.warnings.map((entry) => entry.rule)).toEqual(['jscpd/duplicate']);
-    expect(result.exitCode).toBe(0);
-  });
+  it(
+    '[DL-42 Q-LT-21] the duplicate is a warning in the default mode',
+    async () => {
+      const { result } = await run(SRC_ONLY, one);
+      expect(result.findings).toEqual([]);
+      expect(result.warnings.map((entry) => entry.rule)).toEqual(['jscpd/duplicate']);
+      expect(result.exitCode).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-42 Q-LT-21] strict turns the duplicate into an error', async () => {
-    const { result } = await run(SRC_ONLY, one, true);
-    expect(result.findings.map((entry) => entry.rule)).toEqual(['jscpd/duplicate']);
-    expect(result.exitCode).toBe(1);
-  });
+  it(
+    '[DL-42 Q-LT-21] strict turns the duplicate into an error',
+    async () => {
+      const { result } = await run(SRC_ONLY, one, true);
+      expect(result.findings.map((entry) => entry.rule)).toEqual(['jscpd/duplicate']);
+      expect(result.exitCode).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-42] two duplicated blocks give two entries', async () => {
-    const second: Clone = {
-      first: 'src/c.ts',
-      firstLines: [1, 8],
-      second: 'src/d.ts',
-      secondLines: [4, 11],
-    };
-    const { result } = await run(SRC_ONLY, { kind: 'report', clones: [A_TO_B, second] });
-    expect(jscpdEntries(result)).toEqual(['jscpd/duplicate', 'jscpd/duplicate']);
-  });
+  it(
+    '[DL-42] two duplicated blocks give two entries',
+    async () => {
+      const second: Clone = {
+        first: 'src/c.ts',
+        firstLines: [1, 8],
+        second: 'src/d.ts',
+        secondLines: [4, 11],
+      };
+      const { result } = await run(SRC_ONLY, { kind: 'report', clones: [A_TO_B, second] });
+      expect(jscpdEntries(result)).toEqual(['jscpd/duplicate', 'jscpd/duplicate']);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-42] a project without repeated code is silent', async () => {
-    const { result, world } = await run(SRC_ONLY, { kind: 'report', clones: [] });
-    expect(jscpdEntries(result)).toEqual([]);
-    expect(result.exitCode).toBe(0);
-    expect(world.jscpdCalls).toHaveLength(1);
-  });
+  it(
+    '[DL-42] a project without repeated code is silent',
+    async () => {
+      const { result, world } = await run(SRC_ONLY, { kind: 'report', clones: [] });
+      expect(jscpdEntries(result)).toEqual([]);
+      expect(result.exitCode).toBe(0);
+      expect(world.jscpdCalls).toHaveLength(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-42] airlocks and policies are scanned next to src', async () => {
-    const { world } = await run(
-      { ...SRC_ONLY, 'airlocks/x.d.ts': 'export {};\n', 'policies/p.ts': SOURCE },
-      { kind: 'report', clones: [] },
-    );
-    const args = world.jscpdCalls[0]?.args ?? [];
-    for (const folder of ['src', 'airlocks', 'policies']) {
-      expect(args.some((arg) => arg === folder || arg.endsWith(`/${folder}`))).toBe(true);
-    }
-  });
+  it(
+    '[DL-42] airlocks and policies are scanned next to src',
+    async () => {
+      const { world } = await run(
+        { ...SRC_ONLY, 'airlocks/x.d.ts': 'export {};\n', 'policies/p.ts': SOURCE },
+        { kind: 'report', clones: [] },
+      );
+      const args = world.jscpdCalls[0]?.args ?? [];
+      for (const folder of ['src', 'airlocks', 'policies']) {
+        expect(args.some((arg) => arg === folder || arg.endsWith(`/${folder}`))).toBe(true);
+      }
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-42] a folder that does not exist is not scanned', async () => {
-    const { world } = await run(SRC_ONLY, { kind: 'report', clones: [] });
-    const args = world.jscpdCalls[0]?.args ?? [];
-    expect(args.some((arg) => arg === 'src' || arg.endsWith('/src'))).toBe(true);
-    expect(args.some((arg) => /(^|\/)(airlocks|policies)$/.test(arg))).toBe(false);
-  });
+  it(
+    '[DL-42] a folder that does not exist is not scanned',
+    async () => {
+      const { world } = await run(SRC_ONLY, { kind: 'report', clones: [] });
+      const args = world.jscpdCalls[0]?.args ?? [];
+      expect(args.some((arg) => arg === 'src' || arg.endsWith('/src'))).toBe(true);
+      expect(args.some((arg) => /(^|\/)(airlocks|policies)$/.test(arg))).toBe(false);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[DL-42] with none of the folders the detector is not started',
@@ -241,26 +269,38 @@ describe('check jscpd step', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[DL-42] an unreadable report is one warning', async () => {
-    const { result } = await run(SRC_ONLY, { kind: 'raw', code: 0, text: 'not json {' });
-    expect(result.warnings.map((entry) => entry.rule)).toEqual(['jscpd/unavailable']);
-    expect(result.findings).toEqual([]);
-  });
+  it(
+    '[DL-42] an unreadable report is one warning',
+    async () => {
+      const { result } = await run(SRC_ONLY, { kind: 'raw', code: 0, text: 'not json {' });
+      expect(result.warnings.map((entry) => entry.rule)).toEqual(['jscpd/unavailable']);
+      expect(result.findings).toEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-42] the report is removed after the run', async () => {
-    const { world } = await run(SRC_ONLY, one);
-    const output = world.outputs[0] ?? '';
-    expect(output).not.toBe('');
-    await expect(readFile(join(output, 'jscpd-report.json'), 'utf8')).rejects.toThrow();
-  });
+  it(
+    '[DL-42] the report is removed after the run',
+    async () => {
+      const { world } = await run(SRC_ONLY, one);
+      const output = world.outputs[0] ?? '';
+      expect(output).not.toBe('');
+      await expect(readFile(join(output, 'jscpd-report.json'), 'utf8')).rejects.toThrow();
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-42] the command prints the duplicate as a warning line', async () => {
-    const dir = await makeProject(SRC_ONLY);
-    const world = detector(dir, one);
-    const outcome = await runCheckCommand([], await projectInfo(dir), world.ports);
-    expect(outcome.exitCode).toBe(0);
-    expect(
-      outcome.lines.some((line) => line.startsWith('warning: src/a.ts:3: jscpd/duplicate')),
-    ).toBe(true);
-  });
+  it(
+    '[DL-42] the command prints the duplicate as a warning line',
+    async () => {
+      const dir = await makeProject(SRC_ONLY);
+      const world = detector(dir, one);
+      const outcome = await runCheckCommand([], await projectInfo(dir), world.ports);
+      expect(outcome.exitCode).toBe(0);
+      expect(
+        outcome.lines.some((line) => line.startsWith('warning: src/a.ts:3: jscpd/duplicate')),
+      ).toBe(true);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

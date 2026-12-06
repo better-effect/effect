@@ -402,16 +402,20 @@ describe('repair loop: call-site resolution end to end', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1379] repair writes no type text from a missing name (exceptional)', async () => {
-    const real = await repair({ 'src/a.ts': MISSING });
-    expect(real.text).toBe(MISSING);
-    expect(real.result.remaining.map((diagnostic) => diagnostic.message)).toEqual([
-      'Identifier expected.',
-    ]);
-    expect(real.result.exitCode).toBe(3);
+  it(
+    '[T-1379] repair writes no type text from a missing name (exceptional)',
+    async () => {
+      const real = await repair({ 'src/a.ts': MISSING });
+      expect(real.text).toBe(MISSING);
+      expect(real.result.remaining.map((diagnostic) => diagnostic.message)).toEqual([
+        'Identifier expected.',
+      ]);
+      expect(real.result.exitCode).toBe(3);
 
-    const scripted = await repair({ 'src/a.ts': MISSING }, scriptedCompiler(), 1);
-    expect(scripted.text).toContain("op<{ errors: Boom }>('broken')");
-    expect(scripted.text).not.toContain('typeof deliver.');
-  });
+      const scripted = await repair({ 'src/a.ts': MISSING }, scriptedCompiler(), 1);
+      expect(scripted.text).toContain("op<{ errors: Boom }>('broken')");
+      expect(scripted.text).not.toContain('typeof deliver.');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

@@ -180,11 +180,15 @@ describe('check notes', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CN-02] [regression] a project without an upgrade report has no CK-07 note', async () => {
-    const result = await checked({});
-    expect(notesOf(result, 'CK-07')).toEqual([]);
-    expectUntouched(result);
-  });
+  it(
+    '[CN-02] [regression] a project without an upgrade report has no CK-07 note',
+    async () => {
+      const result = await checked({});
+      expect(notesOf(result, 'CK-07')).toEqual([]);
+      expectUntouched(result);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   for (const [what, report] of FOREIGN_REPORTS) {
     it(
@@ -213,48 +217,68 @@ describe('check notes', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CN-03] the note names the longest mapping key that matches', async () => {
-    const keys = new Set(MAPPING.map((row) => row.key));
-    expect(['pipe', 'Function.pipe'].filter((key) => !keys.has(key))).toEqual([]);
-    const result = await checked({ 'NOTES.md': 'Replace Function.pipe by hand.\n' });
-    const notes = notesOf(result, 'CK-08');
-    expect(placesOf(notes)).toEqual(['NOTES.md:1']);
-    expect(notes[0]?.message).toContain('Function.pipe');
-  });
+  it(
+    '[CN-03] the note names the longest mapping key that matches',
+    async () => {
+      const keys = new Set(MAPPING.map((row) => row.key));
+      expect(['pipe', 'Function.pipe'].filter((key) => !keys.has(key))).toEqual([]);
+      const result = await checked({ 'NOTES.md': 'Replace Function.pipe by hand.\n' });
+      const notes = notesOf(result, 'CK-08');
+      expect(placesOf(notes)).toEqual(['NOTES.md:1']);
+      expect(notes[0]?.message).toContain('Function.pipe');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CN-03] [regression] a key inside a longer name is not a mention', async () => {
-    const result = await checked({ 'docs/names.md': NO_MENTIONS });
-    expect(notesOf(result, 'CK-08')).toEqual([]);
-    expectUntouched(result);
-  });
+  it(
+    '[CN-03] [regression] a key inside a longer name is not a mention',
+    async () => {
+      const result = await checked({ 'docs/names.md': NO_MENTIONS });
+      expect(notesOf(result, 'CK-08')).toEqual([]);
+      expectUntouched(result);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CN-04] markdown in dependency, output, report and dot folders is not read', async () => {
-    const mention = 'Effect.gen\n';
-    const result = await checked({
-      'README.md': mention,
-      'node_modules/x/readme.md': mention,
-      'be-migration/report.md': mention,
-      'dist/a.md': mention,
-      'coverage/a.md': mention,
-      '.github/notes.md': mention,
-    });
-    expect(placesOf(notesOf(result, 'CK-08'))).toEqual(['README.md:1']);
-  });
+  it(
+    '[CN-04] markdown in dependency, output, report and dot folders is not read',
+    async () => {
+      const mention = 'Effect.gen\n';
+      const result = await checked({
+        'README.md': mention,
+        'node_modules/x/readme.md': mention,
+        'be-migration/report.md': mention,
+        'dist/a.md': mention,
+        'coverage/a.md': mention,
+        '.github/notes.md': mention,
+      });
+      expect(placesOf(notesOf(result, 'CK-08'))).toEqual(['README.md:1']);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CN-05] [regression] markdown with no mention and an empty file give no note', async () => {
-    const result = await checked({ 'README.md': 'Nothing old is left here.\n', 'EMPTY.md': '' });
-    expect(notesOf(result, 'CK-08')).toEqual([]);
-    expectUntouched(result);
-  });
+  it(
+    '[CN-05] [regression] markdown with no mention and an empty file give no note',
+    async () => {
+      const result = await checked({ 'README.md': 'Nothing old is left here.\n', 'EMPTY.md': '' });
+      expect(notesOf(result, 'CK-08')).toEqual([]);
+      expectUntouched(result);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CN-05] a markdown file that cannot be read is passed over', async () => {
-    const result = await checked(
-      { 'broken.md': 'Effect.gen\n', 'later.md': 'Effect.gen\n' },
-      unreadable('broken.md'),
-    );
-    expect(placesOf(notesOf(result, 'CK-08'))).toEqual(['later.md:1']);
-    expectUntouched(result);
-  });
+  it(
+    '[CN-05] a markdown file that cannot be read is passed over',
+    async () => {
+      const result = await checked(
+        { 'broken.md': 'Effect.gen\n', 'later.md': 'Effect.gen\n' },
+        unreadable('broken.md'),
+      );
+      expect(placesOf(notesOf(result, 'CK-08'))).toEqual(['later.md:1']);
+      expectUntouched(result);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[CN-13] [regression] a run with nothing to note keeps the result keys and the printed lines',

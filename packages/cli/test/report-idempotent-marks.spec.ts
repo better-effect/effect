@@ -161,10 +161,14 @@ describe('[report idempotent marks] codemod', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[SP-17] a project with no retry has no marks', async () => {
-    const { marks } = await migrate(NO_RETRY);
-    expect(marks).toEqual([]);
-  });
+  it(
+    '[SP-17] a project with no retry has no marks',
+    async () => {
+      const { marks } = await migrate(NO_RETRY);
+      expect(marks).toEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });
 
 describe('[report idempotent marks] idempotentCalls', () => {

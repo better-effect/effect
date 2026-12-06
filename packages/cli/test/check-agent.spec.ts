@@ -174,32 +174,40 @@ describe('check agent mode', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[DL-49] the command prints the batch of a real project', async () => {
-    const dir = await makeProject(lateFiles(12));
-    const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
-    expect(outcome.lines).toHaveLength(11);
-    expect(outcome.lines[10]).toBe(
-      `2 more findings remain; fix this batch, commit, then run \`${AGENT_RERUN}\` again.`,
-    );
-    const files = outcome.lines.slice(0, 10).map((line) => line.split(':')[0]);
-    expect(files).toEqual(
-      Array.from({ length: 10 }, (_, n) => `src/f${String(n + 1).padStart(2, '0')}.ts`),
-    );
-    for (const line of outcome.lines.slice(0, 10)) {
-      expect(line).toMatch(/^src\/f\d\d\.ts:1: [^:]+: .+$/);
-    }
-  });
+  it(
+    '[DL-49] the command prints the batch of a real project',
+    async () => {
+      const dir = await makeProject(lateFiles(12));
+      const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
+      expect(outcome.lines).toHaveLength(11);
+      expect(outcome.lines[10]).toBe(
+        `2 more findings remain; fix this batch, commit, then run \`${AGENT_RERUN}\` again.`,
+      );
+      const files = outcome.lines.slice(0, 10).map((line) => line.split(':')[0]);
+      expect(files).toEqual(
+        Array.from({ length: 10 }, (_, n) => `src/f${String(n + 1).padStart(2, '0')}.ts`),
+      );
+      for (const line of outcome.lines.slice(0, 10)) {
+        expect(line).toMatch(/^src\/f\d\d\.ts:1: [^:]+: .+$/);
+      }
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-49] warnings are not part of a batch', async () => {
-    const dir = await makeProject({
-      'src/a.ts': CLEAN_SOURCE,
-      'package.json': CLEAN_PACKAGE,
-      'pnpm-lock.yaml': LOCKFILE,
-    });
-    const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
-    expect(outcome.exitCode).toBe(0);
-    expect(outcome.lines).toEqual(['No findings remain.']);
-  });
+  it(
+    '[DL-49] warnings are not part of a batch',
+    async () => {
+      const dir = await makeProject({
+        'src/a.ts': CLEAN_SOURCE,
+        'package.json': CLEAN_PACKAGE,
+        'pnpm-lock.yaml': LOCKFILE,
+      });
+      const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
+      expect(outcome.exitCode).toBe(0);
+      expect(outcome.lines).toEqual(['No findings remain.']);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[DL-49] --batch-size changes the batch',
@@ -273,21 +281,25 @@ describe('check agent mode', () => {
     });
   }
 
-  it('[FA-17] the largest batch size and its printed command read back', async () => {
-    const dir = await makeProject(lateFiles(12));
-    const args = ['--strict', '--format=agent', '--batch-size', '9007199254740991'];
-    const outcome = await runCheckCommand(args, await projectInfo(dir), ports);
-    expect(outcome.exitCode).toBe(1);
-    expect(outcome.lines).toHaveLength(13);
-    const last = outcome.lines[12] ?? '';
-    expect(last).toBe(
-      'This batch holds the last 12 findings; fix them, commit, then run `better-effect check --strict --format=agent --batch-size 9007199254740991` again to confirm that none remain.',
-    );
-    const printed = /`better-effect check ([^`]+)`/.exec(last)?.[1] ?? '';
-    const options = { strict: true, json: false, agent: true, batchSize: 9_007_199_254_740_991 };
-    expect(parseCheckArgs(printed.split(' '))).toEqual({ ok: true, options });
-    expect(parseCheckArgs(args)).toEqual({ ok: true, options });
-  });
+  it(
+    '[FA-17] the largest batch size and its printed command read back',
+    async () => {
+      const dir = await makeProject(lateFiles(12));
+      const args = ['--strict', '--format=agent', '--batch-size', '9007199254740991'];
+      const outcome = await runCheckCommand(args, await projectInfo(dir), ports);
+      expect(outcome.exitCode).toBe(1);
+      expect(outcome.lines).toHaveLength(13);
+      const last = outcome.lines[12] ?? '';
+      expect(last).toBe(
+        'This batch holds the last 12 findings; fix them, commit, then run `better-effect check --strict --format=agent --batch-size 9007199254740991` again to confirm that none remain.',
+      );
+      const printed = /`better-effect check ([^`]+)`/.exec(last)?.[1] ?? '';
+      const options = { strict: true, json: false, agent: true, batchSize: 9_007_199_254_740_991 };
+      expect(parseCheckArgs(printed.split(' '))).toEqual({ ok: true, options });
+      expect(parseCheckArgs(args)).toEqual({ ok: true, options });
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   for (const args of [
     ['--batch-size', '3'],
@@ -339,12 +351,16 @@ describe('check agent mode', () => {
       '9 more findings remain; fix this batch, commit, then run `better-effect check --strict --format=agent --batch-size 3` again.',
     ],
   ] as const) {
-    it(`[FA-12] the last line with findings left (${args.join(' ')})`, async () => {
-      const dir = await makeProject(lateFiles(count));
-      const outcome = await runCheckCommand(args, await projectInfo(dir), ports);
-      expect(outcome.exitCode).toBe(1);
-      expect(outcome.lines.at(-1)).toBe(line);
-    });
+    it(
+      `[FA-12] the last line with findings left (${args.join(' ')})`,
+      async () => {
+        const dir = await makeProject(lateFiles(count));
+        const outcome = await runCheckCommand(args, await projectInfo(dir), ports);
+        expect(outcome.exitCode).toBe(1);
+        expect(outcome.lines.at(-1)).toBe(line);
+      },
+      PIPELINE_TEST_TIMEOUT_MS,
+    );
   }
 
   for (const [count, start] of [
@@ -352,14 +368,18 @@ describe('check agent mode', () => {
     [3, 'This batch holds the last 3 findings; fix them'],
     [10, 'This batch holds the last 10 findings; fix them'],
   ] as const) {
-    it(`[FA-13] the last batch asks for a confirming run (findings: ${String(count)})`, async () => {
-      const dir = await makeProject(lateFiles(count));
-      const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
-      expect(outcome.exitCode).toBe(1);
-      expect(outcome.lines).toHaveLength(count + 1);
-      expect(outcome.lines[count]).toBe(
-        `${start}, commit, then run \`${AGENT_RERUN}\` again to confirm that none remain.`,
-      );
-    });
+    it(
+      `[FA-13] the last batch asks for a confirming run (findings: ${String(count)})`,
+      async () => {
+        const dir = await makeProject(lateFiles(count));
+        const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
+        expect(outcome.exitCode).toBe(1);
+        expect(outcome.lines).toHaveLength(count + 1);
+        expect(outcome.lines[count]).toBe(
+          `${start}, commit, then run \`${AGENT_RERUN}\` again to confirm that none remain.`,
+        );
+      },
+      PIPELINE_TEST_TIMEOUT_MS,
+    );
   }
 });

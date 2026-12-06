@@ -51,13 +51,21 @@ describe('codemod over TestClock.setTime with a Date', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1201] a second run changes nothing', async () => {
-    const { first, second } = await migrate("new Date('2024-01-01T00:00:00Z')");
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1201] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate("new Date('2024-01-01T00:00:00Z')");
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1201] a computed Date reads its epoch milliseconds (exceptional)', async () => {
-    const { first } = await migrate('new Date(start + 1000)');
-    expect(first).toContain('await clock.set(new Date(start + 1000).getTime());');
-  });
+  it(
+    '[T-1201] a computed Date reads its epoch milliseconds (exceptional)',
+    async () => {
+      const { first } = await migrate('new Date(start + 1000)');
+      expect(first).toContain('await clock.set(new Date(start + 1000).getTime());');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

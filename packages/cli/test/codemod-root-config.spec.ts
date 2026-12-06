@@ -67,43 +67,55 @@ describe('codemod with root files outside tsconfig', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1281] an Effect-importing file outside tsconfig is still reported, not silently skipped', async () => {
-    const dir = await project({ 'extra.config.ts': EFFECT_CONFIG });
-    const result = await runCodemod(
-      { cwd: dir, files: ['src/app.ts', 'extra.config.ts'], plugin: await loadRealPlugin() },
-      realPorts,
-    );
-    expect(result.errors.map((error) => error.file)).toEqual(['extra.config.ts']);
-  });
+  it(
+    '[T-1281] an Effect-importing file outside tsconfig is still reported, not silently skipped',
+    async () => {
+      const dir = await project({ 'extra.config.ts': EFFECT_CONFIG });
+      const result = await runCodemod(
+        { cwd: dir, files: ['src/app.ts', 'extra.config.ts'], plugin: await loadRealPlugin() },
+        realPorts,
+      );
+      expect(result.errors.map((error) => error.file)).toEqual(['extra.config.ts']);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1281] a file that does not exist is reported while the config is still passed over', async () => {
-    const dir = await project({ 'rslib.config.ts': RSLIB_CONFIG });
-    const result = await runCodemod(
-      {
-        cwd: dir,
-        files: ['rslib.config.ts', 'missing.config.ts'],
-        plugin: await loadRealPlugin(),
-      },
-      realPorts,
-    );
-    expect(result.errors.map((error) => error.file)).toEqual(['missing.config.ts']);
-  });
+  it(
+    '[T-1281] a file that does not exist is reported while the config is still passed over',
+    async () => {
+      const dir = await project({ 'rslib.config.ts': RSLIB_CONFIG });
+      const result = await runCodemod(
+        {
+          cwd: dir,
+          files: ['rslib.config.ts', 'missing.config.ts'],
+          plugin: await loadRealPlugin(),
+        },
+        realPorts,
+      );
+      expect(result.errors.map((error) => error.file)).toEqual(['missing.config.ts']);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1281] a file that cannot be read is passed over without a crash', async () => {
-    const dir = await project({ 'rslib.config.ts': RSLIB_CONFIG });
-    const fs: Fs = {
-      ...realPorts.fs,
-      readText: async (path) =>
-        path.endsWith('rslib.config.ts')
-          ? Promise.reject(new Error(`EACCES: ${path}`))
-          : realPorts.fs.readText(path),
-    };
-    const ports: Ports = { ...realPorts, fs };
-    const result = await runCodemod(
-      { cwd: dir, files: ['src/app.ts', 'rslib.config.ts'], plugin: await loadRealPlugin() },
-      ports,
-    );
-    expect(result.errors).toEqual([]);
-    expect(await readFileText(dir, 'src/app.ts')).not.toBe(APP);
-  });
+  it(
+    '[T-1281] a file that cannot be read is passed over without a crash',
+    async () => {
+      const dir = await project({ 'rslib.config.ts': RSLIB_CONFIG });
+      const fs: Fs = {
+        ...realPorts.fs,
+        readText: async (path) =>
+          path.endsWith('rslib.config.ts')
+            ? Promise.reject(new Error(`EACCES: ${path}`))
+            : realPorts.fs.readText(path),
+      };
+      const ports: Ports = { ...realPorts, fs };
+      const result = await runCodemod(
+        { cwd: dir, files: ['src/app.ts', 'rslib.config.ts'], plugin: await loadRealPlugin() },
+        ports,
+      );
+      expect(result.errors).toEqual([]);
+      expect(await readFileText(dir, 'src/app.ts')).not.toBe(APP);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

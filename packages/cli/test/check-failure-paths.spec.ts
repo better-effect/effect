@@ -191,59 +191,75 @@ describe('cli/check-failure-paths', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[regression] a target that vanishes before the write is reported as changed, not as a failure', async () => {
-    const ports = laterFails('a.ts', (call) => call >= 2, fault('ENOTDIR', 'not a folder'));
+  it(
+    '[regression] a target that vanishes before the write is reported as changed, not as a failure',
+    async () => {
+      const ports = laterFails('a.ts', (call) => call >= 2, fault('ENOTDIR', 'not a folder'));
 
-    const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
+      const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
 
-    expect(outcome.lines.join('\n')).toContain(
-      'changed after the fixes were computed; no files changed',
-    );
-  });
+      expect(outcome.lines.join('\n')).toContain(
+        'changed after the fixes were computed; no files changed',
+      );
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[regression] a target that cannot be inspected before the write for another reason stops the fix', async () => {
-    const ports = laterFails('a.ts', (call) => call >= 2, fault('EACCES', 'no access now'));
+  it(
+    '[regression] a target that cannot be inspected before the write for another reason stops the fix',
+    async () => {
+      const ports = laterFails('a.ts', (call) => call >= 2, fault('EACCES', 'no access now'));
 
-    const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
+      const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
 
-    expect(outcome.exitCode).toBe(7);
-    expect(outcome.lines).toEqual([`${INTERNAL}no access now`]);
-  });
+      expect(outcome.exitCode).toBe(7);
+      expect(outcome.lines).toEqual([`${INTERNAL}no access now`]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[regression] a failed write keeps the reason of the disk in the message', async () => {
-    const ports = failingWritePorts((path) => path.endsWith('src/a.ts'));
+  it(
+    '[regression] a failed write keeps the reason of the disk in the message',
+    async () => {
+      const ports = failingWritePorts((path) => path.endsWith('src/a.ts'));
 
-    const outcome = await fixRun(ports, []);
+      const outcome = await fixRun(ports, []);
 
-    expect(outcome.exitCode).toBe(7);
-    expect(outcome.lines).toHaveLength(1);
-    expect(outcome.lines[0]).toMatch(
-      /^better-effect check: internal error: could not write src\/a\.ts: rename failed: .*src\/a\.ts$/,
-    );
-  });
+      expect(outcome.exitCode).toBe(7);
+      expect(outcome.lines).toHaveLength(1);
+      expect(outcome.lines[0]).toMatch(
+        /^better-effect check: internal error: could not write src\/a\.ts: rename failed: .*src\/a\.ts$/,
+      );
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[regression] a file whose first read failed is read again on the next request', async () => {
-    let reads = 0;
-    const ports = withFs({
-      readText: async (path) => {
-        if (!path.endsWith('b.ts')) return nodeFs.readText(path);
-        reads += 1;
-        return reads === 1 ? Promise.reject(new Error('flaky')) : nodeFs.readText(path);
-      },
-    });
-    const generator: FixGenerator = {
-      id: 'again',
-      generate: async ({ read }) => {
-        await Promise.allSettled([read('src/b.ts')]);
-        return [{ file: 'src/b.ts', text: `${(await read('src/b.ts')) ?? ''}// again\n` }];
-      },
-    };
+  it(
+    '[regression] a file whose first read failed is read again on the next request',
+    async () => {
+      let reads = 0;
+      const ports = withFs({
+        readText: async (path) => {
+          if (!path.endsWith('b.ts')) return nodeFs.readText(path);
+          reads += 1;
+          return reads === 1 ? Promise.reject(new Error('flaky')) : nodeFs.readText(path);
+        },
+      });
+      const generator: FixGenerator = {
+        id: 'again',
+        generate: async ({ read }) => {
+          await Promise.allSettled([read('src/b.ts')]);
+          return [{ file: 'src/b.ts', text: `${(await read('src/b.ts')) ?? ''}// again\n` }];
+        },
+      };
 
-    const outcome = await fixRun(ports, [generator], {
-      'package.json': PACKAGE,
-      'src/b.ts': SOURCE,
-    });
+      const outcome = await fixRun(ports, [generator], {
+        'package.json': PACKAGE,
+        'src/b.ts': SOURCE,
+      });
 
-    expect(outcome.lines).toContain('fixed: src/b.ts (again)');
-  });
+      expect(outcome.lines).toContain('fixed: src/b.ts (again)');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

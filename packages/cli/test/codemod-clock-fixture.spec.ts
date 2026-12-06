@@ -88,15 +88,23 @@ describe('codemod over a pinned-clock harness', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1333] a second run changes nothing', async () => {
-    const { first, second } = await migrate();
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1333] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate();
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1333] the clock stays out of the spread and the entry is left for the run (exceptional)', async () => {
-    const { first } = await migrate();
-    expect(first).not.toContain('...fixedClock(');
-    expect(first).toContain('clock: () => fixedClock(NOW_MS)');
-    expect(first).toContain("fakeClock({ now: nowMs, sleep: 'real' })");
-  });
+  it(
+    '[T-1333] the clock stays out of the spread and the entry is left for the run (exceptional)',
+    async () => {
+      const { first } = await migrate();
+      expect(first).not.toContain('...fixedClock(');
+      expect(first).toContain('clock: () => fixedClock(NOW_MS)');
+      expect(first).toContain("fakeClock({ now: nowMs, sleep: 'real' })");
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

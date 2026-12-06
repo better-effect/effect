@@ -118,20 +118,32 @@ describe('codemod over a handler module and a pinned-clock fixture module', () =
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1360] a second run changes nothing', async () => {
-    const { handler, fixtures: first, second } = await migrate();
-    expect(second).toBe(handler + first);
-  });
+  it(
+    '[T-1360] a second run changes nothing',
+    async () => {
+      const { handler, fixtures: first, second } = await migrate();
+      expect(second).toBe(handler + first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1360] a handler factory that nobody gives a clock keeps its signature (invalid input)', async () => {
-    const { handler, fixtures: migrated } = await migrate(false);
-    expect(handler).not.toContain('clock');
-    expect(migrated).not.toContain('clock');
-  });
+  it(
+    '[T-1360] a handler factory that nobody gives a clock keeps its signature (invalid input)',
+    async () => {
+      const { handler, fixtures: migrated } = await migrate(false);
+      expect(handler).not.toContain('clock');
+      expect(migrated).not.toContain('clock');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1360] the clock entry is passed to the factory, not left in the deps map (exceptional)', async () => {
-    const { fixtures: migrated } = await migrate();
-    expect(migrated).not.toContain('clock: () => fixedClock(NOW_MS)');
-    expect(migrated).toContain('{ clock: fixedClock(NOW_MS) }');
-  });
+  it(
+    '[T-1360] the clock entry is passed to the factory, not left in the deps map (exceptional)',
+    async () => {
+      const { fixtures: migrated } = await migrate();
+      expect(migrated).not.toContain('clock: () => fixedClock(NOW_MS)');
+      expect(migrated).toContain('{ clock: fixedClock(NOW_MS) }');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

@@ -116,9 +116,13 @@ describe('codemod over a harness whose layer map holds a spread', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1351] the map is built by wire and not handed over as deps (exceptional)', async () => {
-    const { first } = await migrate();
-    expect(first).toContain('wire(layer');
-    expect(first).not.toContain('(sync(extra), layer)');
-  });
+  it(
+    '[T-1351] the map is built by wire and not handed over as deps (exceptional)',
+    async () => {
+      const { first } = await migrate();
+      expect(first).toContain('wire(layer');
+      expect(first).not.toContain('(sync(extra), layer)');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

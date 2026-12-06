@@ -66,20 +66,24 @@ function build(files: Readonly<Record<string, string>>): ReadonlyMap<string, Fil
 }
 
 describe('hintRuleOptions plain deps imports', () => {
-  it('[T-1270] a runtime file that merges the provided factory gets plainDepsImports with the service name', () => {
-    const result = build({
-      [STORE]: storeSource(SUCCEED_CURRIED),
-      [TEST]: TEST_SRC,
-      [APP]: APP_SRC,
-    });
-    expect(result.get(APP)).toEqual({
-      'migrate-services': { plainDepsImports: ['makeStoreLayer:Store'] },
-    });
-    expect(result.get(STORE)).toEqual({
-      'migrate-services': { providedDepsExports: ['makeStoreLayer'] },
-    });
-    expect(result.get(TEST)).toEqual({ 'migrate-services': { serviceImports: ['Store'] } });
-  });
+  it(
+    '[T-1270] a runtime file that merges the provided factory gets plainDepsImports with the service name',
+    () => {
+      const result = build({
+        [STORE]: storeSource(SUCCEED_CURRIED),
+        [TEST]: TEST_SRC,
+        [APP]: APP_SRC,
+      });
+      expect(result.get(APP)).toEqual({
+        'migrate-services': { plainDepsImports: ['makeStoreLayer:Store'] },
+      });
+      expect(result.get(STORE)).toEqual({
+        'migrate-services': { providedDepsExports: ['makeStoreLayer'] },
+      });
+      expect(result.get(TEST)).toEqual({ 'migrate-services': { serviceImports: ['Store'] } });
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1270] a renamed import gives the local name, and a direct runtime layer and the two-argument succeed count too', () => {
     const result = build({
@@ -95,15 +99,21 @@ describe('hintRuleOptions plain deps imports', () => {
     expect(result.get(APP)).toEqual({ 'migrate-services': { plainDepsImports: ['mk:Store'] } });
   });
 
-  it('[T-1270] no hint when nothing provides the factory, when it is not built by Layer.succeed, or when the file only provides it', () => {
-    expect(build({ [STORE]: storeSource(SUCCEED_CURRIED), [APP]: APP_SRC }).has(APP)).toBe(false);
-    expect(
-      build({ [STORE]: storeSource(EFFECT_LAYER), [TEST]: TEST_SRC, [APP]: APP_SRC }).has(APP),
-    ).toBe(false);
-    expect(
-      build({ [STORE]: storeSource(SUCCEED_CURRIED), [TEST]: TEST_SRC, [APP]: TEST_SRC }).get(APP),
-    ).toEqual({ 'migrate-services': { serviceImports: ['Store'] } });
-  });
+  it(
+    '[T-1270] no hint when nothing provides the factory, when it is not built by Layer.succeed, or when the file only provides it',
+    () => {
+      expect(build({ [STORE]: storeSource(SUCCEED_CURRIED), [APP]: APP_SRC }).has(APP)).toBe(false);
+      expect(
+        build({ [STORE]: storeSource(EFFECT_LAYER), [TEST]: TEST_SRC, [APP]: APP_SRC }).has(APP),
+      ).toBe(false);
+      expect(
+        build({ [STORE]: storeSource(SUCCEED_CURRIED), [TEST]: TEST_SRC, [APP]: TEST_SRC }).get(
+          APP,
+        ),
+      ).toEqual({ 'migrate-services': { serviceImports: ['Store'] } });
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1270] an unparsable importer gives no hint and nothing is thrown', () => {
     const files = {

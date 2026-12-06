@@ -54,13 +54,21 @@ describe('full codemod over a flipped test with an awkward tag', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1397] a second run changes nothing', async () => {
-    const { first, second } = await migrate();
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1397] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate();
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1397] the output has no raw line separator inside the literal (exceptional)', async () => {
-    const { first } = await migrate();
-    expect(tagLiteralOf(first)).not.toMatch(/[\n\u2028]/u);
-  });
+  it(
+    '[T-1397] the output has no raw line separator inside the literal (exceptional)',
+    async () => {
+      const { first } = await migrate();
+      expect(tagLiteralOf(first)).not.toMatch(/[\n\u2028]/u);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

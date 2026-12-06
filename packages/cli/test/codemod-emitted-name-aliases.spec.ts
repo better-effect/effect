@@ -107,18 +107,26 @@ describe('codemod emitted name aliases', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1339] a second codemod run leaves the migrated file as it is (idempotent)', async () => {
-    const { text, second } = await migrate(WITH_LOCALS);
-    expect(second).toBe(text);
-  });
+  it(
+    '[T-1339] a second codemod run leaves the migrated file as it is (idempotent)',
+    async () => {
+      const { text, second } = await migrate(WITH_LOCALS);
+      expect(second).toBe(text);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1339] a file without the clash keeps the plain names and runs', async () => {
-    const { errors, text, dir } = await migrate(WITHOUT_LOCALS);
-    expect(errors).toEqual([]);
-    expect(text).not.toContain(' as mapOp');
-    expect(text).not.toContain('Op(');
-    expect(text).toContain('wire(');
-    const { stdout } = await execute(dir);
-    expect(stdout).toBe('result=42\n');
-  });
+  it(
+    '[T-1339] a file without the clash keeps the plain names and runs',
+    async () => {
+      const { errors, text, dir } = await migrate(WITHOUT_LOCALS);
+      expect(errors).toEqual([]);
+      expect(text).not.toContain(' as mapOp');
+      expect(text).not.toContain('Op(');
+      expect(text).toContain('wire(');
+      const { stdout } = await execute(dir);
+      expect(stdout).toBe('result=42\n');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

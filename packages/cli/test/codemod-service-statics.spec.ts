@@ -52,21 +52,25 @@ function build(files: Readonly<Record<string, string>>): ReadonlyMap<string, Fil
 }
 
 describe('hintRuleOptions service imports', () => {
-  it('[T-1310] a file that reads a static layer of an imported service class gets both hints', () => {
-    const result = build({
-      [DELIVERY]: DELIVERY_SRC,
-      [CONFIG]: CONFIG_SRC,
-      [HANDLER]: HANDLER_SRC,
-    });
-    expect(result.get(HANDLER)).toEqual({
-      'migrate-services': {
-        staticLayerImports: ['Delivery.alb:Delivery'],
-        serviceImports: ['Delivery', 'RouterConfig'],
-      },
-    });
-    expect(result.has(DELIVERY)).toBe(false);
-    expect(result.has(CONFIG)).toBe(false);
-  });
+  it(
+    '[T-1310] a file that reads a static layer of an imported service class gets both hints',
+    () => {
+      const result = build({
+        [DELIVERY]: DELIVERY_SRC,
+        [CONFIG]: CONFIG_SRC,
+        [HANDLER]: HANDLER_SRC,
+      });
+      expect(result.get(HANDLER)).toEqual({
+        'migrate-services': {
+          staticLayerImports: ['Delivery.alb:Delivery'],
+          serviceImports: ['Delivery', 'RouterConfig'],
+        },
+      });
+      expect(result.has(DELIVERY)).toBe(false);
+      expect(result.has(CONFIG)).toBe(false);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1310] a renamed import gives the alias as the local name and the class name after the colon', () => {
     const result = build({
@@ -200,38 +204,42 @@ describe('codemod with service imports', () => {
 });
 
 describe('codemod service import beside a generator rewrite', () => {
-  it('[T-1350] the constant import is added when another rule rewrote the import block in the same pass', async () => {
-    const dir = await makeProject({
-      'src/delivery.ts': DELIVERY_SRC,
-      'src/config.ts': CONFIG_SRC,
-      'src/handler.ts': [
-        "import { Effect, Layer } from 'effect';",
-        "import { RouterConfig } from './config.ts';",
-        "import { Delivery, makeRequest } from './delivery.ts';",
-        '',
-        'export const load = Effect.gen(function* () {',
-        '  const config = yield* RouterConfig;',
-        '  return config.port + makeRequest(1);',
-        '});',
-        '',
-        'export function routerLayer(',
-        '  delivery: Layer.Layer<Delivery, never, RouterConfig> = Delivery.alb,',
-        '): Layer.Layer<Delivery, never, RouterConfig> {',
-        '  return delivery;',
-        '}',
-        '',
-      ].join('\n'),
-    });
-    const plugin = await loadRealPlugin();
-    const files = ['src/delivery.ts', 'src/config.ts', 'src/handler.ts'];
-    const result = await runCodemod({ cwd: dir, files, plugin }, realPorts);
-    expect(result.errors).toEqual([]);
-    const handler = await readFileText(dir, 'src/handler.ts');
-    expect(handler).toContain('= deliveryAlb');
-    expect(handler).not.toContain('Delivery.alb');
-    expect(handler).toMatch(/import \{[^}]*\bdeliveryAlb\b[^}]*\} from '\.\/delivery\.ts'/);
-    const again = await runCodemod({ cwd: dir, files, plugin }, realPorts);
-    expect(again.errors).toEqual([]);
-    expect(await readFileText(dir, 'src/handler.ts')).toBe(handler);
-  });
+  it(
+    '[T-1350] the constant import is added when another rule rewrote the import block in the same pass',
+    async () => {
+      const dir = await makeProject({
+        'src/delivery.ts': DELIVERY_SRC,
+        'src/config.ts': CONFIG_SRC,
+        'src/handler.ts': [
+          "import { Effect, Layer } from 'effect';",
+          "import { RouterConfig } from './config.ts';",
+          "import { Delivery, makeRequest } from './delivery.ts';",
+          '',
+          'export const load = Effect.gen(function* () {',
+          '  const config = yield* RouterConfig;',
+          '  return config.port + makeRequest(1);',
+          '});',
+          '',
+          'export function routerLayer(',
+          '  delivery: Layer.Layer<Delivery, never, RouterConfig> = Delivery.alb,',
+          '): Layer.Layer<Delivery, never, RouterConfig> {',
+          '  return delivery;',
+          '}',
+          '',
+        ].join('\n'),
+      });
+      const plugin = await loadRealPlugin();
+      const files = ['src/delivery.ts', 'src/config.ts', 'src/handler.ts'];
+      const result = await runCodemod({ cwd: dir, files, plugin }, realPorts);
+      expect(result.errors).toEqual([]);
+      const handler = await readFileText(dir, 'src/handler.ts');
+      expect(handler).toContain('= deliveryAlb');
+      expect(handler).not.toContain('Delivery.alb');
+      expect(handler).toMatch(/import \{[^}]*\bdeliveryAlb\b[^}]*\} from '\.\/delivery\.ts'/);
+      const again = await runCodemod({ cwd: dir, files, plugin }, realPorts);
+      expect(again.errors).toEqual([]);
+      expect(await readFileText(dir, 'src/handler.ts')).toBe(handler);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

@@ -56,16 +56,24 @@ describe('codemod generator yield shapes', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1313] a failure written as a call argument is not converted and the generator stays', async () => {
-    const { errors, text } = await convert(CALLED_FAILURE);
-    expect(errors).toEqual([]);
-    expect(text).toContain('foo(yield* new Expired())');
-    expect(text).toContain('function*');
-  });
+  it(
+    '[T-1313] a failure written as a call argument is not converted and the generator stays',
+    async () => {
+      const { errors, text } = await convert(CALLED_FAILURE);
+      expect(errors).toEqual([]);
+      expect(text).toContain('foo(yield* new Expired())');
+      expect(text).toContain('function*');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1313] a file with no generator is left alone (exceptional)', async () => {
-    const { errors, text } = await convert(PLAIN);
-    expect(errors).toEqual([]);
-    expect(text).toBe(PLAIN);
-  });
+  it(
+    '[T-1313] a file with no generator is left alone (exceptional)',
+    async () => {
+      const { errors, text } = await convert(PLAIN);
+      expect(errors).toEqual([]);
+      expect(text).toBe(PLAIN);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

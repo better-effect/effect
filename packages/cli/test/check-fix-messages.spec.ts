@@ -62,10 +62,14 @@ describe('check fix messages', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[DL-49] a message whose "Fix:" part is empty is a finding', async () => {
-    const { mine } = await run(pluginOf({ bad: 'Wrong. Fix:  ' }));
-    expect(mine.map((f) => f.file)).toEqual(['demo']);
-  });
+  it(
+    '[DL-49] a message whose "Fix:" part is empty is a finding',
+    async () => {
+      const { mine } = await run(pluginOf({ bad: 'Wrong. Fix:  ' }));
+      expect(mine.map((f) => f.file)).toEqual(['demo']);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[DL-49] the finding is an error in the default mode and in strict mode',
@@ -79,18 +83,26 @@ describe('check fix messages', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[DL-49] a plugin whose messages all have a fix adds nothing', async () => {
-    const { result, mine } = await run(pluginOf({ ok: 'Wrong. Fix: use the other call' }));
-    expect(mine).toEqual([]);
-    expect(result.exitCode).toBe(0);
-  });
+  it(
+    '[DL-49] a plugin whose messages all have a fix adds nothing',
+    async () => {
+      const { result, mine } = await run(pluginOf({ ok: 'Wrong. Fix: use the other call' }));
+      expect(mine).toEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-49] a rule without messages is skipped and a non-text message is reported', async () => {
-    const { mine } = await run({
-      rules: { quiet: {}, odd: { meta: { messages: { n: 42 } } } },
-    });
-    expect(mine).toHaveLength(1);
-    expect(mine[0]?.file).toBe('odd');
-    expect(mine[0]?.message).toContain('42');
-  });
+  it(
+    '[DL-49] a rule without messages is skipped and a non-text message is reported',
+    async () => {
+      const { mine } = await run({
+        rules: { quiet: {}, odd: { meta: { messages: { n: 42 } } } },
+      });
+      expect(mine).toHaveLength(1);
+      expect(mine[0]?.file).toBe('odd');
+      expect(mine[0]?.message).toContain('42');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

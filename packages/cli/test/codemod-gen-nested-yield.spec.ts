@@ -56,26 +56,38 @@ describe('codemod nested yield', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1330] a second run over the output changes nothing', async () => {
-    const dir = await makeProject({ 'src/handler.ts': FAN_OUT });
-    const plugin = await loadRealPlugin();
-    await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
-    const first = await readFileText(dir, 'src/handler.ts');
-    const second = await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
-    expect(second.errors).toEqual([]);
-    expect(await readFileText(dir, 'src/handler.ts')).toBe(first);
-  });
+  it(
+    '[T-1330] a second run over the output changes nothing',
+    async () => {
+      const dir = await makeProject({ 'src/handler.ts': FAN_OUT });
+      const plugin = await loadRealPlugin();
+      await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
+      const first = await readFileText(dir, 'src/handler.ts');
+      const second = await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
+      expect(second.errors).toEqual([]);
+      expect(await readFileText(dir, 'src/handler.ts')).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1330] a failure inside the operand of another yield is not converted and the generator stays', async () => {
-    const { errors, text } = await convert(FAILURE_IN_OPERAND);
-    expect(errors).toEqual([]);
-    expect(text).toContain('yield* foo(yield* new Expired())');
-    expect(text).toContain('function*');
-  });
+  it(
+    '[T-1330] a failure inside the operand of another yield is not converted and the generator stays',
+    async () => {
+      const { errors, text } = await convert(FAILURE_IN_OPERAND);
+      expect(errors).toEqual([]);
+      expect(text).toContain('yield* foo(yield* new Expired())');
+      expect(text).toContain('function*');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1330] a file with no generator is left alone (exceptional)', async () => {
-    const { errors, text } = await convert(PLAIN);
-    expect(errors).toEqual([]);
-    expect(text).toBe(PLAIN);
-  });
+  it(
+    '[T-1330] a file with no generator is left alone (exceptional)',
+    async () => {
+      const { errors, text } = await convert(PLAIN);
+      expect(errors).toEqual([]);
+      expect(text).toBe(PLAIN);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

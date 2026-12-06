@@ -144,16 +144,20 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CF-03] a generator runs after the lint fixes, and --yes asks nothing', async () => {
-    const dir = await durationProject();
-    const { questions, hooks } = asking('n');
+  it(
+    '[CF-03] a generator runs after the lint fixes, and --yes asks nothing',
+    async () => {
+      const dir = await durationProject();
+      const { questions, hooks } = asking('n');
 
-    const outcome = await run(dir, ['--fix', '--yes'], { ...hooks, generators: [stamp] });
+      const outcome = await run(dir, ['--fix', '--yes'], { ...hooks, generators: [stamp] });
 
-    await expect(source(dir)).resolves.toBe(`${FIXED}// stamped\n`);
-    expect(outcome.lines[0]).toBe('fixed: src/a.ts (lint, stamp)');
-    expect(questions).toEqual([]);
-  });
+      await expect(source(dir)).resolves.toBe(`${FIXED}// stamped\n`);
+      expect(outcome.lines[0]).toBe('fixed: src/a.ts (lint, stamp)');
+      expect(questions).toEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   const ANSWERS: readonly (readonly [string, string, string])[] = [
     ['y', FIXED, 'fixed: src/a.ts (lint)'],
@@ -164,39 +168,47 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
     ['nope', DURATION_SOURCE, 'check --fix: no files changed'],
   ];
   for (const [answer, text, first] of ANSWERS) {
-    it(`[CF-04] on a terminal the answer ${JSON.stringify(answer)} decides`, async () => {
-      const dir = await durationProject();
-      const { questions, hooks } = asking(answer);
+    it(
+      `[CF-04] on a terminal the answer ${JSON.stringify(answer)} decides`,
+      async () => {
+        const dir = await durationProject();
+        const { questions, hooks } = asking(answer);
 
-      const outcome = await run(dir, ['--fix'], hooks);
+        const outcome = await run(dir, ['--fix'], hooks);
 
-      expect(questions).toHaveLength(1);
-      expect(questions[0]).toContain('src/a.ts (lint)');
-      expect(questions[0]?.endsWith('Apply mechanical fixes to 1 files? [y/N] ')).toBe(true);
-      await expect(source(dir)).resolves.toBe(text);
-      expect(outcome.lines[0]).toBe(first);
-    });
+        expect(questions).toHaveLength(1);
+        expect(questions[0]).toContain('src/a.ts (lint)');
+        expect(questions[0]?.endsWith('Apply mechanical fixes to 1 files? [y/N] ')).toBe(true);
+        await expect(source(dir)).resolves.toBe(text);
+        expect(outcome.lines[0]).toBe(first);
+      },
+      PIPELINE_TEST_TIMEOUT_MS,
+    );
   }
 
-  it('[CF-05] a project with nothing to fix is not written', async () => {
-    const dir = await makeProject({ 'package.json': PACKAGE, 'src/a.ts': FIXED });
-    const files = ['package.json', 'tsconfig.json', 'src/a.ts'];
-    const state = async (): Promise<readonly (readonly [string, number])[]> =>
-      Promise.all(
-        files.map(async (file) => [
-          await readFileText(dir, file),
-          (await stat(join(dir, file))).mtimeMs,
-        ]),
-      );
-    const before = await state();
-    const readOnly = await run(dir, []);
+  it(
+    '[CF-05] a project with nothing to fix is not written',
+    async () => {
+      const dir = await makeProject({ 'package.json': PACKAGE, 'src/a.ts': FIXED });
+      const files = ['package.json', 'tsconfig.json', 'src/a.ts'];
+      const state = async (): Promise<readonly (readonly [string, number])[]> =>
+        Promise.all(
+          files.map(async (file) => [
+            await readFileText(dir, file),
+            (await stat(join(dir, file))).mtimeMs,
+          ]),
+        );
+      const before = await state();
+      const readOnly = await run(dir, []);
 
-    const outcome = await run(dir, ['--fix'], { generators: [silent] });
+      const outcome = await run(dir, ['--fix'], { generators: [silent] });
 
-    await expect(state()).resolves.toEqual(before);
-    expect(outcome.lines).toEqual(['check --fix: no mechanical fixes', ...readOnly.lines]);
-    expect(outcome.exitCode).toBe(readOnly.exitCode);
-  });
+      await expect(state()).resolves.toEqual(before);
+      expect(outcome.lines).toEqual(['check --fix: no mechanical fixes', ...readOnly.lines]);
+      expect(outcome.exitCode).toBe(readOnly.exitCode);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[CF-05] a second run after a fix finds nothing to fix',
@@ -212,60 +224,72 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CF-06] a generator that throws stops the run before any write', async () => {
-    const dir = await durationProject();
-    const boom = generator('stamp', async () => Promise.reject(new Error('boom')));
+  it(
+    '[CF-06] a generator that throws stops the run before any write',
+    async () => {
+      const dir = await durationProject();
+      const boom = generator('stamp', async () => Promise.reject(new Error('boom')));
 
-    const outcome = await run(dir, ['--fix', '--yes'], { generators: [boom] });
+      const outcome = await run(dir, ['--fix', '--yes'], { generators: [boom] });
 
-    expect(outcome).toEqual({
-      exitCode: 7,
-      lines: [`${INTERNAL}fix generator stamp failed: boom`],
-    });
-    await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
-  });
+      expect(outcome).toEqual({
+        exitCode: 7,
+        lines: [`${INTERNAL}fix generator stamp failed: boom`],
+      });
+      await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CF-07] an edit lexically outside the project is refused before any write', async () => {
-    const root = await makeProject({
-      'outside.ts': B_SOURCE,
-      'app/tsconfig.json': FIXTURE_TSCONFIG,
-      'app/package.json': PACKAGE,
-      'app/src/a.ts': DURATION_SOURCE,
-    });
-    const escape = rewriting('escape', '../outside.ts', (text) => `${text}// escaped\n`);
+  it(
+    '[CF-07] an edit lexically outside the project is refused before any write',
+    async () => {
+      const root = await makeProject({
+        'outside.ts': B_SOURCE,
+        'app/tsconfig.json': FIXTURE_TSCONFIG,
+        'app/package.json': PACKAGE,
+        'app/src/a.ts': DURATION_SOURCE,
+      });
+      const escape = rewriting('escape', '../outside.ts', (text) => `${text}// escaped\n`);
 
-    const outcome = await run(join(root, 'app'), ['--fix', '--yes'], { generators: [escape] });
+      const outcome = await run(join(root, 'app'), ['--fix', '--yes'], { generators: [escape] });
 
-    expect(outcome).toEqual({
-      exitCode: 7,
-      lines: [`${INTERNAL}fix escape targets ../outside.ts, which is outside the project`],
-    });
-    await expect(readFileText(root, 'outside.ts')).resolves.toBe(B_SOURCE);
-    await expect(source(join(root, 'app'))).resolves.toBe(DURATION_SOURCE);
-  });
+      expect(outcome).toEqual({
+        exitCode: 7,
+        lines: [`${INTERNAL}fix escape targets ../outside.ts, which is outside the project`],
+      });
+      await expect(readFileText(root, 'outside.ts')).resolves.toBe(B_SOURCE);
+      await expect(source(join(root, 'app'))).resolves.toBe(DURATION_SOURCE);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CF-07] an edit through a link that leaves the project is refused before any write', async () => {
-    const dir = await durationProject();
-    const elsewhere = await mkdtemp(join(tmpdir(), 'be-cli-outside-'));
-    folders.push(elsewhere);
-    const outside = join(elsewhere, 'outside.ts');
-    await writeFile(outside, B_SOURCE);
-    await symlink(outside, join(dir, 'src', 'link.ts'));
-    const escape = rewriting('escape', 'src/link.ts', (text) => `${text}// escaped\n`);
+  it(
+    '[CF-07] an edit through a link that leaves the project is refused before any write',
+    async () => {
+      const dir = await durationProject();
+      const elsewhere = await mkdtemp(join(tmpdir(), 'be-cli-outside-'));
+      folders.push(elsewhere);
+      const outside = join(elsewhere, 'outside.ts');
+      await writeFile(outside, B_SOURCE);
+      await symlink(outside, join(dir, 'src', 'link.ts'));
+      const escape = rewriting('escape', 'src/link.ts', (text) => `${text}// escaped\n`);
 
-    const outcome = await run(dir, ['--fix', '--yes'], { generators: [escape] });
+      const outcome = await run(dir, ['--fix', '--yes'], { generators: [escape] });
 
-    expect(outcome.exitCode).toBe(7);
-    expect(outcome.lines).toHaveLength(1);
-    expect(
-      outcome.lines[0]?.startsWith(
-        `${INTERNAL}fix escape targets src/link.ts, which resolves outside the project to `,
-      ),
-    ).toBe(true);
-    expect(outcome.lines[0]?.endsWith(await realpath(outside))).toBe(true);
-    await expect(readFileText(elsewhere, 'outside.ts')).resolves.toBe(B_SOURCE);
-    await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
-  });
+      expect(outcome.exitCode).toBe(7);
+      expect(outcome.lines).toHaveLength(1);
+      expect(
+        outcome.lines[0]?.startsWith(
+          `${INTERNAL}fix escape targets src/link.ts, which resolves outside the project to `,
+        ),
+      ).toBe(true);
+      expect(outcome.lines[0]?.endsWith(await realpath(outside))).toBe(true);
+      await expect(readFileText(elsewhere, 'outside.ts')).resolves.toBe(B_SOURCE);
+      await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[CF-07] a port without realpath cannot run --fix', async () => {
     const dir = await durationProject();
@@ -280,28 +304,36 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
     await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
   });
 
-  it('[CF-08] a failed write names the file and leaves it and a foreign temporary file alone', async () => {
-    const dir = await durationProject({ 'src/a.ts.be-tmp': 'unrelated\n' });
-    const failing = failingWritePorts((path) => path.endsWith('src/a.ts'));
+  it(
+    '[CF-08] a failed write names the file and leaves it and a foreign temporary file alone',
+    async () => {
+      const dir = await durationProject({ 'src/a.ts.be-tmp': 'unrelated\n' });
+      const failing = failingWritePorts((path) => path.endsWith('src/a.ts'));
 
-    const outcome = await run(dir, ['--fix', '--yes'], {}, { ...failing, exec: quietExec });
+      const outcome = await run(dir, ['--fix', '--yes'], {}, { ...failing, exec: quietExec });
 
-    expect(outcome.exitCode).toBe(7);
-    expect(outcome.lines.join('\n')).toContain('src/a.ts');
-    await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
-    await expect(readFileText(dir, 'src/a.ts.be-tmp')).resolves.toBe('unrelated\n');
-    await expect(listDir(dir, 'src')).resolves.toEqual(['a.ts', 'a.ts.be-tmp']);
-  });
+      expect(outcome.exitCode).toBe(7);
+      expect(outcome.lines.join('\n')).toContain('src/a.ts');
+      await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
+      await expect(readFileText(dir, 'src/a.ts.be-tmp')).resolves.toBe('unrelated\n');
+      await expect(listDir(dir, 'src')).resolves.toEqual(['a.ts', 'a.ts.be-tmp']);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CF-08] a successful write leaves a foreign temporary file alone', async () => {
-    const dir = await durationProject({ 'src/a.ts.be-tmp': 'unrelated\n' });
+  it(
+    '[CF-08] a successful write leaves a foreign temporary file alone',
+    async () => {
+      const dir = await durationProject({ 'src/a.ts.be-tmp': 'unrelated\n' });
 
-    await run(dir, ['--fix', '--yes']);
+      await run(dir, ['--fix', '--yes']);
 
-    await expect(source(dir)).resolves.toBe(FIXED);
-    await expect(readFileText(dir, 'src/a.ts.be-tmp')).resolves.toBe('unrelated\n');
-    await expect(listDir(dir, 'src')).resolves.toEqual(['a.ts', 'a.ts.be-tmp']);
-  });
+      await expect(source(dir)).resolves.toBe(FIXED);
+      await expect(readFileText(dir, 'src/a.ts.be-tmp')).resolves.toBe('unrelated\n');
+      await expect(listDir(dir, 'src')).resolves.toEqual(['a.ts', 'a.ts.be-tmp']);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[CF-09] a change made while the question waits is never overwritten',
@@ -362,43 +394,51 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
     );
   }
 
-  it('[CF-11] an edit of a file the generator did not read is refused', async () => {
-    const dir = await durationProject();
-    const blind = generator('blind', async () =>
-      Promise.resolve([{ file: 'src/a.ts', text: FIXED }]),
-    );
+  it(
+    '[CF-11] an edit of a file the generator did not read is refused',
+    async () => {
+      const dir = await durationProject();
+      const blind = generator('blind', async () =>
+        Promise.resolve([{ file: 'src/a.ts', text: FIXED }]),
+      );
 
-    const outcome = await run(dir, ['--fix', '--yes'], { generators: [blind] });
+      const outcome = await run(dir, ['--fix', '--yes'], { generators: [blind] });
 
-    expect(outcome).toEqual({
-      exitCode: 7,
-      lines: [`${INTERNAL}fix blind edits src/a.ts without reading it through context.read`],
-    });
-    await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
-  });
+      expect(outcome).toEqual({
+        exitCode: 7,
+        lines: [`${INTERNAL}fix blind edits src/a.ts without reading it through context.read`],
+      });
+      await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CF-12] edits of one real file through two paths are refused', async () => {
-    const dir = await durationProject({ 'src/b.ts': B_SOURCE });
-    await symlink('b.ts', join(dir, 'src', 'alias.ts'));
-    const twin = generator('twin', async ({ read }) => {
-      await read('src/b.ts');
-      await read('src/alias.ts');
-      return [
-        { file: 'src/b.ts', text: 'export const b = 2;\n' },
-        { file: 'src/alias.ts', text: 'export const b = 3;\n' },
-      ];
-    });
+  it(
+    '[CF-12] edits of one real file through two paths are refused',
+    async () => {
+      const dir = await durationProject({ 'src/b.ts': B_SOURCE });
+      await symlink('b.ts', join(dir, 'src', 'alias.ts'));
+      const twin = generator('twin', async ({ read }) => {
+        await read('src/b.ts');
+        await read('src/alias.ts');
+        return [
+          { file: 'src/b.ts', text: 'export const b = 2;\n' },
+          { file: 'src/alias.ts', text: 'export const b = 3;\n' },
+        ];
+      });
 
-    const outcome = await run(dir, ['--fix', '--yes'], { generators: [twin] });
+      const outcome = await run(dir, ['--fix', '--yes'], { generators: [twin] });
 
-    const real = await realpath(join(dir, 'src', 'b.ts'));
-    expect(outcome).toEqual({
-      exitCode: 7,
-      lines: [
-        `${INTERNAL}fixes for src/alias.ts and src/b.ts resolve to the same file ${real}; edit it through one path only`,
-      ],
-    });
-    await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
-    await expect(readFileText(dir, 'src/b.ts')).resolves.toBe(B_SOURCE);
-  });
+      const real = await realpath(join(dir, 'src', 'b.ts'));
+      expect(outcome).toEqual({
+        exitCode: 7,
+        lines: [
+          `${INTERNAL}fixes for src/alias.ts and src/b.ts resolve to the same file ${real}; edit it through one path only`,
+        ],
+      });
+      await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
+      await expect(readFileText(dir, 'src/b.ts')).resolves.toBe(B_SOURCE);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

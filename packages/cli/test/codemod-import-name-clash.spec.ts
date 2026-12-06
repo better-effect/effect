@@ -91,16 +91,24 @@ describe('codemod import name clash', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1337] a second codemod run leaves the migrated file as it is (idempotent)', async () => {
-    const { text, second } = await migrate(LOCAL_RUN);
-    expect(second).toBe(text);
-  });
+  it(
+    '[T-1337] a second codemod run leaves the migrated file as it is (idempotent)',
+    async () => {
+      const { text, second } = await migrate(LOCAL_RUN);
+      expect(second).toBe(text);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1337] a local unwrap is aliased as well and keeps its meaning', async () => {
-    const { errors, text, dir } = await migrate(LOCAL_UNWRAP);
-    expect(errors).toEqual([]);
-    expect(text).toContain('unwrap as unwrapOp');
-    const { stdout } = await execute(dir);
-    expect(stdout).toBe('result=42 local=2\n');
-  });
+  it(
+    '[T-1337] a local unwrap is aliased as well and keeps its meaning',
+    async () => {
+      const { errors, text, dir } = await migrate(LOCAL_UNWRAP);
+      expect(errors).toEqual([]);
+      expect(text).toContain('unwrap as unwrapOp');
+      const { stdout } = await execute(dir);
+      expect(stdout).toBe('result=42 local=2\n');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

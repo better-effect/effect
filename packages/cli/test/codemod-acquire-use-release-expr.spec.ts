@@ -61,17 +61,25 @@ describe('codemod over an acquireUseRelease expression with a block-body use', (
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1332] a second run changes nothing', async () => {
-    const { first, second } = await migrate(ROUTER_SHAPE);
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1332] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate(ROUTER_SHAPE);
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1332] a block body that returns early keeps the call (exceptional)', async () => {
-    const early = ROUTER_SHAPE.replace(
-      "        const file = join(dir, 'secret.txt');\n",
-      "        if (dir === '') return put('none', value);\n        const file = join(dir, 'secret.txt');\n",
-    );
-    const { first } = await migrate(early);
-    expect(first).toContain('Effect.acquireUseRelease');
-  });
+  it(
+    '[T-1332] a block body that returns early keeps the call (exceptional)',
+    async () => {
+      const early = ROUTER_SHAPE.replace(
+        "        const file = join(dir, 'secret.txt');\n",
+        "        if (dir === '') return put('none', value);\n        const file = join(dir, 'secret.txt');\n",
+      );
+      const { first } = await migrate(early);
+      expect(first).toContain('Effect.acquireUseRelease');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

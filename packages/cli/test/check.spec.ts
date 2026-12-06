@@ -134,15 +134,22 @@ describe('check', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[check] effect in devDependencies is a CK-02 error', async () => {
-    const dir = await makeProject({
-      'src/a.ts': CLEAN_SOURCE,
-      'package.json': JSON.stringify({ name: 'fixture', devDependencies: { effect: '3.0.0' } }),
-    });
-    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-    expect(result.exitCode).toBe(1);
-    expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual(['CK-02', 'package.json']);
-  });
+  it(
+    '[check] effect in devDependencies is a CK-02 error',
+    async () => {
+      const dir = await makeProject({
+        'src/a.ts': CLEAN_SOURCE,
+        'package.json': JSON.stringify({ name: 'fixture', devDependencies: { effect: '3.0.0' } }),
+      });
+      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      expect(result.exitCode).toBe(1);
+      expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual([
+        'CK-02',
+        'package.json',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[check] effect kept for leftover imports is not also a CK-02 finding',
@@ -160,16 +167,20 @@ describe('check', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[check] a subpath import in a test file also keeps effect without CK-02', async () => {
-    const dir = await makeProject({
-      'src/a.ts': CLEAN_SOURCE,
-      'src/a.test.ts': "import { it } from 'effect/testing';\nit('x', () => {});\n",
-      'package.json': JSON.stringify({ name: 'fixture', devDependencies: { effect: '3.0.0' } }),
-    });
-    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-    expect(result.findings.map((f) => f.rule)).not.toContain('CK-02');
-    expect(result.findings.some((f) => f.file === 'src/a.test.ts')).toBe(true);
-  });
+  it(
+    '[check] a subpath import in a test file also keeps effect without CK-02',
+    async () => {
+      const dir = await makeProject({
+        'src/a.ts': CLEAN_SOURCE,
+        'src/a.test.ts': "import { it } from 'effect/testing';\nit('x', () => {});\n",
+        'package.json': JSON.stringify({ name: 'fixture', devDependencies: { effect: '3.0.0' } }),
+      });
+      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      expect(result.findings.map((f) => f.rule)).not.toContain('CK-02');
+      expect(result.findings.some((f) => f.file === 'src/a.test.ts')).toBe(true);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[check] a scoped @effect package kept for a leftover import is not a CK-02 finding',
@@ -189,42 +200,57 @@ describe('check', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[check] effect listed while no source imports it is still a CK-02 error', async () => {
-    const dir = await makeProject({
-      'src/a.ts': CLEAN_SOURCE,
-      'package.json': JSON.stringify({ name: 'fixture', dependencies: { effect: '3.0.0' } }),
-    });
-    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-    expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual(['CK-02', 'package.json']);
-  });
+  it(
+    '[check] effect listed while no source imports it is still a CK-02 error',
+    async () => {
+      const dir = await makeProject({
+        'src/a.ts': CLEAN_SOURCE,
+        'package.json': JSON.stringify({ name: 'fixture', dependencies: { effect: '3.0.0' } }),
+      });
+      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual([
+        'CK-02',
+        'package.json',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[check] a transitive Effect package in the lockfile is a warning', async () => {
-    const dir = await makeProject({
-      'src/a.ts': CLEAN_SOURCE,
-      'package.json': CLEAN_PACKAGE,
-      'pnpm-lock.yaml': LOCKFILE,
-    });
-    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-    expect(result.findings).toEqual([]);
-    expect(result.exitCode).toBe(0);
-    expect(result.warnings).toHaveLength(1);
-    expect(result.warnings[0]?.rule).toBe('CK-03');
-    expect(result.warnings[0]?.message).toContain('@effect/platform');
-  });
+  it(
+    '[check] a transitive Effect package in the lockfile is a warning',
+    async () => {
+      const dir = await makeProject({
+        'src/a.ts': CLEAN_SOURCE,
+        'package.json': CLEAN_PACKAGE,
+        'pnpm-lock.yaml': LOCKFILE,
+      });
+      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      expect(result.findings).toEqual([]);
+      expect(result.exitCode).toBe(0);
+      expect(result.warnings).toHaveLength(1);
+      expect(result.warnings[0]?.rule).toBe('CK-03');
+      expect(result.warnings[0]?.message).toContain('@effect/platform');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[check] strict turns the lockfile warning into an error with the parent chain', async () => {
-    const dir = await makeProject({
-      'src/a.ts': CLEAN_SOURCE,
-      'package.json': CLEAN_PACKAGE,
-      'pnpm-lock.yaml': LOCKFILE,
-    });
-    const result = await check(await projectInfo(dir), { strict: true, json: false }, realPorts);
-    expect(result.exitCode).toBe(1);
-    const ck03 = result.findings.filter((f) => f.rule === 'CK-03');
-    expect(ck03).toHaveLength(1);
-    expect(ck03[0]?.message).toContain('some-lib@1.0.0 > @effect/platform@0.1.0');
-    expect(result.warnings).toEqual([]);
-  });
+  it(
+    '[check] strict turns the lockfile warning into an error with the parent chain',
+    async () => {
+      const dir = await makeProject({
+        'src/a.ts': CLEAN_SOURCE,
+        'package.json': CLEAN_PACKAGE,
+        'pnpm-lock.yaml': LOCKFILE,
+      });
+      const result = await check(await projectInfo(dir), { strict: true, json: false }, realPorts);
+      expect(result.exitCode).toBe(1);
+      const ck03 = result.findings.filter((f) => f.rule === 'CK-03');
+      expect(ck03).toHaveLength(1);
+      expect(ck03[0]?.message).toContain('some-lib@1.0.0 > @effect/platform@0.1.0');
+      expect(result.warnings).toEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[check] a pnpm lockfile whose Effect package is only in its second document is CK-03',
@@ -253,50 +279,62 @@ describe('check', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[check] bundler externals that mention effect are a CK-04 finding', async () => {
-    const dir = await makeProject({
-      'src/a.ts': CLEAN_SOURCE,
-      'package.json': CLEAN_PACKAGE,
-      'rslib.config.ts': "export default { output: { externals: ['effect'] } };\n",
-    });
-    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-    expect(result.exitCode).toBe(1);
-    expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual([
-      'CK-04',
-      'rslib.config.ts',
-    ]);
-  });
+  it(
+    '[check] bundler externals that mention effect are a CK-04 finding',
+    async () => {
+      const dir = await makeProject({
+        'src/a.ts': CLEAN_SOURCE,
+        'package.json': CLEAN_PACKAGE,
+        'rslib.config.ts': "export default { output: { externals: ['effect'] } };\n",
+      });
+      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      expect(result.exitCode).toBe(1);
+      expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual([
+        'CK-04',
+        'rslib.config.ts',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[check] an airlock whose union misses a member of classify is a CK-06 finding', async () => {
-    const dir = await makeProject({
-      'src/a.ts': CLEAN_SOURCE,
-      'package.json': CLEAN_PACKAGE,
-      'airlocks/http.ts': AIRLOCK_SOURCE,
-    });
-    const probe = `airlocks/http${PROBE_SUFFIX}`;
-    const tsc = fixedTsc(
-      `${probe}(3,1): error TS2322: Type '{ kind: "other"; }' is not assignable to type 'HttpError'.\n`,
-    );
-    const result = await check(await projectInfo(dir), NO_FLAGS, tsc.ports);
-    expect(result.exitCode).toBe(1);
-    expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual([
-      'CK-06',
-      'airlocks/http.ts',
-    ]);
-    expect(await realPorts.fs.exists(`${dir}/${probe}`)).toBe(false);
-  });
+  it(
+    '[check] an airlock whose union misses a member of classify is a CK-06 finding',
+    async () => {
+      const dir = await makeProject({
+        'src/a.ts': CLEAN_SOURCE,
+        'package.json': CLEAN_PACKAGE,
+        'airlocks/http.ts': AIRLOCK_SOURCE,
+      });
+      const probe = `airlocks/http${PROBE_SUFFIX}`;
+      const tsc = fixedTsc(
+        `${probe}(3,1): error TS2322: Type '{ kind: "other"; }' is not assignable to type 'HttpError'.\n`,
+      );
+      const result = await check(await projectInfo(dir), NO_FLAGS, tsc.ports);
+      expect(result.exitCode).toBe(1);
+      expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual([
+        'CK-06',
+        'airlocks/http.ts',
+      ]);
+      expect(await realPorts.fs.exists(`${dir}/${probe}`)).toBe(false);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[check] an airlock that tsc accepts is clean', async () => {
-    const dir = await makeProject({
-      'src/a.ts': CLEAN_SOURCE,
-      'package.json': CLEAN_PACKAGE,
-      'airlocks/http.ts': AIRLOCK_SOURCE,
-    });
-    const tsc = fixedTsc('');
-    const result = await check(await projectInfo(dir), NO_FLAGS, tsc.ports);
-    expect(result.findings.filter((f) => f.rule === 'CK-06')).toEqual([]);
-    expect(tsc.calls.filter((call) => call.includes('--noEmit'))).toHaveLength(1);
-  });
+  it(
+    '[check] an airlock that tsc accepts is clean',
+    async () => {
+      const dir = await makeProject({
+        'src/a.ts': CLEAN_SOURCE,
+        'package.json': CLEAN_PACKAGE,
+        'airlocks/http.ts': AIRLOCK_SOURCE,
+      });
+      const tsc = fixedTsc('');
+      const result = await check(await projectInfo(dir), NO_FLAGS, tsc.ports);
+      expect(result.findings.filter((f) => f.rule === 'CK-06')).toEqual([]);
+      expect(tsc.calls.filter((call) => call.includes('--noEmit'))).toHaveLength(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[check] findings are printed one per line in the catalogue format', () => {
     expect(
@@ -307,20 +345,24 @@ describe('check', () => {
     );
   });
 
-  it('[check] --format=json prints the findings as one JSON array', async () => {
-    const dir = await makeProject({
-      'src/late.ts': LATE_SOURCE,
-      'package.json': CLEAN_PACKAGE,
-    });
-    const outcome = await runCheckCommand(['--format=json'], await projectInfo(dir), realPorts);
-    expect(outcome.exitCode).toBe(1);
-    expect(outcome.lines).toHaveLength(1);
-    const parsed: unknown = JSON.parse(outcome.lines[0] ?? '');
-    expect(Array.isArray(parsed)).toBe(true);
-    expect(parsed).toHaveLength(1);
-    const result = await check(await projectInfo(dir), { strict: false, json: true }, realPorts);
-    expect(outcome.lines[0]).toBe(JSON.stringify(result.findings));
-  });
+  it(
+    '[check] --format=json prints the findings as one JSON array',
+    async () => {
+      const dir = await makeProject({
+        'src/late.ts': LATE_SOURCE,
+        'package.json': CLEAN_PACKAGE,
+      });
+      const outcome = await runCheckCommand(['--format=json'], await projectInfo(dir), realPorts);
+      expect(outcome.exitCode).toBe(1);
+      expect(outcome.lines).toHaveLength(1);
+      const parsed: unknown = JSON.parse(outcome.lines[0] ?? '');
+      expect(Array.isArray(parsed)).toBe(true);
+      expect(parsed).toHaveLength(1);
+      const result = await check(await projectInfo(dir), { strict: false, json: true }, realPorts);
+      expect(outcome.lines[0]).toBe(JSON.stringify(result.findings));
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[check] arguments are read', () => {
     expect(parseCheckArgs(['--strict', '--format=json'])).toEqual({
@@ -383,19 +425,23 @@ describe('check', () => {
     expect(tsc.calls).toEqual([]);
   });
 
-  it('[check] an internal exception is exit 7, not a finding', async () => {
-    const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
-    const boom = async (): Promise<never> => Promise.reject(new Error('boom'));
-    const fs: Fs = {
-      readText: boom,
-      writeText: boom,
-      exists: boom,
-      list: boom,
-      rename: boom,
-      remove: boom,
-    };
-    const outcome = await runCheckCommand([], await projectInfo(dir), { ...realPorts, fs });
-    expect(outcome.exitCode).toBe(7);
-    expect(outcome.lines.join('\n')).toContain('boom');
-  });
+  it(
+    '[check] an internal exception is exit 7, not a finding',
+    async () => {
+      const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
+      const boom = async (): Promise<never> => Promise.reject(new Error('boom'));
+      const fs: Fs = {
+        readText: boom,
+        writeText: boom,
+        exists: boom,
+        list: boom,
+        rename: boom,
+        remove: boom,
+      };
+      const outcome = await runCheckCommand([], await projectInfo(dir), { ...realPorts, fs });
+      expect(outcome.exitCode).toBe(7);
+      expect(outcome.lines.join('\n')).toContain('boom');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

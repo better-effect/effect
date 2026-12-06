@@ -178,33 +178,50 @@ describe('check removed exports', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CN-07] a removed export used through a namespace import is found at the use', async () => {
-    const result = await checked({ 'src/space.ts': NAMESPACE_CALL });
-    const found = removed(result.findings);
-    expect(placesOf(found)).toEqual(['src/space.ts:3']);
-    expect(found[0]?.message).toContain('runOrThrow');
-  });
+  it(
+    '[CN-07] a removed export used through a namespace import is found at the use',
+    async () => {
+      const result = await checked({ 'src/space.ts': NAMESPACE_CALL });
+      const found = removed(result.findings);
+      expect(placesOf(found)).toEqual(['src/space.ts:3']);
+      expect(found[0]?.message).toContain('runOrThrow');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CN-08] an import of a removed package is one finding and a lookalike name is none', async () => {
-    const result = await checked({ 'src/gone.ts': REMOVED_PACKAGES });
-    const found = removed(result.findings);
-    expect(placesOf(found)).toEqual(['src/gone.ts:1', 'src/gone.ts:2']);
-    expect(found[0]?.message).toContain('@better-effect/codemod');
-    expect(found[1]?.message).toContain('@better-effect/adapter-hono');
-  });
+  it(
+    '[CN-08] an import of a removed package is one finding and a lookalike name is none',
+    async () => {
+      const result = await checked({ 'src/gone.ts': REMOVED_PACKAGES });
+      const found = removed(result.findings);
+      expect(placesOf(found)).toEqual(['src/gone.ts:1', 'src/gone.ts:2']);
+      expect(found[0]?.message).toContain('@better-effect/codemod');
+      expect(found[1]?.message).toContain('@better-effect/adapter-hono');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CN-09] [regression] own names, platform imports and plain text are not findings', async () => {
-    const result = await checked(OWN_NAMES);
-    expect(removed(result.findings)).toEqual([]);
-  });
+  it(
+    '[CN-09] [regression] own names, platform imports and plain text are not findings',
+    async () => {
+      const result = await checked(OWN_NAMES);
+      expect(removed(result.findings)).toEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CN-09] a file that does not parse is passed over and the others are still read', async () => {
-    const result = await checked({
-      'src/broken.ts': "import { deferred } from '@better-effect/core';\nexport const = ;\n",
-      'src/old.ts': "import { deferred } from '@better-effect/core';\nexport const d = deferred;\n",
-    });
-    expect(placesOf(removed(result.findings))).toEqual(['src/old.ts:1']);
-  });
+  it(
+    '[CN-09] a file that does not parse is passed over and the others are still read',
+    async () => {
+      const result = await checked({
+        'src/broken.ts': "import { deferred } from '@better-effect/core';\nexport const = ;\n",
+        'src/old.ts':
+          "import { deferred } from '@better-effect/core';\nexport const d = deferred;\n",
+      });
+      expect(placesOf(removed(result.findings))).toEqual(['src/old.ts:1']);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[CN-15] upgrade fails on a removed export and records the finding in its report',
@@ -241,10 +258,14 @@ describe('check removed exports', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CN-15] the polish batch holds the removed export like any finding', async () => {
-    const result = await checked({ 'src/old.ts': NAMESPACE_CALL });
-    const batch = batchOf(result);
-    expect(batch.total).toBe(1);
-    expect(batch.text).toContain('src/old.ts:3: CK-12: ');
-  });
+  it(
+    '[CN-15] the polish batch holds the removed export like any finding',
+    async () => {
+      const result = await checked({ 'src/old.ts': NAMESPACE_CALL });
+      const batch = batchOf(result);
+      expect(batch.total).toBe(1);
+      expect(batch.text).toContain('src/old.ts:3: CK-12: ');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

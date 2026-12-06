@@ -272,14 +272,18 @@ describe('check text output cap and be-check.jsonl', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CO-05] a project with no findings gets an empty file, and a stale file is replaced', async () => {
-    const { dir, project, result } = await projectWith(0, 0);
-    expect(result.clean).toBe(true);
-    await writeTree(dir, { [REPORT_FILE]: STALE_REPORT });
-    const outcome = await runCheckCommand([], project, ports);
-    expect(outcome.exitCode).toBe(0);
-    await expect(readFileText(dir, REPORT_FILE)).resolves.toBe('');
-  });
+  it(
+    '[CO-05] a project with no findings gets an empty file, and a stale file is replaced',
+    async () => {
+      const { dir, project, result } = await projectWith(0, 0);
+      expect(result.clean).toBe(true);
+      await writeTree(dir, { [REPORT_FILE]: STALE_REPORT });
+      const outcome = await runCheckCommand([], project, ports);
+      expect(outcome.exitCode).toBe(0);
+      await expect(readFileText(dir, REPORT_FILE)).resolves.toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[CO-06] checking the same project twice writes byte-identical files',
@@ -295,30 +299,38 @@ describe('check text output cap and be-check.jsonl', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CO-07] [regression] only warnings exit 0', async () => {
-    const { project, result } = await projectWith(0, 3);
-    expect(result.exitCode).toBe(0);
-    const outcome = await runCheckCommand([], project, ports);
-    expect(outcome.exitCode).toBe(0);
-    expect(outcome.lines.filter((line) => line.startsWith('warning: '))).toHaveLength(3);
-  });
+  it(
+    '[CO-07] [regression] only warnings exit 0',
+    async () => {
+      const { project, result } = await projectWith(0, 3);
+      expect(result.exitCode).toBe(0);
+      const outcome = await runCheckCommand([], project, ports);
+      expect(outcome.exitCode).toBe(0);
+      expect(outcome.lines.filter((line) => line.startsWith('warning: '))).toHaveLength(3);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   const REJECTED_ARGUMENTS: readonly (readonly [string, readonly string[]])[] = [
     ['a batch size of zero', ['--batch-size', '0']],
     ['an unknown option', ['--no-such-option']],
   ];
   for (const [name, args] of REJECTED_ARGUMENTS) {
-    it(`[CO-08] [regression] ${name} exits 2 and neither writes nor changes the file`, async () => {
-      const { dir, project } = await projectWith(3, 0);
-      const before = await runCheckCommand(args, project, ports);
-      expect(before.exitCode).toBe(2);
-      expect(await listDir(dir, '.')).not.toContain(REPORT_FILE);
+    it(
+      `[CO-08] [regression] ${name} exits 2 and neither writes nor changes the file`,
+      async () => {
+        const { dir, project } = await projectWith(3, 0);
+        const before = await runCheckCommand(args, project, ports);
+        expect(before.exitCode).toBe(2);
+        expect(await listDir(dir, '.')).not.toContain(REPORT_FILE);
 
-      await writeTree(dir, { [REPORT_FILE]: STALE_REPORT });
-      const after = await runCheckCommand(args, project, ports);
-      expect(after.exitCode).toBe(2);
-      await expect(readFileText(dir, REPORT_FILE)).resolves.toBe(STALE_REPORT);
-    });
+        await writeTree(dir, { [REPORT_FILE]: STALE_REPORT });
+        const after = await runCheckCommand(args, project, ports);
+        expect(after.exitCode).toBe(2);
+        await expect(readFileText(dir, REPORT_FILE)).resolves.toBe(STALE_REPORT);
+      },
+      PIPELINE_TEST_TIMEOUT_MS,
+    );
   }
 
   it(
@@ -356,13 +368,17 @@ describe('check text output cap and be-check.jsonl', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CO-09b] [regression] json output stays one array when the file cannot be written', async () => {
-    const { project, result } = await projectWith(5, 0);
-    const asked: string[] = [];
-    const outcome = await runCheckCommand(['--format=json'], project, failingReport(asked));
-    expect(outcome.exitCode).toBe(1);
-    expect(outcome.lines).toEqual([JSON.stringify(result.findings)]);
-  });
+  it(
+    '[CO-09b] [regression] json output stays one array when the file cannot be written',
+    async () => {
+      const { project, result } = await projectWith(5, 0);
+      const asked: string[] = [];
+      const outcome = await runCheckCommand(['--format=json'], project, failingReport(asked));
+      expect(outcome.exitCode).toBe(1);
+      expect(outcome.lines).toEqual([JSON.stringify(result.findings)]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[CO-10] [regression] json prints all 300 findings and agent keeps its batch lines',
