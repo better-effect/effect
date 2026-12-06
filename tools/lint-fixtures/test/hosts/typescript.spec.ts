@@ -42,6 +42,16 @@ const ROWS: readonly HostRow[] = [
       eslint: '@typescript-eslint/prefer-nullish-coalescing',
     },
   },
+  {
+    id: 'LH-17',
+    file: 'type-assertion.ts',
+    title: 'type assertion is reported by every host',
+    rules: {
+      oxlint: 'typescript(consistent-type-assertions)',
+      rslint: '@typescript-eslint/consistent-type-assertions',
+      eslint: '@typescript-eslint/consistent-type-assertions',
+    },
+  },
 ];
 
 describe('lint hosts', () => {
