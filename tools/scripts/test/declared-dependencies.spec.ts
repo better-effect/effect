@@ -142,10 +142,11 @@ describe('each published package loads with only its declared dependencies', () 
     CASE_TIMEOUT_MS,
   );
 
-  it('[DD-05] declares typescript as a peer and as a dev dependency of the lint package', () => {
+  it('[DD-05] declares typescript as a peer and a dev dependency, never as a runtime dependency, of the lint package', () => {
     expect(sectionOf('lint', 'peerDependencies')).toMatchObject({
       typescript: LINT_TYPESCRIPT_PEER,
     });
     expect(sectionOf('lint', 'devDependencies')).toMatchObject({ typescript: CATALOG });
+    expect(dependenciesOf('lint')).not.toHaveProperty('typescript');
   });
 });
