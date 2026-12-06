@@ -1,13 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { execPath } from 'node:process';
-import { airlock, err, NamedError, ok, run } from '@better-effect/core';
-import type { Airlock, Result } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { oxfmtBin } from '../pr-size.ts';
 
-export class SweepError extends NamedError('SweepError')<{ readonly message: string }> {}
+export interface SweepError {
+  readonly name: 'SweepError';
+  readonly message: string;
+}
 
 export const CORE_PLUGIN_KEY = '@';
 export const FORMATTER_OUTPUT_LIMIT = 67_108_864;
@@ -22,12 +24,21 @@ export interface Sweeper {
   ) => Promise<Result<string, SweepError>>;
 }
 
-const failing = (): Airlock<SweepError> =>
-  airlock({
-    classify: (thrown) =>
-      new SweepError({ message: thrown instanceof Error ? thrown.message : String(thrown) }),
-    retryOnError: false,
-  });
+const sweepError = (message: string): SweepError => ({ name: 'SweepError', message });
+
+const settledOk = <T>(value: T): Result<T, SweepError> => ({ kind: 'ok', value });
+
+const settledFailure = <T>(message: string): Result<T, SweepError> => ({
+  kind: 'failure',
+  error: sweepError(message),
+});
+
+const messageOf = (thrown: unknown): string =>
+  thrown instanceof Error ? thrown.message : String(thrown);
+
+async function attempt<T>(work: () => Promise<T>): Promise<Result<T, SweepError>> {
+  return await work().then(settledOk, (thrown: unknown) => settledFailure<T>(messageOf(thrown)));
+}
 
 function fieldOf(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
@@ -57,8 +68,8 @@ function formatted(root: string, file: string, text: string): Result<string, Swe
     maxBuffer: FORMATTER_OUTPUT_LIMIT,
   });
   return result.status === 0
-    ? ok(result.stdout)
-    : err(new SweepError({ message: `the formatter cannot run on ${file}` }));
+    ? settledOk(result.stdout)
+    : settledFailure(`the formatter cannot run on ${file}`);
 }
 
 export function createSweeper(config: readonly Linter.Config[], root: string): Sweeper {
@@ -79,18 +90,14 @@ export function createSweeper(config: readonly Linter.Config[], root: string): S
   };
   return {
     hasAutofix: async (file, rule) => {
-      const call = failing();
-      const calculated = await run(
-        call(
-          async (): Promise<unknown> => await reader.calculateConfigForFile(path.join(root, file)),
-        ),
+      const calculated = await attempt(
+        async (): Promise<unknown> => await reader.calculateConfigForFile(path.join(root, file)),
       );
-      return calculated.kind === 'ok' ? ok(isFixable(calculated.value, rule)) : calculated;
+      return calculated.kind === 'ok' ? settledOk(isFixable(calculated.value, rule)) : calculated;
     },
     sweptText: async (file, rule, text) => {
-      const call = failing();
-      const linted = await run(
-        call(async () => await fixerOf(rule).lintText(text, { filePath: path.join(root, file) })),
+      const linted = await attempt(
+        async () => await fixerOf(rule).lintText(text, { filePath: path.join(root, file) }),
       );
       if (linted.kind !== 'ok') return linted;
       return formatted(root, file, linted.value[0]?.output ?? text);
