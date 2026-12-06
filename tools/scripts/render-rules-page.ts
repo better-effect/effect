@@ -35,6 +35,13 @@ const AUTOFIXES: ReadonlyMap<string, string> = new Map([
   ['suggestion', 'editor suggestion'],
 ]);
 const NO_AUTOFIX = 'none';
+const RUN_COMMANDS = [
+  'eslint --max-warnings 0 .',
+  'oxlint --max-warnings 0 .',
+  'rslint --max-warnings 0 .',
+].join('\n');
+const QUIET_WARNING =
+  'Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.';
 const CODE_SPAN = /(`[^`]*`)/;
 const FAILED = 1;
 const MISUSED = 2;
@@ -80,6 +87,8 @@ function introOf(count: number): string {
   return [
     '---\ntitle: Lint rules\n---',
     `This page lists the ${String(count)} rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run \`${WRITE_COMMAND}\`.`,
+    QUIET_WARNING,
+    `\`\`\`sh\n${RUN_COMMANDS}\n\`\`\``,
   ].join('\n\n');
 }
 
