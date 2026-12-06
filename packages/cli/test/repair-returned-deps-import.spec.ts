@@ -108,7 +108,7 @@ async function repair(files: Readonly<Record<string, string>>): Promise<Repaired
 
 function once(files: Readonly<Record<string, string>>): () => Promise<Repaired> {
   let pending: Promise<Repaired> | undefined;
-  return () => {
+  return async () => {
     pending ??= repair(files);
     return pending;
   };
