@@ -19,7 +19,8 @@
         "{workspaceRoot}/.github/workflows/ci.yml",
         "{workspaceRoot}/.github/workflows/merge-queue.yml",
         "{workspaceRoot}/.github/workflows/**/*",
-        "{workspaceRoot}/**/tsconfig*.json"
+        "{workspaceRoot}/**/tsconfig*.json",
+        "{workspaceRoot}/eslint.config.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -191,7 +192,12 @@
     },
     "built-globals": {
       "cache": false,
-      "dependsOn": [{ "projects": ["packages/*"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["packages/*"],
+          "target": "build"
+        }
+      ],
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/check-built-globals.ts"
