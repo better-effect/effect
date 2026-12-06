@@ -1,0 +1,137 @@
+import { describe, expect, it } from '@rstest/core';
+import { version } from 'node:process';
+import type { CodemodResult } from '../src/codemod.ts';
+import { ExitCode } from '../src/exit-codes.ts';
+import type { Ports } from '../src/ports.ts';
+import { upgrade } from '../src/upgrade.ts';
+import type { UpgradeStages } from '../src/upgrade.ts';
+import {
+  FAKE_BASE,
+  INSTALLED,
+  INSTALL_FAILED,
+  RECORD,
+  fakeStages,
+  formatterWorld,
+  record,
+} from './support/upgrade-format.ts';
+import type { StageChoices } from './support/upgrade-format.ts';
+
+const CHOICES: StageChoices = {
+  codemodChanged: ['src/index.ts'],
+  generated: [],
+  install: INSTALLED,
+};
+
+const SEMANTICS_NOTE =
+  'semantics: timeout=wait-for-cleanup, airlockTransient=preserve (recorded; the migrate rules take no option yet)';
+const RESTORE_NOTE =
+  'Source files were rewritten and kept. To return to the original tree run `git restore .` and `git clean -fd` (or `git checkout .`).';
+const THROUGH_DEPS = ['preflight', 'codemod', 'compose', 'generate', 'deps'];
+
+function codemodWithError(): CodemodResult {
+  return {
+    passes: 1,
+    changedFiles: ['src/index.ts'],
+    residual: [],
+    maxPassesReached: false,
+    errors: [{ file: 'src/index.ts', message: 'disk full' }],
+  };
+}
+
+function repairWithTypeError(): Awaited<ReturnType<UpgradeStages['repair']>> {
+  return {
+    rounds: 0,
+    changedFiles: [],
+    remaining: [{ file: 'src/index.ts', line: 1, column: 1, code: 2322, message: 'left' }],
+    unknownFailureSites: [],
+    exitCode: ExitCode.TYPE_ERRORS,
+  };
+}
+
+function stagesWith(overrides: Partial<UpgradeStages>, choices: StageChoices = CHOICES) {
+  return { ...fakeStages([], { findings: 0 }, choices), ...overrides };
+}
+
+describe('upgrade failure record', () => {
+  it('[UF-997-1] [regression] files the codemod cannot write end the run after the codemod stage', async () => {
+    const w = formatterWorld([], []);
+    const code = await upgrade(
+      { ...FAKE_BASE, stages: stagesWith({ codemod: () => Promise.resolve(codemodWithError()) }) },
+      w.ports,
+    );
+    const written = record(w);
+    expect(code).toBe(ExitCode.INTERNAL);
+    expect(written.stages).toEqual(['preflight', 'codemod']);
+    expect(written.notes).toEqual([
+      SEMANTICS_NOTE,
+      'codemod could not write: src/index.ts (disk full)',
+      RESTORE_NOTE,
+    ]);
+    expect(written.filesRewritten).toBe(true);
+  });
+
+  it('[UF-997-2] [regression] a failed install ends the run after the deps stage', async () => {
+    const w = formatterWorld([], []);
+    const code = await upgrade(
+      { ...FAKE_BASE, stages: stagesWith({}, { ...CHOICES, install: INSTALL_FAILED }) },
+      w.ports,
+    );
+    const written = record(w);
+    expect(code).toBe(ExitCode.INTERNAL);
+    expect(written.stages).toEqual(THROUGH_DEPS);
+    expect(written.notes).toEqual([SEMANTICS_NOTE, 'install failed: registry down', RESTORE_NOTE]);
+  });
+
+  it('[UF-997-3] [regression] a stage that throws outranks the type errors that repair reported', async () => {
+    const w = formatterWorld([], []);
+    const stages = stagesWith({
+      repair: () => Promise.resolve(repairWithTypeError()),
+      check: () => Promise.reject(new Error('boom in check')),
+    });
+    const code = await upgrade({ ...FAKE_BASE, stages }, w.ports);
+    expect(code).toBe(ExitCode.INTERNAL);
+    expect(record(w).stages).toEqual([...THROUGH_DEPS, 'repair', 'check']);
+  });
+
+  it('[UF-997-4] [regression] a stage that throws removes the before worktree once', async () => {
+    const w = formatterWorld([], []);
+    const stages = stagesWith({ repair: () => Promise.reject(new Error('boom in repair')) });
+    const code = await upgrade({ ...FAKE_BASE, bench: true, stages }, w.ports);
+    const removals = w.execCalls.filter(
+      (call) => call.args.includes('worktree') && call.args.includes('remove'),
+    );
+    expect(code).toBe(ExitCode.INTERNAL);
+    expect(record(w).stages.slice(0, 2)).toEqual(['preflight', 'worktree']);
+    expect(removals).toHaveLength(1);
+  });
+
+  it('[UF-997-5] [regression] a record that cannot be written keeps the exit code', async () => {
+    const w = formatterWorld([], []);
+    const ports: Ports = {
+      ...w.ports,
+      fs: {
+        ...w.ports.fs,
+        rename: (from, to) =>
+          to === RECORD ? Promise.reject(new Error('disk full')) : w.ports.fs.rename(from, to),
+      },
+    };
+    const stages = stagesWith({ repair: () => Promise.reject(new Error('boom in repair')) });
+    const code = await upgrade({ ...FAKE_BASE, stages }, ports);
+    expect(code).toBe(ExitCode.INTERNAL);
+    expect(w.files.has(RECORD)).toBe(false);
+  });
+
+  it('[UF-997-6] [regression] a run that fails inside preflight records the running Node version', async () => {
+    const w = formatterWorld([], []);
+    const { nodeVersion, ...withoutVersion } = FAKE_BASE;
+    const stages = stagesWith({ preflight: () => Promise.reject(new Error('boom in preflight')) });
+    const code = await upgrade({ ...withoutVersion, stages }, w.ports);
+    const written = record(w);
+    expect(nodeVersion).toBeDefined();
+    expect(code).toBe(ExitCode.INTERNAL);
+    expect(written.stages).toEqual([]);
+    expect(written.notes).toEqual(['boom in preflight']);
+    expect(written.filesRewritten).toBe(false);
+    expect(written.node).toEqual({ version, mismatch: false, allowed: false });
+  });
+});
