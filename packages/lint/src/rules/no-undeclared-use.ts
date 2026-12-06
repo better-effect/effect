@@ -1,3 +1,4 @@
+import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -17,34 +18,44 @@ function messageIdOf(kind: UndeclaredUse['kind']): 'undeclaredError' | 'undeclar
   }
 }
 
-export const noUndeclaredUseRule: YagniRule = defineYagniRule({
-  name: 'no-undeclared-use',
-  meta: {
-    type: 'problem',
-    schema: [],
-    docs: {
-      description: 'Report a use() whose sub-op needs a failure or dep the op does not declare.',
+const createNoUndeclaredUseRule = (): YagniRule =>
+  defineYagniRule({
+    name: 'no-undeclared-use',
+    meta: {
+      type: 'problem',
+      schema: [],
+      docs: {
+        description: 'Report a use() whose sub-op needs a failure or dep the op does not declare.',
+      },
+      messages: messagesOf('no-undeclared-use'),
     },
-    messages: messagesOf('no-undeclared-use'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => ({
-    'Program:exit'(program: Node): void {
-      const services = getTypedServices(context);
-      if (services === undefined) return;
-      const file = services.toTsNode(program).getSourceFile();
-      for (const { kind, name, callNode } of findUndeclaredUses(services.program, file)) {
-        const [argument] = callNode.arguments;
-        if (argument === undefined) continue;
-        context.report({
-          loc: {
-            start: context.sourceCode.getLocFromIndex(argument.getStart(file)),
-            end: context.sourceCode.getLocFromIndex(argument.getEnd()),
-          },
-          messageId: messageIdOf(kind),
-          data: { name },
-        });
-      }
-    },
-  }),
-});
+    defaultOptions: [],
+    createOnce: (context) => ({
+      'Program:exit'(program: Node): void {
+        const services = getTypedServices(context);
+        if (services === undefined) return;
+        const file = services.toTsNode(program).getSourceFile();
+        for (const { kind, name, callNode } of findUndeclaredUses(services.program, file)) {
+          const [argument] = callNode.arguments;
+          if (argument === undefined) continue;
+          context.report({
+            loc: {
+              start: context.sourceCode.getLocFromIndex(argument.getStart(file)),
+              end: context.sourceCode.getLocFromIndex(argument.getEnd()),
+            },
+            messageId: messageIdOf(kind),
+            data: { name },
+          });
+        }
+      },
+    }),
+  });
+
+const withEslintCreate = (rule: YagniRule): YagniRule => {
+  eslintCompatPlugin({ rules: { 'no-undeclared-use': rule } });
+  return rule;
+};
+
+export const noUndeclaredUseRule: YagniRule = Object.freeze(
+  withEslintCreate(createNoUndeclaredUseRule()),
+);
