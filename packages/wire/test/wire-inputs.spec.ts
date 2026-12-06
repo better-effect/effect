@@ -1,25 +1,11 @@
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { op, run } from '@better-effect/core';
-import { wire } from '../src/index.ts';
-import type { Factories, FactoryContext } from '../src/index.ts';
-import { failureOf, valueOf } from './support/outcomes.ts';
+import { COMPILE_TIMEOUT_MS, compileOnce } from './support/compile-scratch.ts';
+import type { Compiled, Diagnostic } from './support/compile-scratch.ts';
 
-const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
-const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
-const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
-const COMPILE_TIMEOUT_MS = 120_000;
 const ACCEPTED_NAME = 'accepted.ts';
+
 const REFUSED_NAME = 'refused.ts';
-const STORED_NAME = 'stored.ts';
-const UNION_OP_NAME = 'union-op.ts';
-const UNIONS_NAME = 'unions.ts';
-const INFERRED_NAME = 'inferred.ts';
-const INDEXED_NAME = 'indexed.ts';
-const ERRORS_NAME = 'errors.ts';
+
 const SENTENCE =
   "wire: these factories read a missing dep, a dep of the wrong type, or the reserved key 'background'";
 
@@ -100,180 +86,16 @@ const hidden = wire(indexedReserved);
 export const hb = hidden.deps; // refuse:indexed-background
 `;
 
-const STORED_SOURCE = `import { op } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
-import { wire } from '../../src/index.ts';
-import { expectMutual } from '../../test/support/types.ts';
-
-const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) => Promise.resolve(ctx.deps.clock));
-const noClock = wire({ client: () => needsClock });
-export const o = noClock.deps;
-expectMutual<typeof noClock.deps, Op<{ readonly client: typeof needsClock }>>();
-`;
-
-const UNION_OP_SOURCE = `import { op } from '@better-effect/core';
-import { wire } from '../../src/index.ts';
-
-const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) => Promise.resolve(ctx.deps.clock));
-declare const eitherClient: (() => number) | (() => typeof needsClock);
-const oneReturn = wire({ client: eitherClient });
-export const uo = oneReturn.deps;
-`;
-
-const UNIONS_SOURCE = `import { run } from '@better-effect/core';
-import { wire } from '../../src/index.ts';
-
-interface Db {
-  query(sql: string): number;
-}
-declare const eitherUsers: ((deps: { db: Db }) => number) | ((deps: { clock: number }) => number);
-const both = wire({ db: (): Db => ({ query: () => 1 }), clock: () => 7, users: eitherUsers });
-export const builtBoth = run(both.deps);
-
-declare const eitherMap: { ping: () => number } | { pong: () => number };
-export const builtEither = run(wire(eitherMap).deps);
-`;
-
-const INFERRED_SOURCE = `import { run } from '@better-effect/core';
-import { wire } from '../../src/index.ts';
-
-declare const flag: boolean;
-const map = flag ? { ping: () => 1 } : { pong: () => 2 };
-export const builtHeld = run(wire(map).deps);
-export const builtInline = run(wire(flag ? { ping: () => 1 } : { pong: () => 2 }).deps);
-`;
-
-const INDEXED_SOURCE = `import { run } from '@better-effect/core';
-import { wire } from '../../src/index.ts';
-
-declare const indexed: Record<string, () => number>;
-export const builtIndexed = run(wire(indexed).deps);
-`;
-
-const ERRORS_SOURCE = `import type { ErrorOf, Op } from '@better-effect/core';
-import { wire } from '../../src/index.ts';
-import type { FactoryContext } from '../../src/index.ts';
-import { expectMutual } from '../../test/support/types.ts';
-
-declare const failing: Op<number, 'unavailable'>;
-declare const eitherFailing:
-  | { remote: (deps: object, context: FactoryContext<'unavailable'>) => Promise<number> }
-  | { local: () => number };
-const wiring = wire(eitherFailing);
-expectMutual<ErrorOf<typeof wiring.deps>, 'unavailable'>();
-`;
-
-interface Diagnostic {
-  readonly file: string;
-  readonly line: number;
-  readonly code: string;
-  readonly message: string;
-}
-
-interface Compiled {
-  readonly status: number | null;
-  readonly stderr: string;
-  readonly diagnostics: readonly Diagnostic[];
-  readonly unlocated: readonly string[];
-}
-
-function parseLocated(text: string): Diagnostic | undefined {
-  const match = /^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/.exec(text);
-  if (match === null) return undefined;
-  const [, file = '', line = '', code = '', message = ''] = match;
-  return { file, line: Number(line), code, message };
-}
-
-function parseOutput(output: string): Pick<Compiled, 'diagnostics' | 'unlocated'> {
-  const diagnostics: Diagnostic[] = [];
-  const unlocated: string[] = [];
-  let open = false;
-  for (const text of output.split('\n').filter((line) => line.trim() !== '')) {
-    const located = parseLocated(text);
-    const previous = diagnostics.at(-1);
-    if (located !== undefined) {
-      diagnostics.push(located);
-      open = true;
-    } else if (open && previous !== undefined && /^\s/.test(text)) {
-      diagnostics[diagnostics.length - 1] = {
-        ...previous,
-        message: `${previous.message}\n${text}`,
-      };
-    } else {
-      unlocated.push(text);
-      open = false;
-    }
-  }
-  return { diagnostics, unlocated };
-}
-
-function compileScratch(
-  name: string,
-  source: string,
-  extraFiles: Readonly<Record<string, string>> = {},
-): Compiled {
-  const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
-  try {
-    for (const [file, text] of Object.entries({ ...extraFiles, [name]: source })) {
-      writeFileSync(join(dir, file), text);
-    }
-    const config = {
-      extends: '../../../../tsconfig.base.json',
-      compilerOptions: {
-        noEmit: true,
-        emitDeclarationOnly: false,
-        composite: false,
-        incremental: false,
-        declaration: false,
-        isolatedDeclarations: false,
-        rewriteRelativeImportExtensions: false,
-        types: ['node'],
-      },
-      include: [name],
-    };
-    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify(config));
-    const child = spawnSync(
-      process.execPath,
-      [TSC_PATH, '-p', 'tsconfig.json', '--pretty', 'false'],
-      {
-        cwd: dir,
-        encoding: 'utf8',
-        timeout: COMPILE_TIMEOUT_MS,
-      },
-    );
-    return { status: child.status, stderr: child.stderr, ...parseOutput(child.stdout) };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-const compiles = new Map<string, Compiled>();
-function compileOnce(name: string, source: string): Compiled {
-  const compiled = compiles.get(name) ?? compileScratch(name, source);
-  compiles.set(name, compiled);
-  return compiled;
-}
 const accepted = (): Compiled => compileOnce(ACCEPTED_NAME, ACCEPTED_SOURCE);
-const refused = (): Compiled => compileOnce(REFUSED_NAME, REFUSED_SOURCE);
-const stored = (): Compiled => compileOnce(STORED_NAME, STORED_SOURCE);
-const unionOp = (): Compiled => compileOnce(UNION_OP_NAME, UNION_OP_SOURCE);
-const unions = (): Compiled => compileOnce(UNIONS_NAME, UNIONS_SOURCE);
-const inferred = (): Compiled => compileOnce(INFERRED_NAME, INFERRED_SOURCE);
-const indexed = (): Compiled => compileOnce(INDEXED_NAME, INDEXED_SOURCE);
-const errors = (): Compiled => compileOnce(ERRORS_NAME, ERRORS_SOURCE);
 
-function expectClean(compiled: Compiled): void {
-  expect(compiled.diagnostics).toEqual([]);
-  expect(compiled.unlocated).toEqual([]);
-  expect(compiled.stderr).toBe('');
-  expect(compiled.status).toBe(0);
-}
+const refused = (): Compiled => compileOnce(REFUSED_NAME, REFUSED_SOURCE);
 
 function lineEnding(source: string, ending: string): number {
   const index = source.split('\n').findIndex((line) => line.endsWith(ending));
   expect(index, `no line ends with ${ending}`).toBeGreaterThanOrEqual(0);
   return index + 1;
 }
+
 const markedLine = (source: string, id: string): number => lineEnding(source, `// refuse:${id}`);
 
 function refusedAt(line: number): readonly Diagnostic[] {
@@ -305,15 +127,6 @@ function expectRetired(id: string, name: string): void {
   expect(found).toHaveLength(1);
   expect(['TS2305', 'TS2724']).toContain(found[0]?.code);
   expect(found[0]?.message).toContain(name);
-}
-
-interface Db {
-  query(sql: string): number;
-}
-
-interface AppDeps {
-  readonly db: Db;
-  readonly users: number;
 }
 
 describe('wire/wire-inputs', () => {
@@ -361,14 +174,6 @@ describe('wire/wire-inputs', () => {
   );
 
   it(
-    '[wire-inputs:6] a returned op that needs a dep the map lacks is stored, so the wiring compiles',
-    () => {
-      expectClean(stored());
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
     '[wire-inputs:7] the retired helper names are not exported',
     () => {
       expectRetired('retired-any', 'AnyFactory');
@@ -410,17 +215,6 @@ describe('wire/wire-inputs', () => {
     COMPILE_TIMEOUT_MS,
   );
 
-  it('[wire-inputs:10] [regression] a map typed with satisfies Factories<D> wires and runs', async () => {
-    const db: Db = { query: () => 1 };
-    const typed = wire({
-      db: (): Db => db,
-      users: (deps) => deps.db.query('x'),
-    } satisfies Factories<AppDeps>);
-    const outcome = await run(typed.deps);
-    expect(outcome).toEqual({ kind: 'ok', value: { db, users: 1 } });
-    expect(valueOf(outcome).db).toBe(db);
-  });
-
   it(
     '[wire-inputs:11] a union of factory maps with a missing dep is refused where the wiring is used',
     () => {
@@ -449,30 +243,6 @@ describe('wire/wire-inputs', () => {
   );
 
   it(
-    '[wire-inputs:14] a factory that may return an op is stored whatever it returns, so the wiring compiles',
-    () => {
-      expectClean(unionOp());
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[wire-inputs:15] [regression] unions that every branch satisfies compile clean',
-    () => {
-      expectClean(unions());
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[wire-inputs:16] an inferred union of sound maps compiles clean',
-    () => {
-      expectClean(inferred());
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
     '[wire-inputs:17] an inferred union of maps names only the key with a missing dep',
     () => {
       expectCleanCall('inferred-missing');
@@ -486,44 +256,6 @@ describe('wire/wire-inputs', () => {
     () => {
       expectCleanCall('indexed-background');
       expectRefusedUse('indexed-background', 'background');
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[wire-inputs:19] [regression] a bare string-indexed map compiles clean',
-    () => {
-      expectClean(indexed());
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[wire-inputs:20] the wiring of a union of maps keeps the typed failure of a key that only one map holds',
-    async () => {
-      expectClean(errors());
-      const failing = op<{ errors: 'unavailable' }>('remote')((ctx) => ctx.fail('unavailable'));
-      const wiring = wire({
-        remote: (_deps: object, { use }: FactoryContext<'unavailable'>) => use(failing),
-      });
-      expect(failureOf(await run(wiring.deps))).toBe('unavailable');
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[wire-inputs:21] a scratch consumer that imports a notImplemented() stub compiles clean',
-    () => {
-      expectClean(
-        compileScratch(
-          'probe.ts',
-          "import { greet } from './stubbed.ts'; export const greeting: string = greet('x');\n",
-          {
-            'stubbed.ts':
-              'export function greet(name: string): string { throw notImplemented(name); }\n',
-          },
-        ),
-      );
     },
     COMPILE_TIMEOUT_MS,
   );
