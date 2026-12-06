@@ -122,7 +122,7 @@ function isUsed(
   reports: readonly LintReport[],
 ): boolean {
   return reports.some(({ ruleId, line }) => {
-    if (rule === undefined ? ruleId === null : ruleId !== rule) return false;
+    if (rule !== undefined && ruleId !== rule) return false;
     const [first, last] = coveredLines(directive, rule ?? ruleId ?? undefined, later);
     return line >= first && line <= last;
   });
