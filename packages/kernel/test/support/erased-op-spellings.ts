@@ -1,0 +1,61 @@
+import ts from 'typescript';
+
+export type ErasedOpShape = 'runnable' | 'holding';
+
+export interface ErasedOpSpelling {
+  readonly file: string;
+  readonly line: number;
+  readonly shape: ErasedOpShape;
+}
+
+export const OP_TYPE_NAME = 'Op';
+
+export const ALIAS_NAMES: readonly string[] = ['AnyOp', 'RunnableOp'];
+
+const RUNNABLE_KINDS: readonly ts.SyntaxKind[] = [
+  ts.SyntaxKind.UnknownKeyword,
+  ts.SyntaxKind.UnknownKeyword,
+  ts.SyntaxKind.UnknownKeyword,
+];
+
+const HOLDING_KINDS: readonly ts.SyntaxKind[] = [
+  ts.SyntaxKind.UnknownKeyword,
+  ts.SyntaxKind.UnknownKeyword,
+  ts.SyntaxKind.NeverKeyword,
+];
+
+const sameKinds = (left: readonly ts.SyntaxKind[], right: readonly ts.SyntaxKind[]): boolean =>
+  left.length === right.length && left.every((kind, index) => kind === right[index]);
+
+function shapeOf(node: ts.TypeReferenceNode): ErasedOpShape | undefined {
+  if (!ts.isIdentifier(node.typeName) || node.typeName.text !== OP_TYPE_NAME) return undefined;
+  const kinds = (node.typeArguments ?? []).map((argument) => argument.kind);
+  if (sameKinds(kinds, RUNNABLE_KINDS)) return 'runnable';
+  return sameKinds(kinds, HOLDING_KINDS) ? 'holding' : undefined;
+}
+
+function isAliasDefinition(node: ts.TypeReferenceNode): boolean {
+  const { parent } = node;
+  return (
+    ts.isTypeAliasDeclaration(parent) &&
+    parent.type === node &&
+    ALIAS_NAMES.includes(parent.name.text)
+  );
+}
+
+export function erasedOpSpellingsOf(file: string, text: string): readonly ErasedOpSpelling[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const found: ErasedOpSpelling[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isTypeReferenceNode(node) && !isAliasDefinition(node)) {
+      const shape = shapeOf(node);
+      if (shape !== undefined) {
+        const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+        found.push({ file, line, shape });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
