@@ -1,0 +1,30 @@
+{
+  "packages/core/src/index.ts": {
+    "count": 169,
+    "digest": "9c0bbf0f64a5a396828a5d4d4aa664a970b4518f6037c7a299c9c9a472c09d40"
+  },
+  "packages/kernel/src/index.ts": {
+    "count": 167,
+    "digest": "199ad8446f69852ee47cb06ead449a67bded8de403478f0c9081924edab9f08a"
+  },
+  "packages/cli/src/main.ts": {
+    "count": 167,
+    "digest": "4fcad2f6fa4b7abcfb64a40fdffab0398d7de4d0b8244f27bfd0913cbe261944"
+  },
+  "packages/lint/src/index.ts": {
+    "count": 167,
+    "digest": "4fcad2f6fa4b7abcfb64a40fdffab0398d7de4d0b8244f27bfd0913cbe261944"
+  },
+  "tools/scripts/changed-lint.ts": {
+    "count": 164,
+    "digest": "b763f895f0d9065f1c3409df4a48abfdaf2a2fd009c1a0cbb1f90cbd722a0c0c"
+  },
+  "tools/scripts/test/changed-lint.spec.ts": {
+    "count": 151,
+    "digest": "18714b77289c14f028fae9ca835ea3d6ecea8d658f9bdcec6770dfc2bc87ee8c"
+  },
+  "packages/core/test/outcome.spec.ts": {
+    "count": 151,
+    "digest": "18714b77289c14f028fae9ca835ea3d6ecea8d658f9bdcec6770dfc2bc87ee8c"
+  }
+}

@@ -58,6 +58,21 @@ export const RULE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   [TYPE_ASSERTION_RULE]: TYPE_ASSERTION_HINT,
 });
 
+export interface RepoSetting {
+  readonly gate: 'root' | 'changed' | 'both';
+  readonly level: 'error' | 'warn' | 'off';
+  readonly options?: readonly unknown[];
+  readonly files?: readonly string[];
+}
+
+export interface RepoRow {
+  readonly id: string;
+  readonly host: readonly string[];
+  readonly internal: readonly RepoSetting[];
+}
+
+export const REPO_ROWS: readonly RepoRow[] = Object.freeze([]);
+
 export const PROMISE_ASYNC_RULE = '@typescript-eslint/promise-function-async';
 export const SYNC_CONTRACT_FILES: readonly string[] = Object.freeze([
   'packages/kernel/src/fake-clock.ts',
