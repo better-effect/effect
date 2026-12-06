@@ -171,6 +171,10 @@
     {
       "text": "...(message === undefined ? {} : { message })",
       "reason": "generic JS idiom; Q137 rule; #419"
+    },
+    {
+      "text": "...(files === undefined ? {} : { files })",
+      "reason": "generic JS idiom; Q137 rule; #1766"
     }
   ]
 }

@@ -14,7 +14,6 @@ const suggest = (
 ): ExpectedReport => ({ ...base, suggestions });
 
 const valid: ValidCase[] = [
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @DL-62 @T-1137
   {
     name: '[no-ignored-outcome] valid, a stored result handed to unwrap is accepted',
     code: lines(
@@ -26,7 +25,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-27
   {
     name: '[no-ignored-outcome] valid, results that are branched on kind are accepted',
     code: lines(
@@ -55,7 +53,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-27
   {
     name: '[no-ignored-outcome] valid, results that are returned, passed on or stored elsewhere are accepted',
     code: lines(
@@ -83,7 +80,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-62
   {
     name: '[no-ignored-outcome] valid, an edge helper consumes the result',
     code: lines(
@@ -98,7 +94,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-15
   {
     name: '[no-ignored-outcome] valid, a call that is not awaited belongs to no-floating-op',
     code: lines(
@@ -111,7 +106,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10
   {
     name: '[no-ignored-outcome] valid, a run that is not the core runner is not judged',
     code: lines(
@@ -123,7 +117,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:suggest @QG-10
   {
     name: '[no-ignored-outcome] the suggested output is clean (second pass)',
     code: lines(
@@ -140,7 +133,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @DL-62 @T-1137
   {
     name: '[no-ignored-outcome] a result read only through .ok is reported on the declarator',
     code: lines(
@@ -155,7 +147,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ignoredOutcome', 5, 9)],
     output: null,
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-27
   {
     name: '[no-ignored-outcome] an awaited run whose result is dropped is reported',
     code: lines(
@@ -168,7 +159,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ignoredOutcome', 4, 3)],
     output: null,
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-27
   {
     name: '[no-ignored-outcome] a dropped await use(settle(x)) inside an op body is reported',
     code: lines(
@@ -181,7 +171,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ignoredOutcome', 4, 3)],
     output: null,
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10
   {
     name: '[no-ignored-outcome] the same through the context identifier and an aliased settle',
     code: lines(
@@ -194,7 +183,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ignoredOutcome', 4, 3)],
     output: null,
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-27
   {
     name: '[no-ignored-outcome] an aliased run is recognised',
     code: lines(
@@ -207,7 +195,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ignoredOutcome', 4, 3)],
     output: null,
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-27
   {
     name: '[no-ignored-outcome] a result that is stored and then read without looking at kind is reported on the declarator',
     code: lines(
@@ -223,7 +210,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ignoredOutcome', 6, 9)],
     output: null,
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-27
   {
     name: '[no-ignored-outcome] a stored result that is never read is reported on the declarator',
     code: lines(
@@ -238,7 +224,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ignoredOutcome', 5, 9)],
     output: null,
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-27
   {
     name: '[no-ignored-outcome] a destructuring that does not name kind is reported on the declarator',
     code: lines(
@@ -253,7 +238,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ignoredOutcome', 5, 9)],
     output: null,
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:suggest @QG-10 @DL-27 @S-core-12
   {
     name: '[no-ignored-outcome] in a test file with expectOk imported the report carries the suggestion expectOk',
     code: lines(
@@ -284,7 +268,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @S-core-16
   {
     name: '[no-ignored-outcome] in a test file without the expectOk import no suggestion is offered',
     code: lines(
@@ -298,7 +281,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('ignoredOutcome', 4, 3), [])],
     output: null,
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @S-core-16
   {
     name: '[no-ignored-outcome] in a test file an unchecked declarator gets no suggestion even with expectOk imported',
     code: lines(
@@ -314,7 +296,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('ignoredOutcome', 5, 9), [])],
     output: null,
   },
-  // @rule:no-ignored-outcome @phase3 @catalogue:11 @fix:none @QG-10 @DL-27
   {
     name: '[no-ignored-outcome] same output in all hosts',
     code: lines(
