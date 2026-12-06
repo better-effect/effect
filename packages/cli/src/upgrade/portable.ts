@@ -84,14 +84,21 @@ function textOf(swaps: readonly Swap[]): (value: string) => string {
     });
 }
 
-function walk<T>(value: T, text: (value: string) => string): T;
-function walk(value: unknown, text: (value: string) => string): unknown {
+function walkValue(value: unknown, text: (value: string) => string): unknown {
   if (typeof value === 'string') return text(value);
-  if (Array.isArray(value)) return value.map((item) => walk(item, text));
+  if (Array.isArray(value)) return value.map((item): unknown => walkValue(item, text));
   if (typeof value !== 'object' || value === null) return value;
   return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [text(key), walk(item, text)]),
+    Object.entries(value).map(([key, item]): [string, unknown] => [
+      text(key),
+      walkValue(item, text),
+    ]),
   );
+}
+
+function walk<T>(value: T, text: (value: string) => string): T;
+function walk(value: unknown, text: (value: string) => string): unknown {
+  return walkValue(value, text);
 }
 
 export async function portableOf(
