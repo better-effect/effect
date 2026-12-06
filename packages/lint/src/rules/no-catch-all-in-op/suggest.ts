@@ -3,17 +3,11 @@ import { isRecord, rangeOf } from '../../kit/ast.ts';
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
-/** One suggestion of the rule: a message id and the fix that applies it. */
 export interface NarrowSuggestion {
   readonly messageId: string;
   readonly fix: (fixer: Fixer) => Edit | Edit[];
 }
 
-/**
- * The suggestion that narrows a catch-all by `name`: a first line `if (!(e instanceof Error && e.name === 'Error')) throw e;`
- * in the handler block. `param` is the identifier parameter, or undefined for a bare `catch {` (a `(error)` is added after
- * the keyword; only a clause can lack a parameter). Undefined when the handler has no block or the parameter is not an identifier.
- */
 export function narrowByName(
   sourceCode: SourceCode,
   handler: { readonly block: unknown; readonly param: unknown; readonly keyword?: number },

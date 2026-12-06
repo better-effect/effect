@@ -72,7 +72,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       renamedFrom: 'no-nonexhaustive-tag-switch',
       docRow: 'lint-and-tooling-plan §3.1 #3',
       goal: 'New failures never fall through a tag switch (G1)',
-      severity: 'warn',
+      severity: 'error',
       needs: 'syntax',
       fix: 'fix',
       letter: 'R',
