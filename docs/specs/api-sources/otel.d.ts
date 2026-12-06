@@ -80,7 +80,7 @@ export interface TracedBaseOptions<E> {
    * `error.type`. Only tags of the op's own failure union are accepted (compile-time check).
    * ⚑ D-42 / Q-U-P02-21, D-35 (recommended, not decided).
    */
-  readonly expected?: readonly TagOf<E>[];
+  readonly expected?: readonly (unknown extends E ? string : TagOf<E>)[];
 }
 
 /** New trace: the span has no parent even when one is active or carried on the op context. */
