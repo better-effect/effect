@@ -45,6 +45,36 @@ export const BORDER_OPTIONS: Readonly<Record<string, Readonly<Record<string, unk
     'unwrap-at-edges': Object.freeze({ allowDirs: BORDER_ALLOW_DIRS, anywhere: true }),
   });
 
+export const TYPE_ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
+export const TYPE_ASSERTION_HINT =
+  'Check the shape at run time with a type guard, or write satisfies or a type annotation; as const stays allowed.';
+export const TYPE_ASSERTION_OPTIONS: Readonly<Record<string, string>> = Object.freeze({
+  assertionStyle: 'never',
+});
+export const REPO_BORROWED: readonly BorrowedEntry[] = Object.freeze([
+  Object.freeze({ id: TYPE_ASSERTION_RULE, options: Object.freeze([TYPE_ASSERTION_OPTIONS]) }),
+]);
+export const RULE_HINTS: Readonly<Record<string, string>> = Object.freeze({
+  [TYPE_ASSERTION_RULE]: TYPE_ASSERTION_HINT,
+});
+
+export const PROMISE_ASYNC_RULE = '@typescript-eslint/promise-function-async';
+export const SYNC_CONTRACT_FILES: readonly string[] = Object.freeze([
+  'packages/kernel/src/fake-clock.ts',
+  'packages/kernel/src/internal/invoke.ts',
+  'packages/kernel/test/fake-clock.spec.ts',
+  'packages/test/test/fake-clock.spec.ts',
+  'packages/core/test/transform.spec.ts',
+  'packages/test/test/support/async.ts',
+]);
+
+export function promiseAsyncSet(): readonly Linter.Config[] {
+  return [
+    { rules: { [PROMISE_ASYNC_RULE]: 'error' } },
+    { files: [...SYNC_CONTRACT_FILES], rules: { [PROMISE_ASYNC_RULE]: 'off' } },
+  ];
+}
+
 export interface BorrowedEntry {
   readonly id: string;
   readonly options: readonly unknown[];

@@ -4,9 +4,9 @@ For the owner. Teammates who join with their own T3 Code read `docs/agent-guide/
 
 ## 1. Before the first start
 
-The one-time set-up is in `docs/agent-guide/prerequisites.md`: labels and the status issue (done), `gh` and the clean-room reference on each machine, and connecting T3 Code over MCP. The team can start before the CI items (S-2 to S-5) land; that file names the fallback for each.
+The one-time set-up is in `docs/agent-guide/prerequisites.md`: labels and the status issue (done), `gh` and the clean-room reference on each machine, and connecting T3 Code over MCP. The team can start before the CI items (S-2 to S-5) land. That file names the fallback for each.
 
-Instruction files per tool: Codex and Antigravity read `AGENTS.md`; Claude Code reads `CLAUDE.md`, which imports it; Gemini CLI reads it through `.gemini/settings.json`.
+Instruction files per tool: Codex and Antigravity read `AGENTS.md`. Claude Code reads `CLAUDE.md`, which imports it. Gemini CLI reads it through `.gemini/settings.json`.
 
 ## 2. Start the team (owner)
 

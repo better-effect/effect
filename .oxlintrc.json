@@ -25,7 +25,8 @@
     "max-depth": ["error", { "max": 3 }],
     "no-eval": "error",
     "no-new-func": "error",
-    "no-implied-eval": "error"
+    "no-implied-eval": "error",
+    "oxc/no-accumulating-spread": "error"
   },
   "overrides": [
     {

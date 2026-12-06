@@ -439,7 +439,7 @@ A PR's state is GitHub's own facts: draft or ready, CI, mergeable, `review/verdi
 
 ## Checks and merge-ready
 
-- **Expected checks** on a PR head: `CI` (the pull-request workflow) and `frozen-tests` (#795). The code reviewer also runs `check-tests-frozen.ts <frozen base> --committed` itself. The frozen base is the `RED-SHA`, or `$(git merge-base origin/main HEAD)` for a PR without one (row P10). A target repository without its own CI (section "Cross-repo work", bootstrap) has no expected checks: there check 1 below means the target gate and the frozen-path diff, both run by the code reviewer on the head and named in the verdict, passed, and no check reported on the head failed.
+- **Expected checks** on a PR head: `CI` (the pull-request workflow) and `frozen-tests` (#795). The code reviewer also runs `node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <frozen base> --committed` itself. The frozen base is the `RED-SHA`, or `$(git merge-base origin/main HEAD)` for a PR without one (row P10). A target repository without its own CI (section "Cross-repo work", bootstrap) has no expected checks: there check 1 below means the target gate and the frozen-path diff, both run by the code reviewer on the head and named in the verdict, passed, and no check reported on the head failed.
 - **Checks finished**: every expected check has reported on the head and none is pending. **A check failed**: any check on the head, required or not, failed, except `review/verdict`, which the review itself writes.
 - **Merge-ready** ("fully ready", owner, 3 Dec 2026 12:31, the one guard of rows I22, I34, I35, P05, P06, P07), all on the current head:
   1. every expected check passed and no check failed ("A check failed" above, the same rule as row I19). For an owner merge only, a failed check also counts as passed when the owner commented `OWNER ACCEPTS <check> sha=<head>` for that check on that head.
@@ -699,11 +699,11 @@ Owner decision of 3 Dec 2026, filed with [Q106](https://github.com/better-effect
 
 ## Gates
 
-| Where         | What runs                                                                                                                                                | Who waits                                       |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Local machine | the full preflight below, before every push                                                                                                              | the worker                                      |
-| Pull request  | `nx affected` over the same targets, base `origin/main`. The `frozen-tests` check against `RED-SHA`, or, without one, that the PR changes no frozen path | the reviewer picks the PR only when CI is green |
-| Merge queue   | the full `STUBS=error pnpm check` on the `merge_group` commit (the workflow sets error mode with #1731)                                                  | nobody. The queue merges or ejects              |
+| Where         | What runs                                                                                                                                                                                                                              | Who waits                                       |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Local machine | the full preflight below, before every push                                                                                                                                                                                            | the worker                                      |
+| Pull request  | `nx affected` over the same targets, base `origin/main`. `changed-lint`, the full rule set on the files changed against `origin/main`. The `frozen-tests` check against `RED-SHA`, or, without one, that the PR changes no frozen path | the reviewer picks the PR only when CI is green |
+| Merge queue   | the full `STUBS=error pnpm check` on the `merge_group` commit (the workflow sets error mode with #1731)                                                                                                                                | nobody. The queue merges or ejects              |
 
 Local preflight, in the worktree, uncached (the Nx cache once hid a failing `tools:test`):
 
@@ -712,9 +712,10 @@ pnpm nx run-many -t build -p lint --skip-nx-cache
 pnpm nx run-many -t typecheck lint test format-check build size dist-scan api-report boundaries banned-words vocabulary built-globals no-stubs --skip-nx-cache
 pnpm nx run tools:jscpd --skip-nx-cache
 pnpm nx run tools:api-changeset
+pnpm nx run tools:changed-lint                 # full rule set on the files changed against origin/main (DL-192)
 node tools/scripts/clean-room-check.ts          # must print "0 shared lines"
 node tools/scripts/render-migration-guide.ts --check
-node tools/scripts/check-tests-frozen.ts <RED sha> --committed   # GREEN and later (no RED files: the base sha of row P10)
+node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <RED sha> --committed   # GREEN and later (no RED files: the base sha of row P10)
 ```
 
 `no-stubs` warns here. GREEN runs that second command with `STUBS=error` in front before its handoff, and the merge queue runs `STUBS=error pnpm check` (owner decision Q97, and the workflow sets error mode with #1731).
