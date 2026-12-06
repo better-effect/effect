@@ -66,6 +66,10 @@ function wholeNumber(n: number | undefined): boolean {
   return n === undefined || (Number.isInteger(n) && n >= 0);
 }
 
+function safeCount(n: number | undefined): boolean {
+  return n === undefined || (Number.isSafeInteger(n) && n >= 0);
+}
+
 function usableWait(ms: number): boolean {
   return Number.isFinite(ms) && ms >= 0;
 }
@@ -133,7 +137,7 @@ export function retry<O extends AnyOp>(
 ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>): Op<A, E, R> {
   const { times, delay, onAttempt } = options;
-  if (!wholeNumber(times)) return refuseTimes();
+  if (!safeCount(times)) return refuseTimes();
   if (!wholeNumber(delay)) return refuseDelay();
   return async (deps: R, ctx?: RunContext) => {
     const seen = await environment({}, ctx);
