@@ -781,9 +781,12 @@ describe('[FX] recommended core rules for finally and promise executors', () => 
     }
   });
 
-  it('[FX-03] both rules have a built borrowed row with needs syntax and presets recommended and strict', () => {
+  it('[FX-03] both rules have a built borrowed row with needs syntax and presets recommended and strict, and a note in borrowed.recommended', () => {
     for (const id of FINALLY_RULE_IDS) {
       expect(isFinallyRow(row(id)), id).toBe(true);
+      const entry = borrowed.recommended.find((rule) => rule.id === id);
+      expect(entry, id).toBeDefined();
+      expect(entry?.note.trim() ?? '', id).not.toBe('');
     }
   });
 

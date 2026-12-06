@@ -1,3 +1,4 @@
+import { globSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ts } from '@rslint/core';
@@ -203,17 +204,18 @@ const levelName = (setting: unknown): string | undefined => {
   return typeof level === 'string' ? level : undefined;
 };
 
-const effectiveLevel = (
-  blocks: readonly ConfigBlock[],
-  file: string,
-  rule: string,
-): string | undefined => {
+const blocksFor = (blocks: readonly ConfigBlock[], file: string): readonly ConfigBlock[] =>
+  blocks.filter(
+    (block) =>
+      block.files === undefined ||
+      globSync([...block.files], { cwd: repoRoot, exclude: ['**/node_modules/**'] }).includes(file),
+  );
+
+const effectiveLevel = (applying: readonly ConfigBlock[], rule: string): string | undefined => {
   let level: string | undefined;
-  for (const block of blocks) {
-    const applies =
-      block.files === undefined || block.files.some((pattern) => path.matchesGlob(file, pattern));
+  for (const block of applying) {
     const setting = block.rules[rule];
-    if (applies && setting !== undefined) {
+    if (setting !== undefined) {
       level = levelName(setting);
     }
   }
@@ -264,8 +266,9 @@ describe('rslint and ESLint agree on typescript-eslint findings', () => {
     const wanted = presetRulesTurnedOn();
     expect(wanted).toContain(NO_UNNECESSARY_CONDITION);
     expect(wanted).toContain(NO_FLOATING_PROMISES);
+    const applying = blocksFor(blocks, SOURCE_FILE);
     const missing = wanted.filter((rule) => {
-      const level = effectiveLevel(blocks, SOURCE_FILE, rule);
+      const level = effectiveLevel(applying, rule);
       return level === undefined || level === 'off';
     });
     expect(missing).toEqual([]);
@@ -273,8 +276,8 @@ describe('rslint and ESLint agree on typescript-eslint findings', () => {
 
   it('[RA-04] the root rslint config turns require-await off only for the unreachable spec', async () => {
     const blocks = await loadRslintBlocks();
-    expect(effectiveLevel(blocks, UNREACHABLE_SPEC, REQUIRE_AWAIT)).toBe('off');
-    const elsewhere = effectiveLevel(blocks, NAMED_ERROR_SPEC, REQUIRE_AWAIT);
+    expect(effectiveLevel(blocksFor(blocks, UNREACHABLE_SPEC), REQUIRE_AWAIT)).toBe('off');
+    const elsewhere = effectiveLevel(blocksFor(blocks, NAMED_ERROR_SPEC), REQUIRE_AWAIT);
     expect(elsewhere === undefined || elsewhere === 'off').toBe(false);
   });
 });
