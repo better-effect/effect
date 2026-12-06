@@ -16,5 +16,13 @@
     "tools/lint-fixtures/violations/**",
     "tools/gates/**",
     "ai-plans/**"
+  ],
+  "overrides": [
+    {
+      "files": ["docs/naming-audit/**"],
+      "options": {
+        "proseWrap": "never"
+      }
+    }
   ]
 }

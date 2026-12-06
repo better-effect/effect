@@ -1,0 +1,877 @@
+{
+  "$comment": "One entry per meaning: the chosen name, the banned synonyms and the deciding Q/DL id (DL-170, Q90). Seeded 2 Dec 2026 from the owner decisions Q51-Q81, Q83, Q85, Q88-Q90 and DL-46/58/123/138/144-170. banned lists only names a decision replaced or rejected; synonyms found by the sweep wait for the owner (exports-sweep.md). context narrows where a ban applies; bannedPattern is a regular expression on identifiers. Q61, Q75, Q82, Q84, Q86, Q87, Q89 (except Q89.3), DL-146, DL-147, DL-151, DL-152, DL-159, DL-161-DL-164 and DL-167 hold no naming decision.",
+  "version": 1,
+  "entries": [
+    {
+      "meaning": "Core failure added by a bare timeout",
+      "name": "TimeoutLimitError",
+      "banned": ["TimeoutError"],
+      "decision": "DL-144, Q51",
+      "note": "TimeoutError is a platform DOMException name. DL-144 names the field `ms`; DL-168 asks for unit-free names (owner question G-DUR in exports-sweep.md)."
+    },
+    {
+      "meaning": "Our error class names never reuse a platform error name",
+      "name": "a distinct or prefixed name (TimeoutLimitError, McpTimeoutError, AiUnknownError)",
+      "banned": [
+        "AbortError",
+        "TimeoutError",
+        "NetworkError",
+        "NotFoundError",
+        "NotAllowedError",
+        "NotSupportedError",
+        "InvalidStateError",
+        "SyntaxError",
+        "SecurityError",
+        "QuotaExceededError",
+        "DataError",
+        "DataCloneError",
+        "EncodingError",
+        "OperationError",
+        "ConstraintError",
+        "TransactionInactiveError",
+        "ReadOnlyError",
+        "VersionError",
+        "UnknownError",
+        "InvalidAccessError",
+        "TypeMismatchError",
+        "NotReadableError",
+        "InvalidCharacterError",
+        "HierarchyRequestError",
+        "IndexSizeError",
+        "NamespaceError",
+        "InvalidModificationError",
+        "Error",
+        "TypeError",
+        "RangeError",
+        "ReferenceError",
+        "EvalError",
+        "URIError",
+        "AggregateError",
+        "SuppressedError"
+      ],
+      "decision": "DL-144, Q51",
+      "context": "exported class names and NamedError tags"
+    },
+    {
+      "meaning": "A single expected error class",
+      "name": "XxxError (Effect's name where one exists)",
+      "banned": [],
+      "decision": "Q51, Q76",
+      "bannedPattern": "^(?!.*Error$).*(Failed|Failure)$",
+      "context": "class names",
+      "allowed": ["DecryptionFailed"],
+      "note": "Replaced forms: XFailed, BadX, shortened nouns, XxxFailure on a class (Q76)."
+    },
+    {
+      "meaning": "Union of expected error classes",
+      "name": "XxxFailure",
+      "banned": [],
+      "decision": "Q73a",
+      "context": "type aliases that are unions of error classes only"
+    },
+    {
+      "meaning": "Which error class it is (Error.name); errors are told apart by it",
+      "name": "name",
+      "banned": ["_tag"],
+      "decision": "Q73a, DL-58"
+    },
+    {
+      "meaning": "Raw identifier given by an outside system, kept as received (runtime's own: Node err.code, Deno error name)",
+      "name": "code",
+      "banned": [],
+      "decision": "Q73a, Q79, Q80",
+      "shape": "code?: string (absent when the source gave none; never a placeholder such as 'UNKNOWN'; never string | null)"
+    },
+    {
+      "meaning": "Portable category we define and map raw codes into; also the tag of data unions",
+      "name": "kind",
+      "banned": ["reason"],
+      "decision": "Q73a",
+      "context": "fields of error classes and data unions; `reason` is banned only in this meaning"
+    },
+    {
+      "meaning": "Why something was aborted or rejected (AbortSignal.reason, rejection reason, CloseEvent.reason)",
+      "name": "reason",
+      "banned": [],
+      "decision": "Q73a",
+      "note": "Any other use of `reason` (a category, a message) is banned; the check needs the context rule."
+    },
+    {
+      "meaning": "The underlying error (Error.cause)",
+      "name": "cause",
+      "banned": [],
+      "decision": "Q73a"
+    },
+    {
+      "meaning": "An expected error raised with fail()",
+      "name": "failure",
+      "banned": [],
+      "decision": "Q73a, Q58"
+    },
+    {
+      "meaning": "Kind value of an expected failure outcome",
+      "name": "'failure'",
+      "banned": [],
+      "decision": "Q58"
+    },
+    {
+      "meaning": "Result builders and types",
+      "name": "Ok / Err / ok() / err()",
+      "banned": ["succeed"],
+      "decision": "Q58"
+    },
+    {
+      "meaning": "Get the value of a Result or throw its failure (edges only)",
+      "name": "unwrap",
+      "banned": ["getOrThrow"],
+      "decision": "Q52"
+    },
+    {
+      "meaning": "Run an op inside a tracing span",
+      "name": "withSpan",
+      "banned": ["traced", "withSpanScoped", "withLogSpan"],
+      "decision": "Q53"
+    },
+    {
+      "meaning": "Lint rule: a span around a single op",
+      "name": "no-span-single-op",
+      "banned": ["no-traced-single-op"],
+      "decision": "Q53"
+    },
+    {
+      "meaning": "Cache an op's results (TTL, shared in-flight calls, keys)",
+      "name": "memo",
+      "banned": ["cached", "cachedWithTTL", "cachedInvalidateWithTTL"],
+      "decision": "Q54"
+    },
+    {
+      "meaning": "Broadcast hub: every subscriber gets every message from its subscribe point",
+      "name": "topic / Topic",
+      "banned": ["PubSub", "TxPubSub"],
+      "decision": "Q55"
+    },
+    {
+      "meaning": "Bounded work queue, one reader per message",
+      "name": "channel / Channel with send / receive",
+      "banned": ["Queue", "TxQueue", "offer"],
+      "decision": "Q56",
+      "context": "channel type and its methods"
+    },
+    {
+      "meaning": "Gate that opens and closes repeatedly",
+      "name": "gate / Gate",
+      "banned": ["Latch", "latch"],
+      "decision": "Q57"
+    },
+    {
+      "meaning": "Options-last argument of run",
+      "name": "RunOptions",
+      "banned": ["RunContext"],
+      "decision": "Q59"
+    },
+    {
+      "meaning": "Map a stream with an async function",
+      "name": "map(fn, { concurrency })",
+      "banned": ["mapOp", "mapEffect"],
+      "decision": "Q60, DL-131"
+    },
+    {
+      "meaning": "Random spread added to a retry delay",
+      "name": "jitter",
+      "banned": ["jittered"],
+      "decision": "Q62"
+    },
+    {
+      "meaning": "Guard that caps how often a key may run a call",
+      "name": "rateLimiter / RateLimiter",
+      "banned": ["limiter"],
+      "decision": "Q63"
+    },
+    {
+      "meaning": "Test helpers that unwrap a Result",
+      "name": "assertOk / assertFailure",
+      "banned": ["assertSuccess", "expectOk", "expectFailure"],
+      "decision": "Q64"
+    },
+    {
+      "meaning": "Move the fake clock to a time",
+      "name": "clock.setTime",
+      "banned": ["set"],
+      "decision": "Q65",
+      "context": "fake clock methods"
+    },
+    {
+      "meaning": "Wait until a taskMap / taskSlot has no running tasks (live)",
+      "name": "whenEmpty",
+      "banned": ["idle", "awaitEmpty", "settled", "untilEmpty", "empty", "wait", "drain"],
+      "decision": "Q66",
+      "context": "taskMap / taskSlot methods"
+    },
+    {
+      "meaning": "Abort and drop the task under a key (sync, returns boolean)",
+      "name": "delete(key, reason?)",
+      "banned": ["remove"],
+      "decision": "Q67",
+      "context": "taskMap methods"
+    },
+    {
+      "meaning": "One shared resource per key, opened once, closed after the last lease and the idle time",
+      "name": "leaseMap(...) / LeaseMap",
+      "banned": [
+        "keyed",
+        "resourcePool",
+        "sharedMap",
+        "rcMap",
+        "RcMap",
+        "resourceMap",
+        "refCountedMap",
+        "perKey",
+        "ScopedCache",
+        "LayerMap"
+      ],
+      "decision": "Q68"
+    },
+    {
+      "meaning": "Take a lease on a leaseMap entry",
+      "name": "lease(key)",
+      "banned": ["get"],
+      "decision": "Q68",
+      "context": "leaseMap (was keyed) methods"
+    },
+    {
+      "meaning": "Release holder for core resources",
+      "name": "none: resource() / pool.acquire() return the value, released when the op ends",
+      "banned": ["Lease", "adopt"],
+      "decision": "DL-148",
+      "context": "core",
+      "note": "DL-148 drops the core Lease while Q68 uses \"lease\" for leaseMap; the sweep checks the spec still carries the core Lease."
+    },
+    {
+      "meaning": "Turn an op into an op that resolves to ok or failure only",
+      "name": "asResult",
+      "banned": ["either"],
+      "decision": "DL-153"
+    },
+    {
+      "meaning": "Helper types (ValueOf, ErrorOf, Deps, …) entry point",
+      "name": "@better-effect/core (root entry, import type)",
+      "banned": ["@better-effect/core/types"],
+      "decision": "DL-166, Q83"
+    },
+    {
+      "meaning": "Opt-in dispose shim entry",
+      "name": "@better-effect/core/shim",
+      "banned": [],
+      "decision": "DL-154"
+    },
+    {
+      "meaning": "Secondary outcomes next to the main one",
+      "name": "errors",
+      "banned": ["suppressed"],
+      "decision": "DL-46"
+    },
+    {
+      "meaning": "Base class for typed failures",
+      "name": "NamedError",
+      "banned": ["Tagged", "TaggedError"],
+      "decision": "DL-123, DL-58"
+    },
+    {
+      "meaning": "Our pieces that meet outside code",
+      "name": "airlock / recipe / recipe package",
+      "banned": ["adapter"],
+      "decision": "DL-05, DL-51, DL-72"
+    },
+    {
+      "meaning": "Scope exit mode option",
+      "name": "onExit (only on scope options)",
+      "banned": [],
+      "decision": "DL-55, PC-119"
+    },
+    {
+      "meaning": "Process-main shutdown callback",
+      "name": "onShutdown",
+      "banned": ["onExit"],
+      "decision": "DL-55, PC-119",
+      "context": "outside scope options"
+    },
+    {
+      "meaning": "Every duration option, field and constant (value in milliseconds)",
+      "name": "unit-free name: timeout, detachGrace, retryAfter, idle, AIRLOCK_RETRY_BASE, DEFAULT_DETACH_GRACE",
+      "banned": [
+        "timeoutMs",
+        "detachGraceMs",
+        "retryAfterMs",
+        "idleMs",
+        "windowMs",
+        "AIRLOCK_RETRY_BASE_MS",
+        "AIRLOCK_RETRY_MAX_DELAY_MS",
+        "Duration"
+      ],
+      "decision": "DL-168, Q88, PC-108",
+      "bannedPattern": "(Ms|Millis|Milliseconds|Seconds|Secs|_MS|_SECONDS)$",
+      "note": "No duration objects. retryAfter is milliseconds too (the HTTP airlock converts Retry-After seconds once)."
+    },
+    {
+      "meaning": "Time to live of a cache entry",
+      "name": "ttl",
+      "banned": ["maxAge"],
+      "decision": "DL-149"
+    },
+    {
+      "meaning": "Identifier spelling",
+      "name": "US spelling (catalog)",
+      "banned": ["catalogue"],
+      "decision": "DL-149",
+      "context": "identifiers"
+    },
+    {
+      "meaning": "Retry when the typed failure matches",
+      "name": "retryOnError",
+      "banned": [],
+      "decision": "DL-156, DL-169"
+    },
+    {
+      "meaning": "Retry when the value matches",
+      "name": "retryIf",
+      "banned": [],
+      "decision": "DL-156",
+      "note": "no-retry-if flags retryIf given an error predicate."
+    },
+    {
+      "meaning": "Airlock retry options (same as retry())",
+      "name": "retryOnError + retry() policy fields; default isTransient",
+      "banned": ["transient", "TransientClass"],
+      "decision": "DL-169, Q89.3",
+      "context": "airlock options and core types"
+    },
+    {
+      "meaning": "True when a failure's class declares readonly transient = true",
+      "name": "isTransient(failure)",
+      "banned": [],
+      "decision": "DL-169, Q89.3"
+    },
+    {
+      "meaning": "Error class flag that marks it safe to retry",
+      "name": "readonly transient: boolean (declared on the class)",
+      "banned": [],
+      "decision": "DL-169, DL-54"
+    },
+    {
+      "meaning": "Key-value storage port type",
+      "name": "KeyValueStore",
+      "banned": ["Kv", "KvStore", "Storage"],
+      "decision": "Q69"
+    },
+    {
+      "meaning": "AI model call that returns text",
+      "name": "generateText",
+      "banned": ["generate", "prompt"],
+      "decision": "Q70"
+    },
+    {
+      "meaning": "AI model call that returns a schema-checked object",
+      "name": "generateObject",
+      "banned": [],
+      "decision": "Q70"
+    },
+    {
+      "meaning": "AI model call that streams text",
+      "name": "streamText",
+      "banned": ["stream", "promptStreaming"],
+      "decision": "Q70",
+      "context": "AI recipe ops"
+    },
+    {
+      "meaning": "MCP client: the server lacks a capability",
+      "name": "McpUnsupportedError { capability }",
+      "banned": [
+        "McpUnavailable",
+        "UnsupportedError",
+        "McpElicitUnsupportedError",
+        "ClientCannotElicit",
+        "McpReverseOperationUnsupported"
+      ],
+      "decision": "Q71, Q77"
+    },
+    {
+      "meaning": "MCP client: a limit was hit",
+      "name": "McpLimitError",
+      "banned": ["LimitError"],
+      "decision": "Q71"
+    },
+    {
+      "meaning": "MCP client: the server reply failed validation",
+      "name": "McpValidationError",
+      "banned": ["ValidationError"],
+      "decision": "Q71",
+      "context": "MCP recipe"
+    },
+    {
+      "meaning": "Check an MCP client capability before calling",
+      "name": "canElicit(ctx)",
+      "banned": [],
+      "decision": "Q77"
+    },
+    {
+      "meaning": "Convert an op to an AI SDK tool",
+      "name": "toTool",
+      "banned": ["opTool", "aiTool", "asTool", "tool"],
+      "decision": "Q72"
+    },
+    {
+      "meaning": "Convert an op to an MCP server tool callback",
+      "name": "toMcpTool",
+      "banned": ["mcpTool"],
+      "decision": "Q72"
+    },
+    {
+      "meaning": "Portable I/O error category of a datagram socket error",
+      "name": "IoErrorKind (field kind)",
+      "banned": ["IoKind"],
+      "decision": "Q73b"
+    },
+    {
+      "meaning": "Union of datagram socket read / write errors",
+      "name": "DatagramSocketFailure",
+      "banned": ["UdpFailure", "DatagramFailure", "DatagramSocketErrorReason"],
+      "decision": "Q73c"
+    },
+    {
+      "meaning": "Union of geolocation errors and its classifier",
+      "name": "GeolocationFailure / toGeolocationFailure",
+      "banned": ["GeoFailure", "toGeoFailure", "GeolocationErrorReason"],
+      "decision": "Q73d"
+    },
+    {
+      "meaning": "DNS lookup error, its classifier and category",
+      "name": "DnsError / toDnsError / DnsErrorKind",
+      "banned": ["DnsFailed", "toDnsFailed", "dnsErrorFromCause"],
+      "decision": "Q73e"
+    },
+    {
+      "meaning": "DNS category for EAI_AGAIN and ESERVFAIL",
+      "name": "'Temporary'",
+      "banned": ["'ServerFailure'", "retryable"],
+      "decision": "Q78",
+      "context": "DnsErrorKind values"
+    },
+    {
+      "meaning": "DNS lookup cancelled by our signal",
+      "name": "outcome 'aborted' (signal reason); otherwise DnsError { kind: 'Unknown', code: 'ECANCELLED' }",
+      "banned": ["'Cancelled'"],
+      "decision": "Q81",
+      "context": "DnsErrorKind values"
+    },
+    {
+      "meaning": "Workload identity options",
+      "name": "WorkloadIdentityOptions (field identityToken)",
+      "banned": ["Wif"],
+      "decision": "Q74"
+    },
+    {
+      "meaning": "Asymmetric JOSE algorithm schema",
+      "name": "AsymmetricAlgorithm",
+      "banned": ["SigAlg"],
+      "decision": "Q74"
+    },
+    {
+      "meaning": "JWS algorithm schema",
+      "name": "JwsAlgorithm",
+      "banned": ["Alg", "Algorithm"],
+      "decision": "Q74",
+      "note": "Algorithm is a WebCrypto global type."
+    },
+    {
+      "meaning": "Registered JWT claims schema",
+      "name": "RegisteredClaims",
+      "banned": ["Registered"],
+      "decision": "Q74"
+    },
+    {
+      "meaning": "SQL serialization conflict (SQLSTATE 40001)",
+      "name": "SerializationError { code: '40001', cause }",
+      "banned": ["SerializationFailure"],
+      "decision": "Q76"
+    },
+    {
+      "meaning": "Lint rule for raw library calls that may throw",
+      "name": "no-raw-library-call",
+      "banned": ["no-raw-throwing-call"],
+      "decision": "DL-150"
+    },
+    {
+      "meaning": "\"Migration done\" lint check",
+      "name": "no-effect-import",
+      "banned": ["no-effect-construct"],
+      "decision": "DL-158"
+    },
+    {
+      "meaning": "check output format option",
+      "name": "--format=text|json|agent",
+      "banned": ["--json", "--agent"],
+      "decision": "DL-165, Q40, Q41",
+      "context": "better-effect check flags"
+    },
+    {
+      "meaning": "check applies fixes",
+      "name": "check --fix",
+      "banned": [],
+      "decision": "DL-165"
+    },
+    {
+      "meaning": "Naming rule for every new or mapped name",
+      "name": "platform / JavaScript name; else Effect's if readable and same meaning; else Rust's; else a new name with a written reason",
+      "banned": [],
+      "decision": "DL-157"
+    },
+    {
+      "meaning": "Argument and parameter names",
+      "name": "meaningful names, no single letters (id-length min 2)",
+      "banned": [],
+      "decision": "DL-138"
+    },
+    {
+      "meaning": "One name per meaning, checked",
+      "name": "this file (vocabulary.json)",
+      "banned": [],
+      "decision": "DL-170, Q90"
+    },
+    {
+      "meaning": "Error class: Effect ai/AiError.RateLimitError",
+      "name": "AiRateLimitError",
+      "banned": ["AiRateLimited"],
+      "decision": "Q51",
+      "audit": "AI-008"
+    },
+    {
+      "meaning": "Error class: Effect ai/AiError.QuotaExhaustedError",
+      "name": "AiQuotaExhaustedError",
+      "banned": ["AiQuotaExceeded"],
+      "decision": "Q51",
+      "audit": "AI-009"
+    },
+    {
+      "meaning": "Error class: Effect ai/AiError.AuthenticationError",
+      "name": "AiAuthenticationError",
+      "banned": ["AiAuthFailed"],
+      "decision": "Q51",
+      "audit": "AI-010"
+    },
+    {
+      "meaning": "Error class: Effect ai/AiError.ContentPolicyError",
+      "name": "AiContentPolicyError",
+      "banned": ["AiContentFiltered"],
+      "decision": "Q51",
+      "audit": "AI-011"
+    },
+    {
+      "meaning": "Error class: Effect ai/AiError.InvalidRequestError; Effect ai/AiError.InvalidUserInputError",
+      "name": "AiInvalidRequestError",
+      "banned": ["AiInvalidRequest"],
+      "decision": "Q51",
+      "audit": "AI-012, AI-018"
+    },
+    {
+      "meaning": "Error class: Effect ai/AiError.InvalidResponseError; Effect ai/AiError.InvalidOutputError; Effect ai/AiError.StructuredOutputError",
+      "name": "AiInvalidOutputError",
+      "banned": ["AiInvalidOutput"],
+      "decision": "Q51",
+      "audit": "AI-014, AI-015, AI-016"
+    },
+    {
+      "meaning": "Error class: Effect ai/AiError.UnknownError",
+      "name": "AiUnknownError",
+      "banned": ["AiError"],
+      "decision": "Q51",
+      "audit": "AI-017"
+    },
+    {
+      "meaning": "Error class: Effect ai/Chat.ChatNotFoundError",
+      "name": "ChatNotFoundError",
+      "banned": ["ConversationNotFound"],
+      "decision": "Q51",
+      "audit": "AI-024"
+    },
+    {
+      "meaning": "Error class: Effect ai/McpClientError.TimeoutError",
+      "name": "McpTimeoutError",
+      "banned": ["McpTimeout"],
+      "decision": "Q51",
+      "audit": "AI-038"
+    },
+    {
+      "meaning": "Error class: Effect cli/CliError.ValidationError",
+      "name": "ValidationError",
+      "banned": ["BadInput"],
+      "decision": "Q51",
+      "audit": "CLI-017"
+    },
+    {
+      "meaning": "Error class: Effect http/Cookies.CookiesError",
+      "name": "CookiesError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "HTP-023"
+    },
+    {
+      "meaning": "Error class: Effect http/Headers.HeaderParseError",
+      "name": "HeaderParseError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "HTP-026"
+    },
+    {
+      "meaning": "Error class: Effect http/HttpClientError.TransportError",
+      "name": "TransportError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "HTP-042"
+    },
+    {
+      "meaning": "Error class: Effect http/HttpClientError.StatusCodeError",
+      "name": "StatusCodeError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "HTP-043"
+    },
+    {
+      "meaning": "Error class: Effect http/HttpClientError.EmptyBodyError",
+      "name": "EmptyBodyError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "HTP-045"
+    },
+    {
+      "meaning": "Error class: Effect http/Multipart.MultipartError",
+      "name": "MultipartError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "HTP-069"
+    },
+    {
+      "meaning": "Error class: Effect http/Url.UrlError",
+      "name": "UrlError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "HTP-076"
+    },
+    {
+      "meaning": "Error class: Effect encoding/Ndjson.NdjsonError",
+      "name": "NdjsonError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-010"
+    },
+    {
+      "meaning": "Error class: Effect net/Dns.DnsError",
+      "name": "DnsError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-036"
+    },
+    {
+      "meaning": "Error class: Effect net/NetAddress.NetAddressError",
+      "name": "NetAddressError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-037"
+    },
+    {
+      "meaning": "Error class: Effect rpc/RpcSerialization.NdjsonDecodeError",
+      "name": "NdjsonDecodeError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-050"
+    },
+    {
+      "meaning": "Error class: Effect socket/DatagramSocket.DatagramSocketOpenError",
+      "name": "DatagramSocketOpenError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-059"
+    },
+    {
+      "meaning": "Error class: Effect socket/DatagramSocket.DatagramSocketReadError",
+      "name": "DatagramSocketReadError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-060"
+    },
+    {
+      "meaning": "Error class: Effect socket/DatagramSocket.DatagramSocketWriteError",
+      "name": "DatagramSocketWriteError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-061"
+    },
+    {
+      "meaning": "Error class: Effect socket/DatagramSocket.DatagramSocketClosedError",
+      "name": "DatagramSocketClosedError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-062"
+    },
+    {
+      "meaning": "Error class: Effect socket/Socket.SocketReadError",
+      "name": "SocketReadError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-066"
+    },
+    {
+      "meaning": "Error class: Effect socket/Socket.SocketWriteError",
+      "name": "SocketWriteError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-067"
+    },
+    {
+      "meaning": "Error class: Effect socket/Socket.SocketOpenError",
+      "name": "SocketOpenError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-068"
+    },
+    {
+      "meaning": "Error class: Effect socket/Socket.SocketUpgradeError",
+      "name": "SocketUpgradeError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-069"
+    },
+    {
+      "meaning": "Error class: Effect socket/Socket.SocketCloseError",
+      "name": "SocketCloseError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-070"
+    },
+    {
+      "meaning": "Error class: Effect socket/SocketServer.SocketServerOpenError",
+      "name": "SocketServerOpenError",
+      "banned": [],
+      "decision": "Q51",
+      "audit": "RPC-073"
+    },
+    {
+      "meaning": "Error class: Effect workers/WorkerError.WorkerSpawnError; Effect workers/WorkerError.WorkerSendError; Effect workers/WorkerError.WorkerReceiveError; Effect workers/WorkerError.WorkerError; Effect workers/index.WorkerError",
+      "name": "WorkerError",
+      "banned": ["WorkerFailed"],
+      "decision": "Q51",
+      "audit": "RPC-077, RPC-078, RPC-079, RPC-081, RPC-082"
+    },
+    {
+      "meaning": "Error class: Effect eventlog/EventJournal.EventJournalError",
+      "name": "EventJournalError",
+      "banned": ["JournalError"],
+      "decision": "Q51",
+      "audit": "DAT-012"
+    },
+    {
+      "meaning": "Error class: Effect eventlog/EventLogMessage.EventLogProtocolError",
+      "name": "EventLogProtocolError",
+      "banned": ["ProtocolError"],
+      "decision": "Q51",
+      "audit": "DAT-013"
+    },
+    {
+      "meaning": "Error class: Effect eventlog/EventLogRemote.EventLogRemoteError",
+      "name": "EventLogRemoteError",
+      "banned": ["RemoteError"],
+      "decision": "Q51",
+      "audit": "DAT-014"
+    },
+    {
+      "meaning": "Error class: Effect eventlog/EventLogServerUnencrypted.EventLogServerStoreError",
+      "name": "EventLogServerStoreError",
+      "banned": ["StoreError"],
+      "decision": "Q51",
+      "audit": "DAT-018"
+    },
+    {
+      "meaning": "Error class: Effect eventlog/EventLogServerUnencrypted.EventLogServerAuthError",
+      "name": "EventLogServerAuthError",
+      "banned": ["AuthError"],
+      "decision": "Q51",
+      "audit": "DAT-019"
+    },
+    {
+      "meaning": "Error class: Effect eventlog/EventLogSessionAuth.EventLogSessionAuthError",
+      "name": "EventLogSessionAuthError",
+      "banned": ["SessionAuthError"],
+      "decision": "Q51",
+      "audit": "DAT-020"
+    },
+    {
+      "meaning": "Error class: Effect persistence/KeyValueStore.KeyValueStoreError",
+      "name": "KeyValueStoreError",
+      "banned": ["KvError"],
+      "decision": "Q51",
+      "audit": "DAT-021"
+    },
+    {
+      "meaning": "Error class: Effect persistence/Persistence.PersistenceError",
+      "name": "PersistenceError",
+      "banned": ["StoreError"],
+      "decision": "Q51",
+      "audit": "DAT-028"
+    },
+    {
+      "meaning": "Error class: Effect sql/Migrator.MigrationError",
+      "name": "MigrationError",
+      "banned": ["MigrationFailed"],
+      "decision": "Q51",
+      "audit": "DAT-037"
+    },
+    {
+      "meaning": "Error class: Effect sql/SqlError.DeadlockError",
+      "name": "DeadlockError",
+      "banned": ["Deadlock"],
+      "decision": "Q51",
+      "audit": "DAT-044"
+    },
+    {
+      "meaning": "Error class: Effect crypto/CryptoError.DecryptionFailed",
+      "name": "DecryptionFailed",
+      "banned": ["DecryptFailed"],
+      "decision": "Q51",
+      "audit": "PLT-002"
+    },
+    {
+      "meaning": "Error class: Effect jose/JoseError.KeySetUnavailable",
+      "name": "KeySetUnavailable",
+      "banned": ["KeysUnavailable"],
+      "decision": "Q51",
+      "audit": "PLT-011"
+    },
+    {
+      "meaning": "Error class: Effect platform/browser/Clipboard.ClipboardError",
+      "name": "ClipboardError",
+      "banned": ["ClipboardFailed"],
+      "decision": "Q51",
+      "audit": "PLT-022"
+    },
+    {
+      "meaning": "Error class: Effect platform/browser/IndexedDbDatabase.IndexedDbDatabaseError; Effect platform/browser/IndexedDbQueryBuilder.IndexedDbQueryError",
+      "name": "IndexedDBError",
+      "banned": ["IdbFailed"],
+      "decision": "Q51",
+      "audit": "PLT-027, PLT-028"
+    },
+    {
+      "meaning": "Error class: Effect platform/browser/Permissions.PermissionsInvalidStateError",
+      "name": "PermissionsInvalidStateError",
+      "banned": ["PermissionQueryFailed"],
+      "decision": "Q51",
+      "audit": "PLT-029"
+    },
+    {
+      "meaning": "Error class: Effect platform/node-shared/NodeStream.MaxBytesError",
+      "name": "MaxBytesError",
+      "banned": ["BodyTooLarge"],
+      "decision": "Q51",
+      "audit": "PLT-051"
+    }
+  ]
+}
