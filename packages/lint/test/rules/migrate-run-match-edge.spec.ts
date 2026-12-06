@@ -71,7 +71,6 @@ const REF_AFTER = lines(
   '  }',
 );
 
-/** A match run that is reported by `autoRun` and left unchanged. */
 const stays = (name: string, code: string): InvalidCase => ({
   name: `[migrate-run][T-1596] ${name}`,
   code: withHeader(code),
