@@ -146,7 +146,7 @@ Decides whether a plan is good enough to write tests from. Runbook: `plan-review
 
 ### Test writer (RED)
 
-The RED half of test-driven development: writes the failing tests for one issue and nothing else. Runbook: `red.md`. Recommended models: Sonnet, DeepSeek.
+The RED half of test-driven development: writes the failing tests for one issue and nothing else. Runbook: `red.md`. Recommended models: Luna, Sonnet, DeepSeek.
 
 - Responsible:
   - Write the failing tests, open the draft PR and hand it to the test reviewer.
@@ -159,7 +159,7 @@ The RED half of test-driven development: writes the failing tests for one issue 
 
 ### Test reviewer (RED review)
 
-Decides whether the failing tests are the right tests, and freezes them. Runbook: `red-review.md`. Recommended models: another vendor than the test writer's, for example Sol for tests written on Sonnet.
+Decides whether the failing tests are the right tests, and freezes them. Runbook: `red-review.md`. Recommended models: another vendor than the test writer's: Luna or Sol for tests written on Sonnet or DeepSeek, Opus or Sonnet for tests written on Luna.
 
 - Responsible:
   - Approve the tests and freeze them, or send them back with findings.
@@ -181,7 +181,7 @@ The GREEN half of test-driven development: writes the code that makes the frozen
 
 ### Code reviewer
 
-The last check before the merge. It reviews the code, gives the verdict and adds a merge-ready PR to the merge queue. It never pushes to a branch. Runbook: `code-review.md`. Recommended models: a top-tier model from another vendor than the implementer's, for example Sol for code written on Sonnet.
+The last check before the merge. It reviews the code, gives the verdict and adds a merge-ready PR to the merge queue. It never pushes to a branch. Runbook: `code-review.md`. Recommended models: another vendor than the implementer's: Luna or Sol for code written on Sonnet or DeepSeek.
 
 - Responsible:
   - Approve the code, or send it back with findings.
@@ -204,14 +204,14 @@ Not assigned yet: no role is responsible for a failed check or a conflict on a d
 
 Every session is continuous: it works, waits for work, and works again. A session holds one role or several. Roles with a scheduled check run that check inside their session on a fixed interval. The provisioner assigns roles to the slots the team offers.
 
-| Constraint      | Rule                                                                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Other vendor    | A reviewer never runs on a model from the same vendor as the author of the work it reviews.                                                                  |
-| Two workers     | The test writer and the implementer of one issue are different workers.                                                                                      |
-| Combining roles | One session may hold several roles only if none of them reviews work that another of them writes.                                                            |
-| Model tier      | Architecture planning, plan review and code review run on a top-tier model. The other roles run on a mid-tier model or above.                                |
-| Scheduled check | The supervisor checks every 5 minutes. The watchdog checks every 30 minutes. The provisioner checks when slots change and when a stage stays the bottleneck. |
-| Worker id       | Each session has one worker id: `<login>/<machine>/<roles>-<slot>`. A subagent has no id and works under its parent's claim.                                 |
+| Constraint      | Rule                                                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Other vendor    | A reviewer never runs on a model from the same vendor as the author of the work it reviews.                                                                                                 |
+| Two workers     | The test writer and the implementer of one issue are different workers.                                                                                                                     |
+| Combining roles | One session may hold several roles only if none of them reviews work that another of them writes.                                                                                           |
+| Model tier      | Architecture planning and plan review run on a top-tier model. Code review runs on a top-tier model or on a model recommended for review. The other roles run on a mid-tier model or above. |
+| Scheduled check | The supervisor checks every 5 minutes. The watchdog checks every 30 minutes. The provisioner checks when slots change and when a stage stays the bottleneck.                                |
+| Worker id       | Each session has one worker id: `<login>/<machine>/<roles>-<slot>`. A subagent has no id and works under its parent's claim.                                                                |
 
 A brief is one line: the worker id, the model, the roles, and "read `AGENTS.md` and the runbook of each role".
 
