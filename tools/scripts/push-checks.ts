@@ -2,7 +2,7 @@ import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { runCaptured, runInherited } from './airlocks/hook-io.ts';
 import { DEFAULT_BASE, EXIT_SETUP } from './changed-lint-files.ts';
-import { ScriptIoError } from './script-io-error.ts';
+import type { ScriptIoError } from './script-io-error.ts';
 
 export const REPORT_PREFIX = 'push-checks:';
 export const EXIT_CLEAN = 0;
