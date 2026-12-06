@@ -45,6 +45,23 @@ export const BORDER_OPTIONS: Readonly<Record<string, Readonly<Record<string, unk
     'unwrap-at-edges': Object.freeze({ allowDirs: BORDER_ALLOW_DIRS, anywhere: true }),
   });
 
+export const PROMISE_ASYNC_RULE = '@typescript-eslint/promise-function-async';
+export const SYNC_CONTRACT_FILES: readonly string[] = Object.freeze([
+  'packages/kernel/src/fake-clock.ts',
+  'packages/kernel/src/internal/invoke.ts',
+  'packages/kernel/test/fake-clock.spec.ts',
+  'packages/test/test/fake-clock.spec.ts',
+  'packages/core/test/transform.spec.ts',
+  'packages/test/test/support/async.ts',
+]);
+
+export function promiseAsyncSet(): readonly Linter.Config[] {
+  return [
+    { rules: { [PROMISE_ASYNC_RULE]: 'error' } },
+    { files: [...SYNC_CONTRACT_FILES], rules: { [PROMISE_ASYNC_RULE]: 'off' } },
+  ];
+}
+
 export interface BorrowedEntry {
   readonly id: string;
   readonly options: readonly unknown[];
