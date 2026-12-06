@@ -1,6 +1,6 @@
 # Teammates — join the team with your own T3 Code, Claude and Codex
 
-For a person who runs agent sessions on their own machine next to the owner's team. The owner's guide is `start-here.md`. The process is `docs/process.md`. Your sessions coordinate with everyone else only through GitHub: issues, claim refs and PRs. Nobody hands you work. Each session picks and claims its own.
+For a person who runs agent sessions on their own machine next to the owner's team. The owner's guide is `start-here.md`; the process is `docs/process.md`. Your sessions coordinate with everyone else only through GitHub: issues, claim refs and PRs. Nobody hands you work. Each session picks and claims its own.
 
 ## 1. Prerequisites
 

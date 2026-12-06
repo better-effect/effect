@@ -11,7 +11,6 @@ const suggest = (
 ): ExpectedReport => ({ ...base, suggestions });
 
 const valid: ValidCase[] = [
-  // @rule:no-detached-work @phase3 @catalogue:37 @fix:none @QG-10 @Q-C08-04
   {
     name: '[no-detached-work] valid: owned work and timers that start no op',
     code: lines(
@@ -33,7 +32,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:no-detached-work @phase3 @catalogue:37 @fix:none @QG-10 @Q-C08-04
   {
     name: '[no-detached-work] valid: a dropped `run(...)` statement belongs to `no-floating-op`, not to this rule',
     code: lines(
@@ -44,7 +42,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-detached-work @phase3 @catalogue:37 @fix:none @QG-10 @Q-C08-04
   {
     name: '[no-detached-work] valid: a `run` or `use` of another library, and a timer callback passed by reference',
     code: lines(
@@ -63,7 +60,6 @@ const valid: ValidCase[] = [
       'export const main = op()(async () => 1);',
     ),
   },
-  // @rule:no-detached-work @phase3 @catalogue:37 @fix:none @QG-10 @Q-C08-04
   {
     name: "[no-detached-work] exceptional: `void use(...)` outside an op body is not the op context's `use`",
     code: lines(
@@ -76,7 +72,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-detached-work @phase3 @catalogue:37 @fix:none @QG-10 @Q-C08-04
   {
     name: '[no-detached-work] exceptional: `void run(...).then(...)` is a documented blind spot',
     code: lines(
@@ -90,7 +85,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:no-detached-work @phase3 @catalogue:37 @fix:none @QG-10 @Q-C08-04
   {
     name: '[no-detached-work] `void run(...)` at module level and inside a function is reported',
     code: lines(
@@ -108,7 +102,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-detached-work @phase3 @catalogue:37 @fix:none @QG-10 @Q-C08-04
   {
     name: '[no-detached-work] a timer callback that calls `run` is reported on the `run` call',
     code: lines(
@@ -119,7 +112,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('detachedWork', 3, 18), [])],
     output: null,
   },
-  // @rule:no-detached-work @phase3 @catalogue:37 @fix:none @QG-10 @Q-C08-04
   {
     name: '[no-detached-work] `queueMicrotask(() => { void use(task) })` inside an op body gives one report',
     code: lines(
@@ -133,7 +125,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('detachedWork', 5, 31), [])],
     output: null,
   },
-  // @rule:no-detached-work @phase3 @catalogue:37 @fix:none @QG-10 @Q-C08-04
   {
     name: '[no-detached-work] `setInterval` and `setImmediate` callbacks, through `ctx.use` and an aliased `run`',
     code: lines(
@@ -152,7 +143,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-detached-work @phase3 @catalogue:37 @fix:none @QG-10 @Q-C08-04
   {
     name: '[no-detached-work] an op built inside a timer callback is reported on the build call',
     code: lines(
@@ -162,7 +152,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('detachedWork', 2, 20), [])],
     output: null,
   },
-  // @rule:no-detached-work @phase3 @catalogue:37 @fix:none @QG-10 @Q-C08-04
   {
     name: '[no-detached-work] an op build that is an argument of a reported `run` is not reported twice',
     code: lines(
@@ -172,7 +161,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('detachedWork', 2, 18), [])],
     output: null,
   },
-  // @rule:no-detached-work @phase3 @catalogue:37 @fix:none @QG-10 @Q-C08-04
   {
     name: '[no-detached-work] same output in all hosts',
     code: lines(

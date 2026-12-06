@@ -100,7 +100,7 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-07] the GREEN scope bullet lets the file list grow by a conversion file', () => {
-    states(AGENTS, '- **GREEN scope', 1698, 1738, 'row I38');
+    states(AGENTS, '- **GREEN scope', 1698, 1738, 'row I41');
   });
 
   it('[PD-08] a paragraph states the one-line additions of DL-288', () => {
@@ -116,11 +116,11 @@ describe('process documents state the queued decisions', () => {
     );
   });
 
-  it('[PD-09] the issue table has the rows I38 and I39', () => {
-    states(PROCESS, '| I38 ', 'PLAN GAP (DL-276): <files>', 1698);
+  it('[PD-09] the issue table has the rows I41 and I42', () => {
+    states(PROCESS, '| I41 ', 'PLAN GAP (DL-276): <files>', 1698);
     states(
       PROCESS,
-      '| I39 ',
+      '| I42 ',
       'PLAN FILES ADDED (DL-276): <files>',
       'No plan-review round',
       '2000 added lines',
@@ -130,16 +130,16 @@ describe('process documents state the queued decisions', () => {
 
   it('[PD-10] a verify-only or delivered issue closes without a pull request', () => {
     states(AGENTS, '- One issue is one concern', 'verify-only', 1700, 2104);
-    states(PROCESS, '| I40 ', VERIFIED_LINE, 'delivered-by=#<PR>', 2104);
+    states(PROCESS, '| I43 ', VERIFIED_LINE, 'delivered-by=#<PR>', 2104);
     states(
       PROCESS,
-      '| I41 ',
+      '| I44 ',
       'VERDICT: APPROVED',
       'another vendor',
       'The supervisor pass closes the issue',
     );
-    states(`${RUNBOOKS}/planning.md`, '   - **Verify-only', 'row I40');
-    states(`${RUNBOOKS}/plan-review.md`, '- **Verify-only', 'row I41');
+    states(`${RUNBOOKS}/planning.md`, '   - **Verify-only', 'row I43');
+    states(`${RUNBOOKS}/plan-review.md`, '- **Verify-only', 'row I44');
   });
 
   it('[PD-11] GREEN carries RED commits and a fresh RED reviewer writes the new RED-SHA', () => {
@@ -152,7 +152,7 @@ describe('process documents state the queued decisions', () => {
       'frozen paths',
       'before code review',
     );
-    states(PROCESS, '| I42 ', 'RED CARRIED sha=<sha>');
+    states(PROCESS, '| I45 ', 'RED CARRIED sha=<sha>');
     states(`${RUNBOOKS}/red-review.md`, '   - **Carried RED', 'RED CARRIED', 'frozen paths', 'P02');
   });
 

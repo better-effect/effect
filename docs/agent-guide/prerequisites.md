@@ -6,7 +6,7 @@ Everything here is done once, not per run. `docs/process.md` describes the runni
 
 | #   | Item                                                                                                                                                                                                                        | State                                             |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| S-1 | The process labels. The current list, with meaning, setter and remover, is in `docs/process.md`, section "Labels and state" (Q110 migration: #814)                                                                          | created 1 Dec 2026                                |
+| S-1 | The process labels. The current list, with their meaning, is in `docs/process.md`, section "States and transitions" (Q110 migration: #814)                                                                                  | created 1 Dec 2026                                |
 | S-8 | The team pages the supervisor keeps current: owner queue #730, supervisor log #731 (`kind:tracking`). The old status issue #534 closes with the Q110 migration.                                                             | #534 created 1 Dec 2026; #730, #731 on 2 Dec 2026 |
 | S-9 | Gate inputs `ai-plans/bdd` and `ai-plans/rows` tracked in git                                                                                                                                                               | merged in #533                                    |
 | S-3 | The merge queue on `main` (squash), with the `merge_group` workflow running the full `pnpm check` ([owner decision DL-255](https://github.com/better-effect/effect/issues/1432)). The merge lock `claim/merge-0` is retired | enabled 4 Dec 2026                                |
@@ -21,10 +21,10 @@ Repository settings found on 1 Dec 2026: only squash merging is allowed, auto-me
 
    ```sh
    git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src
-   git -C ai-plans/upstream/effect-src checkout 584c9e090c744210543fae05d03ef1082a0f5489
+   git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9
    ```
 
-   This pin (Effect `584c9e09`, 28 Nov 2026) is the clean-room gate's input, the same commit CI checks out (`.github/workflows/ci.yml`, `merge-queue.yml`). It changes only together with CI.
+   This pin (Effect `713030e`, 3 Dec 2026, DL-205) is the clean-room gate's input, the same commit CI checks out (`.github/workflows/ci.yml`, `merge-queue.yml`). It changes only together with CI. A clone that sits at an older commit needs a fetch, and then the same `checkout` command again.
 
    A second copy feeds only the export-drift report (`tools/scripts/export-drift-report.ts`, its `EFFECT_PIN`). It is not a gate. You need it only to run that report. DL-205 pins it to Effect 4.2.0, commit `713030e` (`main` of 3 Dec 2026). The `effect@4.2.0` release tag itself is the earlier `b16fde22`. The full SHA of the pinned commit is `713030eef4e7151d84fde7cdd122917988b2bae9`:
 

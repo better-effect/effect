@@ -22,7 +22,7 @@ Check, in this order, and stop collecting after ten findings:
 4. **Standards.** Open G8 and look for rows the plan missed for the surfaces it touches. A missed mandatory row is a finding. API, error and lint-message design pass the DL-235 AI-legibility test (names state the situation, distinct types the compiler forces handling of, one meaning per name, a doc page for what must be looked up). A failure is a `fix` finding with a 5W1H.
 5. **Shape.** One concern, size as in row I07, dependencies named and not circular, any applicable owner-merge exception (`docs/process.md`, "Checks and merge-ready") named. The code migration rules of `docs/process.md` hold. **Phase (DL-224):** until #980 and #877 merge, the plan lists the unconverted files it touches, converts none and names no dogfood child for them. New files follow every rule. After they merge, all of these hold. Every unconverted file in the list is marked and converted in the plan, or its dogfood child is on the `Depends on` line. The size estimate counts the conversion. A touched unconverted test file is in the RED list (DL-194). `airlock(...)` and `unwrap(...)` stay inside `src/airlocks/**` or the kernel package.
 
-- **Verify-only issue** (the newest author marker is `VERIFIED`): rerun the stated command at that sha and follow row I41. With `delivered-by=#<PR>`, also check each acceptance criterion on that sha.
+- **Verify-only issue** (the newest author marker is `VERIFIED`): rerun the stated command at that sha and follow row I44. With `delivered-by=#<PR>`, also check each acceptance criterion on that sha.
 
 Write each finding with the section of the issue, the row or doc it breaks, and a 5W1H fix.
 
