@@ -59,8 +59,8 @@ function fake(choices: FakeChoices): Fake {
     name: 'claude-code',
     promptFile: 'prompts/claude-code.md',
     promptHash: 'abc123',
-    version: () => Promise.resolve('2.1.0'),
-    fix: (request) => {
+    version: async () => Promise.resolve('2.1.0'),
+    fix: async (request) => {
       requests.push({ ...request });
       const script = choices.scripts[request.round - 1];
       if (script === undefined) {
@@ -76,16 +76,16 @@ function fake(choices: FakeChoices): Fake {
     },
   };
   const git: PolishGit = {
-    head: () => Promise.resolve(choices.head ?? 'f00dcafe'),
-    changes: () => Promise.resolve(pending),
-    commit: (_cwd, message) => {
+    head: async () => Promise.resolve(choices.head ?? 'f00dcafe'),
+    changes: async () => Promise.resolve(pending),
+    commit: async (_cwd, message) => {
       if (choices.commitThrows === true) return Promise.reject(new Error('commit failed'));
       commits.push(message);
       state.committed = state.working;
       pending = [];
       return Promise.resolve(`sha${String(commits.length)}`);
     },
-    discard: () => {
+    discard: async () => {
       discards.push(1);
       state.working = state.committed;
       pending = [];
@@ -96,7 +96,7 @@ function fake(choices: FakeChoices): Fake {
     harness,
     git,
     ...(choices.marked === undefined ? {} : { markedTests: choices.marked }),
-    batch: () => {
+    batch: async () => {
       state.batchReads += 1;
       if (choices.batchThrows === true) return Promise.reject(new Error('check failed'));
       const batch: PolishBatch = {
@@ -552,18 +552,18 @@ describe('[polish] inside upgrade', () => {
 
   function stages(state: { findings: number }, log: string[]): Partial<UpgradeStages> {
     return {
-      codemod: () => Promise.resolve(CODEMOD),
-      compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-      generate: () => Promise.resolve([]),
+      codemod: async () => Promise.resolve(CODEMOD),
+      compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+      generate: async () => Promise.resolve([]),
       planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-      applyDependencies: (_project, plan) =>
+      applyDependencies: async (_project, plan) =>
         Promise.resolve({
           changes: plan.changes,
           installCode: undefined,
           installOutput: '',
           exitCode: 0,
         }),
-      repair: () =>
+      repair: async () =>
         Promise.resolve({
           rounds: 0,
           changedFiles: [],
@@ -571,7 +571,7 @@ describe('[polish] inside upgrade', () => {
           unknownFailureSites: [],
           exitCode: 0 as const,
         }),
-      check: () => {
+      check: async () => {
         log.push('check');
         return Promise.resolve(withFindings(state.findings));
       },
@@ -585,8 +585,8 @@ describe('[polish] inside upgrade', () => {
       name: 'codex',
       promptFile: 'p.md',
       promptHash: 'h',
-      version: () => Promise.resolve('1'),
-      fix: () => {
+      version: async () => Promise.resolve('1'),
+      fix: async () => {
         calls.push(state.findings);
         state.findings = 0;
         pending = [change];
@@ -594,13 +594,13 @@ describe('[polish] inside upgrade', () => {
       },
     };
     const git: PolishGit = {
-      head: () => Promise.resolve('abc1234'),
-      changes: () => Promise.resolve(pending),
-      commit: () => {
+      head: async () => Promise.resolve('abc1234'),
+      changes: async () => Promise.resolve(pending),
+      commit: async () => {
         pending = [];
         return Promise.resolve('sha');
       },
-      discard: () => {
+      discard: async () => {
         state.findings = 3;
         pending = [];
         return Promise.resolve();
@@ -609,8 +609,12 @@ describe('[polish] inside upgrade', () => {
     return { calls, harness, git };
   }
 
-  const reportOf = (w: ReturnType<typeof fakeWorld>): Record<string, unknown> =>
-    JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as Record<string, unknown>;
+  const reportOf = (w: ReturnType<typeof fakeWorld>): Record<string, unknown> => {
+    const parsed: unknown = JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}');
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+      ? Object.fromEntries(Object.entries(parsed))
+      : unreachable('the migration report is not an object');
+  };
 
   it('[DL-31 DL-56] upgrade runs the loop only when asked, and checks again afterwards', async () => {
     const w = fakeWorld({ files: FILES });
