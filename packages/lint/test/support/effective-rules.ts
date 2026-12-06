@@ -79,9 +79,29 @@ export function fingerprint(rules: EffectiveRules): Fingerprint {
   };
 }
 
+const GLOB_TOKEN = /\*\*\/|\*\*|\*|\?|[.+^${}()|[\]\\]/g;
+
+function globToRegExp(pattern: string): RegExp {
+  const source = pattern.replaceAll(GLOB_TOKEN, (token) => {
+    switch (token) {
+      case '**/':
+        return '(?:.*/)?';
+      case '**':
+        return '.*';
+      case '*':
+        return '[^/]*';
+      case '?':
+        return '[^/]';
+      default:
+        return `\\${token}`;
+    }
+  });
+  return new RegExp(`^${source}$`);
+}
+
 export function appliesTo(block: ConfigBlock, file: string): boolean {
   return (
-    block.files === undefined || block.files.some((pattern) => path.matchesGlob(file, pattern))
+    block.files === undefined || block.files.some((pattern) => globToRegExp(pattern).test(file))
   );
 }
 
