@@ -984,12 +984,14 @@ describe('catalogue and the registered rules', () => {
     for (const row of built) expect(isRegisteredByRow(row)).toBe(true);
   });
 
-  it('[catalogue] every built borrowed row has its third-party id in borrowed.recommended or borrowed.typed', () => {
+  it('[catalogue] every built borrowed row has its third-party id in borrowed.recommended, borrowed.typed or borrowed.strict', () => {
     const lists: Readonly<Record<string, readonly { readonly id: string }[] | undefined>> = {
       ...borrowed,
     };
     const listed = new Set(
-      [...(lists['recommended'] ?? []), ...(lists['typed'] ?? [])].map((rule) => rule.id),
+      [...(lists['recommended'] ?? []), ...(lists['typed'] ?? []), ...(lists['strict'] ?? [])].map(
+        (rule) => rule.id,
+      ),
     );
     const builtBorrowed = CATALOGUE.filter(
       (row) => row.kind === 'borrowed' && row.status === 'built',
@@ -1002,6 +1004,7 @@ describe('catalogue and the registered rules', () => {
       'no-misused-promises',
       'no-namespace',
       'no-new-func',
+      'no-unsafe-type-assertion',
     ]);
     const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
     const thirdPartyId = (id: string): string =>
