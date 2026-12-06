@@ -7,9 +7,9 @@ import {
   reportEnding,
   resolveContext,
 } from '@better-effect/kernel/internal';
+import { okValue } from './ok-value.ts';
 import type {
   Clock,
-  Ok,
   Op,
   OpResult,
   Resource,
@@ -54,8 +54,7 @@ async function endingOf(
   deps: unknown,
   ctx: RunContext | undefined,
 ): Promise<Ending> {
-  const settled = await invoke(settle(target), deps, ctx);
-  return (settled as Ok<Ending>).value;
+  return okValue(await invoke(settle(target), deps, ctx));
 }
 
 async function raise(ending: Ending): Promise<OpResult<unknown, unknown>> {
