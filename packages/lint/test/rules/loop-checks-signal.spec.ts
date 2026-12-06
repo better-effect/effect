@@ -13,7 +13,6 @@ const suggest = (
 ): ExpectedReport => ({ ...base, suggestions });
 
 const valid: ValidCase[] = [
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:none @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] valid: loops that await, read the signal or yield',
     code: lines(
@@ -44,7 +43,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:none @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] valid: loops outside an op body and inside nested functions of one',
     code: lines(
@@ -70,7 +68,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:none @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] valid: `for...of` and `for...in` are not checked by default',
     code: lines(
@@ -90,7 +87,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:none @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] option `includeForOf: true` still accepts `for await` and loops that await',
     code: lines(
@@ -109,7 +105,6 @@ const valid: ValidCase[] = [
     ),
     options: [{ includeForOf: true }],
   },
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:suggest @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] idempotent: the code produced by the suggestion is clean',
     code: lines(
@@ -126,7 +121,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:suggest @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] a `while` loop with no await and no signal read is reported and offered the check',
     code: lines(
@@ -163,7 +157,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:suggest @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] a body on one line gets the check inline after the brace',
     code: lines(
@@ -193,7 +186,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:suggest @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] a braceless `for (;;)` body becomes a block holding the check',
     code: lines(
@@ -222,7 +214,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:suggest @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] a `do...while` loop with the signal under an alias uses the alias',
     code: lines(
@@ -255,7 +246,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:suggest @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] a C-style `for` loop through the context identifier gives `ctx.signal`',
     code: lines(
@@ -288,7 +278,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:none @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] exceptional: an op body without a signal binding is reported, no suggestion',
     code: lines(
@@ -305,7 +294,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('loopIgnoresSignal', 5, 3), [])],
     output: null,
   },
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:suggest @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] exceptional: two nested unchecked loops give two reports',
     code: lines(
@@ -366,7 +354,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:suggest @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] option `includeForOf: true` reports `for...of` and `for...in` loops',
     code: lines(
@@ -428,7 +415,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:suggest @QG-10 @DV-06 @DV-07
   {
     name: '[loop-checks-signal] same output in all hosts',
     code: lines(
@@ -475,7 +461,6 @@ runRuleCases(
 describe('loop-checks-signal options', () => {
   const accepts = (...options: unknown[]): boolean =>
     acceptsOptions('loop-checks-signal', loopChecksSignalRule, options);
-  // @rule:loop-checks-signal @phase3 @catalogue:38 @fix:none @QG-10 @DV-06 @DV-07
   it('[loop-checks-signal] invalid options are rejected by the schema', () => {
     expect(accepts({ includeForOf: 'yes' })).toBe(false);
     expect(accepts({ includeForOf: 1 })).toBe(false);

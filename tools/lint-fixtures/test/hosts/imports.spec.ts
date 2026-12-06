@@ -40,6 +40,12 @@ const ROWS: readonly HostRow[] = [
     rules: { rslint: 'import/no-extraneous-dependencies' },
   },
   {
+    id: 'LH-1909',
+    file: 'extraneous-type-dependency.ts',
+    title: 'a type-only import of an undeclared package from package source is reported by rslint',
+    rules: { rslint: 'import/no-extraneous-dependencies' },
+  },
+  {
     id: 'LH-1791-unpublished',
     file: 'extraneous-dependency.ts',
     title: 'an import of an unpublished package from package source is reported by rslint',

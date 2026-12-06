@@ -14,7 +14,7 @@ export default defineConfig([
   {
     files: ['**/*.ts'],
     languageOptions: { parserOptions: { projectService: true } },
-    plugins: ['@typescript-eslint', 'import', 'node', 'unicorn'],
+    plugins: ['@typescript-eslint', 'import', 'node', 'promise', 'unicorn'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-non-null-assertion': 'error',
@@ -29,6 +29,15 @@ export default defineConfig([
       'import/no-default-export': 'error',
       'import/no-mutable-exports': 'error',
       'unicorn/prefer-number-properties': 'error',
+      'promise/no-multiple-resolved': 'error',
+      'node/no-process-exit': 'error',
+      'node/no-deprecated-api': 'error',
+      'node/no-unsupported-features/node-builtins': 'error',
+      'node/no-unsupported-features/es-builtins': 'error',
+      'node/no-unsupported-features/es-syntax': 'error',
+      'no-param-reassign': 'error',
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
+      'no-template-curly-in-string': 'error',
       // QG-02.2 (DL-20): no string evaluation in our source, lint plan §3.4.
       'no-eval': 'error',
       'no-new-func': 'error',
@@ -50,7 +59,7 @@ export default defineConfig([
     rules: {
       'import/no-extraneous-dependencies': [
         'error',
-        { devDependencies: false, optionalDependencies: false },
+        { devDependencies: false, optionalDependencies: false, includeTypes: true },
       ],
       'node/no-unpublished-import': [
         'error',
@@ -89,6 +98,7 @@ export default defineConfig([
   {
     files: ['**/test/**', '**/*.spec.ts'],
     rules: {
+      'no-template-curly-in-string': 'off',
       '@better-effect/no-floating-op': 'off',
       '@better-effect/forward-signal': 'off',
       '@better-effect/no-effect-data-shape': 'off',

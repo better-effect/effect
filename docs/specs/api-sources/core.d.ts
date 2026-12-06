@@ -180,21 +180,22 @@ export interface CallOptions<R> extends RunContext {
   readonly deps?: R;
 }
 
+/** Shipped today: `(deps, ctx?)`. This section is the DL-136 target; #454 builds it. */
 export interface Op<A, E = never, R = {}> {
   (...args: {} extends R ? [options?: CallOptions<R>] : [options: CallOptions<R> & { deps: R }]): Promise<Result<A, E>>;
 }
 
 /** Any op, for constraints. */
-export type AnyOp = Op<any, any, any>;
+export type AnyOp = Op<unknown, unknown, never>;
 
 /** Value type of an op (N-C08-03). */
-export type ValueOf<O> = O extends Op<infer A, any, any> ? A : never;
+export type ValueOf<O> = O extends Op<infer A, unknown, never> ? A : never;
 
 /** Typed-failure union of an op (N-C08-03). */
-export type ErrorOf<O> = O extends Op<any, infer E, any> ? E : never;
+export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
 
 /** Deps object type of an op (G2 §5.2). */
-export type Deps<O> = O extends Op<any, any, infer R> ? R : never;
+export type Deps<O> = O extends Op<unknown, unknown, infer R> ? R : never;
 
 /** The declared spec of an op: its typed failures and its deps (G4 "Spec"). */
 export interface OpSpec {
@@ -580,12 +581,15 @@ export type TagOf<E> = E extends { readonly name: infer T extends string } ? T :
 export type Handlers<E> = { readonly [T in TagOf<E>]?: (error: Extract<E, { readonly name: T }>) => unknown };
 
 /**
- * Empty when every handler key is a failure name of `E`; otherwise one required extra argument that
- * names the unknown keys, so that a typo or a failure that cannot occur is a compile error.
+ * Empty when every handler key is a failure name of `E`, or while `E` is still `unknown` (an op built
+ * inline, not inferred yet); otherwise one required extra argument that names the unknown keys, so that
+ * a typo or a failure that cannot occur is a compile error.
  */
-export type UnknownTags<E, H> = [Exclude<keyof H, TagOf<E>>] extends [never]
+export type UnknownTags<E, H> = unknown extends E
   ? []
-  : [unknownTag: Exclude<keyof H, TagOf<E>>];
+  : [Exclude<keyof H, TagOf<E>>] extends [never]
+    ? []
+    : [unknownTag: Exclude<keyof H, TagOf<E>>];
 
 /** Union of what the given handlers return. */
 export type HandlerReturn<H> = { [K in keyof H]: H[K] extends (error: never) => infer X ? X : never }[keyof H];
@@ -600,11 +604,11 @@ export type HandlerReturn<H> = { [K in keyof H]: H[K] extends (error: never) => 
  * - A key that is not a failure name of `E` is a type error (reported as a missing argument named `unknownTag`).
  * - Never called for a defect or an abort.
  */
-export declare function recover<O extends AnyOp, H extends Handlers<ErrorOf<O>>>(
-  op: O,
+export declare function recover<A, E, R, H extends Handlers<E>>(
+  op: Op<A, E, R>,
   handlers: H,
-  ...unknownTags: UnknownTags<ErrorOf<O>, H>
-): Recovered<O, H>;
+  ...unknownTags: UnknownTags<E, H>
+): NoInfer<Recovered<Op<A, E, R>, H>>;
 
 /**
  * Result of `recover`: the op with the handled tags removed from its failures, plus whatever
@@ -889,13 +893,13 @@ export interface TimeoutOptions<X> {
  * op clock; in production that is real timers / native `AbortSignal.timeout`; it follows `fakeClock`
  * only when a test passes one to `run`.
  */
-export declare function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): Op<A, E | TimeoutError, R> & Idempotent;
-export declare function timeout<A, E, R>(op: Op<A, E, R>, ms: number): Op<A, E | TimeoutError, R>;
+export declare function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): NoInfer<Op<A, E | TimeoutError, R> & Idempotent>;
+export declare function timeout<A, E, R>(op: Op<A, E, R>, ms: number): NoInfer<Op<A, E | TimeoutError, R>>;
 export declare function timeout<A, E, R, X>(
   op: Op<A, E, R>,
   ms: number,
   options: TimeoutOptions<X>,
-): Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>;
+): NoInfer<Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 8. Resources
