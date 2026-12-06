@@ -13,6 +13,7 @@ const asCount = (value: unknown): number => [value].filter(isCount)[0] ?? 0;
 
 describe('[kernel] airlock times bounds', () => {
   it('[PC-042:10] [regression] a bigint times is refused at creation and the classifier never runs', () => {
+    expect(typeof asCount(2n)).toBe('bigint');
     let classified = 0;
     const create = (): unknown =>
       airlock({

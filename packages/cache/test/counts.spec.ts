@@ -20,6 +20,7 @@ const BAD_CAPACITIES: readonly (readonly [string, unknown])[] = Object.freeze([
 const byId = (id: number): number => id;
 
 function expectRefused(capacity: unknown): void {
+  expect(Object.is(asCount(capacity), capacity)).toBe(true);
   const source = loader<number, number, never>(always(succeed(1)));
   const create = (): unknown => memo(source.factory, { key: byId, capacity: asCount(capacity) });
   expect(create).toThrow(RangeError);

@@ -17,6 +17,7 @@ const BAD_TIMES: readonly (readonly [string, unknown])[] = Object.freeze([
 ]);
 
 function expectRefused(times: unknown): void {
+  expect(Object.is(asCount(times), times)).toBe(true);
   const subject = scripted(() => succeed(1));
   const create = (): unknown => retry(subject.op, { times: asCount(times), retryOnError: [] });
   expect(create).toThrow(RangeError);
