@@ -7,9 +7,9 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { rowOf } from '../src/catalogue.ts';
+import type { PresetName } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { configs, presets, renderOxlintPreset } from '../src/presets.ts';
-import type { PluginPresetName } from '../src/presets.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
@@ -118,10 +118,9 @@ describe('no-nonexhaustive-switch severity', () => {
     expect(presets.recommended[FULL_ID]).toBe('error');
   });
 
-  it('[NX-02][regression] strict, migrate-from-effect and internal keep error', () => {
-    const names: readonly PluginPresetName[] = ['strict', 'migrate-from-effect'];
+  it('[NX-02][regression] strict and migrate-from-effect keep error', () => {
+    const names: readonly PresetName[] = ['strict', 'migrate-from-effect'];
     for (const name of names) expect(presets[name][FULL_ID], name).toBe('error');
-    expect(presets.internal[FULL_ID]).toBe('error');
   });
 
   it('[NX-03] configs.recommended, the shipped oxlint recommended file and its render say error', () => {

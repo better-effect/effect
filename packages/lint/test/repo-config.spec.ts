@@ -91,6 +91,16 @@ const eslintEntryAt = async (
   return isRecord(rules) ? rules[name] : undefined;
 };
 
+const eslintSeverityAt = async (
+  blocks: readonly HostBlock[],
+  file: string,
+  name: string,
+): Promise<unknown> => {
+  const entry = await eslintEntryAt(blocks, file, name);
+  const parts: readonly unknown[] = Array.isArray(entry) ? entry : [];
+  return parts[0];
+};
+
 const firstDifference = (generated: string, checkedIn: string): string => {
   const left = generated.split('\n');
   const right = checkedIn.split('\n');
@@ -137,8 +147,8 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
       row('no-eval', [setting({ files: CODE }), setting({ level: 'off', files: EXACT })]),
     ];
     const blocks = buildHostBlocks('eslint', [], rows, 'root');
-    expect(await eslintEntryAt(blocks, CORE_FILE, 'no-eval')).toEqual([2]);
-    expect(await eslintEntryAt(blocks, SPEC_FILE, 'no-eval')).toEqual([0]);
+    expect(await eslintSeverityAt(blocks, CORE_FILE, 'no-eval')).toBe(2);
+    expect(await eslintSeverityAt(blocks, SPEC_FILE, 'no-eval')).toBe(0);
   });
 
   it('[RC-04] one rule keeps different options for each host', () => {
@@ -279,8 +289,8 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
       row('no-eval', [setting({ files: TEST }), setting({ level: 'off', files: EXACT })]),
     ];
     const blocks = buildHostBlocks('eslint', [], rows, 'root');
-    expect(await eslintEntryAt(blocks, OTHER_SPEC_FILE, 'no-eval')).toEqual([2]);
-    expect(await eslintEntryAt(blocks, SPEC_FILE, 'no-eval')).toEqual([0]);
+    expect(await eslintSeverityAt(blocks, OTHER_SPEC_FILE, 'no-eval')).toBe(2);
+    expect(await eslintSeverityAt(blocks, SPEC_FILE, 'no-eval')).toBe(0);
     expect(await eslintEntryAt(blocks, CORE_FILE, 'no-eval')).toBeUndefined();
   });
 

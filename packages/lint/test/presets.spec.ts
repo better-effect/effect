@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
-import type { CatalogueRow } from '../src/catalogue.ts';
+import type { CatalogueRow, PresetName } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from '../src/presets.ts';
-import type { BorrowedRule, PluginPresetName, PresetRules } from '../src/presets.ts';
+import type { BorrowedRule, PresetRules } from '../src/presets.ts';
 
-const PRESET_NAMES: readonly PluginPresetName[] = [
+const PRESET_NAMES: readonly PresetName[] = [
   'recommended',
   'strict',
   'migrate-from-effect',
@@ -44,6 +44,8 @@ const BASE_ROW: CatalogueRow = {
   messages: {},
   status: 'built',
   docRow: 'test',
+  host: ['eslint', 'oxlint', 'rslint'],
+  internal: [],
 };
 
 function row(id: string): CatalogueRow | undefined {
@@ -553,7 +555,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   });
 
   it('[presets] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels', () => {
-    const cases: readonly (readonly [PluginPresetName, readonly string[]])[] = [
+    const cases: readonly (readonly [PresetName, readonly string[]])[] = [
       ['recommended', RECOMMENDED_IDS],
       ['migrate-from-effect', [...RECOMMENDED_IDS, ...MIGRATE_EXTRA]],
     ];
