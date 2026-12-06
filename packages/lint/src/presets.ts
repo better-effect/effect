@@ -20,12 +20,9 @@ export interface BorrowedRule {
 }
 
 export interface Borrowed {
-  readonly repo: readonly BorrowedRule[];
   readonly recommended: readonly BorrowedRule[];
   readonly typed: readonly BorrowedRule[];
 }
-
-export type PluginPresetName = Exclude<PresetName, 'internal'>;
 
 export interface FlatConfigEntry {
   readonly name: string;
@@ -37,31 +34,28 @@ export interface FlatConfigEntry {
 export interface YagniPlugin {
   readonly meta: { readonly name: string; readonly version: string };
   readonly rules: Readonly<Record<string, YagniRule>>;
-  readonly configs: Readonly<Record<PluginPresetName, readonly FlatConfigEntry[]>>;
+  readonly configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>>;
   readonly borrowed: Borrowed;
 }
 
 export const PLUGIN_PREFIX = '@better-effect';
 
 const PLUGIN_VERSION = '0.1.0-alpha.0';
-const PRESET_NAMES: readonly PresetName[] = Object.freeze([
+const PRESET_NAMES: readonly PresetName[] = Object.freeze<PresetName[]>([
   'recommended',
   'strict',
   'migrate-from-effect',
   'typed',
-  'internal',
 ]);
 
-const EXCLUDED_ROWS: ReadonlySet<string> = new Set(['explicit-return-type']);
+const EXCLUDED_ROWS: readonly string[] = Object.freeze(['explicit-return-type']);
 
 function isPresetName(value: string): value is PresetName {
   return PRESET_NAMES.some((name) => name === value);
 }
 
 function levelIn(preset: PresetName, row: CatalogueRow): RuleLevel {
-  return preset === 'strict' || preset === 'migrate-from-effect' || preset === 'internal'
-    ? 'error'
-    : row.severity;
+  return preset === 'strict' || preset === 'migrate-from-effect' ? 'error' : row.severity;
 }
 
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
@@ -70,16 +64,13 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
     strict: {},
     'migrate-from-effect': {},
     typed: {},
-    internal: {},
   };
-  for (const row of catalogue) {
-    for (const name of row.presets) {
-      if (!isPresetName(name)) {
-        throw new Error(`catalogue row "${row.id}" names unknown preset "${String(name)}"`);
-      }
-      if (row.status !== 'built' || row.kind === 'borrowed' || EXCLUDED_ROWS.has(row.id)) continue;
+  const shipped = catalogue.filter(
+    (row) => row.status === 'built' && row.kind !== 'borrowed' && !EXCLUDED_ROWS.includes(row.id),
+  );
+  for (const row of shipped) {
+    for (const name of row.presets.filter(isPresetName)) {
       out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
-      if (name === 'strict') out.internal[`${PLUGIN_PREFIX}/${row.id}`] = levelIn('internal', row);
     }
   }
   return out;
@@ -98,64 +89,6 @@ const TYPESCRIPT_ESLINT_PREFIX = '@typescript-eslint/';
 const OXLINT_TYPESCRIPT_SCOPE = 'typescript';
 
 export const borrowed: Borrowed = Object.freeze({
-  repo: Object.freeze([
-    Object.freeze({
-      id: 'no-restricted-syntax',
-      level: 'error',
-      options: Object.freeze([
-        Object.freeze({
-          selector: 'ExportAllDeclaration',
-          message: 'Use named re-exports instead of "export *".',
-        }),
-        Object.freeze({
-          selector: 'ImportNamespaceSpecifier',
-          message: 'Use named imports instead of "import * as".',
-        }),
-        Object.freeze({
-          selector: 'TSEnumDeclaration',
-          message: 'Use a literal union or a const object instead of an enum.',
-        }),
-        Object.freeze({
-          selector: 'TSModuleDeclaration:not([declare=true])',
-          message: 'Use ES modules instead of non-ambient namespaces.',
-        }),
-        Object.freeze({
-          selector: 'TSParameterProperty',
-          message: 'Declare the field and assign it in the constructor body.',
-        }),
-      ]),
-      note: 'Hard repo rules: no wildcard exports or imports, enums, namespaces or parameter properties (erasable syntax only).',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/consistent-type-imports',
-      level: 'error',
-      options: Object.freeze([
-        Object.freeze({ prefer: 'type-imports', fixStyle: 'separate-type-imports' }),
-      ]),
-      note: 'Type-only names come from a top-level "import type" statement.',
-    }),
-    Object.freeze({
-      id: '@typescript-eslint/no-import-type-side-effects',
-      level: 'error',
-      options: Object.freeze([]),
-      note: 'Keeps "import type" statements free of inline type specifiers so they stay erasable.',
-    }),
-    Object.freeze({
-      id: 'no-restricted-imports',
-      level: 'error',
-      options: Object.freeze([
-        Object.freeze({
-          patterns: Object.freeze([
-            Object.freeze({
-              group: Object.freeze(['effect', 'effect/*', '@effect/*']),
-              message: 'Library code must not import effect or @effect/*.',
-            }),
-          ]),
-        }),
-      ]),
-      note: 'Library sources never depend on effect or @effect/* packages.',
-    }),
-  ]),
   recommended: Object.freeze([
     Object.freeze({
       id: 'no-empty',
@@ -174,18 +107,6 @@ export const borrowed: Borrowed = Object.freeze({
       level: 'error',
       options: Object.freeze([]),
       note: 'A string is never turned into a function: write the function in the source and pass it, or pick one from a map.',
-    }),
-    Object.freeze({
-      id: 'no-promise-executor-return',
-      level: 'error',
-      options: Object.freeze([]),
-      note: 'A value returned from the executor is lost: call resolve(value) in a block body and return nothing.',
-    }),
-    Object.freeze({
-      id: 'preserve-caught-error',
-      level: 'warn',
-      options: Object.freeze([]),
-      note: 'A throw in catch drops the caught error: pass it as { cause: error }. A NamedError carries its cause in its own way, so this rule only warns.',
     }),
     Object.freeze({
       id: '@typescript-eslint/no-namespace',
@@ -218,23 +139,26 @@ export const borrowed: Borrowed = Object.freeze({
   ]),
 });
 
-const base = Object.freeze(
-  eslintCompatPlugin(Object.freeze({ meta: Object.freeze({ name: PLUGIN_PREFIX }), rules })),
-);
+const base = Object.freeze(eslintCompatPlugin({ meta: { name: PLUGIN_PREFIX }, rules }));
+
+function inheritsFrom<T extends object>(value: unknown, parent: T): value is T {
+  return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === parent;
+}
 
 function hostSafe(rule: YagniRule): YagniRule {
   const { create } = rule;
   if (create === undefined) return rule;
   return {
     ...rule,
-    create: (context) => create(Object.create(context) as typeof context),
+    create: (context) => {
+      const child: unknown = Object.create(context);
+      return create(inheritsFrom(child, context) ? child : context);
+    },
   };
 }
 
 const hostRules: Readonly<Record<string, YagniRule>> = Object.freeze(
-  Object.fromEntries(
-    Object.entries(base.rules).map(([name, rule]) => Object.freeze([name, hostSafe(rule)])),
-  ),
+  Object.fromEntries(Object.entries(base.rules).map(([name, rule]) => [name, hostSafe(rule)])),
 );
 
 export const plugin: YagniPlugin = Object.freeze({
@@ -250,12 +174,11 @@ function switchedOn(
   name: PresetName,
   rules: readonly BorrowedRule[],
 ): Readonly<Record<string, RuleEntry>> {
-  const listed = name === 'internal' ? 'strict' : name;
   const out: Record<string, RuleEntry> = {};
   for (const rule of rules) {
     const rowId = rule.id.replace(TYPESCRIPT_ESLINT_PREFIX, '');
     const row = CATALOGUE.find((candidate) => candidate.id === rowId);
-    if (row?.kind !== 'borrowed' || row.status !== 'built' || !row.presets.includes(listed)) {
+    if (row?.kind !== 'borrowed' || row.status !== 'built' || !row.presets.includes(name)) {
       continue;
     }
     out[rule.id] = rule.options.length === 0 ? rule.level : [rule.level, ...rule.options];
@@ -299,16 +222,11 @@ function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
   ];
 }
 
-export const configs: Readonly<Record<PluginPresetName, readonly FlatConfigEntry[]>> =
-  Object.freeze({
-    recommended: Object.freeze(flatConfigs('recommended')),
-    strict: Object.freeze(flatConfigs('strict')),
-    'migrate-from-effect': Object.freeze(flatConfigs('migrate-from-effect')),
-    typed: Object.freeze(flatConfigs('typed')),
-  });
-
-export const repoConfigs: { readonly internal: readonly FlatConfigEntry[] } = Object.freeze({
-  internal: Object.freeze(flatConfigs('internal')),
+export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>> = Object.freeze({
+  recommended: Object.freeze(flatConfigs('recommended')),
+  strict: Object.freeze(flatConfigs('strict')),
+  'migrate-from-effect': Object.freeze(flatConfigs('migrate-from-effect')),
+  typed: Object.freeze(flatConfigs('typed')),
 });
 
 function oxlintRules(name: PresetName): PresetRules {
@@ -335,7 +253,7 @@ export function renderOxlintPreset(name: PresetName): string {
   return `${JSON.stringify(json, null, 2)}\n`;
 }
 
-export const OXLINT_PRESET_FILES: readonly PresetName[] = Object.freeze([
+export const OXLINT_PRESET_FILES: readonly PresetName[] = Object.freeze<PresetName[]>([
   'recommended',
   'migrate-from-effect',
 ]);

@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 93 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 91 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -14,7 +14,7 @@ rslint --max-warnings 0 .
 
 ## airlock-at-edges
 
-Severity: error. Autofix: none. Presets: internal.
+Severity: error. Autofix: none. Presets: none.
 
 - `airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
   - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used
@@ -28,7 +28,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 ## core-mcwa-only
 
-Severity: error. Autofix: none. Presets: internal.
+Severity: error. Autofix: none. Presets: none.
 
 - `{{name}}` is a global that is not in the WinterTC Minimum Common Web API, so core would fail on runtimes that lack it
   - Fix: use the listed web API, or move the code out of core
@@ -66,7 +66,7 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 ## kernel-boundary
 
-Severity: error. Autofix: none. Presets: internal.
+Severity: error. Autofix: none. Presets: none.
 
 - a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
   - Fix: return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`
@@ -683,7 +683,7 @@ Severity: warn. Autofix: none. Presets: strict, typed.
 
 ## no-magic-option-values
 
-Severity: warn. Autofix: none. Presets: internal.
+Severity: warn. Autofix: none. Presets: none.
 
 - The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place
   - Fix: move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline
@@ -783,13 +783,6 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 - Run the ops through the core combinator instead of the `Promise` one
   - Fix: Replace the call with `use(<combinator>([...]))` of the matching core combinator
 
-## no-promise-executor-return
-
-Severity: error. Autofix: none. Presets: strict. A configured third-party rule.
-
-- The executor of `new Promise` returns a value, which is ignored, so the promise is never resolved with it
-  - Fix: Call `resolve(value)` inside a block body and return nothing
-
 ## no-raw-throwing-call
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -826,7 +819,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 ## no-runtime-sniffing
 
-Severity: error. Autofix: none. Presets: internal.
+Severity: error. Autofix: none. Presets: none.
 
 - `{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do
   - Fix: check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it
@@ -889,7 +882,7 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 
 ## no-top-level-await
 
-Severity: error. Autofix: none. Presets: internal.
+Severity: error. Autofix: none. Presets: none.
 
 - `await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later
   - Fix: move the work into a function that the caller awaits
@@ -974,19 +967,12 @@ Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migra
 
 ## no-weakmap-side-table
 
-Severity: error. Autofix: none. Presets: internal.
+Severity: error. Autofix: none. Presets: none.
 
 - a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)
   - Fix: put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first
 - this directive turns `no-weakmap-side-table` off without an owner decision id
   - Fix: add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property
-
-## preserve-caught-error
-
-Severity: warn. Autofix: none. Presets: strict. A configured third-party rule.
-
-- A `throw` inside `catch` drops the caught error, so the original failure is lost
-  - Fix: Pass the caught error as `{ cause: error }` to the new error
 
 ## race-semantics
 

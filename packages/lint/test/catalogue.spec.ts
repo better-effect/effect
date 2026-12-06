@@ -20,13 +20,9 @@ const NEEDS: readonly string[] = ['syntax', 'syntax-subset', 'types'];
 const FIXES: readonly string[] = ['fix', 'suggestion', 'none'];
 const ENGINES: readonly string[] = ['L1', 'L2', 'L1+L3'];
 const STATUSES: readonly string[] = ['built', 'backlog'];
-const PRESETS: readonly string[] = [
-  'recommended',
-  'strict',
-  'migrate-from-effect',
-  'typed',
-  'internal',
-];
+const PRESETS: readonly string[] = ['recommended', 'strict', 'migrate-from-effect', 'typed'];
+const HOSTS: readonly string[] = ['eslint', 'rslint', 'oxlint'];
+const GATES: readonly string[] = ['root', 'changed'];
 
 const IMPERATIVE_VERBS: readonly string[] = [
   'add',
@@ -728,7 +724,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
     goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
   },
   'no-weakmap-side-table': {
@@ -737,7 +733,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
     goal: 'Data a module attaches to objects lives under a `Symbol.for` property, not in a module-level side table (DL-226)',
   },
   'no-throw-in-op': {
@@ -773,7 +769,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
   },
   'no-top-level-await': {
     severity: 'error',
@@ -781,7 +777,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
   },
   'no-magic-option-values': {
     kind: 'enforce',
@@ -790,7 +786,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
   },
   'airlock-at-edges': {
     severity: 'error',
@@ -798,7 +794,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
   },
   'no-runtime-sniffing': {
     severity: 'error',
@@ -806,7 +802,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
   },
   'race-semantics': {
     severity: 'warn',
@@ -883,8 +879,29 @@ function isRegisteredByRow(row: CatalogueRow): boolean {
   return registeredNames.includes(row.id) || registeredNames.includes(row.renamedFrom ?? '');
 }
 
+const PRESET_NAMES: readonly PresetName[] = [
+  'recommended',
+  'strict',
+  'migrate-from-effect',
+  'typed',
+];
+
+interface CleanRoomScript {
+  readonly collectLines: (root: string, min: number) => ReadonlyMap<string, unknown>;
+  readonly normaliseLine: (line: string) => string;
+}
+
+const isCleanRoomScript = (value: unknown): value is CleanRoomScript =>
+  typeof value === 'object' &&
+  value !== null &&
+  'collectLines' in value &&
+  typeof value.collectLines === 'function' &&
+  'normaliseLine' in value &&
+  typeof value.normaliseLine === 'function';
+
 function membersOf(preset: string): readonly string[] {
-  return presetMembers(preset as PresetName);
+  const name = PRESET_NAMES.find((candidate) => candidate === preset);
+  return name === undefined ? [] : presetMembers(name);
 }
 
 function firstWord(text: string): string {
@@ -959,16 +976,27 @@ describe('catalogue rows', () => {
   it('[catalogue] looks up nothing for an unknown id (exceptional)', () => {
     expect(CATALOGUE.length).toBeGreaterThan(0);
     expect(rowOf('no-such-rule-anywhere')).toBeUndefined();
-    expect(() => messagesOf('no-such-rule-anywhere')).toThrow(/no-such-rule-anywhere/);
+    expect(messagesOf('no-such-rule-anywhere')).toEqual({});
   });
 
   it('[Q22] the dropped no-effect-construct is unknown to rowOf and messagesOf (exceptional)', () => {
     expect(rowOf('no-effect-construct')).toBeUndefined();
-    expect(() => messagesOf('no-effect-construct')).toThrow(/no-effect-construct/);
+    expect(messagesOf('no-effect-construct')).toEqual({});
   });
 });
 
 describe('catalogue and the registered rules', () => {
+  it('[catalogue][regression] every rule of the plugin has a row with messages', () => {
+    for (const name of registeredNames) {
+      const found = rowsOfRegistered(name);
+      expect(found.length, name).toBeGreaterThan(0);
+      for (const row of found) {
+        expect(Object.keys(row.messages).length, row.id).toBeGreaterThan(0);
+        expect(Object.keys(messagesOf(row.id)), row.id).toEqual(Object.keys(row.messages));
+      }
+    }
+  });
+
   it('[catalogue] every registered rule has a built catalogue row', () => {
     expect(registeredNames.length).toBeGreaterThan(0);
     for (const name of registeredNames) {
@@ -1002,16 +1030,8 @@ describe('catalogue and the registered rules', () => {
       'no-misused-promises',
       'no-namespace',
       'no-new-func',
-      'no-promise-executor-return',
-      'preserve-caught-error',
     ]);
-    const CORE_IDS: ReadonlySet<string> = new Set([
-      'no-empty',
-      'no-eval',
-      'no-new-func',
-      'no-promise-executor-return',
-      'preserve-caught-error',
-    ]);
+    const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
     const thirdPartyId = (id: string): string =>
       CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
     for (const row of builtBorrowed) expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
@@ -1069,11 +1089,9 @@ describe('catalogue messages', () => {
       'test',
     );
     const loaded: unknown = await import(script);
-    const api = loaded as {
-      readonly collectLines: (root: string, min: number) => ReadonlyMap<string, unknown>;
-      readonly normaliseLine: (line: string) => string;
-    };
-    expect(typeof api.collectLines).toBe('function');
+    expect(isCleanRoomScript(loaded)).toBe(true);
+    if (!isCleanRoomScript(loaded)) return;
+    const api = loaded;
     const sentences: string[] = [];
     for (const row of CATALOGUE) {
       for (const message of Object.values(row.messages)) {
@@ -1376,6 +1394,22 @@ describe('no-comments row', () => {
   });
 });
 
+const fieldOf = (found: object | undefined, key: string): unknown =>
+  found === undefined ? undefined : Reflect.get(found, key);
+
+const listOf = (value: unknown): readonly unknown[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const list: readonly unknown[] = value;
+  return list;
+};
+
+const settingsOf = (found: object | undefined): readonly object[] =>
+  listOf(fieldOf(found, 'internal')).filter(
+    (entry): entry is object => typeof entry === 'object' && entry !== null,
+  );
+
 describe('catalogue row attributes', () => {
   for (const [id, expected] of Object.entries(ATTRIBUTES)) {
     it(`[catalogue] row ${id} has the attributes the plan lists`, () => {
@@ -1387,14 +1421,67 @@ describe('catalogue row attributes', () => {
     });
   }
 
-  it('[catalogue] repo-only rows are in the internal preset only', () => {
+  it('[catalogue] repo-only rows are in no user preset and carry internal settings', () => {
     for (const id of REPO_ONLY_IDS) {
       const found = rowOf(id);
-      expect(found?.presets, id).toEqual(['internal']);
-      for (const preset of ['recommended', 'strict', 'migrate-from-effect']) {
-        expect(found?.presets, `${id} in ${preset}`).not.toContain(preset);
+      expect(found?.presets, id).toEqual([]);
+      expect(settingsOf(found).length, id).toBeGreaterThan(0);
+    }
+  });
+
+  it('[catalogue] every row lists known hosts and an ordered internal list, and a backlog row lists none', () => {
+    for (const found of CATALOGUE) {
+      const hosts = listOf(fieldOf(found, 'host'));
+      expect({ id: found.id, hosts: hosts.length > 0 }).toEqual({ id: found.id, hosts: true });
+      for (const host of hosts) {
+        expect(HOSTS, found.id).toContain(host);
+      }
+      for (const setting of settingsOf(found)) {
+        expect(GATES, found.id).toContain(fieldOf(setting, 'gate'));
+      }
+      if (found.status === 'backlog') {
+        expect(settingsOf(found), found.id).toEqual([]);
       }
     }
+  });
+
+  it('[catalogue] a type-aware row is hosted by ESLint and rslint only, every other plugin row by all three', () => {
+    for (const found of CATALOGUE.filter(
+      (row) => row.kind !== 'borrowed' && row.status === 'built',
+    )) {
+      const expected = found.needs === 'types' ? ['eslint', 'rslint'] : HOSTS;
+      expect({ id: found.id, host: fieldOf(found, 'host') }).toEqual({
+        id: found.id,
+        host: expected,
+      });
+    }
+  });
+
+  it('[catalogue] a recommended plugin row runs on all code at the root gate with its own severity first', () => {
+    const rows = CATALOGUE.filter(
+      (row) =>
+        row.kind !== 'borrowed' &&
+        row.status === 'built' &&
+        row.id !== 'explicit-return-type' &&
+        row.presets.includes('recommended'),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const found of rows) {
+      const first = settingsOf(found).find((setting) => fieldOf(setting, 'gate') === 'root');
+      expect({ id: found.id, level: fieldOf(first, 'level') }).toEqual({
+        id: found.id,
+        level: found.severity,
+      });
+    }
+  });
+
+  it("[catalogue] a row's user presets and its internal settings are independent", () => {
+    expect(rowOf('no-pipe-chains')?.presets).toContain('recommended');
+    expect(settingsOf(rowOf('no-pipe-chains')).length).toBeGreaterThan(0);
+    expect(rowOf('kernel-boundary')?.presets).toEqual([]);
+    expect(
+      settingsOf(rowOf('kernel-boundary')).map((setting) => fieldOf(setting, 'gate')),
+    ).toContain('changed');
   });
 
   it('[T-1139] the promoted H7 rows carry the preset letters of the plan', () => {
