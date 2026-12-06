@@ -74,7 +74,7 @@ function eslintConfig(withPlugin: boolean): Linter.Config[] {
     languageOptions: { parser: tseslint.parser },
     ...(withPlugin ? { plugins: { '@typescript-eslint': tseslint.plugin } } : {}),
   };
-  return [host, ...configs.recommended].filter(isLinterConfig);
+  return [host, ...configs.recommended].flatMap((entry) => (isLinterConfig(entry) ? [entry] : []));
 }
 
 function typeImportReports(messages: readonly Linter.LintMessage[]): readonly Linter.LintMessage[] {
