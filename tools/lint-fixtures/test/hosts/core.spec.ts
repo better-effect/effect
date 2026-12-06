@@ -73,6 +73,18 @@ const ROWS: readonly HostRow[] = [
     title: 'placeholder text in a plain string is reported by rslint',
     rules: { rslint: 'no-template-curly-in-string' },
   },
+  {
+    id: 'LH-1795-1',
+    file: 'multiple-resolved.ts',
+    title: 'a promise resolved twice is reported by rslint',
+    rules: { rslint: 'promise/no-multiple-resolved' },
+  },
+  {
+    id: 'LH-1795-2',
+    file: 'accumulating-spread.ts',
+    title: 'a spread of the reduce accumulator is reported by oxlint',
+    rules: { oxlint: 'oxc(no-accumulating-spread)' },
+  },
 ];
 
 describe('lint hosts', () => {
