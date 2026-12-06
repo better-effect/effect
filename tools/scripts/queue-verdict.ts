@@ -80,10 +80,10 @@ function variableProblems(env: Variables): readonly string[] {
 
 function environmentOf(env: Variables): QueueEnvironment {
   return {
-    repository: env.GITHUB_REPOSITORY ?? '',
-    token: env.GITHUB_TOKEN ?? '',
-    baseSha: env.QUEUE_BASE_SHA ?? '',
-    headSha: env.QUEUE_HEAD_SHA ?? '',
+    repository: env['GITHUB_REPOSITORY'] ?? '',
+    token: env['GITHUB_TOKEN'] ?? '',
+    baseSha: env['QUEUE_BASE_SHA'] ?? '',
+    headSha: env['QUEUE_HEAD_SHA'] ?? '',
   };
 }
 
@@ -252,8 +252,8 @@ export async function defaultSources(
   root: string,
   env: Variables,
 ): Promise<Result<QueueSources, GitError>> {
-  const base = shaOf(env.QUEUE_BASE_SHA);
-  const head = shaOf(env.QUEUE_HEAD_SHA);
+  const base = shaOf(env['QUEUE_BASE_SHA']);
+  const head = shaOf(env['QUEUE_HEAD_SHA']);
   const log =
     base === undefined || head === undefined
       ? ok('')
