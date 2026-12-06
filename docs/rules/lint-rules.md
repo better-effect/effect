@@ -610,7 +610,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed. A configured third-party rule.
 
 - A promise is created and neither awaited nor handled
-  - Fix: Await it, return it, or hand it to a scope
+  - Fix: Await it, return it, or hand it to a scope; start a program with runMain from @better-effect/core
 
 ## no-floating-spawn
 
