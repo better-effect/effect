@@ -76,17 +76,12 @@ export interface Clock {
 }
 
 // @public (undocumented)
-export interface CombinedEnding {
-    // (undocumented)
+export type CombinedEnding<E = unknown> = ObservedEnding<E> & {
     readonly errors: readonly unknown[];
-    // (undocumented)
-    readonly kind: EndingKind;
-    // (undocumented)
-    readonly value: unknown;
-}
+};
 
 // @public (undocumented)
-export function combineEndings(observed: readonly ObservedEnding[]): CombinedEnding;
+export function combineEndings<E>(observed: readonly ObservedEnding<E>[]): CombinedEnding<E>;
 
 // @public
 export const DEFAULT_ABANDON_AFTER: number;
@@ -144,7 +139,7 @@ export interface EndingSink {
 }
 
 // @public (undocumented)
-export function endWith(ctx: RunContext | undefined, observed: readonly ObservedEnding[]): OpResult<never, unknown>;
+export function endWith<E>(ctx: RunContext | undefined, observed: readonly ObservedEnding<E>[]): OpResult<never, E>;
 
 // @public (undocumented)
 export type Err<E> = {
@@ -273,12 +268,13 @@ export const NO_ENDINGS_MESSAGE = "combineEndings needs at least one ending";
 export function notImplemented(): never;
 
 // @public (undocumented)
-export interface ObservedEnding {
-    // (undocumented)
-    readonly kind: EndingKind;
-    // (undocumented)
+export type ObservedEnding<E = unknown> = {
+    readonly kind: 'failure';
+    readonly value: E;
+} | {
+    readonly kind: 'defect' | 'aborted';
     readonly value: unknown;
-}
+};
 
 // @public (undocumented)
 export type Ok<A> = {
