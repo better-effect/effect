@@ -28,7 +28,7 @@ describe('core/scope', () => {
     expect(state.isDone()).toBe(false);
     await clock.advance(1);
     const abandoned = abandonedOf(await pending);
-    expect(abandoned.names).toEqual(['stuck']);
+    expect(abandoned.names).toStrictEqual(['stuck']);
     expect(abandoned.ms).toBe(100);
     gate.resolve(undefined);
     await flushAll();
@@ -47,7 +47,7 @@ describe('core/scope', () => {
     );
     const { pending } = await started(target, { clock });
     await clock.advance(100);
-    expect(abandonedOf(await pending).names).toEqual(['1']);
+    expect(abandonedOf(await pending).names).toStrictEqual(['1']);
     gate.resolve(undefined);
   });
 
@@ -64,7 +64,7 @@ describe('core/scope', () => {
     );
     const { pending } = await started(target, { clock });
     await clock.advance(100);
-    expect(abandonedOf(await pending).names).toEqual(['a', 'b']);
+    expect(abandonedOf(await pending).names).toStrictEqual(['a', 'b']);
     gate.resolve(undefined);
   });
 
@@ -80,8 +80,8 @@ describe('core/scope', () => {
     );
     const { pending } = await started(target, { clock });
     await clock.advance(500);
-    expect(await pending).toEqual({ kind: 'ok', value: 1 });
-    expect(log).toEqual(['healthy done']);
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(log).toStrictEqual(['healthy done']);
   });
 
   it('[DL-17] children that stop in time end the scope normally and the timer is cancelled', async () => {
@@ -100,7 +100,7 @@ describe('core/scope', () => {
     );
     const { pending } = await started(target, { clock });
     await clock.advance(50);
-    expect(await pending).toEqual({ kind: 'ok', value: 1 });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
     expect(clock.pending()).toBe(0);
   });
 
@@ -118,7 +118,7 @@ describe('core/scope', () => {
     const { pending } = await started(target, { clock });
     await clock.advance(100);
     const outcome = await pending;
-    expect(abandonedOf(outcome).names).toEqual(['stuck']);
+    expect(abandonedOf(outcome).names).toStrictEqual(['stuck']);
     expect(outcome).toMatchObject({ errors: ['boom'] });
     gate.resolve(undefined);
   });
@@ -141,7 +141,7 @@ describe('core/scope', () => {
     controller.abort('halt');
     await clock.advance(100);
     const outcome = await pending;
-    expect(abandonedOf(outcome).names).toEqual(['stuck']);
+    expect(abandonedOf(outcome).names).toStrictEqual(['stuck']);
     expect(outcome).toMatchObject({ errors: ['halt'] });
     gate.resolve(undefined);
   });
@@ -157,7 +157,7 @@ describe('core/scope', () => {
     await clock.advance(1_000_000);
     expect(state.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'ok', value: 1 });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
   });
 
   const STUBBORN_WAIT_MS = 1_000_000_000;
@@ -183,7 +183,7 @@ describe('core/scope', () => {
     await clock.advance(STUBBORN_WAIT_MS);
     expect(state.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'ok', value: 1 });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
   }
 
   it('[SD-01] abandonAfter Infinity waits for a stubborn child as long as it takes', async () => {
@@ -204,7 +204,7 @@ describe('core/scope', () => {
     const abandoned = new AbandonedWork({ names: ['a', 'b'], ms: 250 });
     expect(abandoned).toBeInstanceOf(Error);
     expect(abandoned.name).toBe('AbandonedWork');
-    expect(abandoned.names).toEqual(['a', 'b']);
+    expect(abandoned.names).toStrictEqual(['a', 'b']);
     expect(abandoned.ms).toBe(250);
     expect(abandoned.message).toContain('a');
     expect(abandoned.message).toContain('b');

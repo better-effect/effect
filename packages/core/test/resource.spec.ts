@@ -132,8 +132,8 @@ describe('core/resource', () => {
       log.push('release');
     });
     const block = usingBlock(res, (value) => Promise.resolve(value.id === 'db' ? 42 : 0));
-    expect(await run(block)).toEqual({ kind: 'ok', value: 42 });
-    expect(log).toEqual(['release']);
+    expect(await run(block)).toStrictEqual({ kind: 'ok', value: 42 });
+    expect(log).toStrictEqual(['release']);
   });
 
   it('[B-Effect-coreconc01-08] release gets exactly the acquired value and nothing else, also when the using code throws', async () => {
@@ -161,7 +161,7 @@ describe('core/resource', () => {
       const { pending } = await started(block, { signal: controller.signal });
       controller.abort('halt');
       const outcome = await pending;
-      expect(calls).toEqual([[123]]);
+      expect(calls).toStrictEqual([[123]]);
       expect(outcome.kind).toBe('aborted');
       expect(reasonOf(outcome)).toBe('halt');
     },
@@ -228,7 +228,7 @@ describe('core/resource', () => {
         if (row.abort) controller.abort('a');
         const outcome = await pending;
         expect(release.calls).toHaveLength(1);
-        expect(outcome).toEqual(row.expected(thrown));
+        expect(outcome).toStrictEqual(row.expected(thrown));
         if (outcome.kind === 'defect') {
           expect(defectOf(outcome)).toBe(thrown);
         }
@@ -262,11 +262,11 @@ describe('core/resource', () => {
       log.push('using');
       return Promise.resolve(1);
     });
-    expect(await run(block)).toEqual({
+    expect(await run(block)).toStrictEqual({
       kind: 'failure',
       error: 'no-connection',
     });
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
   });
 
   it('[B-Effect-coreconc01-77] acquire that throws is a defect and release does not run', async () => {
@@ -338,8 +338,8 @@ describe('core/resource', () => {
       controller.abort('halt');
       await clock.advance(100);
       const outcome = await pending;
-      expect(release.calls).toEqual([[123]]);
-      expect(log).toEqual(['release:123']);
+      expect(release.calls).toStrictEqual([[123]]);
+      expect(log).toStrictEqual(['release:123']);
       expect(outcome.kind).toBe('aborted');
       expect(reasonOf(outcome)).toBe('halt');
     },
@@ -395,7 +395,7 @@ describe('core/resource', () => {
         controller.abort('halt');
         await clock.advance(100);
         const outcome = await pending;
-        expect(log).toEqual(row.logged);
+        expect(log).toStrictEqual(row.logged);
         expect(release.calls).toHaveLength(1);
         expect(outcome.kind).toBe('aborted');
         expect(reasonOf(outcome)).toBe('halt');
@@ -455,7 +455,7 @@ describe('core/resource', () => {
         expect(probe.isDone()).toBe(false);
         gates['release']?.resolve(undefined);
         const outcome = await pending;
-        expect(log).toEqual(['release end']);
+        expect(log).toStrictEqual(['release end']);
         // flagged (see findings): the feature says "the using code's ending" here but "aborted" for an abort during cleanup; both are accepted
         if (outcome.kind === 'ok') {
           expect(outcome.value).toBe('done');
@@ -521,8 +521,8 @@ describe('core/resource', () => {
       );
       const { pending } = await started(block, { clock });
       await clock.advance(499);
-      expect(await pending).toEqual({ kind: 'ok', value: 'done' });
-      expect(log).toEqual(['released']);
+      expect(await pending).toStrictEqual({ kind: 'ok', value: 'done' });
+      expect(log).toStrictEqual(['released']);
       expect(clock.pending()).toBe(0);
     },
     SPEC_TIMEOUT_MS,
@@ -577,16 +577,16 @@ describe('core/resource', () => {
           return 'done';
         });
         const { pending } = await started(block);
-        expect(log).toEqual(['last:start']);
+        expect(log).toStrictEqual(['last:start']);
         gates['last']?.resolve(undefined);
         await flushAll();
-        expect(log.slice(0, 2)).toEqual(['last:start', 'last:end']);
+        expect(log.slice(0, 2)).toStrictEqual(['last:start', 'last:end']);
         expect(log).not.toContain('middle:end');
         expect(log).not.toContain('first:start');
         gates['middle']?.resolve(undefined);
         gates['first']?.resolve(undefined);
-        expect(await pending).toEqual({ kind: 'ok', value: 'done' });
-        expect(log).toEqual([
+        expect(await pending).toStrictEqual({ kind: 'ok', value: 'done' });
+        expect(log).toStrictEqual([
           'last:start',
           'last:end',
           'middle:start',
@@ -614,7 +614,7 @@ describe('core/resource', () => {
       });
       const block = twoResources(a, b, () => Promise.resolve('done'));
       const outcome = await run(block, {}, { signal: controller.signal });
-      expect(log).toEqual(['b:end', 'a:end']);
+      expect(log).toStrictEqual(['b:end', 'a:end']);
       expect(outcome.kind).toBe('aborted');
       expect(reasonOf(outcome)).toBe('halt');
     },
@@ -640,7 +640,7 @@ describe('core/resource', () => {
         await flushAll(TEN_TURNS);
         gates['b']?.resolve(undefined);
         const outcome = await pending;
-        expect(log).toEqual(['b:end', 'a:end']);
+        expect(log).toStrictEqual(['b:end', 'a:end']);
         expect(outcome.kind).toBe('aborted');
       });
     },
@@ -655,7 +655,7 @@ describe('core/resource', () => {
       await held[Symbol.asyncDispose]();
       return 'done';
     });
-    expect(await run(block)).toEqual({ kind: 'ok', value: 'done' });
+    expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
     expect(release.calls).toHaveLength(1);
   });
 
@@ -678,7 +678,7 @@ describe('core/resource', () => {
       return 'done';
     });
     const outcome = await run(block);
-    expect(log).toEqual(['last', 'middle', 'first']);
+    expect(log).toStrictEqual(['last', 'middle', 'first']);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(broke);
   });
@@ -692,7 +692,7 @@ describe('core/resource', () => {
       (_value, ctx) => Promise.resolve(ctx.fail('usage failure')),
     );
     const outcome = await run(block);
-    expect(outcome).toEqual({
+    expect(outcome).toStrictEqual({
       kind: 'defect',
       defect: releaseFailed,
       errors: ['usage failure'],
@@ -705,7 +705,7 @@ describe('core/resource', () => {
       resource(returning(handleOf('db')), () => throwNow('release')),
       (_value, ctx) => Promise.resolve(ctx.fail('error')),
     );
-    expect(await run(block)).toEqual({
+    expect(await run(block)).toStrictEqual({
       kind: 'defect',
       defect: 'release',
       errors: ['error'],
@@ -724,7 +724,7 @@ describe('core/resource', () => {
       const { pending } = await started(block, { signal: controller.signal });
       controller.abort('halt');
       const outcome = await pending;
-      expect(outcome).toEqual({
+      expect(outcome).toStrictEqual({
         kind: 'defect',
         defect: releaseFailed,
         errors: ['halt'],
@@ -747,7 +747,7 @@ describe('core/resource', () => {
       throw eb;
     });
     const outcome = await run(twoResources(a, b, () => Promise.resolve('done')));
-    expect(log).toEqual(['b', 'a']);
+    expect(log).toStrictEqual(['b', 'a']);
     expect(outcome.kind).toBe('defect');
     const found = reachable(outcome);
     expect(found).toContain(ea);
@@ -766,7 +766,7 @@ describe('core/resource', () => {
       () => throwNow(bodyError),
     );
     const outcome = await run(block);
-    expect(outcome).toEqual({
+    expect(outcome).toStrictEqual({
       kind: 'defect',
       defect: releaseError,
       errors: [bodyError],
@@ -800,7 +800,7 @@ describe('core/resource', () => {
       keep(disposable);
       return 1;
     });
-    expect(await run(typed)).toEqual({
+    expect(await run(typed)).toStrictEqual({
       kind: 'failure',
       error: 'no-connection',
     });
@@ -825,8 +825,8 @@ describe('core/resource', () => {
       keep(held);
       return 'done';
     });
-    expect(await run(block)).toEqual({ kind: 'ok', value: 'done' });
-    expect(log).toEqual(['y:release', 'x:release']);
+    expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
+    expect(log).toStrictEqual(['y:release', 'x:release']);
   });
 
   // temp directory recipe
@@ -900,7 +900,7 @@ describe('core/resource', () => {
           expect(existedInside).toBe(true);
           expect(path.startsWith(join(parent, 'prefix-'))).toBe(true);
           expect(await exists(path)).toBe(false);
-          expect(outcome).toEqual(row.expected);
+          expect(outcome).toStrictEqual(row.expected);
         });
       },
       SPEC_TIMEOUT_MS,
@@ -917,7 +917,7 @@ describe('core/resource', () => {
         await rm(dir, { recursive: true, force: true });
         return 'done';
       });
-      expect(await run(block)).toEqual({ kind: 'ok', value: 'done' });
+      expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
     });
   });
 
@@ -951,7 +951,7 @@ describe('core/resource', () => {
         };
         return 'done';
       });
-      expect(await run(block)).toEqual({ kind: 'ok', value: 'done' });
+      expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
       expect(seen?.content).toBe('content');
       expect(seen?.file.endsWith('.txt')).toBe(true);
       expect(await exists(seen?.file ?? '')).toBe(false);
@@ -978,7 +978,7 @@ describe('core/resource', () => {
         expect(release.calls).toHaveLength(0);
         expect(probe.isDone()).toBe(false);
         gates['body']?.resolve(undefined);
-        expect(await pending).toEqual({ kind: 'ok', value: 'done' });
+        expect(await pending).toStrictEqual({ kind: 'ok', value: 'done' });
         expect(release.calls).toHaveLength(1);
         expect(release.calls[0]?.[0]).toBe(acquired);
       });
@@ -998,7 +998,7 @@ describe('core/resource', () => {
       throw brokeB;
     });
     const outcome = await run(twoResources(a, b, () => Promise.resolve('done')));
-    expect(log).toEqual(['a:end']);
+    expect(log).toStrictEqual(['a:end']);
     expect(bRuns).toBe(1);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(brokeB);

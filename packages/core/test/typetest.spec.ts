@@ -129,7 +129,7 @@ function inspectRegion(key: string): {
 function expectRegionClean(key: string, expectedErrors: number): void {
   const found = inspectRegion(key);
   expect(found.expectedErrors).toBe(expectedErrors);
-  expect(found.diagnostics).toEqual([]);
+  expect(found.diagnostics).toStrictEqual([]);
 }
 
 describe('core/typetest', () => {
@@ -137,7 +137,7 @@ describe('core/typetest', () => {
     '[new] the fixture file compiles clean under the strict flags',
     () => {
       const compiled = compileFixture();
-      expect(compiled.diagnostics).toEqual([]);
+      expect(compiled.diagnostics).toStrictEqual([]);
       expect(compiled.status).toBe(0);
       expect(fixtureText).not.toMatch(/:\s*any\b|<any[,>]|\bas any\b|\bany\[\]|\|\s*any\b/);
       expect(fixtureText).not.toMatch(/[\w)\]]!(?!=)/);
@@ -146,7 +146,7 @@ describe('core/typetest', () => {
         compilerOptions: Record<string, unknown>;
       };
       expect(config.compilerOptions['target']).toBe('es2024');
-      expect(config.compilerOptions['lib']).toEqual(['es2024', 'esnext.disposable', 'dom']);
+      expect(config.compilerOptions['lib']).toStrictEqual(['es2024', 'esnext.disposable', 'dom']);
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -326,7 +326,7 @@ describe('core/typetest', () => {
         );
         expect(diagnostic).toBeDefined();
         expect(diagnostic?.line).toBe(line);
-        expect(diagnostic?.continuation).toEqual([]);
+        expect(diagnostic?.continuation).toStrictEqual([]);
         expect(diagnostic?.message).toContain('DbError');
       },
       COMPILE_TIMEOUT_MS,
@@ -341,7 +341,7 @@ describe('core/typetest', () => {
         );
         expect(diagnostic).toBeDefined();
         expect(diagnostic?.line).toBe(line);
-        expect(diagnostic?.continuation).toEqual([]);
+        expect(diagnostic?.continuation).toStrictEqual([]);
         expect(diagnostic?.message).toContain('db');
       },
       COMPILE_TIMEOUT_MS,
@@ -371,7 +371,7 @@ describe('core/typetest', () => {
       const line = fixtureLines.indexOf(LOOSENED_LINE.trimEnd()) + 1;
       expect(
         compileFixture().diagnostics.filter((d) => d.line === line || d.line === line - 1),
-      ).toEqual([]);
+      ).toStrictEqual([]);
       const loosened = fixtureText
         .replace(LOOSENED_LINE, LOOSENED_REPLACEMENT)
         .replace("'../src/index.ts'", "'../../src/index.ts'")
@@ -404,7 +404,7 @@ describe('core/typetest', () => {
     '[new] a scratch compile writes its folder under the package node_modules and removes it',
     () => {
       const compiled = compileSource('scratch-root.ts', "export const count: number = 'one';\n");
-      expect(compiled.diagnostics.map((d) => d.code)).toEqual(['TS2322']);
+      expect(compiled.diagnostics.map((d) => d.code)).toStrictEqual(['TS2322']);
       const file = resolve(compiled.diagnostics[0]?.file ?? '');
       expect(basename(file)).toBe('scratch-root.ts');
       expect(basename(dirname(file))).toMatch(/^\.work-/);
@@ -425,7 +425,7 @@ describe('core/typetest', () => {
             'export function greet(name: string): string { throw notImplemented(name); }\n',
         },
       );
-      expect(compiled.diagnostics).toEqual([]);
+      expect(compiled.diagnostics).toStrictEqual([]);
       expect(compiled.status).toBe(0);
     },
     COMPILE_TIMEOUT_MS,

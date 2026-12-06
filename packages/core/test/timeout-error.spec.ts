@@ -68,7 +68,7 @@ describe('core/timeout-error', () => {
     const error = new TimeoutLimitError({ ms: 1500 });
     const toJSON: unknown = Reflect.get(error, 'toJSON');
     expect(typeof toJSON).toBe('function');
-    expect(JSON.parse(JSON.stringify(error))).toEqual({
+    expect(JSON.parse(JSON.stringify(error))).toStrictEqual({
       name: 'TimeoutLimitError',
       ms: 1500,
     });
@@ -126,7 +126,7 @@ describe('core/timeout-error', () => {
       });
       const { pending } = await started(recovered, { clock });
       await clock.advance(20);
-      expect(await pending).toEqual({ kind: 'ok', value: 20 });
+      expect(await pending).toStrictEqual({ kind: 'ok', value: 20 });
     },
     SPEC_TIMEOUT_MS,
   );

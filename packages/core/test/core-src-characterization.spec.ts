@@ -53,16 +53,16 @@ describe('core/src characterization (T-1241)', () => {
     })((signal) => untilAborted(signal).catch(() => Promise.reject(new Error('busy'))));
     const pending = run(busy, {}, { clock: manualClock(), random, signal: controller.signal });
     controller.abort('halt');
-    expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'halt' });
     expect(asked).toBe(0);
   });
 
   it('race and any treat a producer that throws first as a defect', async () => {
-    expect(await run(race(throwingProducer([])))).toEqual({
+    expect(await run(race(throwingProducer([])))).toStrictEqual({
       kind: 'defect',
       defect: boom,
     });
-    expect(await run(any(throwingProducer([])))).toEqual({
+    expect(await run(any(throwingProducer([])))).toStrictEqual({
       kind: 'defect',
       defect: boom,
     });
@@ -76,7 +76,7 @@ describe('core/src characterization (T-1241)', () => {
         throw reason;
       }),
     );
-    expect(await run(any(throwingProducer([watched])))).toEqual({
+    expect(await run(any(throwingProducer([watched])))).toStrictEqual({
       kind: 'defect',
       defect: boom,
     });
@@ -109,11 +109,11 @@ describe('core/src characterization (T-1241)', () => {
         };
       },
     };
-    expect(await run(any(input), {}, { signal: controller.signal })).toEqual({
+    expect(await run(any(input), {}, { signal: controller.signal })).toStrictEqual({
       kind: 'aborted',
       reason: 'halt',
     });
-    expect(startedB).toEqual([]);
+    expect(startedB).toStrictEqual([]);
   });
 
   it('a race that started nothing because the caller aborted is aborted, not empty', async () => {
@@ -126,12 +126,12 @@ describe('core/src characterization (T-1241)', () => {
       }),
     });
     const first = new AbortController();
-    expect(await run(race(abortingEmpty(first)), {}, { signal: first.signal })).toEqual({
+    expect(await run(race(abortingEmpty(first)), {}, { signal: first.signal })).toStrictEqual({
       kind: 'aborted',
       reason: 'halt',
     });
     const second = new AbortController();
-    expect(await run(any(abortingEmpty(second)), {}, { signal: second.signal })).toEqual({
+    expect(await run(any(abortingEmpty(second)), {}, { signal: second.signal })).toStrictEqual({
       kind: 'aborted',
       reason: 'halt',
     });
@@ -142,7 +142,7 @@ describe('core/src characterization (T-1241)', () => {
       reportEnding(ctx, { kind: 'aborted', value: gone, errors: ['lost'] });
       return Promise.reject(gone);
     };
-    expect(await run(settle(recorded))).toEqual({
+    expect(await run(settle(recorded))).toStrictEqual({
       kind: 'ok',
       value: { kind: 'aborted', reason: gone, errors: ['lost'] },
     });
@@ -163,7 +163,7 @@ describe('core/src characterization (T-1241)', () => {
     );
     controller.abort('halt');
     gate.resolve(undefined);
-    expect(await pending).toEqual({
+    expect(await pending).toStrictEqual({
       kind: 'defect',
       defect: thrown,
       errors: ['halt'],
@@ -187,7 +187,7 @@ describe('core/src characterization (T-1241)', () => {
     );
     controller.abort('halt');
     gate.resolve(undefined);
-    expect(await pending).toEqual({
+    expect(await pending).toStrictEqual({
       kind: 'defect',
       defect: thrown,
       errors: ['halt'],
