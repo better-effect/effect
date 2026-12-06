@@ -45,6 +45,19 @@ export const BORDER_OPTIONS: Readonly<Record<string, Readonly<Record<string, unk
     'unwrap-at-edges': Object.freeze({ allowDirs: BORDER_ALLOW_DIRS, anywhere: true }),
   });
 
+export const TYPE_ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
+export const TYPE_ASSERTION_HINT =
+  'Check the shape at run time with a type guard, or write satisfies or a type annotation; as const stays allowed.';
+export const TYPE_ASSERTION_OPTIONS: Readonly<Record<string, string>> = Object.freeze({
+  assertionStyle: 'never',
+});
+export const REPO_BORROWED: readonly BorrowedEntry[] = Object.freeze([
+  Object.freeze({ id: TYPE_ASSERTION_RULE, options: Object.freeze([TYPE_ASSERTION_OPTIONS]) }),
+]);
+export const RULE_HINTS: Readonly<Record<string, string>> = Object.freeze({
+  [TYPE_ASSERTION_RULE]: TYPE_ASSERTION_HINT,
+});
+
 export const PROMISE_ASYNC_RULE = '@typescript-eslint/promise-function-async';
 export const SYNC_CONTRACT_FILES: readonly string[] = Object.freeze([
   'packages/kernel/src/fake-clock.ts',
