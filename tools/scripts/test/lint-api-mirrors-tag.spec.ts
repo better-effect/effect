@@ -153,8 +153,8 @@ describe('lint:api/mirrors-tag', () => {
     '[MT-01] a tag with a target makes a mirrored export and no finding (valid)',
     () => {
       const root = demoRoot(TAGGED, 'export interface Kv { set(key: string): void }');
-      expect(check(root, mirrorsTag)).toEqual([]);
-      expect(mirrored(root)).toEqual([mirroredKv('.')]);
+      expect(check(root, mirrorsTag)).toStrictEqual([]);
+      expect(mirrored(root)).toStrictEqual([mirroredKv('.')]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -165,7 +165,7 @@ describe('lint:api/mirrors-tag', () => {
       const root = demoRoot(EMPTY_TAG, 'export interface Kv { set(key: string): void }');
       const findings = check(root, mirrorsTag);
       const { message } = first(findings);
-      expect(findings).toEqual([
+      expect(findings).toStrictEqual([
         {
           rule: 'mirrors-tag',
           packageName: PACKAGE,
@@ -181,7 +181,7 @@ describe('lint:api/mirrors-tag', () => {
       expect(message).toContain('PC-107');
       const prefix = `${INDEX_FILE}:2: lint:api/mirrors-tag Kv:`;
       expect(formatFinding(first(findings)).slice(0, prefix.length)).toBe(prefix);
-      expect(mirrored(root)).toEqual([]);
+      expect(mirrored(root)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -205,7 +205,7 @@ describe('lint:api/mirrors-tag', () => {
         '/** @mirrors @scope */',
         'export interface Half { a(): void }',
       );
-      expect(places(check(root, mirrorsTag))).toEqual(
+      expect(places(check(root, mirrorsTag))).toStrictEqual(
         [
           ['Message.retry', 3],
           ['Alias', 6],
@@ -215,7 +215,7 @@ describe('lint:api/mirrors-tag', () => {
           ['Half', 14],
         ].map(([name, line]) => ({ rule: 'mirrors-tag', name, line })),
       );
-      expect(mirrored(root)).toEqual([]);
+      expect(mirrored(root)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -227,8 +227,11 @@ describe('lint:api/mirrors-tag', () => {
         '/** @mirrors @standard-schema/spec */ export interface Standard { readonly vendor: string }',
         '/** @mirrors Workers queue messages */ export type Message = { retry(): void };',
       );
-      expect(check(root, mirrorsTag)).toEqual([]);
-      expect(mirrored(root).map(({ target }) => target)).toEqual([STANDARD_TARGET, 'Workers']);
+      expect(check(root, mirrorsTag)).toStrictEqual([]);
+      expect(mirrored(root).map(({ target }) => target)).toStrictEqual([
+        STANDARD_TARGET,
+        'Workers',
+      ]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -244,8 +247,8 @@ describe('lint:api/mirrors-tag', () => {
         '// @mirrors keyv',
         'export interface Line { a(): void }',
       );
-      expect(check(root, mirrorsTag)).toEqual([]);
-      expect(mirrored(root)).toEqual([]);
+      expect(check(root, mirrorsTag)).toStrictEqual([]);
+      expect(mirrored(root)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -253,7 +256,7 @@ describe('lint:api/mirrors-tag', () => {
   it(
     '[MT-06] only the findings of the tagged type are dropped (valid and invalid)',
     () => {
-      expect(namesOf(check(kvAndPlain(TAGGED), KV_PROBE))).toEqual(['Plain.set']);
+      expect(namesOf(check(kvAndPlain(TAGGED), KV_PROBE))).toStrictEqual(['Plain.set']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -262,8 +265,8 @@ describe('lint:api/mirrors-tag', () => {
     '[MT-07] a tag without a whole target exempts nothing (invalid): %s',
     (tag) => {
       const findings = check(kvAndPlain(tag), KV_PROBE, mirrorsTag);
-      expect(namesOf(ofRule(findings, 'probe'))).toEqual(['Kv', 'Kv.set', 'Plain.set']);
-      expect(namesOf(ofRule(findings, 'mirrors-tag'))).toEqual(['Kv']);
+      expect(namesOf(ofRule(findings, 'probe'))).toStrictEqual(['Kv', 'Kv.set', 'Plain.set']);
+      expect(namesOf(ofRule(findings, 'mirrors-tag'))).toStrictEqual(['Kv']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -288,7 +291,7 @@ describe('lint:api/mirrors-tag', () => {
         { name: 'Local.set', line: 3 },
         { name: 'Kv.set', line: 3, file: 'packages/demo/src/kv.ts' },
       );
-      expect(namesOf(check(root, reported))).toEqual(['Local.set']);
+      expect(namesOf(check(root, reported))).toStrictEqual(['Local.set']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -304,7 +307,7 @@ describe('lint:api/mirrors-tag', () => {
         '}',
       );
       const findings = check(root, mirrorsTag, probe({ name: 'Kv.set', line: 4 }));
-      expect(places(findings)).toEqual([{ rule: 'mirrors-tag', name: 'Kv.set', line: 4 }]);
+      expect(places(findings)).toStrictEqual([{ rule: 'mirrors-tag', name: 'Kv.set', line: 4 }]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -328,8 +331,8 @@ describe('lint:api/mirrors-tag', () => {
       });
       const report = checkRepository(root, [mirrorsTag]);
       expect(report.signatures.map(({ name }) => name)).toContain('Own.b');
-      expect(report.findings).toEqual([]);
-      expect(mirrored(root)).toEqual([]);
+      expect(report.findings).toStrictEqual([]);
+      expect(mirrored(root)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -337,11 +340,11 @@ describe('lint:api/mirrors-tag', () => {
   it(
     '[MT-11] the repository passes, and the Standard Schema mirrors are tagged (valid)',
     () => {
-      expect(check(REPO_ROOT, mirrorsTag).map(formatFinding)).toEqual([]);
+      expect(check(REPO_ROOT, mirrorsTag).map(formatFinding)).toStrictEqual([]);
       const standard = mirrored(REPO_ROOT)
         .filter(({ target }) => target === STANDARD_TARGET)
         .map(({ name }) => name);
-      expect(standard.toSorted()).toEqual([
+      expect(standard.toSorted()).toStrictEqual([
         'StandardIssue',
         'StandardJSONSchema',
         'StandardJSONSchemaOptions',
@@ -377,14 +380,14 @@ describe('lint:api/mirrors-tag', () => {
         { name: 'Broken.readSync', line: 2 },
       );
       const findings = check(root, mirrorsTag, reported);
-      expect(namesOf(ofRule(findings, 'probe')).toSorted()).toEqual([
+      expect(namesOf(ofRule(findings, 'probe')).toSorted()).toStrictEqual([
         'Broken.readSync',
         'Own.readSync',
       ]);
-      expect(places(ofRule(findings, 'mirrors-tag'))).toEqual([
+      expect(places(ofRule(findings, 'mirrors-tag'))).toStrictEqual([
         { rule: 'mirrors-tag', name: 'Broken', line: 8 },
       ]);
-      expect(mirrored(root)).toEqual([
+      expect(mirrored(root)).toStrictEqual([
         {
           packageName: PACKAGE,
           subpath: '.',
@@ -405,7 +408,7 @@ describe('lint:api/mirrors-tag', () => {
         `${TAGGED} export interface Kv { set(): void } export interface Mine { set(): void }`,
       );
       const reported = probe({ name: 'Kv.set', line: 1 }, { name: 'Mine.set', line: 1 });
-      expect(namesOf(check(root, reported))).toEqual(['Mine.set']);
+      expect(namesOf(check(root, reported))).toStrictEqual(['Mine.set']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -429,14 +432,14 @@ describe('lint:api/mirrors-tag', () => {
         ...neighbours,
       });
       const findings = check(root, mirrorsTag, probe(...reported));
-      expect(ofRule(findings, 'mirrors-tag')).toEqual([]);
+      expect(ofRule(findings, 'mirrors-tag')).toStrictEqual([]);
       const kept = ofRule(findings, 'probe').map(({ packageName, name, subpath }) => ({
         packageName,
         name,
         subpath,
       }));
-      expect(kept).toEqual(left);
-      expect(mirrored(root)).toEqual(entries.map(mirroredKv));
+      expect(kept).toStrictEqual(left);
+      expect(mirrored(root)).toStrictEqual(entries.map(mirroredKv));
     },
     CHECK_TIMEOUT_MS,
   );
@@ -455,19 +458,19 @@ describe('lint:api/mirrors-tag', () => {
         'export type { Local as "Kv.extra" };',
       );
       const { signatures } = readPublicApi(root, publicEntries(root));
-      expect(signatures).toEqual(
+      expect(signatures).toStrictEqual(
         expect.arrayContaining([
           expect.objectContaining({ name: 'Kv.set', exportName: 'Kv', subpath: '.' }),
           expect.objectContaining({ name: 'Kv.extra.get', exportName: 'Kv.extra', subpath: '.' }),
         ]),
       );
-      expect(mirrored(root)).toEqual([mirroredKv('.')]);
+      expect(mirrored(root)).toStrictEqual([mirroredKv('.')]);
       const reported = probe(
         { name: 'Kv.set', exportName: 'Kv', line: 3 },
         { name: 'Kv.extra.get', exportName: 'Kv.extra', line: 6 },
       );
       const findings = check(root, reported);
-      expect(namesOf(findings)).toEqual(['Kv.extra.get']);
+      expect(namesOf(findings)).toStrictEqual(['Kv.extra.get']);
       const prefix = `${INDEX_FILE}:6: lint:api/probe Kv.extra.get:`;
       expect(formatFinding(first(findings)).slice(0, prefix.length)).toBe(prefix);
     },
@@ -496,7 +499,7 @@ describe('lint:api/mirrors-tag', () => {
         '}',
       );
       const findings = check(root, syncTwinNaming);
-      expect(findings.map(bindingOf)).toEqual([
+      expect(findings.map(bindingOf)).toStrictEqual([
         {
           rule: 'sync-twin-naming',
           name: 'OwnFs.readSync',
@@ -506,7 +509,7 @@ describe('lint:api/mirrors-tag', () => {
           exportName: 'OwnFs',
         },
       ]);
-      expect(findings.map(({ message }) => message)).toEqual([
+      expect(findings.map(({ message }) => message)).toStrictEqual([
         'ends in "Sync": a twin that returns at once is named with the try prefix (tryRead), and there is no blocking twin (PC-031)',
       ]);
     },
@@ -540,7 +543,7 @@ describe('lint:api/mirrors-tag', () => {
         },
       });
       const findings = check(root, casing);
-      expect(findings.map(bindingOf)).toEqual([
+      expect(findings.map(bindingOf)).toStrictEqual([
         {
           rule: 'casing',
           name: 'OwnHttp.baseUrl',
@@ -550,7 +553,7 @@ describe('lint:api/mirrors-tag', () => {
           exportName: 'OwnHttp',
         },
       ]);
-      expect(findings.map(({ message }) => message)).toEqual([
+      expect(findings.map(({ message }) => message)).toStrictEqual([
         'breaks platform casing: write baseURL (initialisms in capitals, except at the start of a camelCase name; PC-063)',
       ]);
     },
@@ -580,7 +583,7 @@ describe('lint:api/mirrors-tag', () => {
           },
         },
       });
-      expect(check(root, casing)).toEqual([
+      expect(check(root, casing)).toStrictEqual([
         {
           rule: 'casing',
           packageName: '',

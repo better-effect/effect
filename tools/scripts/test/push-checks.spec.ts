@@ -107,7 +107,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const source = remote();
       const work = clone(source);
       renameSync(source.origin, path.join(source.folder, 'moved.git'));
-      expect(await resolveBase(work, source.environment)).toEqual({
+      expect(await resolveBase(work, source.environment)).toStrictEqual({
         ok: true,
         base: 'origin/main',
       });
@@ -120,7 +120,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
     async () => {
       const source = remote();
       const work = withoutBase(source);
-      expect(await resolveBase(work, source.environment)).toEqual({
+      expect(await resolveBase(work, source.environment)).toStrictEqual({
         ok: true,
         base: 'origin/main',
       });
@@ -152,7 +152,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const status = await main([], work, tools, source.environment, BRANCH_PUSH);
       expect(status).toBe(EXIT_SETUP);
       expect(stderr.join('\n').trimEnd().endsWith(FETCH_HINT)).toBe(true);
-      expect(commands).toEqual([]);
+      expect(commands).toStrictEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -164,7 +164,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const { tools, commands } = recorder();
       const status = await main([], clone(source), tools, source.environment, DELETE_PUSH);
       expect(status).toBe(EXIT_CLEAN);
-      expect(commands).toEqual([]);
+      expect(commands).toStrictEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -176,7 +176,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const { tools, commands } = recorder();
       const status = await main([], clone(source), tools, source.environment, TAG_PUSH);
       expect(status).toBe(EXIT_CLEAN);
-      expect(commands).toEqual([]);
+      expect(commands).toStrictEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -188,7 +188,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const { tools, commands } = recorder();
       const status = await main([], clone(source), tools, source.environment, BRANCH_PUSH);
       expect(status).toBe(EXIT_CLEAN);
-      expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
+      expect(commands).toStrictEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -200,7 +200,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const { tools, commands } = recorder({ [AFFECTED_COMMAND]: 3 });
       const status = await main([], clone(source), tools, source.environment, BRANCH_PUSH);
       expect(status).toBe(3);
-      expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
+      expect(commands).toStrictEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -212,7 +212,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const { tools, commands } = recorder({ [BUILD_COMMAND]: 5 });
       const status = await main([], clone(source), tools, source.environment, BRANCH_PUSH);
       expect(status).toBe(5);
-      expect(commands).toEqual([BUILD_COMMAND]);
+      expect(commands).toStrictEqual([BUILD_COMMAND]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -224,7 +224,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const work = clone(source);
       const linked = path.join(source.folder, 'linked');
       fixtureGit(work, ['worktree', 'add', '--quiet', linked, '-b', 'linked'], source.environment);
-      expect(await resolveBase(linked, source.environment)).toEqual({
+      expect(await resolveBase(linked, source.environment)).toStrictEqual({
         ok: true,
         base: 'origin/main',
       });
@@ -238,7 +238,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const source = remote();
       const { tools, commands } = recorder();
       await main([], clone(source), tools, source.environment, NEW_BRANCH_PUSH);
-      expect(commands).toEqual([
+      expect(commands).toStrictEqual([
         'pnpm nx run-many -t build -p lint --output-style=static',
         'pnpm nx affected -t lint,typecheck,test --base=origin/main --output-style=static',
       ]);
@@ -253,7 +253,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const { tools, commands } = recorder();
       const status = await main([], clone(source), tools, source.environment, '');
       expect(status).toBe(EXIT_CLEAN);
-      expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
+      expect(commands).toStrictEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -262,12 +262,12 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
 describe('[push-checks] reading the refs git feeds to the hook', () => {
   it('[PK-12] a deletion line has an all-zero local sha, a malformed line is ignored, a line for refs/heads/ is a branch push', () => {
     const text = `${BRANCH_PUSH}${DELETE_PUSH}not four fields\n\n${TAG_PUSH}`;
-    expect(parsePushedRefs(text)).toEqual([
+    expect(parsePushedRefs(text)).toStrictEqual([
       reference('refs/heads/feature', SHA, 'refs/heads/feature', OTHER_SHA),
       reference('(delete)', ZERO, 'refs/heads/old', SHA),
       reference('refs/tags/v1', SHA, 'refs/tags/v1', ZERO),
     ]);
-    expect(parsePushedRefs('')).toEqual([]);
+    expect(parsePushedRefs('')).toStrictEqual([]);
     expect(isNothingToCheck(parsePushedRefs(BRANCH_PUSH))).toBe(false);
     expect(isNothingToCheck(parsePushedRefs(DELETE_PUSH))).toBe(true);
     expect(isNothingToCheck(parsePushedRefs(TAG_PUSH))).toBe(true);

@@ -84,16 +84,16 @@ describe('module-state-report', () => {
       expect(result.status, result.stderr).toBe(0);
       const lines = linesOf(result.stdout);
       const findings = lines.slice(0, -3);
-      expect(findings.map((line) => line.split(' ').slice(0, 2).join(' '))).toEqual(EXPECTED);
+      expect(findings.map((line) => line.split(' ').slice(0, 2).join(' '))).toStrictEqual(EXPECTED);
       for (const finding of findings) expect(finding).toContain('Fix:');
-      expect(lines.slice(-3)).toEqual(['alpha: 3', 'beta: 2', 'total: 5']);
+      expect(lines.slice(-3)).toStrictEqual(['alpha: 3', 'beta: 2', 'total: 5']);
     }
   });
 
   it('[MR-02] a clean tree, with the root taken from the current folder', () => {
     const result = runScript([], path.join(FIXTURES, 'clean'));
     expect(result.status, result.stderr).toBe(0);
-    expect(linesOf(result.stdout)).toEqual(['total: 0']);
+    expect(linesOf(result.stdout)).toStrictEqual(['total: 0']);
   });
 
   it('[MR-03] a tree where nothing matches is not a clean run (exceptional)', () => {
@@ -122,7 +122,7 @@ describe('module-state-report', () => {
 
   it('[MR-06] [regression] the rule is on report only', () => {
     const check = jsonValue('package.json', 'scripts', 'check');
-    expect(check).toEqual(expect.any(String));
+    expect(check).toStrictEqual(expect.any(String));
     expect(check).not.toContain('module-state');
     for (const config of ROOT_CONFIGS)
       expect(read(config), config).not.toContain('no-module-state');

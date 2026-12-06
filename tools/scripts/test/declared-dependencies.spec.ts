@@ -109,7 +109,7 @@ describe('each published package loads with only its declared dependencies', () 
     '[DD-01] loads every publishable package from a declared-only copy',
     () => {
       const found = publishablePackages();
-      expect(found.map(({ name }) => name)).toEqual(
+      expect(found.map(({ name }) => name)).toStrictEqual(
         expect.arrayContaining([
           '@better-effect/lint',
           '@better-effect/cli',
@@ -119,7 +119,7 @@ describe('each published package loads with only its declared dependencies', () 
       const results = Object.fromEntries(
         found.map(({ name, folder }) => [name, loadCopy(declaredOnlyCopy(folder))]),
       );
-      expect(results).toEqual(Object.fromEntries(found.map(({ name }) => [name, LOADS])));
+      expect(results).toStrictEqual(Object.fromEntries(found.map(({ name }) => [name, LOADS])));
     },
     CASE_TIMEOUT_MS,
   );

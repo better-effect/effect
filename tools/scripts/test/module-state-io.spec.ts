@@ -71,7 +71,7 @@ describe('module-state airlocks', () => {
     write('packages/alpha/src/one.ts');
     write('packages/beta/src/deep/two.ts');
     const results = valueOf(await lintFiles(root, PARSE_ONLY, GLOB));
-    expect(results.map((result) => path.relative(root, result.filePath)).sort()).toEqual([
+    expect(results.map((result) => path.relative(root, result.filePath)).sort()).toStrictEqual([
       path.join('packages', 'alpha', 'src', 'one.ts'),
       path.join('packages', 'beta', 'src', 'deep', 'two.ts'),
     ]);
@@ -107,8 +107,8 @@ describe('module-state airlocks', () => {
 
   it('[MSI-05] readFlags gives the root of --root, and the default root without it (valid)', async () => {
     const { readFlags } = await loadIo();
-    expect(valueOf(await readFlags(['--root', root], DEFAULT_ROOT))).toEqual({ root });
-    expect(valueOf(await readFlags([], DEFAULT_ROOT))).toEqual({ root: DEFAULT_ROOT });
+    expect(valueOf(await readFlags(['--root', root], DEFAULT_ROOT))).toStrictEqual({ root });
+    expect(valueOf(await readFlags([], DEFAULT_ROOT))).toStrictEqual({ root: DEFAULT_ROOT });
   });
 
   it('[MSI-06] an unknown option fails with the node:util text (invalid)', async () => {
@@ -130,7 +130,7 @@ describe('module-state airlocks', () => {
     rs.useFakeTimers();
     const unreadable = await lintFiles(root, PARSE_ONLY, GLOB);
     const unknown = await readFlags(['--bogus'], DEFAULT_ROOT);
-    expect([unreadable.kind, unknown.kind]).toEqual(['failure', 'failure']);
+    expect([unreadable.kind, unknown.kind]).toStrictEqual(['failure', 'failure']);
     expect(rs.getTimerCount()).toBe(0);
   });
 });

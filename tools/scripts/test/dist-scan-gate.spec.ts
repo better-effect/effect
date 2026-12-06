@@ -117,7 +117,7 @@ describe('dist scan gate wiring', () => {
     const folders = publishedFolders();
     expect(folders.length).toBeGreaterThanOrEqual(PUBLISHED_PACKAGES_AT_LEAST);
     for (const folder of folders) {
-      expect(targetOf(folder), folder).toEqual({
+      expect(targetOf(folder), folder).toStrictEqual({
         executor: 'nx:run-commands',
         options: { command: `${GATE_COMMAND} ${folder}` },
       });
@@ -140,17 +140,19 @@ describe('dist scan gate wiring', () => {
     async () => {
       const configs = packageFolders().map((folder) => `${PACKAGES}/${folder}/rslib.config.ts`);
       for (const [file, syntaxes] of suppliedSyntaxes(configs)) {
-        expect([...new Set(Array.isArray(syntaxes) ? syntaxes : [])], file).toEqual([BUILD_TARGET]);
+        expect([...new Set(Array.isArray(syntaxes) ? syntaxes : [])], file).toStrictEqual([
+          BUILD_TARGET,
+        ]);
       }
       const sizeTarget: unknown = Reflect.get(await import('../size-check.ts'), SIZE_TARGET_NAME);
       expect(sizeTarget).toBe(BUILD_TARGET);
-      expect(buildTargets(SIZE_CHECK)).toEqual([SIZE_TARGET_NAME]);
+      expect(buildTargets(SIZE_CHECK)).toStrictEqual([SIZE_TARGET_NAME]);
     },
     LOAD_TIMEOUT_MS,
   );
 
   it('[DG-15] [regression] the runner is never shipped (valid)', () => {
-    expect(jsonOf('packages/cli/package.json')['files']).toEqual(['dist', 'README.md']);
+    expect(jsonOf('packages/cli/package.json')['files']).toStrictEqual(['dist', 'README.md']);
     expect(textOf('packages/cli/rslib.config.ts')).toContain(CLI_ENTRY);
   });
 });

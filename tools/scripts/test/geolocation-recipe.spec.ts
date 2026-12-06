@@ -240,7 +240,7 @@ describe('the Geolocation migration recipe', () => {
   });
 
   it('[GL-02] the platform codes 1, 2 and 3 become their error class and keep the cause', () => {
-    expect(report().known).toEqual([
+    expect(report().known).toStrictEqual([
       { code: 1, ...classifiedAs('PermissionDenied') },
       { code: 2, ...classifiedAs('PositionUnavailable') },
       { code: 3, ...classifiedAs('PositionTimeout') },
@@ -248,7 +248,7 @@ describe('the Geolocation migration recipe', () => {
   });
 
   it('[GL-03] an unrecognized numeric code becomes PositionUnavailable with no code field of its own', () => {
-    expect(report().unknown).toEqual([
+    expect(report().unknown).toStrictEqual([
       { code: 0, ...classifiedAs('PositionUnavailable') },
       { code: 4, ...classifiedAs('PositionUnavailable') },
       { code: 99, ...classifiedAs('PositionUnavailable') },
@@ -256,14 +256,14 @@ describe('the Geolocation migration recipe', () => {
   });
 
   it('[GL-04] the current-position operation fails with the classified error of a fake port', () => {
-    expect(report().operation).toEqual([
+    expect(report().operation).toStrictEqual([
       { kind: 'failure', ...classifiedAs('PermissionDenied') },
       { kind: 'failure', ...classifiedAs('PositionTimeout') },
     ]);
   });
 
   it('[GL-04] the watch stream errors with the classified error of a fake port', () => {
-    expect(report().watch).toEqual([
+    expect(report().watch).toStrictEqual([
       { kind: 'rejected', ...classifiedAs('PermissionDenied') },
       { kind: 'rejected', ...classifiedAs('PositionUnavailable') },
     ]);

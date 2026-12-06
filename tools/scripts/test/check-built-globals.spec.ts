@@ -75,7 +75,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
   it('[BG-01] clean built entries pass (valid)', () => {
     const root = createFixtureRoot({ alpha: built(CLEAN), beta: built(CLEAN) });
 
-    expect(gate(root)).toEqual({
+    expect(gate(root)).toStrictEqual({
       code: 0,
       out: 'built-globals: entries checked: 2, no global changed',
       err: '',
@@ -86,7 +86,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     const patched = `${LEAK}Array.prototype.at = () => undefined;\n`;
     const root = createFixtureRoot({ alpha: built(patched), beta: built(CLEAN) });
 
-    expect(gate(root)).toEqual({
+    expect(gate(root)).toStrictEqual({
       code: 1,
       out: '',
       err: [
@@ -110,7 +110,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
       },
     });
 
-    expect(gate(root)).toEqual({
+    expect(gate(root)).toStrictEqual({
       code: 1,
       out: '',
       err: [finding('dist/extra.js'), CLOSING].join('\n'),
@@ -315,7 +315,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
       alpha: publishing({ '.': target }, { 'dist/first.js': LEAK, 'dist/later.js': LEAK }),
     });
 
-    expect(gate(root)).toEqual({
+    expect(gate(root)).toStrictEqual({
       code: 1,
       out: '',
       err: [finding('dist/first.js'), CLOSING].join('\n'),
@@ -347,7 +347,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     (map, files, subpath, to) => {
       const root = createFixtureRoot({ alpha: publishing(map, files) });
 
-      expect(gate(root)).toEqual({
+      expect(gate(root)).toStrictEqual({
         code: 2,
         out: '',
         err: `alpha: export "${subpath}" target "${to}" is not a plain relative path`,
@@ -377,7 +377,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     const result = gate(createFixtureRoot(Object.fromEntries(packages)));
 
     expect(entries).toBeGreaterThanOrEqual(folders.length);
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       code: 0,
       out: `built-globals: entries checked: ${String(entries)}, no global changed`,
       err: '',

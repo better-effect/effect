@@ -40,7 +40,7 @@ describe('dogfood/cli-check', () => {
     it(
       `[regression] ${target} keeps no finding under the full rule set and no inline disable`,
       () => {
-        expect(findingsOf(target)).toEqual([]);
+        expect(findingsOf(target)).toStrictEqual([]);
       },
       CASE_TIMEOUT_MS,
     );
@@ -49,7 +49,7 @@ describe('dogfood/cli-check', () => {
     it(
       `[new] ${target} has no finding under the full rule set and no inline disable`,
       () => {
-        expect(findingsOf(target)).toEqual([]);
+        expect(findingsOf(target)).toStrictEqual([]);
       },
       CASE_TIMEOUT_MS,
     );

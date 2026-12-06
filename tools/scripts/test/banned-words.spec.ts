@@ -129,7 +129,7 @@ describe('banned-words', () => {
       'docs/migration/case.md': 'one ADAPTER\ntwo Adapter\nthree adapter\n',
     });
     const findings = scan({ root, today: TODAY });
-    expect(findings.map((finding) => finding.line)).toEqual([1, 2, 3]);
+    expect(findings.map((finding) => finding.line)).toStrictEqual([1, 2, 3]);
     expect(findings.every((finding) => finding.word === 'adapter')).toBe(true);
   });
 
@@ -139,7 +139,7 @@ describe('banned-words', () => {
     });
     const result = await run(root);
     expect(result.code).toBe(0);
-    expect(scan({ root, today: TODAY })).toEqual([]);
+    expect(scan({ root, today: TODAY })).toStrictEqual([]);
   });
 
   it('[BW-08] a third-party package name is allowed (exception)', () => {
@@ -152,7 +152,7 @@ describe('banned-words', () => {
       ].join('\n'),
     });
     const findings = scan({ root, today: TODAY });
-    expect(findings.map((finding) => finding.line)).toEqual([3]);
+    expect(findings.map((finding) => finding.line)).toStrictEqual([3]);
   });
 
   it("[BW-09] users' code in fixture folders is ignored (exception)", async () => {

@@ -309,20 +309,20 @@ describe('release-versions: the repository', () => {
   });
 
   it('[RV-05] has no pending major changeset', () => {
-    expect(majorChangesets(REPO_ROOT)).toEqual([]);
+    expect(majorChangesets(REPO_ROOT)).toStrictEqual([]);
   });
 
   it('[RV-08] spells the group version in every literal', () => {
     const version = readGroupVersion(REPO_ROOT);
     const constants = readVersionConstants(REPO_ROOT);
-    expect(relativeSorted(REPO_ROOT, [...new Set(constants.map((entry) => entry.file))])).toEqual(
-      [...SITES].sort(),
-    );
-    expect(constants.map((entry) => entry.name)).toEqual(
+    expect(
+      relativeSorted(REPO_ROOT, [...new Set(constants.map((entry) => entry.file))]),
+    ).toStrictEqual([...SITES].sort());
+    expect(constants.map((entry) => entry.name)).toStrictEqual(
       expect.arrayContaining(['CLI_VERSION', 'PLUGIN_VERSION', 'SCAFFOLD_VERSION']),
     );
-    expect([...new Set(constants.map((entry) => entry.version))]).toEqual([version]);
-    expect([...new Set(spelledLiterals(REPO_ROOT))]).toEqual([version]);
+    expect([...new Set(constants.map((entry) => entry.version))]).toStrictEqual([version]);
+    expect([...new Set(spelledLiterals(REPO_ROOT))]).toStrictEqual([version]);
     const scaffolded = renderPackage({
       name: 'probe',
       kind: 'package',
@@ -388,16 +388,16 @@ describe('release-versions: the real changeset version', () => {
     const changed = bootstrapAlpha(root);
     const after = snapshot(root);
     const expected = [...members, ...SITES].sort();
-    expect(relativeSorted(root, changed)).toEqual(expected);
+    expect(relativeSorted(root, changed)).toStrictEqual(expected);
     expect(
       Object.keys({ ...before, ...after })
         .filter((file) => before[file] !== after[file])
         .sort(),
-    ).toEqual(expected);
-    expect(publicVersions(root)).toEqual(['0.1.0-alpha.0']);
-    expect([...new Set(spelledLiterals(root))]).toEqual(['0.1.0-alpha.0']);
+    ).toStrictEqual(expected);
+    expect(publicVersions(root)).toStrictEqual(['0.1.0-alpha.0']);
+    expect([...new Set(spelledLiterals(root))]).toStrictEqual(['0.1.0-alpha.0']);
     runRealChangesetVersion(root);
-    expect(publicVersions(root)).toEqual(['0.1.0-alpha.1']);
+    expect(publicVersions(root)).toStrictEqual(['0.1.0-alpha.1']);
   });
 });
 
@@ -446,7 +446,7 @@ describe('release-versions: the literal sync', () => {
   it('[RV-07] rewrites every literal and nothing else', () => {
     const root = makeTree(literalSites(OLD, OLD));
     const changed = syncVersionConstants(root, NEXT);
-    expect(relativeSorted(root, changed)).toEqual([...SITES].sort());
+    expect(relativeSorted(root, changed)).toStrictEqual([...SITES].sort());
     for (const [file, content] of Object.entries(literalSites(NEXT, OLD))) {
       expect(read(root, file)).toBe(content);
     }
@@ -464,14 +464,14 @@ describe('release-versions: the literal sync', () => {
       const root = makeTree({ ...sites, [file]: String(sites[file]).replaceAll(name, 'MOVED') });
       const before = snapshot(root);
       expect(errorOf(() => syncVersionConstants(root, NEXT))).toContain(path.basename(file));
-      expect(snapshot(root)).toEqual(before);
+      expect(snapshot(root)).toStrictEqual(before);
     });
 
     it(`[RV-09] writes nothing when the file of ${name} is missing`, () => {
       const root = makeTree({ ...literalSites(OLD, OLD), [file]: null });
       const before = snapshot(root);
       expect(errorOf(() => syncVersionConstants(root, NEXT))).toContain(path.basename(file));
-      expect(snapshot(root)).toEqual(before);
+      expect(snapshot(root)).toStrictEqual(before);
     });
   }
 });
@@ -499,7 +499,7 @@ describe('release-versions: a release run', () => {
       calls.push(path.resolve(cwd));
       consume(cwd, NEXT);
     });
-    expect(calls).toEqual([root]);
+    expect(calls).toStrictEqual([root]);
     expect(result).toBe(NEXT);
     for (const [file, content] of Object.entries(literalSites(NEXT, OLD))) {
       expect(read(root, file)).toBe(content);
@@ -516,8 +516,8 @@ describe('release-versions: a release run', () => {
     write(root, PENDING, PATCH);
     const expected = nextAlpha(singleVersion(root));
     expect(releaseVersion(root)).toBe(expected);
-    expect(publicVersions(root)).toEqual([expected]);
-    expect([...new Set(spelledLiterals(root))]).toEqual([expected]);
+    expect(publicVersions(root)).toStrictEqual([expected]);
+    expect([...new Set(spelledLiterals(root))]).toStrictEqual([expected]);
     expect(existsSync(path.join(root, CONSUMED))).toBe(true);
   });
 
@@ -614,7 +614,7 @@ describe('release-versions: a release run', () => {
       );
       expect(message).toMatch(refusal.reason);
       expect(calls).toBe(0);
-      expect(snapshot(root)).toEqual(before);
+      expect(snapshot(root)).toStrictEqual(before);
     });
   }
 
@@ -657,7 +657,7 @@ describe('release-versions: a release run', () => {
       const root = makeTree(releaseTree(OLD, { [DEPS]: edited }));
       const before = snapshot(root);
       expect(errorOf(() => releaseVersion(root, runner))).toMatch(reason);
-      expect(snapshot(root)).toEqual(before);
+      expect(snapshot(root)).toStrictEqual(before);
     });
   }
 });
@@ -702,7 +702,7 @@ describe('release-versions: the bootstrap', () => {
       const root = makeTree(refusal.files);
       const before = snapshot(root);
       expect(errorOf(() => bootstrapAlpha(root))).toMatch(refusal.reason);
-      expect(snapshot(root)).toEqual(before);
+      expect(snapshot(root)).toStrictEqual(before);
     });
   }
 
@@ -711,7 +711,7 @@ describe('release-versions: the bootstrap', () => {
     bootstrapAlpha(root);
     const before = snapshot(root);
     expect(errorOf(() => bootstrapAlpha(root))).toMatch(/0\.1\.0/);
-    expect(snapshot(root)).toEqual(before);
+    expect(snapshot(root)).toStrictEqual(before);
   });
 });
 
@@ -753,7 +753,7 @@ describe('release-versions: bump forms', () => {
     it(`[RV-15] [regression] names a major written ${label} on an indented line`, () => {
       const bumps = `'@better-effect/wire':\n${bump}`;
       const root = makeTree({ [MAJOR_FILE]: changeset(bumps, 'Large.') });
-      expect(majorChangesets(root)).toEqual([MAJOR_FILE]);
+      expect(majorChangesets(root)).toStrictEqual([MAJOR_FILE]);
     });
   }
 
@@ -780,7 +780,7 @@ describe('release-versions: bump forms', () => {
 
   it('[RV-17] [regression] reads an empty front matter as no release', () => {
     const root = makeTree({ [MAJOR_FILE]: '---\n---\n\nNothing to release.\n' });
-    expect(majorChangesets(root)).toEqual([]);
+    expect(majorChangesets(root)).toStrictEqual([]);
   });
 });
 
@@ -799,7 +799,7 @@ describe('release-versions: the restore', () => {
       }),
     );
     expect(caught).toBe(failure);
-    expect(snapshot(root)).toEqual(before);
+    expect(snapshot(root)).toStrictEqual(before);
     expect(statSync(unchanged).mtimeMs).toBe(PAST.getTime());
   });
 
@@ -843,11 +843,13 @@ describe('release-versions: how the script starts', () => {
   for (const [label, start] of starts) {
     it(`[RV-20] [regression] runs nothing when imported from ${label}`, () => {
       const result = start(scriptCopy());
-      expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual({
-        status: 0,
-        stdout: '',
-        stderr: '',
-      });
+      expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual(
+        {
+          status: 0,
+          stdout: '',
+          stderr: '',
+        },
+      );
     });
   }
 
@@ -856,7 +858,7 @@ describe('release-versions: how the script starts', () => {
     symlinkSync(path.join(root, path.dirname(SCRIPT)), path.join(root, 'linked'), 'dir');
     for (const script of [SCRIPT, path.join('linked', path.basename(SCRIPT))]) {
       const result = runNode(root, [path.join(root, script), '--nope']);
-      expect({ script, status: result.status }).toEqual({ script, status: 2 });
+      expect({ script, status: result.status }).toStrictEqual({ script, status: 2 });
       expect(result.stderr).toContain(USAGE);
     }
   });

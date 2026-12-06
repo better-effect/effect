@@ -48,7 +48,7 @@ describe('[changed-lint-public] the public exports of an entry', () => {
         '',
       ].join('\n'),
     );
-    expect(publicExportsOf(root)).toEqual({
+    expect(publicExportsOf(root)).toStrictEqual({
       [`${SRC}/x.ts`]: ['a', 'b'],
       [`${SRC}/internal/y.ts`]: ['T'],
       [`${SRC}/z.ts`]: ['default'],
@@ -66,15 +66,15 @@ describe('[changed-lint-public] the public exports of an entry', () => {
       ].join('\n'),
     );
     const found = publicExportsOf(root);
-    expect(Object.keys(found)).toEqual([ENTRY]);
-    expect(found[ENTRY]?.toSorted()).toEqual(['U', 'f', 'k']);
+    expect(Object.keys(found)).toStrictEqual([ENTRY]);
+    expect(found[ENTRY]?.toSorted()).toStrictEqual(['U', 'f', 'k']);
   });
 
   it('[CLP-3] a file re-exported twice with a repeated name is listed once, with unique sorted names', () => {
     const root = entryRoot("export { b, a } from './x.ts';\nexport { a } from './x.ts';\n");
     const expected = { [`${SRC}/x.ts`]: ['a', 'b'] };
-    expect(publicExportsOf(root)).toEqual(expected);
-    expect(publicExportsOf(root)).toEqual(expected);
+    expect(publicExportsOf(root)).toStrictEqual(expected);
+    expect(publicExportsOf(root)).toStrictEqual(expected);
   });
 
   it.each([
@@ -83,21 +83,21 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     ['a re-export from a package', "export { q } from 'some-package';\n"],
     ['an export list without a source', 'const r = 1;\nexport { r };\n'],
   ] as const)('[CLP-4] %s adds no path and the supported statements still count', (_what, line) => {
-    expect(publicExportsOf(entryRoot(`${line}${OK_LINE}`))).toEqual(OK_ONLY);
+    expect(publicExportsOf(entryRoot(`${line}${OK_LINE}`))).toStrictEqual(OK_ONLY);
   });
 
   it('[CLP-4] a missing entry file is skipped without a throw and the existing entry still counts', () => {
     const root = entryRoot(OK_LINE);
-    expect(publicExportsOf(root, [`${SRC}/missing.ts`, ENTRY])).toEqual(OK_ONLY);
+    expect(publicExportsOf(root, [`${SRC}/missing.ts`, ENTRY])).toStrictEqual(OK_ONLY);
   });
 
   it('[CLP-5] the default entries are the kernel root, the kernel internal barrel and the schema index, and a root without them lists nothing', () => {
-    expect(PUBLIC_ENTRIES).toEqual([ENTRY, INTERNAL_ENTRY, SCHEMA_ENTRY]);
-    expect(publicExportsOf(rootWith({ 'unrelated.txt': 'x\n' }))).toEqual(NO_PUBLIC_EXPORTS);
+    expect(PUBLIC_ENTRIES).toStrictEqual([ENTRY, INTERNAL_ENTRY, SCHEMA_ENTRY]);
+    expect(publicExportsOf(rootWith({ 'unrelated.txt': 'x\n' }))).toStrictEqual(NO_PUBLIC_EXPORTS);
   });
 
   it('[CLP-6] the Standard Schema mirror types of this repository are public exports', () => {
-    expect(publicExportsOf(REPOSITORY)['packages/schema/src/types.ts']).toEqual(
+    expect(publicExportsOf(REPOSITORY)['packages/schema/src/types.ts']).toStrictEqual(
       expect.arrayContaining(MIRROR_TYPES),
     );
   });

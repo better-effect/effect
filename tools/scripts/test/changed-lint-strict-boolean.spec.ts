@@ -114,7 +114,7 @@ describe('[changed-lint-strict-boolean] conditions on changed files', () => {
   it(
     '[SB-1] a source file is reported on every condition that is not clearly a boolean',
     async () => {
-      expect(await reportsOn(SOURCE_FILE)).toEqual(
+      expect(await reportsOn(SOURCE_FILE)).toStrictEqual(
         LOOSE_NAMES.map((_, index) => ({ ruleId: RULE, line: FIRST_LOOSE_LINE + index })),
       );
     },
@@ -124,7 +124,7 @@ describe('[changed-lint-strict-boolean] conditions on changed files', () => {
   it(
     '[SB-2] a tool script is reported on a number condition',
     async () => {
-      expect(await reportsOn(TOOL_FILE)).toEqual([{ ruleId: RULE, line: 2 }]);
+      expect(await reportsOn(TOOL_FILE)).toStrictEqual([{ ruleId: RULE, line: 2 }]);
     },
     CASE_TIMEOUT_MS,
   );
@@ -132,7 +132,7 @@ describe('[changed-lint-strict-boolean] conditions on changed files', () => {
   it(
     '[SB-3][regression] nullable object conditions and explicit comparisons are not reported',
     async () => {
-      expect(await reportsOn(EXPLICIT_FILE)).toEqual([]);
+      expect(await reportsOn(EXPLICIT_FILE)).toStrictEqual([]);
     },
     CASE_TIMEOUT_MS,
   );
@@ -141,7 +141,7 @@ describe('[changed-lint-strict-boolean] conditions on changed files', () => {
     '[SB-4][regression] test files of packages and tool scripts are not reported',
     async () => {
       for (const file of TEST_FILES) {
-        expect(await reportsOn(file)).toEqual([]);
+        expect(await reportsOn(file)).toStrictEqual([]);
       }
     },
     CASE_TIMEOUT_MS,

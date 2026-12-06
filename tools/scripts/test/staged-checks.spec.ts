@@ -181,11 +181,11 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       stage(fixture, { [SOURCE]: MESSY });
       const { status, calls } = await hook(fixture);
       expect(status).toBe(EXIT_CLEAN);
-      expect(calls.format).toEqual([[SOURCE]]);
+      expect(calls.format).toStrictEqual([[SOURCE]]);
       expect(worktreeText(fixture, SOURCE)).toBe(NEAT);
       expect(indexText(fixture, SOURCE)).toBe(NEAT);
-      expect(calls.oxlint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([[SOURCE]]);
+      expect(calls.oxlint).toStrictEqual([[SOURCE]]);
+      expect(calls.rslint).toStrictEqual([[SOURCE]]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -216,8 +216,8 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(status).toBe(EXIT_CLEAN);
       expect(worktreeText(fixture, SOURCE)).toBe(unstaged);
       expect(indexEntries(fixture)).toBe(before);
-      expect(sorted(calls.format)).toEqual([]);
-      expect(calls.formatText).toEqual([{ file: SOURCE, text: NEAT }]);
+      expect(sorted(calls.format)).toStrictEqual([]);
+      expect(calls.formatText).toStrictEqual([{ file: SOURCE, text: NEAT }]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -236,7 +236,7 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(message).toContain(`node_modules/.bin/oxfmt ${SOURCE}`);
       expect(worktreeText(fixture, SOURCE)).toBe(unstaged);
       expect(indexEntries(fixture)).toBe(before);
-      expect(sorted(calls.format)).toEqual([]);
+      expect(sorted(calls.format)).toStrictEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -249,8 +249,8 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
         stage(fixture, { [SOURCE]: NEAT });
         const { status, calls } = await hook(fixture, behaviour);
         expect(status).toBe(EXIT_FINDINGS);
-        expect(calls.oxlint).toEqual([[SOURCE]]);
-        expect(calls.rslint).toEqual([[SOURCE]]);
+        expect(calls.oxlint).toStrictEqual([[SOURCE]]);
+        expect(calls.rslint).toStrictEqual([[SOURCE]]);
       }
     },
     GIT_TIMEOUT_MS,
@@ -271,9 +271,9 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       });
       const { status, calls } = await hook(fixture);
       expect(status).toBe(EXIT_CLEAN);
-      expect(sorted(calls.format)).toEqual([notes, manifest, SOURCE, violation].sort());
-      expect(calls.oxlint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([[SOURCE]]);
+      expect(sorted(calls.format)).toStrictEqual([notes, manifest, SOURCE, violation].sort());
+      expect(calls.oxlint).toStrictEqual([[SOURCE]]);
+      expect(calls.rslint).toStrictEqual([[SOURCE]]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -287,7 +287,7 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       const { status, calls } = await hook(fixture);
       expect(performance.now() - started).toBeLessThan(FAST_MS);
       expect(status).toBe(EXIT_CLEAN);
-      expect(everyTool(calls)).toEqual([]);
+      expect(everyTool(calls)).toStrictEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -298,7 +298,7 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       const fixture = repository();
       const { status, calls } = await hook(fixture);
       expect(status).toBe(EXIT_CLEAN);
-      expect(everyTool(calls)).toEqual([]);
+      expect(everyTool(calls)).toStrictEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -312,10 +312,10 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       rmSync(path.join(fixture.root, gone));
       const { status, calls } = await hook(fixture);
       expect(status).toBe(EXIT_CLEAN);
-      expect(sorted(calls.format)).toEqual([SOURCE]);
-      expect(calls.formatText).toEqual([]);
-      expect(calls.oxlint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([[SOURCE]]);
+      expect(sorted(calls.format)).toStrictEqual([SOURCE]);
+      expect(calls.formatText).toStrictEqual([]);
+      expect(calls.oxlint).toStrictEqual([[SOURCE]]);
+      expect(calls.rslint).toStrictEqual([[SOURCE]]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -333,9 +333,9 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       stage(fixture, Object.fromEntries([...lintable, dashed].map((file) => [file, NEAT])));
       const { status, calls } = await hook(fixture);
       expect(status).toBe(EXIT_CLEAN);
-      expect(sorted(calls.format)).toEqual([...lintable, dashed].sort());
-      expect(sorted(calls.oxlint)).toEqual([...lintable].sort());
-      expect(sorted(calls.rslint)).toEqual([...lintable].sort());
+      expect(sorted(calls.format)).toStrictEqual([...lintable, dashed].sort());
+      expect(sorted(calls.oxlint)).toStrictEqual([...lintable].sort());
+      expect(sorted(calls.rslint)).toStrictEqual([...lintable].sort());
     },
     GIT_TIMEOUT_MS,
   );
@@ -366,9 +366,9 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       const unstaged = `${NEAT}export const extra = 2;\n`;
       writeTree(fixture.root, { [SOURCE]: unstaged });
       const { calls } = await hook(fixture);
-      expect(calls.oxlint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([[SOURCE]]);
-      expect(calls.linted).toEqual([unstaged, unstaged]);
+      expect(calls.oxlint).toStrictEqual([[SOURCE]]);
+      expect(calls.rslint).toStrictEqual([[SOURCE]]);
+      expect(calls.linted).toStrictEqual([unstaged, unstaged]);
       expect(indexText(fixture, SOURCE)).toBe(NEAT);
     },
     GIT_TIMEOUT_MS,
@@ -390,7 +390,7 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       stage(inLinked, { [SOURCE]: MESSY });
       const { status, calls } = await hook(inLinked);
       expect(status).toBe(EXIT_CLEAN);
-      expect(calls.format).toEqual([[SOURCE]]);
+      expect(calls.format).toStrictEqual([[SOURCE]]);
       expect(worktreeText(inLinked, SOURCE)).toBe(NEAT);
       expect(indexText(inLinked, SOURCE)).toBe(NEAT);
     },
@@ -413,7 +413,7 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       fixtureGit(fixture.root, ['add', '--', SOURCE], alternate);
       const { status, calls } = await hook(fixture, {}, alternate);
       expect(status).toBe(EXIT_CLEAN);
-      expect(calls.format).toEqual([[SOURCE]]);
+      expect(calls.format).toStrictEqual([[SOURCE]]);
       expect(fixtureGit(fixture.root, ['show', `:${SOURCE}`], alternate)).toBe(NEAT);
       expect(indexEntries(fixture)).toBe(defaultEntries);
     },
@@ -423,9 +423,13 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
 
 describe('[staged-files] selection of the staged files', () => {
   it('[SC-15] splitting a NUL separated list drops the empty tail and keeps newlines in names', () => {
-    expect(splitNul('a.ts\0b c.ts\0new\nline.ts\0')).toEqual(['a.ts', 'b c.ts', 'new\nline.ts']);
-    expect(splitNul('')).toEqual([]);
-    expect(splitNul('only.ts')).toEqual(['only.ts']);
+    expect(splitNul('a.ts\0b c.ts\0new\nline.ts\0')).toStrictEqual([
+      'a.ts',
+      'b c.ts',
+      'new\nline.ts',
+    ]);
+    expect(splitNul('')).toStrictEqual([]);
+    expect(splitNul('only.ts')).toStrictEqual(['only.ts']);
   });
 
   it('[SC-16] the lint scope accepts packages src and test files and tools/scripts and rejects violations fixtures and non-TypeScript files', () => {
@@ -446,17 +450,17 @@ describe('[staged-files] selection of the staged files', () => {
       'docs/example.ts',
       'src/a.ts',
     ];
-    expect(accepted.filter((file) => !isLintTarget(file))).toEqual([]);
-    expect(rejected.filter((file) => isLintTarget(file))).toEqual([]);
+    expect(accepted.filter((file) => !isLintTarget(file))).toStrictEqual([]);
+    expect(rejected.filter((file) => isLintTarget(file))).toStrictEqual([]);
   });
 
   it('[SC-17] the partition puts a file that differs from the index into the partly staged set', () => {
-    expect(partition(['a.ts', 'b.ts', 'c.ts'], ['b.ts', 'z.ts'])).toEqual({
+    expect(partition(['a.ts', 'b.ts', 'c.ts'], ['b.ts', 'z.ts'])).toStrictEqual({
       whole: ['a.ts', 'c.ts'],
       partial: ['b.ts'],
     });
-    expect(partition([], ['z.ts'])).toEqual({ whole: [], partial: [] });
-    expect(partition(['a.ts'], [])).toEqual({ whole: ['a.ts'], partial: [] });
+    expect(partition([], ['z.ts'])).toStrictEqual({ whole: [], partial: [] });
+    expect(partition(['a.ts'], [])).toStrictEqual({ whole: ['a.ts'], partial: [] });
   });
 
   it('[SC-18] the formatter accepts source, data and text extensions and rejects binary and unknown files', () => {
@@ -469,7 +473,7 @@ describe('[staged-files] selection of the staged files', () => {
       'a.toml',
     ]);
     const rejected = ['logo.png', 'notes.txt', 'pnpm-lock.lock', 'Makefile', 'archive.tar.gz'];
-    expect(accepted.filter((file) => !isFormattable(file))).toEqual([]);
-    expect(rejected.filter((file) => isFormattable(file))).toEqual([]);
+    expect(accepted.filter((file) => !isFormattable(file))).toStrictEqual([]);
+    expect(rejected.filter((file) => isFormattable(file))).toStrictEqual([]);
   });
 });

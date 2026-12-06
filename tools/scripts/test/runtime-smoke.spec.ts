@@ -169,7 +169,7 @@ describe('tools/runtime-smoke', () => {
     expect(outputOf(report)).toMatch(/runtime-smoke: bun: .*passed 3 of 3/);
     const lines = readLog();
     const labels = [...new Set(lines.map((line) => line.label))].sort();
-    expect(labels).toEqual(['a', 'a-util', 'core']);
+    expect(labels).toStrictEqual(['a', 'a-util', 'core']);
     for (const line of lines) {
       expect(line.file.startsWith(path.join(stageRoot, STAGE_PREFIX))).toBe(true);
     }
@@ -180,7 +180,7 @@ describe('tools/runtime-smoke', () => {
       ['a', 'core'],
       ['a-util', 'core'],
     ] as const) {
-      expect([...pidsOf(first)].filter((pid) => pidsOf(second).has(pid))).toEqual([]);
+      expect([...pidsOf(first)].filter((pid) => pidsOf(second).has(pid))).toStrictEqual([]);
     }
   });
 
@@ -198,7 +198,7 @@ describe('tools/runtime-smoke', () => {
     expect(named).toHaveLength(1);
     expect(named[0]).toContain('./sub');
     expect(named[0]).toContain('boom from bad');
-    expect(readLog().map((line) => line.label)).toEqual(
+    expect(readLog().map((line) => line.label)).toStrictEqual(
       expect.arrayContaining(['core', 'bad', 'good']),
     );
   });
@@ -278,7 +278,7 @@ describe('tools/runtime-smoke', () => {
       .filter((entry) => entry.name === '@fixture/multi')
       .map((entry) => `${entry.subpath} ${path.basename(entry.file)}`)
       .sort();
-    expect(entries).toEqual(['. dev.js', '. index.js']);
+    expect(entries).toStrictEqual(['. dev.js', '. index.js']);
     expect(smokeEntries(root).map((entry) => entry.name)).not.toContain('@fixture/hidden');
   });
 
@@ -327,10 +327,10 @@ describe('tools/runtime-smoke', () => {
       manifest: manifestOf('@fixture/hidden', { private: true }),
     };
     for (const root of [makeRoot([]), makeRoot([privateOnly])]) {
-      expect(smokeEntries(root)).toEqual([]);
+      expect(smokeEntries(root)).toStrictEqual([]);
       const report = smoke(root);
       expect(report.exitCode).toBe(2);
-      expect(readLog()).toEqual([]);
+      expect(readLog()).toStrictEqual([]);
     }
   });
 
@@ -379,7 +379,7 @@ describe('tools/runtime-smoke', () => {
     const quiet = smoke(root, missing, {}, 'deno');
     expect(quiet.exitCode).toBe(0);
     expect(quiet.lines).toContain('runtime-smoke: deno: skipped: deno is not installed');
-    expect(quiet.lines.filter((line) => line.startsWith('::warning'))).toEqual([]);
+    expect(quiet.lines.filter((line) => line.startsWith('::warning'))).toStrictEqual([]);
     const annotated = smoke(root, missing, { githubActions: true }, 'deno');
     expect(annotated.exitCode).toBe(0);
     expect(annotated.lines.filter((line) => line.startsWith('::warning')).length).toBeGreaterThan(
@@ -408,7 +408,7 @@ describe('tools/runtime-smoke', () => {
     expect(report.lines).toContain('runtime-smoke: deno: skipped (best effort, not blocking)');
     expect(outputOf(report)).toMatch(/2 of 3/);
     expect(lineNaming(report, '@fixture/bad').join('\n')).toContain('boom from bad');
-    expect(report.lines.filter((line) => /passed/.test(line))).toEqual([]);
+    expect(report.lines.filter((line) => /passed/.test(line))).toStrictEqual([]);
     expect(report.lines.filter((line) => line.startsWith('::warning')).length).toBeGreaterThan(0);
   });
 
@@ -416,7 +416,7 @@ describe('tools/runtime-smoke', () => {
     const report = smoke(makeRoot([coreWith(), goodPackage('good')]), NODE_TOLERATED, {}, 'deno');
     expect(report.exitCode).toBe(0);
     expect(outputOf(report)).toMatch(/runtime-smoke: deno: .*passed 2 of 2/);
-    expect(report.lines.filter((line) => /skipped/.test(line))).toEqual([]);
+    expect(report.lines.filter((line) => /skipped/.test(line))).toStrictEqual([]);
   });
 
   it(
@@ -480,12 +480,12 @@ describe('tools/runtime-smoke', () => {
     expect(RUNTIMES.bun.args).toContain('--no-install');
     expect(RUNTIMES.deno.command).toBe('deno');
     expect(RUNTIMES.deno.blocking).toBe(false);
-    expect(RUNTIMES.deno.args).toEqual(
+    expect(RUNTIMES.deno.args).toStrictEqual(
       expect.arrayContaining(['--cached-only', '--node-modules-dir=manual']),
     );
-    expect(RUNTIMES.deno.args.filter((arg) => /^(-A|--allow-all|--allow-net)/.test(arg))).toEqual(
-      [],
-    );
+    expect(
+      RUNTIMES.deno.args.filter((arg) => /^(-A|--allow-all|--allow-net)/.test(arg)),
+    ).toStrictEqual([]);
   });
 
   it('[RS-13] the built file of a sibling is loaded, not the source its exports name', () => {
@@ -544,7 +544,7 @@ describe('tools/runtime-smoke', () => {
     expect(lineNaming(report, '@fixture/uses').join('\n')).toMatch(
       /Cannot find package '@fixture\/sibling'/,
     );
-    expect(lineNaming(report, '@fixture/declares')).toEqual([]);
+    expect(lineNaming(report, '@fixture/declares')).toStrictEqual([]);
   });
 
   it('[RS-15] a declared dependency that is not installed ends with exit code 2 naming both', () => {
@@ -555,7 +555,7 @@ describe('tools/runtime-smoke', () => {
     expect(report.exitCode).toBe(2);
     expect(outputOf(report)).toContain('@fixture/needs');
     expect(outputOf(report)).toContain('missing-dep');
-    expect(readLog()).toEqual([]);
+    expect(readLog()).toStrictEqual([]);
   });
 
   it('[RS-15] a missing optional dependency or optional peer dependency is left out', () => {
@@ -593,7 +593,7 @@ describe('tools/runtime-smoke', () => {
     const report = smoke(makeRoot([coreWith(), goodPackage('good')]), NODE, { stageRoot });
     expect(report.exitCode).toBe(0);
     expect(readLog().length).toBeGreaterThan(0);
-    expect(readdirSync(stageRoot)).toEqual([]);
+    expect(readdirSync(stageRoot)).toStrictEqual([]);
   });
 
   it('[RS-16] the staged folder is gone after a failing run and after a setup failure', () => {
@@ -603,9 +603,9 @@ describe('tools/runtime-smoke', () => {
       packageOf('bad', logged('bad', "throw new Error('boom from bad');")),
     ]);
     expect(smoke(failing, NODE, { stageRoot }).exitCode).toBe(1);
-    expect(readdirSync(stageRoot)).toEqual([]);
+    expect(readdirSync(stageRoot)).toStrictEqual([]);
     const needs = packageOf('needs', logged('needs'), { dependencies: { 'missing-dep': '1' } });
     expect(smoke(makeRoot([coreWith(), needs]), NODE, { stageRoot }).exitCode).toBe(2);
-    expect(readdirSync(stageRoot)).toEqual([]);
+    expect(readdirSync(stageRoot)).toStrictEqual([]);
   });
 });

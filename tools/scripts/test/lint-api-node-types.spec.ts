@@ -91,7 +91,7 @@ describe('lint:api Node types', () => {
   it(
     '[NT-01] the program over the repository has no diagnostic (valid)',
     () => {
-      expect(diagnosticsOf(readApi(REPO_ROOT))).toEqual([]);
+      expect(diagnosticsOf(readApi(REPO_ROOT))).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -100,9 +100,9 @@ describe('lint:api Node types', () => {
     '[NT-02] a written Node type is read as that type (valid)',
     () => {
       const api = readApi(nodeFixture());
-      expect(returnOf(api, 'raw')).toEqual({ typeName: 'Buffer', isAny: false });
-      expect(returnOf(api, 'pipe')).toEqual({ typeName: 'Readable', isAny: false });
-      expect(diagnosticsOf(api)).toEqual([]);
+      expect(returnOf(api, 'raw')).toStrictEqual({ typeName: 'Buffer', isAny: false });
+      expect(returnOf(api, 'pipe')).toStrictEqual({ typeName: 'Readable', isAny: false });
+      expect(diagnosticsOf(api)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -122,7 +122,7 @@ describe('lint:api Node types', () => {
     () => {
       const report = readFromInside(nodeFixture());
       expect(String(field(report, 'typeText'))).toMatch(BUFFER_TYPE);
-      expect(field(report, 'codes')).toEqual([]);
+      expect(field(report, 'codes')).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );

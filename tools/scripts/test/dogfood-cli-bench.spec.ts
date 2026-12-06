@@ -26,7 +26,7 @@ describe('dogfood/cli-bench', () => {
     it(
       `[new] ${target} has no finding under the full rule set and no inline disable`,
       () => {
-        expect(findingsOf(target)).toEqual([]);
+        expect(findingsOf(target)).toStrictEqual([]);
       },
       CASE_TIMEOUT_MS,
     );

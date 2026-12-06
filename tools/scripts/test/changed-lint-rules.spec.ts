@@ -149,8 +149,10 @@ describe('[changed-lint-rules] the full rule set', () => {
       'no-eval',
       `${TYPESCRIPT}/consistent-type-imports`,
     ];
-    expect(ids.filter((id) => severity(rules[id]) !== ERROR)).toEqual([]);
-    expect(options(rules[`${TYPESCRIPT}/consistent-type-imports`])).toEqual([BORROWED_OPTIONS]);
+    expect(ids.filter((id) => severity(rules[id]) !== ERROR)).toStrictEqual([]);
+    expect(options(rules[`${TYPESCRIPT}/consistent-type-imports`])).toStrictEqual([
+      BORROWED_OPTIONS,
+    ]);
   });
 
   it('[CLR-2] the repository-only rules run only on the folders they were made for', async () => {
@@ -165,23 +167,25 @@ describe('[changed-lint-rules] the full rule set', () => {
     const found = await Promise.all(
       expected.map(async ([file]) => [file, await severities(file, SCOPED)]),
     );
-    expect(found).toEqual(expected);
-    expect(await severities(SPEC_FILE, [`${OURS}/alpha`])).toEqual([ERROR]);
+    expect(found).toStrictEqual(expected);
+    expect(await severities(SPEC_FILE, [`${OURS}/alpha`])).toStrictEqual([ERROR]);
   });
 
   it('[CLR-3] a border option is passed only when the schema of the border rule declares it', async () => {
     const declared = await rulesAt(CORE_FILE, SOURCES);
-    expect(options(declared[`${OURS}/airlock-at-edges`])).toEqual([{ allowDirs: BORDER_DIRS }]);
-    expect(options(declared[`${OURS}/unwrap-at-edges`])).toEqual([
+    expect(options(declared[`${OURS}/airlock-at-edges`])).toStrictEqual([
+      { allowDirs: BORDER_DIRS },
+    ]);
+    expect(options(declared[`${OURS}/unwrap-at-edges`])).toStrictEqual([
       { allowDirs: BORDER_DIRS, anywhere: true },
     ]);
-    expect(options(declared[`${OURS}/alpha`])).toEqual([]);
+    expect(options(declared[`${OURS}/alpha`])).toStrictEqual([]);
     const older = await rulesAt(CORE_FILE, {
       ...SOURCES,
       ours: plugin({ 'airlock-at-edges': rule('edgeDirs'), 'unwrap-at-edges': rule('allowDirs') }),
     });
-    expect(options(older[`${OURS}/airlock-at-edges`])).toEqual([]);
-    expect(options(older[`${OURS}/unwrap-at-edges`])).toEqual([{ allowDirs: BORDER_DIRS }]);
+    expect(options(older[`${OURS}/airlock-at-edges`])).toStrictEqual([]);
+    expect(options(older[`${OURS}/unwrap-at-edges`])).toStrictEqual([{ allowDirs: BORDER_DIRS }]);
   });
 
   it('[CLR-4] kernel-boundary is on outside the kernel when the plugin has it, and unnamed when it does not', async () => {
@@ -194,8 +198,8 @@ describe('[changed-lint-rules] the full rule set', () => {
     const found = await Promise.all(
       files.map(async (file) => severity((await rulesAt(file, sources))[id])),
     );
-    expect(found).toEqual([ERROR, ERROR, ERROR, OFF, OFF]);
-    expect(namedIn(SOURCES).filter((name) => name.endsWith('kernel-boundary'))).toEqual([]);
+    expect(found).toStrictEqual([ERROR, ERROR, ERROR, OFF, OFF]);
+    expect(namedIn(SOURCES).filter((name) => name.endsWith('kernel-boundary'))).toStrictEqual([]);
   });
 
   it('[CLR-5] a plugin without a scoped rule gets no entry for that rule', () => {
@@ -204,7 +208,7 @@ describe('[changed-lint-rules] the full rule set', () => {
       local: plugin({ 'no-export-all': rule() }),
       borrowed: [],
     });
-    expect([...new Set(named)].toSorted()).toEqual([
+    expect([...new Set(named)].toSorted()).toStrictEqual([
       `${OURS}/alpha`,
       STRICT_BOOLEAN,
       'local/no-export-all',
@@ -220,24 +224,26 @@ describe('[changed-lint-rules] the full rule set', () => {
     for (const file of [CORE_FILE, SPEC_FILE, TOOL_FILE]) {
       const rules = await rulesAt(file, sources);
       expect(severity(rules[`${OURS}/documented`])).toBe(ERROR);
-      expect(options(rules[`${OURS}/documented`])).toEqual([{ publicExports: PUBLIC_EXPORTS }]);
-      expect(options(rules[`${OURS}/plain`])).toEqual([]);
+      expect(options(rules[`${OURS}/documented`])).toStrictEqual([
+        { publicExports: PUBLIC_EXPORTS },
+      ]);
+      expect(options(rules[`${OURS}/plain`])).toStrictEqual([]);
     }
     const bare: RuleSources = { ...SOURCES, ours: sources.ours };
     for (const given of [bare, { ...bare, publicExports: NO_PUBLIC_EXPORTS }]) {
       const rules = await rulesAt(CORE_FILE, given);
       expect(severity(rules[`${OURS}/documented`])).toBe(ERROR);
-      expect(options(rules[`${OURS}/documented`])).toEqual([]);
+      expect(options(rules[`${OURS}/documented`])).toStrictEqual([]);
     }
   });
 
   it('[CLR-7] REPO_BORROWED carries the assertion ban, and fullSet turns it into an error on every kind of file', async () => {
-    expect(REPO_BORROWED).toEqual([{ id: TYPE_ASSERTION_RULE, options: [NEVER_ASSERT] }]);
+    expect(REPO_BORROWED).toStrictEqual([{ id: TYPE_ASSERTION_RULE, options: [NEVER_ASSERT] }]);
     const sources: RuleSources = { ...SOURCES, borrowed: [...SOURCES.borrowed, ...REPO_BORROWED] };
     for (const file of ASSERTED_FILES) {
       const rules = await rulesAt(file, sources);
       expect(severity(rules[TYPE_ASSERTION_RULE]), file).toBe(ERROR);
-      expect(options(rules[TYPE_ASSERTION_RULE]), file).toEqual([NEVER_ASSERT]);
+      expect(options(rules[TYPE_ASSERTION_RULE]), file).toStrictEqual([NEVER_ASSERT]);
     }
   });
 
@@ -254,7 +260,7 @@ describe('[changed-lint-rules] the full rule set', () => {
   it('[CLR-9] the hint table has one sentence for the assertion rule and none for a rule without a hint', () => {
     expect(RULE_HINTS[TYPE_ASSERTION_RULE]).toMatch(/type guard/);
     expect(RULE_HINTS['no-eval']).toBeUndefined();
-    expect(Object.keys(RULE_HINTS)).toEqual([TYPE_ASSERTION_RULE]);
+    expect(Object.keys(RULE_HINTS)).toStrictEqual([TYPE_ASSERTION_RULE]);
   });
 
   it('[CLR-1786] the promise rule is an error everywhere except the six synchronous-contract files', async () => {
@@ -264,15 +270,15 @@ describe('[changed-lint-rules] the full rule set', () => {
           severity((await rulesAt(file, SOURCES, promiseAsyncSet()))[PROMISE_ASYNC]),
         ),
       );
-    expect(await found(ASYNC_CHECKED)).toEqual(ASYNC_CHECKED.map(() => ERROR));
-    expect(await found(SYNC_CONTRACTS)).toEqual(SYNC_CONTRACTS.map(() => OFF));
+    expect(await found(ASYNC_CHECKED)).toStrictEqual(ASYNC_CHECKED.map(() => ERROR));
+    expect(await found(SYNC_CONTRACTS)).toStrictEqual(SYNC_CONTRACTS.map(() => OFF));
   });
 
   it('[SB-5] strict-boolean-expressions is an error with its options on source and tool scripts only', async () => {
     for (const file of [CORE_FILE, TOOL_FILE]) {
       const entry = (await rulesAt(file, SOURCES))[STRICT_BOOLEAN];
       expect(severity(entry)).toBe(ERROR);
-      expect(options(entry)).toEqual([STRICT_BOOLEAN_OPTIONS]);
+      expect(options(entry)).toStrictEqual([STRICT_BOOLEAN_OPTIONS]);
     }
     for (const file of [SPEC_FILE, TOOL_SPEC_FILE]) {
       expect((await rulesAt(file, SOURCES))[STRICT_BOOLEAN]).toBeUndefined();

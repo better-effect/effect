@@ -285,7 +285,7 @@ describe('banned-words onExit', () => {
     expect(entry?.fix).toContain(FIX_HINT);
     const adapter = BANNED_WORDS.find((candidate) => candidate.word === 'adapter');
     expect(adapter?.fix).toBe('say airlock (inbound or outbound) or recipe');
-    expect(adapter?.allowedPhrases).toEqual(['ports and adapters']);
+    expect(adapter?.allowedPhrases).toStrictEqual(['ports and adapters']);
   });
 
   it('[OE-19] a clean tree and the repository itself pass (valid)', async () => {

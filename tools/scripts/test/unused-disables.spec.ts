@@ -81,7 +81,7 @@ afterEach(() => {
 describe('unused-disables directives', () => {
   it('[UD-01] a file-wide disable whose rule reports nothing is reported with file, line and rule', async () => {
     const text = '/* rslint-disable no-debugger */\nconst a = 1;\n';
-    expect(findUnusedDirectives(text, [])).toEqual([{ line: 1, rule: 'no-debugger' }]);
+    expect(findUnusedDirectives(text, [])).toStrictEqual([{ line: 1, rule: 'no-debugger' }]);
     const fake = fakeIo({ [FILE]: text });
     expect(await main([], fake.io)).toBe(FINDINGS);
     expect(logged(out)).toContain(`${FILE}:1: unused rslint-disable for no-debugger`);
@@ -89,34 +89,36 @@ describe('unused-disables directives', () => {
 
   it('[UD-02] a file-wide disable whose rule reports inside the file is used', () => {
     const text = '/* rslint-disable no-debugger */\nconst a = 1;\nconst b = 2;\ndebugger;\n';
-    expect(findUnusedDirectives(text, [report('no-debugger', 4)])).toEqual([]);
-    expect(findUnusedDirectives(text, [report('other-rule', 4)])).toEqual([
+    expect(findUnusedDirectives(text, [report('no-debugger', 4)])).toStrictEqual([]);
+    expect(findUnusedDirectives(text, [report('other-rule', 4)])).toStrictEqual([
       { line: 1, rule: 'no-debugger' },
     ]);
   });
 
   it('[UD-03] a next-line disable is used by a report on the next line and unused by a report two lines below', () => {
     const text = '// rslint-disable-next-line r\nfirst();\nsecond();\nthird();\n';
-    expect(findUnusedDirectives(text, [report('r', 2)])).toEqual([]);
-    expect(findUnusedDirectives(text, [report('r', 3)])).toEqual([{ line: 1, rule: 'r' }]);
-    expect(findUnusedDirectives(text, [report('r', 1)])).toEqual([{ line: 1, rule: 'r' }]);
+    expect(findUnusedDirectives(text, [report('r', 2)])).toStrictEqual([]);
+    expect(findUnusedDirectives(text, [report('r', 3)])).toStrictEqual([{ line: 1, rule: 'r' }]);
+    expect(findUnusedDirectives(text, [report('r', 1)])).toStrictEqual([{ line: 1, rule: 'r' }]);
   });
 
   it('[UD-04] a same-line disable is used by a report on its own line', () => {
     const text = 'first(); // rslint-disable-line r\nsecond();\n';
-    expect(findUnusedDirectives(text, [report('r', 1)])).toEqual([]);
-    expect(findUnusedDirectives(text, [report('r', 2)])).toEqual([{ line: 1, rule: 'r' }]);
+    expect(findUnusedDirectives(text, [report('r', 1)])).toStrictEqual([]);
+    expect(findUnusedDirectives(text, [report('r', 2)])).toStrictEqual([{ line: 1, rule: 'r' }]);
   });
 
   it('[UD-05] a directive with two rules reports only the idle rule', () => {
     const text = '/* rslint-disable busy idle */\nfirst();\n';
-    expect(findUnusedDirectives(text, [report('busy', 2)])).toEqual([{ line: 1, rule: 'idle' }]);
-    expect(rulesOf(text).toSorted()).toEqual(['busy', 'idle']);
+    expect(findUnusedDirectives(text, [report('busy', 2)])).toStrictEqual([
+      { line: 1, rule: 'idle' },
+    ]);
+    expect(rulesOf(text).toSorted()).toStrictEqual(['busy', 'idle']);
   });
 
   it('[UD-06] a directive with no rule is used when any rule reports in its lines', () => {
     const text = '/* rslint-disable */\nfirst();\n';
-    expect(findUnusedDirectives(text, [report('any-rule', 2)])).toEqual([]);
+    expect(findUnusedDirectives(text, [report('any-rule', 2)])).toStrictEqual([]);
     expect(findUnusedDirectives(text, [])).toHaveLength(1);
     const nextLine = '// rslint-disable-next-line\nfirst();\nsecond();\n';
     expect(findUnusedDirectives(nextLine, [report('any-rule', 3)])).toHaveLength(1);
@@ -124,15 +126,17 @@ describe('unused-disables directives', () => {
 
   it('[UD-07] a report after a matching enable does not use the disable', () => {
     const text = '/* rslint-disable r */\nfirst();\n/* rslint-enable r */\nsecond();\n';
-    expect(findUnusedDirectives(text, [report('r', 4)])).toEqual([{ line: 1, rule: 'r' }]);
-    expect(findUnusedDirectives(text, [report('r', 2)])).toEqual([]);
+    expect(findUnusedDirectives(text, [report('r', 4)])).toStrictEqual([{ line: 1, rule: 'r' }]);
+    expect(findUnusedDirectives(text, [report('r', 2)])).toStrictEqual([]);
   });
 
   it('[UD-16] [regression] a disable with no rule ends for a rule at the enable that names it, and not at an enable of another rule', () => {
     const text = '/* rslint-disable */\nfirst();\n/* rslint-enable r */\nsecond();\n';
-    expect(findUnusedDirectives(text, [report('r', 4)])).toEqual([{ line: 1, rule: 'all rules' }]);
-    expect(findUnusedDirectives(text, [report('r', 2)])).toEqual([]);
-    expect(findUnusedDirectives(text, [report('other', 4)])).toEqual([]);
+    expect(findUnusedDirectives(text, [report('r', 4)])).toStrictEqual([
+      { line: 1, rule: 'all rules' },
+    ]);
+    expect(findUnusedDirectives(text, [report('r', 2)])).toStrictEqual([]);
+    expect(findUnusedDirectives(text, [report('other', 4)])).toStrictEqual([]);
   });
 
   it('[UD-08] text that looks like a directive inside a string or a template is ignored', () => {
@@ -142,8 +146,8 @@ describe('unused-disables directives', () => {
       "const c = '// rslint-disable-line r';",
       '',
     ].join('\n');
-    expect(parseDisableDirectives(text)).toEqual([]);
-    expect(findUnusedDirectives(text, [])).toEqual([]);
+    expect(parseDisableDirectives(text)).toStrictEqual([]);
+    expect(findUnusedDirectives(text, [])).toStrictEqual([]);
     expect(blankDirectives(text)).toBe(text);
   });
 
@@ -152,14 +156,14 @@ describe('unused-disables directives', () => {
       '// rslint-disable-next-line first second -- because of the legacy parser\nrun();\n';
     const [directive] = parseDisableDirectives(text);
     expect(directive?.kind).toBe('disable-next-line');
-    expect(directive?.rules).toEqual(['first', 'second']);
-    expect(rulesOf(text).toSorted()).toEqual(['first', 'second']);
+    expect(directive?.rules).toStrictEqual(['first', 'second']);
+    expect(rulesOf(text).toSorted()).toStrictEqual(['first', 'second']);
   });
 
   it('[UD-15] a directive is parsed with its kind, rules and lines and blanked without moving a line', () => {
     const text =
       'a();\n/* rslint-disable\n  r */\nb(); // rslint-disable-line s\n// rslint-enable r\n';
-    expect(parseDisableDirectives(text)).toEqual([
+    expect(parseDisableDirectives(text)).toStrictEqual([
       { kind: 'disable', rules: ['r'], line: 2, endLine: 3 },
       { kind: 'disable-line', rules: ['s'], line: 4, endLine: 4 },
       { kind: 'enable', rules: ['r'], line: 5, endLine: 5 },
@@ -167,10 +171,10 @@ describe('unused-disables directives', () => {
     const blanked = blankDirectives(text);
     expect(blanked).not.toContain('rslint-');
     expect(blanked.split('\n')).toHaveLength(text.split('\n').length);
-    expect(blanked.split('\n').map((line) => line.length)).toEqual(
+    expect(blanked.split('\n').map((line) => line.length)).toStrictEqual(
       text.split('\n').map((line) => line.length),
     );
-    expect(parseDisableDirectives('const a = 1;\n')).toEqual([]);
+    expect(parseDisableDirectives('const a = 1;\n')).toStrictEqual([]);
   });
 });
 
@@ -192,7 +196,7 @@ describe('unused-disables run', () => {
     };
     expect(await main([], brokenStart)).toBe(SETUP);
     const [line, ...rest] = logged(errors);
-    expect(rest).toEqual([]);
+    expect(rest).toStrictEqual([]);
     expect(line?.startsWith(PREFIX)).toBe(true);
     expect(line).toContain('engine did not start');
 
@@ -229,7 +233,7 @@ describe('unused-disables run', () => {
       encoding: 'utf8',
       timeout: SPAWN_TIMEOUT_MS,
     });
-    expect({ status, stderr }).toEqual({ status: CLEAN, stderr: '' });
+    expect({ status, stderr }).toStrictEqual({ status: CLEAN, stderr: '' });
     expect(stdout).toContain(`${PREFIX} `);
     expect(stdout).toContain(' 0 findings');
   });
@@ -257,7 +261,7 @@ describe('unused-disables run', () => {
       { [FILE]: [report('r', 2)] },
     );
     expect(await main([], used.io)).toBe(CLEAN);
-    expect(used.linted()).toEqual([FILE]);
+    expect(used.linted()).toStrictEqual([FILE]);
     expect(used.closed()).toBe(1);
     expect(logged(out)).toContain(`${PREFIX} 1 files, 0 findings`);
 

@@ -152,11 +152,11 @@ function expectFindings(result: Run, files: number): readonly string[] {
   const lines = linesOf(result.stdout);
   const findings = lines.slice(0, -1);
   const summary = SUMMARY.exec(lines.at(-1) ?? '');
-  expect(summary?.slice(1), `${result.stdout}\n${result.stderr}`).toEqual([
+  expect(summary?.slice(1), `${result.stdout}\n${result.stderr}`).toStrictEqual([
     String(files),
     String(findings.length),
   ]);
-  expect(findings.filter((line) => !FINDING_LINE.test(line))).toEqual([]);
+  expect(findings.filter((line) => !FINDING_LINE.test(line))).toStrictEqual([]);
   expect(result.status, result.stderr).toBe(1);
   return findings;
 }
@@ -171,7 +171,7 @@ function pathsOf(findings: readonly string[]): readonly string[] {
 }
 
 function expectPass(result: Run, line: string): void {
-  expect(linesOf(result.stdout), result.stderr).toEqual([line]);
+  expect(linesOf(result.stdout), result.stderr).toStrictEqual([line]);
   expect(result.status, result.stderr).toBe(0);
 }
 
@@ -232,7 +232,7 @@ describe('[changed-lint] the full rule set on the changed files', () => {
           '../../packages/cache/src/other.ts',
         ),
       });
-      expect(pathsOf(expectFindings(run(fixture), 2))).toEqual([
+      expect(pathsOf(expectFindings(run(fixture), 2))).toStrictEqual([
         'packages/cache/test/memo.spec.ts',
         'tools/scripts/report.ts',
       ]);
@@ -251,7 +251,9 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       rmSync(path.join(source, 'gone.ts'));
       renameSync(path.join(source, 'before.ts'), path.join(source, 'after.ts'));
       commitAll(fixture.root, {}, fixture.environment);
-      expect(pathsOf(expectFindings(run(fixture), 1))).toEqual(['packages/cache/src/after.ts']);
+      expect(pathsOf(expectFindings(run(fixture), 1))).toStrictEqual([
+        'packages/cache/src/after.ts',
+      ]);
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -326,7 +328,7 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       const fixture = changed({ [MEMO]: FINDING });
       fixtureGit(fixture.root, ['update-ref', 'refs/heads/reviewed', 'HEAD'], fixture.environment);
       expectPass(run(fixture, '--base', 'reviewed'), 'changed-lint: 0 files');
-      expect(pathsOf(expectFindings(run(fixture), 1))).toEqual([MEMO]);
+      expect(pathsOf(expectFindings(run(fixture), 1))).toStrictEqual([MEMO]);
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -339,8 +341,8 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       const inherited = callerRepository(caller, fixture.environment);
       const before = repositoryState(caller, fixture.environment);
       const result = run({ ...fixture, environment: inherited });
-      expect(pathsOf(expectFindings(result, 1))).toEqual([MEMO]);
-      expect(repositoryState(caller, fixture.environment)).toEqual(before);
+      expect(pathsOf(expectFindings(result, 1))).toStrictEqual([MEMO]);
+      expect(repositoryState(caller, fixture.environment)).toStrictEqual(before);
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -358,11 +360,11 @@ describe('[changed-lint] the full rule set on the changed files', () => {
         expect(result.stdout).not.toMatch(PASS_LINE);
       }
       for (const result of [...thrown, bare]) {
-        expect(result.status).toEqual(expect.any(Number));
+        expect(result.status).toStrictEqual(expect.any(Number));
         expect(result.status).not.toBe(0);
       }
       for (const result of thrown) expect(result.stderr).toContain('config boom');
-      expect([silent.status, loud.status]).toEqual([2, 3]);
+      expect([silent.status, loud.status]).toStrictEqual([2, 3]);
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -508,7 +510,9 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     '[CL-1786-clean] [regression] an async function and a function without a promise pass this rule',
     () => {
       const result = run(changed({ [MEMO]: AWAITED }));
-      expect(linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC))).toEqual([]);
+      expect(linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC))).toStrictEqual(
+        [],
+      );
       expect(result.stdout).toMatch(PASS_LINE);
     },
     PROCESS_TIMEOUT_MS,
@@ -519,7 +523,7 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     () => {
       const result = run(changed({ [SYNC_CONTRACT]: PROMISED, [CHECKED_NEIGHBOUR]: PROMISED }));
       const reported = linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC));
-      expect(pathsOf(reported)).toEqual([CHECKED_NEIGHBOUR]);
+      expect(pathsOf(reported)).toStrictEqual([CHECKED_NEIGHBOUR]);
     },
     PROCESS_TIMEOUT_MS,
   );

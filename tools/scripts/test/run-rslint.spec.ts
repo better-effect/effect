@@ -116,7 +116,7 @@ describe('run-rslint', () => {
     await expect(main(['--max-warnings', '0', 'a b', '--x=1'], recordingLauncher())).resolves.toBe(
       0,
     );
-    expect(JSON.parse(readFileSync(argumentsFile(), 'utf8'))).toEqual([
+    expect(JSON.parse(readFileSync(argumentsFile(), 'utf8'))).toStrictEqual([
       '--max-warnings',
       '0',
       'a b',
@@ -191,7 +191,7 @@ describe('run-rslint', () => {
     for (const file of files) {
       const calls = lintCommands(file).filter((command) => command.includes('rslint'));
       const expected = file === 'tools/project.json' ? TOOLS_COMMAND : PACKAGE_COMMAND;
-      expect({ file, calls }).toEqual({ file, calls: [expected] });
+      expect({ file, calls }).toStrictEqual({ file, calls: [expected] });
     }
   });
 

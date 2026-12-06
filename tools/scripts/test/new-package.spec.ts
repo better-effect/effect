@@ -49,11 +49,11 @@ const distScanTarget = (folder: string): unknown => ({
 
 function expectReportTargets(targets: ReturnType<typeof child>, folder: string): void {
   const command = `node tools/scripts/api-report.ts ${folder}`;
-  expect(child(targets, 'api-report')).toEqual({
+  expect(child(targets, 'api-report')).toStrictEqual({
     executor: 'nx:run-commands',
     options: { command },
   });
-  expect(child(targets, 'api-report-write')).toEqual({
+  expect(child(targets, 'api-report-write')).toStrictEqual({
     executor: 'nx:run-commands',
     options: { command: `${command} --write` },
   });
@@ -131,7 +131,7 @@ describe('new-package', () => {
       'src/index.ts',
       'README.md',
     ].map((file) => `packages/core/${file}`);
-    expect(rendered.map((file) => file.path).sort()).toEqual([...expected].sort());
+    expect(rendered.map((file) => file.path).sort()).toStrictEqual([...expected].sort());
   });
 
   it('[NP-02] library manifests are ESM, side-effect free and scoped', () => {
@@ -139,11 +139,16 @@ describe('new-package', () => {
     expect(manifest['name']).toBe('@better-effect/core');
     expect(manifest['type']).toBe('module');
     expect(manifest['sideEffects']).toBe(false);
-    expect(manifest['files']).toEqual(['dist', 'README.md']);
+    expect(manifest['files']).toStrictEqual(['dist', 'README.md']);
     expect(child(manifest, 'engines')['node']).toBe('>=24');
     const entry = child(child(manifest, 'exports'), '.');
-    expect(Object.keys(entry)).toEqual(['@better-effect/source', 'types', 'import', 'default']);
-    expect(Object.values(entry)).toEqual([
+    expect(Object.keys(entry)).toStrictEqual([
+      '@better-effect/source',
+      'types',
+      'import',
+      'default',
+    ]);
+    expect(Object.values(entry)).toStrictEqual([
       './src/index.ts',
       './dist/index.d.ts',
       './dist/index.js',
@@ -151,15 +156,15 @@ describe('new-package', () => {
     ]);
     const published = child(child(child(manifest, 'publishConfig'), 'exports'), '.');
     expect(Object.keys(published)).not.toContain('@better-effect/source');
-    expect(Object.keys(published)).toEqual(['types', 'import', 'default']);
+    expect(Object.keys(published)).toStrictEqual(['types', 'import', 'default']);
   });
 
   it('[NP-03] Nx project carries tags and explicit targets', () => {
     const project = json(render(), 'project.json');
     expect(project['name']).toBe('core');
-    expect(project['tags']).toEqual(['scope:lib', 'type:core']);
+    expect(project['tags']).toStrictEqual(['scope:lib', 'type:core']);
     const targets = child(project, 'targets');
-    expect(Object.keys(targets)).toEqual([
+    expect(Object.keys(targets)).toStrictEqual([
       'build',
       'test',
       'lint',
@@ -169,10 +174,10 @@ describe('new-package', () => {
       'dist-scan',
     ]);
     expectReportTargets(targets, 'core');
-    expect(child(targets, 'size')['options']).toEqual({
+    expect(child(targets, 'size')['options']).toStrictEqual({
       command: 'node --conditions=@better-effect/source tools/scripts/size-check.ts core',
     });
-    expect(child(targets, 'dist-scan')).toEqual(distScanTarget('core'));
+    expect(child(targets, 'dist-scan')).toStrictEqual(distScanTarget('core'));
   });
 
   it('[NP-13] a new package carries no size cap', () => {
@@ -183,7 +188,7 @@ describe('new-package', () => {
       }
     }
     const sizeTarget = child(child(json(render(), 'project.json'), 'targets'), 'size');
-    expect(Object.keys(child(sizeTarget, 'options'))).toEqual(['command']);
+    expect(Object.keys(child(sizeTarget, 'options'))).toStrictEqual(['command']);
   });
 
   it('[NP-14] the build targets ES2022', () => {
@@ -198,17 +203,17 @@ describe('new-package', () => {
   it('[NP-04] peers become peerDependencies and devDependencies', () => {
     const files = render({ name: 'wire', kind: 'package', peers: ['core'] });
     const manifest = json(files, 'package.json');
-    expect(manifest['peerDependencies']).toEqual({ '@better-effect/core': 'workspace:^' });
-    expect(manifest['devDependencies']).toEqual({ '@better-effect/core': 'workspace:*' });
-    expect(json(files, 'project.json')['tags']).toEqual(['scope:lib', 'type:package']);
+    expect(manifest['peerDependencies']).toStrictEqual({ '@better-effect/core': 'workspace:^' });
+    expect(manifest['devDependencies']).toStrictEqual({ '@better-effect/core': 'workspace:*' });
+    expect(json(files, 'project.json')['tags']).toStrictEqual(['scope:lib', 'type:package']);
   });
 
   it('[NP-05] the plugin kind is unscoped, Node-typed and has no size target', () => {
     const files = render({ name: '@better-effect/lint', kind: 'plugin' });
     expect(json(files, 'package.json')['name']).toBe('@better-effect/lint');
     const project = json(files, 'project.json');
-    expect(project['tags']).toEqual(['scope:tooling', 'type:plugin']);
-    expect(Object.keys(child(project, 'targets'))).toEqual([
+    expect(project['tags']).toStrictEqual(['scope:tooling', 'type:plugin']);
+    expect(Object.keys(child(project, 'targets'))).toStrictEqual([
       'build',
       'test',
       'lint',
@@ -217,10 +222,12 @@ describe('new-package', () => {
       'dist-scan',
     ]);
     expectReportTargets(child(project, 'targets'), '@better-effect/lint');
-    expect(child(child(project, 'targets'), 'dist-scan')).toEqual(
+    expect(child(child(project, 'targets'), 'dist-scan')).toStrictEqual(
       distScanTarget('@better-effect/lint'),
     );
-    expect(child(json(files, 'tsconfig.lib.json'), 'compilerOptions')['types']).toEqual(['node']);
+    expect(child(json(files, 'tsconfig.lib.json'), 'compilerOptions')['types']).toStrictEqual([
+      'node',
+    ]);
   });
 
   it('[NP-06] the entry point is an empty named-export module', () => {
@@ -234,7 +241,7 @@ describe('new-package', () => {
     const compilerOptions = child(spec, 'compilerOptions');
     expect(compilerOptions['rewriteRelativeImportExtensions']).toBe(false);
     expect(compilerOptions['isolatedDeclarations']).toBe(false);
-    expect(spec['references']).toEqual([{ path: './tsconfig.lib.json' }]);
+    expect(spec['references']).toStrictEqual([{ path: './tsconfig.lib.json' }]);
   });
 
   it('[NP-08] running the CLI writes files and registers the root reference', async () => {
@@ -247,7 +254,10 @@ describe('new-package', () => {
     );
     expect(manifest['name']).toBe('@better-effect/schedule');
     const root = parseObject(readFileSync(path.join(tmp, 'tsconfig.json'), 'utf8'));
-    expect(root['references']).toEqual([{ path: './packages/schedule' }, { path: './tools' }]);
+    expect(root['references']).toStrictEqual([
+      { path: './packages/schedule' },
+      { path: './tools' },
+    ]);
   });
 
   it('[NP-09] an existing package directory is never overwritten', async () => {
@@ -257,7 +267,7 @@ describe('new-package', () => {
     const result = await run(tmp, ['--name', 'core', '--kind', 'core']);
     expect(result.code).toBe(1);
     expect(result.text).toContain('already exists');
-    expect(snapshot(tmp)).toEqual(before);
+    expect(snapshot(tmp)).toStrictEqual(before);
   });
 
   it('[NP-10] invalid arguments are usage errors', async () => {
@@ -265,7 +275,7 @@ describe('new-package', () => {
     expect((await run(tmp, ['--name', 'Core', '--kind', 'core'])).code).toBe(2);
     expect((await run(tmp, ['--name', 'demo', '--kind', 'app'])).code).toBe(2);
     expect((await run(tmp, ['--kind', 'core'])).code).toBe(2);
-    expect(snapshot(tmp)).toEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
+    expect(snapshot(tmp)).toStrictEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
   });
 
   it('[NP-11] an unknown peer is a usage error', async () => {
@@ -283,7 +293,7 @@ describe('new-package', () => {
     const missing = await run(tmp, ['--name', 'demo', '--kind']);
     expect(missing.code).toBe(2);
     expect(missing.text).toContain('missing value for --kind');
-    expect(snapshot(tmp)).toEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
+    expect(snapshot(tmp)).toStrictEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
   });
 
   it('[NP-16] a root tsconfig that is not a JSON object fails with a message and exit 1 (exceptional)', async () => {
@@ -312,7 +322,7 @@ describe('new-package', () => {
     for (const file of renderPackage(options({ name: 'demo' }))) {
       expect(result.text).toContain(file.path);
     }
-    expect(snapshot(tmp)).toEqual(before);
+    expect(snapshot(tmp)).toStrictEqual(before);
   });
 
   it('[NP-18] [regression] the script started as a command with the source condition prints the dry-run paths', () => {
@@ -332,7 +342,7 @@ describe('new-package', () => {
     for (const kind of ['core', 'package', 'plugin'] as const) {
       const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
       const lint = child(child(json(files, 'project.json'), 'targets'), 'lint');
-      expect(child(lint, 'options')['commands']).toEqual([
+      expect(child(lint, 'options')['commands']).toStrictEqual([
         'oxlint --deny-warnings {projectRoot}',
         'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}',
         'eslint --max-warnings 0 {projectRoot}',

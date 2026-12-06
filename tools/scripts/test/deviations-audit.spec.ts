@@ -37,7 +37,7 @@ describe('deviations-audit', () => {
     const report = auditText(text, FILE);
 
     expect(report.rows).toBe(3);
-    expect(report.findings).toEqual([]);
+    expect(report.findings).toStrictEqual([]);
   });
 
   it('[DA-02] a row without a reason fails with its file, line and id (invalid)', () => {
@@ -49,7 +49,7 @@ describe('deviations-audit', () => {
     const report = auditText(text, FILE);
 
     expect(report.rows).toBe(2);
-    expect(report.findings.map(brief)).toEqual([
+    expect(report.findings.map(brief)).toStrictEqual([
       { file: FILE, line: 3, row: 'DV-91', problem: 'missing-reason' },
       { file: FILE, line: 4, row: 'DV-96', problem: 'missing-reason' },
     ]);
@@ -65,7 +65,7 @@ describe('deviations-audit', () => {
 
       const report = auditText(text, FILE);
 
-      expect(report.findings.map(brief)).toEqual([
+      expect(report.findings.map(brief)).toStrictEqual([
         { file: FILE, line: 3, row: 'DV-91', problem: 'missing-enforced-by' },
       ]);
       expect(messages(report.findings)).toContain('Enforced by');
@@ -79,7 +79,7 @@ describe('deviations-audit', () => {
 
     const report = auditText(text, FILE);
 
-    expect(report.findings.map(brief)).toEqual([
+    expect(report.findings.map(brief)).toStrictEqual([
       { file: FILE, line: 3, row: 'DV-95', problem: 'missing-reason' },
       { file: FILE, line: 3, row: 'DV-95', problem: 'missing-enforced-by' },
     ]);
@@ -94,7 +94,7 @@ describe('deviations-audit', () => {
     const report = auditText(text, PART2_FILE);
 
     expect(report.rows).toBe(2);
-    expect(report.findings.map(brief)).toEqual([
+    expect(report.findings.map(brief)).toStrictEqual([
       { file: PART2_FILE, line: 4, row: 'DV-93', problem: 'missing-reason' },
     ]);
   });
@@ -109,7 +109,7 @@ describe('deviations-audit', () => {
     const cells = splitRow(line);
 
     expect(report.rows).toBe(1);
-    expect(report.findings).toEqual([]);
+    expect(report.findings).toStrictEqual([]);
     expect(cells).toHaveLength(7);
     expect(cells[2]).toContain("'abort' | 'join'");
     expect(cells[6]).toBe('a | b');
@@ -123,7 +123,7 @@ describe('deviations-audit', () => {
     const report = auditText(text, FILE);
 
     expect(report.rows).toBe(1);
-    expect(report.findings.map(brief)).toEqual([
+    expect(report.findings.map(brief)).toStrictEqual([
       { file: FILE, line: 3, row: 'DV-94', problem: 'malformed-row' },
     ]);
     expect(messages(report.findings)).toMatch(/has 8 cells .* has 7\b/u);
@@ -139,7 +139,7 @@ describe('deviations-audit', () => {
     const report = auditText(text, FILE);
 
     expect(report.rows).toBe(1);
-    expect(report.findings.map(brief)).toEqual([
+    expect(report.findings.map(brief)).toStrictEqual([
       { file: FILE, line: 1, row: '', problem: 'missing-column' },
     ]);
     expect(messages(report.findings)).toContain('Enforced by');
@@ -163,7 +163,7 @@ describe('deviations-audit', () => {
     const report = auditText(text, FILE);
 
     expect(report.rows).toBe(1);
-    expect(report.findings).toEqual([]);
+    expect(report.findings).toStrictEqual([]);
   });
 
   it('[DA-10] every part of the deviations table is read, and no other document (invalid)', () => {
@@ -177,7 +177,7 @@ describe('deviations-audit', () => {
     const report = audit(reader);
 
     expect(report.rows).toBe(3);
-    expect(report.findings.map(brief)).toEqual([
+    expect(report.findings.map(brief)).toStrictEqual([
       { file: PART2_FILE, line: 3, row: 'DV-91', problem: 'missing-reason' },
     ]);
   });
@@ -193,7 +193,7 @@ describe('deviations-audit', () => {
     const report = audit(makeReader());
 
     expect(report.rows).toBe(0);
-    expect(report.findings.map(brief)).toEqual([
+    expect(report.findings.map(brief)).toStrictEqual([
       { file: DIRECTORY, line: 0, row: '', problem: 'no-rows' },
     ]);
     expect(messages(report.findings)).toContain('no deviation rows found');
@@ -210,7 +210,7 @@ describe('deviations-audit', () => {
     const report = audit(reader);
     process.stderr.write(report.planned.map((item) => `${formatFinding(item)}\n`).join(''));
 
-    expect(report.findings.map(formatFinding)).toEqual([]);
+    expect(report.findings.map(formatFinding)).toStrictEqual([]);
     expect(report.rows).toBe(expected);
     expect(report.rows).toBeGreaterThan(0);
   });

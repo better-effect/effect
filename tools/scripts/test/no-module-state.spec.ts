@@ -49,7 +49,7 @@ function positionOf(code: string, [id, at, after]: Expected): Report {
 }
 
 function reports(code: string, ...expected: readonly Expected[]): void {
-  expect(reportsOf(code), code).toEqual(expected.map((entry) => positionOf(code, entry)));
+  expect(reportsOf(code), code).toStrictEqual(expected.map((entry) => positionOf(code, entry)));
 }
 
 function silent(...sources: readonly string[]): void {
@@ -251,7 +251,7 @@ describe('no-module-state', () => {
         'const made = create();',
       ].join('\n'),
     );
-    expect(messages.map((message) => message.messageId)).toEqual([
+    expect(messages.map((message) => message.messageId)).toStrictEqual([
       'moduleLet',
       'unfrozenLiteral',
       'mutableCollection',

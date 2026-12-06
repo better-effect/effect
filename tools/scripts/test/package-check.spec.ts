@@ -328,7 +328,7 @@ describe('package-check', () => {
   it('[PKC-01] a manifest that follows the policy has no finding (PC-113)', () => {
     const presets = { './presets/*.json': './presets/*.json' };
     const extras = { './extra': VALID_EXTRA_WITH_BRANCH, ...presets };
-    expect(checkManifest(manifest(PACKAGE_NAME, extras), PACKAGE_NAME)).toEqual([]);
+    expect(checkManifest(manifest(PACKAGE_NAME, extras), PACKAGE_NAME)).toStrictEqual([]);
   });
 
   it.each([
@@ -339,8 +339,8 @@ describe('package-check', () => {
     '[PKC-02] an entry without a types condition is reported in both maps (DL-37): $label',
     ({ entry }) => {
       const findings = checkManifest(manifestWith(entry), PACKAGE_NAME);
-      expect(findings).toEqual(inBothMaps(NO_TYPES, ADD_TYPES));
-      expect(findings.slice(0, 1).map(formatFinding)).toEqual([
+      expect(findings).toStrictEqual(inBothMaps(NO_TYPES, ADD_TYPES));
+      expect(findings.slice(0, 1).map(formatFinding)).toStrictEqual([
         'demo exports["./extra"]: has no "types" condition | fix: add a "types" condition before "import" and "default"',
       ]);
     },
@@ -349,7 +349,7 @@ describe('package-check', () => {
   it.each(CONDITION_ROWS)(
     '[PKC-03] each defect of a conditions entry gives exactly its findings (PC-113): $label',
     ({ entry, published = entry, findings }) => {
-      expect(checkManifest(manifestWith(entry, published), PACKAGE_NAME)).toEqual(findings);
+      expect(checkManifest(manifestWith(entry, published), PACKAGE_NAME)).toStrictEqual(findings);
     },
   );
 
@@ -357,7 +357,7 @@ describe('package-check', () => {
     '[PKC-04] a development branch without its own three files is reported (Q33): $label',
     ({ branch }) => {
       const entry = { development: branch, ...VALID_ENTRY };
-      expect(checkManifest(manifestWith(entry), PACKAGE_NAME)).toEqual(
+      expect(checkManifest(manifestWith(entry), PACKAGE_NAME)).toStrictEqual(
         inBothMaps(BAD_BRANCH, OWN_FILES, '.development'),
       );
     },
@@ -378,7 +378,7 @@ describe('package-check', () => {
   ])(
     '[PKC-05] a manifest without both export maps is reported once (PC-050): $label',
     ({ input, field, problem, fix }) => {
-      expect(checkManifest(input, PACKAGE_NAME)).toEqual([finding(field, problem, fix)]);
+      expect(checkManifest(input, PACKAGE_NAME)).toStrictEqual([finding(field, problem, fix)]);
     },
   );
 
@@ -394,7 +394,7 @@ describe('package-check', () => {
       });
       writePackage(root, 'c', manifest('@demo/c'));
       mkdirSync(path.join(root, 'notes'));
-      expect(checkPackages(root)).toEqual({
+      expect(checkPackages(root)).toStrictEqual({
         checked: ['@demo/a', '@demo/c'],
         skipped: ['@demo/b'],
         findings: inBothMaps(NO_TYPES, ADD_TYPES).map((found) => ({
@@ -421,7 +421,7 @@ describe('package-check', () => {
     ).length;
     expect(result.checked.length + result.skipped.length).toBe(manifestFolders);
     expect(result.checked).toContain('@better-effect/core');
-    expect(result.findings.map(formatFinding)).toEqual([]);
+    expect(result.findings.map(formatFinding)).toStrictEqual([]);
   });
 
   it('[PKC-09] a manifest that parses but is not an object is a finding (EA-14)', () => {
@@ -429,7 +429,7 @@ describe('package-check', () => {
       writePackage(root, 'c', manifest('@demo/c'));
       writePackage(root, 'nul', null);
       writePackage(root, 'arr', []);
-      expect(checkPackages(root)).toEqual({
+      expect(checkPackages(root)).toStrictEqual({
         checked: ['@demo/c'],
         skipped: [],
         findings: ['arr', 'nul'].map((packageName) => ({
@@ -455,13 +455,15 @@ describe('package-check', () => {
   it.each(MISSING_ROWS)(
     '[PKC-11] a subpath that publishConfig.exports lacks is reported (invalid): $label',
     ({ exports, findings }) => {
-      expect(checkManifest(manifest(PACKAGE_NAME, exports, {}), PACKAGE_NAME)).toEqual(findings);
+      expect(checkManifest(manifest(PACKAGE_NAME, exports, {}), PACKAGE_NAME)).toStrictEqual(
+        findings,
+      );
     },
   );
 
   it('[PKC-12] a subpath that only publishConfig.exports has is reported (invalid)', () => {
     const only = manifest(PACKAGE_NAME, {}, { './extra': VALID_ENTRY });
-    expect(checkManifest(only, PACKAGE_NAME)).toEqual([
+    expect(checkManifest(only, PACKAGE_NAME)).toStrictEqual([
       publishedAt('./extra', NOT_IN_EXPORTS, ADD_OR_REMOVE),
     ]);
   });
@@ -470,7 +472,9 @@ describe('package-check', () => {
     '[PKC-13] a subpath whose condition keys differ is reported (invalid): $label',
     ({ subpath, exports, published, problem, fix }) => {
       const differing = manifest(PACKAGE_NAME, { [subpath]: exports }, { [subpath]: published });
-      expect(checkManifest(differing, PACKAGE_NAME)).toEqual([publishedAt(subpath, problem, fix)]);
+      expect(checkManifest(differing, PACKAGE_NAME)).toStrictEqual([
+        publishedAt(subpath, problem, fix),
+      ]);
     },
   );
 
@@ -482,7 +486,7 @@ describe('package-check', () => {
       import: source,
       default: source,
     };
-    expect(checkManifest(manifestWith(intoSource, VALID_ENTRY), PACKAGE_NAME)).toEqual([]);
+    expect(checkManifest(manifestWith(intoSource, VALID_ENTRY), PACKAGE_NAME)).toStrictEqual([]);
   });
 
   it('[PKC-15] published subpaths in another order are reported (invalid)', () => {
@@ -491,7 +495,7 @@ describe('package-check', () => {
       { './a': VALID_ENTRY, './b': VALID_ENTRY },
       { './b': VALID_ENTRY, './a': VALID_ENTRY },
     );
-    expect(checkManifest(turned, PACKAGE_NAME)).toEqual([
+    expect(checkManifest(turned, PACKAGE_NAME)).toStrictEqual([
       publishedAt('./b', SUBPATH_ORDER, listInOrder('.', './package.json', './a', './b')),
     ]);
   });
@@ -502,7 +506,7 @@ describe('package-check', () => {
       { './a': VALID_ENTRY, './b': VALID_ENTRY, './c': VALID_ENTRY },
       { './c': VALID_ENTRY, './a': VALID_ENTRY, './d': VALID_ENTRY },
     );
-    expect(checkManifest(apart, PACKAGE_NAME)).toEqual([
+    expect(checkManifest(apart, PACKAGE_NAME)).toStrictEqual([
       publishedAt('./b', MISSING, ADD_CONDITIONS),
       publishedAt('./d', NOT_IN_EXPORTS, ADD_OR_REMOVE),
       publishedAt('./c', SUBPATH_ORDER, listInOrder('.', './package.json', './a', './c')),
@@ -512,7 +516,7 @@ describe('package-check', () => {
   it.each(ONE_BROKEN_ROWS)(
     '[PKC-17] [regression] an entry that breaks its own rule gives no second finding (invalid): $label',
     ({ exports, published, findings }) => {
-      expect(checkManifest(manifestWith(exports, published), PACKAGE_NAME)).toEqual(findings);
+      expect(checkManifest(manifestWith(exports, published), PACKAGE_NAME)).toStrictEqual(findings);
     },
   );
 });

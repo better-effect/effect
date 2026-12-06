@@ -331,9 +331,11 @@ describe('lint-api', () => {
         ),
       });
       const report = checkRepository(root, []);
-      expect(entryNames(report)).toEqual([{ packageName: '@better-effect/demo', subpath: '.' }]);
+      expect(entryNames(report)).toStrictEqual([
+        { packageName: '@better-effect/demo', subpath: '.' },
+      ]);
       const shared = { packageName: '@better-effect/demo', kind: 'function', file: INDEX_FILE };
-      expect(report.signatures.map(brief)).toEqual([
+      expect(report.signatures.map(brief)).toStrictEqual([
         {
           ...shared,
           name: 'timeout',
@@ -354,7 +356,7 @@ describe('lint-api', () => {
           ],
         },
       ]);
-      expect(report.findings).toEqual([]);
+      expect(report.findings).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -376,14 +378,14 @@ describe('lint-api', () => {
         sourceParameter,
       ];
       const trailing = [sourceParameter, { name: 'limit', typeText: 'number', optional: true }];
-      expect(report.signatures.map(parameterView)).toEqual([
+      expect(report.signatures.map(parameterView)).toStrictEqual([
         { name: 'take', parameters: trailing },
         { name: 'lead', parameters: leading },
         { name: 'leadAnn', parameters: leading },
         { name: 'leadUnion', parameters: leading },
         { name: 'tailAnn', parameters: trailing },
       ]);
-      expect(emittedFunctions(source)).toEqual([
+      expect(emittedFunctions(source)).toStrictEqual([
         'export declare function take(source: string, limit?: number): void;',
         'export declare function lead(limit: number | undefined, source: string): void;',
         'export declare function leadAnn(limit: number | undefined, source: string): void;',
@@ -408,7 +410,7 @@ describe('lint-api', () => {
       const report = checkRepository(root, []);
       expect(
         report.signatures.map(({ name, line, parameters }) => [name, line, parameters.length]),
-      ).toEqual([
+      ).toStrictEqual([
         ['pick', 1, 1],
         ['pick', 2, 2],
       ]);
@@ -441,14 +443,14 @@ describe('lint-api', () => {
         },
       });
       const report = checkRepository(root, []);
-      expect(report.signatures.map(({ name, kind }) => ({ name, kind }))).toEqual([
+      expect(report.signatures.map(({ name, kind }) => ({ name, kind }))).toStrictEqual([
         { name: 'Base.start', kind: 'method' },
         { name: 'Clock.sleep', kind: 'method' },
         { name: 'Timer.cancel', kind: 'method' },
         { name: 'Pool.constructor', kind: 'constructor' },
         { name: 'Pool.acquire', kind: 'method' },
       ]);
-      expect(report.signatures.slice(3).map(({ file, line }) => ({ file, line }))).toEqual([
+      expect(report.signatures.slice(3).map(({ file, line }) => ({ file, line }))).toStrictEqual([
         { file: 'packages/demo/src/pool.ts', line: 2 },
         { file: 'packages/demo/src/pool.ts', line: 3 },
       ]);
@@ -471,9 +473,9 @@ describe('lint-api', () => {
         },
       });
       const report = checkRepository(root, []);
-      expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toEqual([
-        { name: 'start', file: 'packages/demo/src/run.ts', line: 1 },
-      ]);
+      expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toStrictEqual(
+        [{ name: 'start', file: 'packages/demo/src/run.ts', line: 1 }],
+      );
     },
     CHECK_TIMEOUT_MS,
   );
@@ -511,12 +513,14 @@ describe('lint-api', () => {
       });
       expect(
         report.entries.map(({ packageName, subpath, file }) => ({ packageName, subpath, file })),
-      ).toEqual([
+      ).toStrictEqual([
         entry('demo', '.', 'index.ts'),
         entry('demo', './extra', 'extra.ts'),
         entry('other', '.', 'index.ts'),
       ]);
-      expect(report.signatures.map(({ packageName, name }) => ({ packageName, name }))).toEqual([
+      expect(
+        report.signatures.map(({ packageName, name }) => ({ packageName, name })),
+      ).toStrictEqual([
         { packageName: '@better-effect/demo', name: 'two' },
         { packageName: '@better-effect/demo', name: 'one' },
         { packageName: '@better-effect/other', name: 'three' },
@@ -537,7 +541,7 @@ describe('lint-api', () => {
         reporting('early', 'good', 'first'),
         recorder(seen),
       ]);
-      expect(report.findings.map(({ rule, line, name }) => ({ rule, line, name }))).toEqual([
+      expect(report.findings.map(({ rule, line, name }) => ({ rule, line, name }))).toStrictEqual([
         { rule: 'early', line: 1, name: 'good' },
         { rule: 'flag', line: 2, name: 'bad' },
       ]);
@@ -547,8 +551,8 @@ describe('lint-api', () => {
       expect(seen).toHaveLength(1);
       const api = at(seen, 0);
       expect(api.root).toBe(root);
-      expect(api.entries).toEqual(report.entries);
-      expect(api.signatures).toEqual(report.signatures);
+      expect(api.entries).toStrictEqual(report.entries);
+      expect(api.signatures).toStrictEqual(report.signatures);
       expect(api.program.getSourceFile(at(report.entries, 0).file)).toBeDefined();
     },
     CHECK_TIMEOUT_MS,
@@ -582,7 +586,7 @@ describe('lint-api', () => {
       const report = checkRepository(root, []);
       expect(
         report.signatures.map(({ name, kind, file, line }) => ({ name, kind, file, line })),
-      ).toEqual([
+      ).toStrictEqual([
         { name: 'Factory.build', kind: 'method', file: 'packages/demo/src/factory.ts', line: 1 },
       ]);
     },
@@ -606,7 +610,7 @@ describe('lint-api', () => {
         (left, right) =>
           left.name.localeCompare(right.name) || left.parameters.length - right.parameters.length,
       );
-      expect(sorted.map(brief)).toEqual([
+      expect(sorted.map(brief)).toStrictEqual([
         { ...inherited, parameters: [message] },
         {
           ...inherited,
@@ -626,7 +630,7 @@ describe('lint-api', () => {
           ],
         },
       ]);
-      expect(report.findings).toEqual([]);
+      expect(report.findings).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -642,9 +646,9 @@ describe('lint-api', () => {
         ),
       });
       const report = checkRepository(root, []);
-      expect(report.signatures.map(({ name, kind, line }) => ({ name, kind, line }))).toEqual([
-        { name: 'open', kind: 'function', line: 3 },
-      ]);
+      expect(report.signatures.map(({ name, kind, line }) => ({ name, kind, line }))).toStrictEqual(
+        [{ name: 'open', kind: 'function', line: 3 }],
+      );
     },
     CHECK_TIMEOUT_MS,
   );
@@ -656,7 +660,7 @@ describe('lint-api', () => {
         'export function after(callback: () => void = () => {}, label: string): void {}',
       );
       const report = checkRepository(createFixtureRoot({ demo: source }), []);
-      expect(report.signatures.map(parameterView)).toEqual([
+      expect(report.signatures.map(parameterView)).toStrictEqual([
         {
           name: 'after',
           parameters: [
@@ -665,7 +669,7 @@ describe('lint-api', () => {
           ],
         },
       ]);
-      expect(emittedFunctions(source)).toEqual([
+      expect(emittedFunctions(source)).toStrictEqual([
         'export declare function after(callback: (() => void) | undefined, label: string): void;',
       ]);
     },
@@ -679,9 +683,9 @@ describe('lint-api', () => {
         demo: { files: { ...files, 'src/factory.ts': FACTORY_LINES } },
       });
       const report = checkRepository(root, []);
-      expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toEqual([
-        { name: 'Factory.build', file: FACTORY_FILE, line: 1 },
-      ]);
+      expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toStrictEqual(
+        [{ name: 'Factory.build', file: FACTORY_FILE, line: 1 }],
+      );
     },
     CHECK_TIMEOUT_MS,
   );
@@ -693,11 +697,13 @@ describe('lint-api', () => {
         demo: { files: { ...files, 'src/factory.ts': FACTORY_LINES } },
       });
       const report = checkRepository(root, []);
-      expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toEqual([
-        { name: 'Factory.build', file: FACTORY_FILE, line: 1 },
-        { name: 'Factory.constructor', file: FACTORY_FILE, line: 1 },
-        { name: 'make', file: FACTORY_FILE, line: 2 },
-      ]);
+      expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toStrictEqual(
+        [
+          { name: 'Factory.build', file: FACTORY_FILE, line: 1 },
+          { name: 'Factory.constructor', file: FACTORY_FILE, line: 1 },
+          { name: 'make', file: FACTORY_FILE, line: 2 },
+        ],
+      );
     },
     CHECK_TIMEOUT_MS,
   );
@@ -708,8 +714,8 @@ describe('lint-api', () => {
       const expected = shippedEntries();
       expect(expected.length).toBeGreaterThan(0);
       const report = checkRepository(REPO_ROOT);
-      expect([...entryNames(report)].sort(byEntry)).toEqual([...expected].sort(byEntry));
-      expect(report.findings.map(formatFinding)).toEqual([]);
+      expect([...entryNames(report)].sort(byEntry)).toStrictEqual([...expected].sort(byEntry));
+      expect(report.findings.map(formatFinding)).toStrictEqual([]);
       const seen: PublicApi[] = [];
       const read = checkRepository(REPO_ROOT, [recorder(seen)]);
       expect(read.signatures.length).toBeGreaterThan(0);
@@ -717,7 +723,7 @@ describe('lint-api', () => {
       const unread = read.entries.filter(
         (entry) => program.getSourceFile(entry.file) === undefined,
       );
-      expect(unread).toEqual([]);
+      expect(unread).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
