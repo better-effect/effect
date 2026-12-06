@@ -21,11 +21,13 @@ const setup: Airlock<UnusedDisablesSetupError> = airlock({
   retryOnError: false,
 });
 
-export function attempt<T>(work: () => Promise<T>): Promise<Result<T, UnusedDisablesSetupError>> {
+export async function attempt<T>(
+  work: () => Promise<T>,
+): Promise<Result<T, UnusedDisablesSetupError>> {
   return run(setup(work));
 }
 
-export function candidateFiles(
+export async function candidateFiles(
   root: string,
 ): Promise<Result<readonly string[], UnusedDisablesSetupError>> {
   return attempt(async () => {
@@ -48,7 +50,7 @@ function linterOver(engine: Rslint, root: string): DirectiveLinter {
   };
 }
 
-export function startEngine(
+export async function startEngine(
   root: string,
 ): Promise<Result<DirectiveLinter, UnusedDisablesSetupError>> {
   return run(setup(() => linterOver(new Rslint({ cwd: root }), root)));
