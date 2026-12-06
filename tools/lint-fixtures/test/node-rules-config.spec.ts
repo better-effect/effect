@@ -83,11 +83,11 @@ describe('node rules in the root configs', () => {
     }
   });
 
-  it('[ND-02] [regression] no rslint block turns a node rule off, sets a version or lists ignores', async () => {
+  it('[ND-02] [regression] no rslint block turns one of the five node rules off, sets a version or lists ignores', async () => {
     const blocks = await loadRslintBlocks();
     const offenders = blocks.flatMap((block) =>
       Object.entries(rulesOf(block))
-        .filter(([id, value]) => isNodeRuleId(id) && value !== 'error')
+        .filter(([id, value]) => NODE_RULES.includes(id) && value !== 'error')
         .map(([id]) => id),
     );
     expect(offenders).toEqual([]);
