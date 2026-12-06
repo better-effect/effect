@@ -200,7 +200,8 @@ describe('module-state airlocks', () => {
     const target = writeSource(ONE, 'var value = 1;\n');
     const results = valueOf(await lintFiles(root, VAR_FIXER, GLOB, true));
     expect(readFileSync(target, 'utf8')).toBe('var value = 1;\n');
-    expect(valueOf(await writeFixes(results))).toBeUndefined();
+    const written = await writeFixes(results);
+    expect(written.kind).toBe('ok');
     expect(readFileSync(target, 'utf8')).toBe('let value = 1;\n');
   });
 
