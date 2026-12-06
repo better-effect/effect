@@ -161,6 +161,20 @@
         "command": "node tools/scripts/pr-size.ts"
       }
     },
+    "generated-paths": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/generated-paths.ts"
+      }
+    },
+    "generated-paths-write": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/generated-paths.ts --write"
+      }
+    },
     "queue-verdict": {
       "cache": false,
       "executor": "nx:run-commands",
