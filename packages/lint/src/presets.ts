@@ -226,7 +226,11 @@ function hostSafe(rule: YagniRule): YagniRule {
   if (create === undefined) return rule;
   return {
     ...rule,
-    create: (context) => create(Object.create(context) as typeof context),
+    create: (context) => {
+      const inherited: typeof context = { ...context };
+      Reflect.setPrototypeOf(inherited, context);
+      return create(inherited);
+    },
   };
 }
 
