@@ -1,5 +1,5 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, isNode, nodesOf, rangeOf } from './ast.ts';
+import { asRecord, isRecord, isNode, nodesOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 
 export type ContextMember = 'use' | 'fail' | 'deps' | 'signal' | 'now' | 'sleep' | 'random';
@@ -52,12 +52,16 @@ export function contextDestructuring(
   return members.length === 0 ? '{}' : `{ ${members.join(', ')} }`;
 }
 
+function isTypeArgument(value: unknown): value is Node {
+  return isNode(value);
+}
+
 export function superTypeArgs(node: Node): readonly Node[] {
   const record = asRecord(node);
   for (const key of ['superTypeArguments', 'superTypeParameters']) {
     const holder = record[key];
     if (isRecord(holder) && Array.isArray(holder['params'])) {
-      return holder['params'].filter(isNode).map(asNode);
+      return holder['params'].filter(isTypeArgument);
     }
   }
   return [];
