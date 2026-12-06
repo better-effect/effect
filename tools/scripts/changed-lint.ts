@@ -211,7 +211,8 @@ function commandOf(args: readonly string[]): Command | undefined {
 async function changedRun(root: string, base: string): Promise<number> {
   const range = sweepRange(root, base, env);
   if (!range.ok) return refuse(range.reason);
-  const changed = changedFiles(root, range.range.queue ? range.range.base : base, env);
+  const { base: from, head, queue } = range.range;
+  const changed = queue ? changedFiles(root, from, env, head) : changedFiles(root, base, env);
   if (!changed.ok) return refuse(changed.reason);
   if (!changed.enforced) {
     say(NOT_ENFORCED);

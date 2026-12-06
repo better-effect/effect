@@ -11,6 +11,7 @@ export const DATA_FOLDER: Readonly<RegExp> = Object.freeze(/(?:^|\/)fixtures\//)
 export const MAX_GIT_OUTPUT_BYTES = 67_108_864;
 export const GIT_VARIABLE_PREFIX = 'GIT_';
 export const KERNEL_MANIFEST = 'packages/kernel/package.json';
+export const WORKTREE_HEAD = 'HEAD';
 export const PR_HEAD_REF = 'refs/changed-lint/head';
 
 export type ChangedFiles =
@@ -53,12 +54,17 @@ export function inScope(file: string): boolean {
   return IN_SCOPE.test(file) && !DATA_FOLDER.test(file);
 }
 
-export function changedFiles(root: string, base: string, environment: Environment): ChangedFiles {
-  const fork = git(root, ['merge-base', base, 'HEAD'], environment);
+export function changedFiles(
+  root: string,
+  base: string,
+  environment: Environment,
+  head = WORKTREE_HEAD,
+): ChangedFiles {
+  const fork = git(root, ['merge-base', base, head], environment);
   if (!fork.ok) {
     return {
       ok: false,
-      reason: `no merge base of ${base} and HEAD (run: git fetch origin) ${fork.detail}`,
+      reason: `no merge base of ${base} and ${head} (run: git fetch origin) ${fork.detail}`,
     };
   }
   const kernel = git(
@@ -69,11 +75,23 @@ export function changedFiles(root: string, base: string, environment: Environmen
   if (!kernel.ok) return { ok: false, reason: `git ls-tree failed: ${kernel.detail}` };
   const tracked = git(
     root,
-    ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', fork.output.trim(), '--'],
+    [
+      'diff',
+      '--name-only',
+      '-z',
+      '--no-renames',
+      '--diff-filter=d',
+      fork.output.trim(),
+      ...(head === WORKTREE_HEAD ? [] : [head]),
+      '--',
+    ],
     environment,
   );
   if (!tracked.ok) return { ok: false, reason: `git diff failed: ${tracked.detail}` };
-  const untracked = git(root, ['ls-files', '-z', '--others', '--exclude-standard'], environment);
+  const untracked =
+    head === WORKTREE_HEAD
+      ? git(root, ['ls-files', '-z', '--others', '--exclude-standard'], environment)
+      : { ok: true as const, output: '' };
   if (!untracked.ok) return { ok: false, reason: `git ls-files failed: ${untracked.detail}` };
   const files = `${tracked.output}${untracked.output}`.split('\0').filter(inScope);
   return { ok: true, enforced: kernel.output.trim() !== '', files: [...new Set(files)].toSorted() };
@@ -109,7 +127,7 @@ export function sweepRange(root: string, base: string, environment: Environment)
   }
   const fork = git(root, ['merge-base', base, 'HEAD'], environment);
   return fork.ok
-    ? { ok: true, range: { base: fork.output.trim(), head: 'HEAD', queue: false } }
+    ? { ok: true, range: { base: fork.output.trim(), head: WORKTREE_HEAD, queue: false } }
     : {
         ok: false,
         reason: `no merge base of ${base} and HEAD (run: git fetch origin) ${fork.detail}`,
