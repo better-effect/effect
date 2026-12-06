@@ -172,7 +172,6 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'unwrap-at-edges': unwrapAtEdgesRule,
 });
 
-/** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
 export const rules: Readonly<Record<string, YagniRule>> = Object.freeze(
   Object.fromEntries(
     Object.entries(written).map(([name, rule]) => [

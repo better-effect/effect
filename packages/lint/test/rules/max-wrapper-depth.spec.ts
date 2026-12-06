@@ -13,7 +13,6 @@ const suggest = (
 ): ExpectedReport => ({ ...base, suggestions });
 
 const valid: ValidCase[] = [
-  // @rule:max-wrapper-depth @phase3 @catalogue:45 @fix:none @QG-11
   {
     name: '[max-wrapper-depth] valid, depth 2 and chains split over constants are accepted',
     code: lines(
@@ -26,7 +25,6 @@ const valid: ValidCase[] = [
       'export const r = retry(t, { times: 3, delay: 100 });',
     ),
   },
-  // @rule:max-wrapper-depth @phase3 @catalogue:45 @fix:none @QG-11
   {
     name: '[max-wrapper-depth] valid, calls that are not better-effect wrappers do not count',
     code: lines(
@@ -42,7 +40,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:max-wrapper-depth @phase3 @catalogue:45 @fix:suggest @QG-11
   {
     name: '[max-wrapper-depth] three nested wrappers are reported on the outermost call with a suggestion',
     code: lines(
@@ -73,7 +70,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:max-wrapper-depth @phase3 @catalogue:45 @fix:suggest @QG-11
   {
     name: '[max-wrapper-depth] a chain of four is reported once, and the suggestion moves the part below the limit',
     code: lines(
@@ -102,7 +98,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:max-wrapper-depth @phase3 @catalogue:45 @fix:suggest @QG-11
   {
     name: '[max-wrapper-depth] the new constant name is made unique',
     code: lines(
@@ -133,7 +128,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:max-wrapper-depth @phase3 @catalogue:45 @fix:suggest @QG-11
   {
     name: '[max-wrapper-depth] inside a function body the constant is placed in the same block',
     code: lines(
@@ -164,7 +158,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:max-wrapper-depth @phase3 @catalogue:45 @fix:none @QG-11
   {
     name: '[max-wrapper-depth] a non-wrapper call in the middle breaks the chain, so each part is judged alone',
     code: lines(
@@ -177,7 +170,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('wrapperTooDeep', 5, 31, { depth: 3, max: 2 }), [])],
     output: null,
   },
-  // @rule:max-wrapper-depth @phase3 @catalogue:45 @fix:suggest @QG-11
   {
     name: '[max-wrapper-depth] option max: 1 reports depth 2',
     code: lines(
@@ -205,7 +197,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:max-wrapper-depth @phase3 @catalogue:45 @fix:none @QG-11
   {
     name: '[max-wrapper-depth] exceptional, a chain inside a call argument is reported without a suggestion',
     code: lines(
@@ -218,7 +209,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('wrapperTooDeep', 5, 24, { depth: 3, max: 2 }), [])],
     output: null,
   },
-  // @rule:max-wrapper-depth @phase3 @catalogue:45 @fix:none @QG-11
   {
     name: '[max-wrapper-depth] exceptional, a returned chain is reported without a suggestion',
     code: lines(
@@ -232,7 +222,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('wrapperTooDeep', 5, 10, { depth: 3, max: 2 }), [])],
     output: null,
   },
-  // @rule:max-wrapper-depth @phase3 @catalogue:45 @fix:suggest @QG-11
   {
     name: '[max-wrapper-depth] same output in all hosts',
     code: lines(
