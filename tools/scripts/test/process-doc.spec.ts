@@ -11,6 +11,7 @@ const RUNBOOKS = 'docs/agent-guide/runbooks';
 const RED = `${RUNBOOKS}/red.md`;
 const REPOSITORY_GATES = ['format-check', 'boundaries', 'clean-room', 'changed-lint', 'pr-size'];
 const STUB_CALL = 'return notImplemented();';
+const AMBIENT_LIMIT = 'does not import the kernel yet';
 const VERIFIED_LINE = 'VERIFIED sha=<main sha> files=<n> command="<cmd>" findings=0';
 
 const textOf = (file: string): string => readFileSync(path.join(REPOSITORY, file), 'utf8');
@@ -93,8 +94,8 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-06] the three RED scope texts say a stub calls the kernel notImplemented', () => {
-    states(AGENTS, '- **RED scope', STUB_CALL, 1698);
-    states(PROCESS, '**RED scope', STUB_CALL, 1698);
+    states(AGENTS, '- **RED scope', STUB_CALL, 1698, AMBIENT_LIMIT, '#1722');
+    states(PROCESS, '**RED scope', STUB_CALL, 1698, AMBIENT_LIMIT, '#1722');
     states(RED, '3. **Failing spec**', STUB_CALL);
   });
 
@@ -103,30 +104,67 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-08] a paragraph states the one-line additions of DL-288', () => {
-    states(PROCESS, '**One-line additions', 'RED or GREEN', 1738);
+    states(
+      PROCESS,
+      '**One-line additions',
+      'RED or GREEN',
+      1738,
+      'without a new plan round',
+      'names the line and the convention',
+      'reviewer checks it',
+      'still needs the planner',
+    );
   });
 
   it('[PD-09] the issue table has the rows I38 and I39', () => {
     states(PROCESS, '| I38 ', 'PLAN GAP (DL-276): <files>', 1698);
-    states(PROCESS, '| I39 ', 'PLAN FILES ADDED (DL-276): <files>');
+    states(
+      PROCESS,
+      '| I39 ',
+      'PLAN FILES ADDED (DL-276): <files>',
+      'No plan-review round',
+      '2000 added lines',
+      'merges first',
+    );
   });
 
   it('[PD-10] a verify-only or delivered issue closes without a pull request', () => {
     states(AGENTS, '- One issue is one concern', 'verify-only', 1700, 2104);
     states(PROCESS, '| I40 ', VERIFIED_LINE, 'delivered-by=#<PR>', 2104);
-    states(PROCESS, '| I41 ', 'VERDICT: APPROVED', 'closes the issue');
+    states(
+      PROCESS,
+      '| I41 ',
+      'VERDICT: APPROVED',
+      'another vendor',
+      'The supervisor pass closes the issue',
+    );
     states(`${RUNBOOKS}/planning.md`, '   - **Verify-only', 'row I40');
     states(`${RUNBOOKS}/plan-review.md`, '- **Verify-only', 'row I41');
   });
 
   it('[PD-11] GREEN carries RED commits and a fresh RED reviewer writes the new RED-SHA', () => {
-    states(PROCESS, '**GREEN carries RED commits', 'RED-SHA', 1729);
+    states(
+      PROCESS,
+      '**GREEN carries RED commits',
+      'RED-SHA',
+      1729,
+      'fresh RED reviewer from another vendor',
+      'frozen paths',
+      'before code review',
+    );
     states(PROCESS, '| I42 ', 'RED CARRIED sha=<sha>');
-    states(`${RUNBOOKS}/red-review.md`, '   - **Carried RED', 'RED CARRIED');
+    states(`${RUNBOOKS}/red-review.md`, '   - **Carried RED', 'RED CARRIED', 'frozen paths', 'P02');
   });
 
   it('[PD-12] a pause on new work stops only claims on issues without an open pull request', () => {
-    states(PROCESS, '**A pause on new work', 'open PR', 'Filing', 1735);
+    states(
+      PROCESS,
+      '**A pause on new work',
+      'open PR',
+      'P0 issues the owner names',
+      'Filing',
+      1735,
+    );
   });
 
   it('[PD-13] every naming decision gets its vocabulary row issue in the same pass', () => {
@@ -134,6 +172,7 @@ describe('process documents state the queued decisions', () => {
       `${RUNBOOKS}/owner-desk.md`,
       '5. **Enforcement**',
       'tools/scripts/vocabulary.json',
+      'in the same pass',
       2024,
     );
   });
@@ -143,7 +182,17 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-15] a cleanup repair is one commit with the same spec names and passing count', () => {
-    states(PROCESS, '**Cleanup repair', 'one commit', 'passing count', 2108);
-    states(RED, '8. **Test repair', 'cleanup repair');
+    states(
+      PROCESS,
+      '**Cleanup repair',
+      'one commit',
+      'no new test',
+      'what the cleanup removes',
+      'same spec names',
+      'passing count',
+      'bug in a frozen path still needs a failing commit',
+      2108,
+    );
+    states(RED, '8. **Test repair', 'cleanup repair', 'one commit', 'PR body');
   });
 });
