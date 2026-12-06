@@ -122,7 +122,8 @@ function readJestShape(
     if (!isRecord(file)) continue;
     for (const test of asArray(file['assertionResults'])) {
       if (!isRecord(test)) continue;
-      const name = asText(test['fullName']) || asText(test['title']);
+      const fullName = asText(test['fullName']);
+      const name = fullName === '' ? asText(test['title']) : fullName;
       found.set(`${relativeId(root, asText(file['name']))} > ${name}`, {
         status: statusOf(test['status']),
         durationMs: asNumber(test['duration']),
@@ -137,7 +138,8 @@ function readRstestShape(data: Readonly<Record<string, unknown>>): Map<string, O
   const visit = (file: string, entries: readonly unknown[]): void => {
     for (const entry of entries) {
       if (!isRecord(entry)) continue;
-      const name = asText(entry['fullName']) || asText(entry['name']);
+      const fullName = asText(entry['fullName']);
+      const name = fullName === '' ? asText(entry['name']) : fullName;
       found.set(`${file} > ${name}`, {
         status: statusOf(entry['status']),
         durationMs: asNumber(entry['duration']),

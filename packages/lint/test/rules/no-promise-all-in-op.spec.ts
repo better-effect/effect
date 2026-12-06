@@ -11,7 +11,6 @@ const suggest = (
 ): ExpectedReport => ({ ...base, suggestions });
 
 const valid: ValidCase[] = [
-  // @rule:no-promise-all-in-op @phase3 @catalogue:13 @fix:none @QG-10 @DL-59
   {
     name: '[no-promise-all-in-op] valid: the combinators outside an op body, and other `Promise` statics inside one',
     code: lines(
@@ -27,7 +26,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:no-promise-all-in-op @phase3 @catalogue:13 @fix:none @QG-10 @DL-59
   {
     name: '[no-promise-all-in-op] valid: a local binding named `Promise` is not the global',
     code: lines(
@@ -42,7 +40,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:no-promise-all-in-op @phase3 @catalogue:13 @fix:none @QG-10 @DL-59
   {
     name: '[no-promise-all-in-op] valid: an airlock callback is promise land, not an op body',
     code: lines(
@@ -57,7 +54,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:no-promise-all-in-op @phase3 @catalogue:13 @fix:suggest @QG-10 @DL-59
   {
     name: '[no-promise-all-in-op] idempotent: the code produced by the suggestion is clean',
     code: lines(
@@ -73,7 +69,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:no-promise-all-in-op @phase3 @catalogue:13 @fix:suggest @QG-10 @DL-59
   {
     name: '[no-promise-all-in-op] `Promise.all` over `use` calls is reported and the core `all` is suggested',
     code: lines(
@@ -103,7 +98,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-promise-all-in-op @phase3 @catalogue:13 @fix:none @QG-10 @DL-59
   {
     name: '[no-promise-all-in-op] the same code without the core `all` imported is reported without suggestion',
     code: lines(
@@ -118,7 +112,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('promiseCombinator', 5, 24), [])],
     output: null,
   },
-  // @rule:no-promise-all-in-op @phase3 @catalogue:13 @fix:suggest @QG-10 @DL-59
   {
     name: '[no-promise-all-in-op] `Promise.race` over `use` calls maps to core `race` (first to settle on both sides)',
     code: lines(
@@ -148,7 +141,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-promise-all-in-op @phase3 @catalogue:13 @fix:suggest @QG-10 @DL-59
   {
     name: '[no-promise-all-in-op] `Promise.any` through `ctx.use` and `Promise.allSettled` with an aliased core import',
     code: lines(
@@ -195,7 +187,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-promise-all-in-op @phase3 @catalogue:13 @fix:none @QG-10 @DL-59
   {
     name: '[no-promise-all-in-op] `Promise.race` over plain promises is reported without suggestion',
     code: lines(
@@ -211,7 +202,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('promiseCombinator', 3, 23), [])],
     output: null,
   },
-  // @rule:no-promise-all-in-op @phase3 @catalogue:13 @fix:none @QG-10 @DL-59
   {
     name: '[no-promise-all-in-op] exceptional: a mixed array, a spread element or a mapped array get no suggestion',
     code: lines(
@@ -232,7 +222,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-promise-all-in-op @phase3 @catalogue:13 @fix:none @QG-10 @DL-59
   {
     name: '[no-promise-all-in-op] a combinator inside a nested callback of an op body is reported',
     code: lines(
@@ -247,7 +236,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('promiseCombinator', 5, 5), [])],
     output: null,
   },
-  // @rule:no-promise-all-in-op @phase3 @catalogue:13 @fix:suggest @QG-10 @DL-59
   {
     name: '[no-promise-all-in-op] same output in all hosts',
     code: lines(

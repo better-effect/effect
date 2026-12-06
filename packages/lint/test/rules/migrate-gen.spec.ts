@@ -5,9 +5,6 @@ import { report, reportAt, reportWithSuggestions } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { migrateGenRule } from '../../src/rules/migrate-gen.ts';
 
-// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
-// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
-// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Clock, Duration, Effect } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -699,8 +696,6 @@ const invalid: InvalidCase[] = [
 
 runRuleCases('migrate-gen', migrateGenRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
 
-// T-1261: memo reads. The same-file case declares the construction; the cross-file cases import it and get
-// the local name through the `memoExports` option (filled per reading file by the CLI importer scan).
 const memoProgram = (local: string): string =>
   lines(
     'const program = Effect.gen(function* () {',
@@ -761,8 +756,6 @@ const memoInvalid: InvalidCase[] = [
   })),
 ];
 
-// T-1275: `yield* Cache.get(<memo local>, key)` is the Effect-era spelling of `yield* cache(key)` (migrate-cache
-// rewrites it afterwards), so the spec is typed from the memo too. A get on an unbound local keeps T-872.
 const cacheGetProgram = (local: string): string =>
   lines(
     'const program = Effect.gen(function* () {',
@@ -1050,7 +1043,6 @@ describe('migrate-gen options', () => {
   });
 });
 
-// Typed mode (ESLint with projectService only; oxlint has no type information, D-YE-01).
 const typedInvalid: InvalidCase[] = [
   {
     name: '[migrate-gen] typed mode offers an inlined spec',

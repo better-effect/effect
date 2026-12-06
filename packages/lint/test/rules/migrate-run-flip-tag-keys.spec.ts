@@ -13,7 +13,6 @@ const FLIPPED =
 const FILENAME = 'src/sample.test.ts';
 const FLIP_REPORT = [reportAt('autoRun', 2, 11)];
 
-/** One flip followed by `before`, expected to become the failure read followed by `after`. */
 const flipCase = (
   name: string,
   before: readonly string[],
