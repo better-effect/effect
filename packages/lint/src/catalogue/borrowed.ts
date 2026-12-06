@@ -112,6 +112,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('import/no-mutable-exports', RSLINT),
     plain('unicorn/prefer-number-properties', RSLINT),
     plain('promise/no-multiple-resolved', RSLINT),
+    plain('node/no-process-exit', RSLINT),
+    plain('node/no-deprecated-api', RSLINT),
+    plain('node/no-unsupported-features/node-builtins', RSLINT),
+    plain('node/no-unsupported-features/es-builtins', RSLINT),
+    plain('node/no-unsupported-features/es-syntax', RSLINT),
     plain('oxc/no-accumulating-spread', OXLINT),
     {
       id: 'import/no-default-export',
