@@ -144,7 +144,7 @@ function jsonAt(value: unknown, field: string): Json {
 
 function listAt(value: unknown, field: string): readonly unknown[] {
   if (!Array.isArray(value)) assert.fail(`${field} is no list`);
-  return value as readonly unknown[];
+  return value;
 }
 
 function textAt(value: unknown, field: string): string {

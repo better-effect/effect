@@ -77,7 +77,7 @@ function suppliedSyntaxes(files: readonly string[]): readonly (readonly [string,
   assert.equal(run.status, 0, `could not load the rslib configs: ${run.stderr}`);
   const found: unknown = JSON.parse(run.stdout);
   assert(Array.isArray(found) && found.length === files.length, `unexpected answer: ${run.stdout}`);
-  return files.map((file, index): readonly [string, unknown] => [file, found[index] as unknown]);
+  return files.map((file, index): readonly [string, unknown] => [file, found[index]]);
 }
 
 const plainName = (property: ts.ObjectLiteralElementLike): string | undefined =>
