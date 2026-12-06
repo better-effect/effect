@@ -33,11 +33,13 @@
     },
     "lint": {
       "executor": "nx:run-commands",
+      "inputs": ["default", "lintConfig", "^production", "{workspaceRoot}/packages/**/*.ts"],
       "options": {
         "commands": [
           "oxlint --deny-warnings tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
           "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts"
+          "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
+          "node --conditions=@better-effect/source tools/scripts/check-unused-disables.ts"
         ],
         "parallel": false
       }
