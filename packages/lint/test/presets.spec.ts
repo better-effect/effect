@@ -411,6 +411,7 @@ const RECOMMENDED_IDS: readonly string[] = [
   'no-fail-without-return',
   'no-floating-op',
   'no-floating-spawn',
+  'no-foreign-fail',
   'no-generator-ops',
   'no-generic-error',
   'no-handle-in-op-body',
@@ -530,8 +531,8 @@ function plainIds(rulesOfPreset: PresetRules): string[] {
 }
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] recommended holds exactly the listed rules (52) with the listed warnings', () => {
-    expect(RECOMMENDED_IDS).toHaveLength(52);
+  it('[presets] recommended holds exactly the listed rules (53) with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(53);
     expect(plainIds(presets.recommended)).toEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
@@ -542,7 +543,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 
   it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(58);
+    expect(Object.keys(presets.strict)).toHaveLength(59);
     expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
   });
 
@@ -551,7 +552,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets['migrate-from-effect'])).toEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(70);
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(71);
     expect(new Set(Object.values(presets['migrate-from-effect']))).toEqual(new Set(['error']));
   });
 
@@ -579,8 +580,8 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(52);
-    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(68);
+    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(53);
+    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(69);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toEqual([
         'error',

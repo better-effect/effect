@@ -176,6 +176,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-runtime-sniffing': 'G8-platform-conventions PC-011',
   'kernel-boundary': 'D1 DL-191',
   'airlock-at-edges': 'D1 DL-196',
+  'no-foreign-fail': 'D1 DL-333',
   'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
   'no-weakmap-side-table': 'D1 DL-226',
 };
@@ -442,6 +443,12 @@ const MESSAGE_CONTRACTS: MessageTable = {
     useCombinator: [
       'Run the ops through the core combinator instead of the `Promise` one',
       'Replace the call with `use(<combinator>([...]))` of the matching core combinator',
+    ],
+  },
+  'no-foreign-fail': {
+    foreignFail: [
+      "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
+      "use this op's own `fail` and declare the error in this op's spec",
     ],
   },
   'no-result-in-factory': {
@@ -726,6 +733,15 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
     goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
+  },
+  'no-foreign-fail': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+    goal: "Only an op's own fail ends that op as a failure (DL-333)",
   },
   'no-weakmap-side-table': {
     severity: 'error',
