@@ -45,11 +45,11 @@ describe('wire/build', () => {
     };
     const a = wire(map);
     const b = wire(map);
-    expect(counts).toEqual({ x: 0, y: 0 });
+    expect(counts).toStrictEqual({ x: 0, y: 0 });
     const fromA = valueOf(await run(a.deps));
-    expect(counts).toEqual({ x: 1, y: 1 });
+    expect(counts).toStrictEqual({ x: 1, y: 1 });
     const fromB = valueOf(await run(b.deps));
-    expect(counts).toEqual({ x: 2, y: 2 });
+    expect(counts).toStrictEqual({ x: 2, y: 2 });
     expect(fromA.x).not.toBe(fromB.x);
     expect(fromA.y).not.toBe(fromB.y);
   });
@@ -84,9 +84,9 @@ describe('wire/build', () => {
     const built1 = valueOf(r1);
     const built2 = valueOf(r2);
     const built3 = valueOf(await run(three.deps));
-    expect([built1.id, built2.id, built3.id].sort()).toEqual([1, 2, 3]);
+    expect([built1.id, built2.id, built3.id].sort()).toStrictEqual([1, 2, 3]);
     for (const built of [built1, built2, built3]) {
-      expect(built.list).toEqual([]);
+      expect(built.list).toStrictEqual([]);
       expect(built.user.migrated).toBe(true);
     }
     expect(built1.list).not.toBe(built2.list);
@@ -153,13 +153,13 @@ describe('wire/build', () => {
     };
     const app = wire(map);
     const deps = valueOf(await run(app.deps));
-    expect(order).toEqual(['config', 'db', 'repo']);
+    expect(order).toStrictEqual(['config', 'db', 'repo']);
     expect(dbBuilds).toBe(1);
     expect(deps.repo.db).toBe(deps.db);
     expect(deps.jobs.db).toBe(deps.db);
     const doubled = wire({ ...map, ...map });
     const again = valueOf(await run(doubled.deps));
-    expect(Object.keys(again).sort()).toEqual(Object.keys(deps).sort());
+    expect(Object.keys(again).sort()).toStrictEqual(Object.keys(deps).sort());
   });
 
   it('[Q-RP-05] reading an unbuilt key parks the factory until that key is built', async () => {
@@ -186,7 +186,7 @@ describe('wire/build', () => {
     await flushAll();
     await clock.advance(50);
     const deps = valueOf(await pending);
-    expect(log).toEqual(['a start', 'a start']);
+    expect(log).toStrictEqual(['a start', 'a start']);
     expect(deps.a).toBe('a:B');
     expect(bBuilds).toBe(1);
     expect(cStarts).toBe(1);
@@ -205,7 +205,7 @@ describe('wire/build', () => {
     const message = defect instanceof Error ? defect.message : '';
     expect(message).toContain('a');
     expect(message).toContain('b');
-    expect(log.filter((line) => line.startsWith('acquire')).length).toBe(
+    expect(log.filter((line) => line.startsWith('acquire'))).toHaveLength(
       log.filter((line) => line.startsWith('release')).length,
     );
   });
@@ -224,7 +224,7 @@ describe('wire/build', () => {
     expect(log.filter((line) => line.startsWith('release'))).toHaveLength(2);
     const acquired = log.filter((line) => line.startsWith('acquire')).map((l) => l.slice(8));
     const released = log.filter((line) => line.startsWith('release')).map((l) => l.slice(8));
-    expect(released).toEqual([...acquired].reverse());
+    expect(released).toStrictEqual([...acquired].reverse());
   });
 
   it('[B-Layer-coreconc02-05] disposal in reverse build order, skipping plain values', async () => {
@@ -237,7 +237,7 @@ describe('wire/build', () => {
     });
     valueOf(await run(app.deps));
     await app[Symbol.asyncDispose]();
-    expect(log).toEqual([
+    expect(log).toStrictEqual([
       'acquire 1',
       'acquire 2',
       'acquire 3',
@@ -257,7 +257,7 @@ describe('wire/build', () => {
     });
     valueOf(await run(second.deps));
     await second[Symbol.asyncDispose]();
-    expect(syncLog).toEqual(['sync released']);
+    expect(syncLog).toStrictEqual(['sync released']);
   });
 
   it('[B-ManagedRuntime-coreconc02-02] scoped block ownership', async () => {
@@ -315,7 +315,7 @@ describe('wire/build', () => {
     });
     const outcome = await run(app.deps);
     expect(defectOf(outcome)).toBe(failure);
-    expect(log).toEqual(['acquire 1', 'acquire 2', 'release 2', 'release 1']);
+    expect(log).toStrictEqual(['acquire 1', 'acquire 2', 'release 2', 'release 1']);
   });
 
   it('[B-Layer-coreconc02-07] cleanup errors are kept SuppressedError-style', async () => {
@@ -345,9 +345,9 @@ describe('wire/build', () => {
       () => undefined,
       (thrown: unknown) => thrown,
     );
-    expect(order).toEqual(['release d3', 'release d2', 'release d1']);
+    expect(order).toStrictEqual(['release d3', 'release d2', 'release d1']);
     expect(rejection).toBeInstanceOf(SuppressedError);
-    expect(chainOf(rejection).sort()).toEqual(['d1', 'd2', 'd3']);
+    expect(chainOf(rejection).sort()).toStrictEqual(['d1', 'd2', 'd3']);
   });
 
   it('[B-Layer-coreconc02-09] launch pattern', async () => {
@@ -360,10 +360,10 @@ describe('wire/build', () => {
     const controller = new AbortController();
     const running = early(main(controller.signal));
     await flushAll();
-    expect(log).toEqual(['acquire 1']);
+    expect(log).toStrictEqual(['acquire 1']);
     controller.abort(new Error('shutdown'));
     await running.catch(() => undefined);
-    expect(log).toEqual(['acquire 1', 'release 1']);
+    expect(log).toStrictEqual(['acquire 1', 'release 1']);
   });
 
   it('[B-ManagedRuntime-coreconc02-05] concurrent disposals wait for the first', async () => {
@@ -387,11 +387,11 @@ describe('wire/build', () => {
       }),
     );
     await flushAll();
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
     release.resolve();
     await Promise.all([first, second]);
     expect(runs).toBe(1);
-    expect(log).toEqual(['resource released', 'second dispose done']);
+    expect(log).toStrictEqual(['resource released', 'second dispose done']);
   });
 
   it('[B-ManagedRuntime-coreconc02-06] disposal cannot be cancelled by the caller', async () => {
@@ -419,9 +419,9 @@ describe('wire/build', () => {
     await expect(caller).rejects.toThrow('caller gave up');
     slow.resolve();
     await disposing;
-    expect(log).toEqual(['flush logs', 'close database']);
+    expect(log).toStrictEqual(['flush logs', 'close database']);
     await app[Symbol.asyncDispose]();
-    expect(log).toEqual(['flush logs', 'close database']);
+    expect(log).toStrictEqual(['flush logs', 'close database']);
   });
 
   it('[R3-B-05] a failed build is not cached; the next run builds again', async () => {
@@ -439,11 +439,11 @@ describe('wire/build', () => {
       },
     });
     const first = await run(app.deps);
-    expect(defectOf(first)).toEqual(new Error('transient'));
-    expect(log).toEqual(['acquire a', 'release a']);
+    expect(defectOf(first)).toStrictEqual(new Error('transient'));
+    expect(log).toStrictEqual(['acquire a', 'release a']);
     log.length = 0;
     valueOf(await run(app.deps));
-    expect(log).toEqual(['acquire a', 'acquire b']);
+    expect(log).toStrictEqual(['acquire a', 'acquire b']);
     await app[Symbol.asyncDispose]();
     expect(lastB?.live).toBe(false);
   });
@@ -480,7 +480,7 @@ describe('wire/build', () => {
     });
     const outcome = await run(failing.deps);
     expect(outcome.kind).toBe('defect');
-    expect(failedLog).toEqual(['acquire one', 'acquire two', 'release two', 'release one']);
+    expect(failedLog).toStrictEqual(['acquire one', 'acquire two', 'release two', 'release one']);
   });
 
   it('[B-wire-misc02-02] test resource released before the deps entries', async () => {
@@ -493,7 +493,7 @@ describe('wire/build', () => {
     const testResource = acquire(log, 'test');
     await testResource[Symbol.asyncDispose]();
     await app[Symbol.asyncDispose]();
-    expect(log).toEqual([
+    expect(log).toStrictEqual([
       'acquire x',
       'acquire y',
       'acquire test',
@@ -559,7 +559,7 @@ describe('wire/build', () => {
       },
     });
     const outcome = await run(app.deps);
-    expect(defectOf(outcome)).toEqual(new Error('boom'));
+    expect(defectOf(outcome)).toStrictEqual(new Error('boom'));
     expect(log.filter((line) => line === 'release a')).toHaveLength(1);
     await app[Symbol.asyncDispose]();
     expect(log.filter((line) => line === 'release a')).toHaveLength(1);
@@ -588,7 +588,7 @@ describe('wire/build', () => {
     expect(first).toBe(second);
     expect(factoryRuns).toBe(1);
     await app[Symbol.asyncDispose]();
-    expect(log).toEqual(['acquire r', 'release r']);
+    expect(log).toStrictEqual(['acquire r', 'release r']);
   });
 
   it('[B-LayerRef-coreconc02-02] concurrent first runs share one build and a caller abort cancels only its own wait', async () => {
@@ -632,14 +632,14 @@ describe('wire/build', () => {
   it('[B-LayerRef-coreconc02-04] a handle replaces the old lazy recipe for a warm container', async () => {
     const log: string[] = [];
     const app = wire({ r: () => acquire(log, '1') });
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
     const callerA = op('callerA')(async (ctx) => (await ctx.use(app.deps)).r.name);
     const callerB = op('callerB')(async (ctx) => (await ctx.use(app.deps)).r.name);
     expect(valueOf(await run(callerA, {}))).toBe('1');
     expect(valueOf(await run(callerB, {}))).toBe('1');
-    expect(log).toEqual(['acquire 1']);
+    expect(log).toStrictEqual(['acquire 1']);
     await app[Symbol.asyncDispose]();
-    expect(log).toEqual(['acquire 1', 'release 1']);
+    expect(log).toStrictEqual(['acquire 1', 'release 1']);
   });
 
   it('[B-Context-coreother02-04] a deferred default dependency inside deps', async () => {
@@ -678,11 +678,11 @@ describe('wire/build', () => {
     });
     const app = wire({ log: () => recorder });
     valueOf(await run(target, valueOf(await run(app.deps))));
-    expect(recorded).toEqual(['x']);
-    expect(original).toEqual([]);
+    expect(recorded).toStrictEqual(['x']);
+    expect(original).toStrictEqual([]);
     valueOf(await run(target, { log: originalLog }));
-    expect(original).toEqual(['x']);
-    expect(recorded).toEqual(['x']);
+    expect(original).toStrictEqual(['x']);
+    expect(recorded).toStrictEqual(['x']);
   });
 
   it('[B-DateTime-coreother02-03] a time zone dep gives the same answer wired or provided', async () => {
@@ -743,7 +743,7 @@ describe('wire/build', () => {
     const first = valueOf(await run(handler, {}));
     first.lookup('k');
     const second = valueOf(await run(handler, {}));
-    expect(started).toEqual(['config', 'secrets', 'targets']);
+    expect(started).toStrictEqual(['config', 'secrets', 'targets']);
     expect(second).toBe(first);
     expect(second.cache.size).toBe(1);
 
@@ -751,7 +751,7 @@ describe('wire/build', () => {
     const fake: Secrets = { get: (name) => `fake:${name}` };
     const overridden = wire({ ...routerFactories('real'), secrets: () => fake });
     const deps = valueOf(await run(overridden.deps));
-    expect(started).toEqual(['config', 'targets']);
+    expect(started).toStrictEqual(['config', 'targets']);
     expect(deps.targets.lookup('k')).toBe('fake:k');
   });
 
@@ -766,7 +766,7 @@ describe('wire/build', () => {
       { eager: true },
     );
     const outcome = await run(app.deps);
-    expect(defectOf(outcome)).toEqual(new Error('bad env'));
+    expect(defectOf(outcome)).toStrictEqual(new Error('bad env'));
   });
 
   it('[DL-32] invalid input', () => {

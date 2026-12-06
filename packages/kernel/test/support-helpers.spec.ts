@@ -30,7 +30,7 @@ describe('abortController', () => {
 describe('guardedCall', () => {
   it('[new] a call that returns a promise of 5 gives an ok result with 5', async () => {
     const result = await run(guardedCall(airlock, () => Promise.resolve(5)));
-    expect(result).toEqual({ kind: 'ok', value: 5 });
+    expect(result).toStrictEqual({ kind: 'ok', value: 5 });
   });
 
   it('[new] a call that throws gives a Slow failure that carries the thrown value, without a retry', async () => {
@@ -72,6 +72,6 @@ describe('settledProbe', () => {
     pending.reject({ code: 'no' });
     await flush();
     expect(probe.isDone()).toBe(true);
-    await expect(pending.promise).rejects.toEqual({ code: 'no' });
+    await expect(pending.promise).rejects.toStrictEqual({ code: 'no' });
   });
 });

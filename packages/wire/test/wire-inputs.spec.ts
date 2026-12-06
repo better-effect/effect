@@ -263,8 +263,8 @@ const indexed = (): Compiled => compileOnce(INDEXED_NAME, INDEXED_SOURCE);
 const errors = (): Compiled => compileOnce(ERRORS_NAME, ERRORS_SOURCE);
 
 function expectClean(compiled: Compiled): void {
-  expect(compiled.diagnostics).toEqual([]);
-  expect(compiled.unlocated).toEqual([]);
+  expect(compiled.diagnostics).toStrictEqual([]);
+  expect(compiled.unlocated).toStrictEqual([]);
   expect(compiled.stderr).toBe('');
   expect(compiled.status).toBe(0);
 }
@@ -289,15 +289,15 @@ function namedKeys(message: string): readonly string[] {
 
 function expectRefusedUse(id: string, ...keys: readonly string[]): void {
   const found = refusedAt(markedLine(REFUSED_SOURCE, id));
-  expect(found.map((diagnostic) => diagnostic.code)).toEqual(['TS2339']);
+  expect(found.map((diagnostic) => diagnostic.code)).toStrictEqual(['TS2339']);
   const expected = keys
     .map((key) => `"${key}"`)
     .toSorted((left, right) => left.localeCompare(right));
-  expect(namedKeys(found[0]?.message ?? '')).toEqual(expected);
+  expect(namedKeys(found[0]?.message ?? '')).toStrictEqual(expected);
 }
 
 function expectCleanCall(id: string): void {
-  expect(refusedAt(markedLine(REFUSED_SOURCE, id) - 1)).toEqual([]);
+  expect(refusedAt(markedLine(REFUSED_SOURCE, id) - 1)).toStrictEqual([]);
 }
 
 function expectRetired(id: string, name: string): void {
@@ -320,8 +320,8 @@ describe('wire/wire-inputs', () => {
   it(
     '[wire-inputs:1] a sound map and its exported check types compile clean',
     () => {
-      expect(accepted().diagnostics).toEqual([]);
-      expect(accepted().unlocated).toEqual([]);
+      expect(accepted().diagnostics).toStrictEqual([]);
+      expect(accepted().unlocated).toStrictEqual([]);
       expect(accepted().status).toBe(0);
     },
     COMPILE_TIMEOUT_MS,
@@ -381,12 +381,12 @@ describe('wire/wire-inputs', () => {
     '[wire-inputs:8] only the marked uses are refused, every diagnostic is in the refused file, and the compiler ran',
     () => {
       expect(accepted().status).toBe(0);
-      expect(accepted().diagnostics).toEqual([]);
-      expect(refused().status).toEqual(expect.any(Number));
+      expect(accepted().diagnostics).toStrictEqual([]);
+      expect(refused().status).toStrictEqual(expect.any(Number));
       expect(refused().status).not.toBe(0);
       for (const compiled of [accepted(), refused()]) {
         expect(compiled.stderr).toBe('');
-        expect(compiled.unlocated).toEqual([]);
+        expect(compiled.unlocated).toStrictEqual([]);
       }
       const marked = REFUSED_SOURCE.split('\n').flatMap((text, index) =>
         text.includes('// refuse:') ? [index + 1] : [],
@@ -394,7 +394,7 @@ describe('wire/wire-inputs', () => {
       const stray = refused().diagnostics.filter(
         (found) => found.file !== REFUSED_NAME || !marked.includes(found.line),
       );
-      expect(stray).toEqual([]);
+      expect(stray).toStrictEqual([]);
     },
     COMPILE_TIMEOUT_MS * 2,
   );
@@ -403,9 +403,11 @@ describe('wire/wire-inputs', () => {
     '[wire-inputs:9] [regression] an unannotated dependency read is refused on the read',
     () => {
       const found = refusedAt(markedLine(REFUSED_SOURCE, 'unannotated'));
-      expect(found.map((diagnostic) => diagnostic.code)).toEqual(['TS2339']);
+      expect(found.map((diagnostic) => diagnostic.code)).toStrictEqual(['TS2339']);
       expect(found[0]?.message).toContain("Property 'db' does not exist on type 'never'");
-      expect(refusedAt(lineEnding(REFUSED_SOURCE, 'export const untyped = wire({'))).toEqual([]);
+      expect(refusedAt(lineEnding(REFUSED_SOURCE, 'export const untyped = wire({'))).toStrictEqual(
+        [],
+      );
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -417,7 +419,7 @@ describe('wire/wire-inputs', () => {
       users: (deps) => deps.db.query('x'),
     } satisfies Factories<AppDeps>);
     const outcome = await run(typed.deps);
-    expect(outcome).toEqual({ kind: 'ok', value: { db, users: 1 } });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: { db, users: 1 } });
     expect(valueOf(outcome).db).toBe(db);
   });
 

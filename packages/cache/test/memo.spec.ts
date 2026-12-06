@@ -47,8 +47,8 @@ describe('cache/memo', () => {
     const m = memo(l.factory, { key: id });
     const results: unknown[] = [];
     for (const k of ['a', 'a', 'b', 1, 1]) results.push(await call(m(k)));
-    expect(l.loads).toEqual(['a', 'b', 1]);
-    expect(results).toEqual([
+    expect(l.loads).toStrictEqual(['a', 'b', 1]);
+    expect(results).toStrictEqual([
       { kind: 'ok', value: 'v-a' },
       { kind: 'ok', value: 'v-a' },
       { kind: 'ok', value: 'v-b' },
@@ -56,7 +56,7 @@ describe('cache/memo', () => {
       { kind: 'ok', value: 'v-1' },
     ]);
     await call(m('1'));
-    expect(l.loads).toEqual(['a', 'b', 1, '1']);
+    expect(l.loads).toStrictEqual(['a', 'b', 1, '1']);
   });
 
   it('[B-Cache-coreconc01-22] identity is the derived key', async () => {
@@ -87,7 +87,7 @@ describe('cache/memo', () => {
     await clock.advance(100);
     const results = await Promise.all(calls);
     expect(l.loads).toHaveLength(1);
-    expect(results).toEqual([
+    expect(results).toStrictEqual([
       { kind: 'ok', value: 5 },
       { kind: 'ok', value: 5 },
       { kind: 'ok', value: 5 },
@@ -186,7 +186,7 @@ describe('cache/memo', () => {
     values.push(await call(mg('k'), { clock }));
     await clock.advance(1000 * HOUR);
     values.push(await call(mg('k'), { clock }));
-    expect(values.map((v) => v.kind === 'ok' && v.value)).toEqual([5, 5, 5]);
+    expect(values.map((v) => v.kind === 'ok' && v.value)).toStrictEqual([5, 5, 5]);
     expect(good.loads).toHaveLength(1);
   });
 
@@ -203,10 +203,10 @@ describe('cache/memo', () => {
     expect(at999.kind === 'failure' && at999.error).toBe(F1);
     await clock.advance(2);
     const at1001 = await call(m('k'), { clock });
-    expect(at1001).toEqual({ kind: 'ok', value: 7 });
+    expect(at1001).toStrictEqual({ kind: 'ok', value: 7 });
     expect(l.loads).toHaveLength(2);
     await clock.advance(499);
-    expect(await call(m('k'), { clock })).toEqual({ kind: 'ok', value: 7 });
+    expect(await call(m('k'), { clock })).toStrictEqual({ kind: 'ok', value: 7 });
     expect(l.loads).toHaveLength(2);
   });
 
@@ -222,8 +222,8 @@ describe('cache/memo', () => {
     const second = await call(m('k'), { clock });
     const third = await call(m('k'), { clock });
     expect(first.kind === 'failure' && first.error).toBe(F1);
-    expect(second).toEqual({ kind: 'ok', value: 7 });
-    expect(third).toEqual({ kind: 'ok', value: 7 });
+    expect(second).toStrictEqual({ kind: 'ok', value: 7 });
+    expect(third).toStrictEqual({ kind: 'ok', value: 7 });
     expect(l.loads).toHaveLength(2);
   });
 
@@ -281,7 +281,7 @@ describe('cache/memo', () => {
     for (const k of ['short', 'long', 'bad']) await call(m(k), { clock });
     for (const k of ['short', 'long', 'bad']) await call(m(k), { clock });
     expect(calls).toHaveLength(3);
-    expect(calls.map((c) => [c.result.kind === 'ok', c.key])).toEqual([
+    expect(calls.map((c) => [c.result.kind === 'ok', c.key])).toStrictEqual([
       [true, 'short'],
       [true, 'long'],
       [false, 'bad'],
@@ -300,14 +300,14 @@ describe('cache/memo', () => {
     await clock.advance(SECOND + 1);
     await call(m('short'), { clock });
     await call(m('long'), { clock });
-    expect(l.loads).toEqual(['short', 'long', 'bad']);
+    expect(l.loads).toStrictEqual(['short', 'long', 'bad']);
     await call(m('bad'), { clock });
-    expect(l.loads).toEqual(['short', 'long', 'bad', 'bad']);
+    expect(l.loads).toStrictEqual(['short', 'long', 'bad', 'bad']);
     await clock.advance(MINUTE);
     await call(m('long'), { clock });
     expect(l.loads).toHaveLength(4);
     await call(m('short'), { clock });
-    expect(l.loads).toEqual(['short', 'long', 'bad', 'bad', 'short']);
+    expect(l.loads).toStrictEqual(['short', 'long', 'bad', 'bad', 'short']);
     await clock.advance(HOUR);
     await call(m('long'), { clock });
     expect(l.loads.at(-1)).toBe('long');
@@ -320,7 +320,9 @@ describe('cache/memo', () => {
     const waiters = [call(m('k'), { clock }), call(m('k'), { clock })];
     await flush();
     await clock.advance(10);
-    expect((await Promise.all(waiters)).map((o) => o.kind === 'ok' && o.value)).toEqual([3, 3]);
+    expect((await Promise.all(waiters)).map((o) => o.kind === 'ok' && o.value)).toStrictEqual([
+      3, 3,
+    ]);
     const later = call(m('k'), { clock });
     await flush();
     await clock.advance(10);
@@ -336,7 +338,7 @@ describe('cache/memo', () => {
     });
     for (const k of ['a', 'x', 'b']) await call(mc(k), { clock });
     for (const k of ['a', 'b']) await call(mc(k), { clock });
-    expect(capped.loads).toEqual(['a', 'x', 'b']);
+    expect(capped.loads).toStrictEqual(['a', 'x', 'b']);
   });
 
   it('[pr55] secret cache stores only a non-empty success', async () => {
@@ -390,7 +392,7 @@ describe('cache/memo', () => {
     const failed = await call(m(), { clock });
     expect(failed.kind).toBe('failure');
     const next = await call(m(), { clock });
-    expect(next).toEqual({ kind: 'ok', value: ['item'] });
+    expect(next).toStrictEqual({ kind: 'ok', value: ['item'] });
     expect(l.loads).toHaveLength(3);
     expect(keys.every((key) => key === undefined)).toBe(true);
   });
@@ -425,8 +427,8 @@ describe('cache/memo', () => {
     const joiner = call(m('k'), { clock });
     await flush();
     await clock.advance(MINUTE);
-    expect(await first).toEqual({ kind: 'ok', value: 'slow' });
-    expect(await joiner).toEqual({ kind: 'ok', value: 'slow' });
+    expect(await first).toStrictEqual({ kind: 'ok', value: 'slow' });
+    expect(await joiner).toStrictEqual({ kind: 'ok', value: 'slow' });
     await clock.advance(30 * SECOND);
     await call(m('k'), { clock });
     expect(l.loads).toHaveLength(1);
@@ -456,7 +458,7 @@ describe('cache/memo', () => {
     const first = await call(m('k'), { signal: controller.signal });
     expect(first.kind).toBe('aborted');
     const second = await call(m('k'));
-    expect(second).toEqual({ kind: 'ok', value: 'second' });
+    expect(second).toStrictEqual({ kind: 'ok', value: 'second' });
     expect(loads).toBe(2);
 
     const clock = fakeClock();
@@ -484,8 +486,8 @@ describe('cache/memo', () => {
     const pending = call(mr('k'), { clock });
     await flush();
     await clock.advance(10);
-    expect(await pending).toEqual({ kind: 'ok', value: 'fast' });
-    expect(await call(mr('k'), { clock })).toEqual({
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 'fast' });
+    expect(await call(mr('k'), { clock })).toStrictEqual({
       kind: 'ok',
       value: 'fast',
     });
@@ -518,10 +520,10 @@ describe('cache/memo', () => {
     const waiters = controllers.map((c) => call(m('k'), { clock, signal: c.signal }));
     await flush();
     controllers[0]?.abort('r1');
-    expect(await waiters[0]).toEqual({ kind: 'aborted', reason: 'r1' });
+    expect(await waiters[0]).toStrictEqual({ kind: 'aborted', reason: 'r1' });
     await clock.advance(100);
-    expect(await waiters[1]).toEqual({ kind: 'ok', value: 'value' });
-    expect(await waiters[2]).toEqual({ kind: 'ok', value: 'value' });
+    expect(await waiters[1]).toStrictEqual({ kind: 'ok', value: 'value' });
+    expect(await waiters[2]).toStrictEqual({ kind: 'ok', value: 'value' });
     expect(l.loads).toHaveLength(1);
 
     const cleanup = deferred<undefined>();
@@ -549,7 +551,7 @@ describe('cache/memo', () => {
     await flush();
     expect(started).toBe(2);
     await clock.advance(100);
-    expect(await fresh).toEqual({ kind: 'ok', value: 'load-2' });
+    expect(await fresh).toStrictEqual({ kind: 'ok', value: 'load-2' });
     cleanup.resolve(undefined);
     for (const outcome of await Promise.all(calls)) expect(outcome.kind).toBe('aborted');
   });
@@ -587,7 +589,7 @@ describe('cache/memo', () => {
     await clock.advance(100);
     await finished;
     late.abort('late');
-    expect(await call(after('k'), { clock })).toEqual({
+    expect(await call(after('k'), { clock })).toStrictEqual({
       kind: 'ok',
       value: 'done',
     });
@@ -620,8 +622,8 @@ describe('cache/memo', () => {
     );
     const joiningCall = (): Op<number> => joining();
     const outer = await call(joining());
-    expect(outer).toEqual({ kind: 'ok', value: 42 });
-    expect(await joined).toEqual({ kind: 'ok', value: 42 });
+    expect(outer).toStrictEqual({ kind: 'ok', value: 42 });
+    expect(await joined).toStrictEqual({ kind: 'ok', value: 42 });
     expect(innerRuns).toBe(1);
 
     let failedRuns = 0;
@@ -641,7 +643,7 @@ describe('cache/memo', () => {
     const m = memo(evicting.factory, { key: id, capacity: 3 });
     for (const k of keysOf(['a', 'b', 'c', 'd'])) await call(m(k));
     for (const k of ['b', 'c', 'd']) await call(m(k));
-    expect(evicting.loads).toEqual(['a', 'b', 'c', 'd']);
+    expect(evicting.loads).toStrictEqual(['a', 'b', 'c', 'd']);
     await call(m('a'));
     expect(evicting.loads).toHaveLength(5);
 
@@ -651,7 +653,7 @@ describe('cache/memo', () => {
     await call(mt('a'));
     await call(mt('d'));
     for (const k of ['a', 'c', 'd']) await call(mt(k));
-    expect(touched.loads).toEqual(['a', 'b', 'c', 'd']);
+    expect(touched.loads).toStrictEqual(['a', 'b', 'c', 'd']);
     await call(mt('b'));
     expect(touched.loads).toHaveLength(5);
 
@@ -660,9 +662,9 @@ describe('cache/memo', () => {
     await call(ms('a'));
     await call(ms('b'));
     await call(ms('b'));
-    expect(single.loads).toEqual(['a', 'b']);
+    expect(single.loads).toStrictEqual(['a', 'b']);
     await call(ms('a'));
-    expect(single.loads).toEqual(['a', 'b', 'a']);
+    expect(single.loads).toStrictEqual(['a', 'b', 'a']);
 
     const wide = loader<number, number, never>((k) => succeed(k));
     const mw = memo(wide.factory, { key: id, capacity: 10000 });
@@ -700,8 +702,8 @@ describe('cache/memo', () => {
     const c = call(m(1));
     await flush();
     gates[1]?.resolve(undefined);
-    expect(await b).toEqual({ kind: 'ok', value: 'value-1' });
-    expect(await c).toEqual({ kind: 'ok', value: 'value-1' });
+    expect(await b).toStrictEqual({ kind: 'ok', value: 'value-1' });
+    expect(await c).toStrictEqual({ kind: 'ok', value: 'value-1' });
     expect(loads.filter((k) => k === 2)).toHaveLength(1);
     expect(loads.filter((k) => k === 1)).toHaveLength(2);
   });
@@ -722,8 +724,8 @@ describe('cache/memo', () => {
     const second = run(m('k'), { config: { value: 7 } }, { clock });
     await flush();
     await clock.advance(10);
-    expect(await first).toEqual({ kind: 'ok', value: 42 });
-    expect(await second).toEqual({ kind: 'ok', value: 42 });
+    expect(await first).toStrictEqual({ kind: 'ok', value: 42 });
+    expect(await second).toStrictEqual({ kind: 'ok', value: 42 });
     expect(loads).toBe(1);
   });
 
@@ -737,7 +739,7 @@ describe('cache/memo', () => {
     await clock.advance(10);
     await Promise.all(both);
     expect(l.loads).toHaveLength(1);
-    expect(await call(outer('a'), { clock })).toEqual({
+    expect(await call(outer('a'), { clock })).toStrictEqual({
       kind: 'ok',
       value: 'inner',
     });
@@ -759,8 +761,8 @@ describe('cache/memo', () => {
     for (const bad of [Number.NaN, -5]) {
       const counting = loader<string, number, never>(always(succeed(1)));
       const m = memo(counting.factory, { key: id, ttl: () => bad });
-      expect(await call(m('k'))).toEqual({ kind: 'ok', value: 1 });
-      expect(await call(m('k'))).toEqual({ kind: 'ok', value: 1 });
+      expect(await call(m('k'))).toStrictEqual({ kind: 'ok', value: 1 });
+      expect(await call(m('k'))).toStrictEqual({ kind: 'ok', value: 1 });
       expect(counting.loads).toHaveLength(2);
     }
 
@@ -782,10 +784,10 @@ describe('cache/memo', () => {
     await flush();
     expect(l.loads).toHaveLength(2);
     await clock.advance(10);
-    expect(await second).toEqual({ kind: 'ok', value: 2 });
+    expect(await second).toStrictEqual({ kind: 'ok', value: 2 });
     await clock.advance(10);
-    expect(await first).toEqual({ kind: 'ok', value: 1 });
-    expect(await call(m('k'), { clock })).toEqual({ kind: 'ok', value: 1 });
+    expect(await first).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await call(m('k'), { clock })).toStrictEqual({ kind: 'ok', value: 1 });
     expect(l.loads).toHaveLength(2);
     expect(DEFAULT_SHARE_IN_FLIGHT).toBe(true);
   });
@@ -813,8 +815,8 @@ describe('cache/memo', () => {
     await clock.advance(50);
     expect(joinerSettled).toBe(false);
     await clock.advance(50);
-    expect(await joiner).toEqual({ kind: 'ok', value: 'done' });
-    expect(await starter).toEqual({ kind: 'ok', value: 'done' });
+    expect(await joiner).toStrictEqual({ kind: 'ok', value: 'done' });
+    expect(await starter).toStrictEqual({ kind: 'ok', value: 'done' });
 
     const l = loader<string, string, never>((_k, n) => succeed(`load-${String(n)}`, 100));
     const mc = memo(l.factory, { key: id });
@@ -827,7 +829,7 @@ describe('cache/memo', () => {
     const next = call(mc('k'), { clock });
     await flush();
     await clock.advance(100);
-    expect(await next).toEqual({ kind: 'ok', value: 'load-2' });
+    expect(await next).toStrictEqual({ kind: 'ok', value: 'load-2' });
   });
 
   it('[new] memo and batch are separate features', async () => {
@@ -838,7 +840,7 @@ describe('cache/memo', () => {
     await flush();
     await clock.advance(10);
     await Promise.all(together);
-    expect(l.loads).toEqual(['a', 'b']);
+    expect(l.loads).toStrictEqual(['a', 'b']);
   });
 
   it('[new] a failure stored under the default ttl is a Result replay, not a rerun of cleanup', async () => {

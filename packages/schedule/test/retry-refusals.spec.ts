@@ -50,12 +50,12 @@ describe('schedule/retry-refusals', () => {
     const firstRun = run(retried, {}, { clock: first });
     const secondRun = run(retried, {}, { clock: second });
     await flush();
-    expect(first.pending).toEqual([RETRY_DELAY_MS]);
-    expect(second.pending).toEqual([RETRY_DELAY_MS]);
+    expect(first.pending).toStrictEqual([RETRY_DELAY_MS]);
+    expect(second.pending).toStrictEqual([RETRY_DELAY_MS]);
     await first.advance(RETRY_DELAY_MS);
-    expect(await firstRun).toEqual({ kind: 'ok', value: 'done' });
-    expect(second.pending).toEqual([RETRY_DELAY_MS]);
+    expect(await firstRun).toStrictEqual({ kind: 'ok', value: 'done' });
+    expect(second.pending).toStrictEqual([RETRY_DELAY_MS]);
     await second.advance(RETRY_DELAY_MS);
-    expect(await secondRun).toEqual({ kind: 'ok', value: 'done' });
+    expect(await secondRun).toStrictEqual({ kind: 'ok', value: 'done' });
   });
 });

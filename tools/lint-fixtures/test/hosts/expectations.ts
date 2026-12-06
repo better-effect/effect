@@ -191,7 +191,7 @@ export const expectRowReported = (row: HostRow): void => {
       continue;
     }
     const run = runFor(key(host, 'violations'));
-    expect(violationVerdict(host, run, row.file, rule)).toEqual(completedViolation(host));
+    expect(violationVerdict(host, run, row.file, rule)).toStrictEqual(completedViolation(host));
   }
 };
 

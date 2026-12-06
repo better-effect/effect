@@ -80,19 +80,19 @@ async function endsWithoutSlowSibling(
     await flushAll();
     await clock.advance(10);
     await flushAll();
-    expect(log).toEqual(['release z', 'outcome']);
+    expect(log).toStrictEqual(['release z', 'outcome']);
     const outcome = await pending;
     expect(outcome.kind).toBe(kind);
     expect(kind === 'failure' ? failureOf(outcome) : defectOf(outcome)).toBe(ending);
-    expect(suppressedOf(outcome)).toEqual([]);
+    expect(suppressedOf(outcome)).toStrictEqual([]);
     expect(seen).toBe(ending);
     late.resolve(releasable(log, 'late'));
     await flushAll();
     await clock.advance(30);
     await flushAll();
-    expect(log).toEqual(['release z', 'outcome', 'release late']);
+    expect(log).toStrictEqual(['release z', 'outcome', 'release late']);
   });
-  expect(unhandled).toEqual([]);
+  expect(unhandled).toStrictEqual([]);
 }
 
 describe('wire/typed-failures', () => {
@@ -149,16 +149,16 @@ describe('wire/typed-failures', () => {
     const unhandled = await unhandledDuring(async () => {
       const pending = marking(log, run(app.deps));
       await flushAll();
-      expect(log).toEqual(['outcome']);
+      expect(log).toStrictEqual(['outcome']);
       const outcome = await pending;
       expect(defectOf(outcome)).toBe(boom);
-      expect(suppressedOf(outcome)).toEqual([]);
+      expect(suppressedOf(outcome)).toStrictEqual([]);
       answer.resolve(releasable(log, 'consumer'));
       await flushAll();
-      expect(log).toEqual(['outcome', 'release consumer']);
+      expect(log).toStrictEqual(['outcome', 'release consumer']);
     });
     expect(calls).toBe(1);
-    expect(unhandled).toEqual([]);
+    expect(unhandled).toStrictEqual([]);
   });
 
   it('[DL-32] disposing an abandoned value from an attempt that read an unbuilt dep does not hold the outcome', async () => {
@@ -187,20 +187,20 @@ describe('wire/typed-failures', () => {
       await flushAll();
       arrival.resolve();
       await flushAll();
-      expect(log.toSorted((left, right) => left.localeCompare(right))).toEqual([
+      expect(log.toSorted((left, right) => left.localeCompare(right))).toStrictEqual([
         'dispose start',
         'outcome',
       ]);
       const outcome = await pending;
       expect(defectOf(outcome)).toBe(lateBoom);
-      expect(suppressedOf(outcome)).toEqual([]);
+      expect(suppressedOf(outcome)).toStrictEqual([]);
       disposal.resolve();
       await flushAll();
       expect(log.at(-1)).toBe('dispose end');
     });
     expect(log.filter((line) => line === 'dispose start')).toHaveLength(1);
     expect(calls).toBe(1);
-    expect(unhandled).toEqual([]);
+    expect(unhandled).toStrictEqual([]);
   });
 
   it('[DL-32] an abandoned value whose disposal throws while the build drains leaves the outcome unchanged', async () => {
@@ -236,14 +236,14 @@ describe('wire/typed-failures', () => {
         },
       });
       await flushAll();
-      expect(log).toEqual(['drain start', 'dispose abandoned']);
+      expect(log).toStrictEqual(['drain start', 'dispose abandoned']);
       draining.resolve();
       const outcome = await pending;
       expect(failureOf(outcome)).toBe(failure);
-      expect(suppressedOf(outcome)).toEqual([]);
+      expect(suppressedOf(outcome)).toStrictEqual([]);
     });
-    expect(log).toEqual(['drain start', 'dispose abandoned', 'drain end', 'outcome']);
-    expect(unhandled).toEqual([]);
+    expect(log).toStrictEqual(['drain start', 'dispose abandoned', 'drain end', 'outcome']);
+    expect(unhandled).toStrictEqual([]);
   });
 
   it('[DL-32] a typed failure whose cleanup throws becomes a defect with the failure errors', async () => {

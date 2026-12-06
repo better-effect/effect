@@ -77,8 +77,11 @@ describe('node rules in the root configs', () => {
     expect(declaring.length).toBeGreaterThan(0);
     for (const rule of NODE_RULES) {
       const holders = blocksSetting(blocks, rule);
-      expect({ rule, holders: holders.length }).toEqual({ rule, holders: 1 });
-      expect({ rule, value: rulesOf(holders[0] ?? {})[rule] }).toEqual({ rule, value: 'error' });
+      expect({ rule, holders: holders.length }).toStrictEqual({ rule, holders: 1 });
+      expect({ rule, value: rulesOf(holders[0] ?? {})[rule] }).toStrictEqual({
+        rule,
+        value: 'error',
+      });
       expect(declaring).toContain(holders[0]);
     }
   });
@@ -90,12 +93,12 @@ describe('node rules in the root configs', () => {
         .filter(([id, value]) => NODE_RULES.includes(id) && value !== 'error')
         .map(([id]) => id),
     );
-    expect(offenders).toEqual([]);
+    expect(offenders).toStrictEqual([]);
     const nodeRulesInExceptionBlocks = blocks
       .filter((block) => 'files' in block && block['files'] !== undefined)
       .filter((block) => NODE_RULES.some((rule) => rule in rulesOf(block)))
       .filter((block) => asList(block['files']).some((entry) => entry !== '**/*.ts'));
-    expect(nodeRulesInExceptionBlocks).toEqual([]);
+    expect(nodeRulesInExceptionBlocks).toStrictEqual([]);
   });
 
   it('[ND-03] [regression] the oxlint config enables no node rule and no node plugin', async () => {
@@ -104,7 +107,7 @@ describe('node rules in the root configs', () => {
     const overrides = asList(top['overrides']).filter(isRecord);
     const everyRule = [top, ...overrides].flatMap((block) => Object.keys(rulesOf(block)));
     expect(everyRule.length).toBeGreaterThan(0);
-    expect(everyRule.filter(isNodeRuleId)).toEqual([]);
+    expect(everyRule.filter(isNodeRuleId)).toStrictEqual([]);
     const plugins = [top, ...overrides].flatMap((block) => asList(block['plugins']));
     expect(plugins).not.toContain(NODE_PLUGIN);
   });
@@ -112,13 +115,13 @@ describe('node rules in the root configs', () => {
   it('[ND-04] the CLI states the Node 24.8 floor and every other package keeps Node 24', async () => {
     const names = packageNames();
     expect(names).toContain(CLI_PACKAGE);
-    expect(names.length).toBe(10);
+    expect(names).toHaveLength(10);
     const floors = await Promise.all(
       names.map(async (name) => ({ name, node: await nodeFloorOf(name) })),
     );
-    expect(floors.map((entry) => entry.name).toSorted()).toEqual(names.toSorted());
+    expect(floors.map((entry) => entry.name).toSorted()).toStrictEqual(names.toSorted());
     for (const { name, node } of floors) {
-      expect({ name, node }).toEqual({
+      expect({ name, node }).toStrictEqual({
         name,
         node: name === CLI_PACKAGE ? CLI_FLOOR : DEFAULT_FLOOR,
       });

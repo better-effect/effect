@@ -35,8 +35,8 @@ describe('core/op', () => {
       n += 1;
       return Promise.resolve(n);
     });
-    expect(await counting(NONE)).toEqual(ok(1));
-    expect(await counting(NONE)).toEqual(ok(1));
+    expect(await counting(NONE)).toStrictEqual(ok(1));
+    expect(await counting(NONE)).toStrictEqual(ok(1));
     expect(executions).toBe(2);
   });
 
@@ -55,10 +55,10 @@ describe('core/op', () => {
     const main = op('main')(async (ctx) => (await ctx.use(a)) + (await ctx.use(b)));
     const running = main(NONE);
     await flush();
-    expect(log).toEqual(['a', 'b']);
+    expect(log).toStrictEqual(['a', 'b']);
     gate.resolve(undefined);
-    expect(await running).toEqual(ok(3));
-    expect(log).toEqual(['a', 'b']);
+    expect(await running).toStrictEqual(ok(3));
+    expect(log).toStrictEqual(['a', 'b']);
   });
 
   it('[B-Effect-coreconc02-01] an op stored as a method reads this', async () => {
@@ -69,7 +69,7 @@ describe('core/op', () => {
         return op('op-626')(async (ctx) => (await ctx.use(addFive)) + this.value);
       },
     };
-    expect(await holder.build()(NONE)).toEqual(ok(15));
+    expect(await holder.build()(NONE)).toStrictEqual(ok(15));
   });
 
   it('[B-Effect-coreconc02-01] a loop of one hundred awaited sub-ops', async () => {
@@ -81,7 +81,7 @@ describe('core/op', () => {
       }
       return sum;
     });
-    expect(await total(NONE)).toEqual(ok(4950));
+    expect(await total(NONE)).toStrictEqual(ok(4950));
   });
 
   it('[B-Effect-coreconc02-01] construction has no side effects even when the body starts synchronously', async () => {
@@ -93,9 +93,9 @@ describe('core/op', () => {
         return 0;
       });
     const built = factory();
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
     await built(NONE);
-    expect(log).toEqual(['ran']);
+    expect(log).toStrictEqual(['ran']);
   });
 
   it('[B-Effect-coreconc02-01] the call returns a promise and never throws synchronously', async () => {
@@ -110,7 +110,7 @@ describe('core/op', () => {
     const sub = op('sub')(async () => Promise.resolve(1));
     const main = op('main')(async (ctx) => ctx.use(sub));
     const result = await main(NONE);
-    expect(result).toEqual(ok(1));
+    expect(result).toStrictEqual(ok(1));
   });
 
   it("[B-Effect-coreconc01-14] use hands over this run's deps and context", async () => {
@@ -129,7 +129,7 @@ describe('core/op', () => {
     };
     const main = op<{ deps: { tag: string } }>('main')(async (ctx) => ctx.use(sub));
     const result = await main(deps, { clock, random });
-    expect(result).toEqual(ok(['d', true, true]));
+    expect(result).toStrictEqual(ok(['d', true, true]));
     expect(Object.is(seenDeps, deps)).toBe(true);
   });
 
@@ -137,7 +137,7 @@ describe('core/op', () => {
     const value = { n: 1 };
     const main = op('main')(async () => Promise.resolve(value));
     const result = await main(NONE);
-    expect(result).toEqual({ kind: 'ok', value: { n: 1 } });
+    expect(result).toStrictEqual({ kind: 'ok', value: { n: 1 } });
     expect(result.kind === 'ok' && result.value).toBe(value);
   });
 
@@ -153,7 +153,7 @@ describe('core/op', () => {
     expect(result.kind === 'failure' && result.error).toBe(
       loaded.kind === 'failure' && loaded.error,
     );
-    expect(Object.keys(result).sort()).toEqual(['error', 'kind']);
+    expect(Object.keys(result).sort()).toStrictEqual(['error', 'kind']);
   });
 
   it('[B-Effect-coreconc01-11] a successful Result is read as a value', async () => {
@@ -163,7 +163,7 @@ describe('core/op', () => {
       if (loaded.kind !== 'ok') return unreachable(`unexpected ${loaded.kind}`);
       return loaded.value;
     });
-    expect(await main(NONE)).toEqual({ kind: 'ok', value: 7 });
+    expect(await main(NONE)).toStrictEqual({ kind: 'ok', value: 7 });
   });
 
   it('[B-Effect-coreconc02-02] fail after an earlier success reports the failure and stops the body', async () => {
@@ -179,7 +179,7 @@ describe('core/op', () => {
     const outcome = await settledPlain(main);
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error).toBe(error);
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
   });
 
   it('[B-Effect-coreconc02-02] a plain Error thrown before the first await is a defect', async () => {
@@ -190,7 +190,7 @@ describe('core/op', () => {
       pending = main(NONE);
     }).not.toThrow();
     await expect(pending).rejects.toBe(boom);
-    expect(await settledPlain(main)).toEqual({ kind: 'defect', defect: boom });
+    expect(await settledPlain(main)).toStrictEqual({ kind: 'defect', defect: boom });
     const outcome = await settledPlain(main);
     expect(outcome.kind === 'defect' && outcome.defect).toBe(boom);
   });
@@ -210,7 +210,7 @@ describe('core/op', () => {
       expect(outcome.kind === 'defect' && Object.is(outcome.defect, thrown)).toBe(true);
       await flush();
       await flush();
-      expect(reports).toEqual([]);
+      expect(reports).toStrictEqual([]);
     } finally {
       process.off('unhandledRejection', onReport);
       process.off('uncaughtException', onReport);
@@ -223,7 +223,7 @@ describe('core/op', () => {
       await ctx.use(sub);
       return throwNow('late');
     });
-    expect(await settledPlain(main)).toEqual({
+    expect(await settledPlain(main)).toStrictEqual({
       kind: 'defect',
       defect: 'late',
     });
@@ -256,7 +256,7 @@ describe('core/op', () => {
       }
     });
     const outcome = await settledPlain(main);
-    expect(log).toEqual(['cleanup']);
+    expect(log).toStrictEqual(['cleanup']);
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error).toBe(error);
   });
@@ -275,9 +275,9 @@ describe('core/op', () => {
       }
     });
     const result = await main(NONE);
-    expect(result).toEqual({ kind: 'failure', error });
+    expect(result).toStrictEqual({ kind: 'failure', error });
     expect(result.kind === 'failure' && result.error).toBe(error);
-    expect(log).toEqual(['cleanup']);
+    expect(log).toStrictEqual(['cleanup']);
   });
 
   const anyFailures: readonly (readonly [string, unknown])[] = [

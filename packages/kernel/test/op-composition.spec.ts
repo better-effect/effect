@@ -75,7 +75,7 @@ describe('core/op', () => {
     const load = op('load')(async () => Promise.resolve(5));
     const check = (value: number) => op('check')(async () => Promise.resolve(value * 2));
     const main = op('main')(async (ctx) => ctx.use(check(await ctx.use(load))));
-    expect(await main(NONE)).toEqual(ok(10));
+    expect(await main(NONE)).toStrictEqual(ok(10));
   });
 
   it('[B-Config-coreother01-11] a failing extra check carries its own message', async () => {
@@ -94,7 +94,7 @@ describe('core/op', () => {
     const outcome = await settledPlain(main);
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && outcome.error.message).toBe('port out of range');
-    expect(checked).toEqual([5]);
+    expect(checked).toStrictEqual([5]);
   });
 
   const sources: readonly (readonly [string, unknown])[] = [
@@ -146,7 +146,7 @@ describe('core/op', () => {
 
   it('[B-TextDiff-coreother04-01] a patch that matches ends ok with the patched text', async () => {
     const script: readonly EditLine[] = [{ context: 'one' }, { context: 'two', replacement: '2' }];
-    expect(await patch('a.txt', 'one\ntwo', script)(NONE)).toEqual(ok('one\n2'));
+    expect(await patch('a.txt', 'one\ntwo', script)(NONE)).toStrictEqual(ok('one\n2'));
   });
 
   it('[B-TextDiff-coreother04-01] a wrong-length input is also rejected as a typed failure', async () => {
@@ -203,7 +203,7 @@ describe('core/op', () => {
     const result = await migrate(['001-init', '002-users'], async () => {
       await Promise.resolve();
     })(NONE);
-    expect(result).toEqual(ok(['001-init', '002-users']));
+    expect(result).toStrictEqual(ok(['001-init', '002-users']));
   });
 
   interface Logger {
@@ -216,12 +216,12 @@ describe('core/op', () => {
     );
 
   it('[B-Context-coreother02-03] an optional dep given as undefined is absent', async () => {
-    expect(await readLog()({ log: undefined })).toEqual(ok('fallback'));
-    expect(await readLog()({})).toEqual(ok('fallback'));
+    expect(await readLog()({ log: undefined })).toStrictEqual(ok('fallback'));
+    expect(await readLog()({})).toStrictEqual(ok('fallback'));
   });
 
   it('[B-Context-coreother02-03] an optional dep that is present is used', async () => {
-    expect(await readLog()({ log: { name: 'custom' } })).toEqual(ok('custom'));
+    expect(await readLog()({ log: { name: 'custom' } })).toStrictEqual(ok('custom'));
   });
 
   it('[B-Context-coreother02-03] a required dep that is undefined at run time is a defect where it is first used', async () => {
@@ -240,7 +240,7 @@ describe('core/op', () => {
     const outcome = unwrap(await run(settle(querying), broken));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && outcome.defect).toBeInstanceOf(TypeError);
-    expect(await idle(broken)).toEqual(ok('idle'));
+    expect(await idle(broken)).toStrictEqual(ok('idle'));
   });
 
   it('[B-Effect-coreconc02-01] deps are passed by reference, never copied or frozen', async () => {

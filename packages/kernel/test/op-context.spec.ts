@@ -41,7 +41,7 @@ describe('core/op', () => {
       await flush();
     }
     const result = await running;
-    expect(result).toEqual(ok([5000, 9000, 1000]));
+    expect(result).toStrictEqual(ok([5000, 9000, 1000]));
     const last = result.kind === 'ok' ? (result.value[2] ?? 0) : 0;
     expect(BigInt(last) * 1_000_000n).toBe(1_000_000_000n);
   });
@@ -73,7 +73,7 @@ describe('core/op', () => {
       await deps.clock.advance(100);
       return [afterSet, deps.clock.monotonic(), deps.clock.now()];
     });
-    expect(await main({ clock })).toEqual(ok([0, 100, 100]));
+    expect(await main({ clock })).toStrictEqual(ok([0, 100, 100]));
   });
 
   it('[B-Effect-coreconc01-44] elapsed time is measured with the monotonic reading, not with now differences', async () => {
@@ -90,7 +90,7 @@ describe('core/op', () => {
       wallDifference = deps.clock.now() - n0;
       return m1 - m0;
     });
-    expect(await main({ clock })).toEqual(ok(100));
+    expect(await main({ clock })).toStrictEqual(ok(100));
     expect(wallDifference).toBeLessThan(0);
   });
 
@@ -100,7 +100,7 @@ describe('core/op', () => {
     );
     const first = await main(NONE);
     const second = await main(NONE);
-    expect(first.kind === 'ok' && [first.value[0], first.value[1]]).toEqual([false, true]);
+    expect(first.kind === 'ok' && [first.value[0], first.value[1]]).toStrictEqual([false, true]);
     expect(
       first.kind === 'ok' && second.kind === 'ok' && Object.is(first.value[2], second.value[2]),
     ).toBe(true);
@@ -111,7 +111,7 @@ describe('core/op', () => {
     const real = Math.random;
     Math.random = () => 0.25;
     try {
-      expect(await main(NONE)).toEqual(ok(0.25));
+      expect(await main(NONE)).toStrictEqual(ok(0.25));
     } finally {
       Math.random = real;
     }
@@ -141,7 +141,7 @@ describe('core/op', () => {
       const [third, sameSource] = await ctx.use(sub);
       return [...draws, third, sameSource] as const;
     });
-    expect(await main(NONE, { random: source })).toEqual(ok([0.1, 0.9, 0.5, true]));
+    expect(await main(NONE, { random: source })).toStrictEqual(ok([0.1, 0.9, 0.5, true]));
   });
 
   it('[S-core-30] an overriding clock drives now and sleep', async () => {
@@ -155,7 +155,7 @@ describe('core/op', () => {
     await flush();
     expect(state.isDone()).toBe(false);
     await clock.advance(50);
-    expect(await running).toEqual(ok(1050));
+    expect(await running).toStrictEqual(ok(1050));
   });
 
   it('[S-core-02] unknown context fields reach sub-ops unchanged', async () => {
@@ -168,7 +168,7 @@ describe('core/op', () => {
       return Promise.resolve(ok(1));
     };
     const outer = op('outer')(async (ctx) => ctx.use(inner));
-    expect(await outer(NONE, ctx)).toEqual(ok(1));
+    expect(await outer(NONE, ctx)).toStrictEqual(ok(1));
     expect(Object.is(seen, span)).toBe(true);
   });
 
@@ -218,7 +218,7 @@ describe('core/op', () => {
         });
         const running = main(NONE, { clock });
         await clock.advance(5);
-        expect(await running).toEqual(ok(2));
+        expect(await running).toStrictEqual(ok(2));
       }
       expect(counting.count()).toBe(0);
     } finally {
@@ -263,6 +263,6 @@ describe('core/op', () => {
     const running = main(NONE, { clock, random: () => 0.75 });
     await flush();
     await clock.advance(1);
-    expect(await running).toEqual(ok([0.75, 7]));
+    expect(await running).toStrictEqual(ok([0.75, 7]));
   });
 });

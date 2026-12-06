@@ -150,7 +150,7 @@ describe('the case table without code generation', () => {
     (_name, family, id) => {
       const expected = summaryOf(EXPECTED, id);
       expect(expected).toBeDefined();
-      expect(summaryOf(sharedRun(family, true).summaries, id)).toEqual(expected);
+      expect(summaryOf(sharedRun(family, true).summaries, id)).toStrictEqual(expected);
     },
     CHILD_TIMEOUT_MS,
   );
@@ -162,9 +162,9 @@ describe('the code generation mode', () => {
     (family) => {
       const open = sharedRun(family, false);
       const banned = sharedRun(family, true);
-      expect([open.codegen, banned.codegen]).toEqual(['allowed', 'blocked']);
-      expect([open.jitless, banned.jitless]).toEqual([false, false]);
-      expect(open.summaries).toEqual(banned.summaries);
+      expect([open.codegen, banned.codegen]).toStrictEqual(['allowed', 'blocked']);
+      expect([open.jitless, banned.jitless]).toStrictEqual([false, false]);
+      expect(open.summaries).toStrictEqual(banned.summaries);
     },
     CHILD_TIMEOUT_MS,
   );
@@ -177,7 +177,7 @@ describe('the code generation mode', () => {
       expect(report.summaries).toHaveLength(1);
       const summary = summaryOf(report.summaries, 'K01');
       expect(summary).toMatchObject({ kind: 'defect', errorName: 'EvalError' });
-      expect(summary).not.toEqual(summaryOf(EXPECTED, 'K01'));
+      expect(summary).not.toStrictEqual(summaryOf(EXPECTED, 'K01'));
     },
     CHILD_TIMEOUT_MS,
   );
@@ -201,7 +201,7 @@ describe('the README', () => {
       const report = runChild(family, { disallowCodegen: true, setup });
       expect(report.codegen).toBe('blocked');
       expect(report.jitless).toBe(true);
-      expect(report.summaries).toEqual(EXPECTED);
+      expect(report.summaries).toStrictEqual(EXPECTED);
     },
     CHILD_TIMEOUT_MS,
   );
@@ -249,7 +249,7 @@ describe('an abort after the result was chosen', () => {
       { signal: direct.signal },
     );
     expect(direct.signal.aborted).toBe(true);
-    expect(result).toEqual({ kind: 'ok', value: 'ordinary' });
+    expect(result).toStrictEqual({ kind: 'ok', value: 'ordinary' });
     const settled = new AbortController();
     const outcome = await run(
       settle(decode(abortingValidator(settled))('in')),
@@ -257,6 +257,6 @@ describe('an abort after the result was chosen', () => {
       { signal: settled.signal },
     );
     expect(settled.signal.aborted).toBe(true);
-    expect(outcome).toEqual({ kind: 'ok', value: { kind: 'ok', value: 'ordinary' } });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: { kind: 'ok', value: 'ordinary' } });
   });
 });

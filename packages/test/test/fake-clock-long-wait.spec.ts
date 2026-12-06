@@ -73,12 +73,12 @@ describe('test/fake-clock-long-wait', () => {
     const host = useHost();
     const clock = realClock();
     const sleep = sleeping(clock, LIMIT + 1);
-    expect(host.delays()).toEqual([LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT]);
     await host.fireOnTime();
     expect(sleep.isDone()).toBe(false);
-    expect(host.delays()).toEqual([LIMIT, 1]);
+    expect(host.delays()).toStrictEqual([LIMIT, 1]);
     expect(clock.now()).toBe(NOW);
-    expect(clock.pending).toEqual([]);
+    expect(clock.pending).toStrictEqual([]);
     await host.fireOnTime();
     await expectResolved(sleep);
     expect(host.live()).toBe(0);
@@ -88,12 +88,12 @@ describe('test/fake-clock-long-wait', () => {
     const host = useHost();
     const clock = realClock();
     const sleep = sleeping(clock, 2 * LIMIT + 5);
-    expect(host.delays()).toEqual([LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT]);
     await host.fireOnTime();
-    expect(host.delays()).toEqual([LIMIT, LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT, LIMIT]);
     expect(host.live()).toBe(1);
     await host.fireOnTime();
-    expect(host.delays()).toEqual([LIMIT, LIMIT, 5]);
+    expect(host.delays()).toStrictEqual([LIMIT, LIMIT, 5]);
     expect(host.live()).toBe(1);
     await host.fireOnTime();
     await expectResolved(sleep);
@@ -101,7 +101,7 @@ describe('test/fake-clock-long-wait', () => {
     const before = host.delays().length;
     const fraction = sleeping(clock, LIMIT + 0.5);
     await host.fireOnTime();
-    expect(host.delays().slice(before)).toEqual([LIMIT, 1]);
+    expect(host.delays().slice(before)).toStrictEqual([LIMIT, 1]);
     await host.fireOnTime();
     await expectResolved(fraction);
   });
@@ -109,10 +109,10 @@ describe('test/fake-clock-long-wait', () => {
   it('[FW-03] [regression] a wait of exactly the limit takes one timer', async () => {
     const host = useHost();
     const sleep = sleeping(realClock(), LIMIT);
-    expect(host.delays()).toEqual([LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT]);
     await host.fireOnTime();
     await expectResolved(sleep);
-    expect(host.delays()).toEqual([LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT]);
   });
 
   it.each([
@@ -125,10 +125,10 @@ describe('test/fake-clock-long-wait', () => {
     async (ms, delay) => {
       const host = useHost();
       const sleep = sleeping(realClock(), ms);
-      expect(host.delays()).toEqual([delay]);
+      expect(host.delays()).toStrictEqual([delay]);
       await host.fireOnTime();
       await expectResolved(sleep);
-      expect(host.delays()).toEqual([delay]);
+      expect(host.delays()).toStrictEqual([delay]);
     },
   );
 
@@ -146,7 +146,7 @@ describe('test/fake-clock-long-wait', () => {
         expect(abortListeners(controller.signal)).toBe(listening);
       }
       expect(sleep.isDone()).toBe(false);
-      expect(host.delays()).toEqual([LIMIT, LIMIT, LIMIT, LIMIT]);
+      expect(host.delays()).toStrictEqual([LIMIT, LIMIT, LIMIT, LIMIT]);
       controller.abort(reason);
       await expect(sleep.pending).rejects.toBe(reason);
       expect(host.live()).toBe(0);
@@ -162,9 +162,9 @@ describe('test/fake-clock-long-wait', () => {
     await host.fireOnTime();
     controller.abort(reason);
     await drain();
-    expect(host.states()).toEqual(['fired', 'cleared']);
+    expect(host.states()).toStrictEqual(['fired', 'cleared']);
     await expect(sleep.pending).rejects.toBe(reason);
-    expect(host.delays()).toEqual([LIMIT, LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT, LIMIT]);
     expect(abortListeners(controller.signal)).toBe(0);
   });
 
@@ -173,7 +173,7 @@ describe('test/fake-clock-long-wait', () => {
     const reason = new Error('stop');
     const sleep = sleeping(realClock(), LIMIT + 1, AbortSignal.abort(reason));
     await expect(sleep.pending).rejects.toBe(reason);
-    expect(host.delays()).toEqual([]);
+    expect(host.delays()).toStrictEqual([]);
   });
 
   it('[FW-08] a late timer ends a wait whose end has passed', async () => {
@@ -181,7 +181,7 @@ describe('test/fake-clock-long-wait', () => {
     const sleep = sleeping(realClock(), LIMIT + 10);
     await host.fireAt(LIMIT + LATE);
     await expectResolved(sleep);
-    expect(host.delays()).toEqual([LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT]);
   });
 
   it('[FW-09] a late timer orders only what is left', async () => {
@@ -189,7 +189,7 @@ describe('test/fake-clock-long-wait', () => {
     const sleep = sleeping(realClock(), 2 * LIMIT);
     await host.fireAt(LIMIT + 100);
     expect(sleep.isDone()).toBe(false);
-    expect(host.delays()).toEqual([LIMIT, LIMIT - 100]);
+    expect(host.delays()).toStrictEqual([LIMIT, LIMIT - 100]);
     await host.fireOnTime();
     await expectResolved(sleep);
   });
@@ -199,7 +199,7 @@ describe('test/fake-clock-long-wait', () => {
     const sleep = sleeping(realClock(), LIMIT + 1);
     await host.fireAt(LIMIT - 0.5);
     expect(sleep.isDone()).toBe(false);
-    expect(host.delays()).toEqual([LIMIT, 2]);
+    expect(host.delays()).toStrictEqual([LIMIT, 2]);
   });
 
   it('[FW-11] a deadline above the limit on a real-mode clock is not reached by the first timer', async () => {
@@ -207,10 +207,10 @@ describe('test/fake-clock-long-wait', () => {
     const waiting = waitingForAbort();
     const pending = early(run(timeout(waiting.target, LIMIT + 10), {}, { clock: realClock() }));
     await drain();
-    expect(host.delays()).toEqual([LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT]);
     await host.fireOnTime();
     expect(waiting.isAborted()).toBe(false);
-    expect(host.delays()).toEqual([LIMIT, 10]);
+    expect(host.delays()).toStrictEqual([LIMIT, 10]);
     await host.fireOnTime();
     const outcome = await pending;
     expect(outcome.kind).toBe('failure');
@@ -224,8 +224,8 @@ describe('test/fake-clock-long-wait', () => {
     const clock = fakeClock({ now: NOW });
     const sleep = sleeping(clock, LIMIT + 1);
     await drain();
-    expect(host.delays()).toEqual([]);
-    expect(clock.pending).toEqual([LIMIT + 1 + NOW]);
+    expect(host.delays()).toStrictEqual([]);
+    expect(clock.pending).toStrictEqual([LIMIT + 1 + NOW]);
     expect(sleep.isDone()).toBe(false);
   });
 });

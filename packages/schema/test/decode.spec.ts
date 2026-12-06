@@ -28,7 +28,7 @@ type UserValue = { name: string; age: number };
 describe('schema/decode', () => {
   it('[D-32] valid input ends ok with the validator output', async () => {
     const outcome = await run(decode(User)({ name: 'Ada', age: 36 }));
-    expect(valueOf(outcome)).toEqual({ name: 'Ada', age: 36 });
+    expect(valueOf(outcome)).toStrictEqual({ name: 'Ada', age: 36 });
   });
 
   it('[D-32] the output of a transforming schema is what the op yields', async () => {
@@ -47,13 +47,13 @@ describe('schema/decode', () => {
     const failure = failureOf(outcome);
     expect(failure).toBeInstanceOf(ParseError);
     expect(failure.name).toBe('ParseError');
-    expect(failure.issues.map((issue) => issue.path)).toEqual([['name'], ['age']]);
+    expect(failure.issues.map((issue) => issue.path)).toStrictEqual([['name'], ['age']]);
   });
 
   it('[D-32] the failure is a typed failure that a parent op can recover from by name', async () => {
     const fallback: UserValue = { name: 'anon', age: 0 };
     const recovered = recover(decode(User)({ name: 1 }), { ParseError: () => fallback });
-    expect(valueOf(await run(recovered))).toEqual(fallback);
+    expect(valueOf(await run(recovered))).toStrictEqual(fallback);
     typeOnly(() => {
       // @ts-expect-error -- decode cannot fail with NotFound, so handling it is a type error
       recover(decode(User)({}), { NotFound: () => null });
@@ -65,11 +65,11 @@ describe('schema/decode', () => {
     const decoder = decode(counting.schema);
     const first = decoder('a');
     const second = decoder('b');
-    expect(counting.seen).toEqual([]);
+    expect(counting.seen).toStrictEqual([]);
     await run(first);
     await run(first);
     await run(second);
-    expect(counting.seen).toEqual(['a', 'a', 'b']);
+    expect(counting.seen).toStrictEqual(['a', 'a', 'b']);
   });
 
   it('[D-32] the validator is looked up when the op runs, not when the decoder is made', async () => {
@@ -108,7 +108,7 @@ describe('schema/decode', () => {
     controller.abort(stop);
     const outcome = await run(decode(counting.schema)('a'), {}, { signal: controller.signal });
     expect(reasonOf(outcome)).toBe(stop);
-    expect(counting.seen).toEqual([]);
+    expect(counting.seen).toStrictEqual([]);
   });
 
   it('[D-32] aborting while an async validator is pending ends the run aborted at once', async () => {
@@ -149,7 +149,7 @@ describe('schema/decode', () => {
       await flushAll();
       pendingAnswer.reject(new Error('late failure'));
       await flushAll();
-      expect(unhandled).toEqual([]);
+      expect(unhandled).toStrictEqual([]);
       expect(reasonOf(await running)).toBe(stop);
     } finally {
       process.off('unhandledRejection', recordUnhandledRejection);

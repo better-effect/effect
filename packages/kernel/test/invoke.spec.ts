@@ -74,15 +74,17 @@ describe('kernel/invoke', () => {
     const names = invokeDeclaration().parameters.map((parameter) =>
       ts.isIdentifier(parameter.name) ? parameter.name.text : '',
     );
-    expect(names).toEqual(['op', 'deps', 'ctx']);
+    expect(names).toStrictEqual(['op', 'deps', 'ctx']);
   });
 
   it('[new] invoke and MAX_SYNC_DEPTH are exported by the internal entry and not by the root', async () => {
     const internal = Object.keys(await import('../src/internal/index.ts'));
     const root = Object.keys(await import('../src/index.ts'));
-    expect(internal).toEqual(expect.arrayContaining(['MAX_SYNC_DEPTH', 'invoke']));
+    expect(internal).toStrictEqual(expect.arrayContaining(['MAX_SYNC_DEPTH', 'invoke']));
     expect(internal).not.toContain('pass');
-    expect(root.filter((name) => ['MAX_SYNC_DEPTH', 'invoke', 'pass'].includes(name))).toEqual([]);
+    expect(
+      root.filter((name) => ['MAX_SYNC_DEPTH', 'invoke', 'pass'].includes(name)),
+    ).toStrictEqual([]);
   });
 
   it('[regression] the op receives the very same deps and ctx objects', async () => {
@@ -115,6 +117,6 @@ describe('kernel/invoke', () => {
       nested = (deps) => invoke(inner, deps, undefined);
     }
     const result = await invoke(nested, { tag: 'deps' }, undefined);
-    expect(result).toEqual(ok('innermost'));
+    expect(result).toStrictEqual(ok('innermost'));
   });
 });

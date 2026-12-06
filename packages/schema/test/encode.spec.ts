@@ -36,7 +36,7 @@ function toWire(money: MoneyValue): MoneyWire {
 describe('schema/encode', () => {
   it("[D-32] a zod codec encodes the program's value into the wire form", async () => {
     const outcome = await run(encode(Event)({ at: new Date(0), tags: ['a'] }));
-    expect(valueOf(outcome)).toEqual({ at: '1970-01-01T00:00:00.000Z', tags: ['a'] });
+    expect(valueOf(outcome)).toStrictEqual({ at: '1970-01-01T00:00:00.000Z', tags: ['a'] });
   });
 
   it('[D-32] a value the codec cannot encode ends in a ParseError failure with flattened issues', async () => {
@@ -49,14 +49,14 @@ describe('schema/encode', () => {
 
   it('[D-32] a codec-wrapped validator without encode uses the supplied function', async () => {
     const outcome = await run(encode(codec(Money, toWire))({ cents: 5 }));
-    expect(valueOf(outcome)).toEqual({ cents: '5' });
+    expect(valueOf(outcome)).toStrictEqual({ cents: '5' });
   });
 
   it('[D-32] the supplied function may answer asynchronously', async () => {
     const outcome = await run(
       encode(codec(Money, (money) => Promise.resolve(toWire(money))))({ cents: 7 }),
     );
-    expect(valueOf(outcome)).toEqual({ cents: '7' });
+    expect(valueOf(outcome)).toStrictEqual({ cents: '7' });
   });
 
   it('[D-32] a codec-wrapped validator still decodes with the wrapped validator', async () => {
@@ -66,7 +66,7 @@ describe('schema/encode', () => {
       return toWire(money);
     });
     const outcome = await run(decode(wrapped)({ cents: '5' }));
-    expect(valueOf(outcome)).toEqual({ cents: 5 });
+    expect(valueOf(outcome)).toStrictEqual({ cents: 5 });
     expect(calls).toBe(0);
   });
 
@@ -137,8 +137,8 @@ describe('schema/encode', () => {
     const first = encoder({ cents: 1 });
     const second = encoder({ cents: 2 });
     expect(calls).toBe(0);
-    expect(valueOf(await run(first))).toEqual({ cents: '1' });
-    expect(valueOf(await run(second))).toEqual({ cents: '2' });
+    expect(valueOf(await run(first))).toStrictEqual({ cents: '1' });
+    expect(valueOf(await run(second))).toStrictEqual({ cents: '2' });
     expect(calls).toBe(2);
   });
 

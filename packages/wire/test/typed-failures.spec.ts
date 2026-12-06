@@ -41,7 +41,7 @@ describe('wire/typed-failures', () => {
     const app = wire({ config: (_deps: object, { use }: FactoryContext) => use(config) });
     const first = valueOf(await run(app.deps));
     const second = valueOf(await run(app.deps));
-    expect(first.config).toEqual({ url: 'https://x' });
+    expect(first.config).toStrictEqual({ url: 'https://x' });
     expect(second).toBe(first);
     expect(runs).toBe(1);
   });
@@ -62,10 +62,10 @@ describe('wire/typed-failures', () => {
     });
     const first = await run(app.deps);
     expect(failureOf(first)).toBeInstanceOf(ConfigInvalid);
-    expect(log).toEqual(['acquire a', 'acquire b', 'release b', 'release a']);
+    expect(log).toStrictEqual(['acquire a', 'acquire b', 'release b', 'release a']);
     log.length = 0;
     valueOf(await run(app.deps));
-    expect(log).toEqual(['acquire a', 'acquire b', 'c ok']);
+    expect(log).toStrictEqual(['acquire a', 'acquire b', 'c ok']);
   });
 
   it('[DL-32] a typed failure and a defect are told apart', async () => {
@@ -77,7 +77,7 @@ describe('wire/typed-failures', () => {
       config: (): string => assert.fail(new Error('boom')),
     });
     expect(failureOf(await run(typed.deps))).toBeInstanceOf(ConfigInvalid);
-    expect(defectOf(await run(crashing.deps))).toEqual(new Error('boom'));
+    expect(defectOf(await run(crashing.deps))).toStrictEqual(new Error('boom'));
   });
 
   it('[Q-RP-02] the op run by use receives the build signal', async () => {
@@ -111,7 +111,7 @@ describe('wire/typed-failures', () => {
     );
     expect(reasonOf(valueOf(ended))).toBe(reason);
     expect(seen).toBe(reason);
-    expect(log).toEqual(['acquire a', 'release a']);
+    expect(log).toStrictEqual(['acquire a', 'release a']);
   });
 
   it('[DL-32] a factory hands the deps it read to the op it uses', async () => {
@@ -149,7 +149,7 @@ describe('wire/typed-failures', () => {
     await flushAll();
     await clock.advance(5);
     expect(valueOf(await pending).client).toBe('client of https://x');
-    expect(offered).toEqual(['function', 'function']);
+    expect(offered).toStrictEqual(['function', 'function']);
   });
 
   it('[DL-32] a fail the factory catches still ends the build', async () => {
@@ -175,7 +175,7 @@ describe('wire/typed-failures', () => {
     const thrown = wire({
       r: (): string => assert.fail(new Error('thrown')),
     });
-    expect(defectOf(await run(rejected.deps))).toEqual(new Error('rejected'));
-    expect(defectOf(await run(thrown.deps))).toEqual(new Error('thrown'));
+    expect(defectOf(await run(rejected.deps))).toStrictEqual(new Error('rejected'));
+    expect(defectOf(await run(thrown.deps))).toStrictEqual(new Error('thrown'));
   });
 });

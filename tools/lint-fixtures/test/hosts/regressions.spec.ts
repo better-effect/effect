@@ -23,7 +23,7 @@ describe('lint hosts', () => {
 
   it('[LH-1791-test] [regression] a devDependency import in the package test folder is not reported', () => {
     const { findings } = runFor(key('rslint', 'violations'));
-    expect(findings.filter((finding) => finding.file === 'dev-dependency.ts')).toEqual([]);
+    expect(findings.filter((finding) => finding.file === 'dev-dependency.ts')).toStrictEqual([]);
   });
 
   it('[LH-1798-06] [regression] the exempt files keep their default export without a finding', async () => {
@@ -39,7 +39,7 @@ describe('lint hosts', () => {
         target,
         problems: hostRunProblems(result, CLEAN_RUN),
         findings: findings.filter((finding) => finding.rule === 'import/no-default-export'),
-      }).toEqual({ target, problems: [], findings: [] });
+      }).toStrictEqual({ target, problems: [], findings: [] });
     }
   });
 
@@ -48,7 +48,7 @@ describe('lint hosts', () => {
     expect({
       problems: hostRunProblems(result, CLEAN_RUN),
       findings: findings.filter((finding) => finding.rule === 'no-console'),
-    }).toEqual({ problems: [], findings: [] });
+    }).toStrictEqual({ problems: [], findings: [] });
   });
 
   it('[LH-13] string-typed handler of setTimeout is reported by the typed hosts', () => {
@@ -60,14 +60,14 @@ describe('lint hosts', () => {
         'implied-eval-variable.ts',
         '@typescript-eslint/no-implied-eval',
       );
-      expect(verdict).toEqual(completedViolation(host));
+      expect(verdict).toStrictEqual(completedViolation(host));
     }
   });
 
   it('[LH-07] code that follows the rules passes every host', () => {
     for (const host of HOSTS) {
       const { result, findings } = runFor(key(host, 'clean'));
-      expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toEqual({
+      expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toStrictEqual({
         host,
         problems: [],
         findings: [],
@@ -83,7 +83,7 @@ describe('lint hosts', () => {
     };
     for (const host of HOSTS) {
       const { result } = await runHost(host, `${fixturesRoot}/clean`, missing[host]);
-      expect({ host, problems: hostRunProblems(result, CONFIG_REJECTION[host]) }).toEqual({
+      expect({ host, problems: hostRunProblems(result, CONFIG_REJECTION[host]) }).toStrictEqual({
         host,
         problems: [],
       });

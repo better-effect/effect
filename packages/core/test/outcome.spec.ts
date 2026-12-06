@@ -318,12 +318,12 @@ describe('core/outcome', () => {
     const followUp = spy((o: Result<number, never>) => (o.kind === 'ok' ? o.value * 2 + 100 : 0));
     const settledOp = settle(target);
     const composed = map(settledOp, followUp.fn);
-    expect(followUp.calls.length).toBe(0);
-    expect(reads.calls.length).toBe(0);
+    expect(followUp.calls).toHaveLength(0);
+    expect(reads.calls).toHaveLength(0);
     const pending = early(run(composed, {}, { clock: counting }));
     await clock.advance(10);
     expect(await pending).toEqual({ kind: 'ok', value: 184 });
-    expect(followUp.calls.length).toBe(1);
+    expect(followUp.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc02-07] settle is always asynchronous and never rejects for defects or aborts', async () => {
@@ -617,9 +617,9 @@ describe('core/outcome', () => {
     const validator = spy((): string | null => throwNow(new Error('V')));
     const decode = decodeLike(validator.fn);
     const built = decode('input');
-    expect(validator.calls.length).toBe(0);
+    expect(validator.calls).toHaveLength(0);
     const outcome = await settledPlain(built);
-    expect(validator.calls.length).toBe(1);
+    expect(validator.calls).toHaveLength(1);
     expect(outcome.kind).toBe('defect');
   });
 
@@ -631,7 +631,7 @@ describe('core/outcome', () => {
     const outcome = await settledPlain(target);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(thrown);
-    expect(memberB.calls.length).toBe(0);
+    expect(memberB.calls).toHaveLength(0);
   });
 
   it('[B-SchemaParser-schema05-03] a throw inside a nested element is a defect, a rejection inside it is a failure', async () => {
