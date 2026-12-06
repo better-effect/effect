@@ -77,11 +77,12 @@ describe('kernel/invoke', () => {
     expect(names).toEqual(['op', 'deps', 'ctx']);
   });
 
-  it('[regression] the kernel entry exports invoke and MAX_SYNC_DEPTH and no pass', async () => {
-    const entry = await import('../src/index.ts');
-    expect(typeof entry.invoke).toBe('function');
-    expect(typeof entry.MAX_SYNC_DEPTH).toBe('number');
-    expect(Object.keys(entry)).not.toContain('pass');
+  it('[new] invoke and MAX_SYNC_DEPTH are exported by the internal entry and not by the root', async () => {
+    const internal = Object.keys(await import('../src/internal/index.ts'));
+    const root = Object.keys(await import('../src/index.ts'));
+    expect(internal).toEqual(expect.arrayContaining(['MAX_SYNC_DEPTH', 'invoke']));
+    expect(internal).not.toContain('pass');
+    expect(root.filter((name) => ['MAX_SYNC_DEPTH', 'invoke', 'pass'].includes(name))).toEqual([]);
   });
 
   it('[regression] the op receives the very same deps and ctx objects', async () => {

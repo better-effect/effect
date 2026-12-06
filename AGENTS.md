@@ -6,6 +6,7 @@ This is the single rules file. `CLAUDE.md` and `.gemini/settings.json` only poin
 - **What you do in your activity:** `docs/agent-guide/runbooks/<activity>.md`. Read exactly one runbook: the one your brief or the supervisor's wake message names.
 - **What to build:** the GitHub issue you claimed, then `docs/architecture/` (a read-only mirror of Google Drive).
 - **Standards:** `docs/architecture/arc42/G8-platform-conventions.md` (PC-xx, EA-xx, ST-xx rows).
+- **Writing ([owner decision DL-323](https://github.com/better-effect/effect/issues/2083)):** Before you write any prose (issue, PR body, verdict, comment, doc page, commit message), read and apply `.claude/skills/ste80-humanizer/SKILL.md` in the default mode. Runbooks and safety text use strict mode.
 
 ## 1. Sources of truth
 
