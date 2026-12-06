@@ -30,10 +30,10 @@ export function controlledHost(): Host {
   const timers: ArmedTimer[] = [];
   let reading = HOST_START;
 
-  globalThis.setTimeout = ((callback: () => void, delay: number) => {
+  Reflect.set(globalThis, 'setTimeout', (callback: () => void, delay: number) => {
     timers.push({ delay, armedAt: reading, callback, state: 'live' });
     return timers.length - 1;
-  }) as unknown as typeof setTimeout;
+  });
   globalThis.clearTimeout = (handle: unknown) => {
     const timer = typeof handle === 'number' ? timers[handle] : undefined;
     if (timer?.state === 'live') timer.state = 'cleared';
