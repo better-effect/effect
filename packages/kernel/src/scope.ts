@@ -1,4 +1,3 @@
-// scope: a region that owns concurrent children, ends them by one rule and reports one ending.
 /* eslint-disable @typescript-eslint/no-empty-object-type -- {} is the empty deps default */
 import { endWith } from './internal/combine.ts';
 import type { ObservedEnding } from './internal/combine.ts';
@@ -8,23 +7,19 @@ import { ok, unwrap } from './result.ts';
 import type { Ok, OpResult, Result } from './result.ts';
 import type { Op, RunContext, Scope, SpawnOptions, Task } from './types.ts';
 
-/** What a scope does with its children when its body returns, and how long it waits for aborted ones. */
 export interface ScopeOptions {
   readonly onExit?: 'abort' | 'join';
   readonly abandonAfter?: number;
 }
 
-/** The exit rule of a scope that is given no `onExit`. */
 export const DEFAULT_ON_EXIT = 'abort';
 
-/** The wait on aborted children, in milliseconds, of a scope that is given no `abandonAfter`: no limit. */
 export const DEFAULT_ABANDON_AFTER: number = Infinity;
 
 export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 export const INVALID_ABANDON_AFTER_MESSAGE =
   'abandonAfter must be a positive number of milliseconds, or Infinity';
 
-/** The defect of a scope that stopped waiting for aborted children; it is never one of an op's typed errors. */
 // eslint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
 export class AbandonedWork extends Error {
   override readonly name = 'AbandonedWork' as const;
@@ -60,7 +55,6 @@ async function runScope<A, E, R>(
   let spawned = 0;
   let closed = false;
 
-  // The scope's own fail-fast and exit abort: children see the triggering value as their reason.
   const halt = (reason: unknown): void => {
     if (!scopeSignal.aborted) {
       controller.abort(reason);
@@ -135,7 +129,6 @@ async function runScope<A, E, R>(
     signal: scopeSignal,
   };
 
-  // The wait on children that do not stop starts when the abort starts.
   const stop = new AbortController();
   const abandoned = new Promise<AbandonedWork | undefined>((resolve) => {
     if (abandonAfter === Infinity) {
@@ -198,7 +191,6 @@ function isAbandonAfter(value: unknown): value is number {
   return typeof value === 'number' && value > 0;
 }
 
-/** Builds an op whose body owns the children it spawns: they all end before the op does, by one rule. */
 export function scope<A, E = never, R = {}>(
   body: (s: Scope<E, R>) => Promise<A>,
   options?: ScopeOptions,
@@ -211,5 +203,5 @@ export function scope<A, E = never, R = {}>(
   if (!isAbandonAfter(after)) {
     throw new RangeError(INVALID_ABANDON_AFTER_MESSAGE);
   }
-  return (deps: R, ctx?: RunContext) => runScope(body, exit === 'join', after, deps, ctx);
+  return async (deps: R, ctx?: RunContext) => runScope(body, exit === 'join', after, deps, ctx);
 }

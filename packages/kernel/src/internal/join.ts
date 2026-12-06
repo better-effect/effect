@@ -103,7 +103,7 @@ export function joinable(ctx: RunContext | undefined): {
   readonly drain: () => Promise<void>;
 } {
   if (ctx?.waitUntil !== undefined) {
-    return { ctx, drain: () => drainWork(new Set<Work>(), () => undefined) };
+    return { ctx, drain: async () => drainWork(new Set<Work>(), () => undefined) };
   }
   const existing = joinOf(ctx);
   let target = ctx;
@@ -147,6 +147,6 @@ export function joinable(ctx: RunContext | undefined): {
   const { work } = join;
   return {
     ctx: target,
-    drain: () => drainWork(work, release),
+    drain: async () => drainWork(work, release),
   };
 }

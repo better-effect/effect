@@ -6,7 +6,7 @@ import { FailSignal, isFailSignal } from './internal/fail-signal.ts';
 import { invoke } from './internal/invoke.ts';
 import { detachedSignalOf, sinkOf } from './internal/join.ts';
 import { settle } from './outcome.ts';
-import { err, ok, unwrap } from './result.ts';
+import { err, ok } from './result.ts';
 import type { OpResult, Result } from './result.ts';
 
 import type {
@@ -105,7 +105,7 @@ export function op<Spec extends OpSpec = {}>(
           );
           start(
             invoke(settle(detached), deps, { ...resolved, signal: detachedSignal }).then(
-              (outcome) => unwrap(outcome),
+              (r) => (r as { readonly value: Settled }).value,
             ),
           );
         },
