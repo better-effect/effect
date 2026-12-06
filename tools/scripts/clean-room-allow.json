@@ -175,6 +175,86 @@
     {
       "text": "...(files === undefined ? {} : { files })",
       "reason": "generic JS idiom; Q137 rule; #1766"
+    },
+    {
+      "text": "const next: Record<string, unknown> = {}",
+      "reason": "generic TS idiom; DL-287; #1554"
+    },
+    {
+      "text": "const { port } = server.address() as AddressInfo",
+      "reason": "generic TS idiom; DL-287; #1554"
+    },
+    {
+      "text": "for (const [name, text] of Object.entries(files)) {",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "for (const key of Reflect.ownKeys(fields)) {",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "if (found === undefined) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "if (kind === undefined) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "if (node === undefined) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "if (parent === undefined) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "if (part === undefined) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "if (program === undefined) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "if (target === undefined) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "if (typeof value !== 'object' || value === null || Array.isArray(value)) {",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "if (typeof value !== 'object' || value === null) return false",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "if (value === null || typeof value !== 'object') {",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "options: Readonly<Record<string, unknown>>",
+      "reason": "generic TS idiom; DL-287; #1554"
+    },
+    {
+      "text": "return error instanceof Error ? error.message : String(error)",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "return typeof tag === 'string' ? tag : undefined",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "return typeof value === 'string' ? value : ''",
+      "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "seed = (seed * 1103515245 + 12345) % 2147483648",
+      "reason": "generic TS idiom; DL-287; #1554"
+    },
+    {
+      "text": "typeof value === 'object' && value !== null",
+      "reason": "generic JS idiom; Q137 rule; #1554"
     }
   ]
 }
