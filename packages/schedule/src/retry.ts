@@ -9,7 +9,7 @@ import type {
   OpContext,
   Result,
   RunContext,
-  TagOf,
+  NameOf,
   ValueOf,
 } from '@better-effect/core';
 
@@ -25,8 +25,8 @@ export interface PolicyInfo<E = unknown, A = unknown> {
 export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
 
 export type RetryOnError<E> =
-  | TagOf<E>
-  | readonly TagOf<E>[]
+  | NameOf<E>
+  | readonly NameOf<E>[]
   | ((error: E) => boolean | Promise<boolean>);
 
 interface RetryBase<A, E> {
@@ -57,8 +57,8 @@ export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
       : [markTheOpIdempotent: never];
 
 const environment = Object.freeze(
-  op('environment')(function environment(c) {
-    return Promise.resolve(c);
+  op('environment')(async function environment(c) {
+    return c;
   }),
 );
 
@@ -70,7 +70,7 @@ function usableWait(ms: number): boolean {
   return Number.isFinite(ms) && ms >= 0;
 }
 
-function tagOf(error: unknown): unknown {
+function nameOf(error: unknown): unknown {
   return typeof error === 'object' && error !== null
     ? (error as { name?: unknown }).name
     : undefined;
@@ -79,7 +79,7 @@ function tagOf(error: unknown): unknown {
 function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | Promise<boolean> {
   if (on === undefined) return true;
   if (typeof on === 'function') return on(error);
-  return (typeof on === 'string' ? [on] : on).includes(tagOf(error) as TagOf<E>);
+  return (typeof on === 'string' ? [on] : on).includes(nameOf(error) as NameOf<E>);
 }
 
 function hint(error: unknown): number | undefined {

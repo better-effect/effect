@@ -1,4 +1,3 @@
-// Public entry of @better-effect/core. Named re-exports only (no wildcard re-exports).
 export { ok, err, unwrap } from '@better-effect/kernel';
 export type { Ok, Err, Result } from '@better-effect/kernel';
 export {
@@ -50,6 +49,7 @@ export type {
   Handlers,
   Intersect,
   MemberOf,
+  NameOf,
   Op,
   OpCollection,
   OpContext,
@@ -69,7 +69,6 @@ export type {
   SpawnOptions,
   SpecDeps,
   SpecErrors,
-  TagOf,
   Task,
   TimeoutOptions,
   UnknownTags,
