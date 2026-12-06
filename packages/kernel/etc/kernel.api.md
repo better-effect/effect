@@ -63,9 +63,6 @@ export type AnyOp = Op<unknown, unknown, never>;
 export function asResult<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
-export function checkMs(ms: number, message: string): void;
-
-// @public (undocumented)
 export interface Clock {
     // (undocumented)
     monotonic?(): number;
@@ -75,24 +72,8 @@ export interface Clock {
     sleep(ms: number, options?: SleepOptions): Promise<void>;
 }
 
-// @public (undocumented)
-export interface CombinedEnding {
-    // (undocumented)
-    readonly errors: readonly unknown[];
-    // (undocumented)
-    readonly kind: EndingKind;
-    // (undocumented)
-    readonly value: unknown;
-}
-
-// @public (undocumented)
-export function combineEndings(observed: readonly ObservedEnding[]): CombinedEnding;
-
 // @public
 export const DEFAULT_ABANDON_AFTER: number;
-
-// @public (undocumented)
-export const DEFAULT_DETACH_GRACE_MS = 30000;
 
 // @public (undocumented)
 export const DEFAULT_FAKE_CLOCK_START = 0;
@@ -101,50 +82,10 @@ export const DEFAULT_FAKE_CLOCK_START = 0;
 export const DEFAULT_ON_EXIT = "abort";
 
 // @public (undocumented)
-export const DEFAULT_RANDOM: () => number;
-
-// @public (undocumented)
 export type Deps<O> = O extends Op<unknown, unknown, infer R> ? R : never;
 
 // @public (undocumented)
 export type DepsOfAll<T> = Intersect<Deps<MemberOf<T>>>;
-
-// @public (undocumented)
-export function detachedSignalOf(ctx: RunContext): AbortSignal;
-
-// @public (undocumented)
-export const ENDING_SINK: unique symbol;
-
-// @public (undocumented)
-export type EndingContext = RunContext & {
-    readonly [ENDING_SINK]?: SinkFn;
-};
-
-// @public (undocumented)
-export type EndingKind = 'failure' | 'defect' | 'aborted';
-
-// @public (undocumented)
-export interface EndingRecord {
-    // (undocumented)
-    readonly errors: readonly unknown[];
-    // (undocumented)
-    readonly kind: EndingKind;
-    // (undocumented)
-    readonly value: unknown;
-}
-
-// @public (undocumented)
-export interface EndingSink {
-    // (undocumented)
-    readonly ctx: RunContext;
-    // (undocumented)
-    readonly find: (value: unknown) => EndingRecord | undefined;
-    // (undocumented)
-    readonly release: () => void;
-}
-
-// @public (undocumented)
-export function endWith(ctx: RunContext | undefined, observed: readonly ObservedEnding[]): OpResult<never, unknown>;
 
 // @public (undocumented)
 export type Err<E> = {
@@ -158,13 +99,6 @@ export function err<E>(error: E): Err<E>;
 
 // @public (undocumented)
 export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
-
-// @public (undocumented)
-export class FailSignal {
-    constructor(error: unknown);
-    // (undocumented)
-    readonly error: unknown;
-}
 
 // @public
 export type FailureClass = abstract new (...args: never[]) => unknown;
@@ -204,9 +138,6 @@ export type Handlers<E> = {
     }>) => unknown;
 };
 
-// @public
-export const HOST_TIMER_LIMIT = 2147483647;
-
 // @public (undocumented)
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
 
@@ -216,32 +147,11 @@ export const INVALID_ABANDON_AFTER_MESSAGE = "abandonAfter must be a positive nu
 // @public (undocumented)
 export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 
-// @public (undocumented)
-export function isAborted(signal: AbortSignal | undefined): boolean;
-
-// @public (undocumented)
-export function isFailSignal(value: unknown): value is FailSignal;
-
 // @public
 export const isTransient: (failure: unknown) => boolean;
 
 // @public (undocumented)
-export const JOIN_LIST: unique symbol;
-
-// @public (undocumented)
-export function joinable(ctx: RunContext | undefined): {
-    readonly ctx: RunContext | undefined;
-    readonly drain: () => Promise<void>;
-};
-
-// @public (undocumented)
-export function linkAbort(parent: AbortSignal | undefined, child: AbortController): () => void;
-
-// @public (undocumented)
 export type MemberOf<T> = T extends readonly AnyOp[] ? T[number] : T[keyof T];
-
-// @public (undocumented)
-export function monotonicNow(clock: Clock): number;
 
 // @public (undocumented)
 export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
@@ -264,21 +174,7 @@ export interface NamedErrorConstructor<Tag extends string> {
 }
 
 // @public (undocumented)
-export const NEVER_ABORTED_SIGNAL: AbortSignal;
-
-// @public (undocumented)
-export const NO_ENDINGS_MESSAGE = "combineEndings needs at least one ending";
-
-// @public (undocumented)
 export function notImplemented(): never;
-
-// @public (undocumented)
-export interface ObservedEnding {
-    // (undocumented)
-    readonly kind: EndingKind;
-    // (undocumented)
-    readonly value: unknown;
-}
 
 // @public (undocumented)
 export type Ok<A> = {
@@ -336,30 +232,9 @@ export interface OpSpec {
 }
 
 // @public (undocumented)
-export const REAL_CLOCK: Clock;
-
-// @public (undocumented)
 export type Recovered<O, H> = Op<ValueOf<O> | ReturnedValue<HandlerReturn<H>>, Exclude<ErrorOf<O>, {
     readonly name: keyof H;
 }> | ReturnedError<HandlerReturn<H>>, Deps<O> & ReturnedDeps<HandlerReturn<H>>>;
-
-// @public (undocumented)
-export function reportEnding(ctx: RunContext | undefined, record: EndingRecord): void;
-
-// @public (undocumented)
-export function resolveContext(ctx?: RunContext): ResolvedContext;
-
-// @public (undocumented)
-export interface ResolvedContext extends RunContext {
-    // (undocumented)
-    readonly attempt: number;
-    // (undocumented)
-    readonly clock: Clock;
-    // (undocumented)
-    readonly random: () => number;
-    // (undocumented)
-    readonly signal: AbortSignal;
-}
 
 // @public (undocumented)
 export interface Resource<T> extends AsyncDisposable {
@@ -372,9 +247,6 @@ export interface ResourceOptions {
     // (undocumented)
     readonly releaseDeadline?: number;
 }
-
-// @public
-export function restOfWait(ms: number, elapsed: number): bigint;
 
 // @public (undocumented)
 export type Result<A, E> = Ok<A> | Err<E> | {
@@ -391,9 +263,6 @@ export type Result<A, E> = Ok<A> | Err<E> | {
 export type ResultsOf<T> = {
     -readonly [K in keyof T]: Result<ValueOf<T[K]>, ErrorOf<T[K]>>;
 };
-
-// @public (undocumented)
-export function rethrowDefect(ctx: RunContext | undefined, thrown: unknown): never;
 
 // @public (undocumented)
 export type ReturnedDeps<X> = Intersect<X extends AnyOp ? Deps<X> : {}>;
@@ -425,9 +294,6 @@ export interface RunContext {
 }
 
 // @public (undocumented)
-export function runReturned(produced: unknown, deps: unknown, ctx: RunContext | undefined): Promise<OpResult<unknown, unknown>>;
-
-// @public (undocumented)
 export interface Scope<E, R> {
     // (undocumented)
     abort(reason?: unknown): Promise<void>;
@@ -452,9 +318,6 @@ export interface ScopeOptions {
 
 // @public (undocumented)
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
-
-// @public (undocumented)
-export function sinkOf(ctx: RunContext): (work: Work) => void;
 
 // @public (undocumented)
 export interface SleepOptions {
@@ -528,18 +391,11 @@ export type ValuesOf<T> = {
 };
 
 // @public (undocumented)
-export function withSink(ctx: RunContext | undefined): EndingSink;
-
-// @public (undocumented)
-export type Work = Promise<Result<unknown, unknown>>;
-
-// @public (undocumented)
 export function yieldNow(): Promise<void>;
 
 // Warnings were encountered during analysis:
 //
 // dist/airlock.d.ts:33:5 - (ae-forgotten-export) The symbol "RetryChoice" needs to be exported by the entry point index.d.ts
-// dist/internal/ending.d.ts:11:5 - (ae-forgotten-export) The symbol "SinkFn" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
