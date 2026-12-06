@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import {
   checkEdges,
   checkRuntimeDependencies,
@@ -10,6 +10,7 @@ import {
   parseGraph,
   parseRules,
 } from '../check-boundaries.ts';
+import { useConsoleCapture } from './support/console.ts';
 
 interface Output {
   readonly code: number;
@@ -56,7 +57,7 @@ const REAL_RULES: unknown = JSON.parse(
 );
 
 const tempDirs: string[] = [];
-let logged: string[] = [];
+const capture = useConsoleCapture();
 
 function write(dir: string, relative: string, content: string): void {
   const target = path.join(dir, relative);
@@ -120,9 +121,9 @@ function makeWorkspace(
 }
 
 async function run(workspace: Workspace): Promise<Output> {
-  logged = [];
+  capture.lines.splice(0);
   const code = await main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp);
-  return { code, text: logged.join('\n') };
+  return { code, text: capture.lines.join('\n') };
 }
 
 function violationsOf(projects: readonly Proj[], edges: readonly Edge[]): readonly string[] {
@@ -133,17 +134,7 @@ function mentions(violations: readonly string[], edge: string): boolean {
   return violations.some((line) => line.includes(edge));
 }
 
-beforeEach(() => {
-  const capture = (...parts: readonly unknown[]): void => {
-    logged.push(parts.map(String).join(' '));
-  };
-  rs.spyOn(console, 'log').mockImplementation(capture);
-  rs.spyOn(console, 'error').mockImplementation(capture);
-  rs.spyOn(console, 'warn').mockImplementation(capture);
-});
-
 afterEach(() => {
-  rs.restoreAllMocks();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
