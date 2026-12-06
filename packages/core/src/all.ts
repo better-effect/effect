@@ -1,21 +1,11 @@
-import {
-  endWith,
-  err,
-  isAborted,
-  ok,
-  op,
-  reportEnding,
-  scope,
-  settle,
-} from '@better-effect/kernel';
-import { invoke } from '@better-effect/kernel/internal';
+import { err, ok, op, scope, settle } from '@better-effect/kernel';
+import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
+import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
   AllOptions,
   DepsOfAll,
-  EndingKind,
   ErrorOf,
   MemberOf,
-  ObservedEnding,
   Op,
   OpCollection,
   OpResult,
@@ -256,7 +246,7 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
     }
   };
   const launch = async (): Promise<void> => {
-    const input = op('all-input')(() => {
+    const input = op('all-input')(async () => {
       fill();
       return Promise.resolve();
     });
@@ -305,7 +295,7 @@ async function runCollection(
   caller?.throwIfAborted();
   const plan: Plan = { settled, source, limit, ctx, caller };
   const outcome = await invoke(
-    scope<Verdict, never, unknown>((racers) => runGroup(racers, plan), { onExit: 'join' }),
+    scope<Verdict, never, unknown>(async (racers) => runGroup(racers, plan), { onExit: 'join' }),
     deps,
     inner,
   );
@@ -321,7 +311,7 @@ export function all<A, E, R>(
   options?: AllOptions,
 ): NoInfer<Op<A[], E, R>>;
 export function all(ops: unknown, options?: AllOptions): Op<unknown, unknown, never> {
-  return (deps: unknown, ctx?: RunContext) => runCollection('all', ops, options, deps, ctx);
+  return async (deps: unknown, ctx?: RunContext) => runCollection('all', ops, options, deps, ctx);
 }
 
 export function allSettled<const T extends OpCollection>(
@@ -333,6 +323,6 @@ export function allSettled<A, E, R>(
   options?: AllOptions,
 ): NoInfer<Op<Result<A, E>[], never, R>>;
 export function allSettled(ops: unknown, options?: AllOptions): Op<unknown, never, never> {
-  return (deps: unknown, ctx?: RunContext) =>
+  return async (deps: unknown, ctx?: RunContext) =>
     runCollection('settled', ops, options, deps, ctx) as Promise<OpResult<unknown, never>>;
 }
