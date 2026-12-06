@@ -207,6 +207,15 @@ function rejectWith(reason) {
 // packages/kernel/src/internal/join.ts
 var DEFAULT_DETACH_GRACE_MS = 3e4;
 var JOIN_LIST = /* @__PURE__ */ Symbol.for("@better-effect/core/join");
+function isJoin(value) {
+  if (typeof value !== "object" || value === null) return false;
+  return Reflect.get(value, "work") instanceof Set && typeof Reflect.get(value, "signal") === "function" && typeof Reflect.get(value, "stop") === "function" && typeof Reflect.get(value, "users") === "number";
+}
+function joinOf(ctx) {
+  if (ctx === void 0) return void 0;
+  const held = Reflect.get(ctx, JOIN_LIST);
+  return isJoin(held) ? held : void 0;
+}
 function checkedGrace(ctx) {
   const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE_MS;
   if (!(grace >= 0)) {
@@ -252,9 +261,9 @@ async function drainWork(work, release) {
 }
 function joinable(ctx) {
   if (ctx?.waitUntil !== void 0) {
-    return { ctx, drain: () => drainWork(/* @__PURE__ */ new Set(), () => void 0) };
+    return { ctx, drain: async () => drainWork(/* @__PURE__ */ new Set(), () => void 0) };
   }
-  const existing = ctx?.[JOIN_LIST];
+  const existing = joinOf(ctx);
   let target = ctx;
   let join;
   if (existing !== void 0) {
@@ -281,7 +290,8 @@ function joinable(ctx) {
     if (ctx !== void 0 && Object.isExtensible(ctx)) {
       Object.defineProperty(ctx, JOIN_LIST, { value: join, configurable: true, enumerable: true });
     } else {
-      target = { ...ctx, [JOIN_LIST]: join };
+      const copy = { ...ctx, [JOIN_LIST]: join };
+      target = copy;
     }
   }
   const mine = join;
@@ -295,7 +305,7 @@ function joinable(ctx) {
   const { work } = join;
   return {
     ctx: target,
-    drain: () => drainWork(work, release)
+    drain: async () => drainWork(work, release)
   };
 }
 
