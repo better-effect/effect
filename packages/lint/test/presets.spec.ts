@@ -510,6 +510,7 @@ const RECOMMENDED_WARN: readonly string[] = [
 ];
 
 const STRICT_EXTRA: readonly string[] = [
+  'explicit-return-type',
   'no-dynamic-span-name',
   'no-leaky-failure-body',
   'no-tag-on-data',
@@ -578,9 +579,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
+  it('[presets] strict holds recommended plus the seven strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(57);
+    expect(Object.keys(presets.strict)).toHaveLength(58);
     expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
   });
 
@@ -597,11 +598,11 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
   });
 
-  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await, no-runtime-sniffing, kernel-boundary, airlock-at-edges, no-magic-option-values and no-weakmap-side-table (64), all at error', () => {
+  it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await, no-runtime-sniffing, kernel-boundary, airlock-at-edges, no-magic-option-values and no-weakmap-side-table (65), all at error', () => {
     expect(plainIds(presets.internal)).toEqual(
       sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA, ...INTERNAL_EXTRA]),
     );
-    expect(Object.keys(presets.internal)).toHaveLength(64);
+    expect(Object.keys(presets.internal)).toHaveLength(65);
     expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
   });
 
@@ -657,14 +658,14 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
   });
 
-  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15) and the flagged no-comments (until #1158)', () => {
+  it('[presets] no built plugin row is left out of every preset except the flagged no-comments (until #1158)', () => {
     const inSome = new Set(
       [...PRESET_NAMES, 'internal' as const].flatMap((name) => Object.keys(presets[name])),
     );
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
-    expect(left).toEqual(['explicit-return-type', 'no-comments']);
+    expect(left).toEqual(['no-comments']);
   });
 
   it('[NC-17][regression] no-comments is in no generated preset and in neither oxlint JSON preset', () => {
@@ -711,9 +712,12 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] explicit-return-type is registered and in no preset (PT-15)', () => {
+  it('[presets] explicit-return-type is registered and in strict and internal only (#1762)', () => {
     expect(Object.keys(rules)).toContain('explicit-return-type');
-    for (const name of [...PRESET_NAMES, 'internal'] as const) {
+    for (const name of ['strict', 'internal'] as const) {
+      expect(presets[name][fullId('explicit-return-type')], name).toBe('error');
+    }
+    for (const name of PRESET_NAMES.filter((tier) => tier !== 'strict')) {
       expect(Object.keys(presets[name]), name).not.toContain(fullId('explicit-return-type'));
     }
   });
