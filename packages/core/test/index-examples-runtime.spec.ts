@@ -59,9 +59,8 @@ describe('core/index', () => {
       await clock.advance(10);
       const outcome = await pending;
       expect(outcome.kind).toBe('ok');
-      if (outcome.kind === 'ok') {
-        expect(outcome.value.users).toEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
-      }
+      if (outcome.kind !== 'ok') throw new Error('expected outcome kind ok');
+      expect(outcome.value.users).toEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
       expect(log.peak).toBeLessThanOrEqual(4);
     });
 
@@ -72,7 +71,8 @@ describe('core/index', () => {
       await clock.advance(2000);
       const outcome = await pending;
       expect(outcome.kind).toBe('ok');
-      if (outcome.kind === 'ok') expect(outcome.value.first).toBeUndefined();
+      if (outcome.kind !== 'ok') throw new Error('expected outcome kind ok');
+      expect(outcome.value.first).toBeUndefined();
       expect(log.stopped).toContain('slow');
       expect(log.inFlight).toBe(0);
     });
@@ -137,10 +137,9 @@ describe('core/index', () => {
       await clock.advance(STUBBORN_ABANDON_MS);
       const outcome = await pending;
       expect(outcome.kind).toBe('defect');
-      if (outcome.kind === 'defect') {
-        expect(outcome.defect).toBeInstanceOf(AbandonedWork);
-        expect(outcome.defect).toMatchObject({ names: ['stuck'], ms: STUBBORN_ABANDON_MS });
-      }
+      if (outcome.kind !== 'defect') throw new Error('expected outcome kind defect');
+      expect(outcome.defect).toBeInstanceOf(AbandonedWork);
+      expect(outcome.defect).toMatchObject({ names: ['stuck'], ms: STUBBORN_ABANDON_MS });
       gate.resolve(undefined);
       await flush();
     });
@@ -208,10 +207,9 @@ describe('core/index', () => {
       const { ConnectFailed, countUsers } = ex5(() => Promise.reject(refused));
       const outcome = await run(countUsers);
       expect(outcome.kind).toBe('failure');
-      if (outcome.kind === 'failure') {
-        expect(outcome.error).toBeInstanceOf(ConnectFailed);
-        expect(outcome.error).toHaveProperty('cause', refused);
-      }
+      if (outcome.kind !== 'failure') throw new Error('expected outcome kind failure');
+      expect(outcome.error).toBeInstanceOf(ConnectFailed);
+      expect(outcome.error).toHaveProperty('cause', refused);
       expect(c.closed.count).toBe(0);
     });
   });
@@ -247,6 +245,7 @@ describe('core/index', () => {
     });
     const outcome = await run(measured);
     expect(outcome.kind).toBe('ok');
-    if (outcome.kind === 'ok') expect(outcome.value).toBeGreaterThanOrEqual(0);
+    if (outcome.kind !== 'ok') throw new Error('expected outcome kind ok');
+    expect(outcome.value).toBeGreaterThanOrEqual(0);
   });
 });

@@ -21,6 +21,24 @@ const installScheduler = (value: unknown): object =>
 const restoreDescriptor = (saved: PropertyDescriptor | undefined): unknown =>
   saved === undefined ? removeScheduler() : Object.defineProperty(globalThis, 'scheduler', saved);
 
+const sameDescriptor = (
+  left: PropertyDescriptor | undefined,
+  right: PropertyDescriptor | undefined,
+): boolean =>
+  left === undefined || right === undefined
+    ? left === right
+    : left.value === right.value &&
+      left.get === right.get &&
+      left.set === right.set &&
+      left.writable === right.writable &&
+      left.enumerable === right.enumerable &&
+      left.configurable === right.configurable;
+const ensureRestored = (saved: PropertyDescriptor | undefined): void => {
+  if (!sameDescriptor(currentDescriptor(), saved)) {
+    throw new Error('the scheduler descriptor was not restored');
+  }
+};
+
 function startYieldNow(): { pending: Promise<void>; timerCalls: unknown[] } {
   const spy = rs.spyOn(globalThis, 'setTimeout');
   try {
@@ -36,7 +54,7 @@ beforeAll(() => {
 });
 afterAll(() => {
   restoreDescriptor(processDescriptor);
-  expect(currentDescriptor()).toEqual(processDescriptor);
+  ensureRestored(processDescriptor);
 });
 
 describe('core/yield-now', () => {
@@ -75,7 +93,7 @@ describe('core/yield-now', () => {
       afterEach(() => {
         rs.restoreAllMocks();
         restoreDescriptor(hostDescriptor);
-        expect(currentDescriptor()).toEqual(hostDescriptor);
+        ensureRestored(hostDescriptor);
       });
 
       it('[DL-19] on the fallback path a queued timer runs before the call resumes', async () => {

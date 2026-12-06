@@ -395,12 +395,12 @@ describe('core/transform', () => {
         orElse(failsWith<unknown>(row.failure), (e) => (isErrorA(e) ? 'fixed' : failsWith(e))),
         {},
       );
-      if (row.fixed) {
-        expect(result).toEqual({ kind: 'ok', value: 'fixed' });
-      } else {
-        expect(result.kind).toBe('failure');
-        expect(result.kind === 'failure' ? result.error : undefined).toBe(row.failure);
-      }
+      const identityKept = result.kind === 'failure' && Object.is(result.error, row.failure);
+      expect({ result: row.fixed ? result : result.kind, identityKept }).toEqual(
+        row.fixed
+          ? { result: { kind: 'ok', value: 'fixed' }, identityKept: false }
+          : { result: 'failure', identityKept: true },
+      );
     });
   }
 
@@ -508,9 +508,7 @@ describe('core/transform', () => {
       expect(onFailure.calls.length).toBe(failed ? 1 : 0);
       expect(onSuccess.calls.length).toBe(1);
       expect(onSuccess.calls[0]?.length).toBe(1);
-      if (failed) {
-        expect(onFailure.calls[0]?.length).toBe(1);
-      }
+      expect(onFailure.calls[0]?.length).toBe(failed ? 1 : undefined);
     });
   }
 

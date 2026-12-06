@@ -227,7 +227,7 @@ describe('check jscpd step', () => {
     const { world } = await run(SRC_ONLY, one);
     const output = world.outputs[0] ?? '';
     expect(output).not.toBe('');
-    await expect(readFile(join(output, 'jscpd-report.json'), 'utf8')).rejects.toThrow();
+    await expect(readFile(join(output, 'jscpd-report.json'), 'utf8')).rejects.toThrow('ENOENT');
   });
 
   it('[DL-42] the command prints the duplicate as a warning line', async () => {
