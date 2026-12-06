@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
@@ -44,6 +44,10 @@ const CORE: Proj = { name: 'core', root: 'packages/core', tags: ['scope:lib', 't
 const WIRE: Proj = { name: 'wire', root: 'packages/wire', tags: ['scope:lib', 'type:package'] };
 const CACHE: Proj = { name: 'cache', root: 'packages/cache', tags: ['scope:lib', 'type:package'] };
 const TEST: Proj = { name: 'test', root: 'packages/test', tags: ['scope:lib', 'type:package'] };
+const APP: Proj = { name: 'website', root: 'apps/website', tags: ['scope:app', 'type:app'] };
+const SHIPPED_RULES: unknown = JSON.parse(
+  readFileSync(path.join(import.meta.dirname, '..', 'boundaries.json'), 'utf8'),
+);
 const TOOLS: Proj = { name: 'tools', root: 'tools', tags: ['scope:tooling'] };
 const PLUGIN: Proj = {
   name: '@better-effect/lint',
@@ -182,6 +186,23 @@ describe('check-boundaries', () => {
   it('[BD-05] library projects must not depend on tooling', async () => {
     const result = await run(makeWorkspace([CORE, WIRE, TOOLS], [['wire', 'tools']]));
     expect(result.code).toBe(1);
+  });
+
+  it('[BD-11] a library project must not depend on an app', () => {
+    const violations = checkEdges(
+      parseGraph(nxGraph([CORE, APP], [['core', 'website']])),
+      parseRules(SHIPPED_RULES),
+    );
+    expect(violations.some((line) => line.includes('core -> website'))).toBe(true);
+    expect(violations.some((line) => line.includes('violates rule scope:lib'))).toBe(true);
+  });
+
+  it('[BD-12][regression] an app may depend on a library project', () => {
+    const violations = checkEdges(
+      parseGraph(nxGraph([CORE, APP], [['website', 'core']])),
+      parseRules(SHIPPED_RULES),
+    );
+    expect(violations).toEqual([]);
   });
 
   it('[BD-06] external npm dependencies and self edges are ignored by tag rules', async () => {
