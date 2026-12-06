@@ -85,6 +85,18 @@ const ROWS: readonly HostRow[] = [
     title: 'a spread of the reduce accumulator is reported by oxlint',
     rules: { oxlint: 'oxc(no-accumulating-spread)' },
   },
+  {
+    id: 'LH-1797-01',
+    file: 'file-wide-disable.ts',
+    title: 'rule-named file-wide disable is reported by oxlint',
+    rules: { oxlint: 'local(no-file-wide-disable)' },
+  },
+  {
+    id: 'LH-1797-02',
+    file: 'abusive-disable.ts',
+    title: 'blanket disable is reported by oxlint',
+    rules: { oxlint: 'unicorn(no-abusive-eslint-disable)' },
+  },
 ];
 
 describe('lint hosts', () => {
