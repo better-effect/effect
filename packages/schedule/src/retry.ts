@@ -9,7 +9,7 @@ import type {
   OpContext,
   Result,
   RunContext,
-  TagOf,
+  NameOf,
   ValueOf,
 } from '@better-effect/core';
 
@@ -25,8 +25,8 @@ export interface PolicyInfo<E = unknown, A = unknown> {
 export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
 
 export type RetryOnError<E> =
-  | TagOf<E>
-  | readonly TagOf<E>[]
+  | NameOf<E>
+  | readonly NameOf<E>[]
   | ((error: E) => boolean | Promise<boolean>);
 
 interface RetryBase<A, E> {
@@ -74,14 +74,14 @@ function usableWait(ms: number): boolean {
   return Number.isFinite(ms) && ms >= 0;
 }
 
-function tagOf(error: unknown): unknown {
+function nameOf(error: unknown): unknown {
   return typeof error === 'object' && error !== null ? Reflect.get(error, 'name') : undefined;
 }
 
 function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | Promise<boolean> {
   if (on === undefined) return true;
   if (typeof on === 'function') return on(error);
-  const seen = tagOf(error);
+  const seen = nameOf(error);
   return (typeof on === 'string' ? [on] : on).some((tag) => tag === seen);
 }
 
