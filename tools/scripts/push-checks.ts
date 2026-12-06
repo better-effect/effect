@@ -1,4 +1,3 @@
-/* eslint-disable @better-effect/no-generic-error, @typescript-eslint/no-unused-vars -- RED stub: GREEN replaces every body (docs/process.md, RED scope) */
 import type { Result } from '@better-effect/core';
 import type { ScriptIoError } from './script-io-error.ts';
 
@@ -23,28 +22,28 @@ export interface Tools {
   ) => Promise<Result<number, ScriptIoError>>;
 }
 
-export function parsePushedRefs(_text: string): readonly PushedRef[] {
-  throw new Error('not implemented');
+export function parsePushedRefs(text: string): readonly PushedRef[] {
+  throw notImplemented(text);
 }
 
-export function isNothingToCheck(_refs: readonly PushedRef[]): boolean {
-  throw new Error('not implemented');
+export function isNothingToCheck(refs: readonly PushedRef[]): boolean {
+  throw notImplemented(refs);
 }
 
-export function resolveBase(_root: string, _env: Environment): Promise<BaseResult> {
-  throw new Error('not implemented');
+export function resolveBase(root: string, env: Environment): Promise<BaseResult> {
+  throw notImplemented(root, env);
 }
 
 export function defaultTools(): Tools {
-  throw new Error('not implemented');
+  throw notImplemented();
 }
 
 export function main(
-  _args: readonly string[],
-  _root: string,
-  _tools: Tools,
-  _env: Environment,
-  _stdin: string,
+  args: readonly string[],
+  root: string,
+  tools: Tools,
+  env: Environment,
+  stdin: string,
 ): Promise<number> {
-  throw new Error('not implemented');
+  throw notImplemented(args, root, tools, env, stdin);
 }
