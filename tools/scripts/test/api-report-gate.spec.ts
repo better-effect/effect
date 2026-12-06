@@ -99,8 +99,8 @@ useApiReportSandbox();
 
 describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () => {
   it('[AR-09] every published package of the repository takes part in the report gate (valid)', () => {
-    expect(reportedPackages(REPOSITORY_ROOT)).toEqual(publishedFolders());
-    expect(reportProblems(REPOSITORY_ROOT)).toEqual([]);
+    expect(reportedPackages(REPOSITORY_ROOT)).toStrictEqual(publishedFolders());
+    expect(reportProblems(REPOSITORY_ROOT)).toStrictEqual([]);
   });
 
   it.each([
@@ -126,7 +126,7 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
   ])(
     '[AR-10] a package that leaves the report gate is a problem: %s (invalid)',
     (_what, tree, named) => {
-      expect(reportProblems(gateTree())).toEqual([]);
+      expect(reportProblems(gateTree())).toStrictEqual([]);
       const problems = reportProblems(gateTree(tree));
       expect(problems).toHaveLength(1);
       expect(problems[0]?.startsWith('@better-effect/demo:')).toBe(true);

@@ -158,7 +158,9 @@ describe('parseTracking', () => {
     );
     const decision = { id: 'D1', url: 'https://example.test/d1', offset: 3, line: 4 };
     const text = JSON.stringify({ core: { a: { decisions: [decision] } } });
-    expect(valueOf(await parseTracking(text))).toEqual({ core: { a: { decisions: [decision] } } });
+    expect(valueOf(await parseTracking(text))).toStrictEqual({
+      core: { a: { decisions: [decision] } },
+    });
   });
 
   it('[AM-21] a decisions value that is not a list is rejected', async () => {
@@ -186,7 +188,7 @@ describe('parseTracking', () => {
   });
 
   it('[AM-20] [regression] an entry with only notes is accepted', async () => {
-    expect(valueOf(await parseTracking('{"core":{"a":{"notes":"n"}}}'))).toEqual({
+    expect(valueOf(await parseTracking('{"core":{"a":{"notes":"n"}}}'))).toStrictEqual({
       core: { a: { notes: 'n' } },
     });
   });
