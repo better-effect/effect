@@ -15,10 +15,10 @@ import {
 } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
 
-export const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
-export const ENV_BODY = 'PR_BODY';
-export const ENV_DRAFT = 'PR_DRAFT';
-export const ENV_BASE = 'BASE_SHA';
+const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
+const ENV_BODY = 'PR_BODY';
+const ENV_DRAFT = 'PR_DRAFT';
+const ENV_BASE = 'BASE_SHA';
 
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
