@@ -157,12 +157,18 @@ describe('[borrowed-thenable-resolved] catalogue rows and borrowed lists', () =>
     expect(notes('no-multiple-resolved')).toMatch(/return/i);
   });
 
-  it('[PT-02] the recommended and repository lists and the oxlint presets switch both rules on at error', () => {
+  it('[PT-02] the recommended list, the internal settings of the rows and the oxlint presets switch both rules on at error', () => {
     for (const id of RULE_IDS) {
-      for (const list of [borrowed.recommended, borrowed.repo]) {
-        const entry = list.find((rule) => rule.id === id);
-        expect(entry?.level, id).toBe('error');
-        expect(entry?.options, id).toEqual([]);
+      const entry = borrowed.recommended.find((rule) => rule.id === id);
+      expect(entry?.level, id).toBe('error');
+      expect(entry?.options, id).toEqual([]);
+    }
+    for (const id of ROW_IDS) {
+      const root = rowOf(id)?.internal.filter((setting) => setting.gate === 'root') ?? [];
+      expect(root.length, id).toBeGreaterThan(0);
+      for (const setting of root) {
+        expect(setting.level, id).toBe('error');
+        expect(setting.options, id).toBeUndefined();
       }
     }
     for (const name of OXLINT_PRESETS) {
@@ -182,7 +188,7 @@ describe('[borrowed-thenable-resolved] catalogue rows and borrowed lists', () =>
 
   it('[PT-04] every borrowed entry of the two rows carries a non-empty note', () => {
     for (const id of RULE_IDS) {
-      const entries = [...borrowed.recommended, ...borrowed.repo].filter((rule) => rule.id === id);
+      const entries = borrowed.recommended.filter((rule) => rule.id === id);
       expect(entries.length, id).toBeGreaterThan(0);
       for (const entry of entries) expect(entry.note.trim(), id).not.toBe('');
     }
