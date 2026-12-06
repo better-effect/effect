@@ -16,6 +16,7 @@ interface Layout {
   readonly allow: string;
 }
 
+const CAPTURED_METHODS: readonly ('log' | 'error' | 'warn')[] = ['log', 'error', 'warn'];
 const JSCPD_TIMEOUT_MS = 60_000;
 const BLOCK_LINES = 9;
 const BLOCK_TOKENS = 73;
@@ -114,9 +115,7 @@ beforeEach(() => {
   const capture = (...parts: readonly unknown[]): void => {
     logged.push(parts.map(String).join(' '));
   };
-  rs.spyOn(console, 'log').mockImplementation(capture);
-  rs.spyOn(console, 'error').mockImplementation(capture);
-  rs.spyOn(console, 'warn').mockImplementation(capture);
+  for (const method of CAPTURED_METHODS) rs.spyOn(console, method).mockImplementation(capture);
 });
 
 afterEach(() => {
