@@ -9,7 +9,7 @@ import type { FixMessagePlugin } from '@better-effect/lint';
 import type { NamedErrorConstructor } from '@better-effect/core';
 import type { Program } from 'typescript';
 
-// @public
+// @public (undocumented)
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
 // @public
@@ -153,7 +153,7 @@ export interface CheckResult {
     readonly warnings: readonly CheckFinding[];
 }
 
-// @public
+// @public (undocumented)
 export const CLI_VERSION = "0.1.0-alpha.0";
 
 // @public (undocumented)
@@ -247,7 +247,7 @@ export const DEFAULT_HARNESS_RUNS = 3;
 // @public
 export const DEFAULT_MAX_PASSES = 10;
 
-// @public
+// @public (undocumented)
 export const DEFAULT_STAGES: UpgradeStages;
 
 // @public (undocumented)
@@ -401,7 +401,7 @@ export const ExitCode: {
 // @public (undocumented)
 export type ExitCode = (typeof ExitCode)[keyof typeof ExitCode];
 
-// @public
+// @public (undocumented)
 export function exitCodeOf(results: readonly ExitCode[]): ExitCode;
 
 // @public
@@ -848,7 +848,7 @@ export type ParsedCheckArgs = {
     readonly message: string;
 };
 
-// @public
+// @public (undocumented)
 export type ParsedUpgradeArgs = {
     readonly ok: true;
     readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion'>;
@@ -863,7 +863,7 @@ export function parseExtendedDiagnostics(text: string): TypecheckStats;
 // @public
 export function parseTscOutput(text: string): readonly TsDiagnostic[];
 
-// @public
+// @public (undocumented)
 export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs;
 
 // @public
@@ -1390,7 +1390,7 @@ export interface TestRun {
 // @public (undocumented)
 export type TestStatus = 'passed' | 'failed' | 'skipped';
 
-// @public
+// @public (undocumented)
 export type TimeoutSemantics = 'wait-for-cleanup' | 'deadline';
 
 // @public (undocumented)
@@ -1447,33 +1447,50 @@ export const UNKNOWN_GROUP = "unknown";
 // @public
 export const UNMAPPED_GROUP = "unmapped";
 
-// @public
+// @public (undocumented)
 export function upgrade(options: UpgradeOptions, ports: Ports): Promise<ExitCode>;
 
-// @public
+// @public (undocumented)
 export interface UpgradeOptions {
+    // (undocumented)
     readonly airlockTransient?: AirlockTransientSemantics;
+    // (undocumented)
     readonly allowNodeMismatch: boolean;
+    // (undocumented)
     readonly bench: boolean;
+    // (undocumented)
     readonly cwd: string;
+    // (undocumented)
     readonly depsFrom?: string;
+    // (undocumented)
     readonly gate: boolean;
+    // (undocumented)
     readonly importStyle: ImportStyle;
+    // (undocumented)
     readonly install: boolean;
+    // (undocumented)
     readonly nodeVersion?: string;
+    // (undocumented)
     readonly only?: string;
     // Warning: (ae-forgotten-export) The symbol "UpgradePolish" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly polish?: UpgradePolish;
+    // (undocumented)
     readonly reportDir: string;
+    // (undocumented)
     readonly stages?: Partial<UpgradeStages>;
+    // (undocumented)
     readonly timeout: TimeoutSemantics;
 }
 
-// @public
+// @public (undocumented)
 export interface UpgradeRecord {
     // (undocumented)
     readonly exitCode: number;
+    // (undocumented)
     readonly filesRewritten: boolean;
+    // (undocumented)
     readonly harness?: HarnessResult;
     // (undocumented)
     readonly node: {
@@ -1482,12 +1499,15 @@ export interface UpgradeRecord {
         readonly mismatch: boolean;
         readonly allowed: boolean;
     };
+    // (undocumented)
     readonly notes: readonly string[];
+    // (undocumented)
     readonly polish?: PolishOutcome['result'];
+    // (undocumented)
     readonly stages: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export interface UpgradeStages {
     // (undocumented)
     readonly applyDependencies: typeof applyDependencies;
