@@ -162,8 +162,8 @@ Target: better-effect page "Tooling", section "Formatter plugins (upstream: site
 
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
-| HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: getDeps, failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
-| Layer.provide / Layer.provideMerge (route wiring) | package | `const getDeps = lazy(() => wire({ ... }))` from `@better-effect/wire` | B-05, RT-04 |
+| HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
+| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { retryFailedBuild: false })` from `@better-effect/wire` | B-05, RT-04 |
 | HttpServer.layerServices | not-needed | nothing: the framework already owns the server | DL-05 |
 | process.on('SIGINT', () => dispose()) | platform | `process.once('SIGINT', () => deps[Symbol.asyncDispose]())`, or `runMain` from the process-main recipe (`airlocks/main.ts`) | CC-05 |
 | export const prerender = false (request-time route) | tooling | a static build has no request-time routes; see the page's own replacement |  |
@@ -177,7 +177,7 @@ Target: better-effect page "Tooling", section "Formatter plugins (upstream: site
 
 Thin recipes:
 
-- HttpRouter.toWebHandler(layer) → `app.get(path, opRoute((c) => op, { deps: getDeps, failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) (assumed helper name, Q-C21-01)
+- HttpRouter.toWebHandler(layer) → `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) (assumed helper name, Q-C21-01)
 
 Gone by design:
 
@@ -227,8 +227,8 @@ Target: better-effect site page "Community and support", section "Module of the 
 
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
-| HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: getDeps, failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
-| Layer.provide / Layer.provideMerge (route wiring) | package | `const getDeps = lazy(() => wire({ ... }))` from `@better-effect/wire` | B-05, RT-04 |
+| HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
+| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { retryFailedBuild: false })` from `@better-effect/wire` | B-05, RT-04 |
 | HttpServer.layerServices | not-needed | nothing: the framework already owns the server | DL-05 |
 | process.on('SIGINT', () => dispose()) | platform | `process.once('SIGINT', () => deps[Symbol.asyncDispose]())`, or `runMain` from the process-main recipe (`airlocks/main.ts`) | CC-05 |
 | export const prerender = false (request-time route) | tooling | a static build has no request-time routes; see the page's own replacement |  |
@@ -241,7 +241,7 @@ Target: better-effect site page "Community and support", section "Module of the 
 
 Thin recipes:
 
-- HttpRouter.toWebHandler(layer) → `app.get(path, opRoute((c) => op, { deps: getDeps, failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) (assumed helper name, Q-C21-01)
+- HttpRouter.toWebHandler(layer) → `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) (assumed helper name, Q-C21-01)
 - D1Client.layer({ db: env.DB }) → Drizzle D1 driver in deps (C36 convention)
 
 Gone by design:
@@ -310,8 +310,8 @@ const shorten = (text: string) =>
 
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
-| HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: getDeps, failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
-| Layer.provide / Layer.provideMerge (route wiring) | package | `const getDeps = lazy(() => wire({ ... }))` from `@better-effect/wire` | B-05, RT-04 |
+| HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
+| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { retryFailedBuild: false })` from `@better-effect/wire` | B-05, RT-04 |
 | HttpServer.layerServices | not-needed | nothing: the framework already owns the server | DL-05 |
 | process.on('SIGINT', () => dispose()) | platform | `process.once('SIGINT', () => deps[Symbol.asyncDispose]())`, or `runMain` from the process-main recipe (`airlocks/main.ts`) | CC-05 |
 | export const prerender = false (request-time route) | tooling | a static build has no request-time routes; see the page's own replacement |  |
@@ -326,7 +326,7 @@ const shorten = (text: string) =>
 
 Thin recipes:
 
-- HttpRouter.toWebHandler(layer) → `app.get(path, opRoute((c) => op, { deps: getDeps, failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) (assumed helper name, Q-C21-01)
+- HttpRouter.toWebHandler(layer) → `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) (assumed helper name, Q-C21-01)
 - HttpApiBuilder.group(ShortenApi, 'shorten', …) → a Hono route with `opRoute`, or an oRPC procedure (Q-C21-01)
 
 Gone by design:
@@ -413,8 +413,8 @@ Target: better-effect site feature "Search" (static index, no API route). Reason
 
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
-| HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: getDeps, failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
-| Layer.provide / Layer.provideMerge (route wiring) | package | `const getDeps = lazy(() => wire({ ... }))` from `@better-effect/wire` | B-05, RT-04 |
+| HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
+| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { retryFailedBuild: false })` from `@better-effect/wire` | B-05, RT-04 |
 | HttpServer.layerServices | not-needed | nothing: the framework already owns the server | DL-05 |
 | process.on('SIGINT', () => dispose()) | platform | `process.once('SIGINT', () => deps[Symbol.asyncDispose]())`, or `runMain` from the process-main recipe (`airlocks/main.ts`) | CC-05 |
 | export const prerender = false (request-time route) | tooling | a static build has no request-time routes; see the page's own replacement |  |
@@ -426,7 +426,7 @@ Target: better-effect site feature "Search" (static index, no API route). Reason
 
 Thin recipes:
 
-- HttpRouter.toWebHandler(layer) → `app.get(path, opRoute((c) => op, { deps: getDeps, failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) (assumed helper name, Q-C21-01)
+- HttpRouter.toWebHandler(layer) → `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) (assumed helper name, Q-C21-01)
 
 Gone by design:
 
@@ -1487,8 +1487,8 @@ Target: better-effect site feature "Social preview images" (build-time). Reason:
 
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
-| HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: getDeps, failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
-| Layer.provide / Layer.provideMerge (route wiring) | package | `const getDeps = lazy(() => wire({ ... }))` from `@better-effect/wire` | B-05, RT-04 |
+| HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
+| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { retryFailedBuild: false })` from `@better-effect/wire` | B-05, RT-04 |
 | HttpServer.layerServices | not-needed | nothing: the framework already owns the server | DL-05 |
 | process.on('SIGINT', () => dispose()) | platform | `process.once('SIGINT', () => deps[Symbol.asyncDispose]())`, or `runMain` from the process-main recipe (`airlocks/main.ts`) | CC-05 |
 | export const prerender = false (request-time route) | tooling | a static build has no request-time routes; see the page's own replacement |  |
@@ -1499,7 +1499,7 @@ Target: better-effect site feature "Social preview images" (build-time). Reason:
 
 Thin recipes:
 
-- HttpRouter.toWebHandler(layer) → `app.get(path, opRoute((c) => op, { deps: getDeps, failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) (assumed helper name, Q-C21-01)
+- HttpRouter.toWebHandler(layer) → `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) (assumed helper name, Q-C21-01)
 
 Gone by design:
 
