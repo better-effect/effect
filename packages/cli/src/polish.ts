@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { NamedError } from '@better-effect/core';
+import type { NamedErrorConstructor } from '@better-effect/core';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { attempt } from './airlocks/attempt.ts';
 import { refuse } from './airlocks/refuse.ts';
@@ -23,17 +24,28 @@ export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }>
 
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
 
-export class PolishGitError extends NamedError('PolishGitError')<{
+const PolishGitErrorBase: NamedErrorConstructor<'PolishGitError'> = Object.freeze(
+  NamedError('PolishGitError'),
+);
+
+export class PolishGitError extends PolishGitErrorBase<{
   readonly message: string;
 }> {}
 
-export class PolishLaunchError extends NamedError('PolishLaunchError')<{
+const PolishLaunchErrorBase: NamedErrorConstructor<'PolishLaunchError'> = Object.freeze(
+  NamedError('PolishLaunchError'),
+);
+
+export class PolishLaunchError extends PolishLaunchErrorBase<{
   readonly program: string;
   readonly status: number;
   readonly message: string;
 }> {}
 
-export class PolishHarnessVersionError extends NamedError('PolishHarnessVersionError')<{
+const PolishHarnessVersionErrorBase: NamedErrorConstructor<'PolishHarnessVersionError'> =
+  Object.freeze(NamedError('PolishHarnessVersionError'));
+
+export class PolishHarnessVersionError extends PolishHarnessVersionErrorBase<{
   readonly harness: HarnessName;
   readonly message: string;
 }> {}
