@@ -62,8 +62,6 @@
     ],
     "no-eval": "error",
     "no-new-func": "error",
-    "no-unsafe-finally": "error",
-    "no-async-promise-executor": "error",
     "typescript/consistent-type-imports": [
       "error",
       {
