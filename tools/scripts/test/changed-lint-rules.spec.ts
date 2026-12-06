@@ -1,16 +1,11 @@
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
-import {
-  REPO_BORROWED,
-  RULE_HINTS,
-  TYPE_ASSERTION_RULE,
-  fullSet,
-  promiseAsyncSet,
-} from '../changed-lint-rules.ts';
+import { fullSet, promiseAsyncSet } from '../changed-lint-rules.ts';
 import type { RuleSources } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -51,8 +46,11 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowAny: false,
 };
 const PUBLIC_EXPORTS: PublicExports = { 'packages/kernel/src/a.ts': ['a'] };
+const ASSERTION_NAME = 'consistent-type-assertions';
+const ASSERTION = `${TYPESCRIPT}/${ASSERTION_NAME}`;
 const NEVER_ASSERT = { assertionStyle: 'never' };
-const ASSERTED_FILES: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
+const REMOVED_EXPORTS: readonly string[] = ['REPO_ROWS', 'RULE_HINTS', 'TYPE_ASSERTION_RULE'];
+const CHANGED_BLOCKS_ENTRY = path.join(ROOT, 'packages/lint/src/repo/changed-blocks.ts');
 const SCOPED: readonly string[] = [
   `${OURS}/core-mcwa-only`,
   `${OURS}/no-runtime-sniffing`,
@@ -98,7 +96,7 @@ const HOST: Linter.Config = {
   plugins: {
     [TYPESCRIPT]: plugin({
       'consistent-type-imports': rule('prefer'),
-      'consistent-type-assertions': rule('assertionStyle'),
+      [ASSERTION_NAME]: rule('assertionStyle'),
       'promise-function-async': rule(),
       [STRICT_BOOLEAN_NAME]: rule(...Object.keys(STRICT_BOOLEAN_OPTIONS)),
     }),
@@ -137,6 +135,22 @@ async function severities(file: string, ids: readonly string[]): Promise<readonl
 
 function namedIn(sources: RuleSources): readonly string[] {
   return fullSet(sources).flatMap((config) => Object.keys(config.rules ?? {}));
+}
+
+const isConfigList = (value: unknown): value is readonly Linter.Config[] =>
+  Array.isArray(value) && value.every((block) => typeof block === 'object' && block !== null);
+
+async function assertionBlocks(): Promise<readonly Linter.Config[]> {
+  const loaded: unknown = await import(pathToFileURL(CHANGED_BLOCKS_ENTRY).href);
+  const build: unknown =
+    typeof loaded === 'object' && loaded !== null
+      ? Reflect.get(loaded, 'changedBlocks')
+      : undefined;
+  const blocks: unknown = typeof build === 'function' ? Reflect.apply(build, undefined, [[]]) : [];
+  return (isConfigList(blocks) ? blocks : []).flatMap((block) => {
+    const entry = block.rules?.[ASSERTION];
+    return entry === undefined ? [] : [{ ...block, rules: { [ASSERTION]: entry } }];
+  });
 }
 
 describe('[changed-lint-rules] the full rule set', () => {
@@ -231,33 +245,7 @@ describe('[changed-lint-rules] the full rule set', () => {
     }
   });
 
-  it('[CLR-7] REPO_BORROWED carries the assertion ban, and fullSet turns it into an error on every kind of file', async () => {
-    expect(REPO_BORROWED).toEqual([{ id: TYPE_ASSERTION_RULE, options: [NEVER_ASSERT] }]);
-    const sources: RuleSources = { ...SOURCES, borrowed: [...SOURCES.borrowed, ...REPO_BORROWED] };
-    for (const file of ASSERTED_FILES) {
-      const rules = await rulesAt(file, sources);
-      expect(severity(rules[TYPE_ASSERTION_RULE]), file).toBe(ERROR);
-      expect(options(rules[TYPE_ASSERTION_RULE]), file).toEqual([NEVER_ASSERT]);
-    }
-  });
-
-  it('[CLR-8] [regression] fullSet names no assertion rule for a caller that passes no borrowed entry', () => {
-    const named = namedIn({
-      ours: plugin({ alpha: rule() }),
-      local: plugin({}),
-      borrowed: [],
-    });
-    expect(named).not.toContain(TYPE_ASSERTION_RULE);
-    expect(namedIn(SOURCES)).not.toContain(TYPE_ASSERTION_RULE);
-  });
-
-  it('[CLR-9] the hint table has one sentence for the assertion rule and none for a rule without a hint', () => {
-    expect(RULE_HINTS[TYPE_ASSERTION_RULE]).toMatch(/type guard/);
-    expect(RULE_HINTS['no-eval']).toBeUndefined();
-    expect(Object.keys(RULE_HINTS)).toEqual([TYPE_ASSERTION_RULE]);
-  });
-
-  it('[CLR-1786] the promise rule is an error everywhere except the six synchronous-contract files', async () => {
+  it('[CLR-1786] [regression] the promise rule is an error everywhere except the six synchronous-contract files', async () => {
     const found = async (files: readonly string[]): Promise<readonly unknown[]> =>
       Promise.all(
         files.map(async (file) =>
@@ -277,5 +265,31 @@ describe('[changed-lint-rules] the full rule set', () => {
     for (const file of [SPEC_FILE, TOOL_SPEC_FILE]) {
       expect((await rulesAt(file, SOURCES))[STRICT_BOOLEAN]).toBeUndefined();
     }
+  });
+
+  it('[CLR-7] the module no longer exports REPO_ROWS, RULE_HINTS or TYPE_ASSERTION_RULE', async () => {
+    const loaded: unknown = await import('../changed-lint-rules.ts');
+    expect(typeof loaded === 'object' && loaded !== null).toBe(true);
+    const present = REMOVED_EXPORTS.filter(
+      (name) => typeof loaded === 'object' && loaded !== null && Reflect.has(loaded, name),
+    );
+    expect(present).toEqual([]);
+  });
+
+  it('[CLR-8] fullSet built from rows that contain the assertion row turns it into an error on a source file and on a spec file', async () => {
+    const blocks = await assertionBlocks();
+    expect(blocks.length).toBeGreaterThan(0);
+    const sources: RuleSources = { ours: plugin({}), local: plugin({}), blocks };
+    for (const file of [CORE_FILE, SPEC_FILE]) {
+      const rules = await rulesAt(file, sources);
+      expect(severity(rules[ASSERTION]), file).toBe(ERROR);
+      expect(options(rules[ASSERTION]), file).toEqual([NEVER_ASSERT]);
+    }
+  });
+
+  it('[CLR-9] [regression] fullSet names no assertion rule when the rows have none', () => {
+    const named = namedIn({ ours: plugin({ alpha: rule() }), local: plugin({}), blocks: [] });
+    expect(named).not.toContain(ASSERTION);
+    expect(named).toContain(`${OURS}/alpha`);
   });
 });
