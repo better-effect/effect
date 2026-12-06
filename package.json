@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
     "@better-effect/lint": "workspace:*",
     "@changesets/cli": "catalog:",
     "@microsoft/api-extractor": "catalog:",
