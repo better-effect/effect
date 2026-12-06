@@ -55,6 +55,18 @@ const ROWS: readonly HostRow[] = [
     title: 'let that is never reassigned is reported by rslint',
     rules: { rslint: 'prefer-const' },
   },
+  {
+    id: 'LH-1795-1',
+    file: 'multiple-resolved.ts',
+    title: 'a promise resolved twice is reported by rslint',
+    rules: { rslint: 'promise/no-multiple-resolved' },
+  },
+  {
+    id: 'LH-1795-2',
+    file: 'accumulating-spread.ts',
+    title: 'a spread of the reduce accumulator is reported by oxlint',
+    rules: { oxlint: 'oxc(no-accumulating-spread)' },
+  },
 ];
 
 describe('lint hosts', () => {
