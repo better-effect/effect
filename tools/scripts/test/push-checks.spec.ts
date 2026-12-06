@@ -87,10 +87,10 @@ function withoutBase({ folder, origin, environment }: Remote): string {
 function recorder(statuses: Readonly<Record<string, number>> = {}): Recorder {
   const commands: string[] = [];
   const tools: Tools = {
-    run: (command, args) => {
+    run: async (command, args) => {
       const line = [command, ...args].join(' ');
       commands.push(line);
-      return Promise.resolve(ok(statuses[line] ?? 0));
+      return await Promise.resolve(ok(statuses[line] ?? 0));
     },
   };
   return { tools, commands };

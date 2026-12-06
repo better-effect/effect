@@ -30,20 +30,20 @@ export function isNothingToCheck(refs: readonly PushedRef[]): boolean {
   throw notImplemented(refs);
 }
 
-export function resolveBase(root: string, env: Environment): Promise<BaseResult> {
-  throw notImplemented(root, env);
+export async function resolveBase(root: string, env: Environment): Promise<BaseResult> {
+  return await Promise.reject(notImplemented(root, env));
 }
 
 export function defaultTools(): Tools {
   throw notImplemented();
 }
 
-export function main(
+export async function main(
   args: readonly string[],
   root: string,
   tools: Tools,
   env: Environment,
   stdin: string,
 ): Promise<number> {
-  throw notImplemented(args, root, tools, env, stdin);
+  return await Promise.reject(notImplemented(args, root, tools, env, stdin));
 }
