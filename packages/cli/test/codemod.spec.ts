@@ -311,7 +311,9 @@ describe('codemod', () => {
     const known = new Set(MAPPING.map((entry) => entry.key));
     const applied = result.applied ?? [];
     expect(applied.length).toBeGreaterThan(0);
-    expect(applied.filter((draft) => draft.key === undefined || !known.has(draft.key))).toStrictEqual([]);
+    expect(
+      applied.filter((draft) => draft.key === undefined || !known.has(draft.key)),
+    ).toStrictEqual([]);
     expect(applied.map((draft) => draft.rule)).toStrictEqual(
       expect.arrayContaining(['migrate-pipe', 'migrate-run', 'migrate-services']),
     );
@@ -330,7 +332,9 @@ describe('codemod', () => {
         draft.rule === 'migrate-cache' && draft.messageId === 'autoMemo' && draft.line === 5,
     );
     expect(read).toStrictEqual(draftWith({ file: 'src/m.ts', key: 'Cache.makeWith' }));
-    expect(applied.filter((draft) => draft.key === undefined || !known.has(draft.key))).toStrictEqual([]);
+    expect(
+      applied.filter((draft) => draft.key === undefined || !known.has(draft.key)),
+    ).toStrictEqual([]);
   });
 
   it('[codemod] a retry over a deadline gets the idempotent mark (T-1177)', async () => {
@@ -353,9 +357,9 @@ describe('codemod', () => {
     expect(plain).toContain('retry(fetchRow, { times: 2,');
     expect(plain).not.toContain('idempotent');
     const known = new Set(MAPPING.map((entry) => entry.key));
-    expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toStrictEqual(
-      [],
-    );
+    expect(
+      (result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key)),
+    ).toStrictEqual([]);
     const again = await runCodemod(
       { cwd: dir, files: ['src/a.ts', 'src/b.ts', 'src/c.ts'], plugin },
       realPorts,
@@ -378,9 +382,9 @@ describe('codemod', () => {
     );
     expect(draft).toStrictEqual(draftWith({ file: 'src/h.ts', key: 'Cache.makeWith' }));
     const known = new Set(MAPPING.map((entry) => entry.key));
-    expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toStrictEqual(
-      [],
-    );
+    expect(
+      (result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key)),
+    ).toStrictEqual([]);
   });
 
   it("[codemod] a failure's tag read becomes name and its site keeps the Data.TaggedError key (T-1172)", async () => {
@@ -396,9 +400,9 @@ describe('codemod', () => {
     );
     expect(read).toStrictEqual(draftWith({ file: 'src/t.ts', key: 'Data.TaggedError' }));
     const known = new Set(MAPPING.map((entry) => entry.key));
-    expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toStrictEqual(
-      [],
-    );
+    expect(
+      (result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key)),
+    ).toStrictEqual([]);
   });
 
   it('[codemod] a fixture clock layer derived from the real clock becomes fakeClock and stays put (T-1315)', async () => {
