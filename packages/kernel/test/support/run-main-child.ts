@@ -33,8 +33,12 @@ function describeResult(result: Result<unknown, unknown>): Readonly<Record<strin
         name: nameOf(result.defect),
         ms: result.defect instanceof TimeoutLimitError ? result.defect.ms : undefined,
       };
+    case 'ok':
+      return { kind: 'ok' };
+    case 'aborted':
+      return { kind: 'aborted' };
     default:
-      return { kind: result.kind };
+      return result satisfies never;
   }
 }
 
@@ -71,20 +75,23 @@ const okOp = op('ok')(async (context) => {
   return 'done';
 });
 
-const instantOp = op('instant')(async () => {
+const instantOp = op('instant')(() => {
   emit({ event: 'op-end' });
   return 'done';
 });
 
-const failOp = op<{ errors: Boom }>('fail')(async (context) =>
+const failOp = op<{ errors: Boom }>('fail')((context) =>
   context.fail(new Boom({ message: 'boom-marker' })),
 );
 
-const configOp = op<{ errors: ConfigInvalid }>('config')(async (context) =>
+const configOp = op<{ errors: ConfigInvalid }>('config')((context) =>
   context.fail(new ConfigInvalid({ message: 'config-marker' })),
 );
 
-const defectOp = op('defect')(async () => Promise.reject(new TypeError('defect-marker')));
+const defectOp = op('defect')(async () => {
+  await Promise.resolve();
+  throw new TypeError('defect-marker');
+});
 
 const killOp = (signal: NodeJS.Signals) =>
   op('kill')(async (context) => {
@@ -116,6 +123,7 @@ const cell: Cell & Disposable = {
 const asyncCell: Cell & AsyncDisposable = {
   name: 'cell',
   [Symbol.asyncDispose]: async (): Promise<void> => {
+    await Promise.resolve();
     emit({ event: 'dispose' });
   },
 };
@@ -177,108 +185,105 @@ function startHungDisposal(reportThrows: boolean): void {
   });
 }
 
-function start(scenario: string, argument: string): void {
-  switch (scenario) {
-    case 'ok':
-      runMain(okOp);
-      emit({ event: 'returned' });
-      return;
-    case 'fail-default':
-      runMain(failOp);
-      return;
-    case 'fail-mapped':
-      runMain(configOp, {
-        exitCode: ({ name }) => {
-          emit({ event: 'exit-code-called', name });
-          switch (name) {
-            case 'ConfigInvalid':
-              return 78;
-          }
-          return name satisfies never;
-        },
-      });
-      return;
-    case 'defect':
-      runMain(defectOp, {
-        exitCode: () => {
-          emit({ event: 'exit-code-called' });
-          return 5;
-        },
-      });
-      return;
-    case 'bad-code':
-      runMain(failOp, { exitCode: () => numberOf(argument), report });
-      return;
-    case 'code-throws':
-      runMain(failOp, {
-        exitCode: () => {
-          throw new Boom({ message: 'exitcode-marker' });
-        },
-        report,
-      });
-      return;
-    case 'report-false':
-      runMain(failOp, { report: false });
-      return;
-    case 'report-fn':
-      runMain(failOp, { report });
-      return;
-    case 'report-throws':
-      runMain(okOp, {
-        report: () => {
-          throw new Boom({ message: 'report-marker' });
-        },
-      });
-      return;
-    case 'timeout-ok':
-      runMain(instantOp, { exitTimeout: numberOf(argument) });
-      return;
-    case 'timeout-invalid':
-      startInvalidTimeout(argument);
-      return;
-    case 'no-process':
-      startWithoutProcess();
-      return;
-    case 'bad-options':
-      startUntyped();
-      return;
-    case 'signal-default':
-      runMain(killOp(argument === 'SIGINT' ? 'SIGINT' : 'SIGTERM'));
-      return;
-    case 'signal-hup':
-      runMain(killOp('SIGHUP'), { signals: ['SIGHUP'] });
-      return;
-    case 'signal-none':
-      runMain(killOp('SIGTERM'), { signals: [] });
-      return;
-    case 'shutdown-order':
-      runMain(slowOp, {
-        deps: asyncCell,
-        onShutdown: () => {
-          emit({ event: 'shutdown' });
-        },
-        report,
-      });
-      return;
-    case 'shutdown-throws':
-      runMain(slowOp, {
-        deps: cell,
-        onShutdown: () => {
-          throw new Boom({ message: 'shutdown-marker' });
-        },
-        report,
-      });
-      return;
-    case 'dispose-throws':
-      runMain(slowOp, { deps: throwingCell, report });
-      return;
-    case 'hung':
-      startHungDisposal(argument === 'report-throws');
-      return;
-    default:
-      emit({ event: 'unknown-scenario', scenario });
-  }
+type Scenario = (argument: string) => void;
+
+function startFailMapped(): void {
+  runMain(configOp, {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a switch over the one failure name is the form that the doc page shows
+    exitCode: ({ name }) => {
+      emit({ event: 'exit-code-called', name });
+      switch (name) {
+        case 'ConfigInvalid':
+          return 78;
+      }
+      return name satisfies never;
+    },
+  });
 }
 
+function startShutdown(deps: Cell, throwing: boolean): void {
+  runMain(slowOp, {
+    deps,
+    onShutdown: () => {
+      emit({ event: 'shutdown' });
+      if (throwing) throw new Boom({ message: 'shutdown-marker' });
+    },
+    report,
+  });
+}
+
+const SCENARIOS: Readonly<Record<string, Scenario>> = Object.freeze({
+  ok: () => {
+    runMain(okOp);
+    emit({ event: 'returned' });
+  },
+  'fail-default': () => {
+    runMain(failOp);
+  },
+  'fail-mapped': startFailMapped,
+  defect: () => {
+    runMain(defectOp, {
+      exitCode: () => {
+        emit({ event: 'exit-code-called' });
+        return 5;
+      },
+    });
+  },
+  'bad-code': (argument) => {
+    runMain(failOp, { exitCode: () => numberOf(argument), report });
+  },
+  'code-throws': () => {
+    runMain(failOp, {
+      exitCode: () => {
+        throw new Boom({ message: 'exitcode-marker' });
+      },
+      report,
+    });
+  },
+  'report-false': () => {
+    runMain(failOp, { report: false });
+  },
+  'report-fn': () => {
+    runMain(failOp, { report });
+  },
+  'report-throws': () => {
+    runMain(okOp, {
+      report: () => {
+        throw new Boom({ message: 'report-marker' });
+      },
+    });
+  },
+  'timeout-ok': (argument) => {
+    runMain(instantOp, { exitTimeout: numberOf(argument) });
+  },
+  'timeout-invalid': startInvalidTimeout,
+  'no-process': startWithoutProcess,
+  'bad-options': startUntyped,
+  'signal-default': (argument) => {
+    runMain(killOp(argument === 'SIGINT' ? 'SIGINT' : 'SIGTERM'));
+  },
+  'signal-hup': () => {
+    runMain(killOp('SIGHUP'), { signals: ['SIGHUP'] });
+  },
+  'signal-none': () => {
+    runMain(killOp('SIGTERM'), { signals: [] });
+  },
+  'shutdown-order': () => {
+    startShutdown(asyncCell, false);
+  },
+  'shutdown-throws': () => {
+    startShutdown(cell, true);
+  },
+  'dispose-throws': () => {
+    runMain(slowOp, { deps: throwingCell, report });
+  },
+  hung: (argument) => {
+    startHungDisposal(argument === 'report-throws');
+  },
+});
+
 watchProcess([]);
-start(process.argv[2] ?? '', process.argv[3] ?? '');
+const scenario = process.argv[2] ?? '';
+const start = SCENARIOS[scenario];
+if (start === undefined) emit({ event: 'unknown-scenario', scenario });
+else start(process.argv[3] ?? '');
