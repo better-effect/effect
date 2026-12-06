@@ -28,46 +28,61 @@ This document says how work moves through the team: the roles, the labels, the t
 
 ## The team
 
-The team is a set of roles. A role is one job with one runbook in `docs/agent-guide/runbooks/`. A session takes a role when its brief, or the supervisor's wake message, names that runbook. Sessions run on several machines and coordinate only through GitHub.
+The team is a set of roles. A role is one job with one runbook in `docs/agent-guide/runbooks/`. Every runbook has the same five parts: trigger, pick and claim, steps, done, handoff. Sessions run on several machines and coordinate only through the issue tracker.
 
 Work belongs to a role, never to the worker who started it. When a worker stops, or its lease expires, any free worker of the same role takes the work over.
 
-Each role below has a short definition, its runbook and its responsibilities, grouped like a RACI matrix:
+Each role below has a short definition, its runbook, recommended models and its responsibilities, grouped like a RACI matrix:
 
 - **Responsible:** the role does this work.
 - **Accountable:** the role answers for this result. Each result has one accountable role.
 - **Consulted:** another role asks this role before or during its work.
 - **Informed:** the role learns the outcome.
 
-Terms such as claim, lease, frozen tests and merge queue are defined in the [glossary](agent-guide/glossary.md).
+The recommended models are a starting point, not a rule. The provisioner picks the models from the slots the team has, within the constraints of section "Staffing". Terms such as claim, lease, slot and frozen tests are defined in the [glossary](agent-guide/glossary.md).
 
 ### Owner
 
-The person who decides what to build and settles every open question. Runbook: none. The owner's queue is the list of issues waiting on the owner (view: #730).
+The person who decides what to build and settles every open question. Runbook: none. The owner's queue is the list of issues that wait on the owner.
 
 - Responsible:
   - Answer owner questions.
   - Decide when a review keeps failing on a point only the owner can settle.
   - Merge the kinds of PR that only the owner may merge.
-  - Set priorities.
-- Accountable: the specs and decisions on Drive.
+  - Set priorities and name the current goal.
+  - Offer model slots to the team.
+- Accountable: the specs and decisions.
 - Consulted: by any role that cannot continue without a decision.
 - Informed: of every issue that waits on the owner.
 
 ### Owner desk
 
-Turns the owner's choices into GitHub state. It never decides, never edits Drive, and never answers a question the owner did not answer. Runbook: `owner-desk.md`.
+Turns the owner's choices into tracker state. It never decides, never edits the specs, and never answers a question the owner did not answer. Runbook: `owner-desk.md`. Recommended models: Sonnet, DeepSeek.
 
 - Responsible:
   - Record each owner answer on its issue and release the issue to the stage the answer names.
   - Close answered decision issues.
   - Prepare owner questions and file decision issues.
-- Accountable: every owner answer is on GitHub.
-- Informed: of each choice, by the owner's decision partner.
+- Accountable: every owner answer is on the tracker.
+- Informed: of each choice, by the owner.
+
+### Provisioner
+
+Decides which role runs in which slot. It finds the bottleneck stage and moves capacity there. It never writes code, reviews, merges, or answers an owner question. Runbook: `provisioner.md` (not written yet). Recommended models: Sonnet.
+
+- Responsible:
+  - Keep the list of slots: each team member's models and how many sessions each can run.
+  - Assign roles to slots in the work order: first finish and merge the open PRs, then plan the P0 issues and get them merged, then P1, and so on.
+  - Combine light roles in one session, for example the supervisor and the watchdog.
+  - Find the bottleneck stage and move idle capacity to it, for example idle test writers to planning while planning is behind.
+  - Respect the staffing constraints, above all the vendor rule for reviewers.
+- Accountable: every slot runs the role that moves the current goal most.
+- Consulted: by the supervisor, when a stage has more pickable work than its workers can take.
+- Informed: of new and withdrawn slots, by the owner and the team members.
 
 ### Supervisor
 
-Keeps the work moving. It routes, wakes, restarts, takes issues in and frees expired claims. It never writes code, reviews, merges, or answers an owner question. Runbook: `supervisor.md`.
+Keeps the work moving. It routes, wakes, restarts, takes issues in and frees expired claims. It never writes code, reviews, merges, or answers an owner question. Runbook: `supervisor.md`. Recommended models: Sonnet.
 
 - Responsible:
   - Take new issues into planning, by priority, without overfilling it.
@@ -79,41 +94,41 @@ Keeps the work moving. It routes, wakes, restarts, takes issues in and frees exp
   - Free the claims of workers that stopped, and restart those workers.
   - Name the role that must move each open PR, and wake an idle worker of that role.
   - Keep only one process PR open at a time.
-  - Lend idle test writers and implementers to planning when planning is the bottleneck.
 - Accountable: every open issue and PR has a role that can move it.
-- Informed: of every comment on the work, because it reads GitHub on each pass.
+- Consulted: by the provisioner, on where the work is stuck.
+- Informed: of every comment on the work, because it reads the tracker on each pass.
 
 ### Watchdog
 
-Checks that the team keeps moving towards the owner's goal: dogfood epic #855 and master lint epic #872. It never writes code, never reviews, never merges and never answers an owner question. Runbook: `watchdog.md`.
+Checks that the team keeps moving towards the owner's current goal. It never writes code, never reviews, never merges and never answers an owner question. Runbook: `watchdog.md`. Recommended models: Sonnet.
 
 - Responsible:
   - Take new issues into planning when the supervisor misses it.
   - Restart the supervisor and workers that have stalled.
-- Accountable: progress towards #855 and #872.
+- Accountable: progress towards the owner's current goal.
 - Informed: of the supervisor's pass notes.
 
 ### Sync
 
-Copies the Drive master into `docs/architecture/` and tells the issues what changed. It never edits Drive. Runbook: `sync.md`.
+Copies the specs from their master copy into the repository's read-only mirror, and tells the issues what changed. It never edits the master copy. Runbook: `sync.md`. Recommended models: Sonnet, DeepSeek.
 
 - Responsible:
-  - Open the PR that brings `docs/architecture/` up to date with Drive.
-  - Send an issue back to planning when a changed doc contradicts its plan.
-  - File a new issue for work a doc describes and no issue covers.
+  - Open the PR that brings the mirror up to date.
+  - Send an issue back to planning when a changed spec contradicts its plan.
+  - File a new issue for work a spec describes and no issue covers.
   - Repair a sync PR that review sent back.
-- Accountable: `docs/architecture/` matches Drive.
+- Accountable: the mirror matches the master copy.
 - Informed: by the code reviewer, when a sync PR comes back.
 
 ### Planner
 
-Turns an issue into a plan that the test writer and the implementer can follow without guessing. Runbook: `planning.md`.
+Turns an issue into a plan that the test writer and the implementer can follow without guessing. Runbook: `planning.md`. Recommended models: Opus or Sol for an architecture plan (new modules, public APIs, cross-package changes), Sonnet or DeepSeek for an implementation plan.
 
 - Responsible:
   - Write the plan and hand it to plan review.
   - Split an issue that is too large or has more than one concern.
   - Fix what plan review asks for.
-  - Amend the plan when the implementer needs a file the plan does not list, or when a changed doc contradicts it.
+  - Amend the plan when the implementer needs a file the plan does not list, or when a changed spec contradicts it.
   - Plan an existing PR that had no issue.
 - Accountable: the plan.
 - Consulted: by the implementer, when the change needs a file the plan does not list.
@@ -121,7 +136,7 @@ Turns an issue into a plan that the test writer and the implementer can follow w
 
 ### Plan reviewer
 
-Decides whether a plan is good enough to write tests from. Runbook: `plan-review.md`.
+Decides whether a plan is good enough to write tests from. Runbook: `plan-review.md`. Recommended models: a top-tier model from another vendor than the planner's, for example Sol for a plan written on Opus or Sonnet.
 
 - Responsible:
   - Approve the plan, or send it back with findings.
@@ -131,7 +146,7 @@ Decides whether a plan is good enough to write tests from. Runbook: `plan-review
 
 ### Test writer (RED)
 
-The RED half of test-driven development: writes the failing tests for one issue and nothing else. Runbook: `red.md`.
+The RED half of test-driven development: writes the failing tests for one issue and nothing else. Runbook: `red.md`. Recommended models: Sonnet, DeepSeek.
 
 - Responsible:
   - Write the failing tests, open the draft PR and hand it to the test reviewer.
@@ -144,7 +159,7 @@ The RED half of test-driven development: writes the failing tests for one issue 
 
 ### Test reviewer (RED review)
 
-Decides whether the failing tests are the right tests, and freezes them. Runbook: `red-review.md`.
+Decides whether the failing tests are the right tests, and freezes them. Runbook: `red-review.md`. Recommended models: another vendor than the test writer's, for example Sol for tests written on Sonnet.
 
 - Responsible:
   - Approve the tests and freeze them, or send them back with findings.
@@ -154,7 +169,7 @@ Decides whether the failing tests are the right tests, and freezes them. Runbook
 
 ### Implementer (GREEN)
 
-The GREEN half of test-driven development: writes the code that makes the frozen tests pass. It never writes or changes tests. Runbook: `green.md`.
+The GREEN half of test-driven development: writes the code that makes the frozen tests pass. It never writes or changes tests. Runbook: `green.md`. Recommended models: Sonnet, DeepSeek.
 
 - Responsible:
   - Write the implementation, mark the PR ready and hand it to code review.
@@ -166,7 +181,7 @@ The GREEN half of test-driven development: writes the code that makes the frozen
 
 ### Code reviewer
 
-The last check before the merge. It reviews the code, gives the verdict and adds a merge-ready PR to the merge queue. It never pushes to a branch. Runbook: `code-review.md`.
+The last check before the merge. It reviews the code, gives the verdict and adds a merge-ready PR to the merge queue. It never pushes to a branch. Runbook: `code-review.md`. Recommended models: a top-tier model from another vendor than the implementer's, for example Sol for code written on Sonnet.
 
 - Responsible:
   - Approve the code, or send it back with findings.
@@ -181,34 +196,24 @@ The last check before the merge. It reviews the code, gives the verdict and adds
 ### Systems that act
 
 - The merge queue runs the full check on each queued PR, then merges it or ejects it.
-- GitHub closes the issue when its PR merges.
+- The tracker closes the issue when its PR merges.
 
 Not assigned yet: no role is responsible for a failed check or a conflict on a draft PR whose issue is still in planning, plan review or RED review.
 
 ## Staffing
 
-How many sessions run each role, and on which model.
+Every session is continuous: it works, waits for work, and works again. A session holds one role or several. Roles with a scheduled check run that check inside their session on a fixed interval. The provisioner assigns roles to the slots the team offers.
 
-| Role                | Model               | Sessions                                                                                             | How it runs                                         |
-| ------------------- | ------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Supervisor          | `claude-opus-5-5`   | 1                                                                                                    | T3 scheduled task, a fresh session every 5 minutes  |
-| Watchdog            | `claude-opus-5-5`   | 1                                                                                                    | T3 scheduled task, a fresh session every 30 minutes |
-| Sync                | `claude-sonnet-5-5` | 1                                                                                                    | when a Drive doc changes, or the owner asks         |
-| Planner             | `claude-opus-5-5`   | 1, plus FLEX                                                                                         | continuous                                          |
-| Plan reviewer       | `gpt-6.2-sol`       | 1                                                                                                    | continuous                                          |
-| Test writer (RED)   | `claude-sonnet-5-5` | 2                                                                                                    | continuous                                          |
-| Test reviewer       | `gpt-6.2-sol`       | 1                                                                                                    | continuous                                          |
-| Implementer (GREEN) | `claude-sonnet-5-5` | 2                                                                                                    | continuous                                          |
-| Code reviewer       | `gpt-6.2-sol`       | 6: `code-review-2` … `code-review-7` ([DL-255](https://github.com/better-effect/effect/issues/1432)) | continuous                                          |
-| Owner desk          | any                 | 1                                                                                                    | a session the owner's decision partner starts       |
-| Owner               | a person            | 1                                                                                                    | answers from the `wait:owner` list                  |
+| Constraint      | Rule                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Other vendor    | A reviewer never runs on a model from the same vendor as the author of the work it reviews.                                                                  |
+| Two workers     | The test writer and the implementer of one issue are different workers.                                                                                      |
+| Combining roles | One session may hold several roles only if none of them reviews work that another of them writes.                                                            |
+| Model tier      | Architecture planning, plan review and code review run on a top-tier model. The other roles run on a mid-tier model or above.                                |
+| Scheduled check | The supervisor checks every 5 minutes. The watchdog checks every 30 minutes. The provisioner checks when slots change and when a stage stays the bottleneck. |
+| Worker id       | Each session has one worker id: `<login>/<machine>/<roles>-<slot>`. A subagent has no id and works under its parent's claim.                                 |
 
-- The reviewer of an artifact is always a model from a different vendor than its author. The supervisor may change any model in the table, but never breaks this rule.
-- Codex (`gpt-6.2-sol`, OpenAI) is the permanent reviewer. The team uses no Gemini (owner decision Q3, 2 Dec 2026).
-- **FLEX** (owner, 3 Dec 2026; DL-254). While plan or plan review is the bottleneck, the supervisor wakes an idle Claude author (test writer or implementer) whose own stage has nothing pickable as an extra planner. It runs `planning.md` until its own stage has pickable work, and checks its own stage first on every pass. While more than 15 issues are pickable in `stage:plan-review`, idle Codex reviewers take plan review. An idle Codex reviewer may take any review stage. Reviews always stay with the other vendor.
-- Start small: the counts above (`code-review-1` is retired). Multi-agent runs cost many times the tokens of one session.
-- **Worker ids** are `<login>/<machine>/<role>-<slot>`. Each running session has its own. A subagent has no worker id: it never claims and never posts a `CLAIM`, and it works under its parent's claim. When two sessions share one id, the supervisor keeps one and retires the other.
-- A brief is one line: the worker id, the model, the role, and "read `AGENTS.md` and `docs/agent-guide/runbooks/<role>.md`". Every runbook has the same five parts: Trigger, Pick and claim, Steps, Done, Handoff.
+A brief is one line: the worker id, the model, the roles, and "read `AGENTS.md` and the runbook of each role".
 
 ## Labels and state (owner decision Q110, DL-189)
 

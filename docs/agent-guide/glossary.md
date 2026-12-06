@@ -48,6 +48,11 @@ The words that `docs/process.md`, `AGENTS.md` and the runbooks use for the team'
 
 ## Staffing
 
-- **Role:** one job with one runbook: owner, owner desk, supervisor, watchdog, sync, planner, plan reviewer, test writer (RED), test reviewer, implementer (GREEN), code reviewer.
+- **Role:** one job with one runbook: owner, owner desk, provisioner, supervisor, watchdog, sync, planner, plan reviewer, test writer (RED), test reviewer, implementer (GREEN), code reviewer.
 - **Runbook:** the step-by-step instructions for one role, in `docs/agent-guide/runbooks/`.
+- **Slot:** one continuous session on one model that a team member offers to the team. The provisioner decides which roles run in it.
+- **Session:** one running model conversation in a slot. It holds one role or several, and has one worker id.
+- **Model tier:** top tier is the strongest reasoning models available (today Opus and Sol). Mid tier is strong coding models at a lower cost (today Sonnet and DeepSeek).
+- **Vendor:** the company that makes a model. A reviewer and the author of the work it reviews never share one.
+- **Bottleneck:** the stage with the most pickable work per worker. The provisioner moves idle capacity there.
 - **FLEX:** while planning is the bottleneck, an idle test writer or implementer plans until its own stage has work again.
