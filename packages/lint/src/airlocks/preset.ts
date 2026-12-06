@@ -1,4 +1,4 @@
-import { err, NamedError, unwrap } from '@better-effect/core';
+import { err, NamedError, unwrap } from '@better-effect/kernel';
 
 class UnknownPresetError extends NamedError('UnknownPresetError')<{
   readonly message: string;
