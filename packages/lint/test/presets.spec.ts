@@ -7,14 +7,36 @@ import type { CatalogueRow } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from '../src/presets.ts';
-import type { BorrowedRule, PluginPresetName, PresetRules } from '../src/presets.ts';
+import type {
+  BorrowedRule,
+  FlatConfigEntry,
+  PluginPresetName,
+  PresetRules,
+} from '../src/presets.ts';
 
-const PRESET_NAMES: readonly PluginPresetName[] = [
+const PRESET_NAMES: readonly string[] = [
   'recommended',
+  'recommended-type-checked',
   'strict',
+  'strict-type-checked',
   'migrate-from-effect',
-  'typed',
+  'adopt',
 ];
+const TYPE_CHECKED_BASE: Readonly<Record<string, string | undefined>> = {
+  'recommended-type-checked': 'recommended',
+  'strict-type-checked': 'strict',
+};
+const presetMap: Readonly<Record<string, PresetRules | undefined>> = presets;
+
+function presetOf(name: string): PresetRules {
+  return presetMap[name] ?? {};
+}
+
+const configMap: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
+
+function pluginConfigMap(): Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> {
+  return plugin.configs;
+}
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const PNPM_ENV_KEYS: readonly string[] = ['PATH', 'HOME'];
@@ -48,6 +70,18 @@ const BASE_ROW: CatalogueRow = {
 
 function row(id: string): CatalogueRow | undefined {
   return rowOf(id);
+}
+
+function expectKnownRules(name: string, entries: readonly FlatConfigEntry[]): void {
+  for (const entry of entries) {
+    expect(entry.plugins[PLUGIN_PREFIX], name).toBe(plugin);
+    for (const id of Object.keys(entry.rules)) {
+      expect(
+        id.startsWith(`${PLUGIN_PREFIX}/`) || borrowedIds().has(id) || CORE_BORROWED.has(id),
+        `${name}: ${id}`,
+      ).toBe(true);
+    }
+  }
 }
 
 function oxlintJson(name: string): {
@@ -128,7 +162,7 @@ describe('[presets] generated presets', () => {
     const registered = new Set(Object.keys(rules).map(fullId));
     const borrowedSet = borrowedIds();
     for (const name of PRESET_NAMES) {
-      for (const id of Object.keys(presets[name])) {
+      for (const id of Object.keys(presetOf(name))) {
         expect(registered.has(id) || borrowedSet.has(id), `${name}: ${id}`).toBe(true);
         expect(backlog.has(id), `${name}: backlog ${id}`).toBe(false);
       }
@@ -164,12 +198,19 @@ describe('[presets] generated presets', () => {
     expect(Object.values(strict).includes('warn')).toBe(false);
   });
 
-  it('[presets] typed contains only needs:types rows', () => {
+  it('[presets] recommended-type-checked holds the type rows of recommended and strict-type-checked the type rows of strict', () => {
     const typedRows = CATALOGUE.filter(
       (r) => r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed',
     );
-    expect(Object.keys(presets.typed).sort()).toEqual(typedRows.map((r) => fullId(r.id)).sort());
     expect(typedRows).toHaveLength(5);
+    const inRecommended = typedRows.filter((r) => r.presets.includes('recommended'));
+    expect(inRecommended).toHaveLength(3);
+    expect(Object.keys(presetOf('recommended-type-checked')).sort()).toEqual(
+      inRecommended.map((r) => fullId(r.id)).sort(),
+    );
+    expect(Object.keys(presetOf('strict-type-checked')).sort()).toEqual(
+      typedRows.map((r) => fullId(r.id)).sort(),
+    );
   });
 
   it('[presets] borrowed.repo contains the wildcard and type-import rules with their agent notes', () => {
@@ -276,7 +317,7 @@ describe('[presets] generated presets', () => {
 
   it('[presets] oxlint JSON presets equal the generated presets (no drift)', () => {
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
-      const generated: PresetRules = presets[name];
+      const generated: PresetRules = presetOf(name);
       const json = oxlintJson(name).rules;
       const typed = new Set(
         CATALOGUE.filter((candidate) => candidate.needs === 'types').map((r) => fullId(r.id)),
@@ -318,20 +359,30 @@ describe('[presets] generated presets', () => {
     expect(Object.keys(plugin.rules).sort()).toEqual(Object.keys(rules).sort());
     expect(plugin.borrowed).toBe(borrowed);
     for (const name of PRESET_NAMES) {
-      const entries = configs[name];
-      expect(plugin.configs[name]).toBe(entries);
-      if (name === 'typed') continue;
+      const entries = configMap[name] ?? [];
+      expect(entries.length, name).toBeGreaterThan(0);
+      expect(pluginConfigMap()[name]).toBe(entries);
+      expectKnownRules(name, entries);
+    }
+  });
+
+  it('[presets] a type-checked tier has the entries of its base tier first and more of its own', () => {
+    for (const [name, base] of Object.entries(TYPE_CHECKED_BASE)) {
+      const entries = configMap[name] ?? [];
+      const baseEntries = configMap[base ?? ''] ?? [];
+      expect(baseEntries.length, name).toBeGreaterThan(0);
+      expect(entries.length, name).toBeGreaterThan(baseEntries.length);
+      const shape = (list: readonly FlatConfigEntry[]): readonly unknown[] =>
+        list.map((entry) => [entry.name, entry.rules]);
+      expect(shape(entries.slice(0, baseEntries.length)), name).toEqual(shape(baseEntries));
+    }
+  });
+
+  it('[presets] a plain tier has the rule entry and the TypeScript-only entry', () => {
+    for (const name of PRESET_NAMES.filter((tier) => TYPE_CHECKED_BASE[tier] === undefined)) {
+      const entries = configMap[name] ?? [];
       expect(entries, name).toHaveLength(2);
       expect(entries[1]?.files, name).toEqual(['**/*.ts']);
-      for (const entry of entries) {
-        expect(entry.plugins[PLUGIN_PREFIX], name).toBe(plugin);
-        for (const id of Object.keys(entry.rules)) {
-          expect(
-            id.startsWith(`${PLUGIN_PREFIX}/`) || borrowedIds().has(id) || CORE_BORROWED.has(id),
-            id,
-          ).toBe(true);
-        }
-      }
     }
   });
 });
@@ -364,14 +415,18 @@ describe('[presets] strict, internal, borrowed and flagged rows', () => {
     expect(Object.keys(result['internal'] ?? {}).sort()).toEqual(
       [fullId('i-only'), fullId('s-only')].sort(),
     );
-    for (const name of ['recommended', 'strict', 'migrate-from-effect', 'typed']) {
+    for (const name of PRESET_NAMES) {
       expect(Object.keys(result[name] ?? {}), name).not.toContain(fullId('i-only'));
     }
   });
 
   it('[presets] a borrowed row produces no @better-effect key in any preset (exceptional)', () => {
     const result: NamedPresets = buildPresets([
-      syntheticRow('third-party-rule', ['recommended', 'strict', 'typed'], 'borrowed'),
+      syntheticRow(
+        'third-party-rule',
+        ['recommended', 'strict', 'recommended-type-checked'],
+        'borrowed',
+      ),
     ]);
     for (const [name, rulesOfPreset] of Object.entries(result)) {
       expect(Object.keys(rulesOfPreset ?? {}), name).toEqual([]);
@@ -557,6 +612,12 @@ const TYPES_ROWS: readonly string[] = [
   'no-unmapped-failure',
 ];
 
+const RECOMMENDED_TYPES_ROWS: readonly string[] = [
+  'no-orphan-promise',
+  'no-retry-if',
+  'no-unmapped-failure',
+];
+
 const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];
 
 function sorted(ids: readonly string[]): string[] {
@@ -593,8 +654,18 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(new Set(Object.values(presets['migrate-from-effect']))).toEqual(new Set(['error']));
   });
 
-  it('[presets] typed holds exactly the five needs-types rows', () => {
-    expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
+  it('[presets] recommended-type-checked holds exactly the three needs-types rows of recommended', () => {
+    expect(plainIds(presetOf('recommended-type-checked'))).toEqual(sorted(RECOMMENDED_TYPES_ROWS));
+    for (const id of RECOMMENDED_TYPES_ROWS) {
+      expect(presetOf('recommended-type-checked')[fullId(id)], id).toBe(
+        presets.recommended[fullId(id)],
+      );
+    }
+  });
+
+  it('[presets] strict-type-checked holds exactly the five needs-types rows, all at error', () => {
+    expect(plainIds(presetOf('strict-type-checked'))).toEqual(sorted(TYPES_ROWS));
+    expect(new Set(Object.values(presetOf('strict-type-checked')))).toEqual(new Set(['error']));
   });
 
   it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await, no-runtime-sniffing, kernel-boundary, airlock-at-edges, no-magic-option-values and no-weakmap-side-table (64), all at error', () => {
@@ -623,7 +694,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       ).toEqual(expected);
       expect(json['no-empty'], name).toEqual(['error', { allowEmptyCatch: false }]);
       for (const id of expected)
-        expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
+        expect(json[fullId(id)], `${name}: ${id}`).toBe(presetOf(name)[fullId(id)]);
     }
     expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(52);
     expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(68);
@@ -643,8 +714,8 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(row('race-semantics')?.status).toBe('built');
     expect(Object.keys(rules)).toContain('race-semantics');
     expect(presets['migrate-from-effect'][fullId('race-semantics')]).toBe('error');
-    for (const name of ['recommended', 'strict', 'typed', 'internal'] as const) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('race-semantics'));
+    for (const name of [...PRESET_NAMES.filter((n) => n !== 'migrate-from-effect'), 'internal']) {
+      expect(Object.keys(presetOf(name)), name).not.toContain(fullId('race-semantics'));
     }
   });
 
@@ -654,12 +725,14 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(presets.recommended[fullId('no-unused-deps')]).toBe('warn');
     expect(presets.strict[fullId('no-unused-deps')]).toBe('error');
     expect(presets['migrate-from-effect'][fullId('no-unused-deps')]).toBe('error');
-    expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
+    for (const name of ['recommended-type-checked', 'strict-type-checked']) {
+      expect(Object.keys(presetOf(name)), name).not.toContain(fullId('no-unused-deps'));
+    }
   });
 
   it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15) and the flagged no-comments (until #1158)', () => {
     const inSome = new Set(
-      [...PRESET_NAMES, 'internal' as const].flatMap((name) => Object.keys(presets[name])),
+      [...PRESET_NAMES, 'internal' as const].flatMap((name) => Object.keys(presetOf(name))),
     );
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
@@ -669,7 +742,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 
   it('[NC-17][regression] no-comments is in no generated preset and in neither oxlint JSON preset', () => {
     for (const name of [...PRESET_NAMES, 'internal' as const]) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-comments'));
+      expect(Object.keys(presetOf(name)), name).not.toContain(fullId('no-comments'));
     }
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('no-comments'));
@@ -680,7 +753,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(rules)).not.toContain('explicit-concurrency');
     expect(row('explicit-concurrency')).toBeUndefined();
     for (const name of [...PRESET_NAMES, 'internal'] as const) {
-      expect(Object.keys(presets[name])).not.toContain(fullId('explicit-concurrency'));
+      expect(Object.keys(presetOf(name))).not.toContain(fullId('explicit-concurrency'));
     }
   });
 
@@ -688,7 +761,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(rules)).not.toContain('no-effect-construct');
     expect(row('no-effect-construct')).toBeUndefined();
     for (const name of [...PRESET_NAMES, 'internal'] as const) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-effect-construct'));
+      expect(Object.keys(presetOf(name)), name).not.toContain(fullId('no-effect-construct'));
     }
   });
 
@@ -697,7 +770,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(row('no-conflicting-dep-names')?.severity).toBe('error');
     expect(Object.keys(rules)).not.toContain('no-conflicting-dep-names');
     for (const name of [...PRESET_NAMES, 'internal'] as const) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-conflicting-dep-names'));
+      expect(Object.keys(presetOf(name)), name).not.toContain(fullId('no-conflicting-dep-names'));
     }
   });
 
@@ -706,7 +779,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       expect(Object.keys(rules), id).not.toContain(id);
       expect(row(id)?.status, id).toBe('backlog');
       for (const name of [...PRESET_NAMES, 'internal'] as const) {
-        expect(Object.keys(presets[name]), `${name}: ${id}`).not.toContain(fullId(id));
+        expect(Object.keys(presetOf(name)), `${name}: ${id}`).not.toContain(fullId(id));
       }
     }
   });
@@ -714,7 +787,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   it('[presets] explicit-return-type is registered and in no preset (PT-15)', () => {
     expect(Object.keys(rules)).toContain('explicit-return-type');
     for (const name of [...PRESET_NAMES, 'internal'] as const) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('explicit-return-type'));
+      expect(Object.keys(presetOf(name)), name).not.toContain(fullId('explicit-return-type'));
     }
   });
 
