@@ -159,7 +159,7 @@ describe('core/index', () => {
       const countUsers = op<{ errors: InstanceType<typeof ConnectFailed> }>('countUsers')(async (
         ctx,
       ) => {
-        await using lease = await ctx.use(resource(connect, (conn) => conn.close()));
+        await using lease = await ctx.use(resource(connect, (connection) => connection.close()));
         return await lease.value.query(ctx.signal);
       });
       return { ConnectFailed, countUsers };

@@ -27,8 +27,8 @@ describe('core/scope', () => {
       },
       { onExit: 'join' },
     );
-    const { pending, watcher } = await started(target);
-    expect(watcher.isDone()).toBe(false);
+    const { pending, watcher: state } = await started(target);
+    expect(state.isDone()).toBe(false);
     gate.resolve(undefined);
     expect(await pending).toEqual({ kind: 'ok', value: 1 });
     expect(abortedAfter).toBe(false);

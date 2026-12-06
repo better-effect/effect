@@ -167,7 +167,7 @@ describe('core/op', () => {
       seen = received === undefined ? undefined : Reflect.get(received, 'tracer');
       return Promise.resolve(ok(1));
     };
-    const outer = op('outer')(async (ctx) => ctx.use(inner));
+    const outer = op('outer')(async (context) => context.use(inner));
     expect(await outer(NONE, ctx)).toEqual(ok(1));
     expect(Object.is(seen, span)).toBe(true);
   });

@@ -181,7 +181,7 @@ interface ChildResult {
   readonly output: string;
 }
 
-function node(cwd: string, args: readonly string[]): ChildResult {
+function runNode(cwd: string, args: readonly string[]): ChildResult {
   const child = spawnSync(process.execPath, args, {
     cwd,
     encoding: 'utf8',
@@ -208,8 +208,8 @@ describe('the Geolocation migration recipe', () => {
     writeFileSync(path.join(workspace, 'package.json'), JSON.stringify({ type: 'module' }));
     writeFileSync(path.join(workspace, 'tsconfig.json'), JSON.stringify(TSCONFIG));
     writeFileSync(path.join(workspace, 'main.ts'), `${sample}\n${PROBE}`);
-    compiled = node(workspace, [path.join(ROOT, 'node_modules/typescript/bin/tsc'), '-p', '.']);
-    probed = node(workspace, ['--conditions=@better-effect/source', 'main.ts']);
+    compiled = runNode(workspace, [path.join(ROOT, 'node_modules/typescript/bin/tsc'), '-p', '.']);
+    probed = runNode(workspace, ['--conditions=@better-effect/source', 'main.ts']);
   }, SETUP_TIMEOUT_MS);
 
   afterAll(() => {

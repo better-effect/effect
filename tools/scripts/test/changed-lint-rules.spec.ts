@@ -63,8 +63,8 @@ const SCOPED: readonly string[] = [
 
 type RuleModule = NonNullable<ESLint.Plugin['rules']>[string];
 
-function rule(...options: readonly string[]): RuleModule {
-  const properties = Object.fromEntries(options.map((name) => [name, {}]));
+function rule(...names: readonly string[]): RuleModule {
+  const properties = Object.fromEntries(names.map((name) => [name, {}]));
   return {
     meta: { schema: [{ type: 'object', properties, additionalProperties: false }] },
     create: () => ({}),
