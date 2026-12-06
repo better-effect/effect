@@ -41,9 +41,9 @@ export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<
     }
 
     toJSON(): { readonly name: Tag; readonly [field: string]: unknown } {
-      const wire: { name: Tag; [field: string]: unknown } = { name: tag };
+      const wire: Record<string, unknown> = { name: tag };
       for (const key of Object.keys(this)) wire[key] = Reflect.get(this, key);
-      return wire;
+      return wire as { readonly name: Tag; readonly [field: string]: unknown };
     }
   }
   // The discriminant is the platform `name`: read-only prototype data, no `_tag`.
