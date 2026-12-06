@@ -9,10 +9,8 @@ import { noUnderscoreTagRule } from '../../src/rules/no-underscore-tag.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
-/** 1-based column of the first `needle` in `row` at or after the 0-based offset `from`. */
 const columnOf = (row: string, needle: string, from = 0): number => row.indexOf(needle, from) + 1;
 
-/** A placeholder-free template node whose single quasi cooks to `cooked`. */
 const template = (cooked: unknown): Record<string, unknown> => ({
   type: 'TemplateLiteral',
   quasis: [
@@ -25,7 +23,7 @@ const template = (cooked: unknown): Record<string, unknown> => ({
   expressions: [],
 });
 
-describe('[kit][T-1384] isTagKey and the template spelling', () => {
+describe('kit [T-1384] isTagKey and the template spelling', () => {
   it('accepts a placeholder-free template whose text is `_tag`, like the string and identifier spellings', () => {
     expect(isTagKey(template('_tag'), true)).toBe(true);
     expect(isTagKey({ type: 'Literal', value: '_tag' }, true)).toBe(true);

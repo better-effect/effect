@@ -6,7 +6,8 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import local from '../lint-local/plugin.ts';
 import { DEFAULT_BASE, EXIT_FINDINGS, EXIT_SETUP, changedFiles } from './changed-lint-files.ts';
-import { fullSet } from './changed-lint-rules.ts';
+import { publicExportsOf } from './changed-lint-public.ts';
+import { REPO_BORROWED, RULE_HINTS, fullSet, promiseAsyncSet } from './changed-lint-rules.ts';
 import type { BorrowedEntry } from './changed-lint-rules.ts';
 
 const NAME = 'changed-lint';
@@ -89,7 +90,9 @@ function report(root: string, results: readonly ESLint.LintResult[]): readonly s
     const file = path.relative(root, filePath);
     return messages.map((found) => {
       const text = found.message.replaceAll(/\s*\n\s*/g, ' ');
-      return `${file}:${position(found)} ${found.ruleId ?? 'parse'} ${text}`;
+      const hint = found.ruleId === null ? undefined : RULE_HINTS[found.ruleId];
+      const line = `${file}:${position(found)} ${found.ruleId ?? 'parse'} ${text}`;
+      return hint === undefined ? line : `${line} ${hint}`;
     });
   });
 }
@@ -108,7 +111,13 @@ async function lint(root: string, files: readonly string[]): Promise<number> {
     overrideConfigFile: true,
     overrideConfig: [
       ...base,
-      ...fullSet({ ours: plugin, local, borrowed: [...borrowed.recommended, ...borrowed.typed] }),
+      ...fullSet({
+        ours: plugin,
+        local,
+        borrowed: [...borrowed.recommended, ...borrowed.typed, ...REPO_BORROWED],
+        publicExports: publicExportsOf(root),
+      }),
+      ...promiseAsyncSet(),
     ],
   });
   const findings = report(root, await eslint.lintFiles([...files]));

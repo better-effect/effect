@@ -226,7 +226,12 @@ const invalid: readonly InvalidCase[] = [
   reported('AA-15', FILE, lines(CORE, 'export const y = airlock?.({});'), [hit(2, 18)]),
 ];
 
-runRuleCases(NAME, airlockAtEdgesRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+runRuleCases(
+  'airlock-at-edges',
+  airlockAtEdgesRule,
+  { valid, invalid },
+  { hosts: ['eslint', 'oxlint'] },
+);
 
 function onDrive(filename: string): readonly (string | undefined)[] {
   const plugin = eslintCompatPlugin({

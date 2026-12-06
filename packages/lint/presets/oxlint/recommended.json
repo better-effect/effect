@@ -8,7 +8,7 @@
   "rules": {
     "@better-effect/no-floating-op": "error",
     "@better-effect/forward-signal": "error",
-    "@better-effect/no-nonexhaustive-switch": "warn",
+    "@better-effect/no-nonexhaustive-switch": "error",
     "@better-effect/no-duplicate-error-name": "error",
     "@better-effect/no-fail-without-return": "error",
     "@better-effect/no-throw-in-op": "error",
@@ -36,6 +36,7 @@
     "@better-effect/no-floating-spawn": "error",
     "@better-effect/no-detached-work": "error",
     "@better-effect/loop-checks-signal": "warn",
+    "@better-effect/no-generic-error": "error",
     "@better-effect/no-catch-all-in-op": "error",
     "@better-effect/no-shared-op-state": "warn",
     "@better-effect/name-your-ops": "error",

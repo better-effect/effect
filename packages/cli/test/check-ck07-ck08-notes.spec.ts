@@ -256,10 +256,11 @@ describe('check notes', () => {
         'warnings',
       ]);
       const outcome = await printed(NOTED_PROJECT, []);
-      expect(outcome.lines).toHaveLength(3);
+      expect(outcome.lines).toHaveLength(4);
       expect(outcome.lines[0]).toContain('src/late.ts:1: ');
       expect(outcome.lines[1]).toContain('warning: package-lock.json: CK-03: ');
-      expect(outcome.lines[2]).toBe('1 of 1 files still use Effect; 1 findings, 1 warnings');
+      expect(outcome.lines[2]).toBe('1 of 1 files still use Effect');
+      expect(outcome.lines[3]).toBe('1 errors, 1 warnings, 0 autofixable.');
       expect(outcome.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -269,12 +270,13 @@ describe('check notes', () => {
     '[CN-13] the text output prints the notes between the warnings and the summary',
     async () => {
       const outcome = await printed({ ...NOTED_PROJECT, ...NOTE_SOURCES, 'src/a.ts': SOURCE }, []);
-      expect(outcome.lines).toHaveLength(5);
+      expect(outcome.lines).toHaveLength(6);
       expect(outcome.lines[1]).toContain('warning: package-lock.json: CK-03: ');
       const infos = outcome.lines.slice(2, 4).toSorted();
       expect(infos[0]).toContain('info: README.md:1: CK-08: ');
       expect(infos[1]).toContain('info: src/a.ts:4: CK-07: ');
-      expect(outcome.lines[4]).toBe('1 of 2 files still use Effect; 1 findings, 1 warnings');
+      expect(outcome.lines[4]).toBe('1 of 2 files still use Effect');
+      expect(outcome.lines[5]).toBe('1 errors, 1 warnings, 0 autofixable.');
       expect(outcome.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,

@@ -2,14 +2,32 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from 'node:path';
 import { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { ok, op, run, unreachable } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
+import type { ExportMigrationError } from './export-migration-error.ts';
+import {
+  byText,
+  cell,
+  failure,
+  groupTable,
+  OUT_DIR,
+  packageOf,
+  parseBundles,
+  qualified,
+  row,
+  stem,
+  text,
+} from './render-export-parse.ts';
+import type { ExportRow, Group, GuideLink, ModuleDoc } from './render-export-parse.ts';
 
-/** Folder of the conversion bundles (repository master, DL-267), relative to the repository root. */
+export { GUIDE_FILE, idsIn, OUT_DIR, parseBundle, splitRow } from './render-export-parse.ts';
+export type { ExportRow, Group, GuideLink, ModuleDoc } from './render-export-parse.ts';
+
 export const BUNDLES_DIR = 'docs/conversion';
-/** Folder of the generated pages, relative to the repository root. */
-export const OUT_DIR = 'docs/migration/exports';
-/** The upgrade guide the pages link into, relative to the repository root. */
-export const GUIDE_FILE = 'docs/migration/effect-to-better-effect.md';
 export const MAPPING_SOURCE = 'packages/lint/src/mapping.ts';
+const EXIT_OK = 0;
+const EXIT_DRIFT = 1;
+const EXIT_ERROR = 2;
 
 export type Disposition =
   | 'core'
@@ -21,39 +39,6 @@ export type Disposition =
   | 'out-of-scope'
   | 'tooling'
   | 'open';
-
-/** One exported name of an Effect module and what it becomes. */
-export interface ExportRow {
-  readonly name: string;
-  readonly kinds: readonly string[];
-  readonly disposition: string;
-  /** "better-effect equivalent" cell as written (markdown). */
-  readonly instead: string;
-  readonly note: string;
-}
-
-/** One module file of a bundle: `api/packages/<package>/<Module>.md`. */
-export interface ModuleDoc {
-  /** Path under `api/packages/`, without `.md` (for example `effect/Effect`). */
-  readonly id: string;
-  readonly bundle: string;
-  /** Export count in the heading "## Exports (n)"; the source counts a class and its namespace as two. */
-  readonly declared: number;
-  /** Rows of the table before rows of one name are merged. */
-  readonly listed: number;
-  readonly purpose: string;
-  readonly moduleDisposition: string;
-  readonly rows: readonly ExportRow[];
-  /** Everything after the export table, verbatim (summary by group, use-these-instead, notes). */
-  readonly rest: string;
-}
-
-/** A group of dispositions shown as one table. */
-export interface Group {
-  readonly title: string;
-  readonly lead: string;
-  readonly dispositions: readonly string[];
-}
 
 export const GROUPS: readonly Group[] = [
   {
@@ -83,158 +68,14 @@ export const GROUPS: readonly Group[] = [
   },
 ];
 
-/** Provenance line the Drive sync appends to some mirrored bundles; not part of a module. */
-const SYNC_NOTE = '> Synced from Google Drive';
-
-const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-
-/** Splits a markdown table row on `|` that is not escaped. */
-export function splitRow(line: string): readonly string[] {
-  const inner = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-  return inner.split(/(?<!\\)\|/).map((cell) => cell.trim());
-}
-
-const unquote = (cell: string): string => cell.replace(/^`+/, '').replace(/`+$/, '');
-
-function mergeRows(rows: readonly ExportRow[]): readonly ExportRow[] {
-  const merged = new Map<string, ExportRow>();
-  for (const row of rows) {
-    const key = `${row.name}\u0000${row.disposition}\u0000${row.instead}\u0000${row.note}`;
-    const found = merged.get(key);
-    merged.set(
-      key,
-      found === undefined
-        ? row
-        : { ...found, kinds: [...new Set([...found.kinds, ...row.kinds])].sort(byText) },
-    );
-  }
-  return [...merged.values()];
-}
-
-/** Parses one table line of the export table; headers and separators are not rows. */
-function parseRow(bundle: string, id: string, line: string): ExportRow | undefined {
-  if (!line.startsWith('|') || /^\|\s*-/.test(line) || /^\|\s*Export\s*\|/.test(line)) {
-    return undefined;
-  }
-  const cells = splitRow(line);
-  if (cells.length < 5) {
-    throw new Error(`${bundle}: module ${id}: row has ${String(cells.length)} cells: ${line}`);
-  }
-  return {
-    name: unquote(cells[0] ?? ''),
-    kinds: [cells[1] ?? ''],
-    disposition: unquote(cells[2] ?? ''),
-    instead: cells[3] ?? '',
-    note: cells.slice(4).join(' | '),
-  };
-}
-
-function parseModule(id: string, bundle: string, body: string): ModuleDoc {
-  const lines = body.split('\n');
-  const field = (prefix: string): string =>
-    (lines.find((l) => l.startsWith(prefix)) ?? '').slice(prefix.length).trim();
-  const start = lines.findIndex((l) => l.startsWith('## Exports'));
-  if (start === -1) {
-    throw new Error(`${bundle}: module ${id} has no "## Exports" section`);
-  }
-  const after = lines.slice(start + 1);
-  const length = after.findIndex((l) => l.startsWith('## '));
-  const tableLines = length === -1 ? after : after.slice(0, length);
-  const rows = tableLines.flatMap((line) => parseRow(bundle, id, line) ?? []);
-  const declared = /\((\d+)\)/.exec(lines[start] ?? '')?.[1];
-  return {
-    id,
-    declared: declared === undefined ? rows.length : Number(declared),
-    listed: rows.length,
-    bundle,
-    purpose: field('Upstream purpose:'),
-    moduleDisposition: field('Module disposition:'),
-    rows: mergeRows(rows),
-    rest: (length === -1 ? [] : after.slice(length))
-      .filter((l) => !l.startsWith(SYNC_NOTE))
-      .join('\n')
-      .replace(/\n---\s*$/, '')
-      .trim(),
-  };
-}
-
-/** Splits a bundle into its module files (`<!-- file: api/packages/<package>/<Module>.md -->`). */
-export function parseBundle(bundle: string, text: string): readonly ModuleDoc[] {
-  const parts = text.split(/^<!-- file: (.+?) -->$/m);
-  const docs: ModuleDoc[] = [];
-  for (let i = 1; i < parts.length; i += 2) {
-    const file = parts[i] ?? '';
-    const match = /^api\/packages\/(.+)\.md$/.exec(file);
-    if (match?.[1] === undefined) continue;
-    docs.push(parseModule(match[1], bundle, parts[i + 1] ?? ''));
-  }
-  return docs;
-}
-
-/** A mapping row of the lint package, as the pages need it. */
-export interface GuideLink {
-  readonly key: string;
-  readonly anchor: string;
-  readonly outcome: string;
-  readonly confidence: string;
-}
-
-/** Guide section for names that have no section of their own; not a useful link. */
-const PLACEHOLDER_ANCHOR = 'not-yet-covered';
-
-const RE_IDS = /\b(?:DL|DV|SP|CC|RT|QG|QS|D|Q|N)-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*\b/g;
-
-/** Decision and question ids mentioned in a text, in order of first appearance. */
-export function idsIn(text: string): readonly string[] {
-  return [...new Set(text.match(RE_IDS) ?? [])];
-}
-
-const cell = (text: string): string => text.replaceAll('\n', ' ');
-const row = (cells: readonly string[]): string => `| ${cells.map(cell).join(' | ')} |`;
-
-const packageOf = (id: string): string => id.split('/')[0] ?? id;
-const moduleOf = (id: string): string => id.split('/').slice(1).join('/') || id;
-const stem = (id: string): string => path.posix.basename(id);
-const qualified = (doc: ModuleDoc, name: string): string => `${stem(doc.id)}.${name}`;
+const moduleOf = (id: string): string => {
+  const inner = id.split('/').slice(1).join('/');
+  return inner === '' ? id : inner;
+};
 
 const count = (rows: readonly ExportRow[], dispositions: readonly string[]): number =>
   rows.filter((r) => dispositions.includes(r.disposition)).length;
 
-function guideCell(doc: ModuleDoc, name: string, guide: ReadonlyMap<string, GuideLink>): string {
-  const found = packageOf(doc.id) === 'effect' ? guide.get(qualified(doc, name)) : undefined;
-  if (found === undefined || found.anchor === PLACEHOLDER_ANCHOR) return '';
-  const toGuide = path.posix.relative(path.posix.dirname(`${OUT_DIR}/${doc.id}.md`), GUIDE_FILE);
-  return `[${found.anchor}](${toGuide}#${found.anchor}) (${found.outcome}, ${found.confidence})`;
-}
-
-function groupTable(doc: ModuleDoc, group: Group, guide: ReadonlyMap<string, GuideLink>): string[] {
-  const rows = doc.rows
-    .filter((r) => group.dispositions.includes(r.disposition))
-    .sort((a, b) => byText(a.name, b.name) || byText(a.instead, b.instead));
-  if (rows.length === 0) return [];
-  return [
-    '',
-    `## ${group.title}`,
-    '',
-    `${String(rows.length)} exports. ${group.lead}`,
-    '',
-    '| Effect export | Kind | Disposition | Use instead | Why | Decisions | Guide |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
-    ...rows.map((r) =>
-      row([
-        `<a id="${r.name}"></a>\`${qualified(doc, r.name)}\``,
-        r.kinds.join(', '),
-        r.disposition,
-        r.instead,
-        r.note,
-        idsIn(`${r.instead} ${r.note}`).join(', '),
-        guideCell(doc, r.name, guide),
-      ]),
-    ),
-  ];
-}
-
-/** One page: the export table of a module in groups, then the bundle's own sections verbatim. */
 export function renderModule(doc: ModuleDoc, guide: ReadonlyMap<string, GuideLink>): string {
   const toBundles = path.posix.relative(
     path.posix.dirname(`${OUT_DIR}/${doc.id}.md`),
@@ -276,7 +117,6 @@ function countDifferences(docs: readonly ModuleDoc[]): string {
       ].join('\n');
 }
 
-/** `README.md` of the folder: one table per package, one row per module. */
 export function renderIndex(
   docs: readonly ModuleDoc[],
   threeOnly: readonly GuideLink[],
@@ -356,7 +196,6 @@ export function renderIndex(
   ].join('\n');
 }
 
-/** Mapping rows (`Module.member`) whose name is in no module of the `effect` package. */
 export function threeOnlyOf(
   docs: readonly ModuleDoc[],
   guide: ReadonlyMap<string, GuideLink>,
@@ -372,42 +211,35 @@ export function threeOnlyOf(
     .sort((a, b) => byText(a.key, b.key));
 }
 
-/** All generated files, relative to {@link OUT_DIR}. */
 export function generate(
   bundles: ReadonlyMap<string, string>,
   guide: ReadonlyMap<string, GuideLink> = new Map(),
-): ReadonlyMap<string, string> {
-  const docs = [...bundles].flatMap(([name, text]) => parseBundle(name, text));
-  const seen = new Set<string>();
-  for (const doc of docs) {
-    if (seen.has(doc.id)) {
-      throw new Error(`module ${doc.id} appears in two bundles`);
-    }
-    seen.add(doc.id);
-  }
+): Result<ReadonlyMap<string, string>, ExportMigrationError> {
+  const parsed = parseBundles(bundles);
+  if (parsed.kind !== 'ok') return parsed;
+  const docs = parsed.value;
   const out = new Map<string, string>(docs.map((d) => [`${d.id}.md`, renderModule(d, guide)]));
   const recipes = [...bundles.values()].reduce(
     (sum, text) => sum + (text.match(/^<!-- file: api\/ai-docs\//gm) ?? []).length,
     0,
   );
   out.set('README.md', renderIndex(docs, threeOnlyOf(docs, guide), recipes));
-  return out;
+  return ok(out);
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-const text = (value: unknown): string => (typeof value === 'string' ? value : '');
-
-/** Reads the mapping table of the lint package; empty when the file is absent. */
-export async function loadGuide(root: string): Promise<ReadonlyMap<string, GuideLink>> {
+export async function loadGuide(
+  root: string,
+): Promise<Result<ReadonlyMap<string, GuideLink>, ExportMigrationError>> {
   const file = path.join(root, MAPPING_SOURCE);
-  if (!existsSync(file)) return new Map();
+  if (!existsSync(file)) return ok(new Map());
   const loaded: unknown = await import(pathToFileURL(file).href);
   const table = isRecord(loaded) ? loaded['MAPPING'] : undefined;
   if (!Array.isArray(table)) {
-    throw new Error(`${MAPPING_SOURCE} does not export an array "MAPPING"`);
+    return failure(`${MAPPING_SOURCE} does not export an array "MAPPING"`);
   }
   const entries: GuideLink[] = [];
   for (const entry of table as readonly unknown[]) {
@@ -420,19 +252,18 @@ export async function loadGuide(root: string): Promise<ReadonlyMap<string, Guide
       });
     }
   }
-  return new Map(entries.map((e) => [e.key, e]));
+  return ok(new Map(entries.map((e) => [e.key, e])));
 }
 
-/** Bundle files of the folder, name to text, sorted by name. */
-export function readBundles(root: string): ReadonlyMap<string, string> {
+export function readBundles(
+  root: string,
+): Result<ReadonlyMap<string, string>, ExportMigrationError> {
   const dir = path.join(root, BUNDLES_DIR);
-  if (!existsSync(dir)) {
-    throw new Error(`${BUNDLES_DIR} not found`);
-  }
+  if (!existsSync(dir)) return failure(`${BUNDLES_DIR} not found`);
   const names = readdirSync(dir)
     .filter((n) => /^C\d\d-.*\.md$/.test(n))
     .sort(byText);
-  return new Map(names.map((n) => [n, readFileSync(path.join(dir, n), 'utf8')]));
+  return ok(new Map(names.map((n) => [n, readFileSync(path.join(dir, n), 'utf8')])));
 }
 
 function listFiles(dir: string, prefix = ''): string[] {
@@ -444,7 +275,6 @@ function listFiles(dir: string, prefix = ''): string[] {
   );
 }
 
-/** Files of the output folder that differ from a fresh render (missing, changed or stale). */
 export function drift(root: string, out: ReadonlyMap<string, string>): readonly string[] {
   const dir = path.join(root, OUT_DIR);
   const findings: string[] = [];
@@ -459,29 +289,64 @@ export function drift(root: string, out: ReadonlyMap<string, string>): readonly 
   return findings;
 }
 
-/** CLI: `render-export-migration.ts (--write | --check) [--root dir]`; returns the exit code. */
-export async function main(args: readonly string[], cwd: string): Promise<number> {
-  const rootArg = args.indexOf('--root');
-  const root = rootArg === -1 ? cwd : path.resolve(cwd, args[rootArg + 1] ?? '');
-  try {
-    const out = generate(readBundles(root), await loadGuide(root));
-    if (args.includes('--check')) {
-      const findings = drift(root, out);
-      for (const f of findings) console.error(`export-migration: ${f}`);
-      return findings.length === 0 ? 0 : 1;
-    }
-    const dir = path.join(root, OUT_DIR);
-    rmSync(dir, { recursive: true, force: true });
-    for (const [name, content] of out) {
-      mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-      writeFileSync(path.join(dir, name), content);
-    }
-    console.log(`export-migration: wrote ${String(out.size)} files to ${OUT_DIR}`);
-    return 0;
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    return 2;
+async function render(
+  root: string,
+): Promise<Result<ReadonlyMap<string, string>, ExportMigrationError>> {
+  const bundles = readBundles(root);
+  if (bundles.kind !== 'ok') return bundles;
+  const guide = await loadGuide(root);
+  if (guide.kind !== 'ok') return guide;
+  return generate(bundles.value, guide.value);
+}
+
+function checkOutput(root: string, out: ReadonlyMap<string, string>): number {
+  const findings = drift(root, out);
+  for (const f of findings) console.error(`export-migration: ${f}`);
+  return findings.length === 0 ? EXIT_OK : EXIT_DRIFT;
+}
+
+function writeOutput(root: string, out: ReadonlyMap<string, string>): number {
+  const dir = path.join(root, OUT_DIR);
+  rmSync(dir, { recursive: true, force: true });
+  for (const [name, content] of out) {
+    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    writeFileSync(path.join(dir, name), content);
   }
+  console.log(`export-migration: wrote ${String(out.size)} files to ${OUT_DIR}`);
+  return EXIT_OK;
+}
+
+const program = (args: readonly string[], cwd: string): Op<number, ExportMigrationError> =>
+  op<{ errors: ExportMigrationError }>('render-export-migration')(async (ctx) => {
+    const rootArg = args.indexOf('--root');
+    const root = rootArg === -1 ? cwd : path.resolve(cwd, args[rootArg + 1] ?? '');
+    const out = await render(root);
+    if (out.kind === 'ok') {
+      return args.includes('--check') ? checkOutput(root, out.value) : writeOutput(root, out.value);
+    }
+    return out.kind === 'failure' ? ctx.fail(out.error) : unreachable(out.kind);
+  });
+
+function describe(outcome: Result<number, ExportMigrationError>): string {
+  switch (outcome.kind) {
+    case 'ok':
+      return '';
+    case 'failure':
+      return outcome.error.message;
+    case 'defect':
+      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
+    case 'aborted':
+      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
+    default:
+      return outcome satisfies never;
+  }
+}
+
+export async function main(args: readonly string[], cwd: string): Promise<number> {
+  const outcome = await run(program(args, cwd));
+  if (outcome.kind === 'ok') return outcome.value;
+  console.error(describe(outcome));
+  return EXIT_ERROR;
 }
 
 if (argv[1] === import.meta.filename) {

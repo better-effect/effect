@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it } from '@rstest/core';
+import { RuleTester as OxlintRuleTester } from 'oxlint/plugins-dev';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { lintWith } from '../support/parse.ts';
 import { resetRegistries } from '../../src/kit/program-registry.ts';
-import { suggestExtractRule } from '../../src/rules/suggest-extract.ts';
+import { createSuggestExtractRule, suggestExtractRule } from '../../src/rules/suggest-extract.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] valid, two copies are below the default threshold',
     code: lines(
@@ -21,7 +21,6 @@ const valid: ValidCase[] = [
       'export const two = retry(timeout(a, 7_000), { times: 2 });',
     ),
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] valid, three combinations that differ in a literal are different combinations',
     code: lines(
@@ -33,7 +32,6 @@ const valid: ValidCase[] = [
       'export const three = retry(timeout(a, 2_000), { times: 2 });',
     ),
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] valid, chains that are not policy-like are never counted',
     code: lines(
@@ -52,7 +50,6 @@ const valid: ValidCase[] = [
       'export const r3 = retry(a, policy);',
     ),
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] valid, different callees, relative imports, node: builtins and better-effect calls are not counted',
     code: lines(
@@ -75,7 +72,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42 @DL-16
   {
     name: '[suggest-extract] valid, the same raw calls inside an airlock file are not judged',
     code: lines(
@@ -89,7 +85,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'src/airlocks/stripe.ts',
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] valid, repeats inside the policies module are exempt and not counted',
     code: lines(
@@ -103,7 +98,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'src/policies.ts',
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] option policyFiles names another exempt module',
     code: lines(
@@ -119,7 +113,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] the third copy of the same wrapper combination is reported',
     code: lines(
@@ -140,7 +133,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] from the threshold on every further copy is reported with a running count',
     code: lines(
@@ -158,7 +150,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] a raw library call repeated three times outside an airlock is reported on the third',
     code: lines(
@@ -173,7 +164,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('repeatedRawCall', 6, 10, { callee: 'stripe.charges.create', count: 3 })],
     output: null,
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] option minRepeats: 2 reports the second copy',
     code: lines(
@@ -186,7 +176,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('repeatedPolicy', 4, 20, { combination: 'timeout(·,3000)', count: 2 })],
     output: null,
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] option policyFiles: the default module is no longer exempt',
     code: lines(
@@ -201,7 +190,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('repeatedPolicy', 5, 22, { combination: 'timeout(·,6000)', count: 3 })],
     output: null,
   },
-  // @rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
   {
     name: '[suggest-extract] same output in all hosts',
     code: lines(
@@ -218,7 +206,6 @@ const invalid: InvalidCase[] = [
   },
 ];
 
-// The cross-file registry is module state: every case starts empty (RuleTester cases share one process).
 beforeEach(() => {
   resetRegistries();
 });
@@ -293,5 +280,81 @@ describe('suggest-extract options', () => {
       false,
     );
     expect(acceptsOptions('suggest-extract', suggestExtractRule, [{ other: true }])).toBe(false);
+  });
+});
+
+const THREE_COPIES = lines(
+  "import { timeout } from '@better-effect/core';",
+  'declare const target: never;',
+  'export const one = timeout(target, 9_000);',
+  'export const two = timeout(target, 9_000);',
+  'export const three = timeout(target, 9_000);',
+);
+
+const FACTORY_FILE = 'src/factory.ts';
+const THIRD_COPY_LINE = 5;
+const THIRD_COPY_COLUMN = 22;
+const COMBINATION = 'timeout(·,9000)';
+const COPY_COUNT = 3;
+
+describe('suggest-extract rule factory', () => {
+  it('[suggest-extract] the factory returns a new rule object on every call, with the meta of the shared rule', () => {
+    const first = createSuggestExtractRule();
+    const second = createSuggestExtractRule();
+
+    expect(first).not.toBe(second);
+    expect(first).not.toBe(suggestExtractRule);
+    expect(second).not.toBe(suggestExtractRule);
+    expect(first.meta).toEqual(suggestExtractRule.meta);
+    expect(second.meta).toEqual(suggestExtractRule.meta);
+  });
+
+  it('[suggest-extract] a rule from the factory reports the third copy under ESLint', () => {
+    const messages = lintWith(createSuggestExtractRule(), THREE_COPIES, [], FACTORY_FILE);
+
+    expect(messages.map(({ messageId, line, column }) => [messageId, line, column])).toEqual([
+      ['repeatedPolicy', THIRD_COPY_LINE, THIRD_COPY_COLUMN],
+    ]);
+    expect(messages[0]?.message).toContain(COMBINATION);
+    expect(messages[0]?.message).toContain(`${String(COPY_COUNT)} times`);
+  });
+
+  it('[suggest-extract] a rule from the factory reports the third copy under oxlint', () => {
+    OxlintRuleTester.describe = (_title, run) => {
+      run();
+    };
+    OxlintRuleTester.it = (_title, run) => {
+      run();
+    };
+    const tester = new OxlintRuleTester({
+      eslintCompat: true,
+      languageOptions: { parserOptions: { lang: 'ts' } },
+    });
+
+    tester.run('suggest-extract factory', createSuggestExtractRule(), {
+      valid: [],
+      invalid: [
+        {
+          code: THREE_COPIES,
+          filename: FACTORY_FILE,
+          output: null,
+          errors: [
+            {
+              messageId: 'repeatedPolicy',
+              line: THIRD_COPY_LINE,
+              column: THIRD_COPY_COLUMN,
+              data: { combination: COMBINATION, count: COPY_COUNT },
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('[suggest-extract] a rule from the factory accepts the defaults and rejects one repeat', () => {
+    expect(acceptsOptions('suggest-extract', createSuggestExtractRule(), [])).toBe(true);
+    expect(acceptsOptions('suggest-extract', createSuggestExtractRule(), [{ minRepeats: 1 }])).toBe(
+      false,
+    );
   });
 });

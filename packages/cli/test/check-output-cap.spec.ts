@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { check, formatFinding, runCheckCommand } from '../src/check.ts';
+import { check, formatFinding, runCheckCommand, sortFindings } from '../src/check.ts';
 import type { CheckFixHooks, FixGenerator } from '../src/check/fix.ts';
 import type { Exec, ExecResult, Ports } from '../src/ports.ts';
 import type { CheckFinding, CheckResult, ProjectInfo } from '../src/types.ts';
@@ -100,9 +100,13 @@ function textLine(finding: CheckFinding, severity: 'error' | 'warn'): string {
 
 function printedOf(result: CheckResult): string[] {
   return [
-    ...result.findings.map((finding) => textLine(finding, 'error')),
-    ...result.warnings.map((finding) => textLine(finding, 'warn')),
+    ...sortFindings(result.findings).map((finding) => textLine(finding, 'error')),
+    ...sortFindings(result.warnings).map((finding) => textLine(finding, 'warn')),
   ];
+}
+
+function footerOf(lines: readonly string[]): readonly string[] {
+  return lines.slice(-2);
 }
 
 function reportLines(text: string): string[] {
@@ -141,8 +145,9 @@ describe('check text output cap and be-check.jsonl', () => {
       const printed = printedOf(result);
       expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toEqual(printed.slice(0, OUTPUT_LIMIT));
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(noteOf(100, WRITTEN, `${SOURCE_RULE} ×100`));
-      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 2);
-      expect(outcome.lines.at(-1)).toContain('300');
+      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 3);
+      expect(footerOf(outcome.lines)[0]).toMatch(/ of \d+ files still use Effect$/);
+      expect(footerOf(outcome.lines)[1]).toBe('300 errors, 0 warnings, 0 autofixable.');
       expect(outcome.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -154,7 +159,7 @@ describe('check text output cap and be-check.jsonl', () => {
       const exact = await projectWith(OUTPUT_LIMIT, 0);
       const full = await runCheckCommand([], exact.project, ports);
       expect(full.lines.slice(0, OUTPUT_LIMIT)).toEqual(printedOf(exact.result));
-      expect(full.lines).toHaveLength(OUTPUT_LIMIT + 1);
+      expect(full.lines).toHaveLength(OUTPUT_LIMIT + 2);
       expect(full.lines.some((line) => line.includes('more not shown'))).toBe(false);
 
       const over = await projectWith(OUTPUT_LIMIT + 1, 0);
@@ -163,7 +168,7 @@ describe('check text output cap and be-check.jsonl', () => {
         printedOf(over.result).slice(0, OUTPUT_LIMIT),
       );
       expect(capped.lines[OUTPUT_LIMIT]).toBe(noteOf(1, WRITTEN, `${SOURCE_RULE} ×1`));
-      expect(capped.lines).toHaveLength(OUTPUT_LIMIT + 2);
+      expect(capped.lines).toHaveLength(OUTPUT_LIMIT + 3);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -180,7 +185,7 @@ describe('check text output cap and be-check.jsonl', () => {
         outcome.lines.slice(150, OUTPUT_LIMIT).every((line) => line.startsWith('warning: ')),
       ).toBe(true);
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(noteOf(50, WRITTEN, `${LOCKFILE_RULE} ×50`));
-      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 2);
+      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 3);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -215,9 +220,10 @@ describe('check text output cap and be-check.jsonl', () => {
       expect(result.findings).toHaveLength(201);
       expect(result.findings.at(-1)?.rule).toBe(MANIFEST_RULE);
       expect(result.warnings.map((warning) => warning.rule)).toEqual([UNAVAILABLE_RULE]);
+      expect(sortFindings(result.findings).at(-1)?.file).toBe('src/late.ts');
       const expected = [
-        ...result.findings.map((finding) => ({ severity: 'error', ...finding })),
-        ...result.warnings.map((warning) => ({ severity: 'warn', ...warning })),
+        ...sortFindings(result.findings).map((finding) => ({ severity: 'error', ...finding })),
+        ...sortFindings(result.warnings).map((warning) => ({ severity: 'warn', ...warning })),
       ];
 
       const text = await runCheckCommand([], project, ports);
@@ -225,7 +231,7 @@ describe('check text output cap and be-check.jsonl', () => {
       expect(fromText.map((line): unknown => JSON.parse(line))).toEqual(expected);
       expect(text.lines.slice(0, OUTPUT_LIMIT)).toEqual(printedOf(result).slice(0, OUTPUT_LIMIT));
       expect(text.lines[OUTPUT_LIMIT]).toBe(
-        noteOf(2, WRITTEN, `${MANIFEST_RULE} ×1, ${UNAVAILABLE_RULE} ×1`),
+        noteOf(2, WRITTEN, `${SOURCE_RULE} ×1, ${UNAVAILABLE_RULE} ×1`),
       );
       const hiddenFromFile = fromText.slice(OUTPUT_LIMIT).map((line): unknown => JSON.parse(line));
       expect(hiddenFromFile).toEqual(expected.slice(OUTPUT_LIMIT));
@@ -317,8 +323,8 @@ describe('check text output cap and be-check.jsonl', () => {
     expect(asked.some((path) => path.includes(REPORT_FILE))).toBe(true);
     expect(outcome.exitCode).toBe(plain.exitCode);
     expect(outcome.lines.slice(0, 5)).toEqual(printedOf(result));
-    expect(outcome.lines.at(-2)).toBe(plain.lines.at(-1));
-    expect(outcome.lines.at(-1)).toMatch(WRITE_WARNING);
+    expect(footerOf(outcome.lines)).toEqual(footerOf(plain.lines));
+    expect(outcome.lines.at(-3)).toMatch(WRITE_WARNING);
     expect(outcome.lines).toHaveLength(plain.lines.length + 1);
     await expect(readFileText(dir, REPORT_FILE)).resolves.toBe(STALE_REPORT);
   });
@@ -379,7 +385,7 @@ describe('check text output cap and be-check.jsonl', () => {
         true,
       );
       expect(outcome.lines[OUTPUT_LIMIT + 1]).toBe(noteOf(1, WRITTEN, `${SOURCE_RULE} ×1`));
-      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 3);
+      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 4);
       const remaining = await reportOf(dir);
       expect(remaining).toHaveLength(201);
       expect(remaining.some((line) => line.includes('"file":"f001.ts"'))).toBe(false);
@@ -399,8 +405,9 @@ describe('check text output cap and be-check.jsonl', () => {
         printedOf(result).slice(0, OUTPUT_LIMIT),
       );
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(noteOf(100, NOT_WRITTEN, `${SOURCE_RULE} ×100`));
-      expect(outcome.lines.at(-2)).toContain('300');
-      expect(outcome.lines.at(-1)).toMatch(WRITE_WARNING);
+      expect(outcome.lines.at(-3)).toMatch(WRITE_WARNING);
+      expect(outcome.lines.at(-2)).toMatch(/ of \d+ files still use Effect$/);
+      expect(outcome.lines.at(-1)).toBe('300 errors, 0 warnings, 0 autofixable.');
       expect(outcome.exitCode).toBe(1);
       await expect(readFileText(dir, REPORT_FILE)).resolves.toBe(STALE_REPORT);
 
