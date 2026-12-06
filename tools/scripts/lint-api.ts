@@ -58,8 +58,23 @@ export function createReusableSources(): ReusableSources {
   return new Map();
 }
 
+const LIBRARY_FOLDER = `${path.sep}node_modules${path.sep}`;
+
 function hostReusing(options: ts.CompilerOptions, reusable: ReusableSources): ts.CompilerHost {
-  throw notImplemented(options, reusable);
+  const host = ts.createCompilerHost(options);
+  const readSource = host.getSourceFile.bind(host);
+  host.getSourceFile = (name, languageVersionOrOptions, onError, shouldCreateNewSourceFile) => {
+    if (!name.includes(LIBRARY_FOLDER)) {
+      return readSource(name, languageVersionOrOptions, onError, shouldCreateNewSourceFile);
+    }
+    const key = `${name}|${JSON.stringify(languageVersionOrOptions)}`;
+    const known = reusable.get(key);
+    if (known !== undefined) return known;
+    const parsed = readSource(name, languageVersionOrOptions, onError, shouldCreateNewSourceFile);
+    if (parsed !== undefined) reusable.set(key, parsed);
+    return parsed;
+  };
+  return host;
 }
 
 function compareText(left: string, right: string): number {
