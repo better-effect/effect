@@ -108,9 +108,9 @@ async function migrate(): Promise<{
     Object.fromEntries(
       await Promise.all(FILES.map(async (file) => [file, await readFileText(dir, file)] as const)),
     );
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   const first = await read();
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   return { dir, first, second: await read() };
 }
 
@@ -131,12 +131,12 @@ describe('codemod over a test that runs an imported op synchronously', () => {
       ['--conditions=@better-effect/source', 'src/check.ts'],
       { cwd: dir },
     );
-    expect(JSON.parse(stdout)).toEqual(['refuses live-mode and publishable keys']);
+    expect(JSON.parse(stdout)).toStrictEqual(['refuses live-mode and publishable keys']);
   }, 90_000);
 
   it('[T-1410] a second run changes nothing', async () => {
     const { first, second } = await migrate();
-    expect(second).toEqual(first);
+    expect(second).toStrictEqual(first);
   }, 90_000);
 
   it('[T-1410] a call in a function that cannot become async stays a typed fallback (exceptional)', async () => {
@@ -156,11 +156,11 @@ export function legacy(value: string): string {
       { cwd: dir, files: ['src/key.ts', 'src/legacy.ts'], plugin: await loadRealPlugin() },
       realPorts,
     );
-    expect(result.errors).toEqual([]);
+    expect(result.errors).toStrictEqual([]);
     expect(await readFileText(dir, 'src/legacy.ts')).toBe(legacy);
     expect(
       result.residual.filter((site) => site.file === 'src/legacy.ts').map((site) => site.messageId),
-    ).toEqual(['fallbackRunSync']);
+    ).toStrictEqual(['fallbackRunSync']);
   }, 90_000);
 
   it('[T-1410] a callee that migrate-gen makes a plain function is not run (exceptional)', async () => {
@@ -192,7 +192,7 @@ it('stamps', () => {
       },
       realPorts,
     );
-    expect(result.errors).toEqual([]);
+    expect(result.errors).toStrictEqual([]);
     expect(await readFileText(dir, 'src/plain.ts')).not.toContain('op(');
     expect(await readFileText(dir, 'src/plain.test.ts')).toContain('Effect.runSync(stamp(');
   }, 90_000);

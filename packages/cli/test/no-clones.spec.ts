@@ -128,7 +128,7 @@ afterEach(() => {
 
 describe('no clones in the CLI sources', () => {
   it('[CL-01] no clone pair lies inside packages/cli/src', () => {
-    expect(clonePairs(REPO_ROOT)).toEqual([]);
+    expect(clonePairs(REPO_ROOT)).toStrictEqual([]);
   });
 
   it('[CL-02] [regression] the scan depends on no git ref', () => {

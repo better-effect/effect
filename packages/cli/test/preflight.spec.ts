@@ -34,7 +34,7 @@ describe('[preflight]', () => {
     });
     expect(result.ok).toBe(true);
     expect(result.exitCode).toBe(0);
-    expect(result.problems).toEqual([]);
+    expect(result.problems).toStrictEqual([]);
     expect(result.gitSha).toBe('abc1234');
     expect(result.node.mismatch).toBe(false);
   });
@@ -73,7 +73,7 @@ describe('[preflight]', () => {
     });
     expect(result.ok).toBe(true);
     expect(result.exitCode).toBe(0);
-    expect(result.node).toEqual({
+    expect(result.node).toStrictEqual({
       version: 'v22.1.0',
       engines: '>=24',
       mismatch: true,
@@ -100,8 +100,8 @@ describe('[preflight]', () => {
   it('[preflight] nothing is written and no process is started', async () => {
     const w = world(true);
     await preflight(project({}), w.ports, { nodeVersion: 'v24.0.0' });
-    expect(w.writes).toEqual([]);
-    expect(w.execCalls).toEqual([]);
+    expect(w.writes).toStrictEqual([]);
+    expect(w.execCalls).toStrictEqual([]);
   });
 
   it('[preflight] an unreadable package.json is a refusal, not a crash', async () => {

@@ -44,7 +44,7 @@ describe('repair', () => {
     const result = await repairLoop(await projectInfo(dir), ports);
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).toContain('errors: Unavailable | Unavailable2');
-    expect(parseErrors(text)).toEqual([]);
+    expect(parseErrors(text)).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
@@ -67,7 +67,7 @@ describe('repair', () => {
     const result = await repairLoop(await projectInfo(dir), ports);
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).toBe(CURRIED_AIRLOCK_SOURCE);
-    expect(parseErrors(text)).toEqual([]);
+    expect(parseErrors(text)).toStrictEqual([]);
     expect(result.exitCode).toBe(3);
   });
 
@@ -89,8 +89,8 @@ describe('repair', () => {
     const result = await repairLoop(await projectInfo(dir), ports);
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).not.toContain('typeof make(');
-    expect(parseErrors(text)).toEqual([]);
-    expect(result.changedFiles).toEqual([]);
+    expect(parseErrors(text)).toStrictEqual([]);
+    expect(result.changedFiles).toStrictEqual([]);
   });
 
   it('[repair] an element-access callee is not turned into typeof (T-1001)', async () => {
@@ -102,7 +102,7 @@ describe('repair', () => {
     await repairLoop(await projectInfo(dir), ports);
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).not.toContain('typeof api[');
-    expect(parseErrors(text)).toEqual([]);
+    expect(parseErrors(text)).toStrictEqual([]);
   });
 
   it('[repair] a module-level property chain callee becomes typeof of the chain (T-1001)', async () => {
@@ -115,7 +115,7 @@ describe('repair', () => {
     const result = await repairLoop(await projectInfo(dir), ports);
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).toContain('ErrorOf<ReturnType<typeof api.load>>');
-    expect(parseErrors(text)).toEqual([]);
+    expect(parseErrors(text)).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
   });
 });

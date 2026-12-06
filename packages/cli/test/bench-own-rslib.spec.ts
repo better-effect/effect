@@ -35,7 +35,7 @@ describe('bench entry detection', () => {
         [`${ROOT}/package.json`]: manifest({ main: 'dist/index.js' }),
       },
     });
-    expect(await resolveBenchEntries(ROOT, 'src/server.ts', world.ports)).toEqual({
+    expect(await resolveBenchEntries(ROOT, 'src/server.ts', world.ports)).toStrictEqual({
       server: 'src/server.ts',
     });
   });
@@ -52,7 +52,9 @@ describe('bench entry detection', () => {
     const dir = await makeProject({
       'rslib.config.ts': "export default { source: { entry: { app: './src/app.ts' } } };\n",
     });
-    expect(await resolveBenchEntries(dir, undefined, realPorts)).toEqual({ app: './src/app.ts' });
+    expect(await resolveBenchEntries(dir, undefined, realPorts)).toStrictEqual({
+      app: './src/app.ts',
+    });
   });
 
   it('[T-1282] package.json exports, module and main are mapped to their source file', async () => {
@@ -62,7 +64,7 @@ describe('bench entry detection', () => {
         [`${ROOT}/src/lambda.ts`]: '',
       },
     });
-    expect(await resolveBenchEntries(ROOT, undefined, exported.ports)).toEqual({
+    expect(await resolveBenchEntries(ROOT, undefined, exported.ports)).toStrictEqual({
       lambda: 'src/lambda.ts',
     });
     const viaModule = fakeWorld({
@@ -71,7 +73,7 @@ describe('bench entry detection', () => {
         [`${ROOT}/src/worker.ts`]: '',
       },
     });
-    expect(await resolveBenchEntries(ROOT, undefined, viaModule.ports)).toEqual({
+    expect(await resolveBenchEntries(ROOT, undefined, viaModule.ports)).toStrictEqual({
       worker: 'src/worker.ts',
     });
   });
@@ -83,14 +85,16 @@ describe('bench entry detection', () => {
         [`${ROOT}/src/app.ts`]: '',
       },
     });
-    expect(await resolveBenchEntries(ROOT, undefined, world.ports)).toEqual({ app: 'src/app.ts' });
+    expect(await resolveBenchEntries(ROOT, undefined, world.ports)).toStrictEqual({
+      app: 'src/app.ts',
+    });
   });
 
   it('[T-1282] the conventional files are tried in their documented order', async () => {
     const world = fakeWorld({
       files: { [`${ROOT}/src/app.ts`]: '', [`${ROOT}/src/index.ts`]: '' },
     });
-    expect(await resolveBenchEntries(ROOT, undefined, world.ports)).toEqual({
+    expect(await resolveBenchEntries(ROOT, undefined, world.ports)).toStrictEqual({
       index: 'src/index.ts',
     });
   });
@@ -99,7 +103,7 @@ describe('bench entry detection', () => {
     const world = fakeWorld({
       files: { [`${ROOT}/package.json`]: '{ not json', [`${ROOT}/src/main.ts`]: '' },
     });
-    expect(await resolveBenchEntries(ROOT, undefined, world.ports)).toEqual({
+    expect(await resolveBenchEntries(ROOT, undefined, world.ports)).toStrictEqual({
       main: 'src/main.ts',
     });
   });
@@ -135,7 +139,7 @@ describe('bench arguments and early exit', () => {
     };
     expect(await runBenchCommand([], io)).toBe(2);
     expect(err.join('')).toContain('--entry');
-    expect(world.execCalls).toEqual([]);
+    expect(world.execCalls).toStrictEqual([]);
   });
 });
 
@@ -149,7 +153,7 @@ describe('bench bundling with the CLI rslib', () => {
     expect(world.execCalls.length).toBe(2);
     for (const call of world.execCalls) {
       expect(call.command).toBe('node');
-      expect(call.args.slice(0, 2)).toEqual([OWN, 'build']);
+      expect(call.args.slice(0, 2)).toStrictEqual([OWN, 'build']);
       expect(call.args).toContain('-c');
     }
     expect(world.execCalls[0]?.args.at(-1)).toBe('rslib.be-bench.config.ts');
@@ -165,7 +169,7 @@ describe('bench bundling with the CLI rslib', () => {
       },
     });
     await measureBundles(SIDE, entries, world.ports, { rslibScript: OWN });
-    expect(world.execCalls[0]).toEqual({
+    expect(world.execCalls[0]).toStrictEqual({
       command: 'pnpm',
       args: ['exec', 'rslib', 'build'],
       cwd: ROOT,

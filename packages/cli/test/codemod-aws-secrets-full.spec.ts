@@ -83,10 +83,10 @@ async function migrate(secrets: string): Promise<{
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/cli/aws-secrets.ts', 'src/cli/endpoint.ts'], plugin };
   const one = await runCodemod(options, realPorts);
-  expect(one.errors).toEqual([]);
+  expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/cli/aws-secrets.ts');
   const two = await runCodemod(options, realPorts);
-  expect(two.errors).toEqual([]);
+  expect(two.errors).toStrictEqual([]);
   return {
     first,
     second: await readFileText(dir, 'src/cli/aws-secrets.ts'),
@@ -97,7 +97,7 @@ async function migrate(secrets: string): Promise<{
 describe('full codemod over the router aws-secrets adapter', () => {
   it('[T-1352] the adapter becomes an op with an await using resource, no residual', async () => {
     const { first, residual } = await migrate(SECRETS);
-    expect(residual).toEqual([]);
+    expect(residual).toStrictEqual([]);
     expect(first).not.toContain('Effect.acquireUseRelease');
     expect(first).not.toContain('Layer.succeed');
     expect(first).toContain('await using directory = await useOp(resource(');

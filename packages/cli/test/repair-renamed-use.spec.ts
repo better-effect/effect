@@ -57,8 +57,8 @@ describe('repair over a renamed use (T-1391)', () => {
       /op<\{ errors: ErrorOf<ReturnType<typeof load>> \}>\(\)\(async \(\{ use: use2 \}\)/,
     );
     expect(after).toContain(OUTER);
-    expect(result.changedFiles).toEqual(['src/a.ts']);
-    expect(result.remaining).toEqual([]);
+    expect(result.changedFiles).toStrictEqual(['src/a.ts']);
+    expect(result.remaining).toStrictEqual([]);
   });
 
   it('[T-1391] a name no context parameter binds to use is not read (invalid)', async () => {
@@ -66,7 +66,7 @@ describe('repair over a renamed use (T-1391)', () => {
     const dir = await makeProject({ 'src/a.ts': text });
     const result = await repairLoop(await projectInfo(dir), scriptedTsc(text));
     expect(await readFileText(dir, 'src/a.ts')).toBe(text);
-    expect(result.changedFiles).toEqual([]);
+    expect(result.changedFiles).toStrictEqual([]);
     expect(result.remaining.length).toBeGreaterThan(0);
   });
 });

@@ -56,7 +56,7 @@ describe('codemod with root files outside tsconfig', () => {
       { cwd: dir, files: ['src/app.ts', 'rslib.config.ts'], plugin: await loadRealPlugin() },
       realPorts,
     );
-    expect(result.errors).toEqual([]);
+    expect(result.errors).toStrictEqual([]);
     expect(result.changedFiles).toContain('src/app.ts');
     expect(await readFileText(dir, 'src/app.ts')).not.toBe(APP);
     expect(await readFileText(dir, 'rslib.config.ts')).toBe(RSLIB_CONFIG);
@@ -68,7 +68,7 @@ describe('codemod with root files outside tsconfig', () => {
       { cwd: dir, files: ['src/app.ts', 'extra.config.ts'], plugin: await loadRealPlugin() },
       realPorts,
     );
-    expect(result.errors.map((error) => error.file)).toEqual(['extra.config.ts']);
+    expect(result.errors.map((error) => error.file)).toStrictEqual(['extra.config.ts']);
   });
 
   it('[T-1281] a file that does not exist is reported while the config is still passed over', async () => {
@@ -81,7 +81,7 @@ describe('codemod with root files outside tsconfig', () => {
       },
       realPorts,
     );
-    expect(result.errors.map((error) => error.file)).toEqual(['missing.config.ts']);
+    expect(result.errors.map((error) => error.file)).toStrictEqual(['missing.config.ts']);
   });
 
   it('[T-1281] a file that cannot be read is passed over without a crash', async () => {
@@ -98,7 +98,7 @@ describe('codemod with root files outside tsconfig', () => {
       { cwd: dir, files: ['src/app.ts', 'rslib.config.ts'], plugin: await loadRealPlugin() },
       ports,
     );
-    expect(result.errors).toEqual([]);
+    expect(result.errors).toStrictEqual([]);
     expect(await readFileText(dir, 'src/app.ts')).not.toBe(APP);
   });
 });

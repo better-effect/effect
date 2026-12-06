@@ -134,7 +134,7 @@ function migrated(): Promise<Migrated> {
 describe('codemod over generators recovering an op through named handlers', () => {
   it('[T-1383] the multi-pass codemod writes the handler entries and the file type-checks', async () => {
     const { first, errors, tsc } = await migrated();
-    expect(errors).toEqual([]);
+    expect(errors).toStrictEqual([]);
     expect(first).not.toContain('typeof recover');
     expect(tsc).toBe('');
   });
@@ -147,7 +147,7 @@ describe('codemod over generators recovering an op through named handlers', () =
   it('[T-1383] the repair stage has nothing left to add', async () => {
     const { first, repaired, afterRepair } = await migrated();
     expect(repaired.rounds).toBe(0);
-    expect(repaired.changedFiles).toEqual([]);
+    expect(repaired.changedFiles).toStrictEqual([]);
     expect(afterRepair).toBe(first);
   });
 });

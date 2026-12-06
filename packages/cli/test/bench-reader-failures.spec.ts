@@ -160,7 +160,7 @@ describe('cli/bench-reader-failures', () => {
       ],
     });
     expect(await failureOf(ports, 3)).toMatchObject({ code: 'output/unreadable' });
-    expect(calls).toEqual([SIDE.path, SIDE.path]);
+    expect(calls).toStrictEqual([SIDE.path, SIDE.path]);
   });
 
   it('[regression] an empty series throws a RangeError synchronously', () => {

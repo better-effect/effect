@@ -141,7 +141,7 @@ describe('cli/check-failure-paths', () => {
 
     const outcome = await checkDuplicates(await projectInfo(dir), ports);
 
-    expect(outcome).toEqual({ duplicates: [], unavailable: [] });
+    expect(outcome).toStrictEqual({ duplicates: [], unavailable: [] });
   });
 
   it('[regression] a report that is not JSON is one warning that says so', async () => {
@@ -152,7 +152,7 @@ describe('cli/check-failure-paths', () => {
       withExec(reportWriter('{ not json')),
     );
 
-    expect(outcome.duplicates).toEqual([]);
+    expect(outcome.duplicates).toStrictEqual([]);
     expect(outcome.unavailable).toHaveLength(1);
     expect(outcome.unavailable[0]?.message).toContain('the jscpd report is not valid JSON');
   });
@@ -167,7 +167,7 @@ describe('cli/check-failure-paths', () => {
 
     await checkDuplicates(await projectInfo(dir), withExec(reportWriter('{}', seen)));
 
-    expect(seen.slice(0, 2)).toEqual([
+    expect(seen.slice(0, 2)).toStrictEqual([
       process.execPath,
       await realpath(join(dir, 'node_modules', 'jscpd', FAKE_JSCPD_ENTRY)),
     ]);
@@ -179,7 +179,7 @@ describe('cli/check-failure-paths', () => {
     const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
 
     expect(outcome.exitCode).toBe(7);
-    expect(outcome.lines).toEqual([`${INTERNAL}no access`]);
+    expect(outcome.lines).toStrictEqual([`${INTERNAL}no access`]);
   });
 
   it('[regression] a target that vanishes before the write is reported as changed, not as a failure', async () => {
@@ -198,7 +198,7 @@ describe('cli/check-failure-paths', () => {
     const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
 
     expect(outcome.exitCode).toBe(7);
-    expect(outcome.lines).toEqual([`${INTERNAL}no access now`]);
+    expect(outcome.lines).toStrictEqual([`${INTERNAL}no access now`]);
   });
 
   it('[regression] a failed write keeps the reason of the disk in the message', async () => {

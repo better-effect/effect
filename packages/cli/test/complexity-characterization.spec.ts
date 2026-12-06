@@ -11,25 +11,25 @@ describe('parseBenchArgs', () => {
     expect(none.ok && none.options.gate).toBe(false);
     expect(none.ok && 'entry' in none.options).toBe(false);
     const all = parseBenchArgs(['--entry', 'a.ts', '--gate', '--runs', '4']);
-    expect(all.ok && all.options).toEqual({ runs: 4, gate: true, entry: 'a.ts' });
+    expect(all.ok && all.options).toStrictEqual({ runs: 4, gate: true, entry: 'a.ts' });
   });
 
   it.each([[['--runs']], [['--runs', '0']], [['--runs', '1.5']], [['--runs', 'x']]])(
     'rejects a bad --runs value %j',
     (args) => {
-      expect(parseBenchArgs(args)).toEqual({ ok: false, message: RUNS_MESSAGE });
+      expect(parseBenchArgs(args)).toStrictEqual({ ok: false, message: RUNS_MESSAGE });
     },
   );
 
   it.each([[['--entry']], [['--entry', '']], [['--entry', '--gate']]])(
     'rejects a bad --entry value %j',
     (args) => {
-      expect(parseBenchArgs(args)).toEqual({ ok: false, message: ENTRY_MESSAGE });
+      expect(parseBenchArgs(args)).toStrictEqual({ ok: false, message: ENTRY_MESSAGE });
     },
   );
 
   it('rejects an unknown option and names it', () => {
-    expect(parseBenchArgs(['--nope'])).toEqual({
+    expect(parseBenchArgs(['--nope'])).toStrictEqual({
       ok: false,
       message:
         'Unknown option: --nope. Usage: better-effect bench [--runs <n>] [--gate] [--entry <path>]',
@@ -53,7 +53,7 @@ describe('fenceCheck', () => {
       new Set(),
       dir,
     );
-    expect(report.violations).toEqual([
+    expect(report.violations).toStrictEqual([
       'be-migration/x.json: edit under the report folder be-migration',
       'a.spec.ts: test file deleted',
       'b.spec.ts: test skipped or marked todo',
@@ -61,7 +61,7 @@ describe('fenceCheck', () => {
       'c.spec.ts: assertion removed or changed',
     ]);
     expect(report.assertionsRemoved).toBe(true);
-    expect(report.testsRewritten).toEqual([]);
+    expect(report.testsRewritten).toStrictEqual([]);
   });
 
   it('records marked tests as rewritten and rejects unmarked ones', () => {
@@ -75,10 +75,10 @@ describe('fenceCheck', () => {
       marked,
       dir,
     );
-    expect(report.testsRewritten).toEqual([
+    expect(report.testsRewritten).toStrictEqual([
       { file: 'm.spec.ts', testId: 'm.spec.ts', reason },
       { file: 'n.spec.ts', testId: 'n.spec.ts', reason },
     ]);
-    expect(report.violations).toEqual(['o.spec.ts: assertion removed or changed']);
+    expect(report.violations).toStrictEqual(['o.spec.ts: assertion removed or changed']);
   });
 });

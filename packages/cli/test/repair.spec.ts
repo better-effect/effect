@@ -102,7 +102,7 @@ describe('repair', () => {
     const dir = await makeProject({ 'src/a.ts': NOT_FOUND_SOURCE });
     const { ports, calls } = scriptedTsc(['']);
     const result = await repairLoop(await projectInfo(dir), ports);
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       rounds: 0,
       changedFiles: [],
       remaining: [],
@@ -110,7 +110,7 @@ describe('repair', () => {
       exitCode: 0,
     });
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toEqual(expect.arrayContaining(['--noEmit', '-p', 'tsconfig.json']));
+    expect(calls[0]).toStrictEqual(expect.arrayContaining(['--noEmit', '-p', 'tsconfig.json']));
   });
 
   it('[repair] a missing failure member is added and the second round is clean', async () => {
@@ -123,8 +123,8 @@ describe('repair', () => {
     expect(text).toMatch(/op<\{ errors: [^}]*ErrorOf<ReturnType<typeof load>>[^}]* \}>\(\)/);
     expect(text).toContain('import type { ErrorOf }');
     expect(result.rounds).toBe(1);
-    expect(result.changedFiles).toEqual(['src/a.ts']);
-    expect(result.remaining).toEqual([]);
+    expect(result.changedFiles).toStrictEqual(['src/a.ts']);
+    expect(result.remaining).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
     expect(calls).toHaveLength(2);
   });
@@ -146,7 +146,7 @@ describe('repair', () => {
     const result = await repairLoop(await projectInfo(dir), ports);
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).not.toContain('typeof airlock(');
-    expect(parseErrors(text)).toEqual([]);
+    expect(parseErrors(text)).toStrictEqual([]);
     expect(text).toContain('op<{ errors: Unavailable }>()');
     expect(text).not.toContain('ErrorOf');
     expect(result.rounds).toBe(1);
@@ -163,7 +163,7 @@ describe('repair', () => {
     const result = await repairLoop(await projectInfo(dir), ports);
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).toContain('op<{ errors: NotFound }>()(async ({ use })');
-    expect(parseErrors(text)).toEqual([]);
+    expect(parseErrors(text)).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
@@ -177,7 +177,7 @@ describe('repair', () => {
     const result = await repairLoop(await projectInfo(dir), ports);
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).toContain('errors: NotFound | Unavailable');
-    expect(parseErrors(text)).toEqual([]);
+    expect(parseErrors(text)).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
@@ -206,8 +206,8 @@ describe('repair', () => {
     const result = await repairLoop(await projectInfo(dir), ports);
     expect(result.exitCode).toBe(3);
     expect(result.rounds).toBe(0);
-    expect(result.changedFiles).toEqual([]);
-    expect(result.remaining).toEqual([
+    expect(result.changedFiles).toStrictEqual([]);
+    expect(result.remaining).toStrictEqual([
       {
         file: 'src/a.ts',
         line: 7,
@@ -232,7 +232,7 @@ describe('repair', () => {
     expect(result.rounds).toBe(2);
     expect(calls).toHaveLength(3);
     expect(result.exitCode).toBe(3);
-    expect(result.remaining.map((d) => d.message)).toEqual([message('E3')]);
+    expect(result.remaining.map((d) => d.message)).toStrictEqual([message('E3')]);
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).toContain('ReturnType<typeof f1>');
     expect(text).toContain('ReturnType<typeof f2>');
@@ -253,7 +253,7 @@ describe('repair', () => {
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).toMatch(/classify: \(cause\) => new UnknownFailure\(\{ cause \}\)/);
     expect(text).toMatch(/import \{ UnknownFailure \} from '[./]*airlocks\/unknown\.ts';/);
-    expect(result.unknownFailureSites).toEqual([{ file: 'src/a.ts', line: 3 }]);
+    expect(result.unknownFailureSites).toStrictEqual([{ file: 'src/a.ts', line: 3 }]);
     expect(result.exitCode).toBe(0);
   });
 
@@ -277,7 +277,7 @@ describe('repair', () => {
       'Found 2 errors in 2 files.',
       '',
     ].join('\n');
-    expect(parseTscOutput(text)).toEqual([
+    expect(parseTscOutput(text)).toStrictEqual([
       {
         file: 'src/a.ts',
         line: 3,
@@ -293,6 +293,6 @@ describe('repair', () => {
         message: "Cannot find name 'z'.",
       },
     ]);
-    expect(parseTscOutput('')).toEqual([]);
+    expect(parseTscOutput('')).toStrictEqual([]);
   });
 });

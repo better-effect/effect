@@ -13,7 +13,7 @@ const unshowable = (): Error => Object.create(null) as Error;
 
 describe('the cli bin entry', () => {
   it('[BE-01] the bin source has no module-level await', () => {
-    expect(scanBuiltText('src/main.ts', readFileSync(MAIN_PATH, 'utf8'))).toEqual([]);
+    expect(scanBuiltText('src/main.ts', readFileSync(MAIN_PATH, 'utf8'))).toStrictEqual([]);
   });
 
   it('[BE-02] exitCodeOf passes the code on and turns a rejection into the internal-error code', async () => {
@@ -22,10 +22,12 @@ describe('the cli bin entry', () => {
       reports.push(text);
     };
     expect(await exitCodeOf(Promise.resolve(3), report)).toBe(3);
-    expect(reports).toEqual([]);
+    expect(reports).toStrictEqual([]);
 
     expect(await exitCodeOf(Promise.reject(new Error('boom')), report)).toBe(ExitCode.INTERNAL);
-    expect(reports).toEqual([expect.stringMatching(/^better-effect: internal error:[\s\S]*boom/u)]);
+    expect(reports).toStrictEqual([
+      expect.stringMatching(/^better-effect: internal error:[\s\S]*boom/u),
+    ]);
   });
 
   it('[BE-03] [regression] the bin keeps exit codes 0 for --help and 2 for an unknown flag', () => {
@@ -47,7 +49,9 @@ describe('the cli bin entry', () => {
       reports.push(text);
     });
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(reports).toEqual([expect.stringMatching(/^better-effect: internal error: [^\n]+\n$/u)]);
+    expect(reports).toStrictEqual([
+      expect.stringMatching(/^better-effect: internal error: [^\n]+\n$/u),
+    ]);
   });
 
   it('[BE-05] [regression] a report that throws changes nothing', async () => {

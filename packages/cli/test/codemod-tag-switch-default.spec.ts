@@ -46,9 +46,9 @@ async function migrate(text: string): Promise<{ readonly first: string; readonly
   const dir = await makeProject({ [FILE]: text });
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: [FILE], plugin };
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   const first = await readFileText(dir, FILE);
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   return { first, second: await readFileText(dir, FILE) };
 }
 

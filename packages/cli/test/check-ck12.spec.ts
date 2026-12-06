@@ -132,7 +132,7 @@ describe('check removed exports', () => {
   it('[CN-06] each import of a removed export is one CK-12 finding with its replacement', async () => {
     const result = await checked({ 'src/old.ts': REMOVED_IMPORTS });
     const found = removed(result);
-    expect(placesOf(found)).toEqual(['src/old.ts:1', 'src/old.ts:2', 'src/old.ts:3']);
+    expect(placesOf(found)).toStrictEqual(['src/old.ts:1', 'src/old.ts:2', 'src/old.ts:3']);
     expect(found[0]?.message).toContain('runOrThrow');
     expect(found[0]?.message).toContain('unwrap(await run(');
     expect(found[1]?.message).toContain('deferred');
@@ -164,21 +164,21 @@ describe('check removed exports', () => {
   it('[CN-07] a removed export used through a namespace import is found at the use', async () => {
     const result = await checked({ 'src/space.ts': NAMESPACE_CALL });
     const found = removed(result);
-    expect(placesOf(found)).toEqual(['src/space.ts:3']);
+    expect(placesOf(found)).toStrictEqual(['src/space.ts:3']);
     expect(found[0]?.message).toContain('runOrThrow');
   });
 
   it('[CN-08] an import of a removed package is one finding and a lookalike name is none', async () => {
     const result = await checked({ 'src/gone.ts': REMOVED_PACKAGES });
     const found = removed(result);
-    expect(placesOf(found)).toEqual(['src/gone.ts:1', 'src/gone.ts:2']);
+    expect(placesOf(found)).toStrictEqual(['src/gone.ts:1', 'src/gone.ts:2']);
     expect(found[0]?.message).toContain('@better-effect/codemod');
     expect(found[1]?.message).toContain('@better-effect/adapter-hono');
   });
 
   it('[CN-09] [regression] own names, platform imports and plain text are not findings', async () => {
     const result = await checked(OWN_NAMES);
-    expect(removed(result)).toEqual([]);
+    expect(removed(result)).toStrictEqual([]);
   });
 
   it('[CN-09] a file that does not parse is passed over and the others are still read', async () => {
@@ -186,7 +186,7 @@ describe('check removed exports', () => {
       'src/broken.ts': "import { deferred } from '@better-effect/core';\nexport const = ;\n",
       'src/old.ts': "import { deferred } from '@better-effect/core';\nexport const d = deferred;\n",
     });
-    expect(placesOf(removed(result))).toEqual(['src/old.ts:1']);
+    expect(placesOf(removed(result))).toStrictEqual(['src/old.ts:1']);
   });
 
   it(

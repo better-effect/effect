@@ -253,9 +253,9 @@ describe('[upgrade]', () => {
     w.git.clean = false;
     const f = fakes();
     expect(await upgrade({ ...BASE, stages: f.stages }, w.ports)).toBe(6);
-    expect(f.log).toEqual([]);
-    expect(w.writes).toEqual([]);
-    expect(w.execCalls).toEqual([]);
+    expect(f.log).toStrictEqual([]);
+    expect(w.writes).toStrictEqual([]);
+    expect(w.execCalls).toStrictEqual([]);
   });
 
   it('[upgrade] a missing lockfile stops the run with exit 6', async () => {
@@ -263,14 +263,14 @@ describe('[upgrade]', () => {
     w.files.delete(`${CWD}/pnpm-lock.yaml`);
     const f = fakes();
     expect(await upgrade({ ...BASE, stages: f.stages }, w.ports)).toBe(6);
-    expect(f.log).toEqual([]);
+    expect(f.log).toStrictEqual([]);
   });
 
   it('[upgrade] every stage succeeds', async () => {
     const w = world();
     const f = fakes();
     expect(await upgrade({ ...BASE, stages: f.stages }, w.ports)).toBe(0);
-    expect(f.log).toEqual(['codemod', 'compose', 'generate', 'deps', 'repair', 'check']);
+    expect(f.log).toStrictEqual(['codemod', 'compose', 'generate', 'deps', 'repair', 'check']);
     for (const name of ['report.json', 'report.md', 'upgrade.json']) {
       expect(w.files.has(`${CWD}/be-migration/${name}`)).toBe(true);
     }
@@ -305,7 +305,7 @@ describe('[upgrade]', () => {
     const w = world();
     const f = fakes();
     await upgrade({ ...BASE, bench: false, stages: f.stages }, w.ports);
-    expect(f.harnessCalls).toEqual([]);
+    expect(f.harnessCalls).toStrictEqual([]);
     expect(w.execCalls.some((c) => c.args.includes('worktree'))).toBe(false);
     const reportJson = JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as Record<
       string,
@@ -399,7 +399,7 @@ describe('[upgrade]', () => {
     };
     const w = fakeWorld({ files: strictFiles });
     expect(await upgrade({ ...old, stages: none.stages }, w.ports)).toBe(6);
-    expect(none.log).toEqual([]);
+    expect(none.log).toStrictEqual([]);
     const allowed = fakeWorld({ files: strictFiles });
     const f = fakes();
     expect(
@@ -422,8 +422,8 @@ describe('[upgrade]', () => {
       stages: f.stages,
     };
     expect(await upgrade(options, w.ports)).toBe(0);
-    expect(f.codemodCalls).toEqual([{ only: 'src/**/*.ts' }]);
-    expect(f.planCalls).toEqual([
+    expect(f.codemodCalls).toStrictEqual([{ only: 'src/**/*.ts' }]);
+    expect(f.planCalls).toStrictEqual([
       { source: '/artifacts/tarballs', install: false, importStyle: 'kit' },
     ]);
     expect(w.execCalls.some((c) => c.args.includes('install'))).toBe(false);
@@ -523,7 +523,7 @@ describe('[upgrade]', () => {
       problems: string[];
     };
     expect(report.exitCode).toBe(0);
-    expect(report.problems).toEqual([]);
+    expect(report.problems).toStrictEqual([]);
   });
 
   it('[upgrade] the report counts rewritten sites as exact, inferred or defaulted', async () => {
@@ -608,7 +608,7 @@ describe('[upgrade real mapping]', () => {
     expect(known.length).toBeGreaterThan(0);
     for (const site of known) {
       const row = table.get(site.row.id);
-      expect([site.group, site.outcome, site.confidence]).toEqual([
+      expect([site.group, site.outcome, site.confidence]).toStrictEqual([
         row?.group,
         row?.outcome,
         row?.confidence,
@@ -669,7 +669,7 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
     const w = world();
     await upgrade({ ...BASE, stages: f.stages }, w.ports);
     const report = reportOf(w);
-    expect(report.summary.byGroup).toEqual({ 'MG-01': 2, unmapped: 1 });
+    expect(report.summary.byGroup).toStrictEqual({ 'MG-01': 2, unmapped: 1 });
     expect(report.summary.byTarget['better-effect']).toBe(1);
     expect(report.summary.byTarget['native']).toBe(1);
     const sites = report.files.flatMap((file) => file.sites);
@@ -730,8 +730,8 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
     const w = world();
     await upgrade({ ...BASE, stages: f.stages }, w.ports);
     const report = reportOf(w);
-    expect(report.problems).toEqual([]);
-    expect(report.summary.byGroup).toEqual({ unmapped: 1 });
+    expect(report.problems).toStrictEqual([]);
+    expect(report.summary.byGroup).toStrictEqual({ unmapped: 1 });
   });
 
   it('[upgrade] the sample rule set leaves no site unmapped', async () => {
@@ -776,13 +776,13 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
     const sites = report.files.flatMap((file) => file.sites);
     expect(sites.length).toBeGreaterThan(0);
     expect(report.summary.byGroup['unmapped']).toBeUndefined();
-    expect(sites.filter((site) => !table.has(site.row.id))).toEqual([]);
+    expect(sites.filter((site) => !table.has(site.row.id))).toStrictEqual([]);
   });
 });
 
 describe('[upgrade args]', () => {
   it('[upgrade args] no flags give the defaults', () => {
-    expect(parseUpgradeArgs([])).toEqual({
+    expect(parseUpgradeArgs([])).toStrictEqual({
       ok: true,
       options: {
         install: true,
@@ -816,7 +816,7 @@ describe('[upgrade args]', () => {
       'kit',
       '--allow-node-mismatch',
     ]);
-    expect(parsed).toEqual({
+    expect(parsed).toStrictEqual({
       ok: true,
       options: {
         only: 'src/**',

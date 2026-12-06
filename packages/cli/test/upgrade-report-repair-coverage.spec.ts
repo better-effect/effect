@@ -241,7 +241,7 @@ describe('rule 1: the repair note fires only when repair did nothing at all', ()
       repair: () => Promise.resolve(repairOf(0, 0, { changedFiles: ['src/index.ts'] })),
       findings: 3,
     });
-    expect(repairNotes(out)).toEqual([]);
+    expect(repairNotes(out)).toStrictEqual([]);
     expect(out.notes.join('\n')).not.toContain('type-check was clean');
     expect(out.notes.join('\n')).not.toContain('no repair applicable');
   });
@@ -255,7 +255,7 @@ describe('rule 1: the repair note fires only when repair did nothing at all', ()
         ),
       findings: 3,
     });
-    expect(repairNotes(out)).toEqual([]);
+    expect(repairNotes(out)).toStrictEqual([]);
     expect(out.notes.join('\n')).not.toContain('type-check was clean');
   });
 
@@ -301,8 +301,8 @@ describe('rule 2: the Generated section follows what this run generated', () => 
       await project({ 'src/index.ts': INLINE, 'airlocks/unknown.ts': PRESENT }),
       { codemod: codemodOf(INDEX, tryPromiseIn('src/index.ts')) },
     );
-    expect(out.report.generated.airlocks).toEqual([]);
-    expect(sitesOf(out).map((s) => s.to.kind)).toEqual(['better-effect', 'better-effect']);
+    expect(out.report.generated.airlocks).toStrictEqual([]);
+    expect(sitesOf(out).map((s) => s.to.kind)).toStrictEqual(['better-effect', 'better-effect']);
     expect(out.report.summary.byTarget['generated']).toBe(0);
     expect(out.markdown).toContain('Airlocks: -');
   });
@@ -314,8 +314,8 @@ describe('rule 2: the Generated section follows what this run generated', () => 
         [...tryPromiseIn('src/index.ts'), ...tryPromiseIn('src/other.ts')],
       ),
     });
-    expect(out.report.generated.airlocks).toEqual(['airlocks/unknown.ts']);
-    expect(sitesOf(out).map((s) => s.to.kind)).toEqual([
+    expect(out.report.generated.airlocks).toStrictEqual(['airlocks/unknown.ts']);
+    expect(sitesOf(out).map((s) => s.to.kind)).toStrictEqual([
       'generated',
       'generated',
       'generated',
@@ -332,8 +332,8 @@ describe('rule 2: the Generated section follows what this run generated', () => 
         draft('src/index.ts', 5, 'Logger.make', 'migrate-logging'),
       ]),
     });
-    expect(out.report.generated.airlocks).toEqual(['airlocks/unknown.ts']);
-    expect(out.report.generated.helpers).toEqual(['src/migrated/flip.ts']);
+    expect(out.report.generated.airlocks).toStrictEqual(['airlocks/unknown.ts']);
+    expect(out.report.generated.helpers).toStrictEqual(['src/migrated/flip.ts']);
     expect(await exists(out.dir, 'src/migrated/log.ts')).toBe(false);
     const byKey = new Map(sitesOf(out).map((s) => [s.from.module, s.to]));
     expect(byKey.get('Effect.tryPromise')).toMatchObject({
@@ -361,8 +361,8 @@ describe('rule 2: the Generated section follows what this run generated', () => 
       },
     });
     expect(await exists(dir, 'airlocks/unknown.ts')).toBe(true);
-    expect(out.report.generated.airlocks).toEqual(['airlocks/unknown.ts']);
-    expect(sitesOf(out).map((s) => s.to.kind)).toEqual(['generated', 'generated']);
+    expect(out.report.generated.airlocks).toStrictEqual(['airlocks/unknown.ts']);
+    expect(sitesOf(out).map((s) => s.to.kind)).toStrictEqual(['generated', 'generated']);
     expect(out.report.summary.byTarget['generated']).toBe(2);
     expect(out.markdown).toContain('Airlocks: airlocks/unknown.ts');
   });
@@ -377,7 +377,7 @@ describe('rule 2: the Generated section follows what this run generated', () => 
     expect(await exists(dir, 'out/migration/report.json')).toBe(true);
     expect(await exists(dir, 'be-migration')).toBe(false);
     expect(out.report.summary.byTarget['generated']).toBe(2);
-    expect(out.report.generated.airlocks).toEqual(['airlocks/unknown.ts']);
+    expect(out.report.generated.airlocks).toStrictEqual(['airlocks/unknown.ts']);
     expect(repairNotes(out)).toHaveLength(1);
   });
 });
@@ -399,7 +399,7 @@ describe('rule 3: the note reaches the reports', () => {
       codemod: codemodOf(INDEX, tryPromiseIn('src/index.ts')),
       findings: 0,
     });
-    expect(repairNotes(out)).toEqual([]);
+    expect(repairNotes(out)).toStrictEqual([]);
     expect('repairNote' in out.report).toBe(false);
     expect(out.markdown).not.toContain('repair: 0 rounds');
   });

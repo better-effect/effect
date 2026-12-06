@@ -111,7 +111,7 @@ describe('polish launchers', () => {
   it('[@DL-31] each launcher reports its name and a stable prompt identity', () => {
     const w = world();
     const launchers = NAMES.map((name) => launcherFor(name, w.ports));
-    expect(launchers.map((launcher) => launcher.name)).toEqual([...NAMES]);
+    expect(launchers.map((launcher) => launcher.name)).toStrictEqual([...NAMES]);
     expect(new Set(launchers.map((launcher) => launcher.promptFile)).size).toBe(1);
     for (const launcher of launchers) expect(launcher.promptHash).toMatch(/^[0-9a-f]{64}$/);
     expect(launcherFor('codex', w.ports).promptHash).toBe(launcherFor('codex', w.ports).promptHash);
@@ -123,7 +123,7 @@ describe('polish launchers', () => {
     await expect(launcherFor('gemini', w.ports).version()).resolves.toBe('0.9.1');
     expect(w.execCalls).toHaveLength(1);
     expect(w.execCalls[0]?.command).toBe('gemini');
-    expect(w.execCalls[0]?.args).toEqual(['--version']);
+    expect(w.execCalls[0]?.args).toStrictEqual(['--version']);
   });
 
   it('[@DL-31 @DL-49] a non-zero exit makes the round fail with the error text', async () => {
@@ -160,8 +160,8 @@ describe('polish launchers', () => {
   });
 
   it('[@DL-31] auto detection follows a fixed order', async () => {
-    expect(HARNESS_ORDER).toEqual([...NAMES]);
-    expect(HARNESS_PROGRAM).toEqual(PROGRAM);
+    expect(HARNESS_ORDER).toStrictEqual([...NAMES]);
+    expect(HARNESS_PROGRAM).toStrictEqual(PROGRAM);
     const programs = ['claude', 'codex', 'cursor-agent', 'gemini'];
     for (const [index, expected] of NAMES.entries()) {
       const w = fakeWorld({ files: installed(programs.slice(index)) });

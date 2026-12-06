@@ -215,10 +215,10 @@ describe('codemod', () => {
     const plugin = await loadRealPlugin();
     const result = await runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts);
     expect(await readFileText(dir, 'src/a.ts')).toBe(AFTER_A);
-    expect(result.changedFiles).toEqual(['src/a.ts']);
+    expect(result.changedFiles).toStrictEqual(['src/a.ts']);
     expect(result.passes).toBeLessThanOrEqual(4);
     expect(result.maxPassesReached).toBe(false);
-    expect(result.errors).toEqual([]);
+    expect(result.errors).toStrictEqual([]);
   });
 
   it('[codemod] a second run on the migrated tree changes nothing (idempotent)', async () => {
@@ -228,7 +228,7 @@ describe('codemod', () => {
       { cwd: dir, files: ['src/a.ts', 'src/b.ts'], plugin },
       realPorts,
     );
-    expect(result.changedFiles).toEqual([]);
+    expect(result.changedFiles).toStrictEqual([]);
     expect(await readFileText(dir, 'src/a.ts')).toBe(AFTER_A);
     expect(await readFileText(dir, 'src/b.ts')).toBe(AFTER_B);
   });
@@ -243,9 +243,9 @@ describe('codemod', () => {
     const result = await runCodemod({ cwd: dir, files: ['src/a.ts', 'src/b.ts'], plugin }, ports);
     expect(await readFileText(dir, 'src/a.ts')).toBe(AFTER_A);
     expect(await readFileText(dir, 'src/b.ts')).toBe(EFFECT_B);
-    expect(await listDir(dir, 'src')).toEqual(['a.ts', 'b.ts']);
-    expect(result.changedFiles).toEqual(['src/a.ts']);
-    expect(result.errors.map((e) => e.file)).toEqual(['src/b.ts']);
+    expect(await listDir(dir, 'src')).toStrictEqual(['a.ts', 'b.ts']);
+    expect(result.changedFiles).toStrictEqual(['src/a.ts']);
+    expect(result.errors.map((e) => e.file)).toStrictEqual(['src/b.ts']);
     expect(result.errors[0]?.message).toContain('disk full');
   });
 
@@ -259,7 +259,7 @@ describe('codemod', () => {
       { cwd: dir, files: ['src/a.ts', 'src/b.ts'], only: 'src/a*.ts', plugin },
       realPorts,
     );
-    expect(result.changedFiles).toEqual(['src/a.ts']);
+    expect(result.changedFiles).toStrictEqual(['src/a.ts']);
     expect(await readFileText(dir, 'src/a.ts')).toBe(AFTER_A);
     expect(await readFileText(dir, 'src/b.ts')).toBe(EFFECT_B);
   });
@@ -284,7 +284,7 @@ describe('codemod', () => {
     const dir = await makeProject({ 'src/a.ts': LEFTOVER_A });
     const plugin = await loadRealPlugin();
     const result = await runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts);
-    expect(result.residual).toEqual([
+    expect(result.residual).toStrictEqual([
       draftWith({
         rule: 'migrate-imports',
         messageId: 'fallbackModule',
@@ -311,8 +311,10 @@ describe('codemod', () => {
     const known = new Set(MAPPING.map((entry) => entry.key));
     const applied = result.applied ?? [];
     expect(applied.length).toBeGreaterThan(0);
-    expect(applied.filter((draft) => draft.key === undefined || !known.has(draft.key))).toEqual([]);
-    expect(applied.map((draft) => draft.rule)).toEqual(
+    expect(
+      applied.filter((draft) => draft.key === undefined || !known.has(draft.key)),
+    ).toStrictEqual([]);
+    expect(applied.map((draft) => draft.rule)).toStrictEqual(
       expect.arrayContaining(['migrate-pipe', 'migrate-run', 'migrate-services']),
     );
     const run = applied.find((draft) => draft.rule === 'migrate-run');
@@ -329,8 +331,10 @@ describe('codemod', () => {
       (draft) =>
         draft.rule === 'migrate-cache' && draft.messageId === 'autoMemo' && draft.line === 5,
     );
-    expect(read).toEqual(draftWith({ file: 'src/m.ts', key: 'Cache.makeWith' }));
-    expect(applied.filter((draft) => draft.key === undefined || !known.has(draft.key))).toEqual([]);
+    expect(read).toStrictEqual(draftWith({ file: 'src/m.ts', key: 'Cache.makeWith' }));
+    expect(
+      applied.filter((draft) => draft.key === undefined || !known.has(draft.key)),
+    ).toStrictEqual([]);
   });
 
   it('[codemod] a retry over a deadline gets the idempotent mark (T-1177)', async () => {
@@ -353,14 +357,14 @@ describe('codemod', () => {
     expect(plain).toContain('retry(fetchRow, { times: 2,');
     expect(plain).not.toContain('idempotent');
     const known = new Set(MAPPING.map((entry) => entry.key));
-    expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toEqual(
-      [],
-    );
+    expect(
+      (result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key)),
+    ).toStrictEqual([]);
     const again = await runCodemod(
       { cwd: dir, files: ['src/a.ts', 'src/b.ts', 'src/c.ts'], plugin },
       realPorts,
     );
-    expect(again.changedFiles).toEqual([]);
+    expect(again.changedFiles).toStrictEqual([]);
   });
 
   it('[codemod] a cache built in a generator is created once outside the op it becomes (T-1317)', async () => {
@@ -376,11 +380,11 @@ describe('codemod', () => {
     const draft = (result.applied ?? []).find(
       (entry) => entry.rule === 'migrate-cache' && entry.line === 4,
     );
-    expect(draft).toEqual(draftWith({ file: 'src/h.ts', key: 'Cache.makeWith' }));
+    expect(draft).toStrictEqual(draftWith({ file: 'src/h.ts', key: 'Cache.makeWith' }));
     const known = new Set(MAPPING.map((entry) => entry.key));
-    expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toEqual(
-      [],
-    );
+    expect(
+      (result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key)),
+    ).toStrictEqual([]);
   });
 
   it("[codemod] a failure's tag read becomes name and its site keeps the Data.TaggedError key (T-1172)", async () => {
@@ -394,11 +398,11 @@ describe('codemod', () => {
     const read = (result.applied ?? []).find(
       (draft) => draft.rule === 'migrate-tagged-error' && draft.messageId === 'autoErrorTagRead',
     );
-    expect(read).toEqual(draftWith({ file: 'src/t.ts', key: 'Data.TaggedError' }));
+    expect(read).toStrictEqual(draftWith({ file: 'src/t.ts', key: 'Data.TaggedError' }));
     const known = new Set(MAPPING.map((entry) => entry.key));
-    expect((result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key))).toEqual(
-      [],
-    );
+    expect(
+      (result.applied ?? []).filter((d) => d.key === undefined || !known.has(d.key)),
+    ).toStrictEqual([]);
   });
 
   it('[codemod] a fixture clock layer derived from the real clock becomes fakeClock and stays put (T-1315)', async () => {
@@ -406,8 +410,8 @@ describe('codemod', () => {
     const plugin = await loadRealPlugin();
     const first = await runCodemod({ cwd: dir, files: ['src/clock.ts'], plugin }, realPorts);
     const text = await readFileText(dir, 'src/clock.ts');
-    expect(first.errors).toEqual([]);
-    expect(first.residual).toEqual([]);
+    expect(first.errors).toStrictEqual([]);
+    expect(first.residual).toStrictEqual([]);
     expect(text).toContain("fakeClock({ now: nowMs, sleep: 'real' })");
     expect(text).not.toContain('Clock.Clock');
     expect(text).not.toContain('Layer.effect');
@@ -417,8 +421,8 @@ describe('codemod', () => {
     );
     expect(fake?.key !== undefined && known.has(fake.key)).toBe(true);
     const second = await runCodemod({ cwd: dir, files: ['src/clock.ts'], plugin }, realPorts);
-    expect(second.changedFiles).toEqual([]);
-    expect(second.residual).toEqual([]);
+    expect(second.changedFiles).toStrictEqual([]);
+    expect(second.residual).toStrictEqual([]);
     expect(await readFileText(dir, 'src/clock.ts')).toBe(text);
   });
 
@@ -431,7 +435,7 @@ describe('codemod', () => {
       realPorts,
     );
     const known = new Set(MAPPING.map((entry) => entry.key));
-    expect(result.errors).toEqual([]);
+    expect(result.errors).toStrictEqual([]);
     expect(result.applied).toHaveLength(1);
     const [applied] = result.applied ?? [];
     const key = applied?.key;
@@ -445,8 +449,8 @@ describe('codemod', () => {
       { cwd: dir, files: ['src/m.ts'], plugin: MALFORMED_PLUGIN },
       realPorts,
     );
-    expect(result.errors).toEqual([]);
-    expect(result.residual).toEqual([
+    expect(result.errors).toStrictEqual([]);
+    expect(result.residual).toStrictEqual([
       draftWith({
         rule: 'migrate-malformed',
         messageId: '',
@@ -462,8 +466,8 @@ describe('codemod', () => {
       { cwd: dir, files: ['src/gone.ts', 'src/b.ts'], plugin },
       realPorts,
     );
-    expect(result.errors.map((e) => e.file)).toEqual(['src/gone.ts']);
-    expect(result.changedFiles).toEqual(['src/b.ts']);
+    expect(result.errors.map((e) => e.file)).toStrictEqual(['src/gone.ts']);
+    expect(result.changedFiles).toStrictEqual(['src/b.ts']);
     expect(await readFileText(dir, 'src/b.ts')).toBe(AFTER_B);
   });
 
@@ -508,7 +512,7 @@ describe('codemod', () => {
       expect(coreLines[0]).toMatch(/\bop\b/);
       expect(coreLines[0]).toMatch(/\brun\b/);
       expect(result.formatter).toBe('none');
-      expect(result.errors).toEqual([]);
+      expect(result.errors).toStrictEqual([]);
     });
 
     it('[codemod] puts same-line imports on their own lines in a changed file', async () => {
@@ -526,7 +530,7 @@ describe('codemod', () => {
       const lines = (await readFileText(dir, 'src/s.ts')).split('\n');
       expect(
         lines.filter((line) => line.startsWith('import ') && line.includes('; import ')),
-      ).toEqual([]);
+      ).toStrictEqual([]);
       expect(lines).toContain("import type { A } from './x.ts';");
       expect(lines).toContain("import type { B } from './y.ts';");
     });
@@ -581,8 +585,8 @@ describe('codemod', () => {
       await withBin(dir, 'oxfmt', FAILING_FORMATTER);
       const plugin = await loadRealPlugin();
       const result = await runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts);
-      expect(result.errors).toEqual([]);
-      expect(result.changedFiles).toEqual(['src/d.ts']);
+      expect(result.errors).toStrictEqual([]);
+      expect(result.changedFiles).toStrictEqual(['src/d.ts']);
       expect(result.formatError).toContain('boom');
       const text = await readFileText(dir, 'src/d.ts');
       expect(
@@ -597,7 +601,7 @@ describe('codemod', () => {
       await runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts);
       const first = await readFileText(dir, 'src/d.ts');
       const second = await runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts);
-      expect(second.changedFiles).toEqual([]);
+      expect(second.changedFiles).toStrictEqual([]);
       expect(await readFileText(dir, 'src/d.ts')).toBe(first);
     });
   });
