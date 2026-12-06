@@ -1,135 +1,67 @@
-// The shared base of the CI API check (G8 §1, `lint:api/<rule>`): a reader of the public call signatures of
-// every published package, and a runner that hands them to the registered rules.
-// A rule is a module `lint-api/<rule-id>.ts` that takes its types from here with `import type` and exports
-// one `ApiRule`. List it in `API_RULES`; the repository case in `tools:test` then fails on its findings.
-// The one program over all packages loads the Node types, so that a Node name is never read as `any`.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
+import { ok } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import ts from 'typescript';
+import { isMethodDeclaration, modifierFlagsOf, nameOfDeclaration } from './airlocks/ts-nodes.ts';
+import { valueOrThrow } from './airlocks/unwrap-edge.ts';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
-import { casing } from './lint-api/casing.ts';
-import { isExempt, mirroredDeclarations, mirrorsTag } from './lint-api/mirrors-tag.ts';
-import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
+import {
+  AMBIENT_TYPE_ROOT,
+  AMBIENT_TYPES,
+  API_RULES,
+  failed,
+  isRecord,
+  METADATA_EXPORT,
+  RULE_PREFIX,
+  SOURCE_CONDITION,
+} from './lint-api-model.ts';
+import type {
+  ApiCheckError,
+  ApiCheckReport,
+  ApiEntry,
+  ApiFinding,
+  ApiRule,
+  Json,
+  Label,
+  PublicApi,
+  PublicParameter,
+  PublicSignature,
+  Reader,
+  SignatureKind,
+} from './lint-api-model.ts';
+import { isExempt, mirroredDeclarations } from './lint-api/mirrors-tag.ts';
 
-/** The export condition that names the source file behind a shipped export. */
-export const SOURCE_CONDITION = '@better-effect/source';
-
-/** Export map targets that are data, not code. */
-export const METADATA_EXPORT: RegExp = /\.json$/;
-
-/** What a printed finding puts in front of the rule id. */
-export const RULE_PREFIX = 'lint:api/';
-
-/** The type packages the program loads, whatever the checked root lists in its own `types`. */
-export const AMBIENT_TYPES: readonly string[] = ['node'];
-
-/** Where they are found: beside the `@types/node` of this module, from any working directory. */
-export const AMBIENT_TYPE_ROOT: string = path.dirname(
-  path.dirname(createRequire(import.meta.url).resolve('@types/node/package.json')),
-);
-
-/** One shipped code export of a published package. */
-export interface ApiEntry {
-  readonly packageName: string;
-  readonly subpath: string;
-  /** Absolute path of the source file behind the export. */
-  readonly file: string;
-}
-
-/** One parameter, as the emitted declaration shows it. */
-export interface PublicParameter {
-  readonly name: string;
-  readonly typeText: string;
-  readonly optional: boolean;
-  readonly rest: boolean;
-}
-
-export type SignatureKind = 'function' | 'method' | 'constructor';
-
-/** One public call signature. */
-export interface PublicSignature {
-  readonly packageName: string;
-  readonly subpath: string;
-  readonly exportName: string;
-  /** Export name, or `<Type>.<member>`. */
-  readonly name: string;
-  readonly kind: SignatureKind;
-  /** Path of the declaring file, relative to the root, with `/` separators. */
-  readonly file: string;
-  /** 1-based line of the declaration. */
-  readonly line: number;
-  readonly parameters: readonly PublicParameter[];
-}
-
-/** What every rule reads. */
-export interface PublicApi {
-  readonly root: string;
-  readonly program: ts.Program;
-  readonly entries: readonly ApiEntry[];
-  readonly signatures: readonly PublicSignature[];
-}
-
-/** One broken rule at one declaration. */
-export interface ApiFinding {
-  readonly rule: string;
-  readonly packageName: string;
-  readonly subpath: string;
-  readonly exportName: string;
-  readonly file: string;
-  readonly line: number;
-  readonly name: string;
-  /** What is wrong and how to fix it. */
-  readonly message: string;
-}
-
-/** One `lint:api` rule. */
-export interface ApiRule {
-  readonly id: string;
-  readonly check: (api: PublicApi) => readonly ApiFinding[];
-}
-
-/** The result of one run of the check. */
-export interface ApiCheckReport {
-  readonly entries: readonly ApiEntry[];
-  readonly signatures: readonly PublicSignature[];
-  readonly findings: readonly ApiFinding[];
-}
-
-/** The rules of a run that names none. */
-export const API_RULES: readonly ApiRule[] = [casing, mirrorsTag, syncTwinNaming];
-
-/** The repository cannot be checked; the message says what is missing and where. */
-export class ApiCheckError extends Error {
-  override readonly name = 'ApiCheckError';
-}
-
-type Json = Readonly<Record<string, unknown>>;
-
-/** What the signatures of one entry are read with. */
-interface Reader {
-  readonly root: string;
-  readonly program: ts.Program;
-  readonly checker: ts.TypeChecker;
-  readonly packageName: string;
-  readonly subpath: string;
-}
-
-interface Label {
-  readonly exportName: string;
-  readonly name: string;
-}
-
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+export {
+  AMBIENT_TYPE_ROOT,
+  AMBIENT_TYPES,
+  API_RULES,
+  ApiCheckError,
+  METADATA_EXPORT,
+  RULE_PREFIX,
+  SOURCE_CONDITION,
+} from './lint-api-model.ts';
+export type {
+  ApiCheckReport,
+  ApiEntry,
+  ApiFinding,
+  ApiRule,
+  PublicApi,
+  PublicParameter,
+  PublicSignature,
+  SignatureKind,
+} from './lint-api-model.ts';
 
 function compareText(left: string, right: string): number {
   return left.localeCompare(right, 'en');
 }
 
+function thenBy(first: number, next: () => number): number {
+  return first === 0 ? next() : first;
+}
+
 function byPosition(left: Pick<ApiFinding, 'file' | 'line'>, right: typeof left): number {
-  return compareText(left.file, right.file) || left.line - right.line;
+  return thenBy(compareText(left.file, right.file), () => left.line - right.line);
 }
 
 function packageFolders(root: string): readonly string[] {
@@ -141,7 +73,6 @@ function packageFolders(root: string): readonly string[] {
     .filter((folder) => existsSync(path.join(folder, 'package.json')));
 }
 
-/** The export map that is published: `publishConfig.exports` when there is one. */
 function shippedMap(manifest: Json): Json {
   const publish = manifest['publishConfig'];
   const map = (isRecord(publish) ? publish['exports'] : undefined) ?? manifest['exports'];
@@ -155,49 +86,70 @@ function sourceOf(manifest: Json, subpath: string): string | undefined {
   return typeof source === 'string' ? source : undefined;
 }
 
-/** How an error names one export of the manifest in `folder`. */
 function subjectOf(root: string, folder: string, subpath: string): string {
   return `${relativeFile(root, folder)}/package.json: export "${subpath}"`;
 }
 
-function toEntry(root: string, folder: string, manifest: Json, subpath: string): ApiEntry {
+function toEntry(
+  root: string,
+  folder: string,
+  manifest: Json,
+  subpath: string,
+): Result<ApiEntry, ApiCheckError> {
   const subject = subjectOf(root, folder, subpath);
   const source = sourceOf(manifest, subpath);
   if (source === undefined) {
-    throw new ApiCheckError(
+    return failed(
       `${subject} has no ${SOURCE_CONDITION} condition: add one that points at its source file`,
     );
   }
   const file = path.resolve(folder, source);
   if (!existsSync(file)) {
-    throw new ApiCheckError(
-      `${subject} points at ${relativeFile(root, file)}, which does not exist`,
-    );
+    return failed(`${subject} points at ${relativeFile(root, file)}, which does not exist`);
   }
   const name = manifest['name'];
-  return { packageName: typeof name === 'string' ? name : path.basename(folder), subpath, file };
+  return ok({
+    packageName: typeof name === 'string' ? name : path.basename(folder),
+    subpath,
+    file,
+  });
 }
 
-function codeEntries(root: string, folder: string): readonly ApiEntry[] {
+function codeEntries(root: string, folder: string): Result<readonly ApiEntry[], ApiCheckError> {
   const manifest: unknown = JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8'));
-  if (!isRecord(manifest) || manifest['private'] === true) return [];
-  return Object.entries(shippedMap(manifest))
+  if (!isRecord(manifest) || manifest['private'] === true) return ok([]);
+  const entries: ApiEntry[] = [];
+  const subpaths = Object.entries(shippedMap(manifest))
     .filter(([, target]) => !(typeof target === 'string' && METADATA_EXPORT.test(target)))
-    .map(([subpath]) => toEntry(root, folder, manifest, subpath));
+    .map(([subpath]) => subpath);
+  for (const subpath of subpaths) {
+    const entry = toEntry(root, folder, manifest, subpath);
+    if (entry.kind !== 'ok') return entry;
+    entries.push(entry.value);
+  }
+  return ok(entries);
 }
 
-/** The shipped code entries of every published package under `<root>/packages`. */
-export function publicEntries(root: string): readonly ApiEntry[] {
-  const entries = packageFolders(root).flatMap((folder) => codeEntries(root, folder));
+function collectEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
+  const entries: ApiEntry[] = [];
+  for (const folder of packageFolders(root)) {
+    const found = codeEntries(root, folder);
+    if (found.kind !== 'ok') return found;
+    entries.push(...found.value);
+  }
   if (entries.length === 0) {
-    throw new ApiCheckError(
+    return failed(
       'no published package under packages/ has a code export: the API check has nothing to check',
     );
   }
-  return entries;
+  return ok(entries);
 }
 
-function compilerOptions(root: string): ts.CompilerOptions {
+export function publicEntries(root: string): readonly ApiEntry[] {
+  return valueOrThrow(collectEntries(root));
+}
+
+function compilerOptions(root: string): Result<ts.CompilerOptions, ApiCheckError> {
   const read = ts.readConfigFile(path.join(root, 'tsconfig.base.json'), (file) =>
     ts.sys.readFile(file),
   );
@@ -205,11 +157,11 @@ function compilerOptions(root: string): ts.CompilerOptions {
   const raw = read.error === undefined && isRecord(config) ? config['compilerOptions'] : undefined;
   const converted = isRecord(raw) ? ts.convertCompilerOptionsFromJson(raw, root) : undefined;
   if (converted === undefined || converted.errors.length > 0) {
-    throw new ApiCheckError(
+    return failed(
       `tsconfig.base.json not found or not valid in ${root}: the API check reads its compilerOptions`,
     );
   }
-  return {
+  return ok({
     ...converted.options,
     types: [...AMBIENT_TYPES],
     typeRoots: [AMBIENT_TYPE_ROOT],
@@ -217,7 +169,7 @@ function compilerOptions(root: string): ts.CompilerOptions {
     composite: false,
     declaration: false,
     emitDeclarationOnly: false,
-  };
+  });
 }
 
 function hasUndefined(type: ts.Type): boolean {
@@ -225,7 +177,6 @@ function hasUndefined(type: ts.Type): boolean {
   return members.some((member) => (member.flags & ts.TypeFlags.Undefined) !== 0);
 }
 
-/** The type as the declaration emit writes it: a default that cannot be left out admits `undefined`. */
 function typeTextOf(
   checker: ts.TypeChecker,
   declaration: ts.ParameterDeclaration,
@@ -255,7 +206,6 @@ function toParameter(
   };
 }
 
-/** Where a signature is reported: where we wrote it, else `fallback`, the declaration of the export. */
 function placeOf(program: ts.Program, signature: ts.Signature, fallback?: ts.Declaration) {
   const source = signature.declaration?.getSourceFile();
   if (source === undefined || program.isSourceFileDefaultLibrary(source)) return fallback;
@@ -305,12 +255,11 @@ function signaturesOf(
     .flatMap((signature) => toSignature(reader, label, kind, signature, symbol.valueDeclaration));
 }
 
-/** A method written in one of the export's own declarations, or in the type literal of its alias. */
 function isOwnMethod(
   node: ts.Declaration,
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
-  if (!ts.isMethodSignature(node) && !ts.isMethodDeclaration(node)) return false;
+  if (!ts.isMethodSignature(node) && !isMethodDeclaration(node)) return false;
   return owners.has(node.parent) && !isHidden(node) && !ts.isPrivateIdentifier(node.name);
 }
 
@@ -318,7 +267,7 @@ function isOwnStaticMethod(
   node: ts.Declaration,
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
-  const isStatic = (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0;
+  const isStatic = (modifierFlagsOf(node) & ts.ModifierFlags.Static) !== 0;
   return isStatic && isOwnMethod(node, owners) && !ts.isComputedPropertyName(node.name);
 }
 
@@ -331,7 +280,7 @@ function keptMethods(
   return reader.checker.getPropertiesOfType(type).flatMap((member) => {
     const method = member.declarations?.find(keeps);
     if (method === undefined) return [];
-    const name = `${exportName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
+    const name = `${exportName}.${nameOfDeclaration(method)?.getText() ?? member.name}`;
     return signaturesOf(reader, { exportName, name }, 'method', member);
   });
 }
@@ -386,13 +335,16 @@ function exportSignatures(
   ];
 }
 
-/** The compiled source behind an entry; one the compiler cannot load fails the check. */
-function sourceFileOf(root: string, program: ts.Program, entry: ApiEntry): ts.SourceFile {
+function sourceFileOf(
+  root: string,
+  program: ts.Program,
+  entry: ApiEntry,
+): Result<ts.SourceFile, ApiCheckError> {
   const source = program.getSourceFile(entry.file);
-  if (source !== undefined) return source;
+  if (source !== undefined) return ok(source);
   const packages = path.join(root, 'packages');
   const folder = path.join(packages, ...path.relative(packages, entry.file).split(path.sep, 1));
-  throw new ApiCheckError(
+  return failed(
     `${subjectOf(root, folder, entry.subpath)} points at ${relativeFile(root, entry.file)}, which the compiler cannot load: point it at a TypeScript source file`,
   );
 }
@@ -401,30 +353,44 @@ function entrySignatures(
   root: string,
   program: ts.Program,
   entry: ApiEntry,
-): readonly PublicSignature[] {
+): Result<readonly PublicSignature[], ApiCheckError> {
   const checker = program.getTypeChecker();
-  const moduleSymbol = checker.getSymbolAtLocation(sourceFileOf(root, program, entry));
-  if (moduleSymbol === undefined) return [];
+  const source = sourceFileOf(root, program, entry);
+  if (source.kind !== 'ok') return source;
+  const moduleSymbol = checker.getSymbolAtLocation(source.value);
+  if (moduleSymbol === undefined) return ok([]);
   const { packageName, subpath } = entry;
   const reader: Reader = { root, program, checker, packageName, subpath };
-  return checker
-    .getExportsOfModule(moduleSymbol)
-    .flatMap((exported) => exportSignatures(reader, moduleSymbol, exported));
+  return ok(
+    checker
+      .getExportsOfModule(moduleSymbol)
+      .flatMap((exported) => exportSignatures(reader, moduleSymbol, exported)),
+  );
 }
 
-/** One program over the entries and the public signatures they export. */
-export function readPublicApi(root: string, entries: readonly ApiEntry[]): PublicApi {
+function collectApi(root: string, entries: readonly ApiEntry[]): Result<PublicApi, ApiCheckError> {
+  const options = compilerOptions(root);
+  if (options.kind !== 'ok') return options;
   const program = ts.createProgram(
     entries.map((entry) => entry.file),
-    compilerOptions(root),
+    options.value,
   );
-  const signatures = entries
-    .flatMap((entry) => entrySignatures(root, program, entry))
-    .toSorted((left, right) => byPosition(left, right) || compareText(left.name, right.name));
-  return { root, program, entries, signatures };
+  const collected: PublicSignature[] = [];
+  for (const entry of entries) {
+    const found = entrySignatures(root, program, entry);
+    if (found.kind !== 'ok') return found;
+    collected.push(...found.value);
+  }
+  const signatures = collected.toSorted((left, right) =>
+    thenBy(byPosition(left, right), () => compareText(left.name, right.name)),
+  );
+  return ok({ root, program, entries, signatures });
 }
 
-/** Reads the public API of the repository and runs the rules over it. */
+export function readPublicApi(root: string, entries: readonly ApiEntry[]): PublicApi {
+  return valueOrThrow(collectApi(root, entries));
+}
+
 export function checkRepository(
   root: string,
   rules: readonly ApiRule[] = API_RULES,
@@ -434,11 +400,12 @@ export function checkRepository(
   const findings = rules
     .flatMap((rule) => rule.check(api))
     .filter((finding) => !isExempt(finding, mirrored))
-    .toSorted((left, right) => byPosition(left, right) || compareText(left.rule, right.rule));
+    .toSorted((left, right) =>
+      thenBy(byPosition(left, right), () => compareText(left.rule, right.rule)),
+    );
   return { entries: api.entries, signatures: api.signatures, findings };
 }
 
-/** One finding as a line of output. */
 export function formatFinding(finding: ApiFinding): string {
   const { file, line, rule, name, message } = finding;
   return `${file}:${String(line)}: ${RULE_PREFIX}${rule} ${name}: ${message}`;
