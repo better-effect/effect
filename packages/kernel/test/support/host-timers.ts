@@ -19,7 +19,7 @@ export interface TimerTracker {
 export function trackTimers(): TimerTracker {
   const realSet = globalThis.setTimeout;
   const realClear = globalThis.clearTimeout;
-  const handles = new Set<unknown>();
+  const handles: Set<unknown> = new Set();
   let created = 0;
   globalThis.setTimeout = ((handler: () => void, ms?: number) => {
     created += 1;

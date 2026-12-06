@@ -32,7 +32,7 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
 const MODULE_NAMES = Object.keys(MODULE_EXPORTS);
 
 /** Modules of the folder `migrate-cache` that depend on the entry and on nothing else, one spelling each. */
-const ENTRY_SPELLINGS: ReadonlyArray<readonly [string, string]> = [
+const ENTRY_SPELLINGS: readonly (readonly [string, string])[] = [
   ['a type import', "import type { Options } from '../migrate-cache.js';"],
   ['a value import', "import { migrateCacheRule } from '../migrate-cache.ts';"],
   ['a re-export', "export { migrateCacheRule } from '../migrate-cache.js';"],

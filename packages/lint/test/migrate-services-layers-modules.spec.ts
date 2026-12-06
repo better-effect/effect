@@ -84,8 +84,8 @@ function splitTargets(file: string): readonly string[] {
 }
 
 function hasCycle(graph: Readonly<Record<string, readonly string[]>>): boolean {
-  const done = new Set<string>();
-  const active = new Set<string>();
+  const done: Set<string> = new Set();
+  const active: Set<string> = new Set();
   const visit = (name: string): boolean => {
     if (active.has(name)) return true;
     if (done.has(name)) return false;

@@ -162,7 +162,7 @@ export function groupKey(group: RawSite): string {
 }
 
 export function groupSites(sites: readonly RawSite[]): readonly RawGroup[] {
-  const counts = new Map<string, RawGroup>();
+  const counts: Map<string, RawGroup> = new Map();
   for (const site of sites) {
     const key = groupKey(site);
     const known = counts.get(key);
@@ -216,7 +216,7 @@ export function ledgerRowsOf(readme: string): readonly LedgerRow[] {
 }
 
 export function memberLettersOf(readme: string): ReadonlyMap<string, readonly string[]> {
-  const letters = new Map<string, readonly string[]>();
+  const letters: Map<string, readonly string[]> = new Map();
   for (const [file, , reason] of tableRows(readme, MEMBERS_HEADING).filter(
     (cells) => cells.length === MEMBER_CELLS,
   )) {

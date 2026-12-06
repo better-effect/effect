@@ -8,7 +8,7 @@ function convert(expression: string): string | undefined {
   const parsed = parse(`import { Duration } from 'effect';\nconst d = ${expression};`);
   const bindings = collectEffectBindings(parsed.program);
   const declaration = parsed.program.body[1] as unknown as {
-    declarations: ReadonlyArray<{ init: Node }>;
+    declarations: readonly { init: Node }[];
   };
   const init = declaration.declarations[0]?.init;
   if (init === undefined) throw new Error('no initializer');
@@ -16,7 +16,7 @@ function convert(expression: string): string | undefined {
 }
 
 describe('durationToMs', () => {
-  const accepted: ReadonlyArray<readonly [string, string]> = [
+  const accepted: readonly (readonly [string, string])[] = [
     ['Duration.millis(250)', '250'],
     ['Duration.seconds(5)', '5_000'],
     ['Duration.minutes(2)', '120_000'],

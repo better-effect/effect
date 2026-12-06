@@ -66,7 +66,7 @@ function fileTargets(file: string): readonly string[] {
 }
 
 function reachable(start: string, targetsOf: Targets): ReadonlySet<string> {
-  const seen = new Set<string>();
+  const seen: Set<string> = new Set();
   const pending = [...targetsOf(start)];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     if (seen.has(next)) continue;

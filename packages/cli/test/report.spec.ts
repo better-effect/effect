@@ -54,7 +54,7 @@ const EXPECTED_MARKDOWN = [
 ].join('\n');
 
 function memoryFs(failWrites = false): { fs: Fs; files: Map<string, string> } {
-  const files = new Map<string, string>();
+  const files: Map<string, string> = new Map();
   const missing = (path: string): Error => new Error(`missing: ${path}`);
   const fs: Fs = {
     readText: (path) => {

@@ -84,7 +84,7 @@ function runChild(family: ChildFamily, options: ChildOptions): ChildReport {
   return JSON.parse(done.stdout) as ChildReport;
 }
 
-const reports = new Map<string, ChildReport>();
+const reports: Map<string, ChildReport> = new Map();
 
 function sharedRun(family: Family, disallowCodegen: boolean): ChildReport {
   const key = `${family} ${String(disallowCodegen)}`;

@@ -23,7 +23,10 @@ const User = z.object({
   name: z.string('name must be text'),
   age: z.number('age must be a number'),
 });
-type UserValue = { name: string; age: number };
+interface UserValue {
+  name: string;
+  age: number;
+}
 
 describe('schema/decode', () => {
   it('[D-32] valid input ends ok with the validator output', async () => {

@@ -54,7 +54,7 @@ const bundle = (): string =>
   moduleFile('effect/Effect', rows) +
   moduleFile('effect/Option', ['| `some` | const | `core` | `value` | |']);
 
-const guide = new Map<string, GuideLink>([
+const guide: Map<string, GuideLink> = new Map([
   [
     'Effect.runSync',
     { key: 'Effect.runSync', anchor: 'running', outcome: 'exact', confidence: 'high' },

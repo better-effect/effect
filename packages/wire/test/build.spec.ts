@@ -724,7 +724,7 @@ describe('wire/build', () => {
         },
         targets: ({ secrets }: { readonly secrets: Secrets }) => {
           started.push('targets');
-          const cache = new Map<string, string>();
+          const cache: Map<string, string> = new Map();
           return {
             cache,
             lookup(name: string): string {

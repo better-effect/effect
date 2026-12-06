@@ -56,14 +56,20 @@ const decodeLike = (
     return Promise.resolve(options.validValue ?? input);
   });
 
-type Fallbacks = { fallback: string };
+interface Fallbacks {
+  fallback: string;
+}
 
-type Defaults = { defaults: Fallbacks };
+interface Defaults {
+  defaults: Fallbacks;
+}
 
 const lookupDefault = (): Op<string, never, { defaults: Fallbacks }> =>
   op<{ deps: Defaults }>('lookupDefault')(({ deps }) => Promise.resolve(deps.defaults.fallback));
 
-type InheritedTag = { name: string };
+interface InheritedTag {
+  name: string;
+}
 
 type Anything =
   | FailA
@@ -77,7 +83,7 @@ type Anything =
   | { _tag: string };
 
 describe('core/recover', () => {
-  const dispatch: ReadonlyArray<readonly [string, FailA | FailB, number, 'FailA' | 'FailB']> = [
+  const dispatch: readonly (readonly [string, FailA | FailB, number, 'FailA' | 'FailB'])[] = [
     ['FailA', new FailA({ n: 10 }), 1, 'FailA'],
     ['FailB', new FailB({ n: 20 }), 2, 'FailB'],
   ];
@@ -321,7 +327,7 @@ describe('core/recover', () => {
     });
   });
 
-  const unmatched: ReadonlyArray<readonly [string, Anything]> = [
+  const unmatched: readonly (readonly [string, Anything])[] = [
     ['FailB', new FailB({ n: 1 })],
     ['a plain object, no tag', { code: 7 }],
     ['a plain string', 'plain string'],

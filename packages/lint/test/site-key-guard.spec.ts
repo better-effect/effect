@@ -105,7 +105,7 @@ function unresolvedSites(
   messageKeys: Readonly<Record<string, string>>,
   corpus: readonly SiteCase[],
 ): readonly string[] {
-  const found = new Set<string>();
+  const found: Set<string> = new Set();
   for (const entry of corpus) {
     for (const site of sitesOf(entry)) {
       if (site.hasFix && resolveKey(entry.code, site, messageKeys) === undefined) {

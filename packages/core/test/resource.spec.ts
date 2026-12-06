@@ -180,12 +180,12 @@ describe('core/resource', () => {
     expect(release.calls).toHaveLength(1);
   });
 
-  const endingRows: ReadonlyArray<{
+  const endingRows: readonly {
     readonly ending: string;
     readonly body: (ctx: Ctx) => Promise<unknown>;
     readonly abort: boolean;
     readonly expected: (thrown: Error) => Result<unknown, unknown>;
-  }> = [
+  }[] = [
     {
       ending: 'returning "v"',
       body: () => Promise.resolve('v'),
@@ -354,11 +354,11 @@ describe('core/resource', () => {
     '[B-Effect-coreconc01-09] shield(a scope with one child sleeping 100 ms) runs to completion (needs scope, wave B)',
   );
 
-  const shieldedRows: ReadonlyArray<{
+  const shieldedRows: readonly {
     readonly inner: string;
     readonly build: (log: string[], release: (value: Handle) => undefined) => Op<unknown, unknown>;
     readonly logged: readonly string[];
-  }> = [
+  }[] = [
     {
       inner: 'an acquisition of a resource that takes 100 ms',
       build: (log, release) =>
@@ -848,10 +848,10 @@ describe('core/resource', () => {
     }
   }
 
-  const tempRows: ReadonlyArray<{
+  const tempRows: readonly {
     readonly ending: string;
     readonly expected: Result<unknown, unknown>;
-  }> = [
+  }[] = [
     { ending: 'by returning "v"', expected: { kind: 'ok', value: 'v' } },
     {
       ending: 'by failing with "e"',

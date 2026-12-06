@@ -23,7 +23,7 @@ export interface Deferred<T> {
 
 export function deferred<T>(): Deferred<T> {
   let resolve: (value: T) => void = () => {};
-  const promise = new Promise<T>((res) => {
+  const promise: Promise<T> = new Promise((res) => {
     resolve = res;
   });
   return { promise, resolve };

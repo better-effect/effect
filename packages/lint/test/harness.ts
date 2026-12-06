@@ -26,10 +26,10 @@ export interface ValidCase {
 /** A source text a rule must report, optionally with the fixed output. */
 export interface InvalidCase extends ValidCase {
   /** Expected diagnostics by message id (count is `errors.length`). */
-  readonly errors: ReadonlyArray<{
+  readonly errors: readonly {
     readonly messageId: string;
     readonly data?: Record<string, unknown>;
-  }>;
+  }[];
   /** Expected output after one fix pass; omit when the rule only reports or suggests. */
   readonly output?: string | null;
   /** True when the output legitimately still contains a diagnostic of this rule (needs more passes). */
@@ -45,14 +45,14 @@ export interface RuleCases {
 /** Harness options. */
 export interface RunOptions {
   /** Hosts to run; `oxlint` is skipped for typed tables (oxlint has no type information). */
-  readonly hosts: ReadonlyArray<'eslint' | 'oxlint'>;
+  readonly hosts: readonly ('eslint' | 'oxlint')[];
   /** Typed table: ESLint runs with `projectService` against the typed fixture project. */
   readonly typed?: boolean;
 }
 
 function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: InvalidCase[] } {
   const valid: ValidCase[] = [];
-  const seen = new Set<string>();
+  const seen: Set<string> = new Set();
   const add = (candidate: ValidCase): void => {
     const key = JSON.stringify([candidate.code, candidate.options, candidate.filename]);
     if (seen.has(key)) return;

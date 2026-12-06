@@ -3,7 +3,7 @@ import { canIntroduceName, depKey } from '../../src/kit/names.ts';
 import { nodeOf, parse } from '../support/parse.ts';
 
 describe('depKey', () => {
-  const table: ReadonlyArray<readonly [string, string]> = [
+  const table: readonly (readonly [string, string])[] = [
     ['RouterConfig', 'routerConfig'],
     ['SQSClient', 'sqsClient'],
     ['A', 'a'],

@@ -232,7 +232,7 @@ const presetRulesTurnedOn = (): readonly string[] =>
     )
     .map(([rule]) => rule);
 
-const runs = new Map<HostName, HostRun>();
+const runs: Map<HostName, HostRun> = new Map();
 
 const runFor = (host: HostName): HostRun => {
   const run = runs.get(host);

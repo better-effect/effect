@@ -48,7 +48,7 @@ async function loadLint(): Promise<{
 }
 
 function headingSlugs(markdown: string): Set<string> {
-  const slugs = new Set<string>();
+  const slugs: Set<string> = new Set();
   let fenced = false;
   for (const line of markdown.split('\n')) {
     if (line.startsWith('```')) fenced = !fenced;

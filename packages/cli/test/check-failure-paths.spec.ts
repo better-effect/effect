@@ -69,7 +69,7 @@ function reportWriter(text: string, seen: string[] = []): Exec['run'] {
 }
 
 function laterFails(path: string, fails: (call: number) => boolean, error: Error): Ports {
-  const calls = new Map<string, number>();
+  const calls: Map<string, number> = new Map();
   return withFs({
     realpath: (target) => {
       const count = (calls.get(target) ?? 0) + 1;

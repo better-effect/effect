@@ -31,7 +31,7 @@ export interface FakeWorldOptions {
 
 /** Builds in-memory ports; `files` seeds the file map by absolute path. */
 export function fakeWorld(options: FakeWorldOptions = {}): FakeWorld {
-  const files = new Map<string, string>(Object.entries(options.files ?? {}));
+  const files: Map<string, string> = new Map(Object.entries(options.files ?? {}));
   const execCalls: ExecCall[] = [];
   const writes: string[] = [];
   const git = { clean: true, sha: 'abc1234' };
@@ -60,7 +60,7 @@ export function fakeWorld(options: FakeWorldOptions = {}): FakeWorld {
       ),
     list: (dir) => {
       const prefix = dir.endsWith('/') ? dir : `${dir}/`;
-      const names = new Set<string>();
+      const names: Set<string> = new Set();
       for (const key of files.keys()) {
         if (key.startsWith(prefix)) names.add(key.slice(prefix.length).split('/')[0] ?? '');
       }

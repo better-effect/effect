@@ -85,7 +85,7 @@ function counter(): { readonly check: () => boolean; readonly calls: () => numbe
 
 async function within<T>(pending: Promise<T>, ms: number): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<undefined>((resolve) => {
+  const expired: Promise<undefined> = new Promise((resolve) => {
     timer = setTimeout(() => {
       resolve(undefined);
     }, ms);

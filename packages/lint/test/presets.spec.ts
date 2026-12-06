@@ -79,7 +79,7 @@ function failed(reason: string, cause?: unknown): RuleList {
 }
 
 function ruleIdsOf(parsed: unknown): Set<string> {
-  const ids = new Set<string>();
+  const ids: Set<string> = new Set();
   const entries: readonly unknown[] = Array.isArray(parsed) ? parsed : [];
   for (const entry of entries) {
     if (!isRecord(entry)) continue;

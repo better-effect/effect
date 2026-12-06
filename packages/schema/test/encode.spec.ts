@@ -17,8 +17,12 @@ const When = z.codec(z.iso.datetime(), z.date(), {
 });
 const Event = z.object({ at: When, tags: z.array(z.string()) });
 
-type MoneyWire = { readonly cents: string };
-type MoneyValue = { readonly cents: number };
+interface MoneyWire {
+  readonly cents: string;
+}
+interface MoneyValue {
+  readonly cents: number;
+}
 
 /** A validator without encode: reads the wire form (text) and yields the value (number). */
 const Money = validator<MoneyWire, MoneyValue>((input) => {

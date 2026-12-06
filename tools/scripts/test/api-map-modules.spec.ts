@@ -66,7 +66,7 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   'api-map-index.ts': ['renderIndex', 'renderUpgrade'],
 };
 
-const PASSED_ON: ReadonlyArray<readonly [string, string]> = [
+const PASSED_ON: readonly (readonly [string, string])[] = [
   ['SPEC_MAP', 'api-map-specs.ts'],
   ['discoverEntries', 'api-map-specs.ts'],
   ['listExports', 'api-map-workspace.ts'],
@@ -344,7 +344,7 @@ describe('api-map input modules', () => {
   it('[AMM-04] each module exports its own names and the entry passes the public ones on (valid)', async () => {
     expect(MODULE_NAMES.filter((name) => !existsSync(modulePath(name)))).toEqual([]);
     const entry = await load(ENTRY_PATH);
-    const modules = new Map<string, Readonly<Record<string, unknown>>>();
+    const modules: Map<string, Readonly<Record<string, unknown>>> = new Map();
     for (const name of MODULE_NAMES) modules.set(name, await load(modulePath(name)));
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
       expect(Object.keys(modules.get(name) ?? {}).sort()).toEqual([...exported].sort());
