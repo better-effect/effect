@@ -1530,6 +1530,36 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       how: 'Write the function in the source and pass it; pick one from a map when the choice is dynamic',
     }),
   ),
+  Object.freeze(
+    plan({
+      id: 'no-unsafe-finally',
+      goal: 'Borrowed: a finally block never replaces the outcome of the try (G1)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'kernel-types and lint-strictness review of 5 Dec 2026 (epic #1747)',
+      what: 'A `return`, `throw`, `break` or `continue` in `finally` replaces the outcome of the `try`, so a failure or an abort is lost',
+      how: 'Move the statement out of `finally`, and keep `finally` for cleanup that must always run',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-async-promise-executor',
+      goal: 'Borrowed: a promise executor is never async (G1)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'RS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'kernel-types and lint-strictness review of 5 Dec 2026 (epic #1747)',
+      what: 'The executor of `new Promise` is `async`, so a throw inside it is not a rejection and the promise stays pending',
+      how: 'Remove `async` from the executor, or write an `async` function and return its promise',
+    }),
+  ),
 ]);
 
 export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([

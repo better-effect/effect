@@ -345,6 +345,10 @@ importers:
       '@oxlint/plugins':
         specifier: 'catalog:'
         version: 1.95.0
+    devDependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/schedule:
     devDependencies:
