@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -55,6 +56,30 @@ const BASE_ROW: CatalogueRow = {
   status: 'built',
   docRow: 'test',
 };
+
+function isCatalogueRow(value: unknown): value is CatalogueRow {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    typeof value['kind'] === 'string' &&
+    typeof value['status'] === 'string' &&
+    Array.isArray(value['presets'])
+  );
+}
+
+function rowFrom(fields: Readonly<Record<string, unknown>>): CatalogueRow {
+  const candidate: unknown = { ...BASE_ROW, ...fields };
+  assert(isCatalogueRow(candidate), 'the fields make no catalogue row');
+  return candidate;
+}
+
+interface FlatEntry {
+  readonly plugins: Readonly<Record<string, unknown>>;
+  readonly rules: Readonly<Record<string, unknown>>;
+}
+
+const isFlatEntry = (value: unknown): value is FlatEntry =>
+  isRecord(value) && isRecord(value['plugins']) && isRecord(value['rules']);
 
 function row(id: string): CatalogueRow | undefined {
   return rowOf(id);
@@ -298,11 +323,7 @@ describe('[presets] generated presets', () => {
   });
 
   it('[presets] exceptional: a catalogue row naming an unknown preset fails buildPresets with a message naming the row', () => {
-    const broken = {
-      ...BASE_ROW,
-      id: 'broken-row',
-      presets: ['nope'],
-    } as unknown as CatalogueRow;
+    const broken = rowFrom({ id: 'broken-row', presets: ['nope'] });
     expect(() => buildPresets([broken])).toThrow(/broken-row/);
   });
 
@@ -347,13 +368,7 @@ describe('[presets] generated presets', () => {
 });
 
 function syntheticRow(id: string, presetNames: readonly string[], kind = 'enforce'): CatalogueRow {
-  return {
-    ...BASE_ROW,
-    id,
-    kind,
-    presets: presetNames,
-    status: 'built',
-  } as unknown as CatalogueRow;
+  return rowFrom({ id, kind, presets: presetNames, status: 'built' });
 }
 
 type NamedPresets = Readonly<Record<string, PresetRules | undefined>>;
@@ -398,19 +413,10 @@ describe('[presets] strict, internal, borrowed and flagged rows', () => {
   it('[presets] plugin.configs has no internal key while repoConfigs.internal exists', async () => {
     expect('internal' in plugin.configs).toBe(false);
     const loaded: Readonly<Record<string, unknown>> = await import('../src/presets.ts');
-    const repoConfigs = loaded['repoConfigs'] as
-      | Readonly<
-          Record<
-            string,
-            readonly {
-              readonly plugins: Readonly<Record<string, unknown>>;
-              readonly rules: Readonly<Record<string, unknown>>;
-            }[]
-          >
-        >
-      | undefined;
-    expect(repoConfigs).toBeDefined();
-    const entries = repoConfigs?.['internal'] ?? [];
+    const loadedConfigs = loaded['repoConfigs'];
+    expect(isRecord(loadedConfigs)).toBe(true);
+    const internal = isRecord(loadedConfigs) ? loadedConfigs['internal'] : undefined;
+    const entries = (Array.isArray(internal) ? internal : []).filter(isFlatEntry);
     expect(entries.length).toBeGreaterThan(0);
     for (const entry of entries) expect(entry.plugins[PLUGIN_PREFIX]).toBe(plugin);
     const id = `${PLUGIN_PREFIX}/no-magic-option-values`;

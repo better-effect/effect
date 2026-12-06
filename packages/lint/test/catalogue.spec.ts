@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -883,9 +884,23 @@ function isRegisteredByRow(row: CatalogueRow): boolean {
   return registeredNames.includes(row.id) || registeredNames.includes(row.renamedFrom ?? '');
 }
 
+const PRESET_LIST: readonly PresetName[] = [
+  'recommended',
+  'strict',
+  'migrate-from-effect',
+  'typed',
+  'internal',
+];
+
 function membersOf(preset: string): readonly string[] {
-  return presetMembers(preset as PresetName);
+  const name = PRESET_LIST.find((candidate) => candidate === preset);
+  return name === undefined ? [] : presetMembers(name);
 }
+
+type CollectLines = (root: string, min: number) => ReadonlyMap<string, unknown>;
+type NormaliseLine = (line: string) => string;
+const isCollectLines = (value: unknown): value is CollectLines => typeof value === 'function';
+const isNormaliseLine = (value: unknown): value is NormaliseLine => typeof value === 'function';
 
 function firstWord(text: string): string {
   return (text.trim().split(/\s+/)[0] ?? '').toLowerCase();
@@ -1069,11 +1084,13 @@ describe('catalogue messages', () => {
       'test',
     );
     const loaded: unknown = await import(script);
-    const api = loaded as {
-      readonly collectLines: (root: string, min: number) => ReadonlyMap<string, unknown>;
-      readonly normaliseLine: (line: string) => string;
-    };
-    expect(typeof api.collectLines).toBe('function');
+    const collectLines: unknown = Reflect.get(Object(loaded), 'collectLines');
+    const normaliseLine: unknown = Reflect.get(Object(loaded), 'normaliseLine');
+    assert(
+      isCollectLines(collectLines) && isNormaliseLine(normaliseLine),
+      'the gate exports its helpers',
+    );
+    const api = { collectLines, normaliseLine };
     const sentences: string[] = [];
     for (const row of CATALOGUE) {
       for (const message of Object.values(row.messages)) {

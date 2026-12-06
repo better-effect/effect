@@ -66,13 +66,15 @@ const TSCONFIG = {
   include: ['*.ts'],
 };
 
+const isLinterConfig = (value: unknown): value is Linter.Config => isRecord(value);
+
 function eslintConfig(withPlugin: boolean): Linter.Config[] {
   const host = {
     files: TYPESCRIPT_FILES,
     languageOptions: { parser: tseslint.parser },
     ...(withPlugin ? { plugins: { '@typescript-eslint': tseslint.plugin } } : {}),
   };
-  return [host, ...configs.recommended] as unknown as Linter.Config[];
+  return [host, ...configs.recommended].filter(isLinterConfig);
 }
 
 function typeImportReports(messages: readonly Linter.LintMessage[]): readonly Linter.LintMessage[] {
