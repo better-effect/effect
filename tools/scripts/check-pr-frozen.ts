@@ -109,7 +109,7 @@ async function checkAgainstBaseline(
   if (history.kind !== 'ok') return history;
   const endpoints = await readDiffEndpoints(cwd, [redSha, 'HEAD']);
   if (endpoints.kind !== 'ok') return endpoints;
-  const violations = await ownFrozenChanges(endpoints.value, (file) =>
+  const violations = await ownFrozenChanges(endpoints.value, async (file) =>
     isInheritedFromBase(cwd, file, history.value),
   );
   if (violations.kind !== 'ok') return violations;
@@ -140,7 +140,7 @@ export async function main(env: Environment, cwd: string): Promise<number> {
   return EXIT_ERROR;
 }
 
-const code = await runAsEntry(argv[1], import.meta.filename, () =>
+const code = await runAsEntry(argv[1], import.meta.filename, async () =>
   main(process.env, process.cwd()),
 );
 if (code !== undefined) process.exitCode = code;
