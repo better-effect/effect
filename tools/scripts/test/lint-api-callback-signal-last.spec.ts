@@ -13,6 +13,7 @@ import {
 import type { ApiFinding } from '../lint-api.ts';
 import { callbackSignalLast } from '../lint-api/callback-signal-last.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -22,10 +23,10 @@ const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: `${rows.join('\n')}\n` });
 
 const findingsOf = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [callbackSignalLast]).findings;
+  checkRepository(root, [callbackSignalLast], SOURCES).findings;
 
 const sitesOf = (root: string): readonly SignatureSite[] =>
-  publicSignatureSites(readPublicApi(root, publicEntries(root)));
+  publicSignatureSites(readPublicApi(root, publicEntries(root), SOURCES));
 
 const brief = (findings: readonly ApiFinding[]) =>
   findings.map(({ rule, file, line, name }) => ({ rule, file, line, name }));
