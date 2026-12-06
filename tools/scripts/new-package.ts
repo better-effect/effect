@@ -107,7 +107,7 @@ function project(options: PackageOptions): string {
       options: {
         commands: [
           'oxlint --deny-warnings {projectRoot}',
-          'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet {projectRoot}',
+          'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}',
           'eslint --max-warnings 0 {projectRoot}',
         ],
         parallel: false,
