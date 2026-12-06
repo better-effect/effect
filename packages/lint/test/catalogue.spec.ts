@@ -1002,8 +1002,16 @@ describe('catalogue and the registered rules', () => {
       'no-misused-promises',
       'no-namespace',
       'no-new-func',
+      'no-promise-executor-return',
+      'preserve-caught-error',
     ]);
-    const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
+    const CORE_IDS: ReadonlySet<string> = new Set([
+      'no-empty',
+      'no-eval',
+      'no-new-func',
+      'no-promise-executor-return',
+      'preserve-caught-error',
+    ]);
     const thirdPartyId = (id: string): string =>
       CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
     for (const row of builtBorrowed) expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
