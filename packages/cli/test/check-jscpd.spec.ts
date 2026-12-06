@@ -24,7 +24,6 @@ interface Call {
 interface Detector {
   readonly ports: Ports;
   readonly jscpdCalls: Call[];
-  /** Report folders the detector was told to write to. */
   readonly outputs: string[];
 }
 
@@ -65,7 +64,6 @@ type Behaviour =
   | { readonly kind: 'report'; readonly clones: readonly Clone[] }
   | { readonly kind: 'raw'; readonly code: number; readonly text: string | undefined };
 
-/** Real ports whose jscpd process is scripted: it writes the chosen report into the folder it was given. */
 function detector(dir: string, behaviour: Behaviour): Detector {
   const jscpdCalls: Call[] = [];
   const outputs: string[] = [];
