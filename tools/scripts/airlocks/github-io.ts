@@ -7,6 +7,7 @@ import { ScriptIoError } from '../script-io-error.ts';
 export const GITHUB_TIMEOUT_MS = 30_000;
 export const GITHUB_ACCEPT = 'application/vnd.github+json';
 export const GITHUB_API_VERSION = '2022-11-28';
+export const GITHUB_USER_AGENT = 'better-effect-queue-verdict';
 export const REPOSITORY_PATH_PREFIX = '/repos/';
 
 const STATUS_SUCCESS_FIRST = 200;
@@ -54,6 +55,7 @@ async function exchange(
       Authorization: `Bearer ${token}`,
       Accept: GITHUB_ACCEPT,
       'X-GitHub-Api-Version': GITHUB_API_VERSION,
+      'User-Agent': GITHUB_USER_AGENT,
     },
     timeout: timeoutMs,
     signal,
