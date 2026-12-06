@@ -237,7 +237,7 @@ function throwEdit(yieldNode: NodeRecord, operand: NodeRecord, env: BodyEnv): Ed
 
 type LeafEdit = (yieldNode: NodeRecord, operand: NodeRecord, env: BodyEnv) => Edit;
 
-const LEAF_EDITS: Readonly<Record<LeafKind, LeafEdit>> = {
+const LEAF_EDITS: Readonly<Record<LeafKind, LeafEdit>> = Object.freeze({
   throw: throwEdit,
   call: (yieldNode, operand, env) => ({
     range: rangeOf(yieldNode),
@@ -251,7 +251,7 @@ const LEAF_EDITS: Readonly<Record<LeafKind, LeafEdit>> = {
     range: rangeOf(yieldNode),
     text: syncText(args(operand)[0] as NodeRecord, env),
   }),
-};
+});
 
 function leafText(yieldNode: NodeRecord, kind: LeafKind, env: BodyEnv): Edit {
   return LEAF_EDITS[kind](yieldNode, yieldNode['argument'] as NodeRecord, env);

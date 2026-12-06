@@ -1,3 +1,4 @@
+import { finishRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { keepingComments, MIGRATION_RULE_PREFIX } from '../kit/keep-comments.ts';
 import { noUnsafeTransientRule } from './no-unsafe-transient.ts';
@@ -176,7 +177,7 @@ export const rules: Readonly<Record<string, YagniRule>> = Object.freeze(
   Object.fromEntries(
     Object.entries(written).map(([name, rule]) => [
       name,
-      name.startsWith(MIGRATION_RULE_PREFIX) ? keepingComments(rule) : rule,
+      name.startsWith(MIGRATION_RULE_PREFIX) ? finishRule(name, keepingComments(rule)) : rule,
     ]),
   ),
 );

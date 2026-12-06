@@ -31,8 +31,8 @@ export interface CalleeScope {
   readonly isOpName: (name: string | undefined) => boolean;
 }
 
-const QUERY: CalleeSpec = { kind: 'query' };
-const PENDING: CalleeSpec = { kind: 'pending' };
+const QUERY: CalleeSpec = Object.freeze({ kind: 'query' });
+const PENDING: CalleeSpec = Object.freeze({ kind: 'pending' });
 
 const FUNCTIONS: ReadonlySet<string> = new Set([
   'FunctionExpression',

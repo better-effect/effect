@@ -11,10 +11,10 @@ import type { ImportedName } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `allow` option: no package is exempt. */
-export const DEFAULT_ALLOW: readonly string[] = [];
+export const DEFAULT_ALLOW: readonly string[] = Object.freeze([]);
 
 /** Default of the `airlockDirs` option: directory names that mark a module of airlocks. */
-export const DEFAULT_AIRLOCK_DIRS: readonly string[] = ['airlocks'];
+export const DEFAULT_AIRLOCK_DIRS: readonly string[] = Object.freeze(['airlocks']);
 
 interface RawCallOptions {
   readonly allow: readonly string[];
@@ -25,7 +25,7 @@ const BUILTINS: ReadonlySet<string> = new Set(
   builtinModules.map((name) => name.split('/')[0] ?? name),
 );
 
-const OWN_CODE_PREFIXES: readonly string[] = ['.', '#', '@/', '~/'];
+const OWN_CODE_PREFIXES: readonly string[] = Object.freeze(['.', '#', '@/', '~/']);
 
 /** Package name of a module specifier (`@scope/pkg/sub` -> `@scope/pkg`, `zod/v4` -> `zod`). */
 export function packageOf(specifier: string): string {

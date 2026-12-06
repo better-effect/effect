@@ -41,7 +41,9 @@ import type { Plan } from './migrate-time/plan.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 type Options = readonly [{ readonly runtimeFactoryImports: readonly string[] }];
-const DEFAULT_OPTIONS: Options = [{ runtimeFactoryImports: [] }];
+const DEFAULT_OPTIONS: Options = Object.freeze([
+  Object.freeze({ runtimeFactoryImports: Object.freeze([]) }),
+]);
 
 /** Source text of an op that reads the clock through the context. */
 export function nowOpText(opName: string): string {

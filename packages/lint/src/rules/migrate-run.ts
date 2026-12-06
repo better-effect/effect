@@ -36,7 +36,9 @@ function fakeClockNames(
 type Options = readonly [
   { readonly factoryMapImports: readonly string[]; readonly opImports: readonly string[] },
 ];
-const DEFAULT_OPTIONS: Options = [{ factoryMapImports: [], opImports: [] }];
+const DEFAULT_OPTIONS: Options = Object.freeze([
+  Object.freeze({ factoryMapImports: Object.freeze([]), opImports: Object.freeze([]) }),
+]);
 
 /** Rewrites Effect run functions into `run` wrapped in `unwrap` where the caller relied on the rejection. */
 export const migrateRunRule: YagniRule = defineYagniRule({

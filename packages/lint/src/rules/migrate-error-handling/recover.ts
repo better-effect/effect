@@ -19,7 +19,7 @@ export interface RecoverPlan {
   readonly text: string;
 }
 
-const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+const IDENTIFIER = Object.freeze(/^[A-Za-z_$][\w$]*$/);
 
 interface Edit {
   readonly range: readonly [number, number];

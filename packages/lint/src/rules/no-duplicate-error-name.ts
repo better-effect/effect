@@ -47,10 +47,10 @@ export const DEFAULT_DUPLICATE_ERROR_NAME_PLATFORM_NAMES: DuplicateErrorNamePlat
   'errors';
 
 /** Default options. */
-export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = {
+export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = Object.freeze({
   scope: DEFAULT_DUPLICATE_ERROR_NAME_SCOPE,
   platformNames: DEFAULT_DUPLICATE_ERROR_NAME_PLATFORM_NAMES,
-};
+});
 
 /** Builds the rule over the registry `REGISTRY_ID`. */
 function duplicateErrorNameRule(): YagniRule {

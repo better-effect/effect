@@ -10,16 +10,16 @@ import { contextRewrite } from './no-ambient-clock/suggest.ts';
 import type { FixBuilder } from './no-ambient-clock/suggest.ts';
 
 /** The ambient time and random sources the rule reports inside an op body. */
-export const AMBIENT_SOURCES = [
+export const AMBIENT_SOURCES: readonly AmbientSource[] = Object.freeze([
   'Date.now',
   'new Date',
   'setTimeout',
   'setInterval',
   'Math.random',
-] as const;
+] as const);
 
 /** One ambient source name. */
-export type AmbientSource = (typeof AMBIENT_SOURCES)[number];
+export type AmbientSource = 'Date.now' | 'new Date' | 'setTimeout' | 'setInterval' | 'Math.random';
 
 /** Options of `no-ambient-clock`. */
 export interface NoAmbientClockOptions {

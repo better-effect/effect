@@ -21,19 +21,19 @@ export interface NoUnderscoreTagOptions {
 }
 
 /** Default of `ignoreTags`: the six Effect data-shape tags. */
-export const DEFAULT_IGNORE_TAGS: readonly string[] = [
+export const DEFAULT_IGNORE_TAGS: readonly string[] = Object.freeze([
   'Some',
   'None',
   'Left',
   'Right',
   'Success',
   'Failure',
-];
+]);
 
 /** Default options. */
-export const DEFAULT_NO_UNDERSCORE_TAG_OPTIONS: NoUnderscoreTagOptions = {
+export const DEFAULT_NO_UNDERSCORE_TAG_OPTIONS: NoUnderscoreTagOptions = Object.freeze({
   ignoreTags: DEFAULT_IGNORE_TAGS,
-};
+});
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
