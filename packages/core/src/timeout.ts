@@ -151,7 +151,7 @@ export function timeout(
   ms: number,
   options?: TimeoutOptions<unknown>,
 ): Op<unknown, unknown, unknown> {
-  const timed = (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> =>
+  const timed = async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> =>
     runTimeout(op, ms, options, deps, ctx);
   return options === undefined && 'idempotent' in op ? idempotent(timed) : timed;
 }

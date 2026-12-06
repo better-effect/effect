@@ -40,6 +40,6 @@ export function shield<A, E, R>(target: Op<A, E, R>): NoInfer<Op<A, E, R>> {
     if (outcome.kind === 'ok' || outcome.kind === 'failure') {
       caller?.throwIfAborted();
     }
-    return invoke(() => Promise.resolve(outcome), deps, ctx);
+    return invoke(async () => Promise.resolve(outcome), deps, ctx);
   };
 }
