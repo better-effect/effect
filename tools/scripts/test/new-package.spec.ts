@@ -170,7 +170,7 @@ describe('new-package', () => {
     ]);
     expectReportTargets(targets, 'core');
     expect(child(targets, 'size')['options']).toEqual({
-      command: 'node tools/scripts/size-check.ts core',
+      command: 'node --conditions=@better-effect/source tools/scripts/size-check.ts core',
     });
     expect(child(targets, 'dist-scan')).toEqual(distScanTarget('core'));
   });
@@ -325,6 +325,18 @@ describe('new-package', () => {
     expect(status, stderr).toBe(0);
     for (const file of renderPackage(options({ name: 'demo' }))) {
       expect(stdout).toContain(file.path);
+    }
+  });
+
+  it('[NP-19] the generated lint target runs rslint through the report script', () => {
+    for (const kind of ['core', 'package', 'plugin'] as const) {
+      const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
+      const lint = child(child(json(files, 'project.json'), 'targets'), 'lint');
+      expect(child(lint, 'options')['commands']).toEqual([
+        'oxlint --deny-warnings {projectRoot}',
+        'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}',
+        'eslint --max-warnings 0 {projectRoot}',
+      ]);
     }
   });
 });

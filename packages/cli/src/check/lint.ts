@@ -6,46 +6,36 @@ import { loadDefaultPlugin } from '../codemod.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding } from '../types.ts';
 
-/** Namespace under which the plugin runs inside the check. */
 const NAMESPACE = 'be';
 
-/** Prefix of the rule ids printed in findings. */
 export const FINDING_PREFIX = '@better-effect/';
 
-/** Name of the preset that defines what "migrated" means. */
 export const MIGRATE_PRESET = 'migrate-from-effect';
 
-/** CK-01 and CK-05 rules, used while the preset of the lint package is empty. */
-export const CK_SOURCE_RULES: readonly string[] = [
+export const CK_SOURCE_RULES: readonly string[] = Object.freeze([
   'no-effect-import',
   'no-generator-ops',
   'no-pipe-chains',
   'no-effect-data-shape',
   'no-duration-string',
-];
+]);
 
-/** The `migrate-*` rules are the codemod's fixers; a leftover import is already reported by `no-effect-import`, so the check does not repeat it per call site. */
 const CODEMOD_PREFIX = 'migrate-';
 
-/** Source files the check reads. */
 const SOURCE_GLOB = '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 
-/** Output folders, declaration files and CK-06 probes are not source. */
-const IGNORED: readonly string[] = [
+const IGNORED: readonly string[] = Object.freeze([
   '**/dist/**',
   '**/out-tsc/**',
   '**/coverage/**',
   '**/*.d.ts',
   '**/*.be-probe.ts',
-];
+]);
 
-/** What linting the sources found. */
 export interface LintOutcome {
   readonly findings: readonly CheckFinding[];
   readonly warnings: readonly CheckFinding[];
-  /** Source files read. */
   readonly files: number;
-  /** Source files with at least one finding. */
   readonly filesWithEffect: number;
 }
 
@@ -53,7 +43,6 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
 }
 
-/** Rule names (without prefix) that the preset switches on; empty when the preset has no rules yet. */
 function presetRuleNames(plugin: Readonly<Record<string, unknown>>): readonly string[] {
   const configs = plugin['configs'];
   const entries = isRecord(configs) ? configs[MIGRATE_PRESET] : undefined;
@@ -86,7 +75,6 @@ function sourceRules(plugin: ESLint.Plugin): Linter.RulesRecord {
   return rules;
 }
 
-/** A parse or project-service failure: a warning when the file is outside the tsconfig, else a finding. */
 function fatalEntry(
   file: string,
   message: Linter.LintMessage,

@@ -1,4 +1,3 @@
-// op: builder for typed ops. The body is a native async function; typed failures travel as Result values.
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- {} is the empty deps default; abort reasons and failure sentinels are thrown as-is by design */
 import { resolveContext } from './internal/context.ts';
 import type { ResolvedContext } from './internal/context.ts';
@@ -23,7 +22,6 @@ import type {
 
 type Settled = Result<unknown, unknown>;
 
-// A defect that ends an aborted run keeps the abort reason: among the lost endings, and as its cause when it has none.
 function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
   if (!lost.includes(reason)) {
     lost.push(reason);
@@ -38,7 +36,6 @@ function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
   }
 }
 
-// Cleanup throws replace the ending they ran after. The thrown value stays the defect; what it replaced is reported as errors.
 function boundaryDefect(
   thrown: unknown,
   failed: FailSignal | undefined,
@@ -99,9 +96,7 @@ export function op<Spec extends OpSpec = {}>(
           if (resolved.signal.aborted) {
             throw resolved.signal.reason;
           }
-          // The signal is read first (an invalid grace period throws here), so nothing is registered for work that cannot start.
           const detachedSignal = detachedSignalOf(resolved);
-          // The sink gets the promise before the op starts, so a refusing sink leaves the op unstarted.
           let start: (work: Settled | PromiseLike<Settled>) => void = () => undefined;
           sinkOf(resolved)(
             new Promise<Settled>((resolve) => {
@@ -109,21 +104,16 @@ export function op<Spec extends OpSpec = {}>(
             }),
           );
           start(
-            invoke(settle(detached), deps, {
-              ...resolved,
-              signal: detachedSignal,
-              attempt: 1,
-            }).then((r) => (r as { readonly value: Settled }).value),
+            invoke(settle(detached), deps, { ...resolved, signal: detachedSignal }).then(
+              (r) => (r as { readonly value: Settled }).value,
+            ),
           );
         },
         async use<B, E2, R2>(sub: UseArg<B, E2, R2, E, R>): Promise<B> {
           if (resolved.signal.aborted) {
             throw resolved.signal.reason;
           }
-          const result = await invoke(sub as unknown as Op<B, E, R>, deps, {
-            ...resolved,
-            attempt: 1,
-          });
+          const result = await invoke(sub as unknown as Op<B, E, R>, deps, { ...resolved });
           if (result.kind === 'ok') {
             return result.value;
           }
@@ -142,7 +132,6 @@ export function op<Spec extends OpSpec = {}>(
         },
         random: () => resolved.random(),
       };
-      // A body that is not async may throw (for example through fail) before it returns a promise.
       let pending: Promise<A>;
       try {
         pending = body(bodyCtx);
@@ -150,7 +139,6 @@ export function op<Spec extends OpSpec = {}>(
         pending = Promise.reject(thrown);
       }
       const failure = (error: E): OpResult<A, E> => {
-        // A typed failure that ends an aborted run wins over the abort; the reason is kept as errors.
         if (resolved.signal.aborted) {
           reportEnding(resolved, {
             kind: 'failure',
@@ -176,7 +164,6 @@ export function op<Spec extends OpSpec = {}>(
       }
       return ok(value);
     };
-    // The name is the function's own name: it shows in stack frames.
     return Object.defineProperty(run, 'name', { value: name });
   };
 }

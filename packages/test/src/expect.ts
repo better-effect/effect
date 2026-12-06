@@ -61,6 +61,13 @@ export function expectOk<A, E>(outcome: Result<A, E>): A {
   return failAssertion(describeOutcome(outcome), causeOf(outcome));
 }
 
+function isTagged<E, T extends TagOf<E>>(
+  error: E,
+  tag: T,
+): error is Extract<E, { readonly name: T }> {
+  return read(error, 'name') === tag;
+}
+
 export function expectFailure<A, E, T extends TagOf<E>>(
   outcome: Result<A, E>,
   tag: T,
@@ -72,7 +79,7 @@ export function expectFailure<A, E, T extends TagOf<E>>(
       `failure has no tag (expected ${tag}): ${describeValue(outcome.error)}`,
       outcome.error,
     );
-  if (actual !== tag)
+  if (!isTagged(outcome.error, tag))
     return failAssertion(`expected failure ${tag} but got ${describeValue(actual)}`, outcome.error);
-  return outcome.error as Extract<E, { readonly name: T }>;
+  return outcome.error;
 }
