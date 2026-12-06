@@ -7,6 +7,16 @@ import { writeTree } from './support/isolated-git.ts';
 
 const ENTRY = 'packages/kernel/src/index.ts';
 const SRC = 'packages/kernel/src';
+const SCHEMA_ENTRY = 'packages/schema/src/index.ts';
+const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
+const MIRROR_TYPES = [
+  'StandardPathSegment',
+  'StandardIssue',
+  'StandardResult',
+  'StandardSchema',
+  'StandardJSONSchemaOptions',
+  'StandardJSONSchema',
+];
 const OK_LINE = "export { ok } from './ok.ts';\n";
 const OK_ONLY = { [`${SRC}/ok.ts`]: ['ok'] };
 
@@ -80,8 +90,14 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     expect(publicExportsOf(root, [`${SRC}/missing.ts`, ENTRY])).toEqual(OK_ONLY);
   });
 
-  it('[CLP-5] [regression] the default entry is the kernel index and a root without it lists nothing', () => {
-    expect(PUBLIC_ENTRIES).toEqual([ENTRY]);
+  it('[CLP-5] the default entries are the kernel and schema indexes and a root without them lists nothing', () => {
+    expect(PUBLIC_ENTRIES).toEqual([ENTRY, SCHEMA_ENTRY]);
     expect(publicExportsOf(rootWith({ 'unrelated.txt': 'x\n' }))).toEqual(NO_PUBLIC_EXPORTS);
+  });
+
+  it('[CLP-6] the Standard Schema mirror types of this repository are public exports', () => {
+    expect(publicExportsOf(REPOSITORY)['packages/schema/src/types.ts']).toEqual(
+      expect.arrayContaining(MIRROR_TYPES),
+    );
   });
 });

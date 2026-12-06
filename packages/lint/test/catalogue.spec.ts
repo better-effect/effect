@@ -1289,7 +1289,6 @@ describe('catalogue H7 texts', () => {
 
   it('[texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)', () => {
     const before: Readonly<Record<string, readonly [string, string, string, string]>> = {
-      'no-nonexhaustive-switch': ['warn', 'syntax', 'fix', 'L1'],
       'no-duplicate-error-name': ['error', 'syntax', 'none', 'L1+L3'],
       'no-instanceof-failure': ['error', 'syntax-subset', 'fix', 'L1'],
       'no-name-class-mismatch': ['error', 'syntax', 'suggestion', 'L1'],
@@ -1310,6 +1309,16 @@ describe('catalogue H7 texts', () => {
         engine,
       ]);
     }
+  });
+
+  it('[NX-09] no-nonexhaustive-switch is an error row of needs syntax, fix fix, engine L1', () => {
+    const row = rowOf('no-nonexhaustive-switch');
+    expect([row?.severity, row?.needs, row?.fix, row?.engine]).toEqual([
+      'error',
+      'syntax',
+      'fix',
+      'L1',
+    ]);
   });
 });
 
@@ -1463,6 +1472,8 @@ describe('catalogue renames', () => {
     });
   }
 });
+
+type OnlyNever<T extends never> = T;
 
 describe('formatFinding', () => {
   const base: Finding = {
@@ -1649,7 +1660,7 @@ describe('formatFinding', () => {
   });
 
   it('[catalogue] rejects a severity outside the union at compile time', () => {
-    const outsideUnion: readonly Extract<'info', Finding['severity']>[] = [];
+    const outsideUnion: readonly OnlyNever<Extract<'info', Finding['severity']>>[] = [];
     expect(outsideUnion).toEqual([]);
     expect(formatFinding({ ...base, severity: 'warn' }).startsWith('warn ')).toBe(true);
   });

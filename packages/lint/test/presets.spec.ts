@@ -507,7 +507,6 @@ const RECOMMENDED_WARN: readonly string[] = [
   'no-ignored-outcome',
   'no-instant-network-retry',
   'no-manual-release',
-  'no-nonexhaustive-switch',
   'no-promise-all-in-op',
   'no-raw-throwing-call',
   'no-shared-op-state',

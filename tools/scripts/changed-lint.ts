@@ -7,7 +7,7 @@ import type { Linter } from 'eslint';
 import local from '../lint-local/plugin.ts';
 import { DEFAULT_BASE, EXIT_FINDINGS, EXIT_SETUP, changedFiles } from './changed-lint-files.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
-import { fullSet } from './changed-lint-rules.ts';
+import { fullSet, promiseAsyncSet } from './changed-lint-rules.ts';
 import type { BorrowedEntry } from './changed-lint-rules.ts';
 
 const NAME = 'changed-lint';
@@ -115,6 +115,7 @@ async function lint(root: string, files: readonly string[]): Promise<number> {
         borrowed: [...borrowed.recommended, ...borrowed.typed],
         publicExports: publicExportsOf(root),
       }),
+      ...promiseAsyncSet(),
     ],
   });
   const findings = report(root, await eslint.lintFiles([...files]));
