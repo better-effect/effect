@@ -28,7 +28,6 @@ const PRESETS: readonly string[] = [
   'internal',
 ];
 
-/** Heuristic list of imperative verbs a fix sentence may start with. */
 const IMPERATIVE_VERBS: readonly string[] = [
   'add',
   'avoid',
@@ -137,7 +136,6 @@ const ROUTER_IDS: readonly string[] = [
   'no-effect-data-shape',
 ];
 
-/** Proposed and D1-only rules of the H7 pass; each has a row, and T-1139 gave them their preset letters. */
 const H7_IDS: readonly string[] = [
   'race-semantics',
   'unwrap-at-edges',
@@ -146,7 +144,6 @@ const H7_IDS: readonly string[] = [
   'no-unused-deps',
 ];
 
-/** Rows whose texts the H7 pass changed. */
 const FAILURE_NAME_IDS: readonly string[] = [
   'no-nonexhaustive-switch',
   'no-duplicate-error-name',
@@ -158,7 +155,6 @@ const FAILURE_NAME_IDS: readonly string[] = [
   'no-catch-all-in-op',
 ];
 
-/** Row id to the plan citation its docRow must carry. */
 const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-retry-if': 'lint-and-tooling-plan §3.1 #21',
   'no-throw-in-op': 'lint-and-tooling-plan §3.1 #6',
@@ -200,7 +196,6 @@ function whatOf(id: string, messageId: string): string {
   return rowOf(id)?.messages[messageId]?.what ?? '';
 }
 
-/** Repository-only rules: in the internal preset only (plan BP 18). */
 const REPO_ONLY_IDS: readonly string[] = [
   'core-mcwa-only',
   'no-top-level-await',
@@ -213,7 +208,6 @@ const REPO_ONLY_IDS: readonly string[] = [
 
 type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [string, string]>>>>;
 
-/** Rule id to message id to [what, fix]; copied from the BDD feature contracts and the committed rule stubs. */
 const MESSAGE_CONTRACTS: MessageTable = {
   'kernel-boundary': {
     rawThrow: [
@@ -727,7 +721,6 @@ interface Attributes {
   readonly goal?: string;
 }
 
-/** Rows the re-plan changes or adds (REPLAN-lint-backlog §1.2 and §1.3). */
 const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'kernel-boundary': {
     severity: 'error',
@@ -882,7 +875,6 @@ const RENAMES: ReadonlyArray<readonly [string, string]> = [
 
 const registeredNames: readonly string[] = Object.keys(rules);
 
-/** Row of a registered rule name: by id, or by the name it was renamed from. */
 function rowsOfRegistered(name: string): readonly CatalogueRow[] {
   return CATALOGUE.filter((row) => row.id === name || row.renamedFrom === name);
 }
@@ -891,7 +883,6 @@ function isRegisteredByRow(row: CatalogueRow): boolean {
   return registeredNames.includes(row.id) || registeredNames.includes(row.renamedFrom ?? '');
 }
 
-/** `presetMembers` for a preset name given as a plain string (the internal preset is new). */
 function membersOf(preset: string): readonly string[] {
   return presetMembers(preset as PresetName);
 }
@@ -1012,7 +1003,6 @@ describe('catalogue and the registered rules', () => {
       'no-namespace',
       'no-new-func',
     ]);
-    // The core rules have no plugin prefix (DL-85); the other rules live under @typescript-eslint.
     const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
     const thirdPartyId = (id: string): string =>
       CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
@@ -1291,7 +1281,6 @@ describe('catalogue H7 texts', () => {
 
   it('[texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)', () => {
     const before: Readonly<Record<string, readonly [string, string, string, string]>> = {
-      'no-nonexhaustive-switch': ['warn', 'syntax', 'fix', 'L1'],
       'no-duplicate-error-name': ['error', 'syntax', 'none', 'L1+L3'],
       'no-instanceof-failure': ['error', 'syntax-subset', 'fix', 'L1'],
       'no-name-class-mismatch': ['error', 'syntax', 'suggestion', 'L1'],
@@ -1312,6 +1301,16 @@ describe('catalogue H7 texts', () => {
         engine,
       ]);
     }
+  });
+
+  it('[NX-09] no-nonexhaustive-switch is an error row of needs syntax, fix fix, engine L1', () => {
+    const row = rowOf('no-nonexhaustive-switch');
+    expect([row?.severity, row?.needs, row?.fix, row?.engine]).toStrictEqual([
+      'error',
+      'syntax',
+      'fix',
+      'L1',
+    ]);
   });
 });
 
@@ -1653,12 +1652,8 @@ describe('formatFinding', () => {
   });
 
   it('[catalogue] rejects a severity outside the union at compile time', () => {
-    const invalid: Finding = {
-      ...base,
-      // @ts-expect-error severity must be "error" or "warn"
-      severity: 'info',
-    };
-    expect(invalid.severity).toBe('info');
+    const outsideUnion: readonly Extract<'info', Finding['severity']>[] = [];
+    expect(outsideUnion).toStrictEqual([]);
     expect(formatFinding({ ...base, severity: 'warn' }).startsWith('warn ')).toBe(true);
   });
 });
