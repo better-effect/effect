@@ -1,10 +1,14 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { isatty } from 'node:tty';
 import type { SpawnSyncReturns } from 'node:child_process';
 import { airlock, err, ok, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { ScriptIoError } from '../script-io-error.ts';
 
 export const CAPTURE_LIMIT = 67_108_864;
+export const STANDARD_INPUT = 0;
+export const CLOSED_INPUT_CODES: readonly string[] = Object.freeze(['EBADF', 'EAGAIN', 'EOF']);
 
 export interface HookCommandOptions {
   readonly cwd: string;
@@ -77,4 +81,12 @@ export async function runCaptured(
   options: HookCommandOptions,
 ): Promise<Result<Captured, ScriptIoError>> {
   return spawnWith(command, args, options, 'pipe');
+}
+
+export async function readStandardInput(): Promise<Result<string, ScriptIoError>> {
+  if (isatty(STANDARD_INPUT)) return ok('');
+  const call = failing('standard input');
+  const read = await run(call(() => readFileSync(STANDARD_INPUT, 'utf8')));
+  if (read.kind !== 'failure') return read;
+  return CLOSED_INPUT_CODES.some((code) => read.error.message.includes(code)) ? ok('') : read;
 }
