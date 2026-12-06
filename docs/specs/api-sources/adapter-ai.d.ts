@@ -249,7 +249,7 @@ export type Generated<TOOLS extends ToolSet, OUTPUT extends AiOutput> = Generate
  */
 export declare function generate<TOOLS extends ToolSet = {}, OUTPUT extends AiOutput = TextOutput>(
   options: GenerateOptions<TOOLS, OUTPUT>,
-): Op<Generated<TOOLS, OUTPUT>, AiFailure, ModelDeps>;
+): NoInfer<Op<Generated<TOOLS, OUTPUT>, AiFailure, ModelDeps>>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 4. stream (N-C07-05; streams carry no E, ⚑ D-06)

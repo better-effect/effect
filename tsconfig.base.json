@@ -1,4 +1,5 @@
 {
+  "files": ["./tools/scripts/not-implemented.d.ts"],
   "compilerOptions": {
     "target": "es2023",
     "lib": ["es2024", "esnext.disposable", "dom"],

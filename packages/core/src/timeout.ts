@@ -1,16 +1,12 @@
+import { TimeoutLimitError, err, ok, scope, settle } from '@better-effect/kernel';
 import {
-  TimeoutLimitError,
   checkMs,
   endWith,
-  err,
   invoke,
-  ok,
   reportEnding,
   resolveContext,
   runReturned,
-  scope,
-  settle,
-} from '@better-effect/kernel';
+} from '@better-effect/kernel/internal';
 import { idempotent } from './idempotent.ts';
 import type { Idempotent } from './idempotent.ts';
 import type {
@@ -155,7 +151,7 @@ export function timeout(
   ms: number,
   options?: TimeoutOptions<unknown>,
 ): Op<unknown, unknown, unknown> {
-  const timed = (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> =>
+  const timed = async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> =>
     runTimeout(op, ms, options, deps, ctx);
   return options === undefined && 'idempotent' in op ? idempotent(timed) : timed;
 }
