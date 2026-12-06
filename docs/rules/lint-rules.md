@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 91 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 92 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -610,7 +610,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed. A configured third-party rule.
 
 - A promise is created and neither awaited nor handled
-  - Fix: Await it, return it, or hand it to a scope
+  - Fix: Await it, return it, or hand it to a scope; start a program with runMain from @better-effect/core
 
 ## no-floating-spawn
 
@@ -909,6 +909,15 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 - `repeat` has no `times` and no `until`, so only the signal can end it
   - Fix: Add a bound, or run it with a signal
+
+## no-undeclared-use
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed.
+
+- use: error not declared: {{name}}
+  - Fix: declare it in the op's spec
+- use: dep not declared: {{name}}
+  - Fix: declare it in the op's spec
 
 ## no-underscore-tag
 

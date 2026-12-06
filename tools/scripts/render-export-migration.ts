@@ -19,6 +19,7 @@ import {
   text,
 } from './render-export-parse.ts';
 import type { ExportRow, Group, GuideLink, ModuleDoc } from './render-export-parse.ts';
+import { isUnknownList } from './unknown-list.ts';
 
 export { GUIDE_FILE, idsIn, OUT_DIR, parseBundle, splitRow } from './render-export-parse.ts';
 export type { ExportRow, Group, GuideLink, ModuleDoc } from './render-export-parse.ts';
@@ -238,11 +239,11 @@ export async function loadGuide(
   if (!existsSync(file)) return ok(new Map());
   const loaded: unknown = await import(pathToFileURL(file).href);
   const table = isRecord(loaded) ? loaded['MAPPING'] : undefined;
-  if (!Array.isArray(table)) {
+  if (!isUnknownList(table)) {
     return failure(`${MAPPING_SOURCE} does not export an array "MAPPING"`);
   }
   const entries: GuideLink[] = [];
-  for (const entry of table as readonly unknown[]) {
+  for (const entry of table) {
     if (isRecord(entry) && text(entry['anchor']) !== '' && text(entry['key']) !== '') {
       entries.push({
         key: text(entry['key']),

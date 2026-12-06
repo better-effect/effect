@@ -73,6 +73,7 @@ import { noUnboundedCapacityRule } from './no-unbounded-capacity.ts';
 import { noUnboundedRepeatRule } from './no-unbounded-repeat.ts';
 import { noUnderscoreTagRule } from './no-underscore-tag.ts';
 import { noUnfilteredRetryRule } from './no-unfiltered-retry.ts';
+import { noUndeclaredUseRule } from './no-undeclared-use.ts';
 import { noUnlistedSecretRule } from './no-unlisted-secret.ts';
 import { noUnmappedFailureRule } from './no-unmapped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
@@ -159,6 +160,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unbounded-repeat': noUnboundedRepeatRule,
   'no-underscore-tag': noUnderscoreTagRule,
   'no-unfiltered-retry': noUnfilteredRetryRule,
+  'no-undeclared-use': noUndeclaredUseRule,
   'no-unlisted-secret': noUnlistedSecretRule,
   'no-unmapped-failure': noUnmappedFailureRule,
   'no-unused-deps': noUnusedDepsRule,
