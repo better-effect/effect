@@ -1435,7 +1435,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       status: 'built',
       docRow: 'lint-and-tooling-plan §4.1',
       what: 'A promise is created and neither awaited nor handled',
-      how: 'Await it, return it, or hand it to a scope',
+      how: 'Await it, return it, or hand it to a scope; start a program with runMain from @better-effect/core',
     }),
   ),
   Object.freeze(
