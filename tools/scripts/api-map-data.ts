@@ -36,24 +36,24 @@ const isTrackingEntry = (value: unknown): value is TrackingEntry =>
 
 function trackingEntriesOf(value: unknown): Record<string, TrackingEntry> | undefined {
   if (!isRecord(value)) return undefined;
-  const entries: Record<string, TrackingEntry> = {};
+  const pairs: (readonly [string, TrackingEntry])[] = [];
   for (const [name, entry] of Object.entries(value)) {
     if (!isTrackingEntry(entry)) return undefined;
-    entries[name] = entry;
+    pairs.push([name, entry]);
   }
-  return entries;
+  return Object.fromEntries(pairs);
 }
 
 function trackingOf(data: Readonly<Record<string, unknown>>): Result<Tracking, ApiMapError> {
-  const result: Record<string, Record<string, TrackingEntry>> = {};
+  const pairs: (readonly [string, Record<string, TrackingEntry>])[] = [];
   for (const [key, exported] of Object.entries(data)) {
     const entries = trackingEntriesOf(exported);
     if (entries === undefined) {
       return failure(`invalid tracking.json: "${key}" must map export names to tracking entries`);
     }
-    result[key] = entries;
+    pairs.push([key, entries]);
   }
-  return ok(result);
+  return ok(Object.fromEntries(pairs));
 }
 
 export async function parseTracking(text: string): Promise<Result<Tracking, ApiMapError>> {
