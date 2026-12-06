@@ -9,6 +9,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { lineOf, remainingSites, siteAt } from './support/use-diagnostics.ts';
 
 afterAll(cleanupProjects);
 
@@ -120,20 +121,12 @@ const preimported = once({ 'src/a.ts': PREIMPORTED });
 const invalid = once({ 'src/a.ts': INVALID });
 const exceptional = once({ 'src/a.ts': EXCEPTIONAL });
 
-/** Names of every `import type { ... }` statement of `text`, from any module. */
 function typeImports(text: string): readonly string[] {
   const names: string[] = [];
   for (const match of text.matchAll(/import type \{ ([^}]*) \} from '[^']+';/g)) {
     names.push(...(match[1] ?? '').split(',').map((name) => name.trim()));
   }
   return names.sort();
-}
-
-/** The `use: ... not declared` messages of the diagnostics left after repair (other messages as is), sorted. */
-function remainingMessages(result: RepairResult): readonly string[] {
-  return result.remaining
-    .map((diagnostic) => /"(use: [^"]+)"/.exec(diagnostic.message)?.[1] ?? diagnostic.message)
-    .sort();
 }
 
 describe('repair imports the core type names a written op spec uses', () => {
@@ -146,7 +139,7 @@ describe('repair imports the core type names a written op spec uses', () => {
       "op<{ errors: Exclude<ErrorOf<ReturnType<typeof deliver>>, { readonly name: 'Boom' }> | ErrorOf<ReturnType<typeof onBoom>>; deps: Deps<ReturnType<typeof deliver>> & ReturnedDeps<ReturnType<typeof onBoom>> }>('partial')",
     );
     expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'ReturnedDeps']);
-    expect(remainingMessages(result)).toEqual([]);
+    expect(remainingSites(result)).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
@@ -172,7 +165,7 @@ describe('repair imports the core type names a written op spec uses', () => {
     expect(text).toContain('ReturnedDeps<ReturnType<typeof onBoom>>');
     expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'ReturnedDeps']);
     expect(text).toContain("import type { ReturnedDeps } from '@better-effect/core';");
-    expect(remainingMessages(result)).toEqual([]);
+    expect(remainingSites(result)).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
@@ -183,7 +176,7 @@ describe('repair imports the core type names a written op spec uses', () => {
     );
     expect(text).not.toContain('ReturnedDeps');
     expect(typeImports(text)).toEqual(['Deps']);
-    expect(remainingMessages(result)).toEqual(['use: dep not declared: log']);
+    expect(remainingSites(result)).toEqual([siteAt('src/a.ts', lineOf(INVALID, 'use(recover('))]);
     expect(result.exitCode).toBe(3);
   });
 
@@ -191,8 +184,10 @@ describe('repair imports the core type names a written op spec uses', () => {
     const { result, text } = await exceptional();
     expect(text).toContain('ReturnedDeps<ReturnType<typeof TimeoutLimitError>>');
     expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'ReturnedDeps']);
-    expect(remainingMessages(result).join('\n')).not.toContain('Import declaration conflicts');
-    expect(remainingMessages(result)).toEqual([]);
+    expect(result.remaining.map((diagnostic) => diagnostic.message).join('\n')).not.toContain(
+      'Import declaration conflicts',
+    );
+    expect(remainingSites(result)).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
 });

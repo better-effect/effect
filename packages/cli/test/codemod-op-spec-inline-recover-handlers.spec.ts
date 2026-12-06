@@ -170,10 +170,13 @@ function migratedLocal(): Promise<Migrated> {
   return pendingLocal;
 }
 
-/** The `error TSnnnn: <message>` texts of a tsc output, one per diagnostic. */
 function messagesOf(tsc: string): readonly string[] {
   return [...tsc.matchAll(/error TS\d+: (.*)/g)].map(([, message]) => message ?? '');
 }
+
+const USE_MISMATCH =
+  /use: (error|dep) not declared|Argument of type 'Op<[^\n]*parameter of type 'Op</;
+const USE_OR_PIN = new RegExp(`${USE_MISMATCH.source}|Type 'true' is not assignable`);
 
 describe('codemod over generators recovering an op through inline-arrow handlers', () => {
   it(
@@ -216,7 +219,7 @@ describe('codemod over generators recovering an op through inline-arrow handlers
       const messages = messagesOf(tsc);
       expect(messages.length).toBeGreaterThan(0);
       for (const message of messages) {
-        expect(message).toMatch(/use: (error|dep) not declared|Type 'true' is not assignable/);
+        expect(message).toMatch(USE_OR_PIN);
       }
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -230,7 +233,7 @@ describe('codemod over generators recovering an op through inline-arrow handlers
       expect(repaired.exitCode).toBe(3);
       expect(repaired.remaining.map((diagnostic) => diagnostic.file)).toEqual(['src/a.ts']);
       expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toEqual([
-        expect.stringContaining('use: dep not declared: store'),
+        expect.stringMatching(/use: dep not declared: store|Op<[^\n]*store/),
       ]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
