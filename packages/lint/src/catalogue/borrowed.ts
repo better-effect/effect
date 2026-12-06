@@ -8,7 +8,7 @@ import {
   TS,
   UNREACHABLE_SPEC,
 } from './globs.ts';
-import { UNREACHABLE_REASON, deepFreeze, rootOff } from './internal-settings.ts';
+import { UNREACHABLE_REASON, deepFreeze, rootOff, testOff } from './internal-settings.ts';
 
 export interface BorrowedRow {
   readonly id: string;
@@ -23,6 +23,7 @@ const NATIVE: readonly LintHost[] = Object.freeze<LintHost[]>(['rslint', 'oxlint
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const RSLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['rslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
+const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
 const DEPTH_LIMIT = 3;
@@ -117,6 +118,13 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('node/no-unsupported-features/node-builtins', RSLINT),
     plain('node/no-unsupported-features/es-builtins', RSLINT),
     plain('node/no-unsupported-features/es-syntax', RSLINT),
+    plain('no-param-reassign', RSLINT),
+    { id: 'eqeqeq', host: RSLINT, internal: [on(TS, ['always', { null: 'ignore' }])] },
+    {
+      id: 'no-template-curly-in-string',
+      host: RSLINT,
+      internal: [on(TS), testOff(TEMPLATE_TEXT_REASON)],
+    },
     plain('oxc/no-accumulating-spread', OXLINT),
     {
       id: 'import/no-default-export',
