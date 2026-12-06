@@ -42,6 +42,24 @@ const ROWS: readonly HostRow[] = [
       eslint: '@typescript-eslint/prefer-nullish-coalescing',
     },
   },
+  {
+    id: 'LH-19',
+    file: 'strict-boolean-string.ts',
+    title: 'a string used as a condition is reported by the typed hosts',
+    rules: {
+      rslint: '@typescript-eslint/strict-boolean-expressions',
+      eslint: '@typescript-eslint/strict-boolean-expressions',
+    },
+  },
+  {
+    id: 'LH-20',
+    file: 'strict-boolean-nullable.ts',
+    title: 'a nullable boolean used as a condition is reported by the typed hosts',
+    rules: {
+      rslint: '@typescript-eslint/strict-boolean-expressions',
+      eslint: '@typescript-eslint/strict-boolean-expressions',
+    },
+  },
 ];
 
 describe('lint hosts', () => {
