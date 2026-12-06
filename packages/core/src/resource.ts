@@ -3,7 +3,6 @@ import {
   NamedError,
   checkMs,
   err,
-  invoke,
   isAborted,
   op,
   ok,
@@ -12,6 +11,7 @@ import {
   scope,
   settle,
 } from '@better-effect/kernel';
+import { invoke } from '@better-effect/kernel/internal';
 import type {
   Clock,
   Ok,
