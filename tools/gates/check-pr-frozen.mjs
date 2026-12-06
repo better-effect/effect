@@ -877,7 +877,7 @@ async function checkAgainstBaseline(cwd, redSha, baseSha) {
   if (endpoints.kind !== "ok") return endpoints;
   const violations = await ownFrozenChanges(
     endpoints.value,
-    (file) => isInheritedFromBase(cwd, file, history.value)
+    async (file) => isInheritedFromBase(cwd, file, history.value)
   );
   if (violations.kind !== "ok") return violations;
   const short = redSha.slice(0, SHORT_SHA_LENGTH);
@@ -903,13 +903,9 @@ async function main(env, cwd) {
 var code = await runAsEntry(
   argv[1],
   import.meta.filename,
-  () => main(process.env, process.cwd())
+  async () => main(process.env, process.cwd())
 );
 if (code !== void 0) process.exitCode = code;
 export {
-  ENV_BASE,
-  ENV_BODY,
-  ENV_DRAFT,
-  RED_SHA_LINE,
   main
 };
