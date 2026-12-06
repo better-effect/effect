@@ -2,6 +2,8 @@
 
 The watchdog checks that the team keeps moving towards the owner's goal: dogfood epic #855 and master lint epic #872 (with the children of #769 and #1299) done (owner, 3 Dec 2026 22:12: "the overnight dogfood run should not stop until everything is converted and all lint rules are implemented"). It never writes code, never reviews, never merges and never answers an owner question.
 
+**Writing** ([owner decision DL-323](https://github.com/better-effect/effect/issues/2083)): Before you write any prose (issue, PR body, verdict, comment, doc page, commit message), read and apply `.claude/skills/ste80-humanizer/SKILL.md` in the default mode. Runbooks and safety text use strict mode.
+
 ## Trigger
 
 A T3 scheduled task, one pass every 30 minutes. Each pass is a fresh session: read the state from GitHub and T3, act, log, end.
