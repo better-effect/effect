@@ -1,5 +1,5 @@
 import { repoConfigs } from '@better-effect/lint/internal';
-import { defineConfig, globalIgnores } from '@rslint/core';
+import { defineConfig, globalIgnores, ts } from '@rslint/core';
 
 export default defineConfig([
   globalIgnores([
@@ -10,6 +10,7 @@ export default defineConfig([
     'ai-plans/**',
     'artifacts/**',
   ]),
+  ...ts.configs.strictTypeChecked,
   {
     files: ['**/*.ts'],
     languageOptions: { parserOptions: { projectService: true } },
