@@ -2,23 +2,17 @@ import { isAborted, monotonicNow, resolveContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { err, ok } from './result.ts';
 import type { OpResult } from './result.ts';
-import type { Clock, Op, RunContext, TagOf } from './types.ts';
+import type { Clock, Op, RunContext, NameOf } from './types.ts';
 
-/** The part of the airlock options that turns an untyped thrown value into a typed failure. */
 export interface AirlockBaseOptions<E> {
   readonly classify: (thrown: unknown) => E;
 }
 
-/** A class whose instances an airlock can classify a thrown value into. */
 export type FailureClass = abstract new (...args: never[]) => unknown;
 
-/** How many extra times an airlock tries a call again when `times` is not given. */
 export const AIRLOCK_RETRY_TIMES = 3;
-/** The longest wait, in milliseconds, before the first retry of the default backoff. */
 export const AIRLOCK_RETRY_BASE = 100;
-/** How much the longest wait of the default backoff grows with each further retry. */
 export const AIRLOCK_RETRY_FACTOR = 2;
-/** The longest wait, in milliseconds, that the default backoff grows to. */
 export const AIRLOCK_RETRY_MAX_DELAY = 2000;
 
 const TIMES_MESSAGE = 'airlock: times must be a count';
@@ -42,12 +36,11 @@ type AirlockSpacing<E> =
     };
 
 type RetryChoice<E> =
-  | TagOf<E>
-  | readonly TagOf<E>[]
+  | NameOf<E>
+  | readonly NameOf<E>[]
   | ((failure: E) => boolean | PromiseLike<boolean>)
   | false;
 
-/** `classify` plus the retry fields of `retry()`; `retryOnError: false` turns retry off. */
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
   readonly retryOnError?: RetryChoice<NoInfer<E>>;
   readonly times?: number;
@@ -64,10 +57,8 @@ function propertyOf(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 }
 
-/** True only when `failure` is an object whose `transient` property reads exactly `true`. */
 export const isTransient = (failure: unknown): boolean => propertyOf(failure, 'transient') === true;
 
-/** Runs a call that throws untyped errors as an op with typed failures. */
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
 function isAbortEcho(thrown: unknown, signal: AbortSignal): boolean {
@@ -165,7 +156,6 @@ async function waitedForRetry<E>(
   return true;
 }
 
-/** Builds an airlock: every failure of a call is classified, and the ones to retry are tried again. */
 export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
   const { classify, retryOnError = isTransient, times = AIRLOCK_RETRY_TIMES } = options;
   const rules: RetryRules<E> = {

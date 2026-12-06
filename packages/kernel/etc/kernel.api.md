@@ -18,25 +18,25 @@ export class AbandonedWork extends Error {
     readonly names: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
-// @public
+// @public (undocumented)
 export function airlock<E>(options: AirlockOptions<E>): Airlock<E>;
 
-// @public
+// @public (undocumented)
 export const AIRLOCK_RETRY_BASE = 100;
 
-// @public
+// @public (undocumented)
 export const AIRLOCK_RETRY_FACTOR = 2;
 
-// @public
+// @public (undocumented)
 export const AIRLOCK_RETRY_MAX_DELAY = 2000;
 
-// @public
+// @public (undocumented)
 export const AIRLOCK_RETRY_TIMES = 3;
 
-// @public
+// @public (undocumented)
 export interface AirlockBaseOptions<E> {
     // (undocumented)
     readonly classify: (thrown: unknown) => E;
@@ -44,7 +44,7 @@ export interface AirlockBaseOptions<E> {
 
 // Warning: (ae-forgotten-export) The symbol "AirlockSpacing" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public (undocumented)
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
     readonly retryOnError?: RetryChoice<NoInfer<E>>;
     readonly times?: number;
@@ -106,7 +106,7 @@ export function err<E>(error: E): Err<E>;
 // @public (undocumented)
 export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
 
-// @public
+// @public (undocumented)
 export type FailureClass = abstract new (...args: never[]) => unknown;
 
 // @public (undocumented)
@@ -139,7 +139,7 @@ export type HandlerReturn<H> = {
 
 // @public (undocumented)
 export type Handlers<E> = {
-    readonly [T in TagOf<E>]?: (error: Extract<E, {
+    readonly [T in NameOf<E>]?: (error: Extract<E, {
         readonly name: T;
     }>) => unknown;
 };
@@ -153,7 +153,7 @@ export const INVALID_ABANDON_AFTER_MESSAGE = "abandonAfter must be a positive nu
 // @public (undocumented)
 export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 
-// @public
+// @public (undocumented)
 export const isTransient: (failure: unknown) => boolean;
 
 // @public (undocumented)
@@ -204,6 +204,11 @@ export interface NamedErrorConstructor<Tag extends string> {
 }
 
 // @public (undocumented)
+export type NameOf<E> = E extends {
+    readonly name: infer T extends string;
+} ? T : never;
+
+// @public (undocumented)
 export function notImplemented(): never;
 
 // @public (undocumented)
@@ -247,6 +252,7 @@ export interface OpContext<E, R> {
     sleep(ms: number, options?: SleepOptions): Promise<void>;
     // (undocumented)
     use<A, E2, R2>(sub: UseArg<A, E2, R2, E, R>): Promise<A>;
+    // (undocumented)
     waitUntil(sub: Op<unknown, unknown, R>): void;
 }
 
@@ -311,15 +317,19 @@ export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R,
 
 // @public (undocumented)
 export interface RunContext {
+    // (undocumented)
     readonly attempt?: number;
     // (undocumented)
     readonly clock?: Clock;
+    // (undocumented)
     readonly detachGraceMs?: number;
     // (undocumented)
     readonly random?: () => number;
+    // (undocumented)
     readonly shutdown?: AbortSignal;
     // (undocumented)
     readonly signal?: AbortSignal;
+    // (undocumented)
     readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
 }
 
@@ -377,11 +387,6 @@ export type SpecErrors<S> = S extends {
 } ? E : never;
 
 // @public (undocumented)
-export type TagOf<E> = E extends {
-    readonly name: infer T extends string;
-} ? T : never;
-
-// @public (undocumented)
 export interface Task<A, E> {
     // (undocumented)
     abort(reason?: unknown): void;
@@ -404,7 +409,7 @@ export interface TimeoutOptions<X> {
 }
 
 // @public (undocumented)
-export type UnknownTags<E, H> = [Exclude<keyof H, TagOf<E>>] extends [never] ? [] : [unknownTag: Exclude<keyof H, TagOf<E>>];
+export type UnknownTags<E, H> = [Exclude<keyof H, NameOf<E>>] extends [never] ? [] : [unknownTag: Exclude<keyof H, NameOf<E>>];
 
 // @public (undocumented)
 export function unreachable(message?: string): never;
@@ -413,7 +418,7 @@ export function unreachable(message?: string): never;
 export function unwrap<A, E>(result: Result<A, E>): A;
 
 // @public (undocumented)
-export type UseArg<A, E2, R2, E, R> = [Exclude<E2, E>] extends [never] ? [R] extends [R2] ? Op<A, E2, R2> : `use: dep not declared: ${Exclude<keyof R2, keyof R> & string}` : `use: error not declared: ${TagOf<Exclude<E2, E>>}`;
+export type UseArg<A, E2, R2, E, R> = [Exclude<E2, E>] extends [never] ? [R] extends [R2] ? Op<A, E2, R2> : `use: dep not declared: ${Exclude<keyof R2, keyof R> & string}` : `use: error not declared: ${NameOf<Exclude<E2, E>>}`;
 
 // @public (undocumented)
 export type ValueOf<O> = O extends Op<infer A, unknown, never> ? A : never;
@@ -428,7 +433,7 @@ export function yieldNow(): Promise<void>;
 
 // Warnings were encountered during analysis:
 //
-// dist/airlock.d.ts:33:5 - (ae-forgotten-export) The symbol "RetryChoice" needs to be exported by the entry point index.d.ts
+// dist/airlock.d.ts:26:5 - (ae-forgotten-export) The symbol "RetryChoice" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
