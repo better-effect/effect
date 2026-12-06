@@ -149,7 +149,7 @@ describe('generated-paths', () => {
       ),
     );
     expect(records.map(({ line }) => line)).toEqual([1, 2, 3]);
-    for (const record of records) expect(record.problem).toEqual(expect.any(String));
+    for (const record of records) expect(typeof record.problem).toBe('string');
   });
 
   it('[GP-03] a repository where every pattern is backed and the block is fresh has no finding (valid)', async () => {
@@ -324,8 +324,8 @@ describe('generated-paths', () => {
     expect(records.map(({ pattern }) => pattern).toSorted()).toEqual([...REAL_PATTERNS].toSorted());
     for (const record of records) {
       expect(record.problem, record.pattern).toBeUndefined();
-      expect(record.generator, record.pattern).toEqual(expect.any(String));
-      expect(record.gate, record.pattern).toEqual(expect.any(String));
+      expect(typeof record.generator, record.pattern).toBe('string');
+      expect(typeof record.gate, record.pattern).toBe('string');
     }
     const attributes = spawnSync(
       'git',
