@@ -110,10 +110,10 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 
 ## Entry points
 
-| Import path                      | Contents                                    |
-| -------------------------------- | ------------------------------------------- |
-| `@better-effect/kernel`          | every export of the files above, by name    |
-| `@better-effect/kernel/internal` | plumbing that core builds on; not for users |
+| Import path                      | Contents                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------ |
+| `@better-effect/kernel`          | the API only: ops, results, errors, scopes, airlocks and the fake clock        |
+| `@better-effect/kernel/internal` | the plumbing that core builds on, from the `src/internal` files; not for users |
 
 ## RED placeholders
 
