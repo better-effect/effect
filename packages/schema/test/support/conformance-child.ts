@@ -1,5 +1,6 @@
+import { inspect } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { op, run, settle, unreachable, yieldNow } from '@better-effect/core';
+import { op, run, settle, timeout, unreachable, yieldNow } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { decode, encode, ParseError } from '../../src/index.ts';
 import type { StandardSchema } from '../../src/index.ts';
@@ -84,17 +85,9 @@ function counter(): { readonly check: () => boolean; readonly calls: () => numbe
 }
 
 async function within<T>(pending: Promise<T>, ms: number): Promise<T | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => {
-      resolve(undefined);
-    }, ms);
-  });
-  try {
-    return await Promise.race([pending, expired]);
-  } finally {
-    clearTimeout(timer);
-  }
+  const waiting = op('within')(() => pending);
+  const result = await run(timeout(waiting, ms));
+  return result.kind === 'ok' ? result.value : undefined;
 }
 
 async function userCase(schema: StandardSchema): Promise<CaseSummary> {
@@ -117,20 +110,20 @@ async function redactionCase(schemas: FamilySchemas): Promise<CaseSummary> {
   let inputAbsent = false;
   if (result.kind === 'failure' && result.error instanceof ParseError) {
     const { message, issues } = result.error;
-    const texts = [message, ...issues.map((issue) => issue.message), JSON.stringify(result.error)];
+    const texts = [message, ...issues.map((issue) => issue.message), inspect(result.error)];
     inputAbsent = texts.every((text) => !text.includes(SECRET));
   }
   return summary('K04', result, ['errorName', 'issuePaths'], { inputAbsent });
 }
 
 async function throwingRefinementCase(schemas: FamilySchemas): Promise<CaseSummary> {
-  const boom = new Error('boom');
-  const schema = schemas.refinedString(() => {
-    throw boom;
-  });
+  const schema = schemas.refinedString(() => unreachable('boom'));
   const result = await run(decode(schema)('a'), {});
   return summary('K05', result, [], {
-    sameThrown: result.kind === 'defect' && result.defect === boom,
+    sameThrown:
+      result.kind === 'defect' &&
+      result.defect instanceof Error &&
+      result.defect.message === 'unreachable: boom',
   });
 }
 
@@ -161,10 +154,11 @@ async function passThroughCase(schemas: FamilySchemas): Promise<CaseSummary> {
     functionCalls += 1;
   };
   const thenable = {
-    // oxlint-disable-next-line unicorn/no-thenable -- a thenable nested in an array is the input under test
+    /* oxlint-disable unicorn/no-thenable -- a thenable nested in an array is the input under test */
     then(): void {
       thenCalls += 1;
     },
+    /* oxlint-enable unicorn/no-thenable */
   };
   const references: readonly unknown[] = [lookAlike, callable, [lookAlike, callable, thenable]];
   const primitives: readonly unknown[] = [-0, 0n, null, undefined];
@@ -300,11 +294,12 @@ async function abortedDuringCase(schemas: FamilySchemas): Promise<CaseSummary> {
 async function thenableOutputCase(schemas: FamilySchemas): Promise<CaseSummary> {
   let calls = 0;
   const thenable = {
-    // oxlint-disable-next-line unicorn/no-thenable -- a thenable output is the input under test
+    /* oxlint-disable unicorn/no-thenable -- a thenable output is the input under test */
     then(resolve: (value: string) => void): void {
       calls += 1;
       resolve(ADOPTED);
     },
+    /* oxlint-enable unicorn/no-thenable */
   };
   const schema = schemas.anything();
   const direct = await run(decode(schema)(thenable), {});

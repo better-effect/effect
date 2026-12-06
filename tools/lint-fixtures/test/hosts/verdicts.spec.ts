@@ -4,11 +4,13 @@ import {
   HOSTS,
   completedViolation,
   noDiagnostic,
+  ownedViolation,
+  ownershipVerdict,
   rejectionProblems,
   syntheticRun,
   violationVerdict,
 } from './expectations.ts';
-import type { HostName } from './expectations.ts';
+import type { HostName, HostRun } from './expectations.ts';
 
 describe('lint host verdicts', () => {
   it('[LH-14] a wrapped engine crash or an unrelated failure is not a config rejection', () => {
@@ -64,5 +66,49 @@ describe('lint host verdicts', () => {
       problems: ['exit status 137, expected 1'],
       reported: true,
     });
+  });
+
+  const firstRow = {
+    id: 'LH-01',
+    file: 'export-all.ts',
+    title: 'export-star re-export',
+    owner: 'rslint' as const,
+    rules: {
+      oxlint: 'local(no-export-all)',
+      rslint: 'no-restricted-syntax',
+      eslint: 'no-restricted-syntax',
+    },
+  };
+
+  const quiet = (): HostRun => ({ result: syntheticRun({}), findings: [] });
+
+  it('[LH-19][regression] a host that reports a rule it does not own breaks the ownership check and is named', () => {
+    const reporting = (rule: string): HostRun => ({
+      result: syntheticRun({}),
+      findings: [{ file: firstRow.file, rule }],
+    });
+    const verdict = ownershipVerdict(firstRow, {
+      oxlint: quiet(),
+      rslint: reporting(firstRow.rules.rslint),
+      eslint: reporting(firstRow.rules.eslint),
+    });
+    expect(verdict).not.toEqual(ownedViolation(firstRow));
+    expect(verdict.others).toEqual([
+      { host: 'oxlint', reported: false },
+      { host: 'eslint', reported: true },
+    ]);
+  });
+
+  it('[LH-20][regression] an owner that crashed with status 137 is not counted as having reported', () => {
+    const verdict = ownershipVerdict(firstRow, {
+      oxlint: quiet(),
+      rslint: {
+        result: syntheticRun({ status: 137 }),
+        findings: [{ file: firstRow.file, rule: firstRow.rules.rslint }],
+      },
+      eslint: quiet(),
+    });
+    expect(verdict.owner.problems).toEqual(['exit status 137, expected 1']);
+    expect(verdict).not.toEqual(ownedViolation(firstRow));
   });
 });

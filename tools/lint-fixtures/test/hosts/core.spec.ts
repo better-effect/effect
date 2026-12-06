@@ -6,7 +6,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-09',
     file: 'eval-call.ts',
-    title: 'direct eval is reported by every host',
+    title: 'direct eval is reported by its owning tool',
+    owner: 'rslint',
     rules: {
       oxlint: 'eslint(no-eval)',
       rslint: 'no-eval',
@@ -16,7 +17,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-10',
     file: 'function-constructor.ts',
-    title: 'Function constructor is reported by every host',
+    title: 'Function constructor is reported by its owning tool',
+    owner: 'rslint',
     rules: {
       oxlint: 'eslint(no-new-func)',
       rslint: 'no-new-func',
@@ -26,7 +28,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-11',
     file: 'implied-eval.ts',
-    title: 'string handler of setTimeout is reported by every host',
+    title: 'string handler of setTimeout is reported by its owning tool',
+    owner: 'rslint',
     rules: {
       oxlint: 'eslint(no-implied-eval)',
       rslint: '@typescript-eslint/no-implied-eval',
@@ -36,7 +39,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-12',
     file: 'implied-eval-interval.ts',
-    title: 'string handler of setInterval is reported by every host',
+    title: 'string handler of setInterval is reported by its owning tool',
+    owner: 'rslint',
     rules: {
       oxlint: 'eslint(no-implied-eval)',
       rslint: '@typescript-eslint/no-implied-eval',
