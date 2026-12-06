@@ -4,6 +4,7 @@
   "projectType": "library",
   "sourceRoot": "packages/schedule/src",
   "tags": ["scope:lib", "type:package"],
+  "implicitDependencies": ["!tools"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",
