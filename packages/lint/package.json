@@ -35,6 +35,7 @@
     "gen:presets": "node src/gen-oxlint-presets.ts"
   },
   "dependencies": {
+    "@better-effect/kernel": "workspace:^",
     "@oxlint/plugins": "catalog:"
   },
   "devDependencies": {

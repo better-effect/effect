@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -883,9 +884,23 @@ function isRegisteredByRow(row: CatalogueRow): boolean {
   return registeredNames.includes(row.id) || registeredNames.includes(row.renamedFrom ?? '');
 }
 
+const PRESET_LIST: readonly PresetName[] = [
+  'recommended',
+  'strict',
+  'migrate-from-effect',
+  'typed',
+  'internal',
+];
+
 function membersOf(preset: string): readonly string[] {
-  return presetMembers(preset as PresetName);
+  const name = PRESET_LIST.find((candidate) => candidate === preset);
+  return name === undefined ? [] : presetMembers(name);
 }
+
+type CollectLines = (root: string, min: number) => ReadonlyMap<string, unknown>;
+type NormaliseLine = (line: string) => string;
+const isCollectLines = (value: unknown): value is CollectLines => typeof value === 'function';
+const isNormaliseLine = (value: unknown): value is NormaliseLine => typeof value === 'function';
 
 function firstWord(text: string): string {
   return (text.trim().split(/\s+/)[0] ?? '').toLowerCase();
@@ -996,14 +1011,22 @@ describe('catalogue and the registered rules', () => {
     );
     expect(builtBorrowed.map((row) => row.id).sort()).toEqual([
       'consistent-type-imports',
+      'no-async-promise-executor',
       'no-empty',
       'no-eval',
       'no-floating-promises',
       'no-misused-promises',
       'no-namespace',
       'no-new-func',
+      'no-unsafe-finally',
     ]);
-    const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
+    const CORE_IDS: ReadonlySet<string> = new Set([
+      'no-empty',
+      'no-eval',
+      'no-new-func',
+      'no-unsafe-finally',
+      'no-async-promise-executor',
+    ]);
     const thirdPartyId = (id: string): string =>
       CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
     for (const row of builtBorrowed) expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
@@ -1061,11 +1084,13 @@ describe('catalogue messages', () => {
       'test',
     );
     const loaded: unknown = await import(script);
-    const api = loaded as {
-      readonly collectLines: (root: string, min: number) => ReadonlyMap<string, unknown>;
-      readonly normaliseLine: (line: string) => string;
-    };
-    expect(typeof api.collectLines).toBe('function');
+    const collectLines: unknown = Reflect.get(Object(loaded), 'collectLines');
+    const normaliseLine: unknown = Reflect.get(Object(loaded), 'normaliseLine');
+    assert(
+      isCollectLines(collectLines) && isNormaliseLine(normaliseLine),
+      'the gate exports its helpers',
+    );
+    const api = { collectLines, normaliseLine };
     const sentences: string[] = [];
     for (const row of CATALOGUE) {
       for (const message of Object.values(row.messages)) {
@@ -1465,6 +1490,8 @@ describe('catalogue renames', () => {
   }
 });
 
+type OnlyNever<T extends never> = T;
+
 describe('formatFinding', () => {
   const base: Finding = {
     severity: 'error',
@@ -1650,7 +1677,7 @@ describe('formatFinding', () => {
   });
 
   it('[catalogue] rejects a severity outside the union at compile time', () => {
-    const outsideUnion: readonly Extract<'info', Finding['severity']>[] = [];
+    const outsideUnion: readonly OnlyNever<Extract<'info', Finding['severity']>>[] = [];
     expect(outsideUnion).toEqual([]);
     expect(formatFinding({ ...base, severity: 'warn' }).startsWith('warn ')).toBe(true);
   });

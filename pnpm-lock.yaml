@@ -342,6 +342,9 @@ importers:
 
   packages/lint:
     dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
       '@oxlint/plugins':
         specifier: 'catalog:'
         version: 1.95.0

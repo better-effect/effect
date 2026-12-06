@@ -26,21 +26,23 @@ export interface BetterEffectLintPlugin {
     };
 }
 
-// @public
+// @public (undocumented)
 export interface Borrowed {
+    // (undocumented)
     readonly recommended: readonly BorrowedRule[];
     // (undocumented)
     readonly repo: readonly BorrowedRule[];
+    // (undocumented)
     readonly typed: readonly BorrowedRule[];
 }
 
-// @public
+// @public (undocumented)
 export const borrowed: Borrowed;
 
-// @public
+// @public (undocumented)
 export const BORROWED_TYPESCRIPT_FILES: readonly string[];
 
-// @public
+// @public (undocumented)
 export interface BorrowedRule {
     // (undocumented)
     readonly id: string;
@@ -52,7 +54,7 @@ export interface BorrowedRule {
     readonly options: readonly unknown[];
 }
 
-// @public
+// @public (undocumented)
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets;
 
 // @public (undocumented)
@@ -122,7 +124,7 @@ export type Confidence = 'high' | 'medium' | 'low';
 
 // Warning: (ae-forgotten-export) The symbol "PluginPresetName" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public (undocumented)
 export const configs: Readonly<Record<PluginPresetName, readonly FlatConfigEntry[]>>;
 
 // @public
@@ -156,8 +158,9 @@ export interface FixMessagePlugin {
     }>>;
 }
 
-// @public
+// @public (undocumented)
 export interface FlatConfigEntry {
+    // (undocumented)
     readonly files?: readonly string[];
     // (undocumented)
     readonly name: string;
@@ -239,36 +242,36 @@ export type NodeRecord = {
     readonly [key: string]: unknown;
 };
 
-// @public
+// @public (undocumented)
 export const OXLINT_PRESET_FILES: readonly PresetName[];
 
-// @public
+// @public (undocumented)
 const plugin: YagniPlugin;
 export default plugin;
 export { plugin }
 
-// @public
+// @public (undocumented)
 export const PLUGIN_PREFIX = "@better-effect";
 
-// @public
+// @public (undocumented)
 export function presetRowIds(name: PresetName): readonly string[];
 
-// @public
+// @public (undocumented)
 export type PresetRules = Readonly<Record<string, RuleLevel>>;
 
-// @public
+// @public (undocumented)
 export type Presets = Readonly<Record<PresetName, PresetRules>>;
 
-// @public
+// @public (undocumented)
 export const presets: Presets;
 
 // @public
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 
-// @public
+// @public (undocumented)
 export function renderOxlintPreset(name: PresetName): string;
 
-// @public
+// @public (undocumented)
 export const repoConfigs: {
     readonly internal: readonly FlatConfigEntry[];
 };
@@ -285,7 +288,7 @@ export interface RuleHints {
 // @public
 export type RuleId = 'migrate-imports' | 'migrate-pipe' | 'migrate-tagged-error' | 'migrate-gen' | 'migrate-promise-interop' | 'migrate-combinators' | 'migrate-error-handling' | 'migrate-time' | 'migrate-concurrency' | 'migrate-schedule' | 'migrate-cache' | 'migrate-services' | 'migrate-run' | 'migrate-resources' | 'migrate-logging' | 'migrate-schema';
 
-// @public
+// @public (undocumented)
 export type RuleLevel = 'error' | 'warn' | 'off';
 
 // @public
@@ -403,7 +406,7 @@ export type TargetPackage = '@better-effect/core' | '@better-effect/schedule' | 
 // @public (undocumented)
 export type TextOf = (node: NodeRecord) => string;
 
-// @public
+// @public (undocumented)
 export interface YagniPlugin {
     // (undocumented)
     readonly borrowed: Borrowed;
