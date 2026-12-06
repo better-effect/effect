@@ -37,10 +37,10 @@ describe('lineIndent', () => {
     expect(ofCall(lineIndent, '  a; foo();')).toBe('  ');
   });
 
-  it('[LI-03] lines and white space are those of the parser, and a record without a position throws (exceptional)', async () => {
+  it('[LI-03] lines and white space are those of the parser, and a record without a position gives an empty indent (exceptional)', async () => {
     const lineIndent = await load();
     expect(ofCall(lineIndent, AFTER_SEPARATOR)).toBe('    ');
     expect(ofCall(lineIndent, AFTER_NO_BREAK_SPACES)).toBe('\u00a0\u00a0');
-    expect(() => lineIndent(parse('a;\nfoo();').sourceCode, {})).toThrow(TypeError);
+    expect(lineIndent(parse('a;\nfoo();').sourceCode, {})).toBe('');
   });
 });

@@ -41,8 +41,8 @@ describe('paramsText', () => {
     expect(ofFunction(paramsText, 'FunctionDeclaration', 'function none() {}')).toBe('()');
   });
 
-  it('[PT-03] a record without a parameter list throws a TypeError (exceptional)', async () => {
+  it('[PT-03] a record without a parameter list gives empty parentheses (exceptional)', async () => {
     const paramsText = await load();
-    expect(() => paramsText('', {})).toThrow(TypeError);
+    expect(paramsText('', {})).toBe('()');
   });
 });

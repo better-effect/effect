@@ -140,8 +140,8 @@ describe('effectBindingsOf', () => {
     expect(effectBindingsOf(program).size).toBe(0);
   });
 
-  it('[EB-03] a record that is no program is an error (exceptional)', async () => {
+  it('[EB-03] a record that is no program has no bindings (exceptional)', async () => {
     const effectBindingsOf = await bindingsReader();
-    expect(() => effectBindingsOf(asNode({}))).toThrow(TypeError);
+    expect(effectBindingsOf(asNode({}))).toEqual(new Map());
   });
 });
