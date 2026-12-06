@@ -11,7 +11,6 @@ const suggest = (
 ): ExpectedReport => ({ ...base, suggestions });
 
 const valid: ValidCase[] = [
-  // @rule:no-floating-spawn @phase3 @catalogue:36 @fix:none @QG-10 @DL-28 @Q-LT-03 @⚑LB-12
   {
     name: '[no-floating-spawn] valid: `s.spawn` directly in the body, in a loop, and in a synchronous callback',
     code: lines(
@@ -33,7 +32,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:no-floating-spawn @phase3 @catalogue:36 @fix:none @QG-10 @DL-28 @Q-LT-03 @⚑LB-12
   {
     name: '[no-floating-spawn] valid: a helper call that receives the handle, a local alias, and member reads',
     code: lines(
@@ -50,7 +48,6 @@ const valid: ValidCase[] = [
       "}, { onExit: 'abort' });",
     ),
   },
-  // @rule:no-floating-spawn @phase3 @catalogue:36 @fix:none @QG-10 @DL-28 @Q-LT-03 @⚑LB-12
   {
     name: '[no-floating-spawn] valid: a `scope` of another library and a body with no parameter',
     code: lines(
@@ -67,7 +64,6 @@ const valid: ValidCase[] = [
       "}, { onExit: 'abort' });",
     ),
   },
-  // @rule:no-floating-spawn @phase3 @catalogue:36 @fix:none @QG-10 @DL-28 @Q-LT-03 @⚑LB-12
   {
     name: "[no-floating-spawn] exceptional: a return inside a nested function is not the body's return",
     code: lines(
@@ -83,7 +79,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:no-floating-spawn @phase3 @catalogue:36 @fix:none @QG-10 @DL-28 @Q-LT-03 @⚑LB-12
   {
     name: '[no-floating-spawn] `return s` hands the handle to the caller',
     code: lines(
@@ -97,7 +92,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('escapingScope', 5, 10), [])],
     output: null,
   },
-  // @rule:no-floating-spawn @phase3 @catalogue:36 @fix:none @QG-10 @DL-28 @Q-LT-03 @⚑LB-12
   {
     name: '[no-floating-spawn] an arrow body that is the handle itself and a handle inside a returned literal',
     code: lines(
@@ -113,7 +107,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-floating-spawn @phase3 @catalogue:36 @fix:none @QG-10 @DL-28 @Q-LT-03 @⚑LB-12
   {
     name: '[no-floating-spawn] storing the handle in an outer variable or on an object member',
     code: lines(
@@ -134,7 +127,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-floating-spawn @phase3 @catalogue:36 @fix:none @QG-10 @DL-28 @Q-LT-03 @⚑LB-12
   {
     name: '[no-floating-spawn] `s.spawn` inside a timer callback and a promise callback is reported on the spawn call',
     code: lines(
@@ -153,7 +145,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-floating-spawn @phase3 @catalogue:36 @fix:none @QG-10 @DL-28 @Q-LT-03 @⚑LB-12
   {
     name: '[no-floating-spawn] every callback kind of the closed list counts',
     code: lines(
@@ -180,7 +171,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-floating-spawn @phase3 @catalogue:36 @fix:none @QG-10 @DL-28 @Q-LT-03 @⚑LB-12
   {
     name: '[no-floating-spawn] exceptional: a destructured `spawn` is judged the same way',
     code: lines(
@@ -194,7 +184,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('escapingScope', 5, 20), [])],
     output: null,
   },
-  // @rule:no-floating-spawn @phase3 @catalogue:36 @fix:none @QG-10 @DL-28 @Q-LT-03 @⚑LB-12
   {
     name: '[no-floating-spawn] same output in all hosts',
     code: lines(

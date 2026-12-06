@@ -1182,7 +1182,6 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-cache] const cache = Cache.make({ lookup: () => fetchAll(), capacity: 1 }); / const v = Cache.get(cache, cfg[key]);',
-    // The output still holds a Cache use that stays a fallback report.
     followUp: true,
     code: withHeader(
       lines(
@@ -1213,7 +1212,6 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-cache] const cache = Cache.make({ lookup: () => fetchAll(), capacity: 1 }); / const v = Cache.get(cache, `k${x}`);',
-    // The output still holds a Cache use that stays a fallback report.
     followUp: true,
     code: withHeader(
       lines(
@@ -1231,7 +1229,6 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-cache] const cache = Cache.make({ lookup: () => fetchAll(), capacity: 1 }); / const v = Cache.get(cache, compute());',
-    // The output still holds a Cache use that stays a fallback report.
     followUp: true,
     code: withHeader(
       lines(
@@ -1317,7 +1314,6 @@ const invalid: InvalidCase[] = [
   },
   {
     name: "[migrate-cache] const cache = Cache.make({ capacity: 1 }); / const v = Cache.get(cache, 'a');",
-    // The output still holds a Cache use that stays a fallback report.
     followUp: true,
     code: withHeader(
       lines('const cache = Cache.make({ capacity: 1 });', "const v = Cache.get(cache, 'a');"),
@@ -1329,7 +1325,6 @@ const invalid: InvalidCase[] = [
   },
   {
     name: "[migrate-cache] const cache = Cache.make(opts); / const v = Cache.get(cache, 'a');",
-    // The output still holds a Cache use that stays a fallback report.
     followUp: true,
     code: withHeader(lines('const cache = Cache.make(opts);', "const v = Cache.get(cache, 'a');")),
     errors: [report('fallbackCacheShape'), report('autoCacheGet')],
