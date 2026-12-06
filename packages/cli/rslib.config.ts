@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from '@rslib/core';
 
-// The build lowers `using` into a helper that names `_SuppressedError` without declaring it; this
-// definition supplies the name, with a fallback for a runtime that has no `SuppressedError`.
+// workaround: #917
 const loweredUsing = new URL('../../tools/rslib/lowered-using.json', import.meta.url);
 const define = JSON.parse(readFileSync(loweredUsing, 'utf8')) as Record<string, string>;
 

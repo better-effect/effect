@@ -5,7 +5,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
-import { fullSet } from '../changed-lint-rules.ts';
+import { fullSet, promiseAsyncSet } from '../changed-lint-rules.ts';
 import type { RuleSources } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -21,6 +21,16 @@ const KERNEL_FILE = 'packages/kernel/src/a.ts';
 const KERNEL_SPEC = 'packages/kernel/test/a.spec.ts';
 const SPEC_FILE = 'packages/core/test/a.spec.ts';
 const TOOL_FILE = 'tools/scripts/a.ts';
+const PROMISE_ASYNC = `${TYPESCRIPT}/promise-function-async`;
+const ASYNC_CHECKED: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
+const SYNC_CONTRACTS: readonly string[] = [
+  'packages/kernel/src/fake-clock.ts',
+  'packages/kernel/src/internal/invoke.ts',
+  'packages/kernel/test/fake-clock.spec.ts',
+  'packages/test/test/fake-clock.spec.ts',
+  'packages/core/test/transform.spec.ts',
+  'packages/test/test/support/async.ts',
+];
 const TOOL_SPEC_FILE = 'tools/scripts/test/a.spec.ts';
 const BORROWED_OPTIONS = { prefer: 'type-imports' };
 const STRICT_BOOLEAN_NAME = 'strict-boolean-expressions';
@@ -87,6 +97,7 @@ const HOST: Linter.Config = {
     [TYPESCRIPT]: plugin({
       'consistent-type-imports': rule('prefer'),
       [ASSERTION_NAME]: rule('assertionStyle'),
+      'promise-function-async': rule(),
       [STRICT_BOOLEAN_NAME]: rule(...Object.keys(STRICT_BOOLEAN_OPTIONS)),
     }),
   },
@@ -232,6 +243,17 @@ describe('[changed-lint-rules] the full rule set', () => {
       expect(severity(rules[`${OURS}/documented`])).toBe(ERROR);
       expect(options(rules[`${OURS}/documented`])).toEqual([]);
     }
+  });
+
+  it('[CLR-1786] the promise rule is an error everywhere except the six synchronous-contract files', async () => {
+    const found = async (files: readonly string[]): Promise<readonly unknown[]> =>
+      Promise.all(
+        files.map(async (file) =>
+          severity((await rulesAt(file, SOURCES, promiseAsyncSet()))[PROMISE_ASYNC]),
+        ),
+      );
+    expect(await found(ASYNC_CHECKED)).toEqual(ASYNC_CHECKED.map(() => ERROR));
+    expect(await found(SYNC_CONTRACTS)).toEqual(SYNC_CONTRACTS.map(() => OFF));
   });
 
   it('[SB-5] strict-boolean-expressions is an error with its options on source and tool scripts only', async () => {
