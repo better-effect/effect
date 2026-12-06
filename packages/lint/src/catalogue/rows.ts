@@ -695,6 +695,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'no-undeclared-use',
+      goal: 'A use() of an op with an undeclared failure or dep names what to declare (G1, DL-309)',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'R',
+      messages: {
+        undeclaredError: ['use: error not declared: {{name}}', "declare it in the op's spec"],
+        undeclaredDep: ['use: dep not declared: {{name}}', "declare it in the op's spec"],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'no-leaky-failure-body',
       goal: 'HTTP failure bodies expose public fields only',
       severity: 'warn',
@@ -1488,7 +1504,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       status: 'built',
       docRow: 'lint-and-tooling-plan §4.1',
       what: 'A promise is created and neither awaited nor handled',
-      how: 'Await it, return it, or hand it to a scope',
+      how: 'Await it, return it, or hand it to a scope; start a program with runMain from @better-effect/core',
     }),
   ),
   Object.freeze(
