@@ -1,6 +1,6 @@
 # Feature: migrate-cache keeps a memo out of an op body (T-1317)
 
-The scenarios are also in the header of `packages/lint/test/rules/migrate-cache.spec.ts`; unit tests are generated from this description. CLI scenario: `packages/cli/test/codemod.spec.ts`; parity fixture: `tools/fixtures/lint-parity/migrate/{src,expected}/cache-hoist.ts`; catalogue row: `autoMemoHoist` in `migrate-cache`.
+The cases are in `packages/lint/test/rules/migrate-cache-memo-placement.spec.ts`; unit tests are generated from this description. CLI scenario: `packages/cli/test/codemod.spec.ts`; parity fixture: `tools/fixtures/lint-parity/migrate/{src,expected}/cache-hoist.ts`; catalogue row: `autoMemoHoist` in `migrate-cache`.
 
 Why: after migrate-gen an Effect generator is an op body and a cache built there reads `await use(Cache.make...)`. Replacing only the inner call leaves `await use(memo(...))`: `memo` returns a plain function, not an op, and `no-handle-in-op-body` flags a handle made on every run. The memo must exist once, outside the op.
 

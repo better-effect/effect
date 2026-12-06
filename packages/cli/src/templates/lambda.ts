@@ -1,8 +1,7 @@
 import type { Template } from '../generate.ts';
 import { importLines } from './imports.ts';
 
-/** `airlocks/lambda.ts`: the inbound recipe that runs one Lambda invocation over a wired app. */
-export const lambdaTemplate: Template = {
+export const lambdaTemplate: Template = Object.freeze<Template>({
   path: 'airlocks/lambda.ts',
   text: ({ importStyle }) =>
     [
@@ -63,7 +62,7 @@ export const lambdaTemplate: Template = {
       "          controller.abort(new Error('lambda: out of time'));",
       '          timers.push(',
       '            setTimeout(() => {',
-      '              reject(new Error(`lambda: abandoned ${String(options.abandonAfter)} ms after the deadline`));',
+      `              reject(new Error(\`lambda: abandoned \${String(options.abandonAfter)} ms after the deadline\`));`,
       '            }, options.abandonAfter),',
       '          );',
       '        }, context.getRemainingTimeInMillis()),',
@@ -83,4 +82,4 @@ export const lambdaTemplate: Template = {
       '}',
       '',
     ].join('\n'),
-};
+});
