@@ -1,0 +1,191 @@
+import type { CatalogueRow } from '../../../catalogue.ts';
+import { migrate } from '../factory.ts';
+
+export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
+  Object.freeze(
+    migrate('migrate-run', 'Effect run entry points become run and its result kinds', 'fix', {
+      autoRun: [
+        "Effect's runner rejects on failure, while `run` never rejects",
+        'Write `unwrap(await run(op, deps))` where the caller relied on the rejection, or switch on the result kind; see `#running`',
+      ],
+      autoRunExit: [
+        'The exit value of Effect is a cause tree, while `run` returns a flat result read by `kind`',
+        'Use `run` and switch on `kind` (`ok`, `failure`, `defect`, `aborted`); see `#running`',
+      ],
+      autoRunFactoryDeps: [
+        'A factory map is not a deps object',
+        'Create the deps with `wire(map)` and run the op with them; see `#running`',
+      ],
+      autoRunProvide: [
+        '`run` takes the deps as its second argument',
+        'Write `run(op, deps)` instead of providing them with `Effect.provide`; see `#running`',
+      ],
+      autoRunSyncUnwrap: [
+        'The operand of the synchronous runner is already a plain function',
+        'Call it directly; see `#running`',
+      ],
+      fallbackExitUsage: [
+        'This use of the exit value has no automatic rewrite',
+        'Switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead; see `#running`',
+      ],
+      fallbackFlipTag: [
+        'The flipped failure is not awaited where it is run, so no failure read can be written',
+        "Write `await run(op, {})` and read `error` when `kind` is `'failure'` yourself; see `#running`",
+      ],
+      fallbackRunSync: [
+        'An op is async and cannot be run synchronously',
+        'Make the caller async and write `unwrap(await run(op, {}))`, or, when the operand is a plain function, call it directly; see `#running`',
+      ],
+      fallbackRunFork: [
+        '`run` has no background fork',
+        'Run inside `scope` with `s.spawn` or await `run(...)`; see `#running`',
+      ],
+      pendingInner: [
+        'The operand is still an `Effect.gen`',
+        'Keep this call as it is, because `migrate-gen` converts the operand first, then run this rule again',
+      ],
+    }),
+  ),
+  Object.freeze(
+    migrate('migrate-promise-interop', 'Promise lifters become inline airlock calls', 'fix', {
+      autoAirlock: [
+        "Effect's promise lifters have no counterpart",
+        'Wrap the call once in an inline `airlock({ classify, retryOnError: false })` that names the failure; see `#promise-interop`',
+      ],
+      autoCallback: [
+        'Effect.callback is replaced by a Promise executor inside an airlock',
+        'Call `resolve` or `reject` and classify tagged failures; see `#promise-interop`',
+      ],
+      noteSignal: [
+        'The cancellation signal is not passed to `{{name}}`',
+        'Add `{ signal }` to the call, and take `signal` in the callback, to cancel the real request; see `#promise-interop`',
+      ],
+      fallbackResumeEffect: [
+        '`resume` receives an effect that is not a plain succeed, fail or die',
+        'Call `resolve` with the value yourself inside the executor; see `#promise-interop`',
+      ],
+      fallbackCatchEffect: [
+        'The catch mapping returns an effect, but `classify` must return an error value',
+        'Return the error object itself; see `#promise-interop`',
+      ],
+      fallbackFinalizer: [
+        'The callback returns a finalizer that is not `Effect.sync`',
+        'Add an abort listener on the signal by hand; see `#promise-interop`',
+      ],
+    }),
+  ),
+  Object.freeze(
+    migrate(
+      'migrate-concurrency',
+      'All, race, timeout and fork calls become their better-effect forms',
+      'fix',
+      {
+        autoAll: [
+          'Effect runs this one at a time unless told otherwise, while `all` is concurrent by default',
+          'Pass `concurrency` explicitly, where `1` keeps the old behaviour; see `#concurrency`',
+        ],
+        autoAny: [
+          "Effect's `race` returns the first success, which is `any` here, while our `race` returns the first to settle",
+          'Use `any([...])`; see `#concurrency`',
+        ],
+        autoTimeout: [
+          '`timeout` takes milliseconds and waits for the aborted operation to stop',
+          'Pass a number and, for a fallback, `{ orElse }`; see `#timeout`',
+        ],
+        autoScope: [
+          'A forked fiber is a child of a `scope`',
+          "Spawn it with `s.spawn` inside `scope(..., { onExit: 'abort' })`; see `#concurrency`",
+        ],
+        fallbackTimeoutFallback: [
+          'The `orElse` fallback is not a plain value',
+          'Rewrite it by hand as `() => value` or an op; see `#timeout`',
+        ],
+        fallbackTimeoutShape: [
+          'This timeout has a shape without an automatic rewrite',
+          'Write `timeout(op, ms, { orElse })` by hand with the duration in milliseconds; see `#timeout`',
+        ],
+        fallbackFiber: [
+          'The fiber escapes this block (stored, returned or passed on)',
+          'Write the child with `scope` and `s.spawn` yourself; see `#concurrency`',
+        ],
+        fallbackConcurrency: [
+          'This option has no direct counterpart',
+          'Write the concurrency by hand, because `allSettled` has a different result shape; see `#concurrency`',
+        ],
+        pendingInner: [
+          'An argument still holds an Effect call that another migration rule rewrites first',
+          'Keep this call as it is, because the inner rule converts it first, then run this rule again',
+        ],
+      },
+    ),
+  ),
+  Object.freeze(
+    migrate(
+      'migrate-schedule',
+      'Retry and repeat schedules become retry and repeat options',
+      'fix',
+      {
+        autoRetry: [
+          "Effect's schedule options map to explicit `retry` options",
+          'Write `times`, `delay` or `policy`, and `retryOnError`; see `#retry`',
+        ],
+        autoRetryIdempotent: [
+          'A retry around a deadline needs the `idempotent` mark',
+          'Check that the call is safe to repeat, or remove the retry; see `#retry`',
+        ],
+        autoRepeat: [
+          "Effect's `repeat` options map to `repeat(op, { times, delay })`",
+          'Write the count and the wait explicitly; see `#retry`',
+        ],
+        suggestRetryOnValue: [
+          'A fake error forces this retry',
+          'Use `retryIf` on the value and delete the fake error; see `#retry-on-value`',
+        ],
+        retryOnValue: [
+          'The check retries through an error',
+          'Rewrite the check into `retryIf` on the value',
+        ],
+        fallbackSchedule: [
+          'This schedule has no `retry` counterpart yet',
+          'Write `times`, `delay` or a `policy` function by hand; see `#retry`',
+        ],
+        fallbackDuration: [
+          'This duration is not a constant',
+          'Pass the number of milliseconds, computed by hand; see `#retry`',
+        ],
+      },
+    ),
+  ),
+  Object.freeze(
+    migrate('migrate-cache', 'Caches become memoised factories', 'fix', {
+      autoMemo: [
+        "Effect's cache object becomes a memoised factory",
+        'Use `memo(factory, { key, ttl, capacity })`; the TTL reads a Result (`result.kind`), not an Exit; see `#cache-memo`',
+      ],
+      autoMemoHoist: [
+        'A cache made inside an op is built again on every run',
+        'Create it once at module level and read it in the op; if it needs a value of the op, build it in a `wire` factory by hand; see `#cache-memo`',
+      ],
+      autoCacheGet: [
+        '`Cache.get` is a call of the memoised function',
+        'Call `cache(key)`; see `#cache-memo`',
+      ],
+      autoCacheMember: [
+        'Cache maintenance is a member of the memoised function',
+        'Call `cache.invalidate(key)` or `cache.clear()`; see `#cache-memo`',
+      ],
+      fallbackTtl: [
+        'This TTL reads more than the Result of the load',
+        'Write `ttl: (result, key) => ms` by hand using `result.kind`, `result.value` or `result.error`; see `#cache-memo`',
+      ],
+      fallbackCacheMember: [
+        '`set` and `refresh` have no counterpart on `memo`',
+        'Call `invalidate(key)` and then the memoised function, or drop the call; see `#cache-memo`',
+      ],
+      fallbackCacheShape: [
+        'This cache construction has a shape without an automatic rewrite',
+        'Write `memo(factory, { key, ttl, capacity })` by hand; see `#cache-memo`',
+      ],
+    }),
+  ),
+]);

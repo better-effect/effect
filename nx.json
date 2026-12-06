@@ -9,6 +9,7 @@
   "namedInputs": {
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
+      "{workspaceRoot}/tools/scripts/not-implemented.d.ts",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/tools/rslib/lowered-using.json"
@@ -30,7 +31,12 @@
       "{workspaceRoot}/tools/scripts/run-rslint.ts",
       "{workspaceRoot}/tools/scripts/rslint-report.ts",
       "{workspaceRoot}/tools/scripts/rslint-error.ts",
-      "{workspaceRoot}/tools/scripts/airlocks/rslint-io.ts"
+      "{workspaceRoot}/tools/scripts/airlocks/rslint-io.ts",
+      "{workspaceRoot}/tools/scripts/check-unused-disables.ts",
+      "{workspaceRoot}/tools/scripts/unused-disables.ts",
+      "{workspaceRoot}/tools/scripts/unused-disables-report.ts",
+      "{workspaceRoot}/tools/scripts/unused-disables-error.ts",
+      "{workspaceRoot}/tools/scripts/airlocks/unused-disables-io.ts"
     ]
   },
   "plugins": [
