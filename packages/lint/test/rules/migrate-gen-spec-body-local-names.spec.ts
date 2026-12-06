@@ -15,20 +15,16 @@ const entries = (query: string): string => `<{ errors: ErrorOf<${query}>; deps: 
 const mapped = (query: string): string => entries(`Op<unknown, ErrorOf<${query}>, Deps<${query}>>`);
 const operandOnly = `<{ deps: Deps<${q('fanOut')}> }>`;
 
-/** A body line as written in the generator and as migrated (`yield*` becomes `await use(...)`). */
 type BodyLine = readonly [source: string, migrated: string];
 
-/** `  return yield* <operand>;` and its migrated form. */
 function returns(operand: string, indent = '  '): BodyLine {
   return [`${indent}return yield* ${operand};`, `${indent}return await use(${operand});`];
 }
 
-/** A line the migration keeps as it is. */
 function kept(line: string): BodyLine {
   return [line, line];
 }
 
-/** One generator `name` with the given body lines, rewritten to `op<spec>('<name>')` (an empty spec is `op('<name>')`). */
 function genCase(
   title: string,
   name: string,
@@ -226,7 +222,6 @@ const COMBINATOR_HEADER = lines(
   "import { load, notify } from './deps';",
 );
 
-/** `Effect.flatMap(load(), <callback>)` rewritten to an op that binds `user` and awaits `<used>`. */
 function flatMapCase(title: string, callback: string, used: string, spec: string): InvalidCase {
   return {
     name: `[migrate-combinators] ${title}`,

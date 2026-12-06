@@ -4,7 +4,6 @@ import { asRecord } from '../../src/kit/ast.ts';
 import { declaresWithin, inScopeAt, isModuleName, typeofRoots } from '../../src/kit/spec-scope.ts';
 import { nodeOf, parse } from '../support/parse.ts';
 
-/** The first node of `type` (with `text`, when given) in `source`, as a record with parent links. */
 function recordOf(source: string, type: string, text?: string): NodeRecord {
   return asRecord(nodeOf(parse(source), type, text));
 }
