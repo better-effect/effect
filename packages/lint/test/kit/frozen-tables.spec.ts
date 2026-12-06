@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { asRecord, isRecord } from '../../src/kit/ast.ts';
 import { BE_PACKAGES } from '../../src/kit/better-effect-imports.ts';
@@ -45,7 +46,7 @@ function isDeeplyFrozen(value: unknown): boolean {
 function scaledText(expression: string, multiplier: number): string {
   const parsed = parse(`const d = ${expression};`);
   const init = asRecord(nodeOf(parsed, 'VariableDeclarator'))['init'];
-  if (!isRecord(init)) throw new Error('the declarator has no initializer');
+  assert(isRecord(init), 'the declarator has no initializer');
   return scaled(init, multiplier, parsed.sourceCode);
 }
 

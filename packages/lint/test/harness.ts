@@ -67,6 +67,14 @@ function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: Inval
 const isRuleModule = (value: unknown): value is Rule.RuleModule =>
   typeof value === 'object' && value !== null && 'create' in value;
 
+type EslintSuite = Parameters<EslintRuleTester['run']>[2];
+type OxlintSuite = Parameters<OxlintRuleTester['run']>[2];
+
+const isSuiteLike = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && 'valid' in value && 'invalid' in value;
+const isEslintSuite = (value: unknown): value is EslintSuite => isSuiteLike(value);
+const isOxlintSuite = (value: unknown): value is OxlintSuite => isSuiteLike(value);
+
 function freshPerFile(name: string, make: () => YagniRule): YagniRule {
   const { meta } = make();
   return {
@@ -76,7 +84,9 @@ function freshPerFile(name: string, make: () => YagniRule): YagniRule {
         meta: { name: 'better-effect-lint-fresh' },
         rules: { [name]: make() },
       });
-      return plugin.rules[name]?.create(context) ?? {};
+      const compat = plugin.rules[name];
+      if (compat === undefined || compat.create === undefined) return {};
+      return compat.create(context);
     },
   };
 }
@@ -131,13 +141,14 @@ export function runRuleCases(
           : {}),
       },
     });
-    const suite: Parameters<EslintRuleTester['run']>[2] = {
+    const suite: unknown = {
       valid: valid.map((entry) => (typed ? { ...entry, filename: typedFilename(entry) } : entry)),
       invalid: invalid.map((entry) => ({
         ...forHost(entry),
         ...(typed ? { filename: typedFilename(entry) } : {}),
       })),
     };
+    assert(isEslintSuite(suite), 'the eslint suite has no valid and invalid lists');
     tester.run(`${name} (eslint)`, eslintRule, suite);
   }
 
@@ -149,10 +160,8 @@ export function runRuleCases(
       eslintCompat: true,
       languageOptions: { parserOptions: { lang: 'ts' } },
     });
-    const suite: Parameters<OxlintRuleTester['run']>[2] = {
-      valid,
-      invalid: invalid.map(forHost),
-    };
+    const suite: unknown = { valid, invalid: invalid.map(forHost) };
+    assert(isOxlintSuite(suite), 'the oxlint suite has no valid and invalid lists');
     tester.run(`${name} (oxlint)`, rule, suite);
   }
 }
