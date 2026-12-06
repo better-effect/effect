@@ -270,7 +270,8 @@ export async function addRootReference(
   const root: Readonly<Record<string, unknown>> = Object.fromEntries(Object.entries(parsed.value));
   const existing: unknown = root['references'];
   const paths = new Set<string>();
-  for (const reference of Array.isArray(existing) ? (existing as readonly unknown[]) : []) {
+  const listed: readonly unknown[] = Array.isArray(existing) ? existing : [];
+  for (const reference of listed) {
     const value = referencePath(reference);
     if (value !== undefined) paths.add(value);
   }
