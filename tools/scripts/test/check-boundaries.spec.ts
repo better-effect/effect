@@ -30,7 +30,6 @@ interface Manifest {
   readonly peerDependencies?: Deps;
 }
 
-/** Same content the GREEN task ships as tools/scripts/boundaries.json. */
 const RULES = {
   rules: [
     { sourceTag: 'type:core', allowTags: [] },
@@ -44,6 +43,7 @@ const CORE: Proj = { name: 'core', root: 'packages/core', tags: ['scope:lib', 't
 const WIRE: Proj = { name: 'wire', root: 'packages/wire', tags: ['scope:lib', 'type:package'] };
 const CACHE: Proj = { name: 'cache', root: 'packages/cache', tags: ['scope:lib', 'type:package'] };
 const TEST: Proj = { name: 'test', root: 'packages/test', tags: ['scope:lib', 'type:package'] };
+const CAPTURED_METHODS = ['log', 'error', 'warn'] as const;
 const APP: Proj = { name: 'website', root: 'apps/website', tags: ['scope:app', 'type:app'] };
 const SHIPPED_RULES: unknown = JSON.parse(
   readFileSync(path.join(import.meta.dirname, '..', 'boundaries.json'), 'utf8'),
@@ -64,7 +64,6 @@ function write(dir: string, relative: string, content: string): void {
   writeFileSync(target, content);
 }
 
-/** Nx graph JSON in the shape produced by `nx graph --file`. */
 function nxGraph(projects: readonly Proj[], edges: readonly Edge[]): unknown {
   return {
     graph: {
@@ -130,9 +129,7 @@ beforeEach(() => {
   const capture = (...parts: readonly unknown[]): void => {
     logged.push(parts.map(String).join(' '));
   };
-  rs.spyOn(console, 'log').mockImplementation(capture);
-  rs.spyOn(console, 'error').mockImplementation(capture);
-  rs.spyOn(console, 'warn').mockImplementation(capture);
+  for (const method of CAPTURED_METHODS) rs.spyOn(console, method).mockImplementation(capture);
 });
 
 afterEach(() => {
