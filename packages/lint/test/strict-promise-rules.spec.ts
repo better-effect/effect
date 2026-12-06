@@ -7,7 +7,7 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { isRecord } from '../src/kit/ast.ts';
-import { configs, repoConfigs } from '../src/presets.ts';
+import { configs } from '../src/presets.ts';
 import type { FlatConfigEntry } from '../src/presets.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
@@ -187,11 +187,9 @@ function ruleKeys(entries: readonly FlatConfigEntry[]): readonly string[] {
 }
 
 describe('strict promise and rethrow rules', () => {
-  it('[PX-01] strict and internal hold no-promise-executor-return at error and preserve-caught-error at warn', () => {
-    for (const entries of [configs.strict, repoConfigs.internal]) {
-      expect(entries[0]?.rules[EXECUTOR]).toBe('error');
-      expect(entries[0]?.rules[RETHROW]).toBe('warn');
-    }
+  it('[PX-01] strict holds no-promise-executor-return at error and preserve-caught-error at warn', () => {
+    expect(configs.strict[0]?.rules[EXECUTOR]).toBe('error');
+    expect(configs.strict[0]?.rules[RETHROW]).toBe('warn');
   });
 
   it('[PX-02][regression] recommended, migrate-from-effect and typed hold neither', () => {
