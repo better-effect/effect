@@ -76,10 +76,16 @@ export interface Clock {
 export const DEFAULT_ABANDON_AFTER: number;
 
 // @public (undocumented)
+export const DEFAULT_EXIT_TIMEOUT = 10000;
+
+// @public (undocumented)
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
 // @public (undocumented)
 export const DEFAULT_ON_EXIT = "abort";
+
+// @public (undocumented)
+export const DEFAULT_SIGNALS: readonly MainSignal[];
 
 // @public (undocumented)
 export type Deps<O> = O extends Op<unknown, unknown, infer R> ? R : never;
@@ -149,6 +155,30 @@ export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 
 // @public
 export const isTransient: (failure: unknown) => boolean;
+
+// @public (undocumented)
+export type MainArgs<A, E, R> = {} extends R ? [options?: MainOptions<A, E, R>] : [options: MainOptions<A, E, R> & {
+    readonly deps: R;
+}];
+
+// @public (undocumented)
+export interface MainOptions<A, E, R> {
+    // (undocumented)
+    readonly deps?: R;
+    // (undocumented)
+    readonly exitCode?: (failure: E) => number;
+    // (undocumented)
+    readonly exitTimeout?: number;
+    // (undocumented)
+    readonly onShutdown?: () => void | PromiseLike<void>;
+    // (undocumented)
+    readonly report?: false | ((result: Result<A, E>) => void);
+    // (undocumented)
+    readonly signals?: readonly MainSignal[];
+}
+
+// @public (undocumented)
+export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK';
 
 // @public (undocumented)
 export type MemberOf<T> = T extends readonly AnyOp[] ? T[number] : T[keyof T];
@@ -295,6 +325,9 @@ export interface RunContext {
     readonly signal?: AbortSignal;
     readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
 }
+
+// @public (undocumented)
+export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
 
 // @public (undocumented)
 export interface Scope<E, R> {
