@@ -18,7 +18,8 @@ const ERROR = 2;
 const OFF = 0;
 const OURS = '@better-effect';
 const TYPESCRIPT = '@typescript-eslint';
-const BORDER_DIRS: readonly string[] = ['packages/kernel', 'tools/scripts/airlocks'];
+const BORDER_ALLOW_DIRS: readonly string[] = ['packages/kernel'];
+const BORDER_AIRLOCK_DIRS: readonly string[] = ['tools/scripts/airlocks'];
 const CORE_FILE = 'packages/core/src/a.ts';
 const CLI_FILE = 'packages/cli/src/a.ts';
 const LINT_FILE = 'packages/lint/src/a.ts';
@@ -78,8 +79,8 @@ function plugin(rules: Readonly<Record<string, RuleModule>>): ESLint.Plugin {
 const SOURCES: RuleSources = {
   ours: plugin({
     alpha: rule('allowDirs', 'anywhere'),
-    'airlock-at-edges': rule('allowDirs'),
-    'unwrap-at-edges': rule('allowDirs', 'anywhere'),
+    'airlock-at-edges': rule('allowDirs', 'airlockDirs'),
+    'unwrap-at-edges': rule('allowDirs', 'airlockDirs', 'anywhere'),
     'core-mcwa-only': rule(),
     'no-runtime-sniffing': rule(),
     'no-top-level-await': rule(),
@@ -171,9 +172,11 @@ describe('[changed-lint-rules] the full rule set', () => {
 
   it('[CLR-3] a border option is passed only when the schema of the border rule declares it', async () => {
     const declared = await rulesAt(CORE_FILE, SOURCES);
-    expect(options(declared[`${OURS}/airlock-at-edges`])).toEqual([{ allowDirs: BORDER_DIRS }]);
+    expect(options(declared[`${OURS}/airlock-at-edges`])).toEqual([
+      { allowDirs: BORDER_ALLOW_DIRS, airlockDirs: BORDER_AIRLOCK_DIRS },
+    ]);
     expect(options(declared[`${OURS}/unwrap-at-edges`])).toEqual([
-      { allowDirs: BORDER_DIRS, anywhere: true },
+      { allowDirs: BORDER_ALLOW_DIRS, airlockDirs: BORDER_AIRLOCK_DIRS, anywhere: true },
     ]);
     expect(options(declared[`${OURS}/alpha`])).toEqual([]);
     const older = await rulesAt(CORE_FILE, {
@@ -181,7 +184,7 @@ describe('[changed-lint-rules] the full rule set', () => {
       ours: plugin({ 'airlock-at-edges': rule('edgeDirs'), 'unwrap-at-edges': rule('allowDirs') }),
     });
     expect(options(older[`${OURS}/airlock-at-edges`])).toEqual([]);
-    expect(options(older[`${OURS}/unwrap-at-edges`])).toEqual([{ allowDirs: BORDER_DIRS }]);
+    expect(options(older[`${OURS}/unwrap-at-edges`])).toEqual([{ allowDirs: BORDER_ALLOW_DIRS }]);
   });
 
   it('[CLR-4] kernel-boundary is on outside the kernel when the plugin has it, and unnamed when it does not', async () => {
