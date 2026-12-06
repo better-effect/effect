@@ -5,18 +5,12 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import {
-  borrowed,
-  configs,
-  plugin,
-  presets,
-  renderOxlintPreset,
-  repoConfigs,
-} from '../src/presets.ts';
+import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry } from '../src/presets.ts';
+import { HOST_NAMES, effectiveRules } from './support/effective-rules.ts';
 
 const EVAL_RULES = ['no-eval', 'no-new-func'] as const;
-const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed', 'internal'] as const;
+const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed'] as const;
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const MIGRATE_OXLINT_ENTRIES = 68;
 const ROW_SHAPE = {
@@ -98,21 +92,16 @@ describe('borrowed no-eval and no-new-func', () => {
       expect(entry?.note, id).toMatch(/pass/i);
       expect(entry?.note, id).toMatch(/function/i);
       expect(
-        borrowed.repo.some((rule) => rule.id === id),
-        id,
-      ).toBe(false);
-      expect(
         borrowed.typed.some((rule) => rule.id === id),
         id,
       ).toBe(false);
     }
   });
 
-  it('[EV-03] only recommended, strict and internal switch them on', () => {
+  it('[EV-03] only recommended and strict switch them on', () => {
     const on = [
       ['recommended', configs.recommended],
       ['strict', configs.strict],
-      ['internal', repoConfigs.internal],
     ] as const;
     for (const [name, entries] of on)
       for (const id of EVAL_RULES) expect(rulesOf(entries)[id], `${name}: ${id}`).toBe('error');
@@ -142,6 +131,17 @@ describe('borrowed no-eval and no-new-func', () => {
       expect(reportedIds(name, NEW_FUNC), name).toEqual(['no-new-func']);
       expect(reportedIds(name, BARE_FUNC), name).toEqual(['no-new-func']);
       expect(reportedIds(name, PASSED), name).toEqual([]);
+    }
+  });
+
+  it('[EV-06] [regression] the root config of every host reports string evaluation at error for source files', async () => {
+    for (const host of HOST_NAMES) {
+      const found = await effectiveRules(host, 'packages/core/src/index.ts');
+      for (const id of EVAL_RULES) {
+        const entry: unknown = found[id];
+        const level: unknown = Array.isArray(entry) ? entry.at(0) : entry;
+        expect({ host, id, level }).toEqual({ host, id, level: 'error' });
+      }
     }
   });
 });
