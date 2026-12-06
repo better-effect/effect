@@ -1,3 +1,11 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import ts from 'typescript';
+import process from 'node:process';
+import { DEFAULT_ALLOW_FILE, MIN_SHARED_LINE_LENGTH, normaliseLine } from './clean-room-check.ts';
+import { isPatternLike } from './clean-room-pattern.ts';
+
 export const REASON_PATTERN =
   /^generic (?:TS-API idiom; Q137 rule|JS idiom; Q137 rule|TS idiom; DL-287); #[1-9]\d*$/;
 export const OWNER_REASON_PATTERN = /^[^;#]+; owner decision 2026-12-02 Q1; #661$/;
@@ -50,20 +58,147 @@ export interface AllowFinding {
   readonly message: string;
 }
 
-export function checkAllowEntries(
-  _data: unknown,
-  _ownerLines: ReadonlySet<string> = OWNER_Q1_LINE_DIGESTS,
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const digestOf = (text: string): string =>
+  createHash('sha256').update(normaliseLine(text)).digest('hex');
+
+function isAcceptedReason(reason: string, text: string, ownerLines: ReadonlySet<string>): boolean {
+  if (REASON_PATTERN.test(reason)) return true;
+  return OWNER_REASON_PATTERN.test(reason) && ownerLines.has(digestOf(text));
+}
+
+const finding = (entry: number, rule: AllowRule, message: string): AllowFinding => ({
+  entry,
+  rule,
+  message,
+});
+
+function reasonFindings(
+  entry: number,
+  reason: unknown,
+  text: string,
+  ownerLines: ReadonlySet<string>,
 ): readonly AllowFinding[] {
-  throw notImplemented(_data, _ownerLines);
+  if (typeof reason !== 'string' || reason.trim() === '') {
+    return [finding(entry, 'reason', 'the entry has no reason')];
+  }
+  if (isAcceptedReason(reason, text, ownerLines)) return [];
+  return [
+    finding(
+      entry,
+      'issue-reference',
+      'the reason must be a Q137 form or an authorized Q1 reason; write "generic JS idiom; Q137 rule; #<issue>"',
+    ),
+  ];
+}
+
+function entryFindings(
+  entry: number,
+  value: unknown,
+  seen: Set<string>,
+  ownerLines: ReadonlySet<string>,
+): readonly AllowFinding[] {
+  if (!isRecord(value) || typeof value['text'] !== 'string') {
+    return [finding(entry, 'file', 'entry must be an object with a string "text"')];
+  }
+  const text = value['text'];
+  const normalised = normaliseLine(text);
+  const findings: AllowFinding[] = [...reasonFindings(entry, value['reason'], text, ownerLines)];
+  if (isPatternLike(text)) {
+    findings.push(
+      finding(entry, 'pattern', 'the text looks like a pattern or a comment, not one line of code'),
+    );
+  }
+  if (normalised.length < MIN_SHARED_LINE_LENGTH) {
+    findings.push(
+      finding(
+        entry,
+        'too-short',
+        `the line has fewer than ${String(MIN_SHARED_LINE_LENGTH)} normalized characters`,
+      ),
+    );
+  }
+  if (text.includes('\n') || text.includes('\r')) {
+    findings.push(finding(entry, 'multi-line', 'the entry must be one line of code'));
+  }
+  if (seen.has(normalised)) {
+    findings.push(
+      finding(entry, 'duplicate', 'an earlier entry already allows this normalized line'),
+    );
+  }
+  seen.add(normalised);
+  return findings;
+}
+
+export function checkAllowEntries(
+  data: unknown,
+  ownerLines: ReadonlySet<string> = OWNER_Q1_LINE_DIGESTS,
+): readonly AllowFinding[] {
+  if (!isRecord(data) || !Array.isArray(data['lines'])) {
+    return [finding(1, 'file', 'the allow file must be an object with a "lines" array')];
+  }
+  const found: AllowFinding[] = [];
+  const seen = new Set<string>();
+  data['lines'].forEach((entry: unknown, index: number) => {
+    found.push(...entryFindings(index + 1, entry, seen, ownerLines));
+  });
+  return found;
 }
 
 export function checkAllowText(
-  _json: string,
-  _ownerLines: ReadonlySet<string> = OWNER_Q1_LINE_DIGESTS,
+  json: string,
+  ownerLines: ReadonlySet<string> = OWNER_Q1_LINE_DIGESTS,
 ): readonly AllowFinding[] {
-  throw notImplemented(_json, _ownerLines);
+  const parsed = ts.parseConfigFileTextToJson('allow.json', json);
+  if (parsed.error !== undefined) {
+    return [finding(1, 'file', 'the allow file is not valid JSON')];
+  }
+  const data: unknown = parsed.config;
+  return checkAllowEntries(data, ownerLines);
 }
 
-export async function main(_args: readonly string[], _cwd: string): Promise<number> {
-  return await Promise.reject(notImplemented(_args, _cwd));
+interface Options {
+  readonly allow: string;
+}
+
+function optionsOf(args: readonly string[]): Options | undefined {
+  let allow = DEFAULT_ALLOW_FILE;
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (arg !== '--allow') return undefined;
+    const value = args[index + 1];
+    if (value === undefined) return undefined;
+    allow = value;
+    index += 1;
+  }
+  return { allow };
+}
+
+function runCheck(args: readonly string[], cwd: string): number {
+  const options = optionsOf(args);
+  if (options === undefined) {
+    console.error('usage: node tools/scripts/clean-room-allow-check.ts [--allow <file>]');
+    return 2;
+  }
+  const file = path.resolve(cwd, options.allow);
+  if (!existsSync(file)) {
+    console.log('clean-room-allow: 0 problems');
+    return 0;
+  }
+  const findings = checkAllowText(readFileSync(file, 'utf8'));
+  console.log(`clean-room-allow: ${String(findings.length)} problems`);
+  for (const { entry, rule, message } of findings) {
+    console.error(`${options.allow} entry ${String(entry)} [${rule}]: ${message}`);
+  }
+  return findings.length === 0 ? 0 : 1;
+}
+
+export async function main(args: readonly string[], cwd: string): Promise<number> {
+  return await Promise.resolve(runCheck(args, cwd));
+}
+
+if (process.argv[1] === import.meta.filename) {
+  process.exitCode = await main(process.argv.slice(2), process.cwd());
 }
