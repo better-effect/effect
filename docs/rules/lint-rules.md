@@ -220,6 +220,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Remove the specifier
 - `{{api}}` has no automatic migration
   - Fix: Rewrite it by hand; see the guide section `#{{anchor}}`
+- `{{api}}` has no automatic migration
+  - Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see the guide section `#runtime-lazy`
 - The effect module `{{module}}` has no automatic path ({{fate}})
   - Fix: Rewrite it by hand; see `#not-yet-covered`
 - A default import of effect cannot be migrated automatically
