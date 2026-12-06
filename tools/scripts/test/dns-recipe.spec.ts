@@ -274,13 +274,30 @@ function writeProject(directory: string, example: string): void {
   );
 }
 
+const REPORT_KEYS: readonly string[] = Object.freeze([
+  'node',
+  'nodeAbsent',
+  'deno',
+  'denoAbsent',
+  'ownCancel',
+  'ownCancelOtherError',
+  'outsideCancel',
+  'settled',
+]);
+
+const isReport = (value: unknown): value is Report =>
+  typeof value === 'object' && value !== null && REPORT_KEYS.every((key) => key in value);
+
 function compileAndRun(directory: string): Observed {
   const compiled = runNode(directory, [TSC, '-p', 'tsconfig.json']);
   if (compiled.status !== 0)
     return unavailable(`the example does not type-check:\n${compiled.stdout}`);
   const ran = runNode(directory, [SOURCE_CONDITION, PROBE_FILE]);
   if (ran.status !== 0) return unavailable(`the example does not run:\n${ran.stderr}`);
-  return { kind: 'ran', report: JSON.parse(ran.stdout) as Report };
+  const parsed: unknown = JSON.parse(ran.stdout);
+  if (!isReport(parsed))
+    return unavailable(`the probe printed an unexpected shape:\n${ran.stdout}`);
+  return { kind: 'ran', report: parsed };
 }
 
 function observeExample(): Observed {
