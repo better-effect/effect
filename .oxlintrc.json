@@ -76,7 +76,8 @@
     "no-implied-eval": "error",
     "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
     "import/no-namespace": "error",
-    "local/no-export-all": "error"
+    "local/no-export-all": "error",
+    "oxc/no-accumulating-spread": "error"
   },
   "overrides": [
     {

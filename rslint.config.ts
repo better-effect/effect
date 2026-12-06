@@ -14,7 +14,7 @@ export default defineConfig([
   {
     files: ['**/*.ts'],
     languageOptions: { parserOptions: { projectService: true } },
-    plugins: ['@typescript-eslint', 'import', 'node', 'unicorn'],
+    plugins: ['@typescript-eslint', 'import', 'node', 'promise', 'unicorn'],
   },
   ...repoConfigs.rslint.map((entry) =>
     entry.files === undefined ? entry : { files: entry.files, rules: entry.rules },

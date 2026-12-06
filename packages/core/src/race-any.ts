@@ -1,11 +1,10 @@
-import { endWith, isAborted, ok, op, reportEnding, scope, settle } from '@better-effect/kernel';
-import { invoke } from '@better-effect/kernel/internal';
+import { ok, op, scope, settle } from '@better-effect/kernel';
+import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
+import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
   AnyOp,
   DepsOfAll,
-  EndingKind,
   ErrorOf,
-  ObservedEnding,
   Op,
   OpResult,
   Result,
@@ -145,7 +144,7 @@ function newRace(
     iterator: Iterator<AnyRun>,
   ): Promise<IteratorYieldResult<AnyRun> | undefined> => {
     const pulled = await invoke(
-      settle(op('race-input')(() => Promise.resolve(iterator.next()))),
+      settle(op('race-input')(async () => Promise.resolve(iterator.next()))),
       {},
       {},
     );
@@ -225,7 +224,8 @@ export function race<const T extends readonly AnyOp[]>(
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
 export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 export function race(ops: unknown): Op<unknown, unknown, never> {
-  return (deps: unknown, ctx?: RunContext) => runRace('race', ops as Iterable<AnyRun>, deps, ctx);
+  return async (deps: unknown, ctx?: RunContext) =>
+    runRace('race', ops as Iterable<AnyRun>, deps, ctx);
 }
 
 export function any<const T extends readonly AnyOp[]>(
@@ -233,5 +233,6 @@ export function any<const T extends readonly AnyOp[]>(
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
 export function any<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 export function any(ops: unknown): Op<unknown, unknown, never> {
-  return (deps: unknown, ctx?: RunContext) => runRace('any', ops as Iterable<AnyRun>, deps, ctx);
+  return async (deps: unknown, ctx?: RunContext) =>
+    runRace('any', ops as Iterable<AnyRun>, deps, ctx);
 }
