@@ -88,6 +88,18 @@ describe('isCallNode', () => {
     expect(isCallNode({ type: 'CallExpression', callee: UNHOSTED, arguments: 'none' })).toBe(false);
     expect(isCallNode(null)).toBe(false);
   });
+
+  it('[NG-14] isCallNode rejects a call whose argument list holds a record that is no node', () => {
+    const callee = { type: 'Identifier', name: 'f' };
+    expect(isCallNode({ type: 'CallExpression', callee, arguments: [{}] })).toBe(false);
+    expect(
+      isCallNode({
+        type: 'CallExpression',
+        callee,
+        arguments: [{ type: 'Identifier', name: 'a' }],
+      }),
+    ).toBe(true);
+  });
 });
 
 describe('scopeAt', () => {

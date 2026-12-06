@@ -1,10 +1,12 @@
 import type { ESTree, Scope, SourceCode, Variable } from '@oxlint/plugins';
 import type { NodeRecord } from './ast.ts';
 
+type TypedNode = NodeRecord & { readonly type: string };
+
 export interface CallNode extends NodeRecord {
   readonly type: 'CallExpression';
-  readonly callee: NodeRecord;
-  readonly arguments: readonly NodeRecord[];
+  readonly callee: TypedNode;
+  readonly arguments: readonly TypedNode[];
 }
 
 export function listOf(value: unknown): readonly unknown[] {

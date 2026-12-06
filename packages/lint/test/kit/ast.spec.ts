@@ -1,6 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
 import {
-  INERT_NODE,
   asNode,
   asRecord,
   droppedValues,
@@ -70,9 +69,13 @@ describe('isHostNode and the total casts', () => {
     expect(asNode(record)).toBe(node);
   });
 
-  it('[AST-4] asNode gives INERT_NODE for a record that is no host node', () => {
-    expect(asNode({ type: 'Identifier' })).toBe(INERT_NODE);
-    expect(asNode({})).toBe(INERT_NODE);
-    expect(rangeOf(asRecord(INERT_NODE))).toEqual([0, 0]);
+  it('[AST-4] asNode gives a span-only stand-in for a record that is no host node', () => {
+    const record: NodeRecord = { type: 'Identifier' };
+    const standIn = asNode(record);
+    expect(standIn).not.toBe(record);
+    expect(Reflect.has(standIn, 'type')).toBe(false);
+    expect(Reflect.get(standIn, 'start')).toBe(0);
+    expect(Reflect.get(standIn, 'end')).toBe(0);
+    expect(Reflect.get(standIn, 'range')).toEqual([0, 0]);
   });
 });
