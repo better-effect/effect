@@ -4,20 +4,21 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
 import { messagesOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import plugin from '../src/index.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const FIXTURE_DIR = path.join(PACKAGE_ROOT, 'test/fixtures/typed');
 const RSLINT_BIN = path.join(REPO_ROOT, 'node_modules/.bin/rslint');
+const ESLINT_BIN = path.join(REPO_ROOT, 'node_modules/.bin/eslint');
 const COMPAT_ENTRY = pathToFileURL(
   path.join(REPO_ROOT, 'node_modules/@oxlint/plugins/index.js'),
 ).href;
 const PLUGIN_ENTRY = pathToFileURL(path.join(REPO_ROOT, 'packages/lint/src/index.ts')).href;
+const TSESLINT_ENTRY = pathToFileURL(
+  path.join(REPO_ROOT, 'node_modules/typescript-eslint/dist/index.js'),
+).href;
 const RULE_PREFIX = '@better-effect/';
 const PROBE_RULE = 'probe/program';
 const CONTROL_RULE = `${RULE_PREFIX}no-comments`;
@@ -46,6 +47,13 @@ interface ChildRun {
   readonly status: number | null;
   readonly stdout: string;
   readonly stderr: string;
+}
+
+interface EslintMessage {
+  readonly ruleId: string | undefined;
+  readonly messageId: string | undefined;
+  readonly suggestionMessageIds: readonly string[];
+  readonly fixText: string | undefined;
 }
 
 interface Diagnostic {
@@ -264,23 +272,58 @@ function eslintMessages(
   rule: string,
   typed: boolean,
   folder: string,
-): readonly Linter.LintMessage[] {
-  const linter = new Linter({ cwd: folder, configType: 'flat' });
-  const entry = {
-    files: ['**/*.ts'],
-    languageOptions: {
-      parser: tseslint.parser,
-      ...(typed ? { parserOptions: { projectService: true, tsconfigRootDir: folder } } : {}),
-    },
-    plugins: { '@better-effect': plugin },
-    rules: { [`${RULE_PREFIX}${rule}`]: 'error' },
-  };
-  const config = [entry] as unknown as Linter.Config[];
-  return linter.verify(source, config, { filename: CASE_FILE });
+): readonly EslintMessage[] {
+  writeFileSync(path.join(folder, CASE_FILE), source);
+  const name = typed ? 'eslint.typed.mjs' : 'eslint.untyped.mjs';
+  const parserOptions = typed
+    ? `, parserOptions: { projectService: true, tsconfigRootDir: ${JSON.stringify(folder)} }`
+    : '';
+  writeFileSync(
+    path.join(folder, name),
+    [
+      `import tseslint from ${JSON.stringify(TSESLINT_ENTRY)};`,
+      `import plugin from ${JSON.stringify(PLUGIN_ENTRY)};`,
+      'export default [{',
+      "  files: ['**/*.ts'],",
+      "  plugins: { '@better-effect': plugin },",
+      `  languageOptions: { parser: tseslint.parser${parserOptions} },`,
+      `  rules: { '${RULE_PREFIX}${rule}': 'error' },`,
+      '}];',
+      '',
+    ].join('\n'),
+  );
+  const child = spawnSync(ESLINT_BIN, ['-c', name, '--no-config-lookup', '-f', 'json', CASE_FILE], {
+    cwd: folder,
+    encoding: 'utf8',
+    timeout: CHILD_TIMEOUT_MS,
+  });
+  expect(child.error).toBeUndefined();
+  const parsed: unknown = JSON.parse(child.stdout);
+  const files: readonly unknown[] = Array.isArray(parsed) ? parsed : [];
+  const first: unknown = files[0];
+  const messages = isRecord(first) ? first['messages'] : undefined;
+  expect(Array.isArray(messages), child.stdout).toBe(true);
+  return (Array.isArray(messages) ? messages : []).flatMap((message): EslintMessage[] => {
+    if (!isRecord(message)) return [];
+    const suggestions = message['suggestions'];
+    const fix = message['fix'];
+    return [
+      {
+        ruleId: typeof message['ruleId'] === 'string' ? message['ruleId'] : undefined,
+        messageId: typeof message['messageId'] === 'string' ? message['messageId'] : undefined,
+        suggestionMessageIds: Array.isArray(suggestions)
+          ? suggestions.flatMap((entry) =>
+              isRecord(entry) && typeof entry['messageId'] === 'string' ? [entry['messageId']] : [],
+            )
+          : [],
+        fixText: isRecord(fix) && typeof fix['text'] === 'string' ? fix['text'] : undefined,
+      },
+    ];
+  });
 }
 
 function observes(
-  messages: readonly Linter.LintMessage[],
+  messages: readonly EslintMessage[],
   rule: string,
   observation: ObservationSpec,
 ): boolean {
@@ -289,9 +332,9 @@ function observes(
     if (message.ruleId !== ruleId) return false;
     if (observation.kind === 'report') return message.messageId === observation.messageId;
     if (observation.kind === 'suggestion') {
-      return (message.suggestions ?? []).some((entry) => entry.messageId === observation.messageId);
+      return message.suggestionMessageIds.includes(observation.messageId ?? '');
     }
-    return (message.fix?.text ?? '').includes(observation.fragment ?? '');
+    return (message.fixText ?? '').includes(observation.fragment ?? '');
   });
 }
 
