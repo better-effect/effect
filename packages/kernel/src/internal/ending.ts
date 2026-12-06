@@ -18,9 +18,14 @@ export type EndingContext = RunContext & {
   readonly [ENDING_SINK]?: SinkFn;
 };
 
+function isSinkFn(value: unknown): value is SinkFn {
+  return typeof value === 'function';
+}
+
 export function reportEnding(ctx: RunContext | undefined, record: EndingRecord): void {
-  const sink: SinkFn | undefined = (ctx as EndingContext | undefined)?.[ENDING_SINK];
-  sink?.(record);
+  if (ctx === undefined) return;
+  const sink: unknown = Reflect.get(ctx, ENDING_SINK);
+  if (isSinkFn(sink)) sink(record);
 }
 
 // A defect thrown while the caller is aborted wins over the abort, which is kept as errors; the defect is rethrown.

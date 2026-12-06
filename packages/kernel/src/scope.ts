@@ -5,7 +5,7 @@ import type { ObservedEnding } from './internal/combine.ts';
 import { isAborted, linkAbort, resolveContext } from './internal/context.ts';
 import { settle } from './outcome.ts';
 import { ok, unwrap } from './result.ts';
-import type { OpResult, Result } from './result.ts';
+import type { Ok, OpResult, Result } from './result.ts';
 import type { Op, RunContext, Scope, SpawnOptions, Task } from './types.ts';
 
 /** What a scope does with its children when its body returns, and how long it waits for aborted ones. */
@@ -38,18 +38,15 @@ export class AbandonedWork extends Error {
   }
 }
 
-type AnyRun = Op<unknown, unknown, unknown>;
-type Body = (s: Scope<unknown, unknown>) => Promise<unknown>;
-
 const NOTHING = (): void => undefined;
 
-async function runScope(
-  body: Body,
+async function runScope<A, E, R>(
+  body: (s: Scope<E, R>) => Promise<A>,
   join: boolean,
   abandonAfter: number,
-  deps: unknown,
+  deps: R,
   ctx: RunContext | undefined,
-): Promise<OpResult<unknown, unknown>> {
+): Promise<OpResult<A, E>> {
   const caller = ctx?.signal;
   caller?.throwIfAborted();
   const { clock } = resolveContext(ctx);
@@ -59,7 +56,7 @@ async function runScope(
   const running = new Map<number, string>();
   const pending = new Set<Promise<unknown>>();
   const keyed = new Map<PropertyKey, AbortController>();
-  const observed: ObservedEnding[] = [];
+  const observed: ObservedEnding<E>[] = [];
   let spawned = 0;
   let closed = false;
 
@@ -74,16 +71,15 @@ async function runScope(
       await Promise.all(pending);
     }
   };
-  const endedTask = (reason: unknown, own: AbortController): Task<never, unknown> => ({
+  const endedTask = (reason: unknown, own: AbortController): Task<never, never> => ({
     done: Promise.resolve({ kind: 'aborted', reason }),
     abort: (why) => {
       own.abort(why);
     },
   });
 
-  const handle: Scope<unknown, unknown> = {
-    spawn<A>(op: Op<A, unknown, unknown>, options?: SpawnOptions): Task<A, unknown> {
-      const target = op as AnyRun;
+  const handle: Scope<E, R> = {
+    spawn<B>(target: Op<B, E, R>, options?: SpawnOptions): Task<B, E> {
       const index = spawned;
       spawned += 1;
       const own = new AbortController();
@@ -102,7 +98,7 @@ async function runScope(
         keyed.set(key, own);
       }
       running.set(index, target.name === '' ? String(index) : target.name);
-      const done: Promise<Result<unknown, unknown>> = settle(target)(deps, {
+      const done: Promise<Result<B, E>> = settle(target)(deps, {
         ...ctx,
         signal,
       }).then((outcome) => {
@@ -123,7 +119,7 @@ async function runScope(
       });
       pending.add(done);
       return {
-        done: done as Promise<Result<A, unknown>>,
+        done,
         abort: (reason) => {
           own.abort(reason);
         },
@@ -158,10 +154,10 @@ async function runScope(
     );
   });
 
-  let value: unknown;
+  let produced: Ok<A> | undefined;
   const finished = (async (): Promise<undefined> => {
     try {
-      value = await body(handle);
+      produced = ok(await body(handle));
       if (!join) {
         halt(new DOMException('the scope body has returned', 'AbortError'));
       }
@@ -192,8 +188,8 @@ async function runScope(
   if (isAborted(caller)) {
     endings.push({ kind: 'aborted', value: caller?.reason });
   }
-  if (endings.length === 0) {
-    return ok(value);
+  if (endings.length === 0 && produced !== undefined) {
+    return produced;
   }
   return endWith(ctx, endings);
 }
@@ -215,6 +211,5 @@ export function scope<A, E = never, R = {}>(
   if (!isAbandonAfter(after)) {
     throw new RangeError(INVALID_ABANDON_AFTER_MESSAGE);
   }
-  return ((deps: unknown, ctx?: RunContext) =>
-    runScope(body as unknown as Body, exit === 'join', after, deps, ctx)) as unknown as Op<A, E, R>;
+  return (deps: R, ctx?: RunContext) => runScope(body, exit === 'join', after, deps, ctx);
 }
