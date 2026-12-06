@@ -10,7 +10,7 @@ import { throwNow } from '../../kernel/test/support/ops.ts';
 import { observe } from '../../kernel/test/support/probes.ts';
 
 const NAMES =
-  'AIRLOCK_RETRY_BASE AIRLOCK_RETRY_FACTOR AIRLOCK_RETRY_MAX_DELAY AIRLOCK_RETRY_TIMES AbandonedWork DEFAULT_ABANDON_AFTER DEFAULT_ON_EXIT DEFAULT_RELEASE_DEADLINE_MS NamedError TimeoutLimitError airlock all allSettled any asResult err idempotent isTransient map mapError ok op orElse provide race recover resource run scope settle shield tap timeout unreachable unwrap'.split(
+  'AIRLOCK_RETRY_BASE AIRLOCK_RETRY_FACTOR AIRLOCK_RETRY_MAX_DELAY AIRLOCK_RETRY_TIMES AbandonedWork DEFAULT_ABANDON_AFTER DEFAULT_EXIT_TIMEOUT DEFAULT_ON_EXIT DEFAULT_RELEASE_DEADLINE_MS DEFAULT_SIGNALS NamedError TimeoutLimitError airlock all allSettled any asResult err idempotent isTransient map mapError ok op orElse provide race recover resource run runMain scope settle shield tap timeout unreachable unwrap'.split(
     ' ',
   );
 const currentDescriptor = (): PropertyDescriptor | undefined =>
@@ -108,7 +108,7 @@ describe('core/yield-now', () => {
         const held = deferred<undefined>();
         const receivers: unknown[] = [];
         const installed = {
-          yield(this: unknown): Promise<undefined> {
+          async yield(this: unknown): Promise<undefined> {
             receivers.push(this);
             return held.promise;
           },
@@ -144,7 +144,12 @@ describe('core/yield-now', () => {
 
       it('[DL-19] a rejection of the platform yield passes through unchanged', async () => {
         const reason = Symbol('R');
-        installScheduler({ yield: () => Promise.resolve().then(() => throwNow(reason)) });
+        installScheduler({
+          yield: async () => {
+            await Promise.resolve();
+            return throwNow(reason);
+          },
+        });
         await expect(yieldNow()).rejects.toBe(reason);
       });
 
@@ -183,7 +188,7 @@ describe('core/yield-now', () => {
         removeScheduler();
         const aborted = abortController();
         aborted.abort('stop');
-        const withOptions = yieldNow as (options: unknown) => Promise<void>;
+        const withOptions: (options: unknown) => Promise<void> = yieldNow;
         await expect(withOptions({ signal: aborted.signal })).resolves.toBeUndefined();
       });
 
