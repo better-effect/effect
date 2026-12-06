@@ -40,8 +40,9 @@ export async function gitRun(
   args: readonly string[],
 ): Promise<GitOutcome> {
   const result = await ports.exec.run('git', args, cwd);
+  const stderrLine = firstLine(result.stderr);
   const cause =
-    firstLine(result.stderr) || `git ${args[0] ?? ''} exited with code ${String(result.code)}`;
+    stderrLine === '' ? `git ${args[0] ?? ''} exited with code ${String(result.code)}` : stderrLine;
   return { ok: result.code === 0, out: result.stdout, cause };
 }
 
