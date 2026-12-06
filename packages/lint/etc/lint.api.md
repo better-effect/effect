@@ -245,7 +245,7 @@ export const MESSAGE_KEY_WINS: ReadonlySet<string>;
 // @public
 export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>>;
 
-// @public
+// @public (undocumented)
 export type NodeRecord = {
     readonly [key: string]: unknown;
 };
