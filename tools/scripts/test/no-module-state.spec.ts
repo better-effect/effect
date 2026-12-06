@@ -183,7 +183,7 @@ const READ_ONLY: readonly Carried[] = [
   ['passed to a call', '[2, 1]', 'use(X);'],
   ['used as a key base', "{ a: 'k' }", 'other[X.a] = 1;'],
   ['copied by Object.assign', '{ a: 1 }', 'Object.assign({}, X);'],
-  ['tested', '/a+/u', 'RE.test(text);'],
+  ['tested', '/a+/u', 'X.test(text);'],
   ['read alias', '[1, 2]', 'const alias = X;\nuse(alias);'],
   ['spread copy written', '[1, 2]', 'const copy = [...X];\ncopy.push(1);'],
   ['literal read elsewhere', '[1, 2]', 'const holder = { list: X };\nuse(holder.other);'],
