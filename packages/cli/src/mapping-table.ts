@@ -10,8 +10,8 @@ export interface MappingTable {
   readonly rows: ReadonlyMap<string, MappingRow>;
 }
 
-const OUTCOMES: readonly string[] = ['exact', 'inferred', 'defaulted', 'fallback'];
-const CONFIDENCES: readonly string[] = ['high', 'medium', 'low'];
+const OUTCOMES: readonly string[] = Object.freeze(['exact', 'inferred', 'defaulted', 'fallback']);
+const CONFIDENCES: readonly string[] = Object.freeze(['high', 'medium', 'low']);
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;

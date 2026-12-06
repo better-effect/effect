@@ -23,7 +23,7 @@ export interface RepairResult {
   readonly exitCode: 0 | 3;
 }
 
-const DIAGNOSTIC = /^(.+)\((\d+),(\d+)\): error TS(\d+): (.*)$/;
+const DIAGNOSTIC = Object.freeze(/^(.+)\((\d+),(\d+)\): error TS(\d+): (.*)$/);
 
 /** Parses `tsc --noEmit` output (`file(line,col): error TSnnnn: text`, continuation lines included). */
 export function parseTscOutput(text: string): readonly TsDiagnostic[] {

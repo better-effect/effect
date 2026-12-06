@@ -5,15 +5,20 @@ import type { HarnessName, PolishHarness, PolishRequest } from '../polish.ts';
 import type { Ports } from '../ports.ts';
 
 /** The order `auto` tries programs in. */
-export const HARNESS_ORDER: readonly HarnessName[] = ['claude-code', 'codex', 'cursor', 'gemini'];
+export const HARNESS_ORDER: readonly HarnessName[] = Object.freeze([
+  'claude-code',
+  'codex',
+  'cursor',
+  'gemini',
+]);
 
 /** The program each harness is started as. */
-export const HARNESS_PROGRAM: Readonly<Record<HarnessName, string>> = {
+export const HARNESS_PROGRAM: Readonly<Record<HarnessName, string>> = Object.freeze({
   'claude-code': 'claude',
   codex: 'codex',
   cursor: 'cursor-agent',
   gemini: 'gemini',
-};
+});
 
 /** The part of the process environment detection reads. */
 export type DetectEnv = Readonly<Record<string, string | undefined>>;
@@ -27,30 +32,35 @@ export interface HarnessChoice {
 /** Name of the built-in prompt; it is text in this file, not a file on disk. */
 const PROMPT_FILE = 'built-in:polish-prompt-v1';
 
-const PROMPT_HEAD = [
-  'You are fixing findings reported by `better-effect check` in this repository.',
-  'Fix as many of the findings below as you can, editing source files only.',
-  'Rules: never weaken, skip, rename or delete a test or an assertion, never loosen a matcher,',
-  'and never edit anything under the be-migration report folder.',
-].join(' ');
+function promptHead(): string {
+  return [
+    'You are fixing findings reported by `better-effect check` in this repository.',
+    'Fix as many of the findings below as you can, editing source files only.',
+    'Rules: never weaken, skip, rename or delete a test or an assertion, never loosen a matcher,',
+    'and never edit anything under the be-migration report folder.',
+  ].join(' ');
+}
 
 /** The prompt of one round: fixed rules, the round number and the batch. */
 function promptOf(request: PolishRequest): string {
-  return `${PROMPT_HEAD}\n\nRound ${String(request.round)}. Findings:\n${request.batch}`;
+  return `${promptHead()}\n\nRound ${String(request.round)}. Findings:\n${request.batch}`;
 }
 
-const PROMPT_HASH = createHash('sha256').update(PROMPT_HEAD).digest('hex');
+function promptHash(): string {
+  return createHash('sha256').update(promptHead()).digest('hex');
+}
 
 /**
  * Arguments that run one prompt headless with file edits allowed.
  * Flags follow the public docs of each tool and are not verified against an installed version (T-1154 follow-up).
  */
-const HEADLESS: Readonly<Record<HarnessName, (prompt: string) => readonly string[]>> = {
-  'claude-code': (prompt) => ['-p', '--permission-mode', 'acceptEdits', prompt],
-  codex: (prompt) => ['exec', '--full-auto', prompt],
-  cursor: (prompt) => ['-p', '--force', prompt],
-  gemini: (prompt) => ['-p', '--approval-mode', 'auto_edit', prompt],
-};
+const HEADLESS: Readonly<Record<HarnessName, (prompt: string) => readonly string[]>> =
+  Object.freeze({
+    'claude-code': (prompt) => ['-p', '--permission-mode', 'acceptEdits', prompt],
+    codex: (prompt) => ['exec', '--full-auto', prompt],
+    cursor: (prompt) => ['-p', '--force', prompt],
+    gemini: (prompt) => ['-p', '--approval-mode', 'auto_edit', prompt],
+  });
 
 /** Builds the launcher of one harness; every process goes through the exec port. */
 export function launcherFor(name: HarnessName, ports: Ports): PolishHarness {
@@ -65,7 +75,7 @@ export function launcherFor(name: HarnessName, ports: Ports): PolishHarness {
   return {
     name,
     promptFile: PROMPT_FILE,
-    promptHash: PROMPT_HASH,
+    promptHash: promptHash(),
     version: async () => (await run(['--version'], '.')).trim(),
     fix: async (request) => {
       await run(HEADLESS[name](promptOf(request)), request.repo);

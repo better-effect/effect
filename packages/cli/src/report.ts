@@ -200,9 +200,14 @@ export interface ReportParts {
   readonly idempotentMarks?: readonly IdempotentMark[];
 }
 
-const OUTCOMES: readonly SiteOutcome[] = ['exact', 'inferred', 'defaulted', 'fallback'];
-const CONFIDENCES: readonly Confidence[] = ['high', 'medium', 'low'];
-const TARGETS: readonly TargetKind[] = [
+const OUTCOMES: readonly SiteOutcome[] = Object.freeze([
+  'exact',
+  'inferred',
+  'defaulted',
+  'fallback',
+]);
+const CONFIDENCES: readonly Confidence[] = Object.freeze(['high', 'medium', 'low']);
+const TARGETS: readonly TargetKind[] = Object.freeze([
   'native',
   'better-effect',
   'added-package',
@@ -210,7 +215,7 @@ const TARGETS: readonly TargetKind[] = [
   'airlock',
   'generated',
   'deleted',
-];
+]);
 
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -449,12 +454,12 @@ function summaryLines(report: MigrationReport): string[] {
   ];
 }
 
-const TOOLING_LABELS: Readonly<Record<ToolingChange['kind'], string>> = {
+const TOOLING_LABELS: Readonly<Record<ToolingChange['kind'], string>> = Object.freeze({
   'script-removed': 'script removed',
   'script-changed': 'script changed',
   'script-left': 'script left for review',
   'tsconfig-plugin-removed': 'tsconfig plugin removed',
-};
+});
 
 function toolingLines(tooling: readonly ToolingChange[]): string[] {
   if (tooling.length === 0) return [];

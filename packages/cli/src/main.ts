@@ -10,7 +10,7 @@ import { loadProject } from './project.ts';
 import { REPORT_DIR } from './report.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
 
-export const COMMANDS: readonly string[] = ['upgrade', 'check', 'bench', 'report'];
+export const COMMANDS: readonly string[] = Object.freeze(['upgrade', 'check', 'bench', 'report']);
 
 export const USAGE = `Usage: better-effect <command> [options]
 

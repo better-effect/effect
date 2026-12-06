@@ -6,7 +6,7 @@ import type { ScriptEdit } from './tooling-cleanup.ts';
 import type { DependencyChange, ProjectInfo, ToolingChange } from './types.ts';
 
 /** Exact versions of the `@better-effect/*` packages this CLI release installs from the registry. */
-export const RELEASE_VERSIONS: Readonly<Record<string, string>> = {
+export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
   '@better-effect/core': '0.1.0-alpha.0',
   '@better-effect/wire': '0.1.0-alpha.0',
   '@better-effect/cache': '0.1.0-alpha.0',
@@ -14,7 +14,7 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>> = {
   '@better-effect/test': '0.1.0-alpha.0',
   '@better-effect/kit': '0.1.0-alpha.0',
   '@better-effect/schema': '0.1.0-alpha.0',
-};
+});
 
 /** Range written for `zod` when migrated code imports it: the version the schema package is tested against; satisfies the schema peer `^4.1.0`. */
 export const ZOD_RANGE = '^4.6.7';
@@ -81,14 +81,14 @@ const KIT_PACKAGE = '@better-effect/kit';
 type DependencyField = DependencyChange['field'];
 
 /** Fields that hold `name -> version` maps at the top level of package.json. */
-const TOP_LEVEL_FIELDS = [
+const TOP_LEVEL_FIELDS: readonly DependencyField[] = Object.freeze([
   'dependencies',
   'devDependencies',
   'peerDependencies',
   'optionalDependencies',
   'overrides',
   'resolutions',
-] as const;
+]);
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -219,12 +219,12 @@ function additionChanges(
   ];
 }
 
-const ZOD_DECLARING_FIELDS = [
+const ZOD_DECLARING_FIELDS: readonly DependencyField[] = Object.freeze([
   'dependencies',
   'devDependencies',
   'peerDependencies',
   'optionalDependencies',
-] as const;
+]);
 
 /** Major version of a plain semver spec (`^3.23.0`, `~3.1`, `3.x`); undefined for tags, ranges and protocols such as `catalog:`. */
 function majorOf(spec: string): number | undefined {
@@ -450,13 +450,15 @@ function applyToManifest(
 
 type Manager = 'pnpm' | 'yarn' | 'npm' | 'bun';
 
-const LOCKFILES: readonly (readonly [string, Manager])[] = [
-  ['pnpm-lock.yaml', 'pnpm'],
-  ['yarn.lock', 'yarn'],
-  ['package-lock.json', 'npm'],
-  ['bun.lock', 'bun'],
-  ['bun.lockb', 'bun'],
-];
+const LOCKFILES: readonly (readonly [string, Manager])[] = Object.freeze<
+  readonly (readonly [string, Manager])[]
+>([
+  Object.freeze<readonly [string, Manager]>(['pnpm-lock.yaml', 'pnpm']),
+  Object.freeze<readonly [string, Manager]>(['yarn.lock', 'yarn']),
+  Object.freeze<readonly [string, Manager]>(['package-lock.json', 'npm']),
+  Object.freeze<readonly [string, Manager]>(['bun.lock', 'bun']),
+  Object.freeze<readonly [string, Manager]>(['bun.lockb', 'bun']),
+]);
 
 async function packageManager(
   project: ProjectInfo,
@@ -471,7 +473,7 @@ async function packageManager(
   return name === 'pnpm' || name === 'yarn' || name === 'bun' ? name : 'npm';
 }
 
-const TSCONFIG_NAME = /^(tsconfig(\..+)?|jsconfig)\.json$/;
+const TSCONFIG_NAME = Object.freeze(/^(tsconfig(\..+)?|jsconfig)\.json$/);
 
 /** Removes plugin entries of the removed tooling packages from the tsconfig files at the project root, keeping comments and layout. */
 async function cleanTsconfigs(

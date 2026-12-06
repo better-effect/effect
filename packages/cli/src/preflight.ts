@@ -3,13 +3,13 @@ import type { Ports } from './ports.ts';
 import type { ProjectInfo } from './types.ts';
 
 /** Lockfile names preflight accepts as proof of a reproducible install. */
-export const LOCKFILE_NAMES: readonly string[] = [
+export const LOCKFILE_NAMES: readonly string[] = Object.freeze([
   'pnpm-lock.yaml',
   'package-lock.json',
   'yarn.lock',
   'bun.lock',
   'bun.lockb',
-];
+]);
 
 /** Inputs of the preflight that tests and flags override. */
 export interface PreflightOptions {
@@ -77,8 +77,9 @@ interface Partial3 {
   readonly nextMinor: Triple;
 }
 
-const RANGE_TOKEN =
-  /^(\^|~|>=|<=|>|<|=)?\s*v?([\dxX*]+)?(?:\.([\dxX*]+))?(?:\.([\dxX*]+))?(?:[-+].*)?$/;
+const RANGE_TOKEN = Object.freeze(
+  /^(\^|~|>=|<=|>|<|=)?\s*v?([\dxX*]+)?(?:\.([\dxX*]+))?(?:\.([\dxX*]+))?(?:[-+].*)?$/,
+);
 
 function wildcardPart(text: string | undefined): number | undefined {
   return text === undefined || /^[xX*]$/.test(text) ? undefined : Number(text);

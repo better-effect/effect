@@ -75,7 +75,7 @@ function memberOf(
   };
 }
 
-const CONVERTERS: readonly Converter[] = [
+const CONVERTERS: readonly Converter[] = Object.freeze([
   (node) => (ts.isIdentifier(node) ? { type: 'Identifier', name: node.text } : undefined),
   (node, convert) => (ts.isParenthesizedExpression(node) ? convert(node.expression) : undefined),
   (node, convert) => (ts.isCallExpression(node) ? callOf(node, convert) : undefined),
@@ -102,13 +102,17 @@ const CONVERTERS: readonly Converter[] = [
           body: ts.isBlock(node.body) ? { type: 'BlockStatement' } : convert(node.body),
         }
       : undefined,
-];
+]);
 
-/**
- * The TypeScript node each record came from. One table for every view, so the resolver can ask where a callee stands
- * (its use site) and `text` can read its source; the first node recorded for a record wins (parentheses unwrap).
- */
-const ORIGINS = new WeakMap<NodeRecord, ts.Node>();
+const ORIGIN: unique symbol = Symbol('origin');
+
+/** A record that carries the TypeScript node it came from, under the module's symbol. */
+type Traced = NodeRecord & { readonly [ORIGIN]?: ts.Node };
+
+/** The TypeScript node a record came from, if one was recorded. */
+function originOf(record: Traced): ts.Node | undefined {
+  return record[ORIGIN];
+}
 
 /** A node the parser made up for a token it did not find (`use(f.)` lacks the name): zero width at a real position. */
 function isMissing(node: ts.Node): boolean {
@@ -123,10 +127,12 @@ export function estreeView(root: ts.Expression, file: ts.SourceFile): EstreeView
       record ??= converter(node, convert);
     }
     const found = record ?? unsupported();
-    if (!ORIGINS.has(found)) ORIGINS.set(found, node);
+    if (originOf(found) === undefined) {
+      Object.defineProperty(found, ORIGIN, { value: node });
+    }
     return found;
   };
-  return { node: convert(root), text: (node) => ORIGINS.get(node)?.getText(file) ?? '' };
+  return { node: convert(root), text: (node) => originOf(node)?.getText(file) ?? '' };
 }
 
 /** Value names a file imports from core: named imports by local name (alias aware) and namespace imports. */
@@ -176,7 +182,7 @@ function checkerOf(file: ts.SourceFile): ts.TypeChecker {
 function importBoundIn(file: ts.SourceFile): (record: NodeRecord) => boolean {
   let checker: ts.TypeChecker | undefined;
   return (record) => {
-    const node = ORIGINS.get(record);
+    const node = originOf(record);
     if (node === undefined || node.getSourceFile() !== file) return true;
     checker ??= checkerOf(file);
     const declaration = checker.getSymbolAtLocation(node)?.declarations?.[0];

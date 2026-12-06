@@ -87,7 +87,7 @@ const RUNTIME_MAKE = 'make';
 const CONTEXT_NAMESPACE = 'Context';
 const SERVICE_BASES: ReadonlySet<string> = new Set(['Service', 'Tag', 'Reference']);
 
-const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts'] as const;
+const EXTENSIONS = Object.freeze(['.ts', '.tsx', '.mts', '.cts'] as const);
 
 interface Target {
   readonly file: string;
@@ -811,7 +811,7 @@ function sortedByFile(
 }
 
 /** Text that marks a module as pinning a clock: a clock layer or a fake clock. */
-const CLOCK_MARK = /\b(?:Clock\.Clock|TestClock|fakeClock)\b/u;
+const CLOCK_MARK = Object.freeze(/\b(?:Clock\.Clock|TestClock|fakeClock)\b/u);
 
 /**
  * Reads the runtime factories (an exported function that builds `ManagedRuntime.make` over its own parameter) that a

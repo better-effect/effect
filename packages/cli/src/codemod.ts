@@ -223,7 +223,7 @@ export async function loadDefaultPlugin(): Promise<ESLint.Plugin> {
 }
 
 /** Matches a module specifier of `effect`, `effect/*` or `@effect/*` in an import, export-from, dynamic import or require. */
-const EFFECT_SPECIFIER = /['"](?:effect|effect\/[^'"]*|@effect\/[^'"]*)['"]/u;
+const EFFECT_SPECIFIER = Object.freeze(/['"](?:effect|effect\/[^'"]*|@effect\/[^'"]*)['"]/u);
 
 /** True when the file names an Effect module; a file that does not has nothing to migrate, so a parse error in it is no codemod failure (T-1281). */
 async function usesEffect(path: string, ports: Ports): Promise<boolean> {
@@ -257,7 +257,7 @@ function offsetOf(text: string, line: number, column: number): number {
 }
 
 /** Matches the `Module.member` an expression starts with. */
-const LEADING_MEMBER = /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)/;
+const LEADING_MEMBER = Object.freeze(/^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)/);
 
 /** The mapping key of a site, read from the source text where the rule reported it (the message may quote the replacement instead); `undefined` when the text names no mapped member. */
 function keyFromSource(
@@ -312,9 +312,10 @@ function draftOf(file: string, message: Linter.LintMessage, key?: string): SiteD
 }
 
 /** Options the codemod gives a rule when the caller gives none: a rewritten tag switch is closed with an exhaustive default (T-1598). */
-const DEFAULT_RULE_OPTIONS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
-  'migrate-tagged-error': { closeTagSwitch: true },
-};
+const DEFAULT_RULE_OPTIONS: Readonly<Record<string, Readonly<Record<string, unknown>>>> =
+  Object.freeze({
+    'migrate-tagged-error': Object.freeze({ closeTagSwitch: true }),
+  });
 
 /** The hint options of a rule laid over the codemod defaults, so a hint never drops a default it does not mention. */
 function optionsFor(name: string, hint: unknown): unknown {

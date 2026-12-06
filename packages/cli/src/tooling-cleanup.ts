@@ -15,11 +15,11 @@ import type {
 import type { ToolingChange } from './types.ts';
 
 /** Command-line binaries of Effect tooling packages; a removed package takes its scripts and plugin entry with it. */
-export const TOOLING_BINARIES: Readonly<Record<string, readonly string[]>> = {
-  '@effect/language-service': ['effect-language-service'],
-  '@effect/build-utils': ['build-utils'],
-  '@effect/docgen': ['docgen'],
-};
+export const TOOLING_BINARIES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  '@effect/language-service': Object.freeze(['effect-language-service']),
+  '@effect/build-utils': Object.freeze(['build-utils']),
+  '@effect/docgen': Object.freeze(['docgen']),
+});
 
 /** One planned edit of a package.json script: the new command, or `undefined` to remove the script. */
 export interface ScriptEdit {
@@ -27,18 +27,18 @@ export interface ScriptEdit {
   readonly command: string | undefined;
 }
 
-const RUNNER_PREFIXES: readonly (readonly string[])[] = [
-  ['npx'],
-  ['bunx'],
-  ['pnpm', 'exec'],
-  ['pnpm', 'dlx'],
-  ['npm', 'exec'],
-  ['yarn', 'exec'],
-  ['yarn'],
-];
+const RUNNER_PREFIXES: readonly (readonly string[])[] = Object.freeze([
+  Object.freeze(['npx']),
+  Object.freeze(['bunx']),
+  Object.freeze(['pnpm', 'exec']),
+  Object.freeze(['pnpm', 'dlx']),
+  Object.freeze(['npm', 'exec']),
+  Object.freeze(['yarn', 'exec']),
+  Object.freeze(['yarn']),
+]);
 
 /** Operators and quotes other than `&&` that make a command line too risky to edit. */
-const OTHER_OPERATORS = /\|\||[;|`"'\n]|\$\(|(?<!&)&(?!&)/;
+const OTHER_OPERATORS = Object.freeze(/\|\||[;|`"'\n]|\$\(|(?<!&)&(?!&)/);
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

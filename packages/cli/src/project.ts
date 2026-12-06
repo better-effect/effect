@@ -13,9 +13,9 @@ export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
   'be-migration',
 ]);
 
-const SOURCE_FILE = /\.(?:ts|tsx|mts|cts)$/;
-const DECLARATION_FILE = /\.d\.(?:ts|mts|cts)$/;
-const MARKDOWN_FILE = /\.md$/;
+const SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/);
+const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
+const MARKDOWN_FILE = Object.freeze(/\.md$/);
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -110,18 +110,18 @@ async function readOrEmpty(ports: Ports, path: string): Promise<string> {
   }
 }
 
-const EFFECT_IMPORT = /(?:from|import)\s*\(?\s*['"]((?:effect|@effect\/[^'"/]+)(?:\/[^'"]*)?)['"]/g;
-
 /** Effect packages (`effect`, `@effect/x`) that any of the files still imports, subpaths folded into their package. */
 export async function effectStillImported(
   cwd: string,
   files: readonly string[],
   ports: Ports,
 ): Promise<readonly string[]> {
+  const effectImport =
+    /(?:from|import)\s*\(?\s*['"]((?:effect|@effect\/[^'"/]+)(?:\/[^'"]*)?)['"]/g;
   const found = new Set<string>();
   for (const file of files) {
     const text = await readOrEmpty(ports, join(cwd, file));
-    for (const match of text.matchAll(EFFECT_IMPORT)) {
+    for (const match of text.matchAll(effectImport)) {
       const specifier = match[1];
       if (specifier === undefined) continue;
       const parts = specifier.split('/');

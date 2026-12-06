@@ -151,7 +151,7 @@ function removal(decl: ts.ImportDeclaration, text: string, source: ts.SourceFile
 /** The formatter a codemod run used. */
 export type FormatterName = 'oxfmt' | 'prettier' | 'none';
 
-const PRETTIER_CONFIGS: readonly string[] = [
+const PRETTIER_CONFIGS: readonly string[] = Object.freeze([
   '.prettierrc',
   '.prettierrc.json',
   '.prettierrc.yaml',
@@ -165,7 +165,7 @@ const PRETTIER_CONFIGS: readonly string[] = [
   'prettier.config.cjs',
   'prettier.config.mjs',
   'prettier.config.ts',
-];
+]);
 
 /** What to run: the project's oxfmt, else its prettier (only with a prettier config); never a new dependency. */
 export interface FormatterPlan {

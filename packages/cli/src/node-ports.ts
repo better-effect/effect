@@ -20,7 +20,7 @@ import { incompleteFileError } from './atomic-write.ts';
 import type { DistFs, EntryKind } from './dist-scan.ts';
 import type { Clock, Exec, Fs, Git, Io } from './ports.ts';
 
-export const nodeExec: Exec = {
+export const nodeExec: Exec = Object.freeze<Exec>({
   run: (command, args, cwd) =>
     new Promise((resolve) => {
       execFile(command, [...args], { cwd }, (error, stdout, stderr) => {
@@ -28,9 +28,9 @@ export const nodeExec: Exec = {
         resolve({ code, stdout, stderr });
       });
     }),
-};
+});
 
-export const nodeFs: Fs = {
+export const nodeFs: Fs = Object.freeze<Fs>({
   readText: (path) => readFile(path, 'utf8'),
   writeText: async (path, content) => {
     await mkdir(dirname(path), { recursive: true });
@@ -57,17 +57,17 @@ export const nodeFs: Fs = {
     await mkdir(dirname(path), { recursive: true });
     await writeExclusive(path, content);
   },
-};
+});
 
 export interface ExclusiveWriteSteps {
   readonly writeContent: (handle: FileHandle, content: string) => Promise<void>;
   readonly remove: (path: string) => Promise<void>;
 }
 
-export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = {
+export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = Object.freeze<ExclusiveWriteSteps>({
   writeContent: (handle, content) => handle.writeFile(content, 'utf8'),
   remove: (path) => rm(path, { force: true }),
-};
+});
 
 export async function writeExclusive(
   path: string,
@@ -91,7 +91,7 @@ export async function writeExclusive(
 }
 
 /** The error codes that mean the path is not there; any other failure of `stat` is passed on. */
-const MISSING_PATH_CODES: readonly string[] = ['ENOENT', 'ENOTDIR'];
+const MISSING_PATH_CODES: readonly string[] = Object.freeze(['ENOENT', 'ENOTDIR']);
 
 function isMissingPath(error: unknown): boolean {
   return (
@@ -107,7 +107,7 @@ function kindOf(stats: Stats): EntryKind {
   return stats.isDirectory() ? 'directory' : 'other';
 }
 
-export const nodeDistFs: DistFs = {
+export const nodeDistFs: DistFs = Object.freeze<DistFs>({
   list: (dir) => nodeFs.list(dir),
   readText: (path) => nodeFs.readText(path),
   realpath: (path) => realpath(path),
@@ -120,14 +120,14 @@ export const nodeDistFs: DistFs = {
       throw error;
     }
   },
-};
+});
 
-export const nodeGit: Git = {
+export const nodeGit: Git = Object.freeze<Git>({
   isClean: async (cwd) => (await nodeExec.run('git', ['status', '--porcelain'], cwd)).stdout === '',
   headSha: async (cwd) => (await nodeExec.run('git', ['rev-parse', 'HEAD'], cwd)).stdout.trim(),
-};
+});
 
-export const nodeClock: Clock = { nowMs: () => Date.now() };
+export const nodeClock: Clock = Object.freeze<Clock>({ nowMs: () => Date.now() });
 
 async function askOnTerminal(question: string): Promise<string> {
   const lines = createInterface({ input: process.stdin, output: process.stdout });

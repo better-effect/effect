@@ -17,7 +17,7 @@ export type LockfileEffects =
 
 export const MAX_NPM_NESTING = 256;
 
-const NPM_VERSIONS: readonly unknown[] = [1, 2, 3];
+const NPM_VERSIONS: readonly unknown[] = Object.freeze([1, 2, 3]);
 
 function parseJson(text: string): { readonly value: unknown } | undefined {
   try {

@@ -5,23 +5,10 @@ import { agentBatch, formatFinding } from './check.ts';
 import type { Ports } from './ports.ts';
 import type { CheckResult } from './types.ts';
 
-/** Refuses every write instead of ignoring it, so a changed default is a loud error. */
-const READ_ONLY: ProxyHandler<object> = {
-  set: () => {
-    throw new TypeError('MIGRATION_DEFAULTS is read-only');
-  },
-  defineProperty: () => {
-    throw new TypeError('MIGRATION_DEFAULTS is read-only');
-  },
-  deleteProperty: () => {
-    throw new TypeError('MIGRATION_DEFAULTS is read-only');
-  },
-};
-
-/** Named defaults of the migration (CC-15); frozen, and writes throw. */
-export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = new Proxy<{
-  readonly polishStallLimit: number;
-}>(Object.freeze({ polishStallLimit: 3 }), READ_ONLY);
+/** Named defaults of the migration (CC-15); frozen. */
+export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze({
+  polishStallLimit: 3,
+});
 
 /** AI harnesses the CLI can launch headless. */
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
@@ -122,10 +109,8 @@ export interface FenceReport {
   readonly assertionsRemoved: boolean;
 }
 
-const TEST_PATH = /\.(?:spec|test)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|tests?)\//;
-const ASSERTION = /\bexpect\b|\bassert\b/;
-const SKIPPED = /\b(?:it|test|describe)\.(?:skip|todo)\b|\b(?:xit|xtest|xdescribe)\b/g;
-const WEAK = /\.(?:toBeTruthy|toBeFalsy|toBeDefined)\(|\bexpect\.(?:anything|any)\(/g;
+const TEST_PATH = Object.freeze(/\.(?:spec|test)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|tests?)\//);
+const ASSERTION = Object.freeze(/\bexpect\b|\bassert\b/);
 const REWRITE_REASON = 'tied to the old library internals (marked by the codemod)';
 
 const countOf = (text: string, pattern: RegExp): number => text.match(pattern)?.length ?? 0;
@@ -159,10 +144,12 @@ function checkTestFile(
   readonly rewritten: boolean;
 } {
   const violations: string[] = [];
-  if (countOf(after, SKIPPED) > countOf(before, SKIPPED)) {
+  const skipped = /\b(?:it|test|describe)\.(?:skip|todo)\b|\b(?:xit|xtest|xdescribe)\b/g;
+  const weak = /\.(?:toBeTruthy|toBeFalsy|toBeDefined)\(|\bexpect\.(?:anything|any)\(/g;
+  if (countOf(after, skipped) > countOf(before, skipped)) {
     violations.push(`${file}: test skipped or marked todo`);
   }
-  if (countOf(after, WEAK) > countOf(before, WEAK)) violations.push(`${file}: matcher loosened`);
+  if (countOf(after, weak) > countOf(before, weak)) violations.push(`${file}: matcher loosened`);
   const removed = removedAssertions(before, after);
   if (removed && !marked.has(file)) violations.push(`${file}: assertion removed or changed`);
   return {

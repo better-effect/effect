@@ -17,9 +17,10 @@ async function readOr(ports: Ports, path: string, fallback: string): Promise<str
   }
 }
 
-const TEST_FILE =
-  /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:(?:^|\/)(?:test|tests|__tests__|__mocks__)\/)|(?:(?:^|\/)(?:vitest|jest|rstest)\.(?:setup|config)(?:\.[\w-]+)*\.[cm]?[jt]s$)|(?:(?:^|\/)test-setup\.[cm]?[jt]s$)/;
-const TRACKED_SPECIFIER = /^(?:@better-effect\/|zod(?:\/|$))/;
+const TEST_FILE = Object.freeze(
+  /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:(?:^|\/)(?:test|tests|__tests__|__mocks__)\/)|(?:(?:^|\/)(?:vitest|jest|rstest)\.(?:setup|config)(?:\.[\w-]+)*\.[cm]?[jt]s$)|(?:(?:^|\/)test-setup\.[cm]?[jt]s$)/,
+);
+const TRACKED_SPECIFIER = Object.freeze(/^(?:@better-effect\/|zod(?:\/|$))/);
 
 /** Every `@better-effect/*` and `zod` specifier (import, export-from or `require`) in the given files, comments ignored; `production` is false when only test files use it. */
 export async function usedImports(

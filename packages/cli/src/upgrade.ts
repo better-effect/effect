@@ -41,7 +41,7 @@ export interface UpgradeStages {
 }
 
 /** The real stages. */
-export const DEFAULT_STAGES: UpgradeStages = {
+export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
   preflight,
   codemod: runCodemod,
   compose,
@@ -54,7 +54,7 @@ export const DEFAULT_STAGES: UpgradeStages = {
   harness: runHarness,
   buildReport,
   writeReport,
-};
+});
 
 /** Polish loop settings of `upgrade`; absent means the loop is off. */
 export interface UpgradePolish {

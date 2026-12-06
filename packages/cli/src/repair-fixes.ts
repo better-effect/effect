@@ -20,13 +20,11 @@ export interface FileFix {
   readonly unknownLines: readonly number[];
 }
 
-const MESSAGE_ERROR = /use: error not declared: /;
-const MESSAGE_DEP = /use: dep not declared: /;
+const MESSAGE_ERROR = Object.freeze(/use: error not declared: /);
+const MESSAGE_DEP = Object.freeze(/use: dep not declared: /);
 
-const TAG_IN_MESSAGE = /use: error not declared: ([^"]+)"/;
-const PLAIN_NAME = /^[A-Za-z_$][\w$]*$/;
-/** Root name of every `typeof <path>` in a type text. */
-const TYPEOF_ROOT = /typeof ([A-Za-z_$][\w$]*)/g;
+const TAG_IN_MESSAGE = Object.freeze(/use: error not declared: ([^"]+)"/);
+const PLAIN_NAME = Object.freeze(/^[A-Za-z_$][\w$]*$/);
 /**
  * Names `@better-effect/core` exports, read from lint's table of names its fixers may import: the table migrate-imports
  * reads for the specs the codemod writes, so a name `callSpecOf` starts to spell is imported here too.
@@ -161,8 +159,9 @@ function typeOfArgument(
 
 /** True when every name `type` reads with `typeof` is in scope at the op spec: bound neither inside `arg` nor in the op body. */
 function inScopeAtSpec(type: string, arg: ts.Expression): boolean {
+  const typeofRoot = /typeof ([A-Za-z_$][\w$]*)/g;
   const inner = namesBoundIn(arg);
-  for (const [, root] of type.matchAll(TYPEOF_ROOT)) {
+  for (const [, root] of type.matchAll(typeofRoot)) {
     if (root === undefined || inner.has(root) || isLocalToOp(root, arg)) return false;
   }
   return true;

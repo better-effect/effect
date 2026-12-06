@@ -12,20 +12,27 @@ import type { Worktree } from './bench/types.ts';
 import type { Ports } from './ports.ts';
 
 /** Limits of the gates of migration-automatic section 7.5 (after against before). */
-export const GATE_LIMITS = {
+export const GATE_LIMITS: {
   /** Bundle size: after must not be larger. */
-  bundle: 1,
+  readonly bundle: 1;
   /** I/O throughput: after at least 0.90 times before. */
-  throughput: 0.9,
+  readonly throughput: 0.9;
   /** Tight loop time per invocation: at most 1.10 times before. */
-  loop: 1.1,
+  readonly loop: 1.1;
   /** Steady-state heap: at most 1.10 times before. */
-  heap: 1.1,
+  readonly heap: 1.1;
   /** Type-check `Check time`: at most 1.30 times before. */
-  typecheck: 1.3,
+  readonly typecheck: 1.3;
   /** Cold start median: at most 1.10 times before. */
+  readonly coldStart: 1.1;
+} = Object.freeze({
+  bundle: 1,
+  throughput: 0.9,
+  loop: 1.1,
+  heap: 1.1,
+  typecheck: 1.3,
   coldStart: 1.1,
-} as const;
+});
 
 /** Runs per measurement when the caller gives none. */
 export const DEFAULT_HARNESS_RUNS = 3;
@@ -62,7 +69,7 @@ export interface MachineInfo {
   readonly gitAfter: string;
 }
 
-const BUNDLE_MEASURES = ['min', 'minGzip'] as const;
+const BUNDLE_MEASURES = Object.freeze(['min', 'minGzip'] as const);
 
 /** A gate of section 7.5 that after missed. */
 export interface GateMiss {
@@ -179,32 +186,32 @@ interface RuntimeGate {
   readonly direction: 'atMost' | 'atLeast';
 }
 
-const RUNTIME_GATES: readonly RuntimeGate[] = [
-  {
+const RUNTIME_GATES: readonly RuntimeGate[] = Object.freeze([
+  Object.freeze<RuntimeGate>({
     gate: 'throughput',
     pick: (series) => series.io?.throughput.median,
     factor: GATE_LIMITS.throughput,
     direction: 'atLeast',
-  },
-  {
+  }),
+  Object.freeze<RuntimeGate>({
     gate: 'loop',
     pick: (series) => series.loop?.median,
     factor: GATE_LIMITS.loop,
     direction: 'atMost',
-  },
-  {
+  }),
+  Object.freeze<RuntimeGate>({
     gate: 'heap',
     pick: (series) => series.memory?.heapAfterGc.median,
     factor: GATE_LIMITS.heap,
     direction: 'atMost',
-  },
-  {
+  }),
+  Object.freeze<RuntimeGate>({
     gate: 'coldStart',
     pick: (series) => series.coldStart?.median,
     factor: GATE_LIMITS.coldStart,
     direction: 'atMost',
-  },
-];
+  }),
+]);
 
 /** Bundle gate: every measure of every entry that exists on both sides. */
 function bundleMisses(before: BundleSizes, after: BundleSizes): readonly GateMiss[] {

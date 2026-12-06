@@ -56,7 +56,7 @@ function sitesOf(
   return { sites: [...rewritten, ...leftover], rows };
 }
 
-const DEPENDENCY_FIELDS: readonly string[] = ['dependencies', 'devDependencies'];
+const DEPENDENCY_FIELDS: readonly string[] = Object.freeze(['dependencies', 'devDependencies']);
 
 /** A package that left one of dependencies / devDependencies and entered the other is one move, not an add plus a remove. */
 function splitMoves(changes: Applied['changes']): {
