@@ -13,7 +13,10 @@ const single = op<{ errors: NotFound }>('single')((context) =>
 const pair = op<{ errors: Gone | NotFound }>('pair')((context) =>
   context.fail(new NotFound({ id: 'a' })),
 );
-const needsDeps = op<{ deps: { db: string } }>('needs-deps')((context) => context.deps.db);
+const needsDeps = op<{ deps: { db: string } }>('needs-deps')(async (context) => {
+  await Promise.resolve();
+  return context.deps.db;
+});
 
 typeOnly(() => {
   runMain(single, {

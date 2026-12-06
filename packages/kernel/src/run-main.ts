@@ -18,6 +18,5 @@ export type MainArgs<A, E, R> = {} extends R
   ? [options?: MainOptions<A, E, R>]
   : [options: MainOptions<A, E, R> & { readonly deps: R }];
 
-export function runMain<A, E, R>(_main: Op<A, E, R>, ..._args: MainArgs<A, E, R>): void {
-  return notImplemented();
-}
+export const runMain: <A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>) => void =
+  notImplemented;

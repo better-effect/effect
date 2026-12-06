@@ -75,7 +75,8 @@ const okOp = op('ok')(async (context) => {
   return 'done';
 });
 
-const instantOp = op('instant')(() => {
+const instantOp = op('instant')(async () => {
+  await Promise.resolve();
   emit({ event: 'op-end' });
   return 'done';
 });
@@ -189,10 +190,10 @@ type Scenario = (argument: string) => void;
 
 function startFailMapped(): void {
   runMain(configOp, {
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a switch over the one failure name is the form that the doc page shows
     exitCode: ({ name }) => {
       emit({ event: 'exit-code-called', name });
       switch (name) {
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a switch over the one failure name is the form that the doc page shows
         case 'ConfigInvalid':
           return 78;
       }

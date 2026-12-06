@@ -108,7 +108,7 @@ describe('core/yield-now', () => {
         const held = deferred<undefined>();
         const receivers: unknown[] = [];
         const installed = {
-          yield(this: unknown): Promise<undefined> {
+          async yield(this: unknown): Promise<undefined> {
             receivers.push(this);
             return held.promise;
           },
@@ -144,7 +144,12 @@ describe('core/yield-now', () => {
 
       it('[DL-19] a rejection of the platform yield passes through unchanged', async () => {
         const reason = Symbol('R');
-        installScheduler({ yield: () => Promise.resolve().then(() => throwNow(reason)) });
+        installScheduler({
+          yield: async () => {
+            await Promise.resolve();
+            return throwNow(reason);
+          },
+        });
         await expect(yieldNow()).rejects.toBe(reason);
       });
 
@@ -183,7 +188,7 @@ describe('core/yield-now', () => {
         removeScheduler();
         const aborted = abortController();
         aborted.abort('stop');
-        const withOptions = yieldNow as (options: unknown) => Promise<void>;
+        const withOptions: (options: unknown) => Promise<void> = yieldNow;
         await expect(withOptions({ signal: aborted.signal })).resolves.toBeUndefined();
       });
 

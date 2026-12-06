@@ -303,16 +303,21 @@ describe('core/index', () => {
     expect(ns.fromPromise).toBeUndefined();
     // @ts-expect-error -- runOrThrow is not exported any more
     expect(ns.runOrThrow).toBeUndefined();
-    const outcome = await run(op('index-618')(() => Promise.resolve(1)));
+    const outcome = await run(
+      op('index-618')(async () => {
+        await Promise.resolve();
+        return 1;
+      }),
+    );
     expect(outcome).toEqual({ kind: 'ok', value: 1 });
   });
 
   it('[new] the package has only the root entry', () => {
     const exportsMap = readJson(PACKAGE_PATH)['exports'];
     expect(typeof exportsMap).toBe('object');
-    const keys = Object.keys(exportsMap as Record<string, unknown>).filter(
-      (key) => key !== './package.json',
-    );
+    const keys = (
+      typeof exportsMap === 'object' && exportsMap !== null ? Object.keys(exportsMap) : []
+    ).filter((key) => key !== './package.json');
     expect(keys).toEqual(['.']);
     expect(keys.some((key) => key.startsWith('./'))).toBe(false);
   });
