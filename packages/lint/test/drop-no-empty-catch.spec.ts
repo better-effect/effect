@@ -2,19 +2,18 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
+import type { ESLint } from 'eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
-import {
-  borrowed,
-  configs,
-  plugin,
-  presets,
-  renderOxlintPreset,
-  repoConfigs,
-} from '../src/presets.ts';
+import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { eslintPluginOf } from './harness.ts';
+import { HOST_NAMES, effectiveRules } from './support/effective-rules.ts';
 
-const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed', 'internal'] as const;
+const isEslintPlugin = (value: unknown): value is ESLint.Plugin => isRecord(value);
+
+const pluginsOf = (value: unknown): Record<string, ESLint.Plugin> =>
+  isEslintPlugin(value) ? { '@better-effect': value } : {};
+
+const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed'] as const;
 const SOURCE_ROOT = path.resolve(import.meta.dirname, '../src');
 const REMOVAL_NAMES = [
   'RULE_REMOVALS',
@@ -61,7 +60,6 @@ describe('DL-85 borrowed list', () => {
     expect(entry?.level).toBe('error');
     expect(entry?.options).toEqual([{ allowEmptyCatch: false }]);
     expect(entry?.note).toContain('`recover`');
-    expect(borrowed.repo.some((rule) => rule.id === 'no-empty')).toBe(false);
     expect(borrowed.typed.some((rule) => rule.id === 'no-empty')).toBe(false);
   });
 });
@@ -82,8 +80,15 @@ describe('DL-85 presets', () => {
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(oxlintRulesOf(name)['no-empty'], name).toEqual(expected);
     }
-    expect(repoConfigs.internal[0]?.rules['no-empty']).toEqual(expected);
     expect(configs.typed[0]?.rules['no-empty']).toBeUndefined();
+  });
+
+  it('[DL-85] [regression] the root config of every host switches the core rule on for source files', async () => {
+    const expected = ['error', { allowEmptyCatch: false }];
+    for (const host of HOST_NAMES) {
+      const found = await effectiveRules(host, 'packages/core/src/index.ts');
+      expect({ host, entry: found['no-empty'] }).toEqual({ host, entry: expected });
+    }
   });
 
   it('[DL-85] the shipped oxlint preset files do not name the old rule', () => {
@@ -119,7 +124,7 @@ describe('Q23 no stand-in for the removed rule', () => {
     const linter = new Linter({ cwd: process.cwd() });
     const config: Linter.Config[] = [
       {
-        plugins: { '@better-effect': eslintPluginOf(plugin) },
+        plugins: pluginsOf(plugin),
         rules: { '@better-effect/no-empty-catch': 'error' },
       },
     ];

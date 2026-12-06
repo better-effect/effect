@@ -1,8 +1,6 @@
-import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from '@rstest/core';
 import type { RuleName } from '../src/index.ts';
-import { isRecord } from '../src/kit/ast.ts';
 import plugin from '../src/index.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
@@ -19,8 +17,16 @@ async function loadEntry(): Promise<Readonly<Record<string, unknown>>> {
     : {};
 }
 
+const isLookup = (value: unknown): value is (id: string) => unknown => typeof value === 'function';
+
 function asEntries(value: unknown): readonly Record<string, unknown>[] {
-  return Array.isArray(value) ? value.filter(isRecord).map((item) => ({ ...item })) : [];
+  if (!Array.isArray(value)) return [];
+  const rows: Record<string, unknown>[] = [];
+  const items: readonly unknown[] = value;
+  for (const item of items) {
+    if (typeof item === 'object' && item !== null) rows.push({ ...item });
+  }
+  return rows;
 }
 
 const RUNTIME_EXPORTS: readonly string[] = [
@@ -45,7 +51,6 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'presetRowIds',
   'presets',
   'renderOxlintPreset',
-  'repoConfigs',
   'rowOf',
 ];
 
@@ -125,6 +130,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-underscore-tag': true,
   'no-unfiltered-retry': true,
   'no-unlisted-secret': true,
+  'no-undeclared-use': true,
   'no-unmapped-failure': true,
   'no-unused-deps': true,
   'no-use-in-stream-callback': true,
@@ -181,12 +187,11 @@ describe('lint public entry', () => {
   });
 
   it('[CS-11c] rowOf finds a row and answers undefined for an unknown id', async () => {
-    const rowOf = (await loadEntry())['rowOf'];
-    assert(typeof rowOf === 'function', 'the entry exports no rowOf');
-    expect(Reflect.apply(rowOf, undefined, ['no-effect-import'])).toMatchObject({
-      id: 'no-effect-import',
-    });
-    expect(Reflect.apply(rowOf, undefined, ['made-up'])).toBeUndefined();
+    const found = (await loadEntry())['rowOf'];
+    const rowOf = isLookup(found) ? found : undefined;
+    expect(typeof rowOf).toBe('function');
+    expect(rowOf?.('no-effect-import')).toMatchObject({ id: 'no-effect-import' });
+    expect(rowOf?.('made-up')).toBeUndefined();
   });
 
   it('[exports] no wildcard re-exports', async () => {
