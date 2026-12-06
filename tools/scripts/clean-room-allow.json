@@ -259,6 +259,10 @@
     {
       "text": "typeof value === 'object' && value !== null",
       "reason": "generic JS idiom; Q137 rule; #1554"
+    },
+    {
+      "text": "readonly authorization: string | undefined",
+      "reason": "TypeScript-annotated generic line; DL-287; #1972"
     }
   ]
 }
