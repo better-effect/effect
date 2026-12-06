@@ -18,7 +18,6 @@ interface Parts {
   readonly deps: string;
 }
 
-/** Errors and deps texts of a recover of `fanOut(e)` by handlers with the given queries, keyed by the recovered tags. */
 function recovered(tags: string, queries: readonly string[]): Parts {
   return {
     errors: [
@@ -33,10 +32,6 @@ function specOf(parts: Parts): string {
   return `<{ errors: ${parts.errors}; deps: ${parts.deps} }>`;
 }
 
-/**
- * One generator `name` with the given body lines (the last one returns `yield* <operand>`), rewritten to `op<spec>`
- * with the migrated body lines; `prelude` lines sit between the imports and the generator.
- */
 function siteCase(
   title: string,
   name: string,
@@ -69,7 +64,6 @@ function siteCase(
   };
 }
 
-/** One generator returning `yield* <operand>`, rewritten to `op<spec>('<name>')` returning `await use(<operand>)`. */
 function genCase(title: string, name: string, operand: string, spec: string): InvalidCase {
   return siteCase(
     title,

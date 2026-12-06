@@ -223,16 +223,14 @@ export function race<const T extends readonly AnyOp[]>(
   ops: T,
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
 export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
-export function race(ops: unknown): Op<unknown, unknown, never> {
-  return async (deps: unknown, ctx?: RunContext) =>
-    runRace('race', ops as Iterable<AnyRun>, deps, ctx);
+export function race(ops: Iterable<AnyRun>): Op<unknown, unknown, never> {
+  return async (deps: unknown, ctx?: RunContext) => runRace('race', ops, deps, ctx);
 }
 
 export function any<const T extends readonly AnyOp[]>(
   ops: T,
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
 export function any<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
-export function any(ops: unknown): Op<unknown, unknown, never> {
-  return async (deps: unknown, ctx?: RunContext) =>
-    runRace('any', ops as Iterable<AnyRun>, deps, ctx);
+export function any(ops: Iterable<AnyRun>): Op<unknown, unknown, never> {
+  return async (deps: unknown, ctx?: RunContext) => runRace('any', ops, deps, ctx);
 }
