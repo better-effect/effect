@@ -24,7 +24,7 @@ import type { DistFs, EntryKind } from './dist-scan.ts';
 import type { Clock, Exec, Fs, Git, Io } from './ports.ts';
 
 export const nodeExec: Exec = Object.freeze<Exec>({
-  run: (command, args, cwd) =>
+  run: async (command, args, cwd) =>
     new Promise((resolve) => {
       execFile(command, [...args], { cwd }, (error, stdout, stderr) => {
         const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 1;
@@ -34,18 +34,18 @@ export const nodeExec: Exec = Object.freeze<Exec>({
 });
 
 export const nodeFs: Fs = Object.freeze<Fs>({
-  readText: (path) => readFile(path, 'utf8'),
+  readText: async (path) => readFile(path, 'utf8'),
   writeText: async (path, content) => {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, content, 'utf8');
   },
-  exists: async (path) => (await attempt(() => access(path))).ok,
-  list: (dir) => readdir(dir),
-  rename: (from, to) => rename(from, to),
-  remove: (path) => rm(path, { force: true, recursive: true }),
-  realpath: (path) => realpath(path),
+  exists: async (path) => (await attempt(async () => access(path))).ok,
+  list: async (dir) => readdir(dir),
+  rename: async (from, to) => rename(from, to),
+  remove: async (path) => rm(path, { force: true, recursive: true }),
+  realpath: async (path) => realpath(path),
   entryExists: async (path) => {
-    const found = await attempt(() => lstat(path));
+    const found = await attempt(async () => lstat(path));
     if (found.ok) return true;
     return isMissingPath(found.error) ? false : rethrow(found.error);
   },
@@ -65,8 +65,8 @@ export interface ExclusiveWriteSteps {
 }
 
 export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = Object.freeze<ExclusiveWriteSteps>({
-  writeContent: (handle, content) => handle.writeFile(content, 'utf8'),
-  remove: (path) => rm(path, { force: true }),
+  writeContent: async (handle, content) => handle.writeFile(content, 'utf8'),
+  remove: async (path) => rm(path, { force: true }),
 });
 
 export async function writeExclusive(
@@ -81,8 +81,8 @@ export async function writeExclusive(
     await handle.close();
   });
   if (written.ok) return;
-  await attempt(() => handle.close());
-  const removed = await attempt(() => remove(path));
+  await attempt(async () => handle.close());
+  const removed = await attempt(async () => remove(path));
   return rethrow(
     removed.ok ? written.error : incompleteFileError(path, written.error, removed.error),
   );
@@ -105,11 +105,11 @@ function kindOf(stats: Stats): EntryKind {
 }
 
 export const nodeDistFs: DistFs = Object.freeze<DistFs>({
-  list: (dir) => nodeFs.list(dir),
-  readText: (path) => nodeFs.readText(path),
-  realpath: (path) => realpath(path),
+  list: async (dir) => nodeFs.list(dir),
+  readText: async (path) => nodeFs.readText(path),
+  realpath: async (path) => realpath(path),
   entryKind: async (path) => {
-    const found = await attempt(() => stat(path));
+    const found = await attempt(async () => stat(path));
     if (found.ok) return kindOf(found.value);
     return isMissingPath(found.error) ? 'missing' : rethrow(found.error);
   },

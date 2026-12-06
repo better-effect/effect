@@ -108,7 +108,7 @@ async function migrationChecks(
   return { findings, notes: [...fallbacks, ...(await docMentions(project.cwd, ports))] };
 }
 
-export function check(
+export async function check(
   project: ProjectInfo,
   options: CheckOptions,
   ports: Ports,
@@ -474,7 +474,7 @@ function agentLines(result: CheckResult, options: CheckOptions): readonly string
   return [...batch.shown.map(formatFinding), agentLastLine(batch, options)];
 }
 
-function fixStepsOf(
+async function fixStepsOf(
   options: CheckOptions,
   project: ProjectInfo,
   ports: Ports,
@@ -487,7 +487,7 @@ function fixStepsOf(
     ports,
     hooks,
     runCheck: hooks?.check ?? check,
-    stepOne: (scope) => applyFixes(project, ports, hooks, options.yes === true, scope),
+    stepOne: async (scope) => applyFixes(project, ports, hooks, options.yes === true, scope),
   });
 }
 
@@ -534,7 +534,7 @@ export async function runCheckCommand(
 ): Promise<CheckCommandOutcome> {
   const parsed = parseCheckArgs(args);
   if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };
-  const outcome = await attempt(() => runParsed(parsed.options, project, ports, hooks));
+  const outcome = await attempt(async () => runParsed(parsed.options, project, ports, hooks));
   if (outcome.ok) return outcome.value;
   const message = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
   return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };

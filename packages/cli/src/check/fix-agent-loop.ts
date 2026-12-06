@@ -177,7 +177,9 @@ async function inCheckout(run: AgentRun, ctx: BatchContext): Promise<BatchResult
   await linkDependencies(run, ctx.dir);
   const before = (await scopedCheck(run, { ...project, cwd: ctx.dir })).findings.length;
   const batch = batchOf({ ...ctx.live.result, findings: ctx.live.findings }).text;
-  const fixed = await attempt(() => run.harness.fix({ batch, repo: ctx.dir, round: ctx.batch }));
+  const fixed = await attempt(async () =>
+    run.harness.fix({ batch, repo: ctx.dir, round: ctx.batch }),
+  );
   if (!fixed.ok) {
     return stopped(stoppedLine(ctx.batch, `agent failed: ${messageOf(fixed.error)}`));
   }

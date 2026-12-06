@@ -94,7 +94,7 @@ function stepPorts(ports: Ports): Ports {
   return {
     ...ports,
     exec: {
-      run: (command, args, cwd) =>
+      run: async (command, args, cwd) =>
         ports.exec.run(
           command,
           command === CODEX_PROGRAM
