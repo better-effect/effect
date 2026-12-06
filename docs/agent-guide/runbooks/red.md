@@ -2,6 +2,8 @@
 
 RED writes the failing tests for one issue and nothing else. A RED worker never writes the implementation of an issue it wrote tests for.
 
+**Writing** ([owner decision DL-323](https://github.com/better-effect/effect/issues/2083)): Before you write any prose (issue, PR body, verdict, comment, doc page, commit message), read and apply `.claude/skills/ste80-humanizer/SKILL.md` in the default mode. Runbooks and safety text use strict mode.
+
 ## Trigger
 
 A pickable `stage:red` issue: new, sent back by RED review, or disputed by GREEN (newest marker `DISPUTE`).
