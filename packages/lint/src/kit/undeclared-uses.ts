@@ -93,18 +93,21 @@ function contextTypes(checker: TypeChecker, body: Node): OpContextTypes | undefi
   };
 }
 
+function ownsUse(checker: TypeChecker, call: CallExpression, use: Type): boolean {
+  const [body] = call.arguments;
+  return (
+    isCall(call.expression) &&
+    body !== undefined &&
+    isFunctionLike(body) &&
+    contextTypes(checker, body)?.use === use
+  );
+}
+
 function owningOp(checker: TypeChecker, callee: Node): CallExpression | undefined {
   const symbol = checker.getSymbolAtLocation(leftmostIdentifier(callee));
-  const calleeType = checker.getTypeAtLocation(callee);
+  const use = checker.getTypeAtLocation(callee);
   for (let node = symbol?.declarations?.[0]?.parent; node !== undefined; node = node.parent) {
-    const body = isCall(node) && isCall(node.expression) ? node.arguments[0] : undefined;
-    if (
-      body !== undefined &&
-      isFunctionLike(body) &&
-      contextTypes(checker, body)?.use === calleeType
-    ) {
-      return node;
-    }
+    if (isCall(node) && ownsUse(checker, node, use)) return node;
   }
   return undefined;
 }
