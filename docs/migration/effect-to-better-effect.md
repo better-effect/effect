@@ -435,6 +435,7 @@ The built rules of the preset migrate-from-effect.
 | `no-throwing-parse` | `v.parse` throws, so bad input becomes a defect<br>A typed `ParseError` replaces the thrown library error | Use `await use(decode(schema)(input))` to get a typed `ParseError`<br>Use `await use(decode(schema)(input))` | warn | recommended, strict, migrate-from-effect |
 | `no-unannotated-factory` | A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain<br>The map has no type that anchors inference of its factories | Add `satisfies Factories<AppDeps>` to the map<br>Add `satisfies Factories<AppDeps>` after the map | error | recommended, strict, migrate-from-effect |
 | `no-unbounded-repeat` | `repeat` has no `times` and no `until`, so only the signal can end it | Add a bound, or run it with a signal | warn | recommended, strict, migrate-from-effect |
+| `no-undeclared-use` | use: error not declared: {{name}}<br>use: dep not declared: {{name}} | declare it in the op's spec<br>declare it in the op's spec | error | recommended, strict, migrate-from-effect, typed |
 | `no-underscore-tag` | A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field<br>This reads `_tag` | declare the class with `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`<br>read `name` instead | error | recommended, strict, migrate-from-effect |
 | `no-unfiltered-retry` | `retry` without `retryOnError` retries permanent failures such as `NotFound` | Add `retryOnError` with the names of the transient errors | warn | recommended, strict, migrate-from-effect |
 | `no-unmapped-failure` | `failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check | remove the cast and add the missing tag entry | error | recommended, strict, migrate-from-effect, typed |
@@ -1359,6 +1360,10 @@ Wire factories are typed so the chain infers (G2). Severity: error. Fix: Add `sa
 ### rule-no-unbounded-repeat
 
 Repeats are bounded (G3). Severity: warn. Fix: Add a bound, or run it with a signal.
+
+### rule-no-undeclared-use
+
+A use() of an op with an undeclared failure or dep names what to declare (G1, DL-309). Severity: error. Fix: declare it in the op's spec.
 
 ### rule-no-underscore-tag
 
