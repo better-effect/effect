@@ -197,6 +197,9 @@ catalogs:
     eslint:
       specifier: 10.15.0
       version: 10.15.0
+    husky:
+      specifier: 9.1.7
+      version: 9.1.7
     jiti:
       specifier: 2.7.0
       version: 2.7.0
@@ -232,6 +235,9 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:packages/kernel
       '@better-effect/lint':
         specifier: workspace:*
         version: link:packages/lint
@@ -268,6 +274,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.15.0(jiti@2.7.0)(supports-color@7.2.0)
+      husky:
+        specifier: 'catalog:'
+        version: 9.1.7
       jiti:
         specifier: 'catalog:'
         version: 2.7.0
@@ -325,6 +334,10 @@ importers:
       typescript-eslint:
         specifier: 'catalog:'
         version: 8.74.0(eslint@10.15.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
+    devDependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/core:
     dependencies:
@@ -339,6 +352,10 @@ importers:
       '@oxlint/plugins':
         specifier: 'catalog:'
         version: 1.95.0
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
 
   packages/schedule:
     devDependencies:
@@ -354,6 +371,9 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -375,6 +395,9 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
 packages:
 
@@ -2525,6 +2548,11 @@ packages:
 
   human-id@4.2.2:
     resolution: {integrity: sha512-Z+8unD6em/MJwyrkWQ2M3wygRGI1+MztbutiNwk1DCuEPXOZRWGjtcMPZYP1exY9iNZMhd7ZOSMQSo9WYtiQRw==}
+    hasBin: true
+
+  husky@9.1.7:
+    resolution: {integrity: sha512-5gs5ytaNjBrh5Ow3zrvdUUY+0VxIuWVL4i9irt6friV+BqdCfmV11CQTWMiBYWHbXhco+J1kHfTOUkePhCDvMA==}
+    engines: {node: '>=18'}
     hasBin: true
 
   ieee754@1.2.1:
@@ -5312,6 +5340,8 @@ snapshots:
   hookified@2.2.0: {}
 
   human-id@4.2.2: {}
+
+  husky@9.1.7: {}
 
   ieee754@1.2.1: {}
 

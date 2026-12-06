@@ -1009,7 +1009,7 @@ export interface PreflightResult {
     readonly problems: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export const PROBE_SUFFIX = ".be-probe.ts";
 
 // @public (undocumented)

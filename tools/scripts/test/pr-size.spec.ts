@@ -6,6 +6,7 @@ import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { countAddedLines, evaluate, main, prIdentity, reconcile } from '../pr-size.ts';
+import type { PrSizeEnvironment } from '../pr-size.ts';
 import { SIZE_EXCEPTIONS } from '../size-exceptions.ts';
 import type { SizeException } from '../size-exceptions.ts';
 import {
@@ -246,6 +247,148 @@ describe('[pr-size] added lines', () => {
     );
 
     expect([...counted]).toEqual([['src/a.ts', 4]]);
+  });
+});
+
+describe('[pr-size] spec files are not counted', () => {
+  const NOTICE = 'pr-size: .spec.ts files not counted:';
+
+  function notice(count: number): string {
+    return `${NOTICE} ${String(count)} added lines`;
+  }
+
+  it('[PS-23] a branch with most of its added lines in spec files passes on the rest', () => {
+    const repo = repository();
+    commit(repo, {
+      'src/new.ts': lines(600, 'kept'),
+      'src/a.spec.ts': lines(1000, 'first'),
+      'test/b.spec.ts': lines(900, 'second'),
+    });
+
+    const outcome = run(repo);
+
+    expectPass(outcome, 600);
+    expect(outcome.output).toContain(notice(1900));
+  });
+
+  it('[PS-24] lines outside spec files still fail above the limit however many spec lines there are', () => {
+    const repo = repository();
+    commit(repo, { 'src/new.ts': lines(2001, 'kept'), 'src/big.spec.ts': lines(1500, 'spec') });
+
+    const outcome = run(repo);
+
+    expectFailure(outcome, 2001);
+    expect(outcome.output).toContain(notice(1500));
+  });
+
+  it('[PS-24] lines outside spec files still warn above 1000 however many spec lines there are', () => {
+    const repo = repository();
+    commit(repo, { 'src/new.ts': lines(1001, 'kept'), 'src/big.spec.ts': lines(1500, 'spec') });
+
+    expectWarning(run(repo), 1001);
+  });
+
+  it('[PS-25] [regression] only a path ending in .spec.ts is left out; other test paths count', () => {
+    const repo = repository();
+    commit(repo, {
+      'test/util.ts': lines(500, 'util'),
+      'src/typetest.ts': lines(500, 'types'),
+      'fixtures/data.ts': lines(500, 'data'),
+      'src/spec.ts': lines(500, 'bare'),
+      'src/a.spec.tsx': lines(500, 'tsx'),
+    });
+
+    const outcome = run(repo);
+
+    expectFailure(outcome, 2500);
+    expect(outcome.output).not.toContain(NOTICE);
+  });
+
+  it('[PS-26] a rename into a spec file adds nothing and a rename out of one counts its edits', () => {
+    const repo = repository({
+      'src/a.ts': lines(2000, 'inward'),
+      'src/b.spec.ts': lines(3000, 'outward'),
+    });
+    rmSync(path.join(repo.cwd, 'src/a.ts'));
+    rmSync(path.join(repo.cwd, 'src/b.spec.ts'));
+    commit(repo, {
+      'src/a.spec.ts': `${lines(2000, 'inward')}${lines(1500, 'more')}`,
+      'src/b.ts': `${lines(3000, 'outward')}${lines(100, 'extra')}`,
+    });
+
+    const outcome = run(repo);
+
+    expectPass(outcome, 100);
+    expect(outcome.output).toContain(notice(1500));
+  });
+
+  it('[PS-27] a generated path is in neither count, and the notice names only counted spec lines', () => {
+    const repo = repository({ '.gitattributes': 'gen/** linguist-generated=true\n' });
+    commit(repo, {
+      'gen/big.ts': lines(2500, 'generated'),
+      'gen/big.spec.ts': lines(400, 'generated-spec'),
+      'src/new.ts': lines(500, 'kept'),
+      'src/new.spec.ts': lines(700, 'spec'),
+    });
+
+    const outcome = run(repo);
+
+    expectPass(outcome, 500);
+    expect(outcome.output).toContain(notice(700));
+  });
+
+  it('[PS-28] the notice comes before the verdict line and is printed once', () => {
+    const repo = repository();
+    commit(repo, { 'src/new.ts': lines(3, 'kept'), 'src/new.spec.ts': lines(4, 'spec') });
+
+    const printed = run(repo).stdout.split('\n');
+
+    expect(printed.filter((line) => line.startsWith(NOTICE))).toEqual([notice(4)]);
+    expect(printed.indexOf(notice(4))).toBeLessThan(
+      printed.findIndex((line) => line.startsWith('pr-size: 3 added lines')),
+    );
+  });
+
+  it('[PS-28] [regression] no notice is printed when no spec lines were left out', () => {
+    const outcome = run(added(5));
+
+    expectPass(outcome, 5);
+    expect(outcome.output).not.toContain('not counted');
+  });
+
+  it('[PS-29] a formatter-only claim credits the non-spec file only', () => {
+    const repo = repository({ ...WRAP_FILES, 'src/f.spec.ts': PLAIN });
+    commit(repo, { 'src/f.ts': WRAPPED, 'src/f.spec.ts': WRAPPED });
+    const formatter = claim(repo, { 'src/f.ts': REINDENTED, 'src/f.spec.ts': REINDENTED });
+
+    const outcome = run(repo);
+
+    expect(outcome.output).toContain(
+      `pr-size: Formatter-only commit ${formatter.slice(0, SHORT_SHA)}: ${String(BODY_LINES)} raw, 0 with -w`,
+    );
+    expect(outcome.output).toContain(
+      `pr-size: Formatter-only credit applied: ${String(BODY_LINES)} lines`,
+    );
+    expect(outcome.output).toContain(notice(BODY_LINES + 3));
+    expectPass(outcome, 3);
+  });
+
+  it('[PS-30] the numstat reader leaves out a spec path, also as the new path of a rename', () => {
+    const numstat = [
+      '4\t0\tsrc/a.spec.ts\u0000',
+      '5\t0\tsrc/b.ts\u0000',
+      '2\t1\t\u0000src/old.ts\u0000src/c.spec.ts\u0000',
+      '1\t0\tsrc/d.spec.ts.bak\u0000',
+      '3\t0\t\u0000src/e.spec.ts\u0000src/e.ts\u0000',
+    ].join('');
+
+    const counted = countAddedLines(numstat, new Set());
+
+    expect([...counted]).toEqual([
+      ['src/b.ts', 5],
+      ['src/d.spec.ts.bak', 1],
+      ['src/e.ts', 3],
+    ]);
   });
 });
 
@@ -527,15 +670,19 @@ describe('[pr-size] pull request identity', () => {
   const queueRef = (base: string, sha: string): string =>
     `refs/heads/gh-readonly-queue/${base}/pr-938-${sha}`;
 
-  it.each([
+  const identified: readonly (readonly [string, PrSizeEnvironment, boolean])[] = [
     ['the pull request number', { PR_NUMBER: '938' }, false],
     ['a queue ref', { PR_SIZE_QUEUE_REF: queueRef('main', 'a'.repeat(40)) }, true],
     ['a slashed base', { PR_SIZE_QUEUE_REF: queueRef('release/1', 'b'.repeat(64)) }, true],
-  ])('[PS-19] %s gives the identity', (_name, env, queue) => {
-    expect(prIdentity(env)).toEqual({ pr: 938, queue, note: undefined });
-  });
+  ];
 
-  it.each([
+  for (const [name, env, queue] of identified) {
+    it(`[PS-19] ${name} gives the identity`, () => {
+      expect(prIdentity(env)).toEqual({ pr: 938, queue, note: undefined });
+    });
+  }
+
+  const unidentified: readonly (readonly [string, PrSizeEnvironment])[] = [
     ['a leading zero', { PR_NUMBER: '0938' }],
     ['a negative number', { PR_NUMBER: '-1' }],
     ['a word', { PR_NUMBER: 'abc' }],
@@ -543,12 +690,16 @@ describe('[pr-size] pull request identity', () => {
     ['an issue branch', { PR_SIZE_QUEUE_REF: 'refs/heads/issue-938' }],
     ['both variables', { PR_NUMBER: '938', PR_SIZE_QUEUE_REF: queueRef('main', 'a'.repeat(40)) }],
     ['neither variable', {}],
-  ])('[PS-19] %s gives no identity and says why', (_name, env) => {
-    const identity = prIdentity(env);
+  ];
 
-    expect(identity.pr).toBeUndefined();
-    expect(identity.note).toEqual(expect.stringMatching(/\S/u));
-  });
+  for (const [name, env] of unidentified) {
+    it(`[PS-19] ${name} gives no identity and says why`, () => {
+      const identity = prIdentity(env);
+
+      expect(identity.pr).toBeUndefined();
+      expect(identity.note).toEqual(expect.stringMatching(/\S/u));
+    });
+  }
 });
 
 describe('[pr-size] formatter-only commits', () => {
@@ -583,19 +734,23 @@ describe('[pr-size] formatter-only commits', () => {
     ).toEqual({ total: 5, applied: 0 });
   });
 
-  it.each([
+  const refusedKinds: readonly (readonly [string, RegExp, number])[] = [
     ['adds', /\(src\/added\.ts\)/u, 3],
     ['deletes', /\(src\/gone\.ts\)/u, 0],
     ['renames', /\(src\/(?:gone|moved)\.ts\)/u, 0],
-  ])('[PS-16] a claimed commit that %s a file is refused and counted raw', (kind, named, count) => {
-    const repo = repository({ 'src/gone.ts': lines(3, 'gone') });
-    const gone = path.join(repo.cwd, 'src/gone.ts');
-    if (kind === 'deletes') rmSync(gone);
-    if (kind === 'renames') renameSync(gone, path.join(repo.cwd, 'src/moved.ts'));
-    const sha = claim(repo, kind === 'adds' ? { 'src/added.ts': lines(3, 'added') } : {});
+  ];
 
-    expectRefused(run(repo), sha, named, count);
-  });
+  for (const [kind, named, count] of refusedKinds) {
+    it(`[PS-16] a claimed commit that ${kind} a file is refused and counted raw`, () => {
+      const repo = repository({ 'src/gone.ts': lines(3, 'gone') });
+      const gone = path.join(repo.cwd, 'src/gone.ts');
+      if (kind === 'deletes') rmSync(gone);
+      if (kind === 'renames') renameSync(gone, path.join(repo.cwd, 'src/moved.ts'));
+      const sha = claim(repo, kind === 'adds' ? { 'src/added.ts': lines(3, 'added') } : {});
+
+      expectRefused(run(repo), sha, named, count);
+    });
+  }
 
   it('[PS-16] a claimed file that is not the formatter output of its parent is named', () => {
     const repo = repository({ ...INDENT_FILES, 'src/a.ts': 'export const a={b:1};\n' });
