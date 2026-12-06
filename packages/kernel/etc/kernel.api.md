@@ -4,7 +4,7 @@
 
 ```ts
 
-// @public
+// @public (undocumented)
 export class AbandonedWork extends Error {
     constructor(fields: {
         readonly names: readonly string[];
@@ -72,13 +72,13 @@ export interface Clock {
     sleep(ms: number, options?: SleepOptions): Promise<void>;
 }
 
-// @public
+// @public (undocumented)
 export const DEFAULT_ABANDON_AFTER: number;
 
 // @public (undocumented)
 export const DEFAULT_FAKE_CLOCK_START = 0;
 
-// @public
+// @public (undocumented)
 export const DEFAULT_ON_EXIT = "abort";
 
 // @public (undocumented)
@@ -305,10 +305,10 @@ export interface Scope<E, R> {
     spawn<A>(op: Op<A, E, R>, options?: SpawnOptions): Task<A, E>;
 }
 
-// @public
+// @public (undocumented)
 export function scope<A, E = never, R = {}>(body: (s: Scope<E, R>) => Promise<A>, options?: ScopeOptions): Op<A, E, R>;
 
-// @public
+// @public (undocumented)
 export interface ScopeOptions {
     // (undocumented)
     readonly abandonAfter?: number;

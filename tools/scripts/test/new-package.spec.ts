@@ -353,7 +353,7 @@ describe('new-package', () => {
       const lint = child(child(json(files, 'project.json'), 'targets'), 'lint');
       expect(child(lint, 'options')['commands']).toEqual([
         'oxlint --deny-warnings {projectRoot}',
-        'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet {projectRoot}',
+        'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}',
         'eslint --max-warnings 0 {projectRoot}',
       ]);
     }
