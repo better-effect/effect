@@ -1,22 +1,23 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { unreachable } from '@better-effect/core';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 import { hostRunProblems } from '../../scripts/lint-host-run.ts';
 import {
   CLEAN_RUN,
+  FOLDERS,
   HOSTS,
   completedViolation,
-  fixturesRoot,
   isRecord,
+  key,
+  loadRuns,
   parsePayload,
   repoRoot,
-  runHost,
+  runFor,
   syntheticRun,
   violationVerdict,
-} from './support/host-run.ts';
-import type { HostName, HostRun } from './support/host-run.ts';
+} from './hosts/expectations.ts';
+import type { HostName } from './hosts/expectations.ts';
 
 const idFor = (host: HostName, rule: string): string =>
   host === 'oxlint' ? `@better-effect(${rule})` : `@better-effect/${rule}`;
@@ -55,22 +56,15 @@ const loadFlatConfig = async (file: string): Promise<readonly unknown[]> => {
   return isRecord(loaded) ? asList(loaded['default']) : [];
 };
 
-const runs = new Map<string, HostRun>();
-
-const runFor = (name: string): HostRun => runs.get(name) ?? unreachable(`no host run for ${name}`);
-
 describe('lint hosts load the recommended preset', () => {
   beforeAll(async () => {
-    for (const host of HOSTS) {
-      runs.set(`${host}:violations`, await runHost(host, `${fixturesRoot}/violations`));
-      runs.set(`${host}:clean`, await runHost(host, `${fixturesRoot}/clean`));
-    }
+    await loadRuns(HOSTS, FOLDERS);
   });
 
   for (const probe of PROBES) {
     it(`[${probe.id}] ${probe.rule} is reported on ${probe.file} by every host`, () => {
       for (const host of HOSTS) {
-        const run = runFor(`${host}:violations`);
+        const run = runFor(key(host, 'violations'));
         expect(violationVerdict(host, run, probe.file, idFor(host, probe.rule))).toEqual(
           completedViolation(host),
         );
@@ -101,7 +95,7 @@ describe('lint hosts load the recommended preset', () => {
 
   it('[YP-02] clean fixtures stay clean with the preset enabled', () => {
     for (const host of HOSTS) {
-      const { result, findings } = runFor(`${host}:clean`);
+      const { result, findings } = runFor(key(host, 'clean'));
       expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toEqual({
         host,
         problems: [],

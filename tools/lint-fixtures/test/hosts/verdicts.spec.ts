@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import type { HostRunResult } from '../../scripts/lint-host-run.ts';
+import type { HostRunResult } from '../../../scripts/lint-host-run.ts';
 import {
   HOSTS,
   completedViolation,
@@ -7,8 +7,8 @@ import {
   rejectionProblems,
   syntheticRun,
   violationVerdict,
-} from './support/host-run.ts';
-import type { HostName } from './support/host-run.ts';
+} from './expectations.ts';
+import type { HostName } from './expectations.ts';
 
 describe('lint host verdicts', () => {
   it('[LH-14] a wrapped engine crash or an unrelated failure is not a config rejection', () => {

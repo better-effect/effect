@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { unreachable } from '@better-effect/core';
+import { expect } from '@rstest/core';
 import { parseJson } from '../../../scripts/airlocks/script-io.ts';
 import { hostRunProblems, runLintHost } from '../../../scripts/lint-host-run.ts';
 import type { HostExpectation, HostRunResult } from '../../../scripts/lint-host-run.ts';
@@ -6,7 +8,7 @@ import type { HostExpectation, HostRunResult } from '../../../scripts/lint-host-
 export type HostName = 'oxlint' | 'rslint' | 'eslint';
 export type Folder = 'violations' | 'clean';
 
-export interface Finding {
+interface Finding {
   readonly file: string;
   readonly rule: string;
 }
@@ -16,14 +18,23 @@ export interface HostRun {
   readonly findings: readonly Finding[];
 }
 
+export interface HostRow {
+  readonly id: string;
+  readonly file: string;
+  readonly title: string;
+  readonly rules: Partial<Record<HostName, string>>;
+}
+
 export const repoRoot = path.resolve(import.meta.dirname, '../../../..');
 export const fixturesRoot = 'tools/lint-fixtures';
 export const HOSTS: readonly HostName[] = ['oxlint', 'rslint', 'eslint'];
+export const TYPED_HOSTS: readonly HostName[] = ['rslint', 'eslint'];
+export const FOLDERS: readonly Folder[] = ['violations', 'clean'];
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-export const readString = (record: Record<string, unknown>, key: string): string | undefined => {
+const readString = (record: Record<string, unknown>, key: string): string | undefined => {
   const value = record[key];
   return typeof value === 'string' ? value : undefined;
 };
@@ -36,7 +47,7 @@ export const parsePayload = async (text: string): Promise<unknown> => {
   return parsed.kind === 'ok' ? parsed.value : undefined;
 };
 
-export const parseOxlint = async (stdout: string): Promise<Finding[]> => {
+const parseOxlint = async (stdout: string): Promise<Finding[]> => {
   const parsed = await parsePayload(stdout);
   if (!isRecord(parsed) || !Array.isArray(parsed['diagnostics'])) {
     return [];
@@ -47,7 +58,7 @@ export const parseOxlint = async (stdout: string): Promise<Finding[]> => {
   );
 };
 
-export const parseRslint = async (stdout: string): Promise<Finding[]> => {
+const parseRslint = async (stdout: string): Promise<Finding[]> => {
   const lines = stdout
     .split('\n')
     .map((line) => line.trim())
@@ -62,7 +73,7 @@ export const parseRslint = async (stdout: string): Promise<Finding[]> => {
   return findings;
 };
 
-export const parseEslint = async (stdout: string): Promise<Finding[]> => {
+const parseEslint = async (stdout: string): Promise<Finding[]> => {
   const parsed = await parsePayload(stdout);
   if (!Array.isArray(parsed)) {
     return [];
@@ -116,8 +127,25 @@ export const runHost = async (
   return { result, findings: await parseFor(host, result.stdout) };
 };
 
-export const VIOLATION_RUN: HostExpectation = { status: 1 };
+const runs = new Map<string, HostRun>();
+export const key = (host: HostName, folder: Folder): string => `${host}:${folder}`;
+
+const VIOLATION_RUN: HostExpectation = { status: 1 };
 export const CLEAN_RUN: HostExpectation = { status: 0 };
+
+export const loadRuns = async (
+  hosts: readonly HostName[],
+  folders: readonly Folder[],
+): Promise<void> => {
+  for (const host of hosts) {
+    for (const folder of folders) {
+      runs.set(key(host, folder), await runHost(host, `${fixturesRoot}/${folder}`));
+    }
+  }
+};
+
+export const runFor = (name: string): HostRun =>
+  runs.get(name) ?? unreachable(`no host run for ${name}`);
 
 export const syntheticRun = (fields: Partial<HostRunResult>): HostRunResult => ({
   status: 1,
@@ -155,3 +183,17 @@ export const rejectionProblems = (
 
 export const noDiagnostic = (host: HostName, output: string): string =>
   `output does not match ${String(CONFIG_REJECTION[host].diagnostic)}: ${output}`;
+
+export const expectRowReported = (row: HostRow): void => {
+  for (const host of HOSTS) {
+    const rule = row.rules[host];
+    if (rule === undefined) {
+      continue;
+    }
+    const run = runFor(key(host, 'violations'));
+    expect(violationVerdict(host, run, row.file, rule)).toEqual(completedViolation(host));
+  }
+};
+
+export const hostsOf = (rows: readonly HostRow[]): readonly HostName[] =>
+  HOSTS.filter((host) => rows.some((row) => row.rules[host] !== undefined));

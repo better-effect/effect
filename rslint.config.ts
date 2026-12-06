@@ -1,5 +1,5 @@
 import { configs } from '@better-effect/lint';
-import { defineConfig, globalIgnores } from '@rslint/core';
+import { defineConfig, globalIgnores, ts } from '@rslint/core';
 
 export default defineConfig([
   globalIgnores([
@@ -10,10 +10,11 @@ export default defineConfig([
     'ai-plans/**',
     'artifacts/**',
   ]),
+  ...ts.configs.strictTypeChecked,
   {
     files: ['**/*.ts'],
     languageOptions: { parserOptions: { projectService: true } },
-    plugins: ['@typescript-eslint', 'import', 'node', 'unicorn'],
+    plugins: ['@typescript-eslint', 'import', 'node', 'promise', 'unicorn'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-non-null-assertion': 'error',
@@ -28,6 +29,12 @@ export default defineConfig([
       'import/no-default-export': 'error',
       'import/no-mutable-exports': 'error',
       'unicorn/prefer-number-properties': 'error',
+      'promise/no-multiple-resolved': 'error',
+      'node/no-process-exit': 'error',
+      'node/no-deprecated-api': 'error',
+      'node/no-unsupported-features/node-builtins': 'error',
+      'node/no-unsupported-features/es-builtins': 'error',
+      'node/no-unsupported-features/es-syntax': 'error',
       // QG-02.2 (DL-20): no string evaluation in our source, lint plan §3.4.
       'no-eval': 'error',
       'no-new-func': 'error',
@@ -82,7 +89,7 @@ export default defineConfig([
   // The unreachable spec reads the whole entry namespace to check the export and its count (T-1525).
   {
     files: ['packages/core/test/unreachable.spec.ts'],
-    rules: { 'import/no-namespace': 'off' },
+    rules: { 'import/no-namespace': 'off', '@typescript-eslint/require-await': 'off' },
   },
   // Test code builds floating ops, Effect-shaped data and plain failure classes on purpose.
   {
