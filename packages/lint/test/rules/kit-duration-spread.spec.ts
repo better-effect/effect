@@ -1,5 +1,5 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
-import type { Node } from '@oxlint/plugins';
 import { durationToMs } from '../../src/kit/duration.ts';
 import { collectEffectBindings } from '../../src/kit/effect-bindings.ts';
 import { migrateCacheRule } from '../../src/rules/migrate-cache.ts';
@@ -18,11 +18,10 @@ const withHeader = (code: string): string => `${HEADER}${code}`;
 function convert(expression: string): string | undefined {
   const parsed = parse(withHeader(`const d = ${expression};`));
   const bindings = collectEffectBindings(parsed.program);
-  const declaration = parsed.program.body[1] as unknown as {
-    declarations: ReadonlyArray<{ init: Node }>;
-  };
+  const declaration = parsed.program.body[1];
+  assert(declaration?.type === 'VariableDeclaration', 'the second statement is no declaration');
   const init = declaration.declarations[0]?.init;
-  if (init === undefined) throw new Error('no initializer');
+  if (init === undefined || init === null) throw new Error('no initializer');
   return durationToMs(init, bindings, parsed.sourceCode);
 }
 

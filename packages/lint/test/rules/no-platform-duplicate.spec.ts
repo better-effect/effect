@@ -327,11 +327,12 @@ describe('no-platform-duplicate options', () => {
     ]) {
       expect(acceptsOptions(NAME, noPlatformDuplicateRule, [accepted])).toBe(true);
     }
-    for (const rejected of [
+    const rejections: readonly unknown[] = [
       { pairs: [{ module: 'a', name: 'b', platform: 'c' }] },
       { pairs: [{ module: 'a', name: 'b', platform: 'c', fixable: 'yes' }] },
       { pairs: 'lodash' },
-    ] as unknown[]) {
+    ];
+    for (const rejected of rejections) {
       expect(acceptsOptions(NAME, noPlatformDuplicateRule, [rejected])).toBe(false);
     }
   });

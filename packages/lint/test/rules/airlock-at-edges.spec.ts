@@ -1,10 +1,9 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
-import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { airlockAtEdgesRule } from '../../src/rules/airlock-at-edges.ts';
-import { runRuleCases } from '../harness.ts';
+import { rulesOf, runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { optionsError } from '../support/options.ts';
@@ -238,7 +237,7 @@ function onDrive(filename: string): readonly (string | undefined)[] {
     meta: { name: 'better-effect-lint-drive' },
     rules: { [NAME]: airlockAtEdgesRule },
   });
-  const rules = plugin.rules as unknown as Record<string, Rule.RuleModule>;
+  const rules = rulesOf(plugin);
   const messages = new Linter({ cwd: 'C:\\repo' }).verify(
     callFrom('@better-effect/kernel'),
     [

@@ -1,14 +1,14 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
-import { droppedValues, rangeOf } from '../../src/kit/ast.ts';
+import { asRecord, droppedValues, isRecord, rangeOf } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { nodeOf, parse } from '../support/parse.ts';
 
 function droppedTexts(source: string): readonly string[] {
   const parsed = parse(source);
-  const statement = nodeOf(parsed, 'ExpressionStatement') as unknown as {
-    readonly expression: NodeRecord;
-  };
-  return droppedValues(statement.expression).map((value) => parsed.text.slice(...rangeOf(value)));
+  const expression = asRecord(nodeOf(parsed, 'ExpressionStatement'))['expression'];
+  assert(isRecord(expression), 'the statement has no expression');
+  return droppedValues(expression).map((value) => parsed.text.slice(...rangeOf(value)));
 }
 
 describe('droppedValues', () => {

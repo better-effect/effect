@@ -189,7 +189,7 @@ const invalid: InvalidCase[] = [
     ['transientNotLiteral', 1, shorthandBody.join('').indexOf('transient }') + 1],
   ]),
   invalid1('a spread element inside the list is not a literal entry', spreadBody, [
-    ['transientNotLiteral', 1, (spreadBody[0] as string).indexOf('...common') + 1],
+    ['transientNotLiteral', 1, (spreadBody[0] ?? '').indexOf('...common') + 1],
   ]),
   one(
     'as const around a literal list is looked through',

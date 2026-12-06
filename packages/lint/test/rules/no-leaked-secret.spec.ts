@@ -382,11 +382,12 @@ describe('no-leaked-secret options', () => {
     for (const accepted of [{}, { allowRevealIn: ['src/boundary/**'] }, { sinks: ['audit'] }]) {
       expect(acceptsOptions(NAME, noLeakedSecretRule, [accepted])).toBe(true);
     }
-    for (const rejected of [
+    const rejections: readonly unknown[] = [
       { allowRevealIn: 'src/**' },
       { sinks: [1] },
       { unknown: true },
-    ] as unknown[]) {
+    ];
+    for (const rejected of rejections) {
       expect(acceptsOptions(NAME, noLeakedSecretRule, [rejected])).toBe(false);
     }
   });

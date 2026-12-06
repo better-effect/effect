@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { asRecord } from '../../src/kit/ast.ts';
+import { asRecord, rangeOf } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import type { OpContextAccess } from '../../src/kit/core-ops.ts';
 import { noDurationStringRule } from '../../src/rules/no-duration-string.ts';
@@ -149,7 +149,7 @@ describe('droppedCallOf', () => {
     const textsOf = (statement: string): readonly (string | undefined)[] => {
       const found = droppedCallOf(record(parsed, 'ExpressionStatement', statement));
       return [found?.expression, found?.call].map((node) =>
-        node === undefined ? undefined : code.slice(...(node['range'] as [number, number])),
+        node === undefined ? undefined : code.slice(...rangeOf(node)),
       );
     };
     expect(textsOf('run(a);')).toEqual(['run(a)', 'run(a)']);

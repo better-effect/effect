@@ -309,12 +309,13 @@ describe('no-leaky-failure-body options', () => {
     ]) {
       expect(acceptsOptions(NAME, noLeakyFailureBodyRule, [accepted])).toBe(true);
     }
-    for (const rejected of [
+    const rejections: readonly unknown[] = [
       { sensitiveFields: 'sql' },
       { sensitiveFields: [1] },
       { routeFunctions: 'opRoute' },
       { unknown: [] },
-    ] as unknown[]) {
+    ];
+    for (const rejected of rejections) {
       expect(acceptsOptions(NAME, noLeakyFailureBodyRule, [rejected])).toBe(false);
     }
   });

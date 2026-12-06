@@ -1,26 +1,29 @@
 import { describe, expect, it } from '@rstest/core';
+import { asRecord, isRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { isFactoryOpBuild } from '../../src/kit/factory-ops.ts';
 import { findAll, parse } from '../support/parse.ts';
 
 const isWire = (call: NodeRecord): boolean => {
-  const callee = call['callee'] as NodeRecord | undefined;
-  return callee?.['type'] === 'Identifier' && callee['name'] === 'wire';
+  const callee = call['callee'];
+  return isRecord(callee) && callee['type'] === 'Identifier' && callee['name'] === 'wire';
 };
 
-/** For every `op(name)(body)` call of the source, in source order, whether it is a factory op. */
 function flags(source: string): readonly boolean[] {
   const parsed = parse(source);
   const builds = findAll(parsed.program, (node) => {
-    const record = node as unknown as NodeRecord;
-    const callee = record['callee'] as NodeRecord | undefined;
+    const record = asRecord(node);
+    const callee = record['callee'];
+    const factory = isRecord(callee) ? callee['callee'] : undefined;
     return (
       record['type'] === 'CallExpression' &&
-      callee?.['type'] === 'CallExpression' &&
-      (callee['callee'] as NodeRecord)['name'] === 'op'
+      isRecord(callee) &&
+      callee['type'] === 'CallExpression' &&
+      isRecord(factory) &&
+      factory['name'] === 'op'
     );
   });
-  return builds.map((build) => isFactoryOpBuild(build as unknown as NodeRecord, isWire));
+  return builds.map((build) => isFactoryOpBuild(asRecord(build), isWire));
 }
 
 describe('isFactoryOpBuild', () => {

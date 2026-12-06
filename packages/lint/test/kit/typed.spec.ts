@@ -1,15 +1,15 @@
 import { defineRule, eslintCompatPlugin } from '@oxlint/plugins';
 import type { Context } from '@oxlint/plugins';
 import { Linter } from 'eslint';
-import type { ESLint } from 'eslint';
 import { join } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import tseslint from 'typescript-eslint';
 import { getTypedServices } from '../../src/kit/typed.ts';
-import { TYPED_FIXTURE_DIR } from '../harness.ts';
+import { TYPED_FIXTURE_DIR, eslintPluginOf } from '../harness.ts';
+import { contextOf } from '../support/fakes.ts';
 
 function contextWith(parserServices: Record<string, unknown> | undefined): Context {
-  return { sourceCode: { parserServices } } as unknown as Context;
+  return contextOf({ parserServices });
 }
 
 describe('getTypedServices', () => {
@@ -22,7 +22,7 @@ describe('getTypedServices', () => {
   });
 
   it('does not throw for a context without a source code', () => {
-    expect(getTypedServices({} as unknown as Context)).toBeUndefined();
+    expect(Reflect.apply(getTypedServices, undefined, [{}])).toBeUndefined();
   });
 
   it('returns program, checker and node mapper under the typescript-eslint project service', () => {
@@ -56,7 +56,7 @@ describe('getTypedServices', () => {
               tsconfigRootDir: TYPED_FIXTURE_DIR,
             },
           },
-          plugins: { probe: plugin as unknown as ESLint.Plugin },
+          plugins: { probe: eslintPluginOf(plugin) },
           rules: { 'probe/typed': 'error' },
         },
       ],

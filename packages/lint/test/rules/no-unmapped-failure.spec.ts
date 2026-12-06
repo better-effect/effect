@@ -307,11 +307,12 @@ describe('no-unmapped-failure options', () => {
     for (const accepted of [{}, { routeFunctions: ['opRoute'] }, { recipeDirs: ['airlocks'] }]) {
       expect(acceptsOptions(NAME, noUnmappedFailureRule, [accepted])).toBe(true);
     }
-    for (const rejected of [
+    const rejections: readonly unknown[] = [
       { routeFunctions: 'opRoute' },
       { recipeDirs: [1] },
       { unknown: [] },
-    ] as unknown[]) {
+    ];
+    for (const rejected of rejections) {
       expect(acceptsOptions(NAME, noUnmappedFailureRule, [rejected])).toBe(false);
     }
   });

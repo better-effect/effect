@@ -1,9 +1,11 @@
-import type { Fix, Fixer, Node } from '@oxlint/plugins';
+import assert from 'node:assert/strict';
+import type { Fix, Fixer } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { asRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { coreNames } from '../../src/kit/core-ops.ts';
 import { signalPlace } from '../../src/rules/forward-signal/place.ts';
+import { fixerOf } from '../support/fakes.ts';
 import { findAll, nodeOf, parse } from '../support/parse.ts';
 import type { Parsed } from '../support/parse.ts';
 
@@ -22,11 +24,11 @@ type Range = readonly [number, number];
 const edit = (range: Range, text: string): Fix => ({ range: [range[0], range[1]], text });
 
 /** A fixer that only describes each edit. */
-const FIXER = {
+const FIXER = fixerOf({
   replaceTextRange: (range: Range, text: string) => edit(range, text),
   insertTextBeforeRange: (range: Range, text: string) => edit([range[0], range[0]], text),
   insertTextAfterRange: (range: Range, text: string) => edit([range[1], range[1]], text),
-} as unknown as Fixer;
+});
 
 const applied = (code: string, fix: Fix): string =>
   `${code.slice(0, fix.range[0])}${fix.text}${code.slice(fix.range[1])}`;
@@ -53,11 +55,11 @@ describe('addToObjectPattern', () => {
 
   it('[PE-03] a failing fixer is not swallowed (exceptional)', async () => {
     const addToObjectPattern = await load();
-    const failing = {
+    const failing = fixerOf({
       replaceTextRange: (): never => {
         throw new Error('no edit');
       },
-    } as unknown as Fixer;
+    });
     expect(() => addToObjectPattern(failing, { range: [0, 2] }, 'x')).toThrow('no edit');
   });
 });
@@ -65,13 +67,14 @@ describe('addToObjectPattern', () => {
 const OP = "import { op } from '@better-effect/core';\n";
 const AIRLOCK = "import { airlock } from '@better-effect/core';\n";
 
-const functionsOf = (parsed: Parsed): NodeRecord =>
-  asRecord(
-    findAll(
-      parsed.program,
-      (node) => (node as unknown as { readonly type: string }).type === 'ArrowFunctionExpression',
-    )[0] as Node,
-  );
+function functionsOf(parsed: Parsed): NodeRecord {
+  const found = findAll(
+    parsed.program,
+    (node) => asRecord(node)['type'] === 'ArrowFunctionExpression',
+  )[0];
+  assert(found !== undefined, 'the source holds no arrow function');
+  return asRecord(found);
+}
 
 function placeIn(code: string): ReturnType<typeof signalPlace> {
   const parsed = parse(code);

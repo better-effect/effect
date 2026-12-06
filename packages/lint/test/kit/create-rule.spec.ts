@@ -78,12 +78,16 @@ describe('defineYagniRule', () => {
 
 describe('readOptions', () => {
   it('returns the defaults when the context carries no options', () => {
-    const context = { options: [] } as unknown as Parameters<typeof readOptions>[0];
-    expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'x' }]);
+    const context = { options: [] };
+    expect(Reflect.apply(readOptions, undefined, [context, [{ prefix: 'x' }]])).toEqual([
+      { prefix: 'x' },
+    ]);
   });
 
   it('prefers the options of the context', () => {
-    const context = { options: [{ prefix: 'y' }] } as unknown as Parameters<typeof readOptions>[0];
-    expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'y' }]);
+    const context = { options: [{ prefix: 'y' }] };
+    expect(Reflect.apply(readOptions, undefined, [context, [{ prefix: 'x' }]])).toEqual([
+      { prefix: 'y' },
+    ]);
   });
 });
