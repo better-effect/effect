@@ -119,10 +119,8 @@ function isPlugin(value: unknown): value is ESLint.Plugin {
   return typeof value === 'object' && value !== null && 'rules' in value;
 }
 
-/** The typescript-eslint plugin, whose `no-shadow` and `no-unused-vars` understand type positions. */
 const TS_PLUGIN: ESLint.Plugin = isPlugin(tseslint.plugin) ? tseslint.plugin : {};
 
-/** `<file>:<line> <rule>: <message>` of every no-shadow finding and every no-unused-vars finding outside an import. */
 function bindingFindings(path: string, text: string): readonly string[] {
   const config: Linter.Config[] = [
     {

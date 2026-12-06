@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import { API_RULES, checkRepository, formatFinding } from '../lint-api.ts';
 import { mirrorsTag } from '../lint-api/mirrors-tag.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
 import {
   CHECK_TIMEOUT_MS,
   EMPTY_TAG,
@@ -170,7 +171,7 @@ describe('lint:api/mirrors-tag', () => {
           },
         },
       });
-      const report = checkRepository(root, [mirrorsTag]);
+      const report = checkRepository(root, [mirrorsTag], SOURCES);
       expect(report.signatures.map(({ name }) => name)).toContain('Own.b');
       expect(report.findings).toEqual([]);
       expect(mirrored(root)).toEqual([]);

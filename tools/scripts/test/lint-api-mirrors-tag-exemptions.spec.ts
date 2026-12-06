@@ -3,6 +3,7 @@ import { formatFinding, publicEntries, readPublicApi } from '../lint-api.ts';
 import type { ApiFinding } from '../lint-api.ts';
 import { mirrorsTag } from '../lint-api/mirrors-tag.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
 import {
   CHECK_TIMEOUT_MS,
   EMPTY_TAG,
@@ -221,7 +222,7 @@ describe('lint:api/mirrors-tag', () => {
         '}',
         'export type { Local as "Kv.extra" };',
       );
-      const { signatures } = readPublicApi(root, publicEntries(root));
+      const { signatures } = readPublicApi(root, publicEntries(root), SOURCES);
       expect(signatures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ name: 'Kv.set', exportName: 'Kv', subpath: '.' }),
