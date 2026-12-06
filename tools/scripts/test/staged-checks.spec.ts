@@ -44,6 +44,7 @@ interface Calls {
   readonly formatText: { readonly file: string; readonly text: string }[];
   readonly oxlint: string[][];
   readonly rslint: string[][];
+  readonly linted: string[];
 }
 
 interface Fixture {
@@ -85,7 +86,13 @@ function done(status: number): ToolRun {
 }
 
 function fakeTools(root: string, behaviour: Behaviour = {}): { tools: Tools; calls: Calls } {
-  const calls: Calls = { format: [], formatText: [], oxlint: [], rslint: [] };
+  const calls: Calls = { format: [], formatText: [], oxlint: [], rslint: [], linted: [] };
+  const read = (files: readonly string[]): void => {
+    for (const file of files) {
+      const target = path.join(root, file);
+      if (existsSync(target)) calls.linted.push(readFileSync(target, 'utf8'));
+    }
+  };
   const absent = { kind: 'missing', detail: 'spawn ENOENT' } as const;
   const tools: Tools = {
     format: (files) => {
@@ -103,10 +110,12 @@ function fakeTools(root: string, behaviour: Behaviour = {}): { tools: Tools; cal
     },
     oxlint: (files) => {
       calls.oxlint.push([...files]);
+      read(files);
       return Promise.resolve(behaviour.missing === 'oxlint' ? absent : done(behaviour.oxlint ?? 0));
     },
     rslint: (files) => {
       calls.rslint.push([...files]);
+      read(files);
       return Promise.resolve(behaviour.missing === 'rslint' ? absent : done(behaviour.rslint ?? 0));
     },
   };
@@ -354,10 +363,13 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
     async () => {
       const fixture = repository();
       stage(fixture, { [SOURCE]: NEAT });
-      writeTree(fixture.root, { [SOURCE]: `${NEAT}export const extra = 2;\n` });
+      const unstaged = `${NEAT}export const extra = 2;\n`;
+      writeTree(fixture.root, { [SOURCE]: unstaged });
       const { calls } = await hook(fixture);
       expect(calls.oxlint).toEqual([[SOURCE]]);
       expect(calls.rslint).toEqual([[SOURCE]]);
+      expect(calls.linted).toEqual([unstaged, unstaged]);
+      expect(indexText(fixture, SOURCE)).toBe(NEAT);
     },
     GIT_TIMEOUT_MS,
   );
