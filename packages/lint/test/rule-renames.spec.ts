@@ -5,8 +5,14 @@ import { Linter } from 'eslint';
 import type { ESLint } from 'eslint';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { CHECK_DEFAULTS } from '../src/check-defaults.ts';
+import { isRecord } from '../src/kit/ast.ts';
 import { PLUGIN_PREFIX, plugin, presets } from '../src/presets.ts';
 import { rules } from '../src/rules/index.ts';
+
+const isEslintPlugin = (value: unknown): value is ESLint.Plugin => isRecord(value);
+
+const pluginsOf = (value: unknown): Record<string, ESLint.Plugin> =>
+  isEslintPlugin(value) ? { '@better-effect': value } : {};
 
 const SOURCE_ROOT = path.resolve(import.meta.dirname, '../src');
 const ALIAS_KIT_NAMES: readonly string[] = ['aliasRule', 'RENAMED_RULE_MESSAGE_ID', 'RULE_ALIASES'];
@@ -88,7 +94,7 @@ describe('Q23 no aliases for renamed rules', () => {
       const linter = new Linter({ cwd: process.cwd() });
       const config: Linter.Config[] = [
         {
-          plugins: { '@better-effect': plugin as unknown as ESLint.Plugin },
+          plugins: pluginsOf(plugin),
           rules: { [`@better-effect/${oldId}`]: 'error' },
         },
       ];

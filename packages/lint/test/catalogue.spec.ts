@@ -879,8 +879,29 @@ function isRegisteredByRow(row: CatalogueRow): boolean {
   return registeredNames.includes(row.id) || registeredNames.includes(row.renamedFrom ?? '');
 }
 
+const PRESET_NAMES: readonly PresetName[] = [
+  'recommended',
+  'strict',
+  'migrate-from-effect',
+  'typed',
+];
+
+interface CleanRoomScript {
+  readonly collectLines: (root: string, min: number) => ReadonlyMap<string, unknown>;
+  readonly normaliseLine: (line: string) => string;
+}
+
+const isCleanRoomScript = (value: unknown): value is CleanRoomScript =>
+  typeof value === 'object' &&
+  value !== null &&
+  'collectLines' in value &&
+  typeof value.collectLines === 'function' &&
+  'normaliseLine' in value &&
+  typeof value.normaliseLine === 'function';
+
 function membersOf(preset: string): readonly string[] {
-  return presetMembers(preset as PresetName);
+  const name = PRESET_NAMES.find((candidate) => candidate === preset);
+  return name === undefined ? [] : presetMembers(name);
 }
 
 function firstWord(text: string): string {
@@ -1068,11 +1089,9 @@ describe('catalogue messages', () => {
       'test',
     );
     const loaded: unknown = await import(script);
-    const api = loaded as {
-      readonly collectLines: (root: string, min: number) => ReadonlyMap<string, unknown>;
-      readonly normaliseLine: (line: string) => string;
-    };
-    expect(typeof api.collectLines).toBe('function');
+    expect(isCleanRoomScript(loaded)).toBe(true);
+    if (!isCleanRoomScript(loaded)) return;
+    const api = loaded;
     const sentences: string[] = [];
     for (const row of CATALOGUE) {
       for (const message of Object.values(row.messages)) {

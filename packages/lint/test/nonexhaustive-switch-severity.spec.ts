@@ -38,13 +38,16 @@ function ruleReports(messages: readonly Linter.LintMessage[]): readonly Linter.L
   return messages.filter((message) => message.ruleId === FULL_ID);
 }
 
+const isLinterConfig = (value: unknown): value is Linter.Config => isRecord(value);
+
 function recommendedConfig(): Linter.Config[] {
   const host = {
     files: ['**/*.ts'],
     languageOptions: { parser: tseslint.parser },
     plugins: { '@typescript-eslint': tseslint.plugin },
   };
-  return [host, ...configs.recommended] as unknown as Linter.Config[];
+  const all: readonly unknown[] = [host, ...configs.recommended];
+  return all.filter(isLinterConfig);
 }
 
 function inScratch<T>(files: Readonly<Record<string, string>>, use: (folder: string) => T): T {

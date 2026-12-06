@@ -301,14 +301,17 @@ describe('[presets] generated presets', () => {
   });
 });
 
+const isCatalogueRow = (value: unknown): value is CatalogueRow => isRecord(value);
+
 function syntheticRow(id: string, presetNames: readonly string[], kind = 'enforce'): CatalogueRow {
-  return {
+  const row: unknown = {
     ...BASE_ROW,
     id,
     kind,
     presets: presetNames,
     status: 'built',
-  } as unknown as CatalogueRow;
+  };
+  return isCatalogueRow(row) ? row : BASE_ROW;
 }
 
 type NamedPresets = Readonly<Record<string, PresetRules | undefined>>;

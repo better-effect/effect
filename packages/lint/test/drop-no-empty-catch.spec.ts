@@ -8,6 +8,11 @@ import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/p
 import { isRecord } from '../src/kit/ast.ts';
 import { HOST_NAMES, effectiveRules } from './support/effective-rules.ts';
 
+const isEslintPlugin = (value: unknown): value is ESLint.Plugin => isRecord(value);
+
+const pluginsOf = (value: unknown): Record<string, ESLint.Plugin> =>
+  isEslintPlugin(value) ? { '@better-effect': value } : {};
+
 const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed'] as const;
 const SOURCE_ROOT = path.resolve(import.meta.dirname, '../src');
 const REMOVAL_NAMES = [
@@ -119,7 +124,7 @@ describe('Q23 no stand-in for the removed rule', () => {
     const linter = new Linter({ cwd: process.cwd() });
     const config: Linter.Config[] = [
       {
-        plugins: { '@better-effect': plugin as unknown as ESLint.Plugin },
+        plugins: pluginsOf(plugin),
         rules: { '@better-effect/no-empty-catch': 'error' },
       },
     ];

@@ -17,10 +17,13 @@ async function loadEntry(): Promise<Readonly<Record<string, unknown>>> {
     : {};
 }
 
+const isLookup = (value: unknown): value is (id: string) => unknown => typeof value === 'function';
+
 function asEntries(value: unknown): readonly Record<string, unknown>[] {
   if (!Array.isArray(value)) return [];
   const rows: Record<string, unknown>[] = [];
-  for (const item of value as unknown[]) {
+  const items: readonly unknown[] = value;
+  for (const item of items) {
     if (typeof item === 'object' && item !== null) rows.push({ ...item });
   }
   return rows;
@@ -183,7 +186,8 @@ describe('lint public entry', () => {
   });
 
   it('[CS-11c] rowOf finds a row and answers undefined for an unknown id', async () => {
-    const rowOf = (await loadEntry())['rowOf'] as ((id: string) => unknown) | undefined;
+    const found = (await loadEntry())['rowOf'];
+    const rowOf = isLookup(found) ? found : undefined;
     expect(typeof rowOf).toBe('function');
     expect(rowOf?.('no-effect-import')).toMatchObject({ id: 'no-effect-import' });
     expect(rowOf?.('made-up')).toBeUndefined();
