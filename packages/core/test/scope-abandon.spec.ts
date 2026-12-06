@@ -16,7 +16,7 @@ describe('core/scope', () => {
     const log: string[] = [];
     const clock = manualClock();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(stubborn('stuck', gate));
         s.spawn(watcher('tidy', log));
         return Promise.resolve(1);
@@ -38,9 +38,9 @@ describe('core/scope', () => {
     const gate = deferred<undefined>();
     const clock = manualClock();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(watcher('tidy', []));
-        s.spawn(() => gate.promise.then(() => ok(1)));
+        s.spawn(async () => gate.promise.then(() => ok(1)));
         return Promise.resolve(1);
       },
       { abandonAfter: 100 },
@@ -55,7 +55,7 @@ describe('core/scope', () => {
     const gate = deferred<undefined>();
     const clock = manualClock();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(stubborn('a', gate));
         s.spawn(stubborn('b', gate));
         return Promise.resolve(1);
@@ -72,7 +72,7 @@ describe('core/scope', () => {
     const log: string[] = [];
     const clock = manualClock();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(sleeper('healthy', 500, log, 'healthy done'));
         return Promise.resolve(1);
       },
@@ -92,7 +92,7 @@ describe('core/scope', () => {
       return throwNow(thrown);
     });
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(slowCleanup);
         return Promise.resolve(1);
       },
@@ -108,7 +108,7 @@ describe('core/scope', () => {
     const gate = deferred<undefined>();
     const clock = manualClock();
     const target = scope<number, string>(
-      (s) => {
+      async (s) => {
         s.spawn(stubborn('stuck', gate));
         s.spawn(failingAs('boom', 'boom'));
         return Promise.resolve(1);
@@ -128,7 +128,7 @@ describe('core/scope', () => {
     const clock = manualClock();
     const controller = abortController();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(stubborn('stuck', gate));
         return Promise.resolve(1);
       },
@@ -149,7 +149,7 @@ describe('core/scope', () => {
   it('[DL-17] without abandonAfter the scope waits for a stubborn child as long as it takes', async () => {
     const gate = deferred<undefined>();
     const clock = manualClock();
-    const target = scope((s) => {
+    const target = scope(async (s) => {
       s.spawn(stubborn('stuck', gate));
       return Promise.resolve(1);
     });
@@ -166,7 +166,7 @@ describe('core/scope', () => {
     const gate = deferred<undefined>();
     const clock = manualClock();
     const seen: AbortSignal[] = [];
-    const target = scope((s) => {
+    const target = scope(async (s) => {
       s.spawn(
         op('stuck')(async ({ signal }) => {
           seen.push(signal);
@@ -194,10 +194,10 @@ describe('core/scope', () => {
     const source: Record<string, unknown> = { ...(await import('../../kernel/src/scope.ts')) };
     expect(source['DEFAULT_ON_EXIT']).toBe('abort');
     expect(source['DEFAULT_ABANDON_AFTER']).toBe(Number.POSITIVE_INFINITY);
-    await waitsWithoutLimit({
-      onExit: source['DEFAULT_ON_EXIT'] as 'abort',
-      abandonAfter: source['DEFAULT_ABANDON_AFTER'] as number,
-    });
+    const { DEFAULT_ON_EXIT: onExit, DEFAULT_ABANDON_AFTER: abandonAfter } = source;
+    if (onExit === 'abort' && typeof abandonAfter === 'number') {
+      await waitsWithoutLimit({ onExit, abandonAfter });
+    }
   });
 
   it('[DL-17] AbandonedWork is a defect class carrying its facts', () => {
