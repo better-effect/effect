@@ -175,7 +175,8 @@ describe('core/outcome', () => {
       expect(log).toEqual([branch]);
       if (branch === 'defect') {
         expect(seen[0]).toBeInstanceOf(Error);
-        expect((seen[0] as Error).message).toBe('E');
+        const first = seen[0];
+        expect(first instanceof Error ? first.message : undefined).toBe('E');
       } else {
         expect(seen).toEqual([data]);
       }
@@ -190,7 +191,7 @@ describe('core/outcome', () => {
         reads.fn();
         return clock.now();
       },
-      sleep: (ms: number, options?: SleepOptions) => {
+      sleep: async (ms: number, options?: SleepOptions) => {
         reads.fn();
         return clock.sleep(ms, options);
       },

@@ -28,7 +28,7 @@ function decodeLike(
   validate: (input: string) => string | null,
 ): (input: string) => Op<string, ParseError> {
   return (input) =>
-    op<{ errors: ParseError }>('outcome-673')((ctx) => {
+    op<{ errors: ParseError }>('outcome-673')(async (ctx) => {
       const text = validate(input);
       return Promise.resolve(text ?? ctx.fail(new ParseError({ input })));
     });

@@ -67,7 +67,7 @@ describe('core/outcome', () => {
   it('[B-Effect-coreconc01-76] the same recipe passes a defect on by rethrowing it', async () => {
     const log: string[] = [];
     const thrown = new Error('E');
-    const outcome = await settledPlain(logging(throwing(thrown) as Op<unknown, string>, log));
+    const outcome = await settledPlain(logging(throwing(thrown), log));
     expect(log).toEqual(['defect']);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(thrown);
@@ -75,14 +75,14 @@ describe('core/outcome', () => {
 
   it('[B-Effect-coreconc01-76] the same recipe sees an abort and passes it on', async () => {
     const log: string[] = [];
-    const outcome = await settleAborted(logging(abortAware() as Op<unknown, string>, log), 'halt');
+    const outcome = await settleAborted(logging(abortAware(), log), 'halt');
     expect(log).toEqual(['aborted']);
     expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   it('[B-Effect-coreconc01-76] the same recipe passes an ok value on', async () => {
     const log: string[] = [];
-    const result = await run(logging(returning(7) as Op<unknown, string>, log));
+    const result = await run(logging(returning(7), log));
     expect(log).toEqual(['ok']);
     expect(result).toEqual({ kind: 'ok', value: 7 });
   });
@@ -235,7 +235,7 @@ describe('core/outcome', () => {
     const c = counter();
     const controller = abortController();
     const pending = early(
-      settledPlain(counted(abortAware() as Op<unknown, number>, c), {
+      settledPlain(counted(abortAware(), c), {
         signal: controller.signal,
       }),
     );

@@ -18,13 +18,13 @@ export async function settleThenAbort<A, E>(
   return pending;
 }
 
-export function settleAborted<A, E>(
+export async function settleAborted<A, E>(
   target: Op<A, E>,
   reason: unknown,
   extra?: RunContext,
 ): Promise<Result<A, E>> {
   const controller = abortController();
-  return settleThenAbort(
+  return await settleThenAbort(
     target,
     controller,
     () => {
