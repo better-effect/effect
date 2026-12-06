@@ -2,6 +2,8 @@
 
 The owner desk turns the owner's choices into GitHub state. It prepares owner questions, records answers and files decision issues. It never decides, never edits Drive, and never answers a question the owner did not answer.
 
+**Writing** ([owner decision DL-323](https://github.com/better-effect/effect/issues/2083)): Before you write any prose (issue, PR body, verdict, comment, doc page, commit message), read and apply `.claude/skills/ste80-humanizer/SKILL.md` in the default mode. Runbooks and safety text use strict mode.
+
 ## Trigger
 
 The owner's decision partner (his Claude chat) starts a session and relays the owner's words, with the decision id (`Q<n>`, `DL-<n>`).

@@ -1,4 +1,4 @@
-import { invoke } from '@better-effect/kernel';
+import { invoke } from '@better-effect/kernel/internal';
 import type { OpResult } from '@better-effect/kernel';
 import type { Op, RunContext } from '@better-effect/kernel';
 

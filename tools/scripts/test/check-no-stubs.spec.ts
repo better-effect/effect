@@ -22,6 +22,7 @@ const PASS_LINE = 'no notImplemented() stub in packages/*/src or tools/scripts/*
 const USAGE = 'usage: [STUBS=warn|error] node tools/scripts/check-no-stubs.ts';
 const BAD_MODE = 'STUBS must be unset, "warn" or "error"; got "eror"';
 const STUB = 'export function later(): string {\n  throw notImplemented();\n}\n';
+const ROOT_REEXPORT = "export { notImplemented } from './not-implemented.ts';\n";
 
 const roots: string[] = [];
 
@@ -290,16 +291,13 @@ describe('tools/check-no-stubs', () => {
     });
   });
 
-  it.each([undefined, 'error'])(
-    '[SC-03] a tree without a stub or without packages passes when STUBS is %s',
-    (stubs) => {
-      const clean = makeTree({ 'packages/demo/src/a.ts': 'export const one = 1;\n' });
-      const bare = makeTree({ 'README.md': 'nothing here\n' });
-      for (const root of [clean, bare]) {
-        expect(runCheck(root, stubs)).toEqual({ status: 0, stdout: `${PASS_LINE}\n`, stderr: '' });
-      }
-    },
-  );
+  it('[SC-03] [regression] a tree without a stub or without packages passes with STUBS unset and in error mode', () => {
+    const clean = makeTree({ 'packages/demo/src/a.ts': 'export const one = 1;\n' });
+    const bare = makeTree({ 'README.md': 'nothing here\n' });
+    const runs = [clean, bare].flatMap((root) => [runCheck(root), runCheck(root, 'error')]);
+    const passed = { status: 0, stdout: `${PASS_LINE}\n`, stderr: '' };
+    expect(runs).toEqual([passed, passed, passed, passed]);
+  });
 
   it('[SC-04] tool scripts, nested sources and a package named test are all scanned', () => {
     const root = makeTree({
@@ -393,6 +391,37 @@ describe('tools/check-no-stubs', () => {
       stderr: `${USAGE}\n`,
     });
     expect(runCheck(root, 'eror')).toEqual({ status: 2, stdout: '', stderr: `${BAD_MODE}\n` });
+  });
+
+  it('[SC-10] the helper definition and its root re-export are not stubs', () => {
+    const root = makeTree({
+      'packages/kernel/src/not-implemented.ts': [
+        'export function notImplemented(): never {',
+        '  throw new Error("x");',
+        '}',
+        '',
+      ].join('\n'),
+      'packages/kernel/src/index.ts': ROOT_REEXPORT,
+    });
+    expect(runCheck(root, 'error')).toEqual({ status: 0, stdout: `${PASS_LINE}\n`, stderr: '' });
+  });
+
+  it('[SC-11] [regression] a call, a renamed re-export and a re-export elsewhere are listed', () => {
+    const root = makeTree({
+      'packages/kernel/src/index.ts':
+        "export { notImplemented as later } from './not-implemented.ts';\n",
+      'packages/kernel/src/op.ts': STUB,
+      'packages/demo/src/index.ts': ROOT_REEXPORT,
+    });
+    expect(runCheck(root, 'error')).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: report('error', [
+        'packages/demo/src/index.ts:1',
+        'packages/kernel/src/index.ts:1',
+        'packages/kernel/src/op.ts:2',
+      ]),
+    });
   });
 
   it('[SC-09] the repository runs the check, warns in CI and fails at the two error places', () => {
