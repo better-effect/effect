@@ -53,7 +53,7 @@ export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = {
 };
 
 /** Builds the rule over the registry `REGISTRY_ID`. */
-function duplicateErrorNameRule(): YagniRule {
+export function duplicateErrorNameRule(): YagniRule {
   return defineYagniRule({
     name: 'no-duplicate-error-name',
     meta: {

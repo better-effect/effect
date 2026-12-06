@@ -68,3 +68,5 @@ export function resetRegistries(): void {
   for (const byKey of registries.values()) byKey.clear();
   packageKeys.clear();
 }
+
+export declare function createRegistry<V>(): Registry<V>;
