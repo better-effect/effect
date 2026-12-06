@@ -42,6 +42,16 @@ const ROWS: readonly HostRow[] = [
       eslint: '@typescript-eslint/prefer-nullish-coalescing',
     },
   },
+  {
+    id: 'LH-1788',
+    file: 'method-signature-style.ts',
+    title: 'a method signature in an interface is reported by every host',
+    rules: {
+      oxlint: 'typescript(method-signature-style)',
+      rslint: '@typescript-eslint/method-signature-style',
+      eslint: '@typescript-eslint/method-signature-style',
+    },
+  },
 ];
 
 describe('lint hosts', () => {
