@@ -22,7 +22,7 @@ const MEMO = 'packages/cache/src/memo.ts';
 const ABSENT = 'packages/cache/src/absent.ts';
 const FINDING = "export * from './other.ts';\n";
 const CLEAN = 'export const answer = 42;\n';
-const ASSERTED = "export const parsed = JSON.parse('1') as number;\n";
+const ASSERTED = "export function parsed(): number {\n  return JSON.parse('1') as number;\n}\n";
 const ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
 const DIRECTIVE = ['eslint', 'disable'].join('-');
 const KERNEL: Readonly<Record<string, string>> = { 'packages/kernel/package.json': '{}\n' };
