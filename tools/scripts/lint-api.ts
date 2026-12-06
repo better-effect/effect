@@ -52,6 +52,16 @@ export type {
   SignatureKind,
 } from './lint-api-model.ts';
 
+export type ReusableSources = Map<string, ts.SourceFile>;
+
+export function createReusableSources(): ReusableSources {
+  return new Map();
+}
+
+function hostReusing(options: ts.CompilerOptions, reusable: ReusableSources): ts.CompilerHost {
+  throw notImplemented(options, reusable);
+}
+
 function compareText(left: string, right: string): number {
   return left.localeCompare(right, 'en');
 }
@@ -368,12 +378,18 @@ function entrySignatures(
   );
 }
 
-function collectApi(root: string, entries: readonly ApiEntry[]): Result<PublicApi, ApiCheckError> {
+function collectApi(
+  root: string,
+  entries: readonly ApiEntry[],
+  reusable?: ReusableSources,
+): Result<PublicApi, ApiCheckError> {
   const options = compilerOptions(root);
   if (options.kind !== 'ok') return options;
+  const host = reusable === undefined ? undefined : hostReusing(options.value, reusable);
   const program = ts.createProgram(
     entries.map((entry) => entry.file),
     options.value,
+    host,
   );
   const collected: PublicSignature[] = [];
   for (const entry of entries) {
@@ -387,15 +403,20 @@ function collectApi(root: string, entries: readonly ApiEntry[]): Result<PublicAp
   return ok({ root, program, entries, signatures });
 }
 
-export function readPublicApi(root: string, entries: readonly ApiEntry[]): PublicApi {
-  return valueOrThrow(collectApi(root, entries));
+export function readPublicApi(
+  root: string,
+  entries: readonly ApiEntry[],
+  reusable?: ReusableSources,
+): PublicApi {
+  return valueOrThrow(collectApi(root, entries, reusable));
 }
 
 export function checkRepository(
   root: string,
   rules: readonly ApiRule[] = API_RULES,
+  reusable?: ReusableSources,
 ): ApiCheckReport {
-  const api = readPublicApi(root, publicEntries(root));
+  const api = readPublicApi(root, publicEntries(root), reusable);
   const mirrored = mirroredDeclarations(api);
   const findings = rules
     .flatMap((rule) => rule.check(api))
