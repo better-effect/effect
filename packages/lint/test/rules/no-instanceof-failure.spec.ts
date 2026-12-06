@@ -8,7 +8,6 @@ import { noInstanceofFailureRule } from '../../src/rules/no-instanceof-failure.t
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10 @⚑LB-03
   {
     name: '[no-instanceof-failure] valid, `Error`, a class of another module, a class that only extends `Error` and a member operand are not judged',
     code: lines(
@@ -25,7 +24,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10 @H7 @DL-58
   {
     name: "[no-instanceof-failure] [H7] valid, H7 code that compares `e.name` or `e['name']` and never uses `instanceof` is silent",
     code: lines(
@@ -42,7 +40,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10 @S-core-18
   {
     name: '[no-instanceof-failure] `e instanceof NotFound` on a typed parameter is rewritten to a tag comparison',
     code: lines(
@@ -69,7 +66,6 @@ const invalid: InvalidCase[] = [
       '}',
     ),
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10
   {
     name: "[no-instanceof-failure] `!(e instanceof NotFound)` is rewritten to `e.name !== 'NotFound'`",
     code: lines(
@@ -90,7 +86,6 @@ const invalid: InvalidCase[] = [
       '}',
     ),
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10 @S-core-20
   {
     name: '[no-instanceof-failure] the tag differs from the class name, the fix uses the tag',
     code: lines(
@@ -107,7 +102,6 @@ const invalid: InvalidCase[] = [
       "export const isGone = (e: Gone | Other): boolean => e.name === 'NotFound';",
     ),
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10
   {
     name: '[no-instanceof-failure] core `TimeoutLimitError` is a failure class with tag `TimeoutLimitError`',
     code: lines(
@@ -122,7 +116,6 @@ const invalid: InvalidCase[] = [
       "export const isLate = (e: TimeoutLimitError | NotFound): boolean => e.name === 'TimeoutLimitError';",
     ),
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10
   {
     name: '[no-instanceof-failure] inside `catch (e)` the report stays without fix',
     code: lines(
@@ -140,7 +133,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('instanceofFailure', 7, 9)],
     output: null,
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10
   {
     name: '[no-instanceof-failure] an operand with side effects is reported without fix',
     code: lines(
@@ -154,7 +146,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('instanceofFailure', 5, 10)],
     output: null,
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10
   {
     name: '[no-instanceof-failure] an operand annotated `unknown`, or without any annotation, is reported without fix',
     code: lines(
@@ -175,7 +166,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('instanceofFailure', 5, 12), reportAt('instanceofFailure', 12, 10)],
     output: null,
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10
   {
     name: '[no-instanceof-failure] a derived failure class is reported without fix, because the base tag would also match the subclass',
     code: lines(
@@ -189,7 +179,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('instanceofFailure', 5, 10, { name: 'Specific' })],
     output: null,
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10
   {
     name: '[no-instanceof-failure] a `NamedError` class whose tag is not a literal is reported without fix',
     code: lines(
@@ -203,7 +192,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('instanceofFailure', 5, 10)],
     output: null,
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10
   {
     name: '[no-instanceof-failure] option `failureClasses` names an imported class, which is reported without fix (its tag is unknown)',
     code: lines(
@@ -217,7 +205,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('instanceofFailure', 4, 10, { name: 'ApiDown' })],
     output: null,
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10
   {
     name: '[no-instanceof-failure] same output in all hosts',
     code: lines(
@@ -238,7 +225,6 @@ const invalid: InvalidCase[] = [
       '}',
     ),
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10 @H7 @DL-58 @PC-118 @DV-35
   {
     name: "[no-instanceof-failure] [H7] on H7 code that already reads `e.name`, `instanceof` is reported and the fix writes `e.name === 'NotFound'`",
     code: lines(
@@ -261,7 +247,6 @@ const invalid: InvalidCase[] = [
       '}',
     ),
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:auto @QG-10 @H7 @DL-58 @⚑LB-03
   {
     name: '[no-instanceof-failure] [H7] a legacy file that still reads `_tag` is still reported, the fix writes `name` and leaves the `_tag` read alone',
     code: lines(
@@ -286,7 +271,6 @@ const invalid: InvalidCase[] = [
       '}',
     ),
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10 @H7 @S-lint-04
   {
     name: '[no-instanceof-failure] [H7] exceptional, a computed key: a computed member on the right is not judged, a computed member on the left is reported without fix',
     code: lines(
@@ -302,7 +286,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('instanceofFailure', 6, 7, { name: 'NotFound' })],
     output: null,
   },
-  // @rule:no-instanceof-failure @phase3 @catalogue:8 @fix:none @QG-10 @H7
   {
     name: '[no-instanceof-failure] [H7] exceptional, spread: a value from a spread array or a spread object literal is reported without fix',
     code: lines(
