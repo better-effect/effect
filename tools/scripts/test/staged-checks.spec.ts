@@ -95,7 +95,7 @@ function fakeTools(root: string, behaviour: Behaviour = {}): { tools: Tools; cal
   };
   const absent = { kind: 'missing', detail: 'spawn ENOENT' } as const;
   const tools: Tools = {
-    format: (files) => {
+    format: async (files) => {
       calls.format.push([...files]);
       for (const file of files) {
         const target = path.join(root, file);
@@ -103,17 +103,17 @@ function fakeTools(root: string, behaviour: Behaviour = {}): { tools: Tools; cal
       }
       return Promise.resolve(behaviour.missing === 'format' ? absent : done(0));
     },
-    formatText: (file, text): Promise<TextRun> => {
+    formatText: async (file, text): Promise<TextRun> => {
       calls.formatText.push({ file, text });
       if (behaviour.missing === 'formatText') return Promise.resolve(absent);
       return Promise.resolve({ kind: 'text', text: formatted(text) });
     },
-    oxlint: (files) => {
+    oxlint: async (files) => {
       calls.oxlint.push([...files]);
       read(files);
       return Promise.resolve(behaviour.missing === 'oxlint' ? absent : done(behaviour.oxlint ?? 0));
     },
-    rslint: (files) => {
+    rslint: async (files) => {
       calls.rslint.push([...files]);
       read(files);
       return Promise.resolve(behaviour.missing === 'rslint' ? absent : done(behaviour.rslint ?? 0));
