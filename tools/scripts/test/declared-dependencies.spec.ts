@@ -75,10 +75,7 @@ function declaredOnlyCopy(folder: string, omit?: string): string {
 function entryOf(root: string): string {
   const parsed: unknown = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   const entry = record(record(record(parsed)['exports'])['.'])[SOURCE_CONDITION];
-  assert(
-    typeof entry === 'string',
-    `${root}: the root export has no "${SOURCE_CONDITION}" file`,
-  );
+  assert(typeof entry === 'string', `${root}: the root export has no "${SOURCE_CONDITION}" file`);
   return path.join(root, entry);
 }
 
