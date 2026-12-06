@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- RED stub: GREEN replaces every body (docs/process.md, RED scope) */
-import { unreachable } from '@better-effect/core';
 import type { LintReport } from './unused-disables.ts';
 
 export const REPORT_PREFIX = 'unused-disables:';
@@ -17,6 +15,6 @@ export interface UnusedDisablesIo {
   readonly startEngine: () => Promise<DirectiveLinter>;
 }
 
-export function main(_args: readonly string[], _io?: UnusedDisablesIo): Promise<number> {
-  return unreachable('not implemented');
+export async function main(args: readonly string[], io?: UnusedDisablesIo): Promise<number> {
+  throw notImplemented(await Promise.resolve(args), io);
 }

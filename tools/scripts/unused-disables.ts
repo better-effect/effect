@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- RED stub: GREEN replaces every body (docs/process.md, RED scope) */
-import { unreachable } from '@better-effect/core';
 export type DirectiveKind = 'disable' | 'disable-line' | 'disable-next-line' | 'enable';
 
 export interface DisableDirective {
@@ -22,17 +20,17 @@ export interface UnusedFinding {
 export const DIRECTIVE_PREFIX = 'rslint-';
 export const REASON_SEPARATOR = ' -- ';
 
-export function parseDisableDirectives(_text: string): readonly DisableDirective[] {
-  return unreachable('not implemented');
+export function parseDisableDirectives(text: string): readonly DisableDirective[] {
+  throw notImplemented(text);
 }
 
 export function findUnusedDirectives(
-  _text: string,
-  _reports: readonly LintReport[],
+  text: string,
+  reports: readonly LintReport[],
 ): readonly UnusedFinding[] {
-  return unreachable('not implemented');
+  throw notImplemented(text, reports);
 }
 
-export function blankDirectives(_text: string): string {
-  return unreachable('not implemented');
+export function blankDirectives(text: string): string {
+  throw notImplemented(text);
 }

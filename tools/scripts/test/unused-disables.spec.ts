@@ -43,19 +43,19 @@ function fakeIo(
   let closed = 0;
   const linted: string[] = [];
   const linter: DirectiveLinter = {
-    lintText: (_text, filePath) => {
+    lintText: async (_text, filePath) => {
       linted.push(filePath);
       return Promise.resolve(reports[filePath] ?? []);
     },
-    close: () => {
+    close: async () => {
       closed += 1;
       return Promise.resolve();
     },
   };
   const io: UnusedDisablesIo = {
-    candidateFiles: () => Promise.resolve(Object.keys(files)),
-    readText: (file) => Promise.resolve(files[file] ?? ''),
-    startEngine: () => {
+    candidateFiles: async () => Promise.resolve(Object.keys(files)),
+    readText: async (file) => Promise.resolve(files[file] ?? ''),
+    startEngine: async () => {
       started += 1;
       return Promise.resolve(linter);
     },
@@ -181,7 +181,7 @@ describe('unused-disables run', () => {
     const base = fakeIo(files);
     const brokenStart: UnusedDisablesIo = {
       ...base.io,
-      startEngine: () => Promise.reject(new Error('engine did not start')),
+      startEngine: async () => Promise.reject(new Error('engine did not start')),
     };
     expect(await main([], brokenStart)).toBe(SETUP);
     const [line, ...rest] = logged(errors);
@@ -193,10 +193,10 @@ describe('unused-disables run', () => {
     let closed = 0;
     const brokenLint: UnusedDisablesIo = {
       ...base.io,
-      startEngine: () =>
+      startEngine: async () =>
         Promise.resolve({
-          lintText: () => Promise.reject(new Error('lint exploded')),
-          close: () => {
+          lintText: async () => Promise.reject(new Error('lint exploded')),
+          close: async () => {
             closed += 1;
             return Promise.resolve();
           },
@@ -210,7 +210,7 @@ describe('unused-disables run', () => {
     errors.mockClear();
     const brokenList: UnusedDisablesIo = {
       ...base.io,
-      candidateFiles: () => Promise.reject(new Error('git grep failed')),
+      candidateFiles: async () => Promise.reject(new Error('git grep failed')),
     };
     expect(await main([], brokenList)).toBe(SETUP);
     expect(logged(errors)[0]).toContain('git grep failed');
@@ -261,7 +261,7 @@ describe('unused-disables run', () => {
 
     const failing: UnusedDisablesIo = {
       ...used.io,
-      startEngine: () => Promise.reject(new Error('no engine')),
+      startEngine: async () => Promise.reject(new Error('no engine')),
     };
     expect(await main([], failing)).toBe(SETUP);
   });
