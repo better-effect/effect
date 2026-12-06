@@ -13,7 +13,7 @@ import {
   TSCONFIG_SPEC,
 } from './new-package-templates.ts';
 
-export type PackageKind = 'core' | 'package' | 'plugin';
+export type PackageKind = 'core' | 'package' | 'plugin' | 'kit';
 
 export interface PackageOptions {
   readonly name: string;

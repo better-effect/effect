@@ -59,12 +59,31 @@ function expectReportTargets(targets: ReturnType<typeof child>, folder: string):
   });
 }
 
+const KIT_PEERS: readonly string[] = [
+  'cache',
+  'core',
+  'schedule',
+  'schema',
+  'sync',
+  'test',
+  'wire',
+];
+
 function render(overrides: Partial<PackageOptions> = {}): ReadonlyMap<string, string> {
   const name = overrides.name ?? 'core';
   const prefix = `packages/${name}/`;
   return new Map(
     renderPackage(options(overrides)).map((file) => [file.path.slice(prefix.length), file.content]),
   );
+}
+
+function renderKit(): ReadonlyMap<string, string> {
+  return render({
+    name: 'kit',
+    kind: 'kit',
+    peers: KIT_PEERS,
+    description: 'One subpath per package.',
+  });
 }
 
 function fileText(files: ReadonlyMap<string, string>, name: string): string {
@@ -338,5 +357,102 @@ describe('new-package', () => {
         'eslint --max-warnings 0 {projectRoot}',
       ]);
     }
+  });
+
+  it('[NP-20] a kit package exports one subpath per peer, none for the root, and the published copy has no source condition', () => {
+    const files = renderKit();
+    const manifest = json(files, 'package.json');
+    const exported = child(manifest, 'exports');
+    const published = child(child(manifest, 'publishConfig'), 'exports');
+    const expectedKeys = [...KIT_PEERS.map((peer) => `./${peer}`), './package.json'].sort();
+    expect(Object.keys(exported).sort()).toEqual(expectedKeys);
+    expect(Object.keys(published).sort()).toEqual(expectedKeys);
+    expect(child(exported, './core')).toEqual({
+      '@better-effect/source': './src/core.ts',
+      types: './dist/core.d.ts',
+      import: './dist/core.js',
+      default: './dist/core.js',
+    });
+    expect(child(published, './core')).toEqual({
+      types: './dist/core.d.ts',
+      import: './dist/core.js',
+      default: './dist/core.js',
+    });
+  });
+
+  it('[NP-21] a kit package is private and holds each peer as a dependency', () => {
+    const manifest = json(renderKit(), 'package.json');
+    expect(manifest['name']).toBe('@better-effect/kit');
+    expect(manifest['private']).toBe(true);
+    expect(manifest['dependencies']).toEqual(
+      Object.fromEntries(KIT_PEERS.map((peer) => [`@better-effect/${peer}`, 'workspace:^'])),
+    );
+  });
+
+  it('[NP-22] a kit package carries the kit tags', () => {
+    expect(json(renderKit(), 'project.json')['tags']).toEqual(['scope:kit', 'type:kit']);
+  });
+
+  it('[NP-23] a kit package has no api-report targets and a size target that builds its packages first', () => {
+    const targets = child(json(renderKit(), 'project.json'), 'targets');
+    expect(Object.keys(targets)).not.toContain('api-report');
+    expect(Object.keys(targets)).not.toContain('api-report-write');
+    expect(child(targets, 'size')).toMatchObject({
+      executor: 'nx:run-commands',
+      options: {
+        command: `node ${SOURCE_CONDITION} tools/scripts/size-check.ts kit`,
+      },
+      dependsOn: ['build', '^build'],
+      inputs: ['production', '^production'],
+    });
+  });
+
+  it('[NP-24] a kit package has an empty export file per subpath and no index file', () => {
+    const files = renderKit();
+    for (const peer of KIT_PEERS) {
+      expect(fileText(files, `src/${peer}.ts`)).toContain('export {};');
+      expect(fileText(files, `src/${peer}.ts`)).not.toContain('export *');
+    }
+    expect(files.has('src/index.ts')).toBe(false);
+  });
+
+  it('[NP-25] the kit readme lists every import path', () => {
+    const readmeText = fileText(renderKit(), 'README.md');
+    for (const peer of KIT_PEERS) {
+      expect(readmeText).toContain(`@better-effect/kit/${peer}`);
+    }
+  });
+
+  it('[NP-26] a kit without a peer is a usage error and writes nothing', async () => {
+    const tmp = makeWorkspace();
+    const result = await run(tmp, ['--name', 'kit', '--kind', 'kit']);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('--peer');
+    expect(snapshot(tmp)).toEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
+  });
+
+  it('[NP-27] running the CLI for a kit writes the subpath files and registers the root reference', async () => {
+    const tmp = makeWorkspace();
+    addExistingPackage(tmp, 'core');
+    addExistingPackage(tmp, 'schedule');
+    const result = await run(tmp, ['--name', 'kit', '--kind', 'kit', '--peer', 'core,schedule']);
+    expect(result.code).toBe(0);
+    expect(readFileSync(path.join(tmp, 'packages/kit/src/schedule.ts'), 'utf8')).toContain(
+      'export {};',
+    );
+    const manifest = parseObject(readFileSync(path.join(tmp, 'packages/kit/package.json'), 'utf8'));
+    expect(Object.keys(child(manifest, 'exports')).sort()).toEqual([
+      './core',
+      './package.json',
+      './schedule',
+    ]);
+    const root = parseObject(readFileSync(path.join(tmp, 'tsconfig.json'), 'utf8'));
+    expect(root['references']).toEqual([{ path: './packages/kit' }, { path: './tools' }]);
+  });
+
+  it('[NP-28] the message for an unknown kind lists the kit kind', async () => {
+    const result = await run(makeWorkspace(), ['--name', 'demo', '--kind', 'app']);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('core|package|plugin|kit');
   });
 });
