@@ -325,7 +325,6 @@ function configFor(name: string, rule: YagniRule): Linter.Config[] {
   ];
 }
 
-/** Output of migrate-schedule (fixed) and the message ids no-suspicious-duration reports on it. */
 function migrateThenCheck(code: string): {
   readonly output: string;
   readonly findings: readonly string[];
