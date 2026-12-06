@@ -37,7 +37,10 @@ const messageOf = (thrown: unknown): string =>
   thrown instanceof Error ? thrown.message : String(thrown);
 
 async function attempt<T>(work: () => Promise<T>): Promise<Result<T, SweepError>> {
-  return await work().then(settledOk, (thrown: unknown) => settledFailure<T>(messageOf(thrown)));
+  const [outcome] = await Promise.allSettled([work()]);
+  return outcome.status === 'fulfilled'
+    ? settledOk(outcome.value)
+    : settledFailure<T>(messageOf(outcome.reason));
 }
 
 function fieldOf(value: unknown, key: string): unknown {
