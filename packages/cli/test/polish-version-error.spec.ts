@@ -67,7 +67,9 @@ function fieldOf(failure: unknown, key: string): unknown {
 describe('polish failures have their own names', () => {
   it('[PL-02] a rejected version probe makes runPolish reject with PolishHarnessVersionError and no batch or fix', async () => {
     const { deps, calls } = probe(async () => Promise.reject(new Error('claude: not logged in')));
-    const outcome = await attempt(() => runPolish({ cwd: CWD, harness: 'claude-code' }, deps));
+    const outcome = await attempt(async () =>
+      runPolish({ cwd: CWD, harness: 'claude-code' }, deps),
+    );
     expect(outcome.ok).toBe(false);
     const failure = outcome.ok ? undefined : outcome.error;
     expect(fieldOf(failure, 'name')).toBe('PolishHarnessVersionError');
@@ -78,7 +80,9 @@ describe('polish failures have their own names', () => {
 
   it('[PL-02] the version error shows no cause when it is written as JSON', async () => {
     const { deps } = probe(async () => Promise.reject(new Error('claude: not logged in')));
-    const outcome = await attempt(() => runPolish({ cwd: CWD, harness: 'claude-code' }, deps));
+    const outcome = await attempt(async () =>
+      runPolish({ cwd: CWD, harness: 'claude-code' }, deps),
+    );
     const failure = outcome.ok ? undefined : outcome.error;
     expect(fieldOf(failure, 'name')).toBe('PolishHarnessVersionError');
     expect(JSON.stringify(failure)).not.toContain('"cause"');
@@ -86,7 +90,9 @@ describe('polish failures have their own names', () => {
 
   it('[PL-02] a launcher whose version command exits 2 gives the same named error with the stderr text', async () => {
     const deps = launcherDeps(() => exitWith(2, 'no login'));
-    const outcome = await attempt(() => runPolish({ cwd: CWD, harness: 'claude-code' }, deps));
+    const outcome = await attempt(async () =>
+      runPolish({ cwd: CWD, harness: 'claude-code' }, deps),
+    );
     const failure = outcome.ok ? undefined : outcome.error;
     expect(fieldOf(failure, 'name')).toBe('PolishHarnessVersionError');
     expect(String(failure)).toContain('no login');
@@ -95,7 +101,9 @@ describe('polish failures have their own names', () => {
   it('[PL-03] a failed git call rejects with PolishGitError and the version is never probed', async () => {
     const world = fakeWorld({ exec: () => exitWith(128, 'not a repo') });
     const { deps, calls } = probe(async () => Promise.resolve('2.1.0'), execPolishGit(world.ports));
-    const outcome = await attempt(() => runPolish({ cwd: CWD, harness: 'claude-code' }, deps));
+    const outcome = await attempt(async () =>
+      runPolish({ cwd: CWD, harness: 'claude-code' }, deps),
+    );
     const failure = outcome.ok ? undefined : outcome.error;
     expect(fieldOf(failure, 'name')).toBe('PolishGitError');
     expect(String(failure)).toContain('git rev-parse HEAD failed: not a repo');
@@ -110,7 +118,7 @@ describe('polish failures have their own names', () => {
 
   it('[PL-04] a fix call that exits 2 rejects with PolishLaunchError that holds the program, the status and the stderr text', async () => {
     const world = fakeWorld({ exec: () => exitWith(2, 'quota reached') });
-    const outcome = await attempt(() => launcherFor('claude-code', world.ports).fix(REQUEST));
+    const outcome = await attempt(async () => launcherFor('claude-code', world.ports).fix(REQUEST));
     const failure = outcome.ok ? undefined : outcome.error;
     expect(outcome.ok).toBe(false);
     expect(fieldOf(failure, 'name')).toBe('PolishLaunchError');
