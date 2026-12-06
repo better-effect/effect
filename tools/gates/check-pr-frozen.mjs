@@ -124,13 +124,9 @@ function isAborted(signal) {
 
 // packages/kernel/src/internal/ending.ts
 var ENDING_SINK = /* @__PURE__ */ Symbol.for("@better-effect/core/ending");
-function isSinkFn(value) {
-  return typeof value === "function";
-}
 function reportEnding(ctx, record) {
-  if (ctx === void 0) return;
-  const sink = Reflect.get(ctx, ENDING_SINK);
-  if (isSinkFn(sink)) sink(record);
+  const sink = ctx?.[ENDING_SINK];
+  sink?.(record);
 }
 var DISPATCHERS = /* @__PURE__ */ new WeakMap();
 function attach(ctx, listener) {
@@ -265,7 +261,7 @@ async function drainWork(work, release) {
 }
 function joinable(ctx) {
   if (ctx?.waitUntil !== void 0) {
-    return { ctx, drain: () => drainWork(/* @__PURE__ */ new Set(), () => void 0) };
+    return { ctx, drain: async () => drainWork(/* @__PURE__ */ new Set(), () => void 0) };
   }
   const existing = joinOf(ctx);
   let target = ctx;
@@ -309,7 +305,7 @@ function joinable(ctx) {
   const { work } = join;
   return {
     ctx: target,
-    drain: () => drainWork(work, release)
+    drain: async () => drainWork(work, release)
   };
 }
 
