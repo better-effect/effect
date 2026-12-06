@@ -1,0 +1,66 @@
+import { describe, expect, it } from '@rstest/core';
+import { op } from '../../kernel/src/op.ts';
+import { scope } from '../../kernel/src/scope.ts';
+import type { Op, Task } from '../../kernel/src/types.ts';
+import { expectType, typeOnly } from '../../kernel/test/support/expect-type.ts';
+import { settledPlain } from '../../kernel/test/support/ops.ts';
+import { NotFound } from './support/scope.ts';
+import type { Db } from './support/scope.ts';
+
+describe('core/scope', () => {
+  for (const value of ['detach', '', true]) {
+    it(`[DL-28] an unknown onExit is refused when the scope is built: ${String(value)}`, () => {
+      let called = false;
+      expect(() =>
+        scope(
+          () => {
+            called = true;
+            return Promise.resolve(1);
+          },
+          { onExit: value as 'abort' },
+        ),
+      ).toThrow(RangeError);
+      expect(called).toBe(false);
+    });
+  }
+
+  for (const value of [0, -1, Number.NaN, Number.NEGATIVE_INFINITY, '100']) {
+    it(`[DL-17] an abandonAfter that is not a positive number of milliseconds, or Infinity, is refused when the scope is built: ${String(value)}`, () => {
+      expect(() => scope(() => Promise.resolve(1), { abandonAfter: value as number })).toThrow(
+        RangeError,
+      );
+    });
+  }
+
+  it('[DL-28] the scope op carries the body value, the declared errors and the deps', async () => {
+    typeOnly(() => {
+      const explicit = scope<number, NotFound, { db: Db }>(() => Promise.resolve(1));
+      expectType<Op<number, NotFound, { db: Db }>>()(explicit);
+      const nested = scope<number, NotFound, { db: Db }>((s) => {
+        const inside = op<{ errors: NotFound; deps: { db: Db } }>('inside')(() =>
+          Promise.resolve('x'),
+        );
+        expectType<Task<string, NotFound>>()(s.spawn(inside));
+        const other = op<{ errors: string }>('other')(() => Promise.resolve('x'));
+        // @ts-expect-error -- the scope does not declare this error
+        s.spawn(other);
+        return Promise.resolve(1);
+      });
+      return [explicit, nested];
+    });
+    const missing = new NotFound({ id: '1' });
+    const child = op<{ errors: NotFound }>('child')((ctx) => ctx.fail(missing));
+    const host = op<{ errors: NotFound }>('host')((ctx) =>
+      ctx.use(
+        scope<number, NotFound>(async (s) => {
+          await s.spawn(child).done;
+          return 1;
+        }),
+      ),
+    );
+    expect(await settledPlain(host)).toEqual({
+      kind: 'failure',
+      error: missing,
+    });
+  });
+});
