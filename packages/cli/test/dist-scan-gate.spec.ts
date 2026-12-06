@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { refuse } from '../src/airlocks/refuse.ts';
 
 const GATE = path.resolve(import.meta.dirname, '../scripts/dist-scan-gate.ts');
 const RUN_TIMEOUT_MS = 30_000;
@@ -14,17 +15,16 @@ const STACK_LINE = /^\s+at /m;
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const GATE_FROM_ROOT = 'packages/cli/scripts/dist-scan-gate.ts';
 const QUIET_LOADER = '--disable-warning=ExperimentalWarning';
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const COLOR_VARIABLES: readonly string[] = ['FORCE_COLOR', 'NO_COLOR'];
 
 const roots: string[] = [];
 
 interface Demo {
   readonly sideEffects?: boolean;
-  /** Path below the package folder to text. */
   readonly files?: Readonly<Record<string, string>>;
 }
 
-/** A temporary root that holds `packages/demo` with a manifest and the given files. */
 function demoRoot(demo: Demo = {}): string {
   const root = mkdtempSync(path.join(tmpdir(), 'dist-scan-gate-'));
   roots.push(root);
@@ -45,26 +45,26 @@ interface Run {
 }
 
 function runGate(root: string, args: readonly string[]): Run {
-  const run = spawnSync(process.execPath, [GATE, ...args], {
+  const run = spawnSync(process.execPath, [SOURCE_CONDITION, GATE, ...args], {
     cwd: root,
     encoding: 'utf8',
     timeout: RUN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
   });
-  if (run.error !== undefined) throw run.error;
+  if (run.error !== undefined) refuse(run.error);
   return { status: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 
 function runGateAt(gate: string, root: string, args: readonly string[]): Run {
   const kept = Object.entries(process.env).filter(([name]) => !COLOR_VARIABLES.includes(name));
-  const run = spawnSync(process.execPath, [QUIET_LOADER, gate, ...args], {
+  const run = spawnSync(process.execPath, [SOURCE_CONDITION, QUIET_LOADER, gate, ...args], {
     cwd: root,
     env: Object.fromEntries(kept),
     encoding: 'utf8',
     timeout: RUN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
   });
-  if (run.error !== undefined) throw run.error;
+  if (run.error !== undefined) refuse(run.error);
   return { status: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 
