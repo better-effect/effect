@@ -1,5 +1,4 @@
-import { runReturned } from '@better-effect/kernel';
-import { invoke } from '@better-effect/kernel';
+import { invoke, runReturned } from '@better-effect/kernel/internal';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import type {

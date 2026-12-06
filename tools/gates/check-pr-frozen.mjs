@@ -122,32 +122,6 @@ function isAborted(signal) {
   return signal?.aborted === true;
 }
 
-// packages/kernel/src/internal/invoke.ts
-var MAX_SYNC_DEPTH = 1e3;
-var depth = 0;
-function invoke(op, deps, ctx) {
-  if (depth >= MAX_SYNC_DEPTH) {
-    return Promise.resolve().then(async () => direct(await op(deps, ctx)));
-  }
-  depth += 1;
-  try {
-    return op(deps, ctx).then(direct);
-  } catch (thrown) {
-    return rejectWith(thrown);
-  } finally {
-    depth -= 1;
-  }
-}
-function direct(result) {
-  if (result.kind === "ok" || result.kind === "failure") return result;
-  throw result.kind === "defect" ? result.defect : result.reason;
-}
-function rejectWith(reason) {
-  return new Promise((_resolve, reject) => {
-    reject(reason);
-  });
-}
-
 // packages/kernel/src/internal/ending.ts
 var ENDING_SINK = /* @__PURE__ */ Symbol.for("@better-effect/core/ending");
 function reportEnding(ctx, record) {
@@ -204,9 +178,44 @@ function withSink(ctx) {
   };
 }
 
+// packages/kernel/src/internal/invoke.ts
+var MAX_SYNC_DEPTH = 1e3;
+var depth = 0;
+function invoke(op, deps, ctx) {
+  if (depth >= MAX_SYNC_DEPTH) {
+    return Promise.resolve().then(async () => direct(await op(deps, ctx)));
+  }
+  depth += 1;
+  try {
+    return op(deps, ctx).then(direct);
+  } catch (thrown) {
+    return rejectWith(thrown);
+  } finally {
+    depth -= 1;
+  }
+}
+function direct(result) {
+  if (result.kind === "ok" || result.kind === "failure") return result;
+  throw result.kind === "defect" ? result.defect : result.reason;
+}
+function rejectWith(reason) {
+  return new Promise((_resolve, reject) => {
+    reject(reason);
+  });
+}
+
 // packages/kernel/src/internal/join.ts
 var DEFAULT_DETACH_GRACE_MS = 3e4;
 var JOIN_LIST = /* @__PURE__ */ Symbol.for("@better-effect/core/join");
+function isJoin(value) {
+  if (typeof value !== "object" || value === null) return false;
+  return Reflect.get(value, "work") instanceof Set && typeof Reflect.get(value, "signal") === "function" && typeof Reflect.get(value, "stop") === "function" && typeof Reflect.get(value, "users") === "number";
+}
+function joinOf(ctx) {
+  if (ctx === void 0) return void 0;
+  const held = Reflect.get(ctx, JOIN_LIST);
+  return isJoin(held) ? held : void 0;
+}
 function checkedGrace(ctx) {
   const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE_MS;
   if (!(grace >= 0)) {
@@ -252,9 +261,9 @@ async function drainWork(work, release) {
 }
 function joinable(ctx) {
   if (ctx?.waitUntil !== void 0) {
-    return { ctx, drain: () => drainWork(/* @__PURE__ */ new Set(), () => void 0) };
+    return { ctx, drain: async () => drainWork(/* @__PURE__ */ new Set(), () => void 0) };
   }
-  const existing = ctx?.[JOIN_LIST];
+  const existing = joinOf(ctx);
   let target = ctx;
   let join;
   if (existing !== void 0) {
@@ -281,7 +290,8 @@ function joinable(ctx) {
     if (ctx !== void 0 && Object.isExtensible(ctx)) {
       Object.defineProperty(ctx, JOIN_LIST, { value: join, configurable: true, enumerable: true });
     } else {
-      target = { ...ctx, [JOIN_LIST]: join };
+      const copy = { ...ctx, [JOIN_LIST]: join };
+      target = copy;
     }
   }
   const mine = join;
@@ -295,7 +305,7 @@ function joinable(ctx) {
   const { work } = join;
   return {
     ctx: target,
-    drain: () => drainWork(work, release)
+    drain: async () => drainWork(work, release)
   };
 }
 
@@ -877,7 +887,7 @@ async function checkAgainstBaseline(cwd, redSha, baseSha) {
   if (endpoints.kind !== "ok") return endpoints;
   const violations = await ownFrozenChanges(
     endpoints.value,
-    (file) => isInheritedFromBase(cwd, file, history.value)
+    async (file) => isInheritedFromBase(cwd, file, history.value)
   );
   if (violations.kind !== "ok") return violations;
   const short = redSha.slice(0, SHORT_SHA_LENGTH);
@@ -903,13 +913,9 @@ async function main(env, cwd) {
 var code = await runAsEntry(
   argv[1],
   import.meta.filename,
-  () => main(process.env, process.cwd())
+  async () => main(process.env, process.cwd())
 );
 if (code !== void 0) process.exitCode = code;
 export {
-  ENV_BASE,
-  ENV_BODY,
-  ENV_DRAFT,
-  RED_SHA_LINE,
   main
 };
