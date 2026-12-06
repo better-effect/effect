@@ -19,9 +19,8 @@ import {
 import { resource } from '../src/resource.ts';
 import { SPEC_TIMEOUT_MS, handleOf, keep, started, usingBlock } from './support/resource.ts';
 
-interface TempParent {
+interface TempParent extends AsyncDisposable {
   readonly path: string;
-  readonly [Symbol.asyncDispose]: () => Promise<void>;
 }
 
 async function tempParent(): Promise<TempParent> {
