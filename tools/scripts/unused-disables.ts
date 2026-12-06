@@ -116,13 +116,15 @@ function coveredLines(
 }
 
 function isUsed(
+  directive: DisableDirective,
   rule: string | undefined,
-  [first, last]: readonly [number, number],
+  later: readonly DisableDirective[],
   reports: readonly LintReport[],
 ): boolean {
   return reports.some(({ ruleId, line }) => {
-    const named = rule === undefined ? ruleId !== null : ruleId === rule;
-    return named && line >= first && line <= last;
+    if (rule === undefined ? ruleId === null : ruleId !== rule) return false;
+    const [first, last] = coveredLines(directive, rule ?? ruleId ?? undefined, later);
+    return line >= first && line <= last;
   });
 }
 
@@ -131,8 +133,7 @@ function idleRules(
   later: readonly DisableDirective[],
   reports: readonly LintReport[],
 ): readonly string[] {
-  const idle = (rule: string | undefined): boolean =>
-    !isUsed(rule, coveredLines(directive, rule, later), reports);
+  const idle = (rule: string | undefined): boolean => !isUsed(directive, rule, later, reports);
   if (directive.rules.length === 0) return idle(undefined) ? [ALL_RULES] : [];
   return directive.rules.filter(idle);
 }
