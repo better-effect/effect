@@ -168,6 +168,30 @@ describe('parseTracking', () => {
     expect(valueOf(await parseTracking(text))).toEqual({ core: { a: { decisions: [decision] } } });
   });
 
+  it('[AM-21] a decisions value that is not a list is rejected', async () => {
+    const texts = [
+      '{"core":{"a":{"decisions":"D1"}}}',
+      '{"core":{"a":{"decisions":{"id":"D1","url":"u"}}}}',
+      '{"core":{"a":{"decisions":["D1"]}}}',
+    ];
+    for (const text of texts) {
+      expect(messageOf(await parseTracking(text))).toContain(
+        'invalid tracking.json: "core" must map export names to tracking entries',
+      );
+    }
+  });
+
+  it('[AM-22] a decision whose offset or line is not a number is rejected', async () => {
+    const texts = [
+      '{"core":{"a":{"decisions":[{"id":"D1","url":"u","offset":"3"}]}}}',
+      '{"core":{"a":{"decisions":[{"id":"D1","url":"u","line":null}]}}}',
+      '{"core":{"a":{"decisions":[{"id":"D1","url":"u","offset":3,"line":"4"}]}}}',
+    ];
+    for (const text of texts) {
+      expect(messageOf(await parseTracking(text))).toContain('"core" must map');
+    }
+  });
+
   it('[AM-20] [regression] an entry with only notes is accepted', async () => {
     expect(valueOf(await parseTracking('{"core":{"a":{"notes":"n"}}}'))).toEqual({
       core: { a: { notes: 'n' } },
