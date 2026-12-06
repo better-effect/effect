@@ -69,7 +69,6 @@ async function migrate(source: string): Promise<Migrated> {
   return { errors: first.errors, text, second: await readFileText(dir, 'src/sample.ts'), dir };
 }
 
-/** Executes the migrated file with node (workspace packages resolve to their sources). */
 async function execute(dir: string): Promise<{ stdout: string }> {
   await linkWorkspace(dir, ['core', 'wire']);
   return run(process.execPath, ['--conditions=@better-effect/source', join(dir, 'src/sample.ts')], {

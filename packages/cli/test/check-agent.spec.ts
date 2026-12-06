@@ -18,7 +18,6 @@ const CLEAN_SOURCE = [
   '',
 ].join('\n');
 
-/** Files src/f01.ts .. src/f<count>.ts that each still import Effect. */
 function lateFiles(count: number): Record<string, string> {
   const files: Record<string, string> = { 'package.json': CLEAN_PACKAGE };
   for (let n = 1; n <= count; n += 1) {
@@ -41,7 +40,6 @@ function manyFindings(count: number): CheckFinding[] {
   return found;
 }
 
-/** The value one above `Number.MAX_SAFE_INTEGER`, one `Number` rounds, one it prints as `1e+21`, one it makes `Infinity`. */
 const TOO_LARGE: readonly (readonly [string, string])[] = [
   ['9007199254740992', '9007199254740992'],
   ['9007199254740993', '9007199254740993'],
@@ -54,7 +52,7 @@ const BATCH_SIZE_RANGE = '--batch-size needs a whole number from 1 to 9007199254
 const AGENT_RERUN = 'better-effect check --format=agent';
 
 const idleExec: Exec = {
-  run: (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
+  run: async (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
 };
 const ports: Ports = { ...realPorts, exec: idleExec };
 
@@ -79,14 +77,13 @@ const LOCKFILE = [
   '',
 ].join('\n');
 
-/** Runs the command on a one-finding project through a file system port that records and refuses every call. */
 async function runUnchecked(
   args: readonly string[],
 ): Promise<{ outcome: Awaited<ReturnType<typeof runCheckCommand>>; calls: string[] }> {
   const dir = await makeProject(lateFiles(1));
   const project = await projectInfo(dir);
   const calls: string[] = [];
-  const refuse = (call: string) => (): Promise<never> => {
+  const refuse = (call: string) => async (): Promise<never> => {
     calls.push(call);
     return Promise.reject(new Error(`a check ran: ${call}`));
   };
@@ -102,7 +99,6 @@ async function runUnchecked(
   return { outcome, calls };
 }
 
-/** Asserts a usage error that names `text`, before any check ran. */
 async function expectUsageError(args: readonly string[], text: string): Promise<void> {
   expect(parseCheckArgs(args).ok).toBe(false);
   const { outcome, calls } = await runUnchecked(args);
@@ -289,8 +285,8 @@ describe('check agent mode', () => {
     await expectUsageError(['--agent'], '--agent is now --format=agent');
   });
 
-  it('[FA-06] [regression] --agent=claude is still an unknown option', async () => {
-    await expectUsageError(['--agent=claude'], 'Unknown option: --agent=claude');
+  it('[FA-06] --agent=claude without --fix names --fix', async () => {
+    await expectUsageError(['--agent=claude'], 'needs --fix');
   });
 
   for (const argument of ['--format=xml', '--format=', '--format']) {

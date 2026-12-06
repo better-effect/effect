@@ -113,6 +113,9 @@ const SAMPLE_STEPS: readonly string[] = [
 const sampleWorkflow = (steps: readonly string[] = SAMPLE_STEPS, job: readonly string[] = []) =>
   ['jobs:', '  ci:', '    name: CI', ...job, '    steps:', ...steps].join('\n');
 
+const fieldOf = (value: unknown, key: string): unknown =>
+  typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+
 describe('tools/runtime-smoke-workflow', () => {
   it('[RW-01] the CI job sets up pinned Bun and Deno and runs the smoke in a named step', () => {
     expect(smokeProblems(readRepoFile(WORKFLOW_FILE))).toStrictEqual([]);
@@ -159,15 +162,14 @@ describe('tools/runtime-smoke-workflow', () => {
 
   it('[RW-02] the runtime-smoke target is never cached and builds all packages before the smoke', () => {
     const project: unknown = JSON.parse(readRepoFile(PROJECT_FILE));
-    const targets = (project as { targets?: Record<string, unknown> }).targets ?? {};
-    const target = targets['runtime-smoke'] as
-      | { cache?: unknown; options?: { commands?: unknown; parallel?: unknown } }
-      | undefined;
-    expect(target?.cache).toBe(false);
-    expect(target?.options?.parallel).toBe(false);
-    const commands = target?.options?.commands;
+    const target = fieldOf(fieldOf(project, 'targets'), 'runtime-smoke');
+    const options = fieldOf(target, 'options');
+    expect(fieldOf(target, 'cache')).toBe(false);
+    expect(fieldOf(options, 'parallel')).toBe(false);
+    const commands = fieldOf(options, 'commands');
     expect(commands).toHaveLength(2);
-    const [build, smoke] = commands as readonly string[];
+    const listed: readonly unknown[] = Array.isArray(commands) ? commands : [];
+    const [build, smoke] = listed;
     expect(build).toBe(BUILD_COMMAND);
     expect(smoke).toBe(
       'node --conditions=@better-effect/source tools/scripts/runtime-smoke.ts bun deno',

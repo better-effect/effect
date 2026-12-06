@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import {
   API_RULES,
@@ -10,26 +11,24 @@ import {
 import type { ApiFinding } from '../lint-api.ts';
 import { publicCallables, syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-// Each case builds a TypeScript program; the default timeout is too short on a loaded runner.
 const CHECK_TIMEOUT_MS = 60_000;
 const INDEX_FILE = 'packages/demo/src/index.ts';
 const REPOSITORY_FLOOR = 100;
 
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
 
-/** A root whose only package is "demo" with the given lines as its entry. */
 const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: lines(...rows) });
 
 const check = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [syncTwinNaming]).findings;
+  checkRepository(root, [syncTwinNaming], SOURCES).findings;
 
 const callableNames = (root: string): readonly string[] =>
-  publicCallables(readPublicApi(root, publicEntries(root))).map(({ name }) => name);
+  publicCallables(readPublicApi(root, publicEntries(root), SOURCES)).map(({ name }) => name);
 
-/** The names of the findings, after checking that each one comes from this rule. */
 function findingNames(findings: readonly ApiFinding[]): readonly string[] {
   expect(findings.map(({ rule }) => rule)).toStrictEqual(findings.map(() => 'sync-twin-naming'));
   return findings.map(({ name }) => name);
@@ -37,8 +36,7 @@ function findingNames(findings: readonly ApiFinding[]): readonly string[] {
 
 function findingOf(findings: readonly ApiFinding[], name: string): ApiFinding {
   const found = findings.find((finding) => finding.name === name);
-  if (found === undefined) throw new Error(`no finding names ${name}`);
-  return found;
+  return found ?? unreachable(`no finding names ${name}`);
 }
 
 const messageOf = (findings: readonly ApiFinding[], name: string): string =>
@@ -60,7 +58,6 @@ describe('lint:api/sync-twin-naming', () => {
         demoRoot('export function readSync(path: string): string { return path; }'),
       );
       const message = messageOf(findings, 'readSync');
-      // The five fields of AC 1 only, so fields that a later issue adds do not break this case.
       const reported = findings.map((finding) => {
         const { rule, file, line, name } = finding;
         return { rule, file, line, name, message: finding.message };

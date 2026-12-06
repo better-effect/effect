@@ -10,6 +10,7 @@ import {
   namesOf,
   placesOf,
 } from './support/lint-api-casing.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = `${import.meta.dirname}/../../..`;
 const LIST = 'tools/scripts/lint-api-casing-allow.json';
@@ -127,7 +128,9 @@ describe('lint:api/casing allow list', () => {
     '[CA-16] the repository passes with its exception list, and not on an empty input (valid)',
     () => {
       silenceWarnings();
-      expect(checkRepository(REPO_ROOT, [casing]).findings.map(formatFinding)).toStrictEqual([]);
+      expect(
+        checkRepository(REPO_ROOT, [casing], SOURCES).findings.map(formatFinding),
+      ).toStrictEqual([]);
       const names = namesOf(REPO_ROOT);
       expect(names.length).toBeGreaterThanOrEqual(500);
       expect(names).toStrictEqual(

@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { SOURCE_CONDITION, publicEntries, readPublicApi } from '../lint-api.ts';
 import type { PublicApi } from '../lint-api.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const READER_URL = pathToFileURL(path.resolve(import.meta.dirname, '../lint-api.ts')).href;
@@ -28,7 +29,7 @@ function nodeFixture(): string {
 }
 
 function readApi(root: string): PublicApi {
-  return readPublicApi(root, publicEntries(root));
+  return readPublicApi(root, publicEntries(root), SOURCES);
 }
 
 function diagnosticsOf({ root, program }: PublicApi): readonly string[] {
