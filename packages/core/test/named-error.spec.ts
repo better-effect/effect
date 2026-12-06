@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 
 import { NamedError, TimeoutLimitError } from '../../kernel/src/named-error.ts';
+import { unreachable } from '../../kernel/src/unreachable.ts';
 
 type Resource = { readonly resource: string };
 type Loose = { x?: unknown };
@@ -67,7 +68,8 @@ describe('core/named-error', () => {
     const { stack } = new NotFound({ resource: '/a' });
     expect(typeof stack).toBe('string');
     expect(stack?.length).toBeGreaterThan(0);
-    expect(stack?.split('\n')[0]?.startsWith('NotFound')).toBe(true);
+    const [firstLine] = stack?.split('\n') ?? [];
+    expect(firstLine?.startsWith('NotFound')).toBe(true);
     expect(stack).toContain('named-error.spec');
   });
 
@@ -138,7 +140,7 @@ describe('core/named-error', () => {
   it('[B-Data-coreother02-06] an own __proto__ key is data', () => {
     class NotFound extends NamedError('NotFound')<Resource> {}
     const parsed = parseWire('{"resource":"r","__proto__":{"polluted":true}}');
-    if (!isResourceFields(parsed)) throw new Error('fixture is not a fields object');
+    if (!isResourceFields(parsed)) unreachable('fixture is not a fields object');
     const error = new NotFound(parsed);
     expect(Object.getPrototypeOf(error)).toBe(NotFound.prototype);
     expect(Object.getOwnPropertyDescriptor(error, '__proto__')?.value).toEqual({
@@ -186,7 +188,6 @@ describe('core/named-error', () => {
   it('[B-Data-coreother02-01] fields are read-only at run time', () => {
     class NotFound extends NamedError('NotFound')<Resource> {}
     const error = new NotFound({ resource: 'r' });
-    // Object.assign assigns with strict semantics: a refused write throws a TypeError.
     expect(() => Object.assign(error, { resource: 'z' })).toThrow(TypeError);
     expect(error.resource).toBe('r');
     expect(() => Object.assign(error, { name: 'other' })).toThrow(TypeError);
@@ -252,8 +253,7 @@ describe('core/named-error', () => {
     class NotFound extends NamedError('NotFound')<Resource> {}
     const original = new NotFound({ resource: '/users' });
     const wire = parseWire(JSON.stringify(original));
-    if (!isResourceFields(wire)) throw new Error('wire form lost its fields');
-    // The hand-written validator drops the name and passes the remaining fields on.
+    if (!isResourceFields(wire)) unreachable('wire form lost its fields');
     const rebuilt = new NotFound({ resource: wire.resource });
     expect(rebuilt.name).toBe(original.name);
     expect(rebuilt.resource).toBe(original.resource);
@@ -321,9 +321,9 @@ describe('core/named-error', () => {
   it('[DL-58] a fields object that declares name cannot construct', () => {
     class Bad extends NamedError('Bad')<{ readonly name: string }> {}
     class MaybeBad extends NamedError('MaybeBad')<{ readonly name?: string }> {}
-    // @ts-expect-error the constructor argument has the type never
+    // @ts-expect-error -- the constructor argument has the type never
     const attempt = () => new Bad({ name: 'x' });
-    // @ts-expect-error an optional name is rejected as well
+    // @ts-expect-error -- an optional name is rejected as well
     const maybe = () => new MaybeBad({});
     expect(typeof attempt).toBe('function');
     expect(typeof maybe).toBe('function');

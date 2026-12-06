@@ -77,17 +77,24 @@ function compileFixture(): Compiled {
   mainCompile ??= compileConfig(CONFIG_PATH);
   return mainCompile;
 }
-function compileSource(name: string, source: string): Compiled {
+
+function compileSource(
+  name: string,
+  source: string,
+  extraFiles: Readonly<Record<string, string>> = {},
+): Compiled {
   mkdirSync(SCRATCH_ROOT, { recursive: true });
   const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
   try {
-    writeFileSync(join(dir, name), source);
+    for (const [file, text] of Object.entries({ ...extraFiles, [name]: source })) {
+      writeFileSync(join(dir, file), text);
+    }
     writeFileSync(
       join(dir, 'tsconfig.json'),
       JSON.stringify({
         extends: '../../../../tsconfig.base.json',
         compilerOptions: compilerOptionsOf(CONFIG_PATH),
-        files: [name],
+        include: [name],
       }),
     );
     return compileConfig(join(dir, 'tsconfig.json'));
@@ -113,6 +120,7 @@ function regionOf(key: string): Region | undefined {
   );
   return { start, end: next === -1 ? fixtureLines.length : next };
 }
+
 function inspectRegion(key: string): {
   diagnostics: Diagnostic[];
   expectedErrors: number;
@@ -410,6 +418,23 @@ describe('core/typetest', () => {
       expect(basename(dirname(file))).toMatch(/^\.work-/);
       expect(dirname(dirname(file))).toBe(join(TEST_DIR, '..', 'node_modules'));
       expect(existsSync(dirname(file))).toBe(false);
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[new] a scratch probe that imports a notImplemented() stub compiles clean',
+    () => {
+      const compiled = compileSource(
+        'probe.ts',
+        "import { greet } from './stubbed.ts'; export const greeting: string = greet('x');\n",
+        {
+          'stubbed.ts':
+            'export function greet(name: string): string { throw notImplemented(name); }\n',
+        },
+      );
+      expect(compiled.diagnostics).toEqual([]);
+      expect(compiled.status).toBe(0);
     },
     COMPILE_TIMEOUT_MS,
   );
