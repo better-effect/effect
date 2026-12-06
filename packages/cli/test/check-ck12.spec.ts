@@ -100,7 +100,7 @@ function placesOf(findings: readonly CheckFinding[]): readonly string[] {
 }
 
 const QUIET_STAGES: Partial<UpgradeStages> = {
-  preflight: () =>
+  preflight: async () =>
     Promise.resolve({
       ok: true,
       problems: [],
@@ -108,7 +108,7 @@ const QUIET_STAGES: Partial<UpgradeStages> = {
       node: { version: 'v24.0.0', engines: undefined, mismatch: false, allowed: false },
       exitCode: 0,
     }),
-  codemod: () =>
+  codemod: async () =>
     Promise.resolve({
       passes: 1,
       changedFiles: [],
@@ -116,12 +116,12 @@ const QUIET_STAGES: Partial<UpgradeStages> = {
       maxPassesReached: false,
       errors: [],
     }),
-  compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-  generate: () => Promise.resolve([]),
+  compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+  generate: async () => Promise.resolve([]),
   planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-  applyDependencies: () =>
+  applyDependencies: async () =>
     Promise.resolve({ changes: [], installCode: undefined, installOutput: '', exitCode: 0 }),
-  repair: () =>
+  repair: async () =>
     Promise.resolve({
       rounds: 0,
       changedFiles: [],
@@ -133,7 +133,10 @@ const QUIET_STAGES: Partial<UpgradeStages> = {
 
 const QUIET_GIT: Ports = {
   ...realPorts,
-  git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+  git: {
+    isClean: async () => Promise.resolve(true),
+    headSha: async () => Promise.resolve('abc1234'),
+  },
 };
 
 afterAll(cleanupProjects);

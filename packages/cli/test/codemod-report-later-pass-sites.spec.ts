@@ -146,7 +146,10 @@ describe('the report accounts for a site fixed in any pass', () => {
     const plugin = await loadRealPlugin();
     const ports = {
       ...realPorts,
-      git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+      git: {
+        isClean: async () => Promise.resolve(true),
+        headSha: async () => Promise.resolve('abc1234'),
+      },
     };
     const options: UpgradeOptions = {
       cwd: dir,
@@ -158,7 +161,7 @@ describe('the report accounts for a site fixed in any pass', () => {
       importStyle: 'packages',
       allowNodeMismatch: false,
       nodeVersion: 'v24.0.0',
-      stages: { codemod: (opts, p) => runCodemod({ ...opts, plugin }, p) },
+      stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
     };
     await upgrade(options, ports);
     const report = reportOf(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
@@ -205,9 +208,9 @@ describe('the report accounts for a site fixed in any pass', () => {
       'src/legacy.ts': LEGACY,
     });
     const first = await codemodOf(dir, FILES);
-    const before = await Promise.all(FILES.map((file) => readFileText(dir, file)));
+    const before = await Promise.all(FILES.map(async (file) => readFileText(dir, file)));
     const second = await codemodOf(dir, FILES);
-    expect(await Promise.all(FILES.map((file) => readFileText(dir, file)))).toEqual(before);
+    expect(await Promise.all(FILES.map(async (file) => readFileText(dir, file)))).toEqual(before);
     expect(second.changedFiles).toEqual([]);
     expect(applied(second)).toEqual([]);
     expect(second.residual.map((site) => [site.file, site.messageId])).toEqual(

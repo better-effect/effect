@@ -82,7 +82,10 @@ async function reportOf(lines: readonly string[]): Promise<Report> {
   const plugin = await loadRealPlugin();
   const ports = {
     ...realPorts,
-    git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+    git: {
+      isClean: async () => Promise.resolve(true),
+      headSha: async () => Promise.resolve('abc1234'),
+    },
   };
   const options: UpgradeOptions = {
     cwd: dir,
@@ -94,7 +97,7 @@ async function reportOf(lines: readonly string[]): Promise<Report> {
     importStyle: 'packages',
     allowNodeMismatch: false,
     nodeVersion: 'v24.0.0',
-    stages: { codemod: (opts, p) => runCodemod({ ...opts, plugin }, p) },
+    stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
   };
   await upgrade(options, ports);
   const json = reportJsonOf(await readFileText(dir, 'be-migration/report.json'));

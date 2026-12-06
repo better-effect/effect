@@ -55,7 +55,7 @@ async function readManifest(): Promise<Manifest> {
 async function sourceFiles(dir: string): Promise<readonly string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   const nested = await Promise.all(
-    entries.map((entry) => {
+    entries.map(async (entry) => {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) return sourceFiles(path);
       return Promise.resolve(entry.name.endsWith('.ts') ? [path] : []);

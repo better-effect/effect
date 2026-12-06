@@ -1,4 +1,4 @@
-export function nextTask(): Promise<void> {
+export async function nextTask(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 

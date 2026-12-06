@@ -177,10 +177,10 @@ describe('codemod import hygiene', () => {
 
   it('[T-1390] a second run changes nothing', async () => {
     const { dir, files } = await upgradedProject();
-    const first = await Promise.all(files.map((file) => readFileText(dir, file)));
+    const first = await Promise.all(files.map(async (file) => readFileText(dir, file)));
     const plugin = await loadRealPlugin();
     const again = await runCodemod({ cwd: dir, files, plugin }, realPorts);
     expect(again.errors).toEqual([]);
-    expect(await Promise.all(files.map((file) => readFileText(dir, file)))).toEqual(first);
+    expect(await Promise.all(files.map(async (file) => readFileText(dir, file)))).toEqual(first);
   });
 });

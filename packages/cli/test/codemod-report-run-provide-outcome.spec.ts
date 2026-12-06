@@ -169,7 +169,10 @@ async function reportOf(
   const plugin = await loadRealPlugin();
   const ports = {
     ...realPorts,
-    git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+    git: {
+      isClean: async () => Promise.resolve(true),
+      headSha: async () => Promise.resolve('abc1234'),
+    },
   };
   const options: UpgradeOptions = {
     cwd: dir,
@@ -181,10 +184,11 @@ async function reportOf(
     importStyle: 'packages',
     allowNodeMismatch: false,
     nodeVersion: 'v24.0.0',
-    stages: { codemod: (opts, p) => runCodemod({ ...opts, plugin }, p) },
+    stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
   };
   await upgrade(options, ports);
-  const read = (name: string): Promise<string> => readFile(join(dir, 'be-migration', name), 'utf8');
+  const read = async (name: string): Promise<string> =>
+    readFile(join(dir, 'be-migration', name), 'utf8');
   return {
     json: reportJsonOf(await read('report.json')),
     markdown: await read('report.md'),
@@ -253,10 +257,12 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
   it('[T-1415] a second run changes nothing and lists nothing again (idempotent)', async () => {
     const dir = await projectWith(BASE);
     await codemodOf(dir, BASE_FILES);
-    const before = await Promise.all(BASE_FILES.map((file) => readFileText(dir, file)));
+    const before = await Promise.all(BASE_FILES.map(async (file) => readFileText(dir, file)));
     const second = await codemodOf(dir, BASE_FILES);
     expect(applied(second)).toEqual([]);
     expect(second.changedFiles).toEqual([]);
-    expect(await Promise.all(BASE_FILES.map((file) => readFileText(dir, file)))).toEqual(before);
+    expect(await Promise.all(BASE_FILES.map(async (file) => readFileText(dir, file)))).toEqual(
+      before,
+    );
   }, 90_000);
 });

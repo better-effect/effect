@@ -9,7 +9,7 @@ import { manualClock } from './support/manual-clock.ts';
 import { early, flushAll, onAbort, throwNow } from './support/ops.ts';
 import { collectUnhandled, settledProbe } from './support/unhandled.ts';
 
-const readAttempt = op('readAttempt')(({ attempt }) => Promise.resolve(attempt));
+const readAttempt = op('readAttempt')(async ({ attempt }) => Promise.resolve(attempt));
 
 describe('core/attempt-waituntil', () => {
   it('[DL-108] a first call sees attempt 1', async () => {
@@ -37,7 +37,7 @@ describe('core/attempt-waituntil', () => {
 
   it('[DL-108] an attempt that is not an integer of 1 or more is refused', async () => {
     let started = 0;
-    const probe = op('probe')(() => {
+    const probe = op('probe')(async () => {
       started += 1;
       return Promise.resolve(1);
     });
@@ -68,7 +68,7 @@ describe('core/attempt-waituntil', () => {
     const controller = abortController();
     const reason = { why: 'stop' };
     let started = 0;
-    const child = op('child')(() => {
+    const child = op('child')(async () => {
       started += 1;
       return Promise.resolve(1);
     });
@@ -90,7 +90,7 @@ describe('core/attempt-waituntil', () => {
     });
     let seenDuringCall = -1;
     let startedDuringCall = false;
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       seenDuringCall = seen.length;
       startedDuringCall = detachedStarted;
@@ -111,10 +111,10 @@ describe('core/attempt-waituntil', () => {
     const { sink, seen } = recordingSink();
     const clock = manualClock(500);
     const random = (): number => 0.25;
-    const detached = op<{ deps: { tag: string } }>('detached')((ctx) =>
+    const detached = op<{ deps: { tag: string } }>('detached')(async (ctx) =>
       Promise.resolve([ctx.deps.tag, ctx.now(), ctx.random()]),
     );
-    const parent = op<{ deps: { tag: string } }>('parent')((ctx) => {
+    const parent = op<{ deps: { tag: string } }>('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(null);
     });
@@ -125,8 +125,8 @@ describe('core/attempt-waituntil', () => {
 
   it('[DL-102] the work promise resolves to the detached op’s Result', async () => {
     const { sink, seen } = recordingSink();
-    const detached = op('detached')(() => Promise.resolve(5));
-    const parent = op('parent')((ctx) => {
+    const detached = op('detached')(async () => Promise.resolve(5));
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(null);
     });
@@ -138,7 +138,7 @@ describe('core/attempt-waituntil', () => {
     const { sink, seen } = recordingSink();
     const error = new NotFound({ id: 'x' });
     const detached = op<{ errors: NotFound }>('detached')((ctx) => ctx.fail(error));
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve('done');
     });
@@ -155,8 +155,8 @@ describe('core/attempt-waituntil', () => {
   it('[DL-102] a thrown value of detached work is a defect in the promise, never an unhandled rejection', async () => {
     const { sink, seen } = recordingSink();
     const boom = new Error('boom');
-    const detached = op('detached')<never>(() => Promise.reject(boom));
-    const parent = op('parent')((ctx) => {
+    const detached = op('detached')<never>(async () => Promise.reject(boom));
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve('done');
     });
@@ -209,12 +209,12 @@ describe('core/attempt-waituntil', () => {
 
   it('[DL-102] detached work can start more detached work through the same sink', async () => {
     const { sink, seen } = recordingSink();
-    const inner = op('inner')(() => Promise.resolve('in'));
-    const outer = op('outer')((ctx) => {
+    const inner = op('inner')(async () => Promise.resolve('in'));
+    const outer = op('outer')(async (ctx) => {
       ctx.waitUntil(inner);
       return Promise.resolve('out');
     });
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(outer);
       return Promise.resolve(null);
     });
@@ -228,11 +228,11 @@ describe('core/attempt-waituntil', () => {
   it('[DL-102] a sink that refuses (capacity) makes waitUntil throw the same value, and the op does not start', async () => {
     const full = new RangeError('background queue is full');
     let started = false;
-    const detached = op('detached')(() => {
+    const detached = op('detached')(async () => {
       started = true;
       return Promise.resolve(1);
     });
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
@@ -245,7 +245,7 @@ describe('core/attempt-waituntil', () => {
   it('[DL-102] waitUntil on a context that is already aborted throws the abort reason', async () => {
     const { sink, seen } = recordingSink();
     let started = false;
-    const detached = op('detached')(() => {
+    const detached = op('detached')(async () => {
       started = true;
       return Promise.resolve(1);
     });
@@ -277,7 +277,7 @@ describe('core/attempt-waituntil', () => {
     const detached = op('detached')(async () => {
       await gate.promise;
     });
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
@@ -290,8 +290,8 @@ describe('core/attempt-waituntil', () => {
   });
 
   it('[DL-102] without a sink, a failing or throwing detached op does not change the run’s result', async () => {
-    const detached = op('detached')<never>(() => Promise.reject(new Error('boom')));
-    const parent = op('parent')((ctx) => {
+    const detached = op('detached')<never>(async () => Promise.reject(new Error('boom')));
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
@@ -307,7 +307,7 @@ describe('core/attempt-waituntil', () => {
     const detached = op('detached')(async () => {
       await gate.promise;
     });
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
@@ -323,8 +323,8 @@ describe('core/attempt-waituntil', () => {
 
   it('[DL-102] [DL-210] the detached op reads the attempt of its caller', async () => {
     const { sink, seen } = recordingSink();
-    const detached = op('detached')(({ attempt }) => Promise.resolve(attempt));
-    const parent = op('parent')((ctx) => {
+    const detached = op('detached')(async ({ attempt }) => Promise.resolve(attempt));
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(ctx.attempt);
     });

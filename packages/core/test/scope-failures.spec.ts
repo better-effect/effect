@@ -26,7 +26,7 @@ describe('core/scope', () => {
       await gate.promise;
       return ctx.fail('second');
     });
-    const target = scope<number, string>((s) => {
+    const target = scope<number, string>(async (s) => {
       s.spawn(failingAs('first', 'first'));
       s.spawn(later);
       return Promise.resolve(1);
@@ -44,7 +44,7 @@ describe('core/scope', () => {
   it('[DL-28][DL-46] a child defect aborts the siblings and the scope ends with that defect', async () => {
     const failure = new Error('X');
     const log: string[] = [];
-    const target = scope((s) => {
+    const target = scope(async (s) => {
       s.spawn(throwing(failure));
       s.spawn(watcher('b', log));
       return Promise.resolve(1);
@@ -56,7 +56,7 @@ describe('core/scope', () => {
 
   it('[DL-46] a defect wins over a failure and the failure is listed in errors', async () => {
     const failure = new Error('X');
-    const target = scope<number, string>((s) => {
+    const target = scope<number, string>(async (s) => {
       s.spawn(failingAs('f', 'f'));
       s.spawn(throwing(failure));
       return Promise.resolve(1);
@@ -69,7 +69,7 @@ describe('core/scope', () => {
   it('[DL-46] two children that throw end the scope with one AggregateError', async () => {
     const first = new Error('X1');
     const second = new Error('X2');
-    const target = scope((s) => {
+    const target = scope(async (s) => {
       s.spawn(throwing(first));
       s.spawn(throwing(second));
       return Promise.resolve(1);
@@ -88,7 +88,7 @@ describe('core/scope', () => {
     const thrown = new Error('body-broke');
     const log: string[] = [];
     const reasons: unknown[] = [];
-    const target = scope((s) => {
+    const target = scope(async (s) => {
       s.spawn(watcher('child', log));
       s.spawn(reasonRecorder('recorder', reasons));
       return Promise.reject(thrown);
@@ -115,7 +115,7 @@ describe('core/scope', () => {
     const cleanup = deferred<undefined>();
     const controller = abortController();
     const target = scope<number, string>(
-      (s) => {
+      async (s) => {
         s.spawn(watcher('slow', log, cleanup.promise));
         s.spawn(failingAs('boom', 'boom'));
         return Promise.resolve(1);

@@ -17,7 +17,7 @@ const MARKER = 'jane-doe-home';
 const tops: string[] = [];
 
 afterAll(async () => {
-  await Promise.all(tops.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  await Promise.all(tops.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })));
 });
 
 const FILES: Readonly<Record<string, string>> = {
@@ -77,24 +77,24 @@ interface StubChoices {
 
 function stubs(choices: StubChoices = {}): Partial<UpgradeStages> {
   return {
-    codemod: (options) => {
+    codemod: async (options) => {
       choices.cwds?.push(options.cwd);
       return Promise.resolve(choices.codemod ?? CODEMOD_OK);
     },
-    compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-    generate: () =>
+    compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    generate: async () =>
       choices.generateError === undefined
         ? Promise.resolve([])
         : Promise.reject(new Error(choices.generateError)),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-    applyDependencies: (_project, plan) =>
+    applyDependencies: async (_project, plan) =>
       Promise.resolve({
         changes: plan.changes,
         installCode: undefined,
         installOutput: '',
         exitCode: 0,
       }),
-    repair: () =>
+    repair: async () =>
       Promise.resolve({
         rounds: 1,
         changedFiles: [],
@@ -102,14 +102,17 @@ function stubs(choices: StubChoices = {}): Partial<UpgradeStages> {
         unknownFailureSites: [],
         exitCode: 0,
       }),
-    check: () => Promise.resolve(checkWith(choices.findings ?? [])),
+    check: async () => Promise.resolve(checkWith(choices.findings ?? [])),
     ...(choices.harness === undefined ? {} : { harness: choices.harness }),
   };
 }
 
 const REAL_PORTS: Ports = {
   ...realPorts,
-  git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+  git: {
+    isClean: async () => Promise.resolve(true),
+    headSha: async () => Promise.resolve('abc1234'),
+  },
   clock: { nowMs: () => 1_000 },
 };
 
@@ -134,7 +137,7 @@ type Written = Readonly<Record<(typeof NAMES)[number], string>>;
 
 async function readReportDir(project: string, dir = 'be-migration'): Promise<Written> {
   const [json, markdown, record] = await Promise.all(
-    NAMES.map((name) => readFile(join(project, dir, name), 'utf8')),
+    NAMES.map(async (name) => readFile(join(project, dir, name), 'utf8')),
   );
   return { 'report.json': json ?? '', 'report.md': markdown ?? '', 'upgrade.json': record ?? '' };
 }
@@ -359,7 +362,7 @@ describe('what the stages and the harness see', () => {
   it('[portable-report] the harness quotes of the before and after worktree paths are not written', async () => {
     const w = fakeProject();
     const seen: string[] = [];
-    const harness: UpgradeStages['harness'] = (before, after) => {
+    const harness: UpgradeStages['harness'] = async (before, after) => {
       seen.push(before.path, after.path);
       return Promise.resolve(harnessQuoting(before, after));
     };

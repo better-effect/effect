@@ -59,15 +59,15 @@ describe('wire/conversion', () => {
     const reads: Array<string | undefined> = [];
     const boom = new Error('boom');
     const stubborn: AsyncDisposable = {
-      [Symbol.asyncDispose]: () => Promise.reject(new Error('release failed')),
+      [Symbol.asyncDispose]: async () => Promise.reject(new Error('release failed')),
     };
     const app = wire({
-      consumer: (deps: { readonly config: string }) => {
+      consumer: async (deps: { readonly config: string }) => {
         reads.push(deps.config);
         return answer.promise;
       },
       config: () => 'https://x',
-      boom: (): Promise<never> => Promise.reject(boom),
+      boom: async (): Promise<never> => Promise.reject(boom),
     });
     const seen = await unhandledDuring(async () => {
       const outcome = await run(app.deps);

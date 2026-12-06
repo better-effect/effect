@@ -214,13 +214,16 @@ describe('[report idempotent marks] upgrade', () => {
     const plugin = await loadRealPlugin();
     const ports = {
       ...realPorts,
-      git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+      git: {
+        isClean: async () => Promise.resolve(true),
+        headSha: async () => Promise.resolve('abc1234'),
+      },
     };
     await upgrade(
       {
         ...BASE,
         cwd: dir,
-        stages: { codemod: (options, p) => runCodemod({ ...options, plugin }, p) },
+        stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
       },
       ports,
     );

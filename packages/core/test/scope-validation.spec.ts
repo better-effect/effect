@@ -11,7 +11,7 @@ describe('core/scope', () => {
   for (const value of ['detach', '', true]) {
     it(`[DL-28] an unknown onExit is refused when the scope is built: ${String(value)}`, () => {
       let called = false;
-      const body = (): Promise<number> => {
+      const body = async (): Promise<number> => {
         called = true;
         return Promise.resolve(1);
       };
@@ -25,21 +25,21 @@ describe('core/scope', () => {
   for (const value of [0, -1, Number.NaN, Number.NEGATIVE_INFINITY, '100']) {
     it(`[DL-17] an abandonAfter that is not a positive number of milliseconds, or Infinity, is refused when the scope is built: ${String(value)}`, () => {
       expect(() => {
-        Reflect.apply(scope, undefined, [() => Promise.resolve(1), { abandonAfter: value }]);
+        Reflect.apply(scope, undefined, [async () => Promise.resolve(1), { abandonAfter: value }]);
       }).toThrow(RangeError);
     });
   }
 
   it('[DL-28] the scope op carries the body value, the declared errors and the deps', async () => {
     typeOnly(() => {
-      const explicit = scope<number, NotFound, { db: Db }>(() => Promise.resolve(1));
+      const explicit = scope<number, NotFound, { db: Db }>(async () => Promise.resolve(1));
       expectType<Op<number, NotFound, { db: Db }>>()(explicit);
-      const nested = scope<number, NotFound, { db: Db }>((s) => {
-        const inside = op<{ errors: NotFound; deps: { db: Db } }>('inside')(() =>
+      const nested = scope<number, NotFound, { db: Db }>(async (s) => {
+        const inside = op<{ errors: NotFound; deps: { db: Db } }>('inside')(async () =>
           Promise.resolve('x'),
         );
         expectType<Task<string, NotFound>>()(s.spawn(inside));
-        const other = op<{ errors: string }>('other')(() => Promise.resolve('x'));
+        const other = op<{ errors: string }>('other')(async () => Promise.resolve('x'));
         // @ts-expect-error -- the scope does not declare this error
         s.spawn(other);
         return Promise.resolve(1);
@@ -48,7 +48,7 @@ describe('core/scope', () => {
     });
     const missing = new NotFound({ id: '1' });
     const child = op<{ errors: NotFound }>('child')((ctx) => ctx.fail(missing));
-    const host = op<{ errors: NotFound }>('host')((ctx) =>
+    const host = op<{ errors: NotFound }>('host')(async (ctx) =>
       ctx.use(
         scope<number, NotFound>(async (s) => {
           await s.spawn(child).done;

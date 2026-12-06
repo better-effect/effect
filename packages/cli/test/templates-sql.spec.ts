@@ -665,7 +665,7 @@ const ROWS_SOURCE = [
 
 let fixturePromise: Promise<Fixture> | undefined;
 
-function fixture(): Promise<Fixture> {
+async function fixture(): Promise<Fixture> {
   fixturePromise ??= (async (): Promise<Fixture> => {
     const templates = Object.fromEntries(
       ALL_MODULES.map((module) => [moduleId(module), sqlTemplate(module).text(PACKAGES_STYLE)]),
