@@ -56,6 +56,24 @@ const ROWS: readonly HostRow[] = [
     rules: { rslint: 'prefer-const' },
   },
   {
+    id: 'LH-1793-1',
+    file: 'param-reassign.ts',
+    title: 'assignment to a parameter is reported by rslint',
+    rules: { rslint: 'no-param-reassign' },
+  },
+  {
+    id: 'LH-1793-2',
+    file: 'loose-equality.ts',
+    title: 'loose equality is reported by rslint',
+    rules: { rslint: 'eqeqeq' },
+  },
+  {
+    id: 'LH-1793-3',
+    file: 'template-curly.ts',
+    title: 'placeholder text in a plain string is reported by rslint',
+    rules: { rslint: 'no-template-curly-in-string' },
+  },
+  {
     id: 'LH-1795-1',
     file: 'multiple-resolved.ts',
     title: 'a promise resolved twice is reported by rslint',

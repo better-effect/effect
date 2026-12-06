@@ -4,13 +4,8 @@ import { reportAt } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { forwardSignalRule } from '../../src/rules/forward-signal.ts';
 
-// The rule has no autofix (`output: null`): the fix is the editor suggestion `addSignal`, whose output is
-// checked per report. Reports without a safe insertion omit the `suggestions` key. The first table runs in
-// every host without type information (the typed scenario's source is a valid case there: unknown callees are
-// not reported and nothing crashes); the typed table is ESLint only (projectService against the typed fixture).
 const lines = (...rows: string[]): string => rows.join('\n');
 
-/** Expected `missingSignal` report at a 1-based position with the `addSignal` suggestion (and the callee name when stated). */
 function missing(line: number, column: number, output: string, name?: string): ExpectedReport {
   return {
     messageId: 'missingSignal',
