@@ -16,7 +16,7 @@ export const label = (count: number): string => {
   return count === 1 ? 'one' : 'many';
 };
 
-export const parseCount = (text: string): number => Number(text) + parseInt(text, 10);
+export const parseCount = (text: string): number => Number(text) + Number.parseInt(text, 10);
 
 export const makeToken = (): symbol => Symbol('token');
 
