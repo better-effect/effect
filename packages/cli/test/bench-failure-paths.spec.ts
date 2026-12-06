@@ -78,7 +78,7 @@ describe('cli/bench-failure-paths', () => {
   it('[regression] a build that fails after the before worktree exists is reported with its exit code and the worktree is removed', async () => {
     const run = benchIo(
       (call) => (isBuild(call) ? { code: 1, stdout: '', stderr: 'build failed' } : succeed(call)),
-      () => Promise.resolve('abc1234'),
+      async () => Promise.resolve('abc1234'),
     );
     expect(await runBenchCommand(ENTRY_ARGS, run.io)).toBe(7);
     expect(run.err).toStrictEqual([
@@ -90,13 +90,13 @@ describe('cli/bench-failure-paths', () => {
   });
 
   it('[regression] a failure that is not an Error is reported as text with the internal exit code and the worktree is removed', async () => {
-    const reason = 'boom' as unknown as Error;
+    const reason = 'boom';
     let reads = 0;
-    const run = benchIo(succeed, () => {
+    const run = benchIo(succeed, async () => {
       reads += 1;
       return new Promise((resolve, reject) => {
         if (reads === 1) resolve('abc1234');
-        else reject(reason);
+        else Reflect.apply(reject, undefined, [reason]);
       });
     });
     expect(await runBenchCommand(ENTRY_ARGS, run.io)).toBe(ExitCode.INTERNAL);
@@ -107,7 +107,7 @@ describe('cli/bench-failure-paths', () => {
   it('[regression] a before worktree that cannot be added is reported and nothing is removed', async () => {
     const run = benchIo(
       (call) => (isAdd(call) ? { code: 1, stdout: '', stderr: 'fatal: no head' } : succeed(call)),
-      () => Promise.resolve('abc1234'),
+      async () => Promise.resolve('abc1234'),
     );
     expect(await runBenchCommand(ENTRY_ARGS, run.io)).toBe(ExitCode.INTERNAL);
     expect(run.err).toStrictEqual([

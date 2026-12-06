@@ -36,7 +36,6 @@ async function migrate(): Promise<{ readonly first: string; readonly second: str
   return { first, second: await readFileText(dir, FILE) };
 }
 
-/** The tag literal of the `expectFailure(.., <literal>)` call. */
 function tagLiteralOf(text: string): string | undefined {
   return /expectFailure\(await run\(write, \{\}\), ('(?:[^'\\\n]|\\.)*')\)/u.exec(text)?.[1];
 }

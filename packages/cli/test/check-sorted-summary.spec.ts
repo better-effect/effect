@@ -1,3 +1,4 @@
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import {
   check,
@@ -99,8 +100,19 @@ function asSet(findings: readonly CheckFinding[]): readonly string[] {
   return findings.map(summaryOfPlace).sort();
 }
 
+const isFinding = (value: unknown): value is CheckFinding =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof Reflect.get(value, 'rule') === 'string' &&
+  typeof Reflect.get(value, 'file') === 'string' &&
+  typeof Reflect.get(value, 'message') === 'string';
+
 function parseFindings(line: string | undefined): readonly CheckFinding[] {
-  return JSON.parse(String(line)) as readonly CheckFinding[];
+  const parsed: unknown = JSON.parse(String(line));
+  if (!Array.isArray(parsed) || !parsed.every(isFinding)) {
+    return unreachable('the json output is not a list of findings');
+  }
+  return parsed;
 }
 
 afterAll(cleanupProjects);

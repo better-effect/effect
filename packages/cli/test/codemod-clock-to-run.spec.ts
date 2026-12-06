@@ -18,7 +18,6 @@ afterAll(cleanupProjects);
 const run = promisify(execFile);
 const NOW_MS = 1_800_000_000_000;
 
-// Router shape (T-852 run 4): handler.ts builds the runtime over its parameter, fixtures.ts pins the clock.
 const HANDLER = [
   "import { Clock, Effect, Layer, ManagedRuntime } from 'effect';",
   '',

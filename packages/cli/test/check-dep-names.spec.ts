@@ -49,7 +49,7 @@ describe('consistent dep names', () => {
     expect(found).toHaveLength(1);
     const [finding] = found;
     expect(finding?.rule).toBe(DEP_NAMES_RULE);
-    const text = formatFinding(finding as CheckFinding);
+    const text = finding === undefined ? '' : formatFinding(finding);
     expect(text).toContain('db');
     expect(text).toContain('src/a.ts');
     expect(text).toContain('src/b.ts');
@@ -118,7 +118,8 @@ describe('consistent dep names', () => {
       'packages/b/src/b.ts': opWith('b', OTHER),
     });
     expect(found).toHaveLength(1);
-    const text = formatFinding(found[0] as CheckFinding);
+    const [first] = found;
+    const text = first === undefined ? '' : formatFinding(first);
     expect(text).toContain('packages/a/src/one.ts');
     expect(text).toContain('packages/a/src/two.ts');
     expect(text).not.toContain('packages/b');

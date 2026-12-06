@@ -41,7 +41,6 @@ const ALL_CASES = [
 const source = (...rest: string[]): string =>
   lines(IMPORT, '', CLASSES, 'export type AppError = A | B | C;', '', ...rest, '');
 
-/** Runs the codemod twice over one file; returns both outputs. */
 async function migrate(text: string): Promise<{ readonly first: string; readonly second: string }> {
   const dir = await makeProject({ [FILE]: text });
   const plugin = await loadRealPlugin();

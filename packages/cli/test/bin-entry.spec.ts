@@ -9,7 +9,11 @@ import { exitCodeOf } from '../src/main.ts';
 
 const MAIN_PATH = resolve(import.meta.dirname, '../src/main.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
-const unshowable = (): Error => Object.create(null) as Error;
+const unshowable = (): Error => {
+  const bare = new Error();
+  Object.setPrototypeOf(bare, null);
+  return bare;
+};
 
 describe('the cli bin entry', () => {
   it('[BE-01] the bin source has no module-level await', () => {

@@ -129,14 +129,12 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
   return { code: ran.code, output: ran.stdout + ran.stderr };
 }
 
-/** A second run over the migrated file changes nothing. */
 async function expectStable(dir: string, file: string, text: string): Promise<void> {
   const again = await codemod(dir, file);
   expect(again.changedFiles).toStrictEqual([]);
   expect(await readFileText(dir, file)).toBe(text);
 }
 
-/** The output type-checks and a second run over it changes nothing. */
 async function expectCleanAndStable(dir: string, file: string, text: string): Promise<void> {
   const checked = await typecheck(dir);
   expect(checked.output).toBe('');
@@ -144,14 +142,12 @@ async function expectCleanAndStable(dir: string, file: string, text: string): Pr
   await expectStable(dir, file, text);
 }
 
-/** No trace of the `pipe` function, of a type query on it or of the `effect` module is left. */
 function expectNoPipe(text: string): void {
   expect(text).not.toMatch(/\bpipe\b/);
   expect(text).not.toContain('typeof pipe');
   expect(text).not.toContain("from 'effect'");
 }
 
-/** The sites the run left for the user, as `rule:messageId`. */
 function residualOf(result: CodemodResult): string[] {
   return result.residual.map((site) => `${site.rule}:${site.messageId}`);
 }

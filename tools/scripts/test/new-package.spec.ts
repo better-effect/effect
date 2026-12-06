@@ -339,4 +339,11 @@ describe('new-package', () => {
       ]);
     }
   });
+
+  it('[NP-20] the generated project opts out of the inferred edge to the tools project', () => {
+    for (const kind of ['core', 'package', 'plugin'] as const) {
+      const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
+      expect(json(files, 'project.json')['implicitDependencies']).toEqual(['!tools']);
+    }
+  });
 });
