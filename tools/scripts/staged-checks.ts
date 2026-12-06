@@ -83,7 +83,7 @@ export function defaultTools(root: string): Tools {
   const oxfmt = path.join(root, BIN_FOLDER, 'oxfmt');
   const oxlint = path.join(root, BIN_FOLDER, 'oxlint');
   return {
-    format: (files) => toolRun(oxfmt, [...FORMAT_ARGS, ...files], root),
+    format: async (files) => toolRun(oxfmt, [...FORMAT_ARGS, ...files], root),
     formatText: async (file, text) => {
       const ended = await runCaptured(oxfmt, [`--stdin-filepath=${file}`], {
         cwd: root,
@@ -94,8 +94,8 @@ export function defaultTools(root: string): Tools {
         ? { kind: 'text', text: ended.value.output }
         : { kind: 'rejected', status: ended.value.status };
     },
-    oxlint: (files) => toolRun(oxlint, [...LINT_ARGS, ...files], root),
-    rslint: (files) => toolRun(process.execPath, [...RSLINT_ARGS, ...files], root),
+    oxlint: async (files) => toolRun(oxlint, [...LINT_ARGS, ...files], root),
+    rslint: async (files) => toolRun(process.execPath, [...RSLINT_ARGS, ...files], root),
   };
 }
 

@@ -71,7 +71,7 @@ export async function runInherited(
   return ended.kind === 'ok' ? ok(ended.value.status) : ended;
 }
 
-export function runCaptured(
+export async function runCaptured(
   command: string,
   args: readonly string[],
   options: HookCommandOptions,
