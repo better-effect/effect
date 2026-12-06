@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { main, normaliseLine } from '../clean-room-check.ts';
+import { main } from '../clean-room-check.ts';
 
 interface Output {
   readonly code: number;
@@ -16,9 +16,63 @@ interface Layout {
   readonly allow: string;
 }
 
-const SHARED_52 = 'const exampleSharedValueForTheCheck = compute(1, 2);';
+const JSCPD_TIMEOUT_MS = 60_000;
+const BLOCK_LINES = 9;
+const BLOCK_TOKENS = 73;
+const ALLOW_FILE = path.join(import.meta.dirname, '..', 'clean-room-allow.json');
+const BLOCK = [
+  'export function planRetryWindow(attempts: number, base: number): number[] {',
+  '  const windows: number[] = [];',
+  '  let current = base;',
+  '  for (let index = 0; index < attempts; index += 1) {',
+  '    windows.push(current);',
+  '    current = Math.min(current * 2, 60_000);',
+  '  }',
+  '  return windows;',
+  '}',
+  '',
+].join('\n');
+const OURS_ONLY_BLOCK = [
+  'export function collectLabels(items: readonly string[], prefix: string): string[] {',
+  '  const labels: string[] = [];',
+  '  for (const item of items) {',
+  '    if (item.startsWith(prefix)) {',
+  '      labels.push(item.slice(prefix.length));',
+  '    }',
+  '  }',
+  '  return labels;',
+  '}',
+  '',
+].join('\n');
+const UPSTREAM_ONLY_BLOCK = [
+  'export function groupByLength(words: readonly string[]): Map<number, string[]> {',
+  '  const groups = new Map<number, string[]>();',
+  '  for (const word of words) {',
+  '    const bucket = groups.get(word.length) ?? [];',
+  '    bucket.push(word);',
+  '    groups.set(word.length, bucket);',
+  '  }',
+  '  return groups;',
+  '}',
+  '',
+].join('\n');
+const ONE_LINER = 'const controller = new AbortController();';
+const SHARED_LINE_OURS = `export function open(): AbortController {\n  ${ONE_LINER}\n  return controller;\n}\n`;
+const SHARED_LINE_UPSTREAM = `export function start(): void {\n  ${ONE_LINER}\n  controller.abort();\n}\n`;
+const FORTY_NINE_TOKENS = stepsBlock('v0 + 1');
+const FIFTY_TOKENS = stepsBlock('+v0 + 1');
 const tempDirs: string[] = [];
 let logged: string[] = [];
+
+function stepsBlock(result: string): string {
+  const steps = Array.from(
+    { length: 7 },
+    (_, index) => `  const v${String(index)} = ${String(index)};`,
+  );
+  return ['export function sumSteps(): number {', ...steps, `  return ${result};`, '}', ''].join(
+    '\n',
+  );
+}
 
 function write(dir: string, relative: string, content: string): void {
   const target = path.join(dir, relative);
@@ -27,7 +81,7 @@ function write(dir: string, relative: string, content: string): void {
 }
 
 function makeLayout(): Layout {
-  const tmp = mkdtempSync(path.join(tmpdir(), 'clean-room-'));
+  const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'clean-room-')));
   tempDirs.push(tmp);
   mkdirSync(path.join(tmp, 'ours'), { recursive: true });
   mkdirSync(path.join(tmp, 'upstream'), { recursive: true });
@@ -48,6 +102,14 @@ async function run(layout: Layout, extra: readonly string[] = []): Promise<Outpu
   return { code, text: logged.join('\n') };
 }
 
+function writeAllow(layout: Layout, content: unknown): void {
+  writeFileSync(layout.allow, typeof content === 'string' ? content : JSON.stringify(content));
+}
+
+function entry(ours: string, upstream: string, reason: string): unknown {
+  return { clones: [{ ours, upstream, reason }] };
+}
+
 beforeEach(() => {
   const capture = (...parts: readonly unknown[]): void => {
     logged.push(parts.map(String).join(' '));
@@ -65,190 +127,185 @@ afterEach(() => {
 });
 
 describe('clean-room-check', () => {
-  it('[CR-01] no shared lines', async () => {
-    const layout = makeLayout();
-    write(layout.ours, 'a.ts', 'export const onlyOurs = somethingCompletelyDifferent(42);\n');
-    write(layout.upstream, 'u.ts', 'export const theirs = anotherUnrelatedExpression(99);\n');
-    const result = await run(layout);
-    expect(result.code).toBe(0);
-    expect(result.text).toContain('clean-room: 0 shared lines');
+  it(
+    '[CRJ-01] a block copied from upstream is reported with both locations, lines and tokens',
+    async () => {
+      const layout = makeLayout();
+      write(layout.ours, 'src/x.ts', BLOCK);
+      write(layout.upstream, 'packages/effect/src/Y.ts', BLOCK);
+      const result = await run(layout);
+      const ours = path.join(layout.ours, 'src/x.ts');
+      const theirs = path.join(layout.upstream, 'packages/effect/src/Y.ts');
+      expect(result.code).toBe(1);
+      expect(result.text).toContain(
+        `${ours}:1 copies upstream ${theirs}:1, ${String(BLOCK_LINES)} lines, ${String(BLOCK_TOKENS)} tokens`,
+      );
+      expect(result.text).toContain(`clean-room: ${String(BLOCK_LINES)} shared lines`);
+    },
+    JSCPD_TIMEOUT_MS,
+  );
+
+  it(
+    '[CRJ-02][regression] files with no common block pass and print zero shared lines',
+    async () => {
+      const layout = makeLayout();
+      write(layout.ours, 'a.ts', OURS_ONLY_BLOCK);
+      write(layout.upstream, 'u.ts', UPSTREAM_ONLY_BLOCK);
+      const result = await run(layout);
+      expect(result.code).toBe(0);
+      expect(result.text).toContain('clean-room: 0 shared lines');
+    },
+    JSCPD_TIMEOUT_MS,
+  );
+
+  it(
+    '[CRJ-03] one generic line shared with upstream is not a copied block',
+    async () => {
+      const layout = makeLayout();
+      write(layout.ours, 'a.ts', SHARED_LINE_OURS);
+      write(layout.upstream, 'u.ts', SHARED_LINE_UPSTREAM);
+      const result = await run(layout);
+      expect(result.code).toBe(0);
+      expect(result.text).toContain('clean-room: 0 shared lines');
+    },
+    JSCPD_TIMEOUT_MS,
+  );
+
+  it(
+    '[CRJ-04] a copied block of 49 tokens passes and one of 50 tokens fails',
+    async () => {
+      const short = makeLayout();
+      write(short.ours, 'a.ts', FORTY_NINE_TOKENS);
+      write(short.upstream, 'u.ts', FORTY_NINE_TOKENS);
+      expect((await run(short)).code).toBe(0);
+      const long = makeLayout();
+      write(long.ours, 'a.ts', FIFTY_TOKENS);
+      write(long.upstream, 'u.ts', FIFTY_TOKENS);
+      const result = await run(long);
+      expect(result.code).toBe(1);
+      expect(result.text).toContain('50 tokens');
+    },
+    JSCPD_TIMEOUT_MS,
+  );
+
+  it(
+    '[CRJ-05][regression] a block shared inside our tree, or inside upstream, is not a finding',
+    async () => {
+      const layout = makeLayout();
+      write(layout.ours, 'a.ts', OURS_ONLY_BLOCK);
+      write(layout.ours, 'b.ts', OURS_ONLY_BLOCK);
+      write(layout.upstream, 'u.ts', UPSTREAM_ONLY_BLOCK);
+      write(layout.upstream, 'v.ts', UPSTREAM_ONLY_BLOCK);
+      const result = await run(layout);
+      expect(result.code).toBe(0);
+      expect(result.text).toContain('clean-room: 0 shared lines');
+    },
+    JSCPD_TIMEOUT_MS,
+  );
+
+  it(
+    '[CRJ-06] the same relative path on both sides is named by its full paths',
+    async () => {
+      const layout = makeLayout();
+      write(layout.ours, 'src/same.ts', BLOCK);
+      write(layout.upstream, 'src/same.ts', BLOCK);
+      const result = await run(layout);
+      expect(result.code).toBe(1);
+      expect(result.text).toContain(path.join(layout.ours, 'src/same.ts'));
+      expect(result.text).toContain(path.join(layout.upstream, 'src/same.ts'));
+    },
+    JSCPD_TIMEOUT_MS,
+  );
+
+  it(
+    '[CRJ-07] an allow entry on the exact file pair passes that pair and no other file of ours',
+    async () => {
+      const layout = makeLayout();
+      write(layout.ours, 'a.ts', BLOCK);
+      write(layout.upstream, 'u.ts', BLOCK);
+      writeAllow(layout, entry('ours/a.ts', 'u.ts', 'public shape; #1'));
+      const allowed = await run(layout);
+      expect(allowed.code).toBe(0);
+      expect(allowed.text).toContain('clean-room: 0 shared lines');
+      write(layout.ours, 'b.ts', BLOCK);
+      const second = await run(layout);
+      expect(second.code).toBe(1);
+      expect(second.text).toContain(path.join(layout.ours, 'b.ts'));
+    },
+    JSCPD_TIMEOUT_MS,
+  );
+
+  it('[CRJ-07] the shipped allow file has no entry', () => {
+    expect(JSON.parse(readFileSync(ALLOW_FILE, 'utf8'))).toEqual({ clones: [] });
   });
 
-  it('[CR-02] an identical long line is reported with both locations', async () => {
+  it('[CRJ-08] an allow entry with no issue, a wrong field or a wrong file shape exits 2', async () => {
     const layout = makeLayout();
-    write(layout.ours, 'src/x.ts', `// one\n// two\n${SHARED_52}\n`);
-    write(layout.upstream, 'packages/effect/src/Y.ts', `${'// filler\n'.repeat(9)}${SHARED_52}\n`);
-    const result = await run(layout);
-    expect(result.code).toBe(1);
-    expect(result.text).toContain('src/x.ts:3');
-    expect(result.text).toContain('packages/effect/src/Y.ts:10');
-  });
-
-  it('[CR-03] lines that differ only in whitespace, quote style or trailing punctuation are shared', async () => {
-    const layout = makeLayout();
-    write(layout.ours, 'a.ts', "    const exampleSharedValueForTheCheck = pick('alpha-value');\n");
-    write(
-      layout.upstream,
-      'u.ts',
-      '\tconst  exampleSharedValueForTheCheck = pick("alpha-value");;\n'.replace(';;', ';'),
-    );
-    const result = await run(layout);
-    expect(result.code).toBe(1);
-  });
-
-  it('[CR-04] short shared lines are ignored', async () => {
-    const layout = makeLayout();
-    const short = 'const sharedShortLine = runThings(7777);';
-    expect(normaliseLine(short).length).toBe(39);
-    write(layout.ours, 'a.ts', `${short}\n`);
-    write(layout.upstream, 'u.ts', `${short}\n`);
-    const result = await run(layout);
-    expect(result.code).toBe(0);
-  });
-
-  it('[CR-05] allow-listed lines are ignored', async () => {
-    const layout = makeLayout();
-    const line = 'const allowedSharedLineForTheCheck = go(1);';
-    write(layout.ours, 'a.ts', `${line}\n`);
-    write(layout.upstream, 'u.ts', `${line}\n`);
-    writeFileSync(
-      layout.allow,
-      JSON.stringify({ lines: [{ text: normaliseLine(line), reason: 'public API name' }] }),
-    );
-    const result = await run(layout);
-    expect(result.code).toBe(0);
-  });
-
-  it('[CR-06] build output, dependencies and licence files are skipped', async () => {
-    const layout = makeLayout();
-    for (const skipped of ['node_modules/p/a.ts', 'dist/a.js', 'out-tsc/a.ts', '.nx/a.json']) {
-      write(layout.ours, skipped, `${SHARED_52}\n`);
+    write(layout.ours, 'a.ts', BLOCK);
+    write(layout.upstream, 'u.ts', BLOCK);
+    const bad: readonly unknown[] = [
+      entry('ours/a.ts', 'u.ts', 'public shape'),
+      { clones: [{ ours: 5, upstream: 'u.ts', reason: 'x; #1' }] },
+      { clones: [{ ours: 'ours/a.ts', upstream: 'u.ts' }] },
+      { lines: [{ text: 'x', reason: 'old shape; #1' }] },
+      '{ not json',
+    ];
+    for (const content of bad) {
+      writeAllow(layout, content);
+      const result = await run(layout);
+      expect(result.code, JSON.stringify(content)).toBe(2);
+      expect(result.text).toContain('invalid allow file');
     }
-    write(layout.ours, 'LICENSE', `${SHARED_52}\n`);
-    write(layout.upstream, 'u.ts', `${SHARED_52}\n`);
-    const result = await run(layout);
-    expect(result.code).toBe(0);
   });
 
-  it('[CR-07] only text sources are compared', async () => {
+  it('[CRJ-09][regression] a missing upstream folder is a warning and passes', async () => {
     const layout = makeLayout();
-    write(layout.ours, 'image.png', `${SHARED_52}\n`);
-    write(layout.ours, 'notes.txt', `${SHARED_52}\n`);
-    write(layout.upstream, 'u.ts', `${SHARED_52}\n`);
-    const result = await run(layout);
-    expect(result.code).toBe(0);
-  });
-
-  it('[CR-08] a missing upstream folder is a warning', async () => {
-    const layout = makeLayout();
-    write(layout.ours, 'a.ts', `${SHARED_52}\n`);
+    write(layout.ours, 'a.ts', BLOCK);
     rmSync(layout.upstream, { recursive: true, force: true });
     const result = await run(layout);
     expect(result.code).toBe(0);
     expect(result.text).toContain('upstream not found');
   });
 
-  it('[CR-09] a malformed allow file is an error', async () => {
-    const layout = makeLayout();
-    write(layout.ours, 'a.ts', `${SHARED_52}\n`);
-    write(layout.upstream, 'u.ts', `${SHARED_52}\n`);
-    writeFileSync(layout.allow, JSON.stringify({ lines: [{ text: 5 }] }));
-    expect((await run(layout)).code).toBe(2);
-    writeFileSync(layout.allow, '{ not json');
-    expect((await run(layout)).code).toBe(2);
-  });
+  it(
+    '[CRJ-10][regression] positional paths limit the scan, and a path that is missing exits 2',
+    async () => {
+      const layout = makeLayout();
+      write(layout.ours, 'a/x.ts', BLOCK);
+      write(layout.ours, 'b/y.ts', BLOCK);
+      write(layout.upstream, 'u.ts', BLOCK);
+      const base = ['--upstream', layout.upstream, '--allow', layout.allow];
 
-  it('[CR-10] the minimum length can be changed', async () => {
-    const layout = makeLayout();
-    const line30 = 'const shared30 = lookup(12345);';
-    write(layout.ours, 'a.ts', `${line30}\n`);
-    write(layout.upstream, 'u.ts', `${line30}\n`);
-    expect(normaliseLine(line30).length).toBe(30);
-    expect((await run(layout)).code).toBe(0);
-    expect((await run(layout, ['--min', '20'])).code).toBe(1);
-  });
+      logged = [];
+      const onlyFile = await main([...base, path.join('ours', 'b', 'y.ts')], layout.tmp);
+      const fileText = logged.join('\n');
+      expect(onlyFile).toBe(1);
+      expect(fileText).toContain('b/y.ts');
+      expect(fileText).not.toContain('a/x.ts');
 
-  it('[CR-12] positional paths limit the scan to those files or folders', async () => {
-    const layout = makeLayout();
-    write(layout.ours, 'a/x.ts', `${SHARED_52}\n`);
-    write(layout.ours, 'b/y.md', `${SHARED_52}\n`);
-    write(layout.upstream, 'u.ts', `${SHARED_52}\n`);
-    const base = ['--upstream', layout.upstream, '--allow', layout.allow];
+      logged = [];
+      const onlyDir = await main([...base, path.join('ours', 'a')], layout.tmp);
+      const dirText = logged.join('\n');
+      expect(onlyDir).toBe(1);
+      expect(dirText).toContain('a/x.ts');
+      expect(dirText).not.toContain('b/y.ts');
 
-    logged = [];
-    const onlyFile = await main([...base, path.join('ours', 'b', 'y.md')], layout.tmp);
-    const fileText = logged.join('\n');
-    expect(onlyFile).toBe(1);
-    expect(fileText).toContain('b/y.md');
-    expect(fileText).not.toContain('a/x.ts');
+      expect(await main([...base, path.join('ours', 'nope')], layout.tmp)).toBe(2);
+    },
+    JSCPD_TIMEOUT_MS,
+  );
 
-    logged = [];
-    const onlyDir = await main([...base, path.join('ours', 'a')], layout.tmp);
-    const dirText = logged.join('\n');
-    expect(onlyDir).toBe(1);
-    expect(dirText).toContain('a/x.ts');
-    expect(dirText).not.toContain('b/y.md');
-
-    const missing = await main([...base, path.join('ours', 'nope')], layout.tmp);
-    expect(missing).toBe(2);
-  });
-
-  it('[CR-13] import declarations are not compared', async () => {
-    const layout = makeLayout();
-    const line = "import { createHash, randomBytes } from 'node:crypto';";
-    expect(normaliseLine(line).length).toBeGreaterThanOrEqual(40);
-    write(layout.ours, 'a.ts', `${line}\n`);
-    write(layout.upstream, 'u.ts', `${line}\n`);
-    const result = await run(layout);
-    expect(result.code).toBe(0);
-    expect(result.text).toContain('clean-room: 0 shared lines');
-  });
-
-  it('[CR-14] re-exports and type imports are not compared either', async () => {
-    const layout = makeLayout();
-    const typeImport = "import type { Readable, Writable } from 'node:stream';";
-    const reExport = "export { a, b, c } from './somewhere-long-enough.ts';";
-    expect(normaliseLine(typeImport).length).toBeGreaterThanOrEqual(40);
-    expect(normaliseLine(reExport).length).toBeGreaterThanOrEqual(40);
-    write(layout.ours, 'a.ts', `${typeImport}\n${reExport}\n`);
-    write(layout.upstream, 'u.ts', `${typeImport}\n${reExport}\n`);
-    const result = await run(layout);
-    expect(result.code).toBe(0);
-  });
-
-  it('[CR-15] a non-import line that is shared still fails', async () => {
-    const layout = makeLayout();
-    const line = 'const sharedExpressionForTheCheck = combine(first, second);';
-    write(layout.ours, 'src/a.ts', `// ours\n${line}\n`);
-    write(layout.upstream, 'up/u.ts', `${line}\n`);
-    const result = await run(layout);
-    expect(result.code).toBe(1);
-    expect(result.text).toContain('src/a.ts:2');
-    expect(result.text).toContain('up/u.ts:1');
-  });
-
-  it('[CR-16] the allow-list accepts the common plain-object guard', () => {
-    const allowPath = path.join(import.meta.dirname, '..', 'clean-room-allow.json');
-    const parsed: unknown = JSON.parse(readFileSync(allowPath, 'utf8'));
-    const guard = normaliseLine(
-      "return typeof value === 'object' && value !== null && !Array.isArray(value);",
-    );
-    const texts =
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      'lines' in parsed &&
-      Array.isArray(parsed.lines)
-        ? parsed.lines.map((entry: unknown) =>
-            typeof entry === 'object' && entry !== null && 'text' in entry
-              ? String(entry.text)
-              : '',
-          )
-        : [];
-    expect(texts).toContain(guard);
-  });
-
-  it('[CR-11] normalisation examples', () => {
-    expect(normaliseLine('  const   x = "abc";  ')).toBe("const x = 'abc'");
-    expect(normaliseLine('\tfoo(`a`),')).toBe("foo('a')");
-  });
+  it(
+    '[CRJ-11] a copied block under a skipped path passes',
+    async () => {
+      const layout = makeLayout();
+      write(layout.ours, 'bench/a.ts', BLOCK);
+      write(layout.upstream, 'u.ts', BLOCK);
+      expect((await run(layout)).code).toBe(1);
+      const skipped = await run(layout, ['--skip', '**/bench/**']);
+      expect(skipped.code).toBe(0);
+      expect(skipped.text).toContain('clean-room: 0 shared lines');
+    },
+    JSCPD_TIMEOUT_MS,
+  );
 });
