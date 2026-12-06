@@ -35,7 +35,7 @@ class NotFound extends NamedError('NotFound')<{ resource: string }> {}
 class Other extends NamedError('Other')<{ n: number }> {}
 class ParseError extends NamedError('ParseError')<{ input: string }> {}
 
-function rejecting(reason: unknown): Promise<never> {
+async function rejecting(reason: unknown): Promise<never> {
   const pending = deferred<never>();
   pending.reject(reason);
   return pending.promise;
@@ -53,7 +53,7 @@ async function settleThenAbort<A, E>(
   return pending;
 }
 
-function settleAborted<A, E>(
+async function settleAborted<A, E>(
   target: Op<A, E>,
   reason: unknown,
   extra?: RunContext,
@@ -113,7 +113,7 @@ function decodeLike(
   validate: (input: string) => string | null,
 ): (input: string) => Op<string, ParseError> {
   return (input) =>
-    op<{ errors: ParseError }>('outcome-673')((ctx) => {
+    op<{ errors: ParseError }>('outcome-673')(async (ctx) => {
       const text = validate(input);
       return Promise.resolve(text ?? ctx.fail(new ParseError({ input })));
     });
@@ -290,8 +290,9 @@ describe('core/outcome', () => {
       expect(o).not.toBeNull();
       expect(log).toEqual([branch]);
       if (branch === 'defect') {
-        expect(seen[0]).toBeInstanceOf(Error);
-        expect((seen[0] as Error).message).toBe('E');
+        const [first] = seen;
+        expect(first).toBeInstanceOf(Error);
+        expect(first instanceof Error ? first.message : undefined).toBe('E');
       } else {
         expect(seen).toEqual([data]);
       }
@@ -306,7 +307,7 @@ describe('core/outcome', () => {
         reads.fn();
         return clock.now();
       },
-      sleep: (ms: number, options?: SleepOptions) => {
+      sleep: async (ms: number, options?: SleepOptions) => {
         reads.fn();
         return clock.sleep(ms, options);
       },
@@ -360,7 +361,7 @@ describe('core/outcome', () => {
   it('[B-Effect-coreconc01-76] the same recipe passes a defect on by rethrowing it', async () => {
     const log: string[] = [];
     const thrown = new Error('E');
-    const outcome = await settledPlain(logging(throwing(thrown) as Op<unknown, string>, log));
+    const outcome = await settledPlain(logging(throwing(thrown), log));
     expect(log).toEqual(['defect']);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(thrown);
@@ -368,14 +369,14 @@ describe('core/outcome', () => {
 
   it('[B-Effect-coreconc01-76] the same recipe sees an abort and passes it on', async () => {
     const log: string[] = [];
-    const outcome = await settleAborted(logging(abortAware() as Op<unknown, string>, log), 'halt');
+    const outcome = await settleAborted(logging(abortAware(), log), 'halt');
     expect(log).toEqual(['aborted']);
     expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   it('[B-Effect-coreconc01-76] the same recipe passes an ok value on', async () => {
     const log: string[] = [];
-    const result = await run(logging(returning(7) as Op<unknown, string>, log));
+    const result = await run(logging(returning(7), log));
     expect(log).toEqual(['ok']);
     expect(result).toEqual({ kind: 'ok', value: 7 });
   });
@@ -528,7 +529,7 @@ describe('core/outcome', () => {
     const c = counter();
     const controller = abortController();
     const pending = early(
-      settledPlain(counted(abortAware() as Op<unknown, number>, c), {
+      settledPlain(counted(abortAware(), c), {
         signal: controller.signal,
       }),
     );
@@ -697,7 +698,7 @@ describe('core/outcome', () => {
   it('[B-Cause-coreconc01-05] a defect thrown by an op body keeps its native stack', async () => {
     const body = explosion('body');
     const outcome = await settledPlain(
-      op('outcome-1276')(() => {
+      op('outcome-1276')(async () => {
         body.thrower();
         return Promise.resolve(1);
       }),
@@ -710,7 +711,7 @@ describe('core/outcome', () => {
 
   it('[B-Cause-coreconc01-05] a defect thrown by an airlock classifier', async () => {
     const exploded = explosion('mapper');
-    const target = classifiedBy(exploded.thrower, () => rejecting('r'));
+    const target = classifiedBy(exploded.thrower, async () => rejecting('r'));
     const outcome = await settledPlain(target);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(exploded.captured().error);
@@ -757,7 +758,7 @@ describe('core/outcome', () => {
 
   it('[B-Effect-coreconc01-74] a reporting step that throws after the body succeeded is a defect', async () => {
     const reported = new Error('R');
-    const report = (outcome: Result<number, never>): Promise<never> =>
+    const report = async (outcome: Result<number, never>): Promise<never> =>
       rejecting(outcome.kind === 'ok' ? reported : undefined);
     const target = op('target')(async (ctx) => {
       const o = await ctx.use(settle(returning(1)));
@@ -787,7 +788,7 @@ describe('core/outcome', () => {
   it('[B-Effect-coreconc01-73] a typed failure followed by a throwing cleanup is a defect with the failure errors', async () => {
     const cleanupError = new Error('C');
     const target = op<{ errors: string }>('target')(async (ctx) => {
-      await using guard = disposer(() => rejecting(cleanupError));
+      await using guard = disposer(async () => rejecting(cleanupError));
       guard.touch();
       return ctx.fail('e1');
     });
@@ -817,8 +818,8 @@ describe('core/outcome', () => {
     const c1 = new Error('C1');
     const c2 = new Error('C2');
     const target = op<{ errors: string }>('target')(async (ctx) => {
-      await using first = disposer(() => rejecting(c2));
-      await using second = disposer(() => rejecting(c1));
+      await using first = disposer(async () => rejecting(c2));
+      await using second = disposer(async () => rejecting(c1));
       first.touch();
       second.touch();
       return ctx.fail('e1');
@@ -869,20 +870,20 @@ describe('core/outcome', () => {
     expect(outcome.kind).toBe('defect');
     const defect = defectOf(outcome);
     expect(defect).toBeInstanceOf(Error);
-    expect((defect as Error).message).toBe('boom');
-    expect((defect as Error).cause).toBe(r1);
+    expect(defect instanceof Error ? defect.message : undefined).toBe('boom');
+    expect(defect instanceof Error ? defect.cause : undefined).toBe(r1);
     expect(suppressedOf(outcome)).toEqual([r1]);
   });
 
   const causeRows: [string, unknown, (defect: unknown) => boolean][] = [
-    ["new Error('a')", new Error('a'), (d) => (d as Error).cause === 'halt'],
+    ["new Error('a')", new Error('a'), (d) => d instanceof Error && d.cause === 'halt'],
     [
       "new Error('b', { cause: 'own' })",
       new Error('b', { cause: 'own' }),
-      (d) => (d as Error).cause === 'own',
+      (d) => d instanceof Error && d.cause === 'own',
     ],
     ["'plain string'", 'plain string', (d) => d === 'plain string'],
-    ['{ code: 3 }', { code: 3 }, (d) => !('cause' in (d as object))],
+    ['{ code: 3 }', { code: 3 }, (d) => typeof d === 'object' && d !== null && !('cause' in d)],
   ];
   for (const [label, thrown, causeIsRight] of causeRows) {
     it(`[B-Effect-coreconc02-09] the cause is only set when it is free and the thrown value is an Error: ${label}`, async () => {
@@ -898,7 +899,7 @@ describe('core/outcome', () => {
     const c = new Error('C');
     const keysBefore = Object.keys(c);
     const source = op<{ errors: string }>('source')(async (ctx) => {
-      await using guard = disposer(() => rejecting(c));
+      await using guard = disposer(async () => rejecting(c));
       guard.touch();
       return ctx.fail('e1');
     });
@@ -922,7 +923,7 @@ describe('core/outcome', () => {
     const d1 = new Error('D1');
     const d2 = new Error('D2');
     const inner = op<{ errors: string }>('inner')(async (ctx) => {
-      await using guard = disposer(() => rejecting(d1));
+      await using guard = disposer(async () => rejecting(d1));
       guard.touch();
       return ctx.fail('e1');
     });
@@ -971,7 +972,7 @@ describe('core/outcome', () => {
   it('[B-Effect-coreconc01-73] precedence: a defect wins over a failure and a failure wins over an abort', async () => {
     const c = new Error('C');
     const withDefect = op<{ errors: string }>('withDefect')(async (ctx) => {
-      await using guard = disposer(() => rejecting(c));
+      await using guard = disposer(async () => rejecting(c));
       guard.touch();
       return ctx.fail('e1');
     });
@@ -981,7 +982,7 @@ describe('core/outcome', () => {
     expect(suppressedOf(first)).toEqual(['e1']);
 
     const withFailure = op<{ errors: string }>('withFailure')(async (ctx) => {
-      await using guard = disposer(() => Promise.resolve());
+      await using guard = disposer(async () => Promise.resolve());
       guard.touch();
       await ctx.use(settle(abortAware()));
       return ctx.fail('e1');
