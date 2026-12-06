@@ -6,9 +6,6 @@ import { report, reportAt } from '../support/cases.ts';
 import { migrateResourcesRule } from '../../src/rules/migrate-resources.ts';
 import { rules } from '../../src/rules/index.ts';
 
-// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
-// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
-// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Effect, Exit } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -492,8 +489,6 @@ runRuleCases(
   { hosts: ['eslint', 'oxlint'] },
 );
 
-// The converted release is a form `better-effect check` accepts (T-1321, H7): every syntax rule of the
-// recommended preset, `no-nested-run` first, reports nothing on the output.
 const CONVERTED_RELEASE = lines(
   "import { op, resource, settle, shield } from '@better-effect/core';",
   "import type { Deps, ErrorOf } from '@better-effect/core';",
