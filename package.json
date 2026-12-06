@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "nx sync:check && nx run-many -t format-check,lint,typecheck,test,build,size,dist-scan,api-report,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,vocabulary,pr-size,built-globals --output-style=static",
+    "prepare": "husky",
+    "check": "nx sync:check && nx run-many -t format-check,lint,typecheck,test,build,size,dist-scan,api-report,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,vocabulary,pr-size,built-globals,no-stubs --output-style=static",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "lint": "nx run-many -t lint",
@@ -30,6 +31,7 @@
     "@types/pako": "catalog:",
     "esbuild": "catalog:",
     "eslint": "catalog:",
+    "husky": "catalog:",
     "jiti": "catalog:",
     "jscpd": "catalog:",
     "nx": "catalog:",
@@ -37,6 +39,7 @@
     "oxlint": "catalog:",
     "pako": "catalog:",
     "typescript": "catalog:",
+    "typescript-7": "catalog:",
     "typescript-eslint": "catalog:"
   },
   "engines": {

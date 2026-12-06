@@ -107,7 +107,7 @@ function project(options: PackageOptions): string {
       options: {
         commands: [
           'oxlint --deny-warnings {projectRoot}',
-          'rslint --quiet {projectRoot}',
+          'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet {projectRoot}',
           'eslint --max-warnings 0 {projectRoot}',
         ],
         parallel: false,
@@ -116,7 +116,9 @@ function project(options: PackageOptions): string {
   };
   const size = {
     executor: 'nx:run-commands',
-    options: { command: `node tools/scripts/size-check.ts ${options.name}` },
+    options: {
+      command: `node --conditions=@better-effect/source tools/scripts/size-check.ts ${options.name}`,
+    },
   };
   const apiReport = `node tools/scripts/api-report.ts ${options.name}`;
   const reportTargets = {
