@@ -90,7 +90,6 @@ function expectRange(make: () => unknown, message: string): void {
 
 const thenableOf = (answer: boolean): PromiseLike<boolean> => ({
   /* oxlint-disable unicorn/no-thenable -- the scenario needs a hand-made thenable */
-  // rslint-disable-next-line unicorn/no-thenable -- the scenario needs a hand-made thenable
   then: (onFulfilled, onRejected) => Promise.resolve(answer).then(onFulfilled, onRejected),
   /* oxlint-enable unicorn/no-thenable */
 });

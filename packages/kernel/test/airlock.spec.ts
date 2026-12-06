@@ -84,7 +84,6 @@ describe('core/airlock', () => {
       value: 8,
       make: (): unknown => ({
         /* oxlint-disable unicorn/no-thenable -- the scenario needs a hand-made thenable */
-        // rslint-disable-next-line unicorn/no-thenable -- the scenario needs a hand-made thenable
         then(onFulfilled: (value: number) => void): void {
           onFulfilled(8);
         },
