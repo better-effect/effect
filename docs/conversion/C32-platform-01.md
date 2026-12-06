@@ -625,11 +625,11 @@ Package fate: not needed (`@effect/platform-browser`): no `@better-effect/platfo
 |---|---|---|---|---|
 | `Geolocation` | interface | `platform` | `Geolocation` from `lib.dom`: `navigator.geolocation.getCurrentPosition(ok, fail, options)`, `.watchPosition(ok, fail, options)`, `.clearWatch(id)` | Callback API; the recipe below turns it into a promise and a stream |
 | `Geolocation` | const | `not-needed` | `deps: { geolocation: Geolocation }`, wired as `wire({ geolocation: () => navigator.geolocation })`; or the global | Declare it only when a test needs a fake. No service tags or class-expression services (CC-03, C-07) |
-| `GeolocationError` | class | `not-needed` | `type GeoFailure = PermissionDenied \| PositionUnavailable \| PositionTimeout` | Failures are flat `NamedError` unions (convention from C20): no wrapper with a `reason` field. Handle with `switch (e.name)` |
+| `GeolocationError` | class | `not-needed` | `type GeolocationFailure = PermissionDenied \| PositionUnavailable \| PositionTimeout` | Failures are flat `NamedError` unions (convention from C20): no wrapper with a `reason` field. Handle with `switch (e.name)` |
 | `PositionUnavailable` | class | `core` | `class PositionUnavailable extends NamedError('PositionUnavailable')<{ cause: unknown }> {}` | `NamedError` from `@better-effect/core`. Platform code 2 |
 | `PermissionDenied` | class | `core` | `class PermissionDenied extends NamedError('PermissionDenied')<{ cause: unknown }> {}` | Platform code 1. Not retryable: the user said no |
 | `TimeoutError` | class | `core` | `class PositionTimeout extends NamedError('PositionTimeout')<{ cause: unknown }> {}` | Platform code 3 (`options.timeout` elapsed). Renamed so it does not read like the core `timeout` failure (Q-C08-01) |
-| `GeolocationErrorReason` | type | `core` | `type GeoFailure = PermissionDenied \| PositionUnavailable \| PositionTimeout` | A union of `NamedError` classes; this is the error type the op declares |
+| `GeolocationErrorReason` | type | `core` | `type GeolocationFailure = PermissionDenied \| PositionUnavailable \| PositionTimeout` | A union of `NamedError` classes; this is the error type the op declares |
 | `layer` | const | `not-needed` | `const pos = await use(currentPosition({ enableHighAccuracy: true, timeout: 10_000 }))` (recipe below) | No layers (CC-08); the composition root is `wire()` |
 | `watchPosition` | const | `platform` | `for await (const p of positions({ enableHighAccuracy: true })) render(p.coords)`; stop by leaving the loop or `takeUntil(positions(), signal)` from `@better-effect/stream` | Cancelling the stream calls `clearWatch`. Upstream keeps the newest 16 positions when the reader is slow; add a queuing strategy and drop when `c.desiredSize` is 0 if that matters |
 
@@ -643,7 +643,7 @@ Package fate: not needed (`@effect/platform-browser`): no `@better-effect/platfo
 **The concept is gone; write this instead** (`not-needed`, 3)
 
 - `Geolocation.Geolocation (const)` → `deps: { geolocation: Geolocation }`, wired as `wire({ geolocation: () => navigator.geolocation })`; or the global
-- `Geolocation.GeolocationError` → `type GeoFailure = PermissionDenied | PositionUnavailable | PositionTimeout`
+- `Geolocation.GeolocationError` → `type GeolocationFailure = PermissionDenied | PositionUnavailable | PositionTimeout`
 - `Geolocation.layer` → `const pos = await use(currentPosition({ enableHighAccuracy: true, timeout: 10_000 }))` (recipe below)
 
 **In `@better-effect/core`** (`core`, 4)
@@ -651,35 +651,37 @@ Package fate: not needed (`@effect/platform-browser`): no `@better-effect/platfo
 - `Geolocation.PositionUnavailable` → `class PositionUnavailable extends NamedError('PositionUnavailable')<{ cause: unknown }> {}`
 - `Geolocation.PermissionDenied` → `class PermissionDenied extends NamedError('PermissionDenied')<{ cause: unknown }> {}`
 - `Geolocation.Timeout` → `class PositionTimeout extends NamedError('PositionTimeout')<{ cause: unknown }> {}`
-- `Geolocation.GeolocationErrorReason` → `type GeoFailure = PermissionDenied | PositionUnavailable | PositionTimeout`
+- `Geolocation.GeolocationErrorReason` → `type GeolocationFailure = PermissionDenied | PositionUnavailable | PositionTimeout`
 
 ## Use these instead
 
-Three error classes named after the three error codes, wrapped in a fourth error class named after the API.
+A flat union of three error classes named after the three error codes, with no wrapper error around it.
 
 - Nothing to install: `navigator.geolocation` (secure contexts, user permission)
 
 Both operations, with flat typed failures:
 
 ```ts
+import { NamedError, airlock } from "@better-effect/core";
+
 class PermissionDenied extends NamedError("PermissionDenied")<{ cause: unknown }> {}
 class PositionUnavailable extends NamedError("PositionUnavailable")<{ cause: unknown }> {}
 class PositionTimeout extends NamedError("PositionTimeout")<{ cause: unknown }> {}
-type GeoFailure = PermissionDenied | PositionUnavailable | PositionTimeout;
+type GeolocationFailure = PermissionDenied | PositionUnavailable | PositionTimeout;
 
-const toGeoFailure = (cause: unknown): GeoFailure => {
+const toGeolocationFailure = (cause: unknown): GeolocationFailure => {
   const code = (cause as GeolocationPositionError).code;
   return code === 1 ? new PermissionDenied({ cause }) : code === 3 ? new PositionTimeout({ cause }) : new PositionUnavailable({ cause });
 };
 
 const currentPosition = (options?: PositionOptions) =>
-  airlock({ classify: toGeoFailure })(() => new Promise<GeolocationPosition>((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, options)));
+  airlock({ classify: toGeolocationFailure })(() => new Promise<GeolocationPosition>((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, options)));
 
 const positions = (options?: PositionOptions) => {
   let id = 0;
   return new ReadableStream<GeolocationPosition>({
     start(c) {
-      id = navigator.geolocation.watchPosition((p) => c.enqueue(p), (e) => c.error(toGeoFailure(e)), options);
+      id = navigator.geolocation.watchPosition((p) => c.enqueue(p), (e) => c.error(toGeolocationFailure(e)), options);
     },
     cancel: () => navigator.geolocation.clearWatch(id),
   });

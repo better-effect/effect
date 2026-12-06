@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import local from '../../../lint-local/plugin.ts';
+import { publicExportsOf } from '../../changed-lint-public.ts';
 import { fullSet } from '../../changed-lint-rules.ts';
 import type { BorrowedEntry } from '../../changed-lint-rules.ts';
 
@@ -71,6 +72,7 @@ async function findingsOf(files: readonly string[]): Promise<readonly string[]> 
         ours,
         local,
         borrowed: [...borrowedOf(entry, 'recommended'), ...borrowedOf(entry, 'typed')],
+        publicExports: publicExportsOf(ROOT),
       }),
     ],
   });

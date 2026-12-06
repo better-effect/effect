@@ -5,9 +5,6 @@ import { report, reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { migrateServicesRule } from '../../src/rules/migrate-services.ts';
 
-// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
-// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
-// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -669,7 +666,6 @@ const invalid: InvalidCase[] = [
         'export const live = deliveryAlb;',
       ),
     ),
-    // T-1390: the next pass drops the type specifier that nothing names any more.
     followUp: true,
   },
   {
@@ -685,7 +681,6 @@ const invalid: InvalidCase[] = [
         'export const live = deliveryAlb;',
       ),
     ),
-    // T-1390: the next pass drops the type specifier that nothing names any more.
     followUp: true,
   },
   {
@@ -713,7 +708,6 @@ const invalid: InvalidCase[] = [
         'export const live = [deliveryAlb, discoveryLayer];',
       ),
     ),
-    // T-1390: the next pass drops the type specifier that nothing names any more.
     followUp: true,
   },
   {
@@ -732,7 +726,6 @@ const invalid: InvalidCase[] = [
         'export const live = deliveryAlb;',
       ),
     ),
-    // T-1390: the next pass drops the type specifier that nothing names any more.
     followUp: true,
   },
   {
@@ -767,7 +760,6 @@ const invalid: InvalidCase[] = [
         'export const live = deliveryAlb;',
       ),
     ),
-    // T-1390: the next pass drops the type specifier that nothing names any more.
     followUp: true,
   },
   {
