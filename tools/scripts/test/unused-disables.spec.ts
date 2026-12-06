@@ -128,6 +128,13 @@ describe('unused-disables directives', () => {
     expect(findUnusedDirectives(text, [report('r', 2)])).toEqual([]);
   });
 
+  it('[UD-16] [regression] a disable with no rule ends for a rule at the enable that names it, and not at an enable of another rule', () => {
+    const text = '/* rslint-disable */\nfirst();\n/* rslint-enable r */\nsecond();\n';
+    expect(findUnusedDirectives(text, [report('r', 4)])).toEqual([{ line: 1, rule: 'all rules' }]);
+    expect(findUnusedDirectives(text, [report('r', 2)])).toEqual([]);
+    expect(findUnusedDirectives(text, [report('other', 4)])).toEqual([]);
+  });
+
   it('[UD-08] text that looks like a directive inside a string or a template is ignored', () => {
     const text = [
       'const a = "// rslint-disable no-debugger";',
