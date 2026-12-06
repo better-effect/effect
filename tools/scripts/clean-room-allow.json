@@ -173,6 +173,10 @@
       "reason": "generic JS idiom; Q137 rule; #419"
     },
     {
+      "text": "...(files === undefined ? {} : { files })",
+      "reason": "generic JS idiom; Q137 rule; #1766"
+    },
+    {
       "text": "const next: Record<string, unknown> = {}",
       "reason": "generic TS idiom; DL-287; #1554"
     },

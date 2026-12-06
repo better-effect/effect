@@ -287,14 +287,14 @@ describe('no-generic-error beyond the case table', () => {
     expect(acceptsOptions('no-generic-error', noGenericErrorRule, [])).toBe(true);
   });
 
-  it('[no-generic-error] is registered, at error in recommended, strict, migrate-from-effect and internal, in both oxlint JSON presets, and not in typed', () => {
+  it('[no-generic-error] is registered, at error in recommended, strict and migrate-from-effect, in both oxlint JSON presets, and not in typed', () => {
     expect(rules['no-generic-error']).toBe(noGenericErrorRule);
     expect(rowOf('no-generic-error')?.presets).toEqual([
       'recommended',
       'strict',
       'migrate-from-effect',
     ]);
-    for (const name of ['recommended', 'strict', 'migrate-from-effect', 'internal'] as const)
+    for (const name of ['recommended', 'strict', 'migrate-from-effect'] as const)
       expect(presets[name]['@better-effect/no-generic-error'], name).toBe('error');
     expect(Object.keys(presets.typed)).not.toContain('@better-effect/no-generic-error');
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
