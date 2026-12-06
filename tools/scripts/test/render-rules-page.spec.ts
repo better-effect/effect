@@ -15,6 +15,9 @@ const THIRD_PARTY = 'A configured third-party rule.';
 const FRONT_MATTER = /^---\ntitle: Lint rules\n(?:.*\n)*?---\n/;
 const SECTION_START = /^## /m;
 const USAGE = /usage:/i;
+const FENCE = /```[^\n]*\n([\s\S]*?)```/g;
+const QUIET_FLAG = /--quiet/g;
+const WARNING_WORD = /warning/i;
 
 const tempDirs: string[] = [];
 
@@ -36,6 +39,11 @@ function row(id: string, fields: Partial<RulesPageRow> = {}): RulesPageRow {
 const textOf = (page: RulesPage): string => (page.kind === 'page' ? page.text : '');
 
 const introOf = (text: string): string => text.split(SECTION_START)[0] ?? '';
+
+const fencedBlocksOf = (text: string): readonly string[] =>
+  [...text.matchAll(FENCE)].map((match) => match[1] ?? '');
+
+const withoutBlocksOf = (text: string): string => text.replace(FENCE, '');
 
 const sectionsOf = (text: string): readonly (readonly string[])[] =>
   text
@@ -177,6 +185,25 @@ describe('render-rules-page text', () => {
       'silent-rule',
     ]);
     expect(page).not.toHaveProperty('text');
+  });
+
+  it('[RP-11] the intro shows one run command per tool and each carries --max-warnings 0', () => {
+    for (const rows of [[row('own-rule')], []]) {
+      const blocks = fencedBlocksOf(introOf(textOf(renderRulesPage(rows))));
+      expect(blocks).toHaveLength(1);
+      const [block = ''] = blocks;
+      expect(block).toMatch(/^eslint .*--max-warnings 0/m);
+      expect(block).toMatch(/^oxlint .*--max-warnings 0/m);
+      expect(block).toMatch(/^rslint .*--max-warnings 0/m);
+    }
+  });
+
+  it('[RP-12] no example on the page uses --quiet and the intro says not to', () => {
+    const text = textOf(renderRulesPage([row('own-rule')]));
+    for (const block of fencedBlocksOf(text)) expect(block).not.toContain('--quiet');
+    const prose = withoutBlocksOf(introOf(text));
+    expect(prose.match(QUIET_FLAG)).toHaveLength(1);
+    expect(prose).toMatch(WARNING_WORD);
   });
 });
 

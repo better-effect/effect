@@ -2,6 +2,8 @@
 
 Planning turns an issue stub into a plan that RED and GREEN can follow without guessing. The plan lives in the issue body. Planning reads the Drive mirror and never edits it.
 
+**Writing** ([owner decision DL-323](https://github.com/better-effect/effect/issues/2083)): Before you write any prose (issue, PR body, verdict, comment, doc page, commit message), read and apply `.claude/skills/ste80-humanizer/SKILL.md` in the default mode. Runbooks and safety text use strict mode.
+
 ## Trigger
 
 A pickable `stage:plan` issue. A FLEX wake from the supervisor also sends RED and GREEN workers here until their own stage has pickable work.

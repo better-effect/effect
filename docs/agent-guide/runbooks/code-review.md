@@ -2,6 +2,8 @@
 
 Code review is the last check before the merge, and the code reviewer is the one who merges. The reviewer's vendor differs from the GREEN author's (`model=` in `GREEN READY`). The reviewer never pushes to the branch.
 
+**Writing** ([owner decision DL-323](https://github.com/better-effect/effect/issues/2083)): Before you write any prose (issue, PR body, verdict, comment, doc page, commit message), read and apply `.claude/skills/ste80-humanizer/SKILL.md` in the default mode. Runbooks and safety text use strict mode. Prose in the artifact that breaks the skill is a non-critical finding (DL-213).
+
 ## Trigger
 
 - A pickable `stage:code-review` issue: the PR is ready and every check on its head except `review/verdict` has finished (`docs/process.md`, "Pickable", rule 5; pending checks: not yet pickable). Check in this order: a `DIRTY` merge state (`gh pr view <pr> -R $R --json mergeStateStatus`) is row I20; a failed check, required or not, is row I19 (`docs/process.md`, "Checks and merge-ready"); otherwise review. For a sync PR, every row that would move it to green (I10, I19, I20, I24, I35) posts its comment, then `SYNC RETURN <row>: …` on the tracking issue, and removes the stage label instead; the sync activity repairs it (`docs/process.md`, "Kind switch, sync PR").
