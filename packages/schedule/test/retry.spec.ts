@@ -165,7 +165,7 @@ describe('schedule/retry', () => {
     let started = 0;
     const leaky = op<{ errors: Fail }>('leaky')(async (ctx) => {
       started += 1;
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the guard exists for its dispose
+      // rslint-disable-next-line @typescript-eslint/no-unused-vars -- the guard exists for its dispose
       await using _guard = {
         [Symbol.asyncDispose]: () => {
           return throwNow(cleanupError);

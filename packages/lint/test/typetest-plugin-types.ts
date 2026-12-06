@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/no-unused-vars -- compile-time fixture: the Equal/assertType helpers exist only to be checked by the type checker */
+/* rslint-disable @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/no-unused-vars -- compile-time fixture: the Equal/assertType helpers exist only to be checked by the type checker */
 import type {
   BetterEffectLintPlugin,
   QualifiedRuleName,

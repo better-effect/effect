@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/unbound-method -- OpContext members are written as methods and are meant to be destructured by bodies */
+/* rslint-disable @typescript-eslint/unbound-method -- OpContext members are written as methods and are meant to be destructured by bodies */
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { run } from '../../kernel/src/run.ts';

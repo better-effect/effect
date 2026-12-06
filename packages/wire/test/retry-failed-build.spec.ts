@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
+/* rslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import { describe, expect, it } from '@rstest/core';
 import { op, run, scope, NamedError } from '@better-effect/core';
 import { WIRE_DEFAULTS, wire } from '../src/index.ts';

@@ -1,6 +1,4 @@
 /* rslint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
-/* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
-/* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
 import { describe, expect, it } from '@rstest/core';
 import { op, recover, run, NamedError } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
@@ -55,8 +53,10 @@ describe('schema/decode', () => {
     const recovered = recover(decode(User)({ name: 1 }), { ParseError: () => fallback });
     expect(valueOf(await run(recovered))).toEqual(fallback);
     typeOnly(() => {
+      /* eslint-disable @better-effect/no-floating-op -- the op is built only to check its type and is never run */
       // @ts-expect-error -- decode cannot fail with NotFound, so handling it is a type error
       recover(decode(User)({}), { NotFound: () => null });
+      /* eslint-enable @better-effect/no-floating-op */
     });
   });
 
@@ -66,8 +66,11 @@ describe('schema/decode', () => {
     const first = decoder('a');
     const second = decoder('b');
     expect(counting.seen).toEqual([]);
+    // oxlint-disable-next-line @better-effect/no-ignored-outcome -- only the side effect of the run is checked, not its outcome
     await run(first);
+    // oxlint-disable-next-line @better-effect/no-ignored-outcome -- only the side effect of the run is checked, not its outcome
     await run(first);
+    // oxlint-disable-next-line @better-effect/no-ignored-outcome -- only the side effect of the run is checked, not its outcome
     await run(second);
     expect(counting.seen).toEqual(['a', 'a', 'b']);
   });
@@ -87,6 +90,7 @@ describe('schema/decode', () => {
   it('[D-32] a validator that throws is a defect, not a ParseError', async () => {
     const exploded = new Error('validator exploded');
     const broken = validator<unknown, string>(() => {
+      // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
       throw exploded;
     });
     const outcome = await run(decode(broken)('x'));
@@ -104,6 +108,7 @@ describe('schema/decode', () => {
   it('[D-32] an already aborted signal means the validator is never called', async () => {
     const counting = countingValidator<unknown>((value) => ({ value }));
     const stop = new Error('stop');
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     controller.abort(stop);
     const outcome = await run(decode(counting.schema)('a'), {}, { signal: controller.signal });
@@ -115,9 +120,11 @@ describe('schema/decode', () => {
     const pendingAnswer = deferred<{ readonly value: string }>();
     const slow = validator<unknown, string>(() => pendingAnswer.promise);
     const stop = new Error('stop');
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const running = run(decode(slow)('x'), {}, { signal: controller.signal });
     let settled = false;
+    // rslint-disable-next-line @typescript-eslint/no-floating-promises -- the promise is left pending on purpose
     void running.then(() => {
       settled = true;
     });
@@ -136,6 +143,7 @@ describe('schema/decode', () => {
     const pendingAnswer = deferred<{ readonly value: string }>();
     const slow = validator<unknown, string>(() => pendingAnswer.promise);
     const stop = new Error('stop');
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test cancels the run from outside
     const controller = new AbortController();
     const unhandled: unknown[] = [];
     const recordUnhandledRejection = (reason: unknown): void => {
@@ -157,15 +165,19 @@ describe('schema/decode', () => {
   });
 
   it("[D-32] abort-early is the schema's business: whatever issues the schema reports are all reported", async () => {
+    // oxlint-disable-next-line @better-effect/suggest-extract -- the repeated call is the scenario itself
     const early = z
       .string()
       .check(z.minLength(5, { error: 'short', abort: true }), z.regex(/^[a-z]+$/, 'lower'));
+    // oxlint-disable-next-line @better-effect/suggest-extract -- the repeated call is the scenario itself
     const all = z.string().check(z.minLength(5, 'short'), z.regex(/^[a-z]+$/, 'lower'));
     expect(failureOf(await run(decode(early)('A'))).issues).toHaveLength(1);
     expect(failureOf(await run(decode(all)('A'))).issues).toHaveLength(2);
     typeOnly(() => {
+      /* eslint-disable @better-effect/no-floating-op -- the op is built only to check its type and is never run */
       // @ts-expect-error -- no per-call options: abort-early lives in the schema
       decode(User)({ name: 'Ada', age: 1 }, { abortEarly: true });
+      /* eslint-enable @better-effect/no-floating-op */
     });
   });
 

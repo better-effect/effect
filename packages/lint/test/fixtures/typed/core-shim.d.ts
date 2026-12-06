@@ -20,7 +20,7 @@ declare module '@better-effect/core' {
   }
     ? D
     : never;
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` dependency default
+  // rslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` dependency default
   export function op(): <A>(body: (context: OpContext<{}>) => Promise<A>) => Op<A, never, {}>;
   export function op<A, E = never, D = unknown>(
     body: (context: OpContext<D>) => Promise<A>,
@@ -35,9 +35,9 @@ declare module '@better-effect/core' {
     readonly name: Tag;
   }
   export interface NamedErrorConstructor<Tag extends string> {
-    // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` fields default
+    // rslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` fields default
     new <Fields extends object = {}>(
-      // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` check
+      // rslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` check
       ...args: {} extends Fields ? [fields?: Fields] : [fields: Fields]
     ): NamedError<Tag> & Readonly<Fields>;
   }

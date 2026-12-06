@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/unbound-method -- OpContext members are methods meant to be destructured by bodies */
+/* rslint-disable @typescript-eslint/unbound-method -- OpContext members are methods meant to be destructured by bodies */
 
 import { NamedError, op, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';

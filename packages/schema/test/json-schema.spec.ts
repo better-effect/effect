@@ -1,6 +1,4 @@
 /* rslint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
-/* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
-/* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import * as z from 'zod/mini';
@@ -16,15 +14,14 @@ const DRAFT_07 = 'http://json-schema.org/draft-07/schema#';
 
 const personShape = { type: 'object', properties: { name: { type: 'string' } } };
 
-/** The target the converter saw on its first call. */
 function calls0(person: { readonly calls: readonly Record<string, unknown>[] }): unknown {
   return Reflect.get(person.calls[0] ?? {}, 'target');
 }
 
-/** What a call throws, or undefined when it returns. */
 function thrownBy(call: () => unknown): unknown {
   try {
     call();
+    // oxlint-disable-next-line @better-effect/kernel-boundary -- the test inspects the raw thrown value
   } catch (thrown) {
     return thrown;
   }
@@ -91,6 +88,7 @@ describe('schema/json-schema', () => {
 
   it('[D-33] a check the converter cannot express is left out by default', () => {
     const person = withConverter(() => {
+      // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
       throw new Error('cannot express refine');
     });
     expect(jsonSchema(person)).toEqual({ $schema: DRAFT_2020_12 });
@@ -99,6 +97,7 @@ describe('schema/json-schema', () => {
   it("[D-33] strict mode rethrows the converter's own error", () => {
     const boom = new Error('cannot express refine');
     const person = withConverter(() => {
+      // oxlint-disable-next-line @better-effect/kernel-boundary -- the scenario throws a raw value on purpose
       throw boom;
     });
     expect(thrownBy(() => jsonSchema(person, { strict: true }))).toBe(boom);
@@ -106,6 +105,7 @@ describe('schema/json-schema', () => {
   });
 
   it('[D-33] a validator without the JSON Schema interface is a TypeError naming its vendor', () => {
+    // oxlint-disable-next-line @better-effect/suggest-extract -- the repeated call is the scenario itself
     const plain = z.string();
     for (const options of [undefined, { strict: true }]) {
       const thrown = thrownBy(() => jsonSchema(plain as never, options));
