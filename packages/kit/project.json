@@ -1,0 +1,48 @@
+{
+  "name": "kit",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/kit/src",
+  "tags": ["scope:kit", "type:kit"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rslib build",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "oxlint --deny-warnings {projectRoot}",
+          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}",
+          "eslint --max-warnings 0 {projectRoot}"
+        ],
+        "parallel": false
+      }
+    },
+    "size": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/size-check.ts kit"
+      },
+      "dependsOn": ["build", "^build"],
+      "inputs": ["production", "^production"]
+    },
+    "dist-scan": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node packages/cli/scripts/dist-scan-gate.ts kit"
+      }
+    }
+  }
+}

@@ -340,6 +340,30 @@ importers:
 
   packages/kernel: {}
 
+  packages/kit:
+    dependencies:
+      '@better-effect/cache':
+        specifier: workspace:^
+        version: link:../cache
+      '@better-effect/core':
+        specifier: workspace:^
+        version: link:../core
+      '@better-effect/schedule':
+        specifier: workspace:^
+        version: link:../schedule
+      '@better-effect/schema':
+        specifier: workspace:^
+        version: link:../schema
+      '@better-effect/sync':
+        specifier: workspace:^
+        version: link:../sync
+      '@better-effect/test':
+        specifier: workspace:^
+        version: link:../test
+      '@better-effect/wire':
+        specifier: workspace:^
+        version: link:../wire
+
   packages/lint:
     dependencies:
       '@oxlint/plugins':
