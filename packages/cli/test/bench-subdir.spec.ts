@@ -12,7 +12,6 @@ const isAdd = (c: ExecCall): boolean => c.args.includes('worktree') && c.args.in
 const isRemove = (c: ExecCall): boolean => c.args.includes('worktree') && c.args.includes('remove');
 const isInstall = (c: ExecCall): boolean => c.command === 'pnpm' && c.args.includes('install');
 
-/** The worktree directory git was asked to add (the argument after `--detach`). */
 function addedRoot(calls: readonly ExecCall[]): string {
   const add = calls.find(isAdd);
   const index = add === undefined ? -1 : add.args.indexOf('--detach');
