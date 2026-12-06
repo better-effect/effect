@@ -178,12 +178,12 @@ export const buildServer = (deps: { db: Db }) => {
 };
 
 // HTTP on any fetch runtime, with deps built once per warm container (RT-04)
-const app = wire({ db: () => connect(config.databaseUrl) }, { retryFailedBuild: false });
-const mcp = createMcpHandler(async () => buildServer(unwrap(await run(app))));
+const wired = wire({ db: () => connect(config.databaseUrl) }, { retryFailedBuild: false });
+const mcp = createMcpHandler(async () => buildServer(unwrap(await run(wired))));
 app.all('/mcp', (c) => mcp.fetch(c.req.raw));
 
 // stdio
-serveStdio(async () => buildServer(unwrap(await run(app))));
+serveStdio(async () => buildServer(unwrap(await run(wired))));
 ```
 
 ## Notes and gaps

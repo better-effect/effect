@@ -63,7 +63,7 @@ A module for turning a function that returns a response into a function that ret
 
 **Provided or proposed by better-effect, or still open** (2)
 
-- `HttpEffect.toWebHandlerLayerWith` → `const app = wire({ db: () => openDb(url), users: ({ db }: { db: Db }) => usersRepo(db) }, { retryFailedBuild: false }); const handler = async (req: Request) => { const deps = unwrap(await run(app)); return app.fetch(req, { deps }) }` (`package`)
+- `HttpEffect.toWebHandlerLayerWith` → `const wired = wire({ db: () => openDb(url), users: ({ db }: { db: Db }) => usersRepo(db) }, { retryFailedBuild: false }); const handler = async (req: Request) => { const deps = unwrap(await run(wired)); return app.fetch(req, { deps }) }` (`package`)
 - `HttpEffect.toWebHandlerLayer` → `const app = wire({ … }, { retryFailedBuild: false })` as above; dispose on shutdown with the handle's dispose (`await using` in a long-lived process) (`package`)
 
 ## Use these instead

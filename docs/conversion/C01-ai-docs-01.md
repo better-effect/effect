@@ -1030,16 +1030,16 @@ Package fate: see package summary (ai-docs: not shipped as a package; examples b
 ## Recipe in better-effect
 
 ```ts
-const app = wire({ todoRepo: () => makeTodoRepo() }, { retryFailedBuild: false });
+const wired = wire({ todoRepo: () => makeTodoRepo() }, { retryFailedBuild: false });
 const app = new Hono();
 app.get("/todos/:id", async (c) => {
   const id = Number(c.req.param("id"));
   if (!Number.isFinite(id)) return c.json({ message: "Todo id must be a number" }, 400);
-  const r = await run(getTodoById(id), unwrap(await run(app)), { signal: c.req.raw.signal });
+  const r = await run(getTodoById(id), unwrap(await run(wired)), { signal: c.req.raw.signal });
   return r.kind === 'ok' ? c.json(r.value) : c.json({ message: "Todo not found" }, 404);
 });
 const body = await decodeOrThrow(CreateTodoPayload)(await c.req.json());
-process.once("SIGTERM", () => void app[Symbol.asyncDispose]());    // dispose the wired graph on shutdown
+process.once("SIGTERM", () => void wired[Symbol.asyncDispose]());    // dispose the wired graph on shutdown
 ```
 
 ## Exports (4)
@@ -1049,7 +1049,7 @@ process.once("SIGTERM", () => void app[Symbol.asyncDispose]());    // dispose th
 | `TodoRepo` | class | not-needed | `interface TodoRepo { getAll(): Op<readonly Todo[], never, {}>; getById(id: number): Op<Todo, TodoNotFound, {}>; create(p: CreateTodoPayload): Op<Todo, never, {}> }` | Service class becomes an interface. The `Ref` counter is `let nextId = 1` in the factory; `Ref.getAndUpdate` is `nextId++`. Spans: `traced("TodoRepo.getById", ...)`. |
 | `appMemoMap` | const | not-needed | `const app = wire({ ... }, { retryFailedBuild: false })` | Same as `Layer#makeMemoMapUnsafe` (C09): no memo map; `lazy` is the sharing. |
 | `runtime` | const | package | `const getDeps = lazy(() => wire({ todoRepo: () => makeTodoRepo() }, { retryFailedBuild: false }))` | Same as `ManagedRuntime#make` (C09): built on first call, kept while warm, and not retried after a failed build (new code retries by default). Dispose on SIGINT/SIGTERM through the lazy handle (assumed `dispose()`; C09 N-C09-05 lists `refresh`/`invalidate`/`lease`, so exact dispose spelling is part of N-C09-05). |
-| `app` | const | recipe | `app.get("/todos/:id", async (c) => { const r = await run(getTodoById(id), unwrap(await run(app)), { signal: c.req.raw.signal }); return r.kind === 'ok' ? c.json(r.value) : c.json({ message: "Todo not found" }, 404); })` | Hono handler calling `run`; typed failure mapped to a status by hand (recipe helpers: Q-C21-01). `catchTag("TodoNotFound", () => null)` is the `r.kind === 'ok'` branch. Request body decode: `decode(CreateTodoPayload)` (op) or a validator hook in Hono. |
+| `app` | const | recipe | `app.get("/todos/:id", async (c) => { const r = await run(getTodoById(id), unwrap(await run(wired)), { signal: c.req.raw.signal }); return r.kind === 'ok' ? c.json(r.value) : c.json({ message: "Todo not found" }, 404); })` | Hono handler calling `run`; typed failure mapped to a status by hand (recipe helpers: Q-C21-01). `catchTag("TodoNotFound", () => null)` is the `r.kind === 'ok'` branch. Request body decode: `decode(CreateTodoPayload)` (op) or a validator hook in Hono. |
 
 ## You already have this
 
