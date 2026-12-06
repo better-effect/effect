@@ -32,7 +32,7 @@ describe('lint/migrate-error-handling-modules', () => {
   it('[EH-01] [regression] the entry keeps its one runtime export (valid)', async () => {
     const entry = await load(ENTRY_NAME);
 
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).sort()).toStrictEqual([...ENTRY_EXPORTS].sort());
   });
 
   it('[EH-02] the recover module exports exactly its four names (valid)', async () => {
@@ -40,7 +40,7 @@ describe('lint/migrate-error-handling-modules', () => {
 
     const loaded = await load(MODULE_NAME);
 
-    expect(Object.keys(loaded).sort()).toEqual([...MODULE_EXPORTS].sort());
+    expect(Object.keys(loaded).sort()).toStrictEqual([...MODULE_EXPORTS].sort());
   });
 
   it('[EH-03] the entry and the recover module stay within 400 lines (exceptional)', () => {
@@ -54,14 +54,14 @@ describe('lint/migrate-error-handling-modules', () => {
     const tooLong = [ENTRY_NAME, MODULE_NAME].filter(
       (name) => lineCount(readFileSync(join(RULES_DIR, name), 'utf8')) > MODULE_LINE_LIMIT,
     );
-    expect(tooLong).toEqual([]);
+    expect(tooLong).toStrictEqual([]);
   });
 
   it('[EH-04] the recover module does not depend on the entry (invalid)', () => {
     const spelling = join(RULES_DIR, 'migrate-error-handling', 'spelling.ts');
     expect(
       relativeTargets(spelling, "import type { YagniRule } from '../migrate-error-handling.js';"),
-    ).toEqual([ENTRY_PATH]);
+    ).toStrictEqual([ENTRY_PATH]);
 
     expect(existsSync(MODULE_PATH)).toBe(true);
     expect(relativeTargets(MODULE_PATH, readFileSync(MODULE_PATH, 'utf8'))).not.toContain(

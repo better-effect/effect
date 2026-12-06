@@ -260,10 +260,10 @@ describe('no-generic-error beyond the case table', () => {
       OP_BODY_THROW,
       'src/check.ts',
     );
-    expect(messages.filter((message) => message.fatal === true)).toEqual([]);
+    expect(messages.filter((message) => message.fatal === true)).toStrictEqual([]);
     expect(
       messages.map(({ ruleId, messageId, line, column }) => ({ ruleId, messageId, line, column })),
-    ).toEqual([
+    ).toStrictEqual([
       { ruleId: 'h/no-throw-in-op', messageId: 'throwInOp', line: 2, column: 41 },
       { ruleId: 'h/no-generic-error', messageId: 'genericError', line: 2, column: 47 },
     ]);
@@ -272,13 +272,13 @@ describe('no-generic-error beyond the case table', () => {
   it('[no-generic-error] an interface named Error in a script does not hide the global', () => {
     expect(
       scriptMessages(lines('interface Error { code: string }', "const failure = Error('x');")),
-    ).toEqual([{ messageId: 'genericError', line: 2, column: 17, fatal: undefined }]);
+    ).toStrictEqual([{ messageId: 'genericError', line: 2, column: 17, fatal: undefined }]);
   });
 
   it('[no-generic-error] [regression] valid, a variable named Error in a script', () => {
     expect(
       scriptMessages(lines('var Error = function () {};', "const made = new Error('x');")),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[no-generic-error] [regression] the options schema rejects any option', () => {
@@ -294,7 +294,7 @@ describe('no-generic-error beyond the case table', () => {
 
   it('[no-generic-error] is registered, at error in recommended, strict, migrate-from-effect and internal, in both oxlint JSON presets, and not in typed', () => {
     expect(rules['no-generic-error']).toBe(noGenericErrorRule);
-    expect(rowOf('no-generic-error')?.presets).toEqual([
+    expect(rowOf('no-generic-error')?.presets).toStrictEqual([
       'recommended',
       'strict',
       'migrate-from-effect',

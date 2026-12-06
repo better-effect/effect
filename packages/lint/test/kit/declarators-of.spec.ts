@@ -42,16 +42,14 @@ describe('variableDeclarationOf and declaratorsOf', () => {
     const declaratorsOf = await loadDeclaratorsOf();
     const parsed = parse('const a = 1, b = 2;\nexport const c = 3;\nexport let d: number;');
     const statements = statementsOf(parsed);
-    expect(statements.map((statement) => variableDeclarationOf(statement)?.['type'])).toEqual([
-      'VariableDeclaration',
-      'VariableDeclaration',
-      'VariableDeclaration',
-    ]);
+    expect(statements.map((statement) => variableDeclarationOf(statement)?.['type'])).toStrictEqual(
+      ['VariableDeclaration', 'VariableDeclaration', 'VariableDeclaration'],
+    );
     expect(
       statements.map((statement) =>
         declaratorsOf(statement).map((declarator) => textOf(parsed, declarator)),
       ),
-    ).toEqual([['a = 1', 'b = 2'], ['c = 3'], ['d: number']]);
+    ).toStrictEqual([['a = 1', 'b = 2'], ['c = 3'], ['d: number']]);
   });
 
   it('[DO-02] a statement that declares no variable gives nothing', async () => {
@@ -69,7 +67,7 @@ describe('variableDeclarationOf and declaratorsOf', () => {
     expect(statements).toHaveLength(4);
     for (const statement of statements) {
       expect(variableDeclarationOf(statement)).toBeUndefined();
-      expect(declaratorsOf(statement)).toEqual([]);
+      expect(declaratorsOf(statement)).toStrictEqual([]);
     }
   });
 
@@ -78,7 +76,7 @@ describe('variableDeclarationOf and declaratorsOf', () => {
     const declaratorsOf = await loadDeclaratorsOf();
     for (const value of [undefined, null, 'const a = 1;']) {
       expect(variableDeclarationOf(value)).toBeUndefined();
-      expect(declaratorsOf(value)).toEqual([]);
+      expect(declaratorsOf(value)).toStrictEqual([]);
     }
   });
 });

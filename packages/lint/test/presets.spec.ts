@@ -168,7 +168,9 @@ describe('[presets] generated presets', () => {
     const typedRows = CATALOGUE.filter(
       (r) => r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed',
     );
-    expect(Object.keys(presets.typed).sort()).toEqual(typedRows.map((r) => fullId(r.id)).sort());
+    expect(Object.keys(presets.typed).sort()).toStrictEqual(
+      typedRows.map((r) => fullId(r.id)).sort(),
+    );
     expect(typedRows).toHaveLength(5);
   });
 
@@ -227,15 +229,15 @@ describe('[presets] generated presets', () => {
         sorted([...(await oxlintBuiltinIds(env))]);
       const agent = await idsIn({ ...person, AI_AGENT: '1' });
       expect(agent).toContain('no-empty');
-      expect(await idsIn(person)).toEqual(agent);
-      expect(await idsIn({ ...person, GITHUB_ACTIONS: 'true' })).toEqual(agent);
+      expect(await idsIn(person)).toStrictEqual(agent);
+      expect(await idsIn({ ...person, GITHUB_ACTIONS: 'true' })).toStrictEqual(agent);
     },
     OXLINT_LIST_TIMEOUT_MS,
   );
 
   it('[presets] exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted', async () => {
     const missing = spawnSync('be-no-such-command-712', [], { encoding: 'utf8' });
-    expect(await oxlintRuleIds(missing)).toEqual({
+    expect(await oxlintRuleIds(missing)).toStrictEqual({
       kind: 'failed',
       message:
         'oxlint --rules --format=json could not start: spawnSync be-no-such-command-712 ENOENT',
@@ -306,7 +308,7 @@ describe('[presets] generated presets', () => {
     };
     const backlog: CatalogueRow = { ...BASE_ROW, id: 'future-rule', status: 'backlog' };
     const result = buildPresets([built, migrate, backlog]);
-    expect(Object.keys(result.recommended)).toEqual([fullId('no-pipe-chains')]);
+    expect(Object.keys(result.recommended)).toStrictEqual([fullId('no-pipe-chains')]);
     expect(result.recommended[fullId('no-pipe-chains')]).toBe(built.severity);
     expect(result['migrate-from-effect'][fullId('migrate-gen')]).toBe('error');
     expect(JSON.stringify(result)).not.toContain('future-rule');
@@ -315,14 +317,14 @@ describe('[presets] generated presets', () => {
   it('[presets] the plugin object carries meta, rules, flat configs and the borrowed lists', () => {
     expect(plugin.meta.name.length).toBeGreaterThan(0);
     expect(plugin.meta.version).toMatch(/^\d+\.\d+\.\d+/);
-    expect(Object.keys(plugin.rules).sort()).toEqual(Object.keys(rules).sort());
+    expect(Object.keys(plugin.rules).sort()).toStrictEqual(Object.keys(rules).sort());
     expect(plugin.borrowed).toBe(borrowed);
     for (const name of PRESET_NAMES) {
       const entries = configs[name];
       expect(plugin.configs[name]).toBe(entries);
       if (name === 'typed') continue;
       expect(entries, name).toHaveLength(2);
-      expect(entries[1]?.files, name).toEqual(['**/*.ts']);
+      expect(entries[1]?.files, name).toStrictEqual(['**/*.ts']);
       for (const entry of entries) {
         expect(entry.plugins[PLUGIN_PREFIX], name).toBe(plugin);
         for (const id of Object.keys(entry.rules)) {
@@ -351,9 +353,9 @@ type NamedPresets = Readonly<Record<string, PresetRules | undefined>>;
 describe('[presets] strict, internal, borrowed and flagged rows', () => {
   it('[presets] a letter-S row is in strict only', () => {
     const result: NamedPresets = buildPresets([syntheticRow('s-only', ['strict'])]);
-    expect(Object.keys(result['strict'] ?? {})).toEqual([fullId('s-only')]);
-    expect(result['recommended']).toEqual({});
-    expect(result['migrate-from-effect']).toEqual({});
+    expect(Object.keys(result['strict'] ?? {})).toStrictEqual([fullId('s-only')]);
+    expect(result['recommended']).toStrictEqual({});
+    expect(result['migrate-from-effect']).toStrictEqual({});
   });
 
   it('[presets] a letter-I row is in internal only, and internal holds every strict row', () => {
@@ -361,7 +363,7 @@ describe('[presets] strict, internal, borrowed and flagged rows', () => {
       syntheticRow('i-only', ['internal']),
       syntheticRow('s-only', ['strict']),
     ]);
-    expect(Object.keys(result['internal'] ?? {}).sort()).toEqual(
+    expect(Object.keys(result['internal'] ?? {}).sort()).toStrictEqual(
       [fullId('i-only'), fullId('s-only')].sort(),
     );
     for (const name of ['recommended', 'strict', 'migrate-from-effect', 'typed']) {
@@ -374,14 +376,14 @@ describe('[presets] strict, internal, borrowed and flagged rows', () => {
       syntheticRow('third-party-rule', ['recommended', 'strict', 'typed'], 'borrowed'),
     ]);
     for (const [name, rulesOfPreset] of Object.entries(result)) {
-      expect(Object.keys(rulesOfPreset ?? {}), name).toEqual([]);
+      expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }
   });
 
   it('[presets] a flagged row (no presets) is in no preset', () => {
     const result: NamedPresets = buildPresets([syntheticRow('flagged-rule', [])]);
     for (const [name, rulesOfPreset] of Object.entries(result)) {
-      expect(Object.keys(rulesOfPreset ?? {}), name).toEqual([]);
+      expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }
   });
 
@@ -418,7 +420,7 @@ describe('[presets] borrowed lists', () => {
   it('[presets] borrowed.typed holds the two typescript-eslint promise rules with their options', () => {
     const typed = lists['typed'] ?? [];
     const floating = typed.find((rule) => rule.id === '@typescript-eslint/no-floating-promises');
-    expect(floating?.options).toEqual([{ ignoreVoid: false, ignoreIIFE: false }]);
+    expect(floating?.options).toStrictEqual([{ ignoreVoid: false, ignoreIIFE: false }]);
     expect(typed.map((rule) => rule.id)).toContain('@typescript-eslint/no-misused-promises');
   });
 
@@ -570,7 +572,7 @@ function plainIds(rulesOfPreset: PresetRules): string[] {
 describe('[presets] literal member lists (T-990 drift test)', () => {
   it('[presets] recommended holds exactly the listed rules (51) with the listed warnings', () => {
     expect(RECOMMENDED_IDS).toHaveLength(51);
-    expect(plainIds(presets.recommended)).toEqual(sorted(RECOMMENDED_IDS));
+    expect(plainIds(presets.recommended)).toStrictEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
         RECOMMENDED_WARN.includes(id) ? 'warn' : 'error',
@@ -579,30 +581,32 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   });
 
   it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
-    expect(plainIds(presets.strict)).toEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
+    expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
     expect(Object.keys(presets.strict)).toHaveLength(57);
-    expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
+    expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
   it('[presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import and the 16 migrate rules', () => {
     expect(MIGRATE_EXTRA).toHaveLength(18);
-    expect(plainIds(presets['migrate-from-effect'])).toEqual(
+    expect(plainIds(presets['migrate-from-effect'])).toStrictEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
     expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(69);
-    expect(new Set(Object.values(presets['migrate-from-effect']))).toEqual(new Set(['error']));
+    expect(new Set(Object.values(presets['migrate-from-effect']))).toStrictEqual(
+      new Set(['error']),
+    );
   });
 
   it('[presets] typed holds exactly the five needs-types rows', () => {
-    expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
+    expect(plainIds(presets.typed)).toStrictEqual(sorted(TYPES_ROWS));
   });
 
   it('[presets] internal holds strict plus core-mcwa-only, no-top-level-await, no-runtime-sniffing, kernel-boundary, airlock-at-edges, no-magic-option-values and no-weakmap-side-table (64), all at error', () => {
-    expect(plainIds(presets.internal)).toEqual(
+    expect(plainIds(presets.internal)).toStrictEqual(
       sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA, ...INTERNAL_EXTRA]),
     );
     expect(Object.keys(presets.internal)).toHaveLength(64);
-    expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
+    expect(new Set(Object.values(presets.internal))).toStrictEqual(new Set(['error']));
   });
 
   it('[presets] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels', () => {
@@ -620,15 +624,15 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
             .map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)),
         ),
         name,
-      ).toEqual(expected);
-      expect(json['no-empty'], name).toEqual(['error', { allowEmptyCatch: false }]);
+      ).toStrictEqual(expected);
+      expect(json['no-empty'], name).toStrictEqual(['error', { allowEmptyCatch: false }]);
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
     expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(52);
     expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(68);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
-      expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toEqual([
+      expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toStrictEqual([
         'error',
         { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
       ]);
@@ -664,7 +668,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
-    expect(left).toEqual(['explicit-return-type', 'no-comments']);
+    expect(left).toStrictEqual(['explicit-return-type', 'no-comments']);
   });
 
   it('[NC-17][regression] no-comments is in no generated preset and in neither oxlint JSON preset', () => {
@@ -723,7 +727,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       (r) => r.id,
     );
     expect(Object.keys(rules)).not.toContain('no-empty-catch');
-    expect(sorted(Object.keys(rules))).toEqual(sorted(built));
+    expect(sorted(Object.keys(rules))).toStrictEqual(sorted(built));
     expect(built).toHaveLength(Object.keys(rules).length);
   });
 });

@@ -31,7 +31,7 @@ describe('nameOrValueOf', () => {
       null,
       'plain',
     ];
-    expect(others.map((node) => nameOrValueOf(node))).toEqual(others.map(() => undefined));
+    expect(others.map((node) => nameOrValueOf(node))).toStrictEqual(others.map(() => undefined));
   });
 
   it('[NV-03] a record without a string name falls back to its string value, else undefined (exceptional)', async () => {

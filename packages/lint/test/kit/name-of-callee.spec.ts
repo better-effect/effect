@@ -44,7 +44,7 @@ describe('nameOfCallee', () => {
       parse(CALLS).program,
       (node) => asRecord(node)['type'] === 'CallExpression',
     );
-    expect(calls.map((call) => nameOfCallee(asRecord(call)['callee']))).toEqual(
+    expect(calls.map((call) => nameOfCallee(asRecord(call)['callee']))).toStrictEqual(
       calls.map((call) => calleeName(asRecord(call))),
     );
   });

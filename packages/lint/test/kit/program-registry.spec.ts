@@ -54,35 +54,35 @@ describe('registryFor', () => {
     const registry = registryFor<string>('unique-tag');
     registry.replaceFile('pkg', 'a.ts', ['A']);
     registry.replaceFile('pkg', 'b.ts', ['B']);
-    expect(registry.others('pkg', 'a.ts')).toEqual([{ file: 'b.ts', value: 'B' }]);
+    expect(registry.others('pkg', 'a.ts')).toStrictEqual([{ file: 'b.ts', value: 'B' }]);
   });
 
   it('replaces a file on re-lint instead of duplicating', () => {
     const registry = registryFor<string>('unique-tag');
     registry.replaceFile('pkg', 'a.ts', ['A1']);
     registry.replaceFile('pkg', 'a.ts', ['A2']);
-    expect(registry.others('pkg', 'b.ts')).toEqual([{ file: 'a.ts', value: 'A2' }]);
+    expect(registry.others('pkg', 'b.ts')).toStrictEqual([{ file: 'a.ts', value: 'A2' }]);
   });
 
   it('clears a file that is replaced with no values', () => {
     const registry = registryFor<string>('unique-tag');
     registry.replaceFile('pkg', 'a.ts', ['A']);
     registry.replaceFile('pkg', 'a.ts', []);
-    expect(registry.others('pkg', 'b.ts')).toEqual([]);
+    expect(registry.others('pkg', 'b.ts')).toStrictEqual([]);
   });
 
   it('keeps several values of one file', () => {
     const registry = registryFor<string>('unique-tag');
     registry.replaceFile('pkg', 'a.ts', ['A1', 'A2']);
-    expect(registry.others('pkg', 'b.ts').map((entry) => entry.value)).toEqual(['A1', 'A2']);
+    expect(registry.others('pkg', 'b.ts').map((entry) => entry.value)).toStrictEqual(['A1', 'A2']);
   });
 
   it('separates packages by key', () => {
     const registry = registryFor<string>('unique-tag');
     registry.replaceFile('one', 'a.ts', ['A']);
     registry.replaceFile('two', 'b.ts', ['B']);
-    expect(registry.others('one', 'z.ts')).toEqual([{ file: 'a.ts', value: 'A' }]);
-    expect(registry.others('two', 'z.ts')).toEqual([{ file: 'b.ts', value: 'B' }]);
+    expect(registry.others('one', 'z.ts')).toStrictEqual([{ file: 'a.ts', value: 'A' }]);
+    expect(registry.others('two', 'z.ts')).toStrictEqual([{ file: 'b.ts', value: 'B' }]);
   });
 
   it('separates rules', () => {
@@ -90,8 +90,8 @@ describe('registryFor', () => {
     const second = registryFor<string>('suggest-extract');
     first.replaceFile('pkg', 'a.ts', ['A']);
     second.replaceFile('pkg', 'a.ts', ['S']);
-    expect(first.others('pkg', 'b.ts').map((entry) => entry.value)).toEqual(['A']);
-    expect(second.others('pkg', 'b.ts').map((entry) => entry.value)).toEqual(['S']);
+    expect(first.others('pkg', 'b.ts').map((entry) => entry.value)).toStrictEqual(['A']);
+    expect(second.others('pkg', 'b.ts').map((entry) => entry.value)).toStrictEqual(['S']);
   });
 
   it('shares one registry per rule id', () => {
@@ -100,7 +100,7 @@ describe('registryFor', () => {
   });
 
   it('returns an empty list for an unknown key', () => {
-    expect(registryFor<string>('unique-tag').others('nothing', 'a.ts')).toEqual([]);
+    expect(registryFor<string>('unique-tag').others('nothing', 'a.ts')).toStrictEqual([]);
   });
 });
 
@@ -111,8 +111,8 @@ describe('resetRegistries', () => {
     first.replaceFile('pkg', 'a.ts', ['A']);
     second.replaceFile('pkg', 'a.ts', ['S']);
     resetRegistries();
-    expect(first.others('pkg', 'b.ts')).toEqual([]);
-    expect(second.others('pkg', 'b.ts')).toEqual([]);
-    expect(registryFor<string>('unique-tag').others('pkg', 'b.ts')).toEqual([]);
+    expect(first.others('pkg', 'b.ts')).toStrictEqual([]);
+    expect(second.others('pkg', 'b.ts')).toStrictEqual([]);
+    expect(registryFor<string>('unique-tag').others('pkg', 'b.ts')).toStrictEqual([]);
   });
 });

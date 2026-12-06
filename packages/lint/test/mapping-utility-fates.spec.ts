@@ -68,12 +68,12 @@ const reported = (id: 'UF-04' | 'UF-05', code: string, module: string): InvalidC
 describe('utility module fates', () => {
   it.each(NEW_DEFAULTS)(title('UF-01'), (module, tokens) => {
     expect(fateOf(module)).toBeDefined();
-    expect(missingTokens(module, tokens)).toEqual([]);
+    expect(missingTokens(module, tokens)).toStrictEqual([]);
   });
 
   it.each(KEPT_DEFAULTS)(title('UF-02'), (module, tokens) => {
     expect(fateOf(module)).toBeDefined();
-    expect(missingTokens(module, tokens)).toEqual([]);
+    expect(missingTokens(module, tokens)).toStrictEqual([]);
   });
 
   it.each([...NEW_DEFAULTS, ...KEPT_DEFAULTS])(title('UF-03'), (module) => {

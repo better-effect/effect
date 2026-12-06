@@ -270,8 +270,8 @@ describe(`${NAME} options and drives`, () => {
   });
 
   it('[AA-17] a project on a Windows drive is judged in ESLint (invalid)', () => {
-    expect(onDrive('C:\\repo\\packages\\kernel\\src\\x.ts')).toEqual([]);
-    expect(onDrive('C:\\repo\\packages\\cache\\src\\x.ts')).toEqual([MESSAGE_ID]);
-    expect(onDrive('C:\\repo\\packages\\kernel\\..\\cache\\x.ts')).toEqual([MESSAGE_ID]);
+    expect(onDrive('C:\\repo\\packages\\kernel\\src\\x.ts')).toStrictEqual([]);
+    expect(onDrive('C:\\repo\\packages\\cache\\src\\x.ts')).toStrictEqual([MESSAGE_ID]);
+    expect(onDrive('C:\\repo\\packages\\kernel\\..\\cache\\x.ts')).toStrictEqual([MESSAGE_ID]);
   });
 });

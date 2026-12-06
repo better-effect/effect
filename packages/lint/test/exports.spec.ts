@@ -144,7 +144,7 @@ describe('lint public entry', () => {
     const entry = await loadEntry();
     const rows = asEntries(entry['MAPPING']);
     expect(rows.length).toBeGreaterThan(0);
-    expect(rows.map((row) => row['key'])).toEqual(TABLE.map((row) => row.key));
+    expect(rows.map((row) => row['key'])).toStrictEqual(TABLE.map((row) => row.key));
   });
 
   it('[exports] every exported entry carries what a report row needs', async () => {
@@ -176,7 +176,7 @@ describe('lint public entry', () => {
 
   it('[exports] the entry exports the named defaults of check', async () => {
     const defaults = (await loadEntry())['CHECK_DEFAULTS'];
-    expect(typeof defaults === 'object' && defaults !== null ? { ...defaults } : {}).toEqual({
+    expect(typeof defaults === 'object' && defaults !== null ? { ...defaults } : {}).toStrictEqual({
       agentBatchSize: 10,
       duplicateMinTokens: 50,
       duplicateMinLines: 5,
@@ -196,11 +196,11 @@ describe('lint public entry', () => {
   });
 
   it('[surface] the public types add no runtime export', async () => {
-    expect(Object.keys(await loadEntry()).sort()).toEqual([...RUNTIME_EXPORTS].sort());
+    expect(Object.keys(await loadEntry()).sort()).toStrictEqual([...RUNTIME_EXPORTS].sort());
   });
 
   it('[names] RuleName is the union of the registered rule names', () => {
-    expect(Object.keys(plugin.rules).sort()).toEqual(Object.keys(REGISTERED).sort());
+    expect(Object.keys(plugin.rules).sort()).toStrictEqual(Object.keys(REGISTERED).sort());
   });
 
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {

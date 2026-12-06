@@ -93,7 +93,11 @@ describe('signalPlace on functions without an editable parameter', () => {
     expect(written(callback)).toBe(`${AIRLOCK}airlock({})(async (signal) => 0);`);
     for (const code of [body, callback]) {
       const place = placeIn(code);
-      expect([place?.valueText, place?.guardName, place?.adds]).toEqual(['signal', 'signal', true]);
+      expect([place?.valueText, place?.guardName, place?.adds]).toStrictEqual([
+        'signal',
+        'signal',
+        true,
+      ]);
     }
   });
 

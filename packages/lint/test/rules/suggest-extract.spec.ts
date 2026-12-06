@@ -230,7 +230,7 @@ describe('suggest-extract across files', () => {
       [],
       'src/a.ts',
     );
-    expect(first.map((message) => message.messageId)).toEqual([]);
+    expect(first.map((message) => message.messageId)).toStrictEqual([]);
     const second = lintWith(
       suggestExtractRule,
       lines(
@@ -241,9 +241,9 @@ describe('suggest-extract across files', () => {
       [],
       'src/b.ts',
     );
-    expect(second.map((message) => [message.messageId, message.line, message.column])).toEqual([
-      ['repeatedPolicy', 3, 22],
-    ]);
+    expect(
+      second.map((message) => [message.messageId, message.line, message.column]),
+    ).toStrictEqual([['repeatedPolicy', 3, 22]]);
     expect(second[0]?.message).toContain('timeout(·,9000)');
     expect(second[0]?.message).toContain('3 times');
   });
@@ -255,10 +255,10 @@ describe('suggest-extract across files', () => {
     );
     expect(
       lintWith(suggestExtractRule, code, [], 'src/a.ts').map((message) => message.messageId),
-    ).toEqual([]);
+    ).toStrictEqual([]);
     expect(
       lintWith(suggestExtractRule, code, [], 'src/a.ts').map((message) => message.messageId),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 });
 
@@ -305,14 +305,14 @@ describe('suggest-extract rule factory', () => {
     expect(first).not.toBe(second);
     expect(first).not.toBe(suggestExtractRule);
     expect(second).not.toBe(suggestExtractRule);
-    expect(first.meta).toEqual(suggestExtractRule.meta);
-    expect(second.meta).toEqual(suggestExtractRule.meta);
+    expect(first.meta).toStrictEqual(suggestExtractRule.meta);
+    expect(second.meta).toStrictEqual(suggestExtractRule.meta);
   });
 
   it('[suggest-extract] a rule from the factory reports the third copy under ESLint', () => {
     const messages = lintWith(createSuggestExtractRule(), THREE_COPIES, [], FACTORY_FILE);
 
-    expect(messages.map(({ messageId, line, column }) => [messageId, line, column])).toEqual([
+    expect(messages.map(({ messageId, line, column }) => [messageId, line, column])).toStrictEqual([
       ['repeatedPolicy', THIRD_COPY_LINE, THIRD_COPY_COLUMN],
     ]);
     expect(messages[0]?.message).toContain(COMBINATION);

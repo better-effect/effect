@@ -97,7 +97,7 @@ describe('importedLocalNames', () => {
       "import * as space from 'y';",
       "import type { T } from 'z';",
     ].join('\n');
-    expect(declarationsOf(code, 'ImportDeclaration').map(importedLocalNames)).toEqual([
+    expect(declarationsOf(code, 'ImportDeclaration').map(importedLocalNames)).toStrictEqual([
       ['base', 'b', 'c'],
       ['space'],
       ['T'],
@@ -111,15 +111,15 @@ describe('importedLocalNames', () => {
       ...declarationsOf(code, 'VariableDeclaration'),
       ...declarationsOf(code, 'ExportNamedDeclaration'),
     ];
-    expect(statements.map((statement) => importedLocalNames(statement))).toEqual([[], []]);
+    expect(statements.map((statement) => importedLocalNames(statement))).toStrictEqual([[], []]);
   });
 
   it('[IL-03] a missing or malformed declaration binds nothing (exceptional)', async () => {
     const importedLocalNames = await namesReader();
-    expect(importedLocalNames(undefined)).toEqual([]);
-    expect(importedLocalNames({ type: 'ImportDeclaration' })).toEqual([]);
+    expect(importedLocalNames(undefined)).toStrictEqual([]);
+    expect(importedLocalNames({ type: 'ImportDeclaration' })).toStrictEqual([]);
     const specifiers = [null, {}, { local: { name: 5 } }];
-    expect(importedLocalNames({ type: 'ImportDeclaration', specifiers })).toEqual([]);
+    expect(importedLocalNames({ type: 'ImportDeclaration', specifiers })).toStrictEqual([]);
   });
 });
 
@@ -130,8 +130,8 @@ describe('effectBindingsOf', () => {
       "import { Effect, Data as Records } from 'effect';\nimport * as Plans from 'effect/Schedule';",
     );
     const found = effectBindingsOf(program);
-    expect([...found.keys()]).toEqual(['Effect', 'Records', 'Plans']);
-    expect([...found]).toEqual([...collectEffectBindings(program)]);
+    expect([...found.keys()]).toStrictEqual(['Effect', 'Records', 'Plans']);
+    expect([...found]).toStrictEqual([...collectEffectBindings(program)]);
   });
 
   it('[EB-02] imports of other libraries give no binding (invalid)', async () => {

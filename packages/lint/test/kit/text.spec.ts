@@ -30,12 +30,15 @@ describe('superTypeArgs', () => {
   it('returns the type arguments of the extends clause', () => {
     const parsed = parse('class A extends B<string, number> {}');
     const result = superTypeArgs(nodeOf(parsed, 'ClassDeclaration'));
-    expect(result.map((node) => parsed.sourceCode.getText(node))).toEqual(['string', 'number']);
+    expect(result.map((node) => parsed.sourceCode.getText(node))).toStrictEqual([
+      'string',
+      'number',
+    ]);
   });
 
   it('returns nothing when the base has no type arguments', () => {
     const parsed = parse('class A extends B {}');
-    expect(superTypeArgs(nodeOf(parsed, 'ClassDeclaration'))).toEqual([]);
+    expect(superTypeArgs(nodeOf(parsed, 'ClassDeclaration'))).toStrictEqual([]);
   });
 
   it('understands the older superTypeParameters naming', () => {
@@ -44,6 +47,6 @@ describe('superTypeArgs', () => {
       type: 'ClassDeclaration',
       superTypeParameters: { params: [argument] },
     } as unknown as Node;
-    expect(superTypeArgs(legacy)).toEqual([argument]);
+    expect(superTypeArgs(legacy)).toStrictEqual([argument]);
   });
 });

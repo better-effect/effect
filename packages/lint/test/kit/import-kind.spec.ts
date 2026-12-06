@@ -197,17 +197,17 @@ describe('importRewriteEdits', () => {
 
   it('[T-1390] no edit when nothing changes, and none for an import type declaration (exceptional)', () => {
     const { text, declaration } = fixture("import { Store, type Page } from './s';\n");
-    expect(importRewriteEdits(text, declaration, new Map())).toEqual([]);
+    expect(importRewriteEdits(text, declaration, new Map())).toStrictEqual([]);
     const same = new Map<NodeRecord, SpecifierFate>([
       [specifierNamed(declaration, 'Store'), 'value'],
       [specifierNamed(declaration, 'Page'), 'type'],
     ]);
-    expect(importRewriteEdits(text, declaration, same)).toEqual([]);
+    expect(importRewriteEdits(text, declaration, same)).toStrictEqual([]);
     const typed = fixture("import type { Store } from './s';\n");
     const fates = new Map<NodeRecord, SpecifierFate>([
       [specifierNamed(typed.declaration, 'Store'), 'drop'],
     ]);
-    expect(importRewriteEdits(typed.text, typed.declaration, fates, ['x'])).toEqual([]);
+    expect(importRewriteEdits(typed.text, typed.declaration, fates, ['x'])).toStrictEqual([]);
   });
 
   it('[T-1390] a default import beside a list that empties keeps the default (exceptional)', () => {
@@ -221,7 +221,7 @@ describe('importRewriteEdits', () => {
 
   it('[T-1390] a namespace import is never rewritten (exceptional)', () => {
     const { text, declaration } = fixture("import * as S from './s';\n");
-    expect(importRewriteEdits(text, declaration, new Map(), ['added'])).toEqual([]);
+    expect(importRewriteEdits(text, declaration, new Map(), ['added'])).toStrictEqual([]);
   });
 });
 

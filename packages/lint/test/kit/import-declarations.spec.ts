@@ -26,7 +26,7 @@ describe('importDeclarations', () => {
     const { program } = parse(
       "import a from 'first';\nimport type { B } from 'second';\nconst d = 1;\nimport * as c from 'third';\nimport 'fourth';",
     );
-    expect(importDeclarations(program).map(sourceOf)).toEqual([
+    expect(importDeclarations(program).map(sourceOf)).toStrictEqual([
       'first',
       'second',
       'third',
@@ -37,15 +37,15 @@ describe('importDeclarations', () => {
   it('[ID-02] re-exports, dynamic imports and other statements are left out (invalid)', async () => {
     const importDeclarations = await load();
     const without = parse("export { a } from 'm';\nconst later = import('n');\nconst one = 1;");
-    expect(importDeclarations(without.program)).toEqual([]);
-    expect(importDeclarations(parse('make();').program)).toEqual([]);
+    expect(importDeclarations(without.program)).toStrictEqual([]);
+    expect(importDeclarations(parse('make();').program)).toStrictEqual([]);
   });
 
   it('[ID-03] a malformed program record gives no throw and no invented entry (exceptional)', async () => {
     const importDeclarations = await load();
     const declaration = { type: 'ImportDeclaration' };
-    expect(importDeclarations({})).toEqual([]);
-    expect(importDeclarations({ body: 'import' })).toEqual([]);
-    expect(importDeclarations({ body: [null, 7, declaration, null] })).toEqual([declaration]);
+    expect(importDeclarations({})).toStrictEqual([]);
+    expect(importDeclarations({ body: 'import' })).toStrictEqual([]);
+    expect(importDeclarations({ body: [null, 7, declaration, null] })).toStrictEqual([declaration]);
   });
 });
