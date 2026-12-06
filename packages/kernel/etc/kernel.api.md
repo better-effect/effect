@@ -274,7 +274,10 @@ export type ReturnedError<X> = X extends AnyOp ? ErrorOf<X> : never;
 export type ReturnedValue<X> = X extends AnyOp ? ValueOf<X> : Awaited<X>;
 
 // @public (undocumented)
-export function run<A, E, R>(target: Op<A, E, R>, ...args: RunArgs<R>): Promise<Result<A, E>>;
+export function run<A, E>(target: Op<A, E>, deps?: object, ctx?: RunContext): Promise<Result<A, E>>;
+
+// @public (undocumented)
+export function run<A, E, R>(target: Op<A, E, R>, deps: R, ctx?: RunContext): Promise<Result<A, E>>;
 
 // @public (undocumented)
 export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R, ctx?: RunContext];
