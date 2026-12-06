@@ -1,6 +1,7 @@
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import ts from 'typescript';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { unreachable } from '@better-effect/core';
 import { callSpecOf } from '@better-effect/lint';
 import type { NodeRecord } from '@better-effect/lint';
 import { repairLoop } from '../src/repair.ts';
@@ -9,18 +10,48 @@ import type { Ports } from '../src/ports.ts';
 import { coreCalleeOfFile, estreeView } from '../src/repair-estree.ts';
 import type { EstreeView } from '../src/repair-estree.ts';
 import {
+  PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
   linkWorkspace,
   makeProject,
   projectInfo,
   readFileText,
   realPorts,
-  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
 
 const UNSUPPORTED = { type: 'Unsupported' };
+
+const TSC_ENTRY_SUFFIX = 'typescript/bin/tsc';
+
+const TYPESCRIPT_7 = createRequire(import.meta.url).resolve('typescript-7/package.json');
+
+const NATIVE_TSC = join(
+  dirname(
+    createRequire(TYPESCRIPT_7).resolve(
+      `@typescript/typescript-${process.platform}-${process.arch}/package.json`,
+    ),
+  ),
+  'lib',
+  process.platform === 'win32' ? 'tsc.exe' : 'tsc',
+);
+
+const nativePorts: Ports = {
+  ...realPorts,
+  exec: {
+    run: async (command, args, cwd) => {
+      const [entry, ...rest] = args;
+      return entry?.endsWith(TSC_ENTRY_SUFFIX) === true
+        ? await realPorts.exec.run(NATIVE_TSC, rest, cwd)
+        : await realPorts.exec.run(command, args, cwd);
+    },
+  },
+};
+
+function stop(message: string): never {
+  return expect.unreachable(message);
+}
 
 function parse(source: string): ts.SourceFile {
   return ts.createSourceFile('a.ts', source, ts.ScriptTarget.Latest, true);
@@ -46,8 +77,7 @@ function useViews(source: string): {
 function onlyView(source: string): { readonly file: ts.SourceFile; readonly view: EstreeView } {
   const { file, views } = useViews(source);
   const [view] = views;
-  if (view === undefined || views.length !== 1)
-    return unreachable(`not one use(...) in: ${source}`);
+  if (view === undefined || views.length !== 1) return stop(`not one use(...) in: ${source}`);
   return { file, view };
 }
 
@@ -57,14 +87,14 @@ function isNodeRecord(value: unknown): value is NodeRecord {
 
 function child(node: NodeRecord, key: string): NodeRecord {
   const value = node[key];
-  if (!isNodeRecord(value)) return unreachable(`no record under ${key}`);
+  if (!isNodeRecord(value)) return stop(`no record under ${key}`);
   return value;
 }
 
 function firstArgument(node: NodeRecord): NodeRecord {
   const value = node['arguments'];
   const first: unknown = Array.isArray(value) ? value[0] : undefined;
-  if (!isNodeRecord(first)) return unreachable('no first argument');
+  if (!isNodeRecord(first)) return stop('no first argument');
   return first;
 }
 
@@ -100,7 +130,7 @@ describe('coreCalleeOfFile: namespace members and call-site bindings', () => {
     expect(coreOf(member(id('kit'), id('race')))).toBe('race');
 
     const [view] = views;
-    if (view === undefined) return unreachable('no use(...)');
+    if (view === undefined) return stop('no use(...)');
     const spec = callSpecOf(view.node, coreOf, view.text);
     expect(spec).toEqual({ error: `ErrorOf<${DELIVER_QUERY}>`, deps: `Deps<${DELIVER_QUERY}>` });
     expect(JSON.stringify(spec)).not.toContain('typeof core');
@@ -118,7 +148,7 @@ describe('coreCalleeOfFile: namespace members and call-site bindings', () => {
     );
     const coreOf = coreCalleeOfFile(file);
     const [view] = views;
-    if (view === undefined) return unreachable('no use(...)');
+    if (view === undefined) return stop('no use(...)');
     expect(coreOf(child(view.node, 'callee'))).toBe('recover');
     expect(coreOf(child(firstArgument(view.node), 'callee'))).toBe('all');
   });
@@ -298,7 +328,7 @@ interface Repaired {
 
 async function repair(
   files: Readonly<Record<string, string>>,
-  ports: Ports = realPorts,
+  ports: Ports = nativePorts,
   maxRounds?: number,
 ): Promise<Repaired> {
   const dir = await makeProject({ ...files, 'package.json': '{"type":"module"}' });
@@ -312,7 +342,7 @@ function once(files: Readonly<Record<string, string>>): () => Promise<Repaired> 
   let pending: Promise<Repaired> | undefined;
   return async () => {
     pending ??= repair(files);
-    return pending;
+    return await pending;
   };
 }
 
@@ -328,8 +358,8 @@ function scriptedCompiler(): Ports {
     `'Op<string, Boom, { db: Db; }>' is not assignable to parameter of type ` +
     `'"use: error not declared: Boom"'.`;
   return {
-    ...realPorts,
-    exec: { run: async () => Promise.resolve({ code: 2, stdout, stderr: '' }) },
+    ...nativePorts,
+    exec: { run: async () => await Promise.resolve({ code: 2, stdout, stderr: '' }) },
   };
 }
 
@@ -346,7 +376,7 @@ describe('repair loop: call-site resolution end to end', () => {
       expect(result.remaining).toEqual([]);
       expect(result.exitCode).toBe(0);
 
-      const again = await repairLoop(await projectInfo(dir), realPorts);
+      const again = await repairLoop(await projectInfo(dir), nativePorts);
       expect(again.rounds).toBe(0);
       expect(again.changedFiles).toEqual([]);
       expect(await readFileText(dir, 'src/a.ts')).toBe(text);
