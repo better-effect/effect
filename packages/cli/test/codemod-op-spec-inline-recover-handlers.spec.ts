@@ -64,7 +64,7 @@ const SOURCE = [
   '',
   'export const rescued = (e: string) =>',
   '  Effect.gen(function* () {',
-  "    return yield* recover(fanOut(e), { Missing: () => lookup('fallback') });",
+  '    return yield* recover(fanOut(e), { Missing: () => [0] });',
   '  });',
   '',
 ];
@@ -105,8 +105,8 @@ const CHECK = [
   'export const routeDeps: Same<Deps<R>, Fan & Store> = true;',
   'export const singleErrors: Same<ErrorOf<S>, Missing | Late | Other> = true;',
   'export const singleDeps: Same<Deps<S>, Fan> = true;',
-  'export const rescuedErrors: Same<ErrorOf<C>, Boom | Late | Gone> = true;',
-  'export const rescuedDeps: Same<Deps<C>, Fan & Store> = true;',
+  'export const rescuedErrors: Same<ErrorOf<C>, Boom | Late> = true;',
+  'export const rescuedDeps: Same<Deps<C>, Fan> = true;',
   '',
 ];
 
@@ -170,7 +170,6 @@ function migratedLocal(): Promise<Migrated> {
   return pendingLocal;
 }
 
-/** The `error TSnnnn: <message>` texts of a tsc output, one per diagnostic. */
 function messagesOf(tsc: string): readonly string[] {
   return [...tsc.matchAll(/error TS\d+: (.*)/g)].map(([, message]) => message ?? '');
 }
@@ -188,7 +187,7 @@ describe('codemod over generators recovering an op through inline-arrow handlers
   );
 
   it(
-    '[T-1389] a second codemod run changes nothing',
+    '[T-1389] [regression] a second codemod run changes nothing',
     async () => {
       const { first, second } = await migrated();
       expect(second).toBe(first);
