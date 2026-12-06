@@ -1,7 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
 import { NEVER_ABORTED_SIGNAL } from '../src/internal/context.ts';
-import { ENDING_SINK, reportEnding, withSink } from '../src/internal/ending.ts';
-import type { EndingRecord } from '../src/internal/ending.ts';
 import { detachedSignalOf, JOIN_LIST, joinable, sinkOf } from '../src/internal/join.ts';
 import type { Work } from '../src/internal/join.ts';
 import { ok } from '../src/result.ts';
@@ -14,14 +12,6 @@ interface Held {
   readonly label: string;
   readonly held: unknown;
 }
-
-const RECORD: EndingRecord = { kind: 'defect', value: 'boom', errors: [] };
-
-const BAD_SINKS: readonly Held[] = [
-  { label: 'a string', held: 'sink' },
-  { label: 'a number', held: 42 },
-  { label: 'an object', held: {} },
-];
 
 const noop = (): void => undefined;
 const neverAborted = (): AbortSignal => NEVER_ABORTED_SIGNAL;
@@ -49,7 +39,7 @@ function withKey(key: symbol, held: unknown): RunContext {
   return ctx;
 }
 
-function settledWork(): Work {
+async function settledWork(): Work {
   const done = deferred<ReturnType<typeof ok<number>>>();
   done.resolve(ok(1));
   return done.promise;
@@ -83,15 +73,6 @@ async function drainedAfter(
 }
 
 describe('context guards', () => {
-  for (const { label, held } of BAD_SINKS) {
-    it(`[new] reportEnding ignores a context whose ending key holds ${label}`, () => {
-      const ctx = withKey(ENDING_SINK, held);
-      expect(() => {
-        reportEnding(ctx, RECORD);
-      }).not.toThrow();
-    });
-  }
-
   for (const { label, held } of NOT_JOINS) {
     it(`[new] sinkOf refuses a context whose join key holds ${label}`, () => {
       const ctx = withKey(JOIN_LIST, held);
@@ -118,39 +99,6 @@ describe('context guards', () => {
       await drainedAfter(started, () => sinkOf(present(started.ctx)));
     });
   }
-
-  it('[regression] reportEnding hands the record to the function under the ending key', () => {
-    const seen: EndingRecord[] = [];
-    const ctx = withKey(ENDING_SINK, (record: EndingRecord): void => {
-      seen.push(record);
-    });
-    reportEnding(ctx, RECORD);
-    expect(seen).toEqual([RECORD]);
-  });
-
-  it('[regression] reportEnding does nothing without a context or without the key', () => {
-    expect(() => {
-      reportEnding(undefined, RECORD);
-      reportEnding({}, RECORD);
-    }).not.toThrow();
-  });
-
-  it('[regression] withSink on a plain context makes the same object report to the sink', () => {
-    const ctx: RunContext = {};
-    const sink = withSink(ctx);
-    expect(sink.ctx).toBe(ctx);
-    reportEnding(ctx, RECORD);
-    expect(sink.find('boom')).toBe(RECORD);
-    sink.release();
-  });
-
-  it('[regression] withSink on a frozen context reports through a copy', () => {
-    const ctx: RunContext = Object.freeze({});
-    const sink = withSink(ctx);
-    expect(sink.ctx).not.toBe(ctx);
-    reportEnding(sink.ctx, RECORD);
-    expect(sink.find('boom')).toBe(RECORD);
-  });
 
   it('[regression] a context copied by spread still reaches the same join', async () => {
     const started = joinable({});

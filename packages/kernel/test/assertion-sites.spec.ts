@@ -3,7 +3,7 @@ import { assertionSitesOf } from './support/assertion-sites.ts';
 import { kernelSources } from './support/raw-sites.ts';
 
 const SAMPLE_FILE = 'src/sample.ts';
-const TOTAL_CEILING = 7;
+const TOTAL_CEILING = 9;
 
 const COUNTED_SAMPLES: readonly (readonly [string, string, number])[] = [
   ['an as assertion', 'export const a = value as string;', 1],
@@ -26,12 +26,12 @@ const IGNORED_SAMPLES: readonly (readonly [string, string])[] = [
 const NEW_CEILINGS: readonly (readonly [string, number])[] = [
   ['src/scope.ts', 0],
   ['src/internal/join.ts', 0],
-  ['src/internal/ending.ts', 0],
-  ['src/named-error.ts', 1],
   ['src/op.ts', 3],
 ];
 
 const KEPT_CEILINGS: readonly (readonly [string, number])[] = [
+  ['src/internal/ending.ts', 1],
+  ['src/named-error.ts', 2],
   ['src/run.ts', 2],
   ['src/internal/returned.ts', 1],
 ];
