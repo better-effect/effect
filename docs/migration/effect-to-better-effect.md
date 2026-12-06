@@ -405,7 +405,7 @@ The built rules of the preset migrate-from-effect.
 | `no-escaping-lease-value` | `lease.value` is stored or returned past the lease block, so it may be disposed when used | Keep every use inside the lease block | warn | recommended, strict, migrate-from-effect |
 | `no-fail-without-return` | `fail(...)` is not returned, so the code below it still runs and the op may end ok | Write `return fail(...)` | error | recommended, strict, migrate-from-effect |
 | `no-floating-op` | The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>This op is built but never run | Put `await` (or `return`) in front of it<br>Put `await` (or `return`) in front of it<br>Wrap it as `await use(<expr>)` | error | recommended, strict, migrate-from-effect |
-| `no-floating-promises` | A promise is created and neither awaited nor handled | Await it, return it, or hand it to a scope | error | recommended, strict, migrate-from-effect, typed |
+| `no-floating-promises` | A promise is created and neither awaited nor handled | Await it, return it, or hand it to a scope; start a program with runMain from @better-effect/core | error | recommended, strict, migrate-from-effect, typed |
 | `no-floating-spawn` | `s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it | Spawn only inside the `scope` callback and keep `s` local | error | recommended, strict, migrate-from-effect |
 | `no-generator-ops` | An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions<br>An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions | Rewrite it as `async` with `await use(...)`<br>Run `better-effect upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)` | error | recommended, strict, migrate-from-effect |
 | `no-generic-error` | A bare `new Error(...)` in app code has no name to recover by and no typed fields | Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt | error | recommended, strict, migrate-from-effect |
@@ -1242,7 +1242,7 @@ A dropped result loses its failure (G1). Severity: error. Fix: Put `await` (or `
 
 ### rule-no-floating-promises
 
-Borrowed: promises are awaited or handled. Severity: error. Fix: Await it, return it, or hand it to a scope.
+Borrowed: promises are awaited or handled. Severity: error. Fix: Await it, return it, or hand it to a scope; start a program with runMain from @better-effect/core.
 
 ### rule-no-floating-spawn
 
