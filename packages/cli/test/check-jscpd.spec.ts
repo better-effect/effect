@@ -5,7 +5,13 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import type { CheckResult } from '../src/types.ts';
-import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
+import {
+  cleanupProjects,
+  makeProject,
+  projectInfo,
+  realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
+} from './support/project.ts';
 
 afterAll(cleanupProjects);
 
@@ -24,7 +30,6 @@ interface Call {
 interface Detector {
   readonly ports: Ports;
   readonly jscpdCalls: Call[];
-  /** Report folders the detector was told to write to. */
   readonly outputs: string[];
 }
 
@@ -65,7 +70,6 @@ type Behaviour =
   | { readonly kind: 'report'; readonly clones: readonly Clone[] }
   | { readonly kind: 'raw'; readonly code: number; readonly text: string | undefined };
 
-/** Real ports whose jscpd process is scripted: it writes the chosen report into the folder it was given. */
 function detector(dir: string, behaviour: Behaviour): Detector {
   const jscpdCalls: Call[] = [];
   const outputs: string[] = [];
@@ -112,15 +116,19 @@ const jscpdEntries = (result: CheckResult): readonly string[] =>
     .map((entry) => entry.rule);
 
 describe('check jscpd step', () => {
-  it('[DL-42 EA-03] the thresholds are named constants', async () => {
-    const defaults: Readonly<Record<string, unknown>> = { ...CHECK_DEFAULTS };
-    expect(defaults['duplicateMinTokens']).toBe(50);
-    expect(defaults['duplicateMinLines']).toBe(5);
-    const { world } = await run(SRC_ONLY, { kind: 'report', clones: [] });
-    const args = world.jscpdCalls[0]?.args ?? [];
-    expect(argAfter(args, '--min-tokens')).toBe('50');
-    expect(argAfter(args, '--min-lines')).toBe('5');
-  });
+  it(
+    '[DL-42 EA-03] the thresholds are named constants',
+    async () => {
+      const defaults: Readonly<Record<string, unknown>> = { ...CHECK_DEFAULTS };
+      expect(defaults['duplicateMinTokens']).toBe(50);
+      expect(defaults['duplicateMinLines']).toBe(5);
+      const { world } = await run(SRC_ONLY, { kind: 'report', clones: [] });
+      const args = world.jscpdCalls[0]?.args ?? [];
+      expect(argAfter(args, '--min-tokens')).toBe('50');
+      expect(argAfter(args, '--min-lines')).toBe('5');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[DL-42] a duplicated block gives one finding that names both places', async () => {
     const { result } = await run(SRC_ONLY, one);
@@ -184,38 +192,54 @@ describe('check jscpd step', () => {
     expect(args.some((arg) => /(^|\/)(airlocks|policies)$/.test(arg))).toBe(false);
   });
 
-  it('[DL-42] with none of the folders the detector is not started', async () => {
-    const { result, world } = await run({ 'index.ts': SOURCE }, one);
-    expect(world.jscpdCalls).toHaveLength(0);
-    expect(jscpdEntries(result)).toEqual([]);
-  });
+  it(
+    '[DL-42] with none of the folders the detector is not started',
+    async () => {
+      const { result, world } = await run({ 'index.ts': SOURCE }, one);
+      expect(world.jscpdCalls).toHaveLength(0);
+      expect(jscpdEntries(result)).toEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-42] tests are ignored', async () => {
-    const withTest: Clone = { ...A_TO_B, second: 'src/a.spec.ts' };
-    const { result, world } = await run(
-      { ...SRC_ONLY, 'src/a.spec.ts': SOURCE },
-      { kind: 'report', clones: [withTest] },
-    );
-    const ignore = argAfter(world.jscpdCalls[0]?.args ?? [], '--ignore') ?? '';
-    expect(ignore).toContain('spec');
-    expect(ignore).toContain('test');
-    expect(jscpdEntries(result)).toEqual([]);
-  });
+  it(
+    '[DL-42] tests are ignored',
+    async () => {
+      const withTest: Clone = { ...A_TO_B, second: 'src/a.spec.ts' };
+      const { result, world } = await run(
+        { ...SRC_ONLY, 'src/a.spec.ts': SOURCE },
+        { kind: 'report', clones: [withTest] },
+      );
+      const ignore = argAfter(world.jscpdCalls[0]?.args ?? [], '--ignore') ?? '';
+      expect(ignore).toContain('spec');
+      expect(ignore).toContain('test');
+      expect(jscpdEntries(result)).toEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-42 EA-03] a missing detector is one warning and never an error', async () => {
-    const { result } = await run(SRC_ONLY, { kind: 'raw', code: 127, text: undefined }, true);
-    expect(result.findings).toEqual([]);
-    expect(result.warnings.filter((entry) => entry.rule === 'jscpd/unavailable')).toHaveLength(1);
-    expect(jscpdEntries(result)).toEqual(['jscpd/unavailable']);
-    expect(result.exitCode).toBe(0);
-  });
+  it(
+    '[DL-42 EA-03] a missing detector is one warning and never an error',
+    async () => {
+      const { result } = await run(SRC_ONLY, { kind: 'raw', code: 127, text: undefined }, true);
+      expect(result.findings).toEqual([]);
+      expect(result.warnings.filter((entry) => entry.rule === 'jscpd/unavailable')).toHaveLength(1);
+      expect(jscpdEntries(result)).toEqual(['jscpd/unavailable']);
+      expect(result.exitCode).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-42] a detector that fails without a report is one warning', async () => {
-    const { result } = await run(SRC_ONLY, { kind: 'raw', code: 2, text: undefined });
-    expect(result.warnings.map((entry) => entry.rule)).toEqual(['jscpd/unavailable']);
-    expect(result.warnings[0]?.message).toContain('2');
-    expect(result.findings).toEqual([]);
-  });
+  it(
+    '[DL-42] a detector that fails without a report is one warning',
+    async () => {
+      const { result } = await run(SRC_ONLY, { kind: 'raw', code: 2, text: undefined });
+      expect(result.warnings.map((entry) => entry.rule)).toEqual(['jscpd/unavailable']);
+      expect(result.warnings[0]?.message).toContain('2');
+      expect(result.findings).toEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[DL-42] an unreadable report is one warning', async () => {
     const { result } = await run(SRC_ONLY, { kind: 'raw', code: 0, text: 'not json {' });

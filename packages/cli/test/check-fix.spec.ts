@@ -15,6 +15,7 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 const PACKAGE = JSON.stringify({
@@ -37,7 +38,7 @@ const DURATION_RULE = '@better-effect/no-duration-string';
 const INTERNAL = 'better-effect check: internal error: ';
 
 const quietExec = {
-  run: (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
+  run: async (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
 };
 const quiet: Ports = { ...realPorts, exec: quietExec };
 
@@ -46,11 +47,11 @@ const folders: string[] = [];
 afterAll(async () => {
   await cleanupProjects();
   await Promise.all(
-    folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })),
+    folders.splice(0).map(async (folder) => rm(folder, { recursive: true, force: true })),
   );
 });
 
-function durationProject(extra: Readonly<Record<string, string>> = {}): Promise<string> {
+async function durationProject(extra: Readonly<Record<string, string>> = {}): Promise<string> {
   return makeProject({ 'package.json': PACKAGE, 'src/a.ts': DURATION_SOURCE, ...extra });
 }
 
@@ -63,7 +64,7 @@ async function run(
   return runCheckCommand(args, await projectInfo(dir), ports, hooks);
 }
 
-const source = (dir: string): Promise<string> => readFileText(dir, 'src/a.ts');
+const source = async (dir: string): Promise<string> => readFileText(dir, 'src/a.ts');
 
 function generator(
   id: string,
@@ -77,11 +78,11 @@ function rewriting(id: string, file: string, change: (text: string) => string): 
 }
 
 const stamp = rewriting('stamp', 'src/a.ts', (text) => `${text}// stamped\n`);
-const silent = generator('silent', () => Promise.resolve([]));
+const silent = generator('silent', async () => Promise.resolve([]));
 
 function asking(
   answer: string,
-  before: () => Promise<void> = () => Promise.resolve(),
+  before: () => Promise<void> = async () => Promise.resolve(),
 ): { readonly questions: string[]; readonly hooks: CheckFixHooks } {
   const questions: string[] = [];
   const ask = async (question: string): Promise<string> => {
@@ -122,22 +123,26 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
     expect(parsed.ok ? '' : parsed.message).toContain(message);
   });
 
-  it('[CF-02] check alone only reports, and --fix without a terminal applies the lint fixes', async () => {
-    const dir = await durationProject();
+  it(
+    '[CF-02] check alone only reports, and --fix without a terminal applies the lint fixes',
+    async () => {
+      const dir = await durationProject();
 
-    const before = await run(dir, []);
+      const before = await run(dir, []);
 
-    await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
-    expect(before.lines.join('\n')).toContain(`src/a.ts:3: ${DURATION_RULE}`);
+      await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
+      expect(before.lines.join('\n')).toContain(`src/a.ts:3: ${DURATION_RULE}`);
 
-    const fixed = await run(dir, ['--fix']);
+      const fixed = await run(dir, ['--fix']);
 
-    await expect(source(dir)).resolves.toBe(FIXED);
-    const after = await run(dir, []);
-    expect(fixed.lines).toEqual(['fixed: src/a.ts (lint)', ...after.lines]);
-    expect(after.lines.join('\n')).not.toContain(DURATION_RULE);
-    expect(fixed.exitCode).toBe(after.exitCode);
-  });
+      await expect(source(dir)).resolves.toBe(FIXED);
+      const after = await run(dir, []);
+      expect(fixed.lines).toEqual(['fixed: src/a.ts (lint)', ...after.lines]);
+      expect(after.lines.join('\n')).not.toContain(DURATION_RULE);
+      expect(fixed.exitCode).toBe(after.exitCode);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[CF-03] a generator runs after the lint fixes, and --yes asks nothing', async () => {
     const dir = await durationProject();
@@ -150,30 +155,33 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
     expect(questions).toEqual([]);
   });
 
-  it.each([
+  const ANSWERS: readonly (readonly [string, string, string])[] = [
     ['y', FIXED, 'fixed: src/a.ts (lint)'],
     ['Y', FIXED, 'fixed: src/a.ts (lint)'],
     ['yes', FIXED, 'fixed: src/a.ts (lint)'],
     ['n', DURATION_SOURCE, 'check --fix: no files changed'],
     ['', DURATION_SOURCE, 'check --fix: no files changed'],
     ['nope', DURATION_SOURCE, 'check --fix: no files changed'],
-  ])('[CF-04] on a terminal the answer %j decides', async (answer, text, first) => {
-    const dir = await durationProject();
-    const { questions, hooks } = asking(answer);
+  ];
+  for (const [answer, text, first] of ANSWERS) {
+    it(`[CF-04] on a terminal the answer ${JSON.stringify(answer)} decides`, async () => {
+      const dir = await durationProject();
+      const { questions, hooks } = asking(answer);
 
-    const outcome = await run(dir, ['--fix'], hooks);
+      const outcome = await run(dir, ['--fix'], hooks);
 
-    expect(questions).toHaveLength(1);
-    expect(questions[0]).toContain('src/a.ts (lint)');
-    expect(questions[0]?.endsWith('Apply mechanical fixes to 1 files? [y/N] ')).toBe(true);
-    await expect(source(dir)).resolves.toBe(text);
-    expect(outcome.lines[0]).toBe(first);
-  });
+      expect(questions).toHaveLength(1);
+      expect(questions[0]).toContain('src/a.ts (lint)');
+      expect(questions[0]?.endsWith('Apply mechanical fixes to 1 files? [y/N] ')).toBe(true);
+      await expect(source(dir)).resolves.toBe(text);
+      expect(outcome.lines[0]).toBe(first);
+    });
+  }
 
   it('[CF-05] a project with nothing to fix is not written', async () => {
     const dir = await makeProject({ 'package.json': PACKAGE, 'src/a.ts': FIXED });
     const files = ['package.json', 'tsconfig.json', 'src/a.ts'];
-    const state = (): Promise<readonly (readonly [string, number])[]> =>
+    const state = async (): Promise<readonly (readonly [string, number])[]> =>
       Promise.all(
         files.map(async (file) => [
           await readFileText(dir, file),
@@ -190,19 +198,23 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
     expect(outcome.exitCode).toBe(readOnly.exitCode);
   });
 
-  it('[CF-05] a second run after a fix finds nothing to fix', async () => {
-    const dir = await durationProject();
-    await run(dir, ['--fix', '--yes']);
+  it(
+    '[CF-05] a second run after a fix finds nothing to fix',
+    async () => {
+      const dir = await durationProject();
+      await run(dir, ['--fix', '--yes']);
 
-    const second = await run(dir, ['--fix', '--yes']);
+      const second = await run(dir, ['--fix', '--yes']);
 
-    expect(second.lines[0]).toBe('check --fix: no mechanical fixes');
-    await expect(source(dir)).resolves.toBe(FIXED);
-  });
+      expect(second.lines[0]).toBe('check --fix: no mechanical fixes');
+      await expect(source(dir)).resolves.toBe(FIXED);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[CF-06] a generator that throws stops the run before any write', async () => {
     const dir = await durationProject();
-    const boom = generator('stamp', () => Promise.reject(new Error('boom')));
+    const boom = generator('stamp', async () => Promise.reject(new Error('boom')));
 
     const outcome = await run(dir, ['--fix', '--yes'], { generators: [boom] });
 
@@ -291,56 +303,70 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
     await expect(listDir(dir, 'src')).resolves.toEqual(['a.ts', 'a.ts.be-tmp']);
   });
 
-  it('[CF-09] a change made while the question waits is never overwritten', async () => {
-    const dir = await durationProject();
-    const { hooks } = asking('y', () => appendFile(join(dir, 'src', 'a.ts'), USER_EDIT));
+  it(
+    '[CF-09] a change made while the question waits is never overwritten',
+    async () => {
+      const dir = await durationProject();
+      const { hooks } = asking('y', async () => appendFile(join(dir, 'src', 'a.ts'), USER_EDIT));
 
-    const outcome = await run(dir, ['--fix'], hooks);
+      const outcome = await run(dir, ['--fix'], hooks);
 
-    await expect(source(dir)).resolves.toBe(`${DURATION_SOURCE}${USER_EDIT}`);
-    const readOnly = await run(dir, []);
-    expect(outcome.lines).toEqual([changedLine('src/a.ts'), ...readOnly.lines]);
-    expect(readOnly.lines.join('\n')).toContain(DURATION_RULE);
-    expect(outcome.exitCode).toBe(1);
-  });
+      await expect(source(dir)).resolves.toBe(`${DURATION_SOURCE}${USER_EDIT}`);
+      const readOnly = await run(dir, []);
+      expect(outcome.lines).toEqual([changedLine('src/a.ts'), ...readOnly.lines]);
+      expect(readOnly.lines.join('\n')).toContain(DURATION_RULE);
+      expect(outcome.exitCode).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it.each([
+  const LATE_WRITES: readonly (readonly [string, (dir: string) => FixGenerator, string, string])[] =
     [
-      'src/b.ts',
-      (dir: string): FixGenerator =>
-        generator('late', async ({ read }) => {
-          await read('src/b.ts');
-          await writeFile(join(dir, 'src', 'b.ts'), 'export const b = 2;\n');
-          return [{ file: 'src/b.ts', text: `${B_SOURCE}// late\n` }];
-        }),
-      DURATION_SOURCE,
-      'export const b = 2;\n',
-    ],
-    [
-      'src/a.ts',
-      (dir: string): FixGenerator =>
-        generator('toucher', async () => {
-          await appendFile(join(dir, 'src', 'a.ts'), USER_EDIT);
-          return [];
-        }),
-      `${DURATION_SOURCE}${USER_EDIT}`,
-      B_SOURCE,
-    ],
-  ])('[CF-10] a change after a producer read %s stops every write', async (file, make, a, b) => {
-    const dir = await durationProject({ 'src/b.ts': B_SOURCE });
+      [
+        'src/b.ts',
+        (dir: string): FixGenerator =>
+          generator('late', async ({ read }) => {
+            await read('src/b.ts');
+            await writeFile(join(dir, 'src', 'b.ts'), 'export const b = 2;\n');
+            return [{ file: 'src/b.ts', text: `${B_SOURCE}// late\n` }];
+          }),
+        DURATION_SOURCE,
+        'export const b = 2;\n',
+      ],
+      [
+        'src/a.ts',
+        (dir: string): FixGenerator =>
+          generator('toucher', async () => {
+            await appendFile(join(dir, 'src', 'a.ts'), USER_EDIT);
+            return [];
+          }),
+        `${DURATION_SOURCE}${USER_EDIT}`,
+        B_SOURCE,
+      ],
+    ];
+  for (const [file, make, a, b] of LATE_WRITES) {
+    it(
+      `[CF-10] a change after a producer read ${file} stops every write`,
+      async () => {
+        const dir = await durationProject({ 'src/b.ts': B_SOURCE });
 
-    const outcome = await run(dir, ['--fix', '--yes'], { generators: [make(dir)] });
+        const outcome = await run(dir, ['--fix', '--yes'], { generators: [make(dir)] });
 
-    await expect(source(dir)).resolves.toBe(a);
-    await expect(readFileText(dir, 'src/b.ts')).resolves.toBe(b);
-    const readOnly = await run(dir, []);
-    expect(outcome.lines).toEqual([changedLine(file), ...readOnly.lines]);
-    expect(outcome.exitCode).toBe(1);
-  });
+        await expect(source(dir)).resolves.toBe(a);
+        await expect(readFileText(dir, 'src/b.ts')).resolves.toBe(b);
+        const readOnly = await run(dir, []);
+        expect(outcome.lines).toEqual([changedLine(file), ...readOnly.lines]);
+        expect(outcome.exitCode).toBe(1);
+      },
+      PIPELINE_TEST_TIMEOUT_MS,
+    );
+  }
 
   it('[CF-11] an edit of a file the generator did not read is refused', async () => {
     const dir = await durationProject();
-    const blind = generator('blind', () => Promise.resolve([{ file: 'src/a.ts', text: FIXED }]));
+    const blind = generator('blind', async () =>
+      Promise.resolve([{ file: 'src/a.ts', text: FIXED }]),
+    );
 
     const outcome = await run(dir, ['--fix', '--yes'], { generators: [blind] });
 

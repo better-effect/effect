@@ -6,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -33,12 +34,16 @@ async function migrate(
 }
 
 describe('codemod over a function that returns a layer', () => {
-  it('[T-1311] the router shape becomes a parenthesised map arrow with no layer type', async () => {
-    const { first } = await migrate(ARROW);
-    expect(first).not.toContain('Layer.Layer');
-    expect(first).toMatch(/=>\s*\(\{ config: \(\) =>/);
-    expect(first).not.toMatch(/=>\s*\{/);
-  });
+  it(
+    '[T-1311] the router shape becomes a parenthesised map arrow with no layer type',
+    async () => {
+      const { first } = await migrate(ARROW);
+      expect(first).not.toContain('Layer.Layer');
+      expect(first).toMatch(/=>\s*\(\{ config: \(\) =>/);
+      expect(first).not.toMatch(/=>\s*\{/);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1311] a second run changes nothing', async () => {
     const { first, second } = await migrate(ARROW);

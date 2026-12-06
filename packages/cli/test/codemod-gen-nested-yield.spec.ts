@@ -6,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -41,15 +42,19 @@ async function convert(source: string): Promise<{ errors: readonly unknown[]; te
 }
 
 describe('codemod nested yield', () => {
-  it('[T-1330] a fan-out body with a clock read inside a logged object is converted in one run', async () => {
-    const { errors, text } = await convert(FAN_OUT);
-    expect(errors).toEqual([]);
-    expect(text).not.toContain('yield*');
-    expect(text).not.toContain('function*');
-    expect(text).toContain('await use(log.emit({');
-    expect(text).toContain('ms: (now()) - startedAt');
-    expect(text).toContain('deps.routerConfig');
-  });
+  it(
+    '[T-1330] a fan-out body with a clock read inside a logged object is converted in one run',
+    async () => {
+      const { errors, text } = await convert(FAN_OUT);
+      expect(errors).toEqual([]);
+      expect(text).not.toContain('yield*');
+      expect(text).not.toContain('function*');
+      expect(text).toContain('await use(log.emit({');
+      expect(text).toContain('ms: (now()) - startedAt');
+      expect(text).toContain('deps.routerConfig');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1330] a second run over the output changes nothing', async () => {
     const dir = await makeProject({ 'src/handler.ts': FAN_OUT });

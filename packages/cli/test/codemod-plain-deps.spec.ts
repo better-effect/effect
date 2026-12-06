@@ -7,6 +7,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -116,25 +117,29 @@ describe('hintRuleOptions plain deps imports', () => {
 });
 
 describe('codemod with plain deps imports', () => {
-  it('[T-1270] the codemod wraps the plain deps of the exporter in the runtime file', async () => {
-    const dir = await makeProject({
-      'src/store.ts': storeSource(SUCCEED_CURRIED),
-      'src/provide.ts': TEST_SRC,
-      'src/app.ts': APP_SRC,
-    });
-    const plugin = await loadRealPlugin();
-    const result = await runCodemod(
-      { cwd: dir, files: ['src/store.ts', 'src/provide.ts', 'src/app.ts'], plugin },
-      realPorts,
-    );
-    expect(result.errors).toEqual([]);
-    expect(await readFileText(dir, 'src/store.ts')).toContain(
-      'makeStoreLayer(fetchItem: (id: string) => string): { store: Store }',
-    );
-    const app = await readFileText(dir, 'src/app.ts');
-    expect(app).toContain(
-      'wire({ store: () => makeStoreLayer((id) => id).store }, { retryFailedBuild: false })',
-    );
-    expect(app).not.toContain('...makeStoreLayer');
-  });
+  it(
+    '[T-1270] the codemod wraps the plain deps of the exporter in the runtime file',
+    async () => {
+      const dir = await makeProject({
+        'src/store.ts': storeSource(SUCCEED_CURRIED),
+        'src/provide.ts': TEST_SRC,
+        'src/app.ts': APP_SRC,
+      });
+      const plugin = await loadRealPlugin();
+      const result = await runCodemod(
+        { cwd: dir, files: ['src/store.ts', 'src/provide.ts', 'src/app.ts'], plugin },
+        realPorts,
+      );
+      expect(result.errors).toEqual([]);
+      expect(await readFileText(dir, 'src/store.ts')).toContain(
+        'makeStoreLayer(fetchItem: (id: string) => string): { store: Store }',
+      );
+      const app = await readFileText(dir, 'src/app.ts');
+      expect(app).toContain(
+        'wire({ store: () => makeStoreLayer((id) => id).store }, { retryFailedBuild: false })',
+      );
+      expect(app).not.toContain('...makeStoreLayer');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

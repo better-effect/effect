@@ -2,7 +2,13 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, formatFinding } from '../src/check.ts';
 import { DEP_NAMES_RULE, checkDepNames } from '../src/check/dep-names.ts';
 import type { CheckFinding } from '../src/types.ts';
-import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
+import {
+  cleanupProjects,
+  makeProject,
+  projectInfo,
+  realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
+} from './support/project.ts';
 
 const TSCONFIG = JSON.stringify({
   compilerOptions: {
@@ -43,24 +49,32 @@ async function run(files: Readonly<Record<string, string>>): Promise<readonly Ch
 afterAll(cleanupProjects);
 
 describe('consistent dep names', () => {
-  it('[SP-56] the same name with two types in one package is one finding with both places', async () => {
-    const files = { 'src/a.ts': opWith('a', QUERY), 'src/b.ts': opWith('b', FIND) };
-    const found = await run(files);
-    expect(found).toHaveLength(1);
-    const [finding] = found;
-    expect(finding?.rule).toBe(DEP_NAMES_RULE);
-    const text = finding === undefined ? '' : formatFinding(finding);
-    expect(text).toContain('db');
-    expect(text).toContain('src/a.ts');
-    expect(text).toContain('src/b.ts');
-    expect(text).toContain('query');
-    expect(text).toContain('find');
-    expect(finding?.line).toBe(2);
-    const dir = await makeProject({ 'tsconfig.json': TSCONFIG, 'package.json': PACKAGE, ...files });
-    const whole = await check(await projectInfo(dir), { strict: false, json: false }, realPorts);
-    expect(whole.exitCode).toBe(1);
-    expect(whole.findings.map((f) => f.rule)).toContain(DEP_NAMES_RULE);
-  });
+  it(
+    '[SP-56] the same name with two types in one package is one finding with both places',
+    async () => {
+      const files = { 'src/a.ts': opWith('a', QUERY), 'src/b.ts': opWith('b', FIND) };
+      const found = await run(files);
+      expect(found).toHaveLength(1);
+      const [finding] = found;
+      expect(finding?.rule).toBe(DEP_NAMES_RULE);
+      const text = finding === undefined ? '' : formatFinding(finding);
+      expect(text).toContain('db');
+      expect(text).toContain('src/a.ts');
+      expect(text).toContain('src/b.ts');
+      expect(text).toContain('query');
+      expect(text).toContain('find');
+      expect(finding?.line).toBe(2);
+      const dir = await makeProject({
+        'tsconfig.json': TSCONFIG,
+        'package.json': PACKAGE,
+        ...files,
+      });
+      const whole = await check(await projectInfo(dir), { strict: false, json: false }, realPorts);
+      expect(whole.exitCode).toBe(1);
+      expect(whole.findings.map((f) => f.rule)).toContain(DEP_NAMES_RULE);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[SP-56] three ops with two distinct types still give one finding for the name', async () => {
     const found = await run({

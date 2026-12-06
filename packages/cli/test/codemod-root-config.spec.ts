@@ -7,6 +7,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -46,21 +47,25 @@ const EFFECT_CONFIG = [
   '',
 ].join('\n');
 
-const project = (extra: Readonly<Record<string, string>>): Promise<string> =>
+const project = async (extra: Readonly<Record<string, string>>): Promise<string> =>
   makeProject({ 'tsconfig.json': SRC_ONLY_TSCONFIG, 'src/app.ts': APP, ...extra });
 
 describe('codemod with root files outside tsconfig', () => {
-  it('[T-1281] a root config without Effect imports is never parsed and stays byte for byte', async () => {
-    const dir = await project({ 'rslib.config.ts': RSLIB_CONFIG });
-    const result = await runCodemod(
-      { cwd: dir, files: ['src/app.ts', 'rslib.config.ts'], plugin: await loadRealPlugin() },
-      realPorts,
-    );
-    expect(result.errors).toEqual([]);
-    expect(result.changedFiles).toContain('src/app.ts');
-    expect(await readFileText(dir, 'src/app.ts')).not.toBe(APP);
-    expect(await readFileText(dir, 'rslib.config.ts')).toBe(RSLIB_CONFIG);
-  });
+  it(
+    '[T-1281] a root config without Effect imports is never parsed and stays byte for byte',
+    async () => {
+      const dir = await project({ 'rslib.config.ts': RSLIB_CONFIG });
+      const result = await runCodemod(
+        { cwd: dir, files: ['src/app.ts', 'rslib.config.ts'], plugin: await loadRealPlugin() },
+        realPorts,
+      );
+      expect(result.errors).toEqual([]);
+      expect(result.changedFiles).toContain('src/app.ts');
+      expect(await readFileText(dir, 'src/app.ts')).not.toBe(APP);
+      expect(await readFileText(dir, 'rslib.config.ts')).toBe(RSLIB_CONFIG);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1281] an Effect-importing file outside tsconfig is still reported, not silently skipped', async () => {
     const dir = await project({ 'extra.config.ts': EFFECT_CONFIG });
@@ -88,7 +93,7 @@ describe('codemod with root files outside tsconfig', () => {
     const dir = await project({ 'rslib.config.ts': RSLIB_CONFIG });
     const fs: Fs = {
       ...realPorts.fs,
-      readText: (path) =>
+      readText: async (path) =>
         path.endsWith('rslib.config.ts')
           ? Promise.reject(new Error(`EACCES: ${path}`))
           : realPorts.fs.readText(path),

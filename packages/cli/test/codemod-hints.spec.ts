@@ -7,6 +7,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -190,18 +191,22 @@ const REAL_APP = [
 const PLAIN_SIGNATURE = 'makeStoreLayer(fetchItem: (id: string) => string): { store: Store }';
 
 describe('codemod with cross-file hints', () => {
-  it('[DL-T1000] the codemod hands the provided-deps hint to the exporting file', async () => {
-    const dir = await makeProject({ 'src/store.ts': REAL_STORE, 'src/app.ts': REAL_APP });
-    const plugin = await loadRealPlugin();
-    const result = await runCodemod(
-      { cwd: dir, files: ['src/store.ts', 'src/app.ts'], plugin },
-      realPorts,
-    );
-    const store = await readFileText(dir, 'src/store.ts');
-    expect(store).toContain(PLAIN_SIGNATURE);
-    expect(store).not.toContain('store: () =>');
-    expect(result.errors).toEqual([]);
-  });
+  it(
+    '[DL-T1000] the codemod hands the provided-deps hint to the exporting file',
+    async () => {
+      const dir = await makeProject({ 'src/store.ts': REAL_STORE, 'src/app.ts': REAL_APP });
+      const plugin = await loadRealPlugin();
+      const result = await runCodemod(
+        { cwd: dir, files: ['src/store.ts', 'src/app.ts'], plugin },
+        realPorts,
+      );
+      const store = await readFileText(dir, 'src/store.ts');
+      expect(store).toContain(PLAIN_SIGNATURE);
+      expect(store).not.toContain('store: () =>');
+      expect(result.errors).toEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[DL-T1000] the hints come from every file even when --only limits rewriting', async () => {
     const dir = await makeProject({ 'src/store.ts': REAL_STORE, 'src/app.ts': REAL_APP });

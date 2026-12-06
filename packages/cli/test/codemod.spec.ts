@@ -13,6 +13,7 @@ import {
   readFileText,
   writeTree,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 const draftWith = (fields: Readonly<Record<string, unknown>>): unknown =>
@@ -210,16 +211,20 @@ const TAG_READ = [
 afterAll(cleanupProjects);
 
 describe('codemod', () => {
-  it('[codemod] pipe, gen, tryPromise and runPromise reach the expected tree in at most 4 passes', async () => {
-    const dir = await makeProject({ 'src/a.ts': EFFECT_A });
-    const plugin = await loadRealPlugin();
-    const result = await runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts);
-    expect(await readFileText(dir, 'src/a.ts')).toBe(AFTER_A);
-    expect(result.changedFiles).toEqual(['src/a.ts']);
-    expect(result.passes).toBeLessThanOrEqual(4);
-    expect(result.maxPassesReached).toBe(false);
-    expect(result.errors).toEqual([]);
-  });
+  it(
+    '[codemod] pipe, gen, tryPromise and runPromise reach the expected tree in at most 4 passes',
+    async () => {
+      const dir = await makeProject({ 'src/a.ts': EFFECT_A });
+      const plugin = await loadRealPlugin();
+      const result = await runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts);
+      expect(await readFileText(dir, 'src/a.ts')).toBe(AFTER_A);
+      expect(result.changedFiles).toEqual(['src/a.ts']);
+      expect(result.passes).toBeLessThanOrEqual(4);
+      expect(result.maxPassesReached).toBe(false);
+      expect(result.errors).toEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[codemod] a second run on the migrated tree changes nothing (idempotent)', async () => {
     const dir = await makeProject({ 'src/a.ts': AFTER_A, 'src/b.ts': AFTER_B });

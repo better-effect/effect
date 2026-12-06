@@ -6,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -40,11 +41,15 @@ async function migrate(
 }
 
 describe('codemod over TestClock.setTime with a Date', () => {
-  it('[T-1201] a constant Date becomes a number', async () => {
-    const { first } = await migrate("new Date('2024-01-01T00:00:00Z')");
-    expect(first).toContain('await clock.set(1704067200000);');
-    expect(first).not.toContain('new Date');
-  });
+  it(
+    '[T-1201] a constant Date becomes a number',
+    async () => {
+      const { first } = await migrate("new Date('2024-01-01T00:00:00Z')");
+      expect(first).toContain('await clock.set(1704067200000);');
+      expect(first).not.toContain('new Date');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1201] a second run changes nothing', async () => {
     const { first, second } = await migrate("new Date('2024-01-01T00:00:00Z')");

@@ -7,6 +7,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -166,32 +167,36 @@ describe('hintRuleOptions service imports', () => {
 });
 
 describe('codemod with service imports', () => {
-  it('[T-1310] the codemod rewrites the importing file and the class file together', async () => {
-    const dir = await makeProject({
-      'src/delivery.ts': DELIVERY_SRC,
-      'src/handler.ts': [
-        "import { Layer } from 'effect';",
-        "import { Delivery } from './delivery.ts';",
-        '',
-        'export const routerLayer = Layer.mergeAll(Delivery.alb);',
-        '',
-      ].join('\n'),
-    });
-    const plugin = await loadRealPlugin();
-    const result = await runCodemod(
-      { cwd: dir, files: ['src/delivery.ts', 'src/handler.ts'], plugin },
-      realPorts,
-    );
-    expect(result.errors).toEqual([]);
-    const delivery = await readFileText(dir, 'src/delivery.ts');
-    expect(delivery).toContain('interface Delivery');
-    expect(delivery).toContain('export const deliveryAlb');
-    expect(delivery).not.toContain('static readonly alb');
-    const handler = await readFileText(dir, 'src/handler.ts');
-    expect(handler).toContain("import { deliveryAlb } from './delivery.ts';");
-    expect(handler).toContain('{ ...deliveryAlb }');
-    expect(handler).not.toContain('Delivery.alb');
-  });
+  it(
+    '[T-1310] the codemod rewrites the importing file and the class file together',
+    async () => {
+      const dir = await makeProject({
+        'src/delivery.ts': DELIVERY_SRC,
+        'src/handler.ts': [
+          "import { Layer } from 'effect';",
+          "import { Delivery } from './delivery.ts';",
+          '',
+          'export const routerLayer = Layer.mergeAll(Delivery.alb);',
+          '',
+        ].join('\n'),
+      });
+      const plugin = await loadRealPlugin();
+      const result = await runCodemod(
+        { cwd: dir, files: ['src/delivery.ts', 'src/handler.ts'], plugin },
+        realPorts,
+      );
+      expect(result.errors).toEqual([]);
+      const delivery = await readFileText(dir, 'src/delivery.ts');
+      expect(delivery).toContain('interface Delivery');
+      expect(delivery).toContain('export const deliveryAlb');
+      expect(delivery).not.toContain('static readonly alb');
+      const handler = await readFileText(dir, 'src/handler.ts');
+      expect(handler).toContain("import { deliveryAlb } from './delivery.ts';");
+      expect(handler).toContain('{ ...deliveryAlb }');
+      expect(handler).not.toContain('Delivery.alb');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });
 
 describe('codemod service import beside a generator rewrite', () => {

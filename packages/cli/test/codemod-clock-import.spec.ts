@@ -6,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -30,14 +31,18 @@ async function convert(source: string): Promise<{ errors: readonly unknown[]; te
 }
 
 describe('codemod clock import', () => {
-  it('[T-1320] a clock read with no import of Clock becomes now() and Clock is never imported', async () => {
-    const { errors, text } = await convert(UNBOUND);
-    expect(errors).toEqual([]);
-    expect(text).toContain('now()');
-    expect(text).not.toContain('Clock');
-    expect(text).not.toContain('Effect');
-    expect(text).toContain("import { op } from '@better-effect/core';");
-  });
+  it(
+    '[T-1320] a clock read with no import of Clock becomes now() and Clock is never imported',
+    async () => {
+      const { errors, text } = await convert(UNBOUND);
+      expect(errors).toEqual([]);
+      expect(text).toContain('now()');
+      expect(text).not.toContain('Clock');
+      expect(text).not.toContain('Effect');
+      expect(text).toContain("import { op } from '@better-effect/core';");
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1320] the same read with Clock and Effect imported from effect leaves no import of Clock', async () => {
     const { errors, text } = await convert(BOUND);

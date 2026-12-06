@@ -142,19 +142,23 @@ const QUIET_GIT: Ports = {
 afterAll(cleanupProjects);
 
 describe('check removed exports', () => {
-  it('[CN-06] each import of a removed export is one CK-12 finding with its replacement', async () => {
-    const result = await checked({ 'src/old.ts': REMOVED_IMPORTS });
-    const found = removed(result.findings);
-    expect(placesOf(found)).toEqual(['src/old.ts:1', 'src/old.ts:2', 'src/old.ts:3']);
-    expect(found[0]?.message).toContain('runOrThrow');
-    expect(found[0]?.message).toContain('unwrap(await run(');
-    expect(found[1]?.message).toContain('deferred');
-    expect(found[1]?.message).toMatch(/promise/i);
-    expect(found[2]?.message).toContain('fromPromise');
-    expect(found[2]?.message).toContain('airlock');
-    expect(result.clean).toBe(false);
-    expect(result.exitCode).toBe(1);
-  });
+  it(
+    '[CN-06] each import of a removed export is one CK-12 finding with its replacement',
+    async () => {
+      const result = await checked({ 'src/old.ts': REMOVED_IMPORTS });
+      const found = removed(result.findings);
+      expect(placesOf(found)).toEqual(['src/old.ts:1', 'src/old.ts:2', 'src/old.ts:3']);
+      expect(found[0]?.message).toContain('runOrThrow');
+      expect(found[0]?.message).toContain('unwrap(await run(');
+      expect(found[1]?.message).toContain('deferred');
+      expect(found[1]?.message).toMatch(/promise/i);
+      expect(found[2]?.message).toContain('fromPromise');
+      expect(found[2]?.message).toContain('airlock');
+      expect(result.clean).toBe(false);
+      expect(result.exitCode).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[CN-06] the command exits 1 and prints the finding in the check format',

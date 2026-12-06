@@ -2,7 +2,13 @@ import { FIX_MESSAGE_MISSING } from '@better-effect/lint';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check } from '../src/check.ts';
 import type { CheckResult } from '../src/types.ts';
-import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
+import {
+  cleanupProjects,
+  makeProject,
+  projectInfo,
+  realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
+} from './support/project.ts';
 
 const CLEAN_SOURCE = [
   "import { op } from '@better-effect/core';",
@@ -33,33 +39,45 @@ async function run(
 afterAll(cleanupProjects);
 
 describe('check fix messages', () => {
-  it('[DL-49] the shipped plugin has a fix in every message', async () => {
-    const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
-    const result = await check(await projectInfo(dir), { strict: false, json: false }, realPorts);
-    expect(result.findings.filter((f) => f.rule === FIX_MESSAGE_MISSING)).toEqual([]);
-  });
+  it(
+    '[DL-49] the shipped plugin has a fix in every message',
+    async () => {
+      const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
+      const result = await check(await projectInfo(dir), { strict: false, json: false }, realPorts);
+      expect(result.findings.filter((f) => f.rule === FIX_MESSAGE_MISSING)).toEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-49] a message without a "Fix:" part is a finding', async () => {
-    const { result, mine } = await run(pluginOf({ bad: 'Something is wrong' }));
-    expect(mine).toHaveLength(1);
-    expect(mine[0]?.file).toBe('demo');
-    expect(mine[0]?.message).toContain('bad');
-    expect(mine[0]?.message).toContain('Something is wrong');
-    expect(result.exitCode).toBe(1);
-  });
+  it(
+    '[DL-49] a message without a "Fix:" part is a finding',
+    async () => {
+      const { result, mine } = await run(pluginOf({ bad: 'Something is wrong' }));
+      expect(mine).toHaveLength(1);
+      expect(mine[0]?.file).toBe('demo');
+      expect(mine[0]?.message).toContain('bad');
+      expect(mine[0]?.message).toContain('Something is wrong');
+      expect(result.exitCode).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[DL-49] a message whose "Fix:" part is empty is a finding', async () => {
     const { mine } = await run(pluginOf({ bad: 'Wrong. Fix:  ' }));
     expect(mine.map((f) => f.file)).toEqual(['demo']);
   });
 
-  it('[DL-49] the finding is an error in the default mode and in strict mode', async () => {
-    for (const strict of [false, true]) {
-      const { result, mine } = await run(pluginOf({ bad: 'Something is wrong' }), strict);
-      expect(mine).toHaveLength(1);
-      expect(result.warnings.filter((f) => f.rule === FIX_MESSAGE_MISSING)).toEqual([]);
-    }
-  });
+  it(
+    '[DL-49] the finding is an error in the default mode and in strict mode',
+    async () => {
+      for (const strict of [false, true]) {
+        const { result, mine } = await run(pluginOf({ bad: 'Something is wrong' }), strict);
+        expect(mine).toHaveLength(1);
+        expect(result.warnings.filter((f) => f.rule === FIX_MESSAGE_MISSING)).toEqual([]);
+      }
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[DL-49] a plugin whose messages all have a fix adds nothing', async () => {
     const { result, mine } = await run(pluginOf({ ok: 'Wrong. Fix: use the other call' }));

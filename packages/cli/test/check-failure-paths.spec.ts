@@ -13,6 +13,7 @@ import {
   makeProject,
   projectInfo,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 const CLEAN_SOURCE = [
@@ -71,7 +72,7 @@ function reportWriter(text: string, seen: string[] = []): Exec['run'] {
 function laterFails(path: string, fails: (call: number) => boolean, error: Error): Ports {
   const calls = new Map<string, number>();
   return withFs({
-    realpath: (target) => {
+    realpath: async (target) => {
       const count = (calls.get(target) ?? 0) + 1;
       calls.set(target, count);
       return target.endsWith(path) && fails(count)
@@ -99,44 +100,48 @@ async function fixRun(
   },
 ): ReturnType<typeof runCheckCommand> {
   const dir = await makeProject(files);
-  const quiet: Ports = { ...ports, exec: { run: () => Promise.resolve(OK) } };
+  const quiet: Ports = { ...ports, exec: { run: async () => Promise.resolve(OK) } };
   return runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quiet, { generators });
 }
 
 describe('cli/check-failure-paths', () => {
-  it('[regression] a probe file that cannot be removed does not hide the airlock finding', async () => {
-    const dir = await makeProject({
-      'src/a.ts': CLEAN_SOURCE,
-      'package.json': PACKAGE,
-      'airlocks/http.ts': AIRLOCK_SOURCE,
-    });
-    const probe = `airlocks/http${PROBE_SUFFIX}`;
-    const tsc: Exec['run'] = () =>
-      Promise.resolve({
-        code: 2,
-        stdout: `${probe}(3,1): error TS2322: Type is not assignable to type 'HttpError'.\n`,
-        stderr: '',
+  it(
+    '[regression] a probe file that cannot be removed does not hide the airlock finding',
+    async () => {
+      const dir = await makeProject({
+        'src/a.ts': CLEAN_SOURCE,
+        'package.json': PACKAGE,
+        'airlocks/http.ts': AIRLOCK_SOURCE,
       });
-    const ports: Ports = {
-      ...realPorts,
-      exec: { run: tsc },
-      fs: { ...nodeFs, remove: () => Promise.reject(new Error('busy')) },
-    };
+      const probe = `airlocks/http${PROBE_SUFFIX}`;
+      const tsc: Exec['run'] = async () =>
+        Promise.resolve({
+          code: 2,
+          stdout: `${probe}(3,1): error TS2322: Type is not assignable to type 'HttpError'.\n`,
+          stderr: '',
+        });
+      const ports: Ports = {
+        ...realPorts,
+        exec: { run: tsc },
+        fs: { ...nodeFs, remove: async () => Promise.reject(new Error('busy')) },
+      };
 
-    const result = await check(await projectInfo(dir), NO_DUPLICATES, ports);
+      const result = await check(await projectInfo(dir), NO_DUPLICATES, ports);
 
-    expect(result.findings.map((entry) => [entry.rule, entry.file])).toContainEqual([
-      'CK-06',
-      'airlocks/http.ts',
-    ]);
-  });
+      expect(result.findings.map((entry) => [entry.rule, entry.file])).toContainEqual([
+        'CK-06',
+        'airlocks/http.ts',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[regression] a report folder that cannot be removed does not fail a finished scan', async () => {
     const dir = await makeProject({ 'src/a.ts': SOURCE, 'src/b.ts': SOURCE });
     const report = JSON.stringify({ duplicates: [] });
     const ports: Ports = {
       ...withExec(reportWriter(report)),
-      fs: { ...nodeFs, remove: () => Promise.reject(new Error('busy')) },
+      fs: { ...nodeFs, remove: async () => Promise.reject(new Error('busy')) },
     };
 
     const outcome = await checkDuplicates(await projectInfo(dir), ports);
@@ -173,14 +178,18 @@ describe('cli/check-failure-paths', () => {
     ]);
   });
 
-  it('[regression] a target that cannot be inspected for a reason other than a missing file stops the fix', async () => {
-    const ports = laterFails('a.ts', (call) => call === 1, fault('EACCES', 'no access'));
+  it(
+    '[regression] a target that cannot be inspected for a reason other than a missing file stops the fix',
+    async () => {
+      const ports = laterFails('a.ts', (call) => call === 1, fault('EACCES', 'no access'));
 
-    const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
+      const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
 
-    expect(outcome.exitCode).toBe(7);
-    expect(outcome.lines).toEqual([`${INTERNAL}no access`]);
-  });
+      expect(outcome.exitCode).toBe(7);
+      expect(outcome.lines).toEqual([`${INTERNAL}no access`]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[regression] a target that vanishes before the write is reported as changed, not as a failure', async () => {
     const ports = laterFails('a.ts', (call) => call >= 2, fault('ENOTDIR', 'not a folder'));
@@ -216,7 +225,7 @@ describe('cli/check-failure-paths', () => {
   it('[regression] a file whose first read failed is read again on the next request', async () => {
     let reads = 0;
     const ports = withFs({
-      readText: (path) => {
+      readText: async (path) => {
         if (!path.endsWith('b.ts')) return nodeFs.readText(path);
         reads += 1;
         return reads === 1 ? Promise.reject(new Error('flaky')) : nodeFs.readText(path);

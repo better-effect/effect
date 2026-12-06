@@ -6,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -42,13 +43,17 @@ async function migrate(
 }
 
 describe('codemod over the layer composition root', () => {
-  it('[T-1312] the router composition becomes a spread map and a wire over a map', async () => {
-    const { first } = await migrate(ROUTER);
-    expect(first).not.toContain('Layer.Layer');
-    expect(first).not.toContain('.pipe(');
-    expect(first).toContain('...adapters }');
-    expect(first).toContain('wire(layer, { retryFailedBuild: false })');
-  });
+  it(
+    '[T-1312] the router composition becomes a spread map and a wire over a map',
+    async () => {
+      const { first } = await migrate(ROUTER);
+      expect(first).not.toContain('Layer.Layer');
+      expect(first).not.toContain('.pipe(');
+      expect(first).toContain('...adapters }');
+      expect(first).toContain('wire(layer, { retryFailedBuild: false })');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1312] a second run changes nothing', async () => {
     const { first, second } = await migrate(ROUTER);

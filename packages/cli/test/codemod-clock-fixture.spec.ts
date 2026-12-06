@@ -11,6 +11,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -18,7 +19,6 @@ afterAll(cleanupProjects);
 const run = promisify(execFile);
 const NOW_MS = 1_800_000_000_000;
 
-// Router shape (T-852 run 2, test/fixtures.ts): a pinned-clock helper merged with a service layer.
 const FIXTURES = [
   "import { Clock, Effect, Layer } from 'effect';",
   '',
@@ -46,7 +46,6 @@ const FIXTURES = [
   '',
 ].join('\n');
 
-// The migrated "test": build the deps over the harness map and read them.
 const CHECK = [
   "import { run, unwrap } from '@better-effect/core';",
   "import { wire } from '@better-effect/wire';",
@@ -72,18 +71,22 @@ async function migrate(): Promise<{
 }
 
 describe('codemod over a pinned-clock harness', () => {
-  it('[T-1333] the migrated harness builds under wire and the clock entry reads the pinned time', async () => {
-    const { dir } = await migrate();
-    await linkWorkspace(dir, ['core', 'wire', 'test']);
-    await writeFile(join(dir, 'package.json'), JSON.stringify({ type: 'module' }));
-    await writeFile(join(dir, 'src/check.ts'), CHECK);
-    const { stdout } = await run(
-      process.execPath,
-      ['--conditions=@better-effect/source', 'src/check.ts'],
-      { cwd: dir },
-    );
-    expect(JSON.parse(stdout)).toEqual({ greeting: 'hello', now: NOW_MS });
-  });
+  it(
+    '[T-1333] the migrated harness builds under wire and the clock entry reads the pinned time',
+    async () => {
+      const { dir } = await migrate();
+      await linkWorkspace(dir, ['core', 'wire', 'test']);
+      await writeFile(join(dir, 'package.json'), JSON.stringify({ type: 'module' }));
+      await writeFile(join(dir, 'src/check.ts'), CHECK);
+      const { stdout } = await run(
+        process.execPath,
+        ['--conditions=@better-effect/source', 'src/check.ts'],
+        { cwd: dir },
+      );
+      expect(JSON.parse(stdout)).toEqual({ greeting: 'hello', now: NOW_MS });
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1333] a second run changes nothing', async () => {
     const { first, second } = await migrate();

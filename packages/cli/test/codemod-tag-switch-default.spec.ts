@@ -6,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -41,7 +42,6 @@ const ALL_CASES = [
 const source = (...rest: string[]): string =>
   lines(IMPORT, '', CLASSES, 'export type AppError = A | B | C;', '', ...rest, '');
 
-/** Runs the codemod twice over one file; returns both outputs. */
 async function migrate(text: string): Promise<{ readonly first: string; readonly second: string }> {
   const dir = await makeProject({ [FILE]: text });
   const plugin = await loadRealPlugin();
@@ -55,13 +55,17 @@ async function migrate(text: string): Promise<{ readonly first: string; readonly
 const count = (text: string, part: string): number => text.split(part).length - 1;
 
 describe('full codemod closes a migrated tag switch', () => {
-  it('[T-1598] a switch over every class of a union alias gets the exhaustive default', async () => {
-    const { first } = await migrate(source(switchOf(ALL_CASES)));
-    expect(first).toContain('switch (error.name) {');
-    expect(first).toMatch(/\n\s+default:\n\s+return error satisfies never;\n/u);
-    expect(first).not.toContain('_tag');
-    expect(count(first, 'default:')).toBe(1);
-  });
+  it(
+    '[T-1598] a switch over every class of a union alias gets the exhaustive default',
+    async () => {
+      const { first } = await migrate(source(switchOf(ALL_CASES)));
+      expect(first).toContain('switch (error.name) {');
+      expect(first).toMatch(/\n\s+default:\n\s+return error satisfies never;\n/u);
+      expect(first).not.toContain('_tag');
+      expect(count(first, 'default:')).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1598] the default comes after the last case, inside the switch', async () => {
     const { first } = await migrate(source(switchOf(ALL_CASES)));

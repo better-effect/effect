@@ -6,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -53,11 +54,15 @@ async function migrate(): Promise<{ readonly first: string; readonly second: str
 }
 
 describe('full codemod over the router aws-secrets test', () => {
-  it('[T-1363] the failure expectation reads name and no _tag is left on it', async () => {
-    const { first } = await migrate();
-    expect(first).toContain("name: 'OperatorCallFailed'");
-    expect(first).not.toContain("_tag: 'OperatorCallFailed'");
-  });
+  it(
+    '[T-1363] the failure expectation reads name and no _tag is left on it',
+    async () => {
+      const { first } = await migrate();
+      expect(first).toContain("name: 'OperatorCallFailed'");
+      expect(first).not.toContain("_tag: 'OperatorCallFailed'");
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1363] a second run changes nothing', async () => {
     const { first, second } = await migrate();

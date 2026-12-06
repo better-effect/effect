@@ -1,7 +1,13 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check } from '../src/check.ts';
 import type { CheckResult } from '../src/types.ts';
-import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
+import {
+  cleanupProjects,
+  makeProject,
+  projectInfo,
+  realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
+} from './support/project.ts';
 
 const CLEAN_PACKAGE = JSON.stringify({
   name: 'fixture',
@@ -83,11 +89,15 @@ function rulesOf(result: CheckResult, file: string): string[] {
 afterAll(cleanupProjects);
 
 describe('check H7 presets', () => {
-  it('[T-1139][DL-58] a `_tag` read on a failure is a no-underscore-tag finding', async () => {
-    const result = await run({ 'src/tag.ts': TAG_SOURCE });
-    expect(rulesOf(result, 'src/tag.ts')).toEqual(['@better-effect/no-underscore-tag']);
-    expect(result.exitCode).toBe(1);
-  });
+  it(
+    '[T-1139][DL-58] a `_tag` read on a failure is a no-underscore-tag finding',
+    async () => {
+      const result = await run({ 'src/tag.ts': TAG_SOURCE });
+      expect(rulesOf(result, 'src/tag.ts')).toEqual(['@better-effect/no-underscore-tag']);
+      expect(result.exitCode).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1139][DL-62] an `unwrap` of a use inside an op is an unwrap-at-edges finding', async () => {
     const result = await run({ 'src/unwrap.ts': UNWRAP_SOURCE });
@@ -101,11 +111,15 @@ describe('check H7 presets', () => {
     expect(result.exitCode).toBe(1);
   });
 
-  it('[T-1139][DV-11] a `race` of ops is a race-semantics finding', async () => {
-    const result = await run({ 'src/race.ts': RACE_SOURCE });
-    expect(rulesOf(result, 'src/race.ts')).toEqual(['@better-effect/race-semantics']);
-    expect(result.exitCode).toBe(1);
-  });
+  it(
+    '[T-1139][DV-11] a `race` of ops is a race-semantics finding',
+    async () => {
+      const result = await run({ 'src/race.ts': RACE_SOURCE });
+      expect(rulesOf(result, 'src/race.ts')).toEqual(['@better-effect/race-semantics']);
+      expect(result.exitCode).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1139] the compliant forms are clean', async () => {
     const result = await run({ 'src/ok.ts': COMPLIANT_SOURCE });

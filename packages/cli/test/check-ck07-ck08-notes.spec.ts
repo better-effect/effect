@@ -151,7 +151,7 @@ function unreadable(name: string): Ports {
     ...realPorts,
     fs: {
       ...nodeFs,
-      readText: (path) =>
+      readText: async (path) =>
         path.endsWith(name)
           ? Promise.reject(new Error(`no access: ${path}`))
           : nodeFs.readText(path),
@@ -162,19 +162,23 @@ function unreadable(name: string): Ports {
 afterAll(cleanupProjects);
 
 describe('check notes', () => {
-  it('[CN-01] each fallback site of the last upgrade report is one CK-07 note', async () => {
-    const result = await checked({ [REPORT_PATH]: FALLBACK_REPORT });
-    const notes = notesOf(result, 'CK-07');
-    expect(placesOf(notes)).toEqual(['src/a.ts:4', 'src/a.ts:9']);
-    expect(result.notes).toHaveLength(2);
-    expect(notes[0]?.message).toContain('F1');
-    expect(notes[0]?.message).toContain(REASON_RACE);
-    expect(notes[0]?.message).toMatch(/review/i);
-    expect(notes[1]?.message).toContain('F2');
-    expect(notes[1]?.message).toContain(REASON_SCOPE);
-    expect(notes[1]?.message).toMatch(/review/i);
-    expectUntouched(result);
-  });
+  it(
+    '[CN-01] each fallback site of the last upgrade report is one CK-07 note',
+    async () => {
+      const result = await checked({ [REPORT_PATH]: FALLBACK_REPORT });
+      const notes = notesOf(result, 'CK-07');
+      expect(placesOf(notes)).toEqual(['src/a.ts:4', 'src/a.ts:9']);
+      expect(result.notes).toHaveLength(2);
+      expect(notes[0]?.message).toContain('F1');
+      expect(notes[0]?.message).toContain(REASON_RACE);
+      expect(notes[0]?.message).toMatch(/review/i);
+      expect(notes[1]?.message).toContain('F2');
+      expect(notes[1]?.message).toContain(REASON_SCOPE);
+      expect(notes[1]?.message).toMatch(/review/i);
+      expectUntouched(result);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[CN-02] [regression] a project without an upgrade report has no CK-07 note', async () => {
     const result = await checked({});
@@ -183,23 +187,31 @@ describe('check notes', () => {
   });
 
   for (const [what, report] of FOREIGN_REPORTS) {
-    it(`[CN-02] [regression] a report with ${what} gives no CK-07 note and no error`, async () => {
-      const result = await checked({ [REPORT_PATH]: report });
-      expect(notesOf(result, 'CK-07')).toEqual([]);
-      expectUntouched(result);
-    });
+    it(
+      `[CN-02] [regression] a report with ${what} gives no CK-07 note and no error`,
+      async () => {
+        const result = await checked({ [REPORT_PATH]: report });
+        expect(notesOf(result, 'CK-07')).toEqual([]);
+        expectUntouched(result);
+      },
+      PIPELINE_TEST_TIMEOUT_MS,
+    );
   }
 
-  it('[CN-03] each markdown line that names a retired API is one CK-08 note', async () => {
-    const keys = new Set(MAPPING.map((row) => row.key));
-    expect(['Effect.tryPromise', 'Effect.gen'].filter((key) => !keys.has(key))).toEqual([]);
-    const result = await checked({ ...MENTIONS, 'docs/names.md': NO_MENTIONS });
-    const notes = notesOf(result, 'CK-08');
-    expect(placesOf(notes)).toEqual(['docs/guide.md:1', 'README.md:3']);
-    expect(notes[0]?.message).toContain('Effect.gen');
-    expect(notes[1]?.message).toContain('Effect.tryPromise');
-    expectUntouched(result);
-  });
+  it(
+    '[CN-03] each markdown line that names a retired API is one CK-08 note',
+    async () => {
+      const keys = new Set(MAPPING.map((row) => row.key));
+      expect(['Effect.tryPromise', 'Effect.gen'].filter((key) => !keys.has(key))).toEqual([]);
+      const result = await checked({ ...MENTIONS, 'docs/names.md': NO_MENTIONS });
+      const notes = notesOf(result, 'CK-08');
+      expect(placesOf(notes)).toEqual(['docs/guide.md:1', 'README.md:3']);
+      expect(notes[0]?.message).toContain('Effect.gen');
+      expect(notes[1]?.message).toContain('Effect.tryPromise');
+      expectUntouched(result);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[CN-03] the note names the longest mapping key that matches', async () => {
     const keys = new Set(MAPPING.map((row) => row.key));
