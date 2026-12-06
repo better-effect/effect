@@ -6,6 +6,7 @@ import { NO_PUBLIC_EXPORTS, PUBLIC_ENTRIES, publicExportsOf } from '../changed-l
 import { writeTree } from './support/isolated-git.ts';
 
 const ENTRY = 'packages/kernel/src/index.ts';
+const INTERNAL_ENTRY = 'packages/kernel/src/internal/index.ts';
 const SRC = 'packages/kernel/src';
 const SCHEMA_ENTRY = 'packages/schema/src/index.ts';
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
@@ -90,8 +91,8 @@ describe('[changed-lint-public] the public exports of an entry', () => {
     expect(publicExportsOf(root, [`${SRC}/missing.ts`, ENTRY])).toStrictEqual(OK_ONLY);
   });
 
-  it('[CLP-5] the default entries are the kernel and schema indexes and a root without them lists nothing', () => {
-    expect(PUBLIC_ENTRIES).toStrictEqual([ENTRY, SCHEMA_ENTRY]);
+  it('[CLP-5] the default entries are the kernel root, the kernel internal barrel and the schema index, and a root without them lists nothing', () => {
+    expect(PUBLIC_ENTRIES).toStrictEqual([ENTRY, INTERNAL_ENTRY, SCHEMA_ENTRY]);
     expect(publicExportsOf(rootWith({ 'unrelated.txt': 'x\n' }))).toStrictEqual(NO_PUBLIC_EXPORTS);
   });
 

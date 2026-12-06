@@ -29,6 +29,17 @@ const SUMMARY = /^changed-lint: (\d+) files, (\d+) findings$/;
 const FINDING_LINE = /^[^\s:]+:\S+ \S+ .+$/;
 const BORROWED =
   'export function drop(flag: boolean): void {\n  if (flag) {}\n  void Promise.resolve(1);\n}\n';
+const ASSERTED = "export const parsed = JSON.parse('1') as number;\n";
+const ASSERTION_TEXT = [
+  "export const parsed = JSON.parse('1') as number;",
+  'export const fixed = [1, 2] as const;',
+  'export const shaped = { size: 1 } satisfies { size: number };',
+  "export const loose = <number>JSON.parse('1');",
+  '',
+].join('\n');
+const DOUBLE_ASSERTED = "export const twice = JSON.parse('1') as unknown as string;\n";
+const ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
+const HINT = /type guard/;
 const DID_NOT_LOAD = /^changed-lint: .*eslint\.config\.ts did not load; nothing was linted$/m;
 const NO_MERGE_BASE =
   /^changed-lint: no merge base of origin\/main and HEAD \(run: git fetch origin\) [\s\S]*; nothing was linted$/m;
@@ -43,6 +54,12 @@ const DOC_BLOCK =
   '/** Gives the fixed answer. @internal @see https://github.com/better-effect/effect/issues/1054 */\n';
 const NOT_PUBLIC = /^packages\/kernel\/src\/internal\/other\.ts:1:1 @better-effect\/no-comments /;
 const FOREIGN_DOC = /^packages\/cache\/src\/memo\.ts:1:1 @better-effect\/no-comments /;
+const PROMISED = 'export function load(): Promise<number> {\n  return Promise.resolve(1);\n}\n';
+const AWAITED =
+  'export async function load(): Promise<number> {\n  const value = await Promise.resolve(1);\n  return value;\n}\n\nexport function size(): number {\n  return 1;\n}\n';
+const PROMISE_ASYNC = ' @typescript-eslint/promise-function-async ';
+const SYNC_CONTRACT = 'packages/kernel/src/fake-clock.ts';
+const CHECKED_NEIGHBOUR = 'packages/kernel/src/other-clock.ts';
 const THROWING_CONFIG = "throw new Error('config boom');\n";
 
 const CONFIG = `import tseslint from 'typescript-eslint';
@@ -434,6 +451,89 @@ describe('[changed-lint] the full rule set on the changed files', () => {
         fixture.environment,
       );
       expectLine(expectFindings(run(fixture), 1), FOREIGN_DOC);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-20] a type assertion in a changed file is reported with a hint, while as const and satisfies pass',
+    () => {
+      const findings = expectFindings(run(changed({ [MEMO]: ASSERTION_TEXT })), 1);
+      const assertion = (line: number): RegExp =>
+        new RegExp(
+          `^packages/cache/src/memo\\.ts:${String(line)}:\\d+ @typescript-eslint/consistent-type-assertions Do not use any type assertions\\. .*${HINT.source}`,
+        );
+      expectLine(findings, assertion(1));
+      expectLine(findings, assertion(4));
+      expect(findings.filter((line) => line.includes(` ${ASSERTION_RULE} `))).toHaveLength(2);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-21] a double assertion gives two findings on its line',
+    () => {
+      const findings = expectFindings(run(changed({ [MEMO]: DOUBLE_ASSERTED })), 1);
+      const onLine = findings.filter(
+        (line) =>
+          line.startsWith('packages/cache/src/memo.ts:1:') && line.includes(` ${ASSERTION_RULE} `),
+      );
+      expect(onLine, findings.join('\n')).toHaveLength(2);
+      for (const line of onLine) expect(line).toMatch(HINT);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-1786] a changed function that returns a promise without async is reported with its place',
+    () => {
+      const findings = expectFindings(run(changed({ [MEMO]: PROMISED })), 1);
+      expectLine(
+        findings,
+        /^packages\/cache\/src\/memo\.ts:1:\d+ @typescript-eslint\/promise-function-async Functions that return promises must be async\./,
+      );
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-22] [regression] an unchanged file with an assertion passes while a clean change is linted',
+    () => {
+      const fixture = repository({ 'packages/cache/src/old.ts': ASSERTED });
+      commitAll(fixture.root, { [MEMO]: CLEAN }, fixture.environment);
+      expectPass(run(fixture), 'changed-lint: 1 files, 0 findings');
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-1786-clean] [regression] an async function and a function without a promise pass this rule',
+    () => {
+      const result = run(changed({ [MEMO]: AWAITED }));
+      expect(linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC))).toStrictEqual(
+        [],
+      );
+      expect(result.stdout).toMatch(PASS_LINE);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-1786-sync] the fake clock file keeps its synchronous contract while its neighbour is checked',
+    () => {
+      const result = run(changed({ [SYNC_CONTRACT]: PROMISED, [CHECKED_NEIGHBOUR]: PROMISED }));
+      const reported = linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC));
+      expect(pathsOf(reported)).toStrictEqual([CHECKED_NEIGHBOUR]);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-1786-unchanged] [regression] an unchanged file with a finding does not fail a clean change',
+    () => {
+      const fixture = repository({ 'packages/cache/src/old.ts': PROMISED });
+      commitAll(fixture.root, { [MEMO]: CLEAN }, fixture.environment);
+      expectPass(run(fixture), 'changed-lint: 1 files, 0 findings');
     },
     PROCESS_TIMEOUT_MS,
   );
