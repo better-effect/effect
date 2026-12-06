@@ -7,6 +7,7 @@ import type {
   Type,
   TypeChecker,
 } from 'typescript';
+import { isRecord } from './ast.ts';
 
 export interface UndeclaredUse {
   readonly kind: 'error' | 'dep';
@@ -35,12 +36,17 @@ interface OpContextTypes {
   readonly deps: Type | undefined;
 }
 
-const isNode = (value: unknown): value is Node =>
-  typeof value === 'object' && value !== null && 'kind' in value && 'getSourceFile' in value;
+function isTsNode(value: unknown): value is Node {
+  return (
+    isRecord(value) &&
+    typeof value['kind'] === 'number' &&
+    typeof value['getSourceFile'] === 'function'
+  );
+}
 
 const isCall = (node: Node): node is CallExpression =>
   'expression' in node &&
-  isNode(node.expression) &&
+  isTsNode(node.expression) &&
   'arguments' in node &&
   Array.isArray(node.arguments);
 
@@ -54,7 +60,7 @@ const sortedUnique = (names: readonly string[]): readonly string[] =>
 
 function leftmostIdentifier(node: Node): Node {
   let current = node;
-  while ('expression' in current && isNode(current.expression)) {
+  while ('expression' in current && isTsNode(current.expression)) {
     current = current.expression;
   }
   return current;
