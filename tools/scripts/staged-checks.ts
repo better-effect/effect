@@ -120,11 +120,13 @@ async function gitOutput(
 }
 
 async function select(checkout: Checkout): Promise<Result<StagedPartition, ScriptIoError>> {
-  const staged = await gitOutput(checkout, [...DIFF_ARGS, ...STAGED_FILTER]);
+  const [staged, unstaged, deleted] = await Promise.all([
+    gitOutput(checkout, [...DIFF_ARGS, ...STAGED_FILTER]),
+    gitOutput(checkout, DIFF_ARGS),
+    gitOutput(checkout, [...DIFF_ARGS, ...DELETED_FILTER]),
+  ]);
   if (staged.kind !== 'ok') return staged;
-  const unstaged = await gitOutput(checkout, DIFF_ARGS);
   if (unstaged.kind !== 'ok') return unstaged;
-  const deleted = await gitOutput(checkout, [...DIFF_ARGS, ...DELETED_FILTER]);
   if (deleted.kind !== 'ok') return deleted;
   const gone = new Set(splitNul(deleted.value));
   const present = splitNul(staged.value).filter((file) => !gone.has(file));
