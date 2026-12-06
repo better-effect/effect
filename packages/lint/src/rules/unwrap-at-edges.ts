@@ -70,9 +70,18 @@ function sameNode(left: unknown, right: unknown): boolean {
   return rangeOf(left).join('-') === rangeOf(right).join('-');
 }
 
+interface DefinitionView {
+  readonly type: unknown;
+  readonly node: unknown;
+}
+
+function definitionOf(raw: unknown): DefinitionView | undefined {
+  return isRecord(raw) ? { type: raw['type'], node: raw['node'] } : undefined;
+}
+
 function argumentsOf(call: NodeRecord): readonly unknown[] {
   const args = call['arguments'];
-  return Array.isArray(args) ? (args as readonly unknown[]) : [];
+  return Array.isArray(args) ? args : [];
 }
 
 function hasTypeArguments(call: NodeRecord): boolean {
@@ -188,7 +197,7 @@ function unwrapAtEdges(): YagniRule {
         if (coreCalleeOf(context.sourceCode)(inner['callee']) !== 'run') return false;
         const variable = visibleVariable(scopeOf(context, call), access.name);
         const body = opBodyAt(call, names);
-        const definition = variable?.defs[0] as { type?: unknown; node?: unknown } | undefined;
+        const definition = definitionOf(variable?.defs[0]);
         if (variable === undefined || body === undefined || definition?.type !== 'Parameter') {
           return false;
         }
@@ -206,7 +215,6 @@ function unwrapAtEdges(): YagniRule {
         target: NodeRecord,
         access: OpContextAccess,
       ): boolean =>
-        (options.anywhere || coreCalleeOf(context.sourceCode)(call['callee']) === 'unwrap') &&
         namesStayBound(call, inner, access) &&
         (!options.anywhere || dropsNothing(call, inner)) &&
         bindsAsBefore(call, target);
@@ -255,7 +263,9 @@ function unwrapAtEdges(): YagniRule {
           wrappers = airlockWrappers(program, names);
           isUnwrap = options.anywhere
             ? exportCallees(context, program, { name: 'unwrap', modules: options.unwrapModules })
-            : (callee) => coreExportOf(callee, names) === 'unwrap';
+            : (callee) =>
+                coreExportOf(callee, names) === 'unwrap' &&
+                coreCalleeOf(context.sourceCode)(callee) === 'unwrap';
         },
         CallExpression(node: Node): void {
           if (exempt) return;
