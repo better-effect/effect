@@ -40,7 +40,7 @@ describe('core/resource', () => {
       });
       const block = usingBlock(resource(delayed(100, 123), release.fn), () => {
         log.push('using');
-        return Promise.resolve(1);
+        return 1;
       });
       const { pending } = await started(block, {
         clock,
@@ -75,7 +75,7 @@ describe('core/resource', () => {
       build: (log, release) =>
         usingBlock(resource(delayed(100, handleOf('slow')), release), () => {
           log.push('used');
-          return Promise.resolve('inner-value');
+          return 'inner-value';
         }),
       logged: ['used'],
     },
@@ -156,7 +156,7 @@ describe('core/resource', () => {
             await gates['release']?.promise;
             log.push('release end');
           }),
-          () => Promise.resolve('done'),
+          () => 'done',
         );
         const { pending, probe } = await started(block, {
           signal: controller.signal,
@@ -212,7 +212,7 @@ describe('core/resource', () => {
     const release = recordingRelease();
     const outcome = await run(
       resource(
-        op('acquiring')(() => Promise.resolve(acquire.fn())),
+        op('acquiring')(async () => await Promise.resolve(acquire.fn())),
         release.fn,
       ),
       {},
@@ -230,9 +230,7 @@ describe('core/resource', () => {
       const clock = manualClock();
       const controller = abortController();
       const release = recordingRelease();
-      const block = usingBlock(resource(failAfter(100, 'no-conn'), release.fn), () =>
-        Promise.resolve(1),
-      );
+      const block = usingBlock(resource(failAfter(100, 'no-conn'), release.fn), () => 1);
       const { pending } = await started(block, {
         clock,
         signal: controller.signal,

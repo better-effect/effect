@@ -29,7 +29,7 @@ describe('core/resource', () => {
     const res = resource(returning(handleOf('db')), () => {
       log.push('release');
     });
-    const block = usingBlock(res, (value) => Promise.resolve(value.id === 'db' ? 42 : 0));
+    const block = usingBlock(res, (value) => (value.id === 'db' ? 42 : 0));
     expect(await run(block)).toEqual({ kind: 'ok', value: 42 });
     expect(log).toEqual(['release']);
   });
@@ -55,7 +55,7 @@ describe('core/resource', () => {
       const res = resource(returning(123), (...args: unknown[]) => {
         calls.push(args);
       });
-      const block = usingBlock(res, (_value, ctx) => untilAborted(ctx.signal));
+      const block = usingBlock(res, async (_value, ctx) => await untilAborted(ctx.signal));
       const { pending } = await started(block, { signal: controller.signal });
       controller.abort('halt');
       const outcome = await pending;
@@ -70,7 +70,7 @@ describe('core/resource', () => {
     const failure = { code: 'E' };
     const release = recordingRelease();
     const block = usingBlock(resource(returning(handleOf('db')), release.fn), (_value, ctx) =>
-      Promise.resolve(ctx.fail(failure)),
+      ctx.fail(failure),
     );
     const outcome = await run(block);
     expect(outcome.kind).toBe('failure');
@@ -80,19 +80,19 @@ describe('core/resource', () => {
 
   const endingRows: ReadonlyArray<{
     readonly ending: string;
-    readonly body: (ctx: Ctx) => Promise<unknown>;
+    readonly body: (ctx: Ctx) => unknown;
     readonly abort: boolean;
     readonly expected: (thrown: Error) => Result<unknown, unknown>;
   }> = [
     {
       ending: 'returning "v"',
-      body: () => Promise.resolve('v'),
+      body: () => 'v',
       abort: false,
       expected: () => ({ kind: 'ok', value: 'v' }),
     },
     {
       ending: 'failing with "e"',
-      body: (ctx) => Promise.resolve(ctx.fail('e')),
+      body: (ctx) => ctx.fail('e'),
       abort: false,
       expected: () => ({ kind: 'failure', error: 'e' }),
     },
@@ -104,7 +104,7 @@ describe('core/resource', () => {
     },
     {
       ending: 'being aborted with "a"',
-      body: (ctx) => untilAborted(ctx.signal),
+      body: async (ctx) => await untilAborted(ctx.signal),
       abort: true,
       expected: () => ({ kind: 'aborted', reason: 'a' }),
     },
@@ -116,9 +116,7 @@ describe('core/resource', () => {
         const controller = abortController();
         const release = recordingRelease();
         const thrown = new Error('d');
-        const body = row.ending.startsWith('throwing')
-          ? (): Promise<unknown> => throwNow(thrown)
-          : row.body;
+        const body = row.ending.startsWith('throwing') ? (): unknown => throwNow(thrown) : row.body;
         const block = usingBlock(resource(returning(handleOf('db')), release.fn), (_v, ctx) =>
           body(ctx),
         );
@@ -156,7 +154,7 @@ describe('core/resource', () => {
     });
     const block = usingBlock(res, () => {
       log.push('using');
-      return Promise.resolve(1);
+      return 1;
     });
     expect(await run(block)).toEqual({
       kind: 'failure',
@@ -168,7 +166,7 @@ describe('core/resource', () => {
   it('[B-Effect-coreconc01-77] acquire that throws is a defect and release does not run', async () => {
     const opened = new Error('open-failed');
     const release = recordingRelease();
-    const block = usingBlock(resource(throwing(opened), release.fn), () => Promise.resolve(1));
+    const block = usingBlock(resource(throwing(opened), release.fn), () => 1);
     const outcome = await run(block);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(opened);
@@ -179,7 +177,7 @@ describe('core/resource', () => {
     const closed = new Error('close-failed');
     const block = usingBlock(
       resource(returning(handleOf('db')), () => throwNow(closed)),
-      () => Promise.resolve(1),
+      () => 1,
     );
     const outcome = await run(block);
     expect(outcome.kind).toBe('defect');
@@ -190,8 +188,11 @@ describe('core/resource', () => {
   it('[B-Effect-coreconc01-77] release that rejects asynchronously is a defect, same as a throw', async () => {
     const late = new Error('late-close');
     const block = usingBlock(
-      resource(returning(handleOf('db')), () => Promise.reject(late)),
-      () => Promise.resolve(1),
+      resource(returning(handleOf('db')), async () => {
+        await Promise.resolve();
+        throwNow(late);
+      }),
+      () => 1,
     );
     const outcome = await run(block);
     expect(outcome.kind).toBe('defect');
@@ -202,7 +203,7 @@ describe('core/resource', () => {
   for (const releaseDeadline of invalidDeadlines) {
     it(`[B-Effect-coreconc01-77] an invalid releaseDeadline is a misuse defect at run time: ${String(releaseDeadline)}`, async () => {
       const acquire = spy(() => handleOf('db'));
-      const acquiring = op('acquiring')(() => Promise.resolve(acquire.fn()));
+      const acquiring = op('acquiring')(async () => await Promise.resolve(acquire.fn()));
       const outcome = await run(resource(acquiring, () => undefined, { releaseDeadline }));
       expect(outcome.kind).toBe('defect');
       expect(defectOf(outcome)).toBeInstanceOf(RangeError);

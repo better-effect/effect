@@ -53,7 +53,7 @@ export async function started<A, E>(target: Op<A, E>, ctx?: RunContext): Promise
 
 export function usingBlock<T, A>(
   res: Op<Resource<T>, unknown>,
-  body: (value: T, ctx: Ctx) => Promise<A>,
+  body: (value: T, ctx: Ctx) => A | PromiseLike<A>,
 ): Op<A, unknown> {
   return op<{ errors: unknown }>('using-block')(async (ctx) => {
     await using held = await ctx.use(res);
@@ -64,7 +64,7 @@ export function usingBlock<T, A>(
 export function twoResources(
   first: Op<Resource<Handle>, unknown>,
   second: Op<Resource<Handle>, unknown>,
-  body: (ctx: Ctx) => Promise<unknown>,
+  body: (ctx: Ctx) => unknown,
 ): Op<unknown, unknown> {
   return op<{ errors: unknown }>('two-resources')(async (ctx) => {
     await using firstHeld = await ctx.use(first);

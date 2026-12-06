@@ -26,7 +26,12 @@ interface TempParent {
 
 async function tempParent(): Promise<TempParent> {
   const path = await mkdtemp(join(tmpdir(), 'better-effect-resource-'));
-  return { path, [Symbol.asyncDispose]: () => rm(path, { recursive: true, force: true }) };
+  return {
+    path,
+    [Symbol.asyncDispose]: async () => {
+      await rm(path, { recursive: true, force: true });
+    },
+  };
 }
 
 async function withParent(body: (parent: string) => Promise<void>): Promise<void> {
@@ -38,7 +43,10 @@ async function exists(path: string): Promise<boolean> {
   const outcome = await run(
     classifiedBy(
       (): false => false,
-      () => stat(path).then(() => true),
+      async () => {
+        await stat(path);
+        return true;
+      },
     ),
   );
   return outcome.kind === 'ok';
@@ -82,7 +90,7 @@ describe('core/resource', () => {
     const refused = new Error('no-connection');
     const typed = usingBlock(
       resource(failing('no-connection'), () => undefined),
-      () => Promise.resolve(1),
+      () => 1,
     );
     const makeDisposable = (): AsyncDisposable => throwNow(refused);
     const native = op('native')(async () => {
@@ -147,8 +155,10 @@ describe('core/resource', () => {
           let existedInside = false;
           const bodyStarted = deferred<undefined>();
           const tempDir = resource(
-            op('make-temp-dir')(() => mkdtemp(join(parent, 'prefix-'))),
-            (dir) => rm(dir, { recursive: true, force: true }),
+            op('make-temp-dir')(async () => await mkdtemp(join(parent, 'prefix-'))),
+            async (dir) => {
+              await rm(dir, { recursive: true, force: true });
+            },
           );
           const block = usingBlock(tempDir, async (dir, ctx) => {
             path = dir;
@@ -180,8 +190,10 @@ describe('core/resource', () => {
   it('[B-FileSystem-misc01-01] a temp directory that was already removed does not turn the release into a defect', async () => {
     await withParent(async (parent) => {
       const tempDir = resource(
-        op('make-temp-dir')(() => mkdtemp(join(parent, 'prefix-'))),
-        (dir) => rm(dir, { recursive: true, force: true }),
+        op('make-temp-dir')(async () => await mkdtemp(join(parent, 'prefix-'))),
+        async (dir) => {
+          await rm(dir, { recursive: true, force: true });
+        },
       );
       const block = usingBlock(tempDir, async (dir) => {
         await rm(dir, { recursive: true, force: true });
@@ -204,7 +216,9 @@ describe('core/resource', () => {
           await writeFile(file, 'content');
           return { dir, file };
         }),
-        (held) => rm(held.dir, { recursive: true, force: true }),
+        async (held) => {
+          await rm(held.dir, { recursive: true, force: true });
+        },
       );
       let seen:
         | {

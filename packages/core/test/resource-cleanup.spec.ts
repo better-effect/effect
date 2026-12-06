@@ -60,7 +60,7 @@ describe('core/resource', () => {
             },
             { releaseDeadline: 500 },
           ),
-          () => Promise.resolve('done'),
+          () => 'done',
         );
         const { pending } = await started(block, { clock });
         await clock.advance(500);
@@ -92,7 +92,7 @@ describe('core/resource', () => {
           },
           { releaseDeadline: 500 },
         ),
-        () => Promise.resolve('done'),
+        () => 'done',
       );
       const { pending } = await started(block, { clock });
       await clock.advance(499);
@@ -112,7 +112,7 @@ describe('core/resource', () => {
           resource(returning(handleOf('db')), async () => {
             await gates['release']?.promise;
           }),
-          () => Promise.resolve('done'),
+          () => 'done',
         );
         const { pending, probe } = await started(block, { clock });
         await clock.advance(29_999);
@@ -185,7 +185,7 @@ describe('core/resource', () => {
         await Promise.resolve();
         log.push('later:end');
       });
-      const block = twoResources(earlier, later, () => Promise.resolve('done'));
+      const block = twoResources(earlier, later, () => 'done');
       const outcome = await run(block, {}, { signal: controller.signal });
       expect(log).toEqual(['later:end', 'earlier:end']);
       expect(outcome.kind).toBe('aborted');
@@ -207,7 +207,7 @@ describe('core/resource', () => {
           await gates['later']?.promise;
           log.push('later:end');
         });
-        const block = twoResources(earlier, later, () => Promise.resolve('done'));
+        const block = twoResources(earlier, later, () => 'done');
         const { pending } = await started(block, { signal: controller.signal });
         controller.abort('halt');
         await flushAll(TEN_TURNS);
@@ -260,7 +260,7 @@ describe('core/resource', () => {
     const releaseFailed = new Error('release-failed');
     const block = usingBlock(
       resource(returning(handleOf('db')), () => throwNow(releaseFailed)),
-      (_value, ctx) => Promise.resolve(ctx.fail('usage failure')),
+      (_value, ctx) => ctx.fail('usage failure'),
     );
     const outcome = await run(block);
     expect(outcome).toEqual({
@@ -274,7 +274,7 @@ describe('core/resource', () => {
   it('[B-Scope-coreconc03-04] a failing body with a throwing cleanup has the same shape', async () => {
     const block = usingBlock(
       resource(returning(handleOf('db')), () => throwNow('release')),
-      (_value, ctx) => Promise.resolve(ctx.fail('error')),
+      (_value, ctx) => ctx.fail('error'),
     );
     expect(await run(block)).toEqual({
       kind: 'defect',
@@ -290,7 +290,7 @@ describe('core/resource', () => {
       const releaseFailed = new Error('release-failed');
       const block = usingBlock(
         resource(returning(handleOf('db')), () => throwNow(releaseFailed)),
-        (_value, ctx) => untilAborted(ctx.signal),
+        async (_value, ctx) => await untilAborted(ctx.signal),
       );
       const { pending } = await started(block, { signal: controller.signal });
       controller.abort('halt');
@@ -317,7 +317,7 @@ describe('core/resource', () => {
       log.push('later');
       return throwNow(laterError);
     });
-    const outcome = await run(twoResources(earlier, later, () => Promise.resolve('done')));
+    const outcome = await run(twoResources(earlier, later, () => 'done'));
     expect(log).toEqual(['later', 'earlier']);
     expect(outcome.kind).toBe('defect');
     const found = reachable(outcome);
@@ -338,7 +338,7 @@ describe('core/resource', () => {
       laterRuns += 1;
       return throwNow(laterBroke);
     });
-    const outcome = await run(twoResources(earlier, later, () => Promise.resolve('done')));
+    const outcome = await run(twoResources(earlier, later, () => 'done'));
     expect(log).toEqual(['earlier:end']);
     expect(laterRuns).toBe(1);
     expect(outcome.kind).toBe('defect');
