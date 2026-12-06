@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 import { runModuleStateReport } from '../module-state-report.ts';
 import type { ModuleStateFinding } from '../module-state-report.ts';
@@ -28,7 +29,10 @@ const isRuleObject = (finding: ModuleStateFinding): boolean =>
 describe('the module state of the lint rules', () => {
   beforeAll(async () => {
     const report = await runModuleStateReport({ root: WORKSPACE });
-    findings.push(...report.findings.filter((finding) => finding.file.startsWith(RULES_FOLDER)));
+    if (report.kind !== 'ok') unreachable('the module-state report failed');
+    findings.push(
+      ...report.value.findings.filter((finding) => finding.file.startsWith(RULES_FOLDER)),
+    );
   }, REPORT_TIMEOUT_MS);
 
   it('[MR-01] [regression] the report reads the lint rules', () => {
