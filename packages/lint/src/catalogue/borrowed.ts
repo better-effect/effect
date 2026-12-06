@@ -126,7 +126,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: 'import/no-extraneous-dependencies',
       host: RSLINT,
-      internal: [on(DEPENDENCY_SCOPE, [{ devDependencies: false, optionalDependencies: false }])],
+      internal: [
+        on(DEPENDENCY_SCOPE, [
+          { devDependencies: false, optionalDependencies: false, includeTypes: true },
+        ]),
+      ],
     },
     {
       id: 'node/no-unpublished-import',
