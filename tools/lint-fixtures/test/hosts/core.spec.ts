@@ -56,6 +56,24 @@ const ROWS: readonly HostRow[] = [
     rules: { rslint: 'prefer-const' },
   },
   {
+    id: 'LH-1792-1',
+    file: 'preserve-caught-error.ts',
+    title: 'rethrow in catch without the cause is reported by rslint',
+    rules: { rslint: 'preserve-caught-error' },
+  },
+  {
+    id: 'LH-1792-2',
+    file: 'promise-executor-return.ts',
+    title: 'promise executor that returns a value is reported by rslint',
+    rules: { rslint: 'no-promise-executor-return' },
+  },
+  {
+    id: 'LH-1792-3',
+    file: 'unsafe-finally.ts',
+    title: 'return inside finally is reported by rslint',
+    rules: { rslint: 'no-unsafe-finally' },
+  },
+  {
     id: 'LH-1793-1',
     file: 'param-reassign.ts',
     title: 'assignment to a parameter is reported by rslint',

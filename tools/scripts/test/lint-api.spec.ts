@@ -148,7 +148,7 @@ function thrownBy(act: () => unknown): Error {
     act();
   } catch (error) {
     if (error instanceof Error) return error;
-    throw new Error('something that is not an Error was thrown');
+    throw new Error('something that is not an Error was thrown', { cause: error });
   }
   throw new Error('expected a throw, but a value came back');
 }
