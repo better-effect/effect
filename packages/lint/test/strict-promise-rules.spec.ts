@@ -60,6 +60,8 @@ interface Report {
   readonly severity: unknown;
 }
 
+const isLinterConfig = (value: unknown): value is Linter.Config => isRecord(value);
+
 function eslintReports(
   source: string,
   config: readonly FlatConfigEntry[],
@@ -71,9 +73,8 @@ function eslintReports(
     languageOptions: { parser: tseslint.parser },
     plugins: { '@typescript-eslint': tseslint.plugin },
   };
-  const messages = linter.verify(source, [host, ...config] as unknown as Linter.Config[], {
-    filename: 'a.ts',
-  });
+  const all: readonly unknown[] = [host, ...config];
+  const messages = linter.verify(source, all.filter(isLinterConfig), { filename: 'a.ts' });
   return messages
     .filter((message) => message.ruleId === rule)
     .map((message) => ({
