@@ -227,7 +227,7 @@ describe('[presets] generated presets', () => {
   });
 
   it('[presets] an empty or unreadable oxlint rule list fails with a message naming the command (invalid)', async () => {
-    const reading = (stdout: string | null): Promise<RuleList> =>
+    const reading = async (stdout: string | null): Promise<RuleList> =>
       oxlintRuleIds({ signal: null, status: 0, stdout });
     for (const stdout of [null, ' ']) {
       expect(await reading(stdout), String(stdout)).toMatchObject({
