@@ -17,7 +17,6 @@ const op = (spec: string, context: string, ...body: string[]): string =>
 const BOOM = '<{ errors: Boom }>';
 const FAIL = '{ fail }';
 
-/** A failure that ends a statement: the rule converts the generator and the statement reads `return fail(...)`. */
 const rewritten = (name: string, body: readonly string[], ...out: string[]): InvalidCase => ({
   name: `[migrate-gen][T-1378] ${name}`,
   code: gen(...body),
@@ -26,7 +25,6 @@ const rewritten = (name: string, body: readonly string[], ...out: string[]): Inv
   output: op(BOOM, FAIL, ...out),
 });
 
-/** A failure declarator or assignment with no automatic rewrite: `fallbackYield` at the yield, no fix. */
 const fallback = (
   name: string,
   body: readonly string[],

@@ -5,14 +5,10 @@ import { report, reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { migrateCacheRule } from '../../src/rules/migrate-cache.ts';
 
-// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
-// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
-// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Cache, Duration, Effect, Exit } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
-// T-1188: the cross-file scenarios import the construction from another module.
 const IMPORT_MEMO = "import { makeItemCache } from './lookup.ts';";
 const LISTED = [{ memoExports: ['makeItemCache'] }];
 const importedRead = withHeader(
