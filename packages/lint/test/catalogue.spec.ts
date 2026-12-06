@@ -1028,12 +1028,18 @@ describe('catalogue and the registered rules', () => {
       'no-eval',
       'no-floating-promises',
       'no-misused-promises',
+      'no-multiple-resolved',
       'no-namespace',
       'no-new-func',
+      'no-thenable',
     ]);
     const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
+    const OTHER_NAMESPACES: Readonly<Record<string, string>> = {
+      'no-thenable': 'unicorn/no-thenable',
+      'no-multiple-resolved': 'promise/no-multiple-resolved',
+    };
     const thirdPartyId = (id: string): string =>
-      CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
+      CORE_IDS.has(id) ? id : (OTHER_NAMESPACES[id] ?? `@typescript-eslint/${id}`);
     for (const row of builtBorrowed) expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
   });
 
@@ -1498,7 +1504,9 @@ describe('catalogue row attributes', () => {
       'consistent-type-imports',
       'no-floating-promises',
       'no-misused-promises',
+      'no-multiple-resolved',
       'no-namespace',
+      'no-thenable',
     ]) {
       expect(rowOf(id)?.kind, id).toBe('borrowed');
       expect(rowOf(id)?.status, id).toBe('built');
