@@ -34,13 +34,11 @@ declare module '@better-effect/core' {
     readonly _tag: Tag;
     readonly name: Tag;
   }
-  export interface NamedErrorConstructor<Tag extends string> {
-    // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` fields default
-    new <Fields extends object = {}>(
-      // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` check
-      ...args: {} extends Fields ? [fields?: Fields] : [fields: Fields]
-    ): NamedError<Tag> & Readonly<Fields>;
-  }
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` fields default
+  export type NamedErrorConstructor<Tag extends string> = new <Fields extends object = {}>(
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- mirrors the printed `{}` check
+    ...args: {} extends Fields ? [fields?: Fields] : [fields: Fields]
+  ) => NamedError<Tag> & Readonly<Fields>;
   export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
   export function fail<E>(error: E): Op<never, E>;
   export type Outcome<A, E = never> =
