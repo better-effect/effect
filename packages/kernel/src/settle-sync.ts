@@ -1,5 +1,4 @@
+import { notImplemented } from './not-implemented.ts';
 import type { Result } from './result.ts';
 
-export function settleSync<A>(call: () => A): Result<A, never> {
-  return { kind: 'aborted', reason: call };
-}
+export const settleSync: <A>(call: () => A) => Result<A, never> = notImplemented;
