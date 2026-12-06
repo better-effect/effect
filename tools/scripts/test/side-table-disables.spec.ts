@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from '@rstest/core';
@@ -43,7 +44,7 @@ function newEslint(fix: boolean): ESLint {
 
 async function resultOf(code: string, file: string, fix = false): Promise<ESLint.LintResult> {
   const [result] = await newEslint(fix).lintText(code, { filePath: file });
-  if (result === undefined) throw new TypeError('ESLint returned no result');
+  ok(result !== undefined);
   return result;
 }
 
