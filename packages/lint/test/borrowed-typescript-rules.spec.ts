@@ -186,7 +186,7 @@ describe('DL-166 generated presets', () => {
       expect(typescript.length, name).toBeGreaterThan(0);
       expect(typescript[0]?.rules, name).toEqual({ [FLAT_ID]: VALUE });
     }
-    expect(tiers['adopt']?.[1]?.rules).toEqual({ [FLAT_ID]: ['warn', OPTIONS] });
+    expect((tiers['adopt'] ?? [])[1]?.rules).toEqual({ [FLAT_ID]: ['warn', OPTIONS] });
     expect(tiers['typed']).toBeUndefined();
   });
 
