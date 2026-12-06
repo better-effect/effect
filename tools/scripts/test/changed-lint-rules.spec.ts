@@ -245,7 +245,7 @@ describe('[changed-lint-rules] the full rule set', () => {
     }
   });
 
-  it('[CLR-1786] the promise rule is an error everywhere except the six synchronous-contract files', async () => {
+  it('[CLR-1786] [regression] the promise rule is an error everywhere except the six synchronous-contract files', async () => {
     const found = async (files: readonly string[]): Promise<readonly unknown[]> =>
       Promise.all(
         files.map(async (file) =>
