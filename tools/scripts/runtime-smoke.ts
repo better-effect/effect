@@ -18,6 +18,7 @@ import process, { argv, cwd, env } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { DEFAULT_PACKAGES_ROOT, listPublishable } from './pack-offline.ts';
 import type { PackageDir } from './pack-offline.ts';
+import { isUnknownList } from './unknown-list.ts';
 
 export const SMOKE_TIMEOUT_MS = 60_000;
 
@@ -119,7 +120,7 @@ function publishedManifest(dir: string): Fields {
 
 function targetsOf(value: unknown): readonly string[] {
   if (typeof value === 'string') return JAVASCRIPT_FILE.test(value) ? [value] : [];
-  if (Array.isArray(value)) return (value as readonly unknown[]).flatMap(targetsOf);
+  if (isUnknownList(value)) return value.flatMap(targetsOf);
   if (!isRecord(value)) return [];
   return Object.entries(value).flatMap(([condition, nested]) =>
     condition === TYPES_CONDITION ? [] : targetsOf(nested),
@@ -233,7 +234,7 @@ function copyPackage(stage: string, published: Published): void {
   const target = stagedFolder(stage, published);
   mkdirSync(target, { recursive: true });
   const listed = published.manifest['files'];
-  const files = Array.isArray(listed) ? (listed as readonly unknown[]) : [];
+  const files = isUnknownList(listed) ? listed : [];
   for (const file of files.filter((item) => typeof item === 'string')) {
     const from = path.join(published.dir, file);
     if (existsSync(from)) cpSync(from, path.join(target, file), { recursive: true });

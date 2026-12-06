@@ -17,7 +17,6 @@ afterAll(cleanupProjects);
 
 const run = promisify(execFile);
 
-// Router shape (T-852 run 3, src/cli/endpoint.ts and test/endpoint.test.ts): a service whose member is an Effect value.
 const SERVICE = [
   "import { Context, Effect } from 'effect';",
   '',
@@ -52,7 +51,6 @@ const HARNESS = [
   '',
 ].join('\n');
 
-// The upgrade pipeline writes this file; the codemod alone does not, so the fixture brings a stand-in.
 const LOG = [
   'export const consoleLogger = () => ({',
   '  debug: (_m: string) => undefined,',
