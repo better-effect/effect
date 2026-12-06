@@ -14,10 +14,12 @@ import {
   sweepRange,
 } from './changed-lint-files.ts';
 import type { SweepRange } from './changed-lint-files.ts';
+import { directiveFindings, readListed } from './changed-lint-listed.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
 import { REPO_BORROWED, RULE_HINTS, fullSet, promiseAsyncSet } from './changed-lint-rules.ts';
 import type { BorrowedEntry } from './changed-lint-rules.ts';
 import { NO_AUTOFIX, SWEEP_TRAILER, settled, verifySweeps } from './changed-lint-sweep.ts';
+import type { Outcome } from './changed-lint-sweep.ts';
 
 const NAME = 'changed-lint';
 const NOT_ENFORCED = `${NAME}: not enforced until packages/kernel is on the base (DL-224)`;
@@ -28,8 +30,17 @@ const CONFIG_FILE = 'eslint.config.ts';
 const LINT_ENTRY = path.resolve(import.meta.dirname, '../../packages/lint/src/index.ts');
 
 type Configured =
-  | { readonly ok: true; readonly config: readonly Linter.Config[] }
+  | {
+      readonly ok: true;
+      readonly config: readonly Linter.Config[];
+      readonly listedConfig: readonly Linter.Config[];
+    }
   | { readonly ok: false; readonly reason: string };
+
+interface Linted {
+  readonly code: number;
+  readonly remaining: readonly string[];
+}
 
 type Command =
   | { readonly kind: 'base'; readonly base: string }
@@ -130,13 +141,19 @@ async function configOf(root: string): Promise<Configured> {
     };
   }
   const { plugin, borrowed } = entry;
-  const ruleSet = fullSet({
-    ours: plugin,
-    local,
-    borrowed: [...borrowed.recommended, ...borrowed.typed, ...REPO_BORROWED],
-    publicExports: publicExportsOf(root),
-  });
-  return { ok: true, config: [...base, ...ruleSet, ...promiseAsyncSet()] };
+  const localPlugin = local;
+  const ruleSetOf = (extra: readonly BorrowedEntry[]): readonly Linter.Config[] =>
+    fullSet({
+      ours: plugin,
+      local: localPlugin,
+      borrowed: [...borrowed.recommended, ...borrowed.typed, ...extra],
+      publicExports: publicExportsOf(root),
+    });
+  return {
+    ok: true,
+    config: [...base, ...ruleSetOf(REPO_BORROWED), ...promiseAsyncSet()],
+    listedConfig: [...base, ...ruleSetOf([])],
+  };
 }
 
 async function lint(
@@ -160,14 +177,36 @@ async function lintChanged(
   config: readonly Linter.Config[],
   range: SweepRange,
   files: readonly string[],
-): Promise<number> {
+): Promise<Outcome<Linted>> {
+  if (files.length === 0) {
+    say(`${NAME}: 0 files`);
+    return { ok: true, value: { code: 0, remaining: [] } };
+  }
   const sweeper = createSweeper(config, root);
   const verified = await verifySweeps({ root, range, environment: env, sweeper }, files);
-  if (!verified.ok) return refuse(verified.reason);
+  if (!verified.ok) return verified;
   const { notices, failures, remaining } = verified.value;
   for (const line of [...notices, ...failures]) say(line);
   const code = await lint(root, config, remaining);
-  return failures.length > 0 ? EXIT_FINDINGS : code;
+  return { ok: true, value: { code: failures.length > 0 ? EXIT_FINDINGS : code, remaining } };
+}
+
+async function lintListed(
+  root: string,
+  config: readonly Linter.Config[],
+  listed: readonly string[],
+  linted: readonly string[],
+): Promise<number> {
+  const problems = await directiveFindings(root, listed);
+  const present = listed.filter(
+    (file) => existsSync(path.join(root, file)) && !linted.includes(file),
+  );
+  const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: [...config] });
+  const results = present.length === 0 ? [] : await eslint.lintFiles([...present]);
+  const lines = [...problems, ...report(root, results)];
+  for (const line of lines) say(line);
+  say(`${NAME}: listed ${String(listed.length)} files, ${String(lines.length)} findings`);
+  return lines.length === 0 ? 0 : EXIT_FINDINGS;
 }
 
 async function sweepFiles(root: string, rule: string, files: readonly string[]): Promise<number> {
@@ -208,6 +247,23 @@ function commandOf(args: readonly string[]): Command | undefined {
   return base === undefined ? undefined : { kind: 'base', base };
 }
 
+async function lintRun(root: string, range: SweepRange, files: readonly string[]): Promise<number> {
+  const listed = await readListed(root);
+  if (!listed.ok) return refuse(listed.reason);
+  if (files.length === 0 && listed.files.length === 0) {
+    say(`${NAME}: 0 files`);
+    return 0;
+  }
+  const configured = await configOf(root);
+  if (!configured.ok) return refuse(configured.reason);
+  const outcome = await lintChanged(root, configured.config, range, files);
+  if (!outcome.ok) return refuse(outcome.reason);
+  const { code, remaining } = outcome.value;
+  if (listed.files.length === 0) return code;
+  const second = await lintListed(root, configured.listedConfig, listed.files, remaining);
+  return code === 0 ? second : EXIT_FINDINGS;
+}
+
 async function changedRun(root: string, base: string): Promise<number> {
   const range = sweepRange(root, base, env);
   if (!range.ok) return refuse(range.reason);
@@ -218,13 +274,7 @@ async function changedRun(root: string, base: string): Promise<number> {
     say(NOT_ENFORCED);
     return 0;
   }
-  if (changed.files.length === 0) {
-    say(`${NAME}: 0 files`);
-    return 0;
-  }
-  const configured = await configOf(root);
-  if (!configured.ok) return refuse(configured.reason);
-  return await lintChanged(root, configured.config, range.range, changed.files);
+  return await lintRun(root, range.range, changed.files);
 }
 
 async function main(args: readonly string[], root: string): Promise<number> {
