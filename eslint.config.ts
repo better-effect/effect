@@ -21,6 +21,7 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-non-null-assertion': 'error',
+      '@typescript-eslint/prefer-nullish-coalescing': 'error',
       '@typescript-eslint/consistent-type-imports': [
         'error',
         { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
@@ -93,10 +94,8 @@ export default defineConfig([
     files: [
       'packages/cli/src/bench/runtime.ts',
       'packages/cli/src/bench/tests-read.ts',
-      'packages/cli/src/check/fix.ts',
       'packages/cli/src/codemod.ts',
       'packages/cli/src/deps.ts',
-      'packages/cli/src/dist-scan.ts',
       'packages/cli/src/polish.ts',
       'packages/cli/src/polish/launchers.ts',
       'packages/cli/src/repair.ts',
@@ -113,7 +112,6 @@ export default defineConfig([
       'packages/wire/src/wire.ts',
       'tools/scripts/behaviour-coverage.ts',
       'tools/scripts/check-boundaries.ts',
-      'tools/scripts/check-pr-frozen.ts',
       'tools/scripts/lint-parity.ts',
       'tools/scripts/release-version.ts',
     ],

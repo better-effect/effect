@@ -1,17 +1,12 @@
+import { NamedError, err, op, ok, scope, settle } from '@better-effect/kernel';
 import {
   NEVER_ABORTED_SIGNAL,
-  NamedError,
   checkMs,
-  err,
   invoke,
   isAborted,
-  op,
-  ok,
   reportEnding,
   resolveContext,
-  scope,
-  settle,
-} from '@better-effect/kernel';
+} from '@better-effect/kernel/internal';
 import type {
   Clock,
   Ok,
@@ -63,8 +58,8 @@ async function endingOf(
   return (settled as Ok<Ending>).value;
 }
 
-function raise(ending: Ending): Promise<OpResult<unknown, unknown>> {
-  return invoke(() => Promise.resolve(ending), undefined, undefined);
+async function raise(ending: Ending): Promise<OpResult<unknown, unknown>> {
+  return invoke(async () => Promise.resolve(ending), undefined, undefined);
 }
 
 function valueOf(ending: Exclude<Ending, { readonly kind: 'ok' }>): unknown {
@@ -145,7 +140,7 @@ async function runResource(
     signal.throwIfAborted();
   }
   let disposal: Promise<void> | undefined;
-  const dispose = (): Promise<void> => {
+  const dispose = async (): Promise<void> => {
     disposal ??= (async () => {
       const abortedBefore = isAborted(signal);
       await raise(await boundedEnding(release, value, deadline, resolved.clock));
@@ -168,7 +163,7 @@ export function resource(
   release: Release,
   options?: ResourceOptions,
 ): Op<unknown, unknown, unknown> {
-  return (deps: unknown, ctx?: RunContext) =>
+  return async (deps: unknown, ctx?: RunContext) =>
     runResource(
       acquire,
       release,

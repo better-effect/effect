@@ -26,7 +26,6 @@ function asEntries(value: unknown): readonly Record<string, unknown>[] {
   return rows;
 }
 
-/** The runtime export names before the public types were added; the types must not change this list. */
 const RUNTIME_EXPORTS: readonly string[] = [
   'BORROWED_TYPESCRIPT_FILES',
   'CHECK_DEFAULTS',
@@ -50,9 +49,9 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'presets',
   'renderOxlintPreset',
   'repoConfigs',
+  'rowOf',
 ];
 
-/** Every registered rule name; the exhaustive record type makes a missing or extra name a compile error. */
 const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-unsafe-transient': true,
   'core-mcwa-only': true,
@@ -182,6 +181,13 @@ describe('lint public entry', () => {
       duplicateMinTokens: 50,
       duplicateMinLines: 5,
     });
+  });
+
+  it('[CS-11c] rowOf finds a row and answers undefined for an unknown id', async () => {
+    const rowOf = (await loadEntry())['rowOf'] as ((id: string) => unknown) | undefined;
+    expect(typeof rowOf).toBe('function');
+    expect(rowOf?.('no-effect-import')).toMatchObject({ id: 'no-effect-import' });
+    expect(rowOf?.('made-up')).toBeUndefined();
   });
 
   it('[exports] no wildcard re-exports', async () => {
