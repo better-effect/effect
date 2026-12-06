@@ -56,7 +56,10 @@ describe('upgrade failure record', () => {
   it('[UF-997-1] [regression] files the codemod cannot write end the run after the codemod stage', async () => {
     const w = formatterWorld([], []);
     const code = await upgrade(
-      { ...FAKE_BASE, stages: stagesWith({ codemod: () => Promise.resolve(codemodWithError()) }) },
+      {
+        ...FAKE_BASE,
+        stages: stagesWith({ codemod: async () => Promise.resolve(codemodWithError()) }),
+      },
       w.ports,
     );
     const written = record(w);
@@ -85,8 +88,8 @@ describe('upgrade failure record', () => {
   it('[UF-997-3] [regression] a stage that throws outranks the type errors that repair reported', async () => {
     const w = formatterWorld([], []);
     const stages = stagesWith({
-      repair: () => Promise.resolve(repairWithTypeError()),
-      check: () => Promise.reject(new Error('boom in check')),
+      repair: async () => Promise.resolve(repairWithTypeError()),
+      check: async () => Promise.reject(new Error('boom in check')),
     });
     const code = await upgrade({ ...FAKE_BASE, stages }, w.ports);
     expect(code).toBe(ExitCode.INTERNAL);
@@ -95,7 +98,7 @@ describe('upgrade failure record', () => {
 
   it('[UF-997-4] [regression] a stage that throws removes the before worktree once', async () => {
     const w = formatterWorld([], []);
-    const stages = stagesWith({ repair: () => Promise.reject(new Error('boom in repair')) });
+    const stages = stagesWith({ repair: async () => Promise.reject(new Error('boom in repair')) });
     const code = await upgrade({ ...FAKE_BASE, bench: true, stages }, w.ports);
     const removals = w.execCalls.filter(
       (call) => call.args.includes('worktree') && call.args.includes('remove'),
@@ -111,11 +114,11 @@ describe('upgrade failure record', () => {
       ...w.ports,
       fs: {
         ...w.ports.fs,
-        rename: (from, to) =>
+        rename: async (from, to) =>
           to === RECORD ? Promise.reject(new Error('disk full')) : w.ports.fs.rename(from, to),
       },
     };
-    const stages = stagesWith({ repair: () => Promise.reject(new Error('boom in repair')) });
+    const stages = stagesWith({ repair: async () => Promise.reject(new Error('boom in repair')) });
     const code = await upgrade({ ...FAKE_BASE, stages }, ports);
     expect(code).toBe(ExitCode.INTERNAL);
     expect(w.files.has(RECORD)).toBe(false);
@@ -124,7 +127,9 @@ describe('upgrade failure record', () => {
   it('[UF-997-6] [regression] a run that fails inside preflight records the running Node version', async () => {
     const w = formatterWorld([], []);
     const { nodeVersion, ...withoutVersion } = FAKE_BASE;
-    const stages = stagesWith({ preflight: () => Promise.reject(new Error('boom in preflight')) });
+    const stages = stagesWith({
+      preflight: async () => Promise.reject(new Error('boom in preflight')),
+    });
     const code = await upgrade({ ...withoutVersion, stages }, w.ports);
     const written = record(w);
     expect(nodeVersion).toBeDefined();
