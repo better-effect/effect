@@ -149,8 +149,12 @@ export async function exitCodeOf(
   return ExitCode.INTERNAL;
 }
 
+async function runCli(): Promise<number> {
+  return main(argv.slice(2), nodeIo(process.cwd()));
+}
+
 async function startCli(): Promise<number> {
-  return exitCodeOf(main(argv.slice(2), nodeIo(process.cwd())), (text) => {
+  return exitCodeOf(runCli(), (text) => {
     process.stderr.write(text);
   });
 }
