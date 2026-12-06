@@ -101,15 +101,15 @@ async function runReport(io: Io): Promise<ExitCode> {
   return ExitCode.OK;
 }
 
-export function main(args: readonly string[], io: Io): Promise<ExitCode> {
+export async function main(args: readonly string[], io: Io): Promise<ExitCode> {
   const [command, ...rest] = args;
   if (command === '--help' || command === '-h') {
     io.out(USAGE);
-    return Promise.resolve(ExitCode.OK);
+    return ExitCode.OK;
   }
   if (command === undefined || !COMMANDS.includes(command)) {
     io.err(command === undefined ? USAGE : `Unknown command: ${command}\n\n${USAGE}`);
-    return Promise.resolve(ExitCode.USAGE);
+    return ExitCode.USAGE;
   }
   switch (command) {
     case 'upgrade':
@@ -139,7 +139,7 @@ export async function exitCodeOf(
   pending: Promise<number>,
   report: (text: string) => void,
 ): Promise<number> {
-  const settled = await attempt(() => pending);
+  const settled = await attempt(async () => await pending);
   if (settled.ok) {
     return settled.value;
   }
