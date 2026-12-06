@@ -4,7 +4,8 @@ This document says how work moves through the team: the roles, the labels, the t
 
 ## Contents
 
-- [The team: activities, not fixed agents](#the-team-activities-not-fixed-agents)
+- [The team](#the-team)
+- [Staffing](#staffing)
 - [Labels and state (owner decision Q110, DL-189)](#labels-and-state-owner-decision-q110-dl-189)
 - [Pickable](#pickable)
 - [Checks and merge-ready](#checks-and-merge-ready)
@@ -25,30 +26,189 @@ This document says how work moves through the team: the roles, the labels, the t
 - [Open items (owner decides)](#open-items-owner-decides)
 - [Why it is built this way](#why-it-is-built-this-way)
 
-## The team: activities, not fixed agents
+## The team
 
-Work is split into activities. A session takes an activity when its brief, or the supervisor's wake message, names that activity's runbook. Sessions run on several machines (T3 Code threads, Claude Code in VS Code, the owner's and teammates' computers) and coordinate only through GitHub. Nobody hands an issue to a worker: each worker picks and claims its own (section "Pickable").
+The team is a set of roles. A role is one job with one runbook in `docs/agent-guide/runbooks/`. A session takes a role when its brief, or the supervisor's wake message, names that runbook. Sessions run on several machines and coordinate only through GitHub.
 
-| Activity    | Runbook          | Runs as                                                                                                              | Trigger                                       | Rows it acts on                                               |
-| ----------- | ---------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------- |
-| Supervisor  | `supervisor.md`  | T3 scheduled task, one pass every 5 minutes, fresh session, `claude-opus-5-5`                                        | the timer                                     | I01, I02, I23, I26, I27, I30–I34, I36, P08, P11, P12, W04–W08 |
-| Watchdog    | `watchdog.md`    | T3 scheduled task, one pass every 30 minutes, fresh session, `claude-opus-5-5` (DL-254 work order)                   | the timer                                     | I01, W04–W07                                                  |
-| Sync        | `sync.md`        | 1 × `claude-sonnet-5-5`                                                                                              | a Drive change, or the owner asks             | I28, I29                                                      |
-| Planning    | `planning.md`    | 1 × `claude-opus-5-5`, plus FLEX                                                                                     | pickable `stage:plan`                         | I03, I06, I07                                                 |
-| Plan review | `plan-review.md` | 1 × `gpt-6.2-sol`                                                                                                    | pickable `stage:plan-review`                  | I03, I08–I12                                                  |
-| RED         | `red.md`         | 2 × `claude-sonnet-5-5`                                                                                              | pickable `stage:red`                          | I03, I13, I16, I17, P01                                       |
-| RED review  | `red-review.md`  | 1 × `gpt-6.2-sol`                                                                                                    | pickable `stage:red-review`                   | I03, I10–I12, I14, P02                                        |
-| GREEN       | `green.md`       | 2 × `claude-sonnet-5-5`                                                                                              | pickable `stage:green`                        | I03, I15, I18, P03, P10, I37                                  |
-| Code review | `code-review.md` | 6 × `gpt-6.2-sol`, `code-review-2` … `code-review-7` ([DL-255](https://github.com/better-effect/effect/issues/1432)) | pickable `stage:code-review` or `stage:merge` | I03, I10–I12, I19–I22, I24, I35, P04–P06, P09, I37            |
-| Owner desk  | `owner-desk.md`  | a session the owner's decision partner starts                                                                        | the owner relays a choice                     | I04, I05                                                      |
-| Owner       | (a person)       | —                                                                                                                    | the `wait:owner` list (view: #730)            | answers, P07                                                  |
+Work belongs to a role, never to the worker who started it. When a worker stops, or its lease expires, any free worker of the same role takes the work over.
+
+Each role below has a short definition, its runbook and its responsibilities, grouped like a RACI matrix:
+
+- **Responsible:** the role does this work.
+- **Accountable:** the role answers for this result. Each result has one accountable role.
+- **Consulted:** another role asks this role before or during its work.
+- **Informed:** the role learns the outcome.
+
+Terms such as claim, lease, frozen tests and merge queue are defined in the [glossary](agent-guide/glossary.md).
+
+### Owner
+
+The person who decides what to build and settles every open question. Runbook: none. The owner's queue is the list of issues waiting on the owner (view: #730).
+
+- Responsible:
+  - Answer owner questions.
+  - Decide when a review keeps failing on a point only the owner can settle.
+  - Merge the kinds of PR that only the owner may merge.
+  - Set priorities.
+- Accountable: the specs and decisions on Drive.
+- Consulted: by any role that cannot continue without a decision.
+- Informed: of every issue that waits on the owner.
+
+### Owner desk
+
+Turns the owner's choices into GitHub state. It never decides, never edits Drive, and never answers a question the owner did not answer. Runbook: `owner-desk.md`.
+
+- Responsible:
+  - Record each owner answer on its issue and release the issue to the stage the answer names.
+  - Close answered decision issues.
+  - Prepare owner questions and file decision issues.
+- Accountable: every owner answer is on GitHub.
+- Informed: of each choice, by the owner's decision partner.
+
+### Supervisor
+
+Keeps the work moving. It routes, wakes, restarts, takes issues in and frees expired claims. It never writes code, reviews, merges, or answers an owner question. Runbook: `supervisor.md`.
+
+- Responsible:
+  - Take new issues into planning, by priority, without overfilling it.
+  - Give an issue to a PR that has none.
+  - Close an epic when all its issues are closed.
+  - Escalate a review that keeps failing to the owner, when the reviewer did not.
+  - Take back a merge that is no longer valid: a commit after the approval, or a PR that stopped being merge-ready.
+  - Record an owner decision that only removes items from an approved plan.
+  - Free the claims of workers that stopped, and restart those workers.
+  - Name the role that must move each open PR, and wake an idle worker of that role.
+  - Keep only one process PR open at a time.
+  - Lend idle test writers and implementers to planning when planning is the bottleneck.
+- Accountable: every open issue and PR has a role that can move it.
+- Informed: of every comment on the work, because it reads GitHub on each pass.
+
+### Watchdog
+
+Checks that the team keeps moving towards the owner's goal: dogfood epic #855 and master lint epic #872. It never writes code, never reviews, never merges and never answers an owner question. Runbook: `watchdog.md`.
+
+- Responsible:
+  - Take new issues into planning when the supervisor misses it.
+  - Restart the supervisor and workers that have stalled.
+- Accountable: progress towards #855 and #872.
+- Informed: of the supervisor's pass notes.
+
+### Sync
+
+Copies the Drive master into `docs/architecture/` and tells the issues what changed. It never edits Drive. Runbook: `sync.md`.
+
+- Responsible:
+  - Open the PR that brings `docs/architecture/` up to date with Drive.
+  - Send an issue back to planning when a changed doc contradicts its plan.
+  - File a new issue for work a doc describes and no issue covers.
+  - Repair a sync PR that review sent back.
+- Accountable: `docs/architecture/` matches Drive.
+- Informed: by the code reviewer, when a sync PR comes back.
+
+### Planner
+
+Turns an issue into a plan that the test writer and the implementer can follow without guessing. Runbook: `planning.md`.
+
+- Responsible:
+  - Write the plan and hand it to plan review.
+  - Split an issue that is too large or has more than one concern.
+  - Fix what plan review asks for.
+  - Amend the plan when the implementer needs a file the plan does not list, or when a changed doc contradicts it.
+  - Plan an existing PR that had no issue.
+- Accountable: the plan.
+- Consulted: by the implementer, when the change needs a file the plan does not list.
+- Informed: of plan-review verdicts.
+
+### Plan reviewer
+
+Decides whether a plan is good enough to write tests from. Runbook: `plan-review.md`.
+
+- Responsible:
+  - Approve the plan, or send it back with findings.
+  - Turn a point only the owner can settle into an owner question.
+- Accountable: plan approval.
+- Informed: when a plan is ready for review.
+
+### Test writer (RED)
+
+The RED half of test-driven development: writes the failing tests for one issue and nothing else. Runbook: `red.md`.
+
+- Responsible:
+  - Write the failing tests, open the draft PR and hand it to the test reviewer.
+  - Answer a dispute from the implementer: repair the test, or explain why it is right.
+  - Repair a frozen test that turns out to be wrong.
+  - Fix review findings, failed checks and conflicts on any PR in the RED stage.
+- Accountable: the tests.
+- Consulted: by the implementer, when it thinks a frozen test is wrong.
+- Informed: of the test reviewer's verdicts.
+
+### Test reviewer (RED review)
+
+Decides whether the failing tests are the right tests, and freezes them. Runbook: `red-review.md`.
+
+- Responsible:
+  - Approve the tests and freeze them, or send them back with findings.
+  - Turn a point only the owner can settle into an owner question.
+- Accountable: test approval and the frozen tests.
+- Informed: when tests are ready for review.
+
+### Implementer (GREEN)
+
+The GREEN half of test-driven development: writes the code that makes the frozen tests pass. It never writes or changes tests. Runbook: `green.md`.
+
+- Responsible:
+  - Write the implementation, mark the PR ready and hand it to code review.
+  - Raise a dispute when a frozen test is wrong.
+  - Report a plan gap when the change needs a file the plan does not list.
+  - Fix review findings, failed checks, conflicts with `main` and merge-queue ejections on any PR in the GREEN stage.
+- Accountable: the implementation, and a PR that passes its checks and merges cleanly.
+- Informed: of code-review verdicts, failed checks, conflicts and ejections.
+
+### Code reviewer
+
+The last check before the merge. It reviews the code, gives the verdict and adds a merge-ready PR to the merge queue. It never pushes to a branch. Runbook: `code-review.md`.
+
+- Responsible:
+  - Approve the code, or send it back with findings.
+  - Send a PR with a failed check, a conflict or an open review thread back to the implementer.
+  - Add a merge-ready PR to the merge queue.
+  - Send an ejected PR back to the implementer.
+  - Report a PR that is over the size limit.
+  - Turn a point only the owner can settle into an owner question.
+- Accountable: code approval and the queue entry.
+- Informed: when code is ready for review.
+
+### Systems that act
+
+- The merge queue runs the full check on each queued PR, then merges it or ejects it.
+- GitHub closes the issue when its PR merges.
+
+Not assigned yet: no role is responsible for a failed check or a conflict on a draft PR whose issue is still in planning, plan review or RED review.
+
+## Staffing
+
+How many sessions run each role, and on which model.
+
+| Role                | Model               | Sessions                                                                                             | How it runs                                         |
+| ------------------- | ------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Supervisor          | `claude-opus-5-5`   | 1                                                                                                    | T3 scheduled task, a fresh session every 5 minutes  |
+| Watchdog            | `claude-opus-5-5`   | 1                                                                                                    | T3 scheduled task, a fresh session every 30 minutes |
+| Sync                | `claude-sonnet-5-5` | 1                                                                                                    | when a Drive doc changes, or the owner asks         |
+| Planner             | `claude-opus-5-5`   | 1, plus FLEX                                                                                         | continuous                                          |
+| Plan reviewer       | `gpt-6.2-sol`       | 1                                                                                                    | continuous                                          |
+| Test writer (RED)   | `claude-sonnet-5-5` | 2                                                                                                    | continuous                                          |
+| Test reviewer       | `gpt-6.2-sol`       | 1                                                                                                    | continuous                                          |
+| Implementer (GREEN) | `claude-sonnet-5-5` | 2                                                                                                    | continuous                                          |
+| Code reviewer       | `gpt-6.2-sol`       | 6: `code-review-2` … `code-review-7` ([DL-255](https://github.com/better-effect/effect/issues/1432)) | continuous                                          |
+| Owner desk          | any                 | 1                                                                                                    | a session the owner's decision partner starts       |
+| Owner               | a person            | 1                                                                                                    | answers from the `wait:owner` list                  |
 
 - The reviewer of an artifact is always a model from a different vendor than its author. The supervisor may change any model in the table, but never breaks this rule.
 - Codex (`gpt-6.2-sol`, OpenAI) is the permanent reviewer. The team uses no Gemini (owner decision Q3, 2 Dec 2026).
-- **FLEX** (owner, 3 Dec 2026; DL-254). While plan or plan review is the bottleneck, the supervisor wakes an idle Claude author (RED or GREEN) whose own stage has nothing pickable as an extra planner. It runs `planning.md` until its own stage has pickable work, and checks its own stage first on every pass. While more than 15 issues are pickable in `stage:plan-review`, idle Codex reviewers take plan review. An idle Codex reviewer may take any review stage. Reviews always stay with the other vendor.
-- **Worker ids** are `<login>/<machine>/<activity>-<slot>`. Each running session has its own. A subagent has no worker id: it never claims and never posts a `CLAIM`, and it works under its parent's claim. A duplicate is row W08.
-- Every runbook has the same five parts: Trigger, Pick and claim, Steps, Done, Handoff. A brief is one line: the worker id, the model, the activity, and "read `AGENTS.md` and `docs/agent-guide/runbooks/<activity>.md`".
-- Start small: 2 RED, 2 GREEN, 6 code review (DL-255; Codex only, `code-review-1` retired), 1 of each other activity. Multi-agent runs cost many times the tokens of one session.
+- **FLEX** (owner, 3 Dec 2026; DL-254). While plan or plan review is the bottleneck, the supervisor wakes an idle Claude author (test writer or implementer) whose own stage has nothing pickable as an extra planner. It runs `planning.md` until its own stage has pickable work, and checks its own stage first on every pass. While more than 15 issues are pickable in `stage:plan-review`, idle Codex reviewers take plan review. An idle Codex reviewer may take any review stage. Reviews always stay with the other vendor.
+- Start small: the counts above (`code-review-1` is retired). Multi-agent runs cost many times the tokens of one session.
+- **Worker ids** are `<login>/<machine>/<role>-<slot>`. Each running session has its own. A subagent has no worker id: it never claims and never posts a `CLAIM`, and it works under its parent's claim. When two sessions share one id, the supervisor keeps one and retires the other.
+- A brief is one line: the worker id, the model, the role, and "read `AGENTS.md` and `docs/agent-guide/runbooks/<role>.md`". Every runbook has the same five parts: Trigger, Pick and claim, Steps, Done, Handoff.
 
 ## Labels and state (owner decision Q110, DL-189)
 
@@ -56,7 +216,7 @@ An issue's state has four axes, with at most one value on each.
 
 | Axis     | Values                                                                                                       | Meaning                                                                                                                                                                                                                                                                                                          |
 | -------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| stage    | none (backlog), `stage:plan`, … `stage:merge`                                                                | where the work is. The stage's activity acts next                                                                                                                                                                                                                                                                |
+| stage    | none (backlog), `stage:plan`, … `stage:merge`                                                                | where the work is. The stage's role acts next                                                                                                                                                                                                                                                                    |
 | wait     | none, `wait:owner`                                                                                           | the owner acts next, and only for one of two reasons (owner, 3 Dec 2026 12:31): (a) a PR is fully ready for his merge (row I22), or (b) work is blocked by his ruling (rows I03, I11, I12, I27, I32). The newest `QUESTION`, `NEEDS-HUMAN` or `READY FOR OWNER MERGE` comment says which                         |
 | priority | `priority:P0` … `priority:P3` ([owner decision DL-254](https://github.com/better-effect/effect/issues/1425)) | the order of work. P0 = dogfood #855 and its `Depends on` chain, and anything that breaks `main` or CI. P1 = lint children of #872 or #1299, and any issue that unblocks 10 or more (counted through the `Depends on` chain). P2 = the default, set by intake on every new issue (row I01). P3 = parked or later |
 | kind     | none (work), `epic`, `kind:decision`, `kind:tracking`; and `repo:website` / `repo:benchmarks`                | the sort of item. Only a switch in the tables                                                                                                                                                                                                                                                                    |
@@ -72,7 +232,7 @@ An issue's state has four axes, with at most one value on each.
 | `stage:merge`                                              | approved at the current head, and waits for its merge                                                                               | I21, I22                                                                                                   | I04, I23–I25, I33, I34                                                              |
 | `wait:owner`                                               | the owner acts next: a fully ready PR to merge, or a ruling (owner, 3 Dec 2026 12:31). Nobody else picks the issue                  | I03, I11 and I12 (on the decision issue), I12, I22, I27, I32                                               | I04, I05. I23, I33, I34, P06 only when the newest marker is `READY FOR OWNER MERGE` |
 | `kind:decision`                                            | an owner decision; closed by an `ANSWER`, never by a PR                                                                             | I04, I11, I12                                                                                              | never (I05 closes the issue)                                                        |
-| `kind:tracking`                                            | a team page (#730 owner queue, #731 supervisor log), or the tracking issue of a sync PR (`sync.md`). Never taken in by intake       | the supervisor. The sync activity, for its own tracking issue only                                         | never                                                                               |
+| `kind:tracking`                                            | a team page (#730 owner queue, #731 supervisor log), or the tracking issue of a sync PR (`sync.md`). Never taken in by intake       | the supervisor. The sync role, for its own tracking issue only                                             | never                                                                               |
 | `epic`                                                     | groups one-concern issues; never taken in                                                                                           | the owner                                                                                                  | never (I31 closes the issue)                                                        |
 | `repo:website`, `repo:benchmarks`                          | the code PR lives in that repository (section "Cross-repo work")                                                                    | the owner or the planner                                                                                   | never                                                                               |
 | `priority:P0`, `priority:P1`, `priority:P2`, `priority:P3` | the work order (DL-254): P0 dogfood and broken `main` or CI, P1 lint and big unblockers, P2 default, P3 parked. One value per issue | intake (row I01, P2 by default), or the supervisor, sync or the owner desk when an issue fits P0, P1 or P3 | replaced by another priority, never left empty once set                             |
@@ -95,15 +255,15 @@ Facts without a label, and their single source:
 
 ## Pickable
 
-An issue is pickable for an activity when all of these hold:
+An issue is pickable for a role when all of these hold:
 
-1. it is open and has that activity's `stage:*` label (code review: `stage:code-review` or `stage:merge`).
+1. it is open and has that role's `stage:*` label (code review: `stage:code-review` or `stage:merge`).
 2. it has no `wait:owner`.
 3. nobody holds a live claim for that stage (section "Claiming" says when a claim is live).
 4. every issue on its `Depends on` line is closed. One exception: the author stages (plan, red, green) ignore an open `kind:decision` issue that row I11 or I12 added, so `[fix]` work goes on. Review stages never ignore it.
 5. code review only: the PR is ready and its checks have finished (section "Checks and merge-ready"). A missing or pending expected check means not pickable yet.
 
-Order ([owner decision DL-254](https://github.com/better-effect/effect/issues/1425)), one order for every activity: first the issues that have an open PR (review them, fix them, resolve conflicts, queue the merge-ready ones), then the issues without one. Within each of the two groups: by priority, `priority:P0` → `P1` → `P2` → `P3` (no label counts as P2). Within a level: `Depends on` order, then the oldest. Nothing else sorts: not the stage (`stage:merge` and `stage:code-review` are equal), not who worked on the issue before. A runbook's list of candidates (your sent-back issues, your issues free again, new issues) only says what to look at; all of them are sorted by these keys.
+Order ([owner decision DL-254](https://github.com/better-effect/effect/issues/1425)), one order for every role: first the issues that have an open PR (review them, fix them, resolve conflicts, queue the merge-ready ones), then the issues without one. Within each of the two groups: by priority, `priority:P0` → `P1` → `P2` → `P3` (no label counts as P2). Within a level: `Depends on` order, then the oldest. Nothing else sorts: not the stage (`stage:merge` and `stage:code-review` are equal), not who worked on the issue before. A runbook's list of candidates (your sent-back issues, your issues free again, new issues) only says what to look at; all of them are sorted by these keys.
 
 ```sh
 gh issue list -R $R --state open --limit 500 --label "<stage label>" --search "-label:wait:owner sort:created-asc" --json number,title,body
@@ -172,7 +332,7 @@ One row per (state, event); where two rows could match, the row says which wins.
 | I36 | red, red-review, green or code-review (an approved plan)                         | a new owner decision changes the approved plan                                                                                                                                                                                                           | comment `PLAN AMENDMENT (<DL>)` on the issue: the decision, then the plan items it deletes. Deletion only: no new review round, the stage stays. Any addition or change: the amended plan goes back to review                                                                                                                                                                                                                                                                                                                                        | same (deletion only), plan-review (anything else)                   | supervisor or the plan author |
 | I37 | green or code-review (an approved plan)                                          | the change needs a file the plan does not list (for example one added on `main` after the plan) and DL-256 does not cover it (Q172, [#1438](https://github.com/better-effect/effect/issues/1438); precedent #623, PR #867)                               | comment `PLAN GAP: <files> — <why the change needs them>`. Keep the branch and PR (convert it to draft). Release the claim. The planner amends the plan, plan review runs fresh, RED re-baselines (a new `RED READY`, and red review writes the new `RED-SHA`, P02), and GREEN finishes on the same PR                                                                                                                                                                                                                                               | plan                                                                | GREEN or code reviewer        |
 
-Kind switch, sync PR (its tracking issue carries `kind:tracking`, `sync.md`): every row that would move it to green (I10, I19, I20, I24, I34, I35) posts its comment as usual (I10: the verdict on the PR), then posts `SYNC RETURN <row>: <the marker, or for I10 a link to the verdict>` on the tracking issue and removes the stage label instead of setting `stage:green`. `SYNC RETURN` is the one marker the sync activity looks for. It repairs the same PR and puts `stage:code-review` back. I30 skips a tracking issue whose newest marker is `SYNC RETURN`. Its review needs no plan (`code-review.md`, step 2).
+Kind switch, sync PR (its tracking issue carries `kind:tracking`, `sync.md`): every row that would move it to green (I10, I19, I20, I24, I34, I35) posts its comment as usual (I10: the verdict on the PR), then posts `SYNC RETURN <row>: <the marker, or for I10 a link to the verdict>` on the tracking issue and removes the stage label instead of setting `stage:green`. `SYNC RETURN` is the one marker the sync role looks for. It repairs the same PR and puts `stage:code-review` back. I30 skips a tracking issue whose newest marker is `SYNC RETURN`. Its review needs no plan (`code-review.md`, step 2).
 
 Kind switch `repo:website` / `repo:benchmarks`: the same rows. The PR, the `RED-SHA:` line, the RED and code verdicts and `review/verdict` live in the target repository. I21 and I22 follow section "Cross-repo work".
 
@@ -215,7 +375,7 @@ A PR's state is GitHub's own facts: draft or ready, CI, mergeable, `review/verdi
 | P05 | merge-ready without any owner-accepted failure; issue in `stage:merge`, no `wait:owner`, not an owner-merge exception                                                                                                                                                                                                                                                     | the merge queue is on `main` ([DL-255](https://github.com/better-effect/effect/issues/1432))                           | `gh pr merge <pr> --squash --auto --match-head-commit <head>` (or the queue API) adds it to the queue. Comment `QUEUED sha=<head>`. Release the code-review claim. No merge lock                                                                                                                                                                                                                                            | queued               | code reviewer                                  |
 | P06 | queued (P05 or P07), in a repository with a merge queue                                                                                                                                                                                                                                                                                                                   | the queue ejected it ("Queue state" in section "Checks and merge-ready". Awaiting enrollment is not this row)          | row I24 (`QUEUE EJECTED <reason>`). If the issue has `wait:owner` and its newest marker is `READY FOR OWNER MERGE`, remove `wait:owner`: that hold was only for the merge. A newer `QUESTION` keeps it                                                                                                                                                                                                                      | open, issue in green | code reviewer; the supervisor when it finds it |
 | P07 | merge-ready, a named owner-merge exception (section "Checks and merge-ready"), issue in `stage:merge` + `wait:owner`, newest marker `READY FOR OWNER MERGE sha=<head>`                                                                                                                                                                                                    | the owner merges                                                                                                       | re-check all five merge-ready checks (any failure is I34), then add the PR to the merge queue as in P05 (DL-255)                                                                                                                                                                                                                                                                                                            | queued               | owner                                          |
-| P08 | open                                                                                                                                                                                                                                                                                                                                                                      | supervisor pass                                                                                                        | name the mover: the activity of its issue's stage (code review also for a red or `DIRTY` PR still in `stage:code-review`, I19/I20), or the owner when `wait:owner`. Wake that worker if idle. Owner items in #730                                                                                                                                                                                                           | same                 | supervisor                                     |
+| P08 | open                                                                                                                                                                                                                                                                                                                                                                      | supervisor pass                                                                                                        | name the mover: the role of its issue's stage (code review also for a red or `DIRTY` PR still in `stage:code-review`, I19/I20), or the owner when `wait:owner`. Wake that worker if idle. Owner items in #730                                                                                                                                                                                                               | same                 | supervisor                                     |
 | P09 | open, more than 2000 added lines (generated code excluded: the `linguist-generated=true` paths of `.gitattributes`, read with `git check-attr`, [DL-258](https://github.com/better-effect/effect/issues/1477). Deleted lines are free, DL-218. A `Formatter-only: true` commit counted with `git diff -w`, [DL-223](https://github.com/better-effect/effect/issues/1309)) | review                                                                                                                 | a mechanical finding                                                                                                                                                                                                                                                                                                                                                                                                        | same                 | the reviewer                                   |
 | P10 | none, or an adopted PR without `RED-SHA` (I30). The plan lists no RED files (I09)                                                                                                                                                                                                                                                                                         | first GREEN commit pushed, or the preflight passed on an adopted head that already does what the plan says (no commit) | a change to a process doc while another open PR changes one: open no PR, apply P11's `Depends on` and hand off. Else, no PR: open it ready with the title, `Closes #<n>` and the gate results, and no `RED-SHA` line. Adopted PR: add the gate results to its body, mark it ready. The `frozen-tests` gate refuses a `RED-SHA` that is already on `main`, and without one it passes only when the PR changes no frozen path | ready                | GREEN                                          |
 | P11 | open, changes a process doc (`AGENTS.md`, `CLAUDE.md`, `docs/process.md`, `docs/agent-guide/**`, `.claude/**`, `.gemini/**`), and an older open PR already does                                                                                                                                                                                                           | supervisor pass                                                                                                        | close the newer PR with the comment `ONE PROCESS PR: closed until #<older PR> merges; fold the change into it, or reopen this PR after it merges` (owner, 3 Dec 2026 12:32). Keep its branch. Add `Depends on #<older PR's issue>` to its issue, so it is not pickable (Pickable rule 4) and the supervisor names no mover for it. Its return is row P12                                                                    | closed               | supervisor                                     |
@@ -229,7 +389,7 @@ Owner decision Q47 (2 Dec 2026). "Restart with fresh context" means a new turn t
 | --- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ---------- |
 | W01 | worker                                                                                                              | a pass starts                                | `git fetch origin`, pick (section "Pickable"), claim, work                                                                                                                                                                                                                      | working            | worker     |
 | W02 | worker                                                                                                              | the pass found no work                       | hold no claim, `sleep 180`, next pass                                                                                                                                                                                                                                           | waiting            | worker     |
-| W03 | worker                                                                                                              | 30 minutes in a row without work             | end the turn with `IDLE <activity> <worker id> since <UTC time>`                                                                                                                                                                                                                | idle               | worker     |
+| W03 | worker                                                                                                              | 30 minutes in a row without work             | end the turn with `IDLE <role> <worker id> since <UTC time>`                                                                                                                                                                                                                    | idle               | worker     |
 | W04 | thread waiting on a tool, an approval or a question (any duration), or running with activity in the last 15 minutes | supervisor pass                              | none. A wait longer than 15 minutes goes into the log                                                                                                                                                                                                                           | same               | supervisor |
 | W05 | thread running, not waiting (W04), and no activity for 15 minutes or more                                           | supervisor pass                              | interrupt it. Restart it with fresh context. Free its expired claims (I26, I27)                                                                                                                                                                                                 | running            | supervisor |
 | W06 | thread completed with an `IDLE` line                                                                                | its stage has pickable work, or FLEX applies | wake it with fresh context (FLEX: with "run `planning.md` until your own stage has pickable work")                                                                                                                                                                              | running            | supervisor |
@@ -283,7 +443,7 @@ Mandatory for every file in a plan, for every review finding, and for every `QUE
 
 ```
 ### <path>[:<line>]
-- Who:   which activity makes the change (RED / GREEN) and which reviews it
+- Who:   which role makes the change (RED / GREEN) and which reviews it
 - What:  exports, test cases or edits (names + signatures)
 - Where: package, Nx project + tags, allowed imports (relative `.ts` paths inside a package; `@better-effect/<pkg>` across packages)
 - When:  depends on which issues; preconditions (e.g. RED sha exists); order within the PR
@@ -502,4 +662,4 @@ Short record of the research of 1 Dec 2026 (full report in the owner's Claude pr
 - **Instruction files are advice, not enforcement.** Every "never" that matters gets a CI check or a hook (S-2 to S-5).
 - **A merge queue only works when CI listens to `merge_group`**, and a required check that never reports blocks the queue (S-3).
 - **Cost grows fast with the number of agents.** Anthropic measured about 15 times the tokens of a chat for multi-agent runs. Hence two RED, two GREEN, six Codex code reviewers (DL-255), one of everything else, and scaling by stage counts.
-- **Durable state lives outside the models.** The systems that last keep the queue in a tracker and separate operational roles. Hence GitHub issues as the only queue and activities instead of personas.
+- **Durable state lives outside the models.** The systems that last keep the queue in a tracker and separate operational roles. Hence GitHub issues as the only queue and roles instead of personas.
