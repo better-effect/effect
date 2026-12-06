@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- RED stubs keep the final parameter signatures until implementation. */
-export const REASON_PATTERN = /^generic (?:TS-API|JS) idiom; Q137 rule; #[1-9]\d*$/;
+export const REASON_PATTERN =
+  /^generic (?:TS-API idiom; Q137 rule|JS idiom; Q137 rule|TS idiom; DL-287); #[1-9]\d*$/;
 export const OWNER_REASON_PATTERN = /^[^;#]+; owner decision 2026-12-02 Q1; #661$/;
 export const OWNER_Q1_LINE_DIGESTS: ReadonlySet<string> = new Set([
   '003a2bbd67c0679a555321fd6899e357ad2df5a421eda324662245c974cc90ab',
@@ -54,16 +54,16 @@ export function checkAllowEntries(
   _data: unknown,
   _ownerLines: ReadonlySet<string> = OWNER_Q1_LINE_DIGESTS,
 ): readonly AllowFinding[] {
-  throw new Error('not implemented');
+  throw notImplemented(_data, _ownerLines);
 }
 
 export function checkAllowText(
   _json: string,
   _ownerLines: ReadonlySet<string> = OWNER_Q1_LINE_DIGESTS,
 ): readonly AllowFinding[] {
-  throw new Error('not implemented');
+  throw notImplemented(_json, _ownerLines);
 }
 
-export function main(_args: readonly string[], _cwd: string): Promise<number> {
-  throw new Error('not implemented');
+export async function main(_args: readonly string[], _cwd: string): Promise<number> {
+  return await Promise.reject(notImplemented(_args, _cwd));
 }

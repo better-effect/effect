@@ -18,6 +18,7 @@ import { isPatternLike } from '../clean-room-pattern.ts';
 
 const JS_REASON = 'generic JS idiom; Q137 rule; #1145';
 const TS_REASON = 'generic TS-API idiom; Q137 rule; #529';
+const DL_REASON = 'generic TS idiom; DL-287; #529';
 const EXACT_LINE = 'const pendingInvoiceTotal = sumInvoices(pendingInvoices);';
 const OTHER_LINE = 'const sectionHeadingHeight = measureTitle(sectionHeading);';
 const Q1_REASON = 'a note; owner decision 2026-12-02 Q1; #661';
@@ -32,16 +33,23 @@ const oneLine = (text: string, reason: string): { lines: { text: string; reason:
   lines: [{ text, reason }],
 });
 
+const spyOnLog = () => rs.spyOn(console, 'log').mockImplementation(() => undefined);
+const spyOnError = () => rs.spyOn(console, 'error').mockImplementation(() => undefined);
+
 afterEach(() => {
   rs.restoreAllMocks();
 });
 
-it('[CRA-01] exact entries pass with either Q137 reason', () => {
+it('[CRA-01] exact entries pass with an accepted reason', () => {
   expect(
     checkAllowEntries({
       lines: [
         { text: EXACT_LINE, reason: TS_REASON },
         { text: OTHER_LINE, reason: JS_REASON },
+        {
+          text: 'const outstandingInvoiceCount = countUnpaidInvoices(invoiceRows);',
+          reason: DL_REASON,
+        },
       ],
     }),
   ).toEqual([]);
@@ -59,6 +67,12 @@ it('[CRA-02] an unrecognized issue reference identifies its entry', () => {
     `${TS_REASON} `,
     `${TS_REASON}\n`,
     'generic TS-API idiom; #529',
+    'generic TS idiom; DL-288; #529',
+    'generic TS idiom; DL-287',
+    'generic JS idiom; DL-287; #529',
+    'generic TS idiom; DL-287; #abc',
+    'generic TS idiom; DL-287; #0',
+    `${DL_REASON} `,
   ]) {
     const findings = checkAllowEntries({
       lines: [
@@ -161,7 +175,7 @@ it('[CRA-06] malformed files and invalid JSON shapes are reported', async () => 
     expect(findings[0]?.message, json).toMatch(/\S/);
   }
 
-  const errors = rs.spyOn(console, 'error').mockImplementation(() => undefined);
+  const errors = spyOnError();
   expect(await main(['--allow', TOOLS_PROJECT_PATH], REPOSITORY_ROOT)).toBe(1);
   expect(errors.mock.calls.map((parts) => parts.join(' '))).toContainEqual(
     expect.stringMatching(/project\.json.*\[file\]: \S/),
@@ -223,6 +237,7 @@ it('[CRA-09] only authorized lines can cite Q1 and they still follow the text ru
   ]);
   for (const text of [EXACT_LINE, OTHER_LINE]) {
     expect(checkAllowEntries(oneLine(text, JS_REASON), ownerLines)).toEqual([]);
+    expect(checkAllowEntries(oneLine(text, DL_REASON), ownerLines)).toEqual([]);
   }
 });
 
@@ -245,8 +260,8 @@ it('[CRA-10] an entry receives one finding per broken rule', () => {
 });
 
 it('[CRA-11] the CLI returns exit codes and prints the expected diagnostics', async () => {
-  const logs = rs.spyOn(console, 'log').mockImplementation(() => undefined);
-  const errors = rs.spyOn(console, 'error').mockImplementation(() => undefined);
+  const logs = spyOnLog();
+  const errors = spyOnError();
   expect(await main(['--allow', 'valid.json'], FIXTURE_DIRECTORY)).toBe(0);
   expect(logs).toHaveBeenCalledWith('clean-room-allow: 0 problems');
   expect(errors).not.toHaveBeenCalled();
@@ -273,7 +288,7 @@ it('[CRA-11] the CLI returns exit codes and prints the expected diagnostics', as
 it('[CRA-12] the shipped file passes and the Q1 set matches the historical lines', async () => {
   expect(OWNER_Q1_LINE_DIGESTS.size).toBe(31);
   expect(digest([...OWNER_Q1_LINE_DIGESTS].sort().join('\n'))).toBe(HISTORICAL_DIGEST);
-  const logs = rs.spyOn(console, 'log').mockImplementation(() => undefined);
+  const logs = spyOnLog();
   expect(await main([], REPOSITORY_ROOT)).toBe(0);
   expect(logs).toHaveBeenCalledWith('clean-room-allow: 0 problems');
 });
