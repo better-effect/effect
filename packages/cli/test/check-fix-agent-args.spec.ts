@@ -63,12 +63,12 @@ async function pathWith(programs: readonly string[]): Promise<Record<string, str
 }
 
 function scriptedHarness() {
-  const fix = rs.fn(() => Promise.resolve());
+  const fix = rs.fn(async () => Promise.resolve());
   const harness: PolishHarness = {
     name: 'claude-code',
     promptFile: 'built-in:unused',
     promptHash: 'unused',
-    version: () => Promise.resolve('1.0.0'),
+    version: async () => Promise.resolve('1.0.0'),
     fix,
   };
   return { harness, fix };
@@ -111,7 +111,7 @@ function problemOf(args: readonly string[]): string {
 async function expectNoCheckRan(args: readonly string[]): Promise<void> {
   const dir = await makeProject({ 'src/f01.ts': LATE_SOURCE });
   const calls: string[] = [];
-  const refuse = (call: string) => (): Promise<never> => {
+  const refuse = (call: string) => async (): Promise<never> => {
     calls.push(call);
     return Promise.reject(new Error(`a check ran: ${call}`));
   };
@@ -129,7 +129,7 @@ async function expectNoCheckRan(args: readonly string[]): Promise<void> {
 }
 
 function answering(answer: string): CheckInteraction {
-  return { interactive: true, ask: () => Promise.resolve(answer) };
+  return { interactive: true, ask: async () => Promise.resolve(answer) };
 }
 
 describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS }, () => {

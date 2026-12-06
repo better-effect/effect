@@ -52,7 +52,7 @@ const BATCH_SIZE_RANGE = '--batch-size needs a whole number from 1 to 9007199254
 const AGENT_RERUN = 'better-effect check --format=agent';
 
 const idleExec: Exec = {
-  run: (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
+  run: async (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout: '', stderr: '' }),
 };
 const ports: Ports = { ...realPorts, exec: idleExec };
 
@@ -83,7 +83,7 @@ async function runUnchecked(
   const dir = await makeProject(lateFiles(1));
   const project = await projectInfo(dir);
   const calls: string[] = [];
-  const refuse = (call: string) => (): Promise<never> => {
+  const refuse = (call: string) => async (): Promise<never> => {
     calls.push(call);
     return Promise.reject(new Error(`a check ran: ${call}`));
   };

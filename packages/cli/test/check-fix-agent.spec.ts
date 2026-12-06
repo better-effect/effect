@@ -110,7 +110,7 @@ async function pathWith(programs: readonly string[]): Promise<Readonly<Record<st
 const filesOfBatch = (batch: string): readonly string[] =>
   [...batch.matchAll(/^([^:\n]+\.ts):\d+: /gm)].map((match) => String(match[1]));
 
-function fixBatch(request: PolishRequest): Promise<void> {
+async function fixBatch(request: PolishRequest): Promise<void> {
   const files = filesOfBatch(request.batch).map((file) => [file, FIXED_SOURCE] as const);
   return writeTree(request.repo, Object.fromEntries(files));
 }
@@ -129,7 +129,7 @@ function scriptedHarness(
     name,
     promptFile: 'built-in:scripted',
     promptHash: 'scripted',
-    version: () => Promise.resolve('1.0.0'),
+    version: async () => Promise.resolve('1.0.0'),
     fix: async (request) => {
       requests.push(request);
       await act(request);
@@ -182,7 +182,7 @@ function interceptingPorts(intercept: (call: Process) => Promise<ExecResult | un
 
 const NO_DUPLICATE_SCAN: ExecResult = { code: 127, stdout: '', stderr: '' };
 
-const quickPorts: Ports = interceptingPorts(() => Promise.resolve(undefined));
+const quickPorts: Ports = interceptingPorts(async () => Promise.resolve(undefined));
 
 function agentPrograms(): { readonly calls: Process[]; readonly ports: Ports } {
   const calls: Process[] = [];
@@ -235,14 +235,14 @@ async function drive(setup: Setup = {}) {
   await setup.prepare?.(dir);
   const base = head(dir);
   const act = setup.act ?? fixBatch;
-  const { harness, requests } = scriptedHarness((request) => act(request, dir));
+  const { harness, requests } = scriptedHarness(async (request) => act(request, dir));
   const hooks = await agentHooks(harness, setup.hooks?.(dir, requests));
   const args = [...AGENT_ARGS, ...(setup.scope ?? [])];
   const outcome = await runAgent(dir, args, hooks, setup.ports?.(dir));
   return { dir, base, requests, outcome, text: outcome.lines.join('\n') };
 }
 
-const idle = (): Promise<void> => Promise.resolve();
+const idle = async (): Promise<void> => Promise.resolve();
 
 const OTHER_SOURCE = 'export const other = 1;\n';
 const TEST_FILE = 'test/a.spec.ts';
@@ -263,7 +263,7 @@ afterAll(cleanupProjects);
 
 function asking(answer: string, interactive = true): [string[], CheckInteraction] {
   const questions: string[] = [];
-  const ask = (question: string): Promise<string> => {
+  const ask = async (question: string): Promise<string> => {
     questions.push(question);
     return Promise.resolve(answer);
   };
@@ -394,7 +394,7 @@ describe('check --fix: when the agent step runs', { timeout: AGENT_TEST_TIMEOUT_
   it('[AG-08] an untracked be-check.jsonl is refused with how to clear it', async () => {
     const { dir, requests, outcome, text } = await drive({
       files: { '.gitignore': 'node_modules/\n', ...lateFiles(1) },
-      prepare: (root) => writeTree(root, { 'be-check.jsonl': '{}\n' }),
+      prepare: async (root) => writeTree(root, { 'be-check.jsonl': '{}\n' }),
     });
     for (const part of ['be-check.jsonl', '.gitignore', 'remove']) expect(text).toContain(part);
     expect([outcome.exitCode, requests]).toEqual([2, []]);
@@ -473,7 +473,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
 
   const ag12Cases: readonly [string, (request: PolishRequest) => Promise<void>][] = [
     ['changes nothing', idle],
-    ['adds a finding', (request) => writeTree(request.repo, { 'src/extra.ts': LATE_SOURCE })],
+    ['adds a finding', async (request) => writeTree(request.repo, { 'src/extra.ts': LATE_SOURCE })],
   ];
 
   for (const [title, act] of ag12Cases) {
@@ -488,23 +488,28 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
 
   const ag13Cases: readonly [string, readonly string[], (repo: string) => Promise<void>, string][] =
     [
-      ['deletes a test', [], (repo) => rm(join(repo, TEST_FILE)), `fence violated: ${TEST_FILE}`],
+      [
+        'deletes a test',
+        [],
+        async (repo) => rm(join(repo, TEST_FILE)),
+        `fence violated: ${TEST_FILE}`,
+      ],
       [
         'skips a test',
         [],
-        (repo) => writeTree(repo, { [TEST_FILE]: TEST_SOURCE.replace('it(', 'it.skip(') }),
+        async (repo) => writeTree(repo, { [TEST_FILE]: TEST_SOURCE.replace('it(', 'it.skip(') }),
         `fence violated: ${TEST_FILE}`,
       ],
       [
         'loosens a matcher',
         [],
-        (repo) => writeTree(repo, { [TEST_FILE]: WEAKENED }),
+        async (repo) => writeTree(repo, { [TEST_FILE]: WEAKENED }),
         `fence violated: ${TEST_FILE}`,
       ],
       [
         'edits a file outside the scope',
         [lateName(1)],
-        (repo) => writeTree(repo, { 'src/other.ts': USER_SOURCE }),
+        async (repo) => writeTree(repo, { 'src/other.ts': USER_SOURCE }),
         'outside the scope: src/other.ts',
       ],
     ];
@@ -567,7 +572,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
         hooks: (root, seen) => {
           const base = head(root);
           return {
-            check: checkAfter((cwd) => {
+            check: checkAfter(async (cwd) => {
               const due = inCheckout ? seen.length > 0 : head(root) !== base;
               return isCheckout(cwd) === inCheckout && due
                 ? Promise.reject(new Error(boom))
@@ -687,7 +692,7 @@ async function commitUserNotes(root: string): Promise<string> {
 }
 
 function recordPublication(commands: string[]): Ports {
-  return interceptingPorts((call) => {
+  return interceptingPorts(async (call) => {
     const [verb] = call.args;
     if (
       call.command === 'git' &&
@@ -725,7 +730,7 @@ describe(
 
     it('[AG-27] a harness that writes into the live project loses its batch', async () => {
       const { dir, base, requests, outcome } = await drive({
-        act: (_request, root) => writeTree(root, { 'be-sentinel.txt': 'sentinel\n' }),
+        act: async (_request, root) => writeTree(root, { 'be-sentinel.txt': 'sentinel\n' }),
       });
       expect(outcome.lines).toContain(duringLine(1));
       expect([outcome.exitCode, head(dir), staged(dir)]).toEqual([1, base, '']);

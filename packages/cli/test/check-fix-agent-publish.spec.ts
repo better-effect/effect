@@ -81,7 +81,7 @@ const committedFiles = (dir: string, commit = 'HEAD'): readonly string[] =>
 const filesOfBatch = (batch: string): readonly string[] =>
   [...batch.matchAll(/^([^:\n]+\.ts):\d+: /gm)].map((match) => String(match[1]));
 
-function fixBatch(request: PolishRequest): Promise<void> {
+async function fixBatch(request: PolishRequest): Promise<void> {
   const files = filesOfBatch(request.batch).map((file) => [file, FIXED_SOURCE] as const);
   return writeTree(request.repo, Object.fromEntries(files));
 }
@@ -140,14 +140,14 @@ async function drive(fixture: PublicationFixture) {
     name: 'claude-code',
     promptFile: 'built-in:publish',
     promptHash: 'publish',
-    version: () => Promise.resolve('1.0.0'),
+    version: async () => Promise.resolve('1.0.0'),
     fix: async (request) => {
       requests.push(request);
       await fix(request);
     },
   };
   const env = { PATH: await makeProject({ claude: '' }) };
-  const ports = fixture.ports?.(dir) ?? interceptingPorts(() => Promise.resolve(undefined));
+  const ports = fixture.ports?.(dir) ?? interceptingPorts(async () => Promise.resolve(undefined));
   const outcome = await runCheckCommand(
     ['--fix', '--yes', '--agent=claude'],
     await projectInfo(dir),
@@ -157,7 +157,7 @@ async function drive(fixture: PublicationFixture) {
   return { dir, base, requests, outcome };
 }
 
-const idle = (): Promise<void> => Promise.resolve();
+const idle = async (): Promise<void> => Promise.resolve();
 
 const FILES = { ...lateFiles(1), 'src/other.ts': 'export const other = 1;\n' };
 const SUBJECT = 'check --fix agent batch 1: 1 to 0 findings';
@@ -187,9 +187,9 @@ const atGit =
     });
   };
 
-const passing: Step = () => Promise.resolve(undefined);
+const passing: Step = async () => Promise.resolve(undefined);
 
-const failing: Step = () => Promise.resolve(REFUSED);
+const failing: Step = async () => Promise.resolve(REFUSED);
 
 const editing =
   (file: string, stage: boolean, then: Step = passing): Step =>
@@ -235,7 +235,7 @@ describe('check --fix: publishing a batch beside user changes', () => {
   for (const [title, file, stage, act] of refusedCases) {
     it(`[AG-32] ${title} makes git refuse the batch`, async () => {
       let seen: readonly string[] = [];
-      const record: Step = (root) => {
+      const record: Step = async (root) => {
         seen = [status(root), staged(root)];
         return Promise.resolve(undefined);
       };
@@ -345,7 +345,7 @@ describe('check --fix: the dependencies of the checkout', () => {
     it(`[AG-35] a harness that ${title} leaves node_modules out of the commit`, async () => {
       const linked: boolean[] = [];
       const { dir, requests, outcome } = await drive({
-        prepare: (root) => writeTree(root, { [MARKER]: MARKER_SOURCE }),
+        prepare: async (root) => writeTree(root, { [MARKER]: MARKER_SOURCE }),
         act: async (request) => {
           linked.push(existsSync(join(request.repo, MARKER)));
           await fixBatch(request);
