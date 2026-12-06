@@ -59,7 +59,7 @@ export default defineConfig([
     rules: {
       'import/no-extraneous-dependencies': [
         'error',
-        { devDependencies: false, optionalDependencies: false },
+        { devDependencies: false, optionalDependencies: false, includeTypes: true },
       ],
       'node/no-unpublished-import': [
         'error',
