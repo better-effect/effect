@@ -55,6 +55,12 @@ const DOC_BLOCK =
 const NOT_PUBLIC = /^packages\/kernel\/src\/internal\/other\.ts:1:1 @better-effect\/no-comments /;
 const FOREIGN_DOC = /^packages\/cache\/src\/memo\.ts:1:1 @better-effect\/no-comments /;
 const PROMISED = 'export function load(): Promise<number> {\n  return Promise.resolve(1);\n}\n';
+const BRACKET_READ = [
+  'export function read(record: { readonly known: number }, key: string): number {',
+  "  return record['known'] + (Object.hasOwn(record, key) ? 1 : 0);",
+  '}',
+  '',
+].join('\n');
 const AWAITED =
   'export async function load(): Promise<number> {\n  const value = await Promise.resolve(1);\n  return value;\n}\n\nexport function size(): number {\n  return 1;\n}\n';
 const PROMISE_ASYNC = ' @typescript-eslint/promise-function-async ';
@@ -489,6 +495,18 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       expectLine(
         findings,
         /^packages\/cache\/src\/memo\.ts:1:\d+ @typescript-eslint\/promise-function-async Functions that return promises must be async\./,
+      );
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-1800] a bracket read of a declared property in a changed file is reported with its place',
+    () => {
+      const findings = expectFindings(run(changed({ [MEMO]: BRACKET_READ })), 1);
+      expectLine(
+        findings,
+        /^packages\/cache\/src\/memo\.ts:2:\d+ @typescript-eslint\/dot-notation /,
       );
     },
     PROCESS_TIMEOUT_MS,
