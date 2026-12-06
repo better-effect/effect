@@ -34,7 +34,7 @@ Claim `claim/green-<n>`. If the claim fails, take the next issue. Do not wait fo
 5. No special-casing of test inputs, no reading test state from `src`, no weakening of a gate, budget or allow-list. Reviewers look for exactly these.
 6. Boy scout rule: bring every file you touch up to G8. A bigger clean-up is a new issue.
 7. For review findings: fix each one, reply on its thread with the commit sha and resolve the thread (owner, 3 Dec 2026 12:31). Or answer it once with a 5W1H counter-proposal and leave the thread open for the next reviewer.
-8. Run the full local preflight with `STUBS=error` in front of its second command (error mode, Q97), including `check-tests-frozen.ts <RED-SHA, or `$(git merge-base origin/main HEAD)` without one> --committed`. Fix until green. Re-run a flake listed in `docs/process.md` alone before you report it.
+8. Run the full local preflight with `STUBS=error` in front of its second command (error mode, Q97), including `node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <RED-SHA, or `$(git merge-base origin/main HEAD)` without one> --committed`. Fix until green. Re-run a flake listed in `docs/process.md` alone before you report it.
 9. Commit with explicit paths (`feat(<pkg>): …`, `fix(...)`, or `docs(...)`/`chore(...)` for a plan with no RED files). Push. Then do row P03 (or P10 when there is no PR yet or the adopted PR has no `RED-SHA`). An adopted PR that already does what the plan says needs no new commit: run the preflight and go straight to P10 or P03.
 
 ## Done
