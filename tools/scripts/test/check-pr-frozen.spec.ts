@@ -279,3 +279,10 @@ describe('check-pr-frozen with a baseline', () => {
     expect(git(repo.cwd, ['status', '--porcelain'])).toBe('');
   });
 });
+
+describe('check-pr-frozen module surface', () => {
+  it('[PF-27] the source module exports only main (valid)', async () => {
+    const surface = await import('../check-pr-frozen.ts');
+    expect(Object.keys(surface)).toEqual(['main']);
+  });
+});
