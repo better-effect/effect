@@ -1,7 +1,7 @@
 // Minimal typings of @better-effect/schedule's `retry` for typed rule fixtures. Option names, parameter positions
 // and the `RetrySafe` branches mirror packages/schedule/src/retry.ts.
 declare module '@better-effect/schedule' {
-  import type { Deps, ErrorOf, Idempotent, Op, TagOf, ValueOf } from '@better-effect/core';
+  import type { Deps, ErrorOf, Idempotent, Op, NameOf, ValueOf } from '@better-effect/core';
 
   export type RetryInfo<A, E> =
     | { readonly attempt: number; readonly error: E }
@@ -10,8 +10,8 @@ declare module '@better-effect/schedule' {
   export type Policy<A, E> = (info: RetryInfo<A, E>) => number | undefined;
 
   export type RetryOnError<E> =
-    | TagOf<E>
-    | readonly TagOf<E>[]
+    | NameOf<E>
+    | readonly NameOf<E>[]
     | ((error: E) => boolean | Promise<boolean>);
 
   interface RetryBase<A, E> {
@@ -54,7 +54,7 @@ declare module '@better-effect/wire' {
 
 // What core-shim.d.ts lacks for the types above; ambient module blocks merge.
 declare module '@better-effect/core' {
-  export type TagOf<E> = E extends { readonly name: infer T extends string } ? T : never;
+  export type NameOf<E> = E extends { readonly name: infer T extends string } ? T : never;
   export interface Idempotent {
     readonly idempotent: true;
   }
