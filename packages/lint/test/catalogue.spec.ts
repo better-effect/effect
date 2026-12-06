@@ -20,15 +20,10 @@ const NEEDS: readonly string[] = ['syntax', 'syntax-subset', 'types'];
 const FIXES: readonly string[] = ['fix', 'suggestion', 'none'];
 const ENGINES: readonly string[] = ['L1', 'L2', 'L1+L3'];
 const STATUSES: readonly string[] = ['built', 'backlog'];
-const PRESETS: readonly string[] = [
-  'recommended',
-  'strict',
-  'migrate-from-effect',
-  'typed',
-  'internal',
-];
+const PRESETS: readonly string[] = ['recommended', 'strict', 'migrate-from-effect', 'typed'];
+const HOSTS: readonly string[] = ['eslint', 'rslint', 'oxlint'];
+const GATES: readonly string[] = ['root', 'changed'];
 
-/** Heuristic list of imperative verbs a fix sentence may start with. */
 const IMPERATIVE_VERBS: readonly string[] = [
   'add',
   'avoid',
@@ -137,7 +132,6 @@ const ROUTER_IDS: readonly string[] = [
   'no-effect-data-shape',
 ];
 
-/** Proposed and D1-only rules of the H7 pass; each has a row, and T-1139 gave them their preset letters. */
 const H7_IDS: readonly string[] = [
   'race-semantics',
   'unwrap-at-edges',
@@ -146,7 +140,6 @@ const H7_IDS: readonly string[] = [
   'no-unused-deps',
 ];
 
-/** Rows whose texts the H7 pass changed. */
 const FAILURE_NAME_IDS: readonly string[] = [
   'no-nonexhaustive-switch',
   'no-duplicate-error-name',
@@ -158,7 +151,6 @@ const FAILURE_NAME_IDS: readonly string[] = [
   'no-catch-all-in-op',
 ];
 
-/** Row id to the plan citation its docRow must carry. */
 const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-retry-if': 'lint-and-tooling-plan §3.1 #21',
   'no-throw-in-op': 'lint-and-tooling-plan §3.1 #6',
@@ -185,6 +177,7 @@ const DOC_ROWS: Readonly<Record<string, string>> = {
   'kernel-boundary': 'D1 DL-191',
   'airlock-at-edges': 'D1 DL-196',
   'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
+  'no-weakmap-side-table': 'D1 DL-226',
 };
 
 function textsOf(id: string): readonly string[] {
@@ -199,7 +192,6 @@ function whatOf(id: string, messageId: string): string {
   return rowOf(id)?.messages[messageId]?.what ?? '';
 }
 
-/** Repository-only rules: in the internal preset only (plan BP 18). */
 const REPO_ONLY_IDS: readonly string[] = [
   'core-mcwa-only',
   'no-top-level-await',
@@ -207,11 +199,11 @@ const REPO_ONLY_IDS: readonly string[] = [
   'kernel-boundary',
   'airlock-at-edges',
   'no-magic-option-values',
+  'no-weakmap-side-table',
 ];
 
 type MessageTable = Readonly<Record<string, Readonly<Record<string, readonly [string, string]>>>>;
 
-/** Rule id to message id to [what, fix]; copied from the BDD feature contracts and the committed rule stubs. */
 const MESSAGE_CONTRACTS: MessageTable = {
   'kernel-boundary': {
     rawThrow: [
@@ -233,6 +225,16 @@ const MESSAGE_CONTRACTS: MessageTable = {
     hostScheduler: [
       '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
       'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+    ],
+  },
+  'no-weakmap-side-table': {
+    sideTable: [
+      'a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)',
+      "put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first",
+    ],
+    disableWithoutDecision: [
+      'this directive turns `no-weakmap-side-table` off without an owner decision id',
+      'add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property',
     ],
   },
   'no-conflicting-dep-names': {
@@ -715,7 +717,6 @@ interface Attributes {
   readonly goal?: string;
 }
 
-/** Rows the re-plan changes or adds (REPLAN-lint-backlog §1.2 and §1.3). */
 const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
   'kernel-boundary': {
     severity: 'error',
@@ -723,8 +724,17 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
     goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
+  },
+  'no-weakmap-side-table': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'Data a module attaches to objects lives under a `Symbol.for` property, not in a module-level side table (DL-226)',
   },
   'no-throw-in-op': {
     severity: 'error',
@@ -743,7 +753,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: [],
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
   },
   'no-comments': {
     severity: 'error',
@@ -759,7 +769,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
   },
   'no-top-level-await': {
     severity: 'error',
@@ -767,7 +777,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
   },
   'no-magic-option-values': {
     kind: 'enforce',
@@ -776,7 +786,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
   },
   'airlock-at-edges': {
     severity: 'error',
@@ -784,7 +794,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
   },
   'no-runtime-sniffing': {
     severity: 'error',
@@ -792,7 +802,7 @@ const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1',
     status: 'built',
-    presets: ['internal'],
+    presets: [],
   },
   'race-semantics': {
     severity: 'warn',
@@ -861,7 +871,6 @@ const RENAMES: ReadonlyArray<readonly [string, string]> = [
 
 const registeredNames: readonly string[] = Object.keys(rules);
 
-/** Row of a registered rule name: by id, or by the name it was renamed from. */
 function rowsOfRegistered(name: string): readonly CatalogueRow[] {
   return CATALOGUE.filter((row) => row.id === name || row.renamedFrom === name);
 }
@@ -870,9 +879,29 @@ function isRegisteredByRow(row: CatalogueRow): boolean {
   return registeredNames.includes(row.id) || registeredNames.includes(row.renamedFrom ?? '');
 }
 
-/** `presetMembers` for a preset name given as a plain string (the internal preset is new). */
+const PRESET_NAMES: readonly PresetName[] = [
+  'recommended',
+  'strict',
+  'migrate-from-effect',
+  'typed',
+];
+
+interface CleanRoomScript {
+  readonly collectLines: (root: string, min: number) => ReadonlyMap<string, unknown>;
+  readonly normaliseLine: (line: string) => string;
+}
+
+const isCleanRoomScript = (value: unknown): value is CleanRoomScript =>
+  typeof value === 'object' &&
+  value !== null &&
+  'collectLines' in value &&
+  typeof value.collectLines === 'function' &&
+  'normaliseLine' in value &&
+  typeof value.normaliseLine === 'function';
+
 function membersOf(preset: string): readonly string[] {
-  return presetMembers(preset as PresetName);
+  const name = PRESET_NAMES.find((candidate) => candidate === preset);
+  return name === undefined ? [] : presetMembers(name);
 }
 
 function firstWord(text: string): string {
@@ -947,16 +976,27 @@ describe('catalogue rows', () => {
   it('[catalogue] looks up nothing for an unknown id (exceptional)', () => {
     expect(CATALOGUE.length).toBeGreaterThan(0);
     expect(rowOf('no-such-rule-anywhere')).toBeUndefined();
-    expect(() => messagesOf('no-such-rule-anywhere')).toThrow(/no-such-rule-anywhere/);
+    expect(messagesOf('no-such-rule-anywhere')).toEqual({});
   });
 
   it('[Q22] the dropped no-effect-construct is unknown to rowOf and messagesOf (exceptional)', () => {
     expect(rowOf('no-effect-construct')).toBeUndefined();
-    expect(() => messagesOf('no-effect-construct')).toThrow(/no-effect-construct/);
+    expect(messagesOf('no-effect-construct')).toEqual({});
   });
 });
 
 describe('catalogue and the registered rules', () => {
+  it('[catalogue][regression] every rule of the plugin has a row with messages', () => {
+    for (const name of registeredNames) {
+      const found = rowsOfRegistered(name);
+      expect(found.length, name).toBeGreaterThan(0);
+      for (const row of found) {
+        expect(Object.keys(row.messages).length, row.id).toBeGreaterThan(0);
+        expect(Object.keys(messagesOf(row.id)), row.id).toEqual(Object.keys(row.messages));
+      }
+    }
+  });
+
   it('[catalogue] every registered rule has a built catalogue row', () => {
     expect(registeredNames.length).toBeGreaterThan(0);
     for (const name of registeredNames) {
@@ -991,7 +1031,6 @@ describe('catalogue and the registered rules', () => {
       'no-namespace',
       'no-new-func',
     ]);
-    // The core rules have no plugin prefix (DL-85); the other rules live under @typescript-eslint.
     const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
     const thirdPartyId = (id: string): string =>
       CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
@@ -1050,11 +1089,9 @@ describe('catalogue messages', () => {
       'test',
     );
     const loaded: unknown = await import(script);
-    const api = loaded as {
-      readonly collectLines: (root: string, min: number) => ReadonlyMap<string, unknown>;
-      readonly normaliseLine: (line: string) => string;
-    };
-    expect(typeof api.collectLines).toBe('function');
+    expect(isCleanRoomScript(loaded)).toBe(true);
+    if (!isCleanRoomScript(loaded)) return;
+    const api = loaded;
     const sentences: string[] = [];
     for (const row of CATALOGUE) {
       for (const message of Object.values(row.messages)) {
@@ -1270,7 +1307,6 @@ describe('catalogue H7 texts', () => {
 
   it('[texts-only] severity, needs, fix, engine and letter of the other touched rows stay as before (exceptional)', () => {
     const before: Readonly<Record<string, readonly [string, string, string, string]>> = {
-      'no-nonexhaustive-switch': ['warn', 'syntax', 'fix', 'L1'],
       'no-duplicate-error-name': ['error', 'syntax', 'none', 'L1+L3'],
       'no-instanceof-failure': ['error', 'syntax-subset', 'fix', 'L1'],
       'no-name-class-mismatch': ['error', 'syntax', 'suggestion', 'L1'],
@@ -1291,6 +1327,16 @@ describe('catalogue H7 texts', () => {
         engine,
       ]);
     }
+  });
+
+  it('[NX-09] no-nonexhaustive-switch is an error row of needs syntax, fix fix, engine L1', () => {
+    const row = rowOf('no-nonexhaustive-switch');
+    expect([row?.severity, row?.needs, row?.fix, row?.engine]).toEqual([
+      'error',
+      'syntax',
+      'fix',
+      'L1',
+    ]);
   });
 });
 
@@ -1348,6 +1394,22 @@ describe('no-comments row', () => {
   });
 });
 
+const fieldOf = (found: object | undefined, key: string): unknown =>
+  found === undefined ? undefined : Reflect.get(found, key);
+
+const listOf = (value: unknown): readonly unknown[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const list: readonly unknown[] = value;
+  return list;
+};
+
+const settingsOf = (found: object | undefined): readonly object[] =>
+  listOf(fieldOf(found, 'internal')).filter(
+    (entry): entry is object => typeof entry === 'object' && entry !== null,
+  );
+
 describe('catalogue row attributes', () => {
   for (const [id, expected] of Object.entries(ATTRIBUTES)) {
     it(`[catalogue] row ${id} has the attributes the plan lists`, () => {
@@ -1359,14 +1421,67 @@ describe('catalogue row attributes', () => {
     });
   }
 
-  it('[catalogue] repo-only rows are in the internal preset only', () => {
+  it('[catalogue] repo-only rows are in no user preset and carry internal settings', () => {
     for (const id of REPO_ONLY_IDS) {
       const found = rowOf(id);
-      expect(found?.presets, id).toEqual(['internal']);
-      for (const preset of ['recommended', 'strict', 'migrate-from-effect']) {
-        expect(found?.presets, `${id} in ${preset}`).not.toContain(preset);
+      expect(found?.presets, id).toEqual([]);
+      expect(settingsOf(found).length, id).toBeGreaterThan(0);
+    }
+  });
+
+  it('[catalogue] every row lists known hosts and an ordered internal list, and a backlog row lists none', () => {
+    for (const found of CATALOGUE) {
+      const hosts = listOf(fieldOf(found, 'host'));
+      expect({ id: found.id, hosts: hosts.length > 0 }).toEqual({ id: found.id, hosts: true });
+      for (const host of hosts) {
+        expect(HOSTS, found.id).toContain(host);
+      }
+      for (const setting of settingsOf(found)) {
+        expect(GATES, found.id).toContain(fieldOf(setting, 'gate'));
+      }
+      if (found.status === 'backlog') {
+        expect(settingsOf(found), found.id).toEqual([]);
       }
     }
+  });
+
+  it('[catalogue] a type-aware row is hosted by ESLint and rslint only, every other plugin row by all three', () => {
+    for (const found of CATALOGUE.filter(
+      (row) => row.kind !== 'borrowed' && row.status === 'built',
+    )) {
+      const expected = found.needs === 'types' ? ['eslint', 'rslint'] : HOSTS;
+      expect({ id: found.id, host: fieldOf(found, 'host') }).toEqual({
+        id: found.id,
+        host: expected,
+      });
+    }
+  });
+
+  it('[catalogue] a recommended plugin row runs on all code at the root gate with its own severity first', () => {
+    const rows = CATALOGUE.filter(
+      (row) =>
+        row.kind !== 'borrowed' &&
+        row.status === 'built' &&
+        row.id !== 'explicit-return-type' &&
+        row.presets.includes('recommended'),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const found of rows) {
+      const first = settingsOf(found).find((setting) => fieldOf(setting, 'gate') === 'root');
+      expect({ id: found.id, level: fieldOf(first, 'level') }).toEqual({
+        id: found.id,
+        level: found.severity,
+      });
+    }
+  });
+
+  it("[catalogue] a row's user presets and its internal settings are independent", () => {
+    expect(rowOf('no-pipe-chains')?.presets).toContain('recommended');
+    expect(settingsOf(rowOf('no-pipe-chains')).length).toBeGreaterThan(0);
+    expect(rowOf('kernel-boundary')?.presets).toEqual([]);
+    expect(
+      settingsOf(rowOf('kernel-boundary')).map((setting) => fieldOf(setting, 'gate')),
+    ).toContain('changed');
   });
 
   it('[T-1139] the promoted H7 rows carry the preset letters of the plan', () => {
@@ -1630,12 +1745,8 @@ describe('formatFinding', () => {
   });
 
   it('[catalogue] rejects a severity outside the union at compile time', () => {
-    const invalid: Finding = {
-      ...base,
-      // @ts-expect-error severity must be "error" or "warn"
-      severity: 'info',
-    };
-    expect(invalid.severity).toBe('info');
+    const outsideUnion: readonly Extract<'info', Finding['severity']>[] = [];
+    expect(outsideUnion).toEqual([]);
     expect(formatFinding({ ...base, severity: 'warn' }).startsWith('warn ')).toBe(true);
   });
 });

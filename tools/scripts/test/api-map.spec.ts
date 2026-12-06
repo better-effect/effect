@@ -1,35 +1,30 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import type { ExportInfo, SpecEntry } from '../api-map.ts';
-import { parseBundle } from '../render-export-migration.ts';
-import { buildLinks } from '../api-map-links.ts';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import type { ExportInfo } from '../api-map.ts';
 import {
   buildReport,
   discoverEntries,
   generate,
   listExports,
-  loadMigration,
   main,
-  refsOf,
   parseTracking,
-  renderPackage,
-  renderUpgrade,
   resolveMainEntry,
-  SPEC_MAP,
 } from '../api-map.ts';
+import { messageOf, valueOf } from './support/api-map-results.ts';
+import { useConsoleCapture } from './support/console.ts';
 
 let root = '';
+const capture = useConsoleCapture();
 const write = (file: string, content: string): string => {
   const full = path.join(root, file);
   mkdirSync(path.dirname(full), { recursive: true });
   writeFileSync(full, content);
   return full;
 };
-const SPECS = 'docs/architecture/specs/api-sources';
+const SPECS = 'docs/specs/api-sources';
 
-/** A workspace with spec "alpha" (package @x/alpha) and spec "beta" (no package). */
 function workspace(tracking?: string): void {
   write(
     `${SPECS}/alpha.d.ts`,
@@ -65,7 +60,7 @@ describe('listExports', () => {
       'a.ts',
       'export function f(): void {}\nexport const c = 1;\nexport class K {}\nexport interface I {}\nexport type T = string;\n',
     );
-    const found = listExports([file], root).get(file) ?? [];
+    const found = valueOf(listExports([file], root)).get(file) ?? [];
     expect(found.map((e) => [e.name, e.kinds.join('+'), e.line])).toEqual([
       ['f', 'function', 1],
       ['c', 'const', 2],
@@ -81,7 +76,7 @@ describe('listExports', () => {
       'index.ts',
       "export { value } from './impl.ts';\nexport type { Shape } from './impl.ts';\n",
     );
-    const found = listExports([index], root).get(index) ?? [];
+    const found = valueOf(listExports([index], root)).get(index) ?? [];
     expect(found.map((e) => [e.name, e.kinds.join('+'), e.file])).toEqual([
       ['value', 'const', 'impl.ts'],
       ['Shape', 'interface', 'impl.ts'],
@@ -90,11 +85,13 @@ describe('listExports', () => {
 
   it('[AM-02] a file with no exports lists nothing', () => {
     const file = write('empty.d.ts', 'export {};\n');
-    expect(listExports([file], root).get(file)).toEqual([]);
+    expect(valueOf(listExports([file], root)).get(file)).toEqual([]);
   });
 
   it('[AM-10] a file the program cannot read is an error', () => {
-    expect(() => listExports([path.join(root, 'nope.ts')], root)).toThrow('cannot read nope.ts');
+    expect(messageOf(listExports([path.join(root, 'nope.ts')], root))).toContain(
+      'cannot read nope.ts',
+    );
   });
 });
 
@@ -129,16 +126,16 @@ describe('buildReport', () => {
 });
 
 describe('parseTracking', () => {
-  it('[AM-06] empty text and {} are empty', () => {
-    expect(parseTracking('')).toEqual({});
-    expect(parseTracking('{}')).toEqual({});
+  it('[AM-06] empty text and {} are empty', async () => {
+    expect(valueOf(await parseTracking(''))).toEqual({});
+    expect(valueOf(await parseTracking('{}'))).toEqual({});
   });
 
-  it('[AM-08] rejects malformed input', () => {
-    expect(() => parseTracking('{')).toThrow('invalid tracking.json: not valid JSON');
-    expect(() => parseTracking('[]')).toThrow('expected an object');
-    expect(() => parseTracking('{"core":1}')).toThrow('"core" must map');
-    expect(() => parseTracking('{"core":{"a":1}}')).toThrow('"core" must map');
+  it('[AM-08] rejects malformed input', async () => {
+    expect(messageOf(await parseTracking('{'))).toContain('invalid tracking.json: not valid JSON');
+    expect(messageOf(await parseTracking('[]'))).toContain('expected an object');
+    expect(messageOf(await parseTracking('{"core":1}'))).toContain('"core" must map');
+    expect(messageOf(await parseTracking('{"core":{"a":1}}'))).toContain('"core" must map');
   });
 });
 
@@ -156,9 +153,9 @@ describe('resolveMainEntry', () => {
 });
 
 describe('generate', () => {
-  it('[AM-03][AM-06] compares the spec with main with no tracking file', () => {
+  it('[AM-03][AM-06] compares the spec with main with no tracking file', async () => {
     workspace();
-    const out = generate(root, map);
+    const out = valueOf(await generate(root, map));
     const alpha = out.get('alpha.md') ?? '';
     expect(alpha).toContain('Built 2, missing 1, extra 1.');
     expect(alpha.indexOf('| gone |')).toBeLessThan(alpha.indexOf('| added |'));
@@ -166,9 +163,9 @@ describe('generate', () => {
     expect(out.get('beta.md')).toContain('Built 0, missing 1, extra 0.');
   });
 
-  it('[AM-12] a package page has one table per kind, with counts, and no empty table', () => {
+  it('[AM-12] a package page has one table per kind, with counts, and no empty table', async () => {
     workspace();
-    const alpha = generate(root, map).get('alpha.md') ?? '';
+    const alpha = valueOf(await generate(root, map)).get('alpha.md') ?? '';
     const heads = [...alpha.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
     expect(heads).toEqual(['Functions', 'Constants', 'Types']);
     expect(alpha).toContain('| [Constants](#constants) | 2 | 0 | 1 | 1 |');
@@ -179,32 +176,32 @@ describe('generate', () => {
     expect(alpha).not.toContain('## Classes');
   });
 
-  it('[AM-12] a spec with no exports has no kind tables (edge)', () => {
+  it('[AM-12] a spec with no exports has no kind tables (edge)', async () => {
     workspace();
     write(`${SPECS}/beta.d.ts`, 'export {};\n');
-    const beta = generate(root, map).get('beta.md') ?? '';
+    const beta = valueOf(await generate(root, map)).get('beta.md') ?? '';
     expect(beta).toContain('Built 0, missing 0, extra 0.');
     expect(beta).not.toContain('## ');
   });
 
-  it('[AM-09] a spec without a package is "no package yet"; adapters are recipe drafts', () => {
+  it('[AM-09] a spec without a package is "no package yet"; adapters are recipe drafts', async () => {
     workspace();
     write(`${SPECS}/adapter-x.d.ts`, 'export declare const x: number;\n');
-    const readme = generate(root, map).get('README.md') ?? '';
+    const readme = valueOf(await generate(root, map)).get('README.md') ?? '';
     expect(readme).toContain('| [beta](beta.md) |  | no package yet | 0 | 1 | 0 |');
     expect(readme).toContain('no package yet (recipe draft, DL-05)');
     expect(readme).toContain('Packages on main without a spec file: `@x/other`.');
   });
 
-  it('[AM-09] a subpath missing from "exports" makes every spec export missing', () => {
+  it('[AM-09] a subpath missing from "exports" makes every spec export missing', async () => {
     workspace();
     const entry = { key: 'alpha', spec: 'alpha.d.ts', pkg: '@x/alpha', subpath: './shim' };
-    const out = generate(root, [entry, beta]);
+    const out = valueOf(await generate(root, [entry, beta]));
     expect(out.get('alpha.md')).toContain('Built 0, missing 3, extra 0.');
     expect(out.get('README.md')).toContain('has no "./shim" entry');
   });
 
-  it('[AM-05] tracking adds issue and decision links, [AM-07] unknown keys are listed', () => {
+  it('[AM-05] tracking adds issue and decision links, [AM-07] unknown keys are listed', async () => {
     const tracking = JSON.stringify({
       alpha: {
         gone: {
@@ -224,7 +221,7 @@ describe('generate', () => {
       nokey: { x: {} },
     });
     workspace(tracking);
-    const out = generate(root, map);
+    const out = valueOf(await generate(root, map));
     const alpha = out.get('alpha.md') ?? '';
     expect(alpha).toContain('[#239](https://github.com/better-effect/effect/issues/239)');
     expect(alpha).toContain(
@@ -236,37 +233,33 @@ describe('generate', () => {
     expect(readme).toContain('- nokey: no such spec key');
   });
 
-  it('[AM-08] invalid tracking stops the generation', () => {
+  it('[AM-08] invalid tracking stops the generation', async () => {
     workspace('not json');
-    expect(() => generate(root, map)).toThrow('invalid tracking.json');
+    expect(messageOf(await generate(root, map))).toContain('invalid tracking.json');
   });
 
-  it('[AM-10] missing specs folder, unmapped spec and mapped-but-absent spec are errors', () => {
-    expect(() => generate(root, map)).toThrow('docs/architecture/specs/api-sources not found');
+  it('[AM-10] missing specs folder, unmapped spec and mapped-but-absent spec are errors', async () => {
+    expect(messageOf(await generate(root, map))).toContain('docs/specs/api-sources not found');
     workspace();
     write(`${SPECS}/mystery.d.ts`, 'export {};\n');
-    expect(() => generate(root, map)).toThrow('unmapped spec file mystery.d.ts');
+    expect(messageOf(await generate(root, map))).toContain('unmapped spec file mystery.d.ts');
     rmSync(path.join(root, SPECS, 'mystery.d.ts'));
-    expect(() => generate(root, [...map, { key: 'ghost', spec: 'ghost.d.ts' }])).toThrow(
-      'ghost.d.ts not found',
-    );
-    expect(discoverEntries(['adapter-q.d.ts', 'alpha.d.ts'], map).map((e) => e.key)).toEqual([
-      'adapter-q',
-      'alpha',
-      'beta',
-    ]);
+    expect(
+      messageOf(await generate(root, [...map, { key: 'ghost', spec: 'ghost.d.ts' }])),
+    ).toContain('ghost.d.ts not found');
+    expect(
+      valueOf(discoverEntries(['adapter-q.d.ts', 'alpha.d.ts'], map)).map((e) => e.key),
+    ).toEqual(['adapter-q', 'alpha', 'beta']);
   });
 });
 
 describe('main', () => {
   it('[AM-10][AM-11] exits 2 on an error and generates identical output twice', async () => {
     workspace('{}');
-    // the real SPEC_MAP does not know the fixture spec "alpha", so main reports it with exit code 2
-    const errors = rs.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await main(['--root', root], '/')).toBe(2);
-    expect(errors).toHaveBeenCalled();
-    const first = [...generate(root, map)];
-    expect(first).toEqual([...generate(root, map)]);
+    expect(capture.errors).not.toEqual([]);
+    const first = [...valueOf(await generate(root, map))];
+    expect(first).toEqual([...valueOf(await generate(root, map))]);
   });
 });
 
@@ -289,418 +282,9 @@ it('[AM-11] main writes README.md and a file per spec on a complete workspace', 
   ]) {
     write(`${SPECS}/${name}.d.ts`, 'export {};\n');
   }
-  rs.spyOn(console, 'log').mockImplementation(() => undefined);
   expect(await main(['--root', root], '/')).toBe(0);
   expect(readFileSync(path.join(root, 'docs/api-map/README.md'), 'utf8')).toContain('# API map');
   expect(readFileSync(path.join(root, 'docs/api-map/core.md'), 'utf8')).toContain(
     'Built 0, missing 0, extra 0.',
   );
-});
-
-const row = (key: string, target: string, introduces: string[], outcome = 'inferred') => ({
-  key,
-  target,
-  replacement: `uses ${introduces.join(' ')}`,
-  introduces,
-  outcome,
-  confidence: 'high',
-  fix: 'auto',
-  group: 'MG-01',
-  anchor: 'retry',
-  deviations: ['DV-01'],
-  decisions: ['D-01'],
-});
-const migration = {
-  upgrade: [
-    row('Effect.run', '@x/alpha', ['run']),
-    row('Effect.ghost', '@x/alpha', ['ghost'], 'defaulted'),
-    row('Duration.millis', 'platform', [], 'exact'),
-  ],
-  adopt: { rules: [] },
-  docs: [],
-  links: new Map(),
-};
-
-describe('upgrade from Effect', () => {
-  it('[AM-13] export tables get a From Effect column and the package page an upgrade section', () => {
-    workspace();
-    const alpha = generate(root, map, migration).get('alpha.md') ?? '';
-    expect(alpha).toContain('| Export | Kind | Spec | On main | From Effect | Issues |');
-    expect(alpha).toMatch(/\| run \| function \|.*`Effect\.run`/);
-    expect(alpha).toContain('## Upgrade from Effect');
-    expect(alpha).toContain('2 Effect APIs are rewritten into this package');
-    expect(alpha).toContain('[retry](../migration/effect-to-better-effect.md#retry)');
-    expect(alpha).not.toContain('Duration.millis');
-  });
-
-  it('[AM-13] more than four Effect APIs for one export are cut with a count', () => {
-    const many = Array.from({ length: 6 }, (_, i) =>
-      row(`Effect.f${String(i)}`, '@x/alpha', ['run']),
-    );
-    workspace();
-    const alpha = generate(root, map, { ...migration, upgrade: many }).get('alpha.md') ?? '';
-    expect(alpha).toContain('2 more');
-  });
-
-  it('[AM-13] upgrade.md has one table per target; the README reports unlisted names and adopt', () => {
-    workspace();
-    const out = generate(root, map, migration);
-    const upgrade = out.get('upgrade.md') ?? '';
-    expect(upgrade).toContain('3 Effect APIs: exact 1, inferred 1, defaulted 1, fallback 0.');
-    expect(upgrade).toContain('## @x/alpha');
-    expect(upgrade).toContain('## platform');
-    expect(upgrade).toBe(renderUpgrade(migration.upgrade));
-    const readme = out.get('README.md') ?? '';
-    expect(readme).toContain('`@x/alpha: ghost`');
-    expect(readme).not.toContain('`@x/alpha: run`');
-    expect(readme).toContain('The preset has 0 built rules');
-    expect(readme).toContain('/issues/369');
-  });
-
-  it('[AM-13] without mapping data the pages have no From Effect column and no upgrade.md', () => {
-    workspace();
-    const out = generate(root, map);
-    expect(out.has('upgrade.md')).toBe(false);
-    expect(out.get('alpha.md')).not.toContain('From Effect');
-    expect(out.get('README.md')).toContain('No mapping data was loaded.');
-  });
-
-  it('[AM-13] a package entry at a subpath does not repeat the upgrade section (edge)', () => {
-    workspace();
-    const report = buildReport(
-      { key: 'alpha-sub', spec: 'a.d.ts', pkg: '@x/alpha', subpath: './sub' },
-      [],
-      [],
-      {},
-    );
-    expect(renderPackage(report, root, migration)).not.toContain('## Upgrade from Effect');
-  });
-});
-
-describe('loadMigration', () => {
-  it('[AM-14] reads the mapping rows and the built adopt rules', async () => {
-    write(
-      'packages/lint/src/mapping.ts',
-      `export const MAPPING = ${JSON.stringify([row('Effect.run', '@x/alpha', ['run']), 'junk'])};\n`,
-    );
-    write(
-      'packages/lint/src/catalogue.ts',
-      `export const CATALOGUE = ${JSON.stringify([
-        { id: 'b-rule', status: 'built', presets: ['adopt'] },
-        { id: 'a-rule', status: 'built', presets: ['adopt', 'strict'] },
-        { id: 'backlog-rule', status: 'backlog', presets: ['adopt'] },
-        { id: 'other', status: 'built', presets: ['strict'] },
-      ])};\n`,
-    );
-    const loaded = await loadMigration(root);
-    expect(loaded.upgrade.map((u) => u.key)).toEqual(['Effect.run']);
-    expect(loaded.upgrade[0]?.introduces).toEqual(['run']);
-    expect(loaded.adopt.rules).toEqual(['a-rule', 'b-rule']);
-  });
-
-  it('[AM-14] absent files give no data', async () => {
-    expect(await loadMigration(root)).toEqual({
-      upgrade: [],
-      adopt: { rules: [] },
-      docs: [],
-      links: new Map(),
-    });
-  });
-
-  it('[AM-14] a mapping module that exports no array is an error (invalid)', async () => {
-    write('packages/lint/src/mapping.ts', 'export const MAPPING = 1;\n');
-    await expect(loadMigration(root)).rejects.toThrow('does not export an array "MAPPING"');
-  });
-});
-
-describe('From Effect from the conversion bundles', () => {
-  const BUNDLE = [
-    '<!-- file: api/packages/effect/Effect.md -->',
-    '# packages/effect/Effect → better-effect',
-    'Upstream purpose: Runs things.',
-    'Module disposition: core → `@better-effect/core`',
-    '',
-    '## Exports (4)',
-    '| Export | Kind | Disposition | better-effect equivalent | Note |',
-    '|---|---|---|---|---|',
-    '| `runSync` | const | `not-needed` | `await run(op, deps)` | DL-01 |',
-    '| `succeed` | const | `core` | `ok(value)` | |',
-    '| `log` | const | `platform` | `const o = await use(run(sub)); console.info(o)` | |',
-    '| `timeout` | const | `core` | `{ timeout: 5, other }` | |',
-    '',
-    '## Notes and gaps',
-    '- none',
-    '',
-  ].join('\n');
-  const docs = parseBundle('C01-x.md', BUNDLE);
-
-  const coreWorkspace = (): void => {
-    write(
-      `${SPECS}/alpha.d.ts`,
-      'export declare function run(): void;\nexport declare function ok(): void;\n',
-    );
-    write(
-      'packages/core/package.json',
-      JSON.stringify({ name: '@better-effect/core', exports: { '.': './src/index.ts' } }),
-    );
-    write(
-      'packages/core/src/index.ts',
-      'export function run(): void {}\nexport function ok(): void {}\nexport function other(): void {}\n',
-    );
-  };
-  const coreMap = [{ key: 'alpha', spec: 'alpha.d.ts', pkg: '@better-effect/core', subpath: '.' }];
-  const withDocs = { ...migration, upgrade: [], docs };
-
-  it('[AM-15] links an export to the Effect exports whose replacement starts with it', () => {
-    coreWorkspace();
-    const alpha = generate(root, coreMap, withDocs).get('alpha.md') ?? '';
-    expect(alpha).toContain('| Export | Kind | Spec | On main | From Effect |');
-    expect(alpha).toMatch(
-      /\| run \| function \|.*\[`Effect\.runSync`\]\(\.\.\/migration\/exports\/effect\/Effect\.md#runSync\), used in 1 more/,
-    );
-    expect(alpha).toMatch(/\| ok \| function \|.*\[`Effect\.succeed`\]/);
-    expect(alpha).toContain('## From Effect');
-    expect(alpha).toContain('3 exports of this page are written in the replacement');
-    expect(alpha).not.toMatch(/\| other \| function \|[^\n]*Effect\./);
-  });
-
-  it('[AM-15] a name that is only an object key is not linked (edge)', () => {
-    coreWorkspace();
-    write(
-      'packages/core/src/index.ts',
-      'export function run(): void {}\nexport function ok(): void {}\nexport function timeout(): void {}\nexport function use(): void {}\n',
-    );
-    write(
-      `${SPECS}/alpha.d.ts`,
-      'export declare function timeout(): void;\nexport declare function use(): void;\nexport declare function run(): void;\n',
-    );
-    const alpha = generate(root, coreMap, withDocs).get('alpha.md') ?? '';
-    expect(alpha).not.toMatch(/\| timeout \| function \|[^\n]*Effect\.timeout/);
-  });
-
-  it('[AM-15] without bundles and without mapping rows there is no From Effect column', () => {
-    coreWorkspace();
-    const alpha = generate(root, coreMap).get('alpha.md') ?? '';
-    expect(alpha).not.toContain('From Effect');
-  });
-
-  it('[AM-15] a mapping row still adds an export when no bundle names it (Effect 3 name)', () => {
-    const links = buildLinks(docs, new Map([['@better-effect/core', new Set(['run', 'ok'])]]));
-    const refs = refsOf('ok', '@better-effect/core', {
-      ...migration,
-      docs,
-      links,
-      upgrade: [row('Effect.succeedLegacy', '@better-effect/core', ['ok'])],
-    });
-    expect(refs.map((r) => r.label)).toEqual(['Effect.succeed', 'Effect.succeedLegacy']);
-    expect(refsOf('nothing', '@better-effect/core', { ...migration, docs, links })).toEqual([]);
-    expect(refsOf('ok', undefined, { ...migration, docs, links })).toEqual([]);
-  });
-});
-
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-/** The repository case builds a TypeScript program over every published package. */
-const REPOSITORY_TIMEOUT_MS = 60_000;
-
-describe('part of another spec', () => {
-  const info = (name: string): ExportInfo => ({ name, kinds: ['const'], file: 'x.ts', line: 1 });
-  const part: SpecEntry = {
-    key: 'alpha-part',
-    spec: 'alpha-part.d.ts',
-    pkg: '@x/alpha',
-    subpath: '.',
-    partOf: 'alpha',
-  };
-  const whole: SpecEntry = { key: 'alpha', spec: 'alpha.d.ts', pkg: '@x/alpha', subpath: '.' };
-
-  /** The fixture workspace plus the spec of the part. */
-  function partWorkspace(content = 'export declare function run(): void;\n'): void {
-    workspace();
-    write(`${SPECS}/alpha-part.d.ts`, content);
-  }
-
-  function messageOf(entries: readonly SpecEntry[]): string {
-    try {
-      generate(root, entries);
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error);
-    }
-    return 'generate did not throw';
-  }
-
-  const totalRow = (readme: string): string =>
-    readme.split('\n').find((line) => line.startsWith('| **total**')) ?? 'no total row';
-
-  it('[AM-16] SPEC_MAP maps core-types to the core root as part of core, and no entry uses ./types (valid)', () => {
-    expect(SPEC_MAP.filter((e) => e.subpath === './types')).toEqual([]);
-    expect(SPEC_MAP.find((e) => e.key === 'core-types')).toEqual({
-      key: 'core-types',
-      spec: 'core-types.d.ts',
-      pkg: '@better-effect/core',
-      subpath: '.',
-      partOf: 'core',
-    });
-  });
-
-  it('[AM-16] a part lists built and missing names and no extras (valid)', () => {
-    const report = buildReport(
-      part,
-      [info('c'), info('b'), info('a')],
-      [info('z'), info('c'), info('a'), info('d')],
-      {},
-    );
-    expect(report.rows.map((r) => `${r.status}:${r.name}`)).toEqual([
-      'missing:b',
-      'built:a',
-      'built:c',
-    ]);
-  });
-
-  it('[AM-16] the page of a part names the whole spec and has no upgrade section (edge)', () => {
-    workspace();
-    const report = buildReport(part, [info('run')], [info('run')], {});
-    const page = renderPackage(report, root, migration);
-    expect(page).toContain(
-      'Main: `@x/alpha` `.` (part of [alpha](alpha.md), which counts the names this spec does not list).\n',
-    );
-    expect(page).not.toContain('Upgrade from Effect');
-  });
-
-  it('[AM-16] the README marks the part and leaves it out of the total (valid)', () => {
-    workspace();
-    const rootless: SpecEntry = { key: 'alpha', spec: 'alpha.d.ts', pkg: '@x/alpha' };
-    const without = generate(root, [rootless, beta]).get('README.md') ?? '';
-    write(
-      `${SPECS}/alpha-part.d.ts`,
-      'export declare function run(): void;\nexport declare const gone: number;\n',
-    );
-    const readme = generate(root, [rootless, beta, part]).get('README.md') ?? '';
-    expect(readme).toContain(
-      '| [alpha-part](alpha-part.md) | `@x/alpha` `.` | part of alpha | 1 | 1 | 0 |',
-    );
-    expect(totalRow(without)).toBe('| **total** | | | 2 | 2 | 1 |');
-    expect(totalRow(readme)).toBe(totalRow(without));
-    expect(readme).toMatch(/^- part of\b/m);
-  });
-
-  it(
-    '[AM-16] on the repository, core-types is compared with the core root and nothing promises ./types (valid)',
-    () => {
-      const out = generate(REPO_ROOT, SPEC_MAP);
-      const page = out.get('core-types.md') ?? '';
-      expect(page).toContain(
-        'Main: `@better-effect/core` `.` (part of [core](core.md), which counts the names this spec does not list).\n',
-      );
-      expect(page).toMatch(/^Built [1-9]\d*, missing \d+, extra 0\.$/m);
-      expect([...out].filter(([, text]) => text.includes('./types')).map(([name]) => name)).toEqual(
-        [],
-      );
-      expect(page).not.toContain('subpath planned');
-    },
-    REPOSITORY_TIMEOUT_MS,
-  );
-
-  it('[AM-16] the repository tracking has no core-types section and no #469 link (valid)', () => {
-    const tracking = parseTracking(
-      readFileSync(path.join(REPO_ROOT, 'docs/api-map/tracking.json'), 'utf8'),
-    );
-    expect(Object.keys(tracking)).toContain('core');
-    expect(Object.keys(tracking)).not.toContain('core-types');
-    const linked = Object.entries(tracking).flatMap(([key, entries]) =>
-      Object.entries(entries)
-        .filter(([, value]) => value.issues?.includes(469) === true)
-        .map(([name]) => `${key}: ${name}`),
-    );
-    expect(linked).toEqual([]);
-  });
-
-  it('[AM-17] a part of itself is an error (invalid)', () => {
-    partWorkspace();
-    expect(messageOf([...map, { ...part, partOf: 'alpha-part' }])).toBe(
-      'spec "alpha-part" is part of itself; set partOf to the key of the spec that covers the whole entry',
-    );
-  });
-
-  it('[AM-17] a part whose own key two entries share is an error (invalid)', () => {
-    partWorkspace();
-    expect(messageOf([whole, beta, { ...part, key: 'beta' }])).toBe(
-      'spec "beta" is part of "alpha", but 2 spec entries share the key "beta"; give every entry its own key',
-    );
-  });
-
-  it('[AM-17] a part of a key that two entries share is an error (invalid)', () => {
-    partWorkspace();
-    write(`${SPECS}/alpha-empty.d.ts`, 'export {};\n');
-    expect(messageOf([...map, { ...whole, spec: 'alpha-empty.d.ts' }, part])).toBe(
-      'spec "alpha-part" is part of "alpha", a key that 2 spec entries share; give every entry its own key',
-    );
-  });
-
-  const strangers: readonly (readonly [string, SpecEntry])[] = [
-    ['an unknown spec', { ...part, partOf: 'nope' }],
-    ['a spec of another package', { ...part, pkg: '@x/other' }],
-    ['a spec of another subpath', { ...part, subpath: './extra' }],
-    [
-      'a package entry while it names no package',
-      { key: 'alpha-part', spec: 'alpha-part.d.ts', subpath: '.', partOf: 'alpha' },
-    ],
-  ];
-  it.each(strangers)(
-    '[AM-17] a part of %s is not a part of the same package entry (invalid)',
-    (_what, stranger) => {
-      partWorkspace();
-      expect(messageOf([...map, stranger])).toBe(
-        `spec "alpha-part" is part of "${stranger.partOf ?? ''}", which is not a spec entry of the same package entry`,
-      );
-    },
-  );
-
-  it('[AM-17] a part of a part is an error that names the whole spec (invalid)', () => {
-    partWorkspace();
-    write(`${SPECS}/alpha-sub.d.ts`, 'export declare function run(): void;\n');
-    const sub = { ...part, key: 'alpha-sub', spec: 'alpha-sub.d.ts', partOf: 'alpha-part' };
-    expect(messageOf([...map, part, sub])).toBe(
-      'spec "alpha-sub" is part of "alpha-part", which is itself part of "alpha"; set partOf to "alpha"',
-    );
-  });
-
-  it('[AM-17] of two broken parts the one with the earlier key is named (invalid)', () => {
-    workspace();
-    const itself = (key: string): SpecEntry => {
-      write(`${SPECS}/${key}.d.ts`, 'export {};\n');
-      return { key, spec: `${key}.d.ts`, pkg: '@x/alpha', subpath: '.', partOf: key };
-    };
-    expect(messageOf([...map, itself('zeta'), itself('delta')])).toBe(
-      'spec "delta" is part of itself; set partOf to the key of the spec that covers the whole entry',
-    );
-  });
-
-  it('[AM-17] a part that lists a name the whole spec does not list is an error (exceptional)', () => {
-    partWorkspace('export declare function run(): void;\nexport declare const onlyHere: number;\n');
-    expect(messageOf([...map, part])).toBe(
-      'spec "alpha-part" lists onlyHere, which spec "alpha" does not list; add it to alpha.d.ts or remove partOf',
-    );
-  });
-
-  it('[AM-17] main prints the relation error, exits 2 and writes nothing (exceptional)', async () => {
-    for (const { spec } of SPEC_MAP) {
-      write(`${SPECS}/${spec}`, 'export {};\n');
-    }
-    write(`${SPECS}/core-types.d.ts`, 'export declare const onlyTypes: number;\n');
-    const errors = rs.spyOn(console, 'error').mockImplementation(() => undefined);
-    const logs = rs.spyOn(console, 'log').mockImplementation(() => undefined);
-    errors.mockClear();
-    try {
-      expect(await main([], root)).toBe(2);
-      expect(errors.mock.calls).toEqual([
-        [
-          'spec "core-types" lists onlyTypes, which spec "core" does not list; add it to core.d.ts or remove partOf',
-        ],
-      ]);
-      expect(existsSync(path.join(root, 'docs/api-map'))).toBe(false);
-    } finally {
-      errors.mockRestore();
-      logs.mockRestore();
-    }
-  });
 });

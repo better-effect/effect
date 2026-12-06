@@ -2,6 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { listExports, resolveMainEntry } from '../api-map-workspace.ts';
 import { readExceptions } from '../lint-api-casing-allow.ts';
+import { valueOf } from './support/api-map-results.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const SCHEMA_FOLDER = path.join(REPO_ROOT, 'packages/schema');
@@ -18,7 +19,7 @@ const RENAMED: readonly (readonly [string, string])[] = [
 
 function schemaExportNames(): ReadonlySet<string> {
   const { file = '' } = resolveMainEntry(SCHEMA_FOLDER, '.');
-  const listed = listExports([file], REPO_ROOT).get(file) ?? [];
+  const listed = valueOf(listExports([file], REPO_ROOT)).get(file) ?? [];
   return new Set(listed.map((entry) => entry.name));
 }
 

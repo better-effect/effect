@@ -1,13 +1,18 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import type { PackageOptions } from '../new-package.ts';
 import { main, renderPackage } from '../new-package.ts';
+import { useConsoleCapture } from './support/console.ts';
 
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
+const SCRIPT = path.resolve(import.meta.dirname, '../new-package.ts');
 const ROOT_TSCONFIG = JSON.stringify({ references: [{ path: './tools' }] }, null, 2);
 const tempDirs: string[] = [];
-let logged: string[] = [];
+const capture = useConsoleCapture();
 
 function options(overrides: Partial<PackageOptions> = {}): PackageOptions {
   return {
@@ -22,14 +27,14 @@ function options(overrides: Partial<PackageOptions> = {}): PackageOptions {
 function parseObject(text: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(text);
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error('expected a JSON object');
+    return unreachable('expected a JSON object');
   }
   return Object.fromEntries(Object.entries(parsed));
 }
 
 function child(value: unknown, key: string): Readonly<Record<string, unknown>> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new Error(`expected an object before "${key}"`);
+    return unreachable(`expected an object before "${key}"`);
   }
   const next: unknown = Object.fromEntries(Object.entries(value))[key];
   return typeof next === 'object' && next !== null && !Array.isArray(next)
@@ -37,11 +42,22 @@ function child(value: unknown, key: string): Readonly<Record<string, unknown>> {
     : {};
 }
 
-/** The dist-scan target of the package rendered into `packages/<folder>`. */
 const distScanTarget = (folder: string): unknown => ({
   executor: 'nx:run-commands',
   options: { command: `node packages/cli/scripts/dist-scan-gate.ts ${folder}` },
 });
+
+function expectReportTargets(targets: ReturnType<typeof child>, folder: string): void {
+  const command = `node tools/scripts/api-report.ts ${folder}`;
+  expect(child(targets, 'api-report')).toEqual({
+    executor: 'nx:run-commands',
+    options: { command },
+  });
+  expect(child(targets, 'api-report-write')).toEqual({
+    executor: 'nx:run-commands',
+    options: { command: `${command} --write` },
+  });
+}
 
 function render(overrides: Partial<PackageOptions> = {}): ReadonlyMap<string, string> {
   const name = overrides.name ?? 'core';
@@ -54,7 +70,7 @@ function render(overrides: Partial<PackageOptions> = {}): ReadonlyMap<string, st
 function fileText(files: ReadonlyMap<string, string>, name: string): string {
   const text = files.get(name);
   if (text === undefined) {
-    throw new Error(`missing rendered file ${name}`);
+    return unreachable(`missing rendered file ${name}`);
   }
   return text;
 }
@@ -90,22 +106,12 @@ async function run(
   tmp: string,
   args: readonly string[],
 ): Promise<{ readonly code: number; readonly text: string }> {
-  logged = [];
+  capture.lines.splice(0);
   const code = await main(args, tmp);
-  return { code, text: logged.join('\n') };
+  return { code, text: capture.lines.splice(0).join('\n') };
 }
 
-beforeEach(() => {
-  const capture = (...parts: readonly unknown[]): void => {
-    logged.push(parts.map(String).join(' '));
-  };
-  rs.spyOn(console, 'log').mockImplementation(capture);
-  rs.spyOn(console, 'error').mockImplementation(capture);
-  rs.spyOn(console, 'warn').mockImplementation(capture);
-});
-
 afterEach(() => {
-  rs.restoreAllMocks();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -153,9 +159,18 @@ describe('new-package', () => {
     expect(project['name']).toBe('core');
     expect(project['tags']).toEqual(['scope:lib', 'type:core']);
     const targets = child(project, 'targets');
-    expect(Object.keys(targets)).toEqual(['build', 'test', 'lint', 'size', 'dist-scan']);
+    expect(Object.keys(targets)).toEqual([
+      'build',
+      'test',
+      'lint',
+      'size',
+      'api-report',
+      'api-report-write',
+      'dist-scan',
+    ]);
+    expectReportTargets(targets, 'core');
     expect(child(targets, 'size')['options']).toEqual({
-      command: 'node tools/scripts/size-check.ts core',
+      command: 'node --conditions=@better-effect/source tools/scripts/size-check.ts core',
     });
     expect(child(targets, 'dist-scan')).toEqual(distScanTarget('core'));
   });
@@ -193,7 +208,15 @@ describe('new-package', () => {
     expect(json(files, 'package.json')['name']).toBe('@better-effect/lint');
     const project = json(files, 'project.json');
     expect(project['tags']).toEqual(['scope:tooling', 'type:plugin']);
-    expect(Object.keys(child(project, 'targets'))).toEqual(['build', 'test', 'lint', 'dist-scan']);
+    expect(Object.keys(child(project, 'targets'))).toEqual([
+      'build',
+      'test',
+      'lint',
+      'api-report',
+      'api-report-write',
+      'dist-scan',
+    ]);
+    expectReportTargets(child(project, 'targets'), '@better-effect/lint');
     expect(child(child(project, 'targets'), 'dist-scan')).toEqual(
       distScanTarget('@better-effect/lint'),
     );
@@ -252,6 +275,35 @@ describe('new-package', () => {
     expect(result.text).toContain('unknown peer');
   });
 
+  it('[NP-15] [regression] an unknown argument and a flag without a value are usage errors', async () => {
+    const tmp = makeWorkspace();
+    const unknown = await run(tmp, ['--name', 'demo', '--kind', 'core', '--bogus']);
+    expect(unknown.code).toBe(2);
+    expect(unknown.text).toContain('unknown argument --bogus');
+    const missing = await run(tmp, ['--name', 'demo', '--kind']);
+    expect(missing.code).toBe(2);
+    expect(missing.text).toContain('missing value for --kind');
+    expect(snapshot(tmp)).toEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
+  });
+
+  it('[NP-16] a root tsconfig that is not a JSON object fails with a message and exit 1 (exceptional)', async () => {
+    const tmp = makeWorkspace();
+    writeFileSync(path.join(tmp, 'tsconfig.json'), '[1, 2]');
+    const result = await run(tmp, ['--name', 'demo', '--kind', 'core']);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('root tsconfig.json must be a JSON object');
+    expect(readFileSync(path.join(tmp, 'tsconfig.json'), 'utf8')).toBe('[1, 2]');
+  });
+
+  it('[NP-17] a root tsconfig that is not JSON fails with a message and exit 1 (invalid)', async () => {
+    const tmp = makeWorkspace();
+    writeFileSync(path.join(tmp, 'tsconfig.json'), '{ not json');
+    const result = await run(tmp, ['--name', 'demo', '--kind', 'core']);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('tsconfig.json is not valid JSON');
+    expect(readFileSync(path.join(tmp, 'tsconfig.json'), 'utf8')).toBe('{ not json');
+  });
+
   it('[NP-12] dry run writes nothing', async () => {
     const tmp = makeWorkspace();
     const before = snapshot(tmp);
@@ -261,5 +313,30 @@ describe('new-package', () => {
       expect(result.text).toContain(file.path);
     }
     expect(snapshot(tmp)).toEqual(before);
+  });
+
+  it('[NP-18] [regression] the script started as a command with the source condition prints the dry-run paths', () => {
+    const tmp = makeWorkspace();
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [SOURCE_CONDITION, SCRIPT, '--name', 'demo', '--kind', 'core', '--dry-run'],
+      { cwd: tmp, encoding: 'utf8' },
+    );
+    expect(status, stderr).toBe(0);
+    for (const file of renderPackage(options({ name: 'demo' }))) {
+      expect(stdout).toContain(file.path);
+    }
+  });
+
+  it('[NP-19] the generated lint target runs rslint through the report script', () => {
+    for (const kind of ['core', 'package', 'plugin'] as const) {
+      const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
+      const lint = child(child(json(files, 'project.json'), 'targets'), 'lint');
+      expect(child(lint, 'options')['commands']).toEqual([
+        'oxlint --deny-warnings {projectRoot}',
+        'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}',
+        'eslint --max-warnings 0 {projectRoot}',
+      ]);
+    }
   });
 });
