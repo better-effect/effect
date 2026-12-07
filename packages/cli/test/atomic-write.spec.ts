@@ -18,7 +18,7 @@ const folders: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })),
+    folders.splice(0).map(async (folder) => rm(folder, { recursive: true, force: true })),
   );
 });
 
@@ -34,25 +34,25 @@ function recording(
 ): { readonly ports: Ports; readonly calls: Call[]; readonly renamed: string[] } {
   const calls: Call[] = [];
   const renamed: string[] = [];
-  const done = (): Promise<void> => Promise.resolve();
+  const done = async (): Promise<void> => Promise.resolve();
   const fs: Fs = {
     ...nodeFs,
     createText: withCreate
-      ? (path, content) => {
+      ? async (path, content) => {
           calls.push(['createText', path]);
           return (failing.createText ?? done)(path, content);
         }
       : undefined,
-    writeText: (path, content) => {
+    writeText: async (path, content) => {
       calls.push(['writeText', path]);
       return (failing.writeText ?? done)(path, content);
     },
-    rename: (from, to) => {
+    rename: async (from, to) => {
       calls.push(['rename', from]);
       renamed.push(to);
       return (failing.rename ?? done)(from, to);
     },
-    remove: (path) => {
+    remove: async (path) => {
       calls.push(['remove', path]);
       return (failing.remove ?? done)(path);
     },
@@ -63,7 +63,7 @@ function recording(
 const pathsOf = (calls: readonly Call[], method: string): readonly string[] =>
   calls.filter(([name]) => name === method).map(([, path]) => path);
 
-const refuse = (error: Error) => (): Promise<never> => Promise.reject(error);
+const refuse = (error: Error) => async (): Promise<never> => Promise.reject(error);
 
 async function aggregateOf(running: () => Promise<void>): Promise<AggregateError> {
   try {
@@ -139,7 +139,7 @@ describe('writeAtomic', () => {
     const failure = new Error('rename failed');
     const { ports, calls } = recording({ rename: refuse(failure), remove: refuse(busy) });
 
-    const error = await aggregateOf(() => writeAtomic(ports, TARGET, 'text'));
+    const error = await aggregateOf(async () => writeAtomic(ports, TARGET, 'text'));
 
     const temp = pathsOf(calls, 'createText')[0] ?? '';
     expect(error.errors).toEqual([failure, busy]);
@@ -187,12 +187,12 @@ describe('writeAtomic', () => {
   it('[AW-07] a failed write and a failed removal report both and name the leftover file', async () => {
     const path = join(await scratch(), 'partial.ts');
     const removed: string[] = [];
-    const remove = (target: string): Promise<void> => {
+    const remove = async (target: string): Promise<void> => {
       removed.push(target);
       return Promise.reject(busy);
     };
 
-    const error = await aggregateOf(() =>
+    const error = await aggregateOf(async () =>
       writeExclusive(path, 'abcdef', { writeContent: failAfterFirstChunk, remove }),
     );
 

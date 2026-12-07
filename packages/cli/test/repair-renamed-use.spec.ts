@@ -38,7 +38,7 @@ function scriptedTsc(text: string): Ports {
   const outputs = [`src/a.ts(${at}): error TS2345: ${MESSAGE}\n`, ''];
   let calls = 0;
   const exec: Exec = {
-    run: (): Promise<ExecResult> => {
+    run: async (): Promise<ExecResult> => {
       const stdout = outputs[Math.min(calls, outputs.length - 1)] ?? '';
       calls += 1;
       return Promise.resolve({ code: stdout === '' ? 0 : 2, stdout, stderr: '' });

@@ -104,7 +104,7 @@ function memoryFs(files: Readonly<Record<string, string>>, options: MemoryOption
   return {
     reads,
     lists,
-    list: (dir) => {
+    list: async (dir) => {
       lists.push(dir);
       if (faults.unlistable === dir) {
         return Promise.reject(FAULT);
@@ -113,7 +113,7 @@ function memoryFs(files: Readonly<Record<string, string>>, options: MemoryOption
       const names = below.map((path) => path.slice(dir.length + 1).replace(/\/.*$/u, ''));
       return Promise.resolve([...new Set(names)]);
     },
-    readText: (path) => {
+    readText: async (path) => {
       reads.push(path);
       const text = files[path];
       if (faults.unreadable === path || text === undefined) {
@@ -121,11 +121,11 @@ function memoryFs(files: Readonly<Record<string, string>>, options: MemoryOption
       }
       return Promise.resolve(text);
     },
-    realpath: (path) =>
+    realpath: async (path) =>
       faults.unresolvable === path
         ? Promise.reject(FAULT)
         : Promise.resolve(realpaths[path] ?? path),
-    entryKind: (path) =>
+    entryKind: async (path) =>
       faults.uninspectable === path ? Promise.reject(FAULT) : Promise.resolve(kindOf(path)),
   };
 }

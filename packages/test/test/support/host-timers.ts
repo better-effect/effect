@@ -69,12 +69,12 @@ export function controlledHost(): ControlledHost {
     delays: () => timers.map((timer) => timer.delay),
     states: () => timers.map((timer) => timer.state),
     live: () => timers.filter((timer) => timer.state === 'live').length,
-    fireOnTime() {
+    async fireOnTime() {
       const timer = newest();
       // A delay that is not above 0 (or NaN) must not move the reading.
       return fire(timer, timer.delay > 0 ? timer.armedAt + timer.delay : timer.armedAt);
     },
-    fireAt: (elapsed) => fire(newest(), START_READING + elapsed),
+    fireAt: async (elapsed) => fire(newest(), START_READING + elapsed),
     restore() {
       globalThis.setTimeout = realSet;
       globalThis.clearTimeout = realClear;

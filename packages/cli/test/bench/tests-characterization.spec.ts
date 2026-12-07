@@ -10,16 +10,16 @@ const SIDE: Worktree = { path: '/work/side', gitSha: 'aaa111' };
 
 function portsFor(manifest: string, stdout: string): Ports {
   const fs: Fs = {
-    readText: (path) =>
+    readText: async (path) =>
       path.endsWith('package.json') ? Promise.resolve(manifest) : Promise.reject(new Error('no')),
-    writeText: () => Promise.resolve(),
-    exists: () => Promise.resolve(true),
-    list: () => Promise.resolve([]),
-    rename: () => Promise.resolve(),
-    remove: () => Promise.resolve(),
+    writeText: async () => Promise.resolve(),
+    exists: async () => Promise.resolve(true),
+    list: async () => Promise.resolve([]),
+    rename: async () => Promise.resolve(),
+    remove: async () => Promise.resolve(),
   };
   const exec: Exec = {
-    run: (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout, stderr: '' }),
+    run: async (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout, stderr: '' }),
   };
   return { ...realPorts, fs, exec };
 }

@@ -36,7 +36,7 @@ function lookup(failure: NotFound): Result<number, NotFound> {
 
 function brokenResource(error: unknown): AsyncDisposable & { touch(): void } {
   return {
-    [Symbol.asyncDispose]: (): Promise<void> => {
+    [Symbol.asyncDispose]: async (): Promise<void> => {
       const rejected = deferred<undefined>();
       rejected.reject(error);
       return rejected.promise;
@@ -113,7 +113,7 @@ describe('core/run', () => {
   });
 
   it('[B-Effect-coreconc01-06] a hand-written function is run like any op', async () => {
-    const fn: Op<number, never, { v: number }> = (deps) => Promise.resolve(ok(deps.v + 1));
+    const fn: Op<number, never, { v: number }> = async (deps) => Promise.resolve(ok(deps.v + 1));
     expect(await run(fn, { v: 1 })).toEqual({ kind: 'ok', value: 2 });
   });
 
@@ -239,7 +239,7 @@ describe('core/run', () => {
 
   it('[B-Effect-coreconc01-06] a hand-written op that returns a rejected promise resolves a defect', async () => {
     const rejected = { code: 'rejected' };
-    const fn: Op<never, never, object> = () => {
+    const fn: Op<never, never, object> = async () => {
       const refused = deferred<never>();
       refused.reject(rejected);
       return refused.promise;

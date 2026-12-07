@@ -42,7 +42,7 @@ export function diagnostic(
 export function scriptedTsc(outputs: readonly string[]): { ports: Ports; calls: string[][] } {
   const calls: string[][] = [];
   const exec: Exec = {
-    run: (command, args): Promise<ExecResult> => {
+    run: async (command, args): Promise<ExecResult> => {
       calls.push([command, ...args]);
       const stdout = outputs[Math.min(calls.length - 1, outputs.length - 1)] ?? '';
       return Promise.resolve({ code: stdout === '' ? 0 : 2, stdout, stderr: '' });

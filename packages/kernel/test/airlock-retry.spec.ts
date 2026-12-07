@@ -53,7 +53,7 @@ function classifier(): {
 
 function flaky(clock: ManualClock, failing: number, value = 0, message = 'lost') {
   const at: number[] = [];
-  const call = (): Promise<number> => {
+  const call = async (): Promise<number> => {
     at.push(clock.monotonic());
     return at.length > failing ? Promise.resolve(value) : Promise.reject(new Error(message));
   };
@@ -63,7 +63,7 @@ function flaky(clock: ManualClock, failing: number, value = 0, message = 'lost')
 const always = Number.POSITIVE_INFINITY;
 const half = (): number => 0.5;
 
-function start<A, E>(
+async function start<A, E>(
   target: Op<A, E>,
   clock: ManualClock,
   random: () => number = half,
@@ -90,11 +90,11 @@ function expectRange(make: () => unknown, message: string): void {
 
 const thenableOf = (answer: boolean): PromiseLike<boolean> => ({
   // oxlint-disable-next-line unicorn/no-thenable -- the scenario needs a hand-made thenable
-  then: (onFulfilled, onRejected) => Promise.resolve(answer).then(onFulfilled, onRejected),
+  then: async (onFulfilled, onRejected) => Promise.resolve(answer).then(onFulfilled, onRejected),
 });
 
 const LATER_ANSWERS: ReadonlyArray<readonly [string, (answer: boolean) => PromiseLike<boolean>]> = [
-  ['a promise', (answer) => Promise.resolve(answer)],
+  ['a promise', async (answer) => Promise.resolve(answer)],
   ['a thenable that is no promise', thenableOf],
 ];
 
@@ -141,7 +141,7 @@ const FAILING_CALLBACKS: ReadonlyArray<
   ],
   [
     'a predicate that rejects',
-    (classify, k) => airlock({ classify, retryOnError: () => Promise.reject(k) }),
+    (classify, k) => airlock({ classify, retryOnError: async () => Promise.reject(k) }),
   ],
   [
     'a policy that throws',
@@ -478,7 +478,7 @@ describe('core/airlock-retry: abort and signal', () => {
     const clock = manualClock();
     const controller = new AbortController();
     const { classify, made } = classifier();
-    const call = spy((signal: AbortSignal): Promise<number> => untilAborted(signal));
+    const call = spy(async (signal: AbortSignal): Promise<number> => untilAborted(signal));
     const pending = start(airlock({ classify })(call.fn), clock, half, controller.signal);
     await flush();
     const reason = new Error('stop');
@@ -497,7 +497,7 @@ describe('core/airlock-retry: abort and signal', () => {
       const clock = manualClock();
       const controller = new AbortController();
       const release = deferred<number>();
-      const call = spy((): Promise<number> => release.promise);
+      const call = spy(async (): Promise<number> => release.promise);
       const { classify } = classifier();
       const target = airlock({ classify, ...options });
       const pending = start(target(call.fn), clock, half, controller.signal);
@@ -517,7 +517,7 @@ describe('core/airlock-retry: abort and signal', () => {
     const answer = deferred<boolean>();
     const { classify } = classifier();
     const { at, call } = flaky(clock, always);
-    const predicate = spy(() => answer.promise);
+    const predicate = spy(async () => answer.promise);
     const target = airlock({ classify, retryOnError: predicate.fn });
     const pending = start(target(call), clock, half, controller.signal);
     await flush();
@@ -535,7 +535,7 @@ describe('core/airlock-retry: abort and signal', () => {
     const controller = new AbortController();
     const { classify } = classifier();
     let tries = 0;
-    const call = spy((signal: AbortSignal): Promise<number> => {
+    const call = spy(async (signal: AbortSignal): Promise<number> => {
       if (tries++ === 0) {
         throw new Error('sync');
       }

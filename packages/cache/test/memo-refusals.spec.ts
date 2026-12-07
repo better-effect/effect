@@ -73,7 +73,7 @@ describe('cache/memo-refusals', () => {
   it('[s2-only] [regression] a shared load runs on its own attempt and the starter random; an unshared one keeps the caller attempt', async () => {
     const seen: (readonly [number, number])[] = [];
     const reading = (): Op<string> =>
-      op('reading')((ctx) => {
+      op('reading')(async (ctx) => {
         seen.push([ctx.attempt, ctx.random()]);
         return Promise.resolve('read');
       });
@@ -156,7 +156,7 @@ describe('cache/memo-refusals', () => {
     const watched: AbortSignal[] = [];
     const watching =
       (key: string): Op<number> =>
-      (deps: object, ctx?: RunContext): Promise<Result<number, never>> => {
+      async (deps: object, ctx?: RunContext): Promise<Result<number, never>> => {
         if (ctx?.signal !== undefined) watched.push(ctx.signal);
         return memoized(key)(deps, ctx);
       };

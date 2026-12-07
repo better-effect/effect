@@ -59,7 +59,7 @@ export async function writeTree(
   }
 }
 
-export function readFileText(dir: string, path: string): Promise<string> {
+export async function readFileText(dir: string, path: string): Promise<string> {
   return readFile(join(dir, path), 'utf8');
 }
 
@@ -71,7 +71,9 @@ export async function cleanupProjects(): Promise<void> {
   await Promise.all(
     created
       .splice(0)
-      .map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })),
+      .map(async (dir) =>
+        rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
+      ),
   );
 }
 
@@ -97,17 +99,17 @@ export const OXFMT_WRAPPER = `#!/bin/sh\nexec ${shellWord(process.execPath)} ${s
 export function failingWritePorts(shouldFail: (path: string) => boolean): Ports {
   const fs: Fs = {
     ...nodeFs,
-    writeText: (path, content) =>
+    writeText: async (path, content) =>
       shouldFail(path)
         ? Promise.reject(new FixtureError({ message: `disk full: ${path}` }))
         : nodeFs.writeText(path, content),
-    createText: (path, content) =>
+    createText: async (path, content) =>
       shouldFail(path)
         ? Promise.reject(new FixtureError({ message: `disk full: ${path}` }))
         : nodeFs.createText === undefined
           ? nodeFs.writeText(path, content)
           : nodeFs.createText(path, content),
-    rename: (from, to) =>
+    rename: async (from, to) =>
       shouldFail(to)
         ? Promise.reject(new FixtureError({ message: `rename failed: ${to}` }))
         : nodeFs.rename(from, to),

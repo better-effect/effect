@@ -38,7 +38,7 @@ describe('schema/decode', () => {
   });
 
   it('[D-32] a validator that answers asynchronously is awaited', async () => {
-    const slow = validator<unknown, number>(() => Promise.resolve({ value: 7 }));
+    const slow = validator<unknown, number>(async () => Promise.resolve({ value: 7 }));
     expect(valueOf(await run(decode(slow)('x')))).toBe(7);
   });
 
@@ -95,7 +95,7 @@ describe('schema/decode', () => {
   });
 
   it('[D-32] a validator that rejects is a defect', async () => {
-    const broken = validator<unknown, string>(() => rejectWith('boom'));
+    const broken = validator<unknown, string>(async () => rejectWith('boom'));
     const outcome = await run(decode(broken)('x'));
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe('boom');
@@ -113,7 +113,7 @@ describe('schema/decode', () => {
 
   it('[D-32] aborting while an async validator is pending ends the run aborted at once', async () => {
     const pendingAnswer = deferred<{ readonly value: string }>();
-    const slow = validator<unknown, string>(() => pendingAnswer.promise);
+    const slow = validator<unknown, string>(async () => pendingAnswer.promise);
     const stop = new Error('stop');
     const controller = new AbortController();
     const running = run(decode(slow)('x'), {}, { signal: controller.signal });
@@ -134,7 +134,7 @@ describe('schema/decode', () => {
 
   it('[D-32] a late failure of an abandoned validator does not leak', async () => {
     const pendingAnswer = deferred<{ readonly value: string }>();
-    const slow = validator<unknown, string>(() => pendingAnswer.promise);
+    const slow = validator<unknown, string>(async () => pendingAnswer.promise);
     const stop = new Error('stop');
     const controller = new AbortController();
     const unhandled: unknown[] = [];
@@ -196,7 +196,7 @@ describe('schema/decode', () => {
       });
     typeOnly(() => {
       const forgot = (schema: typeof User) =>
-        op<{ errors: NotFound }>('forgot')((ctx) =>
+        op<{ errors: NotFound }>('forgot')(async (ctx) =>
           // @ts-expect-error -- the parent does not declare ParseError
           ctx.use(decode(schema)({})),
         );

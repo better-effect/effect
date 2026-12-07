@@ -40,18 +40,18 @@ function windowsFs(files: Readonly<Record<string, string>>): RecordingFs {
   };
   return {
     asked,
-    list: (dir) => {
+    list: async (dir) => {
       const names = below(resolved(dir)).map((rest) => rest.replace(/\\.*$/u, ''));
       return Promise.resolve([...new Set(names)]);
     },
-    readText: (path) => {
+    readText: async (path) => {
       const text = files[resolved(path)];
       return text === undefined
         ? Promise.reject(new Error(`no file at ${path}`))
         : Promise.resolve(text);
     },
-    realpath: (path) => Promise.resolve(resolved(path)),
-    entryKind: (path) => Promise.resolve(kindOf(resolved(path))),
+    realpath: async (path) => Promise.resolve(resolved(path)),
+    entryKind: async (path) => Promise.resolve(kindOf(resolved(path))),
   };
 }
 

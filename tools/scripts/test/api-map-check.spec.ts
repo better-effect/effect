@@ -87,7 +87,7 @@ async function command(...args: readonly string[]): Promise<Outcome> {
   return { code, out: capture.logs.splice(0), err: capture.errors.splice(0) };
 }
 
-const check = (): Promise<Outcome> => command('--check', '--root', root);
+const check = async (): Promise<Outcome> => command('--check', '--root', root);
 
 async function generatedFixture(): Promise<void> {
   writeFixture();

@@ -97,14 +97,14 @@ function lingering(
 
 /** Counts how often its body ran. */
 function counted(counter: { n: number }, value: number): Op<number> {
-  return op('all-528')(() => {
+  return op('all-528')(async () => {
     counter.n += 1;
     return Promise.resolve(value);
   });
 }
 
 function numberOp(n: number): Op<number, number> {
-  return op<{ errors: number }>('all-535')((ctx) =>
+  return op<{ errors: number }>('all-535')(async (ctx) =>
     n % 2 === 0 ? ctx.fail(n) : Promise.resolve(n),
   );
 }
@@ -233,7 +233,7 @@ describe('core/all', () => {
 
   it("[B-Effect-coreconc01-15] ops share the caller's deps, signal and clock", async () => {
     const reader = (): Op<{ tag: string; at: number; aborted: boolean }, never, { tag: string }> =>
-      op<{ deps: { tag: string } }>('reader')((ctx) =>
+      op<{ deps: { tag: string } }>('reader')(async (ctx) =>
         Promise.resolve({
           tag: ctx.deps.tag,
           at: ctx.now(),
@@ -405,7 +405,7 @@ describe('core/all', () => {
   it('[B-Effect-coreconc01-24] bounded fail-fast aborts the running children in start order and never starts the rest', async () => {
     const log: string[] = [];
     const reasons: unknown[] = [];
-    const c4 = op('c4')(() => {
+    const c4 = op('c4')(async () => {
       log.push('start 4');
       return Promise.resolve('four');
     });
@@ -753,7 +753,7 @@ describe('core/all', () => {
 
   it('[B-Effect-coreconc01-23] allSettled runs every op even after a failure', async () => {
     const log: string[] = [];
-    const a = op('a')(() => {
+    const a = op('a')(async () => {
       log.push('one');
       return Promise.resolve(1);
     });
@@ -761,7 +761,7 @@ describe('core/all', () => {
       log.push('two');
       return ctx.fail('boom');
     });
-    const c = op('c')(() => {
+    const c = op('c')(async () => {
       log.push('three');
       return Promise.resolve(3);
     });

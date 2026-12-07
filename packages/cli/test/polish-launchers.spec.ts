@@ -140,7 +140,7 @@ describe('polish launchers', () => {
     const base = world();
     const ports = {
       ...base.ports,
-      exec: { run: () => Promise.reject(new Error('spawn claude ENOENT')) },
+      exec: { run: async () => Promise.reject(new Error('spawn claude ENOENT')) },
     };
     const error = await rejection(
       launcherFor('claude-code', ports).fix({ batch: 'B', repo: REPO, round: 1 }),
@@ -218,7 +218,7 @@ describe('polish launchers', () => {
       ...base.ports,
       fs: {
         ...base.ports.fs,
-        exists: (path: string) => {
+        exists: async (path: string) => {
           looked += 1;
           return base.ports.fs.exists(path);
         },

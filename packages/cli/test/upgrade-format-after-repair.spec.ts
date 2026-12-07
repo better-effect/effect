@@ -49,11 +49,11 @@ function repairResult(
 /** Stages that change nothing on disk by themselves; `log` records the stage order. */
 function quietStages(log: string[]): Partial<UpgradeStages> {
   return {
-    compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-    applyDependencies: () =>
+    applyDependencies: async () =>
       Promise.resolve({ changes: [], installCode: undefined, installOutput: '', exitCode: 0 }),
-    check: () => {
+    check: async () => {
       log.push('check');
       return Promise.resolve(CLEAN_CHECK);
     },
@@ -64,15 +64,15 @@ function quietStages(log: string[]): Partial<UpgradeStages> {
 function reportingStages(log: string[], choices: StageChoices): Partial<UpgradeStages> {
   return {
     ...quietStages(log),
-    codemod: () => {
+    codemod: async () => {
       log.push('codemod');
       return Promise.resolve(codemodResult(choices.codemodChanged));
     },
-    generate: () => {
+    generate: async () => {
       log.push('generate');
       return Promise.resolve(choices.generated);
     },
-    repair: () => {
+    repair: async () => {
       log.push('repair');
       return Promise.resolve(repairResult(choices.repairChanged));
     },
@@ -284,14 +284,17 @@ async function oxfmtProject(): Promise<string> {
   return dir;
 }
 
-function formatCheck(dir: string): Promise<ExecResult> {
+async function formatCheck(dir: string): Promise<ExecResult> {
   return realPorts.exec.run(join(dir, 'node_modules', '.bin', 'oxfmt'), ['--check'], dir);
 }
 
 function projectPorts(): Ports {
   return {
     ...realPorts,
-    git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+    git: {
+      isClean: async () => Promise.resolve(true),
+      headSha: async () => Promise.resolve('abc1234'),
+    },
     clock: { nowMs: () => 1_000 },
   };
 }

@@ -18,7 +18,7 @@ interface FakeExec {
 function fakeExec(answer: ExecResult | Error): FakeExec {
   const calls: Call[] = [];
   const exec: Exec = {
-    run(_command, args, cwd) {
+    async run(_command, args, cwd) {
       calls.push({ args, cwd });
       return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
     },

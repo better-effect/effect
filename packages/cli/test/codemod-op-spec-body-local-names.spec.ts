@@ -164,13 +164,13 @@ async function migrate(source: readonly string[], check: readonly string[]): Pro
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate(SOURCE, CHECK);
   return pending;
 }
 
 let pendingUncovered: Promise<Migrated> | undefined;
-function migratedUncovered(): Promise<Migrated> {
+async function migratedUncovered(): Promise<Migrated> {
   pendingUncovered ??= migrate(UNCOVERED_SOURCE, PINS_HEAD);
   return pendingUncovered;
 }

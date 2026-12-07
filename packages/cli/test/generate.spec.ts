@@ -114,7 +114,7 @@ interface Fixture {
 let fixturePromise: Promise<Fixture> | undefined;
 
 /** Writes every template and the probe into one project, links the workspace packages, runs tsc once. */
-function fixture(): Promise<Fixture> {
+async function fixture(): Promise<Fixture> {
   fixturePromise ??= (async (): Promise<Fixture> => {
     const files: Record<string, string> = {
       'probe.ts': PROBE,
@@ -132,7 +132,7 @@ function fixture(): Promise<Fixture> {
     return {
       dir,
       tsc: { code: checked.code, output: checked.stdout + checked.stderr },
-      probe: () => {
+      probe: async () => {
         probed ??= realPorts.exec
           .run(process.execPath, ['--conditions=@better-effect/source', 'probe.ts'], dir)
           .then((r) => {

@@ -74,7 +74,9 @@ describe('resource/endings', () => {
       await gate.promise;
       return 1;
     });
-    const started = await start(resource(acquiring, () => hold.promise, { releaseDeadline: 50 }));
+    const started = await start(
+      resource(acquiring, async () => hold.promise, { releaseDeadline: 50 }),
+    );
     started.controller.abort(HALT);
     await flushAll();
     gate.resolve(undefined);
@@ -90,7 +92,7 @@ describe('resource/endings', () => {
     const hold = deferred<undefined>();
     const disposing = op('disposing')(async (ctx) => {
       const held = await ctx.use(
-        resource(returning(1), () => hold.promise, { releaseDeadline: 50 }),
+        resource(returning(1), async () => hold.promise, { releaseDeadline: 50 }),
       );
       return held[Symbol.asyncDispose]();
     });
@@ -108,7 +110,7 @@ describe('resource/endings', () => {
   });
 
   it('[B-Effect-coreconc01-77] [regression] acquire sees the attempt of the caller', async () => {
-    const reading = op('reading')((ctx) => Promise.resolve(ctx.attempt));
+    const reading = op('reading')(async (ctx) => Promise.resolve(ctx.attempt));
     const result = await resource(reading, nothing)({}, { attempt: 3 });
     expect(result.kind === 'ok' ? result.value.value : undefined).toBe(3);
   });

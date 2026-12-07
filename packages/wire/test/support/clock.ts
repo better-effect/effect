@@ -26,7 +26,7 @@ export function virtualClock(start = 0): VirtualClock {
   return {
     now: () => wall,
     waiting: () => timers.length,
-    sleep(ms: number, options?: SleepOptions): Promise<void> {
+    async sleep(ms: number, options?: SleepOptions): Promise<void> {
       const signal = options?.signal ?? undefined;
       const waiting = deferred<undefined>();
       if (signal?.aborted === true) {

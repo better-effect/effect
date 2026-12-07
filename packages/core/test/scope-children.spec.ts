@@ -134,7 +134,7 @@ describe('core/scope', () => {
     });
     let task: Task<number, never> | undefined;
     const target = scope(
-      (s) => {
+      async (s) => {
         task = s.spawn(child);
         log.push('after spawn');
         return Promise.resolve(1);
@@ -152,13 +152,13 @@ describe('core/scope', () => {
   it('[DL-28] spawning into a closed scope runs nothing and done resolves aborted', async () => {
     const log: string[] = [];
     let leaked: Scope<never, NoDeps> | undefined;
-    const target = scope((s) => {
+    const target = scope(async (s) => {
       leaked = s;
       return Promise.resolve(1);
     });
     await settledPlain(target);
     const task = leaked?.spawn(
-      op('ran')(() => {
+      op('ran')(async () => {
         log.push('ran');
         return Promise.resolve(1);
       }),
@@ -178,7 +178,7 @@ describe('core/scope', () => {
     let outcome: Result<number, never> | undefined;
     const target = scope(async (s) => {
       outcome = await s.spawn(
-        op('never-runs')(() => {
+        op('never-runs')(async () => {
           log.push('ran');
           return Promise.resolve(1);
         }),
@@ -202,7 +202,7 @@ describe('core/scope', () => {
       log.push('child cleanup');
       return throwNow(thrown);
     });
-    const target = scope((s) => {
+    const target = scope(async (s) => {
       s.spawn(starter);
       return Promise.resolve(1);
     });
@@ -219,7 +219,7 @@ describe('core/scope', () => {
     const gate = deferred<undefined>();
     let first: AbortSignal | undefined;
     let firstAbortedWhenSecondStarts: boolean | undefined;
-    const holder = op('holder')<never>((ctx) => {
+    const holder = op('holder')<never>(async (ctx) => {
       first = ctx.signal;
       return untilAborted(ctx.signal);
     });

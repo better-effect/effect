@@ -12,10 +12,12 @@ import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import { flush, settledPlain } from '../../kernel/test/support/ops.ts';
 
 const readDeps = (): Op<string, never, { tag: string }> =>
-  op<{ deps: { tag: string } }>('readDeps')(({ deps }) => Promise.resolve(deps.tag));
+  op<{ deps: { tag: string } }>('readDeps')(async ({ deps }) => Promise.resolve(deps.tag));
 
 const copyDeps = (): Op<{ a: string; b: string }, never, { a: string; b: string }> =>
-  op<{ deps: { a: string; b: string } }>('copyDeps')(({ deps }) => Promise.resolve({ ...deps }));
+  op<{ deps: { a: string; b: string } }>('copyDeps')(async ({ deps }) =>
+    Promise.resolve({ ...deps }),
+  );
 
 interface Zoned {
   readonly date: string;
@@ -24,7 +26,7 @@ interface Zoned {
 }
 
 const formatNow = (): Op<Zoned, never, { timeZone: string }> =>
-  op<{ deps: { timeZone: string } }>('formatNow')(({ deps, now }) => {
+  op<{ deps: { timeZone: string } }>('formatNow')(async ({ deps, now }) => {
     const format = new Intl.DateTimeFormat('en-CA', {
       timeZone: deps.timeZone,
       dateStyle: 'short',
@@ -49,7 +51,7 @@ describe('core/provide', () => {
   });
 
   it("[B-Context-coreother02-01] the inner op sees the caller's deps plus the provided ones", async () => {
-    const source = op<{ deps: { a: number; b: number } }>('source')(({ deps }) =>
+    const source = op<{ deps: { a: number; b: number } }>('source')(async ({ deps }) =>
       Promise.resolve({ ...deps }),
     );
     const result = await run(provide(source, { b: 2 }), { a: 1 });
@@ -71,13 +73,13 @@ describe('core/provide', () => {
     const result = await run(provide(copyDeps(), {}), given);
     expect(result).toEqual({ kind: 'ok', value: { a: 'x', b: 'y' } });
     expect(Object.keys(result.kind === 'ok' ? result.value : {})).toEqual(Object.keys(given));
-    const plain = op('plain')(() => Promise.resolve(1));
+    const plain = op('plain')(async () => Promise.resolve(1));
     expect(await run(plain)).toEqual({ kind: 'ok', value: 1 });
     expect(await run(provide(plain, {}))).toEqual({ kind: 'ok', value: 1 });
   });
 
   it('[B-Context-coreother02-01] a key given again keeps working and leaving a key out is expressed in plain code', async () => {
-    const source = op<{ deps: { a: number; b?: number } }>('source')(({ deps }) =>
+    const source = op<{ deps: { a: number; b?: number } }>('source')(async ({ deps }) =>
       Promise.resolve({ ...deps }),
     );
     const original = { a: 1, b: 2 };
@@ -93,7 +95,7 @@ describe('core/provide', () => {
 
   it("[B-Context-coreother02-02] extra keys in the provided object or in the caller's deps are accepted", async () => {
     const seenDeps: object[] = [];
-    const source = op<{ deps: { tag: string } }>('source')(({ deps }) => {
+    const source = op<{ deps: { tag: string } }>('source')(async ({ deps }) => {
       seenDeps.push(deps);
       return Promise.resolve(deps.tag);
     });
@@ -113,7 +115,7 @@ describe('core/provide', () => {
   });
 
   it('[B-Effect-coreconc01-10] an outer provider supplies what the inner one leaves out', async () => {
-    const source = op<{ deps: { tag: string; n: number } }>('source')(({ deps }) =>
+    const source = op<{ deps: { tag: string; n: number } }>('source')(async ({ deps }) =>
       Promise.resolve({ tag: deps.tag, n: deps.n }),
     );
     const result = await run(provide(provide(source, { tag: 'T' }), { n: 5 }));
@@ -121,7 +123,7 @@ describe('core/provide', () => {
   });
 
   it('[B-Effect-coreconc01-95] the override lasts only while the inner op runs (required dep)', async () => {
-    const inner = op<{ deps: { n: number } }>('inner')(({ deps }) => Promise.resolve(deps.n));
+    const inner = op<{ deps: { n: number } }>('inner')(async ({ deps }) => Promise.resolve(deps.n));
     const outer = op<{ deps: { n: number } }>('outer')(async ({ deps, use }) => {
       const before = deps.n;
       const during = await use(provide(inner, { n: deps.n + 1 }));
@@ -133,7 +135,9 @@ describe('core/provide', () => {
   });
 
   it('[B-Effect-coreconc01-95] the same holds for a dep with a default', async () => {
-    const inner = op<{ deps: { n?: number } }>('inner')(({ deps }) => Promise.resolve(deps.n ?? 1));
+    const inner = op<{ deps: { n?: number } }>('inner')(async ({ deps }) =>
+      Promise.resolve(deps.n ?? 1),
+    );
     const outer = op<{ deps: { n?: number } }>('outer')(async ({ deps, use }) => {
       const before = deps.n ?? 1;
       const during = await use(provide(inner, { n: (deps.n ?? 1) + 1 }));
@@ -146,13 +150,13 @@ describe('core/provide', () => {
 
   it('[B-Effect-coreconc01-10] the override reaches ops started below the provided op', async () => {
     const child = readDeps();
-    const parent = op<{ deps: { tag: string } }>('parent')(({ use }) => use(child));
+    const parent = op<{ deps: { tag: string } }>('parent')(async ({ use }) => use(child));
     expect(await run(provide(parent, { tag: 'X' }))).toEqual({ kind: 'ok', value: 'X' });
   });
 
   it('[B-Effect-coreconc01-10] signal and clock of the caller are passed on unchanged', async () => {
     const seen: { signal?: AbortSignal; at?: number } = {};
-    const source = op<{ deps: { tag: string } }>('source')(({ signal, now }) => {
+    const source = op<{ deps: { tag: string } }>('source')(async ({ signal, now }) => {
       seen.signal = signal;
       seen.at = now();
       return Promise.resolve('done');
@@ -231,7 +235,7 @@ describe('core/provide', () => {
   it("[B-Context-coreother02-01] the caller's deps object is never mutated", async () => {
     const callerDeps = Object.freeze({ a: 'old-a', b: 'old-b' });
     const seen: object[] = [];
-    const source = op<{ deps: { a: string; b: string } }>('source')(({ deps }) => {
+    const source = op<{ deps: { a: string; b: string } }>('source')(async ({ deps }) => {
       seen.push(deps);
       return Promise.resolve({ ...deps });
     });
@@ -260,7 +264,7 @@ describe('core/provide', () => {
     const reason = { why: 'stop' };
     let innerStarted = false;
     let recorded: number | undefined;
-    const inner = op<{ deps: { value: number } }>('inner')(() => {
+    const inner = op<{ deps: { value: number } }>('inner')(async () => {
       innerStarted = true;
       return Promise.resolve(0);
     });
@@ -292,7 +296,7 @@ describe('core/provide', () => {
     const controller = abortController();
     controller.abort('early');
     let invoked = 0;
-    const handWritten: Op<number, never, { value: number }> = () => {
+    const handWritten: Op<number, never, { value: number }> = async () => {
       invoked += 1;
       return Promise.resolve(ok(1));
     };
@@ -311,7 +315,7 @@ describe('core/provide', () => {
 
   it('[B-Effect-coreconc01-10] a defect of the inner op passes through', async () => {
     const x = new Error('X');
-    const inner = op<{ deps: { tag: string } }>('inner')(() => Promise.reject(x));
+    const inner = op<{ deps: { tag: string } }>('inner')(async () => Promise.reject(x));
     const outcome = await settledPlain(provide(inner, { tag: 'A' }));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, x)).toBe(true);
@@ -328,7 +332,7 @@ describe('core/provide', () => {
 
   it("[B-Effect-coreconc01-95] building a provided op runs nothing and each run starts from the caller's deps", async () => {
     const seen: (number | undefined)[] = [];
-    const source = op<{ deps: { n: number } }>('source')(({ deps }) => {
+    const source = op<{ deps: { n: number } }>('source')(async ({ deps }) => {
       seen.push(deps.n);
       return Promise.resolve(deps.n);
     });

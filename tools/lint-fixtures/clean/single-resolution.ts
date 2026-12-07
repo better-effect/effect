@@ -1,4 +1,4 @@
-export const once = (flag: boolean): Promise<number> =>
+export const once = async (flag: boolean): Promise<number> =>
   new Promise<number>((resolve) => {
     if (flag) {
       resolve(1);

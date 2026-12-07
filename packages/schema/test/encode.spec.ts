@@ -54,7 +54,7 @@ describe('schema/encode', () => {
 
   it('[D-32] the supplied function may answer asynchronously', async () => {
     const outcome = await run(
-      encode(codec(Money, (money) => Promise.resolve(toWire(money))))({ cents: 7 }),
+      encode(codec(Money, async (money) => Promise.resolve(toWire(money))))({ cents: 7 }),
     );
     expect(valueOf(outcome)).toEqual({ cents: '7' });
   });
@@ -109,7 +109,7 @@ describe('schema/encode', () => {
 
   it('[D-32] aborting while an async function is pending ends the run aborted at once', async () => {
     const pendingAnswer = deferred<MoneyWire>();
-    const slow = codec(Money, () => pendingAnswer.promise);
+    const slow = codec(Money, async () => pendingAnswer.promise);
     const stop = new Error('stop');
     const controller = new AbortController();
     const running = run(encode(slow)({ cents: 1 }), {}, { signal: controller.signal });

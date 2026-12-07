@@ -32,7 +32,7 @@ function scripted(
 ): { ports: Ports; calls: { args: readonly string[]; cwd: string }[] } {
   const calls: { args: readonly string[]; cwd: string }[] = [];
   const exec: Exec = {
-    run: (_command, args, cwd): Promise<ExecResult> => {
+    run: async (_command, args, cwd): Promise<ExecResult> => {
       calls.push({ args, cwd });
       const seconds = checkTimes[Math.min(calls.length - 1, checkTimes.length - 1)] ?? 0;
       return Promise.resolve({ code, stdout: diagnostics(seconds), stderr: '' });

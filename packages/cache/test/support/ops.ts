@@ -5,7 +5,7 @@ import { op, run } from '@better-effect/core';
 import type { Op, OpContext, Result, RunContext } from '@better-effect/core';
 
 /** Lets promise continuations and queued macrotasks run. */
-export function flush(): Promise<void> {
+export async function flush(): Promise<void> {
   return new Promise((resolve) => {
     setImmediate(resolve);
   });
@@ -30,7 +30,7 @@ export function deferred<T>(): Deferred<T> {
 }
 
 /** Rejects with the signal's reason as soon as it fires. */
-export function untilAborted(signal: AbortSignal): Promise<never> {
+export async function untilAborted(signal: AbortSignal): Promise<never> {
   return new Promise((_resolve, reject) => {
     const stop = (): void => {
       reject(signal.reason);
@@ -41,7 +41,7 @@ export function untilAborted(signal: AbortSignal): Promise<never> {
 }
 
 /** Runs an op that needs no deps. */
-export function call<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Result<A, E>> {
+export async function call<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Result<A, E>> {
   return run(target, {}, ctx);
 }
 

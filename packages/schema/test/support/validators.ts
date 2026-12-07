@@ -74,6 +74,6 @@ export async function flushAll(times = 5): Promise<void> {
 
 /* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- the reason is arbitrary on purpose */
 /** A promise rejected with any value (a validator may reject with a non-Error). */
-export function rejectWith(reason: unknown): Promise<never> {
+export async function rejectWith(reason: unknown): Promise<never> {
   return Promise.reject(reason);
 }

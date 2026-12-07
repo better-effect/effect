@@ -44,14 +44,14 @@ describe('wire/typed-failures', () => {
     const env: Record<string, string | undefined> = {};
     const started: string[] = [];
     let configRuns = 0;
-    const readSecret = op<{ errors: ConfigInvalid }>('config')((ctx) => {
+    const readSecret = op<{ errors: ConfigInvalid }>('config')(async (ctx) => {
       configRuns += 1;
       const secret = env['STRIPE_SECRET'];
       if (secret === undefined) return ctx.fail(new ConfigInvalid({ field: 'STRIPE_SECRET' }));
       return Promise.resolve({ secret });
     });
     const app = wire({
-      config: (_deps: object, { use }: FactoryContext<ConfigInvalid>) => use(readSecret),
+      config: async (_deps: object, { use }: FactoryContext<ConfigInvalid>) => use(readSecret),
       secrets: ({ config }: { readonly config: { readonly secret: string } }) => {
         started.push('secrets');
         return { value: config.secret };
@@ -76,23 +76,23 @@ describe('wire/typed-failures', () => {
   });
 
   it('[DL-32] use and fail accept only what the factory context declares', async () => {
-    const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) =>
+    const needsClock = op<{ deps: { clock: number } }>('needsClock')(async (ctx) =>
       Promise.resolve(ctx.deps.clock),
     );
     const parsed = parseConfig(() => false);
     const refused = (): readonly unknown[] => [
       wire({
-        needsDeps: (_deps: object, { use }: FactoryContext) =>
+        needsDeps: async (_deps: object, { use }: FactoryContext) =>
           // @ts-expect-error -- use takes an op that needs no deps
           use(needsClock),
       }),
       wire({
-        undeclared: (_deps: object, { use }: FactoryContext<'unavailable'>) =>
+        undeclared: async (_deps: object, { use }: FactoryContext<'unavailable'>) =>
           // @ts-expect-error -- the context does not declare the error of the op
           use(parsed),
       }),
       wire({
-        unannotated: (_deps: object, { use }) =>
+        unannotated: async (_deps: object, { use }) =>
           // @ts-expect-error -- an unannotated context declares no failure
           use(parsed),
       }),
@@ -103,8 +103,9 @@ describe('wire/typed-failures', () => {
       }),
     ];
     const complete = wire({
-      clock: (_deps: object, { use }: FactoryContext) => use(provide(needsClock, { clock: 7 })),
-      config: (_deps: object, { use }: FactoryContext<ConfigInvalid>) => use(parsed),
+      clock: async (_deps: object, { use }: FactoryContext) =>
+        use(provide(needsClock, { clock: 7 })),
+      config: async (_deps: object, { use }: FactoryContext<ConfigInvalid>) => use(parsed),
     });
     expect(typeof refused).toBe('function');
     expect(valueOf(await run(complete.deps))).toEqual({ clock: 7, config: { url: 'https://x' } });
@@ -125,7 +126,7 @@ describe('wire/typed-failures', () => {
 
   it('[DL-187] a returned op is stored as the dependency, never run', async () => {
     let runs = 0;
-    const anOp = op('anOp')(() => {
+    const anOp = op('anOp')(async () => {
       runs += 1;
       return Promise.resolve(1);
     });

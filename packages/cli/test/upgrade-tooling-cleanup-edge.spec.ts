@@ -38,7 +38,7 @@ async function applyTo(files: Readonly<Record<string, string>>) {
   const dir = await makeProject(files);
   const project = await projectInfo(dir);
   const plan = planDependencies(project, [], { kind: 'registry' }, { install: false });
-  const ports: Ports = { ...realPorts, exec: { run: () => Promise.resolve(DEFAULT_RUN) } };
+  const ports: Ports = { ...realPorts, exec: { run: async () => Promise.resolve(DEFAULT_RUN) } };
   const outcome: DependencyOutcome = await applyDependencies(project, plan, ports);
   return { dir, outcome };
 }
@@ -161,8 +161,8 @@ function change(kind: ToolingChange['kind'], file: string, name: string): Toolin
 
 function stagesWith(tooling: readonly ToolingChange[]): Partial<UpgradeStages> {
   return {
-    compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-    codemod: () =>
+    compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    codemod: async () =>
       Promise.resolve({
         passes: 1,
         changedFiles: [],
@@ -170,8 +170,8 @@ function stagesWith(tooling: readonly ToolingChange[]): Partial<UpgradeStages> {
         maxPassesReached: false,
         errors: [],
       }),
-    generate: () => Promise.resolve([]),
-    repair: () =>
+    generate: async () => Promise.resolve([]),
+    repair: async () =>
       Promise.resolve({
         rounds: 1,
         changedFiles: [],
@@ -180,7 +180,7 @@ function stagesWith(tooling: readonly ToolingChange[]): Partial<UpgradeStages> {
         exitCode: 0,
       }),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-    applyDependencies: () =>
+    applyDependencies: async () =>
       Promise.resolve({
         changes: [],
         installCode: undefined,
@@ -188,7 +188,7 @@ function stagesWith(tooling: readonly ToolingChange[]): Partial<UpgradeStages> {
         exitCode: 0,
         tooling,
       }),
-    check: () => Promise.resolve(CLEAN),
+    check: async () => Promise.resolve(CLEAN),
   };
 }
 
@@ -240,7 +240,10 @@ describe('[tooling-edge] report on disk', () => {
     });
     const ports: Ports = {
       ...realPorts,
-      git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+      git: {
+        isClean: async () => Promise.resolve(true),
+        headSha: async () => Promise.resolve('abc1234'),
+      },
     };
     const code = await upgrade({ ...BASE, cwd: dir, stages: stagesWith(tooling) }, ports);
     expect(code).toBe(0);

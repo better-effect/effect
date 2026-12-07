@@ -19,7 +19,9 @@ class Busy extends NamedError('Busy')<{ cause: unknown }> {
   readonly transient = true as const;
 }
 
-const waiting: Op<never> = op('characterization-waiting')<never>((ctx) => untilAborted(ctx.signal));
+const waiting: Op<never> = op('characterization-waiting')<never>(async (ctx) =>
+  untilAborted(ctx.signal),
+);
 
 function throwingProducer(before: readonly Op<never>[]): Iterable<Op<never>> {
   return {
@@ -50,7 +52,7 @@ describe('core/src characterization (T-1241)', () => {
     const busy = airlock({
       classify: (thrown) => new Busy({ cause: thrown }),
       times: 0,
-    })((signal) => untilAborted(signal).catch(() => Promise.reject(new Error('busy'))));
+    })(async (signal) => untilAborted(signal).catch(async () => Promise.reject(new Error('busy'))));
     const pending = run(busy, {}, { clock: manualClock(), random, signal: controller.signal });
     controller.abort('halt');
     expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
@@ -70,7 +72,7 @@ describe('core/src characterization (T-1241)', () => {
 
   it('any aborts the started op when the producer throws later', async () => {
     const aborted: unknown[] = [];
-    const watched: Op<never> = op('characterization-watched')<never>((ctx) =>
+    const watched: Op<never> = op('characterization-watched')<never>(async (ctx) =>
       untilAborted(ctx.signal).catch((reason: unknown) => {
         aborted.push(reason);
         throw reason;
@@ -87,7 +89,7 @@ describe('core/src characterization (T-1241)', () => {
     const controller = new AbortController();
     const startedB: string[] = [];
     // A bare op function (no op() guard) so a start under an aborted signal is still recorded.
-    const b: Op<never> = (_deps, ctx) => {
+    const b: Op<never> = async (_deps, ctx) => {
       startedB.push('b');
       return untilAborted(ctx?.signal ?? new AbortController().signal);
     };
@@ -138,7 +140,7 @@ describe('core/src characterization (T-1241)', () => {
   });
 
   it('settle trusts an aborted ending the op recorded for the value it throws', async () => {
-    const recorded: Op<never> = (_deps, ctx) => {
+    const recorded: Op<never> = async (_deps, ctx) => {
       reportEnding(ctx, { kind: 'aborted', value: gone, errors: ['lost'] });
       return Promise.reject(gone);
     };

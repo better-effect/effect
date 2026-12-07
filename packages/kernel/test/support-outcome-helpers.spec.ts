@@ -6,7 +6,7 @@ import { deferred } from './support/deferred.ts';
 import { defectOf, throwNow } from './support/ops.ts';
 import { rejectionOf, thrownBy } from './support/thrown-by.ts';
 
-function rejecting(reason: unknown): Promise<never> {
+async function rejecting(reason: unknown): Promise<never> {
   const pending = deferred<never>();
   pending.reject(reason);
   return pending.promise;
@@ -62,7 +62,7 @@ describe('kernel/support-outcome-helpers', () => {
     const outcome = await run(
       classifiedBy(
         (value) => ({ wrapped: value }),
-        () => rejecting('r'),
+        async () => rejecting('r'),
       ),
     );
     expect(outcome).toEqual({ kind: 'failure', error: { wrapped: 'r' } });
@@ -73,7 +73,7 @@ describe('kernel/support-outcome-helpers', () => {
     const outcome = await run(
       classifiedBy(
         () => throwNow(broken),
-        () => rejecting('r'),
+        async () => rejecting('r'),
       ),
     );
     expect(defectOf(outcome)).toBe(broken);

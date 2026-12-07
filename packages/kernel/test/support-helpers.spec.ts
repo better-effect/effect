@@ -29,7 +29,7 @@ describe('abortController', () => {
 
 describe('guardedCall', () => {
   it('[new] a call that returns a promise of 5 gives an ok result with 5', async () => {
-    const result = await run(guardedCall(airlock, () => Promise.resolve(5)));
+    const result = await run(guardedCall(airlock, async () => Promise.resolve(5)));
     expect(result).toEqual({ kind: 'ok', value: 5 });
   });
 
@@ -37,7 +37,7 @@ describe('guardedCall', () => {
     const thrown = new Error('boom');
     let calls = 0;
     const result = await run(
-      guardedCall(airlock, () => {
+      guardedCall(airlock, async () => {
         calls += 1;
         return Promise.reject(thrown);
       }),

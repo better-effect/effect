@@ -24,12 +24,12 @@ const REJECTING: readonly Rejecting[] = [
   {
     name: 'a defect result',
     reason: DEFECT,
-    body: () => Promise.resolve({ kind: 'defect', defect: DEFECT }),
+    body: async () => Promise.resolve({ kind: 'defect', defect: DEFECT }),
   },
   {
     name: 'an aborted result',
     reason: ABORT_REASON,
-    body: () => Promise.resolve({ kind: 'aborted', reason: ABORT_REASON }),
+    body: async () => Promise.resolve({ kind: 'aborted', reason: ABORT_REASON }),
   },
   {
     name: 'a synchronous throw',
@@ -57,7 +57,7 @@ function invokeDeclaration(): ts.FunctionDeclaration {
 
 function recording<A, E>(result: Result<A, E>) {
   const seen: { deps: Deps; ctx: RunContext | undefined }[] = [];
-  const body = (deps: Deps, ctx?: RunContext): Promise<Result<A, E>> => {
+  const body = async (deps: Deps, ctx?: RunContext): Promise<Result<A, E>> => {
     seen.push({ deps, ctx });
     return Promise.resolve(result);
   };
@@ -108,11 +108,11 @@ describe('kernel/invoke', () => {
   });
 
   it('[regression] more than MAX_SYNC_DEPTH nested calls end with the innermost value', async () => {
-    let nested: (deps: Deps) => Promise<Result<string, never>> = () =>
+    let nested: (deps: Deps) => Promise<Result<string, never>> = async () =>
       Promise.resolve(ok('innermost'));
     for (let level = 0; level < MAX_SYNC_DEPTH * 20; level += 1) {
       const inner = nested;
-      nested = (deps) => invoke(inner, deps, undefined);
+      nested = async (deps) => invoke(inner, deps, undefined);
     }
     const result = await invoke(nested, { tag: 'deps' }, undefined);
     expect(result).toEqual(ok('innermost'));

@@ -133,7 +133,7 @@ describe('core/shield', () => {
 
   it('[B-Effect-coreconc01-55] deps and clock pass through the shield', async () => {
     const clock = manualClock(500);
-    const reader = op<{ deps: { tag: string } }>('reader')((ctx) =>
+    const reader = op<{ deps: { tag: string } }>('reader')(async (ctx) =>
       Promise.resolve([ctx.deps.tag, ctx.now()] as const),
     );
     const result = await run(shield(reader), { tag: 'T' }, { clock });

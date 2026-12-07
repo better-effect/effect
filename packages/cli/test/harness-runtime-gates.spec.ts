@@ -58,18 +58,18 @@ function runtimeOf(entry: string, n: Numbers): RuntimeSeries {
 
 const BASE: Numbers = { throughput: 100, loop: 100, heap: 100, cold: 100 };
 
-function harness(
+async function harness(
   before: readonly RuntimeSeries[],
   after: readonly RuntimeSeries[],
   checkAfter = 100,
 ) {
   const measures: Partial<HarnessMeasures> = {
-    runTests: () => Promise.resolve(TESTS),
-    readEntries: () => Promise.resolve({ lambda: 'src/index.ts' }),
-    measureBundles: () => Promise.resolve({ lambda: SIZE }),
-    measureTypecheck: (side) =>
+    runTests: async () => Promise.resolve(TESTS),
+    readEntries: async () => Promise.resolve({ lambda: 'src/index.ts' }),
+    measureBundles: async () => Promise.resolve({ lambda: SIZE }),
+    measureTypecheck: async (side) =>
       Promise.resolve(typecheck(side.path === AFTER.path ? checkAfter : 100)),
-    measureRuntime: (side) =>
+    measureRuntime: async (side) =>
       Promise.resolve(
         (side.path === AFTER.path ? after : before)[0] ?? { entry: 'lambda', proxy: true },
       ),

@@ -36,29 +36,29 @@ export function fakeWorld(options: FakeWorldOptions = {}): FakeWorld {
   const writes: string[] = [];
   const git = { clean: true, sha: 'abc1234' };
   const exec: Exec = {
-    run: (command, args, cwd) => {
+    run: async (command, args, cwd) => {
       const call: ExecCall = { command, args, cwd };
       execCalls.push(call);
       return Promise.resolve(options.exec?.(call) ?? OK);
     },
   };
   const fs: Fs = {
-    readText: (path) => {
+    readText: async (path) => {
       const text = files.get(path);
       return text === undefined
         ? Promise.reject(new Error(`ENOENT: ${path}`))
         : Promise.resolve(text);
     },
-    writeText: (path, content) => {
+    writeText: async (path, content) => {
       writes.push(path);
       files.set(path, content);
       return Promise.resolve();
     },
-    exists: (path) =>
+    exists: async (path) =>
       Promise.resolve(
         files.has(path) || [...files.keys()].some((key) => key.startsWith(`${path}/`)),
       ),
-    list: (dir) => {
+    list: async (dir) => {
       const prefix = dir.endsWith('/') ? dir : `${dir}/`;
       const names = new Set<string>();
       for (const key of files.keys()) {
@@ -66,7 +66,7 @@ export function fakeWorld(options: FakeWorldOptions = {}): FakeWorld {
       }
       return Promise.resolve([...names].sort());
     },
-    rename: (from, to) => {
+    rename: async (from, to) => {
       const text = files.get(from);
       if (text === undefined) return Promise.reject(new Error(`ENOENT: ${from}`));
       writes.push(to);
@@ -74,14 +74,14 @@ export function fakeWorld(options: FakeWorldOptions = {}): FakeWorld {
       files.set(to, text);
       return Promise.resolve();
     },
-    remove: (path) => {
+    remove: async (path) => {
       files.delete(path);
       return Promise.resolve();
     },
   };
   const gitPort: Git = {
-    isClean: () => Promise.resolve(git.clean),
-    headSha: () => Promise.resolve(git.sha),
+    isClean: async () => Promise.resolve(git.clean),
+    headSha: async () => Promise.resolve(git.sha),
   };
   return {
     ports: { exec, fs, git: gitPort, clock: { nowMs: () => 1_000 } },

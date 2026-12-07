@@ -23,7 +23,7 @@ function portsFor({ readText, outputs = [] }: Script): { ports: Ports; calls: st
     ...realPorts,
     fs: { ...realPorts.fs, readText },
     exec: {
-      run: (_command, _args, cwd) => {
+      run: async (_command, _args, cwd) => {
         const result = outputs[calls.length] ?? { code: 0, stdout: '', stderr: '' };
         calls.push(cwd);
         return Promise.resolve(result);
@@ -34,7 +34,7 @@ function portsFor({ readText, outputs = [] }: Script): { ports: Ports; calls: st
 }
 
 async function failureOf(ports: Ports, runs = 1): Promise<BenchError | undefined> {
-  const result = await attempt(() => runTests(SIDE, runs, ports));
+  const result = await attempt(async () => runTests(SIDE, runs, ports));
   expect(result.ok).toBe(false);
   const failure = result.ok ? undefined : result.error;
   expect(failure).toBeInstanceOf(BenchError);
@@ -42,12 +42,12 @@ async function failureOf(ports: Ports, runs = 1): Promise<BenchError | undefined
 }
 
 function readManifest(text: string): Fs['readText'] {
-  return () => Promise.resolve(text);
+  return async () => Promise.resolve(text);
 }
 
 describe('cli/bench-reader-failures', () => {
   it('[regression] a manifest read error includes its message', async () => {
-    const { ports } = portsFor({ readText: () => Promise.reject(new Error('disk gone')) });
+    const { ports } = portsFor({ readText: async () => Promise.reject(new Error('disk gone')) });
     expect(await failureOf(ports)).toMatchObject({
       code: 'package/unreadable',
       exitCode: 2,
@@ -57,7 +57,7 @@ describe('cli/bench-reader-failures', () => {
 
   it('[regression] a plain string manifest rejection becomes the reason', async () => {
     const { ports } = portsFor({
-      readText: () => {
+      readText: async () => {
         const { promise, reject } = Promise.withResolvers<string>();
         reject('boom');
         return promise;

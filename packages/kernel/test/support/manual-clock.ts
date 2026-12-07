@@ -13,7 +13,7 @@ interface Timer {
   readonly fire: () => void;
 }
 
-function flush(): Promise<void> {
+async function flush(): Promise<void> {
   return new Promise((resolve) => {
     setImmediate(resolve);
   });
@@ -41,7 +41,7 @@ export function manualClock(startWall = 0): ManualClock {
       wall = ms;
     },
     pending: () => timers.length,
-    sleep(ms, options) {
+    async sleep(ms, options) {
       const signal = options?.signal ?? undefined;
       if (signal?.aborted === true) {
         const rejected = deferred<undefined>();

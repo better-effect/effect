@@ -14,7 +14,7 @@ interface Trouble {
 }
 const TROUBLE: Trouble = { name: 'Trouble' };
 
-const flaky = op<{ errors: Trouble }>('flaky')((
+const flaky = op<{ errors: Trouble }>('flaky')(async (
   ctx: OpContext<Trouble, object>,
 ): Promise<string> => {
   if (ctx.attempt < 2) return ctx.fail(TROUBLE);

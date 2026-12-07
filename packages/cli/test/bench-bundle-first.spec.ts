@@ -57,22 +57,22 @@ function recording(bundleError?: BenchError): {
   return {
     log,
     measures: {
-      readEntries: () => Promise.resolve({ lambda: 'src/lambda.ts' }),
-      measureBundles: (side) => {
+      readEntries: async () => Promise.resolve({ lambda: 'src/lambda.ts' }),
+      measureBundles: async (side) => {
         log.push(`${sideName(side)}:bundle`);
         if (bundleError !== undefined) return Promise.reject(bundleError);
         built.add(sideName(side));
         return Promise.resolve({ lambda: size() });
       },
-      runTests: (side) => {
+      runTests: async (side) => {
         log.push(`${sideName(side)}:tests`);
         return Promise.resolve(testRun(built.has(sideName(side)) ? 'passed' : 'failed'));
       },
-      measureTypecheck: (side) => {
+      measureTypecheck: async (side) => {
         log.push(`${sideName(side)}:typecheck`);
         return Promise.resolve(typecheck());
       },
-      measureRuntime: (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+      measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
     },
   };
 }
@@ -91,17 +91,17 @@ function building(config: string, outputs: readonly string[]) {
     ...w.ports,
     fs: {
       ...w.ports.fs,
-      readText: (path: string) => {
+      readText: async (path: string) => {
         const text = files.get(path);
         return text === undefined ? w.ports.fs.readText(path) : Promise.resolve(text);
       },
-      exists: (path: string) =>
+      exists: async (path: string) =>
         Promise.resolve(
           files.has(path) ||
             [...files.keys()].some((key) => key.startsWith(`${path}/`)) ||
             w.files.has(path),
         ),
-      list: (dir: string) =>
+      list: async (dir: string) =>
         Promise.resolve(
           [...files.keys()]
             .filter((key) => key.startsWith(`${dir}/`))

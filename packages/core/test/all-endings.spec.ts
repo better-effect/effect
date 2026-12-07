@@ -25,21 +25,21 @@ const COMBINATORS: readonly (readonly [string, Combinator])[] = [
 ];
 
 function readsAttempt(seen: number[]): Op<number> {
-  return op('reads-attempt')((ctx) => {
+  return op('reads-attempt')(async (ctx) => {
     seen.push(ctx.attempt);
     return Promise.resolve(ctx.attempt);
   });
 }
 
 function keepsSignal(kept: AbortSignal[]): Op<number> {
-  return op('keeps-signal')((ctx) => {
+  return op('keeps-signal')(async (ctx) => {
     kept.push(ctx.signal);
     return Promise.resolve(1);
   });
 }
 
 function countsStart(count: { started: number }): Op<number> {
-  return op('counts-start')(() => {
+  return op('counts-start')(async () => {
     count.started += 1;
     return Promise.resolve(count.started);
   });

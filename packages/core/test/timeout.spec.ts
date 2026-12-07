@@ -545,7 +545,7 @@ describe('core/timeout', () => {
         await untilAborted(ctx.signal);
       });
       const source = provide(inner, { tag: 'inner' });
-      const fallback = op<{ deps: { tag: string } }>('fallback')((ctx) => {
+      const fallback = op<{ deps: { tag: string } }>('fallback')(async (ctx) => {
         tags.push(ctx.deps.tag);
         return Promise.resolve('done');
       });
@@ -721,7 +721,7 @@ describe('core/timeout', () => {
         }
         return 'unreachable';
       };
-      const read = airlock({ classify: (cause) => new NetFailed({ cause }) })((signal) =>
+      const read = airlock({ classify: (cause) => new NetFailed({ cause }) })(async (signal) =>
         fetchStub(signal),
       );
       const seenUnhandled = await collectUnhandled(async () => {
@@ -746,7 +746,7 @@ describe('core/timeout', () => {
     async () => {
       const clock = manualClock();
       let reached: AbortSignal | undefined;
-      const send = airlock({ classify: (cause) => new NetFailed({ cause }) })((signal) => {
+      const send = airlock({ classify: (cause) => new NetFailed({ cause }) })(async (signal) => {
         reached = signal;
         return untilAborted(signal);
       });
@@ -836,7 +836,7 @@ describe('core/timeout', () => {
     it(`[B-Effect-coreconc01-46] a negative or NaN limit is a misuse defect: ${String(ms)}`, async () => {
       const clock = manualClock();
       let bodyCalls = 0;
-      const body = op('body')(() => {
+      const body = op('body')(async () => {
         bodyCalls += 1;
         return Promise.resolve(1);
       });
@@ -893,7 +893,7 @@ describe('core/timeout', () => {
     const controller = new AbortController();
     controller.abort('gone');
     let bodyCalls = 0;
-    const body = op('body')(() => {
+    const body = op('body')(async () => {
       bodyCalls += 1;
       return Promise.resolve(1);
     });

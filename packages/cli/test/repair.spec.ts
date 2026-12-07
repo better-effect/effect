@@ -260,11 +260,11 @@ describe('repair', () => {
   it('[repair] tsc that cannot start is an error, not a type error', async () => {
     const dir = await makeProject({ 'src/a.ts': NOT_FOUND_SOURCE });
     const exec: Exec = {
-      run: () => Promise.resolve({ code: 127, stdout: '', stderr: 'spawn tsc ENOENT' }),
+      run: async () => Promise.resolve({ code: 127, stdout: '', stderr: 'spawn tsc ENOENT' }),
     };
     const project = await projectInfo(dir);
     await expect(
-      Promise.resolve().then(() => repairLoop(project, { ...realPorts, exec })),
+      Promise.resolve().then(async () => repairLoop(project, { ...realPorts, exec })),
     ).rejects.toThrow(/ENOENT/);
   });
 

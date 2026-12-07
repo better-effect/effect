@@ -82,7 +82,7 @@ describe('cache/memo', () => {
     const clock = fakeClock();
     const l = loader<string, number, never>(always(succeed(5, 100)));
     const m = memo(l.factory, { key: id });
-    const calls = [1, 2, 3].map(() => call(m('k'), { clock }));
+    const calls = [1, 2, 3].map(async () => call(m('k'), { clock }));
     await flush();
     await clock.advance(100);
     const results = await Promise.all(calls);
@@ -96,7 +96,7 @@ describe('cache/memo', () => {
     const F = failure(1);
     const failing = loader<string, number, Failure>(always(failWith(F, 100)));
     const mf = memo(failing.factory, { key: id });
-    const failed = [1, 2, 3].map(() => call(mf('k'), { clock }));
+    const failed = [1, 2, 3].map(async () => call(mf('k'), { clock }));
     await flush();
     await clock.advance(100);
     for (const outcome of await Promise.all(failed)) {
@@ -116,7 +116,7 @@ describe('cache/memo', () => {
     const getSecret = memo((arn: string) => fetchSecret(arn), {
       key: (arn: string) => arn,
     });
-    const calls = Array.from({ length: 10 }, () => call(getSecret('arn:one')));
+    const calls = Array.from({ length: 10 }, async () => call(getSecret('arn:one')));
     await flush();
     gate.resolve('s3cret');
     const results = await Promise.all(calls);
@@ -140,7 +140,7 @@ describe('cache/memo', () => {
           });
         const m = memo(slow, { key: id, capacity: 1 });
         const started = performance.now();
-        const calls = Array.from({ length: waiters }, () => call(m('k')));
+        const calls = Array.from({ length: waiters }, async () => call(m('k')));
         const results = await Promise.all(calls);
         return {
           ms: performance.now() - started,
@@ -497,7 +497,7 @@ describe('cache/memo', () => {
     const kaboom = new Error('kaboom');
     const l = loader<string, number, never>(always(blow(kaboom, 10)));
     const m = memo(l.factory, { key: id });
-    const waiters = [1, 2, 3].map(() => call(m('k'), { clock }));
+    const waiters = [1, 2, 3].map(async () => call(m('k'), { clock }));
     await flush();
     await clock.advance(10);
     for (const outcome of await Promise.all(waiters)) {
@@ -515,7 +515,7 @@ describe('cache/memo', () => {
     const l = loader<string, string, never>(always(succeed('value', 100)));
     const m = memo(l.factory, { key: id });
     const controllers = [new AbortController(), new AbortController(), new AbortController()];
-    const waiters = controllers.map((c) => call(m('k'), { clock, signal: c.signal }));
+    const waiters = controllers.map(async (c) => call(m('k'), { clock, signal: c.signal }));
     await flush();
     controllers[0]?.abort('r1');
     expect(await waiters[0]).toEqual({ kind: 'aborted', reason: 'r1' });
@@ -540,7 +540,7 @@ describe('cache/memo', () => {
       });
     const second = memo(slowCleanup, { key: id });
     const all = [new AbortController(), new AbortController(), new AbortController()];
-    const calls = all.map((c) => call(second('k'), { clock, signal: c.signal }));
+    const calls = all.map(async (c) => call(second('k'), { clock, signal: c.signal }));
     await flush();
     for (const c of all) c.abort('gone');
     await flush();
@@ -602,7 +602,7 @@ describe('cache/memo', () => {
       return 1;
     });
     const m = memo(() => sub);
-    const calls = [1, 2, 3].map(() => call(m(), { clock }));
+    const calls = [1, 2, 3].map(async () => call(m(), { clock }));
     await flush();
     await clock.advance(10);
     const results = await Promise.all(calls);
@@ -612,7 +612,7 @@ describe('cache/memo', () => {
     let innerRuns = 0;
     let joined: Promise<unknown> = Promise.resolve();
     const joining = memo((): Op<number> =>
-      op('joining')(() => {
+      op('joining')(async () => {
         innerRuns += 1;
         joined = call(joiningCall());
         return Promise.resolve(42);

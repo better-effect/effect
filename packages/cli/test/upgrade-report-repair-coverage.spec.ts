@@ -14,7 +14,7 @@ import { FIXTURE_TSCONFIG, realPorts, writeTree } from './support/project.ts';
 const tops: string[] = [];
 
 afterAll(async () => {
-  await Promise.all(tops.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  await Promise.all(tops.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })));
 });
 
 const INLINE = [
@@ -129,18 +129,18 @@ interface Choices {
 
 function stages(choices: Choices): Partial<UpgradeStages> {
   return {
-    codemod: () => Promise.resolve(choices.codemod),
-    compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    codemod: async () => Promise.resolve(choices.codemod),
+    compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-    applyDependencies: (_project, plan) =>
+    applyDependencies: async (_project, plan) =>
       Promise.resolve({
         changes: plan.changes,
         installCode: undefined,
         installOutput: '',
         exitCode: 0,
       }),
-    repair: choices.repair ?? (() => Promise.resolve(repairOf(0, 0))),
-    check: () => Promise.resolve(checkWith(choices.findings ?? 0)),
+    repair: choices.repair ?? (async () => Promise.resolve(repairOf(0, 0))),
+    check: async () => Promise.resolve(checkWith(choices.findings ?? 0)),
   };
 }
 
@@ -151,20 +151,20 @@ function idlePolish(): UpgradePolish {
     name: 'codex',
     promptFile: 'p.md',
     promptHash: 'h',
-    version: () => Promise.resolve('1'),
-    fix: () => {
+    version: async () => Promise.resolve('1'),
+    fix: async () => {
       pending = [{ file: 'src/index.ts', before: 'a', after: 'b' }];
       return Promise.resolve();
     },
   };
   const git: PolishGit = {
-    head: () => Promise.resolve('abc1234'),
-    changes: () => Promise.resolve(pending),
-    commit: () => {
+    head: async () => Promise.resolve('abc1234'),
+    changes: async () => Promise.resolve(pending),
+    commit: async () => {
       pending = [];
       return Promise.resolve('sha');
     },
-    discard: () => {
+    discard: async () => {
       pending = [];
       return Promise.resolve();
     },
@@ -174,7 +174,10 @@ function idlePolish(): UpgradePolish {
 
 const PORTS: Ports = {
   ...realPorts,
-  git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+  git: {
+    isClean: async () => Promise.resolve(true),
+    headSha: async () => Promise.resolve('abc1234'),
+  },
   clock: { nowMs: () => 1_000 },
 };
 
@@ -213,7 +216,8 @@ async function run(dir: string, choices: Choices): Promise<Outcome> {
     ...(choices.polish === undefined ? {} : { polish: choices.polish }),
   };
   const code = await upgrade(options, PORTS);
-  const read = (name: string): Promise<string> => readFile(join(dir, reportDir, name), 'utf8');
+  const read = async (name: string): Promise<string> =>
+    readFile(join(dir, reportDir, name), 'utf8');
   const record = JSON.parse(await read('upgrade.json')) as { notes: string[] };
   return {
     code,
@@ -224,7 +228,7 @@ async function run(dir: string, choices: Choices): Promise<Outcome> {
   };
 }
 
-const exists = (dir: string, path: string): Promise<boolean> =>
+const exists = async (dir: string, path: string): Promise<boolean> =>
   stat(join(dir, path)).then(
     () => true,
     () => false,
@@ -238,7 +242,7 @@ describe('rule 1: the repair note fires only when repair did nothing at all', ()
   it('[T-1599d] repair changed files with 0 widening rounds: no note, no clean-type-check wording', async () => {
     const out = await run(await project({ 'src/index.ts': INLINE }), {
       codemod: codemodOf(INDEX, tryPromiseIn('src/index.ts')),
-      repair: () => Promise.resolve(repairOf(0, 0, { changedFiles: ['src/index.ts'] })),
+      repair: async () => Promise.resolve(repairOf(0, 0, { changedFiles: ['src/index.ts'] })),
       findings: 3,
     });
     expect(repairNotes(out)).toEqual([]);
@@ -249,7 +253,7 @@ describe('rule 1: the repair note fires only when repair did nothing at all', ()
   it('[T-1599d] repair rewrote UnknownFailure sites with 0 widening rounds: no note', async () => {
     const out = await run(await project({ 'src/index.ts': INLINE }), {
       codemod: codemodOf(INDEX, tryPromiseIn('src/index.ts')),
-      repair: () =>
+      repair: async () =>
         Promise.resolve(
           repairOf(0, 0, { unknownFailureSites: [{ file: 'src/index.ts', line: 2 }] }),
         ),
@@ -262,7 +266,7 @@ describe('rule 1: the repair note fires only when repair did nothing at all', ()
   it('[T-1599d] type errors and check findings both left with 0 rounds: one repair line, errors wording', async () => {
     const out = await run(await project({ 'src/index.ts': INLINE }), {
       codemod: codemodOf(INDEX, tryPromiseIn('src/index.ts')),
-      repair: () => Promise.resolve(repairOf(0, 2)),
+      repair: async () => Promise.resolve(repairOf(0, 2)),
       findings: 3,
     });
     const notes = repairNotes(out);

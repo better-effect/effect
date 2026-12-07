@@ -504,7 +504,7 @@ describe('wire/wire-inputs', () => {
       expectClean(errors());
       const failing = op<{ errors: 'unavailable' }>('remote')((ctx) => ctx.fail('unavailable'));
       const wiring = wire({
-        remote: (_deps: object, { use }: FactoryContext<'unavailable'>) => use(failing),
+        remote: async (_deps: object, { use }: FactoryContext<'unavailable'>) => use(failing),
       });
       expect(failureOf(await run(wiring.deps))).toBe('unavailable');
     },

@@ -14,15 +14,15 @@ function fsWithPackage(testScript: string | undefined): Fs {
     testScript === undefined ? { name: 'x' } : { name: 'x', scripts: { test: testScript } },
   );
   return {
-    readText: (path) =>
+    readText: async (path) =>
       path.endsWith('package.json')
         ? Promise.resolve(text)
         : Promise.reject(new Error(`missing: ${path}`)),
-    writeText: () => Promise.resolve(),
-    exists: (path) => Promise.resolve(path.endsWith('package.json')),
-    list: () => Promise.resolve([]),
-    rename: () => Promise.resolve(),
-    remove: () => Promise.resolve(),
+    writeText: async () => Promise.resolve(),
+    exists: async (path) => Promise.resolve(path.endsWith('package.json')),
+    list: async () => Promise.resolve([]),
+    rename: async () => Promise.resolve(),
+    remove: async () => Promise.resolve(),
   };
 }
 
@@ -33,7 +33,7 @@ function scripted(
 ): { ports: Ports; cwds: string[] } {
   const cwds: string[] = [];
   const exec: Exec = {
-    run: (_command, _args, cwd): Promise<ExecResult> => {
+    run: async (_command, _args, cwd): Promise<ExecResult> => {
       cwds.push(cwd);
       const stdout = outputs[Math.min(cwds.length - 1, outputs.length - 1)] ?? '';
       return Promise.resolve({ code: 0, stdout, stderr: '' });

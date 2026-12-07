@@ -85,7 +85,7 @@ function failingRacer<E>(label: string, ms: number, error: E, rec: Recorder): Op
 }
 
 /** Notes in the timeline when the observed promise settles (attached before the test awaits it). */
-function markSettled<T>(rec: Recorder, pending: Promise<T>): Promise<T> {
+async function markSettled<T>(rec: Recorder, pending: Promise<T>): Promise<T> {
   const noted = pending.then(
     (value) => {
       rec.timeline.push('settled');
@@ -111,7 +111,7 @@ function slotQueue<T>() {
     offer(item: T): void {
       items.push(item);
     },
-    take(signal: AbortSignal): Promise<T> {
+    async take(signal: AbortSignal): Promise<T> {
       return new Promise<T>((resolve, reject) => {
         const finish = (): void => {
           signal.removeEventListener('abort', finish);
@@ -246,7 +246,7 @@ describe('core/race-any', () => {
     const gate = deferred<string>();
     const state = { afterSettleRan: false };
     const outcomes: Result<string, never>[] = [];
-    const first: Op<string> = op('first')(() => gate.promise);
+    const first: Op<string> = op('first')(async () => gate.promise);
     const second: Op<string> = op('second')(async (ctx) => {
       gate.resolve('winner');
       await ctx.sleep(1);
@@ -272,7 +272,7 @@ describe('core/race-any', () => {
         rec.timeline.push(`ended ${String(ctx.signal.aborted)}`);
       }
     });
-    const second: Op<string> = op('second')(() => {
+    const second: Op<string> = op('second')(async () => {
       state.ran = true;
       return Promise.resolve('second');
     });
@@ -307,7 +307,7 @@ describe('core/race-any', () => {
       controller.abort('stop');
       return untilAborted(ctx.signal);
     });
-    const second: Op<string> = op('second')(() => {
+    const second: Op<string> = op('second')(async () => {
       state.body2 = true;
       return Promise.resolve('second');
     });
@@ -322,8 +322,8 @@ describe('core/race-any', () => {
     const slot = slotQueue<string>();
     const winnerGate = deferred<string>();
     const outcomes: Result<string, never>[] = [];
-    const loser: Op<string> = op('loser')((ctx) => slot.take(ctx.signal));
-    const winner: Op<string> = op('winner')(() => winnerGate.promise);
+    const loser: Op<string> = op('loser')(async (ctx) => slot.take(ctx.signal));
+    const winner: Op<string> = op('winner')(async () => winnerGate.promise);
     const started = await start(race([recording(loser, outcomes), winner]));
     winnerGate.resolve('winner-value');
     slot.offer('item-1');
@@ -587,7 +587,7 @@ describe('core/race-any', () => {
   it('[B-Effect-coreconc01-33] any aborts a loser blocked in an abort-aware wait before it consumes an item', async () => {
     const slot = slotQueue<string>();
     const outcomes: Result<string, never>[] = [];
-    const loser: Op<string> = op('loser')((ctx) => slot.take(ctx.signal));
+    const loser: Op<string> = op('loser')(async (ctx) => slot.take(ctx.signal));
     const winner: Op<string> = op('winner')(async () => {
       await Promise.resolve();
       return 'winner';

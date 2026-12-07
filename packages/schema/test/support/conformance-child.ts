@@ -18,8 +18,8 @@ const SECRET = 'hunter2';
 const ADOPTED = 'adopted';
 
 const LOADERS: Record<Family, () => Promise<{ readonly schemas: FamilySchemas }>> = {
-  zod: () => import('./conformance-zod.ts'),
-  'zod-mini': () => import('./conformance-zod-mini.ts'),
+  zod: async () => import('./conformance-zod.ts'),
+  'zod-mini': async () => import('./conformance-zod-mini.ts'),
 };
 
 type Field = 'value' | 'errorName' | 'issuePaths';
@@ -135,7 +135,7 @@ async function throwingRefinementCase(schemas: FamilySchemas): Promise<CaseSumma
 }
 
 async function asyncRefinementCase(schemas: FamilySchemas): Promise<CaseSummary> {
-  const schema = schemas.refinedString(() => Promise.resolve(true));
+  const schema = schemas.refinedString(async () => Promise.resolve(true));
   return summary('K06', await run(decode(schema)('a'), {}), ['value']);
 }
 
@@ -318,7 +318,7 @@ async function thenableOutputCase(schemas: FamilySchemas): Promise<CaseSummary> 
 }
 
 const CASES: readonly ((schemas: FamilySchemas) => Promise<CaseSummary>)[] = [
-  (schemas) => userCase(schemas.user()),
+  async (schemas) => userCase(schemas.user()),
   transformCase,
   wrongUserCase,
   redactionCase,
@@ -351,7 +351,7 @@ const codegenFixture: StandardSchema = {
   },
 };
 
-const generate = op('generate')(() =>
+const generate = op('generate')(async () =>
   // eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func -- the probe for the Node flag
   Promise.resolve(new Function('return 1')),
 );

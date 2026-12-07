@@ -4,7 +4,7 @@ import { op } from '@better-effect/core';
 import type { Op, OpContext } from '@better-effect/core';
 
 /** Lets promise continuations and queued macrotasks run. */
-export function flush(): Promise<void> {
+export async function flush(): Promise<void> {
   return new Promise((resolve) => {
     setImmediate(resolve);
   });

@@ -44,7 +44,7 @@ function recordingExec(code: number, stderr: string): { exec: Exec; calls: strin
   return {
     calls,
     exec: {
-      run: (command, args) => {
+      run: async (command, args) => {
         calls.push([command, ...args]);
         return Promise.resolve({ code, stdout: '', stderr });
       },

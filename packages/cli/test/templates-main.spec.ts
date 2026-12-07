@@ -352,7 +352,7 @@ const NO_LISTENERS: Counts = { sigint: 0, sigterm: 0, sighup: 0 };
 
 let projectPromise: Promise<string> | undefined;
 
-function project(): Promise<string> {
+async function project(): Promise<string> {
   projectPromise ??= (async (): Promise<string> => {
     const dir = await makeProject({
       'probe.ts': PROBE,
@@ -377,7 +377,7 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
 
 let probePromise: Promise<Probe> | undefined;
 
-function probe(): Promise<Probe> {
+async function probe(): Promise<Probe> {
   probePromise ??= (async (): Promise<Probe> => {
     const ran = await realPorts.exec.run(
       process.execPath,
@@ -400,7 +400,7 @@ interface Ended {
 
 const children = new Set<ChildProcess>();
 
-function runHung(dir: string, args: readonly string[]): Promise<Ended> {
+async function runHung(dir: string, args: readonly string[]): Promise<Ended> {
   return new Promise((resolve, reject) => {
     const started = performance.now();
     const child = spawn(

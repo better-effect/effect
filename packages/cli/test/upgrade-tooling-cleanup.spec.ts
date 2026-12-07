@@ -31,7 +31,7 @@ function manifest(scripts: Readonly<Record<string, string>> | undefined, withLs 
   )}\n`;
 }
 
-const okExec: Exec = { run: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }) };
+const okExec: Exec = { run: async () => Promise.resolve({ code: 0, stdout: '', stderr: '' }) };
 const portsWith = (exec: Exec): Ports => ({ ...realPorts, exec });
 
 async function upgradeDeps(

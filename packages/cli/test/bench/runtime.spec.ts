@@ -21,7 +21,7 @@ function steppingClock(): Clock {
   };
 }
 
-function pause(ms: number): Promise<void> {
+async function pause(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
@@ -30,7 +30,7 @@ function pause(ms: number): Promise<void> {
 function execReturning(results: readonly ExecResult[]): { ports: Ports; calls: string[][] } {
   const calls: string[][] = [];
   const exec: Exec = {
-    run: (command, args): Promise<ExecResult> => {
+    run: async (command, args): Promise<ExecResult> => {
       calls.push([command, ...args]);
       const result = results[Math.min(calls.length - 1, results.length - 1)] ?? {
         code: 0,
@@ -46,15 +46,15 @@ function execReturning(results: readonly ExecResult[]): { ports: Ports; calls: s
 function fsWithTestScript(script: string): Fs {
   const text = JSON.stringify({ name: 'x', scripts: { test: script } });
   return {
-    readText: (path) =>
+    readText: async (path) =>
       path.endsWith('package.json')
         ? Promise.resolve(text)
         : Promise.reject(new Error(`missing: ${path}`)),
-    writeText: () => Promise.resolve(),
-    exists: (path) => Promise.resolve(path.endsWith('package.json')),
-    list: () => Promise.resolve([]),
-    rename: () => Promise.resolve(),
-    remove: () => Promise.resolve(),
+    writeText: async () => Promise.resolve(),
+    exists: async (path) => Promise.resolve(path.endsWith('package.json')),
+    list: async () => Promise.resolve([]),
+    rename: async () => Promise.resolve(),
+    remove: async () => Promise.resolve(),
   };
 }
 
@@ -112,7 +112,7 @@ describe('bench runtime', () => {
   });
 
   it('[bench-runtime] a rejecting invocation is counted, not thrown', async () => {
-    const invoke = (): Promise<never> => Promise.reject(new Error('nope'));
+    const invoke = async (): Promise<never> => Promise.reject(new Error('nope'));
     const result = await runInvocations(
       invoke,
       {},
