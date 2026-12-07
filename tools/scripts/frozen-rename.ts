@@ -43,7 +43,7 @@ interface Step {
 interface Proof {
   readonly names: number;
   readonly problems: readonly string[];
-  readonly touched: ReadonlyMap<string, readonly Rename[]>;
+  readonly touched: ReadonlyMap<string, readonly (readonly Rename[])[]>;
 }
 
 type Checked<Value> = Promise<Result<Value, GateFailure>>;
@@ -223,7 +223,7 @@ async function proveStep(cwd: string, step: Step): Checked<Proof> {
     if (found.kind !== 'ok') return found;
     if (found.value !== undefined) problems.push(`${found.value} (${short})`);
   }
-  const touched = new Map(files.value.map((file) => [file, named.renames]));
+  const touched = new Map(files.value.map((file) => [file, [named.renames]]));
   return ok({ ...none, problems, touched });
 }
 
@@ -314,7 +314,7 @@ async function chainProblem(
   cwd: string,
   from: string,
   file: string,
-  renames: readonly Rename[],
+  groups: readonly (readonly Rename[])[],
 ): Checked<string | undefined> {
   const start = await entryOf(cwd, from, file);
   if (start.kind !== 'ok') return start;
@@ -325,14 +325,15 @@ async function chainProblem(
   if (old.kind !== 'ok') return old;
   const now = await textOf(cwd, end.value);
   if (now.kind !== 'ok') return now;
-  const bad = explainChange(old.value, now.value, renames);
+  const expected = groups.reduce((text, renames) => applyRenames(text, renames), old.value);
+  const bad = firstUnexplained(expected, now.value);
   return ok(bad === undefined ? undefined : `${file}:${String(bad.line)}:${bad.token}`);
 }
 
 async function proveChain(
   cwd: string,
   from: string,
-  touched: ReadonlyMap<string, readonly Rename[]>,
+  touched: ReadonlyMap<string, readonly (readonly Rename[])[]>,
 ): Checked<readonly string[]> {
   const files = await changedFrozen(cwd, from, 'HEAD');
   if (files.kind !== 'ok') return files;
@@ -348,19 +349,19 @@ async function proveChain(
 async function proveAll(cwd: string, steps: readonly Step[]): Checked<Proof> {
   let names = 0;
   const problems: string[] = [];
-  const touched = new Map<string, readonly Rename[]>();
+  const touched = new Map<string, readonly (readonly Rename[])[]>();
   for (const step of steps) {
     const merged = step.parents.length > 1;
     const proof = merged
-      ? ok({ names: 0, problems: [], touched: new Map<string, readonly Rename[]>() })
+      ? ok({ names: 0, problems: [], touched: new Map<string, readonly (readonly Rename[])[]>() })
       : await proveStep(cwd, step);
     if (proof.kind !== 'ok') return proof;
     const own = merged ? await proveMerge(cwd, step) : ok(proof.value.problems);
     if (own.kind !== 'ok') return own;
     names += proof.value.names;
     problems.push(...own.value);
-    for (const [file, renames] of proof.value.touched) {
-      touched.set(file, [...(touched.get(file) ?? []), ...renames]);
+    for (const [file, groups] of proof.value.touched) {
+      touched.set(file, [...(touched.get(file) ?? []), ...groups]);
     }
   }
   return ok({ names, problems, touched });

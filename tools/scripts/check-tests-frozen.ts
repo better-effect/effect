@@ -102,20 +102,18 @@ async function findings(
   return own.kind === 'ok' ? ok({ violations: own.value, repairable: false }) : own;
 }
 
-async function repairFrom(cwd: string, sha: string): Promise<Result<string, GateFailure>> {
+async function repairFrom(cwd: string): Promise<Result<string | undefined, GateFailure>> {
   const known = await knowsCommit(cwd, DEFAULT_BASE_REF);
   if (known.kind !== 'ok') return known;
-  if (!known.value) return ok(sha);
+  if (!known.value) return ok(undefined);
   const fork = await mergeBase(cwd, DEFAULT_BASE_REF, 'HEAD');
   return fork.kind === 'ok' ? fork : refuse(`cannot compare with ${DEFAULT_BASE_REF}`);
 }
 
-async function repaired(
-  cwd: string,
-  sha: string,
-): Promise<Result<number | undefined, GateFailure>> {
-  const from = await repairFrom(cwd, sha);
+async function repaired(cwd: string): Promise<Result<number | undefined, GateFailure>> {
+  const from = await repairFrom(cwd);
   if (from.kind !== 'ok') return from;
+  if (from.value === undefined) return ok(undefined);
   const verdict = await renameRepair(cwd, from.value);
   if (verdict.kind !== 'ok') return verdict;
   if (verdict.value === undefined) return ok(undefined);
@@ -148,7 +146,7 @@ async function check(args: readonly string[], cwd: string): Promise<Result<numbe
   const outcome = await findings(cwd, full.value, parsed.committed);
   if (outcome.kind !== 'ok') return outcome;
   if (outcome.value.repairable && outcome.value.violations.length > 0) {
-    const fixed = await repaired(cwd, full.value);
+    const fixed = await repaired(cwd);
     if (fixed.kind !== 'ok' || fixed.value !== undefined) {
       return fixed.kind === 'ok' ? ok(fixed.value ?? EXIT_ERROR) : fixed;
     }
