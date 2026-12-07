@@ -140,6 +140,49 @@ function makeWorkspace(legacyLimit?: number, withEntry = true): Workspace {
   };
 }
 
+const PACKAGE_BYTES = 500;
+
+function makeKitWorkspace(): Workspace {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'size-kit-'));
+  tempDirs.push(tmp);
+  write(
+    tmp,
+    'dist/index.js',
+    [
+      "import { sep } from 'node:path';",
+      "import { z } from 'zod';",
+      "import { text } from '@better-effect/x';",
+      'export const schema = z;',
+      'export const separator = sep;',
+      'export const read = () => text;',
+      '',
+    ].join('\n'),
+  );
+  write(
+    tmp,
+    'node_modules/@better-effect/x/package.json',
+    JSON.stringify({ name: '@better-effect/x', type: 'module', exports: './index.js' }),
+  );
+  write(
+    tmp,
+    'node_modules/@better-effect/x/index.js',
+    `export const text = ${JSON.stringify(tokenFixture(400))};\n`,
+  );
+  write(
+    tmp,
+    'budgets.json',
+    JSON.stringify({
+      'kit/solid': { entry: 'dist/index.js', standalone: true },
+      'kit/plain': { entry: 'dist/index.js' },
+    }),
+  );
+  return {
+    tmp,
+    budgets: path.join(tmp, 'budgets.json'),
+    entry: path.join(tmp, 'dist/index.js'),
+  };
+}
+
 function field(value: unknown, key: string): unknown {
   if (value === null || typeof value !== 'object') {
     return undefined;
@@ -382,5 +425,79 @@ describe('size-check', () => {
     const nxJson = readJson(path.join(ROOT, 'nx.json'));
     const inputs = field(field(field(nxJson, 'targetDefaults'), 'size'), 'inputs');
     expect(Array.isArray(inputs) ? inputs : []).toEqual(expect.arrayContaining([...SIZE_SOURCES]));
+  });
+
+  it('[SZ-21] a budget row may be marked standalone and a row without the mark keeps only its entry', async () => {
+    const { parseBudgets } = await loadScript();
+    const parsed = valueOf(
+      await parseBudgets(
+        JSON.stringify({
+          'kit/core': { entry: 'dist/core.js', standalone: true },
+          demo: { entry: 'dist/index.js' },
+        }),
+      ),
+    );
+    expect(parsed.get('kit/core')).toEqual({ entry: 'dist/core.js', standalone: true });
+    expect(parsed.get('demo')).toEqual({ entry: 'dist/index.js' });
+  });
+
+  it('[SZ-22] a standalone mark that is not a boolean is an invalid budgets file', async () => {
+    const { parseBudgets } = await loadScript();
+    const message = messageOf(
+      await parseBudgets(
+        JSON.stringify({ 'kit/core': { entry: 'dist/core.js', standalone: 'yes' } }),
+      ),
+    );
+    expect(message).toContain('invalid size budgets');
+    expect(message).toContain('standalone');
+  });
+
+  it('[SZ-23] a project that has rows under its name prints one line per row, in file order', async () => {
+    const result = await run(makeKitWorkspace(), ['kit']);
+    expect(result.code).toBe(0);
+    const lines = result.text.split('\n');
+    expect(lines.map((line) => line.replace(/: \d+ B min\+gz$/, ''))).toEqual([
+      'kit/solid',
+      'kit/plain',
+    ]);
+  });
+
+  it('[SZ-24] the JSON output of a project with rows is one JSON line per row', async () => {
+    const result = await run(makeKitWorkspace(), ['kit', '--json']);
+    expect(result.code).toBe(0);
+    const rows = result.text.split('\n').map(parseObject);
+    expect(rows.map((row) => row['project'])).toEqual(['kit/solid', 'kit/plain']);
+    for (const row of rows) {
+      expect(Object.keys(row).sort()).toEqual(['entry', 'gzip', 'minified', 'project', 'raw']);
+      expect(row['entry']).toBe('dist/index.js');
+    }
+  });
+
+  it('[SZ-25] a standalone row counts the packages it imports and a plain row does not', async () => {
+    const result = await run(makeKitWorkspace(), ['kit', '--json']);
+    const [solid, plain] = result.text.split('\n').map(parseObject);
+    expect(Number(solid?.['minified'])).toBeGreaterThan(
+      Number(plain?.['minified']) + PACKAGE_BYTES,
+    );
+    expect(Number(solid?.['gzip'])).toBeGreaterThan(Number(plain?.['gzip']));
+  });
+
+  it('[SZ-26] a standalone row is measured by its own name and still keeps node modules and zod outside the bundle', async () => {
+    const workspace = makeKitWorkspace();
+    const solid = await run(workspace, ['kit/solid', '--json']);
+    const plain = await run(workspace, ['kit/plain', '--json']);
+    expect(solid.code).toBe(0);
+    expect(plain.code).toBe(0);
+    const solidRow = parseObject(solid.text.split('\n').at(-1) ?? '');
+    const plainRow = parseObject(plain.text.split('\n').at(-1) ?? '');
+    expect(Number(solidRow['minified'])).toBeGreaterThan(
+      Number(plainRow['minified']) + PACKAGE_BYTES,
+    );
+  });
+
+  it('[SZ-27] [regression] a name that only starts like a row prefix has no budget', async () => {
+    const result = await run(makeKitWorkspace(), ['kitchen']);
+    expect(result.code).toBe(EXIT_USAGE);
+    expect(result.text).toContain('no size budget');
   });
 });

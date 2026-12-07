@@ -72,7 +72,7 @@ interface Round {
 }
 
 async function runRound(side: Worktree, runs: number, ports: Ports): Promise<Round> {
-  const { command, args } = tscCommand(side.path);
+  const { command, args } = await tscCommand(side.path);
   const stats: TypecheckStats[] = [];
   let typeErrors = false;
   for (let index = 0; index < runs; index += 1) {

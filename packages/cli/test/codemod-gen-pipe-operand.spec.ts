@@ -57,7 +57,10 @@ const RECOVERED = [
   'export class Boom {',
   "  readonly name = 'Boom';",
   '}',
-  'declare const fanOut: (e: string) => Op<number, Boom, { fan: { go: number } }>;',
+  'export class Missing {',
+  "  readonly name = 'Missing';",
+  '}',
+  'declare const fanOut: (e: string) => Op<number, Boom | Missing, { fan: { go: number } }>;',
   'declare const onBoom: (e: Boom) => Op<number>;',
   'export const data = (e: string) =>',
   '  Effect.gen(function* () {',
@@ -171,7 +174,7 @@ describe('codemod over generators that yield a pipeline (T-1403)', () => {
     await expectCleanAndStable(dir, 'src/ops.ts', text);
   }, 120_000);
 
-  it('[T-1403] a pipeline that recovers by a named handler is typed from the handler', async () => {
+  it('[T-1403] [regression] a pipeline that recovers by a named handler is typed from the handler', async () => {
     const { dir, text } = await migrate('src/recovered.ts', RECOVERED);
     expect(
       text.match(/Exclude<ErrorOf<ReturnType<typeof fanOut>>, \{ readonly name: 'Boom' \}>/g),

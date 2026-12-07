@@ -27,6 +27,8 @@ export function changedError(options: Readonly<Record<string, unknown>>): Intern
   return Object.freeze({ gate: 'changed', level: 'error', options: fixed });
 }
 
+export const CHANGED_ON: InternalSetting = Object.freeze({ gate: 'changed', level: 'error' });
+
 const OFF_EVERYWHERE: InternalSetting = Object.freeze({ gate: 'changed', level: 'off' });
 const ON_SOURCES: InternalSetting = Object.freeze({ gate: 'changed', level: 'error', files: SRC });
 const OFF_IN_TOOLING: InternalSetting = Object.freeze({
