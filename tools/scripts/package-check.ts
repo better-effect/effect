@@ -314,7 +314,7 @@ async function manifestFolders(root: string): Promise<Checked<readonly string[]>
   const listed = await listDirectory(root);
   if (listed.kind !== 'ok') return listed;
   const looked = await Promise.all(
-    listed.value.toSorted().map((folder) => manifestSlot(root, folder)),
+    listed.value.toSorted().map(async (folder) => manifestSlot(root, folder)),
   );
   const slots = allOk(looked);
   return slots.kind === 'ok' ? ok(slots.value.flat()) : slots;
@@ -349,7 +349,7 @@ export async function checkPackages(packagesRoot: string): Promise<Checked<Packa
   const folders = await manifestFolders(packagesRoot);
   if (folders.kind !== 'ok') return folders;
   const checked = allOk(
-    await Promise.all(folders.value.map((folder) => checkFolder(packagesRoot, folder))),
+    await Promise.all(folders.value.map(async (folder) => checkFolder(packagesRoot, folder))),
   );
   return checked.kind === 'ok' ? ok(joined(checked.value)) : checked;
 }

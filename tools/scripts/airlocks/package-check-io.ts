@@ -20,7 +20,7 @@ function classified(thrown: unknown): PackageCheckError {
   return new PackageCheckError({ message, code: codeOf(thrown) });
 }
 
-function attempt<A>(read: () => A): Promise<Result<A, PackageCheckError>> {
+async function attempt<A>(read: () => A): Promise<Result<A, PackageCheckError>> {
   const door = airlock({ classify: classified, retryOnError: false });
   return run(door(read));
 }
@@ -44,6 +44,6 @@ export async function hasDirectoryEntry(file: string): Promise<Result<boolean, P
   return ABSENT_SLOT_CODES.includes(looked.error.code) ? ok(false) : looked;
 }
 
-export function readJson(file: string): Promise<Result<unknown, PackageCheckError>> {
+export async function readJson(file: string): Promise<Result<unknown, PackageCheckError>> {
   return attempt((): unknown => JSON.parse(readFileSync(file, 'utf8')));
 }
