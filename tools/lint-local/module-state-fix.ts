@@ -188,12 +188,15 @@ function callbackWrite(call: ESTree.CallExpression, flow: Flow): boolean {
     .some((callback) => carriedWrite({ declaring: callback, deep: false }, flow));
 }
 
+function isWritingMethod(callee: ESTree.Node): boolean {
+  const key = callee.type === 'MemberExpression' ? keyOf(callee) : undefined;
+  return key !== undefined && WRITING_METHODS.includes(key);
+}
+
 function methodWrite({ node, parent, steps, deep, flow }: Site): boolean | undefined {
   if (parent.type !== 'CallExpression' || parent.callee !== node) return undefined;
-  if (node.type !== 'MemberExpression') return false;
-  const key = keyOf(node);
-  if (key !== undefined && WRITING_METHODS.includes(key)) return reaches(steps - 1, deep);
-  return callbackWrite(parent, flow);
+  if (isWritingMethod(node)) return reaches(steps - 1, deep);
+  return node.type === 'MemberExpression' && callbackWrite(parent, flow);
 }
 
 function argumentWrite({ node, parent, steps, deep }: Site): boolean | undefined {
