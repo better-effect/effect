@@ -218,4 +218,11 @@ describe('check-pr-frozen with Rename-only trailers', () => {
     expect(result.output).toContain(THIRD_SPEC);
     expect(result.output).not.toContain(shortOf(first));
   });
+
+  it('[PF-48] [regression] two commits that rename the same token in turn pass with one trailer each (valid)', () => {
+    const repo = renameRepo({ [SPEC]: 'const a = 1;\n' });
+    renameCommit(repo, { [SPEC]: 'const b = 1;\n' }, ['a -> b']);
+    renameCommit(repo, { [SPEC]: 'const c = 1;\n' }, ['b -> c']);
+    expectEnding(gateOf(repo), 0, `${SUCCESS} (2 names)`);
+  });
 });

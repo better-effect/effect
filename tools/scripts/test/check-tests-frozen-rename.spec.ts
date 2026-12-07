@@ -19,14 +19,19 @@ interface Scene {
   readonly baseSha: string;
 }
 
-function scene(): Scene {
+function localScene(): Scene {
   const { dir } = makeRepo();
   write(dir, SPEC, SPEC_TEXT);
   commitAll(dir, 'base');
   const baseSha = git(dir, ['rev-parse', 'HEAD']);
-  git(dir, ['update-ref', 'refs/remotes/origin/main', baseSha]);
   git(dir, ['switch', '-q', '-c', 'issue-1']);
   return { dir, baseSha };
+}
+
+function scene(): Scene {
+  const found = localScene();
+  git(found.dir, ['update-ref', 'refs/remotes/origin/main', found.baseSha]);
+  return found;
 }
 
 describe('check-tests-frozen with Rename-only trailers', () => {
@@ -104,5 +109,15 @@ describe('check-tests-frozen with Rename-only trailers', () => {
     expect(result.text).toContain(merge.slice(0, SHORT));
     expect(result.text).toContain(FAILURE);
     expect(result.text).toContain(THIRD);
+  });
+
+  it('[FT-47] [regression] a repository without a remote main ref ignores the trailers (exceptional)', async () => {
+    const { dir, baseSha } = localScene();
+    write(dir, SPEC, RENAMED_TEXT);
+    commitAll(dir, withTrailer('rename'));
+    const result = await run([baseSha, '--committed'], dir);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain(`frozen paths changed since ${baseSha.slice(0, SHORT)}:`);
+    expect(result.text).toContain(SPEC);
   });
 });
