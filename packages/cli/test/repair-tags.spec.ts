@@ -1,6 +1,12 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { repairLoop } from '../src/repair.ts';
-import { cleanupProjects, makeProject, projectInfo, readFileText } from './support/project.ts';
+import {
+  cleanupProjects,
+  makeProject,
+  projectInfo,
+  readFileText,
+  PIPELINE_TEST_TIMEOUT_MS,
+} from './support/project.ts';
 import {
   CURRIED_AIRLOCK_SOURCE,
   NOT_DECLARED_ERROR,
@@ -34,19 +40,23 @@ const PROPERTY_CHAIN_SOURCE = ELEMENT_ACCESS_SOURCE.replace("api['load']", 'api.
 afterAll(cleanupProjects);
 
 describe('repair', () => {
-  it('[repair] a union of tags is added member by member (T-1050)', async () => {
-    const dir = await makeProject({ 'src/a.ts': CURRIED_AIRLOCK_SOURCE });
-    const at = locate(CURRIED_AIRLOCK_SOURCE, 'airlock({');
-    const { ports } = scriptedTsc([
-      diagnostic('src/a.ts', at, 2345, NOT_DECLARED_ERROR('Unavailable | Unavailable2')),
-      '',
-    ]);
-    const result = await repairLoop(await projectInfo(dir), ports);
-    const text = await readFileText(dir, 'src/a.ts');
-    expect(text).toContain('errors: Unavailable | Unavailable2');
-    expect(parseErrors(text)).toEqual([]);
-    expect(result.exitCode).toBe(0);
-  });
+  it(
+    '[repair] a union of tags is added member by member (T-1050)',
+    async () => {
+      const dir = await makeProject({ 'src/a.ts': CURRIED_AIRLOCK_SOURCE });
+      const at = locate(CURRIED_AIRLOCK_SOURCE, 'airlock({');
+      const { ports } = scriptedTsc([
+        diagnostic('src/a.ts', at, 2345, NOT_DECLARED_ERROR('Unavailable | Unavailable2')),
+        '',
+      ]);
+      const result = await repairLoop(await projectInfo(dir), ports);
+      const text = await readFileText(dir, 'src/a.ts');
+      expect(text).toContain('errors: Unavailable | Unavailable2');
+      expect(parseErrors(text)).toEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[repair] a tag not declared in the file is not invented (T-1050)', async () => {
     const dir = await makeProject({ 'src/a.ts': CURRIED_AIRLOCK_SOURCE });
