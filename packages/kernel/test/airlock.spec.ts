@@ -23,7 +23,7 @@ const toQueryFailed = (thrown: unknown): QueryFailed => new QueryFailed({ cause:
 
 const TURNS = 10;
 
-function rejecting(reason: unknown): Promise<never> {
+async function rejecting(reason: unknown): Promise<never> {
   const pending = deferred<never>();
   pending.reject(reason);
   return pending.promise;
@@ -68,7 +68,7 @@ describe('core/airlock', () => {
   it('[B-Effect-coreconc01-12] a resolved call ends ok with the value and classify is not called', async () => {
     const classify = spy(toQueryFailed);
     const pg = airlock({ classify: classify.fn });
-    expect(await run(pg(() => Promise.resolve(5)))).toEqual({
+    expect(await run(pg(async () => Promise.resolve(5)))).toEqual({
       kind: 'ok',
       value: 5,
     });
@@ -91,7 +91,7 @@ describe('core/airlock', () => {
       thrown === reset ? queryFailed : toQueryFailed(thrown),
     );
     const pg = airlock({ classify: classify.fn });
-    const outcome = await run(pg(() => Promise.reject(reset)));
+    const outcome = await run(pg(async () => Promise.reject(reset)));
     expect(outcome).toEqual({ kind: 'failure', error: queryFailed });
     expect(outcome.kind === 'failure' && outcome.error === queryFailed).toBe(true);
     expect(Object.is(queryFailed.cause, reset)).toBe(true);
@@ -113,7 +113,7 @@ describe('core/airlock', () => {
   for (const row of REJECTION_VALUES) {
     it(`[B-Effect-coreconc01-12] any rejection value is handed to classify unchanged: ${row.label}`, async () => {
       const pg = airlock<unknown>({ classify: (value) => value });
-      const outcome = await run(pg(() => rejecting(row.thrown)));
+      const outcome = await run(pg(async () => rejecting(row.thrown)));
       expect(outcome.kind).toBe('failure');
       expect(outcome.kind === 'failure' && Object.is(outcome.error, row.thrown)).toBe(true);
     });
@@ -121,7 +121,7 @@ describe('core/airlock', () => {
 
   it('[B-Effect-coreconc01-12] the call and classify are each called with exactly one argument and no this', async () => {
     const seen: { who: string; count: number; self: unknown }[] = [];
-    function call(this: unknown, ...args: unknown[]): Promise<number> {
+    async function call(this: unknown, ...args: unknown[]): Promise<number> {
       seen.push({ who: 'call', count: args.length, self: this });
       return seen.filter((entry) => entry.who === 'call').length === 1
         ? Promise.resolve(1)
@@ -148,7 +148,7 @@ describe('core/airlock', () => {
     const log: string[] = [];
     const pg = airlock({ classify: toQueryFailed });
     const main = op<{ errors: QueryFailed }>('main')(async (ctx) => {
-      await ctx.use(pg(() => Promise.reject(boom)));
+      await ctx.use(pg(async () => Promise.reject(boom)));
       log.push('after use');
       return 1;
     });
@@ -166,7 +166,7 @@ describe('core/airlock', () => {
     const pg = airlock<QueryFailed>({
       classify: () => throwNow(thrownObject),
     });
-    const outcome = await run(pg(() => Promise.reject(new Error('c'))));
+    const outcome = await run(pg(async () => Promise.reject(new Error('c'))));
     expect(outcome).toEqual({ kind: 'defect', defect: thrownObject });
     expect(outcome.kind === 'defect' && outcome.defect === thrownObject).toBe(true);
   });
@@ -182,7 +182,7 @@ describe('core/airlock', () => {
   });
 
   it('[new] building the op calls nothing', () => {
-    const call = spy(() => Promise.resolve(1));
+    const call = spy(async () => Promise.resolve(1));
     const classify = spy(toQueryFailed);
     const pg = airlock({ classify: classify.fn });
     const built = pg(call.fn);
@@ -192,7 +192,7 @@ describe('core/airlock', () => {
   });
 
   it('[new] running the same op twice calls the call twice', async () => {
-    const call = spy(() => Promise.resolve(1));
+    const call = spy(async () => Promise.resolve(1));
     const target = airlock({ classify: toQueryFailed })(call.fn);
     const first = await run(target);
     const second = await run(target);
@@ -205,7 +205,7 @@ describe('core/airlock', () => {
     const controller = abortController();
     const pg = airlock({ classify: toQueryFailed });
     const outcome = await run(
-      pg((signal) => Promise.resolve(signal)),
+      pg(async (signal) => Promise.resolve(signal)),
       {},
       { signal: controller.signal },
     );
@@ -224,7 +224,7 @@ describe('core/airlock', () => {
     const given = abortController();
     globalThis.AbortController = Counting;
     try {
-      const target = airlock({ classify: toQueryFailed })(() => Promise.resolve(1));
+      const target = airlock({ classify: toQueryFailed })(async () => Promise.resolve(1));
       for (let index = 0; index < 3; index += 1) {
         await run(target, {}, { signal: given.signal });
       }
@@ -242,7 +242,7 @@ describe('core/airlock', () => {
       const pg = airlock({ classify: toQueryFailed });
       const controller = abortController();
       const running = run(
-        pg((signal) => {
+        pg(async (signal) => {
           recorded = signal;
           return gate.promise;
         }),
@@ -265,7 +265,7 @@ describe('core/airlock', () => {
       const pg = airlock({ classify: classify.fn });
       const controller = abortController();
       const running = run(
-        pg(() => gate.promise),
+        pg(async () => gate.promise),
         {},
         { signal: controller.signal },
       );
@@ -288,7 +288,7 @@ describe('core/airlock', () => {
     const pg = airlock({ classify: classify.fn });
     const controller = abortController();
     const running = run(
-      pg((signal) => untilAborted(signal)),
+      pg(async (signal) => untilAborted(signal)),
       {},
       { signal: controller.signal },
     );
@@ -307,7 +307,7 @@ describe('core/airlock', () => {
       const controller = abortController();
       const seen = await collectUnhandled(async () => {
         const running = run(
-          pg(() => gate.promise),
+          pg(async () => gate.promise),
           {},
           { signal: controller.signal },
         );
@@ -330,7 +330,7 @@ describe('core/airlock', () => {
 
   it('[B-Effect-coreconc01-61] an already aborted signal never invokes the call', async () => {
     const reason = new Error('R');
-    const call = spy(() => Promise.resolve(1));
+    const call = spy(async () => Promise.resolve(1));
     const classify = spy(toQueryFailed);
     const controller = abortController();
     controller.abort(reason);
@@ -350,13 +350,13 @@ describe('core/airlock', () => {
     const pg = airlock({ classify: toQueryFailed });
     expect(abortListenerCount(signal)).toBe(0);
     await run(
-      pg(() => Promise.resolve(1)),
+      pg(async () => Promise.resolve(1)),
       {},
       { signal },
     );
     expect(abortListenerCount(signal)).toBe(0);
     await run(
-      pg(() => Promise.reject(new Error('x'))),
+      pg(async () => Promise.reject(new Error('x'))),
       {},
       { signal },
     );
@@ -369,7 +369,7 @@ describe('core/airlock', () => {
     const reason = new Error('R');
     const pg = airlock({ classify: toQueryFailed });
     const running = run(
-      pg((own) => untilAborted(own)),
+      pg(async (own) => untilAborted(own)),
       {},
       { signal },
     );
@@ -384,7 +384,7 @@ describe('core/airlock', () => {
     const reason = new Error('R');
     const pg = airlock({ classify: toQueryFailed });
     const running = run(
-      pg(() => Promise.resolve(1)),
+      pg(async () => Promise.resolve(1)),
       {},
       { signal: controller.signal },
     );
@@ -402,7 +402,7 @@ describe('core/airlock', () => {
     const controller = abortController();
     const pg = airlock({ classify: classify.fn });
     const running = run(
-      pg((signal) => {
+      pg(async (signal) => {
         received = signal;
         return untilAborted(signal);
       }),
@@ -424,8 +424,8 @@ describe('core/airlock', () => {
           ? new ConnectionLost({ cause: thrown })
           : new QueryFailed({ cause: thrown }),
     });
-    const first = await run(pg(() => rejecting('reset')));
-    const second = await run(pg(() => Promise.reject(new Error('syntax'))));
+    const first = await run(pg(async () => rejecting('reset')));
+    const second = await run(pg(async () => Promise.reject(new Error('syntax'))));
     expect(first.kind === 'failure' && first.error instanceof ConnectionLost).toBe(true);
     expect(second.kind === 'failure' && second.error instanceof QueryFailed).toBe(true);
   });
@@ -434,7 +434,7 @@ describe('core/airlock', () => {
     const received: { abortSignal: AbortSignal }[] = [];
     let failNext = false;
     const sdk = {
-      send(_cmd: string, options: { abortSignal: AbortSignal }): Promise<string> {
+      async send(_cmd: string, options: { abortSignal: AbortSignal }): Promise<string> {
         received.push(options);
         return failNext ? Promise.reject(new Error('denied')) : Promise.resolve('sent');
       },
@@ -443,7 +443,7 @@ describe('core/airlock', () => {
     const build = () =>
       airlock({
         classify: (thrown: unknown) => new AwsCallFailed({ cause: thrown }),
-      })((signal) => sdk.send('cmd', { abortSignal: signal }));
+      })(async (signal) => sdk.send('cmd', { abortSignal: signal }));
     expect(await run(build(), {}, { signal: controller.signal })).toEqual({
       kind: 'ok',
       value: 'sent',
@@ -481,7 +481,7 @@ describe('core/airlock', () => {
     };
     const pg = airlock({ classify: toQueryFailed });
     const wrap = pg(
-      (signal) =>
+      async (signal) =>
         new Promise<string>((_resolve, reject) => {
           const req = fakeHttp.request({ signal });
           req.on('error', reject);
@@ -544,7 +544,7 @@ describe('core/airlock', () => {
   it('[new] the call must take at most the signal and return a value or a promise', () => {
     const pg = airlock({ classify: toQueryFailed });
     typeOnly(() => [
-      pg((signal) => Promise.resolve(signal.aborted)),
+      pg(async (signal) => Promise.resolve(signal.aborted)),
       pg(() => 1),
       // @ts-expect-error -- a required second parameter is not allowed
       pg((signal: AbortSignal, extra: number) => signal.aborted && extra > 0),

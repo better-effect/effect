@@ -13,7 +13,7 @@ const classifyThrown = (thrown: unknown): Error => new FlaggedError({ cause: thr
 
 describe('core/airlock-no-retry-option', () => {
   it('[SP-12 DL-56 DV-14 QS-34] [regression] an airlock written with retryOnError false makes exactly one call per run', async () => {
-    const call = spy(() => Promise.resolve(5));
+    const call = spy(async () => Promise.resolve(5));
     const pg = airlock({ classify: classifyThrown, retryOnError: false });
     expect(await run(pg(call.fn))).toEqual({ kind: 'ok', value: 5 });
     expect(call.calls.length).toBe(1);
@@ -21,7 +21,7 @@ describe('core/airlock-no-retry-option', () => {
 
   it('[SP-12 DL-56 DV-14] [regression] a rejection with retryOnError false is classified once and is not tried again', async () => {
     const boom = new Error('boom');
-    const call = spy(() => Promise.reject(boom));
+    const call = spy(async () => Promise.reject(boom));
     const classify = spy(classifyThrown);
     const outcome = await run(airlock({ classify: classify.fn, retryOnError: false })(call.fn));
     expect(outcome.kind).toBe('failure');
@@ -31,7 +31,7 @@ describe('core/airlock-no-retry-option', () => {
   });
 
   it('[QS-34 CC-15] [regression] an airlock without retryOnError makes one call for a failure that carries no flag', async () => {
-    const call = spy(() => Promise.reject(new Error('boom')));
+    const call = spy(async () => Promise.reject(new Error('boom')));
     const unflagged = (thrown: unknown): Error => new Error('classified', { cause: thrown });
     const outcome = await run(airlock({ classify: unflagged })(call.fn));
     expect(outcome.kind).toBe('failure');
@@ -40,7 +40,7 @@ describe('core/airlock-no-retry-option', () => {
 
   it('[SP-12 DL-29] [regression] a classify that throws, with retryOnError false, ends the op as a defect', async () => {
     const classifierBroke = new Error('classify broke');
-    const call = spy(() => Promise.reject(new Error('boom')));
+    const call = spy(async () => Promise.reject(new Error('boom')));
     const pg = airlock({
       classify: (): Error => throwNow(classifierBroke),
       retryOnError: false,
@@ -56,7 +56,7 @@ describe('core/airlock-no-retry-option', () => {
     const classify = spy(classifyThrown);
     const pg = airlock({ classify: classify.fn, retryOnError: false });
     const pending = run(
-      pg((signal) => untilAborted(signal)),
+      pg(async (signal) => untilAborted(signal)),
       {},
       { signal: controller.signal },
     );
