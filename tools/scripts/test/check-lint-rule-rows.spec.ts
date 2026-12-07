@@ -50,12 +50,12 @@ const rulesList = (...rules: readonly OxlintRule[]): string => JSON.stringify(ru
 const none: Readonly<Record<LintTool, readonly string[]>> = { eslint: [], rslint: [], oxlint: [] };
 
 const healthySources = (overrides: Partial<ConfigSources> = {}): ConfigSources => ({
-  eslint: () => Promise.resolve([{ rules: { 'no-eval': [2] } }]),
-  rslint: () => Promise.resolve([{ rules: { 'no-eval': 'error' } }]),
-  oxlintConfig: () =>
+  eslint: async () => Promise.resolve([{ rules: { 'no-eval': [2] } }]),
+  rslint: async () => Promise.resolve([{ rules: { 'no-eval': 'error' } }]),
+  oxlintConfig: async () =>
     Promise.resolve(printed({ categories: { correctness: 'deny' }, rules: { 'no-eval': 'deny' } })),
-  oxlintRules: () => Promise.resolve(rulesList(oxlintRule('eslint', 'no-debugger'))),
-  rowIds: () => Promise.resolve(['no-eval', 'no-debugger']),
+  oxlintRules: async () => Promise.resolve(rulesList(oxlintRule('eslint', 'no-debugger'))),
+  rowIds: async () => Promise.resolve(['no-eval', 'no-debugger']),
   ...overrides,
 });
 
@@ -236,7 +236,7 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
 
   it('[LR-11] an upgrade that adds a correctness rule with no row fails the gate', async () => {
     const upgraded = healthySources({
-      oxlintRules: () =>
+      oxlintRules: async () =>
         Promise.resolve(
           rulesList(
             oxlintRule('eslint', 'no-debugger'),
@@ -252,9 +252,13 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
 
   it('[LR-12] a tool whose configuration cannot be read ends the gate with status 2 and its name', async () => {
     const broken: readonly [LintTool, Partial<ConfigSources>, string][] = [
-      ['oxlint', { oxlintConfig: () => Promise.resolve('{not json') }, 'oxlint'],
-      ['eslint', { eslint: () => Promise.reject(new TypeError('config exploded')) }, 'eslint'],
-      ['rslint', { rslint: () => Promise.resolve({}) }, 'rslint'],
+      ['oxlint', { oxlintConfig: async () => Promise.resolve('{not json') }, 'oxlint'],
+      [
+        'eslint',
+        { eslint: async () => Promise.reject(new TypeError('config exploded')) },
+        'eslint',
+      ],
+      ['rslint', { rslint: async () => Promise.resolve({}) }, 'rslint'],
     ];
     for (const [tool, overrides, name] of broken) {
       const result = await gate([], healthySources(overrides));
@@ -266,7 +270,7 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
   it('[LR-12] the reason of a failed tool is printed with its name', async () => {
     const result = await gate(
       [],
-      healthySources({ eslint: () => Promise.reject(new TypeError('config exploded')) }),
+      healthySources({ eslint: async () => Promise.reject(new TypeError('config exploded')) }),
     );
     expect(result.err).toContain('lint-rule-rows: eslint:');
     expect(result.err).toContain('config exploded');
@@ -274,14 +278,14 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
 
   it('[LR-13] a tool that reports no rules at all is an error, never success', async () => {
     const empty: readonly [LintTool, Partial<ConfigSources>][] = [
-      ['eslint', { eslint: () => Promise.resolve([]) }],
-      ['eslint', { eslint: () => Promise.resolve([{ rules: {} }]) }],
-      ['rslint', { rslint: () => Promise.resolve([]) }],
+      ['eslint', { eslint: async () => Promise.resolve([]) }],
+      ['eslint', { eslint: async () => Promise.resolve([{ rules: {} }]) }],
+      ['rslint', { rslint: async () => Promise.resolve([]) }],
       [
         'oxlint',
         {
-          oxlintConfig: () => Promise.resolve(printed({})),
-          oxlintRules: () => Promise.resolve('[]'),
+          oxlintConfig: async () => Promise.resolve(printed({})),
+          oxlintRules: async () => Promise.resolve('[]'),
         },
       ],
     ];
