@@ -25,8 +25,7 @@ Supervisor prompt:
 You are the supervisor of better-effect/effect. One pass, then end.
 git fetch origin && git checkout --detach origin/main.
 Read AGENTS.md and docs/agent-guide/runbooks/supervisor.md and run one pass.
-T3: project 26f6178d-a4cd-4459-a95e-404d0769f544, environment 6008f646-9c6b-4347-96b9-10e40242f6bc;
-code for repo:website and repo:benchmarks issues is in the T3 projects "website" and "benchmarks".
+T3: project 26f6178d-a4cd-4459-a95e-404d0769f544, environment 6008f646-9c6b-4347-96b9-10e40242f6bc.
 End with the PASS line the runbook defines.
 ```
 
