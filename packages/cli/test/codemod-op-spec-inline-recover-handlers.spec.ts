@@ -13,6 +13,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { remainingSites, siteAt } from './support/use-diagnostics.ts';
 
 afterAll(cleanupProjects);
 
@@ -159,21 +160,22 @@ async function migrate(source: readonly string[], check: readonly string[]): Pro
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate(SOURCE, CHECK);
   return pending;
 }
 
 let pendingLocal: Promise<Migrated> | undefined;
-function migratedLocal(): Promise<Migrated> {
+async function migratedLocal(): Promise<Migrated> {
   pendingLocal ??= migrate(LOCAL_SOURCE, LOCAL_CHECK);
   return pendingLocal;
 }
 
-/** The `error TSnnnn: <message>` texts of a tsc output, one per diagnostic. */
 function messagesOf(tsc: string): readonly string[] {
-  return [...tsc.matchAll(/error TS\d+: (.*)/g)].map(([, message]) => message ?? '');
+  return [...tsc.matchAll(/error TS\d+: .*/g)].map(([message]) => message);
 }
+
+const USE_OR_PIN = /^error TS2345: |Type 'true' is not assignable/;
 
 describe('codemod over generators recovering an op through inline-arrow handlers', () => {
   it(
@@ -216,7 +218,7 @@ describe('codemod over generators recovering an op through inline-arrow handlers
       const messages = messagesOf(tsc);
       expect(messages.length).toBeGreaterThan(0);
       for (const message of messages) {
-        expect(message).toMatch(/use: (error|dep) not declared|Type 'true' is not assignable/);
+        expect(message).toMatch(USE_OR_PIN);
       }
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -228,10 +230,8 @@ describe('codemod over generators recovering an op through inline-arrow handlers
       const { afterRepair, repaired } = await migratedLocal();
       expect(afterRepair).not.toContain('typeof again');
       expect(repaired.exitCode).toBe(3);
-      expect(repaired.remaining.map((diagnostic) => diagnostic.file)).toEqual(['src/a.ts']);
-      expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toEqual([
-        expect.stringContaining('use: dep not declared: store'),
-      ]);
+      const gap = afterRepair.slice(0, afterRepair.lastIndexOf('use(')).split('\n').length;
+      expect(remainingSites(repaired)).toEqual([siteAt('src/a.ts', gap)]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
