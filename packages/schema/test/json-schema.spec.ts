@@ -1,5 +1,5 @@
 /* rslint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
-/* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
+
 /* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
