@@ -20,6 +20,7 @@ const CAPTURED_METHODS: readonly ('log' | 'error' | 'warn')[] = ['log', 'error',
 const API_MAP = 'docs/api-map/**';
 const REPORT = 'packages/*/etc/*.api.md';
 const LOCK = '/pnpm-lock.yaml';
+const KIT_SOURCE = '/packages/kit/src/**';
 const PRESETS = 'presets/**';
 const SPEC_GATE = 'spec:tools/scripts/test/api-map-check.spec.ts';
 const GENERATED = 'linguist-generated=true';
@@ -35,6 +36,7 @@ const REAL_PATTERNS: readonly string[] = [
   'tools/gates/**',
   LOCK,
   '**/__snapshots__/**',
+  KIT_SOURCE,
   '.oxlintrc.json',
   REPORT,
 ];
@@ -44,6 +46,7 @@ const SAMPLE_PATHS: readonly string[] = [
   'tools/gates/check-pr-frozen.mjs',
   'pnpm-lock.yaml',
   'packages/core/test/__snapshots__/a.snap',
+  'packages/kit/src/core.ts',
   '.oxlintrc.json',
   'packages/core/etc/core.api.md',
 ];
