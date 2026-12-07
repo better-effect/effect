@@ -31,7 +31,7 @@ export interface Seen {
   readonly startedAt?: number;
   readonly error?: unknown;
   readonly value?: unknown;
-  random(): number;
+  random: () => number;
 }
 
 export function project(info: Seen): Record<string, unknown> {
@@ -41,8 +41,8 @@ export function project(info: Seen): Record<string, unknown> {
 }
 
 export interface Abortable<A, E> {
-  abort(reason: unknown): void;
-  start(): Promise<Result<A, E>>;
+  abort: (reason: unknown) => void;
+  start: () => Promise<Result<A, E>>;
 }
 
 export function abortable<A, E>(target: Op<A, E>, clock?: Clock): Abortable<A, E> {
@@ -73,8 +73,8 @@ export function abortable<A, E>(target: Op<A, E>, clock?: Clock): Abortable<A, E
 }
 
 export interface ListenerCount {
-  open(): number;
-  watch(signal: AbortSignal): void;
+  open: () => number;
+  watch: (signal: AbortSignal) => void;
 }
 
 export function listenerCount(): ListenerCount {

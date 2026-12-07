@@ -16,17 +16,17 @@ interface ArmedTimer {
 
 export interface ControlledHost {
   /** The delay of every timer, in the order they were armed. */
-  delays(): readonly number[];
+  delays: () => readonly number[];
   /** The state of every timer, in the order they were armed. */
-  states(): readonly TimerState[];
+  states: () => readonly TimerState[];
   /** How many timers are armed and neither fired nor cleared. */
-  live(): number;
+  live: () => number;
   /** Fires the newest timer after the reading has advanced by exactly its delay. */
-  fireOnTime(): Promise<void>;
+  fireOnTime: () => Promise<void>;
   /** Fires the newest timer at `elapsed` ms after the start of the case. */
-  fireAt(elapsed: number): Promise<void>;
+  fireAt: (elapsed: number) => Promise<void>;
   /** Puts the host timers and the monotonic reading back. */
-  restore(): void;
+  restore: () => void;
 }
 
 /** Lets pending continuations run with microtasks only: the host timers are replaced. */

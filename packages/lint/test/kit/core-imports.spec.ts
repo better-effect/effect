@@ -6,11 +6,11 @@ import { nodeOf, parse } from '../support/parse.ts';
 import type { Parsed } from '../support/parse.ts';
 
 interface Tracker {
-  read(program: Node): void;
-  names(): ReadonlyMap<string, string>;
-  memberOf(callee: unknown): string | undefined;
-  isImported(callee: unknown, member: string): boolean;
-  isLocalAirlock(callee: NodeRecord, constants: ReadonlySet<string>): boolean;
+  read: (program: Node) => void;
+  names: () => ReadonlyMap<string, string>;
+  memberOf: (callee: unknown) => string | undefined;
+  isImported: (callee: unknown, member: string) => boolean;
+  isLocalAirlock: (callee: NodeRecord, constants: ReadonlySet<string>) => boolean;
 }
 
 type Factory = (context: Context) => Tracker;

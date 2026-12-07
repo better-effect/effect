@@ -55,9 +55,9 @@ declare function expectType<Expected>(): <Actual>(
 // ---- fixtures ----
 type User = { id: string; admin: boolean };
 type Db = {
-  query(sql: string, args: unknown[], o: { signal: AbortSignal }): Promise<User[]>;
+  query: (sql: string, args: unknown[], o: { signal: AbortSignal }) => Promise<User[]>;
 };
-type Cache = { get(key: string): string | undefined };
+type Cache = { get: (key: string) => string | undefined };
 
 class NotFound extends NamedError('NotFound')<{ id: string }> {}
 class DbError extends NamedError('DbError')<{ cause: unknown }> {}
@@ -84,7 +84,7 @@ const adminPage = (id: string) =>
     },
   );
 
-type Conn = { query(sql: string): Promise<unknown>; close(): Promise<void> };
+type Conn = { query: (sql: string) => Promise<unknown>; close: () => Promise<void> };
 declare const dial: (url: string, o: { signal: AbortSignal }) => Promise<Conn>;
 declare const db: Db;
 declare const cache: Cache;

@@ -55,7 +55,7 @@ function abortListeners(signal: AbortSignal): number {
 interface Waiting {
   readonly target: Op<never>;
   /** True once the signal of the op has aborted. */
-  isAborted(): boolean;
+  isAborted: () => boolean;
 }
 
 /** An op that waits until its own signal aborts. */

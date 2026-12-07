@@ -39,8 +39,8 @@ import {
 } from '../../kernel/test/support/expect-type.ts';
 import type { KeysOfUnion } from '../../kernel/test/support/expect-type.ts';
 
-type Db = { query(sql: string): string };
-type Net = { fetch(url: string): string };
+type Db = { query: (sql: string) => string };
+type Net = { fetch: (url: string) => string };
 type NotFound = NamedError<'NotFound'>;
 type Denied = NamedError<'Denied'>;
 type Offline = NamedError<'Offline'>;

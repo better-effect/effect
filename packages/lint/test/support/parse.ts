@@ -8,7 +8,7 @@ import type { YagniRule } from '../../src/kit/create-rule.ts';
 type Program = ESTree.Program;
 
 interface AcquiringScopeManager {
-  acquire(node: unknown, inner?: boolean): Scope | null;
+  acquire: (node: unknown, inner?: boolean) => Scope | null;
 }
 
 /** A parsed file with parent pointers on every node. */
@@ -17,7 +17,7 @@ export interface Parsed {
   readonly program: Program;
   readonly sourceCode: SourceCode;
   /** Scope created by `node` (innermost), or the global scope when null. */
-  scopeOf(node: Node | null): Scope;
+  scopeOf: (node: Node | null) => Scope;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

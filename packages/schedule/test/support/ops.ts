@@ -34,7 +34,7 @@ export function blow(thrown: unknown): Step<never, never> {
 export interface Scripted<A, E> {
   readonly op: Op<A, E>;
   /** Number of attempts that have started. */
-  runs(): number;
+  runs: () => number;
 }
 
 /** An op whose n-th attempt (1-based) ends as `plan(n)` says. */
@@ -61,7 +61,7 @@ export function sequence<A, E>(steps: readonly Step<A, E>[]): (attempt: number) 
 }
 
 interface Mover {
-  advance(ms: number): Promise<void>;
+  advance: (ms: number) => Promise<void>;
 }
 
 const DRIVE_LIMIT = 100_000;
