@@ -52,6 +52,7 @@ Rules of the migrate-from-effect preset:
 - no-floating-op
 - no-floating-promises
 - no-floating-spawn
+- no-foreign-fail
 - no-generator-ops
 - no-generic-error
 - no-handle-in-op-body

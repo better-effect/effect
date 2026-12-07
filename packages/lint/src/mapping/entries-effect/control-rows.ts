@@ -50,7 +50,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'ignore',
     type: false,
     core: true,
-    replacement: '`await use(orElse(sub, () => undefined))`',
+    replacement: '`await use(orElse(sub, () => op()(async () => undefined)))`',
     line: 2560,
   }),
   Object.freeze({
@@ -80,7 +80,7 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'orElseSucceed',
     type: false,
     core: true,
-    replacement: '`orElse(sub, () => defaultValue)`',
+    replacement: '`orElse(sub, () => op()(async () => defaultValue))`',
     line: 2564,
   }),
   Object.freeze({
@@ -102,14 +102,15 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'timeoutOption',
     type: false,
     core: true,
-    replacement: '`timeout(sub, 5_000, { orElse: () => undefined })`',
+    replacement: '`timeout(sub, 5_000, { orElse: () => op()(async () => undefined) })`',
     line: 2567,
   }),
   Object.freeze({
     member: 'timeoutOrElse',
     type: false,
     core: true,
-    replacement: "`timeout(sub, 5_000, { orElse: () => ({ status: 0, error: 'timeout' }) })`",
+    replacement:
+      "`timeout(sub, 5_000, { orElse: () => op()(async () => ({ status: 0, error: 'timeout' })) })`",
     line: 2568,
   }),
   Object.freeze({

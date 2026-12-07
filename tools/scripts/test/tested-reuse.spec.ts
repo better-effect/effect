@@ -118,7 +118,7 @@ function fakeLister(listings: Readonly<Record<string, readonly string[] | undefi
 
 function registryOf(...ids: readonly string[]): RegistryLoader {
   const templates = Object.fromEntries(ids.map((id) => [id, { path: id, text: () => '' }]));
-  return () => Promise.resolve(templates);
+  return async () => await Promise.resolve(templates);
 }
 
 function temporaryRoot(files: Readonly<Record<string, string>>): string {
@@ -262,7 +262,11 @@ describe('tested-reuse command', () => {
     const failing = fakeLister({ cli: ['writes airlocks/x.ts'], b: undefined }).lister;
     const setups = [
       await runMain(temporaryRoot({}), registryOf('airlocks/x.ts'), passing),
-      await runMain(workspaceOf('cli'), () => Promise.resolve('airlocks/x.ts'), passing),
+      await runMain(
+        workspaceOf('cli'),
+        async () => await Promise.resolve('airlocks/x.ts'),
+        passing,
+      ),
       await runMain(workspaceOf('b', 'cli'), registryOf('airlocks/x.ts'), failing),
     ];
     expect(setups.map((result) => result.code)).toEqual([2, 2, 2]);
@@ -340,7 +344,7 @@ describe('tested-reuse runner', () => {
       const report = testedReuse(reader, rstestLister(RUNNER, REPO_ROOT), recipes);
       expect(report.failed).toEqual([]);
       expect(report.packages).toBe(2);
-      expect(report.recipes).toBe(10);
+      expect(report.recipes).toBe(11);
       expect([...report.problems].sort()).toEqual(
         ['sync'].map(noCaseIn).concat(UNTESTED_RECIPES.map(noTitleFor)).sort(),
       );
