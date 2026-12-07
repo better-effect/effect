@@ -91,4 +91,13 @@ describe('[nx-inputs] tools:test cache inputs', () => {
     const inputs = ['default', '^production', { env: 'CI' }, `${ROOT}/packages/**/*`];
     expect(redundantInputs([...inputs, `${ROOT}/docs/**/*`, `${ROOT}/nx.json`])).toEqual([]);
   });
+
+  it('[nx-inputs] [regression] one star stays in its folder and a dot is a plain dot', () => {
+    const inputs = [`${ROOT}/.husky/*`, `${ROOT}/**/tsconfig*.json`];
+    expect(watches(inputs, '.husky/pre-push')).toBe(true);
+    expect(watches(inputs, '.husky/helpers/run')).toBe(false);
+    expect(watches(inputs, 'tsconfig.base.json')).toBe(true);
+    expect(watches(inputs, 'packages/core/tsconfig.json')).toBe(true);
+    expect(watches(inputs, 'packages/core/tsconfigXjson')).toBe(false);
+  });
 });
