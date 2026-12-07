@@ -61,7 +61,7 @@ interface Waiting {
 /** An op that waits until its own signal aborts. */
 function waitingForAbort(): Waiting {
   let seen: AbortSignal | undefined;
-  const target = op('fake-long-wait-abort')<never>((ctx) => {
+  const target = op('fake-long-wait-abort')<never>(async (ctx) => {
     seen = ctx.signal;
     return untilAborted(ctx.signal);
   });

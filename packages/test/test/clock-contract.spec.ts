@@ -4,7 +4,7 @@ import type { FakeClock } from '../src/fake-clock.ts';
 import { flush } from './support/async.ts';
 import { clockContract, observe } from './support/clock-contract.ts';
 
-function realWait(ms: number): Promise<void> {
+async function realWait(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
@@ -17,7 +17,7 @@ clockContract({
   name: 'default clock',
   context: () => ({}),
   pass: realWait,
-  idle: () => realWait(20),
+  idle: async () => realWait(20),
 });
 
 clockContract({
@@ -26,7 +26,7 @@ clockContract({
     current = fakeClock({ now: 1_000 });
     return { clock: current };
   },
-  pass: (ms) => current.advance(ms),
+  pass: async (ms) => current.advance(ms),
   idle: flush,
 });
 

@@ -26,7 +26,7 @@ export async function microtasks(): Promise<void> {
 }
 
 /** A wait on a host timer, which never moves a fake clock. */
-export function hostTimerTurn(): Promise<void> {
+export async function hostTimerTurn(): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, TIMER_SLACK_MS);
   });
@@ -35,7 +35,7 @@ export function hostTimerTurn(): Promise<void> {
 const view = op('clock-view')(async (ctx) =>
   Promise.resolve<SeenClock>({
     now: () => ctx.now(),
-    sleep: (ms, options) => ctx.sleep(ms, options),
+    sleep: async (ms, options) => ctx.sleep(ms, options),
   }),
 );
 
@@ -153,7 +153,7 @@ export function clockContract(driver: ClockDriver): void {
         expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual([false, false, false]);
         await hostTimerTurn();
         expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual([true, true, true]);
-        const outcomes = await Promise.all(sleeps.map((sleeping) => sleeping.outcome));
+        const outcomes = await Promise.all(sleeps.map(async (sleeping) => sleeping.outcome));
         expect(outcomes).toEqual([RESOLVED, RESOLVED, RESOLVED]);
       },
     );

@@ -164,7 +164,7 @@ describe('test/expect', () => {
   it('[new] only a Result is accepted', async () => {
     const literal = { kind: 'ok', value: 1 } as const;
     const outcome = succeeded(1);
-    const target = op('target')(() => Promise.resolve(1));
+    const target = op('target')(async () => Promise.resolve(1));
     expect(expectOk(literal)).toBe(1);
     // @ts-expect-error a Promise of a result is not a Result
     const fromPromise = () => expectOk(Promise.resolve(outcome));
