@@ -1,4 +1,4 @@
-import type { Result, TagOf } from '@better-effect/core';
+import type { Result, NameOf } from '@better-effect/core';
 import { failAssertion } from './airlocks/expect.ts';
 
 export const CIRCULAR_MARK = '[Circular]';
@@ -61,14 +61,14 @@ export function expectOk<A, E>(outcome: Result<A, E>): A {
   return failAssertion(describeOutcome(outcome), causeOf(outcome));
 }
 
-function isTagged<E, T extends TagOf<E>>(
+function isTagged<E, T extends NameOf<E>>(
   error: E,
   tag: T,
 ): error is Extract<E, { readonly name: T }> {
   return read(error, 'name') === tag;
 }
 
-export function expectFailure<A, E, T extends TagOf<E>>(
+export function expectFailure<A, E, T extends NameOf<E>>(
   outcome: Result<A, E>,
   tag: T,
 ): Extract<E, { readonly name: T }> {

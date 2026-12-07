@@ -25,18 +25,22 @@ const VALUE = ['error', OPTIONS];
 const TYPESCRIPT_FILES = ['**/*.ts'];
 const USER_PRESETS = ['recommended', 'strict', 'migrate-from-effect'] as const;
 const OXLINT_PRESETS = [
-  ['recommended', 52],
+  ['recommended', 54],
   ['migrate-from-effect', 68],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;
 const STRING_RUN = { 'no-eval': 'error', 'no-new-func': 'error' } as const;
+const FINALLY_RULES = {
+  'no-unsafe-finally': 'error',
+  'no-async-promise-executor': 'error',
+} as const;
 
 const CORE_BORROWED: Readonly<
   Record<(typeof USER_PRESETS)[number], Readonly<Record<string, RuleEntry>>>
 > = {
-  recommended: { 'no-empty': EMPTY_CATCH, ...STRING_RUN },
-  strict: { 'no-empty': EMPTY_CATCH, ...STRING_RUN },
+  recommended: { 'no-empty': EMPTY_CATCH, ...STRING_RUN, ...FINALLY_RULES },
+  strict: { 'no-empty': EMPTY_CATCH, ...STRING_RUN, ...FINALLY_RULES },
   'migrate-from-effect': { 'no-empty': EMPTY_CATCH },
 };
 
