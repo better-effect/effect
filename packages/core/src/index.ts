@@ -6,6 +6,7 @@ export {
   AIRLOCK_RETRY_MAX_DELAY,
   AIRLOCK_RETRY_TIMES,
   airlock,
+  airlockSync,
   isTransient,
 } from '@better-effect/kernel';
 export type {
@@ -13,6 +14,7 @@ export type {
   AirlockBaseOptions,
   AirlockOptions,
   FailureClass,
+  SyncResult,
 } from '@better-effect/kernel';
 export { all, allSettled } from './all.ts';
 export { race, any } from './race-any.ts';
