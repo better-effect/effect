@@ -101,7 +101,7 @@ describe('codemod keeps handles out of op bodies', () => {
       const { first } = await migrate(LAYER_AND_RUN);
       expect(first).toContain('const plainLoggerWiring = wire(plainLogger');
       expect(first.indexOf('const plainLoggerWiring')).toBeLessThan(first.indexOf('await run('));
-      expect(first).toContain('plainLoggerWiring.deps');
+      expect(first).toContain('await use(plainLoggerWiring)');
       expect(first).not.toContain('use(wire(');
     },
     PIPELINE_TEST_TIMEOUT_MS,

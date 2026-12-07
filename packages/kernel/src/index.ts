@@ -42,6 +42,7 @@ export { NamedError, TimeoutLimitError } from './named-error.ts';
 export type { NamedErrorConstructor } from './named-error.ts';
 export { op } from './op.ts';
 export { asResult, settle } from './outcome.ts';
+export { settleSync } from './settle-sync.ts';
 export { run } from './run.ts';
 export { DEFAULT_EXIT_TIMEOUT, DEFAULT_SIGNALS, runMain } from './run-main.ts';
 export type { MainArgs, MainOptions, MainSignal } from './run-main.ts';
@@ -54,6 +55,8 @@ export {
   isTransient,
 } from './airlock.ts';
 export type { Airlock, AirlockBaseOptions, AirlockOptions, FailureClass } from './airlock.ts';
+export { airlockSync } from './airlock-sync.ts';
+export type { SyncResult } from './airlock-sync.ts';
 export {
   AbandonedWork,
   DEFAULT_ABANDON_AFTER,

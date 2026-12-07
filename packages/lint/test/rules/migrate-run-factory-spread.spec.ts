@@ -27,7 +27,7 @@ const valid: ValidCase[] = [
     code: lines(
       MAP,
       'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
-      "export const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});",
+      "export const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
     ),
   },
 ];
@@ -41,7 +41,7 @@ const invalid: InvalidCase[] = [
     output: lines(
       MAP,
       'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
-      "export const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L2')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});",
+      "export const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L2')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
     ),
   },
   {
@@ -52,7 +52,7 @@ const invalid: InvalidCase[] = [
     output: lines(
       MAP,
       'async function go() {',
-      "  return await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps)))), {});",
+      "  return await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }))))), {});",
       '}',
     ),
   },

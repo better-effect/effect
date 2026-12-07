@@ -40,6 +40,7 @@ export type RuleName =
   | 'no-escaping-lease-value'
   | 'no-fail-without-return'
   | 'no-floating-op'
+  | 'no-foreign-fail'
   | 'no-floating-spawn'
   | 'no-generator-ops'
   | 'no-generic-error'
