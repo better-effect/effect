@@ -55,7 +55,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'explicit-return-type',
-      internal: [{ gate: 'root', level: 'off', reason: 'PT-15' }],
+      internal: [rootOff(TS, 'DL-379'), { gate: 'root', level: 'error', files: SRC }],
       requires: [{ flag: 'isolatedDeclarations', value: false }],
       goal: 'Exported functions declare their return type, so op types stay visible',
       severity: 'warn',

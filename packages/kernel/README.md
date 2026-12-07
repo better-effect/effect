@@ -33,6 +33,7 @@ Why each file may use raw primitives (reason letters of #855):
 | `src/run.ts`                  | `run`                             | a          |
 | `src/run-main.ts`             | `runMain`                         | a, b, c, e |
 | `src/airlock.ts`              | `airlock`                         | a, e       |
+| `src/airlock-sync.ts`         | `airlockSync`                     | e          |
 | `src/scope.ts`                | `scope`                           | a, b, c, f |
 | `src/internal/returned.ts`    | returned-op runner                | a          |
 | `src/unreachable.ts`          | `unreachable`                     | a          |
