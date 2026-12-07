@@ -21,12 +21,12 @@ export const When = z.codec(z.iso.datetime(), z.date(), {
 
 export const Event = z.object({ at: When, tags: z.array(z.string()) });
 
-export function faultyCodec(error: Error) {
-  return z.codec(z.string(), z.number(), {
-    decode: (text) => Number(text),
-    encode: () => throwNow(error),
-  });
-}
+export const CODEC_FAULT = new Error('bad codec');
+
+export const FaultyCodec = z.codec(z.string(), z.number(), {
+  decode: (text) => Number(text),
+  encode: () => throwNow(CODEC_FAULT),
+});
 
 export const Plain = z.string();
 

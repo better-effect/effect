@@ -13,9 +13,12 @@ const Plain = validator<string>((value) => ({ value: String(value) }));
 const Paired = codec(Plain, (value) => value.toUpperCase());
 
 const REFUSALS: readonly (readonly [string, () => unknown])[] = [
-  ['decode', () => decode(null as never)],
-  ['encode', () => encode(null as never)],
-  ['codec', () => codec(null as never, (value: never) => value)],
+  // @ts-expect-error -- null is not a validator, on purpose
+  ['decode', () => decode(null)],
+  // @ts-expect-error -- null is not a validator, on purpose
+  ['encode', () => encode(null)],
+  // @ts-expect-error -- null is not a validator, on purpose
+  ['codec', () => codec(null, (value: never) => value)],
 ];
 
 function notStandardMessage(caller: string): string {
