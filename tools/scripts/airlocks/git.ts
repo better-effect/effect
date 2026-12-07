@@ -26,7 +26,7 @@ const failing = (): Airlock<GitError> =>
     retryOnError: false,
   });
 
-export function git(
+export async function git(
   cwd: string,
   args: readonly string[],
   input?: string,
@@ -45,7 +45,10 @@ export function git(
   );
 }
 
-function statusOf(cwd: string, args: readonly string[]): Promise<Result<number | null, GitError>> {
+async function statusOf(
+  cwd: string,
+  args: readonly string[],
+): Promise<Result<number | null, GitError>> {
   const probe = failing();
   return run(probe(() => spawnSync('git', [...args], { cwd, stdio: 'ignore' }).status));
 }
@@ -62,7 +65,7 @@ export async function gitSucceeds(
   return err(new GitError({ message }));
 }
 
-export function gitBlob(cwd: string, id: string): Promise<Result<Buffer, GitError>> {
+export async function gitBlob(cwd: string, id: string): Promise<Result<Buffer, GitError>> {
   const call = failing();
   return run(
     call(() =>
@@ -75,7 +78,7 @@ export function gitBlob(cwd: string, id: string): Promise<Result<Buffer, GitErro
   );
 }
 
-export function hashBytes(cwd: string, content: Buffer): Promise<Result<string, GitError>> {
+export async function hashBytes(cwd: string, content: Buffer): Promise<Result<string, GitError>> {
   const call = failing();
   return run(
     call(() =>
@@ -89,7 +92,7 @@ export function hashBytes(cwd: string, content: Buffer): Promise<Result<string, 
   );
 }
 
-export function mergeFile(
+export async function mergeFile(
   cwd: string,
   versions: { readonly ours: Buffer; readonly base: Buffer; readonly theirs: Buffer },
 ): Promise<Result<Buffer | undefined, GitError>> {
@@ -116,7 +119,7 @@ export function mergeFile(
   );
 }
 
-export function worktreeFile(
+export async function worktreeFile(
   cwd: string,
   file: string,
 ): Promise<Result<WorktreeFile | undefined, GitError>> {
@@ -133,7 +136,7 @@ export function worktreeFile(
   );
 }
 
-export function realPath(file: string): Promise<Result<string, GitError>> {
+export async function realPath(file: string): Promise<Result<string, GitError>> {
   const resolve = failing();
   return run(resolve(() => realpathSync(file)));
 }
