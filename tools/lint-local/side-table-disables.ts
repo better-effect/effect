@@ -28,36 +28,43 @@ const record = (value: unknown): Readonly<Record<string, unknown>> | undefined =
     ? (value as Readonly<Record<string, unknown>>)
     : undefined;
 
-function positionOf(
-  node: Readonly<Record<string, unknown>>,
-): Readonly<Record<string, unknown>> | undefined {
-  return record(node['loc']);
+interface CommentText {
+  readonly kind: string;
+  readonly value: string;
 }
 
-function commentOf(value: unknown): CommentView | undefined {
-  const node = record(value);
-  const loc = node === undefined ? undefined : positionOf(node);
+interface CommentSpan {
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly startColumn: number;
+}
+
+function commentText(node: Readonly<Record<string, unknown>>): CommentText | undefined {
+  if (typeof node['type'] !== 'string' || typeof node['value'] !== 'string') return undefined;
+  return { kind: node['type'], value: node['value'] };
+}
+
+function commentSpan(node: Readonly<Record<string, unknown>>): CommentSpan | undefined {
+  const loc = record(node['loc']);
   const start = loc === undefined ? undefined : record(loc['start']);
   const end = loc === undefined ? undefined : record(loc['end']);
+  if (start === undefined || end === undefined) return undefined;
   if (
-    node === undefined ||
-    start === undefined ||
-    end === undefined ||
-    typeof node['type'] !== 'string' ||
-    typeof node['value'] !== 'string' ||
     typeof start['line'] !== 'number' ||
     typeof start['column'] !== 'number' ||
     typeof end['line'] !== 'number'
   ) {
     return undefined;
   }
-  return {
-    kind: node['type'],
-    value: node['value'],
-    startLine: start['line'],
-    endLine: end['line'],
-    startColumn: start['column'],
-  };
+  return { startLine: start['line'], endLine: end['line'], startColumn: start['column'] };
+}
+
+function commentOf(value: unknown): CommentView | undefined {
+  const node = record(value);
+  if (node === undefined) return undefined;
+  const text = commentText(node);
+  const span = commentSpan(node);
+  return text === undefined || span === undefined ? undefined : { ...text, ...span };
 }
 
 function commentsOf(text: string): readonly CommentView[] {
