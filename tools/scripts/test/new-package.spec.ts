@@ -48,7 +48,7 @@ const distScanTarget = (folder: string): unknown => ({
 });
 
 function expectReportTargets(targets: ReturnType<typeof child>, folder: string): void {
-  const command = `node tools/scripts/api-report.ts ${folder}`;
+  const command = `node --conditions=@better-effect/source tools/scripts/api-report.ts ${folder}`;
   expect(child(targets, 'api-report')).toEqual({
     executor: 'nx:run-commands',
     options: { command },
