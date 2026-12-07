@@ -7108,7 +7108,8 @@ export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R,
  * D-01 decided 1 Dec (DL-113): `settle` is a combinator; `run` and `settle` report the same four kinds.
  * Q-P3-31 decided 30 Nov (DL-62): one result type; field names as in `Result`.
  */
-export declare function run<A, E, R>(op: Op<A, E, R>, ...args: RunArgs<R>): Promise<Result<A, E>>;
+export declare function run<A, E>(op: Op<A, E>, deps?: object, ctx?: RunContext): Promise<Result<A, E>>;
+export declare function run<A, E, R>(op: Op<A, E, R>, deps: R, ctx?: RunContext): Promise<Result<A, E>>;
 
 /** A class whose instances an airlock can classify into (any `NamedError` class qualifies). */
 export type FailureClass = abstract new (...args: any[]) => unknown;
