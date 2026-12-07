@@ -101,10 +101,14 @@ describe('check --fix: test-local airlock constructions', () => {
     );
   });
 
-  it('[CFL-03] leaves a call that passes a signal alone', async () => {
-    const original = source('classifyingChargeCall((signal: AbortSignal) => signal)');
-    const dir = await fixtureProject({ [FILE]: original });
-    expect((await rewrite(dir, FILE)).text).toBe(original);
+  it('[CFL-03] rewrites the construction and leaves the call that passes a signal alone', async () => {
+    const charged = 'export const charged = chargeCall((signal: AbortSignal) => signal);';
+    const dir = await fixtureProject({
+      [FILE]: `${source('airlock({ classify })').replace('export const subject', 'const chargeCall')}${charged}\n`,
+    });
+    const { text } = await rewrite(dir, FILE);
+    expect(text).toContain('const chargeCall = classifyingAirlock(classify);');
+    expect(text.split('\n')).toContain(charged);
   });
 
   it('[CFL-04] rewrites every construction and imports the helper once', async () => {

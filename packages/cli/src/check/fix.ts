@@ -53,8 +53,6 @@ export type AppliedFixes =
   | { readonly written: true; readonly lines: readonly string[] }
   | { readonly written: false; readonly changed: readonly string[] };
 
-declare function notImplemented(...unused: readonly unknown[]): never;
-
 export const FIX_GENERATORS: readonly FixGenerator[] = Object.freeze([]);
 
 export const CONFIRM_ANSWERS: readonly string[] = Object.freeze(['y', 'yes']);
@@ -267,12 +265,14 @@ export async function collectMechanicalFixes(
   return { texts: collected.texts, producers: collected.producers, originals, targets, sites: [] };
 }
 
-export const scanFixSites: (
+export function scanFixSites(
   cwd: string,
   ports: Ports,
   generators: readonly FixGenerator[],
   scope: readonly string[],
-) => Promise<readonly FixSite[]> = notImplemented;
+): Promise<readonly FixSite[]> {
+  throw notImplemented(cwd, ports, generators, scope);
+}
 
 async function hasEntry(ports: Ports, target: string): Promise<boolean> {
   const { entryExists } = ports.fs;

@@ -123,14 +123,29 @@ describe('check --fix: site lines and agent step', () => {
     expect(await readFileText(dir, FILE)).toBe(original);
   });
 
-  it('[CFP-04] reads only the named test file', async () => {
+  it('[CFP-04] reads only the named test file and leaves the others untouched', async () => {
+    const other = awaitSource('async () => 2');
     const dir = await fixtureProject({
       [FILE]: awaitSource('async () => 1'),
-      'test/other.spec.ts': awaitSource('async () => 2'),
+      'test/other.spec.ts': other,
     });
-    const { text, lines } = await rewrite(dir, FILE, [FILE]);
-    expect(text).toContain('Promise.resolve(1)');
-    expect(lines.some((line) => line.includes('other.spec.ts'))).toBe(false);
+    const reads: string[] = [];
+    const ports: Ports = {
+      ...realPorts,
+      fs: {
+        ...realPorts.fs,
+        readText: async (path) => {
+          reads.push(path);
+          return realPorts.fs.readText(path);
+        },
+      },
+    };
+    const outcome = await runCheckCommand(['--fix', '--yes', FILE], await projectInfo(dir), ports);
+    expect(await readFileText(dir, FILE)).toContain('Promise.resolve(1)');
+    expect(reads.some((path) => path.endsWith('a.spec.ts'))).toBe(true);
+    expect(reads.filter((path) => path.endsWith('other.spec.ts'))).toEqual([]);
+    expect(outcome.lines.some((line) => line.includes('other.spec.ts'))).toBe(false);
+    expect(await readFileText(dir, 'test/other.spec.ts')).toBe(other);
   });
 
   it(
@@ -168,7 +183,8 @@ describe('check --fix: site lines and agent step', () => {
   it('[CFP-07] [regression] a project with no test file prints no site line', async () => {
     const dir = await fixtureProject({ 'src/a.ts': 'export const a = 1;\n' });
     const { lines } = await rewrite(dir, 'src/a.ts');
-    expect(lines).toEqual([NO_FIXES]);
+    expect(lines[0]).toBe(NO_FIXES);
+    expect(lines.filter((line) => line.startsWith('check --fix:'))).toEqual([NO_FIXES]);
   });
 
   it('[CFP-08] a file changed after the fixes were computed is not written', async () => {

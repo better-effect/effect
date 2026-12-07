@@ -1,8 +1,6 @@
 import type { CheckFinding } from '../types.ts';
 import type { FixSite } from './fix.ts';
 
-declare function notImplemented(...unused: readonly unknown[]): never;
-
 export const REQUIRE_AWAIT_RULE = '@typescript-eslint/require-await';
 
 export const AIRLOCK_RULE = '@better-effect/airlock-at-edges';
@@ -35,13 +33,13 @@ export const LEFT_HELPER_UNREACHABLE =
   '`classifyingAirlock` is not reachable from this package: add `{ "path": "../kernel/tsconfig.spec.json" }` to `references` of `tsconfig.spec.json`';
 
 export function siteLine(site: FixSite): string {
-  return notImplemented(site);
+  throw notImplemented(site);
 }
 
 export function siteFinding(site: FixSite): CheckFinding {
-  return notImplemented(site);
+  throw notImplemented(site);
 }
 
 export function isTestFile(path: string): boolean {
-  return notImplemented(path);
+  throw notImplemented(path);
 }

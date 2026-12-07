@@ -148,6 +148,7 @@ describe('check --fix: await-free callbacks', () => {
   it('[CFR-14] reaches a fixed point on a second run', async () => {
     const dir = await fixtureProject({ [FILE]: awaitSource('async () => 1') });
     const first = await rewrite(dir, FILE);
+    expect(first.text).toContain('Promise.resolve(1)');
     const second = await rewrite(dir, FILE);
     expect(second.text).toBe(first.text);
     expect(second.lines[0]).toBe(NO_FIXES);
