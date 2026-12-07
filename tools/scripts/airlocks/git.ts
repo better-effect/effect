@@ -1,10 +1,8 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { lstatSync, mkdtempSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { lstatSync, readlinkSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { airlock, err, NamedError, ok, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 
 export class GitError extends NamedError('GitError')<{ readonly message: string }> {}
 
@@ -24,12 +22,10 @@ export interface MergeCommits {
 }
 
 export const GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
-export const MERGE_TEMP_PREFIX = 'pr-frozen-';
 
 const EXECUTABLE_BITS = 0o111;
 const STATUS_YES = 0;
 const STATUS_NO = 1;
-const MERGE_NAMES: readonly string[] = ['ours', 'base', 'theirs'];
 
 const failing = (): Airlock<GitError> =>
   airlock({
@@ -104,37 +100,35 @@ export async function hashBytes(cwd: string, content: Buffer): Promise<Result<st
   );
 }
 
-export async function mergeFile(
-  cwd: string,
-  versions: { readonly ours: Buffer; readonly base: Buffer; readonly theirs: Buffer },
-): Promise<Result<Buffer | undefined, GitError>> {
-  const call = failing();
-  return run(
-    call(() => {
-      const folder = mkdtempSync(path.join(tmpdir(), MERGE_TEMP_PREFIX));
-      try {
-        const files = MERGE_NAMES.map((name) => path.join(folder, name));
-        const contents = [versions.ours, versions.base, versions.theirs];
-        files.forEach((file, index) => {
-          writeFileSync(file, contents[index] ?? Buffer.alloc(0));
-        });
-        const merged = spawnSync('git', ['merge-file', '-p', ...files], {
-          cwd,
-          stdio: ['ignore', 'pipe', 'pipe'],
-          maxBuffer: GIT_OUTPUT_LIMIT,
-        });
-        return merged.status === STATUS_YES ? merged.stdout : undefined;
-      } finally {
-        rmSync(folder, { recursive: true, force: true });
-      }
-    }),
-  );
-}
-
-export const mergeTree: (
+export async function mergeTree(
   cwd: string,
   commits: MergeCommits,
-) => Promise<Result<TreeMerge, GitError>> = notImplemented;
+): Promise<Result<TreeMerge, GitError>> {
+  const args = [
+    'merge-tree',
+    '--write-tree',
+    '--name-only',
+    '-z',
+    `--merge-base=${commits.base}`,
+    commits.ours,
+    commits.theirs,
+  ];
+  const call = failing();
+  const merged = await run(
+    call(() => spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: GIT_OUTPUT_LIMIT })),
+  );
+  if (merged.kind !== 'ok') return merged;
+  const { status, stdout, stderr } = merged.value;
+  if (status !== STATUS_YES && status !== STATUS_NO) {
+    const detail = stderr.trim();
+    const reason = detail === '' ? `ended with status ${String(status)}` : detail;
+    return err(new GitError({ message: `git merge-tree: ${reason}` }));
+  }
+  const [tree = '', ...names] = stdout.split('\0');
+  const firstBreak = names.indexOf('');
+  const conflicted = firstBreak === -1 ? names : names.slice(0, firstBreak);
+  return ok({ tree, conflicted });
+}
 
 export async function worktreeFile(
   cwd: string,
