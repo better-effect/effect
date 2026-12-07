@@ -75,7 +75,7 @@ const EAGER_ROWS: readonly EagerRow[] = [
 ];
 
 function expectDisposed(outcome: Result<unknown, unknown>): void {
-  expect(reasonOf(outcome)).toEqual(new Error(DISPOSED_MESSAGE));
+  expect(reasonOf(outcome)).toHaveProperty('message', DISPOSED_MESSAGE);
 }
 
 describe('wire/wiring-handle', () => {

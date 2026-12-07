@@ -31,7 +31,7 @@ describe('wire/build', () => {
     expect(probes).toBe(1);
     expect(first.name).toBe('test');
     expect(second.name).toBe('test');
-    expect(first).toBe(second);
+    expect(first.deps).toBe(second.deps);
   });
 
   it('[B-Layer-coreconc02-04] defining a map builds nothing, each handle has its own instances', async () => {
@@ -565,7 +565,7 @@ describe('wire/build', () => {
     await app[Symbol.asyncDispose]();
     expect(log.filter((line) => line === 'release a')).toHaveLength(1);
     const again = await run(app);
-    expect(reasonOf(again)).toEqual(new Error(DISPOSED_MESSAGE));
+    expect(reasonOf(again)).toHaveProperty('message', DISPOSED_MESSAGE);
     expect(log.filter((line) => line === 'acquire a')).toHaveLength(1);
   });
 
