@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { PageProblem } from './doc-pages-model.ts';
 
 export interface PageWrite {
@@ -12,27 +13,15 @@ export interface PackagePlan {
   readonly problems: readonly PageProblem[];
 }
 
-export const planPages: (
-  root: string,
-  packageDirs: readonly string[],
-) => readonly PackagePlan[] = () => {
-  throw new Error('not implemented');
-};
+export const planPages: (root: string, packageDirs: readonly string[]) => readonly PackagePlan[] =
+  notImplemented;
 
 export const generatePages: (
   root: string,
   packageDirs: readonly string[],
-) => readonly PageProblem[] = () => {
-  throw new Error('not implemented');
-};
+) => readonly PageProblem[] = notImplemented;
 
-export const checkPages: (
-  root: string,
-  packageDirs: readonly string[],
-) => readonly PageProblem[] = () => {
-  throw new Error('not implemented');
-};
+export const checkPages: (root: string, packageDirs: readonly string[]) => readonly PageProblem[] =
+  notImplemented;
 
-export const main: (args: readonly string[], cwd: string) => number = () => {
-  throw new Error('not implemented');
-};
+export const main: (args: readonly string[], cwd: string) => number = notImplemented;

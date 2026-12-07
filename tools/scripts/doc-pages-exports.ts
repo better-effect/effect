@@ -1,5 +1,4 @@
-import type { PageSpec } from './doc-pages-model.ts';
+import { notImplemented } from '@better-effect/kernel';
+import type { EntryRead } from './doc-pages-model.ts';
 
-export const readPageSpecs: (entryFile: string) => readonly PageSpec[] = () => {
-  throw new Error('not implemented');
-};
+export const readPageSpecs: (packageDir: string, entryFile: string) => EntryRead = notImplemented;

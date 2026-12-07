@@ -3,22 +3,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { readPageSpecs } from '../doc-pages-exports.ts';
-import type { PageSpec } from '../doc-pages-model.ts';
+import type { EntryRead, PageSpec } from '../doc-pages-model.ts';
 
 type Files = Readonly<Record<string, string>>;
-type Flags = Readonly<Record<string, boolean>>;
-
-interface StarCase {
-  readonly label: string;
-  readonly files: Files;
-  readonly flags: Flags;
-}
 
 const SOURCE =
   'export class Public {}\nexport interface Shape { readonly side: number }\nexport const val = 1;\n';
-const TYPE_STAR = "export type * from './source.js';\n";
-const NAMED_BARREL = "export { Public, val } from './source.js';\n";
-const IMPORT_BARREL = "import { Public } from './source.js';\nexport { Public };\n";
+const RUN = 'export function run(): void {}\n';
 
 let root = '';
 
@@ -41,29 +32,29 @@ const entryOf = (files: Files): string => {
   return path.join(root, 'packages/alpha/src/index.ts');
 };
 
-const specsOf = (files: Files): readonly PageSpec[] => readPageSpecs(entryOf(files));
-
-const specNamed = (specs: readonly PageSpec[], name: string): PageSpec => {
-  const found = specs.find((spec) => spec.name === name);
-  if (found === undefined) throw new Error(`no page named ${name}`);
-  return found;
+const readOf = (files: Files): EntryRead => {
+  const entry = entryOf(files);
+  return readPageSpecs(path.join(root, 'packages/alpha'), entry);
 };
 
-const flagsOf = (specs: readonly PageSpec[]): Flags =>
-  Object.fromEntries(
-    specs.flatMap((spec) =>
-      [spec, ...spec.others].map((entry): [string, boolean] => [entry.name, entry.typeOnly]),
-    ),
-  );
-
-const namesOf = (specs: readonly PageSpec[]) =>
-  specs.map(({ name, typeOnly, others }) => ({ name, typeOnly, others }));
-
-const checkStars = (cases: readonly StarCase[]): void => {
-  for (const { label, files, flags } of cases) {
-    expect(flagsOf(specsOf({ 'source.ts': SOURCE, ...files })), label).toEqual(flags);
-  }
+const specsOf = (files: Files): readonly PageSpec[] => {
+  const { specs, problems } = readOf(files);
+  expect(problems).toEqual([]);
+  return specs;
 };
+
+const specNamed = (specs: readonly PageSpec[], name: string): PageSpec | undefined =>
+  specs.find((spec) => spec.name === name);
+
+const flagsOf = (specs: readonly PageSpec[]) => specs.map((spec) => [spec.name, spec.typeOnly]);
+
+const second = (line: string, name: string, kept: string): string =>
+  `${line} exports ${name} as a second name of ${kept}; keep one public name (DL-265)`;
+
+const wildcard = (line: string): EntryRead => ({
+  specs: [],
+  problems: [`${line} re-exports with a wildcard; list the names (DL-264)`],
+});
 
 beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'doc-pages-exports-'));
@@ -92,9 +83,9 @@ describe('tools/doc-pages-exports', () => {
         '',
       ].join('\n'),
     });
-    expect(specNamed(specs, 'add').summary).toBe('Adds two numbers.');
-    expect(specNamed(specs, 'old').summary).toBe('Old way');
-    expect(specNamed(specs, 'bare').summary).toBe('No summary yet.');
+    expect(specNamed(specs, 'add')?.summary).toBe('Adds two numbers.');
+    expect(specNamed(specs, 'old')?.summary).toBe('Old way');
+    expect(specNamed(specs, 'bare')?.summary).toBe('No summary yet.');
   });
 
   it('[DP-02] a re-export by name shows the comment and declaration of the original', () => {
@@ -108,12 +99,12 @@ describe('tools/doc-pages-exports', () => {
       ].join('\n'),
       'index.ts': "export { make } from './a.js';\nexport type { Shape } from './a.js';\n",
     });
-    expect(specNamed(specs, 'Shape').summary).toBe('A shape.');
-    expect(specNamed(specs, 'Shape').signature.join('\n')).toMatch(
+    expect(specNamed(specs, 'Shape')?.summary).toBe('A shape.');
+    expect(specNamed(specs, 'Shape')?.signature.join('\n')).toMatch(
       /interface Shape[\s\S]*readonly side: number/,
     );
-    expect(specNamed(specs, 'make').summary).toBe('Makes one.');
-    expect(specNamed(specs, 'make').signature.join('\n')).toContain('make: () => number');
+    expect(specNamed(specs, 'make')?.summary).toBe('Makes one.');
+    expect(specNamed(specs, 'make')?.signature.join('\n')).toContain('make: () => number');
     expect(specs.flatMap((spec) => spec.signature).join('\n')).not.toContain('/**');
   });
 
@@ -123,11 +114,11 @@ describe('tools/doc-pages-exports', () => {
         'export type Result = { readonly ok: boolean };\nexport const Result = { empty: true };\n',
     });
     expect(specs.map((spec) => spec.name)).toEqual(['Result']);
-    const { signature, typeOnly } = specNamed(specs, 'Result');
-    expect(signature).toHaveLength(2);
-    expect(signature.join('\n')).toContain('type Result');
-    expect(signature.join('\n')).toContain('const Result');
-    expect(typeOnly).toBe(false);
+    const found = specNamed(specs, 'Result');
+    expect(found?.signature).toHaveLength(2);
+    expect(found?.signature.join('\n')).toContain('type Result');
+    expect(found?.signature.join('\n')).toContain('const Result');
+    expect(found?.typeOnly).toBe(false);
   });
 
   it('[DP-04] each overload of a function appears once and in source order', () => {
@@ -142,30 +133,81 @@ describe('tools/doc-pages-exports', () => {
         '',
       ].join('\n'),
     });
-    const { signature } = specNamed(specs, 'pick');
+    const signature = specNamed(specs, 'pick')?.signature;
     expect(signature).toHaveLength(3);
-    expect(signature[0]).toContain('value: string');
-    expect(signature[1]).toContain('value: number');
-    expect(signature[2]).toContain('value: boolean');
+    expect(signature?.[0]).toContain('value: string');
+    expect(signature?.[1]).toContain('value: number');
+    expect(signature?.[2]).toContain('value: boolean');
   });
 
-  it('[DP-05] a name exported twice gives one page titled by the declared name', () => {
-    const specs = specsOf({
-      'a.ts': 'export function run(): void {}\n',
+  it('[DP-05] a second name of the declared name is a problem at its own line', () => {
+    const { problems } = readOf({
+      'a.ts': RUN,
       'index.ts': "export { run } from './a.js';\nexport { run as execute } from './a.js';\n",
     });
-    expect(namesOf(specs)).toEqual([
-      { name: 'run', typeOnly: false, others: [{ name: 'execute', typeOnly: false }] },
+    expect(problems).toEqual([second('src/index.ts:2', 'execute', 'run')]);
+  });
+
+  it('[DP-05] without the declared name the first name in code-unit order is kept', () => {
+    const { problems } = readOf({
+      'a.ts': RUN,
+      'index.ts': "export { run as zeta, run as execute } from './a.js';\n",
+    });
+    expect(problems).toEqual([second('src/index.ts:1', 'zeta', 'execute')]);
+  });
+
+  it('[DP-05] a default export next to the named one is a second name', () => {
+    const { problems } = readOf({ 'index.ts': `${RUN}export default run;\n` });
+    expect(problems).toEqual([second('src/index.ts:2', 'default', 'run')]);
+  });
+
+  it('[DP-05] second names through a barrel are listed by line, one for each extra name', () => {
+    const { problems } = readOf({
+      'a.ts': RUN,
+      'barrel.ts': "export { run as execute } from './a.js';\n",
+      'index.ts': [
+        "export { run as zeta } from './a.js';",
+        "export { execute } from './barrel.js';",
+        "export { run } from './a.js';",
+        '',
+      ].join('\n'),
+    });
+    expect(problems).toEqual([
+      second('src/index.ts:1', 'zeta', 'run'),
+      second('src/index.ts:2', 'execute', 'run'),
     ]);
   });
 
-  it('[DP-05] without the declared name the first name in code-unit order is the title', () => {
+  it('[DP-05] one renamed export alone is no problem and keeps the new name', () => {
     const specs = specsOf({
-      'a.ts': 'export function run(): void {}\n',
-      'index.ts': "export { run as zeta, run as execute } from './a.js';\n",
+      'a.ts': RUN,
+      'index.ts': "export { run as execute } from './a.js';\n",
     });
-    expect(namesOf(specs)).toEqual([
-      { name: 'execute', typeOnly: false, others: [{ name: 'zeta', typeOnly: false }] },
+    expect(specs.map((spec) => spec.name)).toEqual(['execute']);
+  });
+
+  it('[DP-06] each export is a function, a type or another kind', () => {
+    const specs = specsOf({
+      'index.ts': [
+        'export function declared(): void {}',
+        'export const arrow = (): number => 1;',
+        'export interface Shape { readonly side: number }',
+        'export type Alias = string;',
+        'export class Klass {}',
+        'export const record = { side: 1 };',
+        'export const Merged = (): number => 1;',
+        'export type Merged = number;',
+        '',
+      ].join('\n'),
+    });
+    expect(specs.map((spec) => [spec.name, spec.kind])).toEqual([
+      ['Alias', 'type'],
+      ['Klass', 'other'],
+      ['Merged', 'other'],
+      ['Shape', 'type'],
+      ['arrow', 'function'],
+      ['declared', 'function'],
+      ['record', 'other'],
     ]);
   });
 
@@ -182,13 +224,14 @@ describe('tools/doc-pages-exports', () => {
 
   it('[DP-12] an entry file that does not exist is an error that names the package', () => {
     entryOf({ 'index.ts': 'export {};\n' });
-    expect(() => readPageSpecs(path.join(root, 'packages/alpha/src/missing.ts'))).toThrow(/alpha/);
+    const folder = path.join(root, 'packages/alpha');
+    expect(() => readPageSpecs(folder, path.join(folder, 'src/missing.ts'))).toThrow(/alpha/);
   });
 
   it('[DP-12] a type error in the package does not stop the read', () => {
     const specs = specsOf({ 'index.ts': "export const broken: number = 'text';\n" });
     expect(specs.map((spec) => spec.name)).toEqual(['broken']);
-    expect(specNamed(specs, 'broken').signature.join('\n')).toContain('broken: number');
+    expect(specNamed(specs, 'broken')?.signature.join('\n')).toContain('broken: number');
   });
 
   it('[DP-20] a name that cannot be a file name is still read', () => {
@@ -211,227 +254,53 @@ describe('tools/doc-pages-exports', () => {
         '',
       ].join('\n'),
     });
-    expect(flagsOf(specs)).toEqual({ Public: true, Shape: false, val: false });
-    expect(specs.map((spec) => spec.name)).toEqual(['Public', 'Shape', 'val']);
+    expect(flagsOf(specs)).toEqual([
+      ['Public', true],
+      ['Shape', false],
+      ['val', false],
+    ]);
   });
 
-  it('[DP-18] a namespace re-exported as a type is flagged', () => {
+  it('[DP-18] a type-only import that is exported again is flagged', () => {
     const specs = specsOf({
       'source.ts': SOURCE,
-      'index.ts': "export type * as ns from './source.js';\n",
+      'index.ts': "import type { Public as Shown } from './source.js';\nexport { Shown };\n",
     });
-    expect(flagsOf(specs)).toEqual({ ns: true });
+    expect(flagsOf(specs)).toEqual([['Shown', true]]);
   });
 
-  it('[DP-18] one class exported as a type and as a value keeps a flag for each name', () => {
-    const typeThenValue = specsOf({
-      'a.ts': 'export class Internal {}\n',
-      'index.ts':
-        "export type { Internal as Public } from './a.js';\nexport { Internal as Direct } from './a.js';\n",
+  it('[DP-18] every wildcard form in the entry is a problem and gives no specs', () => {
+    for (const form of ['*', 'type *', '* as ns', 'type * as ns']) {
+      const read = readOf({
+        'source.ts': SOURCE,
+        'index.ts': `export ${form} from './source.js';\n`,
+      });
+      expect(read, form).toEqual(wildcard('src/index.ts:1'));
+    }
+  });
+
+  it('[DP-18] a wildcard in a barrel that the entry names is reported at the barrel', () => {
+    const read = readOf({
+      'source.ts': SOURCE,
+      'barrel.ts': "export const own = 1;\nexport * from './source.js';\n",
+      'index.ts': "export { own } from './barrel.js';\n",
     });
-    expect(namesOf(typeThenValue)).toEqual([
-      { name: 'Direct', typeOnly: false, others: [{ name: 'Public', typeOnly: true }] },
-    ]);
-    const valueThenType = specsOf({
-      'a.ts': 'export class Internal {}\n',
-      'index.ts':
-        "export { Internal as Public } from './a.js';\nexport type { Internal as Direct } from './a.js';\n",
+    expect(read).toEqual(wildcard('src/barrel.ts:2'));
+  });
+
+  it('[DP-18] an exported namespace import is reported at the line of the import', () => {
+    const read = readOf({
+      'source.ts': SOURCE,
+      'index.ts': "export const own = 1;\nimport * as ns from './source.js';\nexport { ns };\n",
     });
-    expect(namesOf(valueThenType)).toEqual([
-      { name: 'Direct', typeOnly: true, others: [{ name: 'Public', typeOnly: false }] },
-    ]);
+    expect(read).toEqual(wildcard('src/index.ts:2'));
   });
 
-  it('[DP-18] a class that arrives through a type-only star is flagged', () => {
-    const barrel = { 'barrel.ts': TYPE_STAR };
-    checkStars([
-      {
-        label: 'type star',
-        files: { 'index.ts': TYPE_STAR },
-        flags: { Public: true, Shape: false, val: true },
-      },
-      {
-        label: 'plain star over a type star',
-        files: { ...barrel, 'index.ts': "export * from './barrel.js';\n" },
-        flags: { Public: true, Shape: false, val: true },
-      },
-      {
-        label: 'named from the barrel',
-        files: { ...barrel, 'index.ts': "export { Public } from './barrel.js';\n" },
-        flags: { Public: true },
-      },
-      {
-        label: 'import then export',
-        files: {
-          ...barrel,
-          'index.ts': "import { Public } from './barrel.js';\nexport { Public };\n",
-        },
-        flags: { Public: true },
-      },
-      {
-        label: 'plain star control',
-        files: { 'index.ts': "export * from './source.js';\n" },
-        flags: { Public: false, Shape: false, val: false },
-      },
-      {
-        label: 'type star and a value alias',
-        files: { 'index.ts': `${TYPE_STAR}export { Public as Direct } from './source.js';\n` },
-        flags: { Direct: false, Public: true, Shape: false, val: true },
-      },
-    ]);
-  });
-
-  it('[DP-18] an explicit export takes precedence over a type-only star', () => {
-    const explicit = { 'barrel.ts': `${TYPE_STAR}export { Public } from './source.js';\n` };
-    checkStars([
-      {
-        label: 'named from a barrel with an explicit export',
-        files: { ...explicit, 'index.ts': "export { Public } from './barrel.js';\n" },
-        flags: { Public: false },
-      },
-      {
-        label: 'plain star over a barrel with an explicit export',
-        files: { ...explicit, 'index.ts': "export * from './barrel.js';\n" },
-        flags: { Public: false, Shape: false, val: true },
-      },
-      {
-        label: 'an own class next to the star',
-        files: {
-          'barrel.ts': `${TYPE_STAR}export class Public {}\n`,
-          'index.ts': "export { Public } from './barrel.js';\n",
-        },
-        flags: { Public: false },
-      },
-      {
-        label: 'an explicit type-only export next to a value star',
-        files: {
-          'barrel.ts': "export * from './source.js';\nexport type { Public } from './source.js';\n",
-          'index.ts': "export { Public } from './barrel.js';\n",
-        },
-        flags: { Public: true },
-      },
-      {
-        label: 'an explicit export in the entry',
-        files: { 'index.ts': `${TYPE_STAR}export { Public } from './source.js';\n` },
-        flags: { Public: false, Shape: false, val: true },
-      },
-    ]);
-  });
-
-  it('[DP-18] a type-only star flags what a barrel re-exports by name', () => {
-    const typeOverBarrel = "export type * from './barrel.js';\n";
-    const second = {
-      'barrel2.ts': "export * from './barrel.js';\n",
-      'index.ts': "export type * from './barrel2.js';\n",
-    };
-    checkStars([
-      {
-        label: 'named barrel',
-        files: { 'barrel.ts': NAMED_BARREL, 'index.ts': typeOverBarrel },
-        flags: { Public: true, val: true },
-      },
-      {
-        label: 'named barrel through a second barrel',
-        files: { 'barrel.ts': NAMED_BARREL, ...second },
-        flags: { Public: true, val: true },
-      },
-      {
-        label: 'import barrel',
-        files: { 'barrel.ts': IMPORT_BARREL, 'index.ts': typeOverBarrel },
-        flags: { Public: true },
-      },
-      {
-        label: 'import barrel through a second barrel',
-        files: { 'barrel.ts': IMPORT_BARREL, ...second },
-        flags: { Public: true },
-      },
-      {
-        label: 'named barrel under a plain star',
-        files: { 'barrel.ts': NAMED_BARREL, 'index.ts': "export * from './barrel.js';\n" },
-        flags: { Public: false, val: false },
-      },
-      {
-        label: 'import barrel under a plain star',
-        files: { 'barrel.ts': IMPORT_BARREL, 'index.ts': "export * from './barrel.js';\n" },
-        flags: { Public: false },
-      },
-      {
-        label: 'an explicit export in the entry next to the type star',
-        files: {
-          'barrel.ts': NAMED_BARREL,
-          'index.ts': `${typeOverBarrel}export { Public } from './source.js';\n`,
-        },
-        flags: { Public: false, val: true },
-      },
-    ]);
-  });
-
-  it('[DP-18] one plain star that exposes a binding makes it a value in either order', () => {
-    const named = { 'barrel.ts': NAMED_BARREL };
-    const both = "export type * from './barrel.js';\nexport * from './barrel.js';\n";
-    const doubled = { ...named, 'barrel2.ts': both };
-    const typeBarrel = { 'barrelT.ts': TYPE_STAR };
-    checkStars([
-      {
-        label: 'type star first',
-        files: { ...named, 'index.ts': both },
-        flags: { Public: false, val: false },
-      },
-      {
-        label: 'plain star first',
-        files: {
-          ...named,
-          'index.ts': "export * from './barrel.js';\nexport type * from './barrel.js';\n",
-        },
-        flags: { Public: false, val: false },
-      },
-      {
-        label: 'two modules that reach one class',
-        files: {
-          'a.ts': 'export class Public {}\n',
-          'b.ts': "export { Public } from './a.js';\n",
-          'index.ts': "export type * from './a.js';\nexport * from './b.js';\n",
-        },
-        flags: { Public: false },
-      },
-      {
-        label: 'a barrel with both stars under a plain star',
-        files: { ...doubled, 'index.ts': "export * from './barrel2.js';\n" },
-        flags: { Public: false, val: false },
-      },
-      {
-        label: 'a barrel with both stars under a type star',
-        files: { ...doubled, 'index.ts': "export type * from './barrel2.js';\n" },
-        flags: { Public: true, val: true },
-      },
-      {
-        label: 'two type-only paths',
-        files: { ...typeBarrel, 'index.ts': `export * from './barrelT.js';\n${TYPE_STAR}` },
-        flags: { Public: true, Shape: false, val: true },
-      },
-      {
-        label: 'a type-only path and a value path',
-        files: {
-          ...typeBarrel,
-          'index.ts': "export * from './barrelT.js';\nexport * from './source.js';\n",
-        },
-        flags: { Public: false, Shape: false, val: false },
-      },
-    ]);
-  });
-
-  it('[DP-18] two barrels that star-export each other end with the names of both', () => {
-    const cycle = {
-      'one.ts': "export * from './two.js';\nexport const one = 1;\n",
-      'two.ts': "export * from './one.js';\nexport const two = 2;\n",
-    };
-    expect(flagsOf(specsOf({ ...cycle, 'index.ts': "export * from './one.js';\n" }))).toEqual({
-      one: false,
-      two: false,
+  it('[DP-18] a namespace import that stays inside the package is not reported', () => {
+    const specs = specsOf({
+      'source.ts': SOURCE,
+      'index.ts': "import * as ns from './source.js';\nexport const count = ns.val;\n",
     });
-    expect(flagsOf(specsOf({ ...cycle, 'index.ts': "export type * from './one.js';\n" }))).toEqual({
-      one: true,
-      two: true,
-    });
+    expect(specs.map((spec) => spec.name)).toEqual(['count']);
   });
 });

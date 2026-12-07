@@ -1,8 +1,9 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { readPackages, resolveMainEntry } from '../api-map-workspace.ts';
-import { checkPages } from '../doc-pages.ts';
+import { checkPages, planPages } from '../doc-pages.ts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
 const DOCUMENTED: readonly string[] = ['cache', 'schedule', 'schema', 'test', 'wire'];
@@ -11,10 +12,36 @@ const hasDocs = (folder: string): boolean =>
   existsSync(path.join(REPOSITORY, 'packages', folder, 'docs'));
 
 describe('tools/doc-pages-current', () => {
-  it('[DP-15] every package with a docs folder has current pages', () => {
+  it('[DP-15] pages are current, the small packages plan cleanly and nothing is written', () => {
+    const before = DOCUMENTED.map(hasDocs);
     expect(checkPages(REPOSITORY, [])).toEqual([]);
-    expect(DOCUMENTED.filter((folder) => !hasDocs(folder))).toEqual([]);
+    expect(planPages(REPOSITORY, DOCUMENTED).map((plan) => plan.problems)).toEqual(
+      DOCUMENTED.map(() => []),
+    );
+    expect(DOCUMENTED.map(hasDocs)).toEqual(before);
     expect(hasDocs('sync')).toBe(false);
+  });
+
+  it('[DP-22] only a page directly inside the docs folder of a package counts as generated', () => {
+    const paths = [
+      'packages/cache/docs/memo.md',
+      'packages/cache/docs/sub/memo.md',
+      'packages/cache/README.md',
+      'docs/memo.md',
+    ];
+    const answer = spawnSync('git', ['check-attr', 'linguist-generated', '--', ...paths], {
+      cwd: REPOSITORY,
+      encoding: 'utf8',
+    });
+    expect(answer.stdout).toBe(
+      [
+        'packages/cache/docs/memo.md: linguist-generated: true',
+        'packages/cache/docs/sub/memo.md: linguist-generated: unspecified',
+        'packages/cache/README.md: linguist-generated: unspecified',
+        'docs/memo.md: linguist-generated: unspecified',
+        '',
+      ].join('\n'),
+    );
   });
 
   it('[DP-16] [regression] the workspace readers that the generator reuses are still exported', () => {

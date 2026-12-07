@@ -4,11 +4,12 @@ export const EXAMPLES_HEADING = '## Examples';
 export const EXAMPLES_PLACEHOLDER = 'No examples yet.';
 export const MISSING_SUMMARY = 'No summary yet.';
 export const SIGNATURE_FENCE = 'dts';
-export const ALIAS_PREFIX = 'Also exported as: ';
-export const TYPE_ONLY_ALIAS_SUFFIX = ' (type only)';
 export const TYPE_ONLY_NOTICE = 'Exported as a type only: it cannot be used as a value.';
 export const API_URL_PREFIX = '/api';
-export const ESCAPE_MARK = '_';
+export const NAME_SEPARATOR_PATTERN = /_+/;
+export const WORD_BOUNDARY_PATTERN = /(?<=[a-z0-9$])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/;
+export const WORD_JOINER = '-';
+export const SECTION_HEADING_PATTERN = /^## `([^`]+)`$/;
 export const PAGE_NAME_PATTERN = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 export const WINDOWS_DEVICE_NAMES: readonly string[] = [
   'con',
@@ -35,17 +36,30 @@ export const WINDOWS_DEVICE_NAMES: readonly string[] = [
   'lpt9',
 ];
 
-export interface ExportName {
-  readonly name: string;
-  readonly typeOnly: boolean;
-}
+export type PageKind = 'function' | 'type' | 'other';
 
 export interface PageSpec {
   readonly name: string;
+  readonly kind: PageKind;
   readonly typeOnly: boolean;
-  readonly others: readonly ExportName[];
   readonly summary: string;
   readonly signature: readonly string[];
+}
+
+export interface Page {
+  readonly fileName: string;
+  readonly title: string;
+  readonly specs: readonly PageSpec[];
+}
+
+export interface EntryRead {
+  readonly specs: readonly PageSpec[];
+  readonly problems: readonly string[];
+}
+
+export interface PageSet {
+  readonly pages: readonly Page[];
+  readonly problems: readonly string[];
 }
 
 export interface PageProblem {

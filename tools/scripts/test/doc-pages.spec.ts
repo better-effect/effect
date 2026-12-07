@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { readPageSpecs } from '../doc-pages-exports.ts';
-import { pageFileName, renderPage } from '../doc-pages-render.ts';
+import { buildPages, renderPage } from '../doc-pages-render.ts';
 import { generatePages, main } from '../doc-pages.ts';
 
 interface Run {
@@ -27,6 +27,18 @@ interface Run {
 }
 
 type Tree = Readonly<Record<string, string>>;
+
+interface Transition {
+  readonly title: string;
+  readonly server: string;
+  readonly shown: string;
+}
+
+interface Fault {
+  readonly title: string;
+  readonly source: string;
+  readonly line: string;
+}
 
 interface LinkCase {
   readonly title: string;
@@ -53,6 +65,62 @@ const LINKED_STALE = "export const add = 'one';\nexport const op = 'one';\n";
 const BETA = 'export const one = 1;\nexport const two = 2;\n';
 const BETA_STALE = "export const one = 'one';\n";
 const SAMPLES = '## Examples\n\n```ts\nuse();\n```\n';
+const SERVER_TYPE = 'export type Httpserver = number;\n';
+const SERVER = 'export const httpServer = (): number => 0;\n';
+const CODE_SPAN = '```` ``` ```` represents the opening fence.';
+const TYPE_PAGE = [
+  '# Httpserver',
+  '',
+  'No summary yet.',
+  '',
+  '```dts',
+  'export type Httpserver = number;',
+  '```',
+  '',
+  SAMPLES,
+].join('\n');
+const documented = (summary: string): string => `/** ${summary} */\n${SERVER}`;
+const TRANSITIONS: readonly Transition[] = [
+  { title: 'with a plain function', server: SERVER, shown: 'httpServer: () => number' },
+  {
+    title: 'with a signature that holds the examples heading',
+    server:
+      "export function httpServer(): `a\n## Examples\nb` {\n  return 'a\\n## Examples\\nb';\n}\n",
+    shown: '`a\n## Examples\nb`',
+  },
+  {
+    title: 'with a summary that starts with a code span',
+    server: documented(CODE_SPAN),
+    shown: CODE_SPAN,
+  },
+  {
+    title: 'with a summary of four backticks',
+    server: documented('````dts'),
+    shown: '\\`\\`\\`\\`dts',
+  },
+  {
+    title: 'with a summary that starts with tildes',
+    server: documented('~~~ marks the fence.'),
+    shown: '\\~\\~\\~ marks the fence.',
+  },
+];
+const FAULTS: readonly Fault[] = [
+  {
+    title: '[DP-05] a second name of one export',
+    source: 'const add = 1;\nexport { add };\nexport { add as sum };\n',
+    line: 'alpha: src/index.ts:3 exports sum as a second name of add; keep one public name (DL-265)',
+  },
+  {
+    title: '[DP-06] two names that share a page file',
+    source: 'export const MAX_SIZE = 1;\nexport const maxSize = 2;\n',
+    line: 'alpha: exports MAX_SIZE, maxSize share the page file max-size.md; each file needs one export, or one function and its type (DL-265)',
+  },
+  {
+    title: '[DP-18] a wildcard re-export',
+    source: "export * from './more.js';\n",
+    line: 'alpha: src/index.ts:1 re-exports with a wildcard; list the names (DL-264)',
+  },
+];
 
 let root = '';
 let outside = '';
@@ -85,7 +153,7 @@ const pagesOf = (name: string): readonly string[] =>
 
 const writeSamples = (file: string, samples: string): string => {
   const page = read(file);
-  const written = `${page.slice(0, page.indexOf('## Examples'))}${samples}`;
+  const written = `${page.slice(0, page.lastIndexOf('## Examples'))}${samples}`;
   write(file, written);
   return written;
 };
@@ -282,40 +350,84 @@ describe('tools/doc-pages', () => {
   it('[DP-01] write mode makes one page for every export, in the rendered text', () => {
     packageOf('alpha', ALPHA);
     expect(generatePages(root, ['alpha'])).toEqual([]);
-    expect(pagesOf('alpha')).toEqual(['_pair.md', '_z_e_r_o.md', 'add.md']);
-    const specs = readPageSpecs(at('packages/alpha/src/index.ts'));
-    for (const spec of specs) {
-      expect(read(`packages/alpha/docs/${String(pageFileName(spec.name))}`)).toBe(renderPage(spec));
+    expect(pagesOf('alpha')).toEqual(['add.md', 'pair.md', 'zero.md']);
+    const { specs } = readPageSpecs(at('packages/alpha'), at('packages/alpha/src/index.ts'));
+    const { pages } = buildPages(specs);
+    expect(pages.map((page) => page.fileName)).toEqual(['add.md', 'pair.md', 'zero.md']);
+    for (const page of pages) {
+      expect(read(`packages/alpha/docs/${page.fileName}`)).toBe(renderPage(page));
     }
     expect(read('packages/alpha/docs/add.md')).toContain('# add\n\nAdds two numbers.\n\n```dts\n');
   });
 
-  it('[DP-06] removing and adding one of two names that differ in case leaves the other page alone', () => {
-    const upper = 'export interface FakeClock { readonly now: number; readonly zone: string }\n';
-    const lower = '/** Makes a clock. */\nexport const fakeClock = (): number => 0;\n';
-    packageOf('alpha', `${lower}export interface FakeClock { readonly now: number }\n`);
-    generate('alpha');
-    const lowerPage = writeSamples('packages/alpha/docs/fake_clock.md', '## Examples\n\nlower\n');
-    writeSamples('packages/alpha/docs/_fake_clock.md', '## Examples\n\nupper\n');
+  for (const { title, server, shown } of TRANSITIONS) {
+    it(`[DP-06] samples follow the pair when its function leaves and returns, ${title}`, () => {
+      packageOf('alpha', `${server}${SERVER_TYPE}`);
+      generate('alpha');
+      expect(pagesOf('alpha')).toEqual(['http-server.md']);
+      const paired = writeSamples('packages/alpha/docs/http-server.md', SAMPLES);
+      expect(paired).toContain(shown);
 
-    sourceOf('alpha', upper);
-    const removed = run('--package', 'alpha');
-    expect(removed.code).toBe(1);
-    expect(removed.errors.join('\n')).toMatch(/docs\/fake_clock\.md.*orphaned/);
-    expect(removed.errors.join('\n')).not.toContain('_fake_clock.md');
-    const kept = read('packages/alpha/docs/_fake_clock.md');
-    expect(kept).toContain('zone: string');
-    expect(kept.endsWith('## Examples\n\nupper\n')).toBe(true);
-    expect(kept).not.toContain('lower');
-    expect(read('packages/alpha/docs/fake_clock.md')).toBe(lowerPage);
+      sourceOf('alpha', SERVER_TYPE);
+      const checked = run('--check', '--package', 'alpha');
+      expect(checked.code).toBe(1);
+      expect(checked.errors).toHaveLength(2);
+      expect(checked.errors.join('\n')).toMatch(stale('httpserver\\.md', 'missing'));
+      expect(checked.errors.join('\n')).toMatch(stale('http-server\\.md', 'orphaned'));
+      expect(pagesOf('alpha')).toEqual(['http-server.md']);
+      generate('alpha');
+      expect(pagesOf('alpha')).toEqual(['httpserver.md']);
+      expect(read('packages/alpha/docs/httpserver.md')).toBe(TYPE_PAGE);
 
-    unlinkSync(at('packages/alpha/docs/fake_clock.md'));
-    sourceOf('alpha', `${lower}${upper}`);
+      sourceOf('alpha', `${server}${SERVER_TYPE}`);
+      generate('alpha');
+      expect(pagesOf('alpha')).toEqual(['http-server.md']);
+      expect(read('packages/alpha/docs/http-server.md')).toBe(paired);
+    });
+  }
+
+  it('[DP-06] samples of a type that stood alone move to the pair when the function joins', () => {
+    packageOf('alpha', SERVER_TYPE);
     generate('alpha');
-    expect(read('packages/alpha/docs/_fake_clock.md')).toBe(kept);
-    expect(read('packages/alpha/docs/fake_clock.md')).toContain('No examples yet.');
-    expect(read('packages/alpha/docs/fake_clock.md')).not.toContain('upper');
+    expect(writeSamples('packages/alpha/docs/httpserver.md', SAMPLES)).toBe(TYPE_PAGE);
+    sourceOf('alpha', `${SERVER}${SERVER_TYPE}`);
+    generate('alpha');
+    expect(pagesOf('alpha')).toEqual(['http-server.md']);
+    const page = read('packages/alpha/docs/http-server.md');
+    expect(page.startsWith('# httpServer\n')).toBe(true);
+    expect(page.endsWith(`\`\`\`\n\n${SAMPLES}`)).toBe(true);
   });
+
+  it('[DP-06] two former pages with samples stop the run and both are kept', () => {
+    packageOf('alpha', SERVER_TYPE);
+    generate('alpha');
+    writeSamples('packages/alpha/docs/httpserver.md', SAMPLES);
+    write('packages/alpha/docs/old-server.md', decoyOf('httpServer'));
+    writeSamples('packages/alpha/docs/old-server.md', SAMPLES);
+    sourceOf('alpha', `${SERVER}${SERVER_TYPE}`);
+    const line =
+      /alpha: \S*httpserver\.md and \S*old-server\.md both hold samples for httpServer; keep one/;
+    expectRefused(line, ['--package', 'alpha']);
+    expectRefused(line, ['--check', '--package', 'alpha']);
+  });
+
+  for (const { title, source, line } of FAULTS) {
+    it(`${title} stops every package and changes nothing`, () => {
+      packageOf('alpha', ONE_NAME);
+      packageOf('beta', BETA);
+      generate('alpha', 'beta');
+      sourceOf('beta', BETA_STALE);
+      write('packages/alpha/src/more.ts', ONE_NAME);
+      sourceOf('alpha', source);
+      const before = agedSnapshot(root);
+      for (const mode of [[], ['--check']]) {
+        const result = run(...mode, '--package', 'alpha', '--package', 'beta');
+        expect(result.code).toBe(1);
+        expect(result.errors).toContain(line);
+        expect(snapshot(root)).toEqual(before);
+      }
+    });
+  }
 
   it('[DP-06] a page whose title names another export stops the run and nothing changes', () => {
     packageOf('alpha', TWO_NAMES);

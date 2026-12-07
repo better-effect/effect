@@ -1,48 +1,29 @@
-import type { PageSpec } from './doc-pages-model.ts';
+import { notImplemented } from '@better-effect/kernel';
+import type { Page, PageSet, PageSpec } from './doc-pages-model.ts';
 
-export const renderPage: (spec: PageSpec) => string = () => {
-  throw new Error('not implemented');
-};
+export const buildPages: (specs: readonly PageSpec[]) => PageSet = notImplemented;
 
-export const generatedPartOf: (text: string) => string | undefined = () => {
-  throw new Error('not implemented');
-};
+export const renderPage: (page: Page) => string = notImplemented;
 
-export const examplesOf: (text: string) => string | undefined = () => {
-  throw new Error('not implemented');
-};
+export const namesOnPage: (text: string) => readonly string[] = notImplemented;
 
-export const titleOf: (text: string) => string = () => {
-  throw new Error('not implemented');
-};
+export const generatedPartOf: (text: string) => string | undefined = notImplemented;
 
-export const isPlaceholderExamples: (examples: string) => boolean = () => {
-  throw new Error('not implemented');
-};
+export const examplesOf: (text: string) => string | undefined = notImplemented;
 
-export const firstSentence: (text: string) => string = () => {
-  throw new Error('not implemented');
-};
+export const titleOf: (text: string) => string = notImplemented;
 
-export const isSupportedPageName: (name: string) => boolean = () => {
-  throw new Error('not implemented');
-};
+export const isPlaceholderExamples: (examples: string) => boolean = notImplemented;
 
-export const pageFileName: (name: string) => string | undefined = () => {
-  throw new Error('not implemented');
-};
+export const firstSentence: (text: string) => string = notImplemented;
 
-export const pageFileNameFor: (
-  specs: readonly PageSpec[],
-  exportName: string,
-) => string | undefined = () => {
-  throw new Error('not implemented');
-};
+export const isSupportedPageName: (name: string) => boolean = notImplemented;
 
-export const isInsideFolder: (folder: string, destination: string) => boolean = () => {
-  throw new Error('not implemented');
-};
+export const pageFileName: (name: string) => string | undefined = notImplemented;
 
-export const pageUrlPath: (packageName: string, name: string) => string = () => {
-  throw new Error('not implemented');
-};
+export const pageFileNameFor: (pages: readonly Page[], exportName: string) => string | undefined =
+  notImplemented;
+
+export const isInsideFolder: (folder: string, destination: string) => boolean = notImplemented;
+
+export const pageUrlPath: (packageName: string, name: string) => string = notImplemented;
