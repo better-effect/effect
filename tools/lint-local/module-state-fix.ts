@@ -169,7 +169,7 @@ function siteOf(start: ESTree.Node, deep: boolean, flow: Flow): Site | undefined
 function isTargetOf(node: ESTree.Node, parent: ESTree.Node): boolean {
   if (parent.type === 'ArrayPattern') return true;
   if (parent.type === 'UnaryExpression') return parent.operator === 'delete';
-  if (parent.type === 'Property' && parent.parent?.type !== 'ObjectPattern') return false;
+  if (parent.type === 'Property' && parent.parent.type !== 'ObjectPattern') return false;
   const key = TARGET_KEYS[parent.type];
   return key !== undefined && Reflect.get(parent, key) === node;
 }
@@ -205,12 +205,10 @@ function argumentWrite({ node, parent, steps, deep }: Site): boolean | undefined
 function literalOf(node: ESTree.Node, parent: ESTree.Node): ESTree.Node | undefined {
   if (parent.type === 'ArrayExpression') return parent;
   if (parent.type === 'Property' && parent.value === node) {
-    return parent.parent?.type === 'ObjectExpression' ? parent.parent : undefined;
+    return parent.parent.type === 'ObjectExpression' ? parent.parent : undefined;
   }
   if (parent.type !== 'SpreadElement') return undefined;
-  return parent.parent !== null && LITERAL_FORMS.includes(parent.parent.type)
-    ? parent.parent
-    : undefined;
+  return LITERAL_FORMS.includes(parent.parent.type) ? parent.parent : undefined;
 }
 
 function holderWrite({ node, parent, flow }: Site): boolean | undefined {
