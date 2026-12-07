@@ -27,8 +27,8 @@ describe('wire/retry-failed-build', () => {
   it('[DL-61] by default a run after a typed failure builds again', async () => {
     const { counter, config } = flaky();
     const app = wire({ config });
-    expect(failureOf(await run(app.deps))).toBeInstanceOf(RetryConfigInvalid);
-    expect(valueOf(await run(app.deps)).config).toEqual({ url: 'https://x' });
+    expect(failureOf(await run(app))).toBeInstanceOf(RetryConfigInvalid);
+    expect(valueOf(await run(app)).config).toEqual({ url: 'https://x' });
     expect(counter.attempts).toBe(2);
   });
 
@@ -44,16 +44,16 @@ describe('wire/retry-failed-build', () => {
       },
       { retryFailedBuild: true },
     );
-    expect(defectOf(await run(app.deps))).toEqual(new Error('boom'));
-    valueOf(await run(app.deps));
+    expect(defectOf(await run(app))).toEqual(new Error('boom'));
+    valueOf(await run(app));
     expect(attempts).toBe(2);
   });
 
   it('[DL-61][DV-34] with false a typed failure is kept and re-reported without running a factory', async () => {
     const { counter, failure, config } = flaky();
     const app = wire({ config }, { retryFailedBuild: false });
-    expect(failureOf(await run(app.deps))).toBe(failure);
-    expect(failureOf(await run(app.deps))).toBe(failure);
+    expect(failureOf(await run(app))).toBe(failure);
+    expect(failureOf(await run(app))).toBe(failure);
     expect(counter.attempts).toBe(1);
   });
 
@@ -70,8 +70,8 @@ describe('wire/retry-failed-build', () => {
       },
       { retryFailedBuild: false },
     );
-    expect(defectOf(await run(app.deps))).toBe(boom);
-    expect(defectOf(await run(app.deps))).toBe(boom);
+    expect(defectOf(await run(app))).toBe(boom);
+    expect(defectOf(await run(app))).toBe(boom);
     expect(attempts).toBe(1);
   });
 
@@ -85,8 +85,8 @@ describe('wire/retry-failed-build', () => {
       },
       { retryFailedBuild: false },
     );
-    expect(defectOf(await run(app.deps))).toEqual(new Error('bad config'));
-    expect(defectOf(await run(app.deps))).toEqual(new Error('bad config'));
+    expect(defectOf(await run(app))).toEqual(new Error('bad config'));
+    expect(defectOf(await run(app))).toEqual(new Error('bad config'));
     await app[Symbol.asyncDispose]();
     expect(log).toEqual(['acquire a', 'release a']);
   });
@@ -94,9 +94,9 @@ describe('wire/retry-failed-build', () => {
   it('[DL-61][DV-34] with false a disposed wiring reports the disposal, not the kept failure', async () => {
     const { config } = flaky();
     const app = wire({ config }, { retryFailedBuild: false });
-    failureOf(await run(app.deps));
+    failureOf(await run(app));
     await app[Symbol.asyncDispose]();
-    const reason = reasonOf(await run(app.deps));
+    const reason = reasonOf(await run(app));
     expect(reason).toBeInstanceOf(Error);
     expect(reason).toMatchObject({ name: 'WireDisposedError', message: 'wire: disposed' });
   });
@@ -112,8 +112,8 @@ describe('wire/retry-failed-build', () => {
       },
       { retryFailedBuild: false },
     );
-    const first = valueOf(await run(app.deps));
-    const second = valueOf(await run(app.deps));
+    const first = valueOf(await run(app));
+    const second = valueOf(await run(app));
     expect(second).toBe(first);
     expect(runs).toBe(1);
   });
@@ -137,8 +137,8 @@ describe('wire/retry-failed-build', () => {
         },
         { retryFailedBuild },
       );
-      const one = early(run(app.deps));
-      const two = early(run(app.deps));
+      const one = early(run(app));
+      const two = early(run(app));
       await flushAll();
       slow.resolve();
       expect(failureOf(await one)).toBe(failure);
@@ -162,7 +162,7 @@ describe('wire/retry-failed-build', () => {
     const abandoned = await run(
       scope(
         async (children) => {
-          const task = children.spawn(app.deps);
+          const task = children.spawn(app);
           await flushAll();
           task.abort(new Error('caller gave up'));
           return task.done;
@@ -171,7 +171,7 @@ describe('wire/retry-failed-build', () => {
       ),
     );
     expect(reasonOf(valueOf(abandoned))).toEqual(new Error('caller gave up'));
-    expect(valueOf(await run(app.deps)).config).toEqual({ url: 'https://x' });
+    expect(valueOf(await run(app)).config).toEqual({ url: 'https://x' });
     expect(attempts).toBe(2);
   });
 
@@ -179,8 +179,8 @@ describe('wire/retry-failed-build', () => {
     expect(WIRE_DEFAULTS.retryFailedBuild).toBe(true);
     const { counter, config } = flaky();
     const app = wire({ config }, {});
-    failureOf(await run(app.deps));
-    valueOf(await run(app.deps));
+    failureOf(await run(app));
+    valueOf(await run(app));
     expect(counter.attempts).toBe(2);
   });
 

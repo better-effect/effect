@@ -1,7 +1,10 @@
-/* eslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/only-throw-error -- factory parameters name the keys a factory reads; the scenarios throw plain values on purpose */
+/* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import { describe, expect, it } from '@rstest/core';
 import { op, provide, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
+import { DISPOSED_MESSAGE } from '../src/wire.ts';
+import { raise } from '../src/airlocks/raise.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import type { Factories } from '../src/index.ts';
 import { early, flush, flushAll, gate, untilAborted } from './support/async.ts';
 import { virtualClock } from './support/clock.ts';
@@ -20,7 +23,7 @@ describe('wire/build', () => {
     });
     expect(probes).toBe(0);
     const reading = op('reading')(async (ctx) => {
-      const deps = await ctx.use(app.deps);
+      const deps = await ctx.use(app);
       return { name: deps.name, deps };
     });
     const first = valueOf(await run(reading, {}));
@@ -46,9 +49,9 @@ describe('wire/build', () => {
     const a = wire(map);
     const b = wire(map);
     expect(counts).toEqual({ x: 0, y: 0 });
-    const fromA = valueOf(await run(a.deps));
+    const fromA = valueOf(await run(a));
     expect(counts).toEqual({ x: 1, y: 1 });
-    const fromB = valueOf(await run(b.deps));
+    const fromB = valueOf(await run(b));
     expect(counts).toEqual({ x: 2, y: 2 });
     expect(fromA.x).not.toBe(fromB.x);
     expect(fromA.y).not.toBe(fromB.y);
@@ -73,17 +76,17 @@ describe('wire/build', () => {
       res: () => ({
         [Symbol.asyncDispose]: async () => {
           disposals += 1;
-          return Promise.resolve();
+          await Promise.resolve();
         },
       }),
     };
     const one = wire(map);
     const two = wire(map);
     const three = wire(map);
-    const [r1, r2] = await Promise.all([run(one.deps), run(two.deps)]);
+    const [r1, r2] = await Promise.all([run(one), run(two)]);
     const built1 = valueOf(r1);
     const built2 = valueOf(r2);
-    const built3 = valueOf(await run(three.deps));
+    const built3 = valueOf(await run(three));
     expect([built1.id, built2.id, built3.id].sort()).toEqual([1, 2, 3]);
     for (const built of [built1, built2, built3]) {
       expect(built.list).toEqual([]);
@@ -118,7 +121,7 @@ describe('wire/build', () => {
         return `${a}${b}`;
       },
     });
-    const pending = early(run(app.deps, {}, { clock }));
+    const pending = early(run(app, {}, { clock }));
     await flushAll();
     expect(log).toContain('a start 0');
     expect(log).toContain('b start 0');
@@ -152,13 +155,13 @@ describe('wire/build', () => {
       jobs: ({ db }: { readonly db: { readonly url: string } }) => ({ db }),
     };
     const app = wire(map);
-    const deps = valueOf(await run(app.deps));
+    const deps = valueOf(await run(app));
     expect(order).toEqual(['config', 'db', 'repo']);
     expect(dbBuilds).toBe(1);
     expect(deps.repo.db).toBe(deps.db);
     expect(deps.jobs.db).toBe(deps.db);
     const doubled = wire({ ...map, ...map });
-    const again = valueOf(await run(doubled.deps));
+    const again = valueOf(await run(doubled));
     expect(Object.keys(again).sort()).toEqual(Object.keys(deps).sort());
   });
 
@@ -182,7 +185,7 @@ describe('wire/build', () => {
         return 'C';
       },
     });
-    const pending = early(run(app.deps, {}, { clock }));
+    const pending = early(run(app, {}, { clock }));
     await flushAll();
     await clock.advance(50);
     const deps = valueOf(await pending);
@@ -199,7 +202,7 @@ describe('wire/build', () => {
       b: ({ a }: { readonly a: string }) => a,
       z: () => acquire(log, 'z'),
     });
-    const outcome = await run(app.deps);
+    const outcome = await run(app);
     const defect = defectOf(outcome);
     expect(defect).toBeInstanceOf(Error);
     const message = defect instanceof Error ? defect.message : '';
@@ -218,7 +221,7 @@ describe('wire/build', () => {
       return acquire(log, `r${String(next)}`);
     };
     const app = wire({ a: make, b: make });
-    valueOf(await run(app.deps));
+    valueOf(await run(app));
     await app[Symbol.asyncDispose]();
     expect(log.filter((line) => line.startsWith('acquire'))).toHaveLength(2);
     expect(log.filter((line) => line.startsWith('release'))).toHaveLength(2);
@@ -235,7 +238,7 @@ describe('wire/build', () => {
       s3: (_deps: { readonly s2: unknown }) => acquire(log, '3'),
       plain: () => 7,
     });
-    valueOf(await run(app.deps));
+    valueOf(await run(app));
     await app[Symbol.asyncDispose]();
     expect(log).toEqual([
       'acquire 1',
@@ -255,7 +258,7 @@ describe('wire/build', () => {
         },
       }),
     });
-    valueOf(await run(second.deps));
+    valueOf(await run(second));
     await second[Symbol.asyncDispose]();
     expect(syncLog).toEqual(['sync released']);
   });
@@ -267,11 +270,11 @@ describe('wire/build', () => {
         log: () => ({
           [Symbol.asyncDispose]: async () => {
             disposed += 1;
-            return Promise.resolve();
+            await Promise.resolve();
           },
         }),
       });
-      valueOf(await run(app.deps));
+      valueOf(await run(app));
       expect(disposed).toBe(0);
     }
     expect(disposed).toBe(1);
@@ -286,7 +289,7 @@ describe('wire/build', () => {
         return {
           [Symbol.asyncDispose]: async () => {
             disposals += 1;
-            return Promise.resolve();
+            await Promise.resolve();
           },
         };
       },
@@ -297,7 +300,7 @@ describe('wire/build', () => {
     expect(factoryRuns).toBe(0);
     expect(disposals).toBe(0);
     const built = wire(map);
-    valueOf(await run(built.deps));
+    valueOf(await run(built));
     await built[Symbol.asyncDispose]();
     await built[Symbol.asyncDispose]();
     expect(disposals).toBe(1);
@@ -310,10 +313,10 @@ describe('wire/build', () => {
       s1: () => acquire(log, '1'),
       s2: (_deps: { readonly s1: unknown }) => acquire(log, '2'),
       s3: (_deps: { readonly s2: unknown }): string => {
-        throw failure;
+        return raise(failure);
       },
     });
-    const outcome = await run(app.deps);
+    const outcome = await run(app);
     expect(defectOf(outcome)).toBe(failure);
     expect(log).toEqual(['acquire 1', 'acquire 2', 'release 2', 'release 1']);
   });
@@ -323,10 +326,10 @@ describe('wire/build', () => {
     const app = wire({
       s1: () => failingRelease(log, '1', 'cleanup bad'),
       s2: (_deps: { readonly s1: unknown }): string => {
-        throw 'build bad';
+        return raise('build bad');
       },
     });
-    const defect = defectOf(await run(app.deps));
+    const defect = defectOf(await run(app));
     expect(defect).toBeInstanceOf(SuppressedError);
     if (defect instanceof SuppressedError) {
       expect(defect.error).toBe('cleanup bad');
@@ -339,12 +342,10 @@ describe('wire/build', () => {
       s2: (_deps: { readonly s1: unknown }) => failingRelease(order, 'd2', 'd2'),
       s3: (_deps: { readonly s2: unknown }) => failingRelease(order, 'd3', 'd3'),
     });
-    valueOf(await run(chained.deps));
+    valueOf(await run(chained));
     order.length = 0;
-    const rejection: unknown = await chained[Symbol.asyncDispose]().then(
-      () => undefined,
-      (thrown: unknown) => thrown,
-    );
+    const [disposal] = await Promise.allSettled([chained[Symbol.asyncDispose]()]);
+    const rejection: unknown = disposal.status === 'rejected' ? disposal.reason : undefined;
     expect(order).toEqual(['release d3', 'release d2', 'release d1']);
     expect(rejection).toBeInstanceOf(SuppressedError);
     expect(chainOf(rejection).sort()).toEqual(['d1', 'd2', 'd3']);
@@ -354,15 +355,15 @@ describe('wire/build', () => {
     const log: string[] = [];
     async function main(signal: AbortSignal): Promise<void> {
       await using app = wire({ s1: () => acquire(log, '1') });
-      await run(app.deps, {}, { signal });
+      valueOf(await run(app, {}, { signal }));
       await untilAborted(signal);
     }
-    const controller = new AbortController();
+    const controller = abortController();
     const running = early(main(controller.signal));
     await flushAll();
     expect(log).toEqual(['acquire 1']);
     controller.abort(new Error('shutdown'));
-    await running.catch(() => undefined);
+    await expect(running).rejects.toThrow('shutdown');
     expect(log).toEqual(['acquire 1', 'release 1']);
   });
 
@@ -379,7 +380,7 @@ describe('wire/build', () => {
         },
       }),
     });
-    valueOf(await run(app.deps));
+    valueOf(await run(app));
     const first = early(app[Symbol.asyncDispose]());
     const second = early(
       app[Symbol.asyncDispose]().then(() => {
@@ -401,7 +402,7 @@ describe('wire/build', () => {
       db: () => ({
         [Symbol.asyncDispose]: async () => {
           log.push('close database');
-          return Promise.resolve();
+          await Promise.resolve();
         },
       }),
       flush: (_deps: { readonly db: unknown }) => ({
@@ -411,8 +412,8 @@ describe('wire/build', () => {
         },
       }),
     });
-    valueOf(await run(app.deps));
-    const controller = new AbortController();
+    valueOf(await run(app));
+    const controller = abortController();
     const disposing = early(app[Symbol.asyncDispose]());
     const caller = early(Promise.race([disposing, untilAborted(controller.signal)]));
     controller.abort(new Error('caller gave up'));
@@ -432,17 +433,17 @@ describe('wire/build', () => {
       a: () => acquire(log, 'a'),
       b: (_deps: { readonly a: unknown }) => {
         attempts += 1;
-        if (attempts === 1) throw new Error('transient');
+        if (attempts === 1) return raise(new Error('transient'));
         const made = acquire(log, 'b');
         lastB = made;
         return made;
       },
     });
-    const first = await run(app.deps);
+    const first = await run(app);
     expect(defectOf(first)).toEqual(new Error('transient'));
     expect(log).toEqual(['acquire a', 'release a']);
     log.length = 0;
-    valueOf(await run(app.deps));
+    valueOf(await run(app));
     expect(log).toEqual(['acquire a', 'acquire b']);
     await app[Symbol.asyncDispose]();
     expect(lastB?.live).toBe(false);
@@ -451,7 +452,7 @@ describe('wire/build', () => {
   it('[B-wire-misc02-03] a late or failed build never leaks acquired entries', async () => {
     const log: string[] = [];
     const slowGate = gate();
-    const controller = new AbortController();
+    const controller = abortController();
     const app = wire({
       fast: () => acquire(log, 'fast'),
       slow: async () => {
@@ -459,7 +460,7 @@ describe('wire/build', () => {
         return acquire(log, 'slow');
       },
     });
-    const pending = early(run(app.deps, {}, { signal: controller.signal }));
+    const pending = early(run(app, {}, { signal: controller.signal }));
     await flushAll();
     const reason = new Error('stop');
     controller.abort(reason);
@@ -475,10 +476,10 @@ describe('wire/build', () => {
       one: () => acquire(failedLog, 'one'),
       two: (_deps: { readonly one: unknown }) => acquire(failedLog, 'two'),
       three: (_deps: { readonly two: unknown }): string => {
-        throw new Error('late failure');
+        return raise(new Error('late failure'));
       },
     });
-    const outcome = await run(failing.deps);
+    const outcome = await run(failing);
     expect(outcome.kind).toBe('defect');
     expect(failedLog).toEqual(['acquire one', 'acquire two', 'release two', 'release one']);
   });
@@ -489,7 +490,7 @@ describe('wire/build', () => {
       x: () => acquire(log, 'x'),
       y: (_deps: { readonly x: unknown }) => acquire(log, 'y'),
     });
-    valueOf(await run(app.deps));
+    valueOf(await run(app));
     const testResource = acquire(log, 'test');
     await testResource[Symbol.asyncDispose]();
     await app[Symbol.asyncDispose]();
@@ -511,9 +512,9 @@ describe('wire/build', () => {
         return { n: 1 };
       },
     });
-    valueOf(await run(app.deps));
+    valueOf(await run(app));
     await app[Symbol.asyncDispose]();
-    const outcome = await run(app.deps);
+    const outcome = await run(app);
     if (outcome.kind === 'defect') {
       expect(
         String(outcome.defect instanceof Error ? outcome.defect.message : outcome.defect),
@@ -537,8 +538,8 @@ describe('wire/build', () => {
         return acquire(log, 'late');
       },
     });
-    const starting = early(run(app.deps));
-    const waiting = early(run(app.deps));
+    const starting = early(run(app));
+    const waiting = early(run(app));
     await flushAll();
     const disposing = early(app[Symbol.asyncDispose]());
     await flushAll();
@@ -555,17 +556,17 @@ describe('wire/build', () => {
     const app = wire({
       a: () => acquire(log, 'a'),
       b: (_deps: { readonly a: unknown }): string => {
-        throw new Error('boom');
+        return raise(new Error('boom'));
       },
     });
-    const outcome = await run(app.deps);
+    const outcome = await run(app);
     expect(defectOf(outcome)).toEqual(new Error('boom'));
     expect(log.filter((line) => line === 'release a')).toHaveLength(1);
     await app[Symbol.asyncDispose]();
     expect(log.filter((line) => line === 'release a')).toHaveLength(1);
-    const again = await run(app.deps);
-    expect(again.kind).toBe('defect');
-    expect(log.filter((line) => line === 'acquire a')).toHaveLength(2);
+    const again = await run(app);
+    expect(reasonOf(again)).toHaveProperty('message', DISPOSED_MESSAGE);
+    expect(log.filter((line) => line === 'acquire a')).toHaveLength(1);
   });
 
   it('[B-RcRef-coreconc03-06] runs during a pending build share it', async () => {
@@ -579,8 +580,8 @@ describe('wire/build', () => {
         return acquire(log, 'r');
       },
     });
-    const one = early(run(app.deps));
-    const two = early(run(app.deps));
+    const one = early(run(app));
+    const two = early(run(app));
     await flushAll();
     buildGate.resolve();
     const first = valueOf(await one);
@@ -601,16 +602,16 @@ describe('wire/build', () => {
         return { n: 1 };
       },
     });
-    const controller = new AbortController();
+    const controller = abortController();
     const reason = new Error('caller 1 left');
-    const one = early(run(app.deps, {}, { signal: controller.signal }));
-    const two = early(run(app.deps));
+    const one = early(run(app, {}, { signal: controller.signal }));
+    const two = early(run(app));
     await flushAll();
     controller.abort(reason);
     expect(reasonOf(await one)).toBe(reason);
     buildGate.resolve();
     const second = valueOf(await two);
-    const third = valueOf(await run(app.deps));
+    const third = valueOf(await run(app));
     expect(third).toBe(second);
     expect(factoryRuns).toBe(1);
   });
@@ -624,7 +625,7 @@ describe('wire/build', () => {
       },
     });
     const reason = new Error('R');
-    const outcome = await run(app.deps, {}, { signal: AbortSignal.abort(reason) });
+    const outcome = await run(app, {}, { signal: AbortSignal.abort(reason) });
     expect(reasonOf(outcome)).toBe(reason);
     expect(factoryRuns).toBe(0);
   });
@@ -633,8 +634,8 @@ describe('wire/build', () => {
     const log: string[] = [];
     const app = wire({ r: () => acquire(log, '1') });
     expect(log).toEqual([]);
-    const callerA = op('callerA')(async (ctx) => (await ctx.use(app.deps)).r.name);
-    const callerB = op('callerB')(async (ctx) => (await ctx.use(app.deps)).r.name);
+    const callerA = op('callerA')(async (ctx) => (await ctx.use(app)).r.name);
+    const callerB = op('callerB')(async (ctx) => (await ctx.use(app)).r.name);
     expect(valueOf(await run(callerA, {}))).toBe('1');
     expect(valueOf(await run(callerB, {}))).toBe('1');
     expect(log).toEqual(['acquire 1']);
@@ -655,7 +656,7 @@ describe('wire/build', () => {
       };
     })();
     const app = wire({ clock: () => lazyDefault });
-    const deps = valueOf(await run(app.deps));
+    const deps = valueOf(await run(app));
     const copy = { ...deps };
     expect(expensiveBuilds).toBe(0);
     for (let i = 0; i < 5; i += 1) {
@@ -677,7 +678,7 @@ describe('wire/build', () => {
       return Promise.resolve();
     });
     const app = wire({ log: () => recorder });
-    valueOf(await run(target, valueOf(await run(app.deps))));
+    valueOf(await run(target, valueOf(await run(app))));
     expect(recorded).toEqual(['x']);
     expect(original).toEqual([]);
     valueOf(await run(target, { log: originalLog }));
@@ -698,7 +699,7 @@ describe('wire/build', () => {
       ),
     );
     const app = wire({ timeZone: () => 'Pacific/Auckland' });
-    const wired = valueOf(await run(format, valueOf(await run(app.deps)), { clock }));
+    const wired = valueOf(await run(format, valueOf(await run(app)), { clock }));
     const provided = valueOf(
       await run(provide(format, { timeZone: 'Pacific/Auckland' }), {}, { clock }),
     );
@@ -739,7 +740,7 @@ describe('wire/build', () => {
       };
     }
     const app = wire(routerFactories('real'));
-    const handler = op('handler')(async (ctx) => (await ctx.use(app.deps)).targets);
+    const handler = op('handler')(async (ctx) => (await ctx.use(app)).targets);
     const first = valueOf(await run(handler, {}));
     first.lookup('k');
     const second = valueOf(await run(handler, {}));
@@ -750,33 +751,29 @@ describe('wire/build', () => {
     started.length = 0;
     const fake: Secrets = { get: (name) => `fake:${name}` };
     const overridden = wire({ ...routerFactories('real'), secrets: () => fake });
-    const deps = valueOf(await run(overridden.deps));
+    const deps = valueOf(await run(overridden));
     expect(started).toEqual(['config', 'targets']);
     expect(deps.targets.lookup('k')).toBe('fake:k');
   });
 
-  it('[Q-P3-24] no eager option; a server fails fast by running deps at start', async () => {
-    const app = wire(
-      {
-        config: (): string => {
-          throw new Error('bad env');
-        },
+  it('[Q-P3-24] a server fails fast by running the wiring at start', async () => {
+    const app = wire({
+      config: (): string => {
+        return raise(new Error('bad env'));
       },
-      // @ts-expect-error there is no eager build option
-      { eager: true },
-    );
-    const outcome = await run(app.deps);
+    });
+    const outcome = await run(app);
     expect(defectOf(outcome)).toEqual(new Error('bad env'));
   });
 
   it('[DL-32] invalid input', () => {
-    // @ts-expect-error a plain value is not a factory
+    // @ts-expect-error -- a plain value is not a factory
     expect(() => wire({ a: 5 })).toThrow(TypeError);
-    // @ts-expect-error null is not a factory map
+    // @ts-expect-error -- null is not a factory map
     expect(() => wire(null)).toThrow(TypeError);
-    // @ts-expect-error a factory is missing for key b
+    // @ts-expect-error -- a factory is missing for key b
     const missing: Factories<{ a: number; b: string }> = { a: () => 1 };
-    // @ts-expect-error the factory value type does not match the key type
+    // @ts-expect-error -- the factory value type does not match the key type
     const wrongType: Factories<{ a: number }> = { a: () => 'x' };
     const complete: Factories<{ a: number; b: string }> = { a: () => 1, b: () => 'x' };
     expect(() => wire(complete)).not.toThrow();

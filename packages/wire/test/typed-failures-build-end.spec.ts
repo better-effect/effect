@@ -117,7 +117,7 @@ describe('wire/typed-failures', () => {
           ),
         slow,
       });
-      return app.deps;
+      return app;
     });
   });
 
@@ -129,7 +129,7 @@ describe('wire/typed-failures', () => {
         a: async () => clock.sleep(10).then((): never => assert.fail(boom)),
         slow,
       });
-      return app.deps;
+      return app;
     });
   });
 
@@ -147,7 +147,7 @@ describe('wire/typed-failures', () => {
       boom: (): never => assert.fail(boom),
     });
     const unhandled = await unhandledDuring(async () => {
-      const pending = marking(log, run(app.deps));
+      const pending = marking(log, run(app));
       await flushAll();
       expect(log).toEqual(['outcome']);
       const outcome = await pending;
@@ -183,7 +183,7 @@ describe('wire/typed-failures', () => {
       config: () => ({ url: 'https://x' }),
     });
     const unhandled = await unhandledDuring(async () => {
-      const pending = marking(log, run(app.deps));
+      const pending = marking(log, run(app));
       await flushAll();
       arrival.resolve();
       await flushAll();
@@ -225,7 +225,7 @@ describe('wire/typed-failures', () => {
       },
     });
     const unhandled = await unhandledDuring(async () => {
-      const pending = marking(log, run(app.deps));
+      const pending = marking(log, run(app));
       await flushAll();
       trigger.resolve();
       await flushAll();
@@ -253,7 +253,7 @@ describe('wire/typed-failures', () => {
       c: ({ a: _a }: { readonly a: unknown }, { fail }: FactoryContext<ConfigInvalid>) =>
         fail(invalidUrl()),
     });
-    const outcome = await run(app.deps);
+    const outcome = await run(app);
     expect(defectOf(outcome)).toBe('cleanup bad');
     expect(suppressedOf(outcome)).toContainEqual(expect.any(ConfigInvalid));
   });

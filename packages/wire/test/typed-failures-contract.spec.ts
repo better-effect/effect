@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, provide, recover, run } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import type { ErrorOf, ValueOf } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
 import { failureOf, valueOf } from './support/outcomes.ts';
@@ -22,18 +22,16 @@ describe('wire/typed-failures', () => {
       quiet: (_deps: object, { signal }) => signal.aborted,
     });
     expectMutual<
-      typeof app.deps,
-      Op<
-        {
-          readonly config: never;
-          readonly client: never;
-          readonly plain: number;
-          readonly quiet: boolean;
-        },
-        ConfigInvalid | TlsUnavailable
-      >
+      ValueOf<typeof app>,
+      {
+        readonly config: never;
+        readonly client: never;
+        readonly plain: number;
+        readonly quiet: boolean;
+      }
     >();
-    const handled = recover(app.deps, {
+    expectMutual<ErrorOf<typeof app>, ConfigInvalid | TlsUnavailable>();
+    const handled = recover(app, {
       ConfigInvalid: (failure) => `config:${failure.field}`,
       TlsUnavailable: () => 'tls',
     });
@@ -61,17 +59,17 @@ describe('wire/typed-failures', () => {
         return { for: config.secret };
       },
     });
-    const failure = failureOf(await run(app.deps));
+    const failure = failureOf(await run(app));
     expect(failure).toBeInstanceOf(ConfigInvalid);
     expect(failure.field).toBe('STRIPE_SECRET');
     expect(started).toEqual([]);
     env['STRIPE_SECRET'] = 'sk_x';
-    const second = valueOf(await run(app.deps));
+    const second = valueOf(await run(app));
     expect(started.toSorted((left, right) => left.localeCompare(right))).toEqual([
       'secrets',
       'targets',
     ]);
-    expect(valueOf(await run(app.deps))).toBe(second);
+    expect(valueOf(await run(app))).toBe(second);
     expect(configRuns).toBe(2);
   });
 
@@ -108,7 +106,7 @@ describe('wire/typed-failures', () => {
       config: async (_deps: object, { use }: FactoryContext<ConfigInvalid>) => use(parsed),
     });
     expect(typeof refused).toBe('function');
-    expect(valueOf(await run(complete.deps))).toEqual({ clock: 7, config: { url: 'https://x' } });
+    expect(valueOf(await run(complete))).toEqual({ clock: 7, config: { url: 'https://x' } });
   });
 
   it('[DL-187] a returned two-parameter function is stored, never called', async () => {
@@ -118,7 +116,7 @@ describe('wire/typed-failures', () => {
       return left + right;
     };
     const app = wire({ add: () => add });
-    const deps = valueOf(await run(app.deps));
+    const deps = valueOf(await run(app));
     expect(deps.add).toBe(add);
     expect(calls).toBe(0);
     expectMutual<typeof deps.add, (left: number, right: number) => number>();
@@ -131,7 +129,7 @@ describe('wire/typed-failures', () => {
       return Promise.resolve(1);
     });
     const app = wire({ anOp: () => anOp });
-    const deps = valueOf(await run(app.deps));
+    const deps = valueOf(await run(app));
     expect(deps.anOp).toBe(anOp);
     expect(runs).toBe(0);
     expectMutual<typeof deps.anOp, typeof anOp>();
@@ -144,7 +142,7 @@ describe('wire/typed-failures', () => {
       return name.toUpperCase();
     };
     const app = wire({ upper: () => upper });
-    expect(valueOf(await run(app.deps)).upper).toBe(upper);
+    expect(valueOf(await run(app)).upper).toBe(upper);
     expect(calls).toBe(0);
   });
 });
