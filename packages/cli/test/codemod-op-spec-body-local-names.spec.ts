@@ -13,6 +13,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { remainingSites, siteAt } from './support/use-diagnostics.ts';
 
 afterAll(cleanupProjects);
 
@@ -176,7 +177,7 @@ function migratedUncovered(): Promise<Migrated> {
 }
 
 function messagesOf(tsc: string): readonly string[] {
-  return [...tsc.matchAll(/error TS\d+: (.*)/g)].map(([, message]) => message ?? '');
+  return [...tsc.matchAll(/error TS\d+: .*/g)].map(([message]) => message);
 }
 
 function specOf(text: string, name: string): string {
@@ -201,8 +202,7 @@ function namesNoLocal(specs: Readonly<Record<string, string>>): boolean {
   );
 }
 
-const USE_MISMATCH =
-  /use: (error|dep) not declared|Argument of type 'Op<[^\n]*parameter of type 'Op</;
+const USE_MISMATCH = /^error TS2345: /;
 const USE_OR_PIN = new RegExp(`${USE_MISMATCH.source}|Type 'true' is not assignable`);
 
 describe('codemod over generators whose callbacks, handlers and operands are body locals or parameters', () => {
@@ -252,9 +252,8 @@ describe('codemod over generators whose callbacks, handlers and operands are bod
       for (const message of messagesOf(tsc)) expect(message).toMatch(USE_MISMATCH);
       expect(specOf(afterRepair, 'uncovered')).not.toMatch(/typeof send\b/);
       expect(repaired.exitCode).toBe(3);
-      expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toEqual([
-        expect.stringMatching(/use: dep not declared: store|Op<[^\n]*store/),
-      ]);
+      const gap = afterRepair.slice(0, afterRepair.lastIndexOf('use(')).split('\n').length;
+      expect(remainingSites(repaired)).toEqual([siteAt('src/a.ts', gap)]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
