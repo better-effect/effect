@@ -24,7 +24,6 @@ const RUNTIME = [
 ];
 const READS_DB = 'Effect.gen(function* () { const db = yield* Db; return yield* db.get(key); })';
 
-/** A module: the imports, the service, the runtime, then `rows`. */
 const moduleOf = (...rows: string[]): string => [IMPORTS, DB, ...RUNTIME, ...rows, ''].join('\n');
 
 const MODULE_SYNC = moduleOf(
@@ -90,21 +89,18 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
   return { code: ran.code, output: ran.stdout + ran.stderr };
 }
 
-/** A second run over the migrated file changes nothing. */
 async function expectStable(dir: string, file: string, text: string): Promise<void> {
   const again = await codemod(dir, file);
   expect(again.changedFiles).toEqual([]);
   expect(await readFileText(dir, file)).toBe(text);
 }
 
-/** The `migrate-cache` `fallbackCacheShape` sites the run left for the user. */
 function cacheShapeSites(result: CodemodResult): number {
   return result.residual.filter(
     (site) => site.rule === 'migrate-cache' && site.messageId === 'fallbackCacheShape',
   ).length;
 }
 
-/** The migrated output of a runtime run over a construction has no runner, no `run(memo(` and no `provide(memo(`. */
 function expectMemoWithoutRunner(text: string, declaration: string): void {
   expect(text).toContain(declaration);
   expect(text).not.toContain('rt.runSync');
@@ -113,7 +109,6 @@ function expectMemoWithoutRunner(text: string, declaration: string): void {
   expect(text).not.toContain('provide(memo(');
 }
 
-/** The output type-checks (`tsc --noEmit` prints nothing) and a second run changes nothing. */
 async function expectValidAndStable(dir: string, file: string, text: string): Promise<void> {
   const checked = await typecheck(dir);
   expect(checked.output).toBe('');

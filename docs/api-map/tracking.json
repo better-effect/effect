@@ -2871,7 +2871,7 @@
      "line": 53
     }
    ],
-   "notes": ""
+   "notes": "removed by DL-169 (#740); H7 keeps this name until the Drive edit is synced"
   },
   "AIRLOCK_RETRY_TIMES": {
    "issues": [
@@ -2901,7 +2901,14 @@
      "line": 53
     }
    ],
-   "notes": "issue via AirlockRetry"
+   "notes": "renamed to the unit-free name (Q88, DL-168); H7 keeps this name until the Drive edit is synced"
+  },
+  "AIRLOCK_RETRY_BASE": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": "unit-free name (Q88, DL-168)"
   },
   "AIRLOCK_RETRY_FACTOR": {
    "issues": [
@@ -2931,7 +2938,14 @@
      "line": 53
     }
    ],
-   "notes": "issue via AirlockRetry"
+   "notes": "renamed to the unit-free name (Q88, DL-168); H7 keeps this name until the Drive edit is synced"
+  },
+  "AIRLOCK_RETRY_MAX_DELAY": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": "unit-free name (Q88, DL-168)"
   },
   "AirlockRetry": {
    "issues": [
@@ -2946,7 +2960,7 @@
      "line": 41
     }
    ],
-   "notes": ""
+   "notes": "removed by DL-169 (#740); H7 keeps this name until the Drive edit is synced"
   },
   "AirlockOptions": {
    "issues": [
@@ -2960,14 +2974,14 @@
     467
    ],
    "decisions": [],
-   "notes": ""
+   "notes": "removed by DL-169 (#740); H7 keeps this name until the Drive edit is synced"
   },
   "NoRetryAirlockOptions": {
    "issues": [
     467
    ],
    "decisions": [],
-   "notes": ""
+   "notes": "removed by DL-169 (#740); H7 keeps this name until the Drive edit is synced"
   },
   "Airlock": {
    "issues": [
@@ -3112,7 +3126,7 @@
    "decisions": [],
    "notes": "issue via NamedError"
   },
-  "TagOf": {
+  "NameOf": {
    "issues": [],
    "decisions": [
     {
@@ -3298,6 +3312,22 @@
     }
    ],
    "notes": ""
+  },
+  "DEFAULT_ON_EXIT": {
+   "issues": [
+    467,
+    928
+   ],
+   "decisions": [],
+   "notes": "named scope default (Q120, DL-200)"
+  },
+  "DEFAULT_ABANDON_AFTER": {
+   "issues": [
+    467,
+    928
+   ],
+   "decisions": [],
+   "notes": "named scope default (Q120, DL-200)"
   },
   "Scope": {
    "issues": [],

@@ -1,15 +1,15 @@
 /* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons are arbitrary values by design */
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../src/op.ts';
-import { settle } from '../src/outcome.ts';
+import { op } from '../../kernel/src/op.ts';
+import { settle } from '../../kernel/src/outcome.ts';
 import { any, race } from '../src/race-any.ts';
-import { run } from '../src/run.ts';
+import { run } from '../../kernel/src/run.ts';
 import { shield } from '../src/shield.ts';
-import type { Result } from '../src/result.ts';
-import type { AnyOp, Op } from '../src/types.ts';
-import { deferred } from './support/deferred.ts';
-import { abortListenerCount } from './support/listeners.ts';
-import { manualClock } from './support/manual-clock.ts';
+import type { Result } from '../../kernel/src/result.ts';
+import type { AnyOp, Op } from '../../kernel/src/types.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import {
   defectOf,
   delayed,
@@ -26,7 +26,7 @@ import {
   throwNow,
   throwing,
   untilAborted,
-} from './support/ops.ts';
+} from '../../kernel/test/support/ops.ts';
 import { start } from './support/started.ts';
 
 // ---------------------------------------------------------------- fixtures

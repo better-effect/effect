@@ -1,35 +1,32 @@
-// expectOk / expectFailure: runner-neutral assertions over a Result.
-import type { Result, TagOf } from '@better-effect/core';
+import type { Result, NameOf } from '@better-effect/core';
+import { failAssertion } from './airlocks/expect.ts';
 
-class AssertionError extends Error {
-  override readonly name = 'AssertionError';
-}
-
-function fail(message: string, cause: unknown): never {
-  throw new AssertionError(message, { cause });
-}
+export const CIRCULAR_MARK = '[Circular]';
 
 function read(value: unknown, key: string): unknown {
-  if (typeof value !== 'object' || value === null) return undefined;
-  try {
-    return Reflect.get(value, key);
-  } catch {
-    return undefined;
-  }
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+}
+
+function jsonOf(value: unknown): unknown {
+  const ancestors: unknown[] = [];
+  return JSON.stringify(value, function (this: unknown, _key: string, item: unknown): unknown {
+    if (typeof item === 'bigint') return String(item);
+    if (typeof item !== 'object' || item === null) return item;
+    ancestors.length = ancestors.lastIndexOf(this) + 1;
+    if (ancestors.includes(item)) return CIRCULAR_MARK;
+    ancestors.push(item);
+    return item;
+  });
 }
 
 function describeValue(value: unknown): string {
   if (value instanceof Error) return value.message;
-  try {
-    if (typeof value === 'string') return value;
-    const json: unknown = JSON.stringify(value);
-    return typeof json === 'string' ? json : String(value);
-  } catch {
-    return String(value);
-  }
+  if (typeof value === 'string') return value;
+  if (typeof value === 'bigint') return String(value);
+  const json = jsonOf(value);
+  return typeof json === 'string' ? json : String(value);
 }
 
-/** `${name}: ${message}`; the tag alone when the message is empty or equals the tag. */
 function describeFailure(error: unknown): string {
   const tag = read(error, 'name');
   const message = read(error, 'message');
@@ -48,6 +45,8 @@ function describeOutcome(outcome: Result<unknown, unknown>): string {
       return `defect: ${describeValue(outcome.defect)}`;
     case 'aborted':
       return `aborted: ${describeValue(outcome.reason)}`;
+    default:
+      return outcome satisfies never;
   }
 }
 
@@ -57,25 +56,30 @@ function causeOf(outcome: Result<unknown, unknown>): unknown {
   return outcome.kind === 'aborted' ? outcome.reason : undefined;
 }
 
-/** Returns the value of an ok outcome; throws an AssertionError otherwise. */
 export function expectOk<A, E>(outcome: Result<A, E>): A {
   if (outcome.kind === 'ok') return outcome.value;
-  return fail(describeOutcome(outcome), causeOf(outcome));
+  return failAssertion(describeOutcome(outcome), causeOf(outcome));
 }
 
-/** Returns the failure of the outcome narrowed to `tag`; throws an AssertionError otherwise. */
-export function expectFailure<A, E, T extends TagOf<E>>(
+function isTagged<E, T extends NameOf<E>>(
+  error: E,
+  tag: T,
+): error is Extract<E, { readonly name: T }> {
+  return read(error, 'name') === tag;
+}
+
+export function expectFailure<A, E, T extends NameOf<E>>(
   outcome: Result<A, E>,
   tag: T,
 ): Extract<E, { readonly name: T }> {
-  if (outcome.kind !== 'failure') return fail(describeOutcome(outcome), causeOf(outcome));
+  if (outcome.kind !== 'failure') return failAssertion(describeOutcome(outcome), causeOf(outcome));
   const actual = read(outcome.error, 'name');
   if (actual === undefined)
-    return fail(
+    return failAssertion(
       `failure has no tag (expected ${tag}): ${describeValue(outcome.error)}`,
       outcome.error,
     );
-  if (actual !== tag)
-    return fail(`expected failure ${tag} but got ${describeValue(actual)}`, outcome.error);
-  return outcome.error as Extract<E, { readonly name: T }>;
+  if (!isTagged(outcome.error, tag))
+    return failAssertion(`expected failure ${tag} but got ${describeValue(actual)}`, outcome.error);
+  return outcome.error;
 }

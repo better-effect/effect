@@ -8,6 +8,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import { withLineBreak } from './migrate-imports/support.ts';
+import { canThrow } from './migrate-schema/can-throw.ts';
 import { annotatedRange, chainOf, errorOption, planChain } from './migrate-schema/chain.ts';
 import type { Annotation, Chain } from './migrate-schema/chain.ts';
 import { filterCheck, filterParts } from './migrate-schema/filter.ts';
@@ -124,18 +125,20 @@ export const migrateSchemaRule: YagniRule = defineYagniRule({
     const visitFilter = (call: NodeRecord): void => {
       const args = call['arguments'] as readonly NodeRecord[];
       const [first] = args;
+      const throws = first !== undefined && canThrow(call);
       const parts = args.length === 1 ? filterParts(source(), first) : undefined;
       if (first === undefined || parts === undefined) {
         const check = filterCheck(source(), call);
-        if (check === undefined) note(call, 'fallbackFilter');
-        else fixRange(call, 'autoFilterCheck', rangeOf(call), check);
+        const rewritten = throws ? 'autoFilterCheckThrows' : 'autoFilterCheck';
+        if (check === undefined) note(call, throws ? 'fallbackFilterThrows' : 'fallbackFilter');
+        else fixRange(call, rewritten, rangeOf(call), check);
         return;
       }
       const calleeEnd = rangeOf(call['callee'] as NodeRecord)[1];
       const between = source().slice(calleeEnd, rangeOf(first)[0]);
       fixRange(
         call,
-        'autoFilter',
+        throws ? 'autoFilterThrows' : 'autoFilter',
         rangeOf(call),
         `z.refine${between}${parts.fn}, { error: ${parts.message} })`,
       );

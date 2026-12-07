@@ -1,16 +1,17 @@
+import { ok } from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
-import { publicEntries, readPublicApi } from '../lint-api.ts';
+import { SOURCE_CONDITION, publicEntries, readPublicApi } from '../lint-api.ts';
 import type { PublicApi } from '../lint-api.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const READER_URL = pathToFileURL(path.resolve(import.meta.dirname, '../lint-api.ts')).href;
-// Each case builds a TypeScript program; the default timeout is too short on a loaded runner.
 const CHECK_TIMEOUT_MS = 60_000;
 const BUFFER_TYPE = /^Buffer\b/;
 const NODE_SOURCE = [
@@ -28,7 +29,7 @@ function nodeFixture(): string {
 }
 
 function readApi(root: string): PublicApi {
-  return readPublicApi(root, publicEntries(root));
+  return readPublicApi(root, publicEntries(root), SOURCES);
 }
 
 function diagnosticsOf({ root, program }: PublicApi): readonly string[] {
@@ -40,7 +41,6 @@ function diagnosticsOf({ root, program }: PublicApi): readonly string[] {
   );
 }
 
-/** What the checker says the function declared under `name` in the one entry returns. */
 function returnOf(api: PublicApi, name: string) {
   const checker = api.program.getTypeChecker();
   const declarations = api.entries.flatMap(
@@ -48,9 +48,9 @@ function returnOf(api: PublicApi, name: string) {
       api.program.getSourceFile(entry.file)?.statements.filter(ts.isFunctionDeclaration) ?? [],
   );
   const declaration = declarations.find((node) => node.name?.text === name);
-  if (declaration === undefined) throw new Error(`the fixture declares no function "${name}"`);
+  ok(declaration !== undefined, `the fixture declares no function "${name}"`);
   const signature = checker.getSignatureFromDeclaration(declaration);
-  if (signature === undefined) throw new Error(`the checker has no signature for "${name}"`);
+  ok(signature !== undefined, `the checker has no signature for "${name}"`);
   const returned = checker.getReturnTypeOfSignature(signature);
   return {
     typeName: returned.getSymbol()?.name,
@@ -64,7 +64,6 @@ function parameterTypes(api: PublicApi, name: string): readonly string[] {
     .flatMap((signature) => signature.parameters.map((parameter) => parameter.typeText));
 }
 
-/** The script of the child process: it reads the root it is started in and prints one JSON object. */
 const CHILD_SCRIPT = `
 import { cwd, stdout } from 'node:process';
 import { publicEntries, readPublicApi } from ${JSON.stringify(READER_URL)};
@@ -75,10 +74,11 @@ stdout.write(JSON.stringify({ typeText: pad?.parameters[0]?.typeText, codes: dia
 `;
 
 function readFromInside(root: string): unknown {
-  const output = execFileSync(execPath, ['--input-type=module', '--eval', CHILD_SCRIPT], {
-    cwd: root,
-    encoding: 'utf8',
-  });
+  const output = execFileSync(
+    execPath,
+    [`--conditions=${SOURCE_CONDITION}`, '--input-type=module', '--eval', CHILD_SCRIPT],
+    { cwd: root, encoding: 'utf8' },
+  );
   return JSON.parse(output);
 }
 

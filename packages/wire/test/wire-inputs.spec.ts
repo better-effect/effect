@@ -10,7 +10,6 @@ import { failureOf, valueOf } from './support/outcomes.ts';
 
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
 const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
-// Outside the folders that repository-wide scans walk, so a scan running beside the tests never sees a vanishing file.
 const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
 const COMPILE_TIMEOUT_MS = 120_000;
 const ACCEPTED_NAME = 'accepted.ts';
@@ -185,7 +184,6 @@ function parseLocated(text: string): Diagnostic | undefined {
   return { file, line: Number(line), code, message };
 }
 
-/** Every non-empty line ends up in a diagnostic or in `unlocated`, so nothing the compiler says is dropped. */
 function parseOutput(output: string): Pick<Compiled, 'diagnostics' | 'unlocated'> {
   const diagnostics: Diagnostic[] = [];
   const unlocated: string[] = [];
@@ -209,11 +207,16 @@ function parseOutput(output: string): Pick<Compiled, 'diagnostics' | 'unlocated'
   return { diagnostics, unlocated };
 }
 
-/** Compiles one source text as a file of a scratch folder under `SCRATCH_ROOT`. */
-function compileScratch(name: string, source: string): Compiled {
+function compileScratch(
+  name: string,
+  source: string,
+  extraFiles: Readonly<Record<string, string>> = {},
+): Compiled {
   const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
   try {
-    writeFileSync(join(dir, name), source);
+    for (const [file, text] of Object.entries({ ...extraFiles, [name]: source })) {
+      writeFileSync(join(dir, file), text);
+    }
     const config = {
       extends: '../../../../tsconfig.base.json',
       compilerOptions: {
@@ -226,7 +229,7 @@ function compileScratch(name: string, source: string): Compiled {
         rewriteRelativeImportExtensions: false,
         types: ['node'],
       },
-      files: [name],
+      include: [name],
     };
     writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify(config));
     const child = spawnSync(
@@ -259,7 +262,6 @@ const inferred = (): Compiled => compileOnce(INFERRED_NAME, INFERRED_SOURCE);
 const indexed = (): Compiled => compileOnce(INDEXED_NAME, INDEXED_SOURCE);
 const errors = (): Compiled => compileOnce(ERRORS_NAME, ERRORS_SOURCE);
 
-/** The compiler ran, said nothing at all and succeeded. */
 function expectClean(compiled: Compiled): void {
   expect(compiled.diagnostics).toEqual([]);
   expect(compiled.unlocated).toEqual([]);
@@ -267,10 +269,9 @@ function expectClean(compiled: Compiled): void {
   expect(compiled.status).toBe(0);
 }
 
-/** The 1-based line of the first line of `source` that ends with `ending`. */
 function lineEnding(source: string, ending: string): number {
   const index = source.split('\n').findIndex((line) => line.endsWith(ending));
-  if (index === -1) throw new Error(`no line ends with ${ending}`);
+  expect(index, `no line ends with ${ending}`).toBeGreaterThanOrEqual(0);
   return index + 1;
 }
 const markedLine = (source: string, id: string): number => lineEnding(source, `// refuse:${id}`);
@@ -281,13 +282,11 @@ function refusedAt(line: number): readonly Diagnostic[] {
   );
 }
 
-/** The union members of the key argument of the `WireInputError` type a message names, sorted. */
 function namedKeys(message: string): readonly string[] {
   const argument = /on type 'WireInputError<([^<>]*)>'/.exec(message)?.[1] ?? '';
   return argument.split(' | ').toSorted((left, right) => left.localeCompare(right));
 }
 
-/** The marked line has exactly one diagnostic, a TS2339 on `WireInputError` of exactly the given keys. */
 function expectRefusedUse(id: string, ...keys: readonly string[]): void {
   const found = refusedAt(markedLine(REFUSED_SOURCE, id));
   expect(found.map((diagnostic) => diagnostic.code)).toEqual(['TS2339']);
@@ -297,7 +296,6 @@ function expectRefusedUse(id: string, ...keys: readonly string[]): void {
   expect(namedKeys(found[0]?.message ?? '')).toEqual(expected);
 }
 
-/** The line above the marked one holds the `wire` call, which must compile. */
 function expectCleanCall(id: string): void {
   expect(refusedAt(markedLine(REFUSED_SOURCE, id) - 1)).toEqual([]);
 }
@@ -509,6 +507,23 @@ describe('wire/wire-inputs', () => {
         remote: (_deps: object, { use }: FactoryContext<'unavailable'>) => use(failing),
       });
       expect(failureOf(await run(wiring))).toBe('unavailable');
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:21] a scratch consumer that imports a notImplemented() stub compiles clean',
+    () => {
+      expectClean(
+        compileScratch(
+          'probe.ts',
+          "import { greet } from './stubbed.ts'; export const greeting: string = greet('x');\n",
+          {
+            'stubbed.ts':
+              'export function greet(name: string): string { throw notImplemented(name); }\n',
+          },
+        ),
+      );
     },
     COMPILE_TIMEOUT_MS,
   );
