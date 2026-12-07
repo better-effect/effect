@@ -109,7 +109,8 @@ export const CONTROL_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'timeoutOrElse',
     type: false,
     core: true,
-    replacement: "`timeout(sub, 5_000, { orElse: () => op()(async () => ({ status: 0, error: 'timeout' })) })`",
+    replacement:
+      "`timeout(sub, 5_000, { orElse: () => op()(async () => ({ status: 0, error: 'timeout' })) })`",
     line: 2568,
   }),
   Object.freeze({

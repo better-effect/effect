@@ -1,4 +1,3 @@
-import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
@@ -15,6 +14,7 @@ import { isProgramNode, scopeAt } from '../kit/node-guards.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { planCatchCause, queryOf, returnQueryOf } from './migrate-error-handling/catch-cause.ts';
 import { isCausePretty, planDefectText } from './migrate-error-handling/defect-text.ts';
 import {
@@ -294,11 +294,6 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
     },
   });
 
-const withEslintCreate = (rule: YagniRule): YagniRule => {
-  eslintCompatPlugin({ rules: { 'migrate-error-handling': rule } });
-  return rule;
-};
-
 export const migrateErrorHandlingRule: YagniRule = Object.freeze(
-  withEslintCreate(createMigrateErrorHandlingRule()),
+  withEslintCreate('migrate-error-handling', createMigrateErrorHandlingRule()),
 );

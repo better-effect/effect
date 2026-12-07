@@ -254,7 +254,8 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'orDie',
     type: false,
     core: true,
-    replacement: "`orElse(sub, (e) => op()(async () => { throw new Error('unexpected', { cause: e }) }))`",
+    replacement:
+      "`orElse(sub, (e) => op()(async () => { throw new Error('unexpected', { cause: e }) }))`",
     line: 2548,
   }),
   Object.freeze({

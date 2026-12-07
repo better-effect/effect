@@ -1,4 +1,3 @@
-import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nodesOf, rangeOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -12,6 +11,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { isProgramNode } from '../kit/node-guards.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { getTypedServices } from '../kit/typed.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { guideUrl } from '../mapping.ts';
 import { isForkCall, planFork } from './migrate-concurrency/fork.ts';
 import { planOptions } from './migrate-concurrency/options.ts';
@@ -356,11 +356,6 @@ const createMigrateConcurrencyRule = (): YagniRule =>
     },
   });
 
-const withEslintCreate = (rule: YagniRule): YagniRule => {
-  eslintCompatPlugin({ rules: { 'migrate-concurrency': rule } });
-  return rule;
-};
-
 export const migrateConcurrencyRule: YagniRule = Object.freeze(
-  withEslintCreate(createMigrateConcurrencyRule()),
+  withEslintCreate('migrate-concurrency', createMigrateConcurrencyRule()),
 );
