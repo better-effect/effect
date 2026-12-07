@@ -11,6 +11,17 @@ export type WorktreeFile =
   | { readonly kind: 'symlink'; readonly target: string }
   | { readonly kind: 'file'; readonly executable: boolean };
 
+export interface TreeMerge {
+  readonly tree: string;
+  readonly conflicted: readonly string[];
+}
+
+export interface MergeCommits {
+  readonly ours: string;
+  readonly base: string;
+  readonly theirs: string;
+}
+
 export const GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
 export const MERGE_TEMP_PREFIX = 'pr-frozen-';
 
@@ -117,6 +128,14 @@ export async function mergeFile(
       }
     }),
   );
+}
+
+export async function mergeTree(
+  cwd: string,
+  commits: MergeCommits,
+): Promise<Result<TreeMerge, GitError>> {
+  notImplemented(cwd, commits);
+  return await Promise.resolve(ok({ tree: '', conflicted: [] }));
 }
 
 export async function worktreeFile(
