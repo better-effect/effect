@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "no-unsafe-finally",
-    "file": "src/unsafe-finally.ts",
-    "line": 7,
-    "col": 5
-  }
-]

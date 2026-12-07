@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/migrate-tagged-error",
-    "file": "src/tagged-error.ts",
-    "line": 3,
-    "col": 31
-  }
-]

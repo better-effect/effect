@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/migrate-gen",
-    "file": "src/gen-nested-yield.ts",
-    "line": 2,
-    "col": 18
-  }
-]

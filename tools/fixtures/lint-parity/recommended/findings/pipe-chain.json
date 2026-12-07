@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/no-pipe-chains",
-    "file": "src/pipe-chain.ts",
-    "line": 5,
-    "col": 31
-  }
-]

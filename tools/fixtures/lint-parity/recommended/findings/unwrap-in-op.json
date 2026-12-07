@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/unwrap-at-edges",
-    "file": "src/unwrap-in-op.ts",
-    "line": 6,
-    "col": 10
-  }
-]

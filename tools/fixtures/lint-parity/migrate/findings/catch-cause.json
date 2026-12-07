@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/migrate-error-handling",
-    "file": "src/catch-cause.ts",
-    "line": 6,
-    "col": 25
-  }
-]

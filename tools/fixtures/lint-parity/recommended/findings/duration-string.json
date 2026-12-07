@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/no-duration-string",
-    "file": "src/duration-string.ts",
-    "line": 4,
-    "col": 15
-  }
-]

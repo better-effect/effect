@@ -1,1 +1,0 @@
-Reflect.preventExtensions(Map.prototype);

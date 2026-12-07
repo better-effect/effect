@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/migrate-time",
-    "file": "src/time.ts",
-    "line": 2,
-    "col": 24
-  }
-]

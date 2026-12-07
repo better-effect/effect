@@ -1,4 +1,0 @@
-// Effect-style sketch (not compiled).
-// Services are Layers; a Layer is built in dependency order and its scope closes in reverse.
-const Live = Layer.provide(HandlerLive, DbLive);
-const out = await Effect.runPromise(Effect.provide(program, Live));

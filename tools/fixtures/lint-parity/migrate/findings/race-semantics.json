@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/race-semantics",
-    "file": "src/race-semantics.ts",
-    "line": 6,
-    "col": 23
-  }
-]

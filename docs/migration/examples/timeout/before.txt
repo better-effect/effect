@@ -1,3 +1,0 @@
-// Effect-style sketch (not compiled).
-// timeoutFail turns an overrun into a typed failure; the work is interrupted.
-const guarded = Effect.timeoutFail(slowJob, { duration: '50 millis', onTimeout: () => new TimedOut() });

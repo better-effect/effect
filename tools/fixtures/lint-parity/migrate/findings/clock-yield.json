@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/migrate-gen",
-    "file": "src/clock-yield.ts",
-    "line": 1,
-    "col": 18
-  }
-]

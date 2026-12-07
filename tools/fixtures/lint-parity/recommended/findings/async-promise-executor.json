@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "no-async-promise-executor",
-    "file": "src/async-promise-executor.ts",
-    "line": 3,
-    "col": 42
-  }
-]
