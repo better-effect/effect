@@ -9,6 +9,22 @@ const PROCESS = 'docs/process.md';
 const WORKFLOW = '.github/workflows/ci.yml';
 const RUNBOOKS = 'docs/agent-guide/runbooks';
 const RED = `${RUNBOOKS}/red.md`;
+const CODE_REVIEW = `${RUNBOOKS}/code-review.md`;
+const RENAME_TRAILER = 'Rename-only: <old> -> <new>';
+const CROSS_REPOSITORY_TEXT = [
+  'repo:*',
+  'Cross-repo',
+  'cross-repo',
+  'repo:website',
+  'repo:benchmarks',
+  'better-effect/website',
+  'better-effect/benchmarks',
+];
+const LINT_EXCEPTION = [
+  'A code exception to a lint rule is an inline disable',
+  'never a config-level rule off',
+  '(DL-368)',
+];
 const REPOSITORY_GATES = ['format-check', 'boundaries', 'clean-room', 'changed-lint', 'pr-size'];
 const STUB_CALL = 'return notImplemented();';
 const AMBIENT_LIMIT = 'does not import the kernel yet';
@@ -30,6 +46,25 @@ function states(file: string, start: string, ...parts: readonly (string | number
     typeof part === 'number' ? `/issues/${String(part)})` : part,
   );
   expect(wanted.filter((part) => !line.includes(part))).toEqual([]);
+}
+
+function blockStates(file: string, start: string, ...parts: readonly (string | number)[]): void {
+  const lines = linesOf(file);
+  const from = lines.findIndex((candidate) => candidate.startsWith(start));
+  assert(from >= 0, `${file} has no line that starts with ${start}`);
+  const after = lines.findIndex(
+    (candidate, index) => index > from && (candidate.startsWith('**') || candidate.startsWith('#')),
+  );
+  const block = lines.slice(from, after === -1 ? undefined : after).join('\n');
+  const wanted = parts.map((part) =>
+    typeof part === 'number' ? `/issues/${String(part)})` : part,
+  );
+  expect(wanted.filter((part) => !block.includes(part))).toEqual([]);
+}
+
+function absent(file: string, ...parts: readonly string[]): void {
+  const text = textOf(file);
+  expect(parts.filter((part) => text.includes(part))).toEqual([]);
 }
 
 function gatesSection(): readonly string[] {
@@ -194,5 +229,105 @@ describe('process documents state the queued decisions', () => {
       2108,
     );
     states(RED, '8. **Test repair', 'cleanup repair', 'one commit', 'PR body');
+  });
+
+  it('[PD-16] a tool that moves into packages/tools has its own issue update the frozen specs in RED', () => {
+    states(
+      PROCESS,
+      '**Tool move',
+      'packages/tools/<tool>',
+      'RED commit',
+      'compatibility wrapper',
+      2167,
+    );
+  });
+
+  it('[PD-17] while slots are limited every slot goes to getting open pull requests merged', () => {
+    states(
+      PROCESS,
+      'While slots are limited',
+      'provisioner assigns every slot',
+      'without an open PR',
+      2175,
+    );
+  });
+
+  it('[PD-18] no process text names another repository, and the website and benchmark rules stay in AGENTS.md', () => {
+    states(
+      AGENTS,
+      '- **Website and benchmarks',
+      'apps/website',
+      'apps/benchmark',
+      'packages/benchmark/*',
+      2224,
+      2229,
+    );
+    states(
+      AGENTS,
+      '- **Website and benchmark content',
+      'DL-175',
+      'Example from effect.website (MIT), © Effect contributors',
+      'operator name',
+    );
+    for (const file of [
+      AGENTS,
+      PROCESS,
+      CODE_REVIEW,
+      `${RUNBOOKS}/supervisor.md`,
+      'docs/agent-guide/start-here.md',
+    ]) {
+      absent(file, ...CROSS_REPOSITORY_TEXT);
+    }
+    absent(PROCESS, '## Cross-repo work');
+  });
+
+  it('[PD-19] the code review step on standards asks a recipe to use the standard API', () => {
+    states(
+      CODE_REVIEW,
+      '4. **Standards.**',
+      'A recipe uses the JS or platform standard API and does not rebuild what it provides.',
+      'A limit of the standard is written on the recipe page.',
+    );
+  });
+
+  it('[PD-20] a pure rename is one commit with Rename-only trailers and has no GREEN step', () => {
+    blockStates(PROCESS, '**Rename repair', RENAME_TRAILER, 'one commit', 2263);
+    states(AGENTS, '- **Rename repair (DL-359)', RENAME_TRAILER, 'docs/process.md');
+    states(
+      `${RUNBOOKS}/planning.md`,
+      '   - A change that only renames',
+      'rename repair (DL-359)',
+      'no RED/GREEN split',
+    );
+    states(`${RUNBOOKS}/red-review.md`, '   - For a rename repair', 'trailer per name');
+    states(
+      `${RUNBOOKS}/green.md`,
+      'A rename repair (DL-359) has no GREEN step',
+      'Do not claim it at GREEN',
+    );
+  });
+
+  it('[PD-21] RED commits the regenerated API report and a changeset, and a hand edit is critical', () => {
+    for (const file of [AGENTS, PROCESS]) {
+      states(
+        file,
+        file === AGENTS ? '- **RED scope' : '**RED scope',
+        'api-report-write',
+        'a changeset',
+        '(DL-367)',
+      );
+    }
+    states(
+      `${RUNBOOKS}/red-review.md`,
+      '   - When RED changed a public declaration',
+      'api-report-write',
+      'critical finding',
+      '(DL-367)',
+    );
+  });
+
+  it('[PD-22] a code exception to a lint rule is an inline disable and never a config-level rule off', () => {
+    states(AGENTS, '- **No comments in code', ...LINT_EXCEPTION);
+    states(CODE_REVIEW, '4. **Standards.**', ...LINT_EXCEPTION);
   });
 });
