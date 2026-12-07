@@ -235,6 +235,9 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:packages/kernel
       '@better-effect/lint':
         specifier: workspace:*
         version: link:packages/lint
@@ -331,6 +334,10 @@ importers:
       typescript-eslint:
         specifier: 'catalog:'
         version: 8.74.0(eslint@10.15.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
+    devDependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/core:
     dependencies:
@@ -339,6 +346,33 @@ importers:
         version: link:../kernel
 
   packages/kernel: {}
+
+  packages/kit:
+    dependencies:
+      '@better-effect/cache':
+        specifier: workspace:^
+        version: link:../cache
+      '@better-effect/core':
+        specifier: workspace:^
+        version: link:../core
+      '@better-effect/schedule':
+        specifier: workspace:^
+        version: link:../schedule
+      '@better-effect/schema':
+        specifier: workspace:^
+        version: link:../schema
+      '@better-effect/sync':
+        specifier: workspace:^
+        version: link:../sync
+      '@better-effect/test':
+        specifier: workspace:^
+        version: link:../test
+      '@better-effect/wire':
+        specifier: workspace:^
+        version: link:../wire
+      zod:
+        specifier: ^4.1.0
+        version: 4.6.7
 
   packages/lint:
     dependencies:
@@ -364,6 +398,9 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -385,6 +422,9 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
 packages:
 
