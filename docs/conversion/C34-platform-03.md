@@ -741,7 +741,7 @@ Package fate: not needed. There is no the process-main recipe (`airlocks/main.ts
 | `DenoClusterSocket` | namespace-re-export | `out-of-scope` | No cluster: the durable platform's client SDK dials; raw TCP for your own protocol is `Deno.connect` / `Deno.listen` | Module converted in batch C33 (→ out-of-scope; C16 `cluster/SocketRunner`) |
 | `DenoCrypto` | namespace-re-export | `platform` | `await crypto.subtle.digest('SHA-256', data)`, `crypto.getRandomValues(bytes)`, `crypto.subtle.sign(…)` | Module converted in batch C33 (→ platform; C17 "Cryptography: use the platform") |
 | `DenoDatagramSocket` | namespace-re-export | `platform` | `const sock = createSocket({ type: 'udp4', signal }); sock.bind(41234)` from `node:dgram` | Module converted in batch C33 (→ platform; C30 `socket/DatagramSocket`) |
-| `DenoDns` | namespace-re-export | `platform` | `await Deno.resolveDns(name, 'MX', { signal })`, or portable `resolveMx(name)` from `node:dns/promises` | Module converted in batch C33 (→ platform; C23 `net/Dns`, failure tag `DnsFailed`) |
+| `DenoDns` | namespace-re-export | `platform` | `await Deno.resolveDns(name, 'MX', { signal })`, or portable `resolveMx(name)` from `node:dns/promises` | Module converted in batch C33 (→ platform; C23 `net/Dns`, failure class `DnsError`) |
 | `DenoFileSystem` | namespace-re-export | `platform` | `await readFile(path, { encoding: 'utf8', signal })` from `node:fs/promises`, or `await Deno.readTextFile(path, { signal })` | Module converted in batch C33 (→ platform; C09 `FileSystem`). A shipped `FsError` is Q-C09-03 |
 | `DenoHttpClient` | namespace-re-export | `platform` | `await fetch(url, { client, signal })` with `Deno.createHttpClient(options)`; plain `deps.fetch` otherwise | See `DenoHttpClient` (this batch) |
 | `DenoHttpPlatform` | namespace-re-export | `platform` | `new Response((await Deno.open(path)).readable)`; `serveStatic` from `hono/deno` | See `DenoHttpPlatform` |
@@ -1131,7 +1131,7 @@ Nothing to install: `node:dgram`, `node:events`.
 
 Upstream purpose: Upstream's DNS service on `node:dns`: system lookups that keep the resolver's address order, a configurable resolver (name servers, timeout, retries) that is cancelled when the scope closes, and a set of exported conversion helpers that turn resolver output into upstream's record types: error-code mapping, fully qualified names, escape decoding, unsigned TTLs, text re-decoding and address parsing. Also layers for the default resolver and one configured from config.
 
-Module disposition: platform → `node:dns/promises` (`lookup`, `resolve*`, `reverse`, `Resolver`), lifted with `airlock` into the `NamedError` `DnsFailed` from C23 `net/Dns`
+Module disposition: platform → `node:dns/promises` (`lookup`, `resolve*`, `reverse`, `Resolver`), lifted with `airlock` into the `NamedError` `DnsError` from C23 `net/Dns`, built by `toDnsError(hostname)`
 
 Package fate: see package summary (`index`)
 
@@ -1140,7 +1140,7 @@ Package fate: see package summary (`index`)
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `Options` | interface | `platform` | `const r = new Resolver({ timeout: 2_000, tries: 2 }); r.setServers(['1.1.1.1', '[2606:4700:4700::1111]:53'])` | `ResolverOptions` plus `setServers`, from `node:dns/promises` |
-| `dnsErrorFromCause` | const | `core` | `const toDnsFailed = (hostname: string) => (e: unknown) => new DnsFailed({ hostname, code: (e as { code?: string }).code ?? 'UNKNOWN' })` with `class DnsFailed extends NamedError('DnsFailed')<{ hostname: string; code: string }> {}` | The recipe from C23 `Dns.DnsError`. Node's own codes (`ENOTFOUND`, `ETIMEOUT`, `ESERVFAIL`, `EAI_AGAIN`) stay as they are instead of being renamed; which ones are worth retrying is decided in `retry(op, { retryOnError: (e) => e.code === 'ETIMEOUT' })` |
+| `dnsErrorFromCause` | const | `core` | `class DnsError extends NamedError('DnsError')<{ kind: DnsErrorKind; code?: string; hostname: string; cause: unknown }> {}` with the curried classifier `toDnsError(hostname)(cause)` | The recipe from C23 `Dns.DnsError`, defined in full in the example below. Node's own codes (`ENOTFOUND`, `ETIMEOUT`, `ESERVFAIL`, `EAI_AGAIN`) stay as they are in `code`; a small table adds the `kind`; which ones are worth retrying is decided in `retry(op, { retryOnError: (e) => e.code === 'ETIMEOUT' })` |
 | `domainNameFromResolverUnsafe` | const | `not-needed` | `const fqdn = name.endsWith('.') ? name : name + '.'` when you really need the trailing dot | Names are strings (C23 `net/Host`). Resolvers accept both forms |
 | `nameTextFromResolver` | const | `platform` | `const text = name.replace(/\\(\d{3})/g, (_, d: string) => String.fromCharCode(Number(d)))` | Decodes the `\DDD` decimal escapes a resolver may return for unusual label bytes. Needed only if you display such names; for full control over wire-format names use `dns-packet` |
 | `secondsFromInt32` | const | `platform` | `const ttlMs = (ttl >>> 0) * 1000` | `>>> 0` reads a value reported as signed 32-bit as unsigned; durations are milliseconds (convention) |
@@ -1148,8 +1148,8 @@ Package fate: see package summary (`index`)
 | `recordsFromResolver` | const | `not-needed` | `const records = await resolveMx(name)` (already `MxRecord[]`: `{ exchange, priority }`) | `node:dns` types its answers; nothing to convert. Where the data is untrusted input for your domain, validate what you use: `decode(z.array(z.object({ exchange: z.string(), priority: z.number() })))(records)` |
 | `toFamily` | const | `platform` | `lookup(host, { family: 4 })` (`4`, `6`, or `0` for both) | The option already is the number |
 | `addressesFromLookup` | const | `platform` | `(await lookup(host, { all: true })).map((a) => a.address)` | Address strings; classify with `isIP` from `node:net` or `ipaddr.js` when needed |
-| `lookup` | const | `platform` | `const addrs = await use(airlock({ classify: toDnsFailed(host) })(() => lookup(host, { all: true, order: 'verbatim' })))` | `lookup` asks the operating system (hosts file, search domains) and cannot be cancelled; the op still returns promptly on abort only if you race it, so prefer `Resolver` where cancellation matters. `order: 'verbatim'` (Node 22.1+) keeps the system's address order; `verbatim: true` on older releases |
-| `resolver` | const | `platform` | `const r = new Resolver({ timeout: 2_000, tries: 2 }); signal.addEventListener('abort', () => r.cancel(), { once: true }); const mx = await use(airlock({ classify: toDnsFailed(name) })(() => r.resolveMx(name)))` | `r.cancel()` rejects outstanding queries with `ECANCELLED`, which is how the op's signal reaches DNS |
+| `lookup` | const | `platform` | `const addrs = await use(airlock({ classify: toDnsError(host) })(() => lookup(host, { all: true, order: 'verbatim' })))` | `lookup` asks the operating system (hosts file, search domains) and cannot be cancelled; the op still returns promptly on abort only if you race it, so prefer `Resolver` where cancellation matters. `order: 'verbatim'` (Node 22.1+) keeps the system's address order; `verbatim: true` on older releases |
+| `resolver` | const | `platform` | `const r = new Resolver({ timeout: 2_000, tries: 2 }); const mx = await use(airlock({ classify: toDnsError(name) })((signal) => queryDns(r, signal, () => r.resolveMx(name))))` | `r.cancel()` rejects outstanding queries with `ECANCELLED`, which is how the op's signal reaches DNS. `queryDns` (in the example below) calls it on abort and turns that `ECANCELLED` back into the abort reason, so the op ends `aborted`, not failed |
 | `make` | const | `platform` | `const dns = { lookup, resolve: (name: string, type: string) => r.resolve(name, type) }` | An object with two functions is the service (C23 `Dns.make`). In an op's spec only where tests substitute it: `deps: { lookup: typeof lookup }` |
 | `layer` | const | `not-needed` | `import { lookup, resolveMx } from 'node:dns/promises'` | An import. No layers (CC-08); the composition root is `wire({ … })`. Test double: `await run(op, { lookup: lookupFake })` |
 | `layerConfig` | const | `package` | `const cfg = await use(config(z.object({ DNS_SERVERS: z.optional(z.pipe(z.string(), z.transform((s) => s.split(',')))) }), envSource(process.env))); if (cfg.DNS_SERVERS) r.setServers(cfg.DNS_SERVERS)` | `@better-effect/config` validates, the values are ordinary arguments (`config` / `envSource` as spelled in CONVENTIONS; valibot here, any Standard Schema validator works). `setServers` throws on a malformed address: a start-up defect |
@@ -1160,7 +1160,7 @@ Half the module converts `node:dns` results into types the other half needed bec
 
 **In `@better-effect/core`** (`core`, 1)
 
-- `NodeDns.dnsErrorFromCause` → `const toDnsFailed = (hostname: string) => (e: unknown) => new DnsFailed({ hostname, code: (e as { code?: string }).code ?? 'UNKNOWN' })` with `class DnsFailed extends NamedError('DnsFailed')<{ hostname: string; code: string }> {}`
+- `NodeDns.dnsErrorFromCause` → `class DnsError extends NamedError('DnsError')<{ kind: DnsErrorKind; code?: string; hostname: string; cause: unknown }> {}` with the curried classifier `toDnsError(hostname)(cause)`
 
 **In another `@better-effect/*` package** (`package`, 1)
 
@@ -1174,8 +1174,8 @@ Half the module converts `node:dns` results into types the other half needed bec
 - `NodeDns.utf8FromLatin1` → `Buffer.from(value, 'latin1').toString('utf8')`
 - `NodeDns.toFamily` → `lookup(host, { family: 4 })` (`4`, `6`, or `0` for both)
 - `NodeDns.addressesFromLookup` → `(await lookup(host, { all: true })).map((a) => a.address)`
-- `NodeDns.lookup` → `const addrs = await use(airlock({ classify: toDnsFailed(host) })(() => lookup(host, { all: true, order: 'verbatim' })))`
-- `NodeDns.resolver` → `const r = new Resolver({ timeout: 2_000, tries: 2 }); signal.addEventListener('abort', () => r.cancel(), { once: true }); const mx = await use(airlock({ classify: toDnsFailed(name) })(() => r.resolveMx(name)))`
+- `NodeDns.lookup` → `const addrs = await use(airlock({ classify: toDnsError(host) })(() => lookup(host, { all: true, order: 'verbatim' })))`
+- `NodeDns.resolver` → `const r = new Resolver({ timeout: 2_000, tries: 2 }); const mx = await use(airlock({ classify: toDnsError(name) })((signal) => queryDns(r, signal, () => r.resolveMx(name))))`
 - `NodeDns.make` → `const dns = { lookup, resolve: (name: string, type: string) => r.resolve(name, type) }`
 
 **The concept is gone; write this instead** (`not-needed`, 3)
@@ -1192,10 +1192,81 @@ Nothing to install: `node:dns/promises`.
 - [cacheable-lookup](https://www.npmjs.com/package/cacheable-lookup): caching `dns.lookup` replacement that respects TTLs. Fits because: plugs into `http.Agent` and undici without touching your ops; MIT.
 - [dns-packet](https://www.npmjs.com/package/dns-packet): encode and decode raw DNS packets. Fits because: for the record types and escapes `node:dns` does not surface; MIT.
 
+The failure class, the classifier and the cancellation wrapper that every DNS page in this guide refers to, in one piece. `toDnsError(hostname)` reads Node's error code; `toDnsError(hostname, DENO_DNS_ERROR_KIND, readDenoDnsName)` reads Deno's error name. `queryDns` hands the op's `signal` to the resolver and keeps a cancelled query an abort, not a failure:
+
+```ts
+import { NamedError } from '@better-effect/core';
+
+type DnsErrorKind = 'NotFound' | 'Timeout' | 'Refused' | 'Temporary' | 'Unknown';
+
+class DnsError extends NamedError('DnsError')<{
+  readonly kind: DnsErrorKind;
+  readonly code?: string;
+  readonly hostname: string;
+  readonly cause: unknown;
+}> {}
+
+type DnsKindTable = ReadonlyMap<string, DnsErrorKind>;
+type DnsCodeReader = (cause: unknown) => string | undefined;
+
+const NODE_DNS_ERROR_KIND: DnsKindTable = new Map<string, DnsErrorKind>([
+  ['ENOTFOUND', 'NotFound'],
+  ['ENODATA', 'NotFound'],
+  ['ENONAME', 'NotFound'],
+  ['ETIMEOUT', 'Timeout'],
+  ['ETIMEDOUT', 'Timeout'],
+  ['EREFUSED', 'Refused'],
+  ['ECONNREFUSED', 'Refused'],
+  ['EAI_AGAIN', 'Temporary'],
+  ['ESERVFAIL', 'Temporary'],
+]);
+
+const DENO_DNS_ERROR_KIND: DnsKindTable = new Map<string, DnsErrorKind>([
+  ['NotFound', 'NotFound'],
+  ['TimedOut', 'Timeout'],
+  ['ConnectionRefused', 'Refused'],
+]);
+
+const stringField = (cause: unknown, key: string): string | undefined => {
+  const value = typeof cause === 'object' && cause !== null ? Reflect.get(cause, key) : undefined;
+  return typeof value === 'string' ? value : undefined;
+};
+
+const readNodeDnsCode: DnsCodeReader = (cause) => stringField(cause, 'code');
+const readDenoDnsName: DnsCodeReader = (cause) => stringField(cause, 'name');
+
+const toDnsError =
+  (hostname: string, table: DnsKindTable = NODE_DNS_ERROR_KIND, readCode: DnsCodeReader = readNodeDnsCode) =>
+  (cause: unknown): DnsError => {
+    const code = readCode(cause);
+    const kind = (code === undefined ? undefined : table.get(code)) ?? 'Unknown';
+    return new DnsError({ kind, hostname, cause, ...(code === undefined ? {} : { code }) });
+  };
+
+const queryDns = async <T>(
+  resolver: { cancel(): void },
+  signal: AbortSignal,
+  query: () => Promise<T>,
+): Promise<T> => {
+  const cancel = () => resolver.cancel();
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    return await query();
+  } catch (cause) {
+    if (signal.aborted && readNodeDnsCode(cause) === 'ECANCELLED') throw signal.reason;
+    throw cause;
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
+};
+```
+
+A query cancelled from outside, while the op's `signal` is still active, is not an abort: it fails as `DnsError` with kind `Unknown` and code `ECANCELLED`.
+
 ## Notes and gaps
 
 - Fate follows C23 `net/index` (out of scope as a package, runtime for the calls). Same failure tag as C33 `deno/DenoDns`.
-- Upstream folds several resolver codes into a small set of reasons (not found, timeout, temporary, refused, server failure). Keeping Node's code string in `DnsFailed.code` loses nothing and avoids a mapping table; add a derived `kind` field in your own class if handlers want to switch on it.
+- Upstream folds several resolver codes into a small set of reasons (not found, timeout, temporary, refused, server failure). `DnsError.kind` does the same with a nine-entry table, and `DnsError.code` keeps Node's code string, so nothing is lost: an unlisted code is `Unknown` with its code kept. Deno uses the same class with its own table, keyed by the error name (`NotFound`, `TimedOut`, `ConnectionRefused`).
 - IPv6 name servers with a zone are rejected upstream; `setServers` has the same limitation.
 
 ---
@@ -1436,7 +1507,7 @@ Package fate: not needed. `@effect/platform-node-shared` is the implementation l
 | `NodeClusterSocket` | namespace-re-export | `out-of-scope` | No cluster: the durable platform's SDK owns node-to-node transport | See `NodeClusterSocket` (C16 `cluster/SocketRunner`) |
 | `NodeCrypto` | namespace-re-export | `platform` | `createHash('sha256').update(data).digest('hex')`, `crypto.subtle.*`, `createCipheriv('chacha20-poly1305', …)` | See `NodeCrypto` (C17 "Cryptography: use the platform") |
 | `NodeDatagramSocket` | namespace-re-export | `platform` | `const sock = createSocket({ type: 'udp4', reuseAddr: true, signal }); sock.bind(41234); await once(sock, 'listening')` | See `NodeDatagramSocket` (C30 `socket/DatagramSocket`) |
-| `NodeDns` | namespace-re-export | `platform` | `await use(airlock({ classify: toDnsFailed(name) })(() => resolveMx(name)))` with `node:dns/promises` | See `NodeDns` (C23 `net/Dns`) |
+| `NodeDns` | namespace-re-export | `platform` | `await use(airlock({ classify: toDnsError(name) })(() => resolveMx(name)))` with `node:dns/promises` | See `NodeDns` (C23 `net/Dns`) |
 | `NodeFileSystem` | namespace-re-export | `platform` | `await use(airlock({ classify: toFsError })((signal) => readFile(path, { encoding: 'utf8', signal })))` with `node:fs/promises` | See `NodeFileSystem` (C09 `FileSystem`). Its one row is open under Q-C09-03 |
 | `NodeHttpCompression` | namespace-re-export | `platform` | `app.use(compress())` middleware; underneath `zlib.createGzip()`, `createBrotliCompress()`, `createZstdCompress()` | See `NodeHttpCompression` (C22 `http/HttpPlatform`) |
 | `NodePath` | namespace-re-export | `platform` | `import path from 'node:path'`; `fileURLToPath` / `pathToFileURL` from `node:url` | See `NodePath` (C10 `Path`) |
@@ -1463,7 +1534,7 @@ A shared library so three packages can agree on how to call `node:fs`. `node:fs`
 - `node-shared.NodeChildProcessSpawner` → `spawn(file, args, { signal })` / `promisify(execFile)` from `node:child_process`, behind an `Exec` port in `deps`
 - `node-shared.NodeCrypto` → `createHash('sha256').update(data).digest('hex')`, `crypto.subtle.*`, `createCipheriv('chacha20-poly1305', …)`
 - `node-shared.NodeDatagramSocket` → `const sock = createSocket({ type: 'udp4', reuseAddr: true, signal }); sock.bind(41234); await once(sock, 'listening')`
-- `node-shared.NodeDns` → `await use(airlock({ classify: toDnsFailed(name) })(() => resolveMx(name)))` with `node:dns/promises`
+- `node-shared.NodeDns` → `await use(airlock({ classify: toDnsError(name) })(() => resolveMx(name)))` with `node:dns/promises`
 - `node-shared.NodeFileSystem` → `await use(airlock({ classify: toFsError })((signal) => readFile(path, { encoding: 'utf8', signal })))` with `node:fs/promises`
 - `node-shared.NodeHttpCompression` → `app.use(compress())` middleware; underneath `zlib.createGzip()`, `createBrotliCompress()`, `createZstdCompress()`
 - `node-shared.NodePath` → `import path from 'node:path'`; `fileURLToPath` / `pathToFileURL` from `node:url`
