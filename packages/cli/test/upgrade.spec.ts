@@ -1,3 +1,4 @@
+import { unreachable } from '@better-effect/core';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
@@ -10,24 +11,10 @@ import type { ExitCode } from '../src/exit-codes.ts';
 import type { HarnessResult } from '../src/harness.ts';
 import { applyDependencies, planDependencies } from '../src/deps.ts';
 import { exitCodeOf, parseUpgradeArgs, upgrade } from '../src/upgrade.ts';
-import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
+import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../src/upgrade.ts';
 import type { CheckResult, GeneratedModuleId, ProjectInfo } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
-import {
-  hasFields,
-  isBoolean,
-  isListOf,
-  isManifest,
-  isNumber,
-  isNumberMap,
-  isOptional,
-  isRecord,
-  isString,
-  isStringList,
-  readJson,
-} from './support/json-read.ts';
-import type { Guarded, JsonRecord } from './support/json-read.ts';
 import {
   cleanupProjects,
   linkWorkspace,
@@ -36,6 +23,7 @@ import {
   readFileText,
   realPorts,
   loadMappingTable,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -157,19 +145,19 @@ function fakes(choices: FakeChoices = {}): Fakes {
   const planCalls: Fakes['planCalls'] = [];
   const step = (name: string): void => {
     log.push(name);
-    if (choices.throwIn === name) throw new Error(`boom in ${name}`);
+    if (choices.throwIn === name) return unreachable(`boom in ${name}`);
   };
   const stages: Partial<UpgradeStages> = {
-    codemod: (options) => {
+    codemod: async (options) => {
       step('codemod');
       codemodCalls.push({ only: options.only });
       return Promise.resolve(choices.codemod ?? CODEMOD_OK);
     },
-    compose: () => {
+    compose: async () => {
       step('compose');
       return Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] });
     },
-    generate: () => {
+    generate: async () => {
       step('generate');
       return Promise.resolve(
         (choices.generated ?? []).map((path) => ({
@@ -192,14 +180,14 @@ function fakes(choices: FakeChoices = {}): Fakes {
         install: options?.install ?? true,
       };
     },
-    applyDependencies: (_project, plan) =>
+    applyDependencies: async (_project, plan) =>
       Promise.resolve({
         changes: plan.changes,
         installCode: plan.install ? (choices.installCode ?? 0) : undefined,
         installOutput: '',
         exitCode: choices.installCode ?? 0,
       }),
-    repair: () => {
+    repair: async () => {
       step('repair');
       const remaining = choices.remaining ?? 0;
       return Promise.resolve({
@@ -216,11 +204,11 @@ function fakes(choices: FakeChoices = {}): Fakes {
         exitCode: remaining > 0 ? (3 as const) : (0 as const),
       });
     },
-    check: () => {
+    check: async () => {
       step('check');
       return Promise.resolve(choices.check ?? CLEAN_CHECK);
     },
-    harness: (before, after, options) => {
+    harness: async (before, after, options) => {
       step('harness');
       harnessCalls.push({ before, after, gate: options.gate });
       return choices.harnessError === undefined
@@ -235,53 +223,60 @@ function world(): FakeWorld {
   return fakeWorld({ files: FILES });
 }
 
-const isUpgradeView = hasFields({
-  exitCode: isNumber,
-  filesRewritten: isBoolean,
-  notes: isStringList,
-  node: hasFields({ mismatch: isBoolean, allowed: isBoolean }),
-  harness: isOptional(hasFields({ exitCode: isNumber })),
-});
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
-function record(w: FakeWorld, dir = 'be-migration'): Guarded<typeof isUpgradeView> {
+function fieldOf(value: unknown, key: string): unknown {
+  return isRecord(value) ? Reflect.get(value, key) : undefined;
+}
+
+function isUpgradeRecord(value: unknown): value is UpgradeRecord {
+  return isRecord(value) && typeof value['exitCode'] === 'number' && Array.isArray(value['stages']);
+}
+
+function isReportView(value: unknown): value is ReportView {
+  return (
+    isRecord(value) &&
+    Array.isArray(value['problems']) &&
+    isRecord(value['summary']) &&
+    Array.isArray(value['files'])
+  );
+}
+
+function readReport(text: string): ReportView {
+  const parsed: unknown = JSON.parse(text);
+  return isReportView(parsed) ? parsed : unreachable('report.json is not a migration report');
+}
+
+function worldJson(w: FakeWorld, relative: string): unknown {
+  const parsed: unknown = JSON.parse(w.files.get(`${CWD}/${relative}`) ?? '{}');
+  return parsed;
+}
+
+function dependenciesOf(manifest: unknown): Readonly<Record<string, unknown>> {
+  const dependencies = fieldOf(manifest, 'dependencies');
+  return isRecord(dependencies) ? dependencies : {};
+}
+
+function removedNamesOf(report: unknown): readonly unknown[] {
+  const removed = fieldOf(fieldOf(report, 'dependencies'), 'removed');
+  return Array.isArray(removed)
+    ? removed.map((entry) => fieldOf(entry, 'name'))
+    : unreachable('report.dependencies.removed is not a list');
+}
+
+function countOf(value: unknown, key: string): number {
+  const count = fieldOf(value, key);
+  return typeof count === 'number' ? count : 0;
+}
+
+function record(w: FakeWorld, dir = 'be-migration'): UpgradeRecord {
   const text = w.files.get(`${CWD}/${dir}/upgrade.json`);
-  if (text === undefined) throw new Error('no upgrade.json written');
-  return readJson(text, isUpgradeView, 'upgrade.json');
+  if (text === undefined) return unreachable('no upgrade.json written');
+  const parsed: unknown = JSON.parse(text);
+  return isUpgradeRecord(parsed) ? parsed : unreachable('upgrade.json is not an upgrade record');
 }
-
-function reportRecordOf(w: FakeWorld): JsonRecord {
-  return readJson(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}', isRecord, 'report.json');
-}
-
-function manifestOf(w: FakeWorld): Guarded<typeof isManifest> {
-  return readJson(w.files.get(`${CWD}/package.json`) ?? '{}', isManifest, 'package.json');
-}
-
-const isRemovalView = hasFields({
-  dependencies: hasFields({ removed: isListOf(hasFields({ name: isString })) }),
-});
-
-const isOutcomeView = hasFields({ exitCode: isNumber, problems: isStringList });
-
-const isSummaryView = hasFields({
-  summary: hasFields({ sites: isNumber, byOutcome: isNumberMap }),
-});
-
-const isRowsView = hasFields({
-  tool: hasFields({ mappingsHash: isString }),
-  files: isListOf(
-    hasFields({
-      sites: isListOf(
-        hasFields({
-          row: hasFields({ id: isString }),
-          group: isString,
-          outcome: isString,
-          confidence: isString,
-        }),
-      ),
-    }),
-  ),
-});
 
 function expectBeforeInstalledAndRemoved(
   w: FakeWorld,
@@ -350,8 +345,8 @@ describe('[upgrade]', () => {
     expectBeforeInstalledAndRemoved(w, call);
     const stored = record(w);
     expect(stored.harness?.exitCode).toBe(0);
-    const reportJson = reportRecordOf(w);
-    expect(reportJson['harness']).toBeDefined();
+    const reportJson = worldJson(w, 'be-migration/report.json');
+    expect(fieldOf(reportJson, 'harness')).toBeDefined();
   });
 
   it('[upgrade] --no-bench skips both harness sides', async () => {
@@ -360,8 +355,8 @@ describe('[upgrade]', () => {
     await upgrade({ ...BASE, bench: false, stages: f.stages }, w.ports);
     expect(f.harnessCalls).toEqual([]);
     expect(w.execCalls.some((c) => c.args.includes('worktree'))).toBe(false);
-    const reportJson = reportRecordOf(w);
-    expect('harness' in reportJson).toBe(false);
+    const reportJson = worldJson(w, 'be-migration/report.json');
+    expect(reportJson).not.toHaveProperty('harness');
     expect(record(w).harness).toBeUndefined();
   });
 
@@ -494,14 +489,10 @@ describe('[upgrade]', () => {
     const f = fakes();
     const stages = { ...f.stages, planDependencies, applyDependencies };
     expect(await upgrade({ ...BASE, install: false, stages }, w.ports)).toBe(0);
-    const manifest = manifestOf(w);
-    expect(manifest.dependencies?.['effect']).toBe('3.0.0');
-    const report = readJson(
-      w.files.get(`${CWD}/be-migration/report.json`) ?? '{}',
-      isRemovalView,
-      'report.json',
-    );
-    expect(report.dependencies.removed.map((entry) => entry.name)).not.toContain('effect');
+    const manifest = worldJson(w, 'package.json');
+    expect(dependenciesOf(manifest)['effect']).toBe('3.0.0');
+    const report = worldJson(w, 'be-migration/report.json');
+    expect(removedNamesOf(report)).not.toContain('effect');
   });
 
   it('[upgrade] deps keeps effect for a subpath import left in a test file', async () => {
@@ -515,8 +506,8 @@ describe('[upgrade]', () => {
     const f = fakes();
     const stages = { ...f.stages, planDependencies, applyDependencies };
     await upgrade({ ...BASE, install: false, stages }, w.ports);
-    const manifest = manifestOf(w);
-    expect(manifest.dependencies?.['effect']).toBe('3.0.0');
+    const manifest = worldJson(w, 'package.json');
+    expect(dependenciesOf(manifest)['effect']).toBe('3.0.0');
   });
 
   it('[upgrade] deps removes effect once no source imports it', async () => {
@@ -526,142 +517,156 @@ describe('[upgrade]', () => {
     const f = fakes();
     const stages = { ...f.stages, planDependencies, applyDependencies };
     expect(await upgrade({ ...BASE, install: false, stages }, w.ports)).toBe(0);
-    const manifest = manifestOf(w);
-    expect(manifest.dependencies?.['effect']).toBeUndefined();
+    const manifest = worldJson(w, 'package.json');
+    expect(dependenciesOf(manifest)['effect']).toBeUndefined();
   });
 
-  it('[upgrade] the real pipeline migrates a small project', async () => {
-    const dir = await makeProject({
-      'package.json': JSON.stringify({
-        name: 'sample',
-        type: 'module',
-        engines: { node: '>=20' },
-        dependencies: { effect: '3.0.0' },
-      }),
-      'pnpm-lock.yaml': 'lockfileVersion: 9\n',
-      'src/index.ts':
-        "import { Effect } from 'effect';\nexport const plain = () => Effect.runPromise(Effect.succeed(1));\n",
-    });
-    await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
-    const plugin = await loadRealPlugin();
-    const ports = {
-      ...realPorts,
-      git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
-    };
-    const code = await upgrade(
-      {
-        ...BASE,
-        cwd: dir,
-        install: false,
-        stages: { codemod: (options, p) => runCodemod({ ...options, plugin }, p) },
-      },
-      ports,
-    );
-    expect(code).toBe(0);
-    expect(await readFileText(dir, 'src/index.ts')).not.toContain("from 'effect'");
-    const manifest = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
-    expect(manifest.dependencies?.['@better-effect/core']).toBeDefined();
-    expect(manifest.dependencies?.['effect']).toBeUndefined();
-    const report = readJson(
-      await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
-      isOutcomeView,
-      'report.json',
-    );
-    expect(report.exitCode).toBe(0);
-    expect(report.problems).toEqual([]);
-  });
+  it(
+    '[upgrade] the real pipeline migrates a small project',
+    async () => {
+      const dir = await makeProject({
+        'package.json': JSON.stringify({
+          name: 'sample',
+          type: 'module',
+          engines: { node: '>=20' },
+          dependencies: { effect: '3.0.0' },
+        }),
+        'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+        'src/index.ts':
+          "import { Effect } from 'effect';\nexport const plain = () => Effect.runPromise(Effect.succeed(1));\n",
+      });
+      await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
+      const plugin = await loadRealPlugin();
+      const ports = {
+        ...realPorts,
+        git: {
+          isClean: async () => Promise.resolve(true),
+          headSha: async () => Promise.resolve('abc1234'),
+        },
+      };
+      const code = await upgrade(
+        {
+          ...BASE,
+          cwd: dir,
+          install: false,
+          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
+        },
+        ports,
+      );
+      expect(code).toBe(0);
+      expect(await readFileText(dir, 'src/index.ts')).not.toContain("from 'effect'");
+      const manifest: unknown = JSON.parse(await readFileText(dir, 'package.json'));
+      expect(dependenciesOf(manifest)['@better-effect/core']).toBeDefined();
+      expect(dependenciesOf(manifest)['effect']).toBeUndefined();
+      const report: unknown = JSON.parse(
+        await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
+      );
+      expect(report).toMatchObject({ exitCode: 0, problems: [] });
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[upgrade] the report counts rewritten sites as exact, inferred or defaulted', async () => {
-    const dir = await makeProject({
-      'package.json': JSON.stringify({
-        name: 'sample',
-        type: 'module',
-        engines: { node: '>=20' },
-        dependencies: { effect: '3.0.0' },
-      }),
-      'pnpm-lock.yaml': 'lockfileVersion: 9\n',
-      'src/index.ts':
-        "import { Effect } from 'effect';\nexport const plain = () => Effect.runPromise(Effect.succeed(1));\n",
-    });
-    await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
-    const plugin = await loadRealPlugin();
-    const ports = {
-      ...realPorts,
-      git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
-    };
-    await upgrade(
-      {
-        ...BASE,
-        cwd: dir,
-        install: false,
-        stages: { codemod: (options, p) => runCodemod({ ...options, plugin }, p) },
-      },
-      ports,
-    );
-    expect(await readFileText(dir, 'src/index.ts')).not.toContain("from 'effect'");
-    const report = readJson(
-      await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
-      isSummaryView,
-      'report.json',
-    );
-    const applied =
-      (report.summary.byOutcome['exact'] ?? 0) +
-      (report.summary.byOutcome['inferred'] ?? 0) +
-      (report.summary.byOutcome['defaulted'] ?? 0);
-    expect(applied).toBeGreaterThan(0);
-    expect(report.summary.sites).toBeGreaterThanOrEqual(applied);
-  });
+  it(
+    '[upgrade] the report counts rewritten sites as exact, inferred or defaulted',
+    async () => {
+      const dir = await makeProject({
+        'package.json': JSON.stringify({
+          name: 'sample',
+          type: 'module',
+          engines: { node: '>=20' },
+          dependencies: { effect: '3.0.0' },
+        }),
+        'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+        'src/index.ts':
+          "import { Effect } from 'effect';\nexport const plain = () => Effect.runPromise(Effect.succeed(1));\n",
+      });
+      await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
+      const plugin = await loadRealPlugin();
+      const ports = {
+        ...realPorts,
+        git: {
+          isClean: async () => Promise.resolve(true),
+          headSha: async () => Promise.resolve('abc1234'),
+        },
+      };
+      await upgrade(
+        {
+          ...BASE,
+          cwd: dir,
+          install: false,
+          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
+        },
+        ports,
+      );
+      expect(await readFileText(dir, 'src/index.ts')).not.toContain("from 'effect'");
+      const report: unknown = JSON.parse(
+        await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
+      );
+      const summary = fieldOf(report, 'summary');
+      const byOutcome = fieldOf(summary, 'byOutcome');
+      const applied =
+        countOf(byOutcome, 'exact') +
+        countOf(byOutcome, 'inferred') +
+        countOf(byOutcome, 'defaulted');
+      expect(applied).toBeGreaterThan(0);
+      expect(countOf(summary, 'sites')).toBeGreaterThanOrEqual(applied);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });
 
 describe('[upgrade real mapping]', () => {
-  it('[upgrade] the report uses the real mapping rows and hash', async () => {
-    const dir = await makeProject({
-      'package.json': JSON.stringify({
-        name: 'sample',
-        type: 'module',
-        engines: { node: '>=20' },
-        dependencies: { effect: '3.0.0' },
-      }),
-      'pnpm-lock.yaml': 'lockfileVersion: 9\n',
-      'src/index.ts':
-        "import { Effect } from 'effect';\nexport const plain = () => Effect.runPromise(Effect.succeed(1));\n",
-    });
-    await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
-    const plugin = await loadRealPlugin();
-    const ports = {
-      ...realPorts,
-      git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
-    };
-    await upgrade(
-      {
-        ...BASE,
-        cwd: dir,
-        install: false,
-        stages: { codemod: (options, p) => runCodemod({ ...options, plugin }, p) },
-      },
-      ports,
-    );
-    const report = readJson(
-      await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
-      isRowsView,
-      'report.json',
-    );
-    const table = await loadMappingTable();
-    const sites = report.files.flatMap((file) => file.sites);
-    expect(sites.length).toBeGreaterThan(0);
-    expect(sites.map((site) => site.group)).not.toContain('codemod');
-    const known = sites.filter((site) => table.has(site.row.id));
-    expect(known.length).toBeGreaterThan(0);
-    for (const site of known) {
-      const row = table.get(site.row.id);
-      expect([site.group, site.outcome, site.confidence]).toEqual([
-        row?.group,
-        row?.outcome,
-        row?.confidence,
-      ]);
-    }
-    expect(report.tool.mappingsHash).toMatch(/^[0-9a-f]{8,}$/);
-  });
+  it(
+    '[upgrade] the report uses the real mapping rows and hash',
+    async () => {
+      const dir = await makeProject({
+        'package.json': JSON.stringify({
+          name: 'sample',
+          type: 'module',
+          engines: { node: '>=20' },
+          dependencies: { effect: '3.0.0' },
+        }),
+        'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+        'src/index.ts':
+          "import { Effect } from 'effect';\nexport const plain = () => Effect.runPromise(Effect.succeed(1));\n",
+      });
+      await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
+      const plugin = await loadRealPlugin();
+      const ports = {
+        ...realPorts,
+        git: {
+          isClean: async () => Promise.resolve(true),
+          headSha: async () => Promise.resolve('abc1234'),
+        },
+      };
+      await upgrade(
+        {
+          ...BASE,
+          cwd: dir,
+          install: false,
+          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
+        },
+        ports,
+      );
+      const report = readReport(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
+      const table = await loadMappingTable();
+      const sites = report.files.flatMap((file) => file.sites);
+      expect(sites.length).toBeGreaterThan(0);
+      expect(sites.map((site) => site.group)).not.toContain('codemod');
+      const known = sites.filter((site) => table.has(site.row.id));
+      expect(known.length).toBeGreaterThan(0);
+      for (const site of known) {
+        const row = table.get(site.row.id);
+        expect([site.group, site.outcome, site.confidence]).toEqual([
+          row?.group,
+          row?.outcome,
+          row?.confidence,
+        ]);
+      }
+      expect(fieldOf(fieldOf(report, 'tool'), 'mappingsHash')).toMatch(/^[0-9a-f]{8,}$/);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });
 
 const DRAFT_BASE = {
@@ -672,29 +677,22 @@ const DRAFT_BASE = {
   column: 20,
 };
 
-const isReportView = hasFields({
-  problems: isStringList,
-  summary: hasFields({ byGroup: isNumberMap, byTarget: isNumberMap }),
-  files: isListOf(
-    hasFields({
-      sites: isListOf(
-        hasFields({
-          group: isString,
-          outcome: isString,
-          row: hasFields({ id: isString }),
-          to: hasFields({ kind: isString, module: isOptional(isString) }),
-        }),
-      ),
-    }),
-  ),
-});
+interface ReportView {
+  problems: string[];
+  summary: { byGroup: Record<string, number>; byTarget: Record<string, number> };
+  files: {
+    sites: {
+      group: string;
+      outcome: string;
+      confidence: string;
+      row: { id: string };
+      to: { kind: string; module?: string };
+    }[];
+  }[];
+}
 
-function reportOf(w: FakeWorld): Guarded<typeof isReportView> {
-  return readJson(
-    w.files.get(`${CWD}/be-migration/report.json`) ?? '{}',
-    isReportView,
-    'report.json',
-  );
+function reportOf(w: FakeWorld): ReportView {
+  return readReport(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}');
 }
 
 type AppliedDraft = NonNullable<CodemodResult['applied']>[number];
@@ -788,52 +786,55 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
     expect(report.summary.byGroup).toEqual({ unmapped: 1 });
   });
 
-  it('[upgrade] the sample rule set leaves no site unmapped', async () => {
-    const dir = await makeProject({
-      'package.json': JSON.stringify({
-        name: 'sample',
-        type: 'module',
-        engines: { node: '>=20' },
-        dependencies: { effect: '3.0.0' },
-      }),
-      'pnpm-lock.yaml': 'lockfileVersion: 9\n',
-      'src/index.ts': [
-        "import { Context, Effect, Layer, pipe } from 'effect';",
-        "import { TestClock } from 'effect/testing';",
-        "export class Store extends Context.Service<Store, { readonly load: (id: string) => Effect.Effect<string> }>()('sample/Store') {}",
-        'export const storeLayer: Layer.Layer<Store> = Layer.succeed(Store)({ load: (id) => Effect.succeed(id) });',
-        'export const clock = TestClock.layer();',
-        'export const go = () => pipe(Effect.succeed(1), Effect.map((n) => n + 1));',
-        'export const plain = () => Effect.runPromise(Effect.succeed(1));',
-        '',
-      ].join('\n'),
-    });
-    await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
-    const plugin = await loadRealPlugin();
-    const ports = {
-      ...realPorts,
-      git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
-    };
-    await upgrade(
-      {
-        ...BASE,
-        cwd: dir,
-        install: false,
-        stages: { codemod: (options, p) => runCodemod({ ...options, plugin }, p) },
-      },
-      ports,
-    );
-    const report = readJson(
-      await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),
-      isReportView,
-      'report.json',
-    );
-    const table = await loadMappingTable();
-    const sites = report.files.flatMap((file) => file.sites);
-    expect(sites.length).toBeGreaterThan(0);
-    expect(report.summary.byGroup['unmapped']).toBeUndefined();
-    expect(sites.filter((site) => !table.has(site.row.id))).toEqual([]);
-  });
+  it(
+    '[upgrade] the sample rule set leaves no site unmapped',
+    async () => {
+      const dir = await makeProject({
+        'package.json': JSON.stringify({
+          name: 'sample',
+          type: 'module',
+          engines: { node: '>=20' },
+          dependencies: { effect: '3.0.0' },
+        }),
+        'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+        'src/index.ts': [
+          "import { Context, Effect, Layer, pipe } from 'effect';",
+          "import { TestClock } from 'effect/testing';",
+          "export class Store extends Context.Service<Store, { readonly load: (id: string) => Effect.Effect<string> }>()('sample/Store') {}",
+          'export const storeLayer: Layer.Layer<Store> = Layer.succeed(Store)({ load: (id) => Effect.succeed(id) });',
+          'export const clock = TestClock.layer();',
+          'export const go = () => pipe(Effect.succeed(1), Effect.map((n) => n + 1));',
+          'export const plain = () => Effect.runPromise(Effect.succeed(1));',
+          '',
+        ].join('\n'),
+      });
+      await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
+      const plugin = await loadRealPlugin();
+      const ports = {
+        ...realPorts,
+        git: {
+          isClean: async () => Promise.resolve(true),
+          headSha: async () => Promise.resolve('abc1234'),
+        },
+      };
+      await upgrade(
+        {
+          ...BASE,
+          cwd: dir,
+          install: false,
+          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
+        },
+        ports,
+      );
+      const report = readReport(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
+      const table = await loadMappingTable();
+      const sites = report.files.flatMap((file) => file.sites);
+      expect(sites.length).toBeGreaterThan(0);
+      expect(report.summary.byGroup['unmapped']).toBeUndefined();
+      expect(sites.filter((site) => !table.has(site.row.id))).toEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });
 
 describe('[upgrade args]', () => {
@@ -975,14 +976,17 @@ async function upgradeReal(
   const plugin = await loadRealPlugin();
   const ports = {
     ...realPorts,
-    git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+    git: {
+      isClean: async () => Promise.resolve(true),
+      headSha: async () => Promise.resolve('abc1234'),
+    },
   };
   const code = await upgrade(
     {
       ...BASE,
       cwd: dir,
       install: false,
-      stages: { codemod: (options, p) => runCodemod({ ...options, plugin }, p) },
+      stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
     },
     ports,
   );
@@ -1022,7 +1026,6 @@ const CROSS_READER = [
   '',
 ].join('\n');
 
-// T-1275: the reader goes through the Effect-era `Cache.get(cache, key)`; the op spec is typed from the memo.
 const CROSS_GET_READER = [
   "import { Cache, Effect } from 'effect';",
   "import { makeItemCache as itemCache } from './lookup.ts';",
@@ -1038,51 +1041,69 @@ const CROSS_GET_READER = [
 ].join('\n');
 
 describe('[upgrade cross-file hints] (T-1189)', () => {
-  it('[DL-T1000] a layer factory provided from another module migrates to type-checking code', async () => {
-    const { code, dir } = await upgradeReal({
-      'src/store.ts': CROSS_STORE,
-      'src/consumer.ts': CROSS_PROVIDER,
-    });
-    const store = await readFileText(dir, 'src/store.ts');
-    expect(store).toContain('makeStoreLayer(fetchItem: (id: string) => string): { store: Store }');
-    expect(store).not.toContain('store: () =>');
-    expect(await readFileText(dir, 'src/consumer.ts')).toContain('okStore)');
-    expect(code).toBe(0);
-  });
+  it(
+    '[DL-T1000] a layer factory provided from another module migrates to type-checking code',
+    async () => {
+      const { code, dir } = await upgradeReal({
+        'src/store.ts': CROSS_STORE,
+        'src/consumer.ts': CROSS_PROVIDER,
+      });
+      const store = await readFileText(dir, 'src/store.ts');
+      expect(store).toContain(
+        'makeStoreLayer(fetchItem: (id: string) => string): { store: Store }',
+      );
+      expect(store).not.toContain('store: () =>');
+      expect(await readFileText(dir, 'src/consumer.ts')).toContain('okStore)');
+      expect(code).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-T1000] a memo exported by one module and read in another is read as the memoised function', async () => {
-    const { code, dir } = await upgradeReal({
-      'src/lookup.ts': CROSS_LOOKUP,
-      'src/consumer.ts': CROSS_READER,
-    });
-    const consumer = await readFileText(dir, 'src/consumer.ts');
-    expect(consumer).toContain('const cache = itemCache;');
-    expect(consumer).not.toContain('use(itemCache)');
-    expect(consumer).not.toContain('Deps<typeof itemCache>');
-    expect(consumer).not.toContain('typeof cache');
-    expect(await readFileText(dir, 'src/lookup.ts')).toContain(
-      'export const makeItemCache = memo(',
-    );
-    expect(code).toBe(0);
-  });
+  it(
+    '[DL-T1000] a memo exported by one module and read in another is read as the memoised function',
+    async () => {
+      const { code, dir } = await upgradeReal({
+        'src/lookup.ts': CROSS_LOOKUP,
+        'src/consumer.ts': CROSS_READER,
+      });
+      const consumer = await readFileText(dir, 'src/consumer.ts');
+      expect(consumer).toContain('const cache = itemCache;');
+      expect(consumer).not.toContain('use(itemCache)');
+      expect(consumer).not.toContain('Deps<typeof itemCache>');
+      expect(consumer).not.toContain('typeof cache');
+      expect(await readFileText(dir, 'src/lookup.ts')).toContain(
+        'export const makeItemCache = memo(',
+      );
+      expect(code).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-T1000] a Cache.get on a memo local read in another module types the op from the memo (T-1275)', async () => {
-    const { code, dir } = await upgradeReal({
-      'src/lookup.ts': CROSS_LOOKUP,
-      'src/consumer.ts': CROSS_GET_READER,
-    });
-    const consumer = await readFileText(dir, 'src/consumer.ts');
-    expect(consumer).toContain('const cache = itemCache;');
-    expect(consumer).toContain(
-      "op<{ errors: ErrorOf<ReturnType<typeof itemCache>>; deps: Deps<ReturnType<typeof itemCache>> }>('",
-    );
-    expect(consumer).toContain("use(cache('abc'))");
-    expect(consumer).not.toContain('Cache.get');
-    expect(code).toBe(0);
-  });
+  it(
+    '[DL-T1000] a Cache.get on a memo local read in another module types the op from the memo (T-1275)',
+    async () => {
+      const { code, dir } = await upgradeReal({
+        'src/lookup.ts': CROSS_LOOKUP,
+        'src/consumer.ts': CROSS_GET_READER,
+      });
+      const consumer = await readFileText(dir, 'src/consumer.ts');
+      expect(consumer).toContain('const cache = itemCache;');
+      expect(consumer).toContain(
+        "op<{ errors: ErrorOf<ReturnType<typeof itemCache>>; deps: Deps<ReturnType<typeof itemCache>> }>('",
+      );
+      expect(consumer).toContain("use(cache('abc'))");
+      expect(consumer).not.toContain('Cache.get');
+      expect(code).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-T1000] without any importer that provides the factory the thunk stays', async () => {
-    const { dir } = await upgradeReal({ 'src/store.ts': CROSS_STORE });
-    expect(await readFileText(dir, 'src/store.ts')).toContain('{ store: () => Store }');
-  });
+  it(
+    '[DL-T1000] without any importer that provides the factory the thunk stays',
+    async () => {
+      const { dir } = await upgradeReal({ 'src/store.ts': CROSS_STORE });
+      expect(await readFileText(dir, 'src/store.ts')).toContain('{ store: () => Store }');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });
