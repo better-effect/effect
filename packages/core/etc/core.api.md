@@ -61,6 +61,7 @@ import { Scope } from '@better-effect/kernel';
 import { scope } from '@better-effect/kernel';
 import { ScopeOptions } from '@better-effect/kernel';
 import { settle } from '@better-effect/kernel';
+import { settleSync } from '@better-effect/kernel';
 import { SleepOptions } from '@better-effect/kernel';
 import { SpawnOptions } from '@better-effect/kernel';
 import { SpecDeps } from '@better-effect/kernel';
@@ -243,6 +244,8 @@ export { scope }
 export { ScopeOptions }
 
 export { settle }
+
+export { settleSync }
 
 // @public (undocumented)
 export function shield<A, E, R>(target: Op<A, E, R>): NoInfer<Op<A, E, R>>;
