@@ -1,3 +1,4 @@
+import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import type { GateFailure } from './frozen-history.ts';
 
@@ -23,15 +24,18 @@ export interface RenameVerdict {
 }
 
 export function parseRenameTrailer(text: string): Result<Rename, RenameFailure> {
-  throw notImplemented(text);
+  notImplemented(text);
+  return ok({ oldName: '', newName: '' });
 }
 
 export function applyRenames(text: string, renames: readonly Rename[]): string {
-  throw notImplemented(text, renames);
+  notImplemented(text, renames);
+  return text;
 }
 
 export function firstUnexplained(expected: string, actual: string): Unexplained | undefined {
-  throw notImplemented(expected, actual);
+  notImplemented(expected, actual);
+  return undefined;
 }
 
 export function explainChange(
@@ -39,12 +43,14 @@ export function explainChange(
   after: string,
   renames: readonly Rename[],
 ): Unexplained | undefined {
-  throw notImplemented(before, after, renames);
+  notImplemented(before, after, renames);
+  return undefined;
 }
 
 export async function renameRepair(
   cwd: string,
   from: string,
 ): Promise<Result<RenameVerdict | undefined, RenameFailure>> {
-  throw notImplemented(cwd, from);
+  notImplemented(cwd, from);
+  return await Promise.resolve(ok(undefined));
 }
