@@ -25,7 +25,7 @@ describe('cache/memo', () => {
     const getSecret = memo((arn: string) => fetchSecret(arn), {
       key: (arn: string) => arn,
     });
-    const calls = Array.from({ length: 10 }, () => call(getSecret('arn:one')));
+    const calls = Array.from({ length: 10 }, async () => await call(getSecret('arn:one')));
     await flush();
     gate.resolve('s3cret');
     const results = await Promise.all(calls);

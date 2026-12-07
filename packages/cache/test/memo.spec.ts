@@ -53,7 +53,7 @@ describe('cache/memo', () => {
     const clock = fakeClock();
     const l = loader<string, number, never>(always(succeed(5, 100)));
     const m = memo(l.factory, { key: id });
-    const calls = [1, 2, 3].map(() => call(m('k'), { clock }));
+    const calls = [1, 2, 3].map(async () => await call(m('k'), { clock }));
     await flush();
     await clock.advance(100);
     const results = await Promise.all(calls);
@@ -67,7 +67,7 @@ describe('cache/memo', () => {
     const F = failure(1);
     const failing = loader<string, number, Failure>(always(failWith(F, 100)));
     const mf = memo(failing.factory, { key: id });
-    const failed = [1, 2, 3].map(() => call(mf('k'), { clock }));
+    const failed = [1, 2, 3].map(async () => await call(mf('k'), { clock }));
     await flush();
     await clock.advance(100);
     for (const outcome of await Promise.all(failed)) {
@@ -92,7 +92,7 @@ describe('cache/memo', () => {
           });
         const m = memo(slow, { key: id, capacity: 1 });
         const started = performance.now();
-        const calls = Array.from({ length: waiters }, () => call(m('k')));
+        const calls = Array.from({ length: waiters }, async () => await call(m('k')));
         const results = await Promise.all(calls);
         return {
           ms: performance.now() - started,
@@ -123,7 +123,7 @@ describe('cache/memo', () => {
       return 1;
     });
     const m = memo(() => sub);
-    const calls = [1, 2, 3].map(() => call(m(), { clock }));
+    const calls = [1, 2, 3].map(async () => await call(m(), { clock }));
     await flush();
     await clock.advance(10);
     const results = await Promise.all(calls);
@@ -133,14 +133,14 @@ describe('cache/memo', () => {
     let innerRuns = 0;
     const joined: Promise<unknown>[] = [];
     const joining = memo((): Op<number> =>
-      op('joining')(() => {
+      op('joining')(async () => {
         innerRuns += 1;
         joined.push(startJoining());
-        return Promise.resolve(42);
+        return await Promise.resolve(42);
       }),
     );
     const joiningCall = (): Op<number> => joining();
-    const startJoining = (): Promise<unknown> => call(joiningCall());
+    const startJoining = async (): Promise<unknown> => await call(joiningCall());
     const outer = await call(joining());
     expect(outer).toEqual({ kind: 'ok', value: 42 });
     expect(await Promise.all(joined)).toEqual([{ kind: 'ok', value: 42 }]);

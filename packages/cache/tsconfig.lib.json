@@ -8,9 +8,6 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../kernel/tsconfig.lib.json"
-    },
-    {
       "path": "../test/tsconfig.lib.json"
     },
     {

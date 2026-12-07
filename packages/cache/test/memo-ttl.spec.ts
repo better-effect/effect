@@ -3,10 +3,10 @@ import type { Op, Result } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
-import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { HOUR, MINUTE, SECOND, failure, id } from './support/memo-fixtures.ts';
 import type { Failure } from './support/memo-fixtures.ts';
 import { always, call, failWith, flush, loader, succeed } from './support/ops.ts';
+import { start } from './support/scoped-call.ts';
 
 describe('cache/memo', () => {
   it('[B-Cache-coreconc01-03] default ttl keeps successes and typed failures alike (supersedes success-only default)', async () => {
@@ -131,13 +131,12 @@ describe('cache/memo', () => {
     ]);
     expect(l.loads).toHaveLength(3);
 
-    const controller = abortController();
     const hanging = loader<string, string, Failure>(always(succeed('never', HOUR)));
     const mh = memo(hanging.factory, { key: id, ttl });
-    const aborted = call(mh('stuck'), { clock, signal: controller.signal });
+    const aborted = start(mh('stuck'), { clock });
     await flush();
-    controller.abort('stop');
-    expect((await aborted).kind).toBe('aborted');
+    aborted.abort('stop');
+    expect((await aborted.done).kind).toBe('aborted');
     expect(calls).toHaveLength(3);
 
     await clock.advance(SECOND + 1);

@@ -3,7 +3,6 @@ import type { Op } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
-import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { HOUR, id, releasedOrAborted } from './support/memo-fixtures.ts';
 import {
   always,
@@ -16,23 +15,24 @@ import {
   throwNow,
   untilAborted,
 } from './support/ops.ts';
+import { start } from './support/scoped-call.ts';
+import type { ScopedCall } from './support/scoped-call.ts';
 
 describe('cache/memo', () => {
   it('[B-Cache-coreconc01-09] an aborted load is never stored', async () => {
-    const controller = abortController();
     let loads = 0;
     const load: (key: string) => Op<string> = () =>
       op('m')<string>(async (ctx) => {
         loads += 1;
         if (loads === 1) {
-          controller.abort('stop');
+          first.abort('stop');
           return untilAborted(ctx.signal);
         }
         return 'second';
       });
     const m = memo(load, { key: id });
-    const first = await call(m('k'), { signal: controller.signal });
-    expect(first.kind).toBe('aborted');
+    const first: ScopedCall<string, never> = start(m('k'));
+    expect((await first.done).kind).toBe('aborted');
     const second = await call(m('k'));
     expect(second).toEqual({ kind: 'ok', value: 'second' });
     expect(loads).toBe(2);
@@ -73,7 +73,7 @@ describe('cache/memo', () => {
     const kaboom = new Error('kaboom');
     const l = loader<string, number, never>(always(blow(kaboom, 10)));
     const m = memo(l.factory, { key: id });
-    const waiters = [1, 2, 3].map(() => call(m('k'), { clock }));
+    const waiters = [1, 2, 3].map(async () => await call(m('k'), { clock }));
     await flush();
     await clock.advance(10);
     for (const outcome of await Promise.all(waiters)) {
@@ -90,14 +90,13 @@ describe('cache/memo', () => {
     const clock = fakeClock();
     const l = loader<string, string, never>(always(succeed('value', 100)));
     const m = memo(l.factory, { key: id });
-    const controllers = [abortController(), abortController(), abortController()];
-    const waiters = controllers.map((c) => call(m('k'), { clock, signal: c.signal }));
+    const waiters = [1, 2, 3].map(() => start(m('k'), { clock }));
     await flush();
-    controllers[0]?.abort('r1');
-    expect(await waiters[0]).toEqual({ kind: 'aborted', reason: 'r1' });
+    waiters[0]?.abort('r1');
+    expect(await waiters[0]?.done).toEqual({ kind: 'aborted', reason: 'r1' });
     await clock.advance(100);
-    expect(await waiters[1]).toEqual({ kind: 'ok', value: 'value' });
-    expect(await waiters[2]).toEqual({ kind: 'ok', value: 'value' });
+    expect(await waiters[1]?.done).toEqual({ kind: 'ok', value: 'value' });
+    expect(await waiters[2]?.done).toEqual({ kind: 'ok', value: 'value' });
     expect(l.loads).toHaveLength(1);
 
     const cleanup = deferred<undefined>();
@@ -115,8 +114,7 @@ describe('cache/memo', () => {
         }
       });
     const second = memo(slowCleanup, { key: id });
-    const all = [abortController(), abortController(), abortController()];
-    const calls = all.map((c) => call(second('k'), { clock, signal: c.signal }));
+    const all = [1, 2, 3].map(() => start(second('k'), { clock }));
     await flush();
     for (const c of all) c.abort('gone');
     await flush();
@@ -127,7 +125,7 @@ describe('cache/memo', () => {
     await clock.advance(100);
     expect(await fresh).toEqual({ kind: 'ok', value: 'load-2' });
     cleanup.resolve(undefined);
-    for (const outcome of await Promise.all(calls)) expect(outcome.kind).toBe('aborted');
+    for (const aborted of all) expect((await aborted.done).kind).toBe('aborted');
   });
 
   it('[B-Effect-coreconc01-05] aborting the only caller never leaves a stuck entry', async () => {
@@ -136,9 +134,9 @@ describe('cache/memo', () => {
       succeed(`v-${String(n)}`, n === 1 ? 100 : 0),
     );
     const before = memo(l1.factory, { key: id });
-    const early = abortController();
-    early.abort('early');
-    expect((await call(before('k'), { clock, signal: early.signal })).kind).toBe('aborted');
+    expect((await call(before('k'), { clock, signal: AbortSignal.abort('early') })).kind).toBe(
+      'aborted',
+    );
     const afterEarly = call(before('k'), { clock });
     await flush();
     await clock.advance(100);
@@ -148,21 +146,19 @@ describe('cache/memo', () => {
       succeed(`v-${String(n)}`, n === 1 ? 100 : 0),
     );
     const during = memo(l2.factory, { key: id });
-    const mid = abortController();
-    const interrupted = call(during('k'), { clock, signal: mid.signal });
+    const interrupted = start(during('k'), { clock });
     await flush();
-    mid.abort('mid');
-    expect((await interrupted).kind).toBe('aborted');
+    interrupted.abort('mid');
+    expect((await interrupted.done).kind).toBe('aborted');
     expect((await call(during('k'), { clock })).kind).toBe('ok');
 
     const l3 = loader<string, string, never>(always(succeed('done', 100)));
     const after = memo(l3.factory, { key: id });
-    const late = abortController();
-    const finished = call(after('k'), { clock, signal: late.signal });
+    const finished = start(after('k'), { clock });
     await flush();
     await clock.advance(100);
-    await finished;
-    late.abort('late');
+    await finished.done;
+    finished.abort('late');
     expect(await call(after('k'), { clock })).toEqual({
       kind: 'ok',
       value: 'done',
@@ -186,14 +182,13 @@ describe('cache/memo', () => {
         }),
       { key: id, capacity: 1 },
     );
-    const controller = abortController();
-    const a = call(m(1), { signal: controller.signal });
+    const a = start(m(1));
     await flush();
     await call(m(2));
     const b = call(m(1));
     await flush();
-    controller.abort('a-gone');
-    expect((await a).kind).toBe('aborted');
+    a.abort('a-gone');
+    expect((await a.done).kind).toBe('aborted');
     const c = call(m(1));
     await flush();
     gates[1]?.resolve(undefined);
@@ -229,12 +224,11 @@ describe('cache/memo', () => {
 
     const l = loader<string, string, never>((_k, n) => succeed(`load-${String(n)}`, 100));
     const mc = memo(l.factory, { key: id });
-    const controller = abortController();
-    const aborted = call(mc('k'), { clock, signal: controller.signal });
+    const aborted = start(mc('k'), { clock });
     await flush();
     await clock.advance(50);
-    controller.abort('stop');
-    expect((await aborted).kind).toBe('aborted');
+    aborted.abort('stop');
+    expect((await aborted.done).kind).toBe('aborted');
     const next = call(mc('k'), { clock });
     await flush();
     await clock.advance(100);
