@@ -29,7 +29,6 @@ const INVALID_KEYS: readonly InvalidKey[] = [
 ];
 
 interface UntypedCaller {
-  // eslint-disable-next-line @typescript-eslint/method-signature-style -- the helper takes functions with other argument types
   call(key: unknown): Op<number, never, object>;
 }
 
