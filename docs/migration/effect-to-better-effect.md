@@ -862,7 +862,7 @@ The run of `scenario()` gives this log: `first:1`, `second:1`, `calls:1`, `other
 
 ## services-wire
 
-Services and wire. Layers become a plain map of factories handed to `wire`. A factory reads the services it needs from its deps; the build follows that order, runs independent ones in parallel, and disposing the handle closes them in reverse order. The build is lazy: the first run of `app.deps` builds, and a failed build is not kept (SP-14).
+Services and wire. Layers become a plain map of factories handed to `wire`. A factory reads the services it needs from its deps; the build follows that order, runs independent ones in parallel, and disposing the handle closes them in reverse order. The build is lazy: the first run of `app` builds, and a failed build is not kept (SP-14).
 
 Before (Effect style, a sketch in plain text, not compiled):
 
@@ -905,7 +905,7 @@ export async function scenario(): Promise<readonly string[]> {
       },
     }),
   });
-  const built = await run(app.deps);
+  const built = await run(app);
   if (built.kind === 'ok') log.push(`handler:${String(built.value.handler.answer())}`);
   // Disposal runs in the reverse of the build order.
   await app[Symbol.asyncDispose]();

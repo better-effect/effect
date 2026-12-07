@@ -7,6 +7,8 @@ const LITERAL_MESSAGE =
 const REGEX_MESSAGE =
   'Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`';
 const FIX_COMMAND = '. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+const HAND_REPAIR =
+  '. No mechanical fix applies here. If nothing changes the value, wrap it by hand. If this module changes it, create it inside the function, op or scope that changes it';
 
 type Rewrite = readonly [source: string, expected: string];
 
@@ -162,6 +164,54 @@ const WITHOUT_FIX: readonly (readonly [label: string, source: string])[] = [
   ['an opaque call', 'const made = create();'],
 ];
 
+type NoFix = readonly [label: string, source: string, messageId: string, base: string];
+
+const NO_FIX_MESSAGES: readonly NoFix[] = [
+  ['a mutable array annotation', 'const X: number[] = [1];', 'unfrozenLiteral', LITERAL_MESSAGE],
+  [
+    'an object destructuring declarator',
+    'const { a } = { a: 1 };',
+    'unfrozenLiteral',
+    LITERAL_MESSAGE,
+  ],
+  [
+    'a method that uses this',
+    'const X = { count: 0, bump() { return this.count; } };',
+    'unfrozenLiteral',
+    LITERAL_MESSAGE,
+  ],
+  [
+    'a static class field',
+    'class Holder { static items = [1]; }',
+    'unfrozenLiteral',
+    LITERAL_MESSAGE,
+  ],
+  [
+    'a module that binds Object',
+    "import { Object } from './fake.ts';\nconst X = [1];",
+    'unfrozenLiteral',
+    LITERAL_MESSAGE,
+  ],
+  [
+    'a static regular expression field',
+    'class Holder { static word = /a/u; }',
+    'unfrozenRegex',
+    REGEX_MESSAGE,
+  ],
+  [
+    'a regular expression in a module that binds Object',
+    "import { Object } from './fake.ts';\nconst X = /a/u;",
+    'unfrozenRegex',
+    REGEX_MESSAGE,
+  ],
+  [
+    'a regular expression the module writes',
+    'const X = /a/u;\nX.compile("b");',
+    'unfrozenRegex',
+    REGEX_MESSAGE,
+  ],
+];
+
 describe('no-module-state autofix', () => {
   it('[MS-15] a flat literal gets one wrap, with as const and satisfies kept inside', () => {
     expectRewrites([
@@ -245,5 +295,26 @@ describe('no-module-state autofix', () => {
     )) {
       expect(message.message).not.toContain('--fix');
     }
+  });
+
+  it('[MS-21] a literal or regex finding with no fix names no command and says how to repair it by hand', () => {
+    for (const [label, literal, rest] of WRITTEN) {
+      const messages = firstLine(`const X = ${literal};\n${rest}`);
+      expect(
+        messages.map((message) => message.message),
+        label,
+      ).toEqual([`${LITERAL_MESSAGE}${HAND_REPAIR}`]);
+    }
+    for (const [label, source, messageId, base] of NO_FIX_MESSAGES) {
+      const messages = lint(source);
+      expect(messages.length, label).toBe(1);
+      expect(messages[0]?.messageId, label).toBe(messageId);
+      expect(messages[0]?.fix, label).toBeUndefined();
+      expect(messages[0]?.message, label).toBe(`${base}${HAND_REPAIR}`);
+      expect(messages[0]?.message, label).not.toContain('--fix');
+    }
+    const [fixable, written] = lint('const A = [1];\nconst B = [2];\nB.push(3);');
+    expect(fixable?.message).toBe(`${LITERAL_MESSAGE}${FIX_COMMAND}`);
+    expect(written?.message).toBe(`${LITERAL_MESSAGE}${HAND_REPAIR}`);
   });
 });
