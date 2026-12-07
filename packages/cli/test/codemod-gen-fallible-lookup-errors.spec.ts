@@ -158,9 +158,9 @@ describe('codemod over a fallible cache lookup (T-1400)', () => {
   it('[T-1400] the run wrapper of a ManagedRuntime read declares the lookup failure and type-checks', async () => {
     const { dir, text } = await migrate('src/runtime.ts', RUNTIME_READS);
     expect(text).toContain("op<{ errors: ErrorOf<ReturnType<typeof c>> }>('runtime_L7')");
-    expect(text).toContain("provide(c('a'), await use(rt.deps))");
+    expect(text).toContain("provide(c('a'), await use(rt))");
     expect(text).toContain("op<{ errors: ErrorOf<ReturnType<typeof local>> }>('runtime_L10')");
-    expect(text).toContain("provide(local('b'), await use(rt.deps))");
+    expect(text).toContain("provide(local('b'), await use(rt))");
     expect(text).not.toContain('rt.runPromise');
     await expectCleanAndStable(dir, 'src/runtime.ts', text);
   }, 120_000);

@@ -18,6 +18,10 @@ const REGEX_MESSAGE =
   'Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
 const LET_MESSAGE =
   'A module-level `let` or `var` holds state that every caller of this module shares. Fix: use `const` with an immutable value, or move the state into a function, an op or a scope';
+const HAND_REPAIR =
+  '. No mechanical fix applies here. If nothing changes the value, wrap it by hand. If this module changes it, create it inside the function, op or scope that changes it';
+const LITERAL_BASE =
+  'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too';
 const FIRST = 'packages/alpha/src/one.ts';
 const SECOND = 'packages/beta/src/two.ts';
 const SPEC = 'packages/alpha/src/one.spec.ts';
@@ -274,5 +278,21 @@ describe('module-state-report', () => {
       'total: 3',
     ]);
     expect(bytesOf(root, files)).toEqual(files);
+  });
+
+  it('[MR-13] a finding with no fix shows the hand repair, and --fix writes nothing', () => {
+    const files = { [FIRST]: "export const NAMES = ['a'];\nNAMES.push('b');\n" };
+    const root = temporaryTree(files);
+    for (const result of [report(root), runScript(['--root', root, '--fix'], WORKSPACE)]) {
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toBe('');
+      expect(linesOf(result.stdout)).toEqual([
+        `${FIRST}:1:22 unfrozenLiteral ${LITERAL_BASE}${HAND_REPAIR}`,
+        'alpha: 1',
+        'total: 1',
+      ]);
+      expect(result.stdout).not.toContain('fixed:');
+      expect(bytesOf(root, files)).toEqual(files);
+    }
   });
 });
