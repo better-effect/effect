@@ -260,7 +260,7 @@ function exitFor(
   if (stoppedBecause === 'zero-findings') return 0;
   if (stoppedBecause === 'harness-failed') return 3;
   if (stoppedBecause === 'fence-violated') {
-    return violations.every((v) => v.startsWith(`${reportDir}/`)) ? 1 : 4;
+    return violations.every((violation) => violation.startsWith(`${reportDir}/`)) ? 1 : 4;
   }
   return 1;
 }
