@@ -159,6 +159,24 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'no-foreign-fail',
+      goal: "Only an op's own fail ends that op as a failure (DL-333)",
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      docRow: 'D1 DL-333',
+      status: 'built',
+      messages: {
+        foreignFail: [
+          "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
+          "use this op's own `fail` and declare the error in this op's spec",
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'no-fail-without-return',
       goal: 'A failure ends the op body (G1)',
       severity: 'error',

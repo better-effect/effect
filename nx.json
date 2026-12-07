@@ -100,7 +100,14 @@
       "inputs": [
         "production",
         "^production",
+        "{workspaceRoot}/packages/core/package.json",
+        "{workspaceRoot}/packages/core/src/**/*",
+        "{workspaceRoot}/packages/kernel/package.json",
+        "{workspaceRoot}/packages/kernel/src/**/*",
         "{workspaceRoot}/tools/scripts/api-report.ts",
+        "{workspaceRoot}/tools/scripts/api-report-error.ts",
+        "{workspaceRoot}/tools/scripts/api-report-settings.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
     },
