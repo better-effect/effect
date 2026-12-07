@@ -1,6 +1,12 @@
 import type { MessageTable } from './catalogue-constants.ts';
 
 export const MESSAGE_CONTRACTS_B: MessageTable = {
+  'no-foreign-fail': {
+    foreignFail: [
+      "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
+      "use this op's own `fail` and declare the error in this op's spec",
+    ],
+  },
   'no-result-in-factory': {
     resultInFactory: [
       'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',

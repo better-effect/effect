@@ -4,6 +4,7 @@ import type { RuleName } from '../src/index.ts';
 import plugin from '../src/index.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
+import { noForeignFailRule } from '../src/rules/no-foreign-fail.ts';
 import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
 
@@ -91,6 +92,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-escaping-lease-value': true,
   'no-fail-without-return': true,
   'no-floating-op': true,
+  'no-foreign-fail': true,
   'no-floating-spawn': true,
   'no-generator-ops': true,
   'no-generic-error': true,
@@ -209,6 +211,10 @@ describe('lint public entry', () => {
 
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {
     expect(registry['kernel-boundary']).toBe(kernelBoundaryRule);
+  });
+
+  it('[registry] no-foreign-fail is registered as the no-foreign-fail rule module', () => {
+    expect(registry['no-foreign-fail']).toBe(noForeignFailRule);
   });
 
   it('[registry] no-weakmap-side-table is registered as the no-weakmap-side-table rule module', () => {

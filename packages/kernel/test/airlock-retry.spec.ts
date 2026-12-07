@@ -5,10 +5,20 @@ import { NamedError } from '../src/named-error.ts';
 import type { Result } from '../src/result.ts';
 import { run } from '../src/run.ts';
 import type { Op, RunContext } from '../src/types.ts';
+import { abortController } from './support/abort-controller.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
 import type { ManualClock } from './support/manual-clock.ts';
-import { defectOf, failureOf, flush, reasonOf, spy, untilAborted } from './support/ops.ts';
+import {
+  defectOf,
+  failureOf,
+  flush,
+  reasonOf,
+  spy,
+  throwNow,
+  untilAborted,
+} from './support/ops.ts';
+import { thenableOf } from './support/thenable.ts';
 
 class ConnectionLost extends NamedError('ConnectionLost')<{ cause: unknown }> {
   readonly transient = true as const;
@@ -53,7 +63,7 @@ function classifier(): {
 
 function flaky(clock: ManualClock, failing: number, value = 0, message = 'lost') {
   const at: number[] = [];
-  const call = (): Promise<number> => {
+  const call = async (): Promise<number> => {
     at.push(clock.monotonic());
     return at.length > failing ? Promise.resolve(value) : Promise.reject(new Error(message));
   };
@@ -63,7 +73,7 @@ function flaky(clock: ManualClock, failing: number, value = 0, message = 'lost')
 const always = Number.POSITIVE_INFINITY;
 const half = (): number => 0.5;
 
-function start<A, E>(
+async function start<A, E>(
   target: Op<A, E>,
   clock: ManualClock,
   random: () => number = half,
@@ -88,13 +98,8 @@ function expectRange(make: () => unknown, message: string): void {
   expect(make).toThrow(message);
 }
 
-const thenableOf = (answer: boolean): PromiseLike<boolean> => ({
-  // oxlint-disable-next-line unicorn/no-thenable -- the scenario needs a hand-made thenable
-  then: (onFulfilled, onRejected) => Promise.resolve(answer).then(onFulfilled, onRejected),
-});
-
 const LATER_ANSWERS: ReadonlyArray<readonly [string, (answer: boolean) => PromiseLike<boolean>]> = [
-  ['a promise', (answer) => Promise.resolve(answer)],
+  ['a promise', async (answer) => Promise.resolve(answer)],
   ['a thenable that is no promise', thenableOf],
 ];
 
@@ -103,6 +108,11 @@ const TAG_OPTIONS: ReadonlyArray<
 > = [
   ["'QueryFailed'", 'QueryFailed'],
   ["['QueryFailed', 'Refused']", ['QueryFailed', 'Refused']],
+];
+
+const ABORTED_OPTIONS: ReadonlyArray<readonly [string, { readonly times?: number }]> = [
+  ['the default options', {}],
+  ['times 0', { times: 0 }],
 ];
 
 const COUNTED_POLICIES = [
@@ -127,31 +137,19 @@ const throttled =
   };
 
 const FAILING_CALLBACKS: ReadonlyArray<
-  readonly [string, (classify: (thrown: unknown) => Failure, k: Error) => Airlock<Failure>]
+  readonly [string, (classify: (thrown: unknown) => Failure, broken: Error) => Airlock<Failure>]
 > = [
   [
     'a predicate that throws',
-    (classify, k) =>
-      airlock({
-        classify,
-        retryOnError: () => {
-          throw k;
-        },
-      }),
+    (classify, broken) => airlock({ classify, retryOnError: () => throwNow(broken) }),
   ],
   [
     'a predicate that rejects',
-    (classify, k) => airlock({ classify, retryOnError: () => Promise.reject(k) }),
+    (classify, broken) => airlock({ classify, retryOnError: async () => Promise.reject(broken) }),
   ],
   [
     'a policy that throws',
-    (classify, k) =>
-      airlock({
-        classify,
-        policy: () => {
-          throw k;
-        },
-      }),
+    (classify, broken) => airlock({ classify, policy: () => throwNow(broken) }),
   ],
 ];
 
@@ -177,17 +175,16 @@ describe('core/airlock-retry: default retry', () => {
     expect(made).toHaveLength(2);
   });
 
-  it.each(['refused', 'bad'])(
-    '[AR-03] [regression] a failure that is not flagged transient is not tried again (%s)',
-    async (message) => {
+  for (const message of ['refused', 'bad']) {
+    it(`[AR-03] [regression] a failure that is not flagged transient is not tried again (${message})`, async () => {
       const clock = manualClock();
       const { classify, made } = classifier();
       const { at, call } = flaky(clock, always, 0, message);
       const outcome = await finish(airlock({ classify })(call), clock);
       expect(at).toHaveLength(1);
       expect(failureOf(outcome)).toBe(made[0]);
-    },
-  );
+    });
+  }
 
   it('[AR-04] the named defaults have unit-free names', async () => {
     const module: object = await import('../src/airlock.ts');
@@ -240,9 +237,8 @@ describe('core/airlock-retry: retryOnError', () => {
     expect(failureOf(outcome)).toBe(made[0]);
   });
 
-  it.each(LATER_ANSWERS)(
-    '[AR-08] an answer that arrives later is awaited (%s)',
-    async (_kind, answer) => {
+  for (const [kind, answer] of LATER_ANSWERS) {
+    it(`[AR-08] an answer that arrives later is awaited (${kind})`, async () => {
       const clock = manualClock();
       const { classify, made } = classifier();
       const { at, call } = flaky(clock, always, 0, 'bad');
@@ -251,12 +247,11 @@ describe('core/airlock-retry: retryOnError', () => {
       const outcome = await finish(airlock({ classify, retryOnError })(call), clock);
       expect(at).toHaveLength(2);
       expect(failureOf(outcome)).toBe(made[1]);
-    },
-  );
+    });
+  }
 
-  it.each(TAG_OPTIONS)(
-    '[AR-09] a tag or a list of tags picks the failures and replaces the default (%s)',
-    async (_label, retryOnError) => {
+  for (const [label, retryOnError] of TAG_OPTIONS) {
+    it(`[AR-09] a tag or a list of tags picks the failures and replaces the default (${label})`, async () => {
       const clock = manualClock();
       const { classify } = classifier();
       const target = airlock({ classify, retryOnError });
@@ -266,8 +261,8 @@ describe('core/airlock-retry: retryOnError', () => {
       const flagged = flaky(clock, always);
       expect((await finish(target(flagged.call), clock)).kind).toBe('failure');
       expect(flagged.at).toHaveLength(1);
-    },
-  );
+    });
+  }
 });
 
 describe('core/airlock-retry: policy fields', () => {
@@ -333,9 +328,8 @@ describe('core/airlock-retry: policy fields', () => {
     });
   });
 
-  it.each(COUNTED_POLICIES)(
-    '[AR-14] the count bounds a policy too (times $times, $calls calls)',
-    async ({ times, failing, calls, ok }) => {
+  for (const { times, failing, calls, ok } of COUNTED_POLICIES) {
+    it(`[AR-14] the count bounds a policy too (times ${String(times)}, ${String(calls)} calls)`, async () => {
       const clock = manualClock();
       const { classify, made } = classifier();
       const { at, call } = flaky(clock, failing, 7);
@@ -345,20 +339,19 @@ describe('core/airlock-retry: policy fields', () => {
       expect(outcome).toEqual(
         ok ? { kind: 'ok', value: 7 } : { kind: 'failure', error: made.at(-1) },
       );
-    },
-  );
+    });
+  }
 
-  it.each(HINTS)(
-    '[AR-15] a retryAfter hint never shortens the wait ($planned, hint $retryAfter)',
-    async ({ delay, retryAfter, second }) => {
+  for (const { planned, delay, retryAfter, second } of HINTS) {
+    it(`[AR-15] a retryAfter hint never shortens the wait (${planned}, hint ${String(retryAfter)})`, async () => {
       const clock = manualClock();
       const { at, call } = flaky(clock, 1, 1);
       const classify = throttled(retryAfter);
       const options = { classify, ...(delay === undefined ? {} : { delay }) };
       expect(await finish(airlock(options)(call), clock)).toEqual({ kind: 'ok', value: 1 });
       expect(at).toEqual([0, second]);
-    },
-  );
+    });
+  }
 
   it('[AR-16] a policy result is rounded up and 0 means no wait', async () => {
     const clock = manualClock();
@@ -369,9 +362,8 @@ describe('core/airlock-retry: policy fields', () => {
     expect(at).toEqual([0, 3, 3]);
   });
 
-  it.each([-5, Number.NaN, Number.POSITIVE_INFINITY])(
-    '[AR-16a] an unusable policy result is a defect, whatever the hint says (%s)',
-    async (result) => {
+  for (const result of [-5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    it(`[AR-16a] an unusable policy result is a defect, whatever the hint says (${String(result)})`, async () => {
       const clock = manualClock();
       const made: Throttled[] = [];
       const classify = throttled(40, made);
@@ -386,20 +378,25 @@ describe('core/airlock-retry: policy fields', () => {
       const target = airlock({ classify, policy: () => undefined });
       expect(failureOf(await start(target(stopped.call), clock))).toBe(made[1]);
       expect(stopped.at).toHaveLength(1);
-    },
-  );
+    });
+  }
 });
 
 describe('core/airlock-retry: invalid input', () => {
-  it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1])(
-    '[AR-17] an invalid times is rejected when the airlock is created (%s)',
-    (times) => {
+  for (const times of [
+    -1,
+    1.5,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.MAX_SAFE_INTEGER + 1,
+  ]) {
+    it(`[AR-17] an invalid times is rejected when the airlock is created (${String(times)})`, () => {
       const { classify } = classifier();
       expectRange(() => airlock({ classify, times }), TIMES_MESSAGE);
       expectRange(() => airlock({ classify, times, retryOnError: false }), TIMES_MESSAGE);
       expectRange(() => airlock({ classify, times, policy: () => 1 }), TIMES_MESSAGE);
-    },
-  );
+    });
+  }
 
   it('[AR-17a] [regression] the largest safe integer is a valid times', async () => {
     const clock = manualClock();
@@ -410,13 +407,12 @@ describe('core/airlock-retry: invalid input', () => {
     expect(at).toHaveLength(1);
   });
 
-  it.each([-1, 2.5, Number.NaN, Number.POSITIVE_INFINITY])(
-    '[AR-18] an invalid delay is rejected when the airlock is created (%s)',
-    (delay) => {
+  for (const delay of [-1, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    it(`[AR-18] an invalid delay is rejected when the airlock is created (${String(delay)})`, () => {
       const { classify } = classifier();
       expectRange(() => airlock({ classify, delay }), DELAY_MESSAGE);
-    },
-  );
+    });
+  }
 
   it('[AR-18a] delay and policy together are rejected for a caller without types', () => {
     const { classify } = classifier();
@@ -426,32 +422,27 @@ describe('core/airlock-retry: invalid input', () => {
     expect(policy.calls).toHaveLength(0);
   });
 
-  it.each(FAILING_CALLBACKS)(
-    '[AR-19] a callback of the caller that fails ends the op as a defect (%s)',
-    async (_label, make) => {
+  for (const [label, make] of FAILING_CALLBACKS) {
+    it(`[AR-19] a callback of the caller that fails ends the op as a defect (${label})`, async () => {
       const clock = manualClock();
       const { classify } = classifier();
       const { at, call } = flaky(clock, always);
-      const k = new Error('callback broke');
-      const outcome = await finish(make(classify, k)(call), clock);
-      expect(defectOf(outcome)).toBe(k);
+      const broken = new Error('callback broke');
+      const outcome = await finish(make(classify, broken)(call), clock);
+      expect(defectOf(outcome)).toBe(broken);
       expect(at).toHaveLength(1);
-    },
-  );
+    });
+  }
 
   it('[AR-20] a classify that throws on a later try ends the op as a defect', async () => {
     const clock = manualClock();
-    const k = new Error('classify broke');
+    const broken = new Error('classify broke');
     const { at, call } = flaky(clock, always);
     let asked = 0;
-    const classify = (thrown: unknown): ConnectionLost => {
-      if (asked++ > 0) {
-        throw k;
-      }
-      return new ConnectionLost({ cause: thrown });
-    };
+    const classify = (thrown: unknown): ConnectionLost =>
+      asked++ > 0 ? throwNow(broken) : new ConnectionLost({ cause: thrown });
     const outcome = await finish(airlock({ classify })(call), clock);
-    expect(defectOf(outcome)).toBe(k);
+    expect(defectOf(outcome)).toBe(broken);
     expect(at).toHaveLength(2);
   });
 });
@@ -459,7 +450,7 @@ describe('core/airlock-retry: invalid input', () => {
 describe('core/airlock-retry: abort and signal', () => {
   it('[AR-21] an abort during a wait ends the run aborted with the reason, at once', async () => {
     const clock = manualClock();
-    const controller = new AbortController();
+    const controller = abortController();
     const { classify, made } = classifier();
     const { at, call } = flaky(clock, always);
     const pending = start(airlock({ classify })(call), clock, half, controller.signal);
@@ -476,9 +467,9 @@ describe('core/airlock-retry: abort and signal', () => {
 
   it('[AR-22] [regression] an abort while the call is pending is not classified', async () => {
     const clock = manualClock();
-    const controller = new AbortController();
+    const controller = abortController();
     const { classify, made } = classifier();
-    const call = spy((signal: AbortSignal): Promise<number> => untilAborted(signal));
+    const call = spy(async (signal: AbortSignal): Promise<number> => untilAborted(signal));
     const pending = start(airlock({ classify })(call.fn), clock, half, controller.signal);
     await flush();
     const reason = new Error('stop');
@@ -488,16 +479,12 @@ describe('core/airlock-retry: abort and signal', () => {
     expect(call.calls).toHaveLength(1);
   });
 
-  it.each([
-    ['the default options', {}],
-    ['times 0', { times: 0 }],
-  ])(
-    '[AR-23] a transient failure that arrives after an abort is not tried again (%s)',
-    async (_label, options) => {
+  for (const [label, options] of ABORTED_OPTIONS) {
+    it(`[AR-23] a transient failure that arrives after an abort is not tried again (${label})`, async () => {
       const clock = manualClock();
-      const controller = new AbortController();
+      const controller = abortController();
       const release = deferred<number>();
-      const call = spy((): Promise<number> => release.promise);
+      const call = spy(async (): Promise<number> => release.promise);
       const { classify } = classifier();
       const target = airlock({ classify, ...options });
       const pending = start(target(call.fn), clock, half, controller.signal);
@@ -508,16 +495,16 @@ describe('core/airlock-retry: abort and signal', () => {
       expect(reasonOf(await pending)).toBe(reason);
       expect(call.calls).toHaveLength(1);
       expect(clock.pending()).toBe(0);
-    },
-  );
+    });
+  }
 
   it('[AR-24] an abort while the predicate decides wins over its yes', async () => {
     const clock = manualClock();
-    const controller = new AbortController();
+    const controller = abortController();
     const answer = deferred<boolean>();
     const { classify } = classifier();
     const { at, call } = flaky(clock, always);
-    const predicate = spy(() => answer.promise);
+    const predicate = spy(async () => answer.promise);
     const target = airlock({ classify, retryOnError: predicate.fn });
     const pending = start(target(call), clock, half, controller.signal);
     await flush();
@@ -532,12 +519,12 @@ describe('core/airlock-retry: abort and signal', () => {
 
   it("[AR-25] a synchronous throw inside the call is tried again, with the run's own signal each time", async () => {
     const clock = manualClock();
-    const controller = new AbortController();
+    const controller = abortController();
     const { classify } = classifier();
     let tries = 0;
-    const call = spy((signal: AbortSignal): Promise<number> => {
+    const call = spy((signal: AbortSignal): PromiseLike<number> => {
       if (tries++ === 0) {
-        throw new Error('sync');
+        return throwNow(new Error('sync'));
       }
       return Promise.resolve(signal.aborted ? 0 : 4);
     });
