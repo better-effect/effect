@@ -10,6 +10,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { lineOf, remainingSites, siteAt } from './support/use-diagnostics.ts';
 
 afterAll(cleanupProjects);
 
@@ -93,6 +94,9 @@ const EXCEPTIONAL = [
   '',
 ].join('\n');
 
+const FILE = 'src/a.ts';
+const siteOf = (source: string, needle: string): string => siteAt(FILE, lineOf(source, needle));
+
 const DELIVER_QUERY =
   'Op<unknown, ErrorOf<ReturnType<typeof deliver>>, Deps<ReturnType<typeof deliver>>>';
 const PROVIDE_QUERY =
@@ -129,12 +133,6 @@ function coreTypeImports(text: string): readonly string[] {
     names.push(...(match[1] ?? '').split(',').map((name) => name.trim()));
   }
   return names.sort();
-}
-
-function remainingUses(result: RepairResult): readonly string[] {
-  return result.remaining
-    .map((diagnostic) => /"(use: [^"]+)"/.exec(diagnostic.message)?.[1] ?? diagnostic.message)
-    .sort();
 }
 
 describe('repair of a generic core combinator in use(...)', () => {
@@ -190,7 +188,7 @@ describe('repair of a generic core combinator in use(...)', () => {
       const { result, text } = await invalid();
       expect(text).toContain("op<{ errors: Boom }>('unknown_keys')");
       expect(text).not.toContain('typeof provide');
-      expect(remainingUses(result)).toContain('use: dep not declared: log');
+      expect(remainingSites(result)).toContain(siteOf(INVALID, "op('unknown_keys')"));
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -199,10 +197,10 @@ describe('repair of a generic core combinator in use(...)', () => {
     const { result, text } = await invalid();
     expect(text).toContain("op<{ errors: Bang }>('renamed')");
     expect(text).not.toContain('typeof mapError');
-    expect(remainingUses(result)).toEqual([
-      'use: dep not declared: db',
-      'use: dep not declared: db',
-      'use: dep not declared: log',
+    expect(remainingSites(result)).toEqual([
+      siteOf(INVALID, "op('unknown_keys')"),
+      siteOf(INVALID, "op('renamed')"),
+      siteOf(INVALID, "op('via_clients')"),
     ]);
     expect(result.exitCode).toBe(3);
   });
