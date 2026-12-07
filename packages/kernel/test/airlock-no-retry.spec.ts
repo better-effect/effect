@@ -2,9 +2,12 @@ import { describe, expect, it } from '@rstest/core';
 import { airlock } from '../src/airlock.ts';
 import { NamedError } from '../src/named-error.ts';
 import { run } from '../src/run.ts';
-import { defectOf, reasonOf, spy, untilAborted } from './support/ops.ts';
+import { abortController } from './support/abort-controller.ts';
+import { defectOf, reasonOf, spy, throwNow, untilAborted } from './support/ops.ts';
 
-class FlaggedError extends NamedError('FlaggedError')<{ cause: unknown }> {}
+class FlaggedError extends NamedError('FlaggedError')<{ readonly cause: unknown }> {
+  readonly transient = true as const;
+}
 
 const classifyThrown = (thrown: unknown): Error => new FlaggedError({ cause: thrown });
 
@@ -17,14 +20,14 @@ describe('core/airlock-no-retry-option', () => {
   });
 
   it('[SP-12 DL-56 DV-14] [regression] a rejection with retryOnError false is classified once and is not tried again', async () => {
-    const c = new Error('boom');
-    const call = spy(async () => Promise.reject(c));
+    const boom = new Error('boom');
+    const call = spy(async () => Promise.reject(boom));
     const classify = spy(classifyThrown);
     const outcome = await run(airlock({ classify: classify.fn, retryOnError: false })(call.fn));
     expect(outcome.kind).toBe('failure');
     expect(call.calls.length).toBe(1);
     expect(classify.calls.length).toBe(1);
-    expect(classify.calls[0]?.[0]).toBe(c);
+    expect(classify.calls[0]?.[0]).toBe(boom);
   });
 
   it('[QS-34 CC-15] [regression] an airlock without retryOnError makes one call for a failure that carries no flag', async () => {
@@ -36,22 +39,20 @@ describe('core/airlock-no-retry-option', () => {
   });
 
   it('[SP-12 DL-29] [regression] a classify that throws, with retryOnError false, ends the op as a defect', async () => {
-    const k = new Error('classify broke');
+    const classifierBroke = new Error('classify broke');
     const call = spy(async () => Promise.reject(new Error('boom')));
     const pg = airlock({
-      classify: (): Error => {
-        throw k;
-      },
+      classify: (): Error => throwNow(classifierBroke),
       retryOnError: false,
     });
     const outcome = await run(pg(call.fn));
     expect(outcome.kind).toBe('defect');
-    expect(defectOf(outcome)).toBe(k);
+    expect(defectOf(outcome)).toBe(classifierBroke);
     expect(call.calls.length).toBe(1);
   });
 
   it('[SP-12 DL-29 DV-06] [regression] an abort while the call is pending, with retryOnError false, ends aborted with the reason', async () => {
-    const controller = new AbortController();
+    const controller = abortController();
     const classify = spy(classifyThrown);
     const pg = airlock({ classify: classify.fn, retryOnError: false });
     const pending = run(
@@ -68,10 +69,8 @@ describe('core/airlock-no-retry-option', () => {
   });
 
   it('[SP-12 DL-29] [regression] a synchronous throw inside the call, with retryOnError false, is a classified failure', async () => {
-    const c = new Error('sync');
-    const call = spy((): never => {
-      throw c;
-    });
+    const syncError = new Error('sync');
+    const call = spy((): never => throwNow(syncError));
     const outcome = await run(airlock({ classify: classifyThrown, retryOnError: false })(call.fn));
     expect(outcome.kind).toBe('failure');
     expect(call.calls.length).toBe(1);
