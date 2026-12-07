@@ -71,7 +71,7 @@ describe('lint hosts', () => {
     }
   });
 
-  it('[LH-07] code that follows the rules passes every host', () => {
+  it('[LH-07][regression] code that follows the rules passes every host', () => {
     for (const host of HOSTS) {
       const { result, findings } = runFor(key(host, 'clean'));
       expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toEqual({

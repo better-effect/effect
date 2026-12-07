@@ -104,4 +104,30 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       ).toEqual([]);
     }
   });
+
+  it('[BR-6] method-signature-style is off for exactly the four files of DL-384, each with its removal issue', () => {
+    const found = rowOf('@typescript-eslint/method-signature-style')?.internal;
+    expect(found).toMatchObject([
+      { gate: 'root', level: 'error', options: ['property'] },
+      {
+        gate: 'root',
+        level: 'off',
+        files: ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
+        reason: 'temporary until #2286 (DL-384)',
+      },
+      {
+        gate: 'root',
+        level: 'off',
+        files: ['packages/kernel/src/named-error.ts'],
+        reason: 'temporary until #2399 (DL-384)',
+      },
+      {
+        gate: 'root',
+        level: 'off',
+        files: ['packages/wire/src/wire.ts'],
+        reason: 'temporary until #2400 (DL-384)',
+      },
+    ]);
+    expect(found).toHaveLength(4);
+  });
 });
