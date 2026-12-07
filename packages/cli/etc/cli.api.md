@@ -533,7 +533,7 @@ export interface GeneratedFile {
 }
 
 // @public (undocumented)
-export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts';
+export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/fs.ts';
 
 // @public
 export interface GeneratedNameRow {
@@ -721,7 +721,7 @@ export interface MappingRow {
 // @public
 export const MAPPINGS_HASH_UNAVAILABLE = "unavailable";
 
-// @public
+// @public (undocumented)
 export const MAX_REPAIR_ROUNDS = 5;
 
 // @public (undocumented)
@@ -870,7 +870,7 @@ export type ParsedUpgradeArgs = {
 // @public (undocumented)
 export function parseExtendedDiagnostics(text: string): TypecheckStats;
 
-// @public
+// @public (undocumented)
 export function parseTscOutput(text: string): readonly TsDiagnostic[];
 
 // @public
@@ -1047,17 +1047,22 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>>;
 // @public
 export function renderMarkdown(report: MigrationReport): string;
 
-// @public
+// @public (undocumented)
 export function repairLoop(project: ProjectInfo, ports: Ports, options?: {
     readonly maxRounds?: number;
 }): Promise<RepairResult>;
 
-// @public
+// @public (undocumented)
 export interface RepairResult {
+    // (undocumented)
     readonly changedFiles: readonly string[];
+    // (undocumented)
     readonly exitCode: 0 | 3;
+    // (undocumented)
     readonly remaining: readonly TsDiagnostic[];
+    // (undocumented)
     readonly rounds: number;
+    // (undocumented)
     readonly unknownFailureSites: readonly {
         readonly file: string;
         readonly line: number;

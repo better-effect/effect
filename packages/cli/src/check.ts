@@ -452,7 +452,7 @@ async function applyFixes(
   scope: readonly string[],
 ): Promise<StepOne> {
   const fixes = scopeFixes(
-    await collectMechanicalFixes(project.cwd, ports, hooks?.generators ?? FIX_GENERATORS),
+    await collectMechanicalFixes(project.cwd, ports, hooks?.generators ?? FIX_GENERATORS, scope),
     scope,
   );
   if (fixes.texts.size === 0) return { lines: ['check --fix: no mechanical fixes'], written: [] };

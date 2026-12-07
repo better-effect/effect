@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 94 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 95 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -625,6 +625,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 - `s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it
   - Fix: Spawn only inside the `scope` callback and keep `s` local
+
+## no-foreign-fail
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect
+  - Fix: use this op's own `fail` and declare the error in this op's spec
 
 ## no-generator-ops
 

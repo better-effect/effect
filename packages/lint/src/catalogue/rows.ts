@@ -1,6 +1,7 @@
 import type { CatalogueRow } from '../catalogue.ts';
 import { GENERIC_ERROR_DEBT, KERNEL, NAME_CLASS_EXEMPT, SRC, TS } from './globs.ts';
 import {
+  CHANGED_ON,
   GENERIC_ERROR_REASON,
   OLD_TAG_REASON,
   RUNTIME_SOURCES_ONLY,
@@ -24,7 +25,10 @@ const TYPE_IMPORT_OPTIONS = Object.freeze({
 });
 
 const CODE_AS_STRING_BAN = Object.freeze({
-  internal: Object.freeze([Object.freeze({ gate: 'root', level: 'error', files: TS } as const)]),
+  internal: Object.freeze([
+    Object.freeze({ gate: 'root', level: 'error', files: TS } as const),
+    CHANGED_ON,
+  ]),
   goal: 'Borrowed: no string is run as code (QG-02)',
   severity: 'error',
   needs: 'syntax',
@@ -36,7 +40,7 @@ const CODE_AS_STRING_BAN = Object.freeze({
 } as const);
 
 const OUTCOME_LOSS_BAN = Object.freeze({
-  internal: Object.freeze([]),
+  internal: Object.freeze([CHANGED_ON]),
   goal: 'Borrowed: no outcome is lost to a statement in finally or an async executor (G1)',
   severity: 'error',
   needs: 'syntax',
@@ -151,6 +155,24 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
       },
       status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-foreign-fail',
+      goal: "Only an op's own fail ends that op as a failure (DL-333)",
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      docRow: 'D1 DL-333',
+      status: 'built',
+      messages: {
+        foreignFail: [
+          "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
+          "use this op's own `fail` and declare the error in this op's spec",
+        ],
+      },
     }),
   ),
   Object.freeze(
@@ -1506,6 +1528,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-floating-promises',
+      internal: [changedError({ ignoreVoid: false, ignoreIIFE: false })],
       goal: 'Borrowed: promises are awaited or handled',
       severity: 'error',
       needs: 'types',
@@ -1522,6 +1545,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-misused-promises',
+      internal: [CHANGED_ON],
       goal: 'Borrowed: promises are not used where a value is expected',
       severity: 'error',
       needs: 'types',
@@ -1538,6 +1562,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-namespace',
+      internal: [CHANGED_ON],
       goal: 'Borrowed: namespaces are not erasable syntax',
       severity: 'warn',
       needs: 'syntax',
@@ -1553,7 +1578,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'consistent-type-imports',
-      internal: [{ gate: 'root', level: 'error', files: TS, options: [TYPE_IMPORT_OPTIONS] }],
+      internal: [
+        { gate: 'root', level: 'error', files: TS, options: [TYPE_IMPORT_OPTIONS] },
+        changedError(TYPE_IMPORT_OPTIONS),
+      ],
       goal: 'Borrowed: a type-only name comes from import type (DL-166)',
       severity: 'error',
       needs: 'syntax',
@@ -1571,6 +1599,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       id: 'no-empty',
       internal: [
         { gate: 'root', level: 'error', files: TS, options: [{ allowEmptyCatch: false }] },
+        changedError({ allowEmptyCatch: false }),
       ],
       goal: 'Borrowed: errors are handled, not dropped (G6)',
       severity: 'error',
