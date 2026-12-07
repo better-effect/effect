@@ -10,7 +10,7 @@ const HOUR = 3_600_000;
 
 function sleeping(ms: number, after: () => void = () => {}) {
   return op('sleeping')(async (ctx) => {
-    await ctx.sleep(ms);
+    await ctx.sleep(ms, { signal: ctx.signal });
     after();
     return 'done';
   });
@@ -136,8 +136,8 @@ describe('test/fake-clock', () => {
 
   it('[B-TestClock-coreconc05-10] detached methods work', async () => {
     const clock = fakeClock({ now: 7 });
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- the scenario is about detached use
-    const { advance } = clock;
+    const detached: { readonly advance: (ms: number) => Promise<void> } = clock;
+    const { advance } = detached;
     const copy = { ...clock };
     const child: typeof clock = Object.create(clock) as typeof clock;
     await advance(1000);
@@ -169,7 +169,7 @@ describe('test/fake-clock', () => {
     const loop = (counter: { n: number }) =>
       op('loop')(async (ctx) => {
         for (;;) {
-          await ctx.sleep(1000);
+          await ctx.sleep(1000, { signal: ctx.signal });
           counter.n += 1;
         }
       });
@@ -190,7 +190,7 @@ describe('test/fake-clock', () => {
     const third = fakeClock();
     const nested = { n: 0 };
     const child = op('child')(async (ctx) => {
-      await ctx.sleep(1000);
+      await ctx.sleep(1000, { signal: ctx.signal });
       nested.n += 1;
     });
     const parent = op('parent')(async (ctx) => {
@@ -390,7 +390,7 @@ describe('test/fake-clock', () => {
     const clock = fakeClock();
     const began = Date.now();
     const target = op('target')(async (ctx) => {
-      await ctx.sleep(100_000);
+      await ctx.sleep(100_000, { signal: ctx.signal });
       return 'woke';
     });
     const pending = early(run(target, {}, { clock }));
@@ -416,7 +416,7 @@ describe('test/fake-clock', () => {
   it('[B-fakeClock-misc02-02] without a clock run option ops use real timers', async () => {
     const untouched = fakeClock();
     const target = op('target')(async (ctx) => {
-      await ctx.sleep(1);
+      await ctx.sleep(1, { signal: ctx.signal });
       return 'real';
     });
     expect(await run(target, {})).toEqual({ kind: 'ok', value: 'real' });

@@ -21,7 +21,7 @@ class Busy extends BusyBase<{ readonly message?: string }> {
   }
 }
 /** A Busy failure with the default message, which equals the tag. */
-class BusyDefault extends NamedError('Busy') {}
+const BusyDefault = NamedError('Busy');
 
 class SecretWriteFailed extends NamedError('SecretWriteFailed') {}
 
