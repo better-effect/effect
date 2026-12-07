@@ -3,6 +3,7 @@ import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/
 import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
   AllOptions,
+  AnyOp,
   DepsOfAll,
   ErrorOf,
   MemberOf,
@@ -12,6 +13,7 @@ import type {
   ResultsOf,
   Result,
   RunContext,
+  RunnableOp,
   Scope,
   SpawnOptions,
   Task,
@@ -23,7 +25,7 @@ export { INVALID_CONCURRENCY_MESSAGE } from './airlocks/all.ts';
 
 export const UNBOUNDED_CONCURRENCY = 'unbounded';
 
-type AnyRun = Op<unknown, unknown, unknown>;
+type OpInput = Iterable<RunnableOp> | { readonly [key: PropertyKey]: RunnableOp };
 type Mode = 'all' | 'settled';
 type Racers = Scope<never, unknown>;
 type Racer = Task<Result<unknown, unknown>, never>;
@@ -33,7 +35,7 @@ type Slot = OpResult<unknown, unknown> | undefined;
 interface Entry {
   readonly index: number;
   readonly key: PropertyKey | undefined;
-  readonly op: AnyRun;
+  readonly op: RunnableOp;
 }
 
 interface Source {
@@ -60,7 +62,14 @@ function limitOf(options: AllOptions | undefined): number {
   return refuseInvalidConcurrency();
 }
 
-function listSource(ops: readonly AnyRun[], keys: PropertyKey[] | undefined): Source {
+function isIterable(input: OpInput): input is Iterable<RunnableOp> {
+  return typeof Reflect.get(input, Symbol.iterator) === 'function';
+}
+
+function listSource(
+  ops: readonly (RunnableOp | undefined)[],
+  keys: PropertyKey[] | undefined,
+): Source {
   let position = 0;
   return {
     keys,
@@ -76,13 +85,12 @@ function listSource(ops: readonly AnyRun[], keys: PropertyKey[] | undefined): So
   };
 }
 
-function sourceOf(input: unknown): Source {
+function sourceOf(input: OpInput): Source {
   if (Array.isArray(input)) {
-    return listSource(input as AnyRun[], undefined);
+    return listSource(input, undefined);
   }
-  const iterable = input as { readonly [Symbol.iterator]?: () => Iterator<AnyRun> };
-  if (typeof iterable[Symbol.iterator] === 'function') {
-    const iterator = (input as Iterable<AnyRun>)[Symbol.iterator]();
+  if (isIterable(input)) {
+    const iterator = input[Symbol.iterator]();
     let index = 0;
     return {
       keys: undefined,
@@ -97,12 +105,11 @@ function sourceOf(input: unknown): Source {
       },
     };
   }
-  const record = input as Record<PropertyKey, AnyRun>;
-  const keys = Reflect.ownKeys(record).filter((key) =>
-    Object.prototype.propertyIsEnumerable.call(record, key),
+  const keys = Reflect.ownKeys(input).filter((key) =>
+    Object.prototype.propertyIsEnumerable.call(input, key),
   );
   return listSource(
-    keys.map((key) => record[key] as AnyRun),
+    keys.map((key) => input[key]),
     keys,
   );
 }
@@ -280,7 +287,7 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
 
 async function runCollection(
   mode: Mode,
-  input: unknown,
+  input: OpInput,
   options: AllOptions | undefined,
   deps: unknown,
   ctx: RunContext | undefined,
@@ -310,7 +317,7 @@ export function all<A, E, R>(
   ops: Iterable<Op<A, E, R>>,
   options?: AllOptions,
 ): NoInfer<Op<A[], E, R>>;
-export function all(ops: unknown, options?: AllOptions): Op<unknown, unknown, never> {
+export function all(ops: OpInput, options?: AllOptions): AnyOp {
   return async (deps: unknown, ctx?: RunContext) => runCollection('all', ops, options, deps, ctx);
 }
 
@@ -322,7 +329,7 @@ export function allSettled<A, E, R>(
   ops: Iterable<Op<A, E, R>>,
   options?: AllOptions,
 ): NoInfer<Op<Result<A, E>[], never, R>>;
-export function allSettled(ops: unknown, options?: AllOptions): Op<unknown, never, never> {
+export function allSettled(ops: OpInput, options?: AllOptions): AnyOp {
   return async (deps: unknown, ctx?: RunContext) =>
-    runCollection('settled', ops, options, deps, ctx) as Promise<OpResult<unknown, never>>;
+    runCollection('settled', ops, options, deps, ctx);
 }

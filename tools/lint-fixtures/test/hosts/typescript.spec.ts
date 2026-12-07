@@ -43,6 +43,12 @@ const ROWS: readonly HostRow[] = [
     },
   },
   {
+    id: 'LH-1800-01',
+    file: 'dot-notation.ts',
+    title: 'known property in bracket form is reported by rslint',
+    rules: { rslint: '@typescript-eslint/dot-notation' },
+  },
+  {
     id: 'LH-1788',
     file: 'method-signature-style.ts',
     title: 'a method signature in an interface is reported by every host',

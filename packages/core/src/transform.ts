@@ -7,6 +7,7 @@ import type {
   ReturnedError,
   ReturnedValue,
   RunContext,
+  RunnableOp,
 } from '@better-effect/kernel';
 
 function checkAbort(ctx: RunContext | undefined): void {
@@ -49,19 +50,14 @@ export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): NoInfer
 export function orElse<A, E, R, X>(
   op: Op<A, E, R>,
   handler: (error: E) => X,
-): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>> {
-  return async (
-    deps: R & ReturnedDeps<X>,
-    ctx?: RunContext,
-  ): Promise<OpResult<A | ReturnedValue<X>, ReturnedError<X>>> => {
+): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>>;
+export function orElse(op: RunnableOp, handler: (error: unknown) => unknown): RunnableOp {
+  return async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> => {
     const r = await invoke(op, deps, ctx);
     if (r.kind === 'ok') {
       return r;
     }
     checkAbort(ctx);
-    return (await runReturned(handler(r.error), deps, ctx)) as OpResult<
-      A | ReturnedValue<X>,
-      ReturnedError<X>
-    >;
+    return runReturned(handler(r.error), deps, ctx);
   };
 }
