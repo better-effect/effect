@@ -30,6 +30,7 @@ const BASE_OF: Readonly<Record<string, string>> = {
 const RECOMMENDED_TYPE_ROWS: readonly string[] = [
   'no-orphan-promise',
   'no-retry-if',
+  'no-undeclared-use',
   'no-unmapped-failure',
 ];
 const STRICT_ONLY_TYPE_ROWS: readonly string[] = ['no-leaky-failure-body', 'no-tag-on-data'];
@@ -46,6 +47,8 @@ const BASE_ROW: CatalogueRow = {
   messages: {},
   status: 'built',
   docRow: 'test',
+  host: ['eslint', 'oxlint', 'rslint'],
+  internal: [],
 };
 
 type EntryMap = Readonly<Record<string, readonly FlatConfigEntry[] | undefined>>;
@@ -80,8 +83,8 @@ describe('user preset tiers', () => {
     expect(Object.keys(configs)).not.toContain('typed');
   });
 
-  it('[TN-02] presets holds the six tiers plus internal', () => {
-    expect(Object.keys(presets).sort()).toEqual([...TIERS, 'internal']);
+  it('[TN-02] presets holds the six tiers and no internal', () => {
+    expect(Object.keys(presets).sort()).toEqual(TIERS);
   });
 
   it('[TN-03] recommended-type-checked repeats every recommended rule and adds the type rows of recommended', () => {
@@ -94,7 +97,7 @@ describe('user preset tiers', () => {
     }
   });
 
-  it('[TN-04] strict-type-checked repeats every strict rule and holds the five type rows at error', () => {
+  it('[TN-04] strict-type-checked repeats every strict rule and holds the six type rows at error', () => {
     const tier = folded('strict-type-checked');
     const base = folded('strict');
     expect(Object.keys(base).length).toBeGreaterThan(0);
@@ -157,13 +160,9 @@ describe('user preset tiers', () => {
     }
   });
 
-  it('[TN-11][regression] internal is still strict plus its own rows', () => {
-    const internal = Object.keys(presets.internal);
-    for (const id of Object.keys(presets.strict)) expect(internal, id).toContain(id);
-    for (const id of internal.filter((name) => !(name in presets.strict))) {
-      expect(rowOf(id.replace(`${PREFIX}/`, ''))?.presets, id).toContain('internal');
-    }
-    expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
+  it('[TN-11][regression] internal is neither a key of presets nor of configs', () => {
+    expect(Object.keys(presets)).not.toContain('internal');
+    expect(Object.keys(configs)).not.toContain('internal');
   });
 
   it('[TN-12] the plugin configs hold the six tier keys and no typed or all', () => {

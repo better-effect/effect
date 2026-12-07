@@ -5,15 +5,9 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import {
-  borrowed,
-  configs,
-  plugin,
-  presets,
-  renderOxlintPreset,
-  repoConfigs,
-} from '../src/presets.ts';
+import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry } from '../src/presets.ts';
+import { HOST_NAMES, effectiveRules } from './support/effective-rules.ts';
 
 const EVAL_RULES = ['no-eval', 'no-new-func'] as const;
 const PRESET_KEYS: readonly string[] = [
@@ -23,7 +17,6 @@ const PRESET_KEYS: readonly string[] = [
   'strict-type-checked',
   'migrate-from-effect',
   'adopt',
-  'internal',
 ];
 const presetMap: Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>> = presets;
 const configMap: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
@@ -108,23 +101,18 @@ describe('borrowed no-eval and no-new-func', () => {
       expect(entry?.note, id).toMatch(/pass/i);
       expect(entry?.note, id).toMatch(/function/i);
       expect(
-        borrowed.repo.some((rule) => rule.id === id),
-        id,
-      ).toBe(false);
-      expect(
         borrowed.typed.some((rule) => rule.id === id),
         id,
       ).toBe(false);
     }
   });
 
-  it('[EV-03] recommended, strict, their type-checked tiers and internal switch them on, adopt only warns and migrate-from-effect leaves them out', () => {
+  it('[EV-03] recommended, strict and their type-checked tiers switch them on, adopt only warns and migrate-from-effect leaves them out', () => {
     const on: readonly (readonly [string, readonly FlatConfigEntry[]])[] = [
       ['recommended', configs.recommended],
       ['recommended-type-checked', configMap['recommended-type-checked'] ?? []],
       ['strict', configs.strict],
       ['strict-type-checked', configMap['strict-type-checked'] ?? []],
-      ['internal', repoConfigs.internal],
     ];
     for (const [name, entries] of on)
       for (const id of EVAL_RULES) expect(rulesOf(entries)[id], `${name}: ${id}`).toBe('error');
@@ -155,6 +143,17 @@ describe('borrowed no-eval and no-new-func', () => {
       expect(reportedIds(name, NEW_FUNC), name).toEqual(['no-new-func']);
       expect(reportedIds(name, BARE_FUNC), name).toEqual(['no-new-func']);
       expect(reportedIds(name, PASSED), name).toEqual([]);
+    }
+  });
+
+  it('[EV-06] [regression] the root config of every host reports string evaluation at error for source files', async () => {
+    for (const host of HOST_NAMES) {
+      const found = await effectiveRules(host, 'packages/core/src/index.ts');
+      for (const id of EVAL_RULES) {
+        const entry: unknown = found[id];
+        const level: unknown = Array.isArray(entry) ? entry.at(0) : entry;
+        expect({ host, id, level }).toEqual({ host, id, level: 'error' });
+      }
     }
   });
 });

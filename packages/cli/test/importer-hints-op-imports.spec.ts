@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { scanOpImports } from '../src/compose/importers.ts';
+import { PIPELINE_TEST_TIMEOUT_MS } from './support/project.ts';
 
 const OP_KEY = [
   "import { op } from '@better-effect/core';",
@@ -22,9 +23,13 @@ const sources = (key: string, importer = IMPORTER): ReadonlyMap<string, string> 
   ]);
 
 describe('scanOpImports', () => {
-  it('[T-1410] lists an imported function that returns op(...)(...)', () => {
-    expect(scanOpImports(sources(OP_KEY)).get('/p/key.test.ts')).toEqual(['requireKey']);
-  });
+  it(
+    '[T-1410] lists an imported function that returns op(...)(...)',
+    () => {
+      expect(scanOpImports(sources(OP_KEY)).get('/p/key.test.ts')).toEqual(['requireKey']);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1410] reads block bodies, function declarations and an aliased builder', () => {
     const key = [

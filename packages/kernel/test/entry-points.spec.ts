@@ -120,7 +120,7 @@ const ROOT_TYPES_KEPT: readonly string[] = [
   'SpawnOptions',
   'SpecDeps',
   'SpecErrors',
-  'TagOf',
+  'NameOf',
   'Task',
   'TimeoutOptions',
   'UnknownTags',
