@@ -181,6 +181,7 @@ function project(options: PackageOptions): string {
     projectType: 'library',
     sourceRoot: `packages/${options.name}/src`,
     tags,
+    implicitDependencies: ['!tools'],
     targets: {
       ...base,
       ...(plugin ? {} : { size }),

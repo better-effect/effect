@@ -2,9 +2,13 @@
   "rules": [
     { "sourceTag": "type:kernel", "allowTags": [] },
     { "sourceTag": "type:core", "allowTags": ["type:kernel"] },
-    { "sourceTag": "type:package", "allowTags": ["type:core"], "allowProjects": ["test"] },
+    {
+      "sourceTag": "type:package",
+      "allowTags": ["type:core", "type:kernel"],
+      "allowProjects": ["test"]
+    },
     { "sourceTag": "type:testkit", "allowTags": ["type:core", "type:kernel"] },
-    { "sourceTag": "type:plugin", "denyTags": ["scope:lib"] },
+    { "sourceTag": "type:plugin", "allowTags": ["scope:tooling", "type:kernel"] },
     {
       "sourceTag": "type:kit",
       "allowTags": ["type:core", "type:package"],

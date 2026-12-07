@@ -9,17 +9,14 @@ import { noUnderscoreTagRule } from '../../src/rules/no-underscore-tag.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
-/** 1-based column of the first `needle` in `row` at or after the 0-based offset `from`. */
 const columnOf = (row: string, needle: string, from = 0): number => row.indexOf(needle, from) + 1;
 
-/** A placeholder-free template node whose single quasi cooks to `cooked`. */
 const template = (cooked: unknown): Record<string, unknown> => ({
   type: 'TemplateLiteral',
   quasis: [{ type: 'TemplateElement', value: { raw: String(cooked), cooked }, tail: true }],
   expressions: [],
 });
 
-/** A member access `r.<property>` (`computed` false) or `r[<property>]`. */
 const member = (property: unknown, computed: boolean): Record<string, unknown> => ({
   type: 'MemberExpression',
   object: { type: 'Identifier', name: 'r' },

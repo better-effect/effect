@@ -1,25 +1,8 @@
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
-import type { ExpectedReport } from '../support/cases.ts';
 import { forwardSignalRule } from '../../src/rules/forward-signal.ts';
-
-// The rule has no autofix (`output: null`): the fix is the editor suggestion `addSignal`, whose output is
-// checked per report. Reports without a safe insertion omit the `suggestions` key. The first table runs in
-// every host without type information (the typed scenario's source is a valid case there: unknown callees are
-// not reported and nothing crashes); the typed table is ESLint only (projectService against the typed fixture).
-const lines = (...rows: string[]): string => rows.join('\n');
-
-/** Expected `missingSignal` report at a 1-based position with the `addSignal` suggestion (and the callee name when stated). */
-function missing(line: number, column: number, output: string, name?: string): ExpectedReport {
-  return {
-    messageId: 'missingSignal',
-    ...(name === undefined ? {} : { data: { name } }),
-    line,
-    column,
-    suggestions: [{ messageId: 'addSignal', output }],
-  };
-}
+import { lines, missing } from '../support/forward-signal.ts';
 
 const valid: ValidCase[] = [
   {
@@ -373,41 +356,9 @@ const invalid: InvalidCase[] = [
   },
 ];
 
-const typedInvalid: InvalidCase[] = [
-  {
-    name: '[forward-signal] typed: a callee whose last parameter accepts an optional signal is treated as signal-taking',
-    code: lines(
-      "import { airlock, op } from '@better-effect/core';",
-      'const io = airlock({ classify: (e: unknown) => e });',
-      'declare function download(url: string, options?: { signal?: AbortSignal }): Promise<void>;',
-      'export const get = (url: string) => io((signal) => download(url));',
-    ),
-    errors: [
-      missing(
-        4,
-        52,
-        lines(
-          "import { airlock, op } from '@better-effect/core';",
-          'const io = airlock({ classify: (e: unknown) => e });',
-          'declare function download(url: string, options?: { signal?: AbortSignal }): Promise<void>;',
-          'export const get = (url: string) => io((signal) => download(url, { signal }));',
-        ),
-        'download',
-      ),
-    ],
-    output: null,
-  },
-];
-
 runRuleCases(
   'forward-signal',
   forwardSignalRule,
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
-);
-runRuleCases(
-  'forward-signal (typed)',
-  forwardSignalRule,
-  { valid: [], invalid: typedInvalid },
-  { hosts: ['eslint'], typed: true },
 );
