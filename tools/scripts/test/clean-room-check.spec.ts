@@ -253,7 +253,9 @@ describe('clean-room-check', () => {
       writeAllow(layout, content);
       const result = await run(layout);
       expect(result.code, JSON.stringify(content)).toBe(2);
-      expect(result.text).toContain('invalid allow file');
+      const lines = result.text.split('\n').filter((line) => line !== '');
+      expect(lines, JSON.stringify(content)).toHaveLength(1);
+      expect(lines[0], JSON.stringify(content)).toContain('invalid allow file');
     }
   });
 
