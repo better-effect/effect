@@ -1,6 +1,6 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { declaredNames, isEmitted, emittedName } from '../../kit/emitted-names.ts';
-import { asNode, isRecord, rangeOf } from '../../kit/ast.ts';
+import { asNode, isRecord, nodesOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { calledEffectMember, soleArgument } from '../../kit/call-shapes.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
@@ -9,13 +9,12 @@ import { identifierNames, valueReadText } from './rename.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** Result of reading a release callback, told apart by `kind`. */
 export type ReleaseResult =
   | { readonly kind: 'ok'; readonly text: string; readonly operand?: NodeRecord }
   | { readonly kind: 'exit' }
   | { readonly kind: 'unsupported' };
 
-const UNSUPPORTED: ReleaseResult = { kind: 'unsupported' };
+const UNSUPPORTED: ReleaseResult = Object.freeze({ kind: 'unsupported' });
 
 function isPlainFunction(node: unknown): node is NodeRecord {
   return (
@@ -27,9 +26,12 @@ function isPlainFunction(node: unknown): node is NodeRecord {
 }
 
 function isUndefinedThunk(node: unknown): boolean {
-  if (!isPlainFunction(node) || (node['params'] as readonly unknown[]).length > 0) return false;
+  if (!isPlainFunction(node) || nodesOf(node['params']).length > 0) return false;
   const body = node['body'];
-  return isRecord(body) && body['type'] === 'Identifier' && body['name'] === 'undefined';
+  const inner = migratedOpThunk(body)?.['body'];
+  return [body, inner].some(
+    (value) => isRecord(value) && value['type'] === 'Identifier' && value['name'] === 'undefined',
+  );
 }
 
 function isEffectIgnore(node: unknown, bindings: Bindings): boolean {
@@ -40,17 +42,11 @@ function isEffectIgnore(node: unknown, bindings: Bindings): boolean {
   return used?.module === 'Effect' && used.member === 'ignore';
 }
 
-/** True for `Effect.sync(...)` and `Effect.promise(...)` calls, which have their own plain-body conversion. */
 function isSyncOrPromise(node: unknown, bindings: Bindings): boolean {
   const member = calledEffectMember(node, bindings);
   return member === 'sync' || member === 'promise';
 }
 
-/**
- * Operand of a release body that swallows its own failure around an effect-valued call that is not a plain
- * `Effect.sync` / `Effect.promise` (those are read separately): `call.pipe(Effect.ignore)`, `Effect.ignore(call)`,
- * or `orElse(call, () => undefined)` (the converted form of the first two). Anything else is `undefined`.
- */
 function swallowedOperand(body: NodeRecord, bindings: Bindings): NodeRecord | undefined {
   if (body['type'] !== 'CallExpression' || !isRecord(body['callee'])) return undefined;
   const operand = swallowCandidate(body, body['callee'], bindings);
@@ -65,16 +61,14 @@ function swallowedOperand(body: NodeRecord, bindings: Bindings): NodeRecord | un
   return operand;
 }
 
-/** The call a release body swallows the failure of, in any of the three forms of `swallowedOperand`, else undefined. */
 function swallowCandidate(body: NodeRecord, callee: NodeRecord, bindings: Bindings): unknown {
-  const args = body['arguments'] as readonly NodeRecord[];
+  const args = nodesOf(body['arguments']);
   if (calledEffectMember(body, bindings) === 'ignore')
     return args.length === 1 ? args[0] : undefined;
   if (isPipeIgnore(callee, args, bindings)) return callee['object'];
   return isOrElseUndefined(callee, args) ? args[0] : undefined;
 }
 
-/** True for the callee and arguments of `<call>.pipe(Effect.ignore)`. */
 function isPipeIgnore(
   callee: NodeRecord,
   args: readonly NodeRecord[],
@@ -89,7 +83,6 @@ function isPipeIgnore(
   );
 }
 
-/** True for the callee and arguments of `orElse(<call>, () => undefined)`. */
 function isOrElseUndefined(callee: NodeRecord, args: readonly NodeRecord[]): boolean {
   return (
     callee['type'] === 'Identifier' &&
@@ -99,10 +92,6 @@ function isOrElseUndefined(callee: NodeRecord, args: readonly NodeRecord[]): boo
   );
 }
 
-/**
- * Async thunk of an already migrated `op()(async () => ...)` or named `op('name')(async () => ...)` call
- * (SP-15), when `node` is such a call.
- */
 export function migratedOpThunk(node: unknown): NodeRecord | undefined {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return undefined;
   const thunk = soleArgument(node);
@@ -111,34 +100,21 @@ export function migratedOpThunk(node: unknown): NodeRecord | undefined {
     : undefined;
 }
 
-/** True for the callee `op<...>()` of a migrated op call. */
 function isOpCallee(callee: unknown): boolean {
   if (!isRecord(callee) || callee['type'] !== 'CallExpression') return false;
   const inner = callee['callee'];
   return isRecord(inner) && inner['type'] === 'Identifier' && isEmitted(inner['name'], 'op');
 }
 
-/** True for a parameterless async non-generator function. */
 function isAsyncThunk(thunk: NodeRecord): boolean {
   return (
     (thunk['type'] === 'ArrowFunctionExpression' || thunk['type'] === 'FunctionExpression') &&
     thunk['async'] === true &&
     thunk['generator'] !== true &&
-    (thunk['params'] as readonly unknown[]).length === 0
+    nodesOf(thunk['params']).length === 0
   );
 }
 
-/**
- * Release callback of a resource as a plain release function: `Effect.sync(() => body)` becomes the statements,
- * `Effect.promise(() => call)` an async release awaiting the call, and `Effect.ignore(...)` around either wraps them
- * in `try { ... } catch {}`. `names` are earlier resource bindings read as `<name>.value`. A release that takes the
- * exit (a second parameter) is `exit`; any other shape is `unsupported`. An already migrated `op()(async () => ...)`
- * release (an inner rule converted the `Effect.sync` first) becomes the async release with the same body. A release
- * that swallows an effect-valued call becomes `async (x) => { void await <use>(settle(shield(call))); }` where
- * `<use>` is `useName`, the op context of the enclosing body (a release only receives the value, so it reaches the
- * run context, and the deps of the call, through the closure over `use`; `shield` lets the call finish, `settle` turns its failure or defect into a value, so the release cannot fail).
- * The `operand` of that release is returned so the caller can add its deps to the op spec.
- */
 export function releaseText(
   sourceCode: SourceCode,
   bindings: Bindings,
@@ -147,7 +123,7 @@ export function releaseText(
   context: ReleaseContext = {},
 ): ReleaseResult {
   if (!isPlainFunction(release)) return UNSUPPORTED;
-  const params = release['params'] as readonly NodeRecord[];
+  const params = nodesOf(release['params']);
   if (params.length > 1) return { kind: 'exit' };
   const body = release['body'];
   if (!isRecord(body)) return UNSUPPORTED;
@@ -162,37 +138,28 @@ export function releaseText(
   return plainRelease(sourceCode, bindings, body, reads, param);
 }
 
-/** Where a release is written: the op context `use` it reaches (default `use`) and a name its parameter must not hide. */
 export interface ReleaseContext {
   readonly useName?: string;
-  /** The `await using` binding the release is the initializer of; a parameter of that name would shadow it (T-1391). */
   readonly hidden?: string;
 }
 
-/** Names a release body reads differently: resource bindings (`<name>.value`) and its renamed parameter. */
 interface BodyReads {
   readonly names: ReadonlySet<string>;
   readonly renames: ReadonlyMap<string, string>;
 }
 
-/** `name2`, `name3`, ...: the first one not in `taken`. */
 function freshName(name: string, taken: ReadonlySet<string>): string {
   let counter = 2;
   while (taken.has(`${name}${String(counter)}`)) counter += 1;
   return `${name}${String(counter)}`;
 }
 
-/**
- * Parameter text of the release and the rename it needs: a parameter named like the `await using` binding `hidden`
- * would shadow it, so it gets the first free `<name>2`, `<name>3`, ... (a name neither the file nor the release
- * uses) and the release body reads the new name.
- */
 function releaseParam(
   sourceCode: SourceCode,
   release: NodeRecord,
   hidden: string | undefined,
 ): { readonly param: string; readonly renames: ReadonlyMap<string, string> } {
-  const first = (release['params'] as readonly NodeRecord[])[0];
+  const first = nodesOf(release['params'])[0];
   if (first === undefined) return { param: '', renames: new Map() };
   const text = sourceCode.text.slice(...rangeOf(first));
   const name = first['type'] === 'Identifier' ? String(first['name']) : undefined;
@@ -202,21 +169,20 @@ function releaseParam(
   return { param: `${fresh}${text.slice(name.length)}`, renames: new Map([[name, fresh]]) };
 }
 
-/** Release of an already migrated `op()(async () => ...)` thunk as the async release with the same body. */
 function migratedRelease(
   sourceCode: SourceCode,
   thunk: NodeRecord,
   reads: BodyReads,
   param: string,
 ): ReleaseResult {
-  const thunkBody = thunk['body'] as NodeRecord;
+  const thunkBody = thunk['body'];
+  if (!isRecord(thunkBody)) return UNSUPPORTED;
   const text = valueReadText(sourceCode, thunkBody, reads.names, reads.renames);
   if (text === undefined) return UNSUPPORTED;
   const statements = thunkBody['type'] === 'BlockStatement' ? text.slice(1, -1).trim() : `${text};`;
   return { kind: 'ok', text: `async (${param}) => { ${statements} }` };
 }
 
-/** Release that swallows the failure of an effect-valued call, run through the op context `useName`. */
 function swallowedRelease(
   sourceCode: SourceCode,
   swallowed: NodeRecord,
@@ -234,7 +200,6 @@ function swallowedRelease(
       };
 }
 
-/** The `sync` or `promise` member and the plain thunk of `Effect.sync(() => ...)`, optionally inside `Effect.ignore`. */
 function syncOrPromiseThunk(
   body: NodeRecord,
   bindings: Bindings,
@@ -246,13 +211,12 @@ function syncOrPromiseThunk(
   const member = wrapper === undefined ? undefined : calledEffectMember(wrapper, bindings);
   const thunk = wrapper === undefined ? undefined : soleArgument(wrapper);
   if (member !== 'sync' && member !== 'promise') return undefined;
-  if (!isPlainFunction(thunk) || (thunk['params'] as readonly unknown[]).length > 0) {
+  if (!isPlainFunction(thunk) || nodesOf(thunk['params']).length > 0) {
     return undefined;
   }
   return { member, thunk, ignored };
 }
 
-/** Release of a plain `Effect.sync` / `Effect.promise` body, optionally inside `Effect.ignore`. */
 function plainRelease(
   sourceCode: SourceCode,
   bindings: Bindings,
@@ -262,7 +226,8 @@ function plainRelease(
 ): ReleaseResult {
   const shape = syncOrPromiseThunk(body, bindings);
   if (shape === undefined) return UNSUPPORTED;
-  const inner = shape.thunk['body'] as NodeRecord;
+  const inner = shape.thunk['body'];
+  if (!isRecord(inner)) return UNSUPPORTED;
   const text = valueReadText(sourceCode, inner, reads.names, reads.renames);
   if (text === undefined) return UNSUPPORTED;
   const isBlock = inner['type'] === 'BlockStatement';
