@@ -15,6 +15,7 @@
     "@better-effect/forward-signal": "error",
     "@better-effect/no-nonexhaustive-switch": "error",
     "@better-effect/no-duplicate-error-name": "error",
+    "@better-effect/no-foreign-fail": "error",
     "@better-effect/no-fail-without-return": "error",
     "@better-effect/no-throw-in-op": "error",
     "@better-effect/no-nested-run": "error",

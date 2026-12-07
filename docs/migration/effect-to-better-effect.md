@@ -407,6 +407,7 @@ The built rules of the preset migrate-from-effect.
 | `no-floating-op` | The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>This op is built but never run | Put `await` (or `return`) in front of it<br>Put `await` (or `return`) in front of it<br>Wrap it as `await use(<expr>)` | error | recommended, strict, migrate-from-effect |
 | `no-floating-promises` | A promise is created and neither awaited nor handled | Await it, return it, or hand it to a scope; start a program with runMain from @better-effect/core | error | recommended, strict, migrate-from-effect, typed |
 | `no-floating-spawn` | `s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it | Spawn only inside the `scope` callback and keep `s` local | error | recommended, strict, migrate-from-effect |
+| `no-foreign-fail` | this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect | use this op's own `fail` and declare the error in this op's spec | error | recommended, strict, migrate-from-effect |
 | `no-generator-ops` | An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions<br>An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions | Rewrite it as `async` with `await use(...)`<br>Run `better-effect upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)` | error | recommended, strict, migrate-from-effect |
 | `no-generic-error` | A bare `new Error(...)` in app code has no name to recover by and no typed fields | Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt | error | recommended, strict, migrate-from-effect |
 | `no-handle-in-op-body` | `memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache | Create it once in a `wire` factory or at module level | warn | recommended, strict, migrate-from-effect |
@@ -1250,6 +1251,10 @@ Borrowed: promises are awaited or handled. Severity: error. Fix: Await it, retur
 ### rule-no-floating-spawn
 
 Spawned children have an owner (G5). Severity: error. Fix: Spawn only inside the `scope` callback and keep `s` local.
+
+### rule-no-foreign-fail
+
+Only an op's own fail ends that op as a failure (DL-333). Severity: error. Fix: Use this op's own `fail` and declare the error in this op's spec.
 
 ### rule-no-generator-ops
 
