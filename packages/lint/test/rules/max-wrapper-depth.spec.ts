@@ -1,0 +1,267 @@
+import { describe, expect, it } from '@rstest/core';
+import { runRuleCases } from '../harness.ts';
+import type { InvalidCase, ValidCase } from '../harness.ts';
+import { reportAt } from '../support/cases.ts';
+import { acceptsOptions } from '../support/options.ts';
+import type { ExpectedReport, ExpectedSuggestion } from '../support/cases.ts';
+import { maxWrapperDepthRule } from '../../src/rules/max-wrapper-depth.ts';
+
+const lines = (...rows: string[]): string => rows.join('\n');
+const suggest = (
+  base: ExpectedReport,
+  suggestions: readonly ExpectedSuggestion[],
+): ExpectedReport => ({ ...base, suggestions });
+
+const valid: ValidCase[] = [
+  {
+    name: '[max-wrapper-depth] valid, depth 2 and chains split over constants are accepted',
+    code: lines(
+      "import { op, timeout } from '@better-effect/core';",
+      "import { retry } from '@better-effect/schedule';",
+      "import { traced } from '@better-effect/otel';",
+      'const base = op()(async () => 1);',
+      'export const two = retry(timeout(base, 5_000), { times: 3 });',
+      "const t = timeout(traced('call', base), 5_000);",
+      'export const r = retry(t, { times: 3, delay: 100 });',
+    ),
+  },
+  {
+    name: '[max-wrapper-depth] valid, calls that are not better-effect wrappers do not count',
+    code: lines(
+      "import { op } from '@better-effect/core';",
+      "import { retry } from 'some-http-lib';",
+      "import { timeout } from './local-wrappers';",
+      'declare function custom<T>(value: T): T;',
+      'const base = op()(async () => 1);',
+      'export const a = retry(timeout(retry(timeout(base))));',
+      'export const b = custom(custom(custom(base)));',
+    ),
+  },
+];
+
+const invalid: InvalidCase[] = [
+  {
+    name: '[max-wrapper-depth] three nested wrappers are reported on the outermost call with a suggestion',
+    code: lines(
+      "import { op, timeout } from '@better-effect/core';",
+      "import { retry } from '@better-effect/schedule';",
+      "import { traced } from '@better-effect/otel';",
+      'const base = op()(async () => 1);',
+      '',
+      "const charge = retry(timeout(traced('charge', base), 5_000), { times: 3, delay: 100 });",
+      'export { charge };',
+    ),
+    errors: [
+      suggest(reportAt('wrapperTooDeep', 6, 16, { depth: 3, max: 2 }), [
+        {
+          messageId: 'extractInner',
+          output: lines(
+            "import { op, timeout } from '@better-effect/core';",
+            "import { retry } from '@better-effect/schedule';",
+            "import { traced } from '@better-effect/otel';",
+            'const base = op()(async () => 1);',
+            '',
+            "const chargeInner = traced('charge', base);",
+            'const charge = retry(timeout(chargeInner, 5_000), { times: 3, delay: 100 });',
+            'export { charge };',
+          ),
+        },
+      ]),
+    ],
+    output: null,
+  },
+  {
+    name: '[max-wrapper-depth] a chain of four is reported once, and the suggestion moves the part below the limit',
+    code: lines(
+      "import { op, timeout } from '@better-effect/core';",
+      "import { retry } from '@better-effect/schedule';",
+      "import { memo } from '@better-effect/cache';",
+      "import { traced } from '@better-effect/otel';",
+      'export const base = op()(async () => 1);',
+      "export const pay = retry(timeout(memo(traced('pay', base)), 5_000), { times: 2 });",
+    ),
+    errors: [
+      suggest(reportAt('wrapperTooDeep', 6, 20, { depth: 4, max: 2 }), [
+        {
+          messageId: 'extractInner',
+          output: lines(
+            "import { op, timeout } from '@better-effect/core';",
+            "import { retry } from '@better-effect/schedule';",
+            "import { memo } from '@better-effect/cache';",
+            "import { traced } from '@better-effect/otel';",
+            'export const base = op()(async () => 1);',
+            "const payInner = memo(traced('pay', base));",
+            'export const pay = retry(timeout(payInner, 5_000), { times: 2 });',
+          ),
+        },
+      ]),
+    ],
+    output: null,
+  },
+  {
+    name: '[max-wrapper-depth] the new constant name is made unique',
+    code: lines(
+      "import { op, shield, timeout } from '@better-effect/core';",
+      "import { retry } from '@better-effect/schedule';",
+      'const base = op()(async () => 1);',
+      'const callInner = 0;',
+      'export { callInner };',
+      'const call = retry(timeout(shield(base), 1_000), { times: 1 });',
+      'export { call };',
+    ),
+    errors: [
+      suggest(reportAt('wrapperTooDeep', 6, 14, { depth: 3, max: 2 }), [
+        {
+          messageId: 'extractInner',
+          output: lines(
+            "import { op, shield, timeout } from '@better-effect/core';",
+            "import { retry } from '@better-effect/schedule';",
+            'const base = op()(async () => 1);',
+            'const callInner = 0;',
+            'export { callInner };',
+            'const callInner1 = shield(base);',
+            'const call = retry(timeout(callInner1, 1_000), { times: 1 });',
+            'export { call };',
+          ),
+        },
+      ]),
+    ],
+    output: null,
+  },
+  {
+    name: '[max-wrapper-depth] inside a function body the constant is placed in the same block',
+    code: lines(
+      "import { op, shield, timeout } from '@better-effect/core';",
+      "import { retry } from '@better-effect/schedule';",
+      'const base = op()(async () => 1);',
+      'export function make() {',
+      '  const local = retry(timeout(shield(base), 1_000), { times: 1 });',
+      '  return local;',
+      '}',
+    ),
+    errors: [
+      suggest(reportAt('wrapperTooDeep', 5, 17, { depth: 3, max: 2 }), [
+        {
+          messageId: 'extractInner',
+          output: lines(
+            "import { op, shield, timeout } from '@better-effect/core';",
+            "import { retry } from '@better-effect/schedule';",
+            'const base = op()(async () => 1);',
+            'export function make() {',
+            '  const localInner = shield(base);',
+            '  const local = retry(timeout(localInner, 1_000), { times: 1 });',
+            '  return local;',
+            '}',
+          ),
+        },
+      ]),
+    ],
+    output: null,
+  },
+  {
+    name: '[max-wrapper-depth] a non-wrapper call in the middle breaks the chain, so each part is judged alone',
+    code: lines(
+      "import { op, shield, timeout } from '@better-effect/core';",
+      "import { retry } from '@better-effect/schedule';",
+      'declare function custom<T>(value: T): T;',
+      'const base = op()(async () => 1);',
+      'export const x = retry(custom(timeout(timeout(shield(base), 1_000), 2_000)), { times: 1 });',
+    ),
+    errors: [suggest(reportAt('wrapperTooDeep', 5, 31, { depth: 3, max: 2 }), [])],
+    output: null,
+  },
+  {
+    name: '[max-wrapper-depth] option max: 1 reports depth 2',
+    code: lines(
+      "import { op, timeout } from '@better-effect/core';",
+      "import { retry } from '@better-effect/schedule';",
+      'const base = op()(async () => 1);',
+      'const slow = timeout(retry(base, { times: 2 }), 5_000);',
+      'export { slow };',
+    ),
+    options: [{ max: 1 }],
+    errors: [
+      suggest(reportAt('wrapperTooDeep', 4, 14, { depth: 2, max: 1 }), [
+        {
+          messageId: 'extractInner',
+          output: lines(
+            "import { op, timeout } from '@better-effect/core';",
+            "import { retry } from '@better-effect/schedule';",
+            'const base = op()(async () => 1);',
+            'const slowInner = retry(base, { times: 2 });',
+            'const slow = timeout(slowInner, 5_000);',
+            'export { slow };',
+          ),
+        },
+      ]),
+    ],
+    output: null,
+  },
+  {
+    name: '[max-wrapper-depth] exceptional, a chain inside a call argument is reported without a suggestion',
+    code: lines(
+      "import { op, run, shield, timeout } from '@better-effect/core';",
+      "import { retry } from '@better-effect/schedule';",
+      'declare const deps: object;',
+      'const base = op()(async () => 1);',
+      'export const out = run(retry(timeout(shield(base), 1_000), { times: 1 }), deps);',
+    ),
+    errors: [suggest(reportAt('wrapperTooDeep', 5, 24, { depth: 3, max: 2 }), [])],
+    output: null,
+  },
+  {
+    name: '[max-wrapper-depth] exceptional, a returned chain is reported without a suggestion',
+    code: lines(
+      "import { op, shield, timeout } from '@better-effect/core';",
+      "import { retry } from '@better-effect/schedule';",
+      'const base = op()(async () => 1);',
+      'export function build() {',
+      '  return retry(timeout(shield(base), 2_000), { times: 2 });',
+      '}',
+    ),
+    errors: [suggest(reportAt('wrapperTooDeep', 5, 10, { depth: 3, max: 2 }), [])],
+    output: null,
+  },
+  {
+    name: '[max-wrapper-depth] same output in all hosts',
+    code: lines(
+      "import { op, recover, shield, timeout } from '@better-effect/core';",
+      'const core = op()(async () => 2);',
+      'export const safe = recover(timeout(shield(core), 500), {});',
+    ),
+    errors: [
+      suggest(reportAt('wrapperTooDeep', 3, 21, { depth: 3, max: 2 }), [
+        {
+          messageId: 'extractInner',
+          output: lines(
+            "import { op, recover, shield, timeout } from '@better-effect/core';",
+            'const core = op()(async () => 2);',
+            'const safeInner = shield(core);',
+            'export const safe = recover(timeout(safeInner, 500), {});',
+          ),
+        },
+      ]),
+    ],
+    output: null,
+  },
+];
+
+runRuleCases(
+  'max-wrapper-depth',
+  maxWrapperDepthRule,
+  { valid, invalid },
+  { hosts: ['eslint', 'oxlint'] },
+);
+
+describe('max-wrapper-depth options', () => {
+  it('[max-wrapper-depth] accepts no option and an integer max of at least 1', () => {
+    expect(acceptsOptions('max-wrapper-depth', maxWrapperDepthRule, [])).toBe(true);
+    expect(acceptsOptions('max-wrapper-depth', maxWrapperDepthRule, [{ max: 3 }])).toBe(true);
+  });
+  it('[max-wrapper-depth] rejects zero, a fraction, a string and an unknown property', () => {
+    expect(acceptsOptions('max-wrapper-depth', maxWrapperDepthRule, [{ max: 0 }])).toBe(false);
+    expect(acceptsOptions('max-wrapper-depth', maxWrapperDepthRule, [{ max: 1.5 }])).toBe(false);
+    expect(acceptsOptions('max-wrapper-depth', maxWrapperDepthRule, [{ max: '2' }])).toBe(false);
+    expect(acceptsOptions('max-wrapper-depth', maxWrapperDepthRule, [{ other: true }])).toBe(false);
+  });
+});

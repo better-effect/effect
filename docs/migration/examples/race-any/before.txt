@@ -1,0 +1,4 @@
+// Effect-style sketch (not compiled).
+// raceAll takes the first to finish, Effect.firstSuccessOf the first to succeed; the losers are interrupted.
+const fastest = Effect.raceAll([slowMirror, fastMirror]);
+const firstGood = Effect.firstSuccessOf([failingMirror, goodMirror]);

@@ -1,0 +1,27 @@
+import type { Result } from '../../../kernel/src/result.ts';
+import type { Op } from '../../../kernel/src/types.ts';
+import { abortController } from '../../../kernel/test/support/abort-controller.ts';
+import { early, flush, settledPlain } from '../../../kernel/test/support/ops.ts';
+import { manualClock } from '../../../kernel/test/support/manual-clock.ts';
+import type { ManualClock } from '../../../kernel/test/support/manual-clock.ts';
+import { settledProbe } from '../../../kernel/test/support/unhandled.ts';
+
+export interface Started<A, E> {
+  readonly pending: Promise<Result<A, E>>;
+  readonly clock: ManualClock;
+  readonly controller: AbortController;
+  isDone(): boolean;
+}
+
+export { settledProbe as watch };
+
+export async function start<A, E>(
+  target: Op<A, E>,
+  controller: AbortController = abortController(),
+  clock: ManualClock = manualClock(),
+): Promise<Started<A, E>> {
+  const pending = early(settledPlain(target, { signal: controller.signal, clock }));
+  const watcher = settledProbe(pending);
+  await flush();
+  return { pending, clock, controller, isDone: watcher.isDone };
+}

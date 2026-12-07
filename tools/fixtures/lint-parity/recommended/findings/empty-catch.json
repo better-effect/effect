@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "no-empty",
+    "file": "src/empty-catch.ts",
+    "line": 6,
+    "col": 11
+  }
+]

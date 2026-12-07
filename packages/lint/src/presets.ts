@@ -1,0 +1,275 @@
+import { eslintCompatPlugin } from '@oxlint/plugins';
+import { CATALOGUE, presetMembers } from './catalogue.ts';
+import type { CatalogueRow, PresetName } from './catalogue.ts';
+import type { YagniRule } from './kit/create-rule.ts';
+import { rules } from './rules/index.ts';
+
+export type RuleLevel = 'error' | 'warn' | 'off';
+
+export type PresetRules = Readonly<Record<string, RuleLevel>>;
+
+export type RuleEntry = RuleLevel | readonly [RuleLevel, ...unknown[]];
+
+export type Presets = Readonly<Record<PresetName, PresetRules>>;
+
+export interface BorrowedRule {
+  readonly id: string;
+  readonly level: RuleLevel;
+  readonly options: readonly unknown[];
+  readonly note: string;
+}
+
+export interface Borrowed {
+  readonly recommended: readonly BorrowedRule[];
+  readonly typed: readonly BorrowedRule[];
+}
+
+export interface FlatConfigEntry {
+  readonly name: string;
+  readonly files?: readonly string[];
+  readonly plugins: Readonly<Record<string, YagniPlugin>>;
+  readonly rules: Readonly<Record<string, RuleEntry>>;
+}
+
+export interface YagniPlugin {
+  readonly meta: { readonly name: string; readonly version: string };
+  readonly rules: Readonly<Record<string, YagniRule>>;
+  readonly configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>>;
+  readonly borrowed: Borrowed;
+}
+
+export const PLUGIN_PREFIX = '@better-effect';
+
+const PLUGIN_VERSION = '0.1.0-alpha.0';
+const PRESET_NAMES: readonly PresetName[] = Object.freeze<PresetName[]>([
+  'recommended',
+  'strict',
+  'migrate-from-effect',
+  'typed',
+]);
+
+const EXCLUDED_ROWS: readonly string[] = Object.freeze(['explicit-return-type']);
+
+function isPresetName(value: string): value is PresetName {
+  return PRESET_NAMES.some((name) => name === value);
+}
+
+function levelIn(preset: PresetName, row: CatalogueRow): RuleLevel {
+  return preset === 'strict' || preset === 'migrate-from-effect' ? 'error' : row.severity;
+}
+
+export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
+  const out: Record<PresetName, Record<string, RuleLevel>> = {
+    recommended: {},
+    strict: {},
+    'migrate-from-effect': {},
+    typed: {},
+  };
+  const shipped = catalogue.filter(
+    (row) => row.status === 'built' && row.kind !== 'borrowed' && !EXCLUDED_ROWS.includes(row.id),
+  );
+  for (const row of shipped) {
+    for (const name of row.presets.filter(isPresetName)) {
+      out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
+    }
+  }
+  return out;
+}
+
+export const presets: Presets = Object.freeze(buildPresets(CATALOGUE));
+
+export const BORROWED_TYPESCRIPT_FILES: readonly string[] = Object.freeze(['**/*.ts']);
+
+const USER_TYPESCRIPT_RULE_IDS: readonly string[] = Object.freeze([
+  '@typescript-eslint/consistent-type-imports',
+]);
+
+const TYPESCRIPT_ESLINT_PREFIX = '@typescript-eslint/';
+
+const OXLINT_TYPESCRIPT_SCOPE = 'typescript';
+
+export const borrowed: Borrowed = Object.freeze({
+  recommended: Object.freeze([
+    Object.freeze({
+      id: 'no-empty',
+      level: 'error',
+      options: Object.freeze([Object.freeze({ allowEmptyCatch: false })]),
+      note: 'A catch block is never empty: handle the error (convert it with `recover`, keyed by error name), rethrow it, or say why in a comment.',
+    }),
+    Object.freeze({
+      id: 'no-eval',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A string is never run as code: pass a function, and read data with `JSON.parse` or a schema.',
+    }),
+    Object.freeze({
+      id: 'no-new-func',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A string is never turned into a function: write the function in the source and pass it, or pick one from a map.',
+    }),
+    Object.freeze({
+      id: 'no-unsafe-finally',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A `return` or `throw` in `finally` replaces the outcome of the `try`: move it out and keep `finally` for cleanup.',
+    }),
+    Object.freeze({
+      id: 'no-async-promise-executor',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A throw in an `async` promise executor is not a rejection and the promise stays pending: remove `async` from the executor.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/no-namespace',
+      level: 'warn',
+      options: Object.freeze([]),
+      note: 'Only erasable syntax is allowed, so declare a module or a plain object instead of a namespace.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/consistent-type-imports',
+      level: 'error',
+      options: Object.freeze([
+        Object.freeze({ prefer: 'type-imports', fixStyle: 'separate-type-imports' }),
+      ]),
+      note: 'A type is imported as a value; use a top-level "import type" statement so the import is erased.',
+    }),
+  ]),
+  typed: Object.freeze([
+    Object.freeze({
+      id: '@typescript-eslint/no-floating-promises',
+      level: 'error',
+      options: Object.freeze([Object.freeze({ ignoreVoid: false, ignoreIIFE: false })]),
+      note: 'Await, return or hand every promise to a scope; "void p" and an unawaited IIFE do not count as handled.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/no-misused-promises',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'Await a promise before using it where a plain value or a synchronous callback is expected.',
+    }),
+  ]),
+});
+
+const base = Object.freeze(eslintCompatPlugin({ meta: { name: PLUGIN_PREFIX }, rules }));
+
+function inheritsFrom<T extends object>(value: unknown, parent: T): value is T {
+  return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === parent;
+}
+
+function hostSafe(rule: YagniRule): YagniRule {
+  const { create } = rule;
+  if (create === undefined) return rule;
+  return {
+    ...rule,
+    create: (context) => {
+      const child: unknown = Object.create(context);
+      return create(inheritsFrom(child, context) ? child : context);
+    },
+  };
+}
+
+const hostRules: Readonly<Record<string, YagniRule>> = Object.freeze(
+  Object.fromEntries(Object.entries(base.rules).map(([name, rule]) => [name, hostSafe(rule)])),
+);
+
+export const plugin: YagniPlugin = Object.freeze({
+  meta: Object.freeze({ name: PLUGIN_PREFIX, version: PLUGIN_VERSION }),
+  rules: hostRules,
+  get configs() {
+    return configs;
+  },
+  borrowed,
+});
+
+function switchedOn(
+  name: PresetName,
+  rules: readonly BorrowedRule[],
+): Readonly<Record<string, RuleEntry>> {
+  const out: Record<string, RuleEntry> = {};
+  for (const rule of rules) {
+    const rowId = rule.id.replace(TYPESCRIPT_ESLINT_PREFIX, '');
+    const row = CATALOGUE.find((candidate) => candidate.id === rowId);
+    if (row?.kind !== 'borrowed' || row.status !== 'built' || !row.presets.includes(name)) {
+      continue;
+    }
+    out[rule.id] = rule.options.length === 0 ? rule.level : [rule.level, ...rule.options];
+  }
+  return out;
+}
+
+function coreBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
+  const core = [...borrowed.recommended, ...borrowed.typed].filter(
+    (rule) => !rule.id.includes('/'),
+  );
+  return switchedOn(name, core);
+}
+
+function typescriptBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
+  const chosen = borrowed.recommended.filter((rule) => USER_TYPESCRIPT_RULE_IDS.includes(rule.id));
+  return switchedOn(name, chosen);
+}
+
+function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
+  const typescriptRules = typescriptBorrowedRules(name);
+  if (Object.keys(typescriptRules).length === 0) return [];
+  return [
+    {
+      name: `${PLUGIN_PREFIX}/${name}/typescript`,
+      files: BORROWED_TYPESCRIPT_FILES,
+      plugins: { [PLUGIN_PREFIX]: plugin },
+      rules: typescriptRules,
+    },
+  ];
+}
+
+function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
+  return [
+    {
+      name: `${PLUGIN_PREFIX}/${name}`,
+      plugins: { [PLUGIN_PREFIX]: plugin },
+      rules: { ...presets[name], ...coreBorrowedRules(name) },
+    },
+    ...typescriptEntries(name),
+  ];
+}
+
+export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>> = Object.freeze({
+  recommended: Object.freeze(flatConfigs('recommended')),
+  strict: Object.freeze(flatConfigs('strict')),
+  'migrate-from-effect': Object.freeze(flatConfigs('migrate-from-effect')),
+  typed: Object.freeze(flatConfigs('typed')),
+});
+
+function oxlintRules(name: PresetName): PresetRules {
+  const typed = new Set(
+    CATALOGUE.filter((row) => row.needs === 'types').map((row) => `${PLUGIN_PREFIX}/${row.id}`),
+  );
+  return Object.fromEntries(Object.entries(presets[name]).filter(([id]) => !typed.has(id)));
+}
+
+function oxlintTypescriptRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
+  return Object.fromEntries(
+    Object.entries(typescriptBorrowedRules(name)).map(([id, entry]) => [
+      id.replace(TYPESCRIPT_ESLINT_PREFIX, `${OXLINT_TYPESCRIPT_SCOPE}/`),
+      entry,
+    ]),
+  );
+}
+
+export function renderOxlintPreset(name: PresetName): string {
+  const json = {
+    jsPlugins: [{ name: PLUGIN_PREFIX, specifier: '@better-effect/lint' }],
+    rules: { ...oxlintRules(name), ...coreBorrowedRules(name), ...oxlintTypescriptRules(name) },
+  };
+  return `${JSON.stringify(json, null, 2)}\n`;
+}
+
+export const OXLINT_PRESET_FILES: readonly PresetName[] = Object.freeze<PresetName[]>([
+  'recommended',
+  'migrate-from-effect',
+]);
+
+export function presetRowIds(name: PresetName): readonly string[] {
+  return presetMembers(name);
+}

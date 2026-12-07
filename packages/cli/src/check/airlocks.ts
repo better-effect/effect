@@ -1,0 +1,91 @@
+import { join } from 'node:path';
+import { attempt } from '../airlocks/attempt.ts';
+import { runTsc } from '../repair.ts';
+import type { Ports } from '../ports.ts';
+import type { CheckFinding, ProjectInfo } from '../types.ts';
+
+export const PROBE_SUFFIX = '.be-probe.ts';
+
+export const AIRLOCK_DIR = 'airlocks';
+
+const EXPORTS_CLASSIFY = Object.freeze(
+  /^export\s+(?:const|function|async\s+function)\s+classify\b/m,
+);
+
+function unionName(source: string): string | undefined {
+  for (const match of source.matchAll(/^export\s+(?:type|interface)\s+(\w+)/gm)) {
+    const name = match[1] ?? '';
+    if (/Errors?$/.test(name)) return name;
+  }
+  return undefined;
+}
+
+function probeSource(base: string, union: string, extension: string): string {
+  return [
+    `import { classify } from './${base}${extension}';`,
+    `import type { ${union} } from './${base}${extension}';`,
+    'type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;',
+    `export const sameUnion: Same<ReturnType<typeof classify>, ${union}> = true;`,
+    '',
+  ].join('\n');
+}
+
+interface Probe {
+  readonly airlock: string;
+  readonly probe: string;
+}
+
+export async function checkAirlocks(
+  project: ProjectInfo,
+  ports: Ports,
+): Promise<readonly CheckFinding[]> {
+  const dir = join(project.cwd, AIRLOCK_DIR);
+  if (!(await ports.fs.exists(dir))) return [];
+  const names = [...(await ports.fs.list(dir))]
+    .filter(
+      (name) => name.endsWith('.ts') && !name.endsWith('.d.ts') && !name.endsWith(PROBE_SUFFIX),
+    )
+    .sort();
+  const findings: CheckFinding[] = [];
+  const probes: Probe[] = [];
+  try {
+    for (const name of names) {
+      const airlock = `${AIRLOCK_DIR}/${name}`;
+      const source = await ports.fs.readText(join(project.cwd, airlock));
+      if (!EXPORTS_CLASSIFY.test(source)) continue;
+      const union = unionName(source);
+      if (union === undefined) {
+        findings.push({
+          rule: 'CK-06',
+          file: airlock,
+          message:
+            'Exports `classify` but no explicit error union; export a type whose name ends in `Error` that lists every failure `classify` returns.',
+        });
+        continue;
+      }
+      const base = name.slice(0, -'.ts'.length);
+      const probe = `${AIRLOCK_DIR}/${base}${PROBE_SUFFIX}`;
+      await ports.fs.writeText(
+        join(project.cwd, probe),
+        probeSource(base, union, project.extension),
+      );
+      probes.push({ airlock, probe });
+    }
+    if (probes.length === 0) return findings;
+    const { diagnostics } = await runTsc(project, ports);
+    for (const { airlock, probe } of probes) {
+      const failing = diagnostics.find((diagnostic) => diagnostic.file === probe);
+      if (failing === undefined) continue;
+      findings.push({
+        rule: 'CK-06',
+        file: airlock,
+        message: `The exported error union does not match what \`classify\` returns (${failing.message}); make the union list exactly the failures \`classify\` can return.`,
+      });
+    }
+  } finally {
+    for (const { probe } of probes) {
+      await attempt(() => ports.fs.remove(join(project.cwd, probe)));
+    }
+  }
+  return findings;
+}

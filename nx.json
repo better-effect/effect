@@ -1,0 +1,139 @@
+{
+  "$schema": "./node_modules/nx/schemas/nx-schema.json",
+  "defaultBase": "main",
+  "neverConnectToCloud": true,
+  "analytics": false,
+  "tui": {
+    "enabled": false
+  },
+  "namedInputs": {
+    "sharedGlobals": [
+      "{workspaceRoot}/tsconfig.base.json",
+      "{workspaceRoot}/tools/scripts/not-implemented.d.ts",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/tools/rslib/lowered-using.json"
+    ],
+    "default": ["{projectRoot}/**/*", "sharedGlobals"],
+    "production": [
+      "default",
+      "!{projectRoot}/test/**/*",
+      "!{projectRoot}/**/*.spec.ts",
+      "!{projectRoot}/tsconfig.spec.json",
+      "!{projectRoot}/rstest.config.ts",
+      "!{projectRoot}/README.md"
+    ],
+    "lintConfig": [
+      "{workspaceRoot}/.oxlintrc.json",
+      "{workspaceRoot}/eslint.config.ts",
+      "{workspaceRoot}/rslint.config.ts",
+      "{workspaceRoot}/tools/lint-local/**/*",
+      "{workspaceRoot}/tools/scripts/run-rslint.ts",
+      "{workspaceRoot}/tools/scripts/rslint-report.ts",
+      "{workspaceRoot}/tools/scripts/rslint-error.ts",
+      "{workspaceRoot}/tools/scripts/airlocks/rslint-io.ts",
+      "{workspaceRoot}/tools/scripts/check-unused-disables.ts",
+      "{workspaceRoot}/tools/scripts/unused-disables.ts",
+      "{workspaceRoot}/tools/scripts/unused-disables-report.ts",
+      "{workspaceRoot}/tools/scripts/unused-disables-error.ts",
+      "{workspaceRoot}/tools/scripts/airlocks/unused-disables-io.ts"
+    ]
+  },
+  "plugins": [
+    {
+      "plugin": "@nx/js/typescript",
+      "options": {
+        "typecheck": {
+          "targetName": "typecheck"
+        },
+        "build": false
+      }
+    }
+  ],
+  "sync": {
+    "applyChanges": true
+  },
+  "targetDefaults": {
+    "typecheck": {
+      "cache": true,
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "node node_modules/typescript-7/bin/tsc --build {projectRoot} --emitDeclarationOnly"
+      }
+    },
+    "build": {
+      "cache": true,
+      "dependsOn": ["typecheck", "^build"],
+      "inputs": ["production", "^production"],
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "test": {
+      "cache": true,
+      "inputs": ["default", "^production"]
+    },
+    "lint": {
+      "cache": true,
+      "dependsOn": ["^typecheck"],
+      "inputs": ["default", "lintConfig", "^production"]
+    },
+    "size": {
+      "cache": true,
+      "dependsOn": ["build"],
+      "inputs": [
+        "production",
+        "{workspaceRoot}/packages/core/package.json",
+        "{workspaceRoot}/packages/core/src/**/*",
+        "{workspaceRoot}/packages/kernel/package.json",
+        "{workspaceRoot}/packages/kernel/src/**/*",
+        "{workspaceRoot}/tools/scripts/size-check.ts",
+        "{workspaceRoot}/tools/scripts/size-check-error.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/size-check-io.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
+        "{workspaceRoot}/tools/scripts/script-io-error.ts",
+        "{workspaceRoot}/tools/scripts/size-budgets.json",
+        "{workspaceRoot}/pnpm-lock.yaml"
+      ]
+    },
+    "api-report": {
+      "cache": true,
+      "dependsOn": ["build", "^build"],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/tools/scripts/api-report.ts",
+        "{workspaceRoot}/pnpm-lock.yaml"
+      ]
+    },
+    "api-report-write": {
+      "cache": false,
+      "dependsOn": ["build", "^build"]
+    },
+    "dist-scan": {
+      "cache": false,
+      "dependsOn": ["build"],
+      "options": {
+        "env": {
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
+      }
+    },
+    "format-check": {
+      "cache": false
+    },
+    "boundaries": {
+      "cache": false
+    },
+    "clean-room": {
+      "cache": false
+    },
+    "behaviour-coverage": {
+      "cache": false
+    },
+    "frozen-tests": {
+      "cache": false
+    },
+    "pack": {
+      "cache": false
+    }
+  }
+}

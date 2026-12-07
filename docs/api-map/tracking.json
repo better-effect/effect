@@ -1,0 +1,5699 @@
+{
+ "adapter-ai": {
+  "DistributiveOmit": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "AiRuntimeContext": {
+   "issues": [
+    438
+   ],
+   "decisions": [],
+   "notes": "issue via Generated"
+  },
+  "AiOutput": {
+   "issues": [
+    287,
+    288,
+    289,
+    300
+   ],
+   "decisions": [],
+   "notes": "issue via Generated, generate, stream"
+  },
+  "TextOutput": {
+   "issues": [
+    287,
+    288,
+    289,
+    300
+   ],
+   "decisions": [],
+   "notes": "issue via generate, stream"
+  },
+  "AdapterOwnedOption": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-58",
+     "url": "https://docs.google.com/document/d/1ZSC8lH5lOW1D1DE4iWlvd7oQ8MAdo050fPjpTHqHQtg/edit",
+     "doc": "R5 D-58 @better-effect/adapter-ai surface details",
+     "offset": 2444,
+     "line": 29
+    },
+    {
+     "id": "DL-04",
+     "url": "https://docs.google.com/document/d/1cUk23mZs3jcw71UEBWVuuOd0DMxtP827xIl1NAqFuys/edit",
+     "doc": "D1 Decision log part 1 of 3 (DL-01..25)",
+     "offset": 2217,
+     "line": 15
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "AiFailureBase": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-24",
+     "url": "https://docs.google.com/document/d/1L73Plo2ZgXvMGXcM-VKIITto0ekUM3za_r97oODvlCs/edit",
+     "doc": "R5 D-24 Failures that cross a process boundary (schema-backe",
+     "offset": 274,
+     "line": 4
+    },
+    {
+     "id": "DL-58",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 12687,
+     "line": 57
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "AiRateLimited": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "AiQuotaExceeded": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "AiAuthFailed": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "AiContentFiltered": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-58",
+     "url": "https://docs.google.com/document/d/1ZSC8lH5lOW1D1DE4iWlvd7oQ8MAdo050fPjpTHqHQtg/edit",
+     "doc": "R5 D-58 @better-effect/adapter-ai surface details",
+     "offset": 2444,
+     "line": 29
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "AiInvalidRequest": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "AiUnavailable": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "AiInvalidOutput": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "AiError": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "AiFailure": {
+   "issues": [
+    287,
+    288,
+    289,
+    300
+   ],
+   "decisions": [],
+   "notes": "issue via Generated, generate, stream"
+  },
+  "AiClassifier": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "toAiFailure": {
+   "issues": [
+    438
+   ],
+   "decisions": [
+    {
+     "id": "D-58",
+     "url": "https://docs.google.com/document/d/1ZSC8lH5lOW1D1DE4iWlvd7oQ8MAdo050fPjpTHqHQtg/edit",
+     "doc": "R5 D-58 @better-effect/adapter-ai surface details",
+     "offset": 2444,
+     "line": 29
+    },
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    }
+   ],
+   "notes": "issue via Generated"
+  },
+  "ModelDeps": {
+   "issues": [
+    287,
+    288,
+    289,
+    300
+   ],
+   "decisions": [],
+   "notes": "issue via generate, stream"
+  },
+  "EmbedderDeps": {
+   "issues": [
+    431
+   ],
+   "decisions": [],
+   "notes": "issue via embed"
+  },
+  "ClassifyOption": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-58",
+     "url": "https://docs.google.com/document/d/1ZSC8lH5lOW1D1DE4iWlvd7oQ8MAdo050fPjpTHqHQtg/edit",
+     "doc": "R5 D-58 @better-effect/adapter-ai surface details",
+     "offset": 2444,
+     "line": 29
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "SdkGenerateOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "GenerateOptions": {
+   "issues": [
+    300,
+    308,
+    309,
+    311
+   ],
+   "decisions": [],
+   "notes": "issue via generate"
+  },
+  "Generated": {
+   "issues": [
+    438
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "generate": {
+   "issues": [
+    300,
+    308,
+    309,
+    311,
+    398,
+    419,
+    420,
+    426,
+    429,
+    431,
+    437,
+    438,
+    445,
+    446
+   ],
+   "decisions": [
+    {
+     "id": "D-58",
+     "url": "https://docs.google.com/document/d/1ZSC8lH5lOW1D1DE4iWlvd7oQ8MAdo050fPjpTHqHQtg/edit",
+     "doc": "R5 D-58 @better-effect/adapter-ai surface details",
+     "offset": 2444,
+     "line": 29
+    }
+   ],
+   "notes": ""
+  },
+  "StreamOptions": {
+   "issues": [
+    287,
+    288,
+    289,
+    375
+   ],
+   "decisions": [],
+   "notes": "issue via stream"
+  },
+  "AiStream": {
+   "issues": [
+    287,
+    288,
+    289,
+    375
+   ],
+   "decisions": [
+    {
+     "id": "D-06",
+     "url": "https://docs.google.com/document/d/1VYdRf-Rn9_r8dX02A2dnXzyS8yHY-IDigJYXlNkExjk/edit",
+     "doc": "R5 D-06 Typed failures in streams and channels",
+     "offset": 2772,
+     "line": 27
+    }
+   ],
+   "notes": "issue via stream"
+  },
+  "stream": {
+   "issues": [
+    287,
+    288,
+    289,
+    375,
+    431,
+    461,
+    516
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "EmbedOptions": {
+   "issues": [
+    431
+   ],
+   "decisions": [],
+   "notes": "issue via embed"
+  },
+  "Embeddings": {
+   "issues": [
+    431
+   ],
+   "decisions": [],
+   "notes": "issue via embed"
+  },
+  "embed": {
+   "issues": [
+    431
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "ToolCall": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ToolModelOutput": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "FailureTexts": {
+   "issues": [
+    431
+   ],
+   "decisions": [],
+   "notes": "issue via opTool"
+  },
+  "NoExtraTags": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DepsOption": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "FailuresOption": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "OpToolOptions": {
+   "issues": [
+    431
+   ],
+   "decisions": [],
+   "notes": "issue via opTool"
+  },
+  "ToolFailureOutput": {
+   "issues": [
+    431
+   ],
+   "decisions": [
+    {
+     "id": "D-29",
+     "url": "https://docs.google.com/document/d/1RlWigM97SjYph3cfPMggpZnRiwIizi7cy5eXC7VBxaI/edit",
+     "doc": "R5 D-29 Tagged for non-errors, and a matchTag helper",
+     "offset": 224,
+     "line": 4
+    }
+   ],
+   "notes": "issue via opTool"
+  },
+  "OpToolConfig": {
+   "issues": [
+    431
+   ],
+   "decisions": [],
+   "notes": "issue via opTool"
+  },
+  "opTool": {
+   "issues": [
+    431
+   ],
+   "decisions": [],
+   "notes": ""
+  }
+ },
+ "adapter-ai.mcp": {
+  "McpFailureBase": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-24",
+     "url": "https://docs.google.com/document/d/1L73Plo2ZgXvMGXcM-VKIITto0ekUM3za_r97oODvlCs/edit",
+     "doc": "R5 D-24 Failures that cross a process boundary (schema-backe",
+     "offset": 274,
+     "line": 4
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "McpUnavailable": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "McpTimeout": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "McpUnauthorized": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "McpProtocolError": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "McpToolError": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "McpError": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "McpFailure": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "toMcpFailure": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "McpToolExtras": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "McpToolOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "mcpTool": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ElicitationDeclined": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "elicit": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  }
+ },
+ "adapter-drizzle": {
+  "DrizzleDb": {
+   "issues": [
+    290,
+    327,
+    350,
+    352
+   ],
+   "decisions": [],
+   "notes": "issue via query, transaction"
+  },
+  "DrizzleDeps": {
+   "issues": [
+    290,
+    327,
+    350,
+    352
+   ],
+   "decisions": [],
+   "notes": "issue via query, transaction"
+  },
+  "TransactionAdmission": {
+   "issues": [
+    290,
+    327,
+    420,
+    421
+   ],
+   "decisions": [],
+   "notes": "issue via transaction"
+  },
+  "DrizzleTransactionOptions": {
+   "issues": [
+    290,
+    327,
+    420,
+    421
+   ],
+   "decisions": [],
+   "notes": "issue via transaction"
+  },
+  "transaction": {
+   "issues": [
+    290,
+    327,
+    420,
+    421
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "query": {
+   "issues": [
+    350,
+    352,
+    459,
+    530
+   ],
+   "decisions": [
+    {
+     "id": "D-61",
+     "url": "https://docs.google.com/document/d/1X-fBYy-u_YsGSls24_KM_eab-oPZS7KAKvrVmtOPhLY/edit",
+     "doc": "R5 D-61 Core runtime rules surfaced by the behaviour spec",
+     "offset": 63,
+     "line": 4
+    }
+   ],
+   "notes": ""
+  },
+  "ConnectionFailed": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "Deadlock": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "SerializationFailure": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DbTimeout": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "UniqueViolation": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ConstraintViolation": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DbError": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "toDbFailure": {
+   "issues": [
+    290,
+    327,
+    420,
+    421
+   ],
+   "decisions": [],
+   "notes": "issue via transaction"
+  },
+  "DbFailure": {
+   "issues": [
+    290,
+    327,
+    350,
+    352
+   ],
+   "decisions": [],
+   "notes": "issue via query, transaction"
+  },
+  "TransientDbFailure": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DbFailureFields": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ConstraintFields": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DbFailureJson": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "IsolationLevel": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "TransactionOptions": {
+   "issues": [
+    290,
+    327,
+    420,
+    421
+   ],
+   "decisions": [],
+   "notes": "issue via DrizzleTransactionOptions"
+  }
+ },
+ "adapter-fastify": {
+  "Reply": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "FailureEntry": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "Failures": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-54",
+     "url": "https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit",
+     "doc": "R5 D-54 HTTP server integrations: surface and error renderin",
+     "offset": 532,
+     "line": 11
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DepsSource": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "InputSchemas": {
+   "issues": [
+    418,
+    447
+   ],
+   "decisions": [],
+   "notes": "issue via opRoute"
+  },
+  "DecodedInput": {
+   "issues": [
+    418,
+    447
+   ],
+   "decisions": [],
+   "notes": "issue via opRoute"
+  },
+  "WithInputFailure": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "RouteOptions": {
+   "issues": [
+    418,
+    447
+   ],
+   "decisions": [],
+   "notes": "issue via opRoute"
+  },
+  "OpRouteHandler": {
+   "issues": [
+    418,
+    447
+   ],
+   "decisions": [],
+   "notes": "issue via opRoute"
+  },
+  "opRoute": {
+   "issues": [
+    418,
+    447
+   ],
+   "decisions": [
+    {
+     "id": "D-54",
+     "url": "https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit",
+     "doc": "R5 D-54 HTTP server integrations: surface and error renderin",
+     "offset": 532,
+     "line": 11
+    }
+   ],
+   "notes": ""
+  }
+ },
+ "adapter-hono": {
+  "Reply": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "FailureEntry": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "Failures": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-54",
+     "url": "https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit",
+     "doc": "R5 D-54 HTTP server integrations: surface and error renderin",
+     "offset": 532,
+     "line": 11
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DepsSource": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "DL-32",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 4246,
+     "line": 21
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "InputSchemas": {
+   "issues": [
+    418,
+    447
+   ],
+   "decisions": [],
+   "notes": "issue via opRoute"
+  },
+  "DecodedInput": {
+   "issues": [
+    418,
+    447
+   ],
+   "decisions": [],
+   "notes": "issue via opRoute"
+  },
+  "WithInputFailure": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "RouteOptions": {
+   "issues": [
+    418,
+    447
+   ],
+   "decisions": [
+    {
+     "id": "D-54",
+     "url": "https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit",
+     "doc": "R5 D-54 HTTP server integrations: surface and error renderin",
+     "offset": 532,
+     "line": 11
+    }
+   ],
+   "notes": "issue via opRoute"
+  },
+  "opRoute": {
+   "issues": [
+    418,
+    447
+   ],
+   "decisions": [
+    {
+     "id": "D-54",
+     "url": "https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit",
+     "doc": "R5 D-54 HTTP server integrations: surface and error renderin",
+     "offset": 532,
+     "line": 11
+    },
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    }
+   ],
+   "notes": ""
+  }
+ },
+ "adapter-kysely": {
+  "KyselyDeps": {
+   "issues": [
+    350,
+    352,
+    459,
+    530
+   ],
+   "decisions": [],
+   "notes": "issue via query"
+  },
+  "AnyKyselyDeps": {
+   "issues": [
+    290,
+    327,
+    420,
+    421
+   ],
+   "decisions": [],
+   "notes": "issue via transaction"
+  },
+  "KyselyTransactionOptions": {
+   "issues": [
+    290,
+    327,
+    420,
+    421
+   ],
+   "decisions": [],
+   "notes": "issue via transaction"
+  },
+  "transaction": {
+   "issues": [
+    290,
+    327,
+    420,
+    421
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "query": {
+   "issues": [
+    350,
+    352,
+    459,
+    530
+   ],
+   "decisions": [
+    {
+     "id": "D-61",
+     "url": "https://docs.google.com/document/d/1X-fBYy-u_YsGSls24_KM_eab-oPZS7KAKvrVmtOPhLY/edit",
+     "doc": "R5 D-61 Core runtime rules surfaced by the behaviour spec",
+     "offset": 63,
+     "line": 4
+    }
+   ],
+   "notes": ""
+  },
+  "ConnectionFailed": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "Deadlock": {
+   "issues": [
+    290,
+    327,
+    420,
+    421
+   ],
+   "decisions": [],
+   "notes": "issue via KyselyTransactionOptions"
+  },
+  "SerializationFailure": {
+   "issues": [
+    290,
+    327,
+    420,
+    421
+   ],
+   "decisions": [],
+   "notes": "issue via KyselyTransactionOptions"
+  },
+  "DbTimeout": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "UniqueViolation": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ConstraintViolation": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DbError": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "toDbFailure": {
+   "issues": [
+    290,
+    327,
+    420,
+    421
+   ],
+   "decisions": [],
+   "notes": "issue via KyselyTransactionOptions"
+  },
+  "DbFailure": {
+   "issues": [
+    290,
+    327,
+    350,
+    352
+   ],
+   "decisions": [],
+   "notes": "issue via KyselyTransactionOptions, query"
+  },
+  "TransientDbFailure": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DbFailureFields": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ConstraintFields": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DbFailureJson": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  }
+ },
+ "adapter-lambda": {
+  "LAMBDA_DEFAULTS": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "LambdaContext": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "LambdaInvocation": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "LambdaOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "LambdaHandler": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "lambdaHandler": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-05",
+     "url": "https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit",
+     "doc": "R5 D-05 Detached work that outlives its caller",
+     "offset": 2811,
+     "line": 27
+    },
+    {
+     "id": "DL-62",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13880,
+     "line": 61
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  }
+ },
+ "adapter-node": {
+  "RUN_MAIN_DEFAULTS": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-25",
+     "url": "https://docs.google.com/document/d/1hBVIDTP_qWGmlGKgppmLriSg-j318UXxHPnMqyfPSqY/edit",
+     "doc": "R5 D-25 runMain: one entry point, exit codes, and who flushe",
+     "offset": 262,
+     "line": 4
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ShutdownSignal": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ExitInfo": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ExitContext": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "DL-55",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 11899,
+     "line": 54
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "RunMainOptions": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-25",
+     "url": "https://docs.google.com/document/d/1hBVIDTP_qWGmlGKgppmLriSg-j318UXxHPnMqyfPSqY/edit",
+     "doc": "R5 D-25 runMain: one entry point, exit codes, and who flushe",
+     "offset": 262,
+     "line": 4
+    },
+    {
+     "id": "DL-55",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 11899,
+     "line": 54
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "RunMainArgs": {
+   "issues": [
+    291
+   ],
+   "decisions": [],
+   "notes": "issue via runMain"
+  },
+  "runMain": {
+   "issues": [
+    291
+   ],
+   "decisions": [
+    {
+     "id": "D-25",
+     "url": "https://docs.google.com/document/d/1hBVIDTP_qWGmlGKgppmLriSg-j318UXxHPnMqyfPSqY/edit",
+     "doc": "R5 D-25 runMain: one entry point, exit codes, and who flushe",
+     "offset": 262,
+     "line": 4
+    }
+   ],
+   "notes": ""
+  }
+ },
+ "adapter-orpc": {
+  "WireFields": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ErrorDataInput": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "CodeFor": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ProcedureFailureEntry": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ProcedureFailures": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-54",
+     "url": "https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit",
+     "doc": "R5 D-54 HTTP server integrations: surface and error renderin",
+     "offset": 532,
+     "line": 11
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ProcedureDeps": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "OpHandlerOptions": {
+   "issues": [
+    418
+   ],
+   "decisions": [],
+   "notes": "issue via opHandler"
+  },
+  "StreamEnd": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-56",
+     "url": "https://docs.google.com/document/d/1Mc3dnUgfahDxzFO2fR11FCBkspMkKYU2VzW2Qqc5P98/edit",
+     "doc": "R5 D-56 RPC integration: client lifting, streaming, JSON-RPC",
+     "offset": 2089,
+     "line": 29
+    },
+    {
+     "id": "D-06",
+     "url": "https://docs.google.com/document/d/1VYdRf-Rn9_r8dX02A2dnXzyS8yHY-IDigJYXlNkExjk/edit",
+     "doc": "R5 D-06 Typed failures in streams and channels",
+     "offset": 2772,
+     "line": 27
+    },
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "opHandler": {
+   "issues": [
+    418
+   ],
+   "decisions": [
+    {
+     "id": "D-54",
+     "url": "https://docs.google.com/document/d/11nuoGUxLzdw3ABaWngQDDnpQm1-e_ZVfhNbtEsFPBdw/edit",
+     "doc": "R5 D-54 HTTP server integrations: surface and error renderin",
+     "offset": 532,
+     "line": 11
+    },
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    }
+   ],
+   "notes": ""
+  },
+  "RpcUnavailable": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-24",
+     "url": "https://docs.google.com/document/d/1L73Plo2ZgXvMGXcM-VKIITto0ekUM3za_r97oODvlCs/edit",
+     "doc": "R5 D-24 Failures that cross a process boundary (schema-backe",
+     "offset": 274,
+     "line": 4
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "CodeOfError": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DataOfError": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ClientCodes": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ClientData": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ClientFailures": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "MappedFailure": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "LiftedValue": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-56",
+     "url": "https://docs.google.com/document/d/1Mc3dnUgfahDxzFO2fR11FCBkspMkKYU2VzW2Qqc5P98/edit",
+     "doc": "R5 D-56 RPC integration: client lifting, streaming, JSON-RPC",
+     "offset": 2089,
+     "line": 29
+    },
+    {
+     "id": "D-06",
+     "url": "https://docs.google.com/document/d/1VYdRf-Rn9_r8dX02A2dnXzyS8yHY-IDigJYXlNkExjk/edit",
+     "doc": "R5 D-06 Typed failures in streams and channels",
+     "offset": 2772,
+     "line": 27
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "LiftedArgs": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ClientOps": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ClientOpsOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "clientOps": {
+   "issues": [
+    418
+   ],
+   "decisions": [],
+   "notes": "issue via opHandler"
+  }
+ },
+ "adapter-sql-common": {
+  "DbFailureFields": {
+   "issues": [
+    290
+   ],
+   "decisions": [],
+   "notes": "issue via Deadlock"
+  },
+  "ConstraintFields": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DbFailureJson": {
+   "issues": [
+    290
+   ],
+   "decisions": [
+    {
+     "id": "D-24",
+     "url": "https://docs.google.com/document/d/1L73Plo2ZgXvMGXcM-VKIITto0ekUM3za_r97oODvlCs/edit",
+     "doc": "R5 D-24 Failures that cross a process boundary (schema-backe",
+     "offset": 274,
+     "line": 4
+    }
+   ],
+   "notes": "issue via Deadlock"
+  },
+  "ConnectionFailed": {
+   "issues": [
+    290
+   ],
+   "decisions": [],
+   "notes": "issue via toDbFailure"
+  },
+  "Deadlock": {
+   "issues": [
+    290
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "SerializationFailure": {
+   "issues": [
+    290
+   ],
+   "decisions": [],
+   "notes": "issue via toDbFailure"
+  },
+  "DbTimeout": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-03",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 13775,
+     "line": 66
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "UniqueViolation": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "ConstraintViolation": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DbError": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "DbFailure": {
+   "issues": [
+    290
+   ],
+   "decisions": [],
+   "notes": "issue via toDbFailure"
+  },
+  "TransientDbFailure": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "DL-54",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 11498,
+     "line": 53
+    },
+    {
+     "id": "DL-92",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 5750,
+     "line": 36
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "toDbFailure": {
+   "issues": [
+    290
+   ],
+   "decisions": [
+    {
+     "id": "D-57",
+     "url": "https://docs.google.com/document/d/1C3W2ZW1Vzz-NFqfumdvKgzQ_-Qz4xIcu-wO47yQbq9U/edit",
+     "doc": "R5 D-57 SQL integrations: helpers, error classifier, edge ca",
+     "offset": 2597,
+     "line": 29
+    }
+   ],
+   "notes": ""
+  },
+  "IsolationLevel": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "TransactionOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  }
+ },
+ "adapter-workers": {
+  "WORKER_DEFAULTS": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-61",
+     "url": "https://docs.google.com/document/d/1X-fBYy-u_YsGSls24_KM_eab-oPZS7KAKvrVmtOPhLY/edit",
+     "doc": "R5 D-61 Core runtime rules surfaced by the behaviour spec",
+     "offset": 63,
+     "line": 4
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "WorkersExecutionContext": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "WorkersScheduledController": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "WorkersQueueMessage": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "WorkersMessageBatch": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "WorkerInvocation": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "QueueHandlerOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "WorkerOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "WorkerHandler": {
+   "issues": [],
+   "decisions": [],
+   "notes": "recipe draft (DL-05), epic #248"
+  },
+  "workerHandler": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-05",
+     "url": "https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit",
+     "doc": "R5 D-05 Detached work that outlives its caller",
+     "offset": 2811,
+     "line": 27
+    },
+    {
+     "id": "DL-62",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13880,
+     "line": 61
+    },
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    }
+   ],
+   "notes": "recipe draft (DL-05), epic #248"
+  }
+ },
+ "cache": {
+  "Kv": {
+   "issues": [
+    477
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "MemoKey": {
+   "issues": [
+    476
+   ],
+   "decisions": [
+    {
+     "id": "DL-03",
+     "url": "https://docs.google.com/document/d/1cUk23mZs3jcw71UEBWVuuOd0DMxtP827xIl1NAqFuys/edit",
+     "doc": "D1 Decision log part 1 of 3 (DL-01..25)",
+     "offset": 1440,
+     "line": 14
+    }
+   ],
+   "notes": ""
+  },
+  "DefaultKey": {
+   "issues": [
+    476
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "StandardSchemaLike": {
+   "issues": [
+    477
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "StoredEntry": {
+   "issues": [
+    477
+   ],
+   "decisions": [
+    {
+     "id": "DL-62",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13880,
+     "line": 61
+    }
+   ],
+   "notes": ""
+  },
+  "MemoStore": {
+   "issues": [
+    477
+   ],
+   "decisions": [
+    {
+     "id": "D-24",
+     "url": "https://docs.google.com/document/d/1L73Plo2ZgXvMGXcM-VKIITto0ekUM3za_r97oODvlCs/edit",
+     "doc": "R5 D-24 Failures that cross a process boundary (schema-backe",
+     "offset": 274,
+     "line": 4
+    },
+    {
+     "id": "D-23",
+     "url": "https://docs.google.com/document/d/1KxZ8UZy1z294ITRTlOUtazWFrVEGObp6HWfRlq08l94/edit",
+     "doc": "R5 D-23 memo: handle inspection, persistent store, and a key",
+     "offset": 3221,
+     "line": 34
+    }
+   ],
+   "notes": ""
+  },
+  "MemoOptions": {
+   "issues": [
+    252,
+    470,
+    471,
+    476
+   ],
+   "decisions": [],
+   "notes": "issue via memo"
+  },
+  "KeyArg": {
+   "issues": [
+    476
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "Memoised": {
+   "issues": [
+    252,
+    470,
+    471,
+    476
+   ],
+   "decisions": [
+    {
+     "id": "D-23",
+     "url": "https://docs.google.com/document/d/1KxZ8UZy1z294ITRTlOUtazWFrVEGObp6HWfRlq08l94/edit",
+     "doc": "R5 D-23 memo: handle inspection, persistent store, and a key",
+     "offset": 3221,
+     "line": 34
+    }
+   ],
+   "notes": "issue via memo"
+  },
+  "memo": {
+   "issues": [
+    252,
+    470,
+    471,
+    476,
+    477
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "BatchResult": {
+   "issues": [
+    478
+   ],
+   "decisions": [
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    },
+    {
+     "id": "DL-62",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13880,
+     "line": 61
+    },
+    {
+     "id": "D-49",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 23250,
+     "line": 546
+    }
+   ],
+   "notes": ""
+  },
+  "LoaderContext": {
+   "issues": [
+    478
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "BatchLoader": {
+   "issues": [
+    478
+   ],
+   "decisions": [
+    {
+     "id": "D-49",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 23250,
+     "line": 546
+    }
+   ],
+   "notes": ""
+  },
+  "BatchOptions": {
+   "issues": [
+    478
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "batch": {
+   "issues": [
+    478
+   ],
+   "decisions": [],
+   "notes": ""
+  }
+ },
+ "codemod": {
+  "Classification": {
+   "issues": [
+    352,
+    353
+   ],
+   "decisions": [],
+   "notes": "issue via Mapping"
+  },
+  "TargetPackage": {
+   "issues": [
+    352,
+    353
+   ],
+   "decisions": [
+    {
+     "id": "DL-51",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 11018,
+     "line": 50
+    }
+   ],
+   "notes": "issue via Mapping"
+  },
+  "MappedDisposition": {
+   "issues": [
+    352,
+    353
+   ],
+   "decisions": [],
+   "notes": "issue via Mapping"
+  },
+  "ImportLevelDisposition": {
+   "issues": [
+    352,
+    353
+   ],
+   "decisions": [],
+   "notes": "issue via Mapping"
+  },
+  "Mapping": {
+   "issues": [
+    352,
+    353
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "TransformName": {
+   "issues": [
+    352,
+    353
+   ],
+   "decisions": [],
+   "notes": "issue via Mapping"
+  },
+  "TodoSite": {
+   "issues": [
+    293,
+    294,
+    295,
+    296,
+    297,
+    298
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "MigrateOptions": {
+   "issues": [
+    251,
+    302,
+    303,
+    316
+   ],
+   "decisions": [],
+   "notes": "issue via UpgradeOptions, migrate"
+  },
+  "FileReport": {
+   "issues": [
+    293,
+    294,
+    295,
+    296,
+    297,
+    298
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "MigrateReport": {
+   "issues": [
+    251,
+    302,
+    303,
+    322
+   ],
+   "decisions": [],
+   "notes": "issue via migrate"
+  },
+  "CliCommand": {
+   "issues": [
+    293,
+    294,
+    295,
+    296,
+    297,
+    298
+   ],
+   "decisions": [
+    {
+     "id": "DL-31",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 3328,
+     "line": 20
+    }
+   ],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "RepoLayout": {
+   "issues": [
+    293,
+    294,
+    295,
+    296,
+    297,
+    298
+   ],
+   "decisions": [
+    {
+     "id": "DL-43",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 9179,
+     "line": 42
+    }
+   ],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "ReactEdge": {
+   "issues": [
+    293,
+    294,
+    295,
+    296,
+    297,
+    298
+   ],
+   "decisions": [
+    {
+     "id": "DL-45",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 9644,
+     "line": 44
+    }
+   ],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "ShimTarget": {
+   "issues": [
+    293,
+    294,
+    295,
+    296,
+    297,
+    298
+   ],
+   "decisions": [
+    {
+     "id": "DL-62",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13880,
+     "line": 61
+    }
+   ],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "HarnessName": {
+   "issues": [
+    293,
+    294,
+    295,
+    296,
+    297,
+    298
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "InitOptions": {
+   "issues": [
+    306,
+    307,
+    308,
+    309
+   ],
+   "decisions": [],
+   "notes": "issue via init"
+  },
+  "InitReport": {
+   "issues": [
+    306,
+    307,
+    308,
+    309
+   ],
+   "decisions": [],
+   "notes": "issue via init"
+  },
+  "CheckOptions": {
+   "issues": [
+    251,
+    293,
+    294,
+    295
+   ],
+   "decisions": [
+    {
+     "id": "DL-49",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 10514,
+     "line": 48
+    }
+   ],
+   "notes": "issue via check"
+  },
+  "CheckFinding": {
+   "issues": [
+    293,
+    294,
+    295,
+    296,
+    297,
+    298
+   ],
+   "decisions": [
+    {
+     "id": "DL-49",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 10514,
+     "line": 48
+    }
+   ],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "CheckReport": {
+   "issues": [
+    251,
+    293,
+    294,
+    295
+   ],
+   "decisions": [],
+   "notes": "issue via check"
+  },
+  "BridgeOptions": {
+   "issues": [
+    316
+   ],
+   "decisions": [],
+   "notes": "issue via UpgradeOptions"
+  },
+  "PolishOptions": {
+   "issues": [
+    316
+   ],
+   "decisions": [
+    {
+     "id": "DL-31",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 3328,
+     "line": 20
+    }
+   ],
+   "notes": "issue via UpgradeOptions"
+  },
+  "UpgradeStage": {
+   "issues": [
+    316
+   ],
+   "decisions": [],
+   "notes": "issue via UpgradeOptions"
+  },
+  "UpgradeOptions": {
+   "issues": [
+    316
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "FileState": {
+   "issues": [
+    293,
+    294,
+    295,
+    296,
+    297,
+    298
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "UpgradeReport": {
+   "issues": [
+    296,
+    297,
+    300,
+    301
+   ],
+   "decisions": [],
+   "notes": "issue via upgrade"
+  },
+  "EjectOptions": {
+   "issues": [
+    294,
+    295
+   ],
+   "decisions": [],
+   "notes": "issue via eject"
+  },
+  "EjectReport": {
+   "issues": [
+    294,
+    295
+   ],
+   "decisions": [],
+   "notes": "issue via eject"
+  },
+  "init": {
+   "issues": [
+    306,
+    307,
+    308,
+    309,
+    310,
+    311,
+    445,
+    509,
+    514
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "check": {
+   "issues": [
+    251,
+    293,
+    294,
+    295,
+    296,
+    297,
+    298,
+    299,
+    300,
+    301,
+    302,
+    303,
+    304,
+    305,
+    306,
+    307,
+    308,
+    309,
+    310,
+    311,
+    312,
+    313,
+    314,
+    315,
+    316,
+    317,
+    318,
+    320,
+    321,
+    322,
+    323,
+    324,
+    325,
+    326,
+    327,
+    328,
+    329,
+    330,
+    331,
+    332,
+    333,
+    334,
+    335,
+    336,
+    337,
+    342,
+    343,
+    344,
+    345,
+    346,
+    347,
+    348,
+    349,
+    350,
+    351,
+    352,
+    353,
+    354,
+    355,
+    356,
+    357,
+    358,
+    359,
+    360,
+    361,
+    362,
+    363,
+    364,
+    365,
+    366,
+    367,
+    368,
+    369,
+    370,
+    371,
+    372,
+    373,
+    374,
+    375,
+    376,
+    403,
+    414,
+    419,
+    420,
+    421,
+    422,
+    425,
+    426,
+    428,
+    429,
+    430,
+    431,
+    432,
+    434,
+    435,
+    436,
+    437,
+    438,
+    439,
+    440,
+    441,
+    445,
+    446,
+    447,
+    448,
+    449,
+    450,
+    451,
+    488,
+    489,
+    490,
+    491,
+    492,
+    493,
+    494,
+    495,
+    496,
+    497,
+    499,
+    500,
+    501,
+    502,
+    503,
+    504,
+    505,
+    506,
+    508,
+    509,
+    510,
+    511,
+    512,
+    513,
+    514,
+    515,
+    517,
+    518,
+    519
+   ],
+   "decisions": [
+    {
+     "id": "DL-49",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 10514,
+     "line": 48
+    }
+   ],
+   "notes": ""
+  },
+  "upgrade": {
+   "issues": [
+    296,
+    297,
+    300,
+    301,
+    302,
+    304,
+    305,
+    316,
+    342,
+    366,
+    367,
+    445,
+    446,
+    508,
+    518
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "eject": {
+   "issues": [
+    294,
+    295
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "migrate": {
+   "issues": [
+    251,
+    302,
+    303,
+    322,
+    325,
+    343,
+    344,
+    345,
+    346,
+    347,
+    348,
+    349,
+    350,
+    351,
+    353,
+    354,
+    355,
+    356,
+    357,
+    358,
+    359,
+    360,
+    361,
+    362,
+    363,
+    364,
+    365,
+    367,
+    370,
+    371,
+    372,
+    373,
+    374,
+    375,
+    376,
+    447,
+    448,
+    449,
+    450,
+    451,
+    488,
+    494,
+    495,
+    497,
+    499,
+    500,
+    501
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "mappings": {
+   "issues": [
+    449
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "summarise": {
+   "issues": [
+    293,
+    294,
+    295,
+    296,
+    297,
+    298
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  }
+ },
+ "config": {
+  "ConfigRecord": {
+   "issues": [
+    279,
+    452
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "SourceFunction": {
+   "issues": [
+    279
+   ],
+   "decisions": [
+    {
+     "id": "D-51",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 23541,
+     "line": 559
+    }
+   ],
+   "notes": "issue via envSource"
+  },
+  "ConfigSource": {
+   "issues": [
+    279,
+    452
+   ],
+   "decisions": [],
+   "notes": "issue via config"
+  },
+  "EnvRecord": {
+   "issues": [
+    279
+   ],
+   "decisions": [],
+   "notes": "issue via envSource"
+  },
+  "EnvSourceOptions": {
+   "issues": [
+    279
+   ],
+   "decisions": [
+    {
+     "id": "D-51",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 23541,
+     "line": 559
+    }
+   ],
+   "notes": "issue via envSource"
+  },
+  "envSource": {
+   "issues": [
+    279
+   ],
+   "decisions": [
+    {
+     "id": "D-51",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 23541,
+     "line": 559
+    }
+   ],
+   "notes": ""
+  },
+  "DirSourceOptions": {
+   "issues": [
+    279
+   ],
+   "decisions": [],
+   "notes": "issue via dirSource"
+  },
+  "dirSource": {
+   "issues": [
+    279
+   ],
+   "decisions": [
+    {
+     "id": "D-26",
+     "url": "https://docs.google.com/document/d/1nUA0Lx9JzUsOqUmRZL-DJ6tzdAlK3UqnyZ_yDih100g/edit",
+     "doc": "R5 D-26 Package export style and subpath naming",
+     "offset": 2574,
+     "line": 32
+    }
+   ],
+   "notes": ""
+  },
+  "jsonSource": {
+   "issues": [
+    279,
+    452
+   ],
+   "decisions": [
+    {
+     "id": "D-26",
+     "url": "https://docs.google.com/document/d/1nUA0Lx9JzUsOqUmRZL-DJ6tzdAlK3UqnyZ_yDih100g/edit",
+     "doc": "R5 D-26 Package export style and subpath naming",
+     "offset": 2574,
+     "line": 32
+    },
+    {
+     "id": "D-51",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 23541,
+     "line": 559
+    }
+   ],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "ConfigIssue": {
+   "issues": [
+    279,
+    452
+   ],
+   "decisions": [
+    {
+     "id": "D-32",
+     "url": "https://docs.google.com/document/d/1QbBN3HGu-JCs1NvER71l8UuWXFJAwjbearhry3UCYv0/edit",
+     "doc": "R5 D-32 ParseError: name, fields and decode runtime behaviou",
+     "offset": 378,
+     "line": 4
+    }
+   ],
+   "notes": "issue via ConfigError"
+  },
+  "ConfigError": {
+   "issues": [
+    279,
+    452
+   ],
+   "decisions": [
+    {
+     "id": "D-32",
+     "url": "https://docs.google.com/document/d/1QbBN3HGu-JCs1NvER71l8UuWXFJAwjbearhry3UCYv0/edit",
+     "doc": "R5 D-32 ParseError: name, fields and decode runtime behaviou",
+     "offset": 378,
+     "line": 4
+    },
+    {
+     "id": "D-24",
+     "url": "https://docs.google.com/document/d/1L73Plo2ZgXvMGXcM-VKIITto0ekUM3za_r97oODvlCs/edit",
+     "doc": "R5 D-24 Failures that cross a process boundary (schema-backe",
+     "offset": 274,
+     "line": 4
+    }
+   ],
+   "notes": ""
+  },
+  "config": {
+   "issues": [
+    279,
+    452
+   ],
+   "decisions": [
+    {
+     "id": "D-51",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 23541,
+     "line": 559
+    },
+    {
+     "id": "D-32",
+     "url": "https://docs.google.com/document/d/1QbBN3HGu-JCs1NvER71l8UuWXFJAwjbearhry3UCYv0/edit",
+     "doc": "R5 D-32 ParseError: name, fields and decode runtime behaviou",
+     "offset": 378,
+     "line": 4
+    },
+    {
+     "id": "DL-32",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 4246,
+     "line": 21
+    }
+   ],
+   "notes": ""
+  },
+  "ConfigOptions": {
+   "issues": [
+    279,
+    452
+   ],
+   "decisions": [],
+   "notes": "issue via config"
+  },
+  "Redacted": {
+   "issues": [
+    452
+   ],
+   "decisions": [
+    {
+     "id": "D-50",
+     "url": "https://docs.google.com/document/d/1vq7cwPVv3iu3bVVIDAcQCecTZZAK_eMbZQw7P9cFUsI/edit",
+     "doc": "R5 D-50 Secrets: redacted, guard, and marking a config field",
+     "offset": 1362,
+     "line": 19
+    }
+   ],
+   "notes": "issue via redacted"
+  },
+  "redacted": {
+   "issues": [
+    452
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "reveal": {
+   "issues": [
+    279,
+    452
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "isRedacted": {
+   "issues": [
+    279,
+    452
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "secret": {
+   "issues": [
+    452
+   ],
+   "decisions": [
+    {
+     "id": "D-50",
+     "url": "https://docs.google.com/document/d/1vq7cwPVv3iu3bVVIDAcQCecTZZAK_eMbZQw7P9cFUsI/edit",
+     "doc": "R5 D-50 Secrets: redacted, guard, and marking a config field",
+     "offset": 1362,
+     "line": 19
+    }
+   ],
+   "notes": ""
+  }
+ },
+ "core-shim": {
+  "ShimmedFeature": {
+   "issues": [
+    468
+   ],
+   "decisions": [],
+   "notes": "subpath planned"
+  }
+ },
+ "core": {
+  "Ok": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "Err": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "Result": {
+   "issues": [
+    253,
+    255,
+    257,
+    259
+   ],
+   "decisions": [
+    {
+     "id": "DL-62",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13880,
+     "line": 61
+    },
+    {
+     "id": "DL-46",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 9865,
+     "line": 45
+    },
+    {
+     "id": "D-04",
+     "url": "https://docs.google.com/document/d/1X-fBYy-u_YsGSls24_KM_eab-oPZS7KAKvrVmtOPhLY/edit",
+     "doc": "R5 D-61 Core runtime rules surfaced by the behaviour spec",
+     "offset": 3930,
+     "line": 32
+    },
+    {
+     "id": "D-01",
+     "url": "https://docs.google.com/document/d/1cMiy1WOFy2gKKB7T3YbRAtUgURQ0gccyDADF4lUz3ug/edit",
+     "doc": "R5 D-01 settle: call shape and outcome shape",
+     "offset": 3170,
+     "line": 27
+    }
+   ],
+   "notes": "issue via run, settle"
+  },
+  "ok": {
+   "issues": [
+    253,
+    255,
+    257,
+    259
+   ],
+   "decisions": [],
+   "notes": "issue via Result"
+  },
+  "err": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "unwrap": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "DL-62",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13880,
+     "line": 61
+    }
+   ],
+   "notes": ""
+  },
+  "Clock": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "DL-08",
+     "url": "https://docs.google.com/document/d/1cUk23mZs3jcw71UEBWVuuOd0DMxtP827xIl1NAqFuys/edit",
+     "doc": "D1 Decision log part 1 of 3 (DL-01..25)",
+     "offset": 5543,
+     "line": 19
+    },
+    {
+     "id": "D-21",
+     "url": "https://docs.google.com/document/d/1kJL036b_sxAf6wIPBCDZd8r6tHxk2nU24Z4LDpmgCqg/edit",
+     "doc": "R5 D-37 @better-effect/lint rule set",
+     "offset": 1358,
+     "line": 19
+    },
+    {
+     "id": "D-11",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 10241,
+     "line": 56
+    }
+   ],
+   "notes": ""
+  },
+  "RunContext": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-42",
+     "url": "https://docs.google.com/document/d/1haXIuOLaiM8imRPJ0Ng8g1SN41-HXjH8JSdtIUXZvNE/edit",
+     "doc": "R5 D-42 traced: options, active span, instrumentation scope,",
+     "offset": 1731,
+     "line": 19
+    },
+    {
+     "id": "D-38",
+     "url": "https://docs.google.com/document/d/14jQaehkt-StCfhWefdaJqvj7YqauFfM3Kqci1PGH3CE/edit",
+     "doc": "R5 D-38 scope and spawn: handles, per-child abort, context",
+     "offset": 1665,
+     "line": 19
+    },
+    {
+     "id": "DL-139",
+     "url": "https://docs.google.com/document/d/1fEzC88l6194xCkYHP8po-l1K8HQmMMj4G7q1-pt01Pg/edit",
+     "doc": "D1 Decision log part 4 of 4 (DL-126..140)",
+     "offset": 8420,
+     "line": 28
+    },
+    {
+     "id": "D-36",
+     "url": "https://docs.google.com/document/d/1GbwOyRJRckT3LVAW9GigX_AaGjPdWM_gSdayZQ_mqZc/edit",
+     "doc": "R5 D-36 Core call shape and small guarantees",
+     "offset": 3299,
+     "line": 32
+    },
+    {
+     "id": "DL-136",
+     "url": "https://docs.google.com/document/d/1fEzC88l6194xCkYHP8po-l1K8HQmMMj4G7q1-pt01Pg/edit",
+     "doc": "D1 Decision log part 4 of 4 (DL-126..140)",
+     "offset": 6651,
+     "line": 25
+    },
+    {
+     "id": "D-11",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 10241,
+     "line": 56
+    }
+   ],
+   "notes": ""
+  },
+  "CallOptions": {
+   "issues": [
+    454
+   ],
+   "decisions": [
+    {
+     "id": "DL-136",
+     "url": "https://docs.google.com/document/d/1fEzC88l6194xCkYHP8po-l1K8HQmMMj4G7q1-pt01Pg/edit",
+     "doc": "D1 Decision log part 4 of 4 (DL-126..140)",
+     "offset": 6651,
+     "line": 25
+    },
+    {
+     "id": "D-36",
+     "url": "https://docs.google.com/document/d/1GbwOyRJRckT3LVAW9GigX_AaGjPdWM_gSdayZQ_mqZc/edit",
+     "doc": "R5 D-36 Core call shape and small guarantees",
+     "offset": 3299,
+     "line": 32
+    }
+   ],
+   "notes": "call shape D-36 / DL-136"
+  },
+  "Op": {
+   "issues": [
+    253,
+    254,
+    255,
+    256
+   ],
+   "decisions": [],
+   "notes": "issue via ValueOf, any, op"
+  },
+  "AnyOp": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "ValueOf": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "ErrorOf": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "Deps": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "OpSpec": {
+   "issues": [
+    253,
+    255,
+    256,
+    257
+   ],
+   "decisions": [],
+   "notes": "issue via op"
+  },
+  "SpecErrors": {
+   "issues": [
+    253,
+    255,
+    256,
+    257
+   ],
+   "decisions": [],
+   "notes": "issue via op"
+  },
+  "SpecDeps": {
+   "issues": [
+    253,
+    255,
+    256,
+    257
+   ],
+   "decisions": [],
+   "notes": "issue via op"
+  },
+  "SleepOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "OpContext": {
+   "issues": [
+    253,
+    255,
+    256,
+    257
+   ],
+   "decisions": [],
+   "notes": "issue via op"
+  },
+  "op": {
+   "issues": [
+    253,
+    255,
+    256,
+    257,
+    258,
+    259,
+    454,
+    464,
+    466
+   ],
+   "decisions": [
+    {
+     "id": "DL-50",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 10825,
+     "line": 49
+    },
+    {
+     "id": "DL-01",
+     "url": "https://docs.google.com/document/d/1cUk23mZs3jcw71UEBWVuuOd0DMxtP827xIl1NAqFuys/edit",
+     "doc": "D1 Decision log part 1 of 3 (DL-01..25)",
+     "offset": 371,
+     "line": 12
+    },
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    }
+   ],
+   "notes": ""
+  },
+  "RunArgs": {
+   "issues": [
+    253,
+    255,
+    257,
+    259
+   ],
+   "decisions": [],
+   "notes": "issue via run"
+  },
+  "run": {
+   "issues": [
+    253,
+    255,
+    257,
+    259,
+    260,
+    454,
+    464,
+    465
+   ],
+   "decisions": [
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    },
+    {
+     "id": "D-36",
+     "url": "https://docs.google.com/document/d/1GbwOyRJRckT3LVAW9GigX_AaGjPdWM_gSdayZQ_mqZc/edit",
+     "doc": "R5 D-36 Core call shape and small guarantees",
+     "offset": 3299,
+     "line": 32
+    },
+    {
+     "id": "DL-136",
+     "url": "https://docs.google.com/document/d/1fEzC88l6194xCkYHP8po-l1K8HQmMMj4G7q1-pt01Pg/edit",
+     "doc": "D1 Decision log part 4 of 4 (DL-126..140)",
+     "offset": 6651,
+     "line": 25
+    },
+    {
+     "id": "D-01",
+     "url": "https://docs.google.com/document/d/1cMiy1WOFy2gKKB7T3YbRAtUgURQ0gccyDADF4lUz3ug/edit",
+     "doc": "R5 D-01 settle: call shape and outcome shape",
+     "offset": 3170,
+     "line": 27
+    },
+    {
+     "id": "DL-113",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 11983,
+     "line": 57
+    },
+    {
+     "id": "DL-62",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13880,
+     "line": 61
+    }
+   ],
+   "notes": ""
+  },
+  "FailureClass": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "TransientClass": {
+   "issues": [
+    467
+   ],
+   "decisions": [
+    {
+     "id": "DL-54",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 11498,
+     "line": 53
+    }
+   ],
+   "notes": "removed by DL-169 (#740); H7 keeps this name until the Drive edit is synced"
+  },
+  "AIRLOCK_RETRY_TIMES": {
+   "issues": [
+    467
+   ],
+   "decisions": [
+    {
+     "id": "DL-54",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 11498,
+     "line": 53
+    }
+   ],
+   "notes": "issue via AirlockRetry"
+  },
+  "AIRLOCK_RETRY_BASE_MS": {
+   "issues": [
+    467
+   ],
+   "decisions": [
+    {
+     "id": "DL-54",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 11498,
+     "line": 53
+    }
+   ],
+   "notes": "renamed to the unit-free name (Q88, DL-168); H7 keeps this name until the Drive edit is synced"
+  },
+  "AIRLOCK_RETRY_BASE": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": "unit-free name (Q88, DL-168)"
+  },
+  "AIRLOCK_RETRY_FACTOR": {
+   "issues": [
+    467
+   ],
+   "decisions": [
+    {
+     "id": "DL-54",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 11498,
+     "line": 53
+    }
+   ],
+   "notes": "issue via AIRLOCK_RETRY_TIMES"
+  },
+  "AIRLOCK_RETRY_MAX_DELAY_MS": {
+   "issues": [
+    467
+   ],
+   "decisions": [
+    {
+     "id": "DL-54",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 11498,
+     "line": 53
+    }
+   ],
+   "notes": "renamed to the unit-free name (Q88, DL-168); H7 keeps this name until the Drive edit is synced"
+  },
+  "AIRLOCK_RETRY_MAX_DELAY": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": "unit-free name (Q88, DL-168)"
+  },
+  "AirlockRetry": {
+   "issues": [
+    467
+   ],
+   "decisions": [
+    {
+     "id": "DL-42",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 8869,
+     "line": 41
+    }
+   ],
+   "notes": "removed by DL-169 (#740); H7 keeps this name until the Drive edit is synced"
+  },
+  "AirlockOptions": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": "issue via TransientAirlockOptions"
+  },
+  "TransientAirlockOptions": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": "removed by DL-169 (#740); H7 keeps this name until the Drive edit is synced"
+  },
+  "NoRetryAirlockOptions": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": "removed by DL-169 (#740); H7 keeps this name until the Drive edit is synced"
+  },
+  "Airlock": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": "issue via airlock"
+  },
+  "airlock": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "NamedError": {
+   "issues": [
+    261
+   ],
+   "decisions": [
+    {
+     "id": "D-29",
+     "url": "https://docs.google.com/document/d/1RlWigM97SjYph3cfPMggpZnRiwIizi7cy5eXC7VBxaI/edit",
+     "doc": "R5 D-29 Tagged for non-errors, and a matchTag helper",
+     "offset": 224,
+     "line": 4
+    },
+    {
+     "id": "DL-118",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 12909,
+     "line": 62
+    },
+    {
+     "id": "D-35",
+     "url": "https://docs.google.com/document/d/1hBVIDTP_qWGmlGKgppmLriSg-j318UXxHPnMqyfPSqY/edit",
+     "doc": "R5 D-25 runMain: one entry point, exit codes, and who flushe",
+     "offset": 2788,
+     "line": 27
+    },
+    {
+     "id": "DL-54",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 11498,
+     "line": 53
+    }
+   ],
+   "notes": ""
+  },
+  "NamedErrorConstructor": {
+   "issues": [
+    261
+   ],
+   "decisions": [],
+   "notes": "issue via NamedError"
+  },
+  "TimeoutError": {
+   "issues": [
+    261,
+    467
+   ],
+   "decisions": [
+    {
+     "id": "D-03",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 13775,
+     "line": 66
+    },
+    {
+     "id": "DL-114",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 12084,
+     "line": 58
+    }
+   ],
+   "notes": "issue via Idempotent, NamedError"
+  },
+  "unreachable": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "DL-122",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 13936,
+     "line": 66
+    }
+   ],
+   "notes": ""
+  },
+  "ReturnedValue": {
+   "issues": [
+    256,
+    468
+   ],
+   "decisions": [],
+   "notes": "issue via timeout"
+  },
+  "ReturnedError": {
+   "issues": [
+    256,
+    468
+   ],
+   "decisions": [],
+   "notes": "issue via timeout"
+  },
+  "ReturnedDeps": {
+   "issues": [
+    256,
+    468
+   ],
+   "decisions": [],
+   "notes": "issue via timeout"
+  },
+  "map": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": "issue via Idempotent"
+  },
+  "mapError": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "tap": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": "issue via Idempotent"
+  },
+  "orElse": {
+   "issues": [
+    261
+   ],
+   "decisions": [],
+   "notes": "issue via NamedError"
+  },
+  "NameOf": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "DL-58",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 12687,
+     "line": 57
+    }
+   ],
+   "notes": ""
+  },
+  "Handlers": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "UnknownTags": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "HandlerReturn": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "recover": {
+   "issues": [
+    261
+   ],
+   "decisions": [
+    {
+     "id": "DL-58",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 12687,
+     "line": 57
+    }
+   ],
+   "notes": "issue via NamedErrorConstructor"
+  },
+  "Recovered": {
+   "issues": [
+    261
+   ],
+   "decisions": [],
+   "notes": "issue via recover"
+  },
+  "provide": {
+   "issues": [
+    253,
+    255,
+    256,
+    257
+   ],
+   "decisions": [
+    {
+     "id": "D-36",
+     "url": "https://docs.google.com/document/d/1GbwOyRJRckT3LVAW9GigX_AaGjPdWM_gSdayZQ_mqZc/edit",
+     "doc": "R5 D-36 Core call shape and small guarantees",
+     "offset": 3299,
+     "line": 32
+    }
+   ],
+   "notes": "issue via Idempotent, OpContext"
+  },
+  "settle": {
+   "issues": [
+    464,
+    467
+   ],
+   "decisions": [
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    },
+    {
+     "id": "D-01",
+     "url": "https://docs.google.com/document/d/1cMiy1WOFy2gKKB7T3YbRAtUgURQ0gccyDADF4lUz3ug/edit",
+     "doc": "R5 D-01 settle: call shape and outcome shape",
+     "offset": 3170,
+     "line": 27
+    },
+    {
+     "id": "DL-113",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 11983,
+     "line": 57
+    },
+    {
+     "id": "DL-91",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 5541,
+     "line": 35
+    },
+    {
+     "id": "D-02",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 3141,
+     "line": 23
+    }
+   ],
+   "notes": ""
+  },
+  "shield": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-38",
+     "url": "https://docs.google.com/document/d/14jQaehkt-StCfhWefdaJqvj7YqauFfM3Kqci1PGH3CE/edit",
+     "doc": "R5 D-38 scope and spawn: handles, per-child abort, context",
+     "offset": 1665,
+     "line": 19
+    },
+    {
+     "id": "DL-139",
+     "url": "https://docs.google.com/document/d/1fEzC88l6194xCkYHP8po-l1K8HQmMMj4G7q1-pt01Pg/edit",
+     "doc": "D1 Decision log part 4 of 4 (DL-126..140)",
+     "offset": 8420,
+     "line": 28
+    }
+   ],
+   "notes": ""
+  },
+  "SpawnOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "Task": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-38",
+     "url": "https://docs.google.com/document/d/14jQaehkt-StCfhWefdaJqvj7YqauFfM3Kqci1PGH3CE/edit",
+     "doc": "R5 D-38 scope and spawn: handles, per-child abort, context",
+     "offset": 1665,
+     "line": 19
+    },
+    {
+     "id": "DL-139",
+     "url": "https://docs.google.com/document/d/1fEzC88l6194xCkYHP8po-l1K8HQmMMj4G7q1-pt01Pg/edit",
+     "doc": "D1 Decision log part 4 of 4 (DL-126..140)",
+     "offset": 8420,
+     "line": 28
+    }
+   ],
+   "notes": ""
+  },
+  "ScopeOptions": {
+   "issues": [
+    467
+   ],
+   "decisions": [
+    {
+     "id": "DL-25",
+     "url": "https://docs.google.com/document/d/1cUk23mZs3jcw71UEBWVuuOd0DMxtP827xIl1NAqFuys/edit",
+     "doc": "D1 Decision log part 1 of 3 (DL-01..25)",
+     "offset": 21074,
+     "line": 49
+    }
+   ],
+   "notes": ""
+  },
+  "AbandonedWork": {
+   "issues": [
+    467
+   ],
+   "decisions": [
+    {
+     "id": "DL-17",
+     "url": "https://docs.google.com/document/d/1cUk23mZs3jcw71UEBWVuuOd0DMxtP827xIl1NAqFuys/edit",
+     "doc": "D1 Decision log part 1 of 3 (DL-01..25)",
+     "offset": 14314,
+     "line": 41
+    }
+   ],
+   "notes": ""
+  },
+  "DEFAULT_ON_EXIT": {
+   "issues": [
+    467,
+    928
+   ],
+   "decisions": [],
+   "notes": "named scope default (Q120, DL-200)"
+  },
+  "DEFAULT_ABANDON_AFTER": {
+   "issues": [
+    467,
+    928
+   ],
+   "decisions": [],
+   "notes": "named scope default (Q120, DL-200)"
+  },
+  "Scope": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "scope": {
+   "issues": [
+    254,
+    257,
+    467
+   ],
+   "decisions": [
+    {
+     "id": "DL-110",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 11350,
+     "line": 54
+    }
+   ],
+   "notes": ""
+  },
+  "OpCollection": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "MemberOf": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "Intersect": {
+   "issues": [
+    256,
+    468
+   ],
+   "decisions": [],
+   "notes": "issue via ReturnedDeps"
+  },
+  "DepsOfAll": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "ValuesOf": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "ResultsOf": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "AllOptions": {
+   "issues": [
+    464
+   ],
+   "decisions": [],
+   "notes": "issue via all"
+  },
+  "all": {
+   "issues": [
+    464
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "allSettled": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "race": {
+   "issues": [
+    257,
+    464
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "any": {
+   "issues": [
+    257,
+    259,
+    464,
+    468
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "Idempotent": {
+   "issues": [
+    467
+   ],
+   "decisions": [
+    {
+     "id": "DL-48",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 10280,
+     "line": 47
+    }
+   ],
+   "notes": ""
+  },
+  "idempotent": {
+   "issues": [
+    467
+   ],
+   "decisions": [],
+   "notes": "issue via Idempotent"
+  },
+  "TimeoutOptions": {
+   "issues": [
+    256,
+    468
+   ],
+   "decisions": [],
+   "notes": "issue via timeout"
+  },
+  "timeout": {
+   "issues": [
+    256,
+    468
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "Resource": {
+   "issues": [
+    255
+   ],
+   "decisions": [
+    {
+     "id": "D-16",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 7698,
+     "line": 151
+    },
+    {
+     "id": "DL-110",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 11350,
+     "line": 54
+    }
+   ],
+   "notes": ""
+  },
+  "Lease": {
+   "issues": [
+    254,
+    257,
+    467
+   ],
+   "decisions": [
+    {
+     "id": "D-16",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 7698,
+     "line": 151
+    },
+    {
+     "id": "DL-110",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 11350,
+     "line": 54
+    }
+   ],
+   "notes": "issue via scope"
+  },
+  "ResourceOptions": {
+   "issues": [
+    254,
+    255
+   ],
+   "decisions": [],
+   "notes": "issue via resource"
+  },
+  "DEFAULT_RELEASE_DEADLINE_MS": {
+   "issues": [
+    254,
+    255
+   ],
+   "decisions": [
+    {
+     "id": "D-39",
+     "url": "https://docs.google.com/document/d/1potqmB_egmw5I0GSb2ziFsalNhMd3xvDx06O4tcQZ84/edit",
+     "doc": "G0 Index",
+     "offset": 14493,
+     "line": 161
+    },
+    {
+     "id": "DL-140",
+     "url": "https://docs.google.com/document/d/1fEzC88l6194xCkYHP8po-l1K8HQmMMj4G7q1-pt01Pg/edit",
+     "doc": "D1 Decision log part 4 of 4 (DL-126..140)",
+     "offset": 9262,
+     "line": 29
+    }
+   ],
+   "notes": "issue via ResourceOptions"
+  },
+  "resource": {
+   "issues": [
+    254,
+    255
+   ],
+   "decisions": [
+    {
+     "id": "D-39",
+     "url": "https://docs.google.com/document/d/1potqmB_egmw5I0GSb2ziFsalNhMd3xvDx06O4tcQZ84/edit",
+     "doc": "G0 Index",
+     "offset": 14493,
+     "line": 161
+    }
+   ],
+   "notes": ""
+  },
+  "yieldNow": {
+   "issues": [
+    465
+   ],
+   "decisions": [
+    {
+     "id": "DL-19",
+     "url": "https://docs.google.com/document/d/1cUk23mZs3jcw71UEBWVuuOd0DMxtP827xIl1NAqFuys/edit",
+     "doc": "D1 Decision log part 1 of 3 (DL-01..25)",
+     "offset": 15715,
+     "line": 43
+    },
+    {
+     "id": "D-61",
+     "url": "https://docs.google.com/document/d/1X-fBYy-u_YsGSls24_KM_eab-oPZS7KAKvrVmtOPhLY/edit",
+     "doc": "R5 D-61 Core runtime rules surfaced by the behaviour spec",
+     "offset": 63,
+     "line": 4
+    },
+    {
+     "id": "DL-66",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 16744,
+     "line": 75
+    },
+    {
+     "id": "DL-76",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 22846,
+     "line": 85
+    }
+   ],
+   "notes": ""
+  }
+ },
+ "lint": {
+  "RuleName": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "QualifiedRuleName": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "Severity": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "RuleNeeds": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "FixKind": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "RuleMeta": {
+   "issues": [
+    318,
+    320,
+    323,
+    325
+   ],
+   "decisions": [],
+   "notes": "issue via catalogue"
+  },
+  "CHECK_DEFAULTS": {
+   "issues": [
+    321
+   ],
+   "decisions": [
+    {
+     "id": "DL-49",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 10514,
+     "line": 48
+    }
+   ],
+   "notes": ""
+  },
+  "RuleOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "RuleModule": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "FlatConfigEntry": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "BetterEffectLintPlugin": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "catalogue": {
+   "issues": [
+    318,
+    320,
+    323,
+    325,
+    329,
+    414,
+    488,
+    489
+   ],
+   "decisions": [],
+   "notes": ""
+  }
+ },
+ "otel": {
+  "TracedAttributes": {
+   "issues": [
+    262,
+    263,
+    264,
+    278,
+    280,
+    458
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "TracedLink": {
+   "issues": [
+    262,
+    263,
+    264,
+    278,
+    280,
+    458
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "TracedBaseOptions": {
+   "issues": [
+    262,
+    263,
+    264,
+    278,
+    280,
+    458
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "TracedRootOptions": {
+   "issues": [
+    262,
+    263,
+    264,
+    278,
+    280,
+    458
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "TracedChildOptions": {
+   "issues": [
+    262,
+    263,
+    264,
+    278,
+    280,
+    458
+   ],
+   "decisions": [
+    {
+     "id": "D-42",
+     "url": "https://docs.google.com/document/d/1haXIuOLaiM8imRPJ0Ng8g1SN41-HXjH8JSdtIUXZvNE/edit",
+     "doc": "R5 D-42 traced: options, active span, instrumentation scope,",
+     "offset": 1731,
+     "line": 19
+    }
+   ],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "TracedOptions": {
+   "issues": [
+    262,
+    280
+   ],
+   "decisions": [
+    {
+     "id": "D-42",
+     "url": "https://docs.google.com/document/d/1haXIuOLaiM8imRPJ0Ng8g1SN41-HXjH8JSdtIUXZvNE/edit",
+     "doc": "R5 D-42 traced: options, active span, instrumentation scope,",
+     "offset": 1731,
+     "line": 19
+    }
+   ],
+   "notes": "issue via traced"
+  },
+  "traced": {
+   "issues": [
+    262,
+    280
+   ],
+   "decisions": [
+    {
+     "id": "D-42",
+     "url": "https://docs.google.com/document/d/1haXIuOLaiM8imRPJ0Ng8g1SN41-HXjH8JSdtIUXZvNE/edit",
+     "doc": "R5 D-42 traced: options, active span, instrumentation scope,",
+     "offset": 1731,
+     "line": 19
+    }
+   ],
+   "notes": ""
+  }
+ },
+ "schedule": {
+  "PolicyInfo": {
+   "issues": [
+    472
+   ],
+   "decisions": [
+    {
+     "id": "D-12",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 10624,
+     "line": 57
+    },
+    {
+     "id": "D-52",
+     "url": "https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit",
+     "doc": "R5 D-52 @better-effect/schedule details: policy typing, repe",
+     "offset": 1872,
+     "line": 19
+    },
+    {
+     "id": "D-09",
+     "url": "https://docs.google.com/document/d/1k4RWIUF-sEsekBgTpIuvoEAipgPjszxatFBF10eoVG4/edit",
+     "doc": "R5 D-09 Ambient random() on the op context",
+     "offset": 1564,
+     "line": 19
+    }
+   ],
+   "notes": ""
+  },
+  "Policy": {
+   "issues": [
+    472,
+    473
+   ],
+   "decisions": [
+    {
+     "id": "DL-33",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 4821,
+     "line": 22
+    },
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    }
+   ],
+   "notes": ""
+  },
+  "ExponentialOptions": {
+   "issues": [
+    473
+   ],
+   "decisions": [],
+   "notes": "issue via exponential"
+  },
+  "exponential": {
+   "issues": [
+    473
+   ],
+   "decisions": [
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    }
+   ],
+   "notes": ""
+  },
+  "jitter": {
+   "issues": [
+    473
+   ],
+   "decisions": [
+    {
+     "id": "D-52",
+     "url": "https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit",
+     "doc": "R5 D-52 @better-effect/schedule details: policy typing, repe",
+     "offset": 1872,
+     "line": 19
+    }
+   ],
+   "notes": ""
+  },
+  "maxElapsed": {
+   "issues": [
+    473
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "AttemptPosition": {
+   "issues": [
+    472
+   ],
+   "decisions": [
+    {
+     "id": "D-52",
+     "url": "https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit",
+     "doc": "R5 D-52 @better-effect/schedule details: policy typing, repe",
+     "offset": 1872,
+     "line": 19
+    }
+   ],
+   "notes": ""
+  },
+  "AttemptEvent": {
+   "issues": [
+    472
+   ],
+   "decisions": [
+    {
+     "id": "D-29",
+     "url": "https://docs.google.com/document/d/1RlWigM97SjYph3cfPMggpZnRiwIizi7cy5eXC7VBxaI/edit",
+     "doc": "R5 D-29 Tagged for non-errors, and a matchTag helper",
+     "offset": 224,
+     "line": 4
+    },
+    {
+     "id": "D-01",
+     "url": "https://docs.google.com/document/d/1cMiy1WOFy2gKKB7T3YbRAtUgURQ0gccyDADF4lUz3ug/edit",
+     "doc": "R5 D-01 settle: call shape and outcome shape",
+     "offset": 3170,
+     "line": 27
+    },
+    {
+     "id": "D-52",
+     "url": "https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit",
+     "doc": "R5 D-52 @better-effect/schedule details: policy typing, repe",
+     "offset": 1872,
+     "line": 19
+    }
+   ],
+   "notes": ""
+  },
+  "RetrySafe": {
+   "issues": [
+    267,
+    474,
+    475
+   ],
+   "decisions": [
+    {
+     "id": "DL-48",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 10280,
+     "line": 47
+    }
+   ],
+   "notes": "issue via FactoryFailure, retry"
+  },
+  "RetryOnError": {
+   "issues": [
+    475
+   ],
+   "decisions": [],
+   "notes": "issue via FallbackStep"
+  },
+  "Spacing": {
+   "issues": [
+    474
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "RetryOptions": {
+   "issues": [
+    267,
+    474
+   ],
+   "decisions": [],
+   "notes": "issue via Spacing, retry"
+  },
+  "retry": {
+   "issues": [
+    267,
+    474
+   ],
+   "decisions": [
+    {
+     "id": "DL-33",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 4821,
+     "line": 22
+    },
+    {
+     "id": "DL-48",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 10280,
+     "line": 47
+    },
+    {
+     "id": "D-11",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 10241,
+     "line": 56
+    },
+    {
+     "id": "DL-92",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 5750,
+     "line": 36
+    }
+   ],
+   "notes": ""
+  },
+  "RepeatOptions": {
+   "issues": [
+    267,
+    474
+   ],
+   "decisions": [],
+   "notes": "issue via retry"
+  },
+  "repeat": {
+   "issues": [
+    474
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "StepUnavailable": {
+   "issues": [
+    475
+   ],
+   "decisions": [
+    {
+     "id": "D-52",
+     "url": "https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit",
+     "doc": "R5 D-52 @better-effect/schedule details: policy typing, repe",
+     "offset": 1872,
+     "line": 19
+    }
+   ],
+   "notes": ""
+  },
+  "StepDeps": {
+   "issues": [
+    475
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "FallbackStep": {
+   "issues": [
+    475
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "FallbackOptions": {
+   "issues": [
+    475
+   ],
+   "decisions": [],
+   "notes": "issue via fallback"
+  },
+  "ProvidedBy": {
+   "issues": [
+    475
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "ProvidedByAll": {
+   "issues": [
+    475
+   ],
+   "decisions": [],
+   "notes": "issue via fallback"
+  },
+  "FactoryFailure": {
+   "issues": [
+    475
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "fallback": {
+   "issues": [
+    475
+   ],
+   "decisions": [
+    {
+     "id": "D-52",
+     "url": "https://docs.google.com/document/d/1kLwTv42bxCvqpA_LV-XOU38uiOCPAfXBWIoZ5iTkeqQ/edit",
+     "doc": "R5 D-52 @better-effect/schedule details: policy typing, repe",
+     "offset": 1872,
+     "line": 19
+    },
+    {
+     "id": "DL-48",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 10280,
+     "line": 47
+    }
+   ],
+   "notes": ""
+  },
+  "StateStore": {
+   "issues": [
+    267,
+    268,
+    442
+   ],
+   "decisions": [
+    {
+     "id": "DL-112",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 11784,
+     "line": 56
+    },
+    {
+     "id": "DL-86",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 4032,
+     "line": 30
+    },
+    {
+     "id": "DL-82",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 1868,
+     "line": 16
+    }
+   ],
+   "notes": "shared state store: breaker, limiter, Redis recipe"
+  },
+  "BREAKER_DEFAULTS": {
+   "issues": [
+    267
+   ],
+   "decisions": [
+    {
+     "id": "DL-89",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 5045,
+     "line": 33
+    }
+   ],
+   "notes": "default constants of the breaker issue"
+  },
+  "BreakerOptions": {
+   "issues": [
+    267
+   ],
+   "decisions": [
+    {
+     "id": "DL-101",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 9201,
+     "line": 45
+    },
+    {
+     "id": "DL-111",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 11632,
+     "line": 55
+    }
+   ],
+   "notes": "issue via breaker"
+  },
+  "CircuitOpen": {
+   "issues": [
+    267
+   ],
+   "decisions": [
+    {
+     "id": "DL-101",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 9201,
+     "line": 45
+    }
+   ],
+   "notes": ""
+  },
+  "breaker": {
+   "issues": [
+    267
+   ],
+   "decisions": [
+    {
+     "id": "DL-95",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 6458,
+     "line": 39
+    }
+   ],
+   "notes": ""
+  },
+  "LimiterOptions": {
+   "issues": [
+    268
+   ],
+   "decisions": [
+    {
+     "id": "DL-101",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 9201,
+     "line": 45
+    },
+    {
+     "id": "DL-81",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 543,
+     "line": 15
+    }
+   ],
+   "notes": "issue via limiter"
+  },
+  "RateLimitExceeded": {
+   "issues": [
+    268
+   ],
+   "decisions": [
+    {
+     "id": "DL-86",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 4032,
+     "line": 30
+    }
+   ],
+   "notes": ""
+  },
+  "limiter": {
+   "issues": [
+    268
+   ],
+   "decisions": [
+    {
+     "id": "DL-81",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 543,
+     "line": 15
+    },
+    {
+     "id": "DL-86",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 4032,
+     "line": 30
+    },
+    {
+     "id": "DL-88",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 4886,
+     "line": 32
+    }
+   ],
+   "notes": ""
+  }
+ },
+ "schema": {
+  "StandardPathSegment": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "StandardIssue": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "StandardResult": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "StandardSchema": {
+   "issues": [
+    276
+   ],
+   "decisions": [],
+   "notes": "issue via decode"
+  },
+  "StandardJsonSchemaOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "StandardJsonSchema": {
+   "issues": [
+    276
+   ],
+   "decisions": [],
+   "notes": "issue via jsonSchema"
+  },
+  "InferInput": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "InferOutput": {
+   "issues": [
+    276
+   ],
+   "decisions": [],
+   "notes": "issue via decode"
+  },
+  "Issue": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-32",
+     "url": "https://docs.google.com/document/d/1QbBN3HGu-JCs1NvER71l8UuWXFJAwjbearhry3UCYv0/edit",
+     "doc": "R5 D-32 ParseError: name, fields and decode runtime behaviou",
+     "offset": 378,
+     "line": 4
+    }
+   ],
+   "notes": ""
+  },
+  "ParseError": {
+   "issues": [
+    276
+   ],
+   "decisions": [
+    {
+     "id": "D-61",
+     "url": "https://docs.google.com/document/d/1X-fBYy-u_YsGSls24_KM_eab-oPZS7KAKvrVmtOPhLY/edit",
+     "doc": "R5 D-61 Core runtime rules surfaced by the behaviour spec",
+     "offset": 63,
+     "line": 4
+    },
+    {
+     "id": "D-24",
+     "url": "https://docs.google.com/document/d/1L73Plo2ZgXvMGXcM-VKIITto0ekUM3za_r97oODvlCs/edit",
+     "doc": "R5 D-24 Failures that cross a process boundary (schema-backe",
+     "offset": 274,
+     "line": 4
+    },
+    {
+     "id": "D-32",
+     "url": "https://docs.google.com/document/d/1QbBN3HGu-JCs1NvER71l8UuWXFJAwjbearhry3UCYv0/edit",
+     "doc": "R5 D-32 ParseError: name, fields and decode runtime behaviou",
+     "offset": 378,
+     "line": 4
+    },
+    {
+     "id": "DL-132",
+     "url": "https://docs.google.com/document/d/1fEzC88l6194xCkYHP8po-l1K8HQmMMj4G7q1-pt01Pg/edit",
+     "doc": "D1 Decision log part 4 of 4 (DL-126..140)",
+     "offset": 4265,
+     "line": 21
+    }
+   ],
+   "notes": "issue via InferOutput"
+  },
+  "FormatIssuesOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "formatIssues": {
+   "issues": [
+    276
+   ],
+   "decisions": [
+    {
+     "id": "D-50",
+     "url": "https://docs.google.com/document/d/1vq7cwPVv3iu3bVVIDAcQCecTZZAK_eMbZQw7P9cFUsI/edit",
+     "doc": "R5 D-50 Secrets: redacted, guard, and marking a config field",
+     "offset": 1362,
+     "line": 19
+    },
+    {
+     "id": "D-32",
+     "url": "https://docs.google.com/document/d/1QbBN3HGu-JCs1NvER71l8UuWXFJAwjbearhry3UCYv0/edit",
+     "doc": "R5 D-32 ParseError: name, fields and decode runtime behaviou",
+     "offset": 378,
+     "line": 4
+    }
+   ],
+   "notes": "issue via ParseError"
+  },
+  "Decoder": {
+   "issues": [
+    276
+   ],
+   "decisions": [],
+   "notes": "issue via decode"
+  },
+  "decode": {
+   "issues": [
+    276
+   ],
+   "decisions": [
+    {
+     "id": "D-10",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 9937,
+     "line": 55
+    },
+    {
+     "id": "D-32",
+     "url": "https://docs.google.com/document/d/1QbBN3HGu-JCs1NvER71l8UuWXFJAwjbearhry3UCYv0/edit",
+     "doc": "R5 D-32 ParseError: name, fields and decode runtime behaviou",
+     "offset": 378,
+     "line": 4
+    }
+   ],
+   "notes": ""
+  },
+  "encode": {
+   "issues": [
+    276
+   ],
+   "decisions": [
+    {
+     "id": "D-07",
+     "url": "https://docs.google.com/document/d/1kAy7WzcCZ7m6BMhHSnm6ii4isAk08QntLB6EzrkgbhU/edit",
+     "doc": "R5 D-07 @better-effect/schema: is there an encode direction?",
+     "offset": 3231,
+     "line": 27
+    },
+    {
+     "id": "DL-104",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 10096,
+     "line": 48
+    }
+   ],
+   "notes": ""
+  },
+  "EncodableSchema": {
+   "issues": [
+    276
+   ],
+   "decisions": [],
+   "notes": "issue via encode"
+  },
+  "codec": {
+   "issues": [
+    276
+   ],
+   "decisions": [
+    {
+     "id": "DL-104",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 10096,
+     "line": 48
+    }
+   ],
+   "notes": "issue via decode"
+  },
+  "JsonSchemaTarget": {
+   "issues": [],
+   "decisions": [
+    {
+     "id": "D-33",
+     "url": "https://docs.google.com/document/d/1HEZUjhyfsHYUOB9EBKwh5nSmaLV6qJR7_021baSJUxM/edit",
+     "doc": "R5 D-33 JSON Schema export from @better-effect/schema",
+     "offset": 1617,
+     "line": 19
+    },
+    {
+     "id": "DL-133",
+     "url": "https://docs.google.com/document/d/1fEzC88l6194xCkYHP8po-l1K8HQmMMj4G7q1-pt01Pg/edit",
+     "doc": "D1 Decision log part 4 of 4 (DL-126..140)",
+     "offset": 5053,
+     "line": 22
+    }
+   ],
+   "notes": ""
+  },
+  "JsonSchemaOptions": {
+   "issues": [
+    276
+   ],
+   "decisions": [],
+   "notes": "issue via jsonSchema"
+  },
+  "JsonSchemaDocument": {
+   "issues": [
+    276
+   ],
+   "decisions": [],
+   "notes": "issue via jsonSchema"
+  },
+  "jsonSchema": {
+   "issues": [
+    276
+   ],
+   "decisions": [
+    {
+     "id": "D-33",
+     "url": "https://docs.google.com/document/d/1HEZUjhyfsHYUOB9EBKwh5nSmaLV6qJR7_021baSJUxM/edit",
+     "doc": "R5 D-33 JSON Schema export from @better-effect/schema",
+     "offset": 1617,
+     "line": 19
+    }
+   ],
+   "notes": ""
+  }
+ },
+ "stream": {
+  "Source": {
+   "issues": [
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "issue via map"
+  },
+  "ItemOf": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "UseFn": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "TimeSource": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [
+    {
+     "id": "D-11",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 10241,
+     "line": 56
+    }
+   ],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "Concurrency": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "DEFAULT_MAP_CONCURRENCY": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [
+    {
+     "id": "D-61",
+     "url": "https://docs.google.com/document/d/1X-fBYy-u_YsGSls24_KM_eab-oPZS7KAKvrVmtOPhLY/edit",
+     "doc": "R5 D-61 Core runtime rules surfaced by the behaviour spec",
+     "offset": 63,
+     "line": 4
+    }
+   ],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "DEFAULT_MAX_LINE_LENGTH": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "map": {
+   "issues": [
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "filter": {
+   "issues": [
+    288
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "tap": {
+   "issues": [
+    288
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "scan": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "take": {
+   "issues": [
+    288
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "takeWhile": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "takeUntil": {
+   "issues": [
+    288
+   ],
+   "decisions": [
+    {
+     "id": "D-45",
+     "url": "https://docs.google.com/document/d/1MiBtbKRzSt_vfY0GLP3iEe4H4muPo5qj1bmdb2H3XQk/edit",
+     "doc": "R5 D-45 @better-effect/stream operator set and naming",
+     "offset": 1425,
+     "line": 19
+    }
+   ],
+   "notes": ""
+  },
+  "MapOpOptions": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "MapOpUseOptions": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "mapOp": {
+   "issues": [
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "issue via map"
+  },
+  "MergeOptions": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "merge": {
+   "issues": [
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "issue via mapOp"
+  },
+  "switchMap": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [
+    {
+     "id": "D-45",
+     "url": "https://docs.google.com/document/d/1MiBtbKRzSt_vfY0GLP3iEe4H4muPo5qj1bmdb2H3XQk/edit",
+     "doc": "R5 D-45 @better-effect/stream operator set and naming",
+     "offset": 1425,
+     "line": 19
+    },
+    {
+     "id": "D-04",
+     "url": "https://docs.google.com/document/d/1X-fBYy-u_YsGSls24_KM_eab-oPZS7KAKvrVmtOPhLY/edit",
+     "doc": "R5 D-61 Core runtime rules surfaced by the behaviour spec",
+     "offset": 3930,
+     "line": 32
+    },
+    {
+     "id": "DL-59",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 12930,
+     "line": 58
+    }
+   ],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "BufferOverflow": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "BufferOptions": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "buffer": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "ChunkOptions": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "chunk": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [
+    {
+     "id": "D-45",
+     "url": "https://docs.google.com/document/d/1MiBtbKRzSt_vfY0GLP3iEe4H4muPo5qj1bmdb2H3XQk/edit",
+     "doc": "R5 D-45 @better-effect/stream operator set and naming",
+     "offset": 1425,
+     "line": 19
+    }
+   ],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "ThrottleOptions": {
+   "issues": [
+    288
+   ],
+   "decisions": [],
+   "notes": "issue via throttle"
+  },
+  "throttle": {
+   "issues": [
+    288
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "TimeOptions": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "debounce": {
+   "issues": [
+    288
+   ],
+   "decisions": [],
+   "notes": "issue via throttle"
+  },
+  "IdleTimeoutOptions": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "idleTimeout": {
+   "issues": [
+    288
+   ],
+   "decisions": [
+    {
+     "id": "D-45",
+     "url": "https://docs.google.com/document/d/1MiBtbKRzSt_vfY0GLP3iEe4H4muPo5qj1bmdb2H3XQk/edit",
+     "doc": "R5 D-45 @better-effect/stream operator set and naming",
+     "offset": 1425,
+     "line": 19
+    }
+   ],
+   "notes": "issue via throttle"
+  },
+  "LineTooLong": {
+   "issues": [
+    288
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "SplitLinesOptions": {
+   "issues": [
+    288
+   ],
+   "decisions": [],
+   "notes": "issue via splitLines"
+  },
+  "splitLines": {
+   "issues": [
+    288
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "collect": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "drain": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "forEach": {
+   "issues": [
+    287,
+    288,
+    289,
+    516
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  }
+ },
+ "sync": {
+  "Overflow": {
+   "issues": [
+    281,
+    282,
+    283,
+    284,
+    285,
+    286
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "ChannelOptions": {
+   "issues": [
+    281,
+    285
+   ],
+   "decisions": [
+    {
+     "id": "D-15",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 11134,
+     "line": 59
+    },
+    {
+     "id": "D-48",
+     "url": "https://docs.google.com/document/d/11vzrXxLQvbFyD35mrOS2QGns9kWY1WtZY1JqGJgT0MQ/edit",
+     "doc": "R5 D-48 Semaphore and channel details",
+     "offset": 1171,
+     "line": 19
+    }
+   ],
+   "notes": "issue via channel"
+  },
+  "CloseOptions": {
+   "issues": [
+    281,
+    282,
+    283,
+    284,
+    285,
+    286
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "Sender": {
+   "issues": [
+    281,
+    282,
+    283,
+    284,
+    285,
+    286
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "Receiver": {
+   "issues": [
+    281,
+    282,
+    283,
+    284,
+    285,
+    286
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "Channel": {
+   "issues": [
+    281,
+    285
+   ],
+   "decisions": [],
+   "notes": "issue via channel"
+  },
+  "channel": {
+   "issues": [
+    281,
+    285
+   ],
+   "decisions": [
+    {
+     "id": "D-15",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 11134,
+     "line": 59
+    },
+    {
+     "id": "D-48",
+     "url": "https://docs.google.com/document/d/11vzrXxLQvbFyD35mrOS2QGns9kWY1WtZY1JqGJgT0MQ/edit",
+     "doc": "R5 D-48 Semaphore and channel details",
+     "offset": 1171,
+     "line": 19
+    }
+   ],
+   "notes": ""
+  },
+  "TopicOptions": {
+   "issues": [
+    282
+   ],
+   "decisions": [
+    {
+     "id": "D-15",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 11134,
+     "line": 59
+    }
+   ],
+   "notes": "issue via topic"
+  },
+  "Subscription": {
+   "issues": [
+    281,
+    282,
+    283,
+    284,
+    285,
+    286
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "Topic": {
+   "issues": [
+    282
+   ],
+   "decisions": [],
+   "notes": "issue via topic"
+  },
+  "topic": {
+   "issues": [
+    282
+   ],
+   "decisions": [
+    {
+     "id": "D-15",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 11134,
+     "line": 59
+    }
+   ],
+   "notes": ""
+  },
+  "AcquireOptions": {
+   "issues": [
+    281,
+    282,
+    283,
+    284,
+    285,
+    286
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "Permit": {
+   "issues": [
+    281,
+    282,
+    283,
+    284,
+    285,
+    286
+   ],
+   "decisions": [
+    {
+     "id": "D-48",
+     "url": "https://docs.google.com/document/d/11vzrXxLQvbFyD35mrOS2QGns9kWY1WtZY1JqGJgT0MQ/edit",
+     "doc": "R5 D-48 Semaphore and channel details",
+     "offset": 1171,
+     "line": 19
+    }
+   ],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "Semaphore": {
+   "issues": [
+    281,
+    283
+   ],
+   "decisions": [
+    {
+     "id": "D-48",
+     "url": "https://docs.google.com/document/d/11vzrXxLQvbFyD35mrOS2QGns9kWY1WtZY1JqGJgT0MQ/edit",
+     "doc": "R5 D-48 Semaphore and channel details",
+     "offset": 1171,
+     "line": 19
+    }
+   ],
+   "notes": "issue via semaphore"
+  },
+  "semaphore": {
+   "issues": [
+    281,
+    283
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "GateOptions": {
+   "issues": [
+    284
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "Gate": {
+   "issues": [
+    284
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "gate": {
+   "issues": [
+    281,
+    282,
+    283,
+    284,
+    285,
+    286,
+    453
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "TaskRunOptions": {
+   "issues": [
+    281,
+    282,
+    283,
+    284,
+    285,
+    286
+   ],
+   "decisions": [],
+   "notes": "package-level issues, no per-export issue"
+  },
+  "TaskSlot": {
+   "issues": [
+    286
+   ],
+   "decisions": [
+    {
+     "id": "DL-28",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 2082,
+     "line": 17
+    }
+   ],
+   "notes": "issue via taskSlot"
+  },
+  "taskSlot": {
+   "issues": [
+    286
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "TaskMap": {
+   "issues": [
+    286
+   ],
+   "decisions": [],
+   "notes": "issue via taskMap"
+  },
+  "taskMap": {
+   "issues": [
+    286
+   ],
+   "decisions": [],
+   "notes": ""
+  }
+ },
+ "test": {
+  "FakeClockOptions": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "FakeClock": {
+   "issues": [
+    274
+   ],
+   "decisions": [
+    {
+     "id": "D-11",
+     "url": "https://docs.google.com/document/d/112moAKUWA8UO6EBz98MbUAejdFazZqG4ELwJamk6lDo/edit",
+     "doc": "Memory: better-effect, part 3 of 3 (1 Dec voice decisions)",
+     "offset": 10241,
+     "line": 56
+    },
+    {
+     "id": "D-53",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 23718,
+     "line": 561
+    }
+   ],
+   "notes": ""
+  },
+  "fakeClock": {
+   "issues": [],
+   "decisions": [],
+   "notes": ""
+  },
+  "seeded": {
+   "issues": [
+    484
+   ],
+   "decisions": [
+    {
+     "id": "D-09",
+     "url": "https://docs.google.com/document/d/1k4RWIUF-sEsekBgTpIuvoEAipgPjszxatFBF10eoVG4/edit",
+     "doc": "R5 D-09 Ambient random() on the op context",
+     "offset": 1564,
+     "line": 19
+    }
+   ],
+   "notes": ""
+  },
+  "FakeDepsInput": {
+   "issues": [
+    485
+   ],
+   "decisions": [],
+   "notes": "issue via fakeDeps"
+  },
+  "fakeDeps": {
+   "issues": [
+    485
+   ],
+   "decisions": [
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    }
+   ],
+   "notes": ""
+  },
+  "Unimplemented": {
+   "issues": [
+    485
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "TestAssertionError": {
+   "issues": [
+    486
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "expectOk": {
+   "issues": [
+    486
+   ],
+   "decisions": [
+    {
+     "id": "DL-27",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 1230,
+     "line": 16
+    },
+    {
+     "id": "DL-62",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13880,
+     "line": 61
+    },
+    {
+     "id": "DL-91",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 5541,
+     "line": 35
+    },
+    {
+     "id": "D-53",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 23718,
+     "line": 561
+    }
+   ],
+   "notes": ""
+  },
+  "expectFailure": {
+   "issues": [
+    486
+   ],
+   "decisions": [],
+   "notes": ""
+  }
+ },
+ "wire": {
+  "WIRE_DEFAULTS": {
+   "issues": [
+    480
+   ],
+   "decisions": [
+    {
+     "id": "D-05",
+     "url": "https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit",
+     "doc": "R5 D-05 Detached work that outlives its caller",
+     "offset": 2811,
+     "line": 27
+    },
+    {
+     "id": "D-40",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 17316,
+     "line": 409
+    },
+    {
+     "id": "DL-32",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 4246,
+     "line": 21
+    },
+    {
+     "id": "DL-61",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13519,
+     "line": 60
+    }
+   ],
+   "notes": ""
+  },
+  "ErrorReporter": {
+   "issues": [
+    480
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "FactoryContext": {
+   "issues": [
+    479,
+    480,
+    482,
+    483
+   ],
+   "decisions": [
+    {
+     "id": "DL-61",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13519,
+     "line": 60
+    }
+   ],
+   "notes": "issue via ErrorReporter, FactoryRecord, Keyed"
+  },
+  "FactoryRecord": {
+   "issues": [
+    479
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "Wired": {
+   "issues": [
+    479,
+    481
+   ],
+   "decisions": [],
+   "notes": "issue via BadInputs, WiredDeps"
+  },
+  "InputOf": {
+   "issues": [
+    479
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "BadInputs": {
+   "issues": [
+    479
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "FactoryError": {
+   "issues": [
+    479
+   ],
+   "decisions": [],
+   "notes": "compile-time helper type"
+  },
+  "BuildError": {
+   "issues": [
+    480,
+    481
+   ],
+   "decisions": [],
+   "notes": "issue via WiredDeps, Wiring"
+  },
+  "Factories": {
+   "issues": [
+    479,
+    480,
+    481,
+    482
+   ],
+   "decisions": [],
+   "notes": "issue via BuildError, FactoryContext"
+  },
+  "WireOptions": {
+   "issues": [
+    479,
+    480,
+    481,
+    482
+   ],
+   "decisions": [],
+   "notes": "issue via wire"
+  },
+  "BackgroundOptions": {
+   "issues": [
+    481
+   ],
+   "decisions": [
+    {
+     "id": "D-05",
+     "url": "https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit",
+     "doc": "R5 D-05 Detached work that outlives its caller",
+     "offset": 2811,
+     "line": 27
+    }
+   ],
+   "notes": ""
+  },
+  "Background": {
+   "issues": [
+    481
+   ],
+   "decisions": [
+    {
+     "id": "DL-102",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 9483,
+     "line": 46
+    }
+   ],
+   "notes": ""
+  },
+  "WiredDeps": {
+   "issues": [
+    481
+   ],
+   "decisions": [
+    {
+     "id": "D-05",
+     "url": "https://docs.google.com/document/d/1beQL5KzFoqDePGV-nDtXFWIq6SdVLV8mbB4e8hafx60/edit",
+     "doc": "R5 D-05 Detached work that outlives its caller",
+     "offset": 2811,
+     "line": 27
+    },
+    {
+     "id": "DL-102",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 9483,
+     "line": 46
+    }
+   ],
+   "notes": ""
+  },
+  "Wiring": {
+   "issues": [
+    480
+   ],
+   "decisions": [
+    {
+     "id": "DL-61",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13519,
+     "line": 60
+    },
+    {
+     "id": "DL-32",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 4246,
+     "line": 21
+    }
+   ],
+   "notes": ""
+  },
+  "WireInputError": {
+   "issues": [
+    479
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "WireResult": {
+   "issues": [
+    479
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "wire": {
+   "issues": [
+    479,
+    480,
+    481,
+    482,
+    483,
+    487
+   ],
+   "decisions": [
+    {
+     "id": "DL-32",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 4246,
+     "line": 21
+    },
+    {
+     "id": "D-40",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 17316,
+     "line": 409
+    },
+    {
+     "id": "DL-61",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13519,
+     "line": 60
+    }
+   ],
+   "notes": ""
+  },
+  "Lease": {
+   "issues": [
+    482
+   ],
+   "decisions": [
+    {
+     "id": "D-16",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 7698,
+     "line": 151
+    },
+    {
+     "id": "DL-110",
+     "url": "https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit",
+     "doc": "D1 Decision log part 3 of 3 (DL-81..125)",
+     "offset": 11350,
+     "line": 54
+    }
+   ],
+   "notes": ""
+  },
+  "HandleOptions": {
+   "issues": [
+    482
+   ],
+   "decisions": [],
+   "notes": ""
+  },
+  "LazyOptions": {
+   "issues": [
+    482
+   ],
+   "decisions": [],
+   "notes": "issue via lazy"
+  },
+  "Lazy": {
+   "issues": [
+    482
+   ],
+   "decisions": [
+    {
+     "id": "DL-61",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13519,
+     "line": 60
+    }
+   ],
+   "notes": ""
+  },
+  "lazy": {
+   "issues": [
+    482
+   ],
+   "decisions": [
+    {
+     "id": "DL-61",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13519,
+     "line": 60
+    },
+    {
+     "id": "D-40",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 17316,
+     "line": 409
+    }
+   ],
+   "notes": ""
+  },
+  "KeyedAtCapacityFields": {
+   "issues": [
+    483
+   ],
+   "decisions": [],
+   "notes": "issue via KeyedAtCapacity"
+  },
+  "KeyedAtCapacity": {
+   "issues": [
+    483
+   ],
+   "decisions": [
+    {
+     "id": "D-40",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 17316,
+     "line": 409
+    }
+   ],
+   "notes": ""
+  },
+  "KeyedOptions": {
+   "issues": [
+    483
+   ],
+   "decisions": [],
+   "notes": "issue via keyed"
+  },
+  "Keyed": {
+   "issues": [
+    483
+   ],
+   "decisions": [
+    {
+     "id": "DL-61",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13519,
+     "line": 60
+    }
+   ],
+   "notes": ""
+  },
+  "keyed": {
+   "issues": [
+    483
+   ],
+   "decisions": [
+    {
+     "id": "DL-61",
+     "url": "https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit",
+     "doc": "D1 Decision log part 2 of 3 (DL-26..80)",
+     "offset": 13519,
+     "line": 60
+    },
+    {
+     "id": "D-40",
+     "url": "https://docs.google.com/document/d/1QY9-keFYeFYDeHajUEAeKyn0VfJaj-9wIuI11o_366M/edit",
+     "doc": "Voice agenda 2026-12-02",
+     "offset": 17316,
+     "line": 409
+    }
+   ],
+   "notes": ""
+  }
+ }
+}

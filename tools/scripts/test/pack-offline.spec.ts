@@ -1,0 +1,260 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from '@rstest/core';
+import { formatSums, main, validatePacked } from '../pack-offline.ts';
+import { useConsoleCapture } from './support/console.ts';
+
+const PROJECT_JSON = path.resolve(import.meta.dirname, '../../project.json');
+const PACK_COMMANDS = [
+  'nx run-many -t build',
+  'node --conditions=@better-effect/source tools/scripts/pack-offline.ts',
+];
+
+interface Output {
+  readonly code: number;
+  readonly text: string;
+}
+
+interface Workspace {
+  readonly tmp: string;
+  readonly root: string;
+  readonly out: string;
+}
+
+const EXPORTS = { '.': { types: './dist/index.d.ts', default: './dist/index.js' } };
+const GOOD_MANIFEST = {
+  name: 'demo',
+  version: '0.0.0',
+  type: 'module',
+  exports: EXPORTS,
+  dependencies: { '@better-effect/core': '^0.0.0' },
+};
+const GOOD_FILES = ['package.json', 'dist/index.js', 'dist/index.d.ts'];
+
+const tempDirs: string[] = [];
+const capture = useConsoleCapture();
+
+function write(dir: string, relative: string, content: string): void {
+  const target = path.join(dir, relative);
+  mkdirSync(path.dirname(target), { recursive: true });
+  writeFileSync(target, content);
+}
+
+function demoManifest(publishedExports: unknown = EXPORTS): string {
+  return JSON.stringify({
+    name: 'demo',
+    version: '0.0.0',
+    type: 'module',
+    exports: { '.': { '@better-effect/source': './src/index.ts', ...EXPORTS['.'] } },
+    publishConfig: { exports: publishedExports },
+    files: ['dist'],
+  });
+}
+
+function makeWorkspace(options: { readonly built: boolean }): Workspace {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'pack-'));
+  tempDirs.push(tmp);
+  const root = path.join(tmp, 'packages');
+  write(root, 'demo/package.json', demoManifest());
+  if (options.built) {
+    write(root, 'demo/dist/index.js', 'export const demo = 1;\n');
+    write(root, 'demo/dist/index.d.ts', 'export declare const demo = 1;\n');
+  }
+  write(root, 'demo/src/index.ts', 'export const demo = 1;\n');
+  write(
+    root,
+    'secret/package.json',
+    JSON.stringify({ name: 'secret', version: '0.0.0', private: true }),
+  );
+  return { tmp, root, out: path.join(tmp, 'out') };
+}
+
+async function run(workspace: Workspace): Promise<Output> {
+  capture.lines.splice(0);
+  const code = await main(
+    ['--out', workspace.out, '--packages-root', workspace.root],
+    workspace.tmp,
+  );
+  return { code, text: capture.lines.splice(0).join('\n') };
+}
+
+function tarballs(dir: string): readonly string[] {
+  return readdirSync(dir).filter((name) => name.endsWith('.tgz'));
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('pack-offline', () => {
+  it('[PK-01] a built package is packed and summed', async () => {
+    const workspace = makeWorkspace({ built: true });
+    const result = await run(workspace);
+    expect(result.code).toBe(0);
+    expect(tarballs(workspace.out)).toEqual(['demo-0.0.0.tgz']);
+    const sums = readFileSync(path.join(workspace.out, 'SHA256SUMS'), 'utf8');
+    expect(sums).toMatch(/^[0-9a-f]{64} {2}demo-0\.0\.0\.tgz$/m);
+  });
+
+  it('[PK-02] private packages are skipped', async () => {
+    const workspace = makeWorkspace({ built: true });
+    const result = await run(workspace);
+    expect(result.code).toBe(0);
+    expect(tarballs(workspace.out).some((name) => name.startsWith('secret'))).toBe(false);
+  });
+
+  it('[PK-03] stale tarballs are removed before packing', async () => {
+    const workspace = makeWorkspace({ built: true });
+    write(workspace.out, 'old-0.0.0.tgz', 'stale');
+    const result = await run(workspace);
+    expect(result.code).toBe(0);
+    expect(tarballs(workspace.out)).not.toContain('old-0.0.0.tgz');
+    const sums = readFileSync(path.join(workspace.out, 'SHA256SUMS'), 'utf8');
+    expect(sums).not.toContain('old-0.0.0.tgz');
+  });
+
+  it('[PK-04] every exported file must be inside the tarball', () => {
+    expect(validatePacked(GOOD_MANIFEST, GOOD_FILES)).toEqual([]);
+    const manifest = {
+      ...GOOD_MANIFEST,
+      exports: { '.': { types: './dist/index.d.ts', default: './dist/missing.js' } },
+    };
+    const problems = validatePacked(manifest, GOOD_FILES);
+    expect(problems.join('\n')).toContain('./dist/missing.js');
+  });
+
+  it('[PK-05] the packed manifest must not leak development settings', () => {
+    const manifest = {
+      ...GOOD_MANIFEST,
+      dependencies: { '@better-effect/core': 'workspace:^' },
+      exports: { '.': { '@better-effect/source': './src/index.ts', ...EXPORTS['.'] } },
+    };
+    const problems = validatePacked(manifest, [...GOOD_FILES, 'src/index.ts']);
+    const text = problems.join('\n');
+    expect(text).toContain('workspace:');
+    expect(text).toContain('@better-effect/source');
+  });
+
+  it('[PK-06] sources and specs must not be packed', () => {
+    const problems = validatePacked(GOOD_MANIFEST, [
+      ...GOOD_FILES,
+      'src/index.ts',
+      'test/a.spec.ts',
+    ]);
+    const text = problems.join('\n');
+    expect(text).toContain('src/index.ts');
+    expect(text).toContain('test/a.spec.ts');
+  });
+
+  it('[PK-09] a glob subpath export is matched against the packed file list (T-1005)', () => {
+    const manifest = {
+      ...GOOD_MANIFEST,
+      exports: { ...EXPORTS, './presets/oxlint/*.json': './presets/oxlint/*.json' },
+    };
+    const files = [...GOOD_FILES, 'presets/oxlint/recommended.json', 'presets/oxlint/strict.json'];
+    expect(validatePacked(manifest, files)).toEqual([]);
+  });
+
+  it('[PK-10] a glob export that matches no packed file is still an error (T-1005)', () => {
+    const manifest = {
+      ...GOOD_MANIFEST,
+      exports: { ...EXPORTS, './presets/oxlint/*.json': './presets/oxlint/*.json' },
+    };
+    expect(validatePacked(manifest, GOOD_FILES).join('\n')).toContain('./presets/oxlint/*.json');
+    const other = [...GOOD_FILES, 'presets/oxlint/readme.md'];
+    expect(validatePacked(manifest, other).join('\n')).toContain('./presets/oxlint/*.json');
+  });
+
+  it('[PK-11] a non-glob export behaves as before next to a glob export (T-1005)', () => {
+    const manifest = {
+      ...GOOD_MANIFEST,
+      exports: {
+        ...EXPORTS,
+        './package.json': './package.json',
+        './missing': './dist/missing.js',
+        './presets/oxlint/*.json': './presets/oxlint/*.json',
+      },
+    };
+    const files = [...GOOD_FILES, 'presets/oxlint/recommended.json'];
+    const problems = validatePacked(manifest, files);
+    expect(problems).toHaveLength(1);
+    expect(problems.join('\n')).toContain('./dist/missing.js');
+  });
+
+  it('[PK-12] a glob export with a star in the directory part is matched too (T-1005)', () => {
+    const manifest = {
+      ...GOOD_MANIFEST,
+      exports: { ...EXPORTS, './data/*': './data/*/index.json' },
+    };
+    expect(validatePacked(manifest, [...GOOD_FILES, 'data/a/index.json'])).toEqual([]);
+    const problems = validatePacked(manifest, [...GOOD_FILES, 'data/a/other.json']);
+    expect(problems.join('\n')).toContain('./data/*/index.json');
+  });
+
+  it('[PK-07] a package without build output is an environment error', async () => {
+    const workspace = makeWorkspace({ built: false });
+    const result = await run(workspace);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('run the build first');
+  });
+
+  it('[PK-08] SHA256SUMS format is stable', () => {
+    const hashA = 'a'.repeat(64);
+    const hashB = 'b'.repeat(64);
+    const text = formatSums([
+      { file: 'b.tgz', sha256: hashB },
+      { file: 'a.tgz', sha256: hashA },
+    ]);
+    expect(text).toBe(`${hashA}  a.tgz\n${hashB}  b.tgz\n`);
+  });
+
+  it('[PK-13] [regression] an argument the script does not know is refused with exit 2', async () => {
+    const workspace = makeWorkspace({ built: true });
+    capture.lines.splice(0);
+    const code = await main(['--bogus'], workspace.tmp);
+    expect(code).toBe(2);
+    expect(capture.lines.splice(0).join('\n')).toBe('invalid argument: --bogus');
+    expect(existsSync(workspace.out)).toBe(false);
+  });
+
+  it('[PK-14] [regression] a packed manifest with a problem exits 1 and still writes the sums (invalid)', async () => {
+    const workspace = makeWorkspace({ built: true });
+    write(
+      workspace.root,
+      'demo/package.json',
+      demoManifest({ '.': { types: './dist/index.d.ts', default: './dist/missing.js' } }),
+    );
+    const result = await run(workspace);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('demo: exported file ./dist/missing.js is not in the tarball');
+    const sums = readFileSync(path.join(workspace.out, 'SHA256SUMS'), 'utf8');
+    expect(sums).toMatch(/^[0-9a-f]{64} {2}demo-0\.0\.0\.tgz$/m);
+  });
+
+  it('[PK-15] [regression] a package that pnpm refuses to pack exits 2 and writes no sums (exceptional)', async () => {
+    const workspace = makeWorkspace({ built: true });
+    write(workspace.root, 'demo/package.json', JSON.stringify({ name: 'demo', files: ['dist'] }));
+    const result = await run(workspace);
+    expect(result.code).toBe(2);
+    expect(result.text).not.toBe('');
+    expect(existsSync(path.join(workspace.out, 'SHA256SUMS'))).toBe(false);
+  });
+
+  it('[PK-16] the pack target builds all packages, then runs the script with the source condition', () => {
+    const project: unknown = JSON.parse(readFileSync(PROJECT_JSON, 'utf8'));
+    expect(project).toMatchObject({
+      targets: { pack: { options: { commands: PACK_COMMANDS, parallel: false } } },
+    });
+  });
+});

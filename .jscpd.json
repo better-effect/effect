@@ -1,0 +1,21 @@
+{
+  "path": ["packages"],
+  "pattern": "*/src/**/*.ts",
+  "format": ["typescript"],
+  "minTokens": 50,
+  "minLines": 5,
+  "ignore": [
+    "**/test/**",
+    "**/*.spec.ts",
+    "**/*.d.ts",
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/*.generated.ts"
+  ],
+  "reporters": ["console"],
+  "baselineFromRef": "origin/main",
+  "failOnNewClones": 0,
+  "failOnEmpty": true,
+  "noGitignore": true,
+  "noTips": true
+}

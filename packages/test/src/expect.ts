@@ -1,0 +1,85 @@
+import type { Result, NameOf } from '@better-effect/core';
+import { failAssertion } from './airlocks/expect.ts';
+
+export const CIRCULAR_MARK = '[Circular]';
+
+function read(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+}
+
+function jsonOf(value: unknown): unknown {
+  const ancestors: unknown[] = [];
+  return JSON.stringify(value, function (this: unknown, _key: string, item: unknown): unknown {
+    if (typeof item === 'bigint') return String(item);
+    if (typeof item !== 'object' || item === null) return item;
+    ancestors.length = ancestors.lastIndexOf(this) + 1;
+    if (ancestors.includes(item)) return CIRCULAR_MARK;
+    ancestors.push(item);
+    return item;
+  });
+}
+
+function describeValue(value: unknown): string {
+  if (value instanceof Error) return value.message;
+  if (typeof value === 'string') return value;
+  if (typeof value === 'bigint') return String(value);
+  const json = jsonOf(value);
+  return typeof json === 'string' ? json : String(value);
+}
+
+function describeFailure(error: unknown): string {
+  const tag = read(error, 'name');
+  const message = read(error, 'message');
+  const text = typeof message === 'string' ? message : '';
+  if (typeof tag !== 'string') return describeValue(error);
+  return text === '' || text === tag ? tag : `${tag}: ${text}`;
+}
+
+function describeOutcome(outcome: Result<unknown, unknown>): string {
+  switch (outcome.kind) {
+    case 'ok':
+      return `expected a failure but the outcome is ok with value ${describeValue(outcome.value)}`;
+    case 'failure':
+      return describeFailure(outcome.error);
+    case 'defect':
+      return `defect: ${describeValue(outcome.defect)}`;
+    case 'aborted':
+      return `aborted: ${describeValue(outcome.reason)}`;
+    default:
+      return outcome satisfies never;
+  }
+}
+
+function causeOf(outcome: Result<unknown, unknown>): unknown {
+  if (outcome.kind === 'failure') return outcome.error;
+  if (outcome.kind === 'defect') return outcome.defect;
+  return outcome.kind === 'aborted' ? outcome.reason : undefined;
+}
+
+export function expectOk<A, E>(outcome: Result<A, E>): A {
+  if (outcome.kind === 'ok') return outcome.value;
+  return failAssertion(describeOutcome(outcome), causeOf(outcome));
+}
+
+function isTagged<E, T extends NameOf<E>>(
+  error: E,
+  tag: T,
+): error is Extract<E, { readonly name: T }> {
+  return read(error, 'name') === tag;
+}
+
+export function expectFailure<A, E, T extends NameOf<E>>(
+  outcome: Result<A, E>,
+  tag: T,
+): Extract<E, { readonly name: T }> {
+  if (outcome.kind !== 'failure') return failAssertion(describeOutcome(outcome), causeOf(outcome));
+  const actual = read(outcome.error, 'name');
+  if (actual === undefined)
+    return failAssertion(
+      `failure has no tag (expected ${tag}): ${describeValue(outcome.error)}`,
+      outcome.error,
+    );
+  if (!isTagged(outcome.error, tag))
+    return failAssertion(`expected failure ${tag} but got ${describeValue(actual)}`, outcome.error);
+  return outcome.error;
+}
