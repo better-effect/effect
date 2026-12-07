@@ -16,7 +16,7 @@ const moduleOf = (...rows: string[]): string =>
 const wiredOf = (...rows: string[]): string => lines(IMPORTS, WIRED, ...rows);
 
 const wrapper = (memo: string, line: number, spec = ''): string =>
-  `run(op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(${memo}, await use(rt.deps)))), {})`;
+  `run(op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(${memo}, await use(rt)))), {})`;
 const errorsOf = (name: string): string => `<{ errors: ErrorOf<ReturnType<typeof ${name}>> }>`;
 
 const invalid: InvalidCase[] = [
