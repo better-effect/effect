@@ -18,6 +18,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-fail-without-return',
   'no-floating-op',
   'no-floating-spawn',
+  'no-foreign-fail',
   'no-generator-ops',
   'no-generic-error',
   'no-handle-in-op-body',

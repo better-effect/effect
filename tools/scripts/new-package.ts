@@ -166,7 +166,7 @@ function project(options: PackageOptions): string {
           command: `node --conditions=@better-effect/source tools/scripts/size-check.ts ${options.name}`,
         },
       };
-  const apiReport = `node tools/scripts/api-report.ts ${options.name}`;
+  const apiReport = `node --conditions=@better-effect/source tools/scripts/api-report.ts ${options.name}`;
   const reportTargets = {
     'api-report': { executor: 'nx:run-commands', options: { command: apiReport } },
     'api-report-write': {

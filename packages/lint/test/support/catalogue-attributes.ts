@@ -19,6 +19,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: [],
     goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
   },
+  'no-foreign-fail': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+    goal: "Only an op's own fail ends that op as a failure (DL-333)",
+  },
   'no-weakmap-side-table': {
     severity: 'error',
     needs: 'syntax',
