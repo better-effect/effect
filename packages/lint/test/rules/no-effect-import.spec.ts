@@ -4,8 +4,6 @@ import { reportAt } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { noEffectImportRule } from '../../src/rules/no-effect-import.ts';
 
-// The rule is check-only: no fix and no suggestion, so every invalid case has `output: null` and no
-// `suggestions` key. It is syntax-only, so there is no typed table. Each report carries the specifier as written.
 const lines = (...rows: string[]): string => rows.join('\n');
 const src = (source: string, line: number, column: number): ExpectedReport =>
   reportAt('effectImport', line, column, { source });

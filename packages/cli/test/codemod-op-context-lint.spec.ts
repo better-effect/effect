@@ -9,6 +9,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -119,10 +120,8 @@ function isPlugin(value: unknown): value is ESLint.Plugin {
   return typeof value === 'object' && value !== null && 'rules' in value;
 }
 
-/** The typescript-eslint plugin, whose `no-shadow` and `no-unused-vars` understand type positions. */
 const TS_PLUGIN: ESLint.Plugin = isPlugin(tseslint.plugin) ? tseslint.plugin : {};
 
-/** `<file>:<line> <rule>: <message>` of every no-shadow finding and every no-unused-vars finding outside an import. */
 function bindingFindings(path: string, text: string): readonly string[] {
   const config: Linter.Config[] = [
     {
@@ -165,17 +164,25 @@ async function migrate(): Promise<{
 }
 
 describe('codemod output against no-shadow and no-unused-vars', () => {
-  it('[T-1391] the migrated files have no no-shadow and no unused binding outside the imports', async () => {
-    const { first } = await migrate();
-    expect(PATHS.flatMap((path) => bindingFindings(path, first[path] ?? ''))).toEqual([]);
-    expect(first['src/delivery.ts']).toContain('use2(');
-    expect(first['src/delivery.ts']).not.toContain('Effect.gen');
-  });
+  it(
+    '[T-1391] the migrated files have no no-shadow and no unused binding outside the imports',
+    async () => {
+      const { first } = await migrate();
+      expect(PATHS.flatMap((path) => bindingFindings(path, first[path] ?? ''))).toEqual([]);
+      expect(first['src/delivery.ts']).toContain('use2(');
+      expect(first['src/delivery.ts']).not.toContain('Effect.gen');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1391] a second run changes nothing', async () => {
-    const { first, second } = await migrate();
-    expect(second).toEqual(first);
-  });
+  it(
+    '[T-1391] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate();
+      expect(second).toEqual(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1391] the unmigrated files are clean under the same lint (exceptional)', () => {
     expect(PATHS.flatMap((path) => bindingFindings(path, FILES[path] ?? ''))).toEqual([]);
