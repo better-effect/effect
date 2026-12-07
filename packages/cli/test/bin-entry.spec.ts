@@ -6,10 +6,15 @@ import { refuse } from '../src/airlocks/refuse.ts';
 import { scanBuiltText } from '../src/dist-scan.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { exitCodeOf } from '../src/main.ts';
+import { PIPELINE_TEST_TIMEOUT_MS } from './support/project.ts';
 
 const MAIN_PATH = resolve(import.meta.dirname, '../src/main.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
-const unshowable = (): Error => Object.create(null) as Error;
+const unshowable = (): Error => {
+  const bare = new Error();
+  Object.setPrototypeOf(bare, null);
+  return bare;
+};
 
 describe('the cli bin entry', () => {
   it('[BE-01] the bin source has no module-level await', () => {
@@ -28,18 +33,22 @@ describe('the cli bin entry', () => {
     expect(reports).toEqual([expect.stringMatching(/^better-effect: internal error:[\s\S]*boom/u)]);
   });
 
-  it('[BE-03] [regression] the bin keeps exit codes 0 for --help and 2 for an unknown flag', () => {
-    const help = spawnSync(process.execPath, [SOURCE_CONDITION, MAIN_PATH, '--help'], {
-      encoding: 'utf8',
-    });
-    expect(help.status).toBe(ExitCode.OK);
-    const unknown = spawnSync(
-      process.execPath,
-      [SOURCE_CONDITION, MAIN_PATH, 'check', '--frobnicate'],
-      { encoding: 'utf8' },
-    );
-    expect(unknown.status).toBe(ExitCode.USAGE);
-  });
+  it(
+    '[BE-03] [regression] the bin keeps exit codes 0 for --help and 2 for an unknown flag',
+    () => {
+      const help = spawnSync(process.execPath, [SOURCE_CONDITION, MAIN_PATH, '--help'], {
+        encoding: 'utf8',
+      });
+      expect(help.status).toBe(ExitCode.OK);
+      const unknown = spawnSync(
+        process.execPath,
+        [SOURCE_CONDITION, MAIN_PATH, 'check', '--frobnicate'],
+        { encoding: 'utf8' },
+      );
+      expect(unknown.status).toBe(ExitCode.USAGE);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[BE-04] [regression] a rejection value that cannot be turned into text still gets one report line', async () => {
     const reports: string[] = [];

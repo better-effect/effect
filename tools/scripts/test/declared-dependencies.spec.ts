@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
@@ -12,7 +13,6 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 
 const PACKAGES_DIR = path.join(path.resolve(import.meta.dirname, '../../..'), 'packages');
@@ -21,6 +21,7 @@ const LINKED_SECTIONS: readonly string[] = ['dependencies', 'peerDependencies'];
 const LOADS = 'loads';
 const NOT_FOUND = 'Cannot find package';
 const CATALOG = 'catalog:';
+const LINT_TYPESCRIPT_PEER = '^5.9.3';
 const LOAD_TIMEOUT_MS = 30_000;
 
 type Manifest = Readonly<Record<string, unknown>>;
@@ -74,9 +75,8 @@ function declaredOnlyCopy(folder: string, omit?: string): string {
 function entryOf(root: string): string {
   const parsed: unknown = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   const entry = record(record(record(parsed)['exports'])['.'])[SOURCE_CONDITION];
-  return typeof entry === 'string'
-    ? path.join(root, entry)
-    : unreachable(`${root}: the root export has no "${SOURCE_CONDITION}" file`);
+  assert(typeof entry === 'string', `${root}: the root export has no "${SOURCE_CONDITION}" file`);
+  return path.join(root, entry);
 }
 
 const textOf = (output: unknown): string => (typeof output === 'string' ? output : '');
@@ -94,7 +94,9 @@ function loadCopy(root: string): string {
   return missing ?? [run.error?.message ?? `exit ${String(run.status)}`, stderr].join('\n');
 }
 
-const dependenciesOf = (folder: string): Manifest => record(manifestOf(folder)['dependencies']);
+const sectionOf = (folder: string, field: string): Manifest => record(manifestOf(folder)[field]);
+
+const dependenciesOf = (folder: string): Manifest => sectionOf(folder, 'dependencies');
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
@@ -139,4 +141,12 @@ describe('each published package loads with only its declared dependencies', () 
     },
     CASE_TIMEOUT_MS,
   );
+
+  it('[DD-05] declares typescript as a peer and a dev dependency, never as a runtime dependency, of the lint package', () => {
+    expect(sectionOf('lint', 'peerDependencies')).toMatchObject({
+      typescript: LINT_TYPESCRIPT_PEER,
+    });
+    expect(sectionOf('lint', 'devDependencies')).toMatchObject({ typescript: CATALOG });
+    expect(dependenciesOf('lint')).not.toHaveProperty('typescript');
+  });
 });
