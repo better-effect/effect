@@ -287,6 +287,14 @@ describe('core/typetest', () => {
   );
 
   it(
+    '[AS-04] the airlock callback takes the object form and a positional signal does not compile',
+    () => {
+      expectRegionClean('airlock-context', 1);
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
     '[new] an explicit exported union is checked against classify by assignment',
     () => {
       expectRegionClean('airlock-union', 1);

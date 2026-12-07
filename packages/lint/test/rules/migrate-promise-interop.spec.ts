@@ -20,29 +20,29 @@ const valid: ValidCase[] = [
 
 const invalid: InvalidCase[] = [
   {
-    name: '[migrate-promise-interop] object form with a signal',
+    name: '[migrate-promise-interop] [AS-14] object form with a signal',
     code: withHeader(
       'Effect.tryPromise({ try: (signal) => sdk.send(cmd, { abortSignal: signal }), catch: (cause) => new AwsCallFailed({ cause }) });',
     ),
     errors: [reportAt('autoAirlock', 2, 1)],
     output: withHeader(
-      'airlock({ classify: (cause) => new AwsCallFailed({ cause }), retryOnError: false })((signal) => sdk.send(cmd, { abortSignal: signal }));',
+      'airlock({ classify: (cause) => new AwsCallFailed({ cause }), retryOnError: false })(({ signal }) => sdk.send(cmd, { abortSignal: signal }));',
     ),
   },
   {
-    name: '[migrate-promise-interop] no signal in the old try means no signal parameter',
+    name: '[migrate-promise-interop] [AS-13] [regression] no signal in the old try means no signal parameter',
     code: withHeader('Effect.tryPromise({ try: () => get(), catch: toErr });'),
     errors: [report('autoAirlock')],
     output: withHeader('airlock({ classify: toErr, retryOnError: false })(() => get());'),
   },
   {
-    name: '[migrate-promise-interop] try and catch given as method shorthand',
+    name: '[migrate-promise-interop] [AS-14] try and catch given as method shorthand',
     code: withHeader(
       'Effect.tryPromise({ try(signal) { return f(signal); }, catch(e) { return new E({ e }); } });',
     ),
     errors: [report('autoAirlock')],
     output: withHeader(
-      'airlock({ classify: function (e) { return new E({ e }); }, retryOnError: false })(function (signal) { return f(signal); });',
+      'airlock({ classify: function (e) { return new E({ e }); }, retryOnError: false })(function ({ signal }) { return f(signal); });',
     ),
   },
   {
@@ -136,7 +136,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoCallback')],
     output: withHeader(
       lines(
-        'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })((signal) => new Promise<Out>((resolve) => {',
+        'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(({ signal }) => new Promise<Out>((resolve) => {',
         '  const req = http.request(url, { signal }, (res) => {',
         '    resolve(read(res));',
         '  });',
@@ -220,7 +220,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoCallback')],
     output: withHeader(
       lines(
-        'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })((signal) => new Promise<void>((resolve) => {',
+        'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(({ signal }) => new Promise<void>((resolve) => {',
         '  const t = setTimeout(() => resolve(undefined), ms);',
         "  signal.addEventListener('abort', () => clearTimeout(t), { once: true });",
         '}));',

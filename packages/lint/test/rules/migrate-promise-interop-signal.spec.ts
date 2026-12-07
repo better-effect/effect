@@ -10,9 +10,21 @@ const note = (name: string) => report('noteSignal', { name });
 
 const valid: ValidCase[] = [
   {
-    name: '[migrate-promise-interop][T-1598] the airlock with the signal passed is stable (idempotent)',
+    name: '[migrate-promise-interop][T-1598] [regression] the airlock with the signal passed is stable (idempotent)',
     code: withHeader(
-      'airlock({ classify: toErr, retryOnError: false })((signal) => fetch(url, { signal }));',
+      'airlock({ classify: toErr, retryOnError: false })(({ signal }) => fetch(url, { signal }));',
+    ),
+  },
+  {
+    name: '[migrate-promise-interop][AS-15] a first parameter that is a pattern leaves the try property unmigrated (exceptional)',
+    code: withHeader(
+      'Effect.tryPromise({ try: ({ signal }) => fetch(url, { signal }), catch: toErr });',
+    ),
+  },
+  {
+    name: '[migrate-promise-interop][AS-15] a callback whose signal parameter is a pattern stays unmigrated (exceptional)',
+    code: withHeader(
+      'Effect.callback<void>((resume, { signal }) => { resume(Effect.succeed(undefined)); });',
     ),
   },
 ];
@@ -72,7 +84,7 @@ const invalid: InvalidCase[] = [
     code: withHeader('Effect.tryPromise({ try: (signal) => fetch(url), catch: toErr });'),
     errors: [report('autoAirlock'), note('fetch')],
     output: withHeader(
-      'airlock({ classify: toErr, retryOnError: false })((signal) => fetch(url));',
+      'airlock({ classify: toErr, retryOnError: false })(({ signal }) => fetch(url));',
     ),
   },
   {
@@ -125,6 +137,52 @@ const invalid: InvalidCase[] = [
     errors: [report('autoAirlock'), note('fetch')],
     output: withHeader(
       "airlock({ classify: toErr, retryOnError: false })(() => { const signal = other(); return fetch(url, { method: 'GET' }); });",
+    ),
+  },
+  {
+    name: '[migrate-promise-interop][AS-11] Effect.promise with a signal parameter gets the object form',
+    code: withHeader('Effect.promise((signal) => fetch(url, { signal }));'),
+    errors: [report('autoAirlock')],
+    output: withHeader(
+      'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(({ signal }) => fetch(url, { signal }));',
+    ),
+  },
+  {
+    name: '[migrate-promise-interop][AS-12] a parameter with another name keeps its name inside the pattern',
+    code: withHeader(
+      'Effect.tryPromise({ try: (s) => sdk.send(cmd, { abortSignal: s }), catch: toErr });',
+    ),
+    errors: [report('autoAirlock')],
+    output: withHeader(
+      'airlock({ classify: toErr, retryOnError: false })(({ signal: s }) => sdk.send(cmd, { abortSignal: s }));',
+    ),
+  },
+  {
+    name: '[migrate-promise-interop][AS-12] Effect.promise with another parameter name keeps its name inside the pattern',
+    code: withHeader('Effect.promise((s) => fetch(url, { signal: s }));'),
+    errors: [report('autoAirlock')],
+    output: withHeader(
+      'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(({ signal: s }) => fetch(url, { signal: s }));',
+    ),
+  },
+  {
+    name: '[migrate-promise-interop][AS-15] a callback with a finalizer and another signal name emits the object form',
+    code: withHeader(
+      lines(
+        'Effect.callback<void>((resume, s) => {',
+        '  const t = setTimeout(() => resume(Effect.succeed(undefined)), ms);',
+        '  return Effect.sync(() => clearTimeout(t));',
+        '});',
+      ),
+    ),
+    errors: [report('autoCallback')],
+    output: withHeader(
+      lines(
+        'airlock({ classify: (cause) => { throw cause; }, retryOnError: false })(({ signal: s }) => new Promise<void>((resolve) => {',
+        '  const t = setTimeout(() => resolve(undefined), ms);',
+        "  s.addEventListener('abort', () => clearTimeout(t), { once: true });",
+        '}));',
+      ),
     ),
   },
 ];

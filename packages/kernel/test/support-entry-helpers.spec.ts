@@ -163,7 +163,7 @@ describe('kernel/support-entry-helpers', () => {
     const seen: unknown[] = [];
     const classifier = { code: 2 };
     const outcome = await run(
-      classifyingAirlock((): never => throwNow(classifier))((signal) => {
+      classifyingAirlock((): never => throwNow(classifier))(({ signal }) => {
         seen.push(signal.aborted);
         return throwNow(undefined);
       }),

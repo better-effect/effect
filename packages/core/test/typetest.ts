@@ -494,7 +494,7 @@ async function observing() {
   class ConnectFailed extends NamedError('ConnectFailed')<{ cause: unknown }> {}
   const connect = airlock({
     classify: (cause) => new ConnectFailed({ cause }),
-  })((signal) => dial('db://', { signal }));
+  })(({ signal }) => dial('db://', { signal }));
   expectType<Op<Conn, ConnectFailed, {}>>()(connect);
 
   const conn = resource(connect, (c) => c.close(), {
@@ -512,7 +512,7 @@ async function observing() {
   void disposable;
 
   // @ts-expect-error the classifier is required
-  airlock((signal: AbortSignal) => dial('db://', { signal }));
+  airlock(({ signal }) => dial('db://', { signal }));
   // @ts-expect-error release receives the value only
   resource(connect, (c: Conn, outcome: Result<unknown, unknown>) => c.close());
   op<{ errors: ConnectFailed }>('typetest-501')(async ({ use }) => {
@@ -520,6 +520,16 @@ async function observing() {
     using db2 = await use(conn);
     return db2;
   });
+}
+
+// @scenario airlock-context
+{
+  class DialFailed extends NamedError('DialFailed')<{ cause: unknown }> {}
+  const classify = (cause: unknown): DialFailed => new DialFailed({ cause });
+  const dialed = airlock({ classify })(({ signal }) => dial('db://', { signal }));
+  expectType<Op<Conn, DialFailed, {}>>()(dialed);
+  // @ts-expect-error the callback receives one object with the signal, not a positional signal
+  airlock({ classify })((signal: AbortSignal) => dial('db://', { signal }));
 }
 
 // @scenario airlock-union

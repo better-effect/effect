@@ -86,11 +86,11 @@ function written(code: string): string | undefined {
 }
 
 describe('signalPlace on functions without an editable parameter', () => {
-  it('[PE-04] [regression] a function without parameters gets the signal into its parentheses', () => {
+  it('[PE-04] a function without parameters gets the signal into its parentheses', () => {
     const body = `${OP}op()(async () => 0);`;
     const callback = `${AIRLOCK}airlock({})(async () => 0);`;
     expect(written(body)).toBe(`${OP}op()(async ({ signal }) => 0);`);
-    expect(written(callback)).toBe(`${AIRLOCK}airlock({})(async (signal) => 0);`);
+    expect(written(callback)).toBe(`${AIRLOCK}airlock({})(async ({ signal }) => 0);`);
     for (const code of [body, callback]) {
       const place = placeIn(code);
       expect([place?.valueText, place?.guardName, place?.adds]).toEqual(['signal', 'signal', true]);
@@ -99,7 +99,12 @@ describe('signalPlace on functions without an editable parameter', () => {
 
   it('[PE-05] [regression] a parameter shape the rule does not edit has no signal place (invalid)', () => {
     expect(placeIn(`${OP}op()(async ([first]) => 0);`)).toBeUndefined();
-    expect(placeIn(`${AIRLOCK}airlock({})(async ({ url }) => 0);`)).toBeUndefined();
+    expect(placeIn(`${AIRLOCK}airlock({})(async ([first]) => 0);`)).toBeUndefined();
+  });
+
+  it('[AS-07] an airlock callback with a pattern gets the signal added to its pattern', () => {
+    const callback = `${AIRLOCK}airlock({})(async ({ url }) => 0);`;
+    expect(written(callback)).toBe(`${AIRLOCK}airlock({})(async ({ url, signal }) => 0);`);
   });
 
   it('[PE-06] [regression] a function record without a body has no signal place (exceptional)', () => {

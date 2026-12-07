@@ -23,6 +23,10 @@ class Throttled extends NamedError('Throttled')<{ cause: unknown; retryAfter: nu
 
 type Failure = ConnectionLost | Refused | QueryFailed;
 
+interface SignalContext {
+  readonly signal: AbortSignal;
+}
+
 const TIMES_MESSAGE = 'airlock: times must be a count';
 const DELAY_MESSAGE = 'airlock: delay must be whole milliseconds';
 const SPACING_MESSAGE = 'airlock: give delay or policy, not both';
@@ -478,7 +482,7 @@ describe('core/airlock-retry: abort and signal', () => {
     const clock = manualClock();
     const controller = new AbortController();
     const { classify, made } = classifier();
-    const call = spy((signal: AbortSignal): Promise<number> => untilAborted(signal));
+    const call = spy(({ signal }: SignalContext): Promise<number> => untilAborted(signal));
     const pending = start(airlock({ classify })(call.fn), clock, half, controller.signal);
     await flush();
     const reason = new Error('stop');
@@ -535,7 +539,7 @@ describe('core/airlock-retry: abort and signal', () => {
     const controller = new AbortController();
     const { classify } = classifier();
     let tries = 0;
-    const call = spy((signal: AbortSignal): Promise<number> => {
+    const call = spy(({ signal }: SignalContext): Promise<number> => {
       if (tries++ === 0) {
         throw new Error('sync');
       }
@@ -545,6 +549,25 @@ describe('core/airlock-retry: abort and signal', () => {
     await clock.advance(ALL_WAITS);
     expect(await pending).toEqual({ kind: 'ok', value: 4 });
     expect(call.calls).toHaveLength(2);
-    for (const [signal] of call.calls) expect(signal).toBe(controller.signal);
+    for (const [context] of call.calls) expect(context.signal).toBe(controller.signal);
+  });
+
+  it('[AS-02] every retry attempt gets an object that holds the same run signal', async () => {
+    const clock = manualClock();
+    const controller = new AbortController();
+    const { classify } = classifier();
+    const seen: SignalContext[] = [];
+    const call = (context: SignalContext): Promise<number> => {
+      seen.push(context);
+      return seen.length < 3 ? Promise.reject(new Error('lost')) : Promise.resolve(seen.length);
+    };
+    const pending = start(airlock({ classify, times: 3 })(call), clock, half, controller.signal);
+    await clock.advance(ALL_WAITS);
+    expect(await pending).toEqual({ kind: 'ok', value: 3 });
+    expect(seen).toHaveLength(3);
+    for (const context of seen) {
+      expect(Object.keys(context)).toEqual(['signal']);
+      expect(context.signal).toBe(controller.signal);
+    }
   });
 });

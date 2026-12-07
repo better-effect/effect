@@ -193,7 +193,7 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
   'no-raw-throwing-call': {
     rawThrowingCall: [
       'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
-      "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
+      "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })(({ signal }) => call(signal))`",
     ],
   },
   'suggest-extract': {
