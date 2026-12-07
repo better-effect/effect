@@ -1,5 +1,11 @@
 import ts from 'typescript';
-import { isConstructorDeclaration, nameOfDeclaration } from './airlocks/ts-nodes.ts';
+import {
+  isConstructorDeclaration,
+  isInterfaceDeclaration,
+  isTypeReferenceNode,
+  isVariableDeclaration,
+  nameOfDeclaration,
+} from './airlocks/ts-nodes.ts';
 import type { ApiEntry, PublicApi } from './lint-api.ts';
 import {
   MAX_RECURSIVE_EXPANSIONS,
@@ -181,7 +187,7 @@ function addInstantiated(walk: Walk, place: Place, at: ts.TypeNode): readonly ts
 }
 
 function withInstantiated(walk: Walk, place: Place, node: ts.Node): Place {
-  const generic = ts.isTypeReferenceNode(node) || ts.isExpressionWithTypeArguments(node);
+  const generic = isTypeReferenceNode(node) || ts.isExpressionWithTypeArguments(node);
   if (!generic || node.typeArguments === undefined) return place;
   const claimed = new Set([...place.claimed, ...addInstantiated(walk, place, node)]);
   return { ...place, claimed };
@@ -209,9 +215,7 @@ function memberName(owner: string, member: ts.ClassElement | ts.TypeElement): st
 type Container = ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeLiteralNode;
 
 function isContainer(node: ts.Node): node is Container {
-  return (
-    ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node) || ts.isTypeLiteralNode(node)
-  );
+  return ts.isClassDeclaration(node) || isInterfaceDeclaration(node) || ts.isTypeLiteralNode(node);
 }
 
 function visitContainer(walk: Walk, place: Place, node: Container): void {
@@ -226,7 +230,7 @@ function visitContainer(walk: Walk, place: Place, node: Container): void {
 }
 
 function referenceOf(node: ts.Node): ts.Node | undefined {
-  if (ts.isTypeReferenceNode(node)) return node.typeName;
+  if (isTypeReferenceNode(node)) return node.typeName;
   if (ts.isExpressionWithTypeArguments(node)) return node.expression;
   if (ts.isTypeQueryNode(node)) return node.exprName;
   return ts.isImportTypeNode(node) ? node.qualifier : undefined;
@@ -270,7 +274,7 @@ function visit(walk: Walk, shown: Place, node: ts.Node): void {
   const place = withInstantiated(walk, shown, node);
   const reference = referenceOf(node);
   if (reference !== undefined) follow(walk, place, reference);
-  if (ts.isVariableDeclaration(node)) visitVariable(walk, place, node);
+  if (isVariableDeclaration(node)) visitVariable(walk, place, node);
   else if (ts.isPropertyDeclaration(node)) visitProperty(walk, place, node);
   else if (ts.isFunctionLike(node)) visitSignature(walk, place, node, shapeOf(node));
   else if (isContainer(node)) visitContainer(walk, place, node);

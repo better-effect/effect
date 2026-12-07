@@ -1,12 +1,13 @@
 import path from 'node:path';
 import ts from 'typescript';
+import { isImportSpecifier, modifierFlagsOf } from './airlocks/ts-nodes.ts';
 
 export function relativeFile(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/');
 }
 
 export function isHidden(declaration: ts.Declaration | ts.JSDocSignature): boolean {
-  const flags = ts.getCombinedModifierFlags(declaration);
+  const flags = modifierFlagsOf(declaration);
   return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
@@ -30,8 +31,8 @@ function originOf(declaration: ts.Declaration): Origin | undefined {
   if (ts.isImportClause(declaration)) {
     return { specifier: declaration.parent.moduleSpecifier, name: 'default' };
   }
-  if (!ts.isImportSpecifier(declaration) && !ts.isExportSpecifier(declaration)) return undefined;
-  const statement = ts.isImportSpecifier(declaration)
+  if (!isImportSpecifier(declaration) && !ts.isExportSpecifier(declaration)) return undefined;
+  const statement = isImportSpecifier(declaration)
     ? declaration.parent.parent.parent
     : declaration.parent.parent;
   const specifier = statement.moduleSpecifier;

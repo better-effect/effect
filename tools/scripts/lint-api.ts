@@ -3,7 +3,13 @@ import path from 'node:path';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { isMethodDeclaration, modifierFlagsOf, nameOfDeclaration } from './airlocks/ts-nodes.ts';
+import {
+  isMethodDeclaration,
+  isPrivateIdentifier,
+  isTypeAliasDeclaration,
+  modifierFlagsOf,
+  nameOfDeclaration,
+} from './airlocks/ts-nodes.ts';
 import { valueOrThrow } from './airlocks/unwrap-edge.ts';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
 import {
@@ -285,7 +291,7 @@ function isOwnMethod(
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
   if (!ts.isMethodSignature(node) && !isMethodDeclaration(node)) return false;
-  return owners.has(node.parent) && !isHidden(node) && !ts.isPrivateIdentifier(node.name);
+  return owners.has(node.parent) && !isHidden(node) && !isPrivateIdentifier(node.name);
 }
 
 function isOwnStaticMethod(
@@ -317,7 +323,7 @@ function methodSignatures(
   withStatics: boolean,
 ): readonly PublicSignature[] {
   const owners = new Set<ts.Node>(
-    (symbol.declarations ?? []).map((node) => (ts.isTypeAliasDeclaration(node) ? node.type : node)),
+    (symbol.declarations ?? []).map((node) => (isTypeAliasDeclaration(node) ? node.type : node)),
   );
   const { checker } = reader;
   const declared = checker.getDeclaredTypeOfSymbol(symbol);

@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { isVariableDeclaration } from './airlocks/ts-nodes.ts';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, PublicApi } from './lint-api.ts';
 import type { Casing } from './lint-api-casing-spelling.ts';
@@ -66,7 +67,7 @@ function typeOf(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Type {
 
 function isConstant(declaration: ts.Declaration | undefined): boolean {
   if (declaration === undefined) return false;
-  if (!ts.isVariableDeclaration(declaration) && !ts.isBindingElement(declaration)) return false;
+  if (!isVariableDeclaration(declaration) && !ts.isBindingElement(declaration)) return false;
   return (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
 }
 
@@ -129,7 +130,7 @@ function isNamedOwner(node: ts.Node): node is NamedOwner {
     ts.isInterfaceDeclaration(node) ||
     ts.isTypeAliasDeclaration(node) ||
     ts.isClassDeclaration(node) ||
-    ts.isVariableDeclaration(node) ||
+    isVariableDeclaration(node) ||
     ts.isFunctionDeclaration(node);
   return owns && node.name !== undefined && ts.isIdentifier(node.name);
 }
@@ -140,13 +141,13 @@ function isValueData(declaration: ts.Declaration): boolean {
   const holder = ts.findAncestor(
     declaration.parent,
     (node) =>
-      ts.isVariableDeclaration(node) ||
+      isVariableDeclaration(node) ||
       ts.isInterfaceDeclaration(node) ||
       ts.isTypeAliasDeclaration(node) ||
       ts.isClassLike(node) ||
       ts.isFunctionLike(node),
   );
-  return holder !== undefined && ts.isVariableDeclaration(holder);
+  return holder !== undefined && isVariableDeclaration(holder);
 }
 
 function isConstAsserted(declaration: ts.Declaration): boolean {
