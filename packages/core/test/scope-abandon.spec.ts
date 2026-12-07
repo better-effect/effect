@@ -162,7 +162,7 @@ describe('core/scope', () => {
 
   const STUBBORN_WAIT_MS = 1_000_000_000;
 
-  async function waitsWithoutLimit(options: ScopeOptions): Promise<void> {
+  async function expectWaitsWithoutLimit(options: ScopeOptions): Promise<void> {
     const gate = deferred<undefined>();
     const clock = manualClock();
     const seen: AbortSignal[] = [];
@@ -187,7 +187,7 @@ describe('core/scope', () => {
   }
 
   it('[SD-01] abandonAfter Infinity waits for a stubborn child as long as it takes', async () => {
-    await waitsWithoutLimit({ abandonAfter: Number.POSITIVE_INFINITY });
+    await expectWaitsWithoutLimit({ abandonAfter: Number.POSITIVE_INFINITY });
   });
 
   it('[SD-02] the scope defaults are named, and passing them equals leaving them out', async () => {
@@ -196,7 +196,7 @@ describe('core/scope', () => {
     expect(source['DEFAULT_ABANDON_AFTER']).toBe(Number.POSITIVE_INFINITY);
     const { DEFAULT_ON_EXIT: onExit, DEFAULT_ABANDON_AFTER: abandonAfter } = source;
     if (onExit === 'abort' && typeof abandonAfter === 'number') {
-      await waitsWithoutLimit({ onExit, abandonAfter });
+      await expectWaitsWithoutLimit({ onExit, abandonAfter });
     }
   });
 

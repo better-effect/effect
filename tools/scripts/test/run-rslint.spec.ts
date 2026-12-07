@@ -84,7 +84,7 @@ function projectFiles(): readonly string[] {
   return ['tools/project.json', ...packages];
 }
 
-function runCommand(script: string): void {
+function expectViolationRun(script: string): void {
   const result = spawnSync(
     process.execPath,
     [SOURCE_CONDITION, script, '--max-warnings', '0', VIOLATIONS],
@@ -182,7 +182,7 @@ describe('run-rslint', () => {
   });
 
   it('[RR-08] [regression] the command on a folder with violations shows the diagnostics and the report line', () => {
-    runCommand('tools/scripts/run-rslint.ts');
+    expectViolationRun('tools/scripts/run-rslint.ts');
   });
 
   it('[RR-09] every lint target of the workspace runs rslint through the report script', () => {
@@ -213,7 +213,7 @@ describe('run-rslint', () => {
   it('[RR-13] [regression] the command behaves the same when its path goes through a link', () => {
     const link = path.join(folder, 'scripts');
     symlinkSync(path.join(ROOT, 'tools/scripts'), link);
-    runCommand(path.join(link, 'run-rslint.ts'));
+    expectViolationRun(path.join(link, 'run-rslint.ts'));
   });
 
   it('[RR-14] [regression] importing the report module runs nothing', () => {

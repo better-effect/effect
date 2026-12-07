@@ -734,7 +734,7 @@ async function described(id: string): Promise<Described> {
   return found;
 }
 
-function check(found: Described, expected: Expected): void {
+function expectDescribed(found: Described, expected: Expected): void {
   expect(found.name).toBe(expected.name);
   if (expected.code !== undefined) expect(found.code).toBe(expected.code);
   if (expected.codeIn !== undefined) expect(expected.codeIn).toContain(found.code);
@@ -753,7 +753,7 @@ function eachCase(tag: string, family: string, cases: readonly Case[]): void {
     it(
       title,
       async () => {
-        check(await described(entry.row.id), entry.expected);
+        expectDescribed(await described(entry.row.id), entry.expected);
       },
       FIXTURE_TIMEOUT_MS,
     );
@@ -924,7 +924,11 @@ describe('cli/templates-sql', () => {
     '[SQ-12] a DrizzleQueryError is unwrapped once and the cause is the pg error (valid)',
     async () => {
       const found = await described('fields:drizzle');
-      check(found, { name: 'UniqueViolation', code: '23505', constraint: 'users_email_key' });
+      expectDescribed(found, {
+        name: 'UniqueViolation',
+        code: '23505',
+        constraint: 'users_email_key',
+      });
       expect(found.causeInner).toBe(true);
       expect(found.causeSame).toBe(false);
     },
