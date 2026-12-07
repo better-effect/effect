@@ -1,3 +1,5 @@
-import type { NamedError } from '@better-effect/core';
+import { NamedError } from '@better-effect/core';
 
-export type ApiReportUsageError = NamedError<'ApiReportUsageError'>;
+export class ApiReportUsageError extends NamedError('ApiReportUsageError')<{
+  readonly message: string;
+}> {}
