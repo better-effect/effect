@@ -24,9 +24,9 @@ const idFor = (host: HostName, rule: string): string =>
 
 const PROBES: readonly { readonly id: string; readonly file: string; readonly rule: string }[] = [
   { id: 'YP-01', file: 'floating-op.ts', rule: 'no-floating-op' },
-  { id: 'YP-01', file: 'fail-without-return.ts', rule: 'no-fail-without-return' },
-  { id: 'YP-01', file: 'duration-string.ts', rule: 'no-duration-string' },
-  { id: 'YP-01', file: 'generic-error.ts', rule: 'no-generic-error' },
+  { id: 'YP-05', file: 'fail-without-return.ts', rule: 'no-fail-without-return' },
+  { id: 'YP-06', file: 'duration-string.ts', rule: 'no-duration-string' },
+  { id: 'YP-07', file: 'generic-error.ts', rule: 'no-generic-error' },
 ];
 
 const OFF_RULE = '@better-effect/no-generic-error';
