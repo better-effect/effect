@@ -1,8 +1,16 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { main } from '../clean-room-check.ts';
+import { DEFAULT_UPSTREAM, main } from '../clean-room-check.ts';
 
 interface Output {
   readonly code: number;
@@ -21,6 +29,7 @@ const JSCPD_TIMEOUT_MS = 60_000;
 const BLOCK_LINES = 9;
 const BLOCK_TOKENS = 73;
 const ALLOW_FILE = path.join(import.meta.dirname, '..', 'clean-room-allow.json');
+const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 const BLOCK = [
   'export function planRetryWindow(attempts: number, base: number): number[] {',
   '  const windows: number[] = [];',
@@ -306,6 +315,19 @@ describe('clean-room-check', () => {
       const skipped = await run(layout, ['--skip', '**/bench/**']);
       expect(skipped.code).toBe(0);
       expect(skipped.text).toContain('clean-room: 0 shared lines');
+    },
+    JSCPD_TIMEOUT_MS,
+  );
+
+  it(
+    '[CRJ-12][regression] the repository tree shares no line with the pinned clone',
+    async () => {
+      expect(existsSync(path.join(REPO_ROOT, DEFAULT_UPSTREAM))).toBe(true);
+      logged = [];
+      const code = await main([], REPO_ROOT);
+      const text = logged.join('\n');
+      expect(code, text).toBe(0);
+      expect(text).toContain('clean-room: 0 shared lines');
     },
     JSCPD_TIMEOUT_MS,
   );
