@@ -220,7 +220,8 @@ describe('[changed-lint-inline-disables][DL-321] a disable works on one line wit
       const rules: unknown = Reflect.get(Object(config), 'rules');
       const levels = ROOT_OFF_RULES.map((name) => {
         const entry: unknown = Reflect.get(Object(rules), `@better-effect/${name}`);
-        return [name, Array.isArray(entry) ? Reflect.get(entry, 0) : entry];
+        const level: unknown = Array.isArray(entry) ? Reflect.get(entry, 0) : entry;
+        return [name, level];
       });
       expect(levels).toEqual(ROOT_OFF_RULES.map((name) => [name, 2]));
     },

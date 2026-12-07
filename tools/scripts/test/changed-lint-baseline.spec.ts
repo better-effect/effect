@@ -79,7 +79,7 @@ async function effectiveRules(
   });
   const config: unknown = await eslint.calculateConfigForFile(path.join(ROOT, file));
   const rules: unknown = Reflect.get(Object(config), 'rules');
-  return Object.entries(Object(rules));
+  return typeof rules === 'object' && rules !== null ? Object.entries(rules) : [];
 }
 
 function canonical(value: unknown): unknown {
@@ -155,7 +155,9 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
       if (!isBlockBuilder(build)) fail('the block builder did not load');
       const everywhere = build(repoRows())
         .filter((block) => block.files === undefined)
-        .flatMap((block) => Object.keys(block.rules));
+        .flatMap((block) => Object.entries(block.rules))
+        .filter(([, entry]) => entry !== 'off')
+        .map(([name]) => name);
       const rules = await effectiveRules(await setOf(repoRows()), UNNAMED_FILE);
       expect(everywhere.length).toBeGreaterThan(0);
       expect(
