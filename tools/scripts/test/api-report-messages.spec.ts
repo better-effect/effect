@@ -39,7 +39,7 @@ describe('api-report: messages', { timeout: CHECK_TIMEOUT_MS }, () => {
     expect(run.status).toBe(1);
   });
 
-  it('[AR-06] the bookkeeping messages do not fail and other warnings do (valid and invalid)', () => {
+  it('[AR-06] [regression] the bookkeeping messages do not fail and other warnings do (valid and invalid)', () => {
     for (const messageId of [
       'console-api-report-not-copied',
       'console-api-report-created',
