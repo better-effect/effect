@@ -125,6 +125,8 @@ function startBuild(
   const waits = new Map<string, string>();
   const endings: Ending[] = [];
   const state = { closed: false, finished: false };
+  const dropped = new Set<object>();
+  const registeredDisposables = new Set<object>();
   let shut = (): void => undefined;
   const shutSignal = new Promise<void>((resolve) => {
     shut = resolve;
@@ -174,10 +176,25 @@ function startBuild(
   };
   const release = async (value: unknown, alone: boolean): Promise<void> => {
     const held: object = new Object(value);
-    if (!isDisposable(held)) return;
+    if (registeredDisposables.has(held) || !isDisposable(held)) return;
     const owner = alone ? new AsyncDisposableStack() : stack;
     owner.use(held);
+    registeredDisposables.add(held);
     if (alone) await owner.disposeAsync();
+  };
+  const keepForLater = (value: unknown): void => {
+    const held: object = new Object(value);
+    if (!state.closed && isDisposable(held)) dropped.add(held);
+  };
+  const releaseDropped = async (): Promise<void> => {
+    const values = [...dropped];
+    dropped.clear();
+    for (const value of values) {
+      const [released] = await captured(async () => release(value, true));
+      if (released.status === 'rejected' && !state.closed) {
+        close({ kind: 'defect', value: released.reason });
+      }
+    }
   };
   const abandon = async (attempt: Captured<unknown>): Promise<void> => {
     if (attempt.status === 'fulfilled') await captured(async () => release(attempt.value, true));
@@ -200,6 +217,7 @@ function startBuild(
       );
       const [attempt] = await captured(() => factory(deps, contextFor(touched)));
       if (touched.length > 0) {
+        if (attempt.status === 'fulfilled') keepForLater(attempt.value);
         const cycle = await park(
           key,
           touched.find((name) => !built.has(name)),
@@ -228,7 +246,7 @@ function startBuild(
   for (const [key, factory] of Object.entries(factories)) {
     running.set(key, entry(key, factory));
   }
-  const settled = Promise.all(running.values()).then(() => undefined);
+  const settled = Promise.all(running.values()).then(releaseDropped);
   const result = (async (): Promise<Final> => {
     await Promise.race([settled, shutSignal]);
     state.finished = true;
