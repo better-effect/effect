@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 91 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 95 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -500,6 +500,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 - An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency
   - Fix: add it to the app's `deps.ts` and to the op's declared deps and read it from `deps`
 
+## no-async-promise-executor
+
+Severity: error. Autofix: none. Presets: recommended, strict. A configured third-party rule.
+
+- The executor of `new Promise` is `async`, so a throw inside it is not a rejection and the promise stays pending
+  - Fix: Remove `async` from the executor, or write an `async` function and return its promise
+
 ## no-catch-all-in-op
 
 Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
@@ -610,7 +617,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed. A configured third-party rule.
 
 - A promise is created and neither awaited nor handled
-  - Fix: Await it, return it, or hand it to a scope
+  - Fix: Await it, return it, or hand it to a scope; start a program with runMain from @better-effect/core
 
 ## no-floating-spawn
 
@@ -618,6 +625,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 - `s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it
   - Fix: Spawn only inside the `scope` callback and keep `s` local
+
+## no-foreign-fail
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect
+  - Fix: use this op's own `fail` and declare the error in this op's spec
 
 ## no-generator-ops
 
@@ -910,6 +924,15 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 - `repeat` has no `times` and no `until`, so only the signal can end it
   - Fix: Add a bound, or run it with a signal
 
+## no-undeclared-use
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed.
+
+- use: error not declared: {{name}}
+  - Fix: declare it in the op's spec
+- use: dep not declared: {{name}}
+  - Fix: declare it in the op's spec
+
 ## no-underscore-tag
 
 Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
@@ -941,6 +964,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 - `failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check
   - Fix: remove the cast and add the missing tag entry
+
+## no-unsafe-finally
+
+Severity: error. Autofix: none. Presets: recommended, strict. A configured third-party rule.
+
+- A `return`, `throw`, `break` or `continue` in `finally` replaces the outcome of the `try`, so a failure or an abort is lost
+  - Fix: Move the statement out of `finally`, and keep `finally` for cleanup that must always run
 
 ## no-unsafe-transient
 
