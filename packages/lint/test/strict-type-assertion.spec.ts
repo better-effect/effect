@@ -6,8 +6,9 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { rowOf } from '../src/catalogue.ts';
+import { repoConfigs } from '../src/internal/index.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { borrowed, configs, repoConfigs, renderOxlintPreset } from '../src/presets.ts';
+import { borrowed, configs, renderOxlintPreset } from '../src/presets.ts';
 import type { BorrowedRule, FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
@@ -151,8 +152,10 @@ describe('strict-type-checked no-unsafe-type-assertion', () => {
       const keys = (configMap[name] ?? []).flatMap((entry) => Object.keys(entry.rules));
       expect(keys, name).not.toContain(RULE_ID);
     }
-    const internal = repoConfigs.internal.flatMap((entry) => Object.keys(entry.rules));
-    expect(internal).not.toContain(RULE_ID);
+    for (const host of ['eslint', 'rslint'] as const) {
+      const internal = repoConfigs[host].flatMap((entry) => Object.keys(entry.rules));
+      expect(internal, host).not.toContain(RULE_ID);
+    }
   });
 
   it('[UA-03] the row is a built borrowed type-aware row listed in strict-type-checked only', () => {
