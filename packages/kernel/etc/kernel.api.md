@@ -51,7 +51,7 @@ export type AirlockOptions<E> = AirlockBaseOptions<E> & {
 } & AirlockSpacing<NoInfer<E>>;
 
 // @public (undocumented)
-export const airlockSync: <A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined) => SyncResult<A, E>;
+export function airlockSync<A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined): SyncResult<A, E>;
 
 // @public (undocumented)
 export interface AllOptions {
