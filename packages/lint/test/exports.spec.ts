@@ -130,6 +130,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-underscore-tag': true,
   'no-unfiltered-retry': true,
   'no-unlisted-secret': true,
+  'no-undeclared-use': true,
   'no-unmapped-failure': true,
   'no-unused-deps': true,
   'no-use-in-stream-callback': true,
