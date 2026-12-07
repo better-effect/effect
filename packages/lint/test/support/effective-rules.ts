@@ -131,7 +131,10 @@ export function sampleFilesOf(blocks: readonly ConfigBlock[]): readonly string[]
   return [...new Set([SAMPLE_ROOT, ...patterns.map(sampleFileOf)])];
 }
 
-const levelOf = (entry: unknown): unknown => (Array.isArray(entry) ? asList(entry)[0] : entry);
+function levelOf(entry: unknown): string | undefined {
+  const head = Array.isArray(entry) ? asList(entry)[0] : entry;
+  return typeof head === 'string' ? head : undefined;
+}
 
 export function missingRules(
   host: HostName,
@@ -146,9 +149,7 @@ export function missingRules(
     if (level === undefined) return [`row ${name} is missing in ${host} for ${file}`];
     return level === wanted
       ? []
-      : [
-          `row ${name} is ${String(level)} in ${host} for ${file}, the generator says ${String(wanted)}`,
-        ];
+      : [`row ${name} is ${level} in ${host} for ${file}, the generator says ${wanted ?? ''}`];
   });
 }
 
