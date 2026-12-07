@@ -1,14 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
 import { airlock } from '../src/airlock.ts';
+import { NamedError } from '../src/named-error.ts';
 import { run } from '../src/run.ts';
 import { defectOf, reasonOf, spy, untilAborted } from './support/ops.ts';
 
-class FlaggedError extends Error {
-  readonly transient = true as const;
-}
+class FlaggedError extends NamedError('FlaggedError')<{ cause: unknown }> {}
 
-const classifyThrown = (thrown: unknown): Error =>
-  new FlaggedError('classified', { cause: thrown });
+const classifyThrown = (thrown: unknown): Error => new FlaggedError({ cause: thrown });
 
 describe('core/airlock-no-retry-option', () => {
   it('[SP-12 DL-56 DV-14 QS-34] [regression] an airlock written with retryOnError false makes exactly one call per run', async () => {
@@ -71,7 +69,7 @@ describe('core/airlock-no-retry-option', () => {
 
   it('[SP-12 DL-29] [regression] a synchronous throw inside the call, with retryOnError false, is a classified failure', async () => {
     const c = new Error('sync');
-    const call = spy(async (): Promise<number> => {
+    const call = spy((): never => {
       throw c;
     });
     const outcome = await run(airlock({ classify: classifyThrown, retryOnError: false })(call.fn));
