@@ -51,6 +51,9 @@ export type AirlockOptions<E> = AirlockBaseOptions<E> & {
 } & AirlockSpacing<NoInfer<E>>;
 
 // @public (undocumented)
+export const airlockSync: <A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined) => SyncResult<A, E>;
+
+// @public (undocumented)
 export interface AllOptions {
     // (undocumented)
     readonly concurrency?: number | 'unbounded';
@@ -396,6 +399,11 @@ export type SpecDeps<S> = S extends {
 export type SpecErrors<S> = S extends {
     readonly errors: infer E;
 } ? E : never;
+
+// @public (undocumented)
+export type SyncResult<A, E> = Exclude<Result<A, E>, {
+    readonly kind: 'aborted';
+}>;
 
 // @public (undocumented)
 export interface Task<A, E> {
