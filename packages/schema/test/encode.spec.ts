@@ -8,8 +8,9 @@ import * as z from 'zod/mini';
 import { codec, decode, encode, ParseError } from '../src/index.ts';
 import type { StandardSchema } from '../src/index.ts';
 import { expectMutual, expectType, typeOnly } from './support/expect-type.ts';
-import { defectOf, failureOf, reasonOf, valueOf } from './support/outcomes.ts';
-import { deferred, flushAll, validator } from './support/validators.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import { defectOf, failureOf, flushAll, reasonOf, valueOf } from '../../kernel/test/support/ops.ts';
+import { validator } from './support/validators.ts';
 
 const When = z.codec(z.iso.datetime(), z.date(), {
   decode: (text) => new Date(text),

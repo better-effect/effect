@@ -8,7 +8,7 @@ import { decode, jsonSchema } from '../src/index.ts';
 import type { Decoder } from '../src/index.ts';
 import type { JSONSchemaDocument } from '../src/types.ts';
 import { expectMutual, typeOnly } from './support/expect-type.ts';
-import { valueOf } from './support/outcomes.ts';
+import { valueOf } from '../../kernel/test/support/ops.ts';
 import { withConverter } from './support/validators.ts';
 
 const DRAFT_2020_12 = 'https://json-schema.org/draft/2020-12/schema';

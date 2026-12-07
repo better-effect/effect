@@ -8,14 +8,16 @@ import * as z from 'zod/mini';
 import { decode, ParseError } from '../src/index.ts';
 import type { Decoder } from '../src/index.ts';
 import { expectMutual, expectType, typeOnly } from './support/expect-type.ts';
-import { defectOf, failureOf, reasonOf, valueOf } from './support/outcomes.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
 import {
-  countingValidator,
-  deferred,
+  defectOf,
+  failureOf,
   flushAll,
-  rejectWith,
-  validator,
-} from './support/validators.ts';
+  reasonOf,
+  throwNow,
+  valueOf,
+} from '../../kernel/test/support/ops.ts';
+import { countingValidator, validator } from './support/validators.ts';
 
 class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}
 
@@ -95,7 +97,10 @@ describe('schema/decode', () => {
   });
 
   it('[D-32] a validator that rejects is a defect', async () => {
-    const broken = validator<unknown, string>(() => rejectWith('boom'));
+    const broken = validator<unknown, string>(async () => {
+      await flushAll(1);
+      return throwNow('boom');
+    });
     const outcome = await run(decode(broken)('x'));
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe('boom');

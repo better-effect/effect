@@ -7,7 +7,7 @@ import * as z from 'zod/mini';
 import { decode, formatIssues, ParseError } from '../src/index.ts';
 import type { Issue, StandardIssue } from '../src/index.ts';
 import { typeOnly } from './support/expect-type.ts';
-import { failureOf, valueOf } from './support/outcomes.ts';
+import { failureOf, valueOf } from '../../kernel/test/support/ops.ts';
 import { validator } from './support/validators.ts';
 
 /** Decodes with a validator that reports the given issues, and returns the failure. */

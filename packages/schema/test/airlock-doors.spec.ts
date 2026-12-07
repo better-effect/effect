@@ -2,7 +2,7 @@ import { getEventListeners } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
 import { run, scope } from '@better-effect/core';
 import { codec, decode, encode } from '../src/index.ts';
-import { defectOf, valueOf } from './support/outcomes.ts';
+import { defectOf, valueOf } from '../../kernel/test/support/ops.ts';
 import { validator } from './support/validators.ts';
 
 const NO_ENCODE_MESSAGE =
