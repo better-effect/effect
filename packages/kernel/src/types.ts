@@ -12,7 +12,7 @@ export interface RunContext {
   readonly clock?: Clock;
   readonly random?: () => number;
   readonly attempt?: number;
-  readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+  readonly waitUntil?: (work: Work) => void;
   readonly shutdown?: AbortSignal;
   readonly detachGraceMs?: number;
 }

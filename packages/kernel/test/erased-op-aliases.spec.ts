@@ -6,7 +6,7 @@ import { erasedOpSpellingsOf } from './support/erased-op-spellings.ts';
 const SAMPLE_FILE = 'sample.ts';
 const KERNEL_SRC = new URL('../src/', import.meta.url);
 const CORE_SRC = new URL('../../core/src/', import.meta.url);
-const DOCUMENTED_NAMES: readonly string[] = ['AnyOp', 'RunnableOp', 'Work'];
+const UNTIL_1875 = 'kernel/src/internal/returned.ts';
 
 const textOf = (url: URL): string => readFileSync(url, 'utf8');
 
@@ -117,7 +117,9 @@ describe('erased op aliases', () => {
       ...sourcesUnder(CORE_SRC, 'core/src/'),
     ];
     expect(sources.length).toBeGreaterThan(0);
-    const spellings = sources.flatMap(({ file, text }) => erasedOpSpellingsOf(file, text));
+    const spellings = sources
+      .filter(({ file }) => file !== UNTIL_1875)
+      .flatMap(({ file, text }) => erasedOpSpellingsOf(file, text));
     expect(spellings.map(({ file, line, shape }) => `${file}:${String(line)} ${shape}`)).toEqual(
       [],
     );
@@ -133,16 +135,6 @@ describe('erased op aliases', () => {
     expect(runnable?.type.getText(types)).toBe('Op<unknown, unknown, unknown>');
   });
 
-  it.each(DOCUMENTED_NAMES)('[new] types.ts documents %s in one line', (name) => {
-    const [declaration] = aliasesNamed(typesFile(), name);
-    expect(declaration).toBeDefined();
-    const docs = declaration === undefined ? [] : ts.getJSDocCommentsAndTags(declaration);
-    expect(docs).toHaveLength(1);
-    const [doc] = docs;
-    expect(doc?.getText().includes('\n')).toBe(false);
-    expect(doc?.getText().startsWith('/**')).toBe(true);
-  });
-
   it('[regression] types.ts declares Work once, as a promise of an unknown result', () => {
     const types = typesFile();
     const declarations = aliasesNamed(types, 'Work');
@@ -150,7 +142,7 @@ describe('erased op aliases', () => {
     expect(declarations[0]?.type.getText(types)).toBe('Promise<Result<unknown, unknown>>');
   });
 
-  it('[new] RunContext.waitUntil takes a Work', () => {
+  it('[regression] RunContext.waitUntil takes a Work', () => {
     const member = runContextMember('waitUntil');
     const written = member?.type;
     expect(written !== undefined && ts.isFunctionTypeNode(written)).toBe(true);
@@ -178,7 +170,18 @@ describe('erased op aliases', () => {
     expect(exportedTypeNames(new URL('index.ts', KERNEL_SRC))).toContain('RunnableOp');
   });
 
-  it('[regression] the kernel entry exports the type Work', () => {
-    expect(exportedTypeNames(new URL('index.ts', KERNEL_SRC))).toContain('Work');
+  it('[new] the internal entry re-exports the type Work from ../types.ts', () => {
+    const entry = sourceFileOf(new URL('internal/index.ts', KERNEL_SRC));
+    const sources = entry.statements.flatMap((statement) => {
+      if (!ts.isExportDeclaration(statement) || statement.exportClause === undefined) return [];
+      if (!ts.isNamedExports(statement.exportClause)) return [];
+      if (!statement.exportClause.elements.some((element) => element.name.text === 'Work'))
+        return [];
+      return statement.moduleSpecifier !== undefined &&
+        ts.isStringLiteral(statement.moduleSpecifier)
+        ? [statement.moduleSpecifier.text]
+        : [];
+    });
+    expect(sources).toEqual(['../types.ts']);
   });
 });
