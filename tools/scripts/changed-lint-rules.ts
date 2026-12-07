@@ -1,4 +1,4 @@
-import { fail } from 'node:assert/strict';
+import { notImplemented } from '@better-effect/kernel';
 import type { ESLint, Linter } from 'eslint';
 import type { PublicExports } from './changed-lint-public.ts';
 
@@ -193,10 +193,9 @@ export interface ChangedSources {
   readonly publicExports?: PublicExports;
 }
 
-export function changedSet(sources: ChangedSources): readonly Linter.Config[] {
-  return fail(notImplemented(sources));
-}
+export const changedSet: (sources: ChangedSources) => readonly Linter.Config[] = notImplemented;
 
-export function repoRows(): readonly RepoRow[] {
-  return fail(notImplemented());
-}
+export const repoRows: () => readonly RepoRow[] = notImplemented;
+
+export const changedBlocks: (extraRows: readonly RepoRow[]) => Promise<readonly ChangedBlock[]> =
+  notImplemented;

@@ -10,13 +10,12 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import local from '../../lint-local/plugin.ts';
-import { changedSet, promiseAsyncSet, repoRows } from '../changed-lint-rules.ts';
-import type { ChangedBlock, RepoRow } from '../changed-lint-rules.ts';
+import { changedBlocks, changedSet, promiseAsyncSet, repoRows } from '../changed-lint-rules.ts';
+import type { RepoRow } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const BASELINE_FILE = path.join(import.meta.dirname, 'fixtures/changed-lint-baseline.json');
 const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/index.ts');
-const BLOCKS_ENTRY = path.join(ROOT, 'packages/lint/src/repo/changed-blocks.ts');
 const PROBE = path.join(import.meta.dirname, 'support/full-set-findings.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const CASE_TIMEOUT_MS = 120_000;
@@ -43,12 +42,6 @@ const HOST: Linter.Config = {
   languageOptions: { parser: tseslint.parser },
 };
 
-type BlockBuilder = (rows: readonly RepoRow[]) => readonly ChangedBlock[];
-
-function isBlockBuilder(value: unknown): value is BlockBuilder {
-  return typeof value === 'function';
-}
-
 function isPlugin(value: unknown): value is ESLint.Plugin {
   return typeof value === 'object' && value !== null && 'rules' in value;
 }
@@ -61,11 +54,8 @@ async function exportOf(file: string, name: string): Promise<unknown> {
 
 async function setOf(rows: readonly RepoRow[]): Promise<readonly Linter.Config[]> {
   const ours = await exportOf(LINT_ENTRY, 'plugin');
-  const build = await exportOf(BLOCKS_ENTRY, 'changedBlocks');
-  if (!isPlugin(ours) || !isPlugin(local) || !isBlockBuilder(build)) {
-    return fail('the rule plugins or the block builder did not load');
-  }
-  return changedSet({ ours, local, blocks: build(rows) });
+  if (!isPlugin(ours) || !isPlugin(local)) return fail('the rule plugins did not load');
+  return changedSet({ ours, local, blocks: await changedBlocks(rows) });
 }
 
 async function effectiveRules(
@@ -151,9 +141,7 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
   it(
     '[CLB-3] a file that no block names gets only the rules of the blocks without files',
     async () => {
-      const build = await exportOf(BLOCKS_ENTRY, 'changedBlocks');
-      if (!isBlockBuilder(build)) fail('the block builder did not load');
-      const everywhere = build(repoRows())
+      const everywhere = (await changedBlocks(repoRows()))
         .filter((block) => block.files === undefined)
         .flatMap((block) => Object.entries(block.rules))
         .filter(([, entry]) => entry !== 'off')

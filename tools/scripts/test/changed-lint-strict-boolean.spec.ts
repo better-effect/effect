@@ -1,22 +1,16 @@
-import { fail } from 'node:assert/strict';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { changedSet, repoRows } from '../changed-lint-rules.ts';
-import type { ChangedBlock, RepoRow } from '../changed-lint-rules.ts';
+import { changedBlocks, changedSet, repoRows } from '../changed-lint-rules.ts';
+import type { ChangedBlock } from '../changed-lint-rules.ts';
 import { writeTree } from './support/isolated-git.ts';
 
 const RULE = '@typescript-eslint/strict-boolean-expressions';
 const CASE_TIMEOUT_MS = 120_000;
-const BLOCKS_ENTRY = path.resolve(
-  import.meta.dirname,
-  '../../../packages/lint/src/repo/changed-blocks.ts',
-);
 const SOURCE_FILE = 'packages/a/src/loose.ts';
 const EXPLICIT_FILE = 'packages/a/src/explicit.ts';
 const TOOL_FILE = 'tools/scripts/loose.ts';
@@ -93,17 +87,8 @@ interface Report {
   readonly line: number;
 }
 
-type BlockBuilder = (rows: readonly RepoRow[]) => readonly ChangedBlock[];
-
-function isBlockBuilder(value: unknown): value is BlockBuilder {
-  return typeof value === 'function';
-}
-
 async function conditionBlocks(): Promise<readonly ChangedBlock[]> {
-  const loaded: unknown = await import(pathToFileURL(BLOCKS_ENTRY).href);
-  const build: unknown = Reflect.get(Object(loaded), 'changedBlocks');
-  if (!isBlockBuilder(build)) return fail('the block builder did not load');
-  return build(repoRows()).map((block) => ({
+  return (await changedBlocks(repoRows())).map((block) => ({
     ...block,
     rules: Object.fromEntries(Object.entries(block.rules).filter(([id]) => id === RULE)),
   }));

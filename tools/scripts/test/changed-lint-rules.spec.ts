@@ -1,6 +1,4 @@
-import { fail } from 'node:assert/strict';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
@@ -9,6 +7,7 @@ import type { PublicExports } from '../changed-lint-public.ts';
 import {
   RULE_HINTS,
   TYPE_ASSERTION_RULE,
+  changedBlocks,
   changedSet,
   promiseAsyncSet,
   repoRows,
@@ -16,7 +15,6 @@ import {
 import type { ChangedBlock, ChangedSources, RepoRow } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
-const BLOCKS_ENTRY = path.join(ROOT, 'packages/lint/src/repo/changed-blocks.ts');
 const ERROR = 2;
 const WARN = 1;
 const OFF = 0;
@@ -56,6 +54,25 @@ const PUBLIC_EXPORTS: PublicExports = { 'packages/kernel/src/a.ts': ['a'] };
 const NEVER_ASSERT = { assertionStyle: 'never' };
 const DOT_NOTATION_RULE = `${TYPESCRIPT}/dot-notation`;
 const ASSERTED_FILES: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
+const MODULE_STATE = 'local/no-module-state';
+const EXPORT_ALL = 'local/no-export-all';
+const ROOT_ONLY: readonly string[] = [`${TYPESCRIPT}/no-explicit-any`, 'complexity', 'max-depth'];
+const SCOPED_RULE = 'x/scoped';
+const SCOPED_OPTIONS = { depth: 2 };
+const SCOPED_ROW: RepoRow = {
+  id: SCOPED_RULE,
+  host: ['eslint'],
+  internal: [
+    {
+      gate: 'changed',
+      level: 'error',
+      files: ['packages/*/src/**/*.ts'],
+      options: [SCOPED_OPTIONS],
+    },
+    { gate: 'changed', level: 'off', files: [KERNEL_GLOB] },
+    { gate: 'root', level: 'warn', files: ['tools/scripts/**/*.ts'] },
+  ],
+};
 type RuleModule = NonNullable<ESLint.Plugin['rules']>[string];
 
 function rule(...options: readonly string[]): RuleModule {
@@ -136,20 +153,11 @@ function options(entry: unknown): readonly unknown[] {
   return Array.isArray(entry) ? entry.slice(1) : [];
 }
 
-type BlockBuilder = (rows: readonly RepoRow[]) => readonly ChangedBlock[];
-
-function isBlockBuilder(value: unknown): value is BlockBuilder {
-  return typeof value === 'function';
-}
-
 async function realBlocks(
   rows: readonly RepoRow[],
   ids: readonly string[],
 ): Promise<readonly ChangedBlock[]> {
-  const loaded: unknown = await import(pathToFileURL(BLOCKS_ENTRY).href);
-  const build: unknown = Reflect.get(Object(loaded), 'changedBlocks');
-  if (!isBlockBuilder(build)) return fail('the block builder did not load');
-  return build(rows).map((block) => ({
+  return (await changedBlocks(rows)).map((block) => ({
     ...block,
     rules: Object.fromEntries(Object.entries(block.rules).filter(([id]) => ids.includes(id))),
   }));
@@ -270,6 +278,36 @@ describe('[changed-lint-rules] the full rule set', () => {
       );
     expect(await found(ASYNC_CHECKED)).toEqual(ASYNC_CHECKED.map(() => ERROR));
     expect(await found(SYNC_CONTRACTS)).toEqual(SYNC_CONTRACTS.map(() => OFF));
+  });
+
+  it('[CLR-10] changedBlocks gives the eslint blocks of the changed gate with no extra rows', async () => {
+    const names = namedIn(await changedBlocks([]));
+    const wanted = [MODULE_STATE, STRICT_BOOLEAN, EXPORT_ALL];
+    expect(wanted.filter((name) => !names.includes(name))).toEqual([]);
+    expect(names.filter((name) => name.startsWith('typescript/'))).toEqual([]);
+    expect(names.filter((name) => ROOT_ONLY.includes(name))).toEqual([]);
+  });
+
+  it('[CLR-11] an extra row keeps its changed settings in order and drops its root setting', async () => {
+    const blocks = await realBlocks([SCOPED_ROW], [SCOPED_RULE]);
+    const host: Linter.Config = {
+      files: ['**/*.ts'],
+      plugins: { x: plugin({ scoped: rule(...Object.keys(SCOPED_OPTIONS)) }) },
+    };
+    const entryAt = async (file: string): Promise<unknown> =>
+      (await rulesAt(file, { ...SOURCES, blocks }, [host]))[SCOPED_RULE];
+    expect(await entryAt(CORE_FILE)).toEqual([ERROR, SCOPED_OPTIONS]);
+    expect(severity(await entryAt(KERNEL_FILE))).toBe(OFF);
+    expect(await entryAt(TOOL_FILE)).toBeUndefined();
+  });
+
+  it('[CLR-12] an extra row with an unknown gate is refused with a message that names the row', async () => {
+    const bad = { id: 'x/bad', host: ['eslint'], internal: [{ gate: 'both', level: 'error' }] };
+    const refused = async (): Promise<unknown> => {
+      const built: unknown = await Reflect.apply(changedBlocks, undefined, [[bad]]);
+      return built;
+    };
+    await expect(refused()).rejects.toThrow(/x\/bad.*unknown gate/u);
   });
 
   it('[SB-5] strict-boolean-expressions is an error with its options on source and tool scripts only', async () => {

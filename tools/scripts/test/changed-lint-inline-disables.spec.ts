@@ -8,13 +8,11 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import local from '../../lint-local/plugin.ts';
-import { changedSet, repoRows } from '../changed-lint-rules.ts';
-import type { ChangedBlock, RepoRow } from '../changed-lint-rules.ts';
+import { changedBlocks, changedSet, repoRows } from '../changed-lint-rules.ts';
 import { writeTree } from './support/isolated-git.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/index.ts');
-const BLOCKS_ENTRY = path.join(ROOT, 'packages/lint/src/repo/changed-blocks.ts');
 const CASE_TIMEOUT_MS = 120_000;
 const TAG_RULE = '@better-effect/no-underscore-tag';
 const COMMENT_RULE = '@better-effect/no-comments';
@@ -79,12 +77,6 @@ interface Report {
   readonly messageId: string | undefined;
 }
 
-type BlockBuilder = (rows: readonly RepoRow[]) => readonly ChangedBlock[];
-
-function isBlockBuilder(value: unknown): value is BlockBuilder {
-  return typeof value === 'function';
-}
-
 function isPlugin(value: unknown): value is ESLint.Plugin {
   return typeof value === 'object' && value !== null && 'rules' in value;
 }
@@ -95,13 +87,9 @@ function fileOf(kind: string, name: string): string {
 
 async function linter(earlier: readonly Linter.Config[]): Promise<ESLint> {
   const lintEntry: unknown = await import(pathToFileURL(LINT_ENTRY).href);
-  const blocksEntry: unknown = await import(pathToFileURL(BLOCKS_ENTRY).href);
   const ours: unknown = Reflect.get(Object(lintEntry), 'plugin');
-  const build: unknown = Reflect.get(Object(blocksEntry), 'changedBlocks');
-  if (!isPlugin(ours) || !isPlugin(local) || !isBlockBuilder(build)) {
-    return fail('the rule plugins or the block builder did not load');
-  }
-  const set = changedSet({ ours, local, blocks: build(repoRows()) });
+  if (!isPlugin(ours) || !isPlugin(local)) return fail('the rule plugins did not load');
+  const set = changedSet({ ours, local, blocks: await changedBlocks(repoRows()) });
   return new ESLint({
     cwd: FOLDER,
     overrideConfigFile: true,
