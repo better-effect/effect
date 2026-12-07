@@ -2,9 +2,16 @@ import { ESLint } from 'eslint';
 import { parser, plugin } from 'typescript-eslint';
 import { join } from 'node:path';
 import { runCheckCommand } from '../../src/check.ts';
-import { cleanupProjects, makeProject, projectInfo, readFileText, realPorts } from './project.ts';
+import {
+  PIPELINE_TEST_TIMEOUT_MS,
+  cleanupProjects,
+  makeProject,
+  projectInfo,
+  readFileText,
+  realPorts,
+} from './project.ts';
 
-export { cleanupProjects };
+export { PIPELINE_TEST_TIMEOUT_MS, cleanupProjects };
 
 export const PACKAGE_JSON = JSON.stringify({
   name: 'fixture',

@@ -1,14 +1,21 @@
-import { afterAll, describe, expect, it } from '@rstest/core';
+import { afterAll, describe, expect, it, rs } from '@rstest/core';
 import {
   LEFT_CLASSIFY_OPTIONS,
   LEFT_CLASSIFY_SHAPE,
   LEFT_HELPER_UNREACHABLE,
 } from '../src/check/fix-sites.ts';
-import { cleanupProjects, fixtureProject, rewrite } from './support/check-fix-sites.ts';
+import {
+  PIPELINE_TEST_TIMEOUT_MS,
+  cleanupProjects,
+  fixtureProject,
+  rewrite,
+} from './support/check-fix-sites.ts';
 import { loadRealPlugin } from './support/project.ts';
 import { ESLint } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { join } from 'node:path';
+
+rs.setConfig({ testTimeout: PIPELINE_TEST_TIMEOUT_MS });
 
 afterAll(cleanupProjects);
 

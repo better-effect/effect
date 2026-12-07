@@ -46,7 +46,7 @@ export interface MechanicalFixes {
   readonly producers: ReadonlyMap<string, readonly string[]>;
   readonly originals: ReadonlyMap<string, string | undefined>;
   readonly targets: ReadonlyMap<string, string>;
-  readonly sites: readonly FixSite[];
+  readonly sites?: readonly FixSite[];
 }
 
 export type AppliedFixes =
@@ -267,14 +267,12 @@ export async function collectMechanicalFixes(
   return { texts: collected.texts, producers: collected.producers, originals, targets, sites: [] };
 }
 
-export async function scanFixSites(
+export const scanFixSites: (
   cwd: string,
   ports: Ports,
   generators: readonly FixGenerator[],
   scope: readonly string[],
-): Promise<readonly FixSite[]> {
-  return notImplemented(cwd, ports, generators, scope);
-}
+) => Promise<readonly FixSite[]> = notImplemented;
 
 async function hasEntry(ports: Ports, target: string): Promise<boolean> {
   const { entryExists } = ports.fs;

@@ -1,16 +1,19 @@
-import { afterAll, describe, expect, it } from '@rstest/core';
+import { afterAll, describe, expect, it, rs } from '@rstest/core';
 import {
   LEFT_NOT_A_SINGLE_RETURN,
   LEFT_NOT_ALLOW_LISTED,
   LEFT_NOT_AN_ARROW,
 } from '../src/check/fix-sites.ts';
 import {
+  PIPELINE_TEST_TIMEOUT_MS,
   awaitSource,
   bothRulesReport,
   cleanupProjects,
   fixtureProject,
   rewrite,
 } from './support/check-fix-sites.ts';
+
+rs.setConfig({ testTimeout: PIPELINE_TEST_TIMEOUT_MS });
 
 afterAll(cleanupProjects);
 
