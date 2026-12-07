@@ -61,7 +61,6 @@ type Looked =
   | { readonly found: false; readonly thrown: unknown };
 
 const ARGUMENT_OUT_OF_RANGE = 'ERR_OUT_OF_RANGE';
-const MAX_LINK_HOPS = 40;
 const GLOB_SYNTAX = Object.freeze(/[*?[{\\]|[+@!]\(/);
 
 function codeOf(thrown: unknown): string | undefined {
@@ -156,8 +155,7 @@ async function lookUp(path: string): Promise<Looked> {
 
 async function linkTarget(path: string): Promise<string | undefined> {
   try {
-    const target = await readlink(path);
-    return isAbsolute(target) ? target : dirname(path) + sep + target;
+    return resolve(dirname(path), await readlink(path));
   } catch {
     return undefined;
   }
@@ -168,14 +166,14 @@ function withoutTrailingSeparator(path: string): string {
   return trails ? withoutTrailingSeparator(path.slice(0, -1)) : path;
 }
 
-async function nearestReal(path: string, hops: number): Promise<string> {
+async function nearestReal(path: string, followed: ReadonlySet<string>): Promise<string> {
   const bare = withoutTrailingSeparator(path);
   const looked = await lookUp(bare);
   if (looked.found) return looked.real;
-  const target = hops > 0 ? await linkTarget(bare) : undefined;
-  if (target !== undefined) return nearestReal(target, hops - 1);
+  const target = followed.has(bare) ? undefined : await linkTarget(bare);
+  if (target !== undefined) return nearestReal(target, new Set([...followed, bare]));
   const parent = dirname(bare);
-  return parent === bare ? bare : nearestReal(parent, hops);
+  return parent === bare ? bare : nearestReal(parent, followed);
 }
 
 function contains(base: string, real: string): boolean {
@@ -194,7 +192,7 @@ export function resolveWithin(
     const looked = await use(fsCall('realpath', candidate)(() => lookUp(candidate)));
     const nearest = looked.found
       ? looked.real
-      : await use(fsCall('realpath', candidate)(() => nearestReal(candidate, MAX_LINK_HOPS)));
+      : await use(fsCall('realpath', candidate)(() => nearestReal(candidate, new Set())));
     if (!contains(base, nearest)) return fail(new PathOutsideRoot({ root, input }));
     return looked.found ? looked.real : fail(toFsFailure('realpath', candidate)(looked.thrown));
   });
