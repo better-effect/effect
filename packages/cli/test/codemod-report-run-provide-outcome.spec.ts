@@ -1,44 +1,6 @@
-/*
-# Feature: the upgrade report describes an automatic provide rewrite as applied, not as a fallback (T-1415, router upgrade run 9: `fallback 2`, `low 2`, group IL for two rewritten sites)
-
-Background
-  Given a project with a service module, an adapter layer, a command `job.pipe(Effect.provide(Layer.mergeAll(stripeLayer(key), awsSecretsLayer)))` and a test `writeOnly.pipe(Effect.provide(awsSecretsLayer))` (the router shape of T-1361)
-  And the real codemod and the real report stage
-
-Scenario: the provide sites are applied rows of the migrate-run rule
-  When the codemod runs
-  Then `applied` holds a `migrate-run/autoRunFactoryDeps` site for `src/command.ts` and one for `src/secrets.test.ts`
-  And the key of each is the key MESSAGE_KEYS gives that message id, not `Effect.provide`
-
-Scenario: the report rows carry the rewrite outcome
-  When the upgrade writes report.json
-  Then the two provide rows have group MG-01, outcome `exact` and confidence `high`
-  And no row has group IL, and the summary counts `fallback` 0 and confidence `low` 0
-
-Scenario: no Fallbacks section is written while nothing is left over
-  Given the codemod residual is empty
-  When the upgrade writes report.md
-  Then report.md has no `## Fallbacks` section and its summary says `fallback 0`
-
-Scenario: a data-first provide reported on `Effect.provide` text is keyed by its message (exceptional)
-  Given `export const both = Effect.provide(job, awsSecretsLayer)` outside any runner
-  When the codemod runs
-  Then its `autoRunProvide` site is applied with the key of the message, not `Effect.provide`
-
-Scenario: a provide the codemod cannot rewrite keeps the manual row (invalid)
-  Given `Effect.provide(awsSecretsLayer)` and `Effect.provide(...layers)` that no rule rewrites
-  When the upgrade writes report.json
-  Then both rows keep the `Effect.provide` row (group IL, outcome `fallback`, confidence `low`) and the summary counts exactly those 2 fallbacks
-
-Scenario: a second run changes nothing and lists nothing again (idempotent)
-  Given the files the first run wrote
-  When the codemod runs again
-  Then `applied` is empty and no file changes
-
-Unit tests are generated from this BDD description.
-*/
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { MESSAGE_KEYS } from '@better-effect/lint';
 import { runCodemod } from '../src/codemod.ts';
@@ -140,6 +102,12 @@ const applied = (result: CodemodResult): NonNullable<CodemodResult['applied']> =
 const provideSites = (result: CodemodResult, messageId: string) =>
   applied(result).filter((site) => site.rule === 'migrate-run' && site.messageId === messageId);
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const isCounts = (value: unknown): value is Readonly<Record<string, number>> =>
+  isRecord(value) && Object.values(value).every((item: unknown) => typeof item === 'number');
+
 interface ReportSite {
   readonly from: { readonly module: string };
   readonly group: string;
@@ -156,7 +124,44 @@ interface ReportJson {
   readonly files: readonly { readonly file: string; readonly sites: readonly ReportSite[] }[];
 }
 
-/** Runs the whole upgrade with the real codemod and returns report.json and report.md. */
+const isSite = (value: unknown): value is ReportSite =>
+  isRecord(value) &&
+  isRecord(value['from']) &&
+  typeof value['from']['module'] === 'string' &&
+  typeof value['group'] === 'string' &&
+  typeof value['outcome'] === 'string' &&
+  typeof value['confidence'] === 'string';
+
+const isFileEntry = (value: unknown): value is ReportJson['files'][number] =>
+  isRecord(value) &&
+  typeof value['file'] === 'string' &&
+  Array.isArray(value['sites']) &&
+  value['sites'].every(isSite);
+
+function reportJsonOf(text: string): ReportJson {
+  const parsed: unknown = JSON.parse(text);
+  const summary = isRecord(parsed) ? parsed['summary'] : undefined;
+  const files = isRecord(parsed) ? parsed['files'] : undefined;
+  if (
+    !isRecord(summary) ||
+    !isCounts(summary['byOutcome']) ||
+    !isCounts(summary['byConfidence']) ||
+    !isCounts(summary['byGroup']) ||
+    !Array.isArray(files) ||
+    !files.every(isFileEntry)
+  ) {
+    return unreachable('report.json lacks the summary counts or the per-file sites');
+  }
+  return {
+    summary: {
+      byOutcome: summary['byOutcome'],
+      byConfidence: summary['byConfidence'],
+      byGroup: summary['byGroup'],
+    },
+    files,
+  };
+}
+
 async function reportOf(
   files: Readonly<Record<string, string>>,
 ): Promise<{ readonly json: ReportJson; readonly markdown: string }> {
@@ -164,7 +169,10 @@ async function reportOf(
   const plugin = await loadRealPlugin();
   const ports = {
     ...realPorts,
-    git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+    git: {
+      isClean: async () => Promise.resolve(true),
+      headSha: async () => Promise.resolve('abc1234'),
+    },
   };
   const options: UpgradeOptions = {
     cwd: dir,
@@ -176,12 +184,13 @@ async function reportOf(
     importStyle: 'packages',
     allowNodeMismatch: false,
     nodeVersion: 'v24.0.0',
-    stages: { codemod: (opts, p) => runCodemod({ ...opts, plugin }, p) },
+    stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
   };
   await upgrade(options, ports);
-  const read = (name: string): Promise<string> => readFile(join(dir, 'be-migration', name), 'utf8');
+  const read = async (name: string): Promise<string> =>
+    readFile(join(dir, 'be-migration', name), 'utf8');
   return {
-    json: JSON.parse(await read('report.json')) as ReportJson,
+    json: reportJsonOf(await read('report.json')),
     markdown: await read('report.md'),
   };
 }
@@ -248,10 +257,12 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
   it('[T-1415] a second run changes nothing and lists nothing again (idempotent)', async () => {
     const dir = await projectWith(BASE);
     await codemodOf(dir, BASE_FILES);
-    const before = await Promise.all(BASE_FILES.map((file) => readFileText(dir, file)));
+    const before = await Promise.all(BASE_FILES.map(async (file) => readFileText(dir, file)));
     const second = await codemodOf(dir, BASE_FILES);
     expect(applied(second)).toEqual([]);
     expect(second.changedFiles).toEqual([]);
-    expect(await Promise.all(BASE_FILES.map((file) => readFileText(dir, file)))).toEqual(before);
+    expect(await Promise.all(BASE_FILES.map(async (file) => readFileText(dir, file)))).toEqual(
+      before,
+    );
   }, 90_000);
 });

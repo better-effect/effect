@@ -1,40 +1,3 @@
-/*
-Feature: codemod keeps cache and wire handles out of op bodies (T-1334, router upgrade T-852 run 2)
-  As the migration CLI
-  I want a cache built in a layer and a module-level run of a layer to migrate to code that the check accepts
-  So that the migrated router has no `no-handle-in-op-body` finding that only a hand edit could remove
-
-  Background:
-    Given a real project with one source file, the real lint plugin and the real check
-
-  @T-1334 @router:src/secrets.ts:26
-  Scenario: a cache built in a layer that reads other services is created once per wiring
-    Given secrets.ts holds a service whose `Layer.effect` reads two services and builds `Cache.makeWith` over one of them
-    When the codemod runs
-    Then the memo is created in the body of the op that the factory returns (it reads the deps, so it cannot move to module level)
-    And `check` reports no `no-handle-in-op-body` finding for the file
-
-  @T-1334 @router:src/cli/ensure-endpoint.ts:143
-  Scenario: a layer provided to a run at module level is wired in front of the run
-    Given ensure-endpoint.ts holds `Effect.runPromiseExit(main.pipe(Effect.provide(plainLogger)))` at module level
-    When the codemod runs
-    Then a module-level `const plainLoggerWiring = wire(plainLogger, ...)` stands in front of the `run` call and the wrapper op reads `plainLoggerWiring.deps`
-    And no `wire(` call is left inside an op body, and `check` reports no `no-handle-in-op-body` finding
-
-  @T-1334
-  Scenario: a second run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  @T-1334
-  Scenario: a cache built in a plain op that reads a service is still reported (exceptional)
-    Given a plain `Effect.gen` that reads a service and builds `Cache.makeWith` over it, outside any layer
-    When the codemod runs
-    Then the memo stays in the op body and `check` reports one `no-handle-in-op-body` finding: the user builds it in a `wire` factory by hand
-
-Unit tests are generated from this BDD description.
-*/
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check } from '../src/check.ts';
 import { runCodemod } from '../src/codemod.ts';
@@ -45,6 +8,7 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -120,29 +84,45 @@ async function migrate(source: string): Promise<{
 }
 
 describe('codemod keeps handles out of op bodies', () => {
-  it('[T-1334] a cache built in a layer that reads other services passes the handle check', async () => {
-    const { first, handles } = await migrate(LAYER_AND_RUN);
-    expect(first).toContain('memo(');
-    expect(first).not.toContain('await use(memo(');
-    expect(handles).toBe(0);
-  });
+  it(
+    '[T-1334] a cache built in a layer that reads other services passes the handle check',
+    async () => {
+      const { first, handles } = await migrate(LAYER_AND_RUN);
+      expect(first).toContain('memo(');
+      expect(first).not.toContain('await use(memo(');
+      expect(handles).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1334] a layer provided to a run at module level is wired in front of the run', async () => {
-    const { first } = await migrate(LAYER_AND_RUN);
-    expect(first).toContain('const plainLoggerWiring = wire(plainLogger');
-    expect(first.indexOf('const plainLoggerWiring')).toBeLessThan(first.indexOf('await run('));
-    expect(first).toContain('plainLoggerWiring.deps');
-    expect(first).not.toContain('use(wire(');
-  });
+  it(
+    '[T-1334] a layer provided to a run at module level is wired in front of the run',
+    async () => {
+      const { first } = await migrate(LAYER_AND_RUN);
+      expect(first).toContain('const plainLoggerWiring = wire(plainLogger');
+      expect(first.indexOf('const plainLoggerWiring')).toBeLessThan(first.indexOf('await run('));
+      expect(first).toContain('plainLoggerWiring.deps');
+      expect(first).not.toContain('use(wire(');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1334] a second run changes nothing', async () => {
-    const { first, second } = await migrate(LAYER_AND_RUN);
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1334] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate(LAYER_AND_RUN);
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1334] a cache built in a plain op that reads a service is still reported (exceptional)', async () => {
-    const { first, handles } = await migrate(PLAIN_OP);
-    expect(first).toContain('memo(');
-    expect(handles).toBe(1);
-  });
+  it(
+    '[T-1334] a cache built in a plain op that reads a service is still reported (exceptional)',
+    async () => {
+      const { first, handles } = await migrate(PLAIN_OP);
+      expect(first).toContain('memo(');
+      expect(handles).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

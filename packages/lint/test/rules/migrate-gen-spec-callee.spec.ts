@@ -1,27 +1,3 @@
-/*
-Feature: an op spec is never derived from a callee that is not (yet) an op (T-1580, gap G5)
-  Source: ai-plans/bdd/lint/migrate-gen-spec-callee.feature.md (feedback-worker runs 1b and 3). `yield* f(x)` writes
-  `ErrorOf/Deps<ReturnType<typeof f>>` only when `f` is, or will certainly become, an op. Otherwise the spec states
-  what is known, or the site waits (`pendingCalleeSpec`, no fix).
-
-  Rule: known op = same-file `op(...)(...)` or an import listed in the option `opImports`. A plain function with a
-  declared `Effect.Effect<A, E, never>` return type gives `errors: E` and no deps entry. An imported name missing from
-  a given `opImports`, an unannotated same-file plain function, a non-never `R` and a parameter used as the callee
-  have no readable spec: `pendingCalleeSpec`. No `opImports` option at all (plain lint run) keeps today's entries.
-
-  Scenario (valid, pinned): a same-file `op(...)(...)` callee gives the `ReturnType` entries.
-  Scenario (valid): an imported callee listed in `opImports` gives the same entries.
-  Scenario (valid, pinned): the same import with no `opImports` option keeps the same entries.
-  Scenario (valid): a same-file plain function annotated `Effect.Effect<A, BadRequestError | ExternalServiceError>`
-    gives `errors: BadRequestError | ExternalServiceError` (each class once) and no deps entry.
-  Scenario (invalid): an imported callee with `opImports: []` reports `pendingCalleeSpec`, no fix.
-  Scenario (invalid): a same-file unannotated plain arrow callee reports `pendingCalleeSpec`, no fix.
-  Scenario (invalid): a same-file callee annotated with a non-never `R` reports `pendingCalleeSpec`, no fix.
-  Scenario (exceptional): a parameter of the enclosing function used as the callee reports `pendingCalleeSpec`.
-  Scenario (exceptional): once the callee is listed in `opImports`, the pending site migrates on the next run.
-
-Unit tests are generated from this BDD description.
-*/
 import type { InvalidCase } from '../harness.ts';
 import { runRuleCases } from '../harness.ts';
 import { report } from '../support/cases.ts';
@@ -38,14 +14,12 @@ const q = (name: string): string => `ReturnType<typeof ${name}>`;
 const derived = (name: string): string =>
   `<{ errors: ErrorOf<${q(name)}>; deps: Deps<${q(name)}> }>`;
 
-/** A handler generator that reads `callee(body)` and returns the result. */
 const handler = (callee: string): string[] => [
   'export const handleFeedbackPost = Effect.gen(function* () {',
   `  const feedback = yield* ${callee}(body);`,
   '  return feedback;',
   '});',
 ];
-/** The same handler rewritten to an op with the given spec text. */
 const migrated = (callee: string, spec: string): string[] => [
   `export const handleFeedbackPost = op${spec}('handleFeedbackPost')(async ({ use }) => {`,
   `  const feedback = await use(${callee}(body));`,

@@ -1,57 +1,7 @@
-/*
-Feature: Module boundaries between workspace projects
-  Project tags decide which workspace projects may depend on which.
-
-  Scenario: [BD-01] a valid graph passes
-    Given core (scope:lib,type:core), wire (scope:lib,type:package) depending on core, test (scope:lib,type:package) depending on core, and tools (scope:tooling)
-    When the check runs
-    Then it exits 0 and prints "boundaries: 0 violations"
-
-  Scenario: [BD-02] core must not depend on another workspace project
-    Given core depends on wire
-    Then it exits 1 and prints "core -> wire" with the rule "type:core"
-
-  Scenario: [BD-03] a package may depend on core and on the test project only
-    Given cache depends on wire
-    Then it exits 1 and prints "cache -> wire"
-    And given cache depends on test, that edge passes
-
-  Scenario: [BD-04] the plugin must not depend on library projects
-    Given @better-effect/lint (scope:tooling,type:plugin) depends on core
-    Then it exits 1
-
-  Scenario: [BD-05] library projects must not depend on tooling
-    Given wire depends on tools
-    Then it exits 1
-
-  Scenario: [BD-06] external npm dependencies and self edges are ignored by tag rules
-    Given core has an edge to "npm:typescript" and to itself
-    Then it exits 0
-
-  Scenario: [BD-07] tags are mandatory
-    Given a project with no scope tag, or a scope:lib project with two type tags
-    Then it exits 1 and prints "tags"
-
-  Scenario: [BD-08] library packages have no foreign runtime dependencies
-    Given packages/core/package.json lists "dependencies": { "left-pad": "1.0.0" }
-    Then it exits 1 and prints "left-pad"
-    And "@better-effect/core" in dependencies or peerDependencies of wire is allowed
-
-  Scenario: [BD-09] an unreadable graph is an environment error
-    Given the graph file is missing or not the expected JSON shape
-    Then it exits 2
-
-  Scenario: [BD-10] malformed rules are an environment error
-    Given a rules file whose entries lack "sourceTag"
-    Then it exits 2
-
-Unit tests are generated from this BDD description.
-*/
-
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import {
   checkEdges,
   checkRuntimeDependencies,
@@ -60,6 +10,7 @@ import {
   parseGraph,
   parseRules,
 } from '../check-boundaries.ts';
+import { useConsoleCapture } from './support/console.ts';
 
 interface Output {
   readonly code: number;
@@ -80,7 +31,6 @@ interface Manifest {
   readonly peerDependencies?: Deps;
 }
 
-/** Same content the GREEN task ships as tools/scripts/boundaries.json. */
 const RULES = {
   rules: [
     { sourceTag: 'type:core', allowTags: [] },
@@ -101,8 +51,13 @@ const PLUGIN: Proj = {
   tags: ['scope:tooling', 'type:plugin'],
 };
 
+const KIT: Proj = { name: 'kit', root: 'packages/kit', tags: ['scope:kit', 'type:kit'] };
+const REAL_RULES: unknown = JSON.parse(
+  readFileSync(path.resolve(import.meta.dirname, '../boundaries.json'), 'utf8'),
+);
+
 const tempDirs: string[] = [];
-let logged: string[] = [];
+const capture = useConsoleCapture();
 
 function write(dir: string, relative: string, content: string): void {
   const target = path.join(dir, relative);
@@ -110,7 +65,6 @@ function write(dir: string, relative: string, content: string): void {
   writeFileSync(target, content);
 }
 
-/** Nx graph JSON in the shape produced by `nx graph --file`. */
 function nxGraph(projects: readonly Proj[], edges: readonly Edge[]): unknown {
   return {
     graph: {
@@ -167,22 +121,20 @@ function makeWorkspace(
 }
 
 async function run(workspace: Workspace): Promise<Output> {
-  logged = [];
+  capture.lines.splice(0);
   const code = await main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp);
-  return { code, text: logged.join('\n') };
+  return { code, text: capture.lines.join('\n') };
 }
 
-beforeEach(() => {
-  const capture = (...parts: readonly unknown[]): void => {
-    logged.push(parts.map(String).join(' '));
-  };
-  rs.spyOn(console, 'log').mockImplementation(capture);
-  rs.spyOn(console, 'error').mockImplementation(capture);
-  rs.spyOn(console, 'warn').mockImplementation(capture);
-});
+function violationsOf(projects: readonly Proj[], edges: readonly Edge[]): readonly string[] {
+  return checkEdges(parseGraph(nxGraph(projects, edges)), parseRules(REAL_RULES));
+}
+
+function mentions(violations: readonly string[], edge: string): boolean {
+  return violations.some((line) => line.includes(edge));
+}
 
 afterEach(() => {
-  rs.restoreAllMocks();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -300,5 +252,48 @@ describe('check-boundaries', () => {
     write(workspace.tmp, 'rules.json', JSON.stringify({ rules: [{ allowTags: [] }] }));
     expect((await run(workspace)).code).toBe(2);
     expect(() => parseRules({ rules: [{ allowTags: [] }] })).toThrow();
+  });
+
+  it('[BD-11] [regression] with the shipped rules a kit may import core, a package and the test project', () => {
+    const edges: readonly Edge[] = [
+      ['kit', 'core'],
+      ['kit', 'wire'],
+      ['kit', 'test'],
+    ];
+    expect(violationsOf([KIT, CORE, WIRE, TEST], edges)).toEqual([]);
+  });
+
+  it('[BD-12] with the shipped rules a kit may not import a plugin or a tooling project', () => {
+    const edges: readonly Edge[] = [
+      ['kit', '@better-effect/lint'],
+      ['kit', 'tools'],
+    ];
+    const violations = violationsOf([KIT, PLUGIN, TOOLS], edges);
+    expect(mentions(violations, 'kit -> @better-effect/lint')).toBe(true);
+    expect(mentions(violations, 'kit -> tools')).toBe(true);
+  });
+
+  it('[BD-13] [regression] with the shipped rules a package or core may not import the kit', () => {
+    const violations = violationsOf(
+      [KIT, CORE, WIRE],
+      [
+        ['wire', 'kit'],
+        ['core', 'kit'],
+      ],
+    );
+    expect(mentions(violations, 'wire -> kit')).toBe(true);
+    expect(mentions(violations, 'core -> kit')).toBe(true);
+  });
+
+  it('[BD-14] with the shipped rules a tooling project and the plugin may not import the kit', () => {
+    const violations = violationsOf(
+      [KIT, TOOLS, PLUGIN],
+      [
+        ['tools', 'kit'],
+        ['@better-effect/lint', 'kit'],
+      ],
+    );
+    expect(mentions(violations, 'tools -> kit')).toBe(true);
+    expect(mentions(violations, '@better-effect/lint -> kit')).toBe(true);
   });
 });

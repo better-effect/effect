@@ -1,0 +1,273 @@
+import { existsSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
+import path from 'node:path';
+import process, { argv, cwd, env } from 'node:process';
+import { pathToFileURL } from 'node:url';
+import { ESLint } from 'eslint';
+import type { Linter } from 'eslint';
+import local from '../lint-local/plugin.ts';
+import { createSweeper } from './airlocks/eslint-fix.ts';
+import {
+  DEFAULT_BASE,
+  EXIT_FINDINGS,
+  EXIT_SETUP,
+  changedFiles,
+  sweepRange,
+} from './changed-lint-files.ts';
+import type { SweepRange } from './changed-lint-files.ts';
+import { directiveFindings, readListed } from './changed-lint-listed.ts';
+import { publicExportsOf } from './changed-lint-public.ts';
+import {
+  RULE_HINTS,
+  changedBlocks,
+  changedSet,
+  promiseAsyncSet,
+  repoRows,
+} from './changed-lint-rules.ts';
+import { NO_AUTOFIX, SWEEP_TRAILER, settled, verifySweeps } from './changed-lint-sweep.ts';
+import type { Outcome } from './changed-lint-sweep.ts';
+
+const NAME = 'changed-lint';
+const NOT_ENFORCED = `${NAME}: not enforced until packages/kernel is on the base (DL-224)`;
+const BASE_FLAG = '--base';
+const SWEEP_FLAG = '--sweep';
+const USAGE = `${NAME}: usage: node tools/scripts/changed-lint.ts [${BASE_FLAG} <ref>] | ${SWEEP_FLAG} <rule id> <file>...`;
+const CONFIG_FILE = 'eslint.config.ts';
+const LINT_ENTRY = path.resolve(import.meta.dirname, '../../packages/lint/src/index.ts');
+
+type Configured =
+  | {
+      readonly ok: true;
+      readonly config: readonly Linter.Config[];
+      readonly listedConfig: readonly Linter.Config[];
+    }
+  | { readonly ok: false; readonly reason: string };
+
+interface Linted {
+  readonly code: number;
+  readonly remaining: readonly string[];
+}
+
+type Command =
+  | { readonly kind: 'base'; readonly base: string }
+  | { readonly kind: 'sweep'; readonly rule: string; readonly files: readonly string[] };
+
+interface LintEntry {
+  readonly plugin: ESLint.Plugin;
+}
+
+function say(line: string): void {
+  process.stdout.write(`${line}\n`);
+}
+
+function refuse(reason: string): number {
+  process.stderr.write(`${NAME}: ${reason}; nothing was linted\n`);
+  return EXIT_SETUP;
+}
+
+function baseOf(args: readonly string[]): string | undefined {
+  if (args.length === 0) return DEFAULT_BASE;
+  const [flag, ref, ...rest] = args;
+  if (flag !== BASE_FLAG || ref === undefined || rest.length > 0) return undefined;
+  return ref.startsWith('-') ? undefined : ref;
+}
+
+async function load(file: string): Promise<unknown> {
+  const report = (status: number): void => {
+    writeSync(process.stderr.fd, `${NAME}: ${file} did not load; nothing was linted\n`);
+    if (status === 0) process.exitCode = EXIT_SETUP;
+  };
+  process.once('exit', report);
+  const loaded: unknown = await import(pathToFileURL(file).href);
+  process.off('exit', report);
+  return loaded;
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isConfigList(value: unknown): value is readonly Linter.Config[] {
+  return Array.isArray(value) && value.every(isRecord);
+}
+
+function isPlugin(value: unknown): value is ESLint.Plugin {
+  return isRecord(value) && isRecord(value['rules']);
+}
+
+function isLintEntry(value: unknown): value is LintEntry {
+  return isRecord(value) && isPlugin(value['plugin']);
+}
+
+function position({ line = 0, column = 0 }: Partial<Linter.LintMessage>): string {
+  return `${String(line)}:${String(column)}`;
+}
+
+function report(root: string, results: readonly ESLint.LintResult[]): readonly string[] {
+  return results.flatMap(({ filePath, messages }) => {
+    const file = path.relative(root, filePath);
+    return messages.map((found) => {
+      const text = found.message.replaceAll(/\s*\n\s*/g, ' ');
+      const hint = found.ruleId === null ? undefined : RULE_HINTS[found.ruleId];
+      const line = `${file}:${position(found)} ${found.ruleId ?? 'parse'} ${text}`;
+      return hint === undefined ? line : `${line} ${hint}`;
+    });
+  });
+}
+
+async function configOf(root: string): Promise<Configured> {
+  const configFile = path.join(root, CONFIG_FILE);
+  if (!existsSync(configFile)) return { ok: false, reason: `${configFile} is missing` };
+  const base: unknown = Reflect.get(Object(await load(configFile)), 'default');
+  if (!isConfigList(base)) {
+    return { ok: false, reason: `${configFile} has no config array as its default export` };
+  }
+  const entry = await load(LINT_ENTRY);
+  if (!isLintEntry(entry) || !isPlugin(local)) {
+    return {
+      ok: false,
+      reason: `the rule plugins of ${LINT_ENTRY} and tools/lint-local cannot be read`,
+    };
+  }
+  const sources = { ours: entry.plugin, local, publicExports: publicExportsOf(root) };
+  const changed = changedSet({ ...sources, blocks: await changedBlocks(repoRows()) });
+  const listed = changedSet({ ...sources, blocks: await changedBlocks([]) });
+  return {
+    ok: true,
+    config: [...base, ...changed, ...promiseAsyncSet()],
+    listedConfig: [...base, ...listed],
+  };
+}
+
+async function lint(
+  root: string,
+  config: readonly Linter.Config[],
+  files: readonly string[],
+): Promise<number> {
+  if (files.length === 0) {
+    say(`${NAME}: 0 files, 0 findings`);
+    return 0;
+  }
+  const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: [...config] });
+  const findings = report(root, await eslint.lintFiles([...files]));
+  for (const finding of findings) say(finding);
+  say(`${NAME}: ${String(files.length)} files, ${String(findings.length)} findings`);
+  return findings.length === 0 ? 0 : EXIT_FINDINGS;
+}
+
+async function lintChanged(
+  root: string,
+  config: readonly Linter.Config[],
+  range: SweepRange,
+  files: readonly string[],
+): Promise<Outcome<Linted>> {
+  if (files.length === 0) {
+    say(`${NAME}: 0 files`);
+    return { ok: true, value: { code: 0, remaining: [] } };
+  }
+  const sweeper = createSweeper(config, root);
+  const verified = await verifySweeps({ root, range, environment: env, sweeper }, files);
+  if (!verified.ok) return verified;
+  const { notices, failures, remaining } = verified.value;
+  for (const line of [...notices, ...failures]) say(line);
+  const code = await lint(root, config, remaining);
+  return { ok: true, value: { code: failures.length > 0 ? EXIT_FINDINGS : code, remaining } };
+}
+
+async function lintListed(
+  root: string,
+  config: readonly Linter.Config[],
+  listed: readonly string[],
+  linted: readonly string[],
+): Promise<number> {
+  const problems = await directiveFindings(root, listed);
+  const present = listed.filter(
+    (file) => existsSync(path.join(root, file)) && !linted.includes(file),
+  );
+  const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: [...config] });
+  const results = present.length === 0 ? [] : await eslint.lintFiles([...present]);
+  const lines = [...problems, ...report(root, results)];
+  for (const line of lines) say(line);
+  say(`${NAME}: listed ${String(listed.length)} files, ${String(lines.length)} findings`);
+  return lines.length === 0 ? 0 : EXIT_FINDINGS;
+}
+
+async function sweepFiles(root: string, rule: string, files: readonly string[]): Promise<number> {
+  const configured = await configOf(root);
+  if (!configured.ok) return refuse(configured.reason);
+  const sweeper = createSweeper(configured.config, root);
+  const missing = files.find((file) => !existsSync(path.join(root, file)));
+  if (missing !== undefined) return refuse(`${missing} does not exist`);
+  for (const file of files) {
+    const fixable = settled(await sweeper.hasAutofix(file, rule));
+    if (!fixable.ok) return refuse(fixable.reason);
+    if (!fixable.value) {
+      process.stderr.write(`${NAME}: ${SWEEP_TRAILER} ${rule}: ${NO_AUTOFIX}\n`);
+      return EXIT_SETUP;
+    }
+  }
+  let rewritten = 0;
+  for (const file of files) {
+    const text = readFileSync(path.join(root, file), 'utf8');
+    const swept = settled(await sweeper.sweptText(file, rule, text));
+    if (!swept.ok) return refuse(swept.reason);
+    if (swept.value === text) continue;
+    writeFileSync(path.join(root, file), swept.value);
+    rewritten += 1;
+  }
+  say(
+    `${NAME}: ${SWEEP_TRAILER} ${rule}: rewrote ${String(rewritten)} of ${String(files.length)} files; commit them with the trailer "${SWEEP_TRAILER}: ${rule}"`,
+  );
+  return 0;
+}
+
+function commandOf(args: readonly string[]): Command | undefined {
+  if (args[0] === SWEEP_FLAG) {
+    const [, rule, ...files] = args;
+    return rule === undefined || files.length === 0 ? undefined : { kind: 'sweep', rule, files };
+  }
+  const base = baseOf(args);
+  return base === undefined ? undefined : { kind: 'base', base };
+}
+
+async function lintRun(root: string, range: SweepRange, files: readonly string[]): Promise<number> {
+  const listed = await readListed(root);
+  if (!listed.ok) return refuse(listed.reason);
+  if (files.length === 0 && listed.files.length === 0) {
+    say(`${NAME}: 0 files`);
+    return 0;
+  }
+  const configured = await configOf(root);
+  if (!configured.ok) return refuse(configured.reason);
+  const outcome = await lintChanged(root, configured.config, range, files);
+  if (!outcome.ok) return refuse(outcome.reason);
+  const { code, remaining } = outcome.value;
+  if (listed.files.length === 0) return code;
+  const second = await lintListed(root, configured.listedConfig, listed.files, remaining);
+  return code === 0 ? second : EXIT_FINDINGS;
+}
+
+async function changedRun(root: string, base: string): Promise<number> {
+  const range = sweepRange(root, base, env);
+  if (!range.ok) return refuse(range.reason);
+  const { base: from, head, queue } = range.range;
+  const changed = queue ? changedFiles(root, from, env, head) : changedFiles(root, base, env);
+  if (!changed.ok) return refuse(changed.reason);
+  if (!changed.enforced) {
+    say(NOT_ENFORCED);
+    return 0;
+  }
+  return await lintRun(root, range.range, changed.files);
+}
+
+async function main(args: readonly string[], root: string): Promise<number> {
+  const command = commandOf(args);
+  if (command === undefined) {
+    process.stderr.write(`${USAGE}\n`);
+    return EXIT_SETUP;
+  }
+  return command.kind === 'sweep'
+    ? await sweepFiles(root, command.rule, command.files)
+    : await changedRun(root, command.base);
+}
+
+process.exitCode = await main(argv.slice(2), cwd());

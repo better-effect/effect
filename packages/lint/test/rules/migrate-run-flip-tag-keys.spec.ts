@@ -1,54 +1,3 @@
-/*
-Feature: migrate-run renames every spelling of a `_tag` key on a flipped failure to a `name` key (T-1377)
-  As the migrate-run rule
-  I want each `_tag` key of an expectation on a flipped failure to become the property name `name`
-  So that the migrated test asserts the failure's `name` and never reads a variable called `name` or `_tag` by mistake
-
-  Background: the file under lint is the test file `src/sample.test.ts` with `Effect` imported from effect; each scenario starts with `const e = await Effect.runPromise(Effect.flip(write));`, which the rule turns into the tagless failure read `const e = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));` and reports `autoRun` once.
-
-  Scenario: a bracketed string key `['_tag']` becomes the bracketed string `['name']`
-    Given the flipped failure `e` and `expect(e).toMatchObject({ ['_tag']: 'C' })`, and `expect(e).toEqual({ ["_tag"]: 'D' })` in double quotes
-    When the rule runs with --fix
-    Then the keys become `['name']` and `["name"]`, in the quotes they were written in, and the values stay
-
-  Scenario: a bracketed template key with no placeholder becomes `` [`name`] ``
-    Given the flipped failure `e` and ``expect(e).toMatchObject({ [`_tag`]: 'C' })``
-    When the rule runs with --fix
-    Then the key becomes `` [`name`] `` and the value stays
-
-  Scenario: a template read `` e[`_tag`] `` of the flipped failure becomes `e.name`
-    Given the flipped failure `e` and ``log(e[`_tag`])``
-    When the rule runs with --fix
-    Then the read becomes `e.name`, like the quoted string spelling `e['_tag']` already does
-
-  Scenario: a shorthand `{ _tag }` keeps its value under the key `name`
-    Given the flipped failure `e`, a variable `_tag` and `expect(e).toMatchObject({ _tag })`
-    When the rule runs with --fix
-    Then the property becomes `name: _tag`, so the value is still read from the variable `_tag`
-
-  Scenario: the plain and quoted keys keep the T-1363 output
-    Given the flipped failure `e` and `expect(e).toMatchObject({ _tag: 'A' })` and `expect(e).toEqual({ "_tag": 'B' })`
-    When the rule runs with --fix
-    Then both keys become the plain `name`
-
-  Scenario: a key computed from a variable stays (invalid input for the rename)
-    Given the flipped failure `e` and `expect(e).toMatchObject({ [someVar]: 'C' })`, and a template with a placeholder ``expect(e).toMatchObject({ [`_${t}`]: 'D' })``
-    When the rule runs with --fix
-    Then only the flip is rewritten and both keys stay as written, because the rule cannot know they name `_tag`
-
-  Scenario: a template key with another text and a `_tag` key of another value stay (exceptional)
-    Given the flipped failure `e`, ``expect(e).toMatchObject({ [`kind`]: 'K' })`` and `expect(other).toMatchObject({ ['_tag']: 'D' })`
-    When the rule runs with --fix
-    Then both expectations stay as written
-
-  Scenario: no-underscore-tag has nothing left to report on the migrated keys
-    Given a test file that touches no Effect module, holding the migrated expectations `{ ['name']: 'C' }`, `` { [`name`]: 'C' } ``, `{ name: _tag }` and `{ name: 'A' }`
-    When `no-underscore-tag` runs
-    Then it reports nothing
-    And a `_tag` key of another value, `expect(other).toMatchObject({ _tag: 'D' })`, is still reported as `underscoreTag`
-
-Unit tests are generated from this BDD description.
-*/
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
@@ -64,7 +13,6 @@ const FLIPPED =
 const FILENAME = 'src/sample.test.ts';
 const FLIP_REPORT = [reportAt('autoRun', 2, 11)];
 
-/** One flip followed by `before`, expected to become the failure read followed by `after`. */
 const flipCase = (
   name: string,
   before: readonly string[],

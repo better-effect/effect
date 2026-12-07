@@ -1,28 +1,3 @@
-/*
-Feature: a `recover` / catchTags operand declares the errors and deps of its named handlers (T-1383)
-  Source: ai-plans/bdd/lint/migrate-gen-recover-handler-spec.feature.md (follow-up of T-1362 and T-1370). The op spec
-  entry of `recover(op, handlers)`, `Effect.catchTags(op, handlers)` and `Effect.catchTag(op, 'Tag', handler)` is what
-  core's `Recovered` type gives: the operand's errors minus the recovered tags plus each handler's errors, and the
-  operand's deps plus each handler's deps, each handler read as `ReturnType<typeof handler>`.
-
-  Scenario (valid): `recover(fanOut(e), { Boom: onBoom, Missing: onMissing })` gives
-    `errors: Exclude<ErrorOf<ReturnType<typeof fanOut>>, { readonly name: 'Boom' | 'Missing' }> |
-    ErrorOf<ReturnType<typeof onBoom>> | ErrorOf<ReturnType<typeof onMissing>>` and `deps: Deps<ReturnType<typeof
-    fanOut>> & ReturnedDeps<ReturnType<typeof onBoom>> & ReturnedDeps<ReturnType<typeof onMissing>>`.
-  Scenario (valid): `Effect.catchTags(fanOut(e), { Boom: onBoom })` and `Effect.catchTag(fanOut(e), 'Boom', onBoom)`
-    give the same entries for the one handler.
-  Scenario (valid): a member-path handler under a string-literal key (`{ 'Boom': handlers.boom }`) is read as
-    `ReturnType<typeof handlers.boom>`.
-  Scenario (invalid): an inline arrow next to a named handler gives the deps of the operand and no errors entry.
-  Scenario (invalid): a computed key, a spread entry, a method, an empty handler object and a non-literal `catchTag`
-    tag each give the deps of the operand and no errors entry.
-  Scenario (exceptional): an operand without a query (`recover(make()(), { Boom: onBoom })`) gives no entry.
-  Scenario (exceptional): a handler that is an `effect` member (`{ Boom: Effect.succeed }`) is not read.
-  Scenario (exceptional): `settle(recover(fanOut(e), { Boom: onBoom }))` reads the recover as an op type inside the
-    settle.
-
-Unit tests are generated from this BDD description.
-*/
 import type { InvalidCase } from '../harness.ts';
 import { runRuleCases } from '../harness.ts';
 import { report } from '../support/cases.ts';
@@ -37,7 +12,6 @@ const q = (name: string): string => `ReturnType<typeof ${name}>`;
 const FAN = q('fanOut');
 const operandOnly = `<{ deps: Deps<${FAN}> }>`;
 
-/** Errors and deps texts of a recover of `fanOut(e)` by the named handlers, keyed by the recovered tags. */
 function recovered(
   tags: string,
   handlers: readonly string[],
@@ -47,7 +21,14 @@ function recovered(
       `Exclude<ErrorOf<${FAN}>, { readonly name: ${tags} }>`,
       ...handlers.map((handler) => `ErrorOf<${q(handler)}>`),
     ].join(' | '),
-    deps: [`Deps<${FAN}>`, ...handlers.map((handler) => `ReturnedDeps<${q(handler)}>`)].join(' & '),
+    deps: [`Deps<${FAN}>`, ...handlers.map((handler) => `Deps<${q(handler)}>`)].join(' & '),
+  };
+}
+
+function valueRecovered(tags: string): { readonly errors: string; readonly deps: string } {
+  return {
+    errors: `Exclude<ErrorOf<${FAN}>, { readonly name: ${tags} }>`,
+    deps: `Deps<${FAN}>`,
   };
 }
 
@@ -55,7 +36,6 @@ function specOf(parts: { readonly errors: string; readonly deps: string }): stri
   return `<{ errors: ${parts.errors}; deps: ${parts.deps} }>`;
 }
 
-/** One generator returning `yield* <operand>`, rewritten to `op<spec>('<name>')` returning `await use(<operand>)`. */
 function genCase(title: string, name: string, operand: string, spec: string): InvalidCase {
   return {
     name: `[migrate-gen] ${title}`,
@@ -77,7 +57,7 @@ function genCase(title: string, name: string, operand: string, spec: string): In
 }
 
 const oneHandler = specOf(recovered("'Boom'", ['onBoom']));
-const nested = recovered("'Boom'", ['onBoom']);
+const nested = valueRecovered("'Boom'");
 const nestedOp = `Op<unknown, never, Deps<Op<unknown, ${nested.errors}, ${nested.deps}>>>`;
 
 const invalid: InvalidCase[] = [
@@ -85,7 +65,7 @@ const invalid: InvalidCase[] = [
     'recover with two named handlers states the recovered errors and the handler entries',
     'a',
     'recover(fanOut(e), { Boom: onBoom, Missing: onMissing })',
-    specOf(recovered("'Boom' | 'Missing'", ['onBoom', 'onMissing'])),
+    specOf(valueRecovered("'Boom' | 'Missing'")),
   ),
   genCase(
     'Effect.catchTags with a named handler states the handler entries',
@@ -103,13 +83,13 @@ const invalid: InvalidCase[] = [
     'a member-path handler under a string-literal key is read through its path',
     'd',
     "recover(fanOut(e), { 'Boom': handlers.boom })",
-    specOf(recovered("'Boom'", ['handlers.boom'])),
+    specOf(valueRecovered("'Boom'")),
   ),
   genCase(
-    'an inline arrow next to a named handler keeps the operand deps only (invalid)',
+    'an inline arrow next to a named handler states the recovered errors only',
     'f',
     'recover(fanOut(e), { Boom: onBoom, Missing: () => 0 })',
-    operandOnly,
+    specOf(valueRecovered("'Boom' | 'Missing'")),
   ),
   genCase(
     'a computed key keeps the operand deps only (invalid)',

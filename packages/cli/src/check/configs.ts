@@ -4,22 +4,20 @@ import type { Ports } from '../ports.ts';
 import type { CheckFinding } from '../types.ts';
 import { isEffectPackage } from './package-json.ts';
 
-/** Bundler, test, lint and setup files at the project root (CK-04): config names by tool. */
-const TEXT_CONFIGS =
-  /^((rslib|rsbuild|rspack|rstest|vite|vitest|webpack|rollup|tsup|esbuild|eslint|oxlint|rslint|jest|babel)\.config\.[cm]?[jt]s|\.eslintrc(\.(json|js|cjs|ya?ml))?|\.oxlintrc\.json|rslint\.json|(vitest|rstest|jest)\.setup\.[cm]?[jt]s|setupTests\.[jt]sx?)$/;
+const TEXT_CONFIGS = Object.freeze(
+  /^((rslib|rsbuild|rspack|rstest|vite|vitest|webpack|rollup|tsup|esbuild|eslint|oxlint|rslint|jest|babel)\.config\.[cm]?[jt]s|\.eslintrc(\.(json|js|cjs|ya?ml))?|\.oxlintrc\.json|rslint\.json|(vitest|rstest|jest)\.setup\.[cm]?[jt]s|setupTests\.[jt]sx?)$/,
+);
 
-const TSCONFIGS = /^(tsconfig(\..+)?|jsconfig)\.json$/;
+const TSCONFIGS = Object.freeze(/^(tsconfig(\..+)?|jsconfig)\.json$/);
 
-/** Test setup files below the root that are looked up by path. */
-export const SETUP_PATHS: readonly string[] = [
+export const SETUP_PATHS: readonly string[] = Object.freeze([
   'test/setup.ts',
   'tests/setup.ts',
   'test/setup.mts',
   'tests/setup.mts',
-];
+]);
 
-/** A quoted string that is exactly `effect`, `effect/...` or `@effect/...`. */
-const EFFECT_LITERAL = /(['"`])(effect(?:\/[^'"`]*)?|@effect\/[^'"`]*)\1/;
+const EFFECT_LITERAL = Object.freeze(/(['"`])(effect(?:\/[^'"`]*)?|@effect\/[^'"`]*)\1/);
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -47,7 +45,7 @@ function lineOf(text: string, needle: string): number | undefined {
 
 type ConfigName = { what: string; name: string };
 
-const EFFECT_PATH_TARGET = /(^|\/)(@effect\/|effect(\/|$))/;
+const EFFECT_PATH_TARGET = Object.freeze(/(^|\/)(@effect\/|effect(\/|$))/);
 
 function pathNames(paths: unknown): readonly ConfigName[] {
   if (!isRecord(paths)) return [];
@@ -72,7 +70,6 @@ function pluginNames(plugins: unknown): readonly ConfigName[] {
   return names;
 }
 
-/** `paths` keys and values and `compilerOptions.plugins` of a tsconfig that name Effect. */
 function tsconfigFindings(file: string, text: string): readonly CheckFinding[] {
   const parsed: unknown = parseConfigFileTextToJson(file, text).config;
   const options = isRecord(parsed) ? parsed['compilerOptions'] : undefined;
@@ -89,7 +86,6 @@ function tsconfigFindings(file: string, text: string): readonly CheckFinding[] {
   });
 }
 
-/** CK-04: Effect references in tool configs at the project root. */
 export async function checkConfigs(cwd: string, ports: Ports): Promise<readonly CheckFinding[]> {
   const names = [...(await ports.fs.list(cwd))].sort();
   const findings: CheckFinding[] = [];

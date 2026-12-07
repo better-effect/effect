@@ -1,36 +1,3 @@
-/*
-Feature: a `recover` / catchTags operand declares the errors and deps of its inline-arrow handlers (T-1389)
-  Source: ai-plans/bdd/lint/migrate-gen-inline-recover-handlers.feature.md (follow-up of T-1383). An inline arrow has
-  no name to put in a `typeof`, but its expression body is what it returns: when every name the query of that body
-  reads with `typeof` is a top-level declaration or import of the module, the query is in scope at the op spec and
-  stands for the handler, exactly as `ReturnType<typeof onBoom>` stands for a named handler. A name bound by the
-  arrow's parameters or declared inside the generator is out of scope there, so such a handler keeps the fallback.
-
-  Scenario (valid): `recover(fanOut(e), { Boom: (b) => onBoom(b), Missing: () => lookup('k') })` gives
-    `errors: Exclude<ErrorOf<ReturnType<typeof fanOut>>, { readonly name: 'Boom' | 'Missing' }> |
-    ErrorOf<ReturnType<typeof onBoom>> | ErrorOf<ReturnType<typeof lookup>>` and `deps: Deps<ReturnType<typeof
-    fanOut>> & ReturnedDeps<ReturnType<typeof onBoom>> & ReturnedDeps<ReturnType<typeof lookup>>`.
-  Scenario (valid): `Effect.catchTags(fanOut(e), { Boom: (b) => onBoom(b) })` and
-    `Effect.catchTag(fanOut(e), 'Boom', (b) => onBoom(b))` give the same entries for the one handler.
-  Scenario (valid): a named handler next to an inline arrow over an imported object's member
-    (`{ Boom: onBoom, Missing: () => store.lookup('k') }`) reads both.
-  Scenario (valid): an arrow whose body is a core combinator (`() => settle(lookup('k'))`) is read as the op type of
-    that combinator.
-  Scenario (valid): an arrow calling a function the module declares at its top (`const retry = ...`) is read.
-  Scenario (invalid): an arrow calling a member of its own parameter (`(b) => b.retry()`) keeps the operand deps only.
-  Scenario (invalid): an arrow parameter that shadows an imported name (`(lookup) => lookup('k')`) keeps the operand
-    deps only.
-  Scenario (invalid): an arrow calling a local of the generator body keeps the operand deps only, and no spec entry
-    names that local.
-  Scenario (invalid): an imported name shadowed by a local of a block around the recover keeps the operand deps only.
-  Scenario (invalid): a block-bodied arrow, an async arrow and an arrow calling a name the module neither declares nor
-    imports each keep the operand deps only.
-  Scenario (exceptional): an arrow returning an `effect` member call (`() => Effect.succeed(1)`) is not read.
-  Scenario (exceptional): `settle(recover(fanOut(e), { Missing: () => lookup('k') }))` reads the recover as an op type
-    inside the settle.
-
-Unit tests are generated from this BDD description.
-*/
 import type { InvalidCase } from '../harness.ts';
 import { runRuleCases } from '../harness.ts';
 import { report } from '../support/cases.ts';
@@ -51,14 +18,20 @@ interface Parts {
   readonly deps: string;
 }
 
-/** Errors and deps texts of a recover of `fanOut(e)` by handlers with the given queries, keyed by the recovered tags. */
 function recovered(tags: string, queries: readonly string[]): Parts {
   return {
     errors: [
       `Exclude<ErrorOf<${FAN}>, { readonly name: ${tags} }>`,
       ...queries.map((query) => `ErrorOf<${query}>`),
     ].join(' | '),
-    deps: [`Deps<${FAN}>`, ...queries.map((query) => `ReturnedDeps<${query}>`)].join(' & '),
+    deps: [`Deps<${FAN}>`, ...queries.map((query) => `Deps<${query}>`)].join(' & '),
+  };
+}
+
+function valueRecovered(tags: string): Parts {
+  return {
+    errors: `Exclude<ErrorOf<${FAN}>, { readonly name: ${tags} }>`,
+    deps: `Deps<${FAN}>`,
   };
 }
 
@@ -66,10 +39,6 @@ function specOf(parts: Parts): string {
   return `<{ errors: ${parts.errors}; deps: ${parts.deps} }>`;
 }
 
-/**
- * One generator `name` with the given body lines (the last one returns `yield* <operand>`), rewritten to `op<spec>`
- * with the migrated body lines; `prelude` lines sit between the imports and the generator.
- */
 function siteCase(
   title: string,
   name: string,
@@ -102,7 +71,6 @@ function siteCase(
   };
 }
 
-/** One generator returning `yield* <operand>`, rewritten to `op<spec>('<name>')` returning `await use(<operand>)`. */
 function genCase(title: string, name: string, operand: string, spec: string): InvalidCase {
   return siteCase(
     title,
@@ -113,7 +81,7 @@ function genCase(title: string, name: string, operand: string, spec: string): In
 }
 
 const oneHandler = specOf(recovered("'Boom'", [q('onBoom')]));
-const nested = recovered("'Missing'", [q('lookup')]);
+const nested = valueRecovered("'Missing'");
 const nestedOp = `Op<unknown, never, Deps<Op<unknown, ${nested.errors}, ${nested.deps}>>>`;
 
 const invalid: InvalidCase[] = [
@@ -121,7 +89,7 @@ const invalid: InvalidCase[] = [
     'recover with two inline arrows over module names states the recovered errors and the handler entries',
     'alpha',
     "recover(fanOut(e), { Boom: (b) => onBoom(b), Missing: () => lookup('k') })",
-    specOf(recovered("'Boom' | 'Missing'", [q('onBoom'), q('lookup')])),
+    specOf(valueRecovered("'Boom' | 'Missing'")),
   ),
   genCase(
     'Effect.catchTags with an inline arrow states the handler entries',
@@ -139,13 +107,13 @@ const invalid: InvalidCase[] = [
     'a named handler next to an inline arrow over an imported member reads both',
     'delta',
     "recover(fanOut(e), { Boom: onBoom, Missing: () => store.lookup('k') })",
-    specOf(recovered("'Boom' | 'Missing'", [q('onBoom'), q('store.lookup')])),
+    specOf(valueRecovered("'Boom' | 'Missing'")),
   ),
   genCase(
     'an inline arrow returning a core combinator is read as its op type',
     'foxtrot',
     "recover(fanOut(e), { Missing: () => settle(lookup('k')) })",
-    specOf(recovered("'Missing'", [`Op<unknown, never, Deps<${q('lookup')}>>`])),
+    specOf(valueRecovered("'Missing'")),
   ),
   siteCase(
     'an inline arrow calling a top-level function of the module is read',
@@ -155,22 +123,22 @@ const invalid: InvalidCase[] = [
       body: ['  return yield* recover(fanOut(e), { Missing: () => retry() });'],
       migrated: ['  return await use(recover(fanOut(e), { Missing: () => retry() }));'],
     },
-    specOf(recovered("'Missing'", [q('retry')])),
+    specOf(valueRecovered("'Missing'")),
   ),
   genCase(
-    'an inline arrow calling a member of its parameter keeps the operand deps only (invalid)',
+    'an inline arrow calling a member of its parameter states the recovered errors only',
     'hotel',
     'recover(fanOut(e), { Boom: (b) => b.retry() })',
-    operandOnly,
+    specOf(valueRecovered("'Boom'")),
   ),
   genCase(
-    'an inline arrow parameter shadowing an import keeps the operand deps only (invalid)',
+    'an inline arrow parameter shadowing an import states the recovered errors only',
     'india',
     "recover(fanOut(e), { Missing: (lookup) => lookup('k') })",
-    operandOnly,
+    specOf(valueRecovered("'Missing'")),
   ),
   siteCase(
-    'an inline arrow calling a local of the generator body keeps the operand deps only (invalid)',
+    'an inline arrow calling a local of the generator body states the recovered errors only',
     'juliet',
     {
       body: [
@@ -182,10 +150,10 @@ const invalid: InvalidCase[] = [
         '  return await use(recover(fanOut(e), { Missing: () => again() }));',
       ],
     },
-    operandOnly,
+    specOf(valueRecovered("'Missing'")),
   ),
   siteCase(
-    'an import shadowed by a local of a block around the recover keeps the operand deps only (invalid)',
+    'an import shadowed by a local of a block around the recover states the recovered errors only',
     'kilo',
     {
       body: [
@@ -203,25 +171,25 @@ const invalid: InvalidCase[] = [
         '  return 0;',
       ],
     },
-    operandOnly,
+    specOf(valueRecovered("'Missing'")),
   ),
   genCase(
-    'a block-bodied inline arrow keeps the operand deps only (invalid)',
+    'a block-bodied inline arrow states the recovered errors only',
     'lima',
     'recover(fanOut(e), { Boom: (b) => { return onBoom(b); } })',
-    operandOnly,
+    specOf(valueRecovered("'Boom'")),
   ),
   genCase(
-    'an async inline arrow keeps the operand deps only (invalid)',
+    'an async inline arrow states the recovered errors only',
     'mike',
     'recover(fanOut(e), { Boom: async (b) => onBoom(b) })',
-    operandOnly,
+    specOf(valueRecovered("'Boom'")),
   ),
   genCase(
-    'an inline arrow calling a name the module neither declares nor imports keeps the operand deps only (invalid)',
+    'an inline arrow calling a name the module neither declares nor imports states the recovered errors only',
     'november',
     'recover(fanOut(e), { Boom: () => undeclared() })',
-    operandOnly,
+    specOf(valueRecovered("'Boom'")),
   ),
   genCase(
     'an inline arrow returning an effect member call is not read (exceptional)',

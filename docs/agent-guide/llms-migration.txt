@@ -53,6 +53,7 @@ Rules of the migrate-from-effect preset:
 - no-floating-promises
 - no-floating-spawn
 - no-generator-ops
+- no-generic-error
 - no-handle-in-op-body
 - no-ignored-outcome
 - no-instanceof-failure
@@ -79,6 +80,7 @@ Rules of the migrate-from-effect preset:
 - no-throwing-parse
 - no-unannotated-factory
 - no-unbounded-repeat
+- no-undeclared-use
 - no-underscore-tag
 - no-unfiltered-retry
 - no-unmapped-failure

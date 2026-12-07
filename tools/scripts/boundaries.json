@@ -1,8 +1,20 @@
 {
   "rules": [
-    { "sourceTag": "type:core", "allowTags": [] },
-    { "sourceTag": "type:package", "allowTags": ["type:core"], "allowProjects": ["test"] },
-    { "sourceTag": "type:plugin", "denyTags": ["scope:lib"] },
+    { "sourceTag": "type:kernel", "allowTags": [] },
+    { "sourceTag": "type:core", "allowTags": ["type:kernel"] },
+    {
+      "sourceTag": "type:package",
+      "allowTags": ["type:core", "type:kernel"],
+      "allowProjects": ["test"]
+    },
+    { "sourceTag": "type:testkit", "allowTags": ["type:core", "type:kernel"] },
+    { "sourceTag": "type:plugin", "allowTags": ["scope:tooling", "type:kernel"] },
+    {
+      "sourceTag": "type:kit",
+      "allowTags": ["type:core", "type:kernel", "type:package"],
+      "allowProjects": ["test"]
+    },
+    { "sourceTag": "scope:tooling", "denyTags": ["type:kit"] },
     { "sourceTag": "scope:lib", "denyTags": ["scope:tooling"] }
   ]
 }
