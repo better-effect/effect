@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/migrate-run",
-    "file": "src/run-exit.ts",
-    "line": 7,
-    "col": 19
-  }
-]

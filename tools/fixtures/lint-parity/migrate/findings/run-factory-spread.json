@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/migrate-run",
-    "file": "src/run-factory-spread.ts",
-    "line": 6,
-    "col": 27
-  }
-]

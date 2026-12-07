@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/no-shared-op-state",
-    "file": "src/shared-op-state.ts",
-    "line": 6,
-    "col": 3
-  }
-]

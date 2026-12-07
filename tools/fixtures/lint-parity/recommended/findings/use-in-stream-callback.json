@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/no-use-in-stream-callback",
-    "file": "src/use-in-stream-callback.ts",
-    "line": 8,
-    "col": 40
-  }
-]

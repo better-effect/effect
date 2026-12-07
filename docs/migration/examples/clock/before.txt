@@ -1,3 +1,0 @@
-// Effect-style sketch (not compiled).
-// TestClock replaces real time; adjust moves it and fires what is due.
-await TestClock.adjust('1 seconds');

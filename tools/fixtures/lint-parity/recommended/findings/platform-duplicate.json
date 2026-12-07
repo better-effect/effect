@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/no-platform-duplicate",
-    "file": "src/platform-duplicate.ts",
-    "line": 2,
-    "col": 43
-  }
-]

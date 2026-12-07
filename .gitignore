@@ -1,15 +1,1 @@
-node_modules/
-dist/
-.nx/
-artifacts/
-coverage/
-/be-check.jsonl
-*.tsbuildinfo
-/ai-plans/*
-!/ai-plans/bdd/
-!/ai-plans/rows/
-# voice-readable Google Docs generator (ai-plans/voice.mjs); its output is not committed
-!/ai-plans/voice.mjs
-/ai-plans/voice-bundles/
-out-tsc/
-.rslib/
+be-check.jsonl

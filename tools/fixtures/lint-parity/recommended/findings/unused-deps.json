@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/no-unused-deps",
-    "file": "src/unused-deps.ts",
-    "line": 10,
-    "col": 43
-  }
-]

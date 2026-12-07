@@ -1,8 +1,0 @@
-[
-  {
-    "rule": "@better-effect/no-underscore-tag",
-    "file": "src/underscore-tag.ts",
-    "line": 6,
-    "col": 9
-  }
-]
