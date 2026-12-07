@@ -119,6 +119,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('node/no-unsupported-features/es-builtins', RSLINT),
     plain('node/no-unsupported-features/es-syntax', RSLINT),
     plain('no-param-reassign', RSLINT),
+    plain('@typescript-eslint/dot-notation', RSLINT),
     { id: 'eqeqeq', host: RSLINT, internal: [on(TS, ['always', { null: 'ignore' }])] },
     {
       id: 'no-template-curly-in-string',
