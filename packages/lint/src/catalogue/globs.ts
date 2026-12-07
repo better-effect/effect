@@ -57,6 +57,9 @@ export const GENERIC_ERROR_DEBT: readonly string[] = Object.freeze([
   'tools/scripts/lint-parity.ts',
   'tools/scripts/release-version.ts',
 ]);
+export const TOOL_SCRIPTS: readonly string[] = Object.freeze(['tools/scripts/**/*.ts']);
+export const TOOL_SCRIPT_TESTS: readonly string[] = Object.freeze(['tools/scripts/test/**']);
+export const STRICT_BOOLEAN_SCOPE: readonly string[] = Object.freeze([...SRC, ...TOOL_SCRIPTS]);
 export const GLOB_ORDER: readonly (readonly string[])[] = Object.freeze([
   TS,
   CODE,

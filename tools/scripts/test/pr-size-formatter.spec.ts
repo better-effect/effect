@@ -166,13 +166,11 @@ describe('[pr-size] formatter-only commits', () => {
     expectPass(outcome, BODY_LINES + 3);
   });
 
-  it('[PS-17] a formatter that cannot run exits 2', async () => {
+  it('[PS-17] a formatter that cannot run exits 2', () => {
     const { repo } = wrappedThenFormatted();
     const missing = path.join(repo.cwd, 'no-formatter');
 
-    await expect(main({ ...repo.env, PR_SIZE_BASE: 'main' }, repo.cwd, [], missing)).resolves.toBe(
-      2,
-    );
+    expect(main({ ...repo.env, PR_SIZE_BASE: 'main' }, repo.cwd, [], missing)).toBe(2);
   });
 
   it('[PS-18] a credit never reaches lines written later in another file', () => {
@@ -214,14 +212,14 @@ describe('[pr-size] merge queue', () => {
     expectPass(outcome, BODY_LINES + 3);
   });
 
-  it('[PS-20] an exception of the queued pull request applies', async () => {
+  it('[PS-20] an exception of the queued pull request applies', () => {
     const { clone, base } = queued((source) => {
       commit(source, { 'src/new.ts': lines(2001, 'queued') });
     });
     const env = { ...clone.env, ...queueVariables(base), GITHUB_REPOSITORY: 'owner/repo' };
 
-    await expect(main(env, clone.cwd, [SAMPLE_EXCEPTION])).resolves.toBe(0);
-    await expect(main(env, clone.cwd, [])).resolves.toBe(1);
+    expect(main(env, clone.cwd, [SAMPLE_EXCEPTION])).toBe(0);
+    expect(main(env, clone.cwd, [])).toBe(1);
   });
 
   it('[PS-20] a malformed queue ref gives the ordinary limit and a raw count', () => {
