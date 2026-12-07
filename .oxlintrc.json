@@ -76,6 +76,7 @@
     "no-implied-eval": "error",
     "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
     "import/no-namespace": "error",
+    "typescript/method-signature-style": ["error", "property"],
     "local/no-export-all": "error",
     "oxc/no-accumulating-spread": "error"
   },
@@ -147,6 +148,24 @@
       "files": ["packages/core/test/unreachable.spec.ts"],
       "rules": {
         "import/no-namespace": "off"
+      }
+    },
+    {
+      "files": ["packages/kernel/src/fake-clock.ts", "packages/kernel/src/types.ts"],
+      "rules": {
+        "typescript/method-signature-style": "off"
+      }
+    },
+    {
+      "files": ["packages/kernel/src/named-error.ts"],
+      "rules": {
+        "typescript/method-signature-style": "off"
+      }
+    },
+    {
+      "files": ["packages/wire/src/wire.ts"],
+      "rules": {
+        "typescript/method-signature-style": "off"
       }
     }
   ],

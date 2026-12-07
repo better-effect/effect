@@ -138,6 +138,20 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     limit('complexity', COMPLEXITY_LIMIT, LIBRARY_COMPLEXITY_LIMIT),
     limit('max-depth', DEPTH_LIMIT),
     {
+      id: '@typescript-eslint/method-signature-style',
+      host: ALL,
+      ids: { oxlint: 'typescript/method-signature-style' },
+      internal: [
+        on(TS, ['property']),
+        rootOff(
+          ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
+          'temporary until #2286 (DL-384)',
+        ),
+        rootOff(['packages/kernel/src/named-error.ts'], 'temporary until #2399 (DL-384)'),
+        rootOff(['packages/wire/src/wire.ts'], 'temporary until #2400 (DL-384)'),
+      ],
+    },
+    {
       id: 'local/no-export-all',
       host: ESLINT_AND_OXLINT,
       internal: [
