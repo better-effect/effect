@@ -4,6 +4,7 @@ import { commitAll, git, useFrozenHarness, write } from './support/check-tests-f
 const { run, makeRepo } = useFrozenHarness();
 
 const SPEC = 'test/a.spec.ts';
+const THIRD = 'test/c.spec.ts';
 const SPEC_TEXT = 'const messageId = 1;\nuse(messageId);\n';
 const RENAMED_TEXT = 'const messageID = 1;\nuse(messageID);\n';
 const TRAILER = 'Rename-only: messageId -> messageID';
@@ -79,5 +80,29 @@ describe('check-tests-frozen with Rename-only trailers', () => {
     const result = await run([baseSha, '--committed'], dir);
     expect(result.code).toBe(1);
     expect(result.text).toContain(first.slice(0, SHORT));
+  });
+
+  it('[FT-46] a merge commit that changes a frozen file beyond main and the branch fails with its short sha (invalid)', async () => {
+    const { dir, baseSha } = scene();
+    write(dir, THIRD, 'const alpha = 1;\n');
+    commitAll(dir, 'base spec');
+    git(dir, ['update-ref', 'refs/remotes/origin/main', git(dir, ['rev-parse', 'HEAD'])]);
+    git(dir, ['switch', '-q', '-c', 'side']);
+    write(dir, 'src/m.ts', 'export const m = 2;\n');
+    commitAll(dir, 'main moves');
+    const tip = git(dir, ['rev-parse', 'HEAD']);
+    git(dir, ['switch', '-q', 'issue-1']);
+    write(dir, SPEC, RENAMED_TEXT);
+    commitAll(dir, withTrailer('rename'));
+    git(dir, ['update-ref', 'refs/remotes/origin/main', tip]);
+    git(dir, ['merge', '-q', '--no-ff', '--no-commit', 'side']);
+    write(dir, THIRD, 'const alpha = 2;\n');
+    commitAll(dir, 'merge main');
+    const merge = git(dir, ['rev-parse', 'HEAD']);
+    const result = await run([baseSha, '--committed'], dir);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain(merge.slice(0, SHORT));
+    expect(result.text).toContain(FAILURE);
+    expect(result.text).toContain(THIRD);
   });
 });

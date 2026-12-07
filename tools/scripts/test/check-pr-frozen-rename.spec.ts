@@ -23,6 +23,7 @@ import type { RenameRepo } from './support/rename-repair.ts';
 const SPEC = 'pkg/test/a.spec.ts';
 const SECOND_SPEC = 'pkg/test/b.spec.ts';
 const MAIN_SPEC = 'other/test/m.spec.ts';
+const THIRD_SPEC = 'pkg/test/c.spec.ts';
 const SPEC_TEXT = 'const messageId = 1;\nuse(messageId);\n';
 const RENAMED_TEXT = 'const messageID = 1;\nuse(messageID);\n';
 const SECOND_TEXT = 'const alpha = 1;\nconst gamma = 2;\n';
@@ -196,6 +197,25 @@ describe('check-pr-frozen with Rename-only trailers', () => {
     ]);
     const result = gateOf(repo);
     expectEnding(result, 1, shortOf(second));
+    expect(result.output).not.toContain(shortOf(first));
+  });
+
+  it('[PF-47] a merge commit that changes a frozen file beyond main and the branch fails with its short sha (invalid)', () => {
+    const repo = renameRepo({
+      [SPEC]: SPEC_TEXT,
+      [THIRD_SPEC]: 'const alpha = 1;\n',
+      [MAIN_SPEC]: 'const m = 1;\n',
+    });
+    const first = renameCommit(repo, { [SPEC]: RENAMED_TEXT }, [MESSAGE_TRAILER]);
+    git(repo.cwd, ['checkout', '-q', 'main']);
+    const tip = commit(repo.cwd, 'main moves', { [MAIN_SPEC]: 'const m = 2;\n' });
+    git(repo.cwd, ['checkout', '-q', 'issue-1']);
+    git(repo.cwd, ['merge', '-q', '--no-ff', '--no-commit', 'main']);
+    const merge = commit(repo.cwd, 'merge main', { [THIRD_SPEC]: 'const alpha = 2;\n' });
+    const result = gateOf(repo, tip);
+    expectEnding(result, 1, shortOf(merge));
+    expect(result.output).toContain(FAILURE);
+    expect(result.output).toContain(THIRD_SPEC);
     expect(result.output).not.toContain(shortOf(first));
   });
 });
