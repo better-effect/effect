@@ -1,14 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it, rs } from '@rstest/core';
+import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCheckCommand } from '../src/check.ts';
 import { LEFT_NOT_ALLOW_LISTED } from '../src/check/fix-sites.ts';
 import { nodeExec } from '../src/node-ports.ts';
 import type { PolishHarness, PolishRequest } from '../src/polish.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {
-  PIPELINE_TEST_TIMEOUT_MS,
+  usePipelineTimeout,
   awaitSource,
   cleanupProjects,
   fixtureProject,
@@ -16,12 +16,24 @@ import {
 } from './support/check-fix-sites.ts';
 import { makeProject, projectInfo, readFileText, realPorts } from './support/project.ts';
 
-rs.setConfig({ testTimeout: PIPELINE_TEST_TIMEOUT_MS });
+usePipelineTimeout();
 
 afterAll(cleanupProjects);
 
 const FILE = 'test/a.spec.ts';
 const NO_FIXES = 'check --fix: no mechanical fixes';
+
+function siteAt(line: number, outcome: string): string {
+  return `check --fix: ${FILE}:${String(line)} @typescript-eslint/require-await: ${outcome}`;
+}
+
+const MECHANICAL = 'mechanical (allow-list)';
+const NOT_LISTED = `left for the agent: ${LEFT_NOT_ALLOW_LISTED}`;
+
+async function checkReport(dir: string): Promise<readonly string[]> {
+  const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+  return outcome.lines;
+}
 
 const TWO_AND_TWO = awaitSource('async () => 1').replace(
   'export { imported, counter };',
@@ -87,13 +99,14 @@ describe('check --fix: site lines and agent step', () => {
   it('[CFP-01] prints fixed lines first, then one line per site in file and line order', async () => {
     const dir = await fixtureProject({ [FILE]: TWO_AND_TWO });
     const { lines } = await rewrite(dir, FILE);
-    expect(lines[0]).toBe(`fixed: ${FILE} (require-await)`);
-    const sites = lines.slice(1);
-    expect(sites).toHaveLength(4);
-    expect(sites[0]).toMatch(
-      /^check --fix: test\/a\.spec\.ts:13 @typescript-eslint\/require-await: mechanical \(allow-list\)$/,
-    );
-    expect(sites[2]).toContain(`left for the agent: ${LEFT_NOT_ALLOW_LISTED}`);
+    expect(lines).toEqual([
+      `fixed: ${FILE} (require-await)`,
+      siteAt(13, MECHANICAL),
+      siteAt(14, MECHANICAL),
+      siteAt(15, NOT_LISTED),
+      siteAt(16, NOT_LISTED),
+      ...(await checkReport(dir)),
+    ]);
   });
 
   it('[CFP-02] prints no mechanical fixes first when every site is left', async () => {
@@ -101,8 +114,7 @@ describe('check --fix: site lines and agent step', () => {
     const dir = await fixtureProject({ [FILE]: original });
     const { lines, text } = await rewrite(dir, FILE);
     expect(text).toBe(original);
-    expect(lines[0]).toBe(NO_FIXES);
-    expect(lines).toHaveLength(2);
+    expect(lines).toEqual([NO_FIXES, siteAt(13, NOT_LISTED), ...(await checkReport(dir))]);
   });
 
   it('[CFP-03] asks with the producer require-await and writes nothing on another answer', async () => {
@@ -140,11 +152,24 @@ describe('check --fix: site lines and agent step', () => {
         },
       },
     };
-    const outcome = await runCheckCommand(['--fix', '--yes', FILE], await projectInfo(dir), ports);
+    const readBeforeAnswer: string[] = [];
+    const outcome = await runCheckCommand(['--fix', FILE], await projectInfo(dir), ports, {
+      interaction: {
+        interactive: true,
+        ask: async () => {
+          readBeforeAnswer.push(...reads);
+          return Promise.resolve('y');
+        },
+      },
+    });
     expect(await readFileText(dir, FILE)).toContain('Promise.resolve(1)');
-    expect(reads.some((path) => path.endsWith('a.spec.ts'))).toBe(true);
-    expect(reads.filter((path) => path.endsWith('other.spec.ts'))).toEqual([]);
-    expect(outcome.lines.some((line) => line.includes('other.spec.ts'))).toBe(false);
+    expect(readBeforeAnswer.some((path) => path.endsWith('a.spec.ts'))).toBe(true);
+    expect(readBeforeAnswer.filter((path) => path.endsWith('other.spec.ts'))).toEqual([]);
+    expect(outcome.lines).toEqual([
+      `fixed: ${FILE} (require-await)`,
+      siteAt(13, MECHANICAL),
+      ...(await checkReport(dir)),
+    ]);
     expect(await readFileText(dir, 'test/other.spec.ts')).toBe(other);
   });
 

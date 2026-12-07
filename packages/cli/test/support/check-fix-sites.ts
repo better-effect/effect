@@ -1,3 +1,4 @@
+import { rs } from '@rstest/core';
 import { ESLint } from 'eslint';
 import { parser, plugin } from 'typescript-eslint';
 import { join } from 'node:path';
@@ -11,7 +12,11 @@ import {
   realPorts,
 } from './project.ts';
 
-export { PIPELINE_TEST_TIMEOUT_MS, cleanupProjects };
+export { cleanupProjects };
+
+export function usePipelineTimeout(): void {
+  rs.setConfig({ testTimeout: PIPELINE_TEST_TIMEOUT_MS });
+}
 
 export const PACKAGE_JSON = JSON.stringify({
   name: 'fixture',
