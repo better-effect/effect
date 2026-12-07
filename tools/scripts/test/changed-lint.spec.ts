@@ -30,6 +30,12 @@ import {
 
 const APP_SOURCE = 'apps/website/src/x.ts';
 const COMMENTED = '// a note\nexport const answer = 42;\n';
+const BRACKET_READ = [
+  'export function read(record: { readonly known: number }, key: string): number {',
+  "  return record['known'] + (Object.hasOwn(record, key) ? 1 : 0);",
+  '}',
+  '',
+].join('\n');
 
 const { changed, cleanup, repository, run } = createFixtures();
 
@@ -172,6 +178,18 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       expectLine(
         findings,
         /^packages\/cache\/src\/memo\.ts:1:\d+ @typescript-eslint\/promise-function-async Functions that return promises must be async\./,
+      );
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-1800] a bracket read of a declared property in a changed file is reported with its place',
+    () => {
+      const findings = expectFindings(run(changed({ [MEMO]: BRACKET_READ })), 1);
+      expectLine(
+        findings,
+        /^packages\/cache\/src\/memo\.ts:2:\d+ @typescript-eslint\/dot-notation /,
       );
     },
     PROCESS_TIMEOUT_MS,
