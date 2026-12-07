@@ -1,8 +1,7 @@
 import type { Template } from '../generate.ts';
 import { importLines } from './imports.ts';
 
-/** `airlocks/main.ts`: the process-main recipe that runs one op until it ends or a termination signal arrives. */
-export const mainTemplate: Template = {
+export const mainTemplate: Template = Object.freeze<Template>({
   path: 'airlocks/main.ts',
   text: ({ importStyle }) =>
     [
@@ -93,8 +92,8 @@ export const mainTemplate: Template = {
       '  for (const name of Object.getOwnPropertyNames(codes)) {',
       '    const code: unknown = Reflect.get(codes, name);',
       "    if (typeof code !== 'number' || !Number.isInteger(code) || code < 0 || code > MAX_EXIT_CODE) {",
-      '      const reason = `must be an integer from 0 to ${MAX_EXIT_CODE}`;',
-      '      throw new RangeError(`exitCode.${name} ${reason}, got ${String(code)}`);',
+      `      const reason = \`must be an integer from 0 to \${MAX_EXIT_CODE}\`;`,
+      `      throw new RangeError(\`exitCode.\${name} \${reason}, got \${String(code)}\`);`,
       '    }',
       '    captured.set(name, code);',
       '  }',
@@ -103,8 +102,8 @@ export const mainTemplate: Template = {
       '',
       'function checkTimeout(exitTimeout: number): void {',
       '  if (!Number.isFinite(exitTimeout) || exitTimeout < 0 || exitTimeout > MAX_EXIT_TIMEOUT) {',
-      '    const range = `from 0 to ${MAX_EXIT_TIMEOUT}`;',
-      '    throw new RangeError(`exitTimeout must be a finite number of ms ${range}, got ${exitTimeout}`);',
+      `    const range = \`from 0 to \${MAX_EXIT_TIMEOUT}\`;`,
+      `    throw new RangeError(\`exitTimeout must be a finite number of ms \${range}, got \${exitTimeout}\`);`,
       '  }',
       '}',
       '',
@@ -195,7 +194,7 @@ export const mainTemplate: Template = {
       '    signal,',
       '    listener: (): void => {',
       '      received ??= signal;',
-      '      controller.abort(new Error(`runMain: stopped by ${signal}`));',
+      `      controller.abort(new Error(\`runMain: stopped by \${signal}\`));`,
       '    },',
       '  }));',
       '  for (const { signal, listener } of listeners) host.on(signal, listener);',
@@ -211,7 +210,7 @@ export const mainTemplate: Template = {
       '  }',
       '  const result: Result<A, F> = finished ?? {',
       "    kind: 'defect',",
-      '    defect: new Error(`runMain: shutdown took longer than ${exitTimeout} ms`),',
+      `    defect: new Error(\`runMain: shutdown took longer than \${exitTimeout} ms\`),`,
       '  };',
       '  let code = exitCodeOf(result, codes, received);',
       '  try {',
@@ -227,4 +226,4 @@ export const mainTemplate: Template = {
       '}',
       '',
     ].join('\n'),
-};
+});

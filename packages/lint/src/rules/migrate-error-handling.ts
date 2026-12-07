@@ -1,6 +1,6 @@
-import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import type { Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { enclosingFunction, localNameOf } from '../kit/core-ops.ts';
 import { reportExitRewrite } from '../kit/exit-report.ts';
@@ -10,9 +10,11 @@ import { isInsideEffectGenerator, resolveEffectMember } from '../kit/effect-bind
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { canIntroduceName } from '../kit/names.ts';
+import { isProgramNode, scopeAt } from '../kit/node-guards.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { planCatchCause, queryOf, returnQueryOf } from './migrate-error-handling/catch-cause.ts';
 import { isCausePretty, planDefectText } from './migrate-error-handling/defect-text.ts';
 import {
@@ -33,16 +35,24 @@ interface CalleeSwap {
   readonly arity: number;
 }
 
-const CALLEE_SWAPS: Readonly<Record<string, CalleeSwap>> = {
-  mapError: { name: 'mapError', messageId: 'autoMapError', arity: 2 },
-  orElseSucceed: { name: 'orElse', messageId: 'autoOrElse', arity: 2 },
-  catch: { name: 'orElse', messageId: 'autoOrElse', arity: 2 },
-  catchAll: { name: 'orElse', messageId: 'autoOrElse', arity: 2 },
-  result: { name: 'asResult', messageId: 'autoAsResult', arity: 1 },
-  either: { name: 'asResult', messageId: 'autoAsResult', arity: 1 },
-};
+function freshErrorName(sourceCode: SourceCode, call: NodeRecord): string {
+  const scope = scopeAt(sourceCode, call);
+  let name = 'e';
+  for (let counter = 2; scope !== null && !canIntroduceName(scope, name); counter += 1) {
+    name = `e${String(counter)}`;
+  }
+  return name;
+}
 
-/** What a rewrite of one call needs to know: the call, its Effect member, its arguments and callee range. */
+const CALLEE_SWAPS: Readonly<Record<string, CalleeSwap>> = Object.freeze({
+  mapError: Object.freeze({ name: 'mapError', messageId: 'autoMapError', arity: 2 }),
+  orElseSucceed: Object.freeze({ name: 'orElse', messageId: 'autoOrElse', arity: 2 }),
+  catch: Object.freeze({ name: 'orElse', messageId: 'autoOrElse', arity: 2 }),
+  catchAll: Object.freeze({ name: 'orElse', messageId: 'autoOrElse', arity: 2 }),
+  result: Object.freeze({ name: 'asResult', messageId: 'autoAsResult', arity: 1 }),
+  either: Object.freeze({ name: 'asResult', messageId: 'autoAsResult', arity: 1 }),
+});
+
 interface CallSite {
   readonly node: Node;
   readonly call: NodeRecord;
@@ -60,228 +70,230 @@ function insideYieldOperand(node: NodeRecord): boolean {
   return false;
 }
 
-/** Rewrites Effect error handling (catchTag(s), catch, mapError, result, catchCause, exit) into better-effect. */
-export const migrateErrorHandlingRule: YagniRule = defineYagniRule({
-  name: 'migrate-error-handling',
-  meta: {
-    type: 'problem',
-    fixable: 'code',
-    schema: [],
-    docs: {
-      description: 'Replace Effect error handling combinators with recover, orElse and settle.',
-      url: guideUrl('error-handling'),
-    },
-    messages: messagesOf('migrate-error-handling'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    let bindings: Bindings = new Map();
-
-    /** SP-15 name of an op written at `call`: the explicit name, else the binding, else the site name. */
-    const opNameFor = (call: NodeRecord, explicit?: string): string =>
-      explicit ?? opNameAt(call, context.filename, context.sourceCode.text);
-
-    type ScopeArgument = Parameters<typeof context.sourceCode.getScope>[0];
-
-    /** Declarator that receives `Effect.exit(x)` directly or as `await use(Effect.exit(x))` (`use` under its local name). */
-    const exitDeclarator = (call: NodeRecord): NodeRecord | undefined => {
-      let holder = parentOf(call);
-      const callee = holder?.['callee'];
-      if (
-        holder?.['type'] === 'CallExpression' &&
-        isRecord(callee) &&
-        callee['name'] === localNameOf(enclosingFunction(call), 'use') &&
-        parentOf(holder)?.['type'] === 'AwaitExpression'
-      ) {
-        holder = parentOf(parentOf(holder) as NodeRecord);
-      }
-      return holder?.['type'] === 'VariableDeclarator' ? holder : undefined;
-    };
-
-    const checkExit = (
-      node: Node,
-      call: NodeRecord,
-      calleeRange: readonly [number, number],
-    ): void => {
-      const swapCallee = (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> =>
-        fixer.replaceTextRange([calleeRange[0], calleeRange[1]], 'settle');
-      const declarator = exitDeclarator(call);
-      const usage =
-        declarator === undefined ? undefined : exitUsage(context.sourceCode, declarator, bindings);
-      if (usage === undefined) {
-        context.report({ node, messageId: 'autoSettleExit', fix: swapCallee });
-        return;
-      }
-      const fix = (fixer: Fixer): ReturnType<Fixer['replaceTextRange']>[] => [
-        swapCallee(fixer),
-        ...usage.edits.map((edit) =>
-          fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text),
-        ),
-      ];
-      reportExitRewrite(context, { node, messageId: 'autoSettleExit', fix }, usage.unrecognised);
-    };
-
-    const checkCatchIf = (node: Node, call: NodeRecord, args: readonly NodeRecord[]): void => {
-      const [operand, predicate, handler] = args;
-      if (
-        args.length !== 3 ||
-        operand === undefined ||
-        predicate === undefined ||
-        handler === undefined ||
-        args.some((arg) => arg['type'] === 'SpreadElement')
-      ) {
-        context.report({ node, messageId: 'fallbackCause' });
-        return;
-      }
-      const code = context.sourceCode;
-      const scope = code.getScope(asNode(call) as unknown as ScopeArgument);
-      let name = 'e';
-      for (let counter = 2; !canIntroduceName(scope, name); counter += 1)
-        name = `e${String(counter)}`;
-      const callable = (arg: NodeRecord): string =>
-        arg['type'] === 'Identifier' || arg['type'] === 'MemberExpression'
-          ? code.getText(asNode(arg))
-          : `(${code.getText(asNode(arg))})`;
-      const sources = [queryOf(operand), returnQueryOf(handler)]
-        .filter((query): query is string => query !== undefined)
-        .map((query) => `ErrorOf<${query}>`);
-      const spec = sources.length === 0 ? '' : `<{ errors: ${sources.join(' | ')} }>`;
-      const opText = withOpName(
-        `${emittedName(context.sourceCode, 'op')}${spec}()(async ({ use, fail }) => (${callable(predicate)}(${name}) ? await use(${callable(handler)}(${name})) : fail(${name})))`,
-        opNameFor(call),
-      );
-      const text = `${emittedName(context.sourceCode, 'orElse')}(${code.getText(asNode(operand))}, (${name}) => ${opText})`;
-      const [start, end] = rangeOf(call);
-      context.report({
-        node,
-        messageId: 'autoCatchIf',
-        fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], text),
-      });
-    };
-
-    const checkSwap = ({ node, calleeRange }: CallSite, swap: CalleeSwap): void => {
-      if (hasPendingInnerUse(node, bindings)) {
-        context.report({ node, messageId: 'pendingInner' });
-        return;
-      }
-      context.report({
-        node,
-        messageId: swap.messageId,
-        fix: (fixer: Fixer) =>
-          fixer.replaceTextRange(
-            [calleeRange[0], calleeRange[1]],
-            emittedName(context.sourceCode, swap.name),
-          ),
-      });
-    };
-
-    const checkFallback = ({ node }: CallSite): void => {
-      context.report({ node, messageId: 'fallbackCause' });
-    };
-
-    const checkExitCall = ({ node, call, args, calleeRange }: CallSite): void => {
-      if (args.length === 1) checkExit(node, call, calleeRange);
-      else context.report({ node, messageId: 'fallbackExitUsage' });
-    };
-
-    const checkCatchIfCall = ({ node, call, args }: CallSite): void => {
-      checkCatchIf(node, call, args);
-    };
-
-    const checkCauseCall = ({ node, call }: CallSite): void => {
-      const plan = planCatchCause(context.sourceCode, bindings, call, opNameFor(call));
-      if (plan.kind === 'fallback') {
-        context.report({ node, messageId: 'fallbackCause' });
-        return;
-      }
-      context.report({
-        node,
-        messageId: 'autoSettleBody',
-        fix: (fixer: Fixer) => fixer.replaceTextRange([plan.range[0], plan.range[1]], plan.text),
-      });
-    };
-
-    const recoverContext = (): RecoverContext => ({
-      sourceCode: context.sourceCode,
-      bindings,
-      opNameFor,
-    });
-
-    const reportRecover = (node: Node, call: NodeRecord, plan: RecoverPlan | undefined): void => {
-      if (plan === undefined) return;
-      const [start, end] = rangeOf(call);
-      context.report({
-        node,
-        messageId: plan.failing ? 'autoRecoverFail' : 'autoRecover',
-        fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], plan.text),
-      });
-    };
-
-    const checkCatchTag = ({ node, call, args }: CallSite): void => {
-      reportRecover(node, call, planCatchTag(recoverContext(), args));
-    };
-
-    const checkCatchTags = ({ node, call, args, calleeRange }: CallSite): void => {
-      reportRecover(node, call, planCatchTags(recoverContext(), call, args, calleeRange));
-    };
-
-    const checkers: ReadonlyMap<string, (site: CallSite) => void> = new Map([
-      ['sandbox', checkFallback],
-      ['exit', checkExitCall],
-      ['catchIf', checkCatchIfCall],
-      ['catchCause', checkCauseCall],
-      ['catchAllCause', checkCauseCall],
-      ['catchTag', checkCatchTag],
-      ['catchTags', checkCatchTags],
-    ]);
-
-    const checkCausePretty = (node: Node, call: NodeRecord): void => {
-      const plan = planDefectText(context.sourceCode.text, call, bindings);
-      if (plan.kind === 'fallback') {
-        context.report({ node, messageId: 'fallbackCausePretty' });
-        return;
-      }
-      const [start, end] = rangeOf(call);
-      context.report({
-        node,
-        messageId: 'autoDefectText',
-        fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], plan.text),
-      });
-    };
-
-    const check = (node: Node): void => {
-      const call = asRecord(node);
-      const callee = call['callee'];
-      if (!isMemberCallee(callee)) return;
-      if (isCausePretty(call, bindings)) {
-        checkCausePretty(node, call);
-        return;
-      }
-      const used = resolveEffectMember(asNode(callee), bindings);
-      if (used?.module !== 'Effect') return;
-      if (isInsideEffectGenerator(node, bindings) && !insideYieldOperand(call)) return;
-      const site: CallSite = {
-        node,
-        call,
-        args: call['arguments'] as readonly NodeRecord[],
-        calleeRange: rangeOf(callee),
-      };
-      const swap = CALLEE_SWAPS[used.member];
-      if (swap !== undefined && site.args.length === swap.arity) {
-        checkSwap(site, swap);
-        return;
-      }
-      checkers.get(used.member)?.(site);
-    };
-
-    return {
-      Program(program: Node): void {
-        bindings = collectBindingsWithGlobals(
-          context.sourceCode,
-          program as unknown as ESTree.Program,
-        );
+const createMigrateErrorHandlingRule = (): YagniRule =>
+  defineYagniRule({
+    name: 'migrate-error-handling',
+    meta: {
+      type: 'problem',
+      fixable: 'code',
+      schema: [],
+      docs: {
+        description: 'Replace Effect error handling combinators with recover, orElse and settle.',
+        url: guideUrl('error-handling'),
       },
-      CallExpression: check,
-    };
-  },
-});
+      messages: messagesOf('migrate-error-handling'),
+    },
+    defaultOptions: [],
+    createOnce: (context) => {
+      let bindings: Bindings = new Map();
+
+      const opNameFor = (call: NodeRecord, explicit?: string): string =>
+        explicit ?? opNameAt(call, context.filename, context.sourceCode.text);
+
+      const isUseCall = (call: NodeRecord, holder: NodeRecord | undefined): boolean => {
+        const callee = holder?.['callee'];
+        return (
+          holder?.['type'] === 'CallExpression' &&
+          isRecord(callee) &&
+          callee['name'] === localNameOf(enclosingFunction(call), 'use')
+        );
+      };
+
+      const exitDeclarator = (call: NodeRecord): NodeRecord | undefined => {
+        const direct = parentOf(call);
+        const awaited = direct === undefined ? undefined : parentOf(direct);
+        const viaUse = isUseCall(call, direct) && awaited?.['type'] === 'AwaitExpression';
+        const holder = viaUse ? parentOf(awaited) : direct;
+        return holder?.['type'] === 'VariableDeclarator' ? holder : undefined;
+      };
+
+      const checkExit = (
+        node: Node,
+        call: NodeRecord,
+        calleeRange: readonly [number, number],
+      ): void => {
+        const swapCallee = (fixer: Fixer): ReturnType<Fixer['replaceTextRange']> =>
+          fixer.replaceTextRange([calleeRange[0], calleeRange[1]], 'settle');
+        const declarator = exitDeclarator(call);
+        const usage =
+          declarator === undefined
+            ? undefined
+            : exitUsage(context.sourceCode, declarator, bindings);
+        if (usage === undefined) {
+          context.report({ node, messageId: 'autoSettleExit', fix: swapCallee });
+          return;
+        }
+        const fix = (fixer: Fixer): ReturnType<Fixer['replaceTextRange']>[] => [
+          swapCallee(fixer),
+          ...usage.edits.map((edit) =>
+            fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text),
+          ),
+        ];
+        reportExitRewrite(context, { node, messageId: 'autoSettleExit', fix }, usage.unrecognised);
+      };
+
+      const checkCatchIf = (node: Node, call: NodeRecord, args: readonly NodeRecord[]): void => {
+        const [operand, predicate, handler] = args;
+        if (
+          args.length !== 3 ||
+          operand === undefined ||
+          predicate === undefined ||
+          handler === undefined ||
+          args.some((arg) => arg['type'] === 'SpreadElement')
+        ) {
+          context.report({ node, messageId: 'fallbackCause' });
+          return;
+        }
+        const code = context.sourceCode;
+        const name = freshErrorName(code, call);
+        const callable = (arg: NodeRecord): string =>
+          arg['type'] === 'Identifier' || arg['type'] === 'MemberExpression'
+            ? code.getText(asNode(arg))
+            : `(${code.getText(asNode(arg))})`;
+        const sources = [queryOf(operand), returnQueryOf(handler)]
+          .filter((query): query is string => query !== undefined)
+          .map((query) => `ErrorOf<${query}>`);
+        const spec = sources.length === 0 ? '' : `<{ errors: ${sources.join(' | ')} }>`;
+        const opText = withOpName(
+          `${emittedName(context.sourceCode, 'op')}${spec}()(async ({ use, fail }) => (${callable(predicate)}(${name}) ? await use(${callable(handler)}(${name})) : fail(${name})))`,
+          opNameFor(call),
+        );
+        const text = `${emittedName(context.sourceCode, 'orElse')}(${code.getText(asNode(operand))}, (${name}) => ${opText})`;
+        const [start, end] = rangeOf(call);
+        context.report({
+          node,
+          messageId: 'autoCatchIf',
+          fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], text),
+        });
+      };
+
+      const checkSwap = ({ node, calleeRange }: CallSite, swap: CalleeSwap): void => {
+        if (hasPendingInnerUse(node, bindings)) {
+          context.report({ node, messageId: 'pendingInner' });
+          return;
+        }
+        context.report({
+          node,
+          messageId: swap.messageId,
+          fix: (fixer: Fixer) =>
+            fixer.replaceTextRange(
+              [calleeRange[0], calleeRange[1]],
+              emittedName(context.sourceCode, swap.name),
+            ),
+        });
+      };
+
+      const checkFallback = ({ node }: CallSite): void => {
+        context.report({ node, messageId: 'fallbackCause' });
+      };
+
+      const checkExitCall = ({ node, call, args, calleeRange }: CallSite): void => {
+        if (args.length === 1) checkExit(node, call, calleeRange);
+        else context.report({ node, messageId: 'fallbackExitUsage' });
+      };
+
+      const checkCatchIfCall = ({ node, call, args }: CallSite): void => {
+        checkCatchIf(node, call, args);
+      };
+
+      const checkCauseCall = ({ node, call }: CallSite): void => {
+        const plan = planCatchCause(context.sourceCode, bindings, call, opNameFor(call));
+        if (plan.kind === 'fallback') {
+          context.report({ node, messageId: 'fallbackCause' });
+          return;
+        }
+        context.report({
+          node,
+          messageId: 'autoSettleBody',
+          fix: (fixer: Fixer) => fixer.replaceTextRange([plan.range[0], plan.range[1]], plan.text),
+        });
+      };
+
+      const recoverContext = (): RecoverContext => ({
+        sourceCode: context.sourceCode,
+        bindings,
+        opNameFor,
+        errorName: (call) => freshErrorName(context.sourceCode, call),
+      });
+
+      const reportRecover = (node: Node, call: NodeRecord, plan: RecoverPlan | undefined): void => {
+        if (plan === undefined) return;
+        const [start, end] = rangeOf(call);
+        context.report({
+          node,
+          messageId: plan.failing ? 'autoRecoverFail' : 'autoRecover',
+          fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], plan.text),
+        });
+      };
+
+      const checkCatchTag = ({ node, call, args }: CallSite): void => {
+        reportRecover(node, call, planCatchTag(recoverContext(), call, args));
+      };
+
+      const checkCatchTags = ({ node, call, args, calleeRange }: CallSite): void => {
+        reportRecover(node, call, planCatchTags(recoverContext(), call, args, calleeRange));
+      };
+
+      const checkers: ReadonlyMap<string, (site: CallSite) => void> = new Map([
+        ['sandbox', checkFallback],
+        ['exit', checkExitCall],
+        ['catchIf', checkCatchIfCall],
+        ['catchCause', checkCauseCall],
+        ['catchAllCause', checkCauseCall],
+        ['catchTag', checkCatchTag],
+        ['catchTags', checkCatchTags],
+      ]);
+
+      const checkCausePretty = (node: Node, call: NodeRecord): void => {
+        const plan = planDefectText(context.sourceCode.text, call, bindings);
+        if (plan.kind === 'fallback') {
+          context.report({ node, messageId: 'fallbackCausePretty' });
+          return;
+        }
+        const [start, end] = rangeOf(call);
+        context.report({
+          node,
+          messageId: 'autoDefectText',
+          fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], plan.text),
+        });
+      };
+
+      const check = (node: Node): void => {
+        const call = asRecord(node);
+        const callee = call['callee'];
+        if (!isMemberCallee(callee)) return;
+        if (isCausePretty(call, bindings)) {
+          checkCausePretty(node, call);
+          return;
+        }
+        const used = resolveEffectMember(asNode(callee), bindings);
+        if (used?.module !== 'Effect') return;
+        if (isInsideEffectGenerator(node, bindings) && !insideYieldOperand(call)) return;
+        const site: CallSite = {
+          node,
+          call,
+          args: nodesOf(call['arguments']),
+          calleeRange: rangeOf(callee),
+        };
+        const swap = CALLEE_SWAPS[used.member];
+        if (swap !== undefined && site.args.length === swap.arity) {
+          checkSwap(site, swap);
+          return;
+        }
+        checkers.get(used.member)?.(site);
+      };
+
+      return {
+        Program(program: Node): void {
+          if (isProgramNode(program)) {
+            bindings = collectBindingsWithGlobals(context.sourceCode, program);
+          }
+        },
+        CallExpression: check,
+      };
+    },
+  });
+
+export const migrateErrorHandlingRule: YagniRule = Object.freeze(
+  withEslintCreate('migrate-error-handling', createMigrateErrorHandlingRule()),
+);

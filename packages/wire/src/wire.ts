@@ -1,4 +1,4 @@
-import { NamedError, err, ok } from '@better-effect/core';
+import { NamedError, err, ok, unreachable } from '@better-effect/core';
 import type { Op, Result, RunContext } from '@better-effect/core';
 import { raise, refuseFactories, valueOrRaise } from './airlocks/raise.ts';
 import { cancellation } from './cancellation.ts';
@@ -81,6 +81,7 @@ export interface Wired<D, E = never> extends AsyncDisposable {
 }
 
 export const DISPOSED_MESSAGE = 'wire: disposed';
+const CLOSED_WITHOUT_ENDING = 'wire: a closed build has no ending';
 
 const ENDING_SINK = Symbol.for('@better-effect/core/ending');
 const PARK = Symbol('park');
@@ -98,12 +99,12 @@ interface Ending {
   readonly kind: 'defect' | 'failure' | 'aborted';
   readonly value: unknown;
 }
-interface Final {
-  readonly kind: 'ok' | Ending['kind'];
-  readonly value: unknown;
+type DepsRecord = Readonly<Record<string, unknown>>;
+interface Settled {
   readonly errors: readonly unknown[];
   readonly stack?: AsyncDisposableStack;
 }
+type Final = Settled & ({ readonly kind: 'ok'; readonly value: DepsRecord } | Ending);
 interface Build {
   readonly result: Promise<Final>;
   readonly settled: Promise<void>;
@@ -124,6 +125,8 @@ function startBuild(
   const waits = new Map<string, string>();
   const endings: Ending[] = [];
   const state = { closed: false, finished: false };
+  const dropped = new Set<object>();
+  const registeredDisposables = new Set<object>();
   let shut = (): void => undefined;
   const shutSignal = new Promise<void>((resolve) => {
     shut = resolve;
@@ -172,14 +175,29 @@ function startBuild(
     return { signal, fail, use };
   };
   const release = async (value: unknown, alone: boolean): Promise<void> => {
-    const held = Object(value) as object;
-    if (!(Symbol.asyncDispose in held || Symbol.dispose in held)) return;
+    const held: object = new Object(value);
+    if (registeredDisposables.has(held) || !isDisposable(held)) return;
     const owner = alone ? new AsyncDisposableStack() : stack;
-    owner.use(held as Disposable);
+    owner.use(held);
+    registeredDisposables.add(held);
     if (alone) await owner.disposeAsync();
   };
+  const keepForLater = (value: unknown): void => {
+    const held: object = new Object(value);
+    if (!state.closed && isDisposable(held)) dropped.add(held);
+  };
+  const releaseDropped = async (): Promise<void> => {
+    const values = [...dropped];
+    dropped.clear();
+    for (const value of values) {
+      const [released] = await captured(async () => release(value, true));
+      if (released.status === 'rejected' && !state.closed) {
+        close({ kind: 'defect', value: released.reason });
+      }
+    }
+  };
   const abandon = async (attempt: Captured<unknown>): Promise<void> => {
-    if (attempt.status === 'fulfilled') await captured(() => release(attempt.value, true));
+    if (attempt.status === 'fulfilled') await captured(async () => release(attempt.value, true));
   };
   const entry = async (key: string, factory: Factory): Promise<void> => {
     started.add(key);
@@ -199,6 +217,7 @@ function startBuild(
       );
       const [attempt] = await captured(() => factory(deps, contextFor(touched)));
       if (touched.length > 0) {
+        if (attempt.status === 'fulfilled') keepForLater(attempt.value);
         const cycle = await park(
           key,
           touched.find((name) => !built.has(name)),
@@ -217,7 +236,7 @@ function startBuild(
       }
       if (state.closed) return abandon(attempt);
       built.set(key, attempt.value);
-      const [released] = await captured(() => release(attempt.value, false));
+      const [released] = await captured(async () => release(attempt.value, false));
       if (released.status === 'rejected') reportDefect(released.reason);
       return;
     }
@@ -227,7 +246,7 @@ function startBuild(
   for (const [key, factory] of Object.entries(factories)) {
     running.set(key, entry(key, factory));
   }
-  const settled = Promise.all(running.values()).then(() => undefined);
+  const settled = Promise.all(running.values()).then(releaseDropped);
   const result = (async (): Promise<Final> => {
     await Promise.race([settled, shutSignal]);
     state.finished = true;
@@ -235,11 +254,12 @@ function startBuild(
       const deps = Object.fromEntries(Object.keys(factories).map((k) => [k, built.get(k)]));
       return { kind: 'ok', value: deps, errors: [], stack };
     }
-    const [cleaned] = await captured(() => stack.disposeAsync());
+    const [cleaned] = await captured(async () => stack.disposeAsync());
     const cleanup: unknown[] = cleaned.status === 'fulfilled' ? [] : [thrownOf(cleaned)];
-    const [main, ...rest] = (endings as [Ending, ...Ending[]]).sort(
+    const [main, ...rest] = endings.toSorted(
       (a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind),
     );
+    if (main === undefined) return unreachable(CLOSED_WITHOUT_ENDING);
     const lost = rest.map((ending) => ending.value);
     if (cleanup.length === 0) return { ...main, errors: lost, stack };
     const defect = main.kind === 'defect';
@@ -267,12 +287,18 @@ function startBuild(
   return { result, settled, abort, waiters: 0 };
 }
 
-function conclude(ctx: RunContext | undefined, final: Final): Result<unknown, unknown> {
+function isDisposable(candidate: object): candidate is Disposable | AsyncDisposable {
+  return Symbol.asyncDispose in candidate || Symbol.dispose in candidate;
+}
+
+function isEndingSink(candidate: unknown): candidate is (record: unknown) => void {
+  return typeof candidate === 'function';
+}
+
+function conclude(ctx: RunContext | undefined, final: Final): Result<DepsRecord, unknown> {
   if (final.kind === 'ok') return ok(final.value);
-  const sink = (ctx as { readonly [ENDING_SINK]?: (record: unknown) => void } | undefined)?.[
-    ENDING_SINK
-  ];
-  sink?.(final);
+  const sink: unknown = ctx === undefined ? undefined : Reflect.get(ctx, ENDING_SINK);
+  if (isEndingSink(sink)) sink(final);
   if (final.kind === 'failure') return err(final.value);
   return raise(final.value);
 }
@@ -281,11 +307,10 @@ export function wire<const F extends FactoryRecord>(
   factories: F,
   options?: WireOptions,
 ): WireResult<F>;
-export function wire(factories: FactoryRecord, options?: WireOptions): unknown {
+export function wire(factories: Readonly<Record<string, Factory>>, options?: WireOptions): unknown {
   for (const factory of Object.values(factories)) {
     if (typeof factory !== 'function') refuseFactories();
   }
-  const map = factories as unknown as Readonly<Record<string, Factory>>;
   const retryFailedBuild = options?.retryFailedBuild ?? WIRE_DEFAULTS.retryFailedBuild;
   const lingering: Array<Promise<void>> = [];
   let current: Build | undefined;
@@ -300,7 +325,7 @@ export function wire(factories: FactoryRecord, options?: WireOptions): unknown {
     return raise(reason);
   };
 
-  const deps = async (_deps: object, ctx?: RunContext): Promise<Result<unknown, unknown>> => {
+  const deps = async (_deps: object, ctx?: RunContext): Promise<Result<DepsRecord, unknown>> => {
     const signal = ctx?.signal;
     if (signal?.aborted === true) return raise(signal.reason);
     if (disposed) {
@@ -311,7 +336,7 @@ export function wire(factories: FactoryRecord, options?: WireOptions): unknown {
       });
     }
     if (current === undefined) {
-      const fresh = startBuild(map, options?.signal, ctx);
+      const fresh = startBuild(factories, options?.signal, ctx);
       current = fresh;
       lingering.push(
         fresh.settled,
@@ -340,9 +365,9 @@ export function wire(factories: FactoryRecord, options?: WireOptions): unknown {
     return conclude(ctx, first);
   };
 
-  const wiring: Wired<Readonly<Record<string, unknown>>, unknown> = {
-    deps: deps as unknown as Wired<Readonly<Record<string, unknown>>, unknown>['deps'],
-    [Symbol.asyncDispose]: () => {
+  const wiring: Wired<DepsRecord, unknown> = {
+    deps,
+    [Symbol.asyncDispose]: async () => {
       const build = current;
       if (build === undefined) return disposing ?? Promise.all(lingering).then(() => undefined);
       disposed = true;
