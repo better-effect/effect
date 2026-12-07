@@ -1,8 +1,6 @@
-import type { Result } from '../result.ts';
-import type { RunContext } from '../types.ts';
+import type { RunContext, Work } from '../types.ts';
 import { NEVER_ABORTED_SIGNAL, REAL_CLOCK } from './context.ts';
 
-export type Work = Promise<Result<unknown, unknown>>;
 export const DEFAULT_DETACH_GRACE_MS = 30_000;
 
 export const JOIN_LIST: unique symbol = Symbol.for('@better-effect/core/join');
