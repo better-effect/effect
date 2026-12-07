@@ -4,7 +4,6 @@ import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
-import { abortController } from './support/abort.ts';
 import { early, flushAll, gate, watch } from './support/async.ts';
 import type { Gate } from './support/async.ts';
 import { defectOf, reasonOf, valueOf } from './support/outcomes.ts';
@@ -363,35 +362,30 @@ describe('wire/provisional-release', () => {
     expect(log.indexOf('release earlier')).toBeGreaterThan(-1);
   });
 
-  it('[PA-12] the build closes while a dropped value is being released, and every dropped value is released once', async () => {
+  it('[PA-12] the build closes while a dropped value is being released, and every dropped value is released once, in order', async () => {
     const log: string[] = [];
     const firstGate = gate();
     const secondGate = gate();
     const firstDisposal = gate();
-    const reason = new Error('outer abort');
-    const controller = abortController();
     let runs = 0;
-    const app = wire(
-      {
-        client: async (deps: { readonly first: string; readonly second: string }) => {
-          runs += 1;
-          const attempt = runs;
-          await tolerate(() => deps.first);
-          await tolerate(() => deps.second);
-          if (attempt === 1) return gated(log, 'client 1', firstDisposal);
-          return acquire(log, label('client', attempt));
-        },
-        first: async () => {
-          await firstGate.promise;
-          return 'first';
-        },
-        second: async () => {
-          await secondGate.promise;
-          return 'second';
-        },
+    const app = wire({
+      client: async (deps: { readonly first: string; readonly second: string }) => {
+        runs += 1;
+        const attempt = runs;
+        await tolerate(() => deps.first);
+        await tolerate(() => deps.second);
+        if (attempt === 1) return gated(log, 'client 1', firstDisposal);
+        return acquire(log, label('client', attempt));
       },
-      { signal: controller.signal },
-    );
+      first: async () => {
+        await firstGate.promise;
+        return 'first';
+      },
+      second: async () => {
+        await secondGate.promise;
+        return 'second';
+      },
+    });
     const pending = marking(log, run(app.deps));
     await flushAll(FLUSHES);
     firstGate.resolve();
@@ -399,10 +393,13 @@ describe('wire/provisional-release', () => {
     secondGate.resolve();
     await flushAll(FLUSHES);
     expect(log).toContain('release start client 1');
-    controller.abort(reason);
-    expect(reasonOf(await pending)).toBe(reason);
+    const disposing = app[Symbol.asyncDispose]();
+    expect(reasonOf(await pending)).toMatchObject({
+      name: 'WireDisposedError',
+      message: 'wire: disposed',
+    });
     firstDisposal.resolve();
-    await flushAll(FLUSHES);
+    await disposing;
     expect(count(log, 'release client 1')).toBe(1);
     expect(count(log, 'release client 2')).toBe(1);
     expect(log.indexOf('release client 1')).toBeLessThan(log.indexOf('release client 2'));
@@ -620,7 +617,7 @@ describe('wire/provisional-release', () => {
       client: async (
         { later: _later }: { readonly later: string },
         { signal }: FactoryContext,
-      ): Promise<Disposable | string> => {
+      ): Promise<AsyncDisposable | string> => {
         runs += 1;
         log.push(label('client run', runs));
         if (runs > 1) {
@@ -652,7 +649,7 @@ describe('wire/provisional-release', () => {
     expect(log).toContain('release start');
     expect(seen).toEqual({ aborted: true, reason: boom });
     expect(defectOf(await pending)).toBe(boom);
-    const disposing = watch(app[Symbol.asyncDispose]());
+    const disposing = watch(Promise.resolve(app[Symbol.asyncDispose]()));
     await flushAll(FLUSHES);
     expect(disposing.isDone()).toBe(false);
     disposal.resolve();
@@ -668,7 +665,10 @@ describe('wire/provisional-release', () => {
     const seen: { aborted?: boolean; reason?: unknown } = {};
     let runs = 0;
     const app = wire({
-      a: ({ b: _b }: { readonly b: string }, { signal }: FactoryContext): Disposable | string => {
+      a: (
+        { b: _b }: { readonly b: string },
+        { signal }: FactoryContext,
+      ): AsyncDisposable | string => {
         runs += 1;
         log.push(label('a run', runs));
         if (runs > 1) return 'a';
@@ -710,7 +710,7 @@ describe('wire/provisional-release', () => {
       a: async (
         { b: _b }: { readonly b: string },
         { signal }: FactoryContext,
-      ): Promise<Disposable> => {
+      ): Promise<AsyncDisposable> => {
         await aReturns.promise;
         return {
           [Symbol.asyncDispose]: async () => {
