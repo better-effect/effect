@@ -7,7 +7,6 @@ export const CREATE_PREFIX: RegExp = /^create(?:[A-Z0-9]|$)/;
 export const factoryNaming: ApiRule = {
   id: FACTORY_NAMING_RULE,
   check: (api) => {
-    notImplemented(api);
-    return [];
+    throw notImplemented(api);
   },
 };
