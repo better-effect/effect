@@ -1,5 +1,5 @@
-import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 
 export const OXLINT_SUFFIX = ' (oxlint --fix-suggestions)';
 export const OXLINT_CONFIG_FILE = '.oxlintrc.json';
@@ -24,33 +24,10 @@ export interface OxlintReplay {
   ) => Promise<Result<string, SweepFailure>>;
 }
 
-async function unavailable<T>(
-  value: T,
-  ...used: readonly unknown[]
-): Promise<Result<T, SweepFailure>> {
-  notImplemented(...used);
-  return await Promise.resolve(ok(value));
-}
+export const oxlintBin: () => string = notImplemented;
 
-export function oxlintBin(): string {
-  notImplemented();
-  return '';
-}
+export const isOxlintEntry: (entry: string) => boolean = notImplemented;
 
-export function isOxlintEntry(entry: string): boolean {
-  notImplemented(entry);
-  return false;
-}
+export const ruleOfEntry: (entry: string) => string = notImplemented;
 
-export function ruleOfEntry(entry: string): string {
-  notImplemented(entry);
-  return entry;
-}
-
-export function createOxlintReplay(root: string, format: Format): OxlintReplay {
-  notImplemented(root, format);
-  return {
-    hasReplay: async (rule) => await unavailable(false, rule),
-    replayedText: async (file, rule, text) => await unavailable('', file, rule, text),
-  };
-}
+export const createOxlintReplay: (root: string, format: Format) => OxlintReplay = notImplemented;
