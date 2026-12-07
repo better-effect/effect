@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { airlock, err, NamedError, ok, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 
 export class GitError extends NamedError('GitError')<{ readonly message: string }> {}
 
@@ -130,13 +131,10 @@ export async function mergeFile(
   );
 }
 
-export async function mergeTree(
+export const mergeTree: (
   cwd: string,
   commits: MergeCommits,
-): Promise<Result<TreeMerge, GitError>> {
-  notImplemented(cwd, commits);
-  return await Promise.resolve(ok({ tree: '', conflicted: [] }));
-}
+) => Promise<Result<TreeMerge, GitError>> = notImplemented;
 
 export async function worktreeFile(
   cwd: string,
