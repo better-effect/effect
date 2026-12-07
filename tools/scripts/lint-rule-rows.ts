@@ -12,28 +12,34 @@ export const LOCAL_PREFIX = 'local/';
 export const ROWS_FILE = 'packages/lint/src/catalogue/borrowed.ts';
 
 export function canonicalId(id: string): string {
-  throw notImplemented(id);
+  notImplemented(id);
+  return id;
 }
 
 export function enabledFromEslint(configs: readonly unknown[]): readonly string[] {
-  throw notImplemented(configs);
+  notImplemented(configs);
+  return [];
 }
 
 export function enabledFromRslint(entries: unknown): readonly string[] {
-  throw notImplemented(entries);
+  notImplemented(entries);
+  return [];
 }
 
 export function enabledFromOxlint(printedConfig: string, ruleList: string): readonly string[] {
-  throw notImplemented(printedConfig, ruleList);
+  notImplemented(printedConfig, ruleList);
+  return [];
 }
 
 export function missingRows(
   enabled: Readonly<Record<LintTool, readonly string[]>>,
   rowIds: readonly string[],
 ): readonly MissingRow[] {
-  throw notImplemented(enabled, rowIds);
+  notImplemented(enabled, rowIds);
+  return [];
 }
 
 export function formatMissing(missing: MissingRow): string {
-  throw notImplemented(missing);
+  notImplemented(missing);
+  return missing.rule;
 }

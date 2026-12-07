@@ -9,10 +9,11 @@ export interface ConfigSources {
   readonly rowIds: (cwd: string) => Promise<readonly string[]>;
 }
 
-export function main(
+export async function main(
   args: readonly string[],
   cwd: string,
   sources?: ConfigSources,
 ): Promise<number> {
-  throw notImplemented(args, cwd, sources);
+  notImplemented(args, cwd, sources);
+  return await Promise.resolve(EXIT_ERROR);
 }
