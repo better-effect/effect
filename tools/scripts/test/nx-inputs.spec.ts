@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
@@ -18,7 +19,7 @@ function isRecord(value: unknown): value is Json {
 
 function readJson(relative: string): Json {
   const parsed: unknown = JSON.parse(readFileSync(path.join(REPO_ROOT, relative), 'utf8'));
-  if (!isRecord(parsed)) throw new Error(`${relative} is not a JSON object`);
+  assert(isRecord(parsed), `${relative} is not a JSON object`);
   return parsed;
 }
 
@@ -28,7 +29,7 @@ function field(value: unknown, key: string): unknown {
 
 function inputsOf(target: unknown): readonly unknown[] | undefined {
   const inputs = field(target, 'inputs');
-  return Array.isArray(inputs) ? (inputs as readonly unknown[]) : undefined;
+  return Array.isArray(inputs) ? inputs : undefined;
 }
 
 function missing(inputs: readonly unknown[]): readonly string[] {
