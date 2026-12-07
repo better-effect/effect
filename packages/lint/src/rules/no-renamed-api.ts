@@ -6,6 +6,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { declaredNames } from '../kit/emitted-names.ts';
 import { RENAMED_API } from '../kit/renamed-api.ts';
 import type { RenamedApi } from '../kit/renamed-api.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
@@ -26,15 +27,14 @@ function rowFor(source: string | undefined, name: string | undefined): RenamedAp
 
 function statementsOf(program: Node): readonly NodeRecord[] {
   const body = asRecord(program)['body'];
-  return Array.isArray(body) ? (body as readonly unknown[]).filter(isRecord) : [];
+  return listOf(body).filter(isRecord);
 }
 
 function specifiersOf(declaration: NodeRecord): readonly NodeRecord[] {
   const specifiers = declaration['specifiers'];
-  return Array.isArray(specifiers) ? (specifiers as readonly unknown[]).filter(isRecord) : [];
+  return listOf(specifiers).filter(isRecord);
 }
 
-/** Rewrites a renamed public name of a better-effect package to its new name (the table is `RENAMED_API`). */
 export const noRenamedApiRule: YagniRule = defineYagniRule({
   name: 'no-renamed-api',
   meta: {
@@ -59,12 +59,11 @@ export const noRenamedApiRule: YagniRule = defineYagniRule({
       });
     };
 
-    /** Identifiers that resolve to the import binding `local` of the module scope, in source order. */
     const referencesTo = (moduleScope: Scope | undefined, local: string): readonly NodeRecord[] => {
       const variable = moduleScope?.set.get(local);
       if (variable === undefined) return [];
       return variable.references
-        .map((reference) => reference.identifier as unknown as NodeRecord)
+        .map((reference) => asRecord(reference.identifier))
         .filter((identifier) => nameOf(identifier) === local);
     };
 

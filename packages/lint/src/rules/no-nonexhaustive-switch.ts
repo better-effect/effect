@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, nodesOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { enclosingFunction } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -14,21 +14,19 @@ import {
 } from './no-nonexhaustive-switch/clauses.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Options of `no-nonexhaustive-switch`. */
 export interface NoNonexhaustiveSwitchOptions {
-  /** Discriminant member names whose `switch` must end in an exhaustive default. */
   readonly keys: readonly string[];
 }
 
-/** Default of `keys`: the failure tag keys (DL-58 flips them in one place) and the result `kind`. */
-export const DEFAULT_TAG_SWITCH_KEYS: readonly string[] = [...FAILURE_TAG_KEYS, 'kind'];
+export const DEFAULT_TAG_SWITCH_KEYS: readonly string[] = Object.freeze([
+  ...FAILURE_TAG_KEYS,
+  'kind',
+]);
 
-/** Default options. */
-export const DEFAULT_NO_NONEXHAUSTIVE_SWITCH_OPTIONS: NoNonexhaustiveSwitchOptions = {
+export const DEFAULT_NO_NONEXHAUSTIVE_SWITCH_OPTIONS: NoNonexhaustiveSwitchOptions = Object.freeze({
   keys: DEFAULT_TAG_SWITCH_KEYS,
-};
+});
 
-/** True when a missing default can be appended safely after the last clause. */
 function canInsertDefault(
   statement: NodeRecord,
   target: NodeRecord,
@@ -44,7 +42,6 @@ function canInsertDefault(
   );
 }
 
-/** Reports a `switch` on a failure tag or a result `kind` that has no exhaustive default. */
 export const noNonexhaustiveSwitchRule: YagniRule = defineYagniRule({
   name: 'no-nonexhaustive-switch',
   meta: {
@@ -75,7 +72,7 @@ export const noNonexhaustiveSwitchRule: YagniRule = defineYagniRule({
         const statement = asRecord(node);
         const cases = statement['cases'];
         if (!Array.isArray(cases) || cases.length === 0) return;
-        const clauses = cases as readonly NodeRecord[];
+        const clauses = nodesOf(cases);
         const target = discriminantObject(statement['discriminant'], keys);
         if (target === undefined) return;
         const fallback = clauses.find((clause) => clause['test'] === null);

@@ -1,4 +1,4 @@
-import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -10,12 +10,14 @@ import type { BeName } from '../kit/better-effect-imports.ts';
 import { taggedHeritage } from '../kit/failure-tag.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { superTypeArgs } from '../kit/text.ts';
+import { isProgramNode, listOf } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Default of the `allowedBases` option: base classes that are already tagged or deliberately plain. */
-export const DEFAULT_ALLOWED_BASES: readonly string[] = ['TimeoutLimitError', 'OpFailure'];
+export const DEFAULT_ALLOWED_BASES: readonly string[] = Object.freeze([
+  'TimeoutLimitError',
+  'OpFailure',
+]);
 
-/** Native error constructors, judged like any identifier ending in `Error`. */
 const NATIVE_ERRORS: ReadonlySet<string> = new Set([
   'Error',
   'TypeError',
@@ -33,12 +35,10 @@ function isErrorLike(name: string): boolean {
   return NATIVE_ERRORS.has(name) || name.endsWith('Error');
 }
 
-/** Quote character a replacement of `tag` keeps: the literal's own quote, or a backtick for a template literal. */
 function quoteOf(tag: NodeRecord): string {
   return tag['type'] === 'TemplateLiteral' ? '`' : String(tag['raw']).charAt(0);
 }
 
-/** Requires failure classes to extend `NamedError(name)` with a string equal to the class name (H7: that string is `name`); the rename is only ever a suggestion (decision #63), it can break `recover(op, { OldName })` elsewhere. */
 export const noNameClassMismatchRule: YagniRule = defineYagniRule({
   name: 'no-name-class-mismatch',
   meta: {
@@ -64,13 +64,11 @@ export const noNameClassMismatchRule: YagniRule = defineYagniRule({
     let beNames: ReadonlyMap<string, BeName> = new Map();
     let beNamespaces: ReadonlyMap<string, string> = new Map();
 
-    /** `NamedError('X')<...>` reads as an instantiation expression in some parsers; the call inside is what matters. */
     const baseExpression = (base: NodeRecord): NodeRecord => {
       const inner = base['expression'];
       return base['type'] === 'TSInstantiationExpression' && isRecord(inner) ? inner : base;
     };
 
-    /** Innermost callee of a curried call such as `Schema.TaggedError<Y>()('Y', {})`. */
     const innerCallee = (base: NodeRecord): NodeRecord | undefined => {
       let current: unknown = base['callee'];
       while (
@@ -93,7 +91,7 @@ export const noNameClassMismatchRule: YagniRule = defineYagniRule({
     const checkTagged = (node: NodeRecord, call: NodeRecord): void => {
       const name = isRecord(node['id']) ? node['id']['name'] : undefined;
       const args = call['arguments'];
-      const first: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
+      const first: unknown = listOf(args)[0];
       const tag = stringTextOf(first);
       if (typeof name !== 'string' || !isRecord(first) || tag === undefined || tag === name) return;
       const quote = quoteOf(first);
@@ -158,10 +156,8 @@ export const noNameClassMismatchRule: YagniRule = defineYagniRule({
       Program(program: Node): void {
         beNames = betterEffectNames(program);
         beNamespaces = betterEffectNamespaces(program);
-        bindings = collectBindingsWithGlobals(
-          context.sourceCode,
-          program as unknown as ESTree.Program,
-        );
+        if (!isProgramNode(program)) return;
+        bindings = collectBindingsWithGlobals(context.sourceCode, program);
       },
       ClassDeclaration: checkClass,
       ClassExpression: checkClass,

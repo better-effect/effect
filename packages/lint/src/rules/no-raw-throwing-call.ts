@@ -1,6 +1,6 @@
 import { builtinModules } from 'node:module';
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rootIdentifier } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, nodesOf, parentOf, rootIdentifier } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { createCoreImports, isFunctionNode, isOpBody } from '../kit/core-ops.ts';
 import type { CoreImports } from '../kit/core-ops.ts';
@@ -8,13 +8,12 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames, resolvesToImport, scopeOf } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Default of the `allow` option: no package is exempt. */
-export const DEFAULT_ALLOW: readonly string[] = [];
+export const DEFAULT_ALLOW: readonly string[] = Object.freeze([]);
 
-/** Default of the `airlockDirs` option: directory names that mark a module of airlocks. */
-export const DEFAULT_AIRLOCK_DIRS: readonly string[] = ['airlocks'];
+export const DEFAULT_AIRLOCK_DIRS: readonly string[] = Object.freeze(['airlocks']);
 
 interface RawCallOptions {
   readonly allow: readonly string[];
@@ -25,15 +24,13 @@ const BUILTINS: ReadonlySet<string> = new Set(
   builtinModules.map((name) => name.split('/')[0] ?? name),
 );
 
-const OWN_CODE_PREFIXES: readonly string[] = ['.', '#', '@/', '~/'];
+const OWN_CODE_PREFIXES: readonly string[] = Object.freeze(['.', '#', '@/', '~/']);
 
-/** Package name of a module specifier (`@scope/pkg/sub` -> `@scope/pkg`, `zod/v4` -> `zod`). */
 export function packageOf(specifier: string): string {
   const parts = specifier.split('/');
   return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier);
 }
 
-/** True when the specifier names a package that this rule treats as third party. */
 function isThirdParty(specifier: string, allow: readonly string[]): boolean {
   if (OWN_CODE_PREFIXES.some((prefix) => specifier.startsWith(prefix))) return false;
   if (specifier.startsWith('node:')) return false;
@@ -45,7 +42,6 @@ function isThirdParty(specifier: string, allow: readonly string[]): boolean {
   return !allow.includes(name);
 }
 
-/** The constant name of a declarator `const x = airlock(...)`, or undefined. */
 function airlockDeclaratorName(declarator: NodeRecord, core: CoreImports): string | undefined {
   const id = declarator['id'];
   const init = declarator['init'];
@@ -58,13 +54,12 @@ function airlockDeclaratorName(declarator: NodeRecord, core: CoreImports): strin
   return isAirlock ? String(id['name']) : undefined;
 }
 
-/** Names of the top-level constants initialised with a core `airlock(...)` call. */
 function airlockConstants(program: Node, core: CoreImports): ReadonlySet<string> {
   const found = new Set<string>();
   const body = asRecord(program)['body'];
-  for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
+  for (const statement of listOf(body)) {
     if (!isRecord(statement) || statement['type'] !== 'VariableDeclaration') continue;
-    for (const declarator of statement['declarations'] as readonly NodeRecord[]) {
+    for (const declarator of nodesOf(statement['declarations'])) {
       const name = airlockDeclaratorName(declarator, core);
       if (name !== undefined) found.add(name);
     }
@@ -72,7 +67,6 @@ function airlockConstants(program: Node, core: CoreImports): ReadonlySet<string>
   return found;
 }
 
-/** Reports awaited or returned third-party calls inside an op body that skip an airlock. */
 export const noRawThrowingCallRule: YagniRule = defineYagniRule({
   name: 'no-raw-throwing-call',
   meta: {
@@ -99,7 +93,6 @@ export const noRawThrowingCallRule: YagniRule = defineYagniRule({
     let imports: ReadonlyMap<string, ImportedName> = new Map();
     let wrappers: ReadonlySet<string> = new Set();
 
-    /** Name bound by an import (not shadowed) whose module satisfies `accept`. */
     const importedFrom = (
       identifier: NodeRecord | undefined,
       accept: (source: string) => boolean,
@@ -117,12 +110,10 @@ export const noRawThrowingCallRule: YagniRule = defineYagniRule({
     const isAirlockDirModule = (source: string): boolean =>
       source.split('/').some((segment) => options.airlockDirs.includes(segment));
 
-    /** True when `callee` is `airlock(...)`, a same-file airlock constant or an airlock imported from an airlocks folder. */
     const isAirlockCallee = (callee: NodeRecord): boolean =>
       core.isLocalAirlock(callee, wrappers) ||
       (callee['type'] === 'Identifier' && importedFrom(callee, isAirlockDirModule));
 
-    /** True when `fn` is the first argument of an airlock callee call. */
     const isAirlockCallback = (fn: NodeRecord): boolean => {
       const owner = parentOf(fn);
       const args = owner?.['arguments'];
@@ -136,7 +127,6 @@ export const noRawThrowingCallRule: YagniRule = defineYagniRule({
       );
     };
 
-    /** `inside`: the call is within an op body and not within an airlock callback. */
     const insideRawPlace = (call: NodeRecord): boolean => {
       let current = parentOf(call);
       while (current !== undefined) {
@@ -149,7 +139,6 @@ export const noRawThrowingCallRule: YagniRule = defineYagniRule({
       return false;
     };
 
-    /** The call's result is awaited, returned, or the expression body of an arrow function. */
     const isConsumed = (call: NodeRecord): boolean => {
       const parent = parentOf(call);
       if (parent === undefined) return false;

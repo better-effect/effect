@@ -1,10 +1,11 @@
 import type { Context, Scope } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, parentOf } from '../kit/ast.ts';
+import { asNode, asRecord, identifierName, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { ERASED_WRAPPERS, globalRoots } from '../kit/platform-globals.ts';
 import type { GlobalRoot, GlobalScope } from '../kit/platform-globals.ts';
+import { declaredVariablesAt } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
 const RULE_NAME = 'no-weakmap-side-table';
@@ -20,8 +21,10 @@ const CLIMBED: ReadonlySet<string> = new Set([
   'ChainExpression',
   'ParenthesizedExpression',
 ]);
-const DISABLE_NEXT_LINE: RegExp = /^(?:eslint|oxlint|rslint)-disable-next-line(?:\s|$)/u;
-const DECISION_ID: RegExp = /\bDL-[1-9]\d*\b/u;
+const DISABLE_NEXT_LINE: RegExp = Object.freeze(
+  /^(?:eslint|oxlint|rslint)-disable-next-line(?:\s|$)/u,
+);
+const DECISION_ID: RegExp = Object.freeze(/\bDL-[1-9]\d*\b/u);
 
 type ScopeVariable = Scope['variables'][number];
 type ScopeReference = ScopeVariable['references'][number];
@@ -83,8 +86,7 @@ function written(reference: ScopeReference): NodeRecord | undefined {
 }
 
 function declaredVariables(context: Context, declarator: NodeRecord): readonly ScopeVariable[] {
-  const node = asNode(declarator) as Parameters<Context['sourceCode']['getDeclaredVariables']>[0];
-  return context.sourceCode.getDeclaredVariables(node);
+  return declaredVariablesAt(context.sourceCode, declarator);
 }
 
 function enqueueReads(
@@ -95,7 +97,7 @@ function enqueueReads(
   for (const reference of variable.references) {
     if (!reference.isRead()) continue;
     pending.push({
-      node: reference.identifier as unknown as NodeRecord,
+      node: asRecord(reference.identifier),
       globalName,
     });
   }
@@ -181,7 +183,7 @@ function recordResolved(variable: ScopeVariable, found: Map<NodeRecord, ScopeVar
   for (const reference of variable.references) {
     const bound = reference.resolved;
     if (bound === null) continue;
-    found.set(reference.identifier as unknown as NodeRecord, bound);
+    found.set(asRecord(reference.identifier), bound);
   }
 }
 
@@ -224,7 +226,7 @@ function reportSideTables(context: Context, globalScope: GlobalScope): void {
   for (const [variable, globalName] of aliases) {
     for (const reference of variable.references) {
       if (!reference.isRead()) continue;
-      reportConstruction(context, reference.identifier as unknown as NodeRecord, globalName, seen);
+      reportConstruction(context, asRecord(reference.identifier), globalName, seen);
     }
   }
 }
@@ -253,7 +255,6 @@ function reportDirectives(context: Context): void {
   }
 }
 
-/** Reports a module-level WeakMap or WeakSet side table. */
 export const noWeakmapSideTableRule: YagniRule = defineYagniRule({
   name: RULE_NAME,
   meta: {

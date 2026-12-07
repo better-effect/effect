@@ -7,10 +7,10 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { coreExportOf, coreNames, isContextCallee, opContextAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { isTestFile } from '../kit/test-file.ts';
+import { declaredVariablesAt, listOf } from '../kit/node-guards.ts';
 import { isCheckingReference, patternNamesKind } from './no-ignored-outcome/references.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Reports a dropped or never-checked result of `run` or `settle`. */
 export const noIgnoredOutcomeRule: YagniRule = defineYagniRule({
   name: 'no-ignored-outcome',
   meta: {
@@ -27,18 +27,16 @@ export const noIgnoredOutcomeRule: YagniRule = defineYagniRule({
     let names: CoreNames = new Map();
     let expectOkName: string | undefined;
 
-    /** `use(...)` / `ctx.use(...)` through the context of the enclosing op body. */
     const isUseCall = (call: NodeRecord): boolean => {
       const access = opContextAt(call, names);
       return access !== undefined && isContextCallee(call['callee'], access, 'use');
     };
 
-    /** `run(...)` or `use(settle(...))`. */
     const isProducer = (node: unknown): boolean => {
       if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
       if (coreExportOf(node['callee'], names) === 'run') return true;
       if (!isUseCall(node) || !Array.isArray(node['arguments'])) return false;
-      const inner = (node['arguments'] as readonly unknown[])[0];
+      const inner = listOf(node['arguments'])[0];
       return (
         isRecord(inner) &&
         inner['type'] === 'CallExpression' &&
@@ -83,15 +81,11 @@ export const noIgnoredOutcomeRule: YagniRule = defineYagniRule({
         return;
       }
       if (id['type'] !== 'Identifier') return;
-      const checked = context.sourceCode
-        .getDeclaredVariables(
-          node as unknown as Parameters<typeof context.sourceCode.getDeclaredVariables>[0],
-        )
-        .some((variable) =>
-          variable.references.some((reference) =>
-            isCheckingReference(reference.identifier as unknown as NodeRecord),
-          ),
-        );
+      const checked = declaredVariablesAt(context.sourceCode, node).some((variable) =>
+        variable.references.some((reference) =>
+          isCheckingReference(asRecord(reference.identifier)),
+        ),
+      );
       if (!checked) context.report({ node, messageId: 'ignoredOutcome' });
     };
 

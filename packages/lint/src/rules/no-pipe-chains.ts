@@ -7,9 +7,9 @@ import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { importedNames, isImportedCallee, resolvesToImport, scopeOf } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Names of the free helpers that build a chain. */
 export const CHAIN_HELPERS: ReadonlySet<string> = new Set(['pipe', 'flow']);
 
 function isChainSource(source: string): boolean {
@@ -18,7 +18,6 @@ function isChainSource(source: string): boolean {
   );
 }
 
-/** Reports `pipe(...)`, `flow(...)` and `.pipe(...)` chains that involve an Effect or better-effect binding. */
 export const noPipeChainsRule: YagniRule = defineYagniRule({
   name: 'no-pipe-chains',
   meta: {
@@ -32,7 +31,6 @@ export const noPipeChainsRule: YagniRule = defineYagniRule({
     let bindings: ReadonlyMap<string, EffectBinding> = new Map();
     let imports: ReadonlyMap<string, ImportedName> = new Map();
 
-    /** True when the identifier resolves to an import of effect or better-effect (nearer declarations shadow it). */
     const isEffectImport = (identifier: NodeRecord): boolean => {
       const name = String(identifier['name']);
       const entry = imports.get(name);
@@ -48,7 +46,6 @@ export const noPipeChainsRule: YagniRule = defineYagniRule({
       return root !== undefined && isEffectImport(root);
     };
 
-    /** `pipe` / `flow` of `effect` as a bare name: root import, or an alias of the `effect/Function` import. */
     const isFreeChainHelper = (callee: NodeRecord): boolean => {
       if (callee['type'] === 'Identifier') {
         const entry = imports.get(String(callee['name']));
@@ -91,9 +88,7 @@ export const noPipeChainsRule: YagniRule = defineYagniRule({
         ) {
           return;
         }
-        const args = Array.isArray(call['arguments'])
-          ? (call['arguments'] as readonly unknown[])
-          : [];
+        const args = Array.isArray(call['arguments']) ? listOf(call['arguments']) : [];
         if (isRooted(callee['object']) || args.some((argument) => isRooted(argument))) {
           context.report({ node: asNode(property), messageId: 'pipeChain' });
         }

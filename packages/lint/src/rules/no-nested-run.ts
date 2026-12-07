@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, nodesOf, parentOf, rangeOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { accessOfParam, createCoreImports, emptyParens, opBodyAt } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -7,18 +7,15 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { isImportedCallee } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Default of the `airlockDirs` option: directory names whose files may call `run` (inbound recipes). */
-export const DEFAULT_AIRLOCK_DIRS: readonly string[] = ['airlocks'];
+export const DEFAULT_AIRLOCK_DIRS: readonly string[] = Object.freeze(['airlocks']);
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
-/** True when a directory of the path is named in `dirs`. */
 function inDirectory(filename: string, dirs: readonly string[]): boolean {
   const parts = filename.split(/[\\/]/);
   return parts.slice(0, -1).some((part) => dirs.includes(part));
 }
 
-/** Reports `run(...)` inside an op body and suggests `use(...)`. */
 export const noNestedRunRule: YagniRule = defineYagniRule({
   name: 'no-nested-run',
   meta: {
@@ -39,12 +36,10 @@ export const noNestedRunRule: YagniRule = defineYagniRule({
     let exempt = false;
     const core = createCoreImports(context);
 
-    /** The callee is the core `run`: a bare name that still resolves to the import, or a namespace member. */
     const isCoreRun = (callee: NodeRecord): boolean =>
       core.memberOf(callee) === 'run' &&
       (callee['type'] !== 'Identifier' || isImportedCallee(context, callee));
 
-    /** Suggestion that rewrites the awaited call to `use(sub)`, or undefined when no safe rewrite exists. */
     const suggestionOf = (
       call: NodeRecord,
       body: NodeRecord,
@@ -52,7 +47,7 @@ export const noNestedRunRule: YagniRule = defineYagniRule({
       | { readonly messageId: string; readonly fix: (fixer: Fixer) => Edit | Edit[] }
       | undefined => {
       const parent = parentOf(call);
-      const args = call['arguments'] as readonly NodeRecord[];
+      const args = nodesOf(call['arguments']);
       const first = args[0];
       if (
         parent?.['type'] !== 'AwaitExpression' ||
@@ -64,7 +59,7 @@ export const noNestedRunRule: YagniRule = defineYagniRule({
       const source = context.sourceCode.text;
       const [start, end] = rangeOf(call);
       const sub = context.sourceCode.getText(asNode(first));
-      const params = body['params'] as readonly NodeRecord[];
+      const params = nodesOf(body['params']);
       const param = params[0];
       const access = accessOfParam(param, 'use');
       if (access !== undefined) {
@@ -84,7 +79,7 @@ export const noNestedRunRule: YagniRule = defineYagniRule({
             };
       }
       if (param['type'] !== 'ObjectPattern') return undefined;
-      const properties = param['properties'] as readonly NodeRecord[];
+      const properties = nodesOf(param['properties']);
       if (properties.some((property) => property['type'] === 'RestElement')) return undefined;
       const last = properties[properties.length - 1];
       const [patternStart, patternEnd] = rangeOf(param);
@@ -94,7 +89,7 @@ export const noNestedRunRule: YagniRule = defineYagniRule({
           call2(fixer),
           last === undefined
             ? fixer.replaceTextRange([patternStart, patternEnd], '{ use }')
-            : fixer.insertTextAfterRange(rangeOf(last) as [number, number], ', use'),
+            : fixer.insertTextAfterRange(span(last), ', use'),
         ],
       };
     };

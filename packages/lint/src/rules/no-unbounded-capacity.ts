@@ -9,17 +9,14 @@ import {
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import { objectProperty } from '../kit/options.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { listOf, scopeAt } from '../kit/node-guards.ts';
 
-/** Whether an unbounded `concurrency` option is checked too; off by default. */
 export const DEFAULT_FLAG_CONCURRENCY = false;
 
-/** Options of `no-unbounded-capacity`. */
 export interface NoUnboundedCapacityOptions {
-  /** Also report an unbounded `concurrency` option of a better-effect call. */
   readonly flagConcurrency?: boolean;
 }
 
-/** Reports an `Infinity` capacity on a channel, topic or semaphore . */
 export const noUnboundedCapacityRule: YagniRule = defineYagniRule({
   name: 'no-unbounded-capacity',
   meta: {
@@ -53,14 +50,13 @@ export const noUnboundedCapacityRule: YagniRule = defineYagniRule({
         const sourceCode = context.sourceCode;
         const commentLines = new Set<number>();
         for (const comment of sourceCode.getAllComments()) {
-          const loc = sourceCode.getLocFromIndex(rangeOf(comment as unknown as NodeRecord)[0]);
-          const end = sourceCode.getLocFromIndex(rangeOf(comment as unknown as NodeRecord)[1]);
+          const [commentStart, commentEnd] = comment.range;
+          const loc = sourceCode.getLocFromIndex(commentStart);
+          const end = sourceCode.getLocFromIndex(commentEnd);
           for (let line = loc.line; line <= end.line; line += 1) commentLines.add(line);
         }
         const isUnshadowedGlobal = (node: NodeRecord, name: string): boolean => {
-          let scope: Scope | null = sourceCode.getScope(
-            asNode(node) as Parameters<typeof sourceCode.getScope>[0],
-          );
+          let scope: Scope | null = scopeAt(sourceCode, node);
           while (scope !== null) {
             const variable = scope.set.get(name);
             if (variable !== undefined && variable.defs.length > 0) return false;
@@ -112,7 +108,7 @@ export const noUnboundedCapacityRule: YagniRule = defineYagniRule({
             flag(valueOf(first, 'capacity'), false);
           }
           if (flagConcurrency && Array.isArray(args)) {
-            for (const arg of args as readonly unknown[]) flag(valueOf(arg, 'concurrency'), true);
+            for (const arg of listOf(args)) flag(valueOf(arg, 'concurrency'), true);
           }
         };
         const walk = (node: NodeRecord): void => {

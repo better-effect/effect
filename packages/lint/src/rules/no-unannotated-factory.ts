@@ -9,18 +9,15 @@ import {
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames } from '../kit/imports.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { wireMapOf, unannotatedParams } from './no-unannotated-factory/factories.ts';
 
-/** Name of the deps type the suggestion anchors a `wire` map to. */
 export const DEFAULT_DEPS_TYPE_NAME = 'AppDeps';
 
-/** Options of `no-unannotated-factory`. */
 export interface NoUnannotatedFactoryOptions {
-  /** Name of the deps type the suggestion uses in `satisfies Factories<...>`. */
   readonly depsTypeName?: string;
 }
 
-/** Reports a `wire` factory that reads its deps without a type anchor . */
 export const noUnannotatedFactoryRule: YagniRule = defineYagniRule({
   name: 'no-unannotated-factory',
   meta: {
@@ -94,11 +91,10 @@ export const noUnannotatedFactoryRule: YagniRule = defineYagniRule({
   },
 });
 
-/** True when the program declares a `type` alias or `interface` with this name at its top level. */
 function declaresType(program: NodeRecord, name: string): boolean {
   const body = program['body'];
   if (!Array.isArray(body)) return false;
-  return (body as readonly unknown[]).some((statement) => {
+  return listOf(body).some((statement) => {
     if (!isRecord(statement)) return false;
     const declaration =
       statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;

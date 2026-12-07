@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   accessOfParam,
@@ -13,17 +13,20 @@ import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isStringLiteral, memberName, someOutsideFunctions } from '../kit/scan.ts';
+import { childOf, listOf } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
-/** How `use and the run signal are reachable in the judged function (texts, or undefined when not bound). */
 interface Reach {
   readonly use: string | undefined;
   readonly signal: string | undefined;
 }
 
-/** Reports a catch or `.catch` in an op that eats an abort. */
+function isCallbackFunction(node: NodeRecord): boolean {
+  return node['type'] === 'ArrowFunctionExpression' || node['type'] === 'FunctionExpression';
+}
+
 export const noSignalSwallowRule: YagniRule = defineYagniRule({
   name: 'no-signal-swallow',
   meta: {
@@ -43,12 +46,11 @@ export const noSignalSwallowRule: YagniRule = defineYagniRule({
     const textOf = (node: unknown): string | undefined =>
       isRecord(node) ? context.sourceCode.getText(asNode(node)) : undefined;
 
-    /** Reach of the nearest enclosing op body or airlock callback, or undefined outside both. */
     const reachAt = (node: NodeRecord): Reach | undefined => {
       let current = parentOf(node);
       while (current !== undefined) {
         if (isFunctionNode(current)) {
-          const first = (current['params'] as readonly unknown[])[0];
+          const first = listOf(current['params'])[0];
           if (isOpBody(current, names)) {
             return {
               use: accessOfParam(first, 'use')?.text,
@@ -65,16 +67,15 @@ export const noSignalSwallowRule: YagniRule = defineYagniRule({
       return undefined;
     };
 
-    /** True for a call of the op context `use`, or a call given the run signal. */
     const carriesAbort = (node: unknown, reach: Reach): boolean => {
       if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
       if (reach.use !== undefined && textOf(node['callee']) === reach.use) return true;
-      return (node['arguments'] as readonly unknown[]).some((argument) => {
+      return listOf(node['arguments']).some((argument) => {
         if (!isRecord(argument)) return false;
         if (reach.signal !== undefined && textOf(argument) === reach.signal) return true;
         return (
           argument['type'] === 'ObjectExpression' &&
-          (argument['properties'] as readonly NodeRecord[]).some((property) => {
+          nodesOf(argument['properties']).some((property) => {
             const key = property['key'];
             return (
               property['type'] === 'Property' &&
@@ -87,7 +88,6 @@ export const noSignalSwallowRule: YagniRule = defineYagniRule({
       });
     };
 
-    /** True when the handler throws, reads the signal state or checks for an abort error. */
     const handles = (root: NodeRecord, reach: Reach): boolean =>
       someOutsideFunctions(root, (node) => {
         if (node['type'] === 'ThrowStatement') return true;
@@ -115,8 +115,9 @@ export const noSignalSwallowRule: YagniRule = defineYagniRule({
         return undefined;
       }
       const name = isRecord(param) ? String(param['name']) : 'error';
-      const block = clause['body'] as NodeRecord;
-      const first = (block['body'] as readonly NodeRecord[])[0];
+      const block = childOf(clause, 'body');
+      if (block === undefined) return undefined;
+      const first = nodesOf(block['body'])[0];
       if (first === undefined) return undefined;
       const [blockStart] = rangeOf(block);
       const [firstStart] = rangeOf(first);
@@ -145,11 +146,13 @@ export const noSignalSwallowRule: YagniRule = defineYagniRule({
         const clause = asRecord(node);
         const block = clause['body'];
         const owner = parentOf(clause);
-        if (!isRecord(block) || (block['body'] as readonly unknown[]).length === 0) return;
+        if (!isRecord(block) || listOf(block['body']).length === 0) return;
         if (owner === undefined || owner['type'] !== 'TryStatement') return;
         const reach = reachAt(clause);
         if (reach === undefined) return;
-        const awaits = someOutsideFunctions(owner['block'] as NodeRecord, (inner) => {
+        const tried = childOf(owner, 'block');
+        if (tried === undefined) return;
+        const awaits = someOutsideFunctions(tried, (inner) => {
           return inner['type'] === 'AwaitExpression' && carriesAbort(inner['argument'], reach);
         });
         if (!awaits || handles(block, reach)) return;
@@ -163,19 +166,17 @@ export const noSignalSwallowRule: YagniRule = defineYagniRule({
       CallExpression(node: Node): void {
         const call = asRecord(node);
         const callee = call['callee'];
-        const handler = (call['arguments'] as readonly NodeRecord[])[0];
+        const handler = nodesOf(call['arguments'])[0];
         if (memberName(callee) !== 'catch' || !isRecord(callee) || handler === undefined) return;
-        if (
-          handler['type'] !== 'ArrowFunctionExpression' &&
-          handler['type'] !== 'FunctionExpression'
-        ) {
-          return;
-        }
+        if (!isCallbackFunction(handler)) return;
         const reach = reachAt(call);
         if (reach === undefined || !carriesAbort(callee['object'], reach)) return;
-        if (handles(handler['body'] as NodeRecord, reach)) return;
+        const handlerBody = childOf(handler, 'body');
+        const property = childOf(callee, 'property');
+        if (handlerBody === undefined || property === undefined || handles(handlerBody, reach))
+          return;
         context.report({
-          node: asNode(callee['property'] as NodeRecord),
+          node: asNode(property),
           messageId: 'abortSwallowed',
         });
       },

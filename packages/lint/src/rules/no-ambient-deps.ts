@@ -6,32 +6,29 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { coreNames, isFunctionNode, isOpBody, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { importSources, variableNamed } from '../kit/imports.ts';
+import { scopeAt } from '../kit/node-guards.ts';
 import { isSingletonInit } from './no-ambient-deps/singletons.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Names that may be read although they are ambient: none by default. */
-export const DEFAULT_ALLOW: readonly string[] = [];
+export const DEFAULT_ALLOW: readonly string[] = Object.freeze([]);
 
-/** Global names that count as ambient. */
-export const DEFAULT_GLOBALS: readonly string[] = ['process', 'console'];
+export const DEFAULT_GLOBALS: readonly string[] = Object.freeze(['process', 'console']);
 
-/** Options of `no-ambient-deps`. */
 export interface NoAmbientDepsOptions {
-  /** Names that may be read; a given list replaces the default. */
   readonly allow: readonly string[];
-  /** Global names that count as ambient; a given list replaces the default. */
   readonly globals: readonly string[];
 }
 
-/** Default options. */
-export const DEFAULT_NO_AMBIENT_DEPS_OPTIONS: NoAmbientDepsOptions = {
+export const DEFAULT_NO_AMBIENT_DEPS_OPTIONS: NoAmbientDepsOptions = Object.freeze({
   allow: DEFAULT_ALLOW,
   globals: DEFAULT_GLOBALS,
-};
+});
 
-const NAME_LIST = { type: 'array', items: { type: 'string', minLength: 1 } } as const;
+const NAME_LIST = Object.freeze({
+  type: 'array',
+  items: Object.freeze({ type: 'string', minLength: 1 }),
+} as const);
 
-/** Reports an op body that reads a global or a module-level singleton instead of its deps. */
 export const noAmbientDepsRule: YagniRule = defineYagniRule({
   name: 'no-ambient-deps',
   meta: {
@@ -56,7 +53,6 @@ export const noAmbientDepsRule: YagniRule = defineYagniRule({
     let allow: ReadonlySet<string> = new Set(DEFAULT_ALLOW);
     let globals: ReadonlySet<string> = new Set(DEFAULT_GLOBALS);
 
-    /** `process.env`: the identifier is the object of a member read of `env`. */
     const isProcessEnv = (identifier: NodeRecord): boolean => {
       const parent = identifier['parent'];
       if (identifier['name'] !== 'process' || !isRecord(parent)) return false;
@@ -66,7 +62,6 @@ export const noAmbientDepsRule: YagniRule = defineYagniRule({
       return parent['computed'] === true ? property['value'] === 'env' : property['name'] === 'env';
     };
 
-    /** A module-level `const` whose initialiser builds a singleton. */
     const isModuleSingleton = (variable: Variable): boolean => {
       if (variable.scope.type !== 'module' && variable.scope.type !== 'global') return false;
       const declarator: unknown = variable.defs[0]?.node;
@@ -89,10 +84,8 @@ export const noAmbientDepsRule: YagniRule = defineYagniRule({
       if (!isFunctionNode(record) || !isOpBody(record, names)) return;
       if (opBodyAt(record, names) !== undefined) return;
       const reported = new Set<string>();
-      for (const reference of context.sourceCode.getScope(
-        fn as unknown as Parameters<typeof context.sourceCode.getScope>[0],
-      ).through) {
-        const identifier = reference.identifier as unknown as NodeRecord;
+      for (const reference of scopeAt(context.sourceCode, fn)?.through ?? []) {
+        const identifier = asRecord(reference.identifier);
         const name = String(identifier['name']);
         const [start] = rangeOf(identifier);
         const key = String(start);

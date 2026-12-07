@@ -1,19 +1,17 @@
 import type { Context } from '@oxlint/plugins';
-import { asNode, isRecord } from '../../kit/ast.ts';
+import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { scopeAt } from '../../kit/node-guards.ts';
 import { declaredVariable } from './suggest.ts';
 import type { ClockMember } from './suggest.ts';
 
 type AmbientSource = 'Date.now' | 'new Date' | 'setTimeout' | 'setInterval' | 'Math.random';
 
-/** One ambient use found at a node. */
 export interface Classified {
   readonly source: AmbientSource;
   readonly member?: ClockMember;
   readonly wrap?: boolean;
 }
-
-type Scoped = Context['sourceCode']['getScope'];
 
 function memberCallShape(node: NodeRecord, object: string, property: string): boolean {
   const callee = node['callee'];
@@ -31,11 +29,9 @@ function memberCallShape(node: NodeRecord, object: string, property: string): bo
   );
 }
 
-/** Builds the classifier of one file: which ambient source (if any) a node is. */
 export function makeClassifier(context: Context): (node: NodeRecord) => Classified | undefined {
   const isGlobal = (name: string, at: NodeRecord): boolean =>
-    declaredVariable(context.sourceCode.getScope(asNode(at) as Parameters<Scoped>[0]), name) ===
-    undefined;
+    declaredVariable(scopeAt(context.sourceCode, at), name) === undefined;
   const memberCall = (node: NodeRecord, object: string, property: string): boolean =>
     memberCallShape(node, object, property) && isGlobal(object, node);
   const classifyNew = (node: NodeRecord): Classified | undefined => {

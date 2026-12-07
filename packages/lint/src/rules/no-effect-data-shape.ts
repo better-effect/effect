@@ -5,38 +5,34 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
 import { isTagKey, keyName } from '../kit/failure-provenance.ts';
+import { listOf } from '../kit/node-guards.ts';
 
-/** The `_tag` values that name an Effect data shape (Option, Either, Exit). */
-export const EFFECT_SHAPE_TAGS: readonly string[] = [
+export const EFFECT_SHAPE_TAGS: readonly string[] = Object.freeze([
   'Some',
   'None',
   'Left',
   'Right',
   'Success',
   'Failure',
-];
+]);
 
-/** Default of the `allowTags` option: no tag value is exempt. */
-export const DEFAULT_ALLOW_TAGS: readonly string[] = [];
+export const DEFAULT_ALLOW_TAGS: readonly string[] = Object.freeze([]);
 
 const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
 
-/** True for a member access that reads `_tag`: `x._tag`, `x['_tag']` or `` x[`_tag`] ``. */
 function isTagAccess(node: unknown): boolean {
   return isRecord(node) && node['type'] === 'MemberExpression' && keyName(node) === '_tag';
 }
 
-/** Literal nodes of a type annotation: the type itself, or the members of a union. */
 function literalTypes(type: unknown): readonly NodeRecord[] {
   if (!isRecord(type)) return [];
   if (type['type'] === 'TSUnionType' && Array.isArray(type['types'])) {
-    return (type['types'] as readonly unknown[]).flatMap(literalTypes);
+    return listOf(type['types']).flatMap(literalTypes);
   }
   const literal = type['type'] === 'TSLiteralType' ? type['literal'] : undefined;
   return isRecord(literal) ? [literal] : [];
 }
 
-/** Reports the string literals that name an Effect data shape (`_tag` of Option, Either or Exit). */
 export const noEffectDataShapeRule: YagniRule = defineYagniRule({
   name: 'no-effect-data-shape',
   meta: {

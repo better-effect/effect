@@ -8,6 +8,7 @@ import {
 } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { discoverSecrets } from './no-unlisted-secret/discover.ts';
 import type { DiscoverContext, FoundSecret } from './no-unlisted-secret/discover.ts';
 import { editFor, isListed, readListing } from './no-unlisted-secret/listing.ts';
@@ -21,7 +22,7 @@ function topLevelConstants(program: Node): ReadonlyMap<string, NodeRecord> {
   const constants = new Map<string, NodeRecord>();
   const body = asRecord(program)['body'];
   if (!Array.isArray(body)) return constants;
-  for (const statement of body as readonly unknown[]) {
+  for (const statement of listOf(body)) {
     for (const declarator of constDeclarators(statement)) {
       if (!isRecord(declarator)) continue;
       const id = declarator['id'];
@@ -34,7 +35,6 @@ function topLevelConstants(program: Node): ReadonlyMap<string, NodeRecord> {
   return constants;
 }
 
-/** Reports a secret wrapped in a config schema whose path is not in the `secrets` option of `config(...)`. */
 export const noUnlistedSecretRule: YagniRule = defineYagniRule({
   name: 'no-unlisted-secret',
   meta: {
@@ -66,7 +66,7 @@ export const noUnlistedSecretRule: YagniRule = defineYagniRule({
         const call = asRecord(node);
         if (!isBeCall(call, discover.names, discover.namespaces, 'config', 'config')) return;
         const args = call['arguments'];
-        let schema: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
+        let schema: unknown = listOf(args)[0];
         if (isRecord(schema) && schema['type'] === 'Identifier') {
           schema = discover.constants.get(String(schema['name']));
         }

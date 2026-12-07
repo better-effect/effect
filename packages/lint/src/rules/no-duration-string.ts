@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, nodesOf, rangeOf, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { accessOfParam, coreNames, namesContextMember, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
@@ -10,13 +10,17 @@ import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { importedNames } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Default of the `timeKeys` option: option keys of better-effect calls that hold a duration in milliseconds. */
-export const DEFAULT_TIME_KEYS: readonly string[] = ['delay', 'ttl', 'abandonAfter', 'max'];
+export const DEFAULT_TIME_KEYS: readonly string[] = Object.freeze([
+  'delay',
+  'ttl',
+  'abandonAfter',
+  'max',
+]);
 
-/** Leftover Effect member calls whose string arguments are durations. */
-export const EFFECT_DURATION_CALLS: readonly string[] = [
+export const EFFECT_DURATION_CALLS: readonly string[] = Object.freeze([
   'Effect.sleep',
   'Effect.timeout',
   'Effect.timeoutFail',
@@ -26,7 +30,7 @@ export const EFFECT_DURATION_CALLS: readonly string[] = [
   'Schedule.fixed',
   'Schedule.windowed',
   'Schedule.exponential',
-];
+]);
 
 function keyOf(property: NodeRecord): string | undefined {
   const key = property['key'];
@@ -37,7 +41,6 @@ function keyOf(property: NodeRecord): string | undefined {
   return typeof name === 'string' ? name : undefined;
 }
 
-/** Reports durations written as strings in time positions and rewrites the ones the grammar understands. */
 export const noDurationStringRule: YagniRule = defineYagniRule({
   name: 'no-duration-string',
   meta: {
@@ -76,7 +79,6 @@ export const noDurationStringRule: YagniRule = defineYagniRule({
       });
     };
 
-    /** Name under which the callee is imported from a better-effect module, or undefined. */
     const betterEffectImport = (callee: NodeRecord): ImportedName | undefined => {
       const identifier = callee['type'] === 'MemberExpression' ? callee['object'] : callee;
       if (!isRecord(identifier) || identifier['type'] !== 'Identifier') return undefined;
@@ -84,21 +86,17 @@ export const noDurationStringRule: YagniRule = defineYagniRule({
       return entry?.source.startsWith('@better-effect/') === true ? entry : undefined;
     };
 
-    /** The callee is the `sleep` of the surrounding op context (destructured or `<ctx>.sleep`). */
     const isContextSleep = (call: NodeRecord, callee: NodeRecord): boolean => {
       const body = opBodyAt(call, names);
       const params = body?.['params'];
-      const access = accessOfParam(
-        Array.isArray(params) ? (params[0] as unknown) : undefined,
-        'sleep',
-      );
+      const access = accessOfParam(listOf(params)[0], 'sleep');
       return access !== undefined && namesContextMember(callee, access, 'sleep');
     };
 
     const reportTimeKeys = (args: readonly unknown[]): void => {
       for (const argument of args) {
         if (!isRecord(argument) || argument['type'] !== 'ObjectExpression') continue;
-        for (const property of argument['properties'] as readonly NodeRecord[]) {
+        for (const property of nodesOf(argument['properties'])) {
           const key = keyOf(property);
           if (key !== undefined && timeKeys.includes(key)) reportString(property['value']);
         }
@@ -146,11 +144,7 @@ export const noDurationStringRule: YagniRule = defineYagniRule({
         const call = asRecord(node);
         const callee = call['callee'];
         if (!isRecord(callee)) return;
-        checkCall(
-          call,
-          callee,
-          Array.isArray(call['arguments']) ? (call['arguments'] as readonly unknown[]) : [],
-        );
+        checkCall(call, callee, listOf(call['arguments']));
       },
     };
   },

@@ -1,20 +1,18 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, nodesOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { airlockWrappers, createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
+import { childOf, listOf } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Default of the `networkCalls` option: function and member names that count as network calls. */
-export const DEFAULT_NETWORK_CALLS: readonly string[] = ['fetch', 'send', 'request'];
+export const DEFAULT_NETWORK_CALLS: readonly string[] = Object.freeze(['fetch', 'send', 'request']);
 
-/** Directory name that marks a module of airlocks (an airlock call is a network target by itself). */
 export const AIRLOCK_DIR = 'airlocks';
 
-/** Reports `retry` of a network call without `delay` or `policy`. */
 export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
   name: 'no-instant-network-retry',
   meta: {
@@ -35,7 +33,6 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
     const core = createCoreImports(context);
     let imports: ReadonlyMap<string, ImportedName> = new Map();
     let wrappers: ReadonlySet<string> = new Set();
-    /** Same-file constants and function declarations by name. */
     let bindings: ReadonlyMap<string, NodeRecord> = new Map();
 
     const collectBindings = (node: NodeRecord, into: Map<string, NodeRecord>): void => {
@@ -52,7 +49,6 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
       for (const child of childNodes(node)) collectBindings(child, into);
     };
 
-    /** True when the subtree holds a call of a network function. */
     const hasNetworkCall = (node: NodeRecord): boolean => {
       if (node['type'] === 'CallExpression') {
         const callee = node['callee'];
@@ -61,7 +57,7 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
             callee['type'] === 'Identifier'
               ? callee['name']
               : callee['type'] === 'MemberExpression' && callee['computed'] !== true
-                ? asRecord(callee['property'] as Node)['name']
+                ? childOf(callee, 'property')?.['name']
                 : undefined;
           if (typeof name === 'string' && networkCalls.includes(name)) return true;
         }
@@ -75,7 +71,6 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
       node['callee']['type'] === 'CallExpression' &&
       core.memberOf(node['callee']['callee']) === 'op';
 
-    /** True when the subtree builds an op whose body calls a network function. */
     const buildsNetworkOp = (node: NodeRecord): boolean => {
       if (isOpBuildCall(node)) {
         const args = node['arguments'];
@@ -92,7 +87,6 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
       return entry !== undefined && entry.source.split('/').includes(AIRLOCK_DIR);
     };
 
-    /** A retried call: an airlock call, a network op build, or a call of a same-file op factory. */
     const isNetworkCall = (target: NodeRecord): boolean => {
       const callee = target['callee'];
       if (!isRecord(callee)) return false;
@@ -103,7 +97,6 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
       return bound !== undefined && isFunctionNode(bound) && buildsNetworkOp(bound);
     };
 
-    /** The retried expression is a network target (airlock call, network op, or a call of an op factory). */
     const isNetworkTarget = (target: NodeRecord, depth = 0): boolean => {
       if (depth > 2) return false;
       if (target['type'] === 'CallExpression') return isNetworkCall(target);
@@ -114,11 +107,10 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
       return false;
     };
 
-    /** The retry options state no wait: absent, or an object literal with neither `delay` nor `policy`. */
     const lacksWait = (options: unknown): boolean => {
       if (options === undefined) return true;
       if (!isRecord(options) || options['type'] !== 'ObjectExpression') return false;
-      const properties = options['properties'] as readonly NodeRecord[];
+      const properties = nodesOf(options['properties']);
       if (properties.some((property) => property['type'] === 'SpreadElement')) return false;
       const keyed = (key: string): NodeRecord | undefined =>
         properties.find((property) => {
@@ -155,9 +147,7 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
       CallExpression(node: Node): void {
         const call = asRecord(node);
         if (core.memberOf(call['callee']) !== 'retry') return;
-        const args = Array.isArray(call['arguments'])
-          ? (call['arguments'] as readonly unknown[])
-          : [];
+        const args = Array.isArray(call['arguments']) ? listOf(call['arguments']) : [];
         const target = args[0];
         if (!isRecord(target) || !lacksWait(args[1]) || !isNetworkTarget(target)) return;
         context.report({ node: asNode(call), messageId: 'instantNetworkRetry' });

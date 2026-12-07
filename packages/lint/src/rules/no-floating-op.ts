@@ -6,7 +6,15 @@ import type {
   Type,
   TypeChecker,
 } from 'typescript';
-import { asNode, asRecord, droppedValues, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  droppedValues,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { droppedCallOf } from '../kit/call-shapes.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -25,34 +33,33 @@ import {
 } from '../kit/core-ops.ts';
 import type { CoreNames, OpContextAccess } from '../kit/core-ops.ts';
 import { floatingOwnedCall, stableOpContext } from '../kit/core-callee.ts';
+import { declaredVariablesAt } from '../kit/node-guards.ts';
 
-/** Core functions that return an op, which only `use` or `run` can run. */
 const OP_RETURNING: ReadonlySet<string> = new Set(['settle', 'asResult']);
 
-// TypeFlags and SymbolFlags values, read without importing `typescript` at run time.
 const FLAG_TYPE_PARAMETER = 262144;
 const FLAG_SUBSTITUTION = 33554432;
 const FLAG_ALIAS = 2097152;
 
-/** How many wrappers around an op type are opened, so that a self-referencing type ends the search. */
 const MAX_OP_UNWRAP_DEPTH = 4;
 
 const CORE_MODULE = '@better-effect/core';
 const OP_TYPE = 'Op';
 
-/** The `Op` symbols of core, found once for each program. */
 type CoreOpCache = WeakMap<object, ReadonlySet<TsSymbol>>;
 
-/** The types behind `NoInfer`, an intersection or a type parameter; undefined for any other type. */
+function isSubstitution(type: Type): type is SubstitutionType {
+  return (type.flags & FLAG_SUBSTITUTION) !== 0;
+}
+
 function wrappedTypes(checker: TypeChecker, type: Type): readonly Type[] | undefined {
-  if ((type.flags & FLAG_SUBSTITUTION) !== 0) return [(type as SubstitutionType).baseType];
+  if (isSubstitution(type)) return [type.baseType];
   if (type.isIntersection()) return type.types;
   if ((type.flags & FLAG_TYPE_PARAMETER) === 0) return undefined;
   const constraint = checker.getBaseConstraintOfType(type);
   return constraint === undefined || constraint === type ? [] : [constraint];
 }
 
-/** A type reached directly is an op by its name; behind a wrapper only an `Op` of core counts. */
 function isOpType(
   checker: TypeChecker,
   type: Type,
@@ -74,7 +81,6 @@ function isOpType(
 const isCoreSpecifier = (node: unknown): node is TsNode =>
   isRecord(node) && node['text'] === CORE_MODULE;
 
-/** The `Op` that the module at `specifier` exports and, for a re-export, the symbol it aliases. */
 function opExportOf(checker: TypeChecker, specifier: TsNode): readonly TsSymbol[] {
   const core = checker.getSymbolAtLocation(specifier);
   if (core === undefined) return [];
@@ -84,7 +90,6 @@ function opExportOf(checker: TypeChecker, specifier: TsNode): readonly TsSymbol[
   return aliased ? [exported, checker.getAliasedSymbol(exported)] : [exported];
 }
 
-/** Every `Op` of core that an import or export of the program's own files reaches, one per installation. */
 function findCoreOps({ program, checker }: TypedServices): ReadonlySet<TsSymbol> {
   const specifiers = program
     .getSourceFiles()
@@ -107,7 +112,6 @@ function coreOpsOf(cache: CoreOpCache, services: TypedServices): ReadonlySet<TsS
   return found;
 }
 
-/** Reports a dropped result of `use`, `settle` or `run`, or an op that is built and never run. */
 export const noFloatingOpRule: YagniRule = defineYagniRule({
   name: 'no-floating-op',
   meta: {
@@ -196,11 +200,6 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
       });
     };
 
-    /**
-     * Typed branch: an expression statement whose type is `Op<...>`, also behind `NoInfer`, as a
-     * member of an intersection or as the constraint of a type parameter; silent without type
-     * information.
-     */
     const reportTypedOp = (
       statement: NodeRecord,
       expression: NodeRecord,
@@ -230,23 +229,18 @@ export const noFloatingOpRule: YagniRule = defineYagniRule({
       });
     };
 
-    /** Reports a top-level, non-exported op constant that nothing references. */
     const checkDeclaration = (node: Node): void => {
       const declaration = asRecord(node);
       const parent = parentOf(declaration);
       if (parent?.['type'] !== 'Program' || !Array.isArray(declaration['declarations'])) return;
-      for (const declarator of declaration['declarations'] as readonly NodeRecord[]) {
+      for (const declarator of nodesOf(declaration['declarations'])) {
         const id = declarator['id'];
         if (!isRecord(id) || id['type'] !== 'Identifier' || !isOpBuild(declarator['init'], names)) {
           continue;
         }
-        const used = context.sourceCode
-          .getDeclaredVariables(
-            declarator as unknown as Parameters<typeof context.sourceCode.getDeclaredVariables>[0],
-          )
-          .some((variable) =>
-            variable.references.some((reference) => (reference.identifier as unknown) !== id),
-          );
+        const used = declaredVariablesAt(context.sourceCode, declarator).some((variable) =>
+          variable.references.some((reference) => asRecord(reference.identifier) !== id),
+        );
         if (!used) context.report({ node: asNode(id), messageId: 'floatingOp' });
       }
     };

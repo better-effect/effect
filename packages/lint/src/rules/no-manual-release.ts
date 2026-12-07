@@ -5,23 +5,20 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { acquiredBindings, createHandleMatcher } from '../kit/handles.ts';
 import type { HandleMatcher } from '../kit/handles.ts';
+import { declaredVariablesAt } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Methods treated as a manual release of a lease, permit or resource handle. */
-export const DEFAULT_RELEASE_METHODS: readonly string[] = [
+export const DEFAULT_RELEASE_METHODS: readonly string[] = Object.freeze([
   'release',
   'dispose',
   '[Symbol.dispose]',
   '[Symbol.asyncDispose]',
-];
+]);
 
-/** Options of `no-manual-release`. */
 export interface NoManualReleaseOptions {
-  /** Method names that count as a manual release (a custom list replaces the default). */
   readonly methods?: readonly string[];
 }
 
-/** Name the call invokes on its object: `release` for `h.release()`, `[Symbol.dispose]` for `h[Symbol.dispose]()`. */
 function invokedMethod(callee: NodeRecord, text: string): string | undefined {
   const property = callee['property'];
   if (callee['type'] !== 'MemberExpression' || !isRecord(property)) return undefined;
@@ -32,7 +29,6 @@ function invokedMethod(callee: NodeRecord, text: string): string | undefined {
   return `[${text.slice(start, end)}]`;
 }
 
-/** The expression statement that is only this call (one optional `await` and chain wrapper), or undefined. */
 function wholeStatement(call: NodeRecord): NodeRecord | undefined {
   let current = call;
   let parent = parentOf(current);
@@ -46,7 +42,6 @@ function wholeStatement(call: NodeRecord): NodeRecord | undefined {
   return parent !== undefined && parent['type'] === 'ExpressionStatement' ? parent : undefined;
 }
 
-/** Range to delete for `statement`: its whole line when it is alone on it, else its own text. */
 function deletionRange(text: string, statement: NodeRecord): [number, number] {
   const [start, end] = rangeOf(statement);
   const lineStart = text.lastIndexOf('\n', start - 1) + 1;
@@ -58,7 +53,6 @@ function deletionRange(text: string, statement: NodeRecord): [number, number] {
   return [lineStart, newline === -1 ? lineEnd : newline + 1];
 }
 
-/** Reports a hand-written release of a handle that a `using` or `await using` block already owns. */
 export const noManualReleaseRule: YagniRule = defineYagniRule({
   name: 'no-manual-release',
   meta: {
@@ -87,16 +81,10 @@ export const noManualReleaseRule: YagniRule = defineYagniRule({
       Program(program: Node): void {
         const matcher: HandleMatcher = createHandleMatcher(context, asRecord(program));
         const text = context.sourceCode.text;
-        /** Identifiers that refer to the declarator's binding, apart from its own id. */
         const usesOf = (declarator: NodeRecord, id: NodeRecord): readonly NodeRecord[] =>
-          context.sourceCode
-            .getDeclaredVariables(
-              declarator as unknown as Parameters<
-                typeof context.sourceCode.getDeclaredVariables
-              >[0],
-            )
+          declaredVariablesAt(context.sourceCode, declarator)
             .flatMap((variable) => variable.references)
-            .map((reference) => reference.identifier as unknown as NodeRecord)
+            .map((reference) => asRecord(reference.identifier))
             .filter((identifier) => identifier !== id);
         const visit = (declaration: NodeRecord): void => {
           const kind = declaration['kind'];
@@ -106,7 +94,6 @@ export const noManualReleaseRule: YagniRule = defineYagniRule({
             }
           }
         };
-        /** The call `identifier.<method>(...)` when the identifier is the callee's object. */
         const methodCallOn = (
           identifier: NodeRecord,
         ): { readonly call: NodeRecord; readonly member: NodeRecord } | undefined => {

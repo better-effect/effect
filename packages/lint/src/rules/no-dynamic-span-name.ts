@@ -9,9 +9,9 @@ import {
 import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** True for a string literal, a substitution-free template literal, or a `+` of such constants. */
 function isConstantText(node: unknown): boolean {
   if (!isRecord(node)) return false;
   if (node['type'] === 'Literal') return typeof node['value'] === 'string';
@@ -26,7 +26,6 @@ function isConstantText(node: unknown): boolean {
   );
 }
 
-/** True when the name expression is built at run time by syntax: a substituting template, a `+` with a non-constant operand, or a call. */
 function isDynamicName(node: unknown): boolean {
   if (!isRecord(node)) return false;
   if (node['type'] === 'TemplateLiteral') return !isConstantText(node);
@@ -45,7 +44,6 @@ function isExport(
   return found !== undefined && found.name === name && pkgs.includes(found.pkg);
 }
 
-/** Reports a span or op name that is built at run time instead of being a literal. */
 export const noDynamicSpanNameRule: YagniRule = defineYagniRule({
   name: 'no-dynamic-span-name',
   meta: {
@@ -61,7 +59,7 @@ export const noDynamicSpanNameRule: YagniRule = defineYagniRule({
 
     const firstArgument = (call: NodeRecord): NodeRecord | undefined => {
       const args = call['arguments'];
-      const first: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
+      const first: unknown = listOf(args)[0];
       return isRecord(first) ? first : undefined;
     };
 

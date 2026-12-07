@@ -3,20 +3,16 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { beCallee } from '../../kit/better-effect-imports.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
 import { propertyKeyName } from '../../kit/options.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
-/** A wrapped secret found in a schema expression. */
 export interface FoundSecret {
-  /** Keys from the schema root to the secret. */
   readonly path: readonly string[];
-  /** The object property that holds the secret (the report node). */
   readonly property: NodeRecord;
 }
 
-/** Names the walk needs. */
 export interface DiscoverContext {
   readonly names: ReadonlyMap<string, BeName>;
   readonly namespaces: ReadonlyMap<string, string>;
-  /** Same-file `const` initialisers by name. */
   readonly constants: ReadonlyMap<string, NodeRecord>;
 }
 
@@ -29,21 +25,17 @@ function isConfigExport(
   return found?.pkg === 'config' && wanted.includes(found.name);
 }
 
-/** The expression a function argument returns (expression body, or a trailing `return`). */
 function returnedExpression(fn: NodeRecord): NodeRecord | undefined {
   const body = fn['body'];
   if (!isRecord(body)) return undefined;
   if (body['type'] !== 'BlockStatement') return body;
   const statements = body['body'];
-  const last: unknown = Array.isArray(statements)
-    ? (statements as readonly unknown[]).at(-1)
-    : undefined;
+  const last: unknown = Array.isArray(statements) ? listOf(statements).at(-1) : undefined;
   if (!isRecord(last) || last['type'] !== 'ReturnStatement') return undefined;
   const argument = last['argument'];
   return isRecord(argument) ? argument : undefined;
 }
 
-/** True for a plain `key: value` property the walk may descend into. */
 function isPlainProperty(property: NodeRecord): boolean {
   if (property['type'] !== 'Property') return false;
   if (property['computed'] === true || property['method'] === true) return false;
@@ -58,7 +50,7 @@ function discoverInObject(
 ): void {
   const properties = node['properties'];
   if (!Array.isArray(properties)) return;
-  for (const property of properties as readonly unknown[]) {
+  for (const property of listOf(properties)) {
     if (!isRecord(property) || !isPlainProperty(property)) continue;
     const key = propertyKeyName(property);
     if (key !== undefined)
@@ -93,7 +85,6 @@ function discoverInArguments(
   }
 }
 
-/** Secrets found in `node`, appended to `found` (one per distinct path, first one wins). */
 export function discoverSecrets(
   node: unknown,
   path: readonly string[],
@@ -112,6 +103,5 @@ export function discoverSecrets(
     return;
   }
   const args = node['arguments'];
-  if (Array.isArray(args))
-    discoverInArguments(args as readonly unknown[], path, holder, context, found);
+  if (Array.isArray(args)) discoverInArguments(listOf(args), path, holder, context, found);
 }

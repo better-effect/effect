@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, nodesOf, parentOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   airlockWrappers,
@@ -13,9 +13,9 @@ import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { scopeOf } from '../kit/imports.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** `Promise` statics that have a core combinator of the same name. */
 export const PROMISE_COMBINATORS: ReadonlySet<string> = new Set([
   'all',
   'allSettled',
@@ -23,7 +23,6 @@ export const PROMISE_COMBINATORS: ReadonlySet<string> = new Set([
   'any',
 ]);
 
-/** The `Promise.<combinator>` callee: the `Promise` identifier and the combinator name, or undefined. */
 function promiseCombinatorOf(
   callee: unknown,
 ): { readonly object: NodeRecord; readonly name: string } | undefined {
@@ -44,7 +43,6 @@ function promiseCombinatorOf(
   return { object, name: property['name'] };
 }
 
-/** Reports `Promise.all`, `allSettled`, `race` and `any` inside an op body. */
 export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
   name: 'no-promise-all-in-op',
   meta: {
@@ -61,7 +59,6 @@ export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
     let names: CoreNames = new Map();
     let wrappers: ReadonlySet<string> = new Set();
 
-    /** True when `Promise` resolves to a declaration of the file (a parameter, a constant, an import). */
     const isShadowed = (node: NodeRecord): boolean => {
       let current = scopeOf(context, node);
       while (current !== null) {
@@ -72,7 +69,6 @@ export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
       return false;
     };
 
-    /** The context function that judges the call: the nearest op body, unless an airlock callback comes first. */
     const judgeOf = (call: NodeRecord): NodeRecord | undefined => {
       let current = parentOf(call);
       while (current !== undefined) {
@@ -85,16 +81,14 @@ export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
       return undefined;
     };
 
-    /** Local name under which the core combinator is imported as a value, in source order. */
     const localOf = (combinator: string): string | undefined => {
       for (const [local, imported] of names) if (imported === combinator) return local;
       return undefined;
     };
 
-    /** Text of the only argument of an element that is a `use(<arg>)` call, or undefined for any other element. */
     const useArgumentText = (element: unknown, useText: string): string | undefined => {
       if (!isRecord(element) || element['type'] !== 'CallExpression') return undefined;
-      const args = element['arguments'] as readonly NodeRecord[];
+      const args = nodesOf(element['arguments']);
       const only = args[0];
       const callee = element['callee'];
       if (args.length !== 1 || only === undefined || only['type'] === 'SpreadElement') {
@@ -106,12 +100,11 @@ export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
       return context.sourceCode.getText(asNode(only));
     };
 
-    /** `use(<arg>)` calls of the op context, as the texts of their arguments; undefined when any element differs. */
     const useArguments = (
       array: NodeRecord,
       useText: string | undefined,
     ): readonly string[] | undefined => {
-      const elements = array['elements'] as readonly (NodeRecord | null)[];
+      const elements = listOf(array['elements']);
       if (useText === undefined || elements.length === 0) return undefined;
       const texts: string[] = [];
       for (const element of elements) {
@@ -122,7 +115,6 @@ export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
       return texts;
     };
 
-    /** The rewrite `use(combinator([...]))` of the call, or undefined when it cannot be built. */
     const rewriteOf = (
       call: NodeRecord,
       judge: NodeRecord,
@@ -131,7 +123,7 @@ export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
       | { readonly useText: string; readonly local: string; readonly texts: readonly string[] }
       | undefined => {
       const local = localOf(combinator);
-      const args = call['arguments'] as readonly NodeRecord[];
+      const args = nodesOf(call['arguments']);
       const array = args[0];
       const useText = contextAccessOf(judge)?.text;
       const texts =
@@ -160,7 +152,7 @@ export const noPromiseAllInOpRule: YagniRule = defineYagniRule({
           return;
         }
         const { useText, local, texts } = rewrite;
-        const [start, end] = rangeOf(call) as [number, number];
+        const [start, end] = span(call);
         context.report({
           node,
           messageId: 'promiseCombinator',

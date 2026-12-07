@@ -5,12 +5,12 @@ import { coreExportOf, coreNames, isFunctionNode } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { depReadsOf } from './no-unused-deps/reads.ts';
 import { messagesOf } from '../catalogue.ts';
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
-/** Name of a property signature key (identifier or string literal), or undefined. */
 function signatureName(member: NodeRecord): string | undefined {
   if (member['type'] !== 'TSPropertySignature') return undefined;
   const key = member['key'];
@@ -19,7 +19,6 @@ function signatureName(member: NodeRecord): string | undefined {
   return stringTextOf(key);
 }
 
-/** Type literal written in place as the type of `member`, or undefined. */
 function literalTypeOf(member: NodeRecord): NodeRecord | undefined {
   const annotation = member['typeAnnotation'];
   const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
@@ -28,10 +27,9 @@ function literalTypeOf(member: NodeRecord): NodeRecord | undefined {
 
 function membersOf(literal: NodeRecord): readonly NodeRecord[] {
   const members = literal['members'];
-  return Array.isArray(members) ? (members as readonly unknown[]).filter(isRecord) : [];
+  return listOf(members).filter(isRecord);
 }
 
-/** The `deps` type literal of `op<{ deps: { ... } }>()`, when the spec and its deps are literals written in place. */
 function depsLiteralOf(factory: NodeRecord, names: CoreNames): NodeRecord | undefined {
   if (coreExportOf(factory['callee'], names) !== 'op') return undefined;
   const typeArguments = factory['typeArguments'] ?? factory['typeParameters'];
@@ -42,13 +40,11 @@ function depsLiteralOf(factory: NodeRecord, names: CoreNames): NodeRecord | unde
   return deps === undefined ? undefined : literalTypeOf(deps);
 }
 
-/** End of a member's text without a trailing separator. */
 function contentEnd(member: NodeRecord, text: string): number {
   const [start, end] = rangeOf(member);
   return start + text.slice(start, end).replace(/[\s;,]+$/, '').length;
 }
 
-/** Range the suggestion removes: up to the next member, from the previous member's type, or the whole literal. */
 function removalOf(
   literal: NodeRecord,
   members: readonly NodeRecord[],
@@ -68,7 +64,6 @@ function removalOf(
   return { range: [from, contentEnd(member, text)], replacement: '' };
 }
 
-/** Reports a dep the op spec declares but the op body never reads (G8 EA-07); suggests removing it from the spec. */
 export const noUnusedDepsRule: YagniRule = defineYagniRule({
   name: 'no-unused-deps',
   meta: {

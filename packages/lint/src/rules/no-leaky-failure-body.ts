@@ -1,6 +1,6 @@
 import type { Node } from '@oxlint/plugins';
 import type { Type, TypeChecker, TypeReference } from 'typescript';
-import { asNode, asRecord, isRecord } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, nodesOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -8,6 +8,7 @@ import { FAILURE_TAG_KEYS } from '../kit/failure-tag.ts';
 import { propertyKeyName } from '../kit/options.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
+import { listOf } from '../kit/node-guards.ts';
 import {
   DEFAULT_RECIPE_DIRS,
   DEFAULT_ROUTE_FUNCTIONS,
@@ -17,20 +18,22 @@ import {
 } from './no-unmapped-failure/recipe.ts';
 import { messagesOf } from '../catalogue.ts';
 
-// TypeFlags / ObjectFlags values, read without importing `typescript` at run time.
 const FLAG_ANY = 1;
 const FLAG_UNKNOWN = 2;
 const FLAG_NUMBER_LIKE = 8 | 256;
 const FLAG_NEVER = 131072;
 const OBJECT_FLAG_REFERENCE = 4;
 
-/** The `E` of `Op<A, E, R>`, or undefined when the type is not an op or E is any, unknown or never. */
+function hasObjectFlags(type: Type): type is Type & { readonly objectFlags: number } {
+  return 'objectFlags' in type && typeof type.objectFlags === 'number';
+}
+
+function isTypeReference(type: Type): type is TypeReference {
+  return hasObjectFlags(type) && (type.objectFlags & OBJECT_FLAG_REFERENCE) !== 0;
+}
+
 function errorTypeOf(checker: TypeChecker, op: Type): Type | undefined {
-  const objectFlags = (op as { readonly objectFlags?: number }).objectFlags ?? 0;
-  const args =
-    (objectFlags & OBJECT_FLAG_REFERENCE) !== 0
-      ? checker.getTypeArguments(op as TypeReference)
-      : (op.aliasTypeArguments ?? []);
+  const args = isTypeReference(op) ? checker.getTypeArguments(op) : (op.aliasTypeArguments ?? []);
   const error = args[1];
   if (error === undefined || (error.flags & (FLAG_ANY | FLAG_UNKNOWN | FLAG_NEVER)) !== 0) {
     return undefined;
@@ -38,7 +41,6 @@ function errorTypeOf(checker: TypeChecker, op: Type): Type | undefined {
   return error;
 }
 
-/** The member of the error union whose tag literal equals `key`. */
 function failureOf(
   services: TypedServices,
   error: Type,
@@ -57,7 +59,6 @@ function failureOf(
   );
 }
 
-/** First sensitive field (list order) that the type declares outside the default library files. */
 function sensitiveFieldOf(
   services: TypedServices,
   failure: Type,
@@ -71,8 +72,7 @@ function sensitiveFieldOf(
   });
 }
 
-/** Failure fields that must not reach a client; a given list replaces this one. */
-export const DEFAULT_SENSITIVE_FIELDS: readonly string[] = [
+export const DEFAULT_SENSITIVE_FIELDS: readonly string[] = Object.freeze([
   'cause',
   'stack',
   'sql',
@@ -80,26 +80,20 @@ export const DEFAULT_SENSITIVE_FIELDS: readonly string[] = [
   'token',
   'secret',
   'password',
-];
+]);
 
-/** Options of `no-leaky-failure-body`. */
 export interface NoLeakyFailureBodyOptions {
-  /** Sensitive field names, in reporting order. */
   readonly sensitiveFields: readonly string[];
-  /** Route function names recognised as recipe calls. */
   readonly routeFunctions: readonly string[];
-  /** Directory names whose modules export recipe functions. */
   readonly recipeDirs: readonly string[];
 }
 
-/** Default options (stub: the visitor is empty until GREEN, T-987). */
-export const DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS: NoLeakyFailureBodyOptions = {
+export const DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS: NoLeakyFailureBodyOptions = Object.freeze({
   sensitiveFields: DEFAULT_SENSITIVE_FIELDS,
   routeFunctions: DEFAULT_ROUTE_FUNCTIONS,
   recipeDirs: DEFAULT_RECIPE_DIRS,
-};
+});
 
-/** Reports a numeric status entry in a route recipe whose failure carries a sensitive field; needs types. */
 export const noLeakyFailureBodyRule: YagniRule = defineYagniRule({
   name: 'no-leaky-failure-body',
   meta: {
@@ -149,7 +143,7 @@ export const noLeakyFailureBodyRule: YagniRule = defineYagniRule({
         if (!isRecipeCall(node, options)) return;
         const services = getTypedServices(context);
         if (services === undefined) return;
-        const first: unknown = (asRecord(node)['arguments'] as readonly unknown[])[0];
+        const first: unknown = listOf(asRecord(node)['arguments'])[0];
         if (!isRecord(first)) return;
         const error = errorTypeOf(
           services.checker,
@@ -159,7 +153,7 @@ export const noLeakyFailureBodyRule: YagniRule = defineYagniRule({
         for (const property of failuresProperties(node)) {
           const map = property['value'];
           if (!isRecord(map) || map['type'] !== 'ObjectExpression') continue;
-          for (const entry of map['properties'] as readonly NodeRecord[]) {
+          for (const entry of nodesOf(map['properties'])) {
             checkEntry(services, error, entry);
           }
         }

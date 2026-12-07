@@ -16,7 +16,6 @@ import { acquiredBindings, createHandleMatcher } from '../kit/handles.ts';
 import { scopeOf, variableNamed } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Reports `handle.value` that is stored or returned past the block holding the handle. */
 export const noEscapingLeaseValueRule: YagniRule = defineYagniRule({
   name: 'no-escaping-lease-value',
   meta: {
@@ -30,11 +29,10 @@ export const noEscapingLeaseValueRule: YagniRule = defineYagniRule({
     Program(program: Node): void {
       const matcher = createHandleMatcher(context, asRecord(program));
 
-      /** True when `name`, resolved from `at`, is declared outside the `block` range (or not declared at all). */
       const declaredOutside = (at: NodeRecord, name: string, block: NodeRecord): boolean => {
         const [blockStart, blockEnd] = rangeOf(block);
         const variable = variableNamed(scopeOf(context, at), name);
-        const def = variable?.defs[0] as { readonly name?: unknown } | undefined;
+        const def = variable?.defs.at(0);
         if (!isRecord(def?.name)) return true;
         const [start] = rangeOf(def.name);
         return start < blockStart || start >= blockEnd;
@@ -83,7 +81,6 @@ export const noEscapingLeaseValueRule: YagniRule = defineYagniRule({
         return parent['type'] === 'ReturnStatement' && enclosingFunction(parent) === owner;
       };
 
-      /** Reports every escaping `handle.value` read in the statements after the declaration. */
       const scanAfter = (
         declaration: NodeRecord,
         block: NodeRecord,

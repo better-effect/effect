@@ -3,16 +3,13 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
 import { isLiteralShape, wrapperChain } from '../../kit/wrappers.ts';
 import type { WrapperLink } from '../../kit/wrappers.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
-/** Marker that stands for the wrapped op in a normalised combination. */
 export const OP_PLACEHOLDER = '·';
 
-/** One countable occurrence in a file. */
 export interface Occurrence {
   readonly kind: 'policy' | 'raw';
-  /** Normalised combination or callee text. */
   readonly text: string;
-  /** Node the report is placed on. */
   readonly node: NodeRecord;
   readonly start: number;
 }
@@ -21,7 +18,6 @@ function normalise(text: string): string {
   return text.replace(/\s+/g, '').replace(/(?<=\d)_(?=\d)/g, '');
 }
 
-/** Normalised text of a policy-like chain, or undefined when an option is not a literal or there is none. */
 export function policyText(chain: readonly WrapperLink[], source: string): string | undefined {
   let literals = 0;
   const render = (index: number): string | undefined => {
@@ -30,7 +26,7 @@ export function policyText(chain: readonly WrapperLink[], source: string): strin
     const args = link.call['arguments'];
     if (!Array.isArray(args)) return undefined;
     const parts: string[] = [];
-    for (const [position, argument] of (args as readonly unknown[]).entries()) {
+    for (const [position, argument] of listOf(args).entries()) {
       if (position === link.opArgIndex) {
         const inner = render(index + 1);
         if (inner === undefined) return undefined;
@@ -48,7 +44,6 @@ export function policyText(chain: readonly WrapperLink[], source: string): strin
   return text === undefined || literals === 0 ? undefined : text;
 }
 
-/** Dotted callee text of a member chain rooted at an identifier, with that root name. */
 function memberChain(
   callee: unknown,
 ): { readonly text: string; readonly root: string } | undefined {
@@ -77,7 +72,6 @@ function isLibrarySource(source: string): boolean {
   );
 }
 
-/** A raw library call (`lib.fn(...)` from a non-local import) as an occurrence, or undefined. */
 function rawOccurrence(
   node: NodeRecord,
   imports: ReadonlyMap<string, string>,
@@ -91,7 +85,6 @@ function rawOccurrence(
   return { kind: 'raw', text: member.text, node: callee, start: rangeOf(callee)[0] };
 }
 
-/** Policy-like chains and raw library calls of a program, in source order. */
 export function collectOccurrences(
   program: NodeRecord,
   source: string,
