@@ -117,7 +117,7 @@ async function measureLive(
   const context = contextFor(entry);
   const events = fixtures.map((fixture) => fixture.event);
   let turn = 0;
-  const invoke = (): Promise<unknown> => {
+  const invoke = async (): Promise<unknown> => {
     const event = events[turn % events.length];
     turn += 1;
     return handler(event, context);

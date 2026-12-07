@@ -119,7 +119,7 @@ export async function main(args: readonly string[], cwd: string): Promise<number
   return EXIT_ERROR;
 }
 
-const code = await runAsEntry(argv[1], import.meta.filename, () =>
+const code = await runAsEntry(argv[1], import.meta.filename, async () =>
   main(argv.slice(2), process.cwd()),
 );
 if (code !== undefined) process.exitCode = code;

@@ -64,7 +64,7 @@ export async function parameterNameReport(root: string): Promise<Result<readonly
   const { op, run } = await import('@better-effect/core');
   const { checkRepository, formatFinding } = await import('./lint-api.ts');
   return run(
-    op('api-parameter-names')(() => {
+    op('api-parameter-names')(async () => {
       const { findings } = checkRepository(root, [parameterNames]);
       return Promise.resolve([...new Set(findings.map(formatFinding))]);
     }),

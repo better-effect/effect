@@ -243,7 +243,7 @@ async function polishStage(
 
 async function checkStage(run: Run, project: ProjectInfo): Promise<CheckResult> {
   run.ran.push('check');
-  const runCheck = (): ReturnType<typeof check> =>
+  const runCheck = async (): ReturnType<typeof check> =>
     run.stages.check(project, { strict: false, json: false, duplicates: false }, run.ports);
   const checked = await runCheck();
   const { polish } = run.options;

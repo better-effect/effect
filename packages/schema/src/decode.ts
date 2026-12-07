@@ -11,7 +11,7 @@ export function decode<S extends StandardSchema>(schema: S): Decoder<InferOutput
   assertStandard(schema, 'decode');
   return (input) => {
     const validated = op<{ errors: ParseError }>('decode')(async (ctx) => {
-      const result = await ctx.use(guarded(() => schema['~standard'].validate(input)));
+      const result = await ctx.use(guarded(async () => schema['~standard'].validate(input)));
       if (result.issues !== undefined) {
         return ctx.fail(parseError(result.issues));
       }

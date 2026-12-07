@@ -75,7 +75,7 @@ export function newRun(options: UpgradeOptions, ports: Ports, stages: UpgradeSta
 }
 
 /** How this run's written files name the project (T-1418): relative to the git root, and with no absolute path of this machine. */
-export function portableFor(run: Run): Promise<Portable> {
+export async function portableFor(run: Run): Promise<Portable> {
   return portableOf(run.cwd, run.ports, run.before);
 }
 

@@ -11,7 +11,7 @@ interface InstallCommand {
 
 /** The install command that refuses to change the lockfile, chosen from the lockfile of the project. */
 export async function frozenInstall(cwd: string, ports: Ports): Promise<InstallCommand> {
-  const has = (name: string): Promise<boolean> => ports.fs.exists(join(cwd, name));
+  const has = async (name: string): Promise<boolean> => ports.fs.exists(join(cwd, name));
   if (await has('package-lock.json')) return { command: 'npm', args: ['ci'] };
   if (await has('yarn.lock')) {
     const berry = await has('.yarnrc.yml');

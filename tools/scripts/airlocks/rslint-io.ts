@@ -18,7 +18,7 @@ const starter: Airlock<RslintStartError> = airlock({
   retryOnError: false,
 });
 
-export function runLauncher(
+export async function runLauncher(
   args: readonly string[],
   bin: string,
   node: string,

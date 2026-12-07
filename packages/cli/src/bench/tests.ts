@@ -96,7 +96,7 @@ async function runOnce(
     [...spec.prefix, ...args, ...spec.flags],
     side.path,
   );
-  const observed = await attempt(() => readOutput(spec.name, result.stdout, roots));
+  const observed = await attempt(async () => readOutput(spec.name, result.stdout, roots));
   if (!observed.ok) {
     return refuse(
       new BenchError(

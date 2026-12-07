@@ -163,7 +163,7 @@ interface Run {
 }
 
 /** Runs a CLI and keeps its output even when it exits non-zero (a host exits 1 when it has findings). */
-function execute(bin: string, args: readonly string[], cwd: string): Promise<Run> {
+async function execute(bin: string, args: readonly string[], cwd: string): Promise<Run> {
   return new Promise((resolve, reject) => {
     execFile(
       bin,

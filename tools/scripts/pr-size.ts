@@ -298,7 +298,7 @@ function gate(context: Context, exceptions: readonly SizeException[], formatter:
   return measured.ok ? report(context, exceptions, measured.value) : stop(measured.message);
 }
 
-export const main = (
+export const main = async (
   env: PrSizeEnvironment,
   cwd: string,
   exceptions: readonly SizeException[] = SIZE_EXCEPTIONS,

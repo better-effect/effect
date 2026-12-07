@@ -24,7 +24,7 @@ async function opProblem(loaded: unknown): Promise<string | undefined> {
   if (!isCore(loaded)) return 'the package exports no op and run';
   const define = loaded.op(OP_NAME);
   if (!isCallable(define)) return 'op did not return a function that takes the body';
-  const result: unknown = await loaded.run(define(() => Promise.resolve(OP_VALUE)));
+  const result: unknown = await loaded.run(define(async () => Promise.resolve(OP_VALUE)));
   const kind: unknown = Reflect.get(Object(result), 'kind');
   if (kind !== 'ok') return `run ended with kind ${String(kind)}`;
   return Reflect.get(Object(result), 'value') === OP_VALUE ? undefined : 'run gave another value';
@@ -36,7 +36,7 @@ function failureText(error: unknown): string {
 
 async function checkedOpProblem(loaded: unknown): Promise<string | undefined> {
   return Promise.resolve()
-    .then(() => opProblem(loaded))
+    .then(async () => opProblem(loaded))
     .catch((error: unknown) => `the op check threw: ${failureText(error)}`);
 }
 

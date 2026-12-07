@@ -83,7 +83,7 @@ async function measureAgainst(
     {
       runs: options.runs,
       gate: options.gate,
-      measures: { readEntries: () => Promise.resolve(entries) },
+      measures: { readEntries: async () => Promise.resolve(entries) },
     },
     io,
   );
@@ -99,12 +99,12 @@ export async function runBenchCommand(args: readonly string[], io: Io): Promise<
     io.err(`${parsed.message}\n`);
     return ExitCode.USAGE;
   }
-  const entries = await attempt(() => resolveBenchEntries(io.cwd, parsed.options.entry, io));
+  const entries = await attempt(async () => resolveBenchEntries(io.cwd, parsed.options.entry, io));
   if (!entries.ok) return reportFailure(entries.error, io);
-  const before = await attempt(() => addBeforeWorktree(io.cwd, io));
+  const before = await attempt(async () => addBeforeWorktree(io.cwd, io));
   if (!before.ok) return reportFailure(before.error, io);
   try {
-    const measured = await attempt(() =>
+    const measured = await attempt(async () =>
       measureAgainst(before.value, parsed.options, entries.value, io),
     );
     return measured.ok ? measured.value : reportFailure(measured.error, io);

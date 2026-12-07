@@ -15,5 +15,5 @@ async function encodeWithZod(schema: StandardSchema, value: unknown): Promise<En
 }
 
 export function encodedByZod(schema: StandardSchema, value: unknown): Op<Encoded> {
-  return guarded(() => encodeWithZod(schema, value));
+  return guarded(async () => encodeWithZod(schema, value));
 }

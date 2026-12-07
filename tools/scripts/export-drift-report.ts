@@ -152,7 +152,7 @@ function problem(error: unknown, args: readonly string[], cwd: string): string {
 }
 
 const program = (args: readonly string[], cwd: string): Op<string, ExportMigrationError> =>
-  op<{ errors: ExportMigrationError }>('export-drift')((ctx) => {
+  op<{ errors: ExportMigrationError }>('export-drift')(async (ctx) => {
     const result = report(options(args, cwd));
     if (result.kind === 'ok') return Promise.resolve(result.value);
     return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);

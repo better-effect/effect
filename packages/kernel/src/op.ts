@@ -125,7 +125,7 @@ export function op<Spec extends OpSpec = {}>(
           throw failed;
         },
         now: () => resolved.clock.now(),
-        sleep(ms: number, options?: SleepOptions): Promise<void> {
+        async sleep(ms: number, options?: SleepOptions): Promise<void> {
           const signal =
             options?.signal === null ? undefined : (options?.signal ?? resolved.signal);
           return resolved.clock.sleep(ms, { signal });

@@ -170,7 +170,10 @@ function childOf(folder: Place, name: string): Place {
 }
 
 async function refuseLink(place: Place, fs: DistFs): Promise<void> {
-  const actual = await orRefuse(() => fs.realpath(place.path), `cannot inspect ${place.shown}`);
+  const actual = await orRefuse(
+    async () => fs.realpath(place.path),
+    `cannot inspect ${place.shown}`,
+  );
   if (actual !== place.resolved) {
     refuse(
       new DistScanError({
@@ -182,12 +185,12 @@ async function refuseLink(place: Place, fs: DistFs): Promise<void> {
 
 async function scanFile(file: Place, fs: DistFs): Promise<readonly DistFinding[]> {
   await refuseLink(file, fs);
-  const text = await orRefuse(() => fs.readText(file.path), `cannot read ${file.shown}`);
+  const text = await orRefuse(async () => fs.readText(file.path), `cannot read ${file.shown}`);
   return scanBuiltText(file.shown, text);
 }
 
 async function walkFolder(folder: Place, fs: DistFs): Promise<readonly DistFinding[]> {
-  const names = await orRefuse(() => fs.list(folder.path), `cannot list ${folder.shown}`);
+  const names = await orRefuse(async () => fs.list(folder.path), `cannot list ${folder.shown}`);
   const findings: DistFinding[] = [];
   for (const name of names) {
     findings.push(...(await scanEntry(childOf(folder, name), fs)));
@@ -196,7 +199,10 @@ async function walkFolder(folder: Place, fs: DistFs): Promise<readonly DistFindi
 }
 
 async function scanEntry(entry: Place, fs: DistFs): Promise<readonly DistFinding[]> {
-  const kind = await orRefuse(() => fs.entryKind(entry.path), `cannot inspect ${entry.shown}`);
+  const kind = await orRefuse(
+    async () => fs.entryKind(entry.path),
+    `cannot inspect ${entry.shown}`,
+  );
   if (kind === 'missing') {
     return refuse(
       new DistScanError({ message: `dist scan: ${entry.shown} disappeared during the scan` }),
@@ -225,10 +231,10 @@ async function checkNamedFile(
   ];
   const failure = `cannot inspect ${entry}`;
   const target = join(packageDir, entry);
-  const kind = await orRefuse(() => fs.entryKind(target), failure);
+  const kind = await orRefuse(async () => fs.entryKind(target), failure);
   if (kind !== 'file') return refused(NOT_A_FILE[kind]);
-  const realTarget = await orRefuse(() => fs.realpath(target), failure);
-  const realPackage = await orRefuse(() => fs.realpath(packageDir), failure);
+  const realTarget = await orRefuse(async () => fs.realpath(target), failure);
+  const realPackage = await orRefuse(async () => fs.realpath(packageDir), failure);
   return isOutside(realPackage, realTarget) ? refused('which resolves outside the package') : [];
 }
 
@@ -249,10 +255,10 @@ function noDist(message: string): DistFinding {
 export async function scanDist(packageDir: string, fs: DistFs): Promise<readonly DistFinding[]> {
   const path = join(packageDir, DIST_DIR);
   const failure = `cannot inspect ${DIST_DIR}`;
-  const kind = await orRefuse(() => fs.entryKind(path), failure);
+  const kind = await orRefuse(async () => fs.entryKind(path), failure);
   if (kind === 'missing') return [noDist('no dist folder; build the package first')];
   if (kind !== 'directory') return [noDist('dist is not a folder; build the package first')];
-  const resolved = await orRefuse(() => fs.realpath(path), failure);
+  const resolved = await orRefuse(async () => fs.realpath(path), failure);
   const built = await walkFolder({ path, resolved, shown: DIST_DIR }, fs);
   return [...built, ...(await checkManifestFile(packageDir, fs))];
 }

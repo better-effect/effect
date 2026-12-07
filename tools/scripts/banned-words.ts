@@ -573,7 +573,7 @@ function formatFinding(finding: Finding): string {
 }
 
 /** CLI: `node tools/scripts/banned-words.ts [--json]`; exit 0 clean, 1 findings, 2 usage or allow-list error. */
-export function main(
+export async function main(
   args: readonly string[],
   cwd: string,
   today: string = new Date().toISOString().slice(0, 10),

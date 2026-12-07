@@ -259,7 +259,7 @@ function loadGraphJson(graphFile: string | undefined, cwd: string): unknown {
   }
 }
 
-export function main(args: readonly string[], cwd: string): Promise<number> {
+export async function main(args: readonly string[], cwd: string): Promise<number> {
   const options = parseArgs(args);
   if (typeof options === 'string') {
     console.error(options);

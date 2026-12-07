@@ -16,12 +16,12 @@ const failing = (message: (thrown: unknown) => string): Airlock<ApiMapError> =>
     retryOnError: false,
   });
 
-export function readBytes(file: string, label: string): Promise<Result<Buffer, ApiMapError>> {
+export async function readBytes(file: string, label: string): Promise<Result<Buffer, ApiMapError>> {
   const read = failing((thrown) => `api-map: ${label} cannot be read: ${reasonOf(thrown)}`);
   return run(read(() => readFileSync(file)));
 }
 
-export function parseJson(text: string): Promise<Result<unknown, ApiMapError>> {
+export async function parseJson(text: string): Promise<Result<unknown, ApiMapError>> {
   const parse = failing(() => INVALID_JSON_MESSAGE);
   return run(parse((): unknown => JSON.parse(text)));
 }

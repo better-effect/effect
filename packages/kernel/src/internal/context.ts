@@ -22,7 +22,7 @@ function monotonicReading(): number {
 }
 
 // One host timer; `ms` goes to it as given.
-function sleepOnce(ms: number, signal: AbortSignal | undefined): Promise<void> {
+async function sleepOnce(ms: number, signal: AbortSignal | undefined): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted === true) {
       reject(abortReason(signal));
@@ -54,7 +54,7 @@ async function sleepLong(ms: number, signal: AbortSignal | undefined): Promise<v
 }
 
 // Not `async`: a wait within the limit hands on the timer's own promise and reads no clock.
-function sleepOn(ms: number, options?: SleepOptions): Promise<void> {
+async function sleepOn(ms: number, options?: SleepOptions): Promise<void> {
   const signal = options?.signal ?? undefined;
   return ms > HOST_TIMER_LIMIT ? sleepLong(ms, signal) : sleepOnce(ms, signal);
 }

@@ -66,7 +66,7 @@ async function findConfig(side: Worktree, ports: Ports): Promise<string | undefi
 
 async function entriesOfConfig(path: string): Promise<EntryMap | undefined> {
   const imported = await attempt(
-    (): Promise<unknown> => import(`${pathToFileURL(path).href}?t=${String(Date.now())}`),
+    async (): Promise<unknown> => import(`${pathToFileURL(path).href}?t=${String(Date.now())}`),
   );
   if (!imported.ok) return undefined;
   const config = isRecord(imported.value) ? imported.value['default'] : undefined;
@@ -251,6 +251,6 @@ export async function measureBundles(
     }
     return sizesOf(entries, raw, min);
   } finally {
-    for (const path of written) await attempt(() => ports.fs.remove(path));
+    for (const path of written) await attempt(async () => ports.fs.remove(path));
   }
 }

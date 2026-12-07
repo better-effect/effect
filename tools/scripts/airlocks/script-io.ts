@@ -19,22 +19,31 @@ const failing = (message: (thrown: unknown) => string): Airlock<ScriptIoError> =
     retryOnError: false,
   });
 
-export function readBytes(file: string, label: string): Promise<Result<Buffer, ScriptIoError>> {
+export async function readBytes(
+  file: string,
+  label: string,
+): Promise<Result<Buffer, ScriptIoError>> {
   const read = failing((thrown) => `${label} cannot be read: ${reasonOf(thrown)}`);
   return run(read(() => readFileSync(file)));
 }
 
-export function readText(file: string, label: string): Promise<Result<string, ScriptIoError>> {
+export async function readText(
+  file: string,
+  label: string,
+): Promise<Result<string, ScriptIoError>> {
   const read = failing((thrown) => `${label} cannot be read: ${reasonOf(thrown)}`);
   return run(read(() => readFileSync(file, 'utf8')));
 }
 
-export function parseJson(text: string, label: string): Promise<Result<unknown, ScriptIoError>> {
+export async function parseJson(
+  text: string,
+  label: string,
+): Promise<Result<unknown, ScriptIoError>> {
   const parse = failing(() => `${label} is not valid JSON`);
   return run(parse((): unknown => JSON.parse(text)));
 }
 
-export function runCommand(
+export async function runCommand(
   command: string,
   args: readonly string[],
   options: RunCommandOptions,

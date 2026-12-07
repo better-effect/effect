@@ -24,7 +24,7 @@ const failing = (message: (thrown: unknown) => string): Airlock<ScriptIoError> =
     retryOnError: false,
   });
 
-export function lintFiles(
+export async function lintFiles(
   root: string,
   config: readonly Linter.Config[],
   glob: string,
@@ -36,7 +36,7 @@ export function lintFiles(
       : messageOf(thrown);
   });
   return run(
-    lint(() =>
+    lint(async () =>
       new ESLint({
         cwd: root,
         overrideConfigFile: true,
@@ -46,7 +46,7 @@ export function lintFiles(
   );
 }
 
-export function readFlags(
+export async function readFlags(
   args: readonly string[],
   defaultRoot: string,
 ): Promise<Result<{ readonly root: string }, ScriptIoError>> {

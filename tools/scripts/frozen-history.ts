@@ -73,7 +73,7 @@ export async function runAsEntry(
   return entry.value === own ? start() : undefined;
 }
 
-export function knowsCommit(cwd: string, sha: string): Promise<Result<boolean, GitError>> {
+export async function knowsCommit(cwd: string, sha: string): Promise<Result<boolean, GitError>> {
   return gitSucceeds(cwd, ['rev-parse', '--verify', '--quiet', `${sha}^{commit}`]);
 }
 
