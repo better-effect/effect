@@ -1,5 +1,11 @@
+import { join } from 'node:path';
+import { ESLint } from 'eslint';
+import type { Linter, SourceCode } from 'eslint';
+import { parser } from 'typescript-eslint';
+import { listSourceFiles } from '../project.ts';
 import type { CheckFinding } from '../types.ts';
-import type { FixSite } from './fix.ts';
+import type { FixContext, FixSite } from './fix.ts';
+import { isInScope } from './fix-agent-scope.ts';
 
 export const REQUIRE_AWAIT_RULE = '@typescript-eslint/require-await';
 
@@ -32,14 +38,101 @@ export const LEFT_CLASSIFY_SHAPE =
 export const LEFT_HELPER_UNREACHABLE =
   '`classifyingAirlock` is not reachable from this package: add `{ "path": "../kernel/tsconfig.spec.json" }` to `references` of `tsconfig.spec.json`';
 
+const TEST_DIRECTORIES: readonly string[] = Object.freeze(['test', 'tests', '__tests__']);
+
+const TEST_SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/u);
+
+const TEST_NAMED_FILE = Object.freeze(/\.(?:spec|test)\.(?:ts|tsx|mts|cts)$/u);
+
+export const SITE_IGNORES: readonly string[] = Object.freeze([
+  '**/node_modules/**',
+  '**/dist/**',
+  '**/out-tsc/**',
+  '**/coverage/**',
+]);
+
+export interface TextEdit {
+  readonly start: number;
+  readonly end: number;
+  readonly text: string;
+}
+
+export interface SiteLinter {
+  readonly plugins: NonNullable<Linter.Config['plugins']>;
+  readonly rules: Linter.RulesRecord;
+  readonly typed: boolean;
+}
+
+function outcomeText(site: FixSite): string {
+  if (site.outcome === 'mechanical') return MECHANICAL_LABEL;
+  return site.suggestion === undefined ? LEFT_LABEL : `${LEFT_LABEL}: ${site.suggestion}`;
+}
+
 export function siteLine(site: FixSite): string {
-  throw notImplemented(site);
+  return `check --fix: ${site.file}:${String(site.line)} ${site.rule}: ${outcomeText(site)}`;
 }
 
 export function siteFinding(site: FixSite): CheckFinding {
-  throw notImplemented(site);
+  return { rule: site.rule, file: site.file, line: site.line, message: outcomeText(site) };
 }
 
 export function isTestFile(path: string): boolean {
-  throw notImplemented(path);
+  const segments = path.split('/');
+  const name = segments.at(-1) ?? '';
+  if (!TEST_SOURCE_FILE.test(name)) return false;
+  if (TEST_NAMED_FILE.test(name)) return true;
+  return segments.slice(0, -1).some((segment) => TEST_DIRECTORIES.includes(segment));
+}
+
+export async function testFilesOf(context: FixContext): Promise<readonly string[]> {
+  const files = await listSourceFiles(context.cwd, context.ports);
+  return files.filter((file) => isTestFile(file) && isInScope(file, context.scope));
+}
+
+export function applyEdits(text: string, edits: readonly TextEdit[]): string {
+  const ordered = [...edits].sort((a, b) =>
+    a.start === b.start ? b.end - a.end : b.start - a.start,
+  );
+  return ordered.reduce(
+    (current, edit) => `${current.slice(0, edit.start)}${edit.text}${current.slice(edit.end)}`,
+    text,
+  );
+}
+
+export function siteLinter(cwd: string, setup: SiteLinter): ESLint {
+  const parserOptions = setup.typed ? { projectService: true, tsconfigRootDir: cwd } : {};
+  return new ESLint({
+    cwd,
+    overrideConfigFile: true,
+    errorOnUnmatchedPattern: false,
+    overrideConfig: [
+      { ignores: [...SITE_IGNORES] },
+      { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'off' } },
+      {
+        files: [...TEST_FILE_PATTERNS],
+        plugins: setup.plugins,
+        rules: setup.rules,
+        languageOptions: { parser, parserOptions },
+      },
+    ],
+  });
+}
+
+export async function lintSiteFile(
+  eslint: ESLint,
+  cwd: string,
+  file: string,
+  text: string,
+): Promise<readonly Linter.LintMessage[]> {
+  const [result] = await eslint.lintText(text, { filePath: join(cwd, file) });
+  return result === undefined || result.messages.some((message) => message.fatal === true)
+    ? []
+    : result.messages;
+}
+
+export function hasCommentIn(sourceCode: SourceCode, start: number, end: number): boolean {
+  return sourceCode.getAllComments().some((comment) => {
+    const [from, to] = comment.range ?? [-1, -1];
+    return from >= start && to <= end;
+  });
 }
