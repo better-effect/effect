@@ -43,5 +43,8 @@
   "packages/test/src/airlocks/expect.ts",
   "packages/test/src/expect.ts",
   "packages/wire/src/index.ts",
-  "packages/wire/src/wire.ts"
+  "packages/wire/src/wire.ts",
+  "tools/scripts/pr-size-claims.ts",
+  "tools/scripts/pr-size.ts",
+  "tools/scripts/size-exceptions.ts"
 ]

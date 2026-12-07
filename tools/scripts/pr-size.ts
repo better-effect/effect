@@ -298,13 +298,15 @@ function gate(context: Context, exceptions: readonly SizeException[], formatter:
   return measured.ok ? report(context, exceptions, measured.value) : stop(measured.message);
 }
 
-export const main = async (
+export function main(
   env: PrSizeEnvironment,
   cwd: string,
   exceptions: readonly SizeException[] = SIZE_EXCEPTIONS,
   formatter: string = oxfmtBin(),
-): Promise<number> => Promise.resolve(gate({ env, cwd }, exceptions, formatter));
+): number {
+  return gate({ env, cwd }, exceptions, formatter);
+}
 
 if (argv[1] !== undefined && realpathSync(argv[1]) === import.meta.filename) {
-  process.exitCode = await main(process.env, process.cwd());
+  process.exitCode = main(process.env, process.cwd());
 }

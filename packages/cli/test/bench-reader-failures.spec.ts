@@ -26,7 +26,7 @@ function portsFor({ readText, outputs = [] }: Script): { ports: Ports; calls: st
       run: async (_command, _args, cwd) => {
         const result = outputs[calls.length] ?? { code: 0, stdout: '', stderr: '' };
         calls.push(cwd);
-        return Promise.resolve(result);
+        return await Promise.resolve(result);
       },
     },
   };
@@ -34,7 +34,7 @@ function portsFor({ readText, outputs = [] }: Script): { ports: Ports; calls: st
 }
 
 async function failureOf(ports: Ports, runs = 1): Promise<BenchError | undefined> {
-  const result = await attempt(async () => runTests(SIDE, runs, ports));
+  const result = await attempt(async () => await runTests(SIDE, runs, ports));
   expect(result.ok).toBe(false);
   const failure = result.ok ? undefined : result.error;
   expect(failure).toBeInstanceOf(BenchError);
@@ -42,12 +42,14 @@ async function failureOf(ports: Ports, runs = 1): Promise<BenchError | undefined
 }
 
 function readManifest(text: string): Fs['readText'] {
-  return async () => Promise.resolve(text);
+  return async () => await Promise.resolve(text);
 }
 
 describe('cli/bench-reader-failures', () => {
   it('[regression] a manifest read error includes its message', async () => {
-    const { ports } = portsFor({ readText: async () => Promise.reject(new Error('disk gone')) });
+    const { ports } = portsFor({
+      readText: async () => await Promise.reject(new Error('disk gone')),
+    });
     expect(await failureOf(ports)).toMatchObject({
       code: 'package/unreadable',
       exitCode: 2,
@@ -60,7 +62,7 @@ describe('cli/bench-reader-failures', () => {
       readText: async () => {
         const { promise, reject } = Promise.withResolvers<string>();
         reject('boom');
-        return promise;
+        return await promise;
       },
     });
     expect(await failureOf(ports)).toMatchObject({
@@ -166,12 +168,12 @@ describe('cli/bench-reader-failures', () => {
   it('[regression] an empty series throws a RangeError synchronously', () => {
     const empty = () => series([], 'ms');
     expect(empty).toThrow(RangeError);
-    expect(empty).toThrow('series needs at least one value');
+    expect(empty).toThrow(/^series needs at least one value$/);
   });
 
   it('[regression] missing compiler diagnostics throws a BenchError synchronously', () => {
     const missing = () => parseExtendedDiagnostics('compiler output');
     expect(missing).toThrow(BenchError);
-    expect(missing).toThrow('the compiler output has no --extendedDiagnostics block');
+    expect(missing).toThrow(/^the compiler output has no --extendedDiagnostics block$/);
   });
 });

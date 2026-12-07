@@ -41,6 +41,7 @@ const STRICT_BOOLEAN_OPTIONS = {
 };
 const PUBLIC_EXPORTS: PublicExports = { 'packages/kernel/src/a.ts': ['a'] };
 const NEVER_ASSERT = { assertionStyle: 'never' };
+const DOT_NOTATION_RULE = `${TYPESCRIPT}/dot-notation`;
 const ASSERTED_FILES: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
 const SCOPED: readonly string[] = [
   `${OURS}/core-mcwa-only`,
@@ -88,6 +89,7 @@ const HOST: Linter.Config = {
     [TYPESCRIPT]: plugin({
       'consistent-type-imports': rule('prefer'),
       'consistent-type-assertions': rule('assertionStyle'),
+      'dot-notation': rule(),
       'promise-function-async': rule(),
       [STRICT_BOOLEAN_NAME]: rule(...Object.keys(STRICT_BOOLEAN_OPTIONS)),
     }),
@@ -220,13 +222,18 @@ describe('[changed-lint-rules] the full rule set', () => {
     }
   });
 
-  it('[CLR-7] REPO_BORROWED carries the assertion ban, and fullSet turns it into an error on every kind of file', async () => {
-    expect(REPO_BORROWED).toEqual([{ id: TYPE_ASSERTION_RULE, options: [NEVER_ASSERT] }]);
+  it('[CLR-7] REPO_BORROWED carries the assertion ban and the dot-notation rule, and fullSet turns both into errors on every kind of file', async () => {
+    expect(REPO_BORROWED).toEqual([
+      { id: TYPE_ASSERTION_RULE, options: [NEVER_ASSERT] },
+      { id: DOT_NOTATION_RULE, options: [] },
+    ]);
     const sources: RuleSources = { ...SOURCES, borrowed: [...SOURCES.borrowed, ...REPO_BORROWED] };
     for (const file of ASSERTED_FILES) {
       const rules = await rulesAt(file, sources);
       expect(severity(rules[TYPE_ASSERTION_RULE]), file).toBe(ERROR);
       expect(options(rules[TYPE_ASSERTION_RULE]), file).toEqual([NEVER_ASSERT]);
+      expect(severity(rules[DOT_NOTATION_RULE]), file).toBe(ERROR);
+      expect(options(rules[DOT_NOTATION_RULE]), file).toEqual([]);
     }
   });
 

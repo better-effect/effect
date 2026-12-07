@@ -43,6 +43,12 @@ const ROWS: readonly HostRow[] = [
     },
   },
   {
+    id: 'LH-1800-01',
+    file: 'dot-notation.ts',
+    title: 'known property in bracket form is reported by rslint',
+    rules: { rslint: '@typescript-eslint/dot-notation' },
+  },
+  {
     id: 'LH-1937',
     file: 'promise-without-async.ts',
     title: 'a function that returns a promise without async is reported by the typed host',

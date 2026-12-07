@@ -51,8 +51,10 @@ export const TYPE_ASSERTION_HINT =
 export const TYPE_ASSERTION_OPTIONS: Readonly<Record<string, string>> = Object.freeze({
   assertionStyle: 'never',
 });
+export const DOT_NOTATION_RULE = '@typescript-eslint/dot-notation';
 export const REPO_BORROWED: readonly BorrowedEntry[] = Object.freeze([
   Object.freeze({ id: TYPE_ASSERTION_RULE, options: Object.freeze([TYPE_ASSERTION_OPTIONS]) }),
+  Object.freeze({ id: DOT_NOTATION_RULE, options: Object.freeze([]) }),
 ]);
 export const RULE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   [TYPE_ASSERTION_RULE]: TYPE_ASSERTION_HINT,
