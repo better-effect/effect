@@ -52,7 +52,9 @@ export const TYPE_ASSERTION_OPTIONS: Readonly<Record<string, string>> = Object.f
   assertionStyle: 'never',
 });
 export const DOT_NOTATION_RULE = '@typescript-eslint/dot-notation';
+export const METHOD_SIGNATURE_RULE = '@typescript-eslint/method-signature-style';
 export const REPO_BORROWED: readonly BorrowedEntry[] = Object.freeze([
+  Object.freeze({ id: METHOD_SIGNATURE_RULE, options: Object.freeze(['property']) }),
   Object.freeze({ id: TYPE_ASSERTION_RULE, options: Object.freeze([TYPE_ASSERTION_OPTIONS]) }),
   Object.freeze({ id: DOT_NOTATION_RULE, options: Object.freeze([]) }),
 ]);

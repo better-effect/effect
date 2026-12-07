@@ -5,6 +5,7 @@ import type { Linter } from 'eslint';
 import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
 import {
+  METHOD_SIGNATURE_RULE,
   REPO_BORROWED,
   RULE_HINTS,
   TYPE_ASSERTION_RULE,
@@ -101,6 +102,10 @@ const HOST: Linter.Config = {
       'consistent-type-imports': rule('prefer'),
       'consistent-type-assertions': rule('assertionStyle'),
       'dot-notation': rule(),
+      'method-signature-style': {
+        meta: { schema: [{ enum: ['property', 'method'] }] },
+        create: () => ({}),
+      },
       'promise-function-async': rule(),
       [STRICT_BOOLEAN_NAME]: rule(...Object.keys(STRICT_BOOLEAN_OPTIONS)),
     }),
@@ -233,8 +238,9 @@ describe('[changed-lint-rules] the full rule set', () => {
     }
   });
 
-  it('[CLR-7] REPO_BORROWED carries the assertion ban and the dot-notation rule, and fullSet turns both into errors on every kind of file', async () => {
+  it('[CLR-7] REPO_BORROWED carries method-signature-style, the assertion ban and dot-notation, and fullSet turns all three into errors on every kind of file', async () => {
     expect(REPO_BORROWED).toEqual([
+      { id: METHOD_SIGNATURE_RULE, options: ['property'] },
       { id: TYPE_ASSERTION_RULE, options: [NEVER_ASSERT] },
       { id: DOT_NOTATION_RULE, options: [] },
     ]);
@@ -245,6 +251,8 @@ describe('[changed-lint-rules] the full rule set', () => {
       expect(options(rules[TYPE_ASSERTION_RULE]), file).toEqual([NEVER_ASSERT]);
       expect(severity(rules[DOT_NOTATION_RULE]), file).toBe(ERROR);
       expect(options(rules[DOT_NOTATION_RULE]), file).toEqual([]);
+      expect(severity(rules[METHOD_SIGNATURE_RULE]), file).toBe(ERROR);
+      expect(options(rules[METHOD_SIGNATURE_RULE]), file).toEqual(['property']);
     }
   });
 
