@@ -231,10 +231,11 @@ export async function collectMechanicalFixes(
   cwd: string,
   ports: Ports,
   generators: readonly FixGenerator[],
+  scope: readonly string[],
 ): Promise<MechanicalFixes> {
   const realpath = realpathOf(ports);
   const collected: Collected = { texts: new Map(), producers: new Map(), snapshot: new Map() };
-  for (const [key, fix] of await lintFixes(cwd, ports)) {
+  for (const [key, fix] of await lintFixes(cwd, ports, scope)) {
     collected.texts.set(key, fix.text);
     collected.snapshot.set(key, Promise.resolve(fix.base));
     collected.producers.set(key, [LINT_PRODUCER]);

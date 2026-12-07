@@ -16,8 +16,13 @@ import {
 import type { SweepRange } from './changed-lint-files.ts';
 import { directiveFindings, readListed } from './changed-lint-listed.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
-import { REPO_BORROWED, RULE_HINTS, fullSet } from './changed-lint-rules.ts';
-import type { BorrowedEntry } from './changed-lint-rules.ts';
+import {
+  RULE_HINTS,
+  changedBlocks,
+  changedSet,
+  promiseAsyncSet,
+  repoRows,
+} from './changed-lint-rules.ts';
 import { NO_AUTOFIX, SWEEP_TRAILER, settled, verifySweeps } from './changed-lint-sweep.ts';
 import type { Outcome } from './changed-lint-sweep.ts';
 
@@ -48,10 +53,6 @@ type Command =
 
 interface LintEntry {
   readonly plugin: ESLint.Plugin;
-  readonly borrowed: {
-    readonly recommended: readonly BorrowedEntry[];
-    readonly typed: readonly BorrowedEntry[];
-  };
 }
 
 function say(line: string): void {
@@ -89,25 +90,12 @@ function isConfigList(value: unknown): value is readonly Linter.Config[] {
   return Array.isArray(value) && value.every(isRecord);
 }
 
-function isBorrowedList(value: unknown): value is readonly BorrowedEntry[] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (entry) =>
-        isRecord(entry) && typeof entry['id'] === 'string' && Array.isArray(entry['options']),
-    )
-  );
-}
-
 function isPlugin(value: unknown): value is ESLint.Plugin {
   return isRecord(value) && isRecord(value['rules']);
 }
 
 function isLintEntry(value: unknown): value is LintEntry {
-  if (!isRecord(value)) return false;
-  const { plugin, borrowed } = value;
-  if (!isPlugin(plugin) || !isRecord(borrowed)) return false;
-  return isBorrowedList(borrowed['recommended']) && isBorrowedList(borrowed['typed']);
+  return isRecord(value) && isPlugin(value['plugin']);
 }
 
 function position({ line = 0, column = 0 }: Partial<Linter.LintMessage>): string {
@@ -140,19 +128,13 @@ async function configOf(root: string): Promise<Configured> {
       reason: `the rule plugins of ${LINT_ENTRY} and tools/lint-local cannot be read`,
     };
   }
-  const { plugin, borrowed } = entry;
-  const localPlugin = local;
-  const ruleSetOf = (extra: readonly BorrowedEntry[]): readonly Linter.Config[] =>
-    fullSet({
-      ours: plugin,
-      local: localPlugin,
-      borrowed: [...borrowed.recommended, ...borrowed.typed, ...extra],
-      publicExports: publicExportsOf(root),
-    });
+  const sources = { ours: entry.plugin, local, publicExports: publicExportsOf(root) };
+  const changed = changedSet({ ...sources, blocks: await changedBlocks(repoRows()) });
+  const listed = changedSet({ ...sources, blocks: await changedBlocks([]) });
   return {
     ok: true,
-    config: [...base, ...ruleSetOf(REPO_BORROWED)],
-    listedConfig: [...base, ...ruleSetOf([])],
+    config: [...base, ...changed, ...promiseAsyncSet()],
+    listedConfig: [...base, ...listed],
   };
 }
 
