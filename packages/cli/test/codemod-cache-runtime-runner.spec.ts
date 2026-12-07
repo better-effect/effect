@@ -120,7 +120,7 @@ describe('codemod over a ManagedRuntime run around a cache construction (T-1398)
   it('[T-1398] a module-level rt.runSync over Cache.make with a lookup that reads a service becomes memo and type-checks', async () => {
     const { dir, text } = await migrate('src/sync.ts', MODULE_SYNC);
     expectMemoWithoutRunner(text, 'export const c = memo(');
-    expect(text).toContain("provide(c('a'), await use(rt.deps))");
+    expect(text).toContain("provide(c('a'), await use(rt))");
     await expectValidAndStable(dir, 'src/sync.ts', text);
   }, 120_000);
 
