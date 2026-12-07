@@ -3,6 +3,7 @@
   "compileOnSave": false,
   "files": [],
   "references": [
+    { "path": "./apps/website" },
     { "path": "./packages/cache" },
     { "path": "./packages/cli" },
     { "path": "./packages/core" },
