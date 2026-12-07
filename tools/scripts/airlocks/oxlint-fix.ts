@@ -39,11 +39,19 @@ export interface OxlintReplay {
 
 type Rules = Readonly<Record<string, unknown>>;
 
+interface RuleOverride {
+  readonly files: unknown;
+  readonly excludeFiles: unknown;
+  readonly plugins: unknown;
+  readonly rules: Rules;
+}
+
 interface RuleConfig {
   readonly plugins: unknown;
   readonly categories: Rules;
+  readonly ignorePatterns: unknown;
   readonly rules: Rules;
-  readonly overrides: readonly { readonly files: unknown; readonly rules: Rules }[];
+  readonly overrides: readonly RuleOverride[];
 }
 
 export const oxlintBin = (): string =>
@@ -100,9 +108,15 @@ function derivedConfig(printed: unknown, rule: string): RuleConfig {
   return {
     plugins: ownField(printed, 'plugins'),
     categories: NO_DEFAULT_RULES,
+    ignorePatterns: ownField(printed, 'ignorePatterns'),
     rules: onlyRule(printed, rule),
     overrides: overrides
-      .map((override) => ({ files: ownField(override, 'files'), rules: onlyRule(override, rule) }))
+      .map((override) => ({
+        files: ownField(override, 'files'),
+        excludeFiles: ownField(override, 'excludeFiles'),
+        plugins: ownField(override, 'plugins') ?? undefined,
+        rules: onlyRule(override, rule),
+      }))
       .filter(({ rules }) => Object.keys(rules).length > 0),
   };
 }
@@ -173,7 +187,7 @@ export function createOxlintReplay(root: string, format: Format): OxlintReplay {
         const config = configOf(rule);
         if (config.kind !== 'ok') return config;
         const fixed = fixedText(file, config.value, text);
-        return fixed.kind === 'ok' ? format(file, fixed.value) : fixed;
+        return fixed.kind === 'ok' && fixed.value !== text ? format(file, fixed.value) : fixed;
       }),
   };
 }
