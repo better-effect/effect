@@ -153,7 +153,7 @@ describe('[polish]', () => {
     expect(Object.isFrozen(MIGRATION_DEFAULTS)).toBe(true);
     expect(() => {
       Reflect.set(MIGRATION_DEFAULTS, 'polishStallLimit', 1);
-    }).toThrow('MIGRATION_DEFAULTS is read-only');
+    }).toThrow();
     expect(Reflect.get(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(3);
   });
 

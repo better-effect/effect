@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord, rangeOf } from '../../kit/ast.ts';
+import { asNode, isRecord, nodesOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -19,14 +19,18 @@ export interface RecoverPlan {
   readonly text: string;
 }
 
-const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+const IDENTIFIER = Object.freeze(/^[A-Za-z_$][\w$]*$/);
 
 interface Edit {
   readonly range: readonly [number, number];
   readonly text: string;
 }
 
-export function isFunction(node: unknown): node is NodeRecord {
+type FunctionNode = NodeRecord & {
+  readonly type: 'ArrowFunctionExpression' | 'FunctionExpression';
+};
+
+export function isFunction(node: unknown): node is FunctionNode {
   return (
     isRecord(node) &&
     (node['type'] === 'ArrowFunctionExpression' || node['type'] === 'FunctionExpression')
@@ -49,7 +53,7 @@ function effectArgs(
   }
   const used = resolveEffectMember(asNode(call['callee']), bindings);
   return used?.module === 'Effect' && used.member === member
-    ? (call['arguments'] as readonly NodeRecord[])
+    ? nodesOf(call['arguments'])
     : undefined;
 }
 
@@ -85,8 +89,9 @@ function handlerEdit(
   const succeed = soleArg(effectArgs(body, 'succeed', site.bindings));
   if (succeed !== undefined) return succeedEdit(body, succeed, text.slice(...rangeOf(succeed)));
   const fail = soleArg(effectArgs(body, 'fail', site.bindings));
-  if (fail?.['type'] === 'NewExpression') {
-    const klass = text.slice(...rangeOf(fail['callee'] as NodeRecord));
+  const callee = fail?.['callee'];
+  if (fail?.['type'] === 'NewExpression' && isRecord(callee)) {
+    const klass = text.slice(...rangeOf(callee));
     failing.push({
       range: rangeOf(body),
       text: withOpName(
@@ -101,7 +106,7 @@ function handlerEdit(
 function handlerEdits(site: RecoverContext, handlers: unknown, failing: Edit[]): Edit[] {
   if (!isRecord(handlers) || handlers['type'] !== 'ObjectExpression') return [];
   const edits: Edit[] = [];
-  for (const property of handlers['properties'] as readonly NodeRecord[]) {
+  for (const property of nodesOf(handlers['properties'])) {
     const edit =
       property['type'] === 'Property'
         ? handlerEdit(site, property['value'], failing, keyName(property['key']))

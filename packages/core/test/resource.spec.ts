@@ -229,7 +229,9 @@ describe('core/resource', () => {
         const outcome = await pending;
         expect(release.calls).toHaveLength(1);
         expect(outcome).toEqual(row.expected(thrown));
-        expect(outcome.kind === 'defect' ? defectOf(outcome) : thrown).toBe(thrown);
+        if (outcome.kind === 'defect') {
+          expect(defectOf(outcome)).toBe(thrown);
+        }
       },
       SPEC_TIMEOUT_MS,
     );
@@ -455,14 +457,12 @@ describe('core/resource', () => {
         const outcome = await pending;
         expect(log).toEqual(['release end']);
         // flagged (see findings): the feature says "the using code's ending" here but "aborted" for an abort during cleanup; both are accepted
-        const settled =
-          outcome.kind === 'ok'
-            ? { kind: outcome.kind, value: outcome.value }
-            : { kind: outcome.kind, reason: reasonOf(outcome) };
-        expect([
-          { kind: 'ok', value: 'done' },
-          { kind: 'aborted', reason: 'halt' },
-        ]).toContainEqual(settled);
+        if (outcome.kind === 'ok') {
+          expect(outcome.value).toBe('done');
+        } else {
+          expect(outcome.kind).toBe('aborted');
+          expect(reasonOf(outcome)).toBe('halt');
+        }
       });
     },
     SPEC_TIMEOUT_MS,

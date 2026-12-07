@@ -716,7 +716,7 @@ describe('table', () => {
       const done = await run(checkRoot({ vocabulary, g4 }));
       expect(done.code).toBe(code);
       expect(`${done.out}\n${done.err}`).toContain(message);
-      expect(code === 0 && message === '' && done.out.includes('notice: G4')).toBe(false);
+      if (code === 0 && message === '') expect(done.out).not.toContain('notice: G4');
     },
   );
 });

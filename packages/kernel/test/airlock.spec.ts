@@ -124,9 +124,10 @@ describe('core/airlock', () => {
     );
     const outcome = await running;
     expect(outcome.kind).toBe('failure');
-    if (outcome.kind !== 'failure') throw new Error('expected outcome kind failure');
-    expect(outcome.error).toBeInstanceOf(QueryFailed);
-    expect(Object.is(outcome.error.cause, c)).toBe(true);
+    if (outcome.kind === 'failure') {
+      expect(outcome.error).toBeInstanceOf(QueryFailed);
+      expect(Object.is(outcome.error.cause, c)).toBe(true);
+    }
   });
 
   it.each([
@@ -184,9 +185,10 @@ describe('core/airlock', () => {
     });
     const outcome = await run(main);
     expect(outcome.kind).toBe('failure');
-    if (outcome.kind !== 'failure') throw new Error('expected outcome kind failure');
-    expect(outcome.error).toBeInstanceOf(QueryFailed);
-    expect(Object.is(outcome.error.cause, c)).toBe(true);
+    if (outcome.kind === 'failure') {
+      expect(outcome.error).toBeInstanceOf(QueryFailed);
+      expect(Object.is(outcome.error.cause, c)).toBe(true);
+    }
     expect(log).toEqual([]);
   });
 
@@ -361,10 +363,11 @@ describe('core/airlock', () => {
         gate.reject(late);
         const outcome = await running;
         expect(outcome.kind).toBe('failure');
-        if (outcome.kind !== 'failure') throw new Error('expected outcome kind failure');
-        expect(outcome.error).toBeInstanceOf(QueryFailed);
-        expect(Object.is(outcome.error.cause, late)).toBe(true);
-        expect(outcome.errors).toEqual([reason]);
+        if (outcome.kind === 'failure') {
+          expect(outcome.error).toBeInstanceOf(QueryFailed);
+          expect(Object.is(outcome.error.cause, late)).toBe(true);
+          expect(outcome.errors).toEqual([reason]);
+        }
         expect(classify.calls).toHaveLength(1);
       });
       expect(seen).toEqual([]);

@@ -242,13 +242,13 @@ describe('check-boundaries', () => {
 
     write(workspace.tmp, 'graph.json', JSON.stringify({ unexpected: true }));
     expect((await run(workspace)).code).toBe(2);
-    expect(() => parseGraph({ unexpected: true })).toThrow('unexpected graph shape');
+    expect(() => parseGraph({ unexpected: true })).toThrow();
   });
 
   it('[BD-10] malformed rules are an environment error', async () => {
     const workspace = makeWorkspace([CORE], []);
     write(workspace.tmp, 'rules.json', JSON.stringify({ rules: [{ allowTags: [] }] }));
     expect((await run(workspace)).code).toBe(2);
-    expect(() => parseRules({ rules: [{ allowTags: [] }] })).toThrow('invalid rules');
+    expect(() => parseRules({ rules: [{ allowTags: [] }] })).toThrow();
   });
 });

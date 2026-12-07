@@ -283,14 +283,8 @@ describe('generate', () => {
       const packages = TEMPLATES[id].text(PACKAGES_STYLE);
       expect(kit).not.toMatch(/from '@better-effect\/(core|wire|cache|schedule|test)'/);
       expect(packages).not.toContain("'@better-effect/kit'");
-    }
-    const withImports = IDS.filter((id) =>
-      /from '@better-effect\//.test(TEMPLATES[id].text(PACKAGES_STYLE)),
-    );
-    for (const id of withImports) {
-      expect(TEMPLATES[id].text({ importStyle: 'kit', extension: '.ts' })).toContain(
-        "from '@better-effect/kit'",
-      );
+      if (/from '@better-effect\//.test(packages))
+        expect(kit).toContain("from '@better-effect/kit'");
     }
   });
 
@@ -299,9 +293,8 @@ describe('generate', () => {
       for (const extension of ['.js', ''] as const) {
         const text = TEMPLATES[id].text({ importStyle: 'packages', extension });
         expect(text).not.toMatch(/from '\.{1,2}\/[^']*\.ts'/);
+        if (extension === '') expect(text).not.toMatch(/from '\.{1,2}\/[^']*\.[jt]s'/);
       }
-      const bare = TEMPLATES[id].text({ importStyle: 'packages', extension: '' });
-      expect(bare).not.toMatch(/from '\.{1,2}\/[^']*\.[jt]s'/);
     }
   });
 });

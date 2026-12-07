@@ -16,6 +16,7 @@ import type {
   ResourceOptions,
   Result,
   RunContext,
+  RunnableOp,
 } from '@better-effect/kernel';
 
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
@@ -50,7 +51,7 @@ function releasing(release: Release, value: unknown): Op<undefined, never, unkno
 }
 
 async function endingOf(
-  target: Op<unknown, unknown, unknown>,
+  target: RunnableOp,
   deps: unknown,
   ctx: RunContext | undefined,
 ): Promise<Ending> {
@@ -111,7 +112,7 @@ async function boundedEnding(
 }
 
 async function runResource(
-  acquire: Op<unknown, unknown, unknown>,
+  acquire: RunnableOp,
   release: Release,
   deadline: number,
   deps: unknown,
@@ -158,10 +159,10 @@ export function resource<T, E, R>(
   options?: ResourceOptions,
 ): Op<Resource<T>, E, R>;
 export function resource(
-  acquire: Op<unknown, unknown, unknown>,
+  acquire: RunnableOp,
   release: Release,
   options?: ResourceOptions,
-): Op<unknown, unknown, unknown> {
+): RunnableOp {
   return async (deps: unknown, ctx?: RunContext) =>
     runResource(
       acquire,

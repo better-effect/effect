@@ -125,7 +125,11 @@ export interface CheckOptions {
     // (undocumented)
     readonly duplicates?: boolean;
     // (undocumented)
+    readonly files?: readonly string[];
+    // (undocumented)
     readonly fix?: boolean;
+    // (undocumented)
+    readonly fixAgent?: HarnessName;
     // (undocumented)
     readonly json: boolean;
     // (undocumented)
@@ -480,12 +484,16 @@ export interface Fs {
     // (undocumented)
     exists(path: string): Promise<boolean>;
     // (undocumented)
+    readonly link?: ((target: string, path: string) => Promise<void>) | undefined;
+    // (undocumented)
     list(dir: string): Promise<readonly string[]>;
     // (undocumented)
     readText(path: string): Promise<string>;
+    // (undocumented)
     readonly realpath?: ((path: string) => Promise<string>) | undefined;
     // (undocumented)
     remove(path: string): Promise<void>;
+    // (undocumented)
     rename(from: string, to: string): Promise<void>;
     // (undocumented)
     writeText(path: string, content: string): Promise<void>;
@@ -644,6 +652,8 @@ export interface Io {
     // (undocumented)
     readonly cwd: string;
     // (undocumented)
+    readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+    // (undocumented)
     readonly err: (text: string) => void;
     // (undocumented)
     readonly exec: Exec;
@@ -711,7 +721,7 @@ export interface MappingRow {
 // @public
 export const MAPPINGS_HASH_UNAVAILABLE = "unavailable";
 
-// @public
+// @public (undocumented)
 export const MAX_REPAIR_ROUNDS = 5;
 
 // @public (undocumented)
@@ -860,7 +870,7 @@ export type ParsedUpgradeArgs = {
 // @public (undocumented)
 export function parseExtendedDiagnostics(text: string): TypecheckStats;
 
-// @public
+// @public (undocumented)
 export function parseTscOutput(text: string): readonly TsDiagnostic[];
 
 // @public
@@ -981,8 +991,8 @@ export interface PolishRound {
     readonly round: number;
 }
 
-// @public
-export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock'>;
+// @public (undocumented)
+export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock' | 'env'>;
 
 // @public
 export function preflight(project: ProjectInfo, ports: Ports, options?: PreflightOptions): Promise<PreflightResult>;
@@ -1037,17 +1047,22 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>>;
 // @public
 export function renderMarkdown(report: MigrationReport): string;
 
-// @public
+// @public (undocumented)
 export function repairLoop(project: ProjectInfo, ports: Ports, options?: {
     readonly maxRounds?: number;
 }): Promise<RepairResult>;
 
-// @public
+// @public (undocumented)
 export interface RepairResult {
+    // (undocumented)
     readonly changedFiles: readonly string[];
+    // (undocumented)
     readonly exitCode: 0 | 3;
+    // (undocumented)
     readonly remaining: readonly TsDiagnostic[];
+    // (undocumented)
     readonly rounds: number;
+    // (undocumented)
     readonly unknownFailureSites: readonly {
         readonly file: string;
         readonly line: number;
@@ -1122,10 +1137,10 @@ export function resolveSite(draft: SiteDraft, fate: DraftFate, table: MappingTab
 // @public (undocumented)
 export function runBenchCommand(args: readonly string[], io: Io): Promise<ExitCode>;
 
-// Warning: (ae-forgotten-export) The symbol "CheckFixHooks" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "CheckAgentHooks" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckFixHooks): Promise<CheckCommandOutcome>;
+export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckAgentHooks): Promise<CheckCommandOutcome>;
 
 // @public
 export function runCodemod(options: CodemodOptions, ports: Ports): Promise<CodemodResult>;

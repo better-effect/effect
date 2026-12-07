@@ -152,10 +152,13 @@ describe('core/run', () => {
     });
     const outcome = await run(failed);
     expect(outcome).toEqual({ kind: 'failure', error: failure });
-    if (outcome.kind !== 'failure') throw new Error('expected outcome kind failure');
-    expect(Object.is(outcome.error, failure)).toBe(true);
-    expect(outcome.error.name).toBe('NotFound');
-    expect(outcome.error.message).toBe('no such user');
+    if (outcome.kind === 'failure') {
+      expect(Object.is(outcome.error, failure)).toBe(true);
+      expect(outcome.error.name).toBe('NotFound');
+      expect(outcome.error.message).toBe('no such user');
+    } else {
+      expect.unreachable('expected a failure outcome');
+    }
   });
 
   it('[B-Result-coreother04-04] a Result unwrapped by hand throws whatever the caller throws', async () => {
