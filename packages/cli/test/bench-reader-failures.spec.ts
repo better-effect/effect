@@ -47,7 +47,9 @@ function readManifest(text: string): Fs['readText'] {
 
 describe('cli/bench-reader-failures', () => {
   it('[regression] a manifest read error includes its message', async () => {
-    const { ports } = portsFor({ readText: async () => await Promise.reject(new Error('disk gone')) });
+    const { ports } = portsFor({
+      readText: async () => await Promise.reject(new Error('disk gone')),
+    });
     expect(await failureOf(ports)).toMatchObject({
       code: 'package/unreadable',
       exitCode: 2,
