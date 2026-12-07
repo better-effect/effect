@@ -6,6 +6,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import local from '../lint-local/plugin.ts';
 import { createSweeper } from './airlocks/eslint-fix.ts';
+import { OXLINT_SUFFIX } from './airlocks/oxlint-fix.ts';
 import {
   DEFAULT_BASE,
   EXIT_FINDINGS,
@@ -18,14 +19,15 @@ import { directiveFindings, readListed } from './changed-lint-listed.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
 import { REPO_BORROWED, RULE_HINTS, fullSet, promiseAsyncSet } from './changed-lint-rules.ts';
 import type { BorrowedEntry } from './changed-lint-rules.ts';
-import { NO_AUTOFIX, SWEEP_TRAILER, settled, verifySweeps } from './changed-lint-sweep.ts';
+import { SWEEP_TRAILER, missingFixOf, settled, verifySweeps } from './changed-lint-sweep.ts';
 import type { Outcome } from './changed-lint-sweep.ts';
 
 const NAME = 'changed-lint';
 const NOT_ENFORCED = `${NAME}: not enforced until packages/kernel is on the base (DL-224)`;
 const BASE_FLAG = '--base';
 const SWEEP_FLAG = '--sweep';
-const USAGE = `${NAME}: usage: node tools/scripts/changed-lint.ts [${BASE_FLAG} <ref>] | ${SWEEP_FLAG} <rule id> <file>...`;
+const OXLINT_SWEEP_FLAG = '--sweep-oxlint';
+const USAGE = `${NAME}: usage: node tools/scripts/changed-lint.ts [${BASE_FLAG} <ref>] | ${SWEEP_FLAG} <rule id> <file>... | ${OXLINT_SWEEP_FLAG} <rule id> <file>...`;
 const CONFIG_FILE = 'eslint.config.ts';
 const LINT_ENTRY = path.resolve(import.meta.dirname, '../../packages/lint/src/index.ts');
 
@@ -209,17 +211,24 @@ async function lintListed(
   return lines.length === 0 ? 0 : EXIT_FINDINGS;
 }
 
+function isOutside(root: string, file: string): boolean {
+  const inside = path.relative(root, path.resolve(root, file));
+  return inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside);
+}
+
 async function sweepFiles(root: string, rule: string, files: readonly string[]): Promise<number> {
   const configured = await configOf(root);
   if (!configured.ok) return refuse(configured.reason);
   const sweeper = createSweeper(configured.config, root);
+  const outside = files.find((file) => isOutside(root, file));
+  if (outside !== undefined) return refuse(`${outside} is outside the repository`);
   const missing = files.find((file) => !existsSync(path.join(root, file)));
   if (missing !== undefined) return refuse(`${missing} does not exist`);
   for (const file of files) {
     const fixable = settled(await sweeper.hasAutofix(file, rule));
     if (!fixable.ok) return refuse(fixable.reason);
     if (!fixable.value) {
-      process.stderr.write(`${NAME}: ${SWEEP_TRAILER} ${rule}: ${NO_AUTOFIX}\n`);
+      process.stderr.write(`${NAME}: ${SWEEP_TRAILER} ${rule}: ${missingFixOf(rule)}\n`);
       return EXIT_SETUP;
     }
   }
@@ -239,9 +248,11 @@ async function sweepFiles(root: string, rule: string, files: readonly string[]):
 }
 
 function commandOf(args: readonly string[]): Command | undefined {
-  if (args[0] === SWEEP_FLAG) {
-    const [, rule, ...files] = args;
-    return rule === undefined || files.length === 0 ? undefined : { kind: 'sweep', rule, files };
+  const [flag, rule, ...files] = args;
+  if (flag === SWEEP_FLAG || flag === OXLINT_SWEEP_FLAG) {
+    if (rule === undefined || files.length === 0) return undefined;
+    const entry = flag === OXLINT_SWEEP_FLAG ? `${rule}${OXLINT_SUFFIX}` : rule;
+    return { kind: 'sweep', rule: entry, files };
   }
   const base = baseOf(args);
   return base === undefined ? undefined : { kind: 'base', base };
