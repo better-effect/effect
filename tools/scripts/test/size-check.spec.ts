@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -408,7 +416,10 @@ describe('size-check', () => {
 
   it('[SZ-19] every size target runs the script with the source condition', () => {
     const packagesDir = path.join(ROOT, 'packages');
-    const commands = readdirSync(packagesDir).flatMap((folder) => {
+    const folders = readdirSync(packagesDir).filter((folder) =>
+      existsSync(path.join(packagesDir, folder, 'project.json')),
+    );
+    const commands = folders.flatMap((folder) => {
       const project = readJson(path.join(packagesDir, folder, 'project.json'));
       const size = field(field(project, 'targets'), 'size');
       return size === undefined
@@ -424,7 +435,8 @@ describe('size-check', () => {
   it('[SZ-20] the size cache key covers every source file the script loads', () => {
     const nxJson = readJson(path.join(ROOT, 'nx.json'));
     const inputs = field(field(field(nxJson, 'targetDefaults'), 'size'), 'inputs');
-    expect(Array.isArray(inputs) ? inputs : []).toEqual(expect.arrayContaining([...SIZE_SOURCES]));
+    const listed: readonly unknown[] = Array.isArray(inputs) ? inputs : [];
+    expect(SIZE_SOURCES.filter((source) => !listed.includes(source))).toEqual([]);
   });
 
   it('[SZ-21] a budget row may be marked standalone and a row without the mark keeps only its entry', async () => {
