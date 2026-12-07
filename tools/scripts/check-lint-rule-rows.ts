@@ -60,7 +60,8 @@ function stop(message: string): number {
 }
 
 function valueOf(label: string, read: Read): readonly string[] | string {
-  if (read.kind !== 'ok') return read.error.message;
+  if (read.kind === 'failure') return read.error.message;
+  if (read.kind !== 'ok') return `${label}: the read ended as ${read.kind}`;
   return read.value.length === 0 ? `${label}: no enabled rule was read` : read.value;
 }
 
