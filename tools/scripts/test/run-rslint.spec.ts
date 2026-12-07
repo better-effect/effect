@@ -19,12 +19,12 @@ import { main } from '../rslint-report.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const VIOLATIONS = 'tools/lint-fixtures/violations';
-const VIOLATIONS_LINE = `run-rslint: "rslint --quiet ${VIOLATIONS}" exited with status 1`;
+const VIOLATIONS_LINE = `run-rslint: "rslint --max-warnings 0 ${VIOLATIONS}" exited with status 1`;
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const PACKAGE_COMMAND =
-  'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet {projectRoot}';
+  'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}';
 const TOOLS_COMMAND =
-  'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts';
+  'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts';
 const NOT_STARTED = 'run-rslint: "rslint p" could not be started (';
 
 let folder = '';
@@ -85,10 +85,14 @@ function projectFiles(): readonly string[] {
 }
 
 function runCommand(script: string): void {
-  const result = spawnSync(process.execPath, [SOURCE_CONDITION, script, '--quiet', VIOLATIONS], {
-    cwd: ROOT,
-    encoding: 'utf8',
-  });
+  const result = spawnSync(
+    process.execPath,
+    [SOURCE_CONDITION, script, '--max-warnings', '0', VIOLATIONS],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+    },
+  );
   expect(result.stderr).toContain(VIOLATIONS_LINE);
   expect(result.stdout).toContain('Lint failed');
   expect(result.status).toBe(1);
@@ -108,9 +112,16 @@ afterEach(() => {
 });
 
 describe('run-rslint', () => {
-  it('[RR-01] a passing launcher gets the arguments unchanged and nothing is reported', async () => {
-    await expect(main(['--quiet', 'a b', '--x=1'], recordingLauncher())).resolves.toBe(0);
-    expect(JSON.parse(readFileSync(argumentsFile(), 'utf8'))).toEqual(['--quiet', 'a b', '--x=1']);
+  it('[RR-01] [regression] a passing launcher gets the arguments unchanged and nothing is reported', async () => {
+    await expect(main(['--max-warnings', '0', 'a b', '--x=1'], recordingLauncher())).resolves.toBe(
+      0,
+    );
+    expect(JSON.parse(readFileSync(argumentsFile(), 'utf8'))).toEqual([
+      '--max-warnings',
+      '0',
+      'a b',
+      '--x=1',
+    ]);
     expect(reported).toHaveLength(0);
   });
 
@@ -170,7 +181,7 @@ describe('run-rslint', () => {
     expect(reportedLine().endsWith('exited with status 1')).toBe(true);
   });
 
-  it('[RR-08] the command on a folder with violations shows the diagnostics and the report line', () => {
+  it('[RR-08] [regression] the command on a folder with violations shows the diagnostics and the report line', () => {
     runCommand('tools/scripts/run-rslint.ts');
   });
 
@@ -199,7 +210,7 @@ describe('run-rslint', () => {
     expect(existsSync(argumentsFile())).toBe(false);
   });
 
-  it('[RR-13] the command behaves the same when its path goes through a link', () => {
+  it('[RR-13] [regression] the command behaves the same when its path goes through a link', () => {
     const link = path.join(folder, 'scripts');
     symlinkSync(path.join(ROOT, 'tools/scripts'), link);
     runCommand(path.join(link, 'run-rslint.ts'));

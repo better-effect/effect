@@ -1,4 +1,5 @@
 import { defineRule } from '@oxlint/plugins';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
 import { runRuleCases } from '../harness.ts';
 
 const renameFoo = defineRule({
@@ -34,6 +35,28 @@ const reportsWhenTyped = defineRule({
     };
   },
 });
+
+const reportsOnSecondFile = (): YagniRule => {
+  let linted = false;
+  return defineRule({
+    meta: { type: 'problem', messages: { second: 'second file' }, schema: [] },
+    createOnce(context) {
+      return {
+        Program(node) {
+          if (linted) context.report({ node, messageId: 'second' });
+          linted = true;
+        },
+      };
+    },
+  });
+};
+
+runRuleCases(
+  '[MS-08][regression] a rule factory gives every file a new rule object',
+  reportsOnSecondFile,
+  { valid: [{ code: '1;' }, { code: '2;' }], invalid: [] },
+  { hosts: ['eslint', 'oxlint'] },
+);
 
 runRuleCases(
   'rename-foo',

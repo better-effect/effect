@@ -9,6 +9,7 @@ export type {
   Handlers,
   Intersect,
   MemberOf,
+  NameOf,
   Op,
   OpCollection,
   OpContext,
@@ -27,7 +28,6 @@ export type {
   SpawnOptions,
   SpecDeps,
   SpecErrors,
-  TagOf,
   Task,
   TimeoutOptions,
   UnknownTags,
@@ -37,38 +37,13 @@ export type {
 } from './types.ts';
 export { err, ok, unwrap } from './result.ts';
 export type { Err, Ok, OpResult, Result } from './result.ts';
-export { FailSignal, isFailSignal } from './internal/fail-signal.ts';
 export { NamedError, TimeoutLimitError } from './named-error.ts';
 export type { NamedErrorConstructor } from './named-error.ts';
-export {
-  DEFAULT_RANDOM,
-  HOST_TIMER_LIMIT,
-  NEVER_ABORTED_SIGNAL,
-  REAL_CLOCK,
-  checkMs,
-  isAborted,
-  linkAbort,
-  monotonicNow,
-  resolveContext,
-  restOfWait,
-} from './internal/context.ts';
-export type { ResolvedContext } from './internal/context.ts';
-export { MAX_SYNC_DEPTH, invoke } from './internal/invoke.ts';
-export { ENDING_SINK, reportEnding, rethrowDefect, withSink } from './internal/ending.ts';
-export type { EndingContext, EndingKind, EndingRecord, EndingSink } from './internal/ending.ts';
-export { NO_ENDINGS_MESSAGE, combineEndings, endWith } from './internal/combine.ts';
-export type { CombinedEnding, ObservedEnding } from './internal/combine.ts';
-export {
-  DEFAULT_DETACH_GRACE_MS,
-  JOIN_LIST,
-  detachedSignalOf,
-  joinable,
-  sinkOf,
-} from './internal/join.ts';
-export type { Work } from './internal/join.ts';
 export { op } from './op.ts';
 export { asResult, settle } from './outcome.ts';
 export { run } from './run.ts';
+export { DEFAULT_EXIT_TIMEOUT, DEFAULT_SIGNALS, runMain } from './run-main.ts';
+export type { MainArgs, MainOptions, MainSignal } from './run-main.ts';
 export {
   AIRLOCK_RETRY_BASE,
   AIRLOCK_RETRY_FACTOR,
@@ -87,8 +62,8 @@ export {
   scope,
 } from './scope.ts';
 export type { ScopeOptions } from './scope.ts';
-export { runReturned } from './internal/returned.ts';
 export { unreachable } from './unreachable.ts';
 export { yieldNow } from './yield-now.ts';
 export { DEFAULT_FAKE_CLOCK_START, fakeClock } from './fake-clock.ts';
 export type { FakeClock, FakeClockOptions } from './fake-clock.ts';
+export { notImplemented } from './not-implemented.ts';
