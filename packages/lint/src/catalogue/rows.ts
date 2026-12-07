@@ -1,6 +1,7 @@
 import type { CatalogueRow } from '../catalogue.ts';
 import { GENERIC_ERROR_DEBT, KERNEL, NAME_CLASS_EXEMPT, SRC, TS } from './globs.ts';
 import {
+  CHANGED_ON,
   GENERIC_ERROR_REASON,
   OLD_TAG_REASON,
   RUNTIME_SOURCES_ONLY,
@@ -24,8 +25,23 @@ const TYPE_IMPORT_OPTIONS = Object.freeze({
 });
 
 const CODE_AS_STRING_BAN = Object.freeze({
-  internal: Object.freeze([Object.freeze({ gate: 'root', level: 'error', files: TS } as const)]),
+  internal: Object.freeze([
+    Object.freeze({ gate: 'root', level: 'error', files: TS } as const),
+    CHANGED_ON,
+  ]),
   goal: 'Borrowed: no string is run as code (QG-02)',
+  severity: 'error',
+  needs: 'syntax',
+  fix: 'none',
+  letter: 'RS',
+  kind: 'borrowed',
+  status: 'built',
+  docRow: 'lint-and-tooling-plan §4.2',
+} as const);
+
+const OUTCOME_LOSS_BAN = Object.freeze({
+  internal: Object.freeze([CHANGED_ON]),
+  goal: 'Borrowed: no outcome is lost to a statement in finally or an async executor (G1)',
   severity: 'error',
   needs: 'syntax',
   fix: 'none',
@@ -1494,6 +1510,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-floating-promises',
+      internal: [changedError({ ignoreVoid: false, ignoreIIFE: false })],
       goal: 'Borrowed: promises are awaited or handled',
       severity: 'error',
       needs: 'types',
@@ -1510,6 +1527,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-misused-promises',
+      internal: [CHANGED_ON],
       goal: 'Borrowed: promises are not used where a value is expected',
       severity: 'error',
       needs: 'types',
@@ -1526,6 +1544,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-namespace',
+      internal: [CHANGED_ON],
       goal: 'Borrowed: namespaces are not erasable syntax',
       severity: 'warn',
       needs: 'syntax',
@@ -1541,7 +1560,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'consistent-type-imports',
-      internal: [{ gate: 'root', level: 'error', files: TS, options: [TYPE_IMPORT_OPTIONS] }],
+      internal: [
+        { gate: 'root', level: 'error', files: TS, options: [TYPE_IMPORT_OPTIONS] },
+        changedError(TYPE_IMPORT_OPTIONS),
+      ],
       goal: 'Borrowed: a type-only name comes from import type (DL-166)',
       severity: 'error',
       needs: 'syntax',
@@ -1559,6 +1581,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       id: 'no-empty',
       internal: [
         { gate: 'root', level: 'error', files: TS, options: [{ allowEmptyCatch: false }] },
+        changedError({ allowEmptyCatch: false }),
       ],
       goal: 'Borrowed: errors are handled, not dropped (G6)',
       severity: 'error',
@@ -1587,6 +1610,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       ...CODE_AS_STRING_BAN,
       what: '`new Function` builds a function from a string of code, which the type checker cannot see',
       how: 'Write the function in the source and pass it; pick one from a map when the choice is dynamic',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-unsafe-finally',
+      ...OUTCOME_LOSS_BAN,
+      what: 'A `return`, `throw`, `break` or `continue` in `finally` replaces the outcome of the `try`, so a failure or an abort is lost',
+      how: 'Move the statement out of `finally`, and keep `finally` for cleanup that must always run',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-async-promise-executor',
+      ...OUTCOME_LOSS_BAN,
+      what: 'The executor of `new Promise` is `async`, so a throw inside it is not a rejection and the promise stays pending',
+      how: 'Remove `async` from the executor, or write an `async` function and return its promise',
     }),
   ),
 ]);

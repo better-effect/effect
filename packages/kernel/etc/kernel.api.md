@@ -310,7 +310,10 @@ export type ReturnedError<X> = X extends AnyOp ? ErrorOf<X> : never;
 export type ReturnedValue<X> = X extends AnyOp ? ValueOf<X> : Awaited<X>;
 
 // @public (undocumented)
-export function run<A, E, R>(target: Op<A, E, R>, ...args: RunArgs<R>): Promise<Result<A, E>>;
+export function run<A, E>(target: Op<A, E>, deps?: object, ctx?: RunContext): Promise<Result<A, E>>;
+
+// @public (undocumented)
+export function run<A, E, R>(target: Op<A, E, R>, deps: R, ctx?: RunContext): Promise<Result<A, E>>;
 
 // @public (undocumented)
 export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R, ctx?: RunContext];
@@ -329,12 +332,17 @@ export interface RunContext {
     readonly shutdown?: AbortSignal;
     // (undocumented)
     readonly signal?: AbortSignal;
+    // Warning: (ae-forgotten-export) The symbol "Work" needs to be exported by the entry point index.d.ts
+    //
     // (undocumented)
-    readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+    readonly waitUntil?: (work: Work) => void;
 }
 
 // @public (undocumented)
 export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
+
+// @public (undocumented)
+export type RunnableOp = Op<unknown, unknown, unknown>;
 
 // @public (undocumented)
 export interface Scope<E, R> {
@@ -361,6 +369,9 @@ export interface ScopeOptions {
 
 // @public (undocumented)
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
+
+// @public (undocumented)
+export function settleSync<A>(call: () => A): Result<A, never>;
 
 // @public (undocumented)
 export interface SleepOptions {
