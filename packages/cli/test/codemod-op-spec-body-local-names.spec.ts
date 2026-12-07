@@ -13,6 +13,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { remainingSites, siteAt } from './support/use-diagnostics.ts';
 
 afterAll(cleanupProjects);
 
@@ -175,12 +176,10 @@ async function migratedUncovered(): Promise<Migrated> {
   return pendingUncovered;
 }
 
-/** The `error TSnnnn: <message>` texts of a tsc output, one per diagnostic. */
 function messagesOf(tsc: string): readonly string[] {
-  return [...tsc.matchAll(/error TS\d+: (.*)/g)].map(([, message]) => message ?? '');
+  return [...tsc.matchAll(/error TS\d+: .*/g)].map(([message]) => message);
 }
 
-/** The `op<...>` text of the op that `name` is migrated to (its spec); empty when the op has no spec. */
 function specOf(text: string, name: string): string {
   const from = text.indexOf(`export const ${name} =`);
   const start = text.indexOf('op<', from);
@@ -188,13 +187,11 @@ function specOf(text: string, name: string): string {
   return from < 0 || start < 0 || end < start ? '' : text.slice(start, end + 1);
 }
 
-/** Specs of the migrated generators, by name. */
 function specsOf(text: string): Readonly<Record<string, string>> {
   const names = ['viaCallback', 'viaHandler', 'viaOperand', 'viaParam', 'viaShadow', 'viaFnParam'];
   return Object.fromEntries(names.map((name) => [name, specOf(text, name)]));
 }
 
-/** True when a spec names no out-of-scope local: the body locals, the callback parameter and the shadowing `lookup`. */
 function namesNoLocal(specs: Readonly<Record<string, string>>): boolean {
   return (
     !/typeof (send|onMissing|job|s)\b/.test(
@@ -205,7 +202,8 @@ function namesNoLocal(specs: Readonly<Record<string, string>>): boolean {
   );
 }
 
-const USE_OR_PIN = /use: (error|dep) not declared|Type 'true' is not assignable/;
+const USE_MISMATCH = /^error TS2345: /;
+const USE_OR_PIN = new RegExp(`${USE_MISMATCH.source}|Type 'true' is not assignable`);
 
 describe('codemod over generators whose callbacks, handlers and operands are body locals or parameters', () => {
   it(
@@ -251,13 +249,11 @@ describe('codemod over generators whose callbacks, handlers and operands are bod
       expect(errors).toEqual([]);
       expect(specOf(first, 'uncovered')).not.toMatch(/typeof send\b/);
       expect(messagesOf(tsc).length).toBeGreaterThan(0);
-      for (const message of messagesOf(tsc))
-        expect(message).toMatch(/use: (error|dep) not declared/);
+      for (const message of messagesOf(tsc)) expect(message).toMatch(USE_MISMATCH);
       expect(specOf(afterRepair, 'uncovered')).not.toMatch(/typeof send\b/);
       expect(repaired.exitCode).toBe(3);
-      expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toEqual([
-        expect.stringContaining('use: dep not declared: store'),
-      ]);
+      const gap = afterRepair.slice(0, afterRepair.lastIndexOf('use(')).split('\n').length;
+      expect(remainingSites(repaired)).toEqual([siteAt('src/a.ts', gap)]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

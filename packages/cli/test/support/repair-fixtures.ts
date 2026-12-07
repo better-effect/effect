@@ -21,9 +21,6 @@ export function parseErrors(text: string): readonly string[] {
   return (out.diagnostics ?? []).map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
 }
 
-export const NOT_DECLARED_ERROR = (name: string): string =>
-  `Argument of type 'Op<string, ${name}, {}>' is not assignable to parameter of type '"use: error not declared: ${name}"'.`;
-
 export function locate(text: string, needle: string): { line: number; column: number } {
   const index = text.indexOf(needle);
   const before = text.slice(0, index).split('\n');
