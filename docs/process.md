@@ -566,7 +566,10 @@ Each behaviour is described once, in its spec ([owner decision DL-216](https://g
 2. The worker renames every reference with the TypeScript language-service rename, never by hand. The rename covers `src`, specs, test helpers, doc samples and the `vocabulary.json` row.
 3. The worker regenerates the API reports and adds the changeset.
 4. The commit carries one trailer per name: `Rename-only: <old> -> <new>`.
-5. The PR body proves the rename changed nothing else: the spec titles are the same before and after (`rstest list`, diffed); the passing count is the same; the diff holds only the listed names, the API reports and the changeset.
+5. The PR body proves the rename changed nothing else:
+   - the spec titles are the same before and after (`rstest list`, diffed);
+   - the passing count is the same;
+   - the diff holds only the listed names, the API reports and the changeset.
 6. A reviewer from another vendor checks the proof (row I14), and the PR goes on to code review and merge as usual.
 7. The `frozen-tests` gate accepts the commit only when its `Rename-only` trailers explain every changed token in the frozen files (#2262).
 
