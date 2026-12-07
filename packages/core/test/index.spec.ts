@@ -36,7 +36,7 @@ const SCRATCH_PROJECT: ScratchProject = {
   baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
   tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
 };
-const ENTRY_NAME_COUNT = 36;
+const ENTRY_NAME_COUNT = 39;
 
 const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['AIRLOCK_RETRY_BASE', 'number'],
@@ -44,8 +44,10 @@ const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['AIRLOCK_RETRY_MAX_DELAY', 'number'],
   ['AIRLOCK_RETRY_TIMES', 'number'],
   ['DEFAULT_ABANDON_AFTER', 'number'],
+  ['DEFAULT_EXIT_TIMEOUT', 'number'],
   ['DEFAULT_ON_EXIT', 'string'],
   ['DEFAULT_RELEASE_DEADLINE_MS', 'number'],
+  ['DEFAULT_SIGNALS', 'object'],
 ]);
 
 const SOURCE_BINDINGS: [string, 'airlock' | 'scope'][] = [
@@ -100,8 +102,10 @@ const WAVE_A_NAMES = [
   'AIRLOCK_RETRY_TIMES',
   'AbandonedWork',
   'DEFAULT_ABANDON_AFTER',
+  'DEFAULT_EXIT_TIMEOUT',
   'DEFAULT_ON_EXIT',
   'DEFAULT_RELEASE_DEADLINE_MS',
+  'DEFAULT_SIGNALS',
   'NamedError',
   'TimeoutLimitError',
   'airlock',
@@ -122,6 +126,7 @@ const WAVE_A_NAMES = [
   'recover',
   'resource',
   'run',
+  'runMain',
   'scope',
   'settle',
   'shield',
@@ -137,7 +142,7 @@ function moduleUrl(path: string): string {
 }
 
 describe('core/index', () => {
-  it('[new] the entry exports exactly the 36 runtime names', async () => {
+  it('[new] the entry exports exactly the 39 runtime names', async () => {
     const keys = Object.keys(await entryNamespace()).sort();
     expect(keys).toStrictEqual([...WAVE_A_NAMES].sort());
     expect(keys).toHaveLength(ENTRY_NAME_COUNT);
@@ -202,8 +207,10 @@ describe('core/index', () => {
       ['AIRLOCK_RETRY_MAX_DELAY', 2000],
       ['AIRLOCK_RETRY_TIMES', 3],
       ['DEFAULT_ABANDON_AFTER', Infinity],
+      ['DEFAULT_EXIT_TIMEOUT', 10000],
       ['DEFAULT_ON_EXIT', 'abort'],
       ['DEFAULT_RELEASE_DEADLINE_MS', 30000],
+      ['DEFAULT_SIGNALS', ['SIGINT', 'SIGTERM']],
     ]);
   });
 
@@ -299,16 +306,21 @@ describe('core/index', () => {
     expect(ns.fromPromise).toBeUndefined();
     // @ts-expect-error -- runOrThrow is not exported any more
     expect(ns.runOrThrow).toBeUndefined();
-    const outcome = await run(op('index-618')(() => Promise.resolve(1)));
+    const outcome = await run(
+      op('index-618')(async () => {
+        await Promise.resolve();
+        return 1;
+      }),
+    );
     expect(outcome).toStrictEqual({ kind: 'ok', value: 1 });
   });
 
   it('[new] the package has only the root entry', () => {
     const exportsMap = readJson(PACKAGE_PATH)['exports'];
     expect(typeof exportsMap).toBe('object');
-    const keys = Object.keys(exportsMap as Record<string, unknown>).filter(
-      (key) => key !== './package.json',
-    );
+    const keys = (
+      typeof exportsMap === 'object' && exportsMap !== null ? Object.keys(exportsMap) : []
+    ).filter((key) => key !== './package.json');
     expect(keys).toStrictEqual(['.']);
     expect(keys.some((key) => key.startsWith('./'))).toBe(false);
   });

@@ -11,7 +11,6 @@ const suggest = (
 ): ExpectedReport => ({ ...base, suggestions });
 
 const valid: ValidCase[] = [
-  // @rule:no-orphan-promise @phase3 @catalogue:33 @fix:none @typed @QG-10 @DV-06
   {
     name: '[no-orphan-promise] exceptional: without type information nothing is reported and nothing crashes',
     code: lines(
@@ -26,7 +25,6 @@ const valid: ValidCase[] = [
 ];
 
 const typedValid: ValidCase[] = [
-  // @rule:no-orphan-promise @phase3 @catalogue:33 @fix:none @typed @QG-10 @DV-06
   {
     name: '[no-orphan-promise] typed: awaited, returned, assigned, passed on, spawned and non-promise statements are fine',
     code: lines(
@@ -48,7 +46,6 @@ const typedValid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:no-orphan-promise @phase3 @catalogue:33 @fix:none @typed @QG-10 @DV-06
   {
     name: "[no-orphan-promise] typed: a dropped `use(...)` call is `no-floating-op`'s construct, not this rule's",
     code: lines(
@@ -59,7 +56,6 @@ const typedValid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:no-orphan-promise @phase3 @catalogue:33 @fix:none @typed @QG-10 @DV-06
   {
     name: '[no-orphan-promise] typed: the same `void save(x)` outside an op body is left to the borrowed rule',
     code: lines(
@@ -70,7 +66,6 @@ const typedValid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-orphan-promise @phase3 @catalogue:33 @fix:none @typed @QG-10 @DV-06
   {
     name: '[no-orphan-promise] typed: an airlock callback is promise land, not an op body',
     code: lines(
@@ -83,7 +78,6 @@ const typedValid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:no-orphan-promise @phase3 @catalogue:33 @fix:none @typed @QG-10 @DV-06
   {
     name: '[no-orphan-promise] typed: `any` and `unknown` values are not thenable',
     code: lines(
@@ -99,7 +93,6 @@ const typedValid: ValidCase[] = [
 ];
 
 const typedInvalid: InvalidCase[] = [
-  // @rule:no-orphan-promise @phase3 @catalogue:33 @fix:none @typed @QG-10 @DV-06
   {
     name: '[no-orphan-promise] typed: `void save(x)` in an op body is reported',
     code: lines(
@@ -112,7 +105,6 @@ const typedInvalid: InvalidCase[] = [
     errors: [suggest(reportAt('orphanPromise', 4, 3), [])],
     output: null,
   },
-  // @rule:no-orphan-promise @phase3 @catalogue:33 @fix:none @typed @QG-10 @DV-06
   {
     name: '[no-orphan-promise] typed: a statement `save(x).catch(() => {})` in an op body is reported',
     code: lines(
@@ -125,7 +117,6 @@ const typedInvalid: InvalidCase[] = [
     errors: [suggest(reportAt('orphanPromise', 4, 3), [])],
     output: null,
   },
-  // @rule:no-orphan-promise @phase3 @catalogue:33 @fix:none @typed @QG-10 @DV-06
   {
     name: '[no-orphan-promise] typed: a bare call, a `.then` chain and a `.finally` chain are reported',
     code: lines(
@@ -144,7 +135,6 @@ const typedInvalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-orphan-promise @phase3 @catalogue:33 @fix:none @typed @QG-10 @DV-06
   {
     name: '[no-orphan-promise] typed: a `PromiseLike` result and a union that contains a promise are thenable',
     code: lines(
@@ -162,7 +152,6 @@ const typedInvalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-orphan-promise @phase3 @catalogue:33 @fix:none @typed @QG-10 @DV-06
   {
     name: '[no-orphan-promise] typed: an orphan started in a nested callback of an op body is reported',
     code: lines(
@@ -178,7 +167,6 @@ const typedInvalid: InvalidCase[] = [
     errors: [suggest(reportAt('orphanPromise', 6, 5), [])],
     output: null,
   },
-  // @rule:no-orphan-promise @phase3 @catalogue:33 @fix:none @typed @QG-10 @DV-06
   {
     name: '[no-orphan-promise] same diagnostics in every host that has type information',
     code: lines(
@@ -193,7 +181,6 @@ const typedInvalid: InvalidCase[] = [
   },
 ];
 
-// Without type information (oxlint, ESLint without a program) every typed source stays silent.
 const silent: ValidCase[] = [
   ...valid,
   ...typedValid,
