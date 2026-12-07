@@ -14,12 +14,12 @@ class RetryConfigInvalid extends NamedError('RetryConfigInvalid')<{
 function flaky() {
   const counter = { attempts: 0 };
   const failure = new RetryConfigInvalid({ field: 'URL' });
-  const parse = op<{ errors: RetryConfigInvalid }>('config')((ctx) => {
+  const parse = op<{ errors: RetryConfigInvalid }>('config')(async (ctx) => {
     counter.attempts += 1;
     if (counter.attempts === 1) return ctx.fail(failure);
     return Promise.resolve({ url: 'https://x' });
   });
-  const config = (_deps: object, { use }: FactoryContext<RetryConfigInvalid>) => use(parse);
+  const config = async (_deps: object, { use }: FactoryContext<RetryConfigInvalid>) => use(parse);
   return { counter, failure, config };
 }
 
@@ -36,7 +36,7 @@ describe('wire/retry-failed-build', () => {
     let attempts = 0;
     const app = wire(
       {
-        config: () => {
+        config: async () => {
           attempts += 1;
           if (attempts === 1) return Promise.reject(new Error('boom'));
           return { url: 'https://x' };
@@ -62,7 +62,7 @@ describe('wire/retry-failed-build', () => {
     const boom = new Error('boom');
     const app = wire(
       {
-        config: () => {
+        config: async () => {
           attempts += 1;
           if (attempts === 1) return Promise.reject(boom);
           return { url: 'https://x' };
@@ -80,7 +80,7 @@ describe('wire/retry-failed-build', () => {
     const app = wire(
       {
         a: () => acquire(log, 'a'),
-        config: (_deps: { readonly a: unknown }): Promise<number> =>
+        config: async (_deps: { readonly a: unknown }): Promise<number> =>
           Promise.reject(new Error('bad config')),
       },
       { retryFailedBuild: false },
@@ -126,7 +126,7 @@ describe('wire/retry-failed-build', () => {
       let attempts = 0;
       const app = wire(
         {
-          config: (_deps: object, { use }: FactoryContext<RetryConfigInvalid>) =>
+          config: async (_deps: object, { use }: FactoryContext<RetryConfigInvalid>) =>
             use(
               op<{ errors: RetryConfigInvalid }>('config')(async (ctx) => {
                 attempts += 1;

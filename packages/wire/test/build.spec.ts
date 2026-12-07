@@ -72,7 +72,7 @@ describe('wire/build', () => {
       },
       user: ({ seed }: { readonly seed: string }) => ({ seed, migrated: flags.migrated }),
       res: () => ({
-        [Symbol.asyncDispose]: () => {
+        [Symbol.asyncDispose]: async () => {
           disposals += 1;
           return Promise.resolve();
         },
@@ -266,7 +266,7 @@ describe('wire/build', () => {
     {
       await using app = wire({
         log: () => ({
-          [Symbol.asyncDispose]: () => {
+          [Symbol.asyncDispose]: async () => {
             disposed += 1;
             return Promise.resolve();
           },
@@ -285,7 +285,7 @@ describe('wire/build', () => {
       r: () => {
         factoryRuns += 1;
         return {
-          [Symbol.asyncDispose]: () => {
+          [Symbol.asyncDispose]: async () => {
             disposals += 1;
             return Promise.resolve();
           },
@@ -400,7 +400,7 @@ describe('wire/build', () => {
     const slow = gate();
     const app = wire({
       db: () => ({
-        [Symbol.asyncDispose]: () => {
+        [Symbol.asyncDispose]: async () => {
           log.push('close database');
           return Promise.resolve();
         },
@@ -673,7 +673,7 @@ describe('wire/build', () => {
     const original: string[] = [];
     const recorder: Log = { info: (message) => void recorded.push(message) };
     const originalLog: Log = { info: (message) => void original.push(message) };
-    const target = op<{ deps: { log: Log } }>('target')((ctx) => {
+    const target = op<{ deps: { log: Log } }>('target')(async (ctx) => {
       ctx.deps.log.info('x', { k: 1 });
       return Promise.resolve();
     });
@@ -688,7 +688,7 @@ describe('wire/build', () => {
 
   it('[B-DateTime-coreother02-03] a time zone dep gives the same answer wired or provided', async () => {
     const clock = virtualClock(0);
-    const format = op<{ deps: { timeZone: string } }>('format')((ctx) =>
+    const format = op<{ deps: { timeZone: string } }>('format')(async (ctx) =>
       Promise.resolve(
         new Intl.DateTimeFormat('en-US', {
           timeZone: ctx.deps.timeZone,

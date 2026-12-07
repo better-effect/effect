@@ -12,7 +12,7 @@ export interface AbortSource {
 export async function abortSource(): Promise<AbortSource> {
   const clock = virtualClock();
   const issued = deferred<AbortSignal>();
-  const owner = op('abortSource')((ctx) => {
+  const owner = op('abortSource')(async (ctx) => {
     issued.resolve(ctx.signal);
     return untilAborted(ctx.signal);
   });
