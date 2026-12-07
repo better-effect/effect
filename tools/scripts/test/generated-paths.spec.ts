@@ -11,6 +11,7 @@ import {
   writeOxfmtBlock,
 } from '../generated-paths.ts';
 import { parseGeneratedPatterns, renderIgnoreBlock } from '../generated-paths-attributes.ts';
+import { stepsOf, targetsOfStep, workflow } from './support/ci-workflow-test-support.ts';
 
 type Files = Readonly<Record<string, string | null>>;
 
@@ -352,11 +353,9 @@ describe('generated-paths', () => {
         ? String(scripts.check)
         : '';
     expect(check.split(/[\s,]+/)).toContain('generated-paths');
-    const step = textOf(REPO_ROOT, '.github/workflows/ci.yml')
-      .split('\n')
-      .filter((row) => row.includes('Repository gates') || row.includes('run-many'))
-      .join('\n');
-    expect(step).toContain('generated-paths');
+    const gates = stepsOf(workflow()).filter((step) => step.name.startsWith('Repository gates'));
+    expect(gates).toHaveLength(1);
+    expect(gates.flatMap((step) => targetsOfStep(step))).toContain('generated-paths');
   });
 
   it('[GP-16] main exits 0 when clean, 1 with findings and 2 when it cannot read its input', async () => {
