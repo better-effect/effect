@@ -1,7 +1,6 @@
-import { beforeEach, describe, expect, it } from '@rstest/core';
-import { resetRegistries } from '../../src/kit/program-registry.ts';
+import { describe, expect, it } from '@rstest/core';
 import { noRawThrowingCallRule } from '../../src/rules/no-raw-throwing-call.ts';
-import { suggestExtractRule } from '../../src/rules/suggest-extract.ts';
+import { createSuggestExtractRule } from '../../src/rules/suggest-extract.ts';
 import { reportedDiagnostics } from '../support/options.ts';
 
 const RAW = `import { airlock, op } from '@better-effect/core';
@@ -40,10 +39,6 @@ const REPEATED_RAW_CALL_FIX =
   'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock';
 
 describe('lint/recipe-fix-text', () => {
-  beforeEach(() => {
-    resetRegistries();
-  });
-
   it('[recipe-fix-text:1] no-raw-throwing-call reports the recipe pointer on a raw SDK call in an op', () => {
     expect(
       reportedDiagnostics('no-raw-throwing-call', noRawThrowingCallRule, RAW, 'src/save.js'),
@@ -62,7 +57,7 @@ describe('lint/recipe-fix-text', () => {
   it('[recipe-fix-text:2] suggest-extract reports the recipe pointer on the third copy of a library call', () => {
     const found = reportedDiagnostics(
       'suggest-extract',
-      suggestExtractRule,
+      createSuggestExtractRule(),
       THREE_COPIES,
       'src/pay.js',
     );
@@ -87,7 +82,7 @@ describe('lint/recipe-fix-text', () => {
 
   it('[recipe-fix-text:4] two copies of a library call are not reported', () => {
     expect(
-      reportedDiagnostics('suggest-extract', suggestExtractRule, TWO_COPIES, 'src/pay.js'),
+      reportedDiagnostics('suggest-extract', createSuggestExtractRule(), TWO_COPIES, 'src/pay.js'),
     ).toStrictEqual([]);
   });
 

@@ -18,7 +18,6 @@ const SLICE_PAIRS: readonly ClonePair[] = [
   { first: `${KIT}/scan.ts`, second: `${RULES}/no-leaked-secret/sinks.ts` },
 ];
 const CONFIG_FILE = '.jscpd.json';
-/** Enough statements for a clone well above the configured token and line minima. */
 const CLONE_STATEMENTS = 12;
 const FAILED_EXIT = 3;
 
@@ -30,7 +29,6 @@ function temporaryDir(): string {
   return dir;
 }
 
-/** A tree outside git with the repository settings, a baseline ref added, and no source file yet. */
 function emptyTree(): string {
   const root = temporaryDir();
   const settings: unknown = JSON.parse(readFileSync(join(REPO_ROOT, CONFIG_FILE), 'utf8'));
@@ -65,7 +63,6 @@ function treeWithOneClone(): string {
   return root;
 }
 
-/** An executable that stands in for jscpd and runs `body`; `report` is the path jscpd would write. */
 function standIn(body: string): string {
   const file = join(temporaryDir(), 'jscpd-stand-in');
   const script = [

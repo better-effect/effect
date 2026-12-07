@@ -53,7 +53,7 @@ describe('descendantNodes', () => {
     const descendantNodes = await load();
     const leaf = asRecord(nodeOf(parse('alone;'), 'Identifier', 'alone'));
     for (const root of [leaf, {}, { value: { name: 1 } }]) {
-      expect(descendantNodes(root)).toEqual([]);
+      expect(descendantNodes(root)).toStrictEqual([]);
     }
   });
 
@@ -74,6 +74,6 @@ describe('descendantNodes', () => {
     const ordered = descendantsOf(asRecord(parsed.program));
     expectSameNodes(ordered, belowProgram(parsed));
     const starts = ordered.map((node) => rangeOf(node)[0]);
-    expect(starts).toEqual([...starts].sort((left, right) => left - right));
+    expect(starts).toStrictEqual([...starts].sort((left, right) => left - right));
   });
 });

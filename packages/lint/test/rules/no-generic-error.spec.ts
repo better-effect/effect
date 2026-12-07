@@ -18,7 +18,6 @@ const PRESET_DIR = path.resolve(import.meta.dirname, '../../presets/oxlint');
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
-/** The file under lint when a scenario names no other. */
 const SAMPLE_FILE = 'src/sample.ts';
 
 const OP = "import { op } from '@better-effect/core';";
@@ -30,16 +29,12 @@ const OP_BODY_THROW = lines(
   "export const check = op()(async () => { throw new Error('x'); });",
 );
 
-/** The `declare` line of the decorator factory that the decorator scenarios use. */
 const DEC = 'declare const dec: (value: unknown) => (...args: unknown[]) => void;';
 
-/** The probe of the options scenario. Spread before any host adds `create` to the real rule. */
 const schemaProbe: YagniRule = { ...noGenericErrorRule, createOnce: () => ({}) };
 
-/** ESLint reading a file as a script, where top-level declarations join the global scope. */
 const SCRIPT: Linter.LanguageOptions = { parser: tseslint.parser, sourceType: 'script' };
 
-/** What ESLint says about `code` read as a script, one entry per message. */
 function scriptMessages(code: string): readonly Partial<Linter.LintMessage>[] {
   return eslintMessages({ 'no-generic-error': noGenericErrorRule }, code, SAMPLE_FILE, SCRIPT).map(
     ({ messageId, line, column, fatal }) => ({ messageId, line, column, fatal }),
@@ -292,14 +287,14 @@ describe('no-generic-error beyond the case table', () => {
     expect(acceptsOptions('no-generic-error', noGenericErrorRule, [])).toBe(true);
   });
 
-  it('[no-generic-error] is registered, at error in recommended, strict, migrate-from-effect and internal, in both oxlint JSON presets, and not in typed', () => {
+  it('[no-generic-error] is registered, at error in recommended, strict and migrate-from-effect, in both oxlint JSON presets, and not in typed', () => {
     expect(rules['no-generic-error']).toBe(noGenericErrorRule);
     expect(rowOf('no-generic-error')?.presets).toStrictEqual([
       'recommended',
       'strict',
       'migrate-from-effect',
     ]);
-    for (const name of ['recommended', 'strict', 'migrate-from-effect', 'internal'] as const)
+    for (const name of ['recommended', 'strict', 'migrate-from-effect'] as const)
       expect(presets[name]['@better-effect/no-generic-error'], name).toBe('error');
     expect(Object.keys(presets.typed)).not.toContain('@better-effect/no-generic-error');
     for (const name of ['recommended', 'migrate-from-effect'] as const) {

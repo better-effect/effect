@@ -31,9 +31,9 @@ function kindOf(code: string, name = 'h'): AcquisitionKind | undefined {
 
 describe('constants', () => {
   it('lists the shipped names', () => {
-    expect(RESOURCE_FACTORIES).toEqual(['resource']);
-    expect(LEASE_METHODS).toEqual(['lease']);
-    expect(PERMIT_METHODS).toEqual(['acquire']);
+    expect(RESOURCE_FACTORIES).toStrictEqual(['resource']);
+    expect(LEASE_METHODS).toStrictEqual(['lease']);
+    expect(PERMIT_METHODS).toStrictEqual(['acquire']);
   });
 });
 

@@ -3,7 +3,6 @@ import { CATALOGUE } from '../src/catalogue.ts';
 import { MAPPING } from '../src/mapping.ts';
 import { MESSAGE_KEYS } from '../src/mapping/site-keys.ts';
 
-/** Message ids whose report can sit on text that names no `Module.member` (a read of a construction, an aliased receiver). */
 const OFF_MEMBER_MESSAGES: readonly string[] = [
   'migrate-cache/autoMemo',
   'migrate-cache/autoCacheGet',

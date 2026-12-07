@@ -121,13 +121,13 @@ const unresolved = unresolvedSites(MESSAGE_KEYS, SITE_CASES);
 
 describe('site-key guard (T-1293)', () => {
   it('[site-key-guard] every fixable migrate report resolves to a MAPPING row, known gaps aside', () => {
-    expect(unresolved.filter((site) => !GAP_SITES.has(site))).toEqual([]);
+    expect(unresolved.filter((site) => !GAP_SITES.has(site))).toStrictEqual([]);
   });
 
   it('[site-key-guard] a known gap that now resolves is removed from the list', () => {
-    expect(KNOWN_GAPS.map((gap) => gap.site).filter((site) => !unresolved.includes(site))).toEqual(
-      [],
-    );
+    expect(
+      KNOWN_GAPS.map((gap) => gap.site).filter((site) => !unresolved.includes(site)),
+    ).toStrictEqual([]);
   });
 
   it('[site-key-guard] every known gap names a task, a date and a catalogue message', () => {
@@ -148,8 +148,8 @@ describe('site-key guard (T-1293)', () => {
     const corpus = new Set(SITE_CASES.map((entry) => `${entry.rule}/${entry.messageId}`));
     expect(
       messages.filter((id) => id.split('/')[1]?.startsWith('auto') === true && !corpus.has(id)),
-    ).toEqual([]);
-    expect([...corpus].filter((id) => !messages.includes(id))).toEqual([]);
+    ).toStrictEqual([]);
+    expect([...corpus].filter((id) => !messages.includes(id))).toStrictEqual([]);
   });
 
   it('[site-key-guard] the guard sees a gap when a message key is missing', () => {
@@ -158,8 +158,8 @@ describe('site-key guard (T-1293)', () => {
     );
     const memo = SITE_CASES.filter((entry) => entry.messageId === 'autoPipe');
     expect(memo.length).toBeGreaterThan(0);
-    expect(unresolvedSites(MESSAGE_KEYS, memo)).toEqual([]);
-    expect(unresolvedSites(without, memo)).toEqual(['migrate-pipe/autoPipe']);
+    expect(unresolvedSites(MESSAGE_KEYS, memo)).toStrictEqual([]);
+    expect(unresolvedSites(without, memo)).toStrictEqual(['migrate-pipe/autoPipe']);
   });
 
   it('[site-key-guard] a message key that names no MAPPING row gives no key', () => {
@@ -195,6 +195,6 @@ describe('site-key guard (T-1293)', () => {
   it('[site-key-guard] a report without a fix is not looked at', () => {
     const fallbacks = SITE_CASES.filter((entry) => entry.messageId === 'fallbackTtl');
     expect(fallbacks.length).toBeGreaterThan(0);
-    expect(unresolvedSites({}, fallbacks)).toEqual([]);
+    expect(unresolvedSites({}, fallbacks)).toStrictEqual([]);
   });
 });
