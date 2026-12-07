@@ -1,3 +1,4 @@
+import { ok as assert } from 'node:assert/strict';
 import ts from 'typescript';
 import { describe, expect, it } from '@rstest/core';
 import { callSpecOf } from '@better-effect/lint';
@@ -12,7 +13,6 @@ function parse(source: string): ts.SourceFile {
   return ts.createSourceFile('a.ts', source, ts.ScriptTarget.Latest, true);
 }
 
-/** The first argument of the first `use(...)` call in `source`, with the file it was parsed from. */
 function useArgument(source: string): {
   readonly arg: ts.Expression;
   readonly file: ts.SourceFile;
@@ -31,7 +31,7 @@ function useArgument(source: string): {
     ts.forEachChild(node, visit);
   };
   visit(file);
-  if (arg === undefined) throw new Error(`no use(...) argument in: ${source}`);
+  assert(arg !== undefined, `no use(...) argument in: ${source}`);
   return { arg, file };
 }
 
@@ -48,23 +48,21 @@ function isNodeRecord(value: unknown): value is NodeRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** The record under `key`, failing the test when there is none. */
 function child(node: NodeRecord, key: string): NodeRecord {
   const value = node[key];
-  if (!isNodeRecord(value)) throw new Error(`no record under ${key}`);
+  assert(isNodeRecord(value), `no record under ${key}`);
   return value;
 }
 
-/** The records listed under `key`, failing the test when it is not a list of records. */
 function children(node: NodeRecord, key: string): readonly NodeRecord[] {
   const value = node[key];
-  if (!Array.isArray(value)) throw new Error(`no list under ${key}`);
+  assert(Array.isArray(value), `no list under ${key}`);
   return value.filter(isNodeRecord);
 }
 
 function nth(nodes: readonly NodeRecord[], index: number): NodeRecord {
   const found = nodes[index];
-  if (found === undefined) throw new Error(`no node at ${String(index)}`);
+  assert(found !== undefined, `no node at ${String(index)}`);
   return found;
 }
 
@@ -199,7 +197,7 @@ describe('coreCalleeOfFile: core callees by their import binding', () => {
       deps: `Deps<${deliverOp}>`,
     });
     expect(specOf('use(rescue(deliver(t), { Boom: () => 0 }));')).toEqual({
-      error: '',
+      error: "Exclude<ErrorOf<ReturnType<typeof deliver>>, { readonly name: 'Boom' }>",
       deps: 'Deps<ReturnType<typeof deliver>>',
     });
     const migrated = 'ReturnType<ReturnType<typeof op<{ errors: Boom }>>>';

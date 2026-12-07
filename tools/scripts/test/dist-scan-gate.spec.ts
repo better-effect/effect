@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -5,19 +6,17 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 
-// the `tools` test target runs in `tools/`, so every path starts at the workspace root
 const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES = 'packages';
 const TARGET = 'dist-scan';
 const GATE_COMMAND = 'node packages/cli/scripts/dist-scan-gate.ts';
 const PUBLISHED_PACKAGES_AT_LEAST = 9;
 const CHECK_TARGETS = /\bnx run-many -t ([\w,:-]+)/;
-const PREFLIGHT_TARGETS = /^pnpm nx run-many -t (typecheck [\w :-]+?) --/m;
+const PREFLIGHT_TARGETS = /^pnpm nx affected -t ([\w,:-]+) --base=origin\/main/m;
 const BUILD_TARGET = 'es2022';
 const SIZE_CHECK = 'tools/scripts/size-check.ts';
 const SIZE_TARGET_NAME = 'SIZE_BUILD_TARGET';
 const LOAD_TIMEOUT_MS = 30_000;
-/** Loads each config as Node does and prints the `syntax` of every `lib` entry it hands to rslib. */
 const PRINT_SYNTAXES = [
   'const found = [];',
   'for (const file of process.argv.slice(1)) {',
@@ -31,9 +30,10 @@ const CLI_ENTRY = "entry: { index: ['./src/**/*.ts'] }";
 const textOf = (file: string): string => readFileSync(path.join(WORKSPACE, file), 'utf8');
 
 function recordOf(value: unknown, what: string): Readonly<Record<string, unknown>> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new Error(`expected an object: ${what}`);
-  }
+  assert(
+    typeof value === 'object' && value !== null && !Array.isArray(value),
+    `expected an object: ${what}`,
+  );
   return Object.fromEntries(Object.entries(value));
 }
 
@@ -66,7 +66,6 @@ function nodesOf(node: ts.Node): readonly ts.Node[] {
 const treeOf = (file: string): readonly ts.Node[] =>
   nodesOf(ts.createSourceFile(file, textOf(file), ts.ScriptTarget.Latest, true));
 
-/** For each config file, the syntax of each `lib` entry of the object it exports. */
 function suppliedSyntaxes(files: readonly string[]): readonly (readonly [string, unknown])[] {
   const urls = files.map((file) => pathToFileURL(path.join(WORKSPACE, file)).href);
   const run = spawnSync(process.execPath, ['--input-type=module', '-e', PRINT_SYNTAXES, ...urls], {
@@ -74,20 +73,16 @@ function suppliedSyntaxes(files: readonly string[]): readonly (readonly [string,
     timeout: LOAD_TIMEOUT_MS,
     killSignal: 'SIGKILL',
   });
-  if (run.error !== undefined) throw run.error;
-  if (run.status !== 0) throw new Error(`could not load the rslib configs: ${run.stderr}`);
+  assert.ifError(run.error);
+  assert.equal(run.status, 0, `could not load the rslib configs: ${run.stderr}`);
   const found: unknown = JSON.parse(run.stdout);
-  if (!Array.isArray(found) || found.length !== files.length) {
-    throw new Error(`unexpected answer: ${run.stdout}`);
-  }
-  return files.map((file, index): readonly [string, unknown] => [file, found[index] as unknown]);
+  assert(Array.isArray(found) && found.length === files.length, `unexpected answer: ${run.stdout}`);
+  return files.map((file, index): readonly [string, unknown] => [file, found[index]]);
 }
 
-/** The name of a property written as a plain identifier; undefined for a spread, a quoted or a computed name. */
 const plainName = (property: ts.ObjectLiteralElementLike): string | undefined =>
   property.name !== undefined && ts.isIdentifier(property.name) ? property.name.text : undefined;
 
-/** What an options literal of plain names writes as its one `target`; undefined when anything could override it. */
 function pinnedTarget(options: ts.Expression | undefined): string | undefined {
   if (options === undefined || !ts.isObjectLiteralExpression(options)) return undefined;
   if (options.properties.some((property) => plainName(property) === undefined)) return undefined;
@@ -98,7 +93,6 @@ function pinnedTarget(options: ts.Expression | undefined): string | undefined {
   return only.initializer.getText();
 }
 
-/** The pinned `target` of each call of `build`. */
 function buildTargets(file: string): readonly (string | undefined)[] {
   return treeOf(file)
     .filter(ts.isCallExpression)
@@ -108,7 +102,7 @@ function buildTargets(file: string): readonly (string | undefined)[] {
 
 function targetList(pattern: RegExp, text: string, separator: string): readonly string[] {
   const list = pattern.exec(text)?.[1];
-  if (list === undefined) throw new Error(`no target list matches ${String(pattern)}`);
+  assert(list !== undefined, `no target list matches ${String(pattern)}`);
   return list.split(separator);
 }
 
@@ -132,7 +126,7 @@ describe('dist scan gate wiring', () => {
   it('[DG-13] pnpm check and the local preflight run the target (valid)', () => {
     const scripts = recordOf(jsonOf('package.json')['scripts'], 'scripts');
     expect(targetList(CHECK_TARGETS, String(scripts['check']), ',')).toContain(TARGET);
-    expect(targetList(PREFLIGHT_TARGETS, textOf('docs/process.md'), ' ')).toContain(TARGET);
+    expect(targetList(PREFLIGHT_TARGETS, textOf('docs/process.md'), ',')).toContain(TARGET);
   });
 
   it(
