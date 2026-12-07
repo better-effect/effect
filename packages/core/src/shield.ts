@@ -1,5 +1,6 @@
 import { settle } from '@better-effect/kernel';
 import { NEVER_ABORTED_SIGNAL, invoke, reportEnding } from '@better-effect/kernel/internal';
+import { okValue } from './ok-value.ts';
 import type { Ok, Op, OpResult, Result, RunContext } from '@better-effect/kernel';
 
 function endingValue<A, E>(outcome: Exclude<Result<A, E>, Ok<A>>): unknown {
@@ -34,8 +35,9 @@ export function shield<A, E, R>(target: Op<A, E, R>): NoInfer<Op<A, E, R>> {
   return async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {
     const caller = ctx?.signal;
     caller?.throwIfAborted();
-    const settled = await invoke(settle(target), deps, { ...ctx, signal: NEVER_ABORTED_SIGNAL });
-    const outcome = (settled as Ok<Result<A, E>>).value;
+    const outcome = okValue(
+      await invoke(settle(target), deps, { ...ctx, signal: NEVER_ABORTED_SIGNAL }),
+    );
     forwardEnding(ctx, outcome);
     if (outcome.kind === 'ok' || outcome.kind === 'failure') {
       caller?.throwIfAborted();

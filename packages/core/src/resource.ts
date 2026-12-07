@@ -7,15 +7,16 @@ import {
   reportEnding,
   resolveContext,
 } from '@better-effect/kernel/internal';
+import { okValue } from './ok-value.ts';
 import type {
   Clock,
-  Ok,
   Op,
   OpResult,
   Resource,
   ResourceOptions,
   Result,
   RunContext,
+  RunnableOp,
 } from '@better-effect/kernel';
 
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
@@ -50,12 +51,11 @@ function releasing(release: Release, value: unknown): Op<undefined, never, unkno
 }
 
 async function endingOf(
-  target: Op<unknown, unknown, unknown>,
+  target: RunnableOp,
   deps: unknown,
   ctx: RunContext | undefined,
 ): Promise<Ending> {
-  const settled = await invoke(settle(target), deps, ctx);
-  return (settled as Ok<Ending>).value;
+  return okValue(await invoke(settle(target), deps, ctx));
 }
 
 async function raise(ending: Ending): Promise<OpResult<unknown, unknown>> {
@@ -112,7 +112,7 @@ async function boundedEnding(
 }
 
 async function runResource(
-  acquire: Op<unknown, unknown, unknown>,
+  acquire: RunnableOp,
   release: Release,
   deadline: number,
   deps: unknown,
@@ -159,10 +159,10 @@ export function resource<T, E, R>(
   options?: ResourceOptions,
 ): Op<Resource<T>, E, R>;
 export function resource(
-  acquire: Op<unknown, unknown, unknown>,
+  acquire: RunnableOp,
   release: Release,
   options?: ResourceOptions,
-): Op<unknown, unknown, unknown> {
+): RunnableOp {
   return async (deps: unknown, ctx?: RunContext) =>
     runResource(
       acquire,

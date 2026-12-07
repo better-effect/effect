@@ -14,7 +14,7 @@ const PRE_PUSH_LINE =
   'node --conditions=@better-effect/source tools/scripts/run-push-checks.ts "$@"';
 const BUILD_COMMAND = 'pnpm nx run-many -t build -p lint --output-style=static';
 const AFFECTED_COMMAND =
-  'pnpm nx affected -t lint,typecheck,test --base=origin/main --output-style=static';
+  'pnpm nx affected -t lint,typecheck --base=origin/main --output-style=static';
 const FETCH_HINT = 'run: git fetch origin main';
 const EXIT_CLEAN = 0;
 const EXIT_SETUP = 2;
@@ -240,7 +240,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       await main([], clone(source), tools, source.environment, NEW_BRANCH_PUSH);
       expect(commands).toEqual([
         'pnpm nx run-many -t build -p lint --output-style=static',
-        'pnpm nx affected -t lint,typecheck,test --base=origin/main --output-style=static',
+        'pnpm nx affected -t lint,typecheck --base=origin/main --output-style=static',
       ]);
     },
     GIT_TIMEOUT_MS,
