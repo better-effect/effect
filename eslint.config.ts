@@ -1,6 +1,7 @@
 import { repoConfigs } from '@better-effect/lint/internal';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
+import { sideTableDisables } from './tools/lint-local/side-table-disables.ts';
 
 export default defineConfig([
   globalIgnores([
@@ -20,4 +21,8 @@ export default defineConfig([
     },
   },
   ...repoConfigs.eslint,
+  {
+    files: ['packages/*/src/**/*.ts'],
+    processor: sideTableDisables(),
+  },
 ]);
