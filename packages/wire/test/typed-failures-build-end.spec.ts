@@ -36,7 +36,7 @@ async function unhandledDuring(body: () => Promise<void>): Promise<readonly unkn
   return seen;
 }
 
-function marking<T>(log: string[], pending: Promise<T>): Promise<T> {
+async function marking<T>(log: string[], pending: Promise<T>): Promise<T> {
   return early(
     pending.then((outcome) => {
       log.push('outcome');
@@ -62,7 +62,7 @@ async function expectEndsWithoutSlowSibling(
   const deps = depsOf(
     {
       z: () => releasable(log, 'z'),
-      slow: (_deps, { signal }) => {
+      slow: async (_deps, { signal }) => {
         signal.addEventListener(
           'abort',
           () => {
@@ -101,14 +101,14 @@ describe('wire/typed-failures', () => {
     await expectEndsWithoutSlowSibling('failure', failure, ({ z, slow }, clock) => {
       const app = wire({
         z,
-        a: (_deps: object, { use }: FactoryContext<ConfigInvalid>) =>
+        a: async (_deps: object, { use }: FactoryContext<ConfigInvalid>) =>
           use(
             op<{ errors: ConfigInvalid }>('a')(async (ctx) => {
               await ctx.sleep(10, { signal: ctx.signal });
               return ctx.fail(failure);
             }),
           ),
-        b: (_deps: object, { use }: FactoryContext<TlsUnavailable>) =>
+        b: async (_deps: object, { use }: FactoryContext<TlsUnavailable>) =>
           use(
             op<{ errors: TlsUnavailable }>('b')(async (ctx) => {
               await clock.sleep(30, { signal: ctx.signal });
@@ -126,7 +126,7 @@ describe('wire/typed-failures', () => {
     await expectEndsWithoutSlowSibling('defect', boom, ({ z, slow }, clock) => {
       const app = wire({
         z,
-        a: () => clock.sleep(10).then((): never => assert.fail(boom)),
+        a: async () => clock.sleep(10).then((): never => assert.fail(boom)),
         slow,
       });
       return app.deps;
@@ -139,7 +139,7 @@ describe('wire/typed-failures', () => {
     const boom = new Error('boom');
     let calls = 0;
     const app = wire({
-      consumer: ({ config: _config }: { readonly config: Url }) => {
+      consumer: async ({ config: _config }: { readonly config: Url }) => {
         calls += 1;
         return answer.promise;
       },
@@ -175,8 +175,8 @@ describe('wire/typed-failures', () => {
       },
     };
     const app = wire({
-      failing: () => arrival.promise.then((): never => assert.fail(lateBoom)),
-      consumer: ({ config: _config }: { readonly config: Url }) => {
+      failing: async () => arrival.promise.then((): never => assert.fail(lateBoom)),
+      consumer: async ({ config: _config }: { readonly config: Url }) => {
         calls += 1;
         return arrival.promise.then(() => abandoned);
       },
@@ -210,7 +210,7 @@ describe('wire/typed-failures', () => {
     const answer = deferred<Disposable>();
     const failure = invalidUrl();
     const app = wire({
-      consumer: ({ config: _config }: { readonly config: Url }) => answer.promise,
+      consumer: async ({ config: _config }: { readonly config: Url }) => answer.promise,
       config: () => ({ url: 'https://x' }),
       slowToRelease: (): AsyncDisposable => ({
         [Symbol.asyncDispose]: async () => {
