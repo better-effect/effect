@@ -10,6 +10,7 @@ type Files = Readonly<Record<string, string>>;
 const SOURCE =
   'export class Public {}\nexport interface Shape { readonly side: number }\nexport const val = 1;\n';
 const RUN = 'export function run(): void {}\n';
+const WILDCARD_FORMS = ['*', 'type *', '* as ns', 'type * as ns'] as const;
 
 let root = '';
 
@@ -270,7 +271,7 @@ describe('tools/doc-pages-exports', () => {
   });
 
   it('[DP-18] every wildcard form in the entry is a problem and gives no specs', () => {
-    for (const form of ['*', 'type *', '* as ns', 'type * as ns']) {
+    for (const form of WILDCARD_FORMS) {
       const read = readOf({
         'source.ts': SOURCE,
         'index.ts': `export ${form} from './source.js';\n`,
@@ -279,13 +280,15 @@ describe('tools/doc-pages-exports', () => {
     }
   });
 
-  it('[DP-18] a wildcard in a barrel that the entry names is reported at the barrel', () => {
-    const read = readOf({
-      'source.ts': SOURCE,
-      'barrel.ts': "export const own = 1;\nexport * from './source.js';\n",
-      'index.ts': "export { own } from './barrel.js';\n",
-    });
-    expect(read).toEqual(wildcard('src/barrel.ts:2'));
+  it('[DP-18] every wildcard form in a barrel that the entry names is reported at the barrel', () => {
+    for (const form of WILDCARD_FORMS) {
+      const read = readOf({
+        'source.ts': SOURCE,
+        'barrel.ts': `export const own = 1;\nexport ${form} from './source.js';\n`,
+        'index.ts': "export { own } from './barrel.js';\n",
+      });
+      expect(read, form).toEqual(wildcard('src/barrel.ts:2'));
+    }
   });
 
   it('[DP-18] an exported namespace import is reported at the line of the import', () => {
