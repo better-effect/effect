@@ -1,7 +1,7 @@
-import { join, posix, relative, sep } from 'node:path';
+import { posix, relative, sep } from 'node:path';
 import type { ESLint, Rule, Scope, SourceCode } from 'eslint';
-import { attempt } from '../airlocks/attempt.ts';
 import type { FileEdit, FixContext, FixGenerator, FixSite } from './fix.ts';
+import { HELPER_FILE, helperFor, importPathOf } from './fix-airlock-helper.ts';
 import {
   AIRLOCK_RULE,
   LEFT_CLASSIFY_OPTIONS,
@@ -62,15 +62,9 @@ interface FileRecord {
   readonly text: string;
 }
 
+export { HELPER_FILE, HELPER_PATH, KERNEL_DIRECTORY, SPEC_CONFIG } from './fix-airlock-helper.ts';
+
 export const HELPER_NAME = 'classifyingAirlock';
-
-export const HELPER_FILE = 'classifying-airlock.ts';
-
-export const HELPER_PATH: string = `test/support/${HELPER_FILE}`;
-
-export const SPEC_CONFIG = 'tsconfig.spec.json';
-
-export const KERNEL_DIRECTORY = 'kernel';
 
 export const AIRLOCK_PACKAGES: readonly string[] = Object.freeze([
   '@better-effect/core',
@@ -86,10 +80,6 @@ const RECORDER_PLUGIN = 'be-fix';
 const RECORDER_RULE = `${RECORDER_PLUGIN}/airlock`;
 
 const CLASSIFY_KEY = 'classify';
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function isTypeOnly(node: object): boolean {
   return 'importKind' in node && node.importKind === 'type';
@@ -295,44 +285,6 @@ function recorderRule(found: FileRecord[]): Rule.RuleModule {
       };
     },
   };
-}
-
-async function referencesKernel(context: FixContext, directory: string): Promise<boolean> {
-  const config = await context.read(posix.join(directory, SPEC_CONFIG));
-  if (config === undefined) return false;
-  const read = await attempt((): unknown => JSON.parse(config));
-  const parsed: unknown = read.ok ? read.value : undefined;
-  const references = isRecord(parsed) ? parsed['references'] : undefined;
-  if (!Array.isArray(references)) return false;
-  const kernel = posix.join(posix.dirname(directory), KERNEL_DIRECTORY);
-  return references.some((entry: unknown) => {
-    const path = isRecord(entry) ? entry['path'] : undefined;
-    if (typeof path !== 'string') return false;
-    const target = posix.normalize(posix.join(directory, path));
-    return target === kernel || target === posix.join(kernel, SPEC_CONFIG);
-  });
-}
-
-async function packageDirectoryOf(context: FixContext, file: string): Promise<string | undefined> {
-  for (let directory = posix.dirname(file); ; directory = posix.dirname(directory)) {
-    if (await context.ports.fs.exists(join(context.cwd, directory, SPEC_CONFIG))) return directory;
-    if (directory === '.' || directory === '') return undefined;
-  }
-}
-
-async function helperFor(context: FixContext, file: string): Promise<string | undefined> {
-  const directory = await packageDirectoryOf(context, file);
-  if (directory === undefined) return undefined;
-  const own = posix.join(directory, HELPER_PATH);
-  if (await context.ports.fs.exists(join(context.cwd, own))) return own;
-  if (!(await referencesKernel(context, directory))) return undefined;
-  const sibling = posix.join(posix.dirname(directory), KERNEL_DIRECTORY, HELPER_PATH);
-  return (await context.ports.fs.exists(join(context.cwd, sibling))) ? sibling : undefined;
-}
-
-function importPathOf(file: string, helper: string): string {
-  const path = posix.relative(posix.dirname(file), helper);
-  return path.startsWith('.') ? path : `./${path}`;
 }
 
 function siteOf(file: string, plan: CallPlan, reachable: boolean): FixSite {
