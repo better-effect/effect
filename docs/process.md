@@ -19,7 +19,6 @@ This document says how work moves through the team: the roles, the labels, the t
 - [Owner questions](#owner-questions)
 - [Follow-up work](#follow-up-work)
 - [Code migration rules](#code-migration-rules)
-- [Cross-repo work](#cross-repo-work)
 - [Gates](#gates)
 - [Worktree and pull request flow](#worktree-and-pull-request-flow)
 - [Set-up](#set-up)
@@ -204,15 +203,16 @@ Not assigned yet: no role is responsible for a failed check or a conflict on a d
 
 Every session is continuous: it works, waits for work, and works again. A session holds one role or several. Roles with a scheduled check run that check inside their session on a fixed interval. The provisioner assigns roles to the slots the team offers.
 
-| Constraint      | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Other vendor    | A reviewer never runs on a model from the same vendor as the author of the work it reviews.                                                                                                                                                                                                                                                                                                                                           |
-| Two workers     | The test writer and the implementer of one issue are different workers.                                                                                                                                                                                                                                                                                                                                                               |
-| Combining roles | One session may hold several roles only if none of them reviews work that another of them writes.                                                                                                                                                                                                                                                                                                                                     |
-| Model tier      | Architecture planning and plan review run on a top-tier model. Code review runs on a top-tier model or on a model recommended for review. The other roles run on a recommended-tier model or above.                                                                                                                                                                                                                                   |
-| Scheduled check | The supervisor checks every 5 minutes. The watchdog checks every 30 minutes. The provisioner checks when slots change and when a stage stays the bottleneck.                                                                                                                                                                                                                                                                          |
-| Limited slots   | While slots are limited ([owner decision DL-344](https://github.com/better-effect/effect/issues/2175), Q258), every slot works on getting the open PRs merged: code review and the merge queue, conflicts, red CI, and the RED, GREEN and plan steps of issues that already have an open PR. No slot is assigned to planning or plan review of an issue without an open PR until the open PRs are merged or the owner says otherwise. |
-| Worker id       | Each session has one worker id: `<login>/<machine>/<roles>-<slot>`. A subagent has no id and works under its parent's claim.                                                                                                                                                                                                                                                                                                          |
+| Constraint      | Rule                                                                                                                                                                                                |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Other vendor    | A reviewer never runs on a model from the same vendor as the author of the work it reviews.                                                                                                         |
+| Two workers     | The test writer and the implementer of one issue are different workers.                                                                                                                             |
+| Combining roles | One session may hold several roles only if none of them reviews work that another of them writes.                                                                                                   |
+| Model tier      | Architecture planning and plan review run on a top-tier model. Code review runs on a top-tier model or on a model recommended for review. The other roles run on a recommended-tier model or above. |
+| Scheduled check | The supervisor checks every 5 minutes. The watchdog checks every 30 minutes. The provisioner checks when slots change and when a stage stays the bottleneck.                                        |
+| Worker id       | Each session has one worker id: `<login>/<machine>/<roles>-<slot>`. A subagent has no id and works under its parent's claim.                                                                        |
+
+While slots are limited ([owner decision DL-344](https://github.com/better-effect/effect/issues/2175)), the provisioner assigns every slot to getting open PRs merged: code review and the merge queue, conflicts, red CI, and the RED, GREEN and plan steps of issues with an open PR. No slot plans or plan-reviews an issue without an open PR until the open PRs are merged or the owner says otherwise. Pickable rule 4 does not change.
 
 A brief is one line: the worker id, the model, the roles, and "read `AGENTS.md` and the runbook of each role".
 
@@ -320,7 +320,7 @@ Sits on top of any state. Nobody picks the issue while it waits. It has two reas
 ### Other labels
 
 - **Priority**, one per issue: P0 is the owner's current goal and anything that breaks `main` or CI. P1 is work that unblocks many other issues. P2 is the default, and an issue without a priority counts as P2. P3 is parked.
-- **Kind:** `epic` groups issues and closes when they all close. `kind:decision` is an owner decision, closed by the owner's answer, never by a PR. `kind:tracking` is a team page or a sync tracking issue. `repo:<name>` means the code PR lives in another repository (section "Cross-repo work").
+- **Kind:** `epic` groups issues and closes when they all close. `kind:decision` is an owner decision, closed by the owner's answer, never by a PR. `kind:tracking` is a team page or a sync tracking issue.
 - **Scope** (`scope:*`) only groups issues. A PR carries no state label.
 
 ### Where each fact lives
@@ -395,8 +395,6 @@ One row per (state, event); where two rows could match, the row says which wins.
 
 Kind switch, sync PR (its tracking issue carries `kind:tracking`, `sync.md`): every row that would move it to green (I10, I19, I20, I24, I34, I35) posts its comment as usual (I10: the verdict on the PR), then posts `SYNC RETURN <row>: <the marker, or for I10 a link to the verdict>` on the tracking issue and removes the stage label instead of setting `stage:green`. `SYNC RETURN` is the one marker the sync role looks for. It repairs the same PR and puts `stage:code-review` back. I30 skips a tracking issue whose newest marker is `SYNC RETURN`. Its review needs no plan (`code-review.md`, step 2).
 
-Kind switch `repo:website` / `repo:benchmarks`: the same rows. The PR, the `RED-SHA:` line, the RED and code verdicts and `review/verdict` live in the target repository. I21 and I22 follow section "Cross-repo work".
-
 ```mermaid
 stateDiagram-v2
     direction LR
@@ -452,7 +450,7 @@ A PR's state is GitHub's own facts: draft or ready, CI, mergeable, `review/verdi
 
 ## Checks and merge-ready
 
-- **Expected checks** on a PR head: `CI` (the pull-request workflow) and `frozen-tests` (#795). The code reviewer also runs `node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <frozen base> --committed` itself. The frozen base is the `RED-SHA`, or `$(git merge-base origin/main HEAD)` for a PR without one (row P10). A target repository without its own CI (section "Cross-repo work", bootstrap) has no expected checks: there check 1 below means the target gate and the frozen-path diff, both run by the code reviewer on the head and named in the verdict, passed, and no check reported on the head failed.
+- **Expected checks** on a PR head: `CI` (the pull-request workflow) and `frozen-tests` (#795). The code reviewer also runs `node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <frozen base> --committed` itself. The frozen base is the `RED-SHA`, or `$(git merge-base origin/main HEAD)` for a PR without one (row P10).
 - **Checks finished**: every expected check has reported on the head and none is pending. **A check failed**: any check on the head, required or not, failed, except `review/verdict`, which the review itself writes.
 - **Merge-ready** ("fully ready", owner, 3 Dec 2026 12:31, the one guard of rows I22, I34, I35, P05, P06, P07), all on the current head:
   1. every expected check passed and no check failed ("A check failed" above, the same rule as row I19). For an owner merge only, a failed check also counts as passed when the owner commented `OWNER ACCEPTS <check> sha=<head>` for that check on that head.
@@ -466,7 +464,7 @@ A PR's state is GitHub's own facts: draft or ready, CI, mergeable, `review/verdi
   - **Awaiting enrollment:** no `AddedToMergeQueueEvent` after the attempt start. It is not an ejection: the code reviewer (P05) or the owner (P07) still queues it.
 - **Owner-merge exceptions** ([owner decision DL-211](https://github.com/better-effect/effect/issues/1057), there is no path list). Only these PRs wait for the owner's merge (row I22); every other PR merges the normal way (row I21):
   1. DL-183: the development live-registry PR of #466.
-  2. DL-186, in `better-effect/website` and `better-effect/benchmarks`: the Zephyr Cloud deploy configuration, the workflow that publishes benchmark results, and anything that touches secrets or repository settings (section "Cross-repo work").
+  2. DL-186: the Zephyr Cloud deploy configuration of `apps/website`, the workflow that publishes benchmark results, and anything that touches secrets or repository settings.
 - **`READY FOR OWNER MERGE sha=<head>`** lists the result of each of the five checks above (check names and states, verdict and round, mergeable state, unresolved-thread count, unanswered-comment count). There is no merge lock (DL-255): the owner adds the PR to the merge queue (row P07).
 
 ## Worker table
@@ -543,11 +541,13 @@ Scaffold and tooling issues without upstream behaviour use the same RED → GREE
 
 Each behaviour is described once, in its spec ([owner decision DL-216](https://github.com/better-effect/effect/issues/1089)). There is no BDD text: no `*.feature.md` file and no spec header comment. Code, tests and tools carry only the comments `AGENTS.md` section 2 allows: a `// workaround: <link>`, a tool directive with a reason, and the one `/** */` block a public export may carry (DL-217).
 
-**RED scope (owner decisions Q42 and Q43, 2 Dec 2026).** RED may add or change type declarations, and stub function bodies that throw `notImplemented()`, under `src/` or in `tools/scripts/*.ts` (Q43), but only in files the approved plan lists for RED, each with a 5W1H line. RED adds no real logic. GREEN replaces every stub. The `no-stubs` check lists every `notImplemented()` left in `packages/*/src` or `tools/scripts`. It warns everywhere, and fails in the merge queue and at the GREEN handoff (Q97). The frozen-tests rule still covers test files only (including `tools/scripts/test/**`), so GREEN may and must edit those `src` and `tools/scripts/*.ts` files. A stub calls the kernel's `notImplemented(): never` ([owner decision DL-276](https://github.com/better-effect/effect/issues/1698), #1697): `return notImplemented();`, or, for a stub with parameters, a constant typed with the final signature (`export const load: (id: string) => Promise<string> = notImplemented;`). A project that does not import the kernel yet (#1722 wires cache, cli, lint and `tools/scripts`) keeps `throw notImplemented(<its parameters>);` with the declaration in `tools/scripts/not-implemented.d.ts`. **Passing cases ([owner decision Q86, 2 Dec 2026](https://github.com/better-effect/effect/issues/476#issuecomment-7352936867)):** a RED PR may also hold test cases that already pass, but only when each has `[regression]` in its test name and guards behaviour the change could break, and the PR still has at least one failing case for each new behaviour. red-review treats an unlabelled case that passes at RED as a finding.
+**RED scope (owner decisions Q42 and Q43, 2 Dec 2026).** RED may add or change type declarations, and stub function bodies that throw `notImplemented()`, under `src/` or in `tools/scripts/*.ts` (Q43), but only in files the approved plan lists for RED, each with a 5W1H line. RED adds no real logic. GREEN replaces every stub. When those declarations change a public API, RED also commits the regenerated API report (the Nx `api-report-write` target, no hand edits) and a changeset, both listed in the plan (DL-367). The `no-stubs` check lists every `notImplemented()` left in `packages/*/src` or `tools/scripts`. It warns everywhere, and fails in the merge queue and at the GREEN handoff (Q97). The frozen-tests rule still covers test files only (including `tools/scripts/test/**`), so GREEN may and must edit those `src` and `tools/scripts/*.ts` files. A stub calls the kernel's `notImplemented(): never` ([owner decision DL-276](https://github.com/better-effect/effect/issues/1698), #1697): `return notImplemented();`, or, for a stub with parameters, a constant typed with the final signature (`export const load: (id: string) => Promise<string> = notImplemented;`). A project that does not import the kernel yet (#1722 wires cache, cli, lint and `tools/scripts`) keeps `throw notImplemented(<its parameters>);` with the declaration in `tools/scripts/not-implemented.d.ts`. **Passing cases ([owner decision Q86, 2 Dec 2026](https://github.com/better-effect/effect/issues/476#issuecomment-7352936867)):** a RED PR may also hold test cases that already pass, but only when each has `[regression]` in its test name and guards behaviour the change could break, and the PR still has at least one failing case for each new behaviour. red-review treats an unlabelled case that passes at RED as a finding.
 
 **One-line additions** ([owner decision DL-288](https://github.com/better-effect/effect/issues/1738)). A one-line addition that follows an existing written convention (an ignore entry like its neighbours, an exact clean-room allow entry under DL-220 or DL-287) joins the RED or GREEN file list without a new plan round. The handoff names the line and the convention, and the stage's reviewer checks it. A change of behaviour or of an acceptance criterion still needs the planner.
 
 **Test move ([owner decision DL-228](https://github.com/better-effect/effect/issues/1355)).** A pure test move (a spec split) is a RED-only issue: no implementation follows. The RED review verifies that case ids and titles match before and after, and that bodies are unchanged apart from indentation, then rows I14 and P02 as usual. GREEN changes no file: it runs the preflight, marks the PR ready and hands off to code review (rows I18, P03), as in "Test repair" step 6. **Converted split ([owner decision DL-275](https://github.com/better-effect/effect/issues/1599)):** a file that is both unconverted and over the EA-04 limit is converted and split in the same PR, never moved raw first. Source and spec are separate PRs, and the spec PR depends on the source PR. In the spec PR, RED review checks that case ids, titles, observable outcomes and the passing-test count are unchanged. Helper bodies may change while they are converted. New files pass the full rule set from creation, with no exemption.
+
+**Tool move ([owner decision DL-342](https://github.com/better-effect/effect/issues/2167)).** When a tool moves into `packages/tools/<tool>` (DL-322), its own issue updates the frozen specs that run or import it in its RED commit. GREEN moves the source. A separate split issue only splits the updated specs. No compatibility wrapper stays at the old path (DL-180).
 
 **Test repair (owner decision Q75, 2 Dec 2026, a standing rule).** Some bugs live inside a frozen path: a spec, a test helper or a fixture (for example under `tools/scripts/test/**` or `packages/*/test/**`). GREEN may not touch those, so RED fixes them alone:
 
@@ -559,6 +559,18 @@ Each behaviour is described once, in its spec ([owner decision DL-216](https://g
 6. GREEN changes no file: it runs the preflight, marks the PR ready and hands off to code review.
 
 **Cleanup repair** ([owner decision DL-330](https://github.com/better-effect/effect/issues/2108)). A cleanup repair is a test repair (Q75) for a change in a frozen path that changes no behaviour. RED makes one commit, with no new test and no failing commit first, so steps 2 to 4 do not apply. The PR body shows what the cleanup removes (for example a `grep` with no hit left), and the same spec names and the same passing count before and after. RED review checks that evidence. GREEN changes no file. A bug in a frozen path still needs a failing commit first, then the fix.
+
+**Rename repair ([owner decision DL-359](https://github.com/better-effect/effect/issues/2263)).** A pure rename changes a name and no behaviour, for example `messageId` to `messageID` (DL-308) or a `*Ms` name to its unit-free form (DL-168). It is one commit by one worker, with no RED/GREEN split:
+
+1. The plan says "rename repair (DL-359)" and lists every old and new name. It has one file list for the one worker. Its RED and GREEN lists are empty.
+2. The worker renames every reference with the TypeScript language-service rename, never by hand. The rename covers `src`, specs, test helpers, doc samples and the `vocabulary.json` row.
+3. The worker regenerates the API reports and adds the changeset.
+4. The commit carries one trailer per name: `Rename-only: <old> -> <new>`.
+5. The PR body proves the rename changed nothing else: the spec titles are the same before and after (`rstest list`, diffed); the passing count is the same; the diff holds only the listed names, the API reports and the changeset.
+6. A reviewer from another vendor checks the proof (row I14), and the PR goes on to code review and merge as usual.
+7. The `frozen-tests` gate accepts the commit only when its `Rename-only` trailers explain every changed token in the frozen files (#2262).
+
+A rename that also changes behaviour is not a rename repair. Split it: the rename repair first, then the behaviour change through RED and GREEN.
 
 **GREEN carries RED commits** ([owner decision DL-283](https://github.com/better-effect/effect/issues/1729)). When a finished local RED repair cannot be pushed only because of conflicts in GREEN-owned (not frozen) files, GREEN takes RED's commits onto the PR branch unchanged, resolves the conflicts in its own files, runs the preflight, pushes and hands off to RED review (row I45). A fresh RED reviewer from another vendor checks that the frozen paths equal RED's commits and writes the new `RED-SHA` (rows I14, P02) before code review. GREEN never edits a frozen path.
 
@@ -668,57 +680,12 @@ Every deferred, follow-up or tech-debt piece of work is filed as its own GitHub 
 
 This is the one place for these rules. The planning, plan-review, RED, RED-review, GREEN and code-review runbooks say what each role does with them.
 
-- **A tool move updates its frozen specs in its own RED commit** ([owner decision DL-342](https://github.com/better-effect/effect/issues/2167)). When a tool moves into `packages/tools/<tool>` (DL-322), the tool's own issue changes the frozen specs that run or import it, in its RED commit: RED updates the spec runner and every case that names the old command or path, and they fail; GREEN moves the source, and they pass. A separate spec-split issue only splits the already-updated specs. No compatibility wrapper stays at the old `tools/scripts/*.ts` entry point, and no code exists twice.
-
 - **Convert-on-touch starts after #980 and #877 merge** ([owner decision DL-224](https://github.com/better-effect/effect/issues/1318)). Until then, a plan lists the unconverted files it touches, converts nothing and adds no `Depends on` for them. New files follow every rule on main. The `changed-lint` gate switches on with the kernel (#1421). A PR it blocks waits for #1421, then merges `origin/main` and reruns the preflight.
 - **Every new lint rule or feature lands with a sweep issue under its epic** (DL-224). The sweep converts existing code later. Work that touches old files is never blocked by it.
 - **Convert on touch** ([owner decision Q114, DL-193, #857](https://github.com/better-effect/effect/issues/857); from the merge of #980 and #877, DL-224). A PR that edits a file not yet converted converts the whole file in the same PR, so the file passes every rule (Q113, DL-192, #856: the full rule set on changed files). The changed-files full lint is the gate. The conversion counts toward the PR size (its added lines, DL-218). If it would take the PR over the size limit, the file's dogfood child issue (epic #855), or else a new conversion issue, is pulled forward and merged first, and the feature issue names it on its `Depends on` line. An open PR that touches an unconverted file its plan does not list converts it too. The planner adds the file without a new plan round (rows I41, I42, [owner decision DL-276](https://github.com/better-effect/effect/issues/1698)). New files pass every rule from the start and never join `pending`. A spec change is still a RED commit.
 - **Scope** ([owner decision Q115, DL-194, #859](https://github.com/better-effect/effect/issues/859)). Library code, tests (specs and test helpers) and `tools/scripts` are all in scope. Converting a touched test file is RED work, because test files are frozen for GREEN. RED review checks it. Where a test runner forces raw code, the planner raises a `QUESTION`. Nobody widens the border. The `tools/scripts` group converts last, in the order of epic #855. Within it, gate scripts convert one at a time, each with its gate kept green.
 - **Convert with our own tools** ([owner decision Q116, DL-195, #860](https://github.com/better-effect/effect/issues/860)). In a dogfood child (epic #855), before any hand edit, the converting agent runs `better-effect check --fix` on the child's target files (step 1), then `better-effect check --fix --agent=codex` (or `--agent=claude`). Both tool steps must exist first: a dogfood child's plan names `check --fix` step 1 (#698) and the agent step (#1143) on its `Depends on` line until they are merged. The child keeps one commit per step: the step-1 output, the agent-step output, then the hand edits. The PR body links the first hand-edit commit (or says there is none). The child PR body carries `DOGFOOD: findings=<n> fixed-by-tool=<n> fixed-by-agent-step=<n> fixed-by-hand=<n> tool-gaps=<#…|none>`. `findings` is the count on the target files before step 1. Every hand fix that a tool should have made is a tool gap with its own lint or codemod issue, linked from #855. `tool-gaps=none` only when there is no such fix.
 - **Border folder** (owner decision Q117, DL-196). `airlock(...)` and `unwrap(...)` are called only inside `src/airlocks/**` and in the kernel package (Q112, DL-191). A call anywhere else is a finding. Move it into that folder.
-
-## Cross-repo work
-
-Owner decision of 3 Dec 2026, filed with [Q106](https://github.com/better-effect/effect/issues/762): issues and plans stay in `better-effect/effect`, and only the code PRs for the website and the benchmarks go to the other repositories.
-
-- **Marking.** The issue carries `repo:website` or `repo:benchmarks`. Without one of these labels, the code lives in this repository. The scope labels stay as they are (`scope:docs`, `scope:bench`).
-- **What stays here:**
-  - the issue, the plan, the `CLAIM` comment and the claim ref `claim/<stage>-<n>`.
-  - every `QUESTION`, `ANSWER` and plan verdict.
-  - the stage labels and `wait:owner`.
-- **What goes to the target repository:**
-  - the branch `issue-<n>`.
-  - the PR, whose title is the issue title and whose body starts with `Closes better-effect/effect#<n>`.
-  - the RED and GREEN commits.
-  - the RED and code verdict comments, posted on that PR.
-  - the line `RED-SHA: <sha>` in that PR's body.
-- **Sessions and worktrees.** A worker opens the target repository as its own project, with worktrees inside that clone. It uses `gh` to read and write the issue in `better-effect/effect`.
-- **`review/verdict`** is set on the PR head in the target repository: `gh api repos/better-effect/<repo>/statuses/<sha> …`.
-- **Frozen paths** use the same globs as here (section "Worktree and pull request flow").
-  - Until the target repository has its own frozen-tests job, the code reviewer runs `git diff <RED-SHA>..HEAD --name-only` and treats any frozen path in the output as a finding.
-- **Merging during bootstrap** ([owner decision DL-186, 3 Dec 2026](https://github.com/better-effect/effect/issues/779)). Until the target repository has a `main` ruleset:
-  - The code reviewer merges an approved PR there after its gate passes. The gate is format-check plus build, then whatever that repository's `AGENTS.md` defines. They take row I21, never `wait:owner`, except the DL-186 owner-merge exceptions listed below, which take rows I22 and P07 with the same target gate and the target repository's lock.
-  - The merge takes the target repository's own lock, because it has no merge queue yet (effect's `claim/merge-0` is retired, DL-255. This lock lives only in the target repository):
-    1. Check that the PR is merge-ready (section "Checks and merge-ready", with the target gate as check 1).
-    2. Create the ref `claim/merge-0` in the target repository (`gh api repos/better-effect/<repo>/git/refs -f ref=refs/heads/claim/merge-0 -f sha=<approved head>`). A 422 means another merge runs there: release your claim and pick again later. Keep your `CLAIM stage=code-review` lease current until step 6.
-    3. Note `<base sha>` = the target's `origin/main`. In a fresh worktree on the approved head, merge `<base sha>` locally (do not push it) and run the target gate.
-    4. Fetch again. If `main` moved, go back to step 3.
-    5. Gate passed: `gh pr merge <pr> -R better-effect/<repo> --squash --match-head-commit <approved head sha>`, comment `MERGED sha=<head> base=<base sha>`. If the landed commit's first parent is not `<base sha>`, comment `MERGE BASE MOVED` and run the target gate on the new `main`. Gate failed or a conflict: row I24.
-    6. Delete the lock in every case, then release the code-review claim. A head pushed after approval is never merged.
-  - **The owner still merges these** (the DL-186 owner-merge exceptions, section "Checks and merge-ready"):
-    - the Zephyr Cloud deploy configuration on website.
-    - the workflow that publishes benchmark results.
-    - anything that touches secrets or repository settings.
-
-    The owner takes the same target-repository lock before merging one of these by hand and deletes it afterwards. The `READY FOR OWNER MERGE` comment names that lock.
-- **Merging once a `main` ruleset with a merge queue exists:** the merge rules of `AGENTS.md` sections 5 and 8 apply there too (rows P05–P07, no lock). The owner still merges only the three items above.
-- **Gates.** The bootstrap issue of each repository (#412 for website, #753 for benchmarks) defines its preflight in that repository's `AGENTS.md`. Until that merges, its gate is format-check plus build.
-- **DL-175 constraints:**
-  - **benchmarks** is public. It holds only open sample apps and micro-benchmarks, and never Zephyr or other internal code. The internal pilots stay in private repositories.
-  - **website:**
-    - It quotes Effect v4 doc samples unchanged, but only on the comparison panels. Each quote carries a link to its source page and the note "Example from effect.website (MIT), © Effect contributors".
-    - Our own text and code stay clean-room.
-    - No operator name or address is published. The privacy and conduct pages give a contact email only.
 
 ## Gates
 
@@ -739,6 +706,8 @@ node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <RED
 ```
 
 PR CI runs further repository gates (`.github/workflows/ci.yml`), and the merge queue runs the full check. A failure outside the affected set comes back there (row I24). The `no-stubs` line is GREEN's error-mode run before its handoff. The merge queue runs `STUBS=error pnpm check` (owner decision Q97, and the workflow sets error mode with #1731).
+
+The pre-push hook runs lint and typecheck of the affected projects. Tests run in CI. Never push with `--no-verify` or `HUSKY=0` ([owner decision DL-380](https://github.com/better-effect/effect/issues/2382)).
 
 Known load flakes when several preflights run on one machine: `cache:test` "very many waiters…" and `cli:test` "[upgrade] the real pipeline…". Re-run the single test alone before reporting a failure.
 

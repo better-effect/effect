@@ -20,6 +20,8 @@ Each pass, collect these candidates and take the first in the DL-254 order of th
 
 Claim `claim/green-<n>`. If the claim fails, take the next issue. Do not wait for it. A plan with no RED files (row I09): if there is no branch yet, create `issue-<n>` from `origin/main`. A retake reuses it. An adopted PR (I30) keeps its own branch ("Claiming").
 
+A rename repair (DL-359) has no GREEN step. Do not claim it at GREEN.
+
 ## Steps
 
 1. Create a worktree for `issue-<n>` and set it up as in `docs/process.md`. An adopted PR (I30) uses its own head branch. Read the plan, the `RED-SHA` line of the PR (no `RED-SHA`, row P10: the frozen base is `$(git merge-base origin/main HEAD)`), and the spec. After `MERGE CONFLICT`, run `git merge origin/main` into `issue-<n>` (never rebase, never force push). Resolve the conflict and touch no frozen path. Run the preflight. Push. Hand off again. A conflict inside a frozen path is row I15.

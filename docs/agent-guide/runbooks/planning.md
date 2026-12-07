@@ -27,6 +27,7 @@ Pick as in the runbooks README (DL-254 order: open PRs first, then `priority:P0`
    - **Verify-only issue** (it only reruns a stated check): write no plan and open no PR. Rerun the check and follow row I43.
    - **Delivered issue** (a merged PR already meets every criterion): post `VERIFIED` with `delivered-by=#<PR>` and the evidence. Follow row I43 (DL-328).
    - **`PLAN GAP (DL-276)`**: add the files and follow row I42.
+   - A change that only renames is planned as a rename repair (DL-359): list every old and new name, one file list, no RED/GREEN split.
 3. Size check: row I07. Count added lines only. Deleted lines are free ([owner decision DL-218](https://github.com/better-effect/effect/issues/1128)). Aim for at most 1000 added lines. Split only above 2000 or for a second concern. Count formatter-only re-indentation with `git diff -w` and plan it as its own commit with the trailer `Formatter-only: true` ([owner decision DL-223](https://github.com/better-effect/effect/issues/1309)).
 4. If a reviewer sent the plan back, answer each finding in a comment (done, or a 5W1H counter-proposal) and fix the body.
 5. Name, type and message choices pass the DL-235 test: an agent reading only the types, error name, lint message and doc page picks the right action. Say how in one line per new public name. A missing decision or an unclear spec: row I03. Breaking existing callers is not a question (`AGENTS.md` section 3, Q102): plan the break, add no shim, list a changeset when an API report changes.

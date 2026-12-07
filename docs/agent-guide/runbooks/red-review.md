@@ -21,6 +21,8 @@ Pick as in the runbooks README (DL-254 order: open PRs first, then `priority:P0`
 5. **Rules.** Clean room (`node tools/scripts/clean-room-check.ts`), G8 rows of the issue for test code, whole files, not only the diff. A touched test file the plan marks for conversion is converted whole (`docs/process.md`, "Code migration rules", DL-194).
    - **Carried RED** (`RED CARRIED`, DL-283): check that the frozen paths equal the RED commits it names. Then use rows I14 and P02.
    - **One-line additions** (DL-288): check each line the handoff names against its convention.
+   - For a rename repair (DL-359), check the proof in the PR body: the same spec titles, the same passing count, a diff of the listed names, the API reports and the changeset only, and one `Rename-only` trailer per name. Any other change is a critical finding.
+   - When RED changed a public declaration, the API report in the commit equals a fresh `api-report-write` run, and a changeset exists (DL-367). A hand edit in the report is a critical finding.
 6. Write findings with `path:line`, the criterion or row, and a 5W1H fix.
 
 ## Done
