@@ -455,7 +455,7 @@ describe('core/airlock', () => {
   });
 
   it('[new] a callback-style library is wrapped by a promise that wires the signal', async () => {
-    type Handler = (error: Error) => void;
+    type Handler = (error: unknown) => void;
     const requests: { readonly fail: (error: Error) => void }[] = [];
     const fakeHttp = {
       request(options: { signal: AbortSignal }) {
@@ -463,7 +463,7 @@ describe('core/airlock', () => {
         options.signal.addEventListener(
           'abort',
           () => {
-            onError(options.signal.reason as Error);
+            onError(options.signal.reason);
           },
           { once: true },
         );
@@ -505,8 +505,8 @@ describe('core/airlock', () => {
 
   it('[new] the call may be synchronous code such as reading a file with a sync API', async () => {
     const pg = airlock({ classify: toQueryFailed });
-    const first = await run(pg(() => JSON.parse('{"a":1}') as unknown));
-    const second = await run(pg(() => JSON.parse('{') as unknown));
+    const first = await run(pg((): unknown => JSON.parse('{"a":1}')));
+    const second = await run(pg((): unknown => JSON.parse('{')));
     expect(first).toEqual({ kind: 'ok', value: { a: 1 } });
     expect(second.kind).toBe('failure');
     expect(second.kind === 'failure' && second.error.cause instanceof SyntaxError).toBe(true);

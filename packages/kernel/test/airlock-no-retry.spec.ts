@@ -70,7 +70,7 @@ describe('core/airlock-no-retry-option', () => {
 
   it('[SP-12 DL-29] [regression] a synchronous throw inside the call, with retryOnError false, is a classified failure', async () => {
     const syncError = new Error('sync');
-    const call = spy((): Promise<number> => throwNow(syncError));
+    const call = spy((): never => throwNow(syncError));
     const outcome = await run(airlock({ classify: classifyThrown, retryOnError: false })(call.fn));
     expect(outcome.kind).toBe('failure');
     expect(call.calls.length).toBe(1);

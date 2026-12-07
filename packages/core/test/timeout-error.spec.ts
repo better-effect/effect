@@ -12,15 +12,14 @@ import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 
 const SPEC_TIMEOUT_MS = 3000;
 
-async function loadClass(): Promise<
-  new (fields: { readonly ms: number; readonly message?: string }) => Error
-> {
+type TimeoutClass = new (fields: { readonly ms: number; readonly message?: string }) => Error;
+
+const isTimeoutClass = (value: unknown): value is TimeoutClass => typeof value === 'function';
+
+async function loadClass(): Promise<TimeoutClass> {
   const loaded: Record<string, unknown> = await import('../src/index.ts');
   const found = loaded['TimeoutLimitError'];
-  if (typeof found !== 'function') {
-    return unreachable('core does not export TimeoutLimitError');
-  }
-  return found as new (fields: { readonly ms: number; readonly message?: string }) => Error;
+  return isTimeoutClass(found) ? found : unreachable('core does not export TimeoutLimitError');
 }
 
 async function started<A, E>(target: Op<A, E>, ctx?: RunContext) {

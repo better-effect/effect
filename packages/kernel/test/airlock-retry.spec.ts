@@ -522,7 +522,7 @@ describe('core/airlock-retry: abort and signal', () => {
     const controller = abortController();
     const { classify } = classifier();
     let tries = 0;
-    const call = spy((signal: AbortSignal): Promise<number> => {
+    const call = spy((signal: AbortSignal): PromiseLike<number> => {
       if (tries++ === 0) {
         return throwNow(new Error('sync'));
       }
