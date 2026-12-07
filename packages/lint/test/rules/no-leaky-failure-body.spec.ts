@@ -321,7 +321,7 @@ describe('no-leaky-failure-body options', () => {
       { sensitiveFields: [1] },
       { routeFunctions: 'opRoute' },
       { unknown: [] },
-    ] as unknown[]) {
+    ]) {
       expect(acceptsOptions(NAME, noLeakyFailureBodyRule, [rejected])).toBe(false);
     }
   });

@@ -1,3 +1,4 @@
+import { ok } from 'node:assert';
 import { join } from 'node:path';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
@@ -104,7 +105,17 @@ interface TypedParser {
   parseForESLint(code: string, options: unknown): Parsed;
 }
 
-const TYPED_PARSER = tseslint.parser as unknown as TypedParser;
+function isTypedParser(value: unknown): value is TypedParser {
+  return typeof value === 'object' && value !== null && 'parseForESLint' in value;
+}
+
+function typedParser(): TypedParser {
+  const parser: unknown = tseslint.parser;
+  ok(isTypedParser(parser));
+  return parser;
+}
+
+const TYPED_PARSER = typedParser();
 
 function parserHiding(hidden: string | undefined): Linter.Parser {
   const parseForESLint = (code: string, options: unknown) => {
@@ -122,8 +133,13 @@ function parserHiding(hidden: string | undefined): Linter.Parser {
   return { parseForESLint };
 }
 
+function isPlugin(value: unknown): value is ESLint.Plugin {
+  return typeof value === 'object' && value !== null;
+}
+
 function reportsOf({ rule, code }: Reported, hidden?: string): readonly string[] {
   const plugin = eslintCompatPlugin({ meta: { name: 'hidden' }, rules: { probe: rule } });
+  ok(isPlugin(plugin));
   const messages = new Linter({ cwd: TYPED_FIXTURE_DIR }).verify(
     code,
     [
@@ -133,7 +149,7 @@ function reportsOf({ rule, code }: Reported, hidden?: string): readonly string[]
           parser: parserHiding(hidden),
           parserOptions: { projectService: true, tsconfigRootDir: TYPED_FIXTURE_DIR },
         },
-        plugins: { hidden: plugin as unknown as ESLint.Plugin },
+        plugins: { hidden: plugin },
         rules: { 'hidden/probe': 'error' },
       },
     ],
@@ -144,11 +160,16 @@ function reportsOf({ rule, code }: Reported, hidden?: string): readonly string[]
 
 const ONE_REPORT: readonly string[] = ['hidden/probe'];
 
-const RULES = Object.keys(REPORTED) as readonly RuleName[];
+const RULES: readonly RuleName[] = [
+  'no-floating-op',
+  'no-leaky-failure-body',
+  'no-retry-if',
+  'no-unmapped-failure',
+];
 
 describe('typed rules with every known type available', () => {
   for (const name of RULES) {
-    it(`[B-1484] [regression] ${name} reports its case once`, () => {
+    it(`[TW-01] [regression] ${name} reports its case once`, () => {
       expect(reportsOf(REPORTED[name])).toEqual(ONE_REPORT);
     });
   }
@@ -156,24 +177,24 @@ describe('typed rules with every known type available', () => {
 
 describe('typed rules on a checker without getAnyType', () => {
   for (const name of ['no-leaky-failure-body', 'no-retry-if', 'no-unmapped-failure'] as const) {
-    it(`[B-1484] ${name} reports nothing and does not throw`, () => {
+    it(`[TW-02] ${name} reports nothing and does not throw`, () => {
       expect(reportsOf(REPORTED[name], 'getAnyType')).toEqual([]);
     });
   }
 
-  it('[B-1484] [regression] no-floating-op reports as before', () => {
+  it('[TW-03] [regression] no-floating-op reports as before', () => {
     expect(reportsOf(REPORTED['no-floating-op'], 'getAnyType')).toEqual(ONE_REPORT);
   });
 });
 
 describe('typed rules on a checker without getNeverType or getNumberType', () => {
   for (const getter of ['getNeverType', 'getNumberType']) {
-    it(`[B-1484] without ${getter} no-leaky-failure-body reports nothing and does not throw`, () => {
+    it(`[TW-04] without ${getter} no-leaky-failure-body reports nothing and does not throw`, () => {
       expect(reportsOf(REPORTED['no-leaky-failure-body'], getter)).toEqual([]);
     });
 
     for (const name of ['no-retry-if', 'no-unmapped-failure'] as const) {
-      it(`[B-1484] [regression] without ${getter} ${name} reports as before`, () => {
+      it(`[TW-05] [regression] without ${getter} ${name} reports as before`, () => {
         expect(reportsOf(REPORTED[name], getter)).toEqual(ONE_REPORT);
       });
     }
@@ -182,16 +203,16 @@ describe('typed rules on a checker without getNeverType or getNumberType', () =>
 
 describe('typed rules on a checker without getUnknownType', () => {
   for (const name of RULES) {
-    it(`[B-1484] [regression] ${name} reports as before`, () => {
+    it(`[TW-06] [regression] ${name} reports as before`, () => {
       expect(reportsOf(REPORTED[name], 'getUnknownType')).toEqual(ONE_REPORT);
     });
   }
 
-  it('[B-1484] [regression] an unknown predicate parameter stays unreported', () => {
+  it('[TW-07] [regression] an unknown predicate parameter stays unreported', () => {
     expect(reportsOf(UNKNOWN_PREDICATE, 'getUnknownType')).toEqual([]);
   });
 
-  it('[B-1484] [regression] an unknown error type stays unreported', () => {
+  it('[TW-08] [regression] an unknown error type stays unreported', () => {
     expect(reportsOf(UNKNOWN_ERROR, 'getUnknownType')).toEqual([]);
   });
 });

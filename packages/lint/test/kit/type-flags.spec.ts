@@ -1,3 +1,4 @@
+import { ok } from 'node:assert';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,7 @@ import {
   readConfigFile,
   sys,
 } from 'typescript';
-import type { Node, Program, Symbol as TsSymbol, Type, TypeChecker } from 'typescript';
+import type { Node, Program, Type, TypeChecker } from 'typescript';
 import {
   aliasTargetOf,
   isTypeParameterType,
@@ -157,15 +158,34 @@ function realSamples(): ReadonlyMap<string, Type> {
 }
 
 function targetNameOf(name: string): string | undefined {
-  const module = CHECKER.getSymbolAtLocation(PROGRAM.getSourceFile(SAMPLE_FILE) as Node);
-  const symbol = CHECKER.getExportsOfModule(module as TsSymbol).find(
-    (found) => found.getName() === name,
-  );
+  const source = PROGRAM.getSourceFile(SAMPLE_FILE);
+  ok(source !== undefined);
+  const module = CHECKER.getSymbolAtLocation(source);
+  ok(module !== undefined);
+  const symbol = CHECKER.getExportsOfModule(module).find((found) => found.getName() === name);
   expect(symbol, name).toBeDefined();
   return symbol === undefined ? undefined : aliasTargetOf(CHECKER, symbol)?.getName();
 }
 
-const TYPESCRIPT_6_0_3 = {
+const FLAG_NAMES = [
+  'Any',
+  'Unknown',
+  'Never',
+  'Number',
+  'NumberLiteral',
+  'String',
+  'StringLiteral',
+  'TypeParameter',
+  'Substitution',
+  'Intersection',
+  'Union',
+  'Object',
+] as const;
+
+type FlagName = (typeof FLAG_NAMES)[number];
+type FlagTable = (name: FlagName) => number;
+
+const TYPESCRIPT_6_0_3_NUMBERS: Readonly<Record<FlagName, number>> = {
   Any: 1,
   Unknown: 2,
   Never: 262_144,
@@ -178,12 +198,9 @@ const TYPESCRIPT_6_0_3 = {
   Intersection: 268_435_456,
   Union: 134_217_728,
   Object: 1_048_576,
-} as const;
+};
 
-type FlagName = keyof typeof TYPESCRIPT_6_0_3;
-type FlagTable = Readonly<Record<FlagName, number>>;
-
-const FLAG_NAMES = Object.keys(TYPESCRIPT_6_0_3) as readonly FlagName[];
+const TYPESCRIPT_6_0_3: FlagTable = (name) => TYPESCRIPT_6_0_3_NUMBERS[name];
 
 const SEEDS: readonly number[] = [7, 1_484, 90_210];
 const MULTIPLIER = 48_271;
@@ -195,10 +212,8 @@ function scrambled(seed: number): FlagTable {
     state = (state * MULTIPLIER) % MODULUS;
     return { name, rank: state };
   }).toSorted((first, second) => first.rank - second.rank);
-  return Object.fromEntries(ranked.map(({ name }, index) => [name, 2 ** index])) as Record<
-    FlagName,
-    number
-  >;
+  const numbers = new Map(ranked.map(({ name }, index) => [name, 2 ** index]));
+  return (name) => numbers.get(name) ?? 0;
 }
 
 interface Shape {
@@ -249,7 +264,21 @@ interface Stubbed {
   readonly members: Type[];
 }
 
-const stubbed = (type: Type): Stubbed => type as unknown as Stubbed;
+const STUBBED = new WeakMap<Type, Stubbed>();
+
+function stubbed(type: Type): Stubbed {
+  const found = STUBBED.get(type);
+  ok(found !== undefined);
+  return found;
+}
+
+function isType(value: unknown): value is Type {
+  return typeof value === 'object' && value !== null && 'flags' in value;
+}
+
+function isChecker(value: unknown): value is TypeChecker {
+  return typeof value === 'object' && value !== null;
+}
 
 function stubsFor(table: FlagTable, hidden: readonly string[] = []): Stubs {
   const built = new Map<string, Type>();
@@ -260,10 +289,8 @@ function stubsFor(table: FlagTable, hidden: readonly string[] = []): Stubs {
     const shape = SHAPES[name] ?? { flag: 'Object', printed: name };
     const members = (shape.members ?? []).map((member) => build(member));
     const type = {
-      shape,
-      members,
-      flags: table[shape.flag],
-      objectFlags: table.Object,
+      flags: table(shape.flag),
+      objectFlags: table('Object'),
       getSymbol: () => (shape.named === true ? { name } : undefined),
       isTypeParameter: () => shape.flag === 'TypeParameter',
       isIntersection: () => shape.flag === 'Intersection',
@@ -275,7 +302,9 @@ function stubsFor(table: FlagTable, hidden: readonly string[] = []): Stubs {
         ? {}
         : { aliasTypeArguments: shape.aliasMembers.map((member) => build(member)) }),
       ...(shape.base === undefined ? {} : { baseType: build(shape.base) }),
-    } as unknown as Type;
+    };
+    ok(isType(type));
+    STUBBED.set(type, { shape, members });
     built.set(name, type);
     return type;
   };
@@ -294,45 +323,48 @@ function stubsFor(table: FlagTable, hidden: readonly string[] = []): Stubs {
   };
   const checker = Object.fromEntries(
     Object.entries(members).filter(([name]) => !hidden.includes(name)),
-  ) as unknown as TypeChecker;
+  );
+  ok(isChecker(checker));
   return { checker, samples, printed };
 }
 
-function sample(stubs: Stubs, name: string): Type {
-  return stubs.samples.get(name) as Type;
+function sampleOf(samples: ReadonlyMap<string, Type>, name: string): Type {
+  const found = samples.get(name);
+  ok(found !== undefined);
+  return found;
 }
 
 describe('type flags on real TypeScript types', () => {
   const samples = realSamples();
 
   for (const [name, answer] of Object.entries(EXPECTED)) {
-    it(`[B-1484] the tests and helpers answer for the real type of ${name}`, () => {
-      expect(answerOf(CHECKER, samples.get(name) as Type)).toEqual(answer);
+    it(`[TF-01] the tests and helpers answer for the real type of ${name}`, () => {
+      expect(answerOf(CHECKER, sampleOf(samples, name))).toEqual(answer);
     });
   }
 
-  it('[B-1484] an exported alias resolves to the declaration it re-exports', () => {
+  it('[TF-02] an exported alias resolves to the declaration it re-exports', () => {
     expect(targetNameOf('Renamed')).toBe('Box');
   });
 
-  it('[B-1484] an exported declaration resolves to itself', () => {
+  it('[TF-03] an exported declaration resolves to itself', () => {
     expect(targetNameOf('Box')).toBe('Box');
   });
 
-  it('[B-1484] a name for a type without a declaration has no target', () => {
+  it('[TF-04] a name for a type without a declaration has no target', () => {
     expect(targetNameOf('Text')).toBeUndefined();
   });
 });
 
 describe('type flags with other flag numbers', () => {
-  it('[B-1484] the answers hold with the flag numbers of TypeScript 6.0.3', () => {
+  it('[TF-05] the answers hold with the flag numbers of TypeScript 6.0.3', () => {
     const stubs = stubsFor(TYPESCRIPT_6_0_3);
 
     expect(answersOf(stubs.checker, stubs.samples)).toEqual(EXPECTED);
   });
 
   for (const seed of SEEDS) {
-    it(`[B-1484] the answers hold with the flag numbers shuffled by seed ${String(seed)}`, () => {
+    it(`[TF-06] the answers hold with the flag numbers shuffled by seed ${String(seed)}`, () => {
       const stubs = stubsFor(scrambled(seed));
 
       expect(answersOf(stubs.checker, stubs.samples)).toEqual(EXPECTED);
@@ -342,13 +374,13 @@ describe('type flags with other flag numbers', () => {
 
 describe('type flags on a checker that cannot answer', () => {
   for (const getter of GETTERS) {
-    it(`[B-1484] without ${getter} only that test is missing`, () => {
+    it(`[TF-07] without ${getter} only that test is missing`, () => {
       const { checker } = stubsFor(TYPESCRIPT_6_0_3, [getter]);
 
       expect(GETTERS.filter((other) => typeTestOf(checker, other) === undefined)).toEqual([getter]);
     });
 
-    it(`[B-1484] a known type of ${getter} without numeric flags gives no test`, () => {
+    it(`[TF-08] a known type of ${getter} without numeric flags gives no test`, () => {
       const stubs = stubsFor(TYPESCRIPT_6_0_3);
       const checker = { ...stubs.checker, [getter]: () => ({}) };
 
@@ -356,18 +388,18 @@ describe('type flags on a checker that cannot answer', () => {
     });
   }
 
-  it('[B-1484] without getUnknownType all three tests are there and unknown is still recognised', () => {
+  it('[TF-09] without getUnknownType all three tests are there and unknown is still recognised', () => {
     const stubs = stubsFor(TYPESCRIPT_6_0_3, ['getUnknownType']);
 
     expect(GETTERS.filter((getter) => typeTestOf(stubs.checker, getter) === undefined)).toEqual([]);
-    expect(isUnknownType(stubs.checker, sample(stubs, 'unknownValue'))).toBe(true);
-    expect(isUnknownType(stubs.checker, sample(stubs, 'word'))).toBe(false);
+    expect(isUnknownType(stubs.checker, sampleOf(stubs.samples, 'unknownValue'))).toBe(true);
+    expect(isUnknownType(stubs.checker, sampleOf(stubs.samples, 'word'))).toBe(false);
   });
 
-  it('[B-1484] a type with a symbol is not unknown and is not printed', () => {
+  it('[TF-10] a type with a symbol is not unknown and is not printed', () => {
     const stubs = stubsFor(TYPESCRIPT_6_0_3);
 
-    expect(isUnknownType(stubs.checker, sample(stubs, 'box'))).toBe(false);
+    expect(isUnknownType(stubs.checker, sampleOf(stubs.samples, 'box'))).toBe(false);
     expect(stubs.printed).toEqual([]);
   });
 });
@@ -388,7 +420,7 @@ function scannedFiles(): readonly string[] {
 }
 
 describe('flag numbers in the lint sources', () => {
-  it('[B-1484] no rule or kit module outside the reader reads flags or writes a flag number', () => {
+  it('[TF-11] no rule or kit module outside the reader reads flags or writes a flag number', () => {
     const offending = scannedFiles().filter((file) => {
       const text = readFileSync(join(SOURCE_ROOT, file), 'utf8');
       return FLAG_READ.test(text) || FLAG_NUMBER.test(text);
