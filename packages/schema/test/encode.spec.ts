@@ -166,7 +166,7 @@ describe('schema/encode', () => {
     expectType<StandardSchema<MoneyWire, MoneyValue>>()(codec(Money, toWire));
     typeOnly(() => {
       // @ts-expect-error -- the wire form (an ISO string for `at`) is not the value type
-      encoder({ at: '1970-01-01T00:00:00.000Z', tags: [] });
+      return encoder({ at: '1970-01-01T00:00:00.000Z', tags: [] });
     });
     expect(typeof encoder).toBe('function');
   });

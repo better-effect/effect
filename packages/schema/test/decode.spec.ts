@@ -56,7 +56,7 @@ describe('schema/decode', () => {
     expect(valueOf(await run(recovered))).toEqual(fallback);
     typeOnly(() => {
       // @ts-expect-error -- decode cannot fail with NotFound, so handling it is a type error
-      recover(decode(User)({}), { NotFound: () => null });
+      return recover(decode(User)({}), { NotFound: () => null });
     });
   });
 
@@ -66,9 +66,9 @@ describe('schema/decode', () => {
     const first = decoder('a');
     const second = decoder('b');
     expect(counting.seen).toEqual([]);
-    await run(first);
-    await run(first);
-    await run(second);
+    expect(valueOf(await run(first))).toBe('a');
+    expect(valueOf(await run(first))).toBe('a');
+    expect(valueOf(await run(second))).toBe('b');
     expect(counting.seen).toEqual(['a', 'a', 'b']);
   });
 
@@ -165,7 +165,7 @@ describe('schema/decode', () => {
     expect(failureOf(await run(decode(all)('A'))).issues).toHaveLength(2);
     typeOnly(() => {
       // @ts-expect-error -- no per-call options: abort-early lives in the schema
-      decode(User)({ name: 'Ada', age: 1 }, { abortEarly: true });
+      return decode(User)({ name: 'Ada', age: 1 }, { abortEarly: true });
     });
   });
 
