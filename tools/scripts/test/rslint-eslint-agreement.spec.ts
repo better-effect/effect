@@ -45,6 +45,7 @@ const REQUIRE_AWAIT = '@typescript-eslint/require-await';
 const NO_UNNECESSARY_CONDITION = '@typescript-eslint/no-unnecessary-condition';
 const NO_FLOATING_PROMISES = '@typescript-eslint/no-floating-promises';
 const DOT_NOTATION = '@typescript-eslint/dot-notation';
+const ESLINT_ONLY_RULES: readonly string[] = ['@typescript-eslint/promise-function-async'];
 const RSLINT_CONFIG = 'rslint.config.ts';
 const ESLINT_CONFIG = 'eslint.config.ts';
 
@@ -251,10 +252,14 @@ describe('rslint and ESLint agree on typescript-eslint findings', () => {
     }
   }, WHOLE_REPO_TIMEOUT_MS);
 
-  it('[RA-01] on the violations folder both hosts report the same typescript-eslint file, line and rule for every rule the ESLint root config turns on', async () => {
+  it('[RA-01][regression] on the violations folder both hosts report the same typescript-eslint file, line and rule for every rule the ESLint root config turns on, except the ESLint-only rules', async () => {
     const eslintRules = rulesTurnedOn(await loadConfigBlocks(ESLINT_CONFIG));
+    const rslintRules = rulesTurnedOn(await loadConfigBlocks(RSLINT_CONFIG));
+    expect(rslintRules.filter((rule) => ESLINT_ONLY_RULES.includes(rule))).toEqual([]);
     const compared = (finding: Finding): boolean =>
-      inViolations(finding) && eslintRules.includes(finding.rule);
+      inViolations(finding) &&
+      eslintRules.includes(finding.rule) &&
+      !ESLINT_ONLY_RULES.includes(finding.rule);
     const verdict = compareHosts(runFor('rslint'), runFor('eslint'), compared);
     expect(verdict).toEqual({ agree: true, problems: [], differences: [] });
     expect(typedTriples(runFor('eslint'), compared).length).toBeGreaterThan(0);
