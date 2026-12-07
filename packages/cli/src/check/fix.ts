@@ -11,10 +11,19 @@ export interface FileEdit {
   readonly text: string;
 }
 
+export interface FixSite {
+  readonly file: string;
+  readonly line: number;
+  readonly rule: string;
+  readonly outcome: 'mechanical' | 'left';
+  readonly suggestion?: string;
+}
+
 export interface FixContext {
   readonly cwd: string;
   readonly ports: Ports;
   readonly read: (file: string) => Promise<string | undefined>;
+  readonly site: (site: FixSite) => void;
 }
 
 export interface FixGenerator {
@@ -37,11 +46,14 @@ export interface MechanicalFixes {
   readonly producers: ReadonlyMap<string, readonly string[]>;
   readonly originals: ReadonlyMap<string, string | undefined>;
   readonly targets: ReadonlyMap<string, string>;
+  readonly sites: readonly FixSite[];
 }
 
 export type AppliedFixes =
   | { readonly written: true; readonly lines: readonly string[] }
   | { readonly written: false; readonly changed: readonly string[] };
+
+declare function notImplemented(...unused: readonly unknown[]): never;
 
 export const FIX_GENERATORS: readonly FixGenerator[] = Object.freeze([]);
 
@@ -158,7 +170,12 @@ async function runGenerator(
 ): Promise<void> {
   const read = new Set<string>();
   const generated = await attempt(async () =>
-    generator.generate({ cwd, ports, read: snapshotReader(cwd, ports, collected, read) }),
+    generator.generate({
+      cwd,
+      ports,
+      read: snapshotReader(cwd, ports, collected, read),
+      site: () => undefined,
+    }),
   );
   if (!generated.ok) {
     return refuse(
@@ -247,7 +264,16 @@ export async function collectMechanicalFixes(
   for (const key of collected.texts.keys()) {
     originals.set(key, await collected.snapshot.get(key));
   }
-  return { texts: collected.texts, producers: collected.producers, originals, targets };
+  return { texts: collected.texts, producers: collected.producers, originals, targets, sites: [] };
+}
+
+export async function scanFixSites(
+  cwd: string,
+  ports: Ports,
+  generators: readonly FixGenerator[],
+  scope: readonly string[],
+): Promise<readonly FixSite[]> {
+  return notImplemented(cwd, ports, generators, scope);
 }
 
 async function hasEntry(ports: Ports, target: string): Promise<boolean> {
