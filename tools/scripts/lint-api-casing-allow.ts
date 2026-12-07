@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { NamedError } from '@better-effect/core';
 
 export const CASING_ALLOW_FILE = 'tools/scripts/lint-api-casing-allow.json';
 
@@ -13,9 +14,10 @@ export interface CasingException {
   readonly expires: string;
 }
 
-export class CasingAllowError extends Error {
-  override readonly name = 'CasingAllowError';
-}
+export class CasingAllowError extends NamedError('CasingAllowError')<{
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}
 
 type Json = Readonly<Record<string, unknown>>;
 
@@ -33,7 +35,9 @@ function isCalendarDay(text: string): boolean {
 }
 
 function entryError(index: number, problem: string): CasingAllowError {
-  return new CasingAllowError(`${CASING_ALLOW_FILE}: entry ${String(index)} ${problem}`);
+  return new CasingAllowError({
+    message: `${CASING_ALLOW_FILE}: entry ${String(index)} ${problem}`,
+  });
 }
 
 function toException(value: unknown, index: number): CasingException {
@@ -51,7 +55,10 @@ function parsedList(file: string): unknown {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
   } catch (error) {
-    throw new CasingAllowError(`${CASING_ALLOW_FILE} cannot be read as JSON`, { cause: error });
+    throw new CasingAllowError({
+      message: `${CASING_ALLOW_FILE} cannot be read as JSON`,
+      cause: error,
+    });
   }
 }
 
@@ -59,7 +66,9 @@ export function readExceptions(root: string): readonly CasingException[] {
   const file = path.join(root, CASING_ALLOW_FILE);
   if (!existsSync(file)) return [];
   const list = parsedList(file);
-  if (!Array.isArray(list)) throw new CasingAllowError(`${CASING_ALLOW_FILE} holds no array`);
+  if (!Array.isArray(list)) {
+    throw new CasingAllowError({ message: `${CASING_ALLOW_FILE} holds no array` });
+  }
   const seen = new Set<string>();
   return list.map((value: unknown, index) => {
     const entry = toException(value, index);
