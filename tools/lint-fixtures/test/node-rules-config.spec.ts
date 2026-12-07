@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
@@ -17,6 +17,19 @@ const NODE_RULES: readonly string[] = [
 const CLI_PACKAGE = 'cli';
 const CLI_FLOOR = '>=24.8.0';
 const DEFAULT_FLOOR = '>=24';
+const PACKAGES: readonly string[] = [
+  'cache',
+  'cli',
+  'core',
+  'kernel',
+  'kit',
+  'lint',
+  'schedule',
+  'schema',
+  'sync',
+  'test',
+  'wire',
+];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -55,14 +68,7 @@ const packageNames = (): readonly string[] =>
   readdirSync(path.join(repoRoot, 'packages'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter((name) => {
-      try {
-        readFileSync(path.join(repoRoot, 'packages', name, 'package.json'), 'utf8');
-        return true;
-      } catch {
-        return false;
-      }
-    });
+    .filter((name) => existsSync(path.join(repoRoot, 'packages', name, 'package.json')));
 
 const nodeFloorOf = async (name: string): Promise<unknown> => {
   const manifest = await parseText(`packages/${name}/package.json`, `${name} package.json`);
@@ -112,7 +118,7 @@ describe('node rules in the root configs', () => {
   it('[ND-04] the CLI states the Node 24.8 floor and every other package keeps Node 24', async () => {
     const names = packageNames();
     expect(names).toContain(CLI_PACKAGE);
-    expect(names.length).toBe(10);
+    expect(names.toSorted()).toEqual(PACKAGES);
     const floors = await Promise.all(
       names.map(async (name) => ({ name, node: await nodeFloorOf(name) })),
     );

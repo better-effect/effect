@@ -39,7 +39,7 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [wire](wire.md) | `@better-effect/wire` `.` | compared | 13 | 15 | 1 |
 | **total** | | | 128 | 366 | 73 |
 
-Packages on main without a spec file: `@better-effect/cli`, `@better-effect/kernel`.
+Packages on main without a spec file: `@better-effect/cli`, `@better-effect/kernel`, `@better-effect/kit`.
 
 ## Migration paths
 
