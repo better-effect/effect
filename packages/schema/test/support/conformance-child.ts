@@ -18,8 +18,8 @@ const SECRET = 'hunter2';
 const ADOPTED = 'adopted';
 
 const LOADERS: Record<Family, () => Promise<{ readonly schemas: FamilySchemas }>> = {
-  zod: () => import('./conformance-zod.ts'),
-  'zod-mini': () => import('./conformance-zod-mini.ts'),
+  zod: () => import('../airlocks/conformance-zod.ts'),
+  'zod-mini': () => import('../airlocks/conformance-zod-mini.ts'),
 };
 
 type Field = 'value' | 'errorName' | 'issuePaths';

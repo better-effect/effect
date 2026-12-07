@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { PASSWORD_MIN_LENGTH } from './conformance-cases.ts';
-import type { FamilySchemas } from './conformance-cases.ts';
+import { throwNow } from '../../../kernel/test/support/ops.ts';
+import { PASSWORD_MIN_LENGTH } from '../support/conformance-cases.ts';
+import type { FamilySchemas } from '../support/conformance-cases.ts';
 
 function user() {
   return z.object({ name: z.string(), age: z.number() });
@@ -28,8 +29,6 @@ export const schemas: FamilySchemas = {
   throwingCodec: (error) =>
     z.codec(z.string(), z.string(), {
       decode: (text) => text,
-      encode: () => {
-        throw error;
-      },
+      encode: () => throwNow(error),
     }),
 };
