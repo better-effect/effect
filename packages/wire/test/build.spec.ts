@@ -29,7 +29,7 @@ describe('wire/build', () => {
     expect(probes).toBe(1);
     expect(first.name).toBe('test');
     expect(second.name).toBe('test');
-    expect(first.deps).toBe(second.deps);
+    expect(first).toBe(second);
   });
 
   it('[B-Layer-coreconc02-04] defining a map builds nothing, each handle has its own instances', async () => {

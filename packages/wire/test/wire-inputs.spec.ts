@@ -63,16 +63,16 @@ interface Db {
   query(sql: string): number;
 }
 const missing = wire({ users: (deps: { db: Db }) => deps.db.query('x') });
-export const m = missing.isBuilt; // refuse:missing
+export const m = missing.built; // refuse:missing
 
 const wrong = wire({ db: () => 5, users: (deps: { db: Db }) => deps.db.query('x') });
-export const w = wrong.isBuilt; // refuse:wrong
+export const w = wrong.built; // refuse:wrong
 
 const reserved = wire({ background: () => 1 });
-export const b = reserved.isBuilt; // refuse:background
+export const b = reserved.built; // refuse:background
 
 const two = wire({ users: (deps: { db: Db }) => deps.db.query('u'), orders: (deps: { db: Db }) => deps.db.query('o') });
-export const t = two.isBuilt; // refuse:two
+export const t = two.built; // refuse:two
 
 export const untyped = wire({
   db: (): Db => ({ query: () => 1 }),
@@ -81,23 +81,23 @@ export const untyped = wire({
 
 declare const eitherMap: { users: (deps: { db: Db }) => number } | { ping: () => number };
 const missingInOne = wire(eitherMap);
-export const um = missingInOne.isBuilt; // refuse:union-map
+export const um = missingInOne.built; // refuse:union-map
 
 declare const eitherReserved: { background: () => number } | { ping: () => number };
 const reservedInOne = wire(eitherReserved);
-export const ub = reservedInOne.isBuilt; // refuse:union-background
+export const ub = reservedInOne.built; // refuse:union-background
 
 declare const eitherUsers: ((deps: { db: Db }) => number) | ((deps: { clock: number }) => number);
 const oneSignature = wire({ db: (): Db => ({ query: () => 1 }), users: eitherUsers });
-export const uf = oneSignature.isBuilt; // refuse:union-factory
+export const uf = oneSignature.built; // refuse:union-factory
 
 declare const flag: boolean;
 const inferredMissing = wire(flag ? { users: (deps: { db: Db }) => deps.db.query('x') } : { ping: () => 1 });
-export const im = inferredMissing.isBuilt; // refuse:inferred-missing
+export const im = inferredMissing.built; // refuse:inferred-missing
 
 declare const indexedReserved: Record<string, () => number> & { background: () => number };
 const hidden = wire(indexedReserved);
-export const hb = hidden.isBuilt; // refuse:indexed-background
+export const hb = hidden.built; // refuse:indexed-background
 `;
 
 const STORED_SOURCE = `import { op } from '@better-effect/core';

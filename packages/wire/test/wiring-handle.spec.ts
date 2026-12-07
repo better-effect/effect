@@ -99,19 +99,19 @@ describe('wire/wiring-handle', () => {
   it('[WH-02] the handle is a disposable op with a read-only built flag', () => {
     const app = wire({ a: () => 1 });
     expectMutual<typeof app, Wiring<{ readonly a: () => number }>>();
-    expectMutual<typeof app.isBuilt, boolean>();
+    expectMutual<typeof app.built, boolean>();
     const asOp: Op<{ readonly a: number }> = app;
     const asDisposable: AsyncDisposable = app;
     const assign = (): void => {
-      // @ts-expect-error isBuilt is read-only
-      app.isBuilt = true;
+      // @ts-expect-error -- built is read-only
+      app.built = true;
     };
     const misconfigured = (): unknown =>
-      // @ts-expect-error eager takes a boolean
+      // @ts-expect-error -- eager takes a boolean
       wire({ a: () => 1 }, { eager: 'yes' });
     expect([asOp, asDisposable]).toEqual([app, app]);
     expect([typeof assign, typeof misconfigured]).toEqual(['function', 'function']);
-    const flag = Object.getOwnPropertyDescriptor(app, 'isBuilt');
+    const flag = Object.getOwnPropertyDescriptor(app, 'built');
     expect(typeof flag?.get).toBe('function');
     expect(flag).toMatchObject({ set: undefined, enumerable: false });
     expect(Symbol.asyncDispose in app).toBe(true);
@@ -131,16 +131,16 @@ describe('wire/wiring-handle', () => {
         return 1;
       },
     });
-    expect(app.isBuilt).toBe(false);
+    expect(app.built).toBe(false);
     expect(calls).toBe(0);
     const first = early(run(app));
     await flush();
-    expect(app.isBuilt).toBe(false);
+    expect(app.built).toBe(false);
     opening.resolve();
     expect(valueOf(await first)).toEqual({ a: 1 });
-    expect(app.isBuilt).toBe(true);
+    expect(app.built).toBe(true);
     const disposing = app[Symbol.asyncDispose]();
-    expect(app.isBuilt).toBe(false);
+    expect(app.built).toBe(false);
     await disposing;
   });
 
@@ -153,9 +153,9 @@ describe('wire/wiring-handle', () => {
       },
     });
     expect(defectOf(await run(app))).toEqual(new Error('unreachable: first call'));
-    expect(app.isBuilt).toBe(false);
+    expect(app.built).toBe(false);
     expect(valueOf(await run(app))).toEqual({ a: 2 });
-    expect(app.isBuilt).toBe(true);
+    expect(app.built).toBe(true);
   });
 
   it('[WH-06] an eager wiring starts its build at once and a lazy one on the first run', async () => {

@@ -78,7 +78,7 @@ export const WIRE_DEFAULTS: { readonly retryFailedBuild: true } = Object.freeze(
 });
 
 export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposable {
-  readonly isBuilt: boolean;
+  readonly built: boolean;
 }
 
 export interface Wired<D, E = never> extends AsyncDisposable {
