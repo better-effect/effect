@@ -15,6 +15,7 @@ import {
   record,
 } from './support/upgrade-format.ts';
 import type { StageChoices } from './support/upgrade-format.ts';
+import type { FakeWorld } from './support/fake-ports.ts';
 
 const CHOICES: StageChoices = {
   codemodChanged: ['src/index.ts'],
@@ -52,6 +53,14 @@ function stagesWith(overrides: Partial<UpgradeStages>, choices: StageChoices = C
   return { ...fakeStages([], { findings: 0 }, choices), ...overrides };
 }
 
+function storedStages(w: FakeWorld): readonly unknown[] {
+  const parsed: unknown = JSON.parse(String(w.files.get(RECORD)));
+  if (typeof parsed !== 'object' || parsed === null || !('stages' in parsed)) {
+    return ['upgrade.json has no stages'];
+  }
+  return Array.isArray(parsed.stages) ? parsed.stages : ['upgrade.json has no stages list'];
+}
+
 describe('upgrade failure record', () => {
   it('[UF-997-1] [regression] files the codemod cannot write end the run after the codemod stage', async () => {
     const w = formatterWorld([], []);
@@ -64,7 +73,7 @@ describe('upgrade failure record', () => {
     );
     const written = record(w);
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(written.stages).toEqual(['preflight', 'codemod']);
+    expect(storedStages(w)).toEqual(['preflight', 'codemod']);
     expect(written.notes).toEqual([
       SEMANTICS_NOTE,
       'codemod could not write: src/index.ts (disk full)',
@@ -81,7 +90,7 @@ describe('upgrade failure record', () => {
     );
     const written = record(w);
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(written.stages).toEqual(THROUGH_DEPS);
+    expect(storedStages(w)).toEqual(THROUGH_DEPS);
     expect(written.notes).toEqual([SEMANTICS_NOTE, 'install failed: registry down', RESTORE_NOTE]);
   });
 
@@ -93,7 +102,7 @@ describe('upgrade failure record', () => {
     });
     const code = await upgrade({ ...FAKE_BASE, stages }, w.ports);
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(record(w).stages).toEqual([...THROUGH_DEPS, 'repair', 'check']);
+    expect(storedStages(w)).toEqual([...THROUGH_DEPS, 'repair', 'check']);
   });
 
   it('[UF-997-4] [regression] a stage that throws removes the before worktree once', async () => {
@@ -104,7 +113,7 @@ describe('upgrade failure record', () => {
       (call) => call.args.includes('worktree') && call.args.includes('remove'),
     );
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(record(w).stages.slice(0, 2)).toEqual(['preflight', 'worktree']);
+    expect(storedStages(w).slice(0, 2)).toEqual(['preflight', 'worktree']);
     expect(removals).toHaveLength(1);
   });
 
@@ -134,7 +143,7 @@ describe('upgrade failure record', () => {
     const written = record(w);
     expect(nodeVersion).toBeDefined();
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(written.stages).toEqual([]);
+    expect(storedStages(w)).toEqual([]);
     expect(written.notes).toEqual(['boom in preflight']);
     expect(written.filesRewritten).toBe(false);
     expect(written.node).toEqual({ version, mismatch: false, allowed: false });
