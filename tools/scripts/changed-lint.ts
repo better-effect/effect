@@ -231,9 +231,11 @@ function targetsOf(root: string, files: readonly string[]): Outcome<readonly Tar
   const missing = files.find((file) => !existsSync(path.join(root, file)));
   if (missing !== undefined) return { ok: false, reason: `${missing} does not exist` };
   const base = realpathSync(root);
-  const value = files.map((file) => ({ file, target: realpathSync(path.join(root, file)) }));
-  const escaped = value.find(({ target }) => isOutside(base, target));
-  return escaped === undefined ? { ok: true, value } : outsideOf(escaped.file);
+  const resolved = files.map((file) => ({ file, target: realpathSync(path.join(root, file)) }));
+  const escaped = resolved.find(({ target }) => isOutside(base, target));
+  if (escaped !== undefined) return outsideOf(escaped.file);
+  const value = resolved.map(({ target }) => ({ file: path.relative(base, target), target }));
+  return { ok: true, value };
 }
 
 async function sweepFiles(root: string, rule: string, files: readonly string[]): Promise<number> {
@@ -242,7 +244,7 @@ async function sweepFiles(root: string, rule: string, files: readonly string[]):
   const sweeper = createSweeper(configured.config, root);
   const targets = targetsOf(root, files);
   if (!targets.ok) return refuse(targets.reason);
-  for (const file of files) {
+  for (const { file } of targets.value) {
     const fixable = settled(await sweeper.hasAutofix(file, rule));
     if (!fixable.ok) return refuse(fixable.reason);
     if (!fixable.value) {

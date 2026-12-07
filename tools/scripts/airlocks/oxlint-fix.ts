@@ -131,11 +131,18 @@ function printedConfig(root: string): Result<unknown, SweepFailure> {
 function fixedText(file: string, config: RuleConfig, text: string): Result<string, SweepFailure> {
   const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), OXLINT_SCRATCH_PREFIX)));
   try {
-    const target = path.join(scratch, file);
+    const target = path.resolve(scratch, file);
+    if (!target.startsWith(`${scratch}${path.sep}`)) {
+      return failed(`${file} is outside the repository`);
+    }
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, text);
     writeFileSync(path.join(scratch, OXLINT_CONFIG_FILE), JSON.stringify(config));
-    const run = oxlint(scratch, [OXLINT_ISOLATE_FLAG, OXLINT_FIX_FLAG, file]);
+    const run = oxlint(scratch, [
+      OXLINT_ISOLATE_FLAG,
+      OXLINT_FIX_FLAG,
+      path.relative(scratch, target),
+    ]);
     return run.status === OXLINT_EXIT_CLEAN || run.status === OXLINT_EXIT_FINDINGS
       ? succeeded(readFileSync(target, 'utf8'))
       : failed(`oxlint cannot replay ${file}: ${run.stderr}`);
