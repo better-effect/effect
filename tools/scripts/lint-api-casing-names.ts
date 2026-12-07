@@ -1,5 +1,10 @@
 import ts from 'typescript';
-import { isVariableDeclaration } from './airlocks/ts-nodes.ts';
+import {
+  isClassLike,
+  isComputedPropertyName,
+  isFunctionLike,
+  isVariableDeclaration,
+} from './airlocks/ts-nodes.ts';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, PublicApi } from './lint-api.ts';
 import type { Casing } from './lint-api-casing-spelling.ts';
@@ -144,8 +149,8 @@ function isValueData(declaration: ts.Declaration): boolean {
       isVariableDeclaration(node) ||
       ts.isInterfaceDeclaration(node) ||
       ts.isTypeAliasDeclaration(node) ||
-      ts.isClassLike(node) ||
-      ts.isFunctionLike(node),
+      isClassLike(node) ||
+      isFunctionLike(node),
   );
   return holder !== undefined && isVariableDeclaration(holder);
 }
@@ -175,7 +180,7 @@ function memberCasing(declaration: ts.Declaration, type: ts.Type): Casing {
 function isJudged(root: string, declaration: ts.Declaration): boolean {
   if (!isOurs(root, declaration) || isHidden(declaration)) return false;
   const name = ts.getNameOfDeclaration(declaration);
-  return name === undefined || !(ts.isPrivateIdentifier(name) || ts.isComputedPropertyName(name));
+  return name === undefined || !(ts.isPrivateIdentifier(name) || isComputedPropertyName(name));
 }
 
 function memberNames(reader: Reader, member: ts.Symbol, binding: Binding): readonly Listed[] {

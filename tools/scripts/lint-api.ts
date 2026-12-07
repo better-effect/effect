@@ -4,6 +4,7 @@ import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
 import {
+  isComputedPropertyName,
   isMethodDeclaration,
   isPrivateIdentifier,
   isTypeAliasDeclaration,
@@ -299,7 +300,7 @@ function isOwnStaticMethod(
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
   const isStatic = (modifierFlagsOf(node) & ts.ModifierFlags.Static) !== 0;
-  return isStatic && isOwnMethod(node, owners) && !ts.isComputedPropertyName(node.name);
+  return isStatic && isOwnMethod(node, owners) && !isComputedPropertyName(node.name);
 }
 
 function keptMethods(

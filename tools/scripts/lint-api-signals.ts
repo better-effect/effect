@@ -1,6 +1,8 @@
 import ts from 'typescript';
 import {
+  forEachChildOf,
   isConstructorDeclaration,
+  isFunctionLike,
   isInterfaceDeclaration,
   isTypeReferenceNode,
   isVariableDeclaration,
@@ -264,7 +266,7 @@ function follow(walk: Walk, place: Place, reference: ts.Node): void {
 }
 
 function visitChildren(walk: Walk, place: Place, node: ts.Node): void {
-  ts.forEachChild(node, (child) => {
+  forEachChildOf(node, (child) => {
     visit(walk, place, child);
   });
 }
@@ -276,7 +278,7 @@ function visit(walk: Walk, shown: Place, node: ts.Node): void {
   if (reference !== undefined) follow(walk, place, reference);
   if (isVariableDeclaration(node)) visitVariable(walk, place, node);
   else if (ts.isPropertyDeclaration(node)) visitProperty(walk, place, node);
-  else if (ts.isFunctionLike(node)) visitSignature(walk, place, node, shapeOf(node));
+  else if (isFunctionLike(node)) visitSignature(walk, place, node, shapeOf(node));
   else if (isContainer(node)) visitContainer(walk, place, node);
   else visitChildren(walk, place, node);
 }

@@ -61,3 +61,22 @@ export function isPropertyDeclaration(node: ts.Node): node is ts.PropertyDeclara
 export function isParameter(node: ts.Node): node is ts.ParameterDeclaration {
   return ts.isParameter(node);
 }
+
+export function isClassLike(node: ts.Node): node is ts.ClassLikeDeclaration {
+  return ts.isClassLike(node);
+}
+
+export function isFunctionLike(node: ts.Node): node is ts.SignatureDeclaration {
+  return ts.isFunctionLike(node);
+}
+
+export function isComputedPropertyName(node: ts.Node): node is ts.ComputedPropertyName {
+  return ts.isComputedPropertyName(node);
+}
+
+export function forEachChildOf<T>(
+  node: ts.Node,
+  visit: (child: ts.Node) => T | undefined,
+): T | undefined {
+  return ts.forEachChild(node, visit);
+}

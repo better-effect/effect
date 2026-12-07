@@ -1,5 +1,7 @@
 import ts from 'typescript';
 import {
+  forEachChildOf,
+  isClassLike,
   isInterfaceDeclaration,
   isParameter,
   isPrivateIdentifier,
@@ -157,12 +159,12 @@ function isParameterName(checker: ts.TypeChecker, node: ts.TypeNode): boolean {
 function mentionsParameter(checker: ts.TypeChecker, node: ts.Node): boolean {
   if (node.kind === ts.SyntaxKind.ThisType || ts.isTypeQueryNode(node)) return true;
   if (ts.isTypeNode(node) && isParameterName(checker, node)) return true;
-  return ts.forEachChild(node, (child) => mentionsParameter(checker, child) || undefined) === true;
+  return forEachChildOf(node, (child) => mentionsParameter(checker, child) || undefined) === true;
 }
 
 function parameterCount(symbol: ts.Symbol): number {
   const counts = (symbol.declarations ?? []).map((declaration) =>
-    ts.isClassLike(declaration) || isInterfaceDeclaration(declaration)
+    isClassLike(declaration) || isInterfaceDeclaration(declaration)
       ? (declaration.typeParameters?.length ?? 0)
       : 0,
   );
