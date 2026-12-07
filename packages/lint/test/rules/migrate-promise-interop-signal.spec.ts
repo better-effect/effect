@@ -3,7 +3,6 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
 import { migratePromiseInteropRule } from '../../src/rules/migrate-promise-interop.ts';
 
-// Imports are not edited by the rule (D-YE-06); this header is prepended to code and output alike.
 const HEADER = "import { Effect } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');

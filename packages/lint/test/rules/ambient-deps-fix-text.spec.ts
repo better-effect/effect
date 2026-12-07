@@ -27,7 +27,6 @@ export const dbUrl = op()(async () => {
 const AMBIENT_DEP_FIX =
   "add it to the app's `deps.ts` and to the op's declared deps and read it from `deps`";
 
-/** The full message ESLint shows for a read of `name`. */
 function messageFor(name: string): string {
   return `An op reads \`${name}\`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency. Fix: ${AMBIENT_DEP_FIX}`;
 }
