@@ -96,7 +96,7 @@ function isVanished(error: unknown): boolean {
 }
 
 async function resolveTarget(realpath: Realpath, file: string): Promise<string> {
-  const resolved = await attempt(() => realpath(file));
+  const resolved = await attempt(async () => realpath(file));
   if (resolved.ok) return resolved.value;
   if (!isMissing(resolved.error)) return rethrow(resolved.error);
   return join(await realpath(dirname(file)), basename(file));
@@ -125,7 +125,7 @@ function snapshotReader(
   read: Set<string>,
 ): FixContext['read'] {
   const firstRead = async (key: string, file: string): Promise<string | undefined> => {
-    const read = await attempt(() => readIfPresent(ports, resolve(cwd, file)));
+    const read = await attempt(async () => readIfPresent(ports, resolve(cwd, file)));
     if (read.ok) return read.value;
     collected.snapshot.delete(key);
     return rethrow(read.error);
@@ -157,7 +157,7 @@ async function runGenerator(
   generator: FixGenerator,
 ): Promise<void> {
   const read = new Set<string>();
-  const generated = await attempt(() =>
+  const generated = await attempt(async () =>
     generator.generate({ cwd, ports, read: snapshotReader(cwd, ports, collected, read) }),
   );
   if (!generated.ok) {
@@ -231,10 +231,11 @@ export async function collectMechanicalFixes(
   cwd: string,
   ports: Ports,
   generators: readonly FixGenerator[],
+  scope: readonly string[],
 ): Promise<MechanicalFixes> {
   const realpath = realpathOf(ports);
   const collected: Collected = { texts: new Map(), producers: new Map(), snapshot: new Map() };
-  for (const [key, fix] of await lintFixes(cwd, ports)) {
+  for (const [key, fix] of await lintFixes(cwd, ports, scope)) {
     collected.texts.set(key, fix.text);
     collected.snapshot.set(key, Promise.resolve(fix.base));
     collected.producers.set(key, [LINT_PRODUCER]);
@@ -272,7 +273,7 @@ async function isUnchanged(
   target: string,
   original: string | undefined,
 ): Promise<boolean> {
-  const checked = await attempt(() => matchesOriginal(ports, file, target, original));
+  const checked = await attempt(async () => matchesOriginal(ports, file, target, original));
   if (checked.ok) return checked.value;
   return isVanished(checked.error) ? false : rethrow(checked.error);
 }
@@ -297,7 +298,7 @@ export async function applyMechanicalFixes(
   for (const [key, target] of fixes.targets) {
     const text = fixes.texts.get(key);
     if (text === undefined) continue;
-    const written = await attempt(() => writeAtomic(ports, target, text));
+    const written = await attempt(async () => writeAtomic(ports, target, text));
     if (!written.ok) {
       return refuse(
         new CheckFixError({ message: `could not write ${key}: ${messageOf(written.error)}` }),
