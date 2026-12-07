@@ -62,7 +62,7 @@ function restOfWait(ms, elapsed) {
 function monotonicReading() {
   return performance.now();
 }
-function sleepOnce(ms, signal) {
+async function sleepOnce(ms, signal) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted === true) {
       reject(abortReason(signal));
@@ -89,7 +89,7 @@ async function sleepLong(ms, signal) {
     await sleepOnce(rest > limit ? HOST_TIMER_LIMIT : Number(rest), signal);
   }
 }
-function sleepOn(ms, options) {
+async function sleepOn(ms, options) {
   const signal = options?.signal ?? void 0;
   return ms > HOST_TIMER_LIMIT ? sleepLong(ms, signal) : sleepOnce(ms, signal);
 }
@@ -491,7 +491,7 @@ var failing = () => airlock({
   classify: (thrown) => new GitError({ message: thrown instanceof Error ? thrown.message : String(thrown) }),
   retryOnError: false
 });
-function git(cwd, args, input) {
+async function git(cwd, args, input) {
   const call = failing();
   return run(
     call(
@@ -505,7 +505,7 @@ function git(cwd, args, input) {
     )
   );
 }
-function statusOf(cwd, args) {
+async function statusOf(cwd, args) {
   const probe = failing();
   return run(probe(() => spawnSync("git", [...args], { cwd, stdio: "ignore" }).status));
 }
@@ -517,7 +517,7 @@ async function gitSucceeds(cwd, args) {
   const message = `git ${args.join(" ")}: ended with status ${String(status.value)}`;
   return err(new GitError({ message }));
 }
-function gitBlob(cwd, id) {
+async function gitBlob(cwd, id) {
   const call = failing();
   return run(
     call(
@@ -529,7 +529,7 @@ function gitBlob(cwd, id) {
     )
   );
 }
-function hashBytes(cwd, content) {
+async function hashBytes(cwd, content) {
   const call = failing();
   return run(
     call(
@@ -542,7 +542,7 @@ function hashBytes(cwd, content) {
     )
   );
 }
-function mergeFile(cwd, versions) {
+async function mergeFile(cwd, versions) {
   const call = failing();
   return run(
     call(() => {
@@ -565,7 +565,7 @@ function mergeFile(cwd, versions) {
     })
   );
 }
-function realPath(file) {
+async function realPath(file) {
   const resolve = failing();
   return run(resolve(() => realpathSync(file)));
 }
@@ -726,7 +726,7 @@ async function runAsEntry(script, own, start) {
   }
   return entry.value === own ? start() : void 0;
 }
-function knowsCommit(cwd, sha) {
+async function knowsCommit(cwd, sha) {
   return gitSucceeds(cwd, ["rev-parse", "--verify", "--quiet", `${sha}^{commit}`]);
 }
 async function isAncestor(cwd, ancestor, descendant) {
