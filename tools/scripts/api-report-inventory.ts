@@ -1,17 +1,11 @@
-import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import type { ApiReportUsageError } from './api-report-error.ts';
 
-export async function reportedPackages(
+export const reportedPackages: (
   root: string,
-): Promise<Result<readonly string[], ApiReportUsageError>> {
-  notImplemented(root);
-  return await Promise.resolve(ok([]));
-}
+) => Promise<Result<readonly string[], ApiReportUsageError>> = notImplemented;
 
-export async function reportProblems(
+export const reportProblems: (
   root: string,
-): Promise<Result<readonly string[], ApiReportUsageError>> {
-  notImplemented(root);
-  return await Promise.resolve(ok([]));
-}
+) => Promise<Result<readonly string[], ApiReportUsageError>> = notImplemented;

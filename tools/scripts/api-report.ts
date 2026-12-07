@@ -1,6 +1,6 @@
 import { argv } from 'node:process';
-import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import type { ApiReportUsageError } from './api-report-error.ts';
 
 export const REPORTED_MESSAGES: readonly string[] = ['ae-forgotten-export'];
@@ -48,21 +48,13 @@ export function failsCheck(message: CheckedMessage): boolean {
   return !(DEPENDENCY_ONLY_MESSAGES.includes(message.messageId) && inDependency);
 }
 
-export async function checkApiReport(
+export const checkApiReport: (
   root: string,
   project: string,
   mode: Mode,
-): Promise<Result<ReportResult, ApiReportUsageError>> {
-  notImplemented(root, project, mode);
-  return await Promise.resolve(
-    ok({ packageName: '', reportPath: '', status: 'failed', diff: [], messages: [] }),
-  );
-}
+) => Promise<Result<ReportResult, ApiReportUsageError>> = notImplemented;
 
-export async function main(args: readonly string[], cwd: string): Promise<number> {
-  notImplemented(args, cwd);
-  return await Promise.resolve(0);
-}
+export const main: (args: readonly string[], cwd: string) => Promise<number> = notImplemented;
 
 if (argv[1] === import.meta.filename) {
   process.exitCode = await main(argv.slice(2), process.cwd());
