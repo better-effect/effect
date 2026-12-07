@@ -38,9 +38,9 @@ export interface PolishHarness {
   readonly name: HarnessName;
   readonly promptFile: string;
   readonly promptHash: string;
-  version(): Promise<string>;
+  version: () => Promise<string>;
   /** Edits the working tree to fix the batch; rejects when the harness cannot run. */
-  fix(request: PolishRequest): Promise<void>;
+  fix: (request: PolishRequest) => Promise<void>;
 }
 
 /** One file that differs from the last commit; `after` is absent for a deleted file, `before` for a new one. */
@@ -52,10 +52,10 @@ export interface FileChange {
 
 /** The git operations of the loop. */
 export interface PolishGit {
-  head(cwd: string): Promise<string>;
-  changes(cwd: string): Promise<readonly FileChange[]>;
-  commit(cwd: string, message: string): Promise<string>;
-  discard(cwd: string): Promise<void>;
+  head: (cwd: string) => Promise<string>;
+  changes: (cwd: string) => Promise<readonly FileChange[]>;
+  commit: (cwd: string, message: string) => Promise<string>;
+  discard: (cwd: string) => Promise<void>;
 }
 
 /** The next batch of findings. */
@@ -68,7 +68,7 @@ export interface PolishBatch {
 export interface PolishDeps {
   readonly harness: PolishHarness;
   readonly git: PolishGit;
-  batch(): Promise<PolishBatch>;
+  batch: () => Promise<PolishBatch>;
   /** Test files the codemod marked as tied to old-library internals. */
   readonly markedTests?: ReadonlySet<string>;
 }

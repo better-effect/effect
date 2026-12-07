@@ -7,11 +7,11 @@ export interface TypedServices {
   readonly program: TsProgram;
   readonly checker: TypeChecker;
   /** Maps an ESTree node to its TypeScript node. */
-  toTsNode(node: Node): TsNode;
+  toTsNode: (node: Node) => TsNode;
 }
 
 interface NodeMap {
-  get(node: Node): TsNode | undefined;
+  get: (node: Node) => TsNode | undefined;
 }
 
 function isNodeMap(value: unknown): value is NodeMap {

@@ -22,8 +22,8 @@ export const PERMIT_METHODS: readonly string[] = Object.freeze(['acquire']);
 export type AcquisitionKind = 'resource' | 'lease' | 'permit';
 
 export interface HandleMatcher {
-  acquisitionKind(init: unknown): AcquisitionKind | undefined;
-  isAcquisition(init: unknown): boolean;
+  acquisitionKind: (init: unknown) => AcquisitionKind | undefined;
+  isAcquisition: (init: unknown) => boolean;
 }
 
 export interface AcquiredBinding {

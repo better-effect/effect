@@ -1,7 +1,7 @@
 import { REAL_CLOCK } from './internal/context.ts';
 
 interface PlatformScheduler {
-  yield(): Promise<void>;
+  yield: () => Promise<void>;
 }
 
 function isPlatformScheduler(value: unknown): value is PlatformScheduler {

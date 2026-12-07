@@ -7,8 +7,8 @@ export interface RegistryEntry<V> {
 }
 
 export interface Registry<V> {
-  replaceFile(key: string, file: string, values: readonly V[]): void;
-  others(key: string, file: string): readonly RegistryEntry<V>[];
+  replaceFile: (key: string, file: string, values: readonly V[]) => void;
+  others: (key: string, file: string) => readonly RegistryEntry<V>[];
 }
 
 export function packageKeyOf(filename: string): string {

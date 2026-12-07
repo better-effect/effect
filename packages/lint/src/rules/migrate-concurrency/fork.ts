@@ -181,7 +181,7 @@ function forkSite(call: NodeRecord): ForkSite | undefined {
 /** Edits for one reference to the fiber variable; undefined when the use is unsupported. */
 function referenceEdits(
   env: ForkEnv,
-  reference: { readonly identifier: unknown; isWrite(): boolean },
+  reference: { readonly identifier: unknown; isWrite: () => boolean },
   fn: NodeRecord,
 ): readonly ForkEdit[] | undefined {
   const identifier = reference.identifier as NodeRecord;

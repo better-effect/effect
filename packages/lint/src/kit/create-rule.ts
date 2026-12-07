@@ -22,7 +22,7 @@ export interface YagniRuleSpec<O extends readonly unknown[], M extends string> {
   /** Options used when the user passes none. */
   readonly defaultOptions: O;
   /** Builds the visitor; per-file state is reset in its `before` hook. */
-  createOnce(context: Context): VisitorWithHooks;
+  createOnce: (context: Context) => VisitorWithHooks;
 }
 
 /** A rule object that loads in ESLint, oxlint jsPlugins and rslint. */

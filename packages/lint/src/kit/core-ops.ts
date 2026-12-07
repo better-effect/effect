@@ -284,15 +284,15 @@ export function isContextCallee(callee: unknown, access: OpContextAccess, member
 /** What one file imports from core, read at its `Program` node and asked about the nodes below it. */
 export interface CoreImports {
   /** Reads the imports of a file and forgets those of the one before. */
-  read(program: Node): void;
+  read: (program: Node) => void;
   /** Local names of the named value imports. */
-  names(): CoreNames;
+  names: () => CoreNames;
   /** The core export a callee names: a bare alias or a namespace member. */
-  memberOf(callee: unknown): string | undefined;
+  memberOf: (callee: unknown) => string | undefined;
   /** True when `callee` names core export `member` and still resolves to its import. */
-  isImported(callee: unknown, member: string): boolean;
+  isImported: (callee: unknown, member: string) => boolean;
   /** True for a callee that is itself `airlock(...)`, or an identifier listed in `constants`. */
-  isLocalAirlock(callee: NodeRecord, constants: ReadonlySet<string>): boolean;
+  isLocalAirlock: (callee: NodeRecord, constants: ReadonlySet<string>) => boolean;
 }
 
 /** The core imports of the files a rule instance visits. */
