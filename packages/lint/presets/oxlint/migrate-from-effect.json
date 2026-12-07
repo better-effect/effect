@@ -1,0 +1,90 @@
+{
+  "jsPlugins": [
+    {
+      "name": "@better-effect",
+      "specifier": "@better-effect/lint"
+    }
+  ],
+  "rules": {
+    "@better-effect/migrate-run": "error",
+    "@better-effect/migrate-promise-interop": "error",
+    "@better-effect/migrate-concurrency": "error",
+    "@better-effect/migrate-schedule": "error",
+    "@better-effect/migrate-cache": "error",
+    "@better-effect/migrate-services": "error",
+    "@better-effect/migrate-error-handling": "error",
+    "@better-effect/migrate-combinators": "error",
+    "@better-effect/migrate-time": "error",
+    "@better-effect/migrate-tagged-error": "error",
+    "@better-effect/migrate-gen": "error",
+    "@better-effect/migrate-resources": "error",
+    "@better-effect/migrate-logging": "error",
+    "@better-effect/migrate-imports": "error",
+    "@better-effect/migrate-pipe": "error",
+    "@better-effect/migrate-schema": "error",
+    "@better-effect/no-floating-op": "error",
+    "@better-effect/forward-signal": "error",
+    "@better-effect/no-nonexhaustive-switch": "error",
+    "@better-effect/no-duplicate-error-name": "error",
+    "@better-effect/no-foreign-fail": "error",
+    "@better-effect/no-fail-without-return": "error",
+    "@better-effect/no-throw-in-op": "error",
+    "@better-effect/no-nested-run": "error",
+    "@better-effect/no-instanceof-failure": "error",
+    "@better-effect/no-name-class-mismatch": "error",
+    "@better-effect/no-ignored-outcome": "error",
+    "@better-effect/no-signal-swallow": "error",
+    "@better-effect/no-promise-all-in-op": "error",
+    "@better-effect/no-ambient-clock": "error",
+    "@better-effect/require-using": "error",
+    "@better-effect/no-suspicious-duration": "error",
+    "@better-effect/no-escaping-lease-value": "error",
+    "@better-effect/no-unannotated-factory": "error",
+    "@better-effect/no-result-in-factory": "error",
+    "@better-effect/no-handle-in-op-body": "error",
+    "@better-effect/no-unfiltered-retry": "error",
+    "@better-effect/no-unbounded-repeat": "error",
+    "@better-effect/no-use-in-stream-callback": "error",
+    "@better-effect/no-throwing-parse": "error",
+    "@better-effect/no-leaked-secret": "error",
+    "@better-effect/no-ambient-deps": "error",
+    "@better-effect/require-abandon-after": "error",
+    "@better-effect/no-manual-release": "error",
+    "@better-effect/no-floating-spawn": "error",
+    "@better-effect/no-detached-work": "error",
+    "@better-effect/loop-checks-signal": "error",
+    "@better-effect/no-generic-error": "error",
+    "@better-effect/no-catch-all-in-op": "error",
+    "@better-effect/no-shared-op-state": "error",
+    "@better-effect/name-your-ops": "error",
+    "@better-effect/no-generator-ops": "error",
+    "@better-effect/no-pipe-chains": "error",
+    "@better-effect/max-wrapper-depth": "error",
+    "@better-effect/no-platform-duplicate": "error",
+    "@better-effect/no-unsafe-transient": "error",
+    "@better-effect/no-raw-throwing-call": "error",
+    "@better-effect/no-effect-import": "error",
+    "@better-effect/explicit-scope-exit": "error",
+    "@better-effect/no-instant-network-retry": "error",
+    "@better-effect/no-duration-string": "error",
+    "@better-effect/no-effect-data-shape": "error",
+    "@better-effect/race-semantics": "error",
+    "@better-effect/unwrap-at-edges": "error",
+    "@better-effect/no-renamed-api": "error",
+    "@better-effect/no-underscore-tag": "error",
+    "@better-effect/no-unused-deps": "error",
+    "no-empty": [
+      "error",
+      {
+        "allowEmptyCatch": false
+      }
+    ],
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "prefer": "type-imports",
+        "fixStyle": "separate-type-imports"
+      }
+    ]
+  }
+}

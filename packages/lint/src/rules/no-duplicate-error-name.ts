@@ -1,0 +1,127 @@
+import { relative } from 'node:path';
+import { eslintCompatPlugin } from '@oxlint/plugins';
+import type { Node } from '@oxlint/plugins';
+import { asNode, rangeOf } from '../kit/ast.ts';
+import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
+import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
+import type { YagniRule } from '../kit/create-rule.ts';
+import { createRegistry, packageKeyOf } from '../kit/program-registry.ts';
+import {
+  ALL_RESERVED_FAILURE_NAMES,
+  RESERVED_FAILURE_NAMES,
+} from './no-duplicate-error-name/reserved-names.ts';
+import type { DuplicateErrorNamePlatformNames } from './no-duplicate-error-name/reserved-names.ts';
+import { tagUses } from './no-duplicate-error-name/tag-classes.ts';
+import { messagesOf } from '../catalogue.ts';
+
+export type { DuplicateErrorNamePlatformNames };
+
+const RULE_NAME = 'no-duplicate-error-name';
+
+export const WORKSPACE_REGISTRY_KEY = 'workspace';
+
+interface TagSite {
+  readonly tag: string;
+  readonly where: string;
+}
+
+export type DuplicateErrorNameScope = 'package' | 'workspace';
+
+export interface DuplicateErrorNameOptions {
+  readonly scope: DuplicateErrorNameScope;
+  readonly platformNames: DuplicateErrorNamePlatformNames;
+}
+
+export const DEFAULT_DUPLICATE_ERROR_NAME_SCOPE: DuplicateErrorNameScope = 'package';
+
+export const DEFAULT_DUPLICATE_ERROR_NAME_PLATFORM_NAMES: DuplicateErrorNamePlatformNames =
+  'errors';
+
+export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = Object.freeze({
+  scope: DEFAULT_DUPLICATE_ERROR_NAME_SCOPE,
+  platformNames: DEFAULT_DUPLICATE_ERROR_NAME_PLATFORM_NAMES,
+});
+
+export function duplicateErrorNameRule(): YagniRule {
+  return defineYagniRule({
+    name: RULE_NAME,
+    meta: {
+      type: 'problem',
+      schema: [
+        {
+          type: 'object',
+          properties: {
+            scope: { enum: ['package', 'workspace'] },
+            platformNames: { enum: ['errors', 'all'] },
+          },
+          additionalProperties: false,
+        },
+      ],
+      docs: { description: 'Require every failure class to have its own name string.' },
+      messages: messagesOf(RULE_NAME),
+    },
+    defaultOptions: [DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS],
+    createOnce: (context) => {
+      const registry = createRegistry<TagSite>();
+      let scope: DuplicateErrorNameScope = DEFAULT_DUPLICATE_ERROR_NAME_SCOPE;
+      let reserved = RESERVED_FAILURE_NAMES;
+      let file = '';
+      let root = '';
+
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [DuplicateErrorNameOptions]>(context, [
+            DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS,
+          ]);
+          scope = options.scope;
+          reserved =
+            options.platformNames === 'all' ? ALL_RESERVED_FAILURE_NAMES : RESERVED_FAILURE_NAMES;
+          file = context.filename;
+          root = typeof context.cwd === 'string' ? context.cwd : process.cwd();
+        },
+        Program(program: Node): void {
+          const key = scope === 'workspace' ? WORKSPACE_REGISTRY_KEY : packageKeyOf(file);
+          const shown = relative(root, file).split('\\').join('/');
+          const source = context.sourceCode.text;
+          const owners = new Map<string, string>(reserved);
+          for (const entry of registry.others(key, file)) {
+            if (!owners.has(entry.value.tag)) owners.set(entry.value.tag, entry.value.where);
+          }
+          const mine: TagSite[] = [];
+          const classes = tagUses(
+            program,
+            betterEffectNames(program),
+            betterEffectNamespaces(program),
+          );
+          for (const found of classes) {
+            const { tag, tagNode } = found;
+            if (tag === undefined || tagNode === undefined) continue;
+            const owner = owners.get(tag);
+            if (owner !== undefined) {
+              context.report({
+                node: asNode(tagNode),
+                messageId: 'duplicateTag',
+                data: { tag, other: owner },
+              });
+              continue;
+            }
+            const line = source.slice(0, rangeOf(found.node)[0]).split('\n').length;
+            const where = `${shown}:${String(line)}`;
+            owners.set(tag, where);
+            mine.push({ tag, where });
+          }
+          registry.replaceFile(key, file, mine);
+        },
+      };
+    },
+  });
+}
+
+const withEslintCreate = (rule: YagniRule): YagniRule => {
+  eslintCompatPlugin({ rules: { [RULE_NAME]: rule } });
+  return rule;
+};
+
+export const noDuplicateErrorNameRule: YagniRule = Object.freeze(
+  withEslintCreate(duplicateErrorNameRule()),
+);

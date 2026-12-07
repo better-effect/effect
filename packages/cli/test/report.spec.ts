@@ -1,0 +1,236 @@
+import { describe, expect, it } from '@rstest/core';
+import {
+  REPORT_DIR,
+  UNKNOWN_GROUP,
+  buildReport,
+  renderMarkdown,
+  validateReport,
+  writeReport,
+} from '../src/report.ts';
+import type { MigrationReport, SiteInput } from '../src/report.ts';
+import type { Fs, Ports } from '../src/ports.ts';
+import { realPorts } from './support/project.ts';
+import { FORK, SLEEP, TIMEOUT, parts } from './support/report-fixtures.ts';
+
+const EXPECTED_MARKDOWN = [
+  '# be-codemod migration report',
+  'Mode default · tool @better-effect/cli 0.1.0 · mappings abc123 · 2026-11-30T10:00:00.000Z · git aaa111 → (working tree)',
+  '',
+  '## Summary',
+  'Files 3 (changed 1) · sites 3',
+  'Outcome exact 1 · inferred 1 · defaulted 0 · fallback 1',
+  'Confidence high 1 · medium 1 · low 1',
+  'Target native 1 · better-effect 1 · added-package 0 · byo-package 0 · airlock 1 · generated 0 · deleted 0',
+  'Semantic rules applied SP-04 ×1',
+  'Check clean (0 findings) · repair rounds 1',
+  '',
+  '## Dependencies',
+  'Added: @better-effect/core 1.0.0',
+  'Removed: effect 4.1.4',
+  '',
+  '## Generated',
+  'Airlocks: airlocks/http.ts',
+  'Helpers: -',
+  '',
+  '## Files',
+  '### src/a.ts (2 sites)',
+  '| Line | From | To | Row | Group | Outcome | Conf | Rules |',
+  '| 3 | Effect.sleep | better-effect @better-effect/core#sleep | C08:10 | MG-01 | exact | H | - |',
+  '| 9 | Effect.timeoutOrElse | airlock airlocks/http.ts | C08:20 | MG-07 | inferred | M | SP-04 |',
+  '',
+  '### src/b.ts (1 site)',
+  '| Line | From | To | Row | Group | Outcome | Conf | Rules |',
+  '| 2 | Effect.runFork | native | C08:30 | MG-13 | fallback | L | - |',
+  '',
+  '## Fallbacks',
+  '- src/b.ts:2:1 F1 no equivalent runtime',
+  '',
+  '## Marked idempotent, not proven',
+  '-',
+  '',
+  '## Decisions used (recommended, not decided)',
+  'D-05, D-41',
+  '',
+].join('\n');
+
+function memoryFs(failWrites = false): { fs: Fs; files: Map<string, string> } {
+  const files = new Map<string, string>();
+  const missing = (path: string): Error => new Error(`missing: ${path}`);
+  const fs: Fs = {
+    readText: (path) => {
+      const text = files.get(path);
+      return text === undefined ? Promise.reject(missing(path)) : Promise.resolve(text);
+    },
+    writeText: (path, content) => {
+      if (failWrites) {
+        return Promise.reject(new Error('disk full'));
+      }
+      files.set(path, content);
+      return Promise.resolve();
+    },
+    exists: (path) => Promise.resolve(files.has(path)),
+    list: () => Promise.resolve([]),
+    rename: (from, to) => {
+      const text = files.get(from);
+      if (text === undefined) {
+        return Promise.reject(missing(from));
+      }
+      files.delete(from);
+      files.set(to, text);
+      return Promise.resolve();
+    },
+    remove: (path) => {
+      files.delete(path);
+      return Promise.resolve();
+    },
+  };
+  return { fs, files };
+}
+
+function portsWith(fs: Fs): Ports {
+  return { ...realPorts, fs };
+}
+
+describe('report', () => {
+  it('[report] every site has a row id, group and confidence', () => {
+    const report = buildReport(parts());
+    const sites = report.files.flatMap((file) => file.sites);
+    expect(sites).toHaveLength(3);
+    for (const site of sites) {
+      expect(site.row.id).not.toBe('');
+      expect(site.group).not.toBe('');
+      expect(['high', 'medium', 'low']).toContain(site.confidence);
+      expect(['exact', 'inferred', 'defaulted', 'fallback']).toContain(site.outcome);
+    }
+    expect(sites.map((s) => s.id)).toEqual(['src/a.ts:3:5', 'src/a.ts:9:1', 'src/b.ts:2:1']);
+    expect(sites[1]).toMatchObject({
+      group: 'MG-07',
+      confidence: 'medium',
+      semantics: ['SP-04'],
+      decisions: ['D-05'],
+      row: { id: 'packages/effect/Effect#timeoutOrElse', ref: 'C08:20' },
+    });
+    expect(validateReport(report)).toEqual([]);
+  });
+
+  it('[report] sites are ordered by file, line and column', () => {
+    const one = buildReport(parts({ sites: [SLEEP, TIMEOUT, FORK] }));
+    const two = buildReport(parts({ sites: [FORK, TIMEOUT, SLEEP] }));
+    expect(two).toEqual(one);
+  });
+
+  it('[report] the summary counts by outcome, confidence, target kind, group and rule', () => {
+    const { summary } = buildReport(parts());
+    expect(summary.files).toBe(3);
+    expect(summary.filesChanged).toBe(1);
+    expect(summary.sites).toBe(3);
+    expect(summary.byOutcome).toEqual({ exact: 1, inferred: 1, defaulted: 0, fallback: 1 });
+    expect(summary.byConfidence).toEqual({ high: 1, medium: 1, low: 1 });
+    expect(summary.byTarget).toEqual({
+      native: 1,
+      'better-effect': 1,
+      'added-package': 0,
+      'byo-package': 0,
+      airlock: 1,
+      generated: 0,
+      deleted: 0,
+    });
+    expect(summary.byGroup).toEqual({ 'MG-01': 1, 'MG-07': 1, 'MG-13': 1 });
+    expect(summary.semantics).toEqual({ 'SP-04': 1 });
+    expect(summary.repairRounds).toBe(1);
+  });
+
+  it('[report] a site that needed a fallback is marked and listed in its own section', () => {
+    const report = buildReport(parts());
+    const fork = report.files.flatMap((file) => file.sites).find((s) => s.id === 'src/b.ts:2:1');
+    expect(fork?.outcome).toBe('fallback');
+    expect(fork?.fallback).toEqual({ kind: 'F1', reason: 'no equivalent runtime' });
+    const markdown = renderMarkdown(report);
+    expect(markdown).toContain('## Fallbacks\n- src/b.ts:2:1 F1 no equivalent runtime\n');
+  });
+
+  it('[report] the Markdown lists the generated modules and the mapping hash', () => {
+    const report = buildReport(
+      parts({ generated: { airlocks: ['airlocks/http.ts'], helpers: ['src/migrated/log.ts'] } }),
+    );
+    const markdown = renderMarkdown(report);
+    expect(markdown).toContain(
+      '## Generated\nAirlocks: airlocks/http.ts\nHelpers: src/migrated/log.ts\n',
+    );
+    expect(markdown).toContain('mappings abc123');
+  });
+
+  it('[report] the Markdown rendering is stable', () => {
+    const report = buildReport(parts());
+    expect(renderMarkdown(report)).toBe(EXPECTED_MARKDOWN);
+    expect(renderMarkdown(report)).toBe(EXPECTED_MARKDOWN);
+  });
+
+  it('[report] the report carries the schema version, tool name and check result', () => {
+    const clean = buildReport(parts());
+    expect(clean.schemaVersion).toBe(1);
+    expect(clean.tool).toEqual({
+      name: '@better-effect/cli',
+      version: '0.1.0',
+      mappingsHash: 'abc123',
+    });
+    expect(clean.exitCode).toBe(0);
+    expect(clean.problems).toEqual([]);
+    const dirty = buildReport(
+      parts({
+        check: {
+          findings: [{ rule: 'CK-02', file: 'package.json', message: 'remove effect' }],
+          warnings: [],
+          clean: false,
+          progress: { files: 3, filesWithEffect: 1 },
+          exitCode: 1,
+        },
+      }),
+    );
+    expect(dirty.exitCode).toBe(1);
+  });
+
+  it('[report] a site without a mapping entry makes the report invalid', () => {
+    const lost: SiteInput = { ...SLEEP, line: 20, key: 'Effect.noSuchThing' };
+    const report = buildReport(parts({ sites: [SLEEP, lost] }));
+    const site = report.files.flatMap((file) => file.sites).find((s) => s.id === 'src/a.ts:20:5');
+    expect(site?.group).toBe(UNKNOWN_GROUP);
+    expect(report.problems.join('\n')).toContain('src/a.ts:20:5');
+    expect(report.exitCode).toBe(7);
+  });
+
+  it('[report] validation finds a site record that lost its row id', () => {
+    const report = buildReport(parts());
+    const [first, ...others] = report.files;
+    const [site, ...rest] = first?.sites ?? [];
+    expect(site).toBeDefined();
+    const broken: MigrationReport = {
+      ...report,
+      files: [
+        ...(first && site
+          ? [{ ...first, sites: [{ ...site, row: { id: '', ref: '' } }, ...rest] }]
+          : []),
+        ...others,
+      ],
+    };
+    expect(validateReport(broken).join('\n')).toContain('src/a.ts:3:5');
+  });
+
+  it('[report] writing the report puts the JSON and the Markdown below be-migration', async () => {
+    const report = buildReport(parts());
+    const { fs, files } = memoryFs();
+    const written = await writeReport('/p', report, portsWith(fs));
+    expect(written).toEqual({
+      json: `/p/${REPORT_DIR}/report.json`,
+      markdown: `/p/${REPORT_DIR}/report.md`,
+    });
+    expect(JSON.parse(files.get(written.json) ?? 'null')).toEqual(report);
+    expect(files.get(written.markdown)).toBe(renderMarkdown(report));
+  });
+
+  it('[report] a write failure rejects with the cause', async () => {
+    const report = buildReport(parts());
+    const { fs } = memoryFs(true);
+    await expect(writeReport('/p', report, portsWith(fs))).rejects.toThrow('disk full');
+  });
+});

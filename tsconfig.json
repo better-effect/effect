@@ -1,1 +1,18 @@
-{"compilerOptions":{"target":"es2023","lib":["es2024","esnext.disposable","dom"],"module":"nodenext","moduleResolution":"nodenext","customConditions":["@better-effect/source"],"types":[],"strict":true,"noEmit":true,"allowImportingTsExtensions":true,"skipLibCheck":true},"include":["src","airlocks","*.ts"]}
+{
+  "extends": "./tsconfig.base.json",
+  "compileOnSave": false,
+  "files": [],
+  "references": [
+    { "path": "./packages/cache" },
+    { "path": "./packages/cli" },
+    { "path": "./packages/core" },
+    { "path": "./packages/kernel" },
+    { "path": "./packages/lint" },
+    { "path": "./packages/schedule" },
+    { "path": "./packages/schema" },
+    { "path": "./packages/sync" },
+    { "path": "./packages/test" },
+    { "path": "./packages/wire" },
+    { "path": "./tools" }
+  ]
+}

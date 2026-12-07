@@ -1,0 +1,14 @@
+[
+  {
+    "rule": "@better-effect/migrate-services",
+    "file": "src/services-typed.ts",
+    "line": 1,
+    "col": 22
+  },
+  {
+    "rule": "@better-effect/migrate-services",
+    "file": "src/services-typed.ts",
+    "line": 2,
+    "col": 22
+  }
+]

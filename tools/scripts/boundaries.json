@@ -1,0 +1,14 @@
+{
+  "rules": [
+    { "sourceTag": "type:kernel", "allowTags": [] },
+    { "sourceTag": "type:core", "allowTags": ["type:kernel"] },
+    {
+      "sourceTag": "type:package",
+      "allowTags": ["type:core", "type:kernel"],
+      "allowProjects": ["test"]
+    },
+    { "sourceTag": "type:testkit", "allowTags": ["type:core", "type:kernel"] },
+    { "sourceTag": "type:plugin", "allowTags": ["scope:tooling", "type:kernel"] },
+    { "sourceTag": "scope:lib", "denyTags": ["scope:tooling"] }
+  ]
+}

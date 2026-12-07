@@ -1,0 +1,4 @@
+// Effect-style sketch (not compiled).
+// acquireRelease pairs acquire with a release that runs on success, failure and interruption.
+const conn = Effect.acquireRelease(openConnection, (c) => c.close());
+const job = Effect.scoped(Effect.flatMap(conn, (c) => c.query('select 1')));

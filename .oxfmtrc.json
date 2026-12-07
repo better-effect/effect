@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "singleQuote": true,
+  "semi": true,
+  "trailingComma": "all",
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "docs/architecture/**",
+    "docs/conversion/**",
+    "docs/specs/**",
+    "docs/api-map/**",
+    "docs/migration/effect-to-better-effect.md",
+    "docs/migration/exports/**",
+    "packages/*/etc/*.api.md",
+    "tools/lint-fixtures/violations/**",
+    "tools/gates/**",
+    "ai-plans/**"
+  ]
+}

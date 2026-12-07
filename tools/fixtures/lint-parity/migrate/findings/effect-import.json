@@ -1,0 +1,8 @@
+[
+  {
+    "rule": "@better-effect/no-effect-import",
+    "file": "src/effect-import.ts",
+    "line": 1,
+    "col": 46
+  }
+]

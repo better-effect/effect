@@ -1,0 +1,20 @@
+[
+  {
+    "file": "packages/lint/src/mapping/module-fates.ts",
+    "text": "`@better-effect/adapter-node`",
+    "reason": "T-1190 rewrites this mapping target text (no adapter packages, DL-05); remove this entry when T-1190 lands",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/lint/src/mapping/entries-effect.ts",
+    "text": "`waitUntil` in adapters",
+    "reason": "open-question text Q-C08-04 in the mapping; reword to 'inbound airlocks' with T-1190 or a follow-up",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "docs/migration/effect-to-better-effect.md",
+    "text": "every `scope` must **state** `onExit`",
+    "reason": "DV-05 row comes from the read-only Drive copy docs/architecture/arc42/effect-deviations.md (not editable); keep until the Drive source is reworded (follow-up of T-1141, T-1289)",
+    "expires": "2026-12-31"
+  }
+]

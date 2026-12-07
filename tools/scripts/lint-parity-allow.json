@@ -1,0 +1,18 @@
+{
+  "typedOnly": {
+    "note": "Rules that need type information run in eslint and rslint (typed preset) and are absent in oxlint jsPlugins.",
+    "absentIn": ["oxlint"],
+    "rules": [
+      "@better-effect/no-leaky-failure-body",
+      "@better-effect/no-orphan-promise",
+      "@better-effect/no-tag-on-data",
+      "@better-effect/no-unmapped-failure"
+    ]
+  },
+  "hostSpecificIds": [
+    {
+      "rule": "no-wildcard-export",
+      "note": "Borrowed rule: each host reports it under its own rule id (oxlint local plugin, eslint and rslint no-restricted-syntax)."
+    }
+  ]
+}

@@ -1,0 +1,301 @@
+import type {
+  Confidence,
+  FixKind,
+  GroupId,
+  GuideAnchor,
+  MappingEntry,
+  RuleId,
+  SiteOutcome,
+  TargetPackage,
+} from '../mapping.ts';
+
+export interface EffectRow {
+  readonly member: string;
+  readonly type: boolean;
+  readonly core: boolean;
+  readonly replacement: string;
+  readonly line: number;
+}
+
+interface Spec {
+  readonly replacement: string;
+  readonly target?: TargetPackage;
+  readonly introduces?: readonly string[];
+  readonly fix: FixKind;
+  readonly rule: RuleId;
+  readonly anchor: GuideAnchor;
+  readonly type?: boolean;
+  readonly owns?: boolean;
+  readonly source: string;
+}
+
+export const DUAL_KEYS: ReadonlySet<string> = new Set([
+  ...[
+    'map',
+    'tap',
+    'as',
+    'asVoid',
+    'andThen',
+    'mapError',
+    'catchTag',
+    'catchTags',
+    'catch',
+    'catchAll',
+    'orElseSucceed',
+    'retry',
+    'timeout',
+    'timeoutOrElse',
+    'provideService',
+    'filterOrFail',
+    'ignore',
+    'orDie',
+    'flip',
+    'ensuring',
+  ].map((member) => `Effect.${member}`),
+  'Layer.provide',
+  'Layer.provideMerge',
+  'Layer.merge',
+]);
+
+const OWNS_CALLBACKS: ReadonlySet<string> = new Set([
+  'Effect.catchTag',
+  'Effect.catchTags',
+  'Effect.catch',
+  'Effect.catchAll',
+  'Effect.timeoutOrElse',
+  'Effect.andThen',
+  'Effect.flatMap',
+  'Effect.catchCause',
+]);
+
+interface Meta {
+  readonly group: GroupId;
+  readonly outcome: SiteOutcome;
+  readonly confidence: Confidence;
+  readonly deviations?: readonly string[];
+  readonly semantics?: readonly string[];
+  readonly decisions?: readonly string[];
+  readonly testOnly?: readonly string[];
+}
+
+const CORE: Meta = Object.freeze({ group: 'MG-01', outcome: 'exact', confidence: 'high' });
+
+function ruleMetaTable(): Readonly<Partial<Record<RuleId, Meta>>> {
+  return {
+    'migrate-gen': {
+      ...CORE,
+      outcome: 'inferred',
+      deviations: ['DV-12', 'DV-13'],
+      semantics: ['SP-08'],
+    },
+    'migrate-pipe': { ...CORE, deviations: ['DV-13'] },
+    'migrate-combinators': CORE,
+    'migrate-error-handling': {
+      ...CORE,
+      outcome: 'inferred',
+      deviations: ['DV-02'],
+      semantics: ['SP-08'],
+    },
+    'migrate-tagged-error': { ...CORE, deviations: ['DV-19'] },
+    'migrate-promise-interop': {
+      ...CORE,
+      outcome: 'inferred',
+      confidence: 'medium',
+      decisions: ['DL-29'],
+      deviations: ['DV-14'],
+      semantics: ['SP-09'],
+    },
+    'migrate-time': { ...CORE, deviations: ['DV-20'], semantics: ['SP-06'] },
+    'migrate-concurrency': {
+      ...CORE,
+      outcome: 'defaulted',
+      confidence: 'medium',
+      deviations: ['DV-05', 'DV-06'],
+      semantics: ['SP-03'],
+      decisions: ['D-05'],
+    },
+    'migrate-schedule': {
+      group: 'MG-13',
+      outcome: 'defaulted',
+      confidence: 'high',
+      deviations: ['DV-15', 'DV-17'],
+      semantics: ['SP-05'],
+      decisions: ['D-12', 'D-52'],
+    },
+    'migrate-cache': {
+      group: 'MG-11',
+      outcome: 'inferred',
+      confidence: 'medium',
+      deviations: ['DV-29'],
+      decisions: ['D-49'],
+    },
+    'migrate-services': {
+      group: 'MG-07',
+      outcome: 'inferred',
+      confidence: 'medium',
+      deviations: ['DV-18', 'DV-19'],
+      decisions: ['D-40', 'DL-32'],
+    },
+    'migrate-run': {
+      ...CORE,
+      deviations: ['DV-01', 'DV-03'],
+      decisions: ['DL-27'],
+      testOnly: ['expectOk'],
+    },
+    'migrate-resources': {
+      ...CORE,
+      outcome: 'inferred',
+      deviations: ['DV-21'],
+      decisions: ['DL-03'],
+    },
+    'migrate-schema': {
+      group: 'MG-09',
+      outcome: 'inferred',
+      confidence: 'medium',
+      decisions: ['DL-104', 'DL-106', 'D-32'],
+    },
+    'migrate-logging': {
+      group: 'MG-16',
+      outcome: 'defaulted',
+      confidence: 'medium',
+      deviations: ['DV-24'],
+      decisions: ['D-41'],
+    },
+  };
+}
+
+const RULE_META: Readonly<Partial<Record<RuleId, Meta>>> = Object.freeze(ruleMetaTable());
+
+function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
+  return {
+    'Effect.forEach': {
+      outcome: 'defaulted',
+      semantics: ['SP-01'],
+      deviations: ['DV-10'],
+      decisions: ['D-61'],
+    },
+    'Effect.all': {
+      outcome: 'defaulted',
+      semantics: ['SP-01'],
+      deviations: ['DV-10'],
+      decisions: ['D-61'],
+    },
+    'Effect.race': {
+      outcome: 'defaulted',
+      semantics: ['SP-02'],
+      deviations: ['DV-11'],
+      decisions: ['D-04', 'DL-59'],
+    },
+    'Effect.raceAll': {
+      outcome: 'defaulted',
+      semantics: ['SP-02'],
+      deviations: ['DV-11'],
+      decisions: ['D-04', 'DL-59'],
+    },
+    'Effect.raceFirst': { decisions: ['DL-59'] },
+    'Effect.raceAllFirst': { decisions: ['DL-59'] },
+    'Effect.timeout': {
+      outcome: 'defaulted',
+      semantics: ['SP-04'],
+      decisions: ['D-03'],
+      deviations: [],
+    },
+    'Effect.timeoutOrElse': {
+      outcome: 'defaulted',
+      semantics: ['SP-04'],
+      decisions: ['D-03'],
+      deviations: [],
+    },
+    'Effect.runPromise': { deviations: ['DV-01', 'DV-03'], testOnly: ['expectOk'] },
+    'Effect.runPromiseExit': { deviations: ['DV-01', 'DV-02', 'DV-03'], testOnly: ['expectOk'] },
+    'Effect.runSync': { deviations: ['DV-01'], testOnly: [] },
+    'Effect.runSyncExit': { deviations: ['DV-01'], testOnly: [] },
+    'Effect.runFork': { deviations: ['DV-01'], testOnly: [] },
+    'Exit.isSuccess': { deviations: ['DV-02'], testOnly: [] },
+    'Exit.isFailure': { deviations: ['DV-02'], testOnly: [] },
+    'ManagedRuntime.make': { decisions: ['D-40', 'D-08', 'DL-32'], testOnly: [] },
+    TestClock: { group: 'MG-19', decisions: ['D-53'], deviations: ['DV-20', 'DV-32'] },
+    'Effect.sleep': { deviations: ['DV-20'], semantics: [] },
+    'Clock.currentTimeMillis': { deviations: ['DV-20'], semantics: [] },
+    'Clock.Clock': { deviations: ['DV-20'], semantics: [] },
+    'Effect.retry': { decisions: ['D-12', 'D-52'] },
+    'Effect.repeat': { outcome: 'inferred', confidence: 'medium' },
+    'Schedule.fixed': { outcome: 'inferred', confidence: 'medium' },
+    'Effect.fork': { group: 'MG-01', confidence: 'medium' },
+    'Effect.forkChild': { group: 'MG-01', confidence: 'medium' },
+    Fiber: { group: 'MG-01', confidence: 'medium' },
+    'Effect.fail': { semantics: ['SP-08'] },
+    'Effect.die': { semantics: ['SP-08'] },
+    'Effect.flip': { outcome: 'inferred' },
+    'Effect.andThen': { outcome: 'inferred' },
+    'Effect.flatMap': { outcome: 'inferred' },
+    'Effect.filterOrFail': { outcome: 'inferred' },
+    'Data.TaggedClass': { outcome: 'defaulted', confidence: 'medium', semantics: ['SP-07'] },
+    'Data.Class': { outcome: 'defaulted', confidence: 'medium', semantics: ['SP-07'] },
+    'Context.Tag': { outcome: 'inferred', confidence: 'medium' },
+    'Context.GenericTag': { outcome: 'inferred', confidence: 'medium' },
+    'Context.Reference': { outcome: 'inferred', confidence: 'medium' },
+    'Logger.make': { semantics: [] },
+    'Run.provide': { testOnly: [] },
+    'Imports.add': { outcome: 'exact', confidence: 'high' },
+    'Imports.remove': { outcome: 'exact', confidence: 'high' },
+    'Checks.canThrow': { semantics: ['SP-35'], decisions: ['DL-132', 'D-32'] },
+  };
+}
+
+const KEY_META: Readonly<Record<string, Partial<Meta>>> = Object.freeze(keyMetaTable());
+
+function metaOf(key: string, rule: Spec['rule']): Meta {
+  const base: Meta = RULE_META[rule] ?? { group: 'IL', outcome: 'fallback', confidence: 'low' };
+  return { ...base, ...KEY_META[key] };
+}
+
+function provenanceOf(
+  meta: Meta,
+): Pick<MappingEntry, 'deviations' | 'semantics' | 'decisions' | 'testOnlyIntroduces'> {
+  return {
+    deviations: meta.deviations ?? [],
+    semantics: meta.semantics ?? [],
+    decisions: meta.decisions ?? [],
+    testOnlyIntroduces: meta.testOnly ?? [],
+  };
+}
+
+export function build(
+  module: string,
+  member: string,
+  spec: Spec,
+  isType: boolean = spec.type === true,
+): MappingEntry {
+  const key = member === '' ? module : `${module}.${member}`;
+  const meta = metaOf(key, spec.rule);
+  return {
+    key,
+    module,
+    member,
+    kind: isType ? 'type' : 'value',
+    replacement: spec.replacement,
+    target: spec.target ?? '@better-effect/core',
+    introduces: spec.introduces ?? [],
+    fix: spec.fix,
+    rule: spec.rule,
+    anchor: spec.anchor,
+    dual: DUAL_KEYS.has(key),
+    ownsCallbackReturns: spec.owns === true || OWNS_CALLBACKS.has(key),
+    group: meta.group,
+    outcome: meta.outcome,
+    confidence: meta.confidence,
+    ...provenanceOf(meta),
+    source: spec.source,
+  };
+}
+
+export function many(
+  module: string,
+  members: readonly string[],
+  spec: Spec,
+): readonly MappingEntry[] {
+  return members.map((member) => build(module, member, spec));
+}
+
+export const E = 'Effect';

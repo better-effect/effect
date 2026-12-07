@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "out-tsc/lib",
+    "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
+    "types": ["node"],
+    "isolatedDeclarations": false
+  },
+  "include": ["scripts/**/*.ts", "lint-local/**/*.ts"],
+  "exclude": ["scripts/test/**", "out-tsc/**"],
+  "references": [
+    {
+      "path": "../packages/core/tsconfig.lib.json"
+    }
+  ]
+}
