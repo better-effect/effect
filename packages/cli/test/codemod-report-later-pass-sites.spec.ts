@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import type { CodemodResult } from '../src/codemod.ts';
@@ -15,6 +16,51 @@ import {
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
+
+interface ReportSite {
+  readonly outcome: string;
+}
+
+interface SiteReport {
+  readonly summary: {
+    readonly sites: number;
+    readonly byOutcome: Readonly<Record<string, number>>;
+  };
+  readonly files: readonly { readonly file: string; readonly sites: readonly ReportSite[] }[];
+}
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const isCounts = (value: unknown): value is Readonly<Record<string, number>> =>
+  isRecord(value) && Object.values(value).every((item: unknown) => typeof item === 'number');
+
+const isSite = (value: unknown): value is ReportSite =>
+  isRecord(value) && typeof value['outcome'] === 'string';
+
+const isFileEntry = (value: unknown): value is SiteReport['files'][number] =>
+  isRecord(value) &&
+  typeof value['file'] === 'string' &&
+  Array.isArray(value['sites']) &&
+  value['sites'].every(isSite);
+
+function reportOf(text: string): SiteReport {
+  const parsed: unknown = JSON.parse(text);
+  const summary = isRecord(parsed) ? parsed['summary'] : undefined;
+  const files = isRecord(parsed) ? parsed['files'] : undefined;
+  const byOutcome = isRecord(summary) ? summary['byOutcome'] : undefined;
+  if (
+    !isRecord(summary) ||
+    typeof summary['sites'] !== 'number' ||
+    !isRecord(byOutcome) ||
+    !isCounts(byOutcome) ||
+    !Array.isArray(files) ||
+    !files.every(isFileEntry)
+  ) {
+    return unreachable('report.json lacks the summary counts or the per-file sites');
+  }
+  return { summary: { sites: summary['sites'], byOutcome }, files };
+}
 
 const KEY = `import { Data, Effect } from 'effect';
 export class Refused extends Data.TaggedError('Refused')<{ readonly message: string }> {}
@@ -100,7 +146,10 @@ describe('the report accounts for a site fixed in any pass', () => {
     const plugin = await loadRealPlugin();
     const ports = {
       ...realPorts,
-      git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+      git: {
+        isClean: async () => Promise.resolve(true),
+        headSha: async () => Promise.resolve('abc1234'),
+      },
     };
     const options: UpgradeOptions = {
       cwd: dir,
@@ -112,19 +161,13 @@ describe('the report accounts for a site fixed in any pass', () => {
       importStyle: 'packages',
       allowNodeMismatch: false,
       nodeVersion: 'v24.0.0',
-      stages: { codemod: (opts, p) => runCodemod({ ...opts, plugin }, p) },
+      stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
     };
     await upgrade(options, ports);
-    const report = JSON.parse(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8')) as {
-      summary: { sites: number; byOutcome: Record<string, number> };
-      files: {
-        file: string;
-        sites: { key: string; outcome: string }[];
-      }[];
-    };
+    const report = reportOf(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
     expect(report.summary.sites).toBe(6);
     expect(report.summary.byOutcome['fallback']).toBe(1);
-    const sitesOf = (file: string): { key: string; outcome: string }[] =>
+    const sitesOf = (file: string): readonly ReportSite[] =>
       report.files.find((entry) => entry.file === file)?.sites ?? [];
     const rewritten = sitesOf('src/key.test.ts');
     expect(rewritten).toHaveLength(3);
@@ -165,9 +208,9 @@ describe('the report accounts for a site fixed in any pass', () => {
       'src/legacy.ts': LEGACY,
     });
     const first = await codemodOf(dir, FILES);
-    const before = await Promise.all(FILES.map((file) => readFileText(dir, file)));
+    const before = await Promise.all(FILES.map(async (file) => readFileText(dir, file)));
     const second = await codemodOf(dir, FILES);
-    expect(await Promise.all(FILES.map((file) => readFileText(dir, file)))).toEqual(before);
+    expect(await Promise.all(FILES.map(async (file) => readFileText(dir, file)))).toEqual(before);
     expect(second.changedFiles).toEqual([]);
     expect(applied(second)).toEqual([]);
     expect(second.residual.map((site) => [site.file, site.messageId])).toEqual(
