@@ -124,6 +124,18 @@ describe('lint-api/factory-naming', () => {
   );
 
   it(
+    '[FN-07] the mirrors tag does not exempt a function (exceptional)',
+    () => {
+      const root = demoRoot('/** @mirrors keyv */', fn('createClient'), fn('createSession'));
+      expect(brief(findingsOf(root))).toEqual([
+        expected(2, 'createClient'),
+        expected(3, 'createSession'),
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
     '[FN-08] a function that is not exported and a package with no function give nothing (exceptional)',
     () => {
       expect(
