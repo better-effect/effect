@@ -163,7 +163,7 @@ export const CLI_VERSION = "0.1.0-alpha.0";
 // @public (undocumented)
 export interface Clock {
     // (undocumented)
-    nowMs(): number;
+    nowMs: () => number;
 }
 
 // @public
@@ -371,7 +371,7 @@ export interface EntryPoint {
 // @public (undocumented)
 export interface Exec {
     // (undocumented)
-    run(command: string, args: readonly string[], cwd: string): Promise<ExecResult>;
+    run: (command: string, args: readonly string[], cwd: string) => Promise<ExecResult>;
 }
 
 // @public
@@ -482,21 +482,21 @@ export interface Fs {
     // (undocumented)
     readonly entryExists?: ((path: string) => Promise<boolean>) | undefined;
     // (undocumented)
-    exists(path: string): Promise<boolean>;
+    exists: (path: string) => Promise<boolean>;
     // (undocumented)
     readonly link?: ((target: string, path: string) => Promise<void>) | undefined;
     // (undocumented)
-    list(dir: string): Promise<readonly string[]>;
+    list: (dir: string) => Promise<readonly string[]>;
     // (undocumented)
-    readText(path: string): Promise<string>;
+    readText: (path: string) => Promise<string>;
     // (undocumented)
     readonly realpath?: ((path: string) => Promise<string>) | undefined;
     // (undocumented)
-    remove(path: string): Promise<void>;
+    remove: (path: string) => Promise<void>;
     // (undocumented)
-    rename(from: string, to: string): Promise<void>;
+    rename: (from: string, to: string) => Promise<void>;
     // (undocumented)
-    writeText(path: string, content: string): Promise<void>;
+    writeText: (path: string, content: string) => Promise<void>;
 }
 
 // @public
@@ -551,9 +551,9 @@ export function generateModules(project: ProjectInfo, migratedFiles: readonly st
 // @public (undocumented)
 export interface Git {
     // (undocumented)
-    headSha(cwd: string): Promise<string>;
+    headSha: (cwd: string) => Promise<string>;
     // (undocumented)
-    isClean(cwd: string): Promise<boolean>;
+    isClean: (cwd: string) => Promise<boolean>;
 }
 
 // @public (undocumented)
@@ -894,7 +894,7 @@ export interface PolishBatch {
 // @public
 export interface PolishDeps {
     // (undocumented)
-    batch(): Promise<PolishBatch>;
+    batch: () => Promise<PolishBatch>;
     // (undocumented)
     readonly git: PolishGit;
     // (undocumented)
@@ -905,18 +905,18 @@ export interface PolishDeps {
 // @public
 export interface PolishGit {
     // (undocumented)
-    changes(cwd: string): Promise<readonly FileChange[]>;
+    changes: (cwd: string) => Promise<readonly FileChange[]>;
     // (undocumented)
-    commit(cwd: string, message: string): Promise<string>;
+    commit: (cwd: string, message: string) => Promise<string>;
     // (undocumented)
-    discard(cwd: string): Promise<void>;
+    discard: (cwd: string) => Promise<void>;
     // (undocumented)
-    head(cwd: string): Promise<string>;
+    head: (cwd: string) => Promise<string>;
 }
 
 // @public
 export interface PolishHarness {
-    fix(request: PolishRequest): Promise<void>;
+    fix: (request: PolishRequest) => Promise<void>;
     // (undocumented)
     readonly name: HarnessName;
     // (undocumented)
@@ -924,7 +924,7 @@ export interface PolishHarness {
     // (undocumented)
     readonly promptHash: string;
     // (undocumented)
-    version(): Promise<string>;
+    version: () => Promise<string>;
 }
 
 // @public
@@ -1331,10 +1331,10 @@ export interface Template {
     // (undocumented)
     readonly path: GeneratedModuleId;
     // (undocumented)
-    text(options: {
+    text: (options: {
         readonly importStyle: ImportStyle;
         readonly extension: ImportExtension;
-    }): string;
+    }) => string;
 }
 
 // @public (undocumented)

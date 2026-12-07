@@ -24,7 +24,7 @@ export interface PolicyInfo<E = unknown, A = unknown> {
     // (undocumented)
     readonly error?: E;
     // (undocumented)
-    random(): number;
+    random: () => number;
     // (undocumented)
     readonly startedAt: number;
     // (undocumented)
