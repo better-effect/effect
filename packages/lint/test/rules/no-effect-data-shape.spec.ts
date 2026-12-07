@@ -9,10 +9,6 @@ import {
   noEffectDataShapeRule,
 } from '../../src/rules/no-effect-data-shape.ts';
 
-// The rule has no fix and no suggestion (`output: null`, no `suggestions` key). The feature shows plain sources
-// without imports; a case that needs a line around its source (the `switch` returns, so it sits in a function)
-// prepends `head` and appends `tail`; the positions below are the feature's positions shifted by the head length.
-// The option scenario runs through the ESLint `Linter` (`support/options.ts`). Syntax only, so no typed table.
 const lines = (...rows: string[]): string => rows.join('\n');
 
 type Pos = readonly [line: number, column: number];

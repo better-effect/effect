@@ -1,7 +1,6 @@
 import type { Template } from '../generate.ts';
 
-/** `src/migrated/duration.ts`: reads duration text such as `1 minute 30 seconds` into milliseconds. */
-export const durationTemplate: Template = {
+export const durationTemplate: Template = Object.freeze<Template>({
   path: 'src/migrated/duration.ts',
   text: () =>
     [
@@ -31,7 +30,7 @@ export const durationTemplate: Template = {
       '    const unit = part?.[2];',
       '    const factor = unit === undefined ? undefined : UNIT_MS[unit];',
       '    if (part === null || factor === undefined) {',
-      '      throw new Error(`parseDurationMs: cannot read "${text}"`);',
+      `      throw new Error(\`parseDurationMs: cannot read "\${text}"\`);`,
       '    }',
       '    total += Number(part[1]) * factor;',
       '    rest = rest.slice(part[0].length);',
@@ -41,4 +40,4 @@ export const durationTemplate: Template = {
       '}',
       '',
     ].join('\n'),
-};
+});

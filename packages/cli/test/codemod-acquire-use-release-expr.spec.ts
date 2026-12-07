@@ -6,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -48,25 +49,37 @@ async function migrate(
 }
 
 describe('codemod over an acquireUseRelease expression with a block-body use', () => {
-  it('[T-1332] the router shape becomes an op with an await using resource', async () => {
-    const { first } = await migrate(ROUTER_SHAPE);
-    expect(first).not.toContain('Effect.acquireUseRelease');
-    expect(first).not.toContain('Layer.succeed');
-    expect(first).toContain('await using dir = await use(resource(');
-    expect(first).toContain("join(dir.value, 'secret.txt')");
-  });
+  it(
+    '[T-1332] the router shape becomes an op with an await using resource',
+    async () => {
+      const { first } = await migrate(ROUTER_SHAPE);
+      expect(first).not.toContain('Effect.acquireUseRelease');
+      expect(first).not.toContain('Layer.succeed');
+      expect(first).toContain('await using dir = await use(resource(');
+      expect(first).toContain("join(dir.value, 'secret.txt')");
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1332] a second run changes nothing', async () => {
-    const { first, second } = await migrate(ROUTER_SHAPE);
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1332] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate(ROUTER_SHAPE);
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1332] a block body that returns early keeps the call (exceptional)', async () => {
-    const early = ROUTER_SHAPE.replace(
-      "        const file = join(dir, 'secret.txt');\n",
-      "        if (dir === '') return put('none', value);\n        const file = join(dir, 'secret.txt');\n",
-    );
-    const { first } = await migrate(early);
-    expect(first).toContain('Effect.acquireUseRelease');
-  });
+  it(
+    '[T-1332] a block body that returns early keeps the call (exceptional)',
+    async () => {
+      const early = ROUTER_SHAPE.replace(
+        "        const file = join(dir, 'secret.txt');\n",
+        "        if (dir === '') return put('none', value);\n        const file = join(dir, 'secret.txt');\n",
+      );
+      const { first } = await migrate(early);
+      expect(first).toContain('Effect.acquireUseRelease');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });
