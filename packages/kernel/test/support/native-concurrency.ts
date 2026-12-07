@@ -6,14 +6,6 @@ export interface AbortableSlot<Value> {
   readonly take: (signal: AbortSignal) => Promise<Value>;
 }
 
-export function nativeError(message: string): Error {
-  return new Error(message);
-}
-
-export async function resolvedValue<Value>(value: Value): Promise<Awaited<Value>> {
-  return Promise.resolve(value);
-}
-
 export async function waitForHostDelay(ms: number): Promise<undefined> {
   const elapsed = deferred<undefined>();
   setTimeout(() => {
@@ -49,7 +41,7 @@ export function abortableSlot<Value>(): AbortableSlot<Value> {
           }
           const item = items.shift();
           if (item === undefined) {
-            taken.reject(nativeError('slot is empty'));
+            taken.reject(new Error('slot is empty'));
             return;
           }
           taken.resolve(item);
@@ -58,18 +50,6 @@ export function abortableSlot<Value>(): AbortableSlot<Value> {
       return taken.promise;
     },
   };
-}
-
-export async function withCleanup<Value>(
-  body: () => PromiseLike<Value> | Value,
-  cleanup: () => PromiseLike<undefined> | undefined,
-): Promise<Value> {
-  try {
-    return await body();
-  } finally {
-    const cleaning = cleanup();
-    if (cleaning !== undefined) await cleaning;
-  }
 }
 
 export async function recordRejection<Value>(

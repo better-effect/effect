@@ -8,11 +8,7 @@ import type { Op } from '../../kernel/src/types.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import {
-  abortableSlot,
-  nativeError,
-  recordRejection,
-} from '../../kernel/test/support/native-concurrency.ts';
+import { abortableSlot, recordRejection } from '../../kernel/test/support/native-concurrency.ts';
 import {
   delayed,
   early,
@@ -83,7 +79,7 @@ describe('core/any', () => {
   });
 
   it('[B-Effect-coreconc01-28] a defect ends any at once and aborts the others', async () => {
-    const bad = nativeError('bad');
+    const bad = new Error('bad');
     const rec = recorder();
     const clock = manualClock();
     const pending = early(

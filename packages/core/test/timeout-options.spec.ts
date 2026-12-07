@@ -5,6 +5,7 @@ import { run } from '../../kernel/src/run.ts';
 import { TimeoutLimitError } from '../../kernel/src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
 import type { Op } from '../../kernel/src/types.ts';
+import type { Idempotent } from '../src/idempotent.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { expectNotAssignable } from '../../kernel/test/support/expect-type.ts';
 import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
@@ -175,7 +176,11 @@ describe('core/timeout-options', () => {
       });
       await clock.advance(100);
       expect(await pending).toEqual({ kind: 'ok', value: 'fallback' });
-      expectNotAssignable<Parameters<typeof timeout>[1], '100ms'>();
+      expectNotAssignable<(target: Op<number>, ms: '100ms') => unknown, typeof timeout>();
+      expectNotAssignable<
+        (target: Op<number> & Idempotent, ms: '100ms') => unknown,
+        typeof timeout
+      >();
       expectNotAssignable<Parameters<typeof timeout>[2], () => number>();
     },
     SPEC_TIMEOUT_MS,

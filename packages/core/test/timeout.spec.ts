@@ -9,7 +9,7 @@ import { timeout } from '../src/timeout.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import type { Deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import { nativeError, onResolved } from '../../kernel/test/support/native-concurrency.ts';
+import { onResolved } from '../../kernel/test/support/native-concurrency.ts';
 import {
   defectOf,
   delayed,
@@ -74,7 +74,7 @@ describe('core/timeout', () => {
 
   it('[B-Effect-coreconc01-51] a defect of the op passes through as a defect outcome with the same value', async () => {
     const clock = manualClock();
-    const boom = nativeError('boom');
+    const boom = new Error('boom');
     const outcome = await run(timeout(throwing(boom), 100), {}, { clock });
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(boom);
@@ -234,7 +234,7 @@ describe('core/timeout', () => {
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
-        const late = nativeError('late-defect');
+        const late = new Error('late-defect');
         const target = op('target')<never>(async () => {
           await gate.promise;
           return throwNow(late);

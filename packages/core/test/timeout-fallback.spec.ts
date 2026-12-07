@@ -7,7 +7,6 @@ import { timeout } from '../src/timeout.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import { nativeError, withCleanup } from '../../kernel/test/support/native-concurrency.ts';
 import {
   abortAware,
   defectOf,
@@ -33,12 +32,11 @@ function neverWithLog(log: string[], label = 'never'): Op<void> {
     onAbort(ctx.signal, () => {
       log.push(`${label}:aborted`);
     });
-    await withCleanup(
-      async () => untilAborted(ctx.signal),
-      () => {
-        log.push(`${label}:cleanup`);
-      },
-    );
+    try {
+      await untilAborted(ctx.signal);
+    } finally {
+      log.push(`${label}:cleanup`);
+    }
   });
 }
 
@@ -239,12 +237,11 @@ describe('core/timeout-fallback', () => {
       const log: string[] = [];
       let calls = 0;
       const fallback = op('fallback')(async (ctx) => {
-        await withCleanup(
-          async () => untilAborted(ctx.signal),
-          () => {
-            log.push('fallback-cleanup');
-          },
-        );
+        try {
+          await untilAborted(ctx.signal);
+        } finally {
+          log.push('fallback-cleanup');
+        }
       });
       const { pending } = await started(
         settle(
@@ -274,7 +271,7 @@ describe('core/timeout-fallback', () => {
     '[B-Effect-coreconc01-50] orElse that throws is a defect',
     async () => {
       const clock = manualClock();
-      const broke = nativeError('fallback-broke');
+      const broke = new Error('fallback-broke');
       const { pending } = await started(
         timeout(abortAware(), 10, {
           orElse: () => throwNow(broke),

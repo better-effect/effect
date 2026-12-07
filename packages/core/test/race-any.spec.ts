@@ -9,11 +9,7 @@ import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import {
-  abortableSlot,
-  nativeError,
-  recordRejection,
-} from '../../kernel/test/support/native-concurrency.ts';
+import { abortableSlot, recordRejection } from '../../kernel/test/support/native-concurrency.ts';
 import {
   defectOf,
   early,
@@ -224,7 +220,7 @@ describe('core/race-any', () => {
   });
 
   it('[B-Effect-coreconc01-28] a defect that settles first wins over a slower typed failure and aborts it', async () => {
-    const kaput = nativeError('kaput');
+    const kaput = new Error('kaput');
     const rec = recorder();
     const started = await start(
       race([throwAfter(0, kaput), failingRacer('late', 50, 'late', rec)]),
@@ -283,7 +279,7 @@ describe('core/race-any', () => {
     );
     const watched = markSettled(rec, pending);
     await flushAll();
-    const stop = nativeError('stop');
+    const stop = new Error('stop');
     controller.abort(stop);
     const outcome = await watched;
     expect(outcome.kind).toBe('aborted');
