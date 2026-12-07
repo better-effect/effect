@@ -1,8 +1,10 @@
-/* eslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/only-throw-error -- factory parameters name the keys a factory reads; the scenarios throw plain values on purpose */
+/* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import { describe, expect, it } from '@rstest/core';
 import { op, provide, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { DISPOSED_MESSAGE } from '../src/wire.ts';
+import { raise } from '../src/airlocks/raise.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import type { Factories } from '../src/index.ts';
 import { early, flush, flushAll, gate, untilAborted } from './support/async.ts';
 import { virtualClock } from './support/clock.ts';
@@ -74,7 +76,7 @@ describe('wire/build', () => {
       res: () => ({
         [Symbol.asyncDispose]: async () => {
           disposals += 1;
-          return Promise.resolve();
+          await Promise.resolve();
         },
       }),
     };
@@ -268,7 +270,7 @@ describe('wire/build', () => {
         log: () => ({
           [Symbol.asyncDispose]: async () => {
             disposed += 1;
-            return Promise.resolve();
+            await Promise.resolve();
           },
         }),
       });
@@ -287,7 +289,7 @@ describe('wire/build', () => {
         return {
           [Symbol.asyncDispose]: async () => {
             disposals += 1;
-            return Promise.resolve();
+            await Promise.resolve();
           },
         };
       },
@@ -311,7 +313,7 @@ describe('wire/build', () => {
       s1: () => acquire(log, '1'),
       s2: (_deps: { readonly s1: unknown }) => acquire(log, '2'),
       s3: (_deps: { readonly s2: unknown }): string => {
-        throw failure;
+        return raise(failure);
       },
     });
     const outcome = await run(app);
@@ -324,7 +326,7 @@ describe('wire/build', () => {
     const app = wire({
       s1: () => failingRelease(log, '1', 'cleanup bad'),
       s2: (_deps: { readonly s1: unknown }): string => {
-        throw 'build bad';
+        return raise('build bad');
       },
     });
     const defect = defectOf(await run(app));
@@ -342,10 +344,8 @@ describe('wire/build', () => {
     });
     valueOf(await run(chained));
     order.length = 0;
-    const rejection: unknown = await chained[Symbol.asyncDispose]().then(
-      () => undefined,
-      (thrown: unknown) => thrown,
-    );
+    const [disposal] = await Promise.allSettled([chained[Symbol.asyncDispose]()]);
+    const rejection: unknown = disposal.status === 'rejected' ? disposal.reason : undefined;
     expect(order).toEqual(['release d3', 'release d2', 'release d1']);
     expect(rejection).toBeInstanceOf(SuppressedError);
     expect(chainOf(rejection).sort()).toEqual(['d1', 'd2', 'd3']);
@@ -355,15 +355,15 @@ describe('wire/build', () => {
     const log: string[] = [];
     async function main(signal: AbortSignal): Promise<void> {
       await using app = wire({ s1: () => acquire(log, '1') });
-      await run(app, {}, { signal });
+      valueOf(await run(app, {}, { signal }));
       await untilAborted(signal);
     }
-    const controller = new AbortController();
+    const controller = abortController();
     const running = early(main(controller.signal));
     await flushAll();
     expect(log).toEqual(['acquire 1']);
     controller.abort(new Error('shutdown'));
-    await running.catch(() => undefined);
+    await expect(running).rejects.toThrow('shutdown');
     expect(log).toEqual(['acquire 1', 'release 1']);
   });
 
@@ -402,7 +402,7 @@ describe('wire/build', () => {
       db: () => ({
         [Symbol.asyncDispose]: async () => {
           log.push('close database');
-          return Promise.resolve();
+          await Promise.resolve();
         },
       }),
       flush: (_deps: { readonly db: unknown }) => ({
@@ -413,7 +413,7 @@ describe('wire/build', () => {
       }),
     });
     valueOf(await run(app));
-    const controller = new AbortController();
+    const controller = abortController();
     const disposing = early(app[Symbol.asyncDispose]());
     const caller = early(Promise.race([disposing, untilAborted(controller.signal)]));
     controller.abort(new Error('caller gave up'));
@@ -433,7 +433,7 @@ describe('wire/build', () => {
       a: () => acquire(log, 'a'),
       b: (_deps: { readonly a: unknown }) => {
         attempts += 1;
-        if (attempts === 1) throw new Error('transient');
+        if (attempts === 1) return raise(new Error('transient'));
         const made = acquire(log, 'b');
         lastB = made;
         return made;
@@ -452,7 +452,7 @@ describe('wire/build', () => {
   it('[B-wire-misc02-03] a late or failed build never leaks acquired entries', async () => {
     const log: string[] = [];
     const slowGate = gate();
-    const controller = new AbortController();
+    const controller = abortController();
     const app = wire({
       fast: () => acquire(log, 'fast'),
       slow: async () => {
@@ -476,7 +476,7 @@ describe('wire/build', () => {
       one: () => acquire(failedLog, 'one'),
       two: (_deps: { readonly one: unknown }) => acquire(failedLog, 'two'),
       three: (_deps: { readonly two: unknown }): string => {
-        throw new Error('late failure');
+        return raise(new Error('late failure'));
       },
     });
     const outcome = await run(failing);
@@ -556,7 +556,7 @@ describe('wire/build', () => {
     const app = wire({
       a: () => acquire(log, 'a'),
       b: (_deps: { readonly a: unknown }): string => {
-        throw new Error('boom');
+        return raise(new Error('boom'));
       },
     });
     const outcome = await run(app);
@@ -602,7 +602,7 @@ describe('wire/build', () => {
         return { n: 1 };
       },
     });
-    const controller = new AbortController();
+    const controller = abortController();
     const reason = new Error('caller 1 left');
     const one = early(run(app, {}, { signal: controller.signal }));
     const two = early(run(app));
@@ -759,7 +759,7 @@ describe('wire/build', () => {
   it('[Q-P3-24] a server fails fast by running the wiring at start', async () => {
     const app = wire({
       config: (): string => {
-        throw new Error('bad env');
+        return raise(new Error('bad env'));
       },
     });
     const outcome = await run(app);
@@ -767,13 +767,13 @@ describe('wire/build', () => {
   });
 
   it('[DL-32] invalid input', () => {
-    // @ts-expect-error a plain value is not a factory
+    // @ts-expect-error -- a plain value is not a factory
     expect(() => wire({ a: 5 })).toThrow(TypeError);
-    // @ts-expect-error null is not a factory map
+    // @ts-expect-error -- null is not a factory map
     expect(() => wire(null)).toThrow(TypeError);
-    // @ts-expect-error a factory is missing for key b
+    // @ts-expect-error -- a factory is missing for key b
     const missing: Factories<{ a: number; b: string }> = { a: () => 1 };
-    // @ts-expect-error the factory value type does not match the key type
+    // @ts-expect-error -- the factory value type does not match the key type
     const wrongType: Factories<{ a: number }> = { a: () => 'x' };
     const complete: Factories<{ a: number; b: string }> = { a: () => 1, b: () => 'x' };
     expect(() => wire(complete)).not.toThrow();

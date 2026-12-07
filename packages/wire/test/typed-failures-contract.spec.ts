@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, provide, recover, run } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import type { ErrorOf, ValueOf } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
 import { failureOf, valueOf } from './support/outcomes.ts';
@@ -22,17 +22,15 @@ describe('wire/typed-failures', () => {
       quiet: (_deps: object, { signal }) => signal.aborted,
     });
     expectMutual<
-      typeof app,
-      Op<
-        {
-          readonly config: never;
-          readonly client: never;
-          readonly plain: number;
-          readonly quiet: boolean;
-        },
-        ConfigInvalid | TlsUnavailable
-      >
+      ValueOf<typeof app>,
+      {
+        readonly config: never;
+        readonly client: never;
+        readonly plain: number;
+        readonly quiet: boolean;
+      }
     >();
+    expectMutual<ErrorOf<typeof app>, ConfigInvalid | TlsUnavailable>();
     const handled = recover(app, {
       ConfigInvalid: (failure) => `config:${failure.field}`,
       TlsUnavailable: () => 'tls',

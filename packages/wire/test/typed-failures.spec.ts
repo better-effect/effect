@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { op, provide, run, scope } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import type { ErrorOf, ValueOf } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import type { FactoryContext } from '../src/index.ts';
 import { early, flushAll, untilAborted } from './support/async.ts';
@@ -29,7 +29,8 @@ describe('wire/typed-failures', () => {
     const reading = op<{ errors: ConfigInvalid }>('reading')(async (ctx) => ctx.use(app));
     expect(failureOf(await run(reading, {}))).toBe(failure);
     expect(failureOf(await run(app))).toBe(failure);
-    expectMutual<typeof app, Op<{ readonly config: never }, ConfigInvalid>>();
+    expectMutual<ValueOf<typeof app>, { readonly config: never }>();
+    expectMutual<ErrorOf<typeof app>, ConfigInvalid>();
   });
 
   it('[DL-32] use on the factory context yields the value of an op that succeeds', async () => {
