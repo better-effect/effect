@@ -1,4 +1,5 @@
 import { matchesGlob, relative, resolve, sep } from 'node:path';
+import { NamedError } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
@@ -211,6 +212,13 @@ function isPlugin(value: unknown): value is ESLint.Plugin {
   return isRecord(value) && isRecord(value['rules']);
 }
 
+class LintPluginMissing extends NamedError('LintPluginMissing')<{ readonly message: string }> {}
+
+class CodemodFileError extends NamedError('CodemodFileError')<{
+  readonly message: string;
+  readonly file: string;
+}> {}
+
 /** The workspace lint plugin: its `plugin` or default export, or the bare `rules` map. */
 export async function loadDefaultPlugin(): Promise<ESLint.Plugin> {
   const loaded: unknown = await import('@better-effect/lint');
@@ -219,7 +227,9 @@ export async function loadDefaultPlugin(): Promise<ESLint.Plugin> {
       if (isPlugin(candidate)) return candidate;
     }
   }
-  throw new Error('@better-effect/lint exports no plugin with rules; pass `plugin` explicitly');
+  throw new LintPluginMissing({
+    message: '@better-effect/lint exports no plugin with rules; pass `plugin` explicitly',
+  });
 }
 
 /** Matches a module specifier of `effect`, `effect/*` or `@effect/*` in an import, export-from, dynamic import or require. */
@@ -499,7 +509,7 @@ async function activeFiles(
   for (const file of files) {
     if (only !== undefined && !matchesGlob(file, only)) continue;
     if (await run.ports.fs.exists(resolve(run.cwd, file))) active.push(file);
-    else failFile(run, file, new Error(`file not found: ${file}`));
+    else failFile(run, file, new CodemodFileError({ message: `file not found: ${file}`, file }));
   }
   return active;
 }
@@ -603,7 +613,10 @@ async function fixFile(run: CodemodRun, result: ESLint.LintResult): Promise<File
       failFile(
         run,
         file,
-        new Error(`${fatal.message} (${String(fatal.line)}:${String(fatal.column)})`),
+        new CodemodFileError({
+          message: `${fatal.message} (${String(fatal.line)}:${String(fatal.column)})`,
+          file,
+        }),
       );
     }
     return { failed: true, fixed: false, residual: [] };
