@@ -262,7 +262,7 @@ async function scanClones(
     }),
   );
   const ran = await runJscpd(['--config', configFile, scan.upstream, ...scan.roots], scan.cwd);
-  if (ran.status !== 0 || !existsSync(reportFile)) {
+  if ((ran.status !== 0 && ran.status !== 1) || !existsSync(reportFile)) {
     console.error(`jscpd failed: ${ran.stderr}`);
     return undefined;
   }
