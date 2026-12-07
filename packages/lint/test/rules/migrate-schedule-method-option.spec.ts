@@ -6,7 +6,6 @@ import { migrateScheduleRule } from '../../src/rules/migrate-schedule.ts';
 const HEADER = "import { Effect, Schedule } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 
-/** A case the rule reports as `fallbackSchedule` and leaves unchanged. */
 const fallback = (name: string, code: string): InvalidCase => ({
   name: `[migrate-schedule] ${name}`,
   code: withHeader(code),

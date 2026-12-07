@@ -1,3 +1,4 @@
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import { upgrade } from '../src/upgrade.ts';
@@ -26,6 +27,43 @@ interface ReportJson {
   readonly files: readonly { readonly file: string; readonly sites: readonly ReportSite[] }[];
 }
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const isCounts = (value: unknown): value is Readonly<Record<string, number>> =>
+  isRecord(value) && Object.values(value).every((item: unknown) => typeof item === 'number');
+
+const isSite = (value: unknown): value is ReportSite =>
+  isRecord(value) &&
+  typeof value['line'] === 'number' &&
+  isRecord(value['from']) &&
+  typeof value['from']['module'] === 'string' &&
+  Array.isArray(value['semantics']) &&
+  value['semantics'].every((item: unknown) => typeof item === 'string') &&
+  (value['fallback'] === undefined ||
+    (isRecord(value['fallback']) && typeof value['fallback']['kind'] === 'string'));
+
+const isFileEntry = (value: unknown): value is ReportJson['files'][number] =>
+  isRecord(value) &&
+  typeof value['file'] === 'string' &&
+  Array.isArray(value['sites']) &&
+  value['sites'].every(isSite);
+
+function reportJsonOf(text: string): ReportJson {
+  const parsed: unknown = JSON.parse(text);
+  const summary = isRecord(parsed) ? parsed['summary'] : undefined;
+  const files = isRecord(parsed) ? parsed['files'] : undefined;
+  if (
+    !isRecord(summary) ||
+    !isCounts(summary['semantics']) ||
+    !Array.isArray(files) ||
+    !files.every(isFileEntry)
+  ) {
+    return unreachable('report.json lacks the semantics counts or the per-file sites');
+  }
+  return { summary: { semantics: summary['semantics'] }, files };
+}
+
 interface Report {
   readonly sites: readonly ReportSite[];
   readonly json: ReportJson;
@@ -44,7 +82,10 @@ async function reportOf(lines: readonly string[]): Promise<Report> {
   const plugin = await loadRealPlugin();
   const ports = {
     ...realPorts,
-    git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+    git: {
+      isClean: async () => Promise.resolve(true),
+      headSha: async () => Promise.resolve('abc1234'),
+    },
   };
   const options: UpgradeOptions = {
     cwd: dir,
@@ -56,10 +97,10 @@ async function reportOf(lines: readonly string[]): Promise<Report> {
     importStyle: 'packages',
     allowNodeMismatch: false,
     nodeVersion: 'v24.0.0',
-    stages: { codemod: (opts, p) => runCodemod({ ...opts, plugin }, p) },
+    stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
   };
   await upgrade(options, ports);
-  const json = JSON.parse(await readFileText(dir, 'be-migration/report.json')) as ReportJson;
+  const json = reportJsonOf(await readFileText(dir, 'be-migration/report.json'));
   return {
     json,
     sites: json.files.find((entry) => entry.file === FILE)?.sites ?? [],

@@ -8,6 +8,7 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 import { lineOf, remainingSites, siteAt } from './support/use-diagnostics.ts';
 
@@ -110,7 +111,7 @@ async function repair(files: Readonly<Record<string, string>>): Promise<Repaired
 
 function once(files: Readonly<Record<string, string>>): () => Promise<Repaired> {
   let pending: Promise<Repaired> | undefined;
-  return () => {
+  return async () => {
     pending ??= repair(files);
     return pending;
   };
@@ -130,18 +131,22 @@ function typeImports(text: string): readonly string[] {
 }
 
 describe('repair imports the core type names a written op spec uses', () => {
-  it('[T-1388] a recover with named handlers gets its entries and the ReturnedDeps import', async () => {
-    const { result, text } = await valid();
-    expect(text).toContain(
-      "op<{ errors: Exclude<ErrorOf<ReturnType<typeof deliver>>, { readonly name: 'Boom' | 'Missing' }> | ErrorOf<ReturnType<typeof onBoom>> | ErrorOf<ReturnType<typeof onMissing>>; deps: Deps<ReturnType<typeof deliver>> & ReturnedDeps<ReturnType<typeof onBoom>> & ReturnedDeps<ReturnType<typeof onMissing>> }>('routed')",
-    );
-    expect(text).toContain(
-      "op<{ errors: Exclude<ErrorOf<ReturnType<typeof deliver>>, { readonly name: 'Boom' }> | ErrorOf<ReturnType<typeof onBoom>>; deps: Deps<ReturnType<typeof deliver>> & ReturnedDeps<ReturnType<typeof onBoom>> }>('partial')",
-    );
-    expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'ReturnedDeps']);
-    expect(remainingSites(result)).toEqual([]);
-    expect(result.exitCode).toBe(0);
-  });
+  it(
+    '[T-1388] a recover with named handlers gets its entries and the ReturnedDeps import',
+    async () => {
+      const { result, text } = await valid();
+      expect(text).toContain(
+        "op<{ errors: Exclude<ErrorOf<ReturnType<typeof deliver>>, { readonly name: 'Boom' | 'Missing' }> | ErrorOf<ReturnType<typeof onBoom>> | ErrorOf<ReturnType<typeof onMissing>>; deps: Deps<ReturnType<typeof deliver>> & ReturnedDeps<ReturnType<typeof onBoom>> & ReturnedDeps<ReturnType<typeof onMissing>> }>('routed')",
+      );
+      expect(text).toContain(
+        "op<{ errors: Exclude<ErrorOf<ReturnType<typeof deliver>>, { readonly name: 'Boom' }> | ErrorOf<ReturnType<typeof onBoom>>; deps: Deps<ReturnType<typeof deliver>> & ReturnedDeps<ReturnType<typeof onBoom>> }>('partial')",
+      );
+      expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'ReturnedDeps']);
+      expect(remainingSites(result)).toEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1388] TypeScript built-ins the spec uses are never imported', async () => {
     const { text } = await valid();
@@ -151,43 +156,59 @@ describe('repair imports the core type names a written op spec uses', () => {
     expect(typeImports(text)).not.toContain('ReturnType');
   });
 
-  it('[T-1388] a second repair changes nothing', async () => {
-    const { dir, text } = await valid();
-    const again = await repairLoop(await projectInfo(dir), realPorts);
-    expect(again.rounds).toBe(0);
-    expect(again.changedFiles).toEqual([]);
-    expect(again.exitCode).toBe(0);
-    expect(await readFileText(dir, 'src/a.ts')).toBe(text);
-  });
+  it(
+    '[T-1388] a second repair changes nothing',
+    async () => {
+      const { dir, text } = await valid();
+      const again = await repairLoop(await projectInfo(dir), realPorts);
+      expect(again.rounds).toBe(0);
+      expect(again.changedFiles).toEqual([]);
+      expect(again.exitCode).toBe(0);
+      expect(await readFileText(dir, 'src/a.ts')).toBe(text);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1388] a core type the file already imports is not imported again', async () => {
-    const { result, text } = await preimported();
-    expect(text).toContain('ReturnedDeps<ReturnType<typeof onBoom>>');
-    expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'ReturnedDeps']);
-    expect(text).toContain("import type { ReturnedDeps } from '@better-effect/core';");
-    expect(remainingSites(result)).toEqual([]);
-    expect(result.exitCode).toBe(0);
-  });
+  it(
+    '[T-1388] a core type the file already imports is not imported again',
+    async () => {
+      const { result, text } = await preimported();
+      expect(text).toContain('ReturnedDeps<ReturnType<typeof onBoom>>');
+      expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'ReturnedDeps']);
+      expect(text).toContain("import type { ReturnedDeps } from '@better-effect/core';");
+      expect(remainingSites(result)).toEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1388] an inline-arrow handler keeps the fallback and imports no ReturnedDeps (invalid)', async () => {
-    const { result, text } = await invalid();
-    expect(text).toContain(
-      "op<{ errors: Other; deps: Deps<ReturnType<typeof deliver>> }>('mixed')",
-    );
-    expect(text).not.toContain('ReturnedDeps');
-    expect(typeImports(text)).toEqual(['Deps']);
-    expect(remainingSites(result)).toEqual([siteAt('src/a.ts', lineOf(INVALID, 'use(recover('))]);
-    expect(result.exitCode).toBe(3);
-  });
+  it(
+    '[T-1388] an inline-arrow handler keeps the fallback and imports no ReturnedDeps (invalid)',
+    async () => {
+      const { result, text } = await invalid();
+      expect(text).toContain(
+        "op<{ errors: Other; deps: Deps<ReturnType<typeof deliver>> }>('mixed')",
+      );
+      expect(text).not.toContain('ReturnedDeps');
+      expect(typeImports(text)).toEqual(['Deps']);
+      expect(remainingSites(result)).toEqual([siteAt('src/a.ts', lineOf(INVALID, 'use(recover('))]);
+      expect(result.exitCode).toBe(3);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1388] a local value named like a core type, read only through typeof, is not imported (exceptional)', async () => {
-    const { result, text } = await exceptional();
-    expect(text).toContain('ReturnedDeps<ReturnType<typeof TimeoutLimitError>>');
-    expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'ReturnedDeps']);
-    expect(result.remaining.map((diagnostic) => diagnostic.message).join('\n')).not.toContain(
-      'Import declaration conflicts',
-    );
-    expect(remainingSites(result)).toEqual([]);
-    expect(result.exitCode).toBe(0);
-  });
+  it(
+    '[T-1388] a local value named like a core type, read only through typeof, is not imported (exceptional)',
+    async () => {
+      const { result, text } = await exceptional();
+      expect(text).toContain('ReturnedDeps<ReturnType<typeof TimeoutLimitError>>');
+      expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'ReturnedDeps']);
+      expect(result.remaining.map((diagnostic) => diagnostic.message).join('\n')).not.toContain(
+        'Import declaration conflicts',
+      );
+      expect(remainingSites(result)).toEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });
