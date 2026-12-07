@@ -58,7 +58,11 @@ export async function fixtureProject(files: Readonly<Record<string, string>>): P
   });
 }
 
-export async function rewrite(dir: string, file: string, extra: readonly string[] = []): Promise<Rewritten> {
+export async function rewrite(
+  dir: string,
+  file: string,
+  extra: readonly string[] = [],
+): Promise<Rewritten> {
   const outcome = await runCheckCommand(
     ['--fix', '--yes', ...extra],
     await projectInfo(dir),

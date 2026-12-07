@@ -13,10 +13,14 @@ import { join } from 'node:path';
 afterAll(cleanupProjects);
 
 const FILE = 'packages/core/test/a.spec.ts';
-const HELPER = "import { classifyingAirlock } from '../../kernel/test/support/classifying-airlock.ts';";
+const HELPER =
+  "import { classifyingAirlock } from '../../kernel/test/support/classifying-airlock.ts';";
 const NO_FIXES = 'check --fix: no mechanical fixes';
 
-function source(body: string, importLine = "import { airlock } from '@better-effect/core';"): string {
+function source(
+  body: string,
+  importLine = "import { airlock } from '@better-effect/core';",
+): string {
   return [
     importLine,
     'class DbError extends Error {}',

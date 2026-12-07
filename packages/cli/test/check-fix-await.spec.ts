@@ -28,11 +28,7 @@ const MECHANICAL: ReadonlyArray<readonly [string, string, string]> = [
   ['CFR-02', 'async () => { return 1; }', 'async () => Promise.resolve(1)'],
   ['CFR-02', 'async () => { return; }', 'async () => Promise.resolve()'],
   ['CFR-03', 'async () => value', 'async () => Promise.resolve(value)'],
-  [
-    'CFR-03',
-    'async (input: number) => input',
-    'async (input: number) => Promise.resolve(input)',
-  ],
+  ['CFR-03', 'async (input: number) => input', 'async (input: number) => Promise.resolve(input)'],
   ['CFR-04', "async () => [1, 'a', value]", "async () => Promise.resolve([1, 'a', value])"],
   [
     'CFR-04',
@@ -58,7 +54,11 @@ const LEFT: ReadonlyArray<readonly [string, string, string]> = [
   ['CFR-07', 'async () => { if (flag) { return 1; } return 2; }', LEFT_NOT_A_SINGLE_RETURN],
   ['CFR-07', 'async () => { /* why */ return 1; }', LEFT_NOT_A_SINGLE_RETURN],
   ['CFR-08', 'async () => make()', LEFT_NOT_ALLOW_LISTED],
-  ['CFR-08', 'async ({ fail }: { fail: (e: Error) => number }) => fail(error)', LEFT_NOT_ALLOW_LISTED],
+  [
+    'CFR-08',
+    'async ({ fail }: { fail: (e: Error) => number }) => fail(error)',
+    LEFT_NOT_ALLOW_LISTED,
+  ],
   ['CFR-08', 'async () => imported', LEFT_NOT_ALLOW_LISTED],
   ['CFR-08', 'async () => counter', LEFT_NOT_ALLOW_LISTED],
   ['CFR-08', 'async () => NaN', LEFT_NOT_ALLOW_LISTED],
