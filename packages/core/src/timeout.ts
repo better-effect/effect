@@ -9,6 +9,7 @@ import {
 } from '@better-effect/kernel/internal';
 import { idempotent } from './idempotent.ts';
 import type { Idempotent } from './idempotent.ts';
+import { okValue } from './ok-value.ts';
 import type {
   Ok,
   Op,
@@ -18,6 +19,7 @@ import type {
   ReturnedError,
   ReturnedValue,
   RunContext,
+  RunnableOp,
   Scope,
   Task,
   TimeoutOptions,
@@ -95,7 +97,7 @@ async function afterDeadline(
 }
 
 async function runTimeout(
-  target: Op<unknown, unknown, unknown>,
+  target: RunnableOp,
   ms: number,
   options: TimeoutOptions<unknown> | undefined,
   deps: unknown,
@@ -117,7 +119,7 @@ async function runTimeout(
     racing.work?.abort(expiry);
     return ok(undefined);
   };
-  const body = async (racers: Scope<unknown, unknown>): Promise<Outcome> => {
+  const body = async (racers: Scope<never, unknown>): Promise<Outcome> => {
     if (ms !== Infinity) {
       racers.spawn(settle(deadline));
     }
@@ -125,8 +127,7 @@ async function runTimeout(
     const settled = await racing.work.done;
     return settled.kind === 'ok' ? settled.value : settled;
   };
-  const joined = (await invoke(scope(body), deps, unlinked)) as Ok<Outcome>;
-  const outcome = joined.value;
+  const outcome = okValue(await invoke(scope(body), deps, unlinked));
   if (!racing.expired) {
     return outcome.kind === 'ok' ? outcome : passThrough(ctx, outcome);
   }
@@ -146,11 +147,7 @@ export function timeout<A, E, R, X>(
   ms: number,
   options: TimeoutOptions<X>,
 ): NoInfer<Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>>;
-export function timeout(
-  op: Op<unknown, unknown, unknown>,
-  ms: number,
-  options?: TimeoutOptions<unknown>,
-): Op<unknown, unknown, unknown> {
+export function timeout(op: RunnableOp, ms: number, options?: TimeoutOptions<unknown>): RunnableOp {
   const timed = async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> =>
     runTimeout(op, ms, options, deps, ctx);
   return options === undefined && 'idempotent' in op ? idempotent(timed) : timed;
