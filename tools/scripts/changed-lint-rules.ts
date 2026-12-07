@@ -60,21 +60,6 @@ export const RULE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   [TYPE_ASSERTION_RULE]: TYPE_ASSERTION_HINT,
 });
 
-export interface RepoSetting {
-  readonly gate: 'root' | 'changed' | 'both';
-  readonly level: 'error' | 'warn' | 'off';
-  readonly options?: readonly unknown[];
-  readonly files?: readonly string[];
-}
-
-export interface RepoRow {
-  readonly id: string;
-  readonly host: readonly string[];
-  readonly internal: readonly RepoSetting[];
-}
-
-export const REPO_ROWS: readonly RepoRow[] = Object.freeze([]);
-
 export const PROMISE_ASYNC_RULE = '@typescript-eslint/promise-function-async';
 export const SYNC_CONTRACT_FILES: readonly string[] = Object.freeze([
   'packages/kernel/src/fake-clock.ts',
@@ -100,8 +85,7 @@ export interface BorrowedEntry {
 export interface RuleSources {
   readonly ours: ESLint.Plugin;
   readonly local: ESLint.Plugin;
-  readonly borrowed?: readonly BorrowedEntry[];
-  readonly blocks?: readonly Linter.Config[];
+  readonly borrowed: readonly BorrowedEntry[];
   readonly publicExports?: PublicExports;
 }
 
@@ -156,7 +140,7 @@ export function fullSet(sources: RuleSources): readonly Linter.Config[] {
   const source = [...ours(SOURCE_RULES), ...known([STATE_RULE])];
   const runtime = ours(RUNTIME_RULES);
   const kernel = ours([KERNEL_RULE]);
-  const borrowed: readonly (readonly [string, Linter.RuleEntry])[] = (sources.borrowed ?? []).map(
+  const borrowed: readonly (readonly [string, Linter.RuleEntry])[] = sources.borrowed.map(
     ({ id, options }) => [id, ['error', ...options]],
   );
   return [
@@ -181,4 +165,39 @@ export function fullSet(sources: RuleSources): readonly Linter.Config[] {
     { files: [...KERNEL_FILES], rules: atLevel(known([STATE_RULE]), 'off') },
     ...(kernel.length === 0 ? [] : [{ files: [...KERNEL_FILES], rules: atLevel(kernel, 'off') }]),
   ];
+}
+
+export interface ChangedBlock {
+  readonly files?: readonly string[];
+  readonly rules: Readonly<Record<string, Linter.RuleEntry>>;
+}
+
+export interface RepoSetting {
+  readonly gate: 'root' | 'changed';
+  readonly level: 'error' | 'warn' | 'off';
+  readonly options?: readonly unknown[];
+  readonly files?: readonly string[];
+}
+
+export interface RepoRow {
+  readonly id: string;
+  readonly host: readonly string[];
+  readonly internal: readonly RepoSetting[];
+}
+
+export interface ChangedSources {
+  readonly ours: ESLint.Plugin;
+  readonly local: ESLint.Plugin;
+  readonly blocks: readonly ChangedBlock[];
+  readonly publicExports?: PublicExports;
+}
+
+export function changedSet(sources: ChangedSources): readonly Linter.Config[] {
+  // eslint-disable-next-line @better-effect/kernel-boundary -- RED stub, GREEN replaces it
+  throw notImplemented(sources);
+}
+
+export function repoRows(): readonly RepoRow[] {
+  // eslint-disable-next-line @better-effect/kernel-boundary -- RED stub, GREEN replaces it
+  throw notImplemented();
 }

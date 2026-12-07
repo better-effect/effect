@@ -1,7 +1,7 @@
 import { fail } from 'node:assert/strict';
 import type {
   CompilerFlagNeed,
-  InternalGate as CatalogueGate,
+  InternalGate,
   InternalSetting as CatalogueSetting,
   LintHost,
 } from '../catalogue.ts';
@@ -10,14 +10,15 @@ import { PLUGIN_PREFIX } from '../presets.ts';
 import type { RuleEntry } from '../presets.ts';
 import { borrowedRuleId } from './host-ids.ts';
 
-export type { CompilerFlag, CompilerFlagNeed, InternalLevel, LintHost } from '../catalogue.ts';
+export type {
+  CompilerFlag,
+  CompilerFlagNeed,
+  InternalGate,
+  InternalLevel,
+  LintHost,
+} from '../catalogue.ts';
 
-export type InternalGate = CatalogueGate | 'both';
-
-export type HostGate = CatalogueGate;
-
-export interface InternalSetting extends Omit<CatalogueSetting, 'hosts' | 'gate'> {
-  readonly gate: InternalGate;
+export interface InternalSetting extends Omit<CatalogueSetting, 'hosts'> {
   readonly hosts?: readonly string[];
 }
 
@@ -69,7 +70,7 @@ function entryOf({ level, options = [] }: InternalSetting): RuleEntry {
   return options.length === 0 ? level : [level, ...options];
 }
 
-function settingsFor(row: RuleRow, host: LintHost, gate: HostGate): readonly InternalSetting[] {
+function settingsFor(row: RuleRow, host: LintHost, gate: InternalGate): readonly InternalSetting[] {
   if (!row.host.includes(host)) return [];
   return row.internal.filter(
     (setting) => setting.gate === gate && (setting.hosts?.includes(host) ?? true),
@@ -102,7 +103,7 @@ export function buildHostBlocks(
   host: LintHost,
   rows: readonly RuleRow[],
   borrowedRows: readonly RuleRow[],
-  gate: HostGate,
+  gate: InternalGate,
 ): readonly HostBlock[] {
   const named: readonly NamedRow[] = [
     ...rows.map((row) => ({ name: `${PLUGIN_PREFIX}/${row.id}`, row })),

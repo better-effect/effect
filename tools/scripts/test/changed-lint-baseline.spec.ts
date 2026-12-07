@@ -1,168 +1,192 @@
+import { fail } from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
+import tseslint from 'typescript-eslint';
 import local from '../../lint-local/plugin.ts';
-import { publicExportsOf } from '../changed-lint-public.ts';
-import { fullSet } from '../changed-lint-rules.ts';
+import { changedSet, promiseAsyncSet, repoRows } from '../changed-lint-rules.ts';
+import type { ChangedBlock, RepoRow } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const BASELINE_FILE = path.join(import.meta.dirname, 'fixtures/changed-lint-baseline.json');
-const CONFIG_FILE = path.join(ROOT, 'eslint.config.ts');
 const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/index.ts');
-const CHANGED_BLOCKS_ENTRY = path.join(ROOT, 'packages/lint/src/repo/changed-blocks.ts');
+const BLOCKS_ENTRY = path.join(ROOT, 'packages/lint/src/repo/changed-blocks.ts');
+const PROBE = path.join(import.meta.dirname, 'support/full-set-findings.ts');
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const CASE_TIMEOUT_MS = 120_000;
-const ASSERTION_SUFFIX = 'consistent-type-assertions';
-const OFF_LEVELS: readonly unknown[] = [0, 'off'];
-const ERROR_LEVELS: readonly unknown[] = [2, 'error'];
-const SCOPED_FILES: readonly string[] = ['packages/*/src/**/*.ts'];
-const ELSEWHERE_FILE = 'docs/readme.md';
-const SOURCE_FILE = 'packages/core/src/a.ts';
-
-interface Fingerprint {
-  readonly count: number;
-  readonly digest: string;
-}
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isFingerprint = (value: unknown): value is Fingerprint =>
-  isRecord(value) && typeof value['count'] === 'number' && typeof value['digest'] === 'string';
-
-const isConfigList = (value: unknown): value is readonly Linter.Config[] =>
-  Array.isArray(value) && value.every(isRecord);
-
-const isPlugin = (value: unknown): value is ESLint.Plugin =>
-  isRecord(value) && isRecord(value['rules']);
-
-const baseline = (): ReadonlyMap<string, Fingerprint> => {
-  const parsed: unknown = JSON.parse(readFileSync(BASELINE_FILE, 'utf8'));
-  const entries = isRecord(parsed) ? Object.entries(parsed) : [];
-  return new Map(entries.flatMap(([file, value]) => (isFingerprint(value) ? [[file, value]] : [])));
+const PROCESS_TIMEOUT_MS = 240_000;
+const LISTED_SAMPLE = 'packages/core/src/all.ts';
+const UNNAMED_FILE = 'docs/readme.md';
+const SAMPLES: readonly string[] = [
+  'packages/core/src/index.ts',
+  'packages/kernel/src/airlock.ts',
+  'packages/cli/src/index.ts',
+  'packages/lint/src/rules/no-comments.ts',
+  'packages/wire/src/wire.ts',
+  'packages/test/src/index.ts',
+  'packages/core/test/types.spec.ts',
+  'packages/kernel/test/airlock.spec.ts',
+  'packages/cache/test/memo.spec.ts',
+  'tools/scripts/changed-lint.ts',
+  'tools/scripts/test/changed-lint.spec.ts',
+  'packages/kernel/src/fake-clock.ts',
+];
+const HOST: Linter.Config = {
+  files: ['**/*.ts', '**/*.md'],
+  plugins: { '@typescript-eslint': tseslint.plugin },
+  languageOptions: { parser: tseslint.parser },
 };
 
-function normalize(
-  rules: Readonly<Record<string, unknown>>,
-): readonly (readonly [string, unknown])[] {
-  const kept: (readonly [string, unknown])[] = [];
-  for (const [name, entry] of Object.entries(rules)) {
-    const parts: readonly unknown[] = Array.isArray(entry) ? entry : [entry];
-    if (OFF_LEVELS.includes(parts[0]) || name.endsWith(ASSERTION_SUFFIX)) {
-      continue;
-    }
-    const level = ERROR_LEVELS.includes(parts[0]) ? 'error' : 'warn';
-    kept.push([name, parts.length > 1 ? [level, ...parts.slice(1)] : level]);
-  }
-  return kept.sort(([left], [right]) => left.localeCompare(right));
+type BlockBuilder = (rows: readonly RepoRow[]) => readonly ChangedBlock[];
+
+function isBlockBuilder(value: unknown): value is BlockBuilder {
+  return typeof value === 'function';
 }
 
-function fingerprint(rules: Readonly<Record<string, unknown>>): Fingerprint {
-  const kept = normalize(rules);
-  return {
-    count: kept.length,
-    digest: createHash('sha256').update(JSON.stringify(kept)).digest('hex'),
-  };
+function isPlugin(value: unknown): value is ESLint.Plugin {
+  return typeof value === 'object' && value !== null && 'rules' in value;
 }
 
-async function loadList(file: string, name: string): Promise<unknown> {
+async function exportOf(file: string, name: string): Promise<unknown> {
   const loaded: unknown = await import(pathToFileURL(file).href);
-  return isRecord(loaded) ? loaded[name] : undefined;
+  const found: unknown = Reflect.get(Object(loaded), name);
+  return found;
 }
 
-async function builtBlocks(): Promise<readonly Linter.Config[]> {
-  const build = await loadList(CHANGED_BLOCKS_ENTRY, 'changedBlocks');
-  const blocks: unknown = typeof build === 'function' ? Reflect.apply(build, undefined, [[]]) : [];
-  return isConfigList(blocks) ? blocks : [];
-}
-
-async function effectiveRules(file: string): Promise<Readonly<Record<string, unknown>>> {
-  const base = await loadList(CONFIG_FILE, 'default');
-  const ours = await loadList(LINT_ENTRY, 'plugin');
-  if (!isConfigList(base) || !isPlugin(ours) || !isPlugin(local)) {
-    return {};
+async function setOf(rows: readonly RepoRow[]): Promise<readonly Linter.Config[]> {
+  const ours = await exportOf(LINT_ENTRY, 'plugin');
+  const build = await exportOf(BLOCKS_ENTRY, 'changedBlocks');
+  if (!isPlugin(ours) || !isPlugin(local) || !isBlockBuilder(build)) {
+    return fail('the rule plugins or the block builder did not load');
   }
+  return changedSet({ ours, local, blocks: build(rows) });
+}
+
+async function effectiveRules(
+  set: readonly Linter.Config[],
+  file: string,
+): Promise<readonly (readonly [string, unknown])[]> {
   const eslint = new ESLint({
     cwd: ROOT,
     overrideConfigFile: true,
-    overrideConfig: [
-      ...base,
-      ...fullSet({
-        ours,
-        local,
-        blocks: await builtBlocks(),
-        publicExports: publicExportsOf(ROOT),
-      }),
-    ],
+    overrideConfig: [HOST, ...set],
   });
-  const calculated: unknown = await eslint.calculateConfigForFile(path.join(ROOT, file));
-  const rules = isRecord(calculated) ? calculated['rules'] : undefined;
-  return isRecord(rules) ? rules : {};
+  const config: unknown = await eslint.calculateConfigForFile(path.join(ROOT, file));
+  const rules: unknown = Reflect.get(Object(config), 'rules');
+  return Object.entries(Object(rules));
 }
 
-const globMatches = (glob: string, file: string): boolean =>
-  new RegExp(`^${glob.replace(/[.+?^${}()|[\]\\]/gu, '\\$&').replaceAll('*', '.*')}$`, 'u').test(
-    file,
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .toSorted(([left], [right]) => left.localeCompare(right))
+      .map(([key, held]) => [key, canonical(held)]),
   );
+}
 
-function ruleNamesAt(blocks: readonly Linter.Config[], file: string): readonly string[] {
-  return blocks
-    .filter(
-      (block) =>
-        block.files === undefined ||
-        block.files.some((pattern) => typeof pattern === 'string' && globMatches(pattern, file)),
-    )
-    .flatMap((block) => Object.keys(block.rules ?? {}));
+function isOn([, entry]: readonly [string, unknown]): boolean {
+  return !Array.isArray(entry) || Reflect.get(entry, 0) !== 0;
+}
+
+function fingerprint(rules: readonly (readonly [string, unknown])[]): object {
+  const kept = rules.filter(isOn).toSorted(([left], [right]) => left.localeCompare(right));
+  const digest = createHash('sha256')
+    .update(JSON.stringify(canonical(kept)))
+    .digest('hex');
+  return { count: kept.length, digest };
+}
+
+function expectedFor(group: 'changed' | 'listed', file: string): unknown {
+  const parsed: unknown = JSON.parse(readFileSync(BASELINE_FILE, 'utf8'));
+  const found: unknown = Reflect.get(Object(Reflect.get(Object(parsed), group)), file);
+  return found;
 }
 
 describe('[changed-lint-baseline][DL-224] the generated set keeps the effective rules', () => {
-  const samples = baseline();
-
-  it('[CLB-0] [regression] the baseline holds the source and the test samples', () => {
-    expect([...samples.keys()]).toEqual([
-      'packages/core/src/index.ts',
-      'packages/kernel/src/index.ts',
-      'packages/cli/src/main.ts',
-      'packages/lint/src/index.ts',
-      'tools/scripts/changed-lint.ts',
-      'tools/scripts/test/changed-lint.spec.ts',
-      'packages/core/test/outcome.spec.ts',
-    ]);
-  });
-
-  for (const [file, expected] of samples) {
+  for (const file of SAMPLES) {
     it(
-      `[CLB-1] the rule count and digest for ${file} equal the baseline taken before the change`,
+      `[CLB-1] the changed-file rules of ${file} equal the rules of the old set`,
       async () => {
-        const actual = fingerprint(await effectiveRules(file));
-        expect({ file, ...actual }).toEqual({ file, ...expected });
+        const set = [...(await setOf(repoRows())), ...promiseAsyncSet()];
+        expect(fingerprint(await effectiveRules(set, file))).toEqual(expectedFor('changed', file));
       },
       CASE_TIMEOUT_MS,
     );
   }
 
-  it('[CLB-2] [regression] a flipped level or option changes the digest and the order of the rules does not', () => {
-    const base = fingerprint({ alpha: 2, beta: [1, { max: 8 }] });
-    expect(fingerprint({ beta: ['warn', { max: 8 }], alpha: 'error' })).toEqual(base);
-    expect(fingerprint({ alpha: 1, beta: [1, { max: 8 }] }).digest).not.toBe(base.digest);
-    expect(fingerprint({ alpha: 2, beta: [1, { max: 9 }] }).digest).not.toBe(base.digest);
-    expect(fingerprint({ alpha: 2, beta: [1, { max: 8 }], gamma: 0 })).toEqual(base);
-    expect(base.count).toBe(2);
+  it('[CLB-2][regression] a changed level or option changes the digest and the order of the rules does not', () => {
+    const base = fingerprint([
+      ['alpha', [2]],
+      ['beta', [1, { max: 8, min: 1 }]],
+    ]);
+    expect(
+      fingerprint([
+        ['beta', [1, { min: 1, max: 8 }]],
+        ['alpha', [2]],
+        ['gamma', [0]],
+      ]),
+    ).toEqual(base);
+    expect(
+      fingerprint([
+        ['alpha', [1]],
+        ['beta', [1, { max: 8, min: 1 }]],
+      ]),
+    ).not.toEqual(base);
+    expect(
+      fingerprint([
+        ['alpha', [2]],
+        ['beta', [1, { max: 9, min: 1 }]],
+      ]),
+    ).not.toEqual(base);
   });
 
-  it('[CLB-3] a file that no block names gets only the entries without files', () => {
-    const blocks = fullSet({
-      ours: { rules: {} },
-      local: { rules: {} },
-      blocks: [
-        { files: [...SCOPED_FILES], rules: { 'x/scoped': 'error' } },
-        { rules: { 'x/everywhere': 'error' } },
-      ],
-    });
-    expect(ruleNamesAt(blocks, ELSEWHERE_FILE)).toEqual(['x/everywhere']);
-    expect(ruleNamesAt(blocks, SOURCE_FILE).toSorted()).toEqual(['x/everywhere', 'x/scoped']);
-  });
+  it(
+    '[CLB-3] a file that no block names gets only the rules of the blocks without files',
+    async () => {
+      const build = await exportOf(BLOCKS_ENTRY, 'changedBlocks');
+      if (!isBlockBuilder(build)) fail('the block builder did not load');
+      const everywhere = build(repoRows())
+        .filter((block) => block.files === undefined)
+        .flatMap((block) => Object.keys(block.rules));
+      const rules = await effectiveRules(await setOf(repoRows()), UNNAMED_FILE);
+      expect(everywhere.length).toBeGreaterThan(0);
+      expect(
+        rules
+          .filter(isOn)
+          .map(([name]) => name)
+          .toSorted(),
+      ).toEqual([...new Set(everywhere)].toSorted());
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[CLB-4] the listed-file rules, with no repository rows, equal the rules of the old listed set',
+    async () => {
+      const rules = await effectiveRules(await setOf([]), LISTED_SAMPLE);
+      expect(fingerprint(rules)).toEqual(expectedFor('listed', LISTED_SAMPLE));
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[CLB-5] the hand probe prints no finding for a listed file',
+    () => {
+      const ran = spawnSync(execPath, [SOURCE_CONDITION, PROBE, LISTED_SAMPLE], {
+        cwd: ROOT,
+        encoding: 'utf8',
+        timeout: PROCESS_TIMEOUT_MS,
+      });
+      expect({ status: ran.status, stdout: ran.stdout }).toEqual({ status: 0, stdout: '[]\n' });
+    },
+    PROCESS_TIMEOUT_MS,
+  );
 });

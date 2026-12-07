@@ -1,3 +1,4 @@
+import { fail } from 'node:assert/strict';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -6,15 +7,16 @@ import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { fullSet } from '../changed-lint-rules.ts';
+import { changedSet, repoRows } from '../changed-lint-rules.ts';
+import type { ChangedBlock, RepoRow } from '../changed-lint-rules.ts';
 import { writeTree } from './support/isolated-git.ts';
 
 const RULE = '@typescript-eslint/strict-boolean-expressions';
-const CHANGED_BLOCKS_ENTRY = path.resolve(
+const CASE_TIMEOUT_MS = 120_000;
+const BLOCKS_ENTRY = path.resolve(
   import.meta.dirname,
   '../../../packages/lint/src/repo/changed-blocks.ts',
 );
-const CASE_TIMEOUT_MS = 120_000;
 const SOURCE_FILE = 'packages/a/src/loose.ts';
 const EXPLICIT_FILE = 'packages/a/src/explicit.ts';
 const TOOL_FILE = 'tools/scripts/loose.ts';
@@ -91,21 +93,20 @@ interface Report {
   readonly line: number;
 }
 
-const isConfigList = (value: unknown): value is readonly Linter.Config[] =>
-  Array.isArray(value) &&
-  value.every((block) => typeof block === 'object' && block !== null && !Array.isArray(block));
+type BlockBuilder = (rows: readonly RepoRow[]) => readonly ChangedBlock[];
 
-async function strictBooleanBlocks(): Promise<readonly Linter.Config[]> {
-  const loaded: unknown = await import(pathToFileURL(CHANGED_BLOCKS_ENTRY).href);
-  const build: unknown =
-    typeof loaded === 'object' && loaded !== null
-      ? Reflect.get(loaded, 'changedBlocks')
-      : undefined;
-  const blocks: unknown = typeof build === 'function' ? Reflect.apply(build, undefined, [[]]) : [];
-  return (isConfigList(blocks) ? blocks : []).flatMap((block) => {
-    const entry = block.rules?.[RULE];
-    return entry === undefined ? [] : [{ ...block, rules: { [RULE]: entry } }];
-  });
+function isBlockBuilder(value: unknown): value is BlockBuilder {
+  return typeof value === 'function';
+}
+
+async function conditionBlocks(): Promise<readonly ChangedBlock[]> {
+  const loaded: unknown = await import(pathToFileURL(BLOCKS_ENTRY).href);
+  const build: unknown = Reflect.get(Object(loaded), 'changedBlocks');
+  if (!isBlockBuilder(build)) return fail('the block builder did not load');
+  return build(repoRows()).map((block) => ({
+    ...block,
+    rules: Object.fromEntries(Object.entries(block.rules).filter(([id]) => id === RULE)),
+  }));
 }
 
 async function reportsOn(file: string): Promise<readonly Report[]> {
@@ -114,10 +115,10 @@ async function reportsOn(file: string): Promise<readonly Report[]> {
     overrideConfigFile: true,
     overrideConfig: [
       HOST,
-      ...fullSet({
+      ...changedSet({
         ours: { rules: {} },
         local: { rules: {} },
-        blocks: await strictBooleanBlocks(),
+        blocks: await conditionBlocks(),
       }),
     ],
   });
