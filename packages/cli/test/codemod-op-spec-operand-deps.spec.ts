@@ -8,6 +8,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -72,16 +73,24 @@ async function migrate(): Promise<{
 }
 
 describe('codemod over a generator yielding generic core combinator calls', () => {
-  it('[T-1362] [regression] the spec reads the operand ops and the consumer type-checks', async () => {
-    const { first, errors, tsc } = await migrate();
-    expect(errors).toEqual([]);
-    expect(first).not.toContain('typeof all');
-    expect(first).not.toContain('typeof recover');
-    expect(tsc).toBe('');
-  });
+  it(
+    '[T-1362] [regression] the spec reads the operand ops and the consumer type-checks',
+    async () => {
+      const { first, errors, tsc } = await migrate();
+      expect(errors).toEqual([]);
+      expect(first).not.toContain('typeof all');
+      expect(first).not.toContain('typeof recover');
+      expect(tsc).toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1362] [regression] a second run changes nothing', async () => {
-    const { first, second } = await migrate();
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1362] [regression] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate();
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

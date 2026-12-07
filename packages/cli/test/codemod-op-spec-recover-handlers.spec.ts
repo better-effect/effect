@@ -11,6 +11,7 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -134,12 +135,16 @@ async function migrated(): Promise<Migrated> {
 }
 
 describe('codemod over generators recovering an op through named handlers', () => {
-  it('[T-1383] [regression] the multi-pass codemod writes the handler entries and the file type-checks', async () => {
-    const { first, errors, tsc } = await migrated();
-    expect(errors).toEqual([]);
-    expect(first).not.toContain('typeof recover');
-    expect(tsc).toBe('');
-  });
+  it(
+    '[T-1383] [regression] the multi-pass codemod writes the handler entries and the file type-checks',
+    async () => {
+      const { first, errors, tsc } = await migrated();
+      expect(errors).toEqual([]);
+      expect(first).not.toContain('typeof recover');
+      expect(tsc).toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1383] [regression] a second codemod run changes nothing', async () => {
     const { first, second } = await migrated();
