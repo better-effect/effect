@@ -163,7 +163,7 @@ describe('codemod over acquireUseRelease returning a generic core combinator cal
       const { first, errors } = await migrate(
         [
           ...PRELUDE,
-          ...site('recovered', "recover(inner(d + v), { Boom: () => 'x' })"),
+          ...site('recovered', "recover(inner(d + v), { ['Boom']: () => 'x' })"),
           ...site('limited', 'timeout(inner(d + v), 5, { onTimeout: () => 1 })'),
         ],
         [],
