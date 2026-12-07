@@ -3,7 +3,7 @@ import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue.ts';
 import { filterByCompilerFlags } from '../src/compiler-flags.ts';
 import type { CompilerFlag, CompilerFlagNeed, LeftOutRule } from '../src/compiler-flags.ts';
-import { configs, presets, repoConfigs } from '../src/presets.ts';
+import { configs, presets } from '../src/presets.ts';
 import type { FlatConfigEntry, PresetRules, RuleEntry } from '../src/presets.ts';
 
 const NULL_RULES: readonly string[] = [
@@ -24,6 +24,8 @@ const BASE_ROW: CatalogueRow = {
   fix: 'none',
   engine: 'L2',
   presets: ['strict'],
+  host: ['eslint', 'oxlint', 'rslint'],
+  internal: [],
   messages: {},
   status: 'built',
   docRow: 'test',
@@ -180,10 +182,10 @@ describe('compiler flag filter', () => {
     expect(withRequires.map((candidate) => candidate.id)).toEqual(['explicit-return-type']);
   });
 
-  it('[RQ-10] presets.strict and repoConfigs.internal hold explicit-return-type at error; recommended, migrate-from-effect and the type-checked tiers do not', () => {
+  it('[RQ-10] presets.strict and the root gate of the row hold explicit-return-type at error; recommended, migrate-from-effect and the type-checked tiers do not', () => {
     expect(presets.strict[RETURN_TYPE]).toBe('error');
-    expect(presets.internal[RETURN_TYPE]).toBe('error');
-    expect(repoConfigs.internal[0]?.rules[RETURN_TYPE]).toBe('error');
+    const root = rowOf('explicit-return-type')?.internal.find((setting) => setting.gate === 'root');
+    expect(root?.level).toBe('error');
     for (const name of [
       'recommended',
       'migrate-from-effect',

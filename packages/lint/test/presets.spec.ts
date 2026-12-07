@@ -479,6 +479,7 @@ const RECOMMENDED_WARN: readonly string[] = [
 ];
 
 const STRICT_EXTRA: readonly string[] = [
+  'explicit-return-type',
   'no-dynamic-span-name',
   'no-leaky-failure-body',
   'no-tag-on-data',
@@ -548,9 +549,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
+  it('[presets] strict holds recommended plus the seven strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(58);
+    expect(Object.keys(presets.strict)).toHaveLength(59);
     expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
   });
 
@@ -619,14 +620,12 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
   });
 
-  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15), the flagged no-comments (until #1158) and the repository-only rows', () => {
+  it('[presets] no built plugin row is left out of every preset except the flagged no-comments (until #1158) and the repository-only rows', () => {
     const inSome = new Set(PRESET_NAMES.flatMap((name) => Object.keys(presets[name])));
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
-    expect(sorted(left)).toEqual(
-      sorted(['explicit-return-type', 'no-comments', ...INTERNAL_EXTRA]),
-    );
+    expect(sorted(left)).toEqual(sorted(['no-comments', ...INTERNAL_EXTRA]));
   });
 
   it('[NC-17][regression] no-comments is in no generated preset and in neither oxlint JSON preset', () => {
@@ -673,9 +672,10 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] explicit-return-type is registered and in no preset (PT-15)', () => {
+  it('[presets] explicit-return-type is registered and in strict only (#1762)', () => {
     expect(Object.keys(rules)).toContain('explicit-return-type');
-    for (const name of PRESET_NAMES) {
+    expect(presets.strict[fullId('explicit-return-type')]).toBe('error');
+    for (const name of PRESET_NAMES.filter((tier) => tier !== 'strict')) {
       expect(Object.keys(presets[name]), name).not.toContain(fullId('explicit-return-type'));
     }
   });
