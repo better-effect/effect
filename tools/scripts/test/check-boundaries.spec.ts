@@ -119,6 +119,12 @@ function makeWorkspace(
   return { tmp, graph: path.join(tmp, 'graph.json'), rules: path.join(tmp, 'rules.json') };
 }
 
+function makeShippedWorkspace(projects: readonly Proj[], edges: readonly Edge[]): Workspace {
+  const workspace = makeWorkspace(projects, edges);
+  write(workspace.tmp, 'rules.json', JSON.stringify(SHIPPED_RULES));
+  return workspace;
+}
+
 async function run(workspace: Workspace): Promise<Output> {
   logged = [];
   const code = await main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp);
@@ -185,21 +191,16 @@ describe('check-boundaries', () => {
     expect(result.code).toBe(1);
   });
 
-  it('[BD-11] a library project must not depend on an app', () => {
-    const violations = checkEdges(
-      parseGraph(nxGraph([CORE, APP], [['core', 'website']])),
-      parseRules(SHIPPED_RULES),
-    );
-    expect(violations.some((line) => line.includes('core -> website'))).toBe(true);
-    expect(violations.some((line) => line.includes('violates rule scope:lib'))).toBe(true);
+  it('[BD-11] a library project must not depend on an app', async () => {
+    const result = await run(makeShippedWorkspace([CORE, APP], [['core', 'website']]));
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('core -> website');
+    expect(result.text).toContain('violates rule scope:lib');
   });
 
-  it('[BD-12][regression] an app may depend on a library project', () => {
-    const violations = checkEdges(
-      parseGraph(nxGraph([CORE, APP], [['website', 'core']])),
-      parseRules(SHIPPED_RULES),
-    );
-    expect(violations).toEqual([]);
+  it('[BD-12][regression] an app may depend on a library project', async () => {
+    const result = await run(makeShippedWorkspace([CORE, APP], [['website', 'core']]));
+    expect(result.code).toBe(0);
   });
 
   it('[BD-06] external npm dependencies and self edges are ignored by tag rules', async () => {
