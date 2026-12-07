@@ -9,7 +9,6 @@ import {
   RULE_HINTS,
   TYPE_ASSERTION_RULE,
   fullSet,
-  promiseAsyncSet,
 } from '../changed-lint-rules.ts';
 import type { RuleSources } from '../changed-lint-rules.ts';
 
@@ -26,17 +25,12 @@ const KERNEL_FILE = 'packages/kernel/src/a.ts';
 const KERNEL_SPEC = 'packages/kernel/test/a.spec.ts';
 const SPEC_FILE = 'packages/core/test/a.spec.ts';
 const TOOL_FILE = 'tools/scripts/a.ts';
-const PROMISE_ASYNC = `${TYPESCRIPT}/promise-function-async`;
-const ASYNC_CHECKED: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
-const SYNC_CONTRACTS: readonly string[] = [
-  'packages/kernel/src/fake-clock.ts',
-  'packages/kernel/src/internal/invoke.ts',
-  'packages/kernel/test/fake-clock.spec.ts',
-  'packages/test/test/fake-clock.spec.ts',
-  'packages/core/test/transform.spec.ts',
-  'packages/test/test/support/async.ts',
-];
 const TOOL_SPEC_FILE = 'tools/scripts/test/a.spec.ts';
+const RETIRED_PROMISE_ASYNC_EXPORTS: readonly string[] = [
+  'promiseAsyncSet',
+  'PROMISE_ASYNC_RULE',
+  'SYNC_CONTRACT_FILES',
+];
 const BORROWED_OPTIONS = { prefer: 'type-imports' };
 const STRICT_BOOLEAN_NAME = 'strict-boolean-expressions';
 const STRICT_BOOLEAN = `${TYPESCRIPT}/${STRICT_BOOLEAN_NAME}`;
@@ -257,15 +251,11 @@ describe('[changed-lint-rules] the full rule set', () => {
     expect(Object.keys(RULE_HINTS)).toEqual([TYPE_ASSERTION_RULE]);
   });
 
-  it('[CLR-1786] the promise rule is an error everywhere except the six synchronous-contract files', async () => {
-    const found = async (files: readonly string[]): Promise<readonly unknown[]> =>
-      Promise.all(
-        files.map(async (file) =>
-          severity((await rulesAt(file, SOURCES, promiseAsyncSet()))[PROMISE_ASYNC]),
-        ),
-      );
-    expect(await found(ASYNC_CHECKED)).toEqual(ASYNC_CHECKED.map(() => ERROR));
-    expect(await found(SYNC_CONTRACTS)).toEqual(SYNC_CONTRACTS.map(() => OFF));
+  it('[PF-3] the module exports nothing for the promise-function-async rule', async () => {
+    const exported = Object.keys(await import('../changed-lint-rules.ts'));
+    for (const name of RETIRED_PROMISE_ASYNC_EXPORTS) {
+      expect(exported).not.toContain(name);
+    }
   });
 
   it('[SB-5] strict-boolean-expressions is an error with its options on source and tool scripts only', async () => {

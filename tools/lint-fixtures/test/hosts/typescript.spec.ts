@@ -42,6 +42,14 @@ const ROWS: readonly HostRow[] = [
       eslint: '@typescript-eslint/prefer-nullish-coalescing',
     },
   },
+  {
+    id: 'LH-1937',
+    file: 'promise-without-async.ts',
+    title: 'a function that returns a promise without async is reported by the typed host',
+    rules: {
+      eslint: '@typescript-eslint/promise-function-async',
+    },
+  },
 ];
 
 describe('lint hosts', () => {
