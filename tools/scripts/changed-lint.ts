@@ -16,7 +16,7 @@ import {
 import type { SweepRange } from './changed-lint-files.ts';
 import { directiveFindings, readListed } from './changed-lint-listed.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
-import { REPO_BORROWED, RULE_HINTS, fullSet, promiseAsyncSet } from './changed-lint-rules.ts';
+import { REPO_BORROWED, RULE_HINTS, fullSet } from './changed-lint-rules.ts';
 import type { BorrowedEntry } from './changed-lint-rules.ts';
 import { NO_AUTOFIX, SWEEP_TRAILER, settled, verifySweeps } from './changed-lint-sweep.ts';
 import type { Outcome } from './changed-lint-sweep.ts';
@@ -151,7 +151,7 @@ async function configOf(root: string): Promise<Configured> {
     });
   return {
     ok: true,
-    config: [...base, ...ruleSetOf(REPO_BORROWED), ...promiseAsyncSet()],
+    config: [...base, ...ruleSetOf(REPO_BORROWED)],
     listedConfig: [...base, ...ruleSetOf([])],
   };
 }

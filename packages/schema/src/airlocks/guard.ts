@@ -27,5 +27,5 @@ async function untilAborted<T>(
 }
 
 export function guarded<A>(call: () => A | PromiseLike<A>): Op<Awaited<A>> {
-  return guard((signal) => untilAborted(signal, call()));
+  return guard(async (signal): Promise<Awaited<A>> => untilAborted(signal, call()));
 }
