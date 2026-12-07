@@ -334,9 +334,16 @@ describe('new-package', () => {
       const lint = child(child(json(files, 'project.json'), 'targets'), 'lint');
       expect(child(lint, 'options')['commands']).toEqual([
         'oxlint --deny-warnings {projectRoot}',
-        'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet {projectRoot}',
+        'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}',
         'eslint --max-warnings 0 {projectRoot}',
       ]);
+    }
+  });
+
+  it('[NP-20] the generated project opts out of the inferred edge to the tools project', () => {
+    for (const kind of ['core', 'package', 'plugin'] as const) {
+      const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
+      expect(json(files, 'project.json')['implicitDependencies']).toEqual(['!tools']);
     }
   });
 });
