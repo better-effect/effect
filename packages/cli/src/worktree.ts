@@ -35,8 +35,8 @@ export class WorktreeError extends WorktreeBase<{
   readonly code: number;
 }> {}
 
-function failure(step: string, output: string): Error {
-  return new Error(`${step} failed: ${output.trim()}`);
+function failure(step: string, code: number, output: string): WorktreeError {
+  return new WorktreeError({ message: `${step} failed: ${output.trim()}`, step, code });
 }
 
 /** The before side plus the root of the git worktree it lives in (the project may be a subdirectory of it). */
@@ -49,7 +49,7 @@ export interface BeforeWorktree extends Worktree {
 async function projectPrefix(cwd: string, ports: Ports): Promise<string> {
   const result = await ports.exec.run('git', ['rev-parse', '--show-prefix'], cwd);
   if (result.code !== 0) {
-    throw failure('git rev-parse --show-prefix', `${result.stderr}${result.stdout}`);
+    throw failure('git rev-parse --show-prefix', result.code, `${result.stderr}${result.stdout}`);
   }
   return result.stdout.trim().replace(/\/+$/, '');
 }
@@ -74,13 +74,14 @@ export async function addBeforeWorktree(cwd: string, ports: Ports): Promise<Befo
   const path = prefix === '' ? root : join(root, prefix);
   const gitSha = await ports.git.headSha(cwd);
   const add = await ports.exec.run('git', ['worktree', 'add', '--detach', root, 'HEAD'], cwd);
-  if (add.code !== 0) throw failure('git worktree add', `${add.stderr}${add.stdout}`);
+  if (add.code !== 0) throw failure('git worktree add', add.code, `${add.stderr}${add.stdout}`);
   const install = await frozenInstall(cwd, ports);
   const result = await ports.exec.run(install.command, install.args, path);
   if (result.code !== 0) {
     await removeWorktree(cwd, root, ports);
     throw failure(
       `${install.command} ${install.args.join(' ')}`,
+      result.code,
       `${result.stderr}${result.stdout}`,
     );
   }
