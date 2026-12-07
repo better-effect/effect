@@ -4,6 +4,7 @@
   "projectType": "library",
   "sourceRoot": "packages/lint/src",
   "tags": ["scope:tooling", "type:plugin"],
+  "implicitDependencies": ["!tools"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",
