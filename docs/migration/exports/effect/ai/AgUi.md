@@ -78,7 +78,7 @@ app.post('/agent', async (c) => {
   const parsed = z.safeParse(RunAgentInputSchema, await c.req.json());
   if (!parsed.success) return c.json({ error: 'Invalid AG-UI run input' }, 400);
   const input: RunAgentInput = parsed.data;
-  const started = await run(stream({ messages: toModelMessages(input.messages), tools }), await getDeps(), { signal: c.req.raw.signal });
+  const started = await run(stream({ messages: toModelMessages(input.messages), tools }), unwrap(await run(wired)), { signal: c.req.raw.signal });
   if (!started.ok) return c.json({ error: started.error.name }, 502);
   const encoder = new EventEncoder();
   const events = toAgUiEvents(started.value, input);

@@ -12,7 +12,6 @@ const q = (name: string): string => `ReturnType<typeof ${name}>`;
 const FAN = q('fanOut');
 const operandOnly = `<{ deps: Deps<${FAN}> }>`;
 
-/** Errors and deps texts of a recover of `fanOut(e)` by the named handlers, keyed by the recovered tags. */
 function recovered(
   tags: string,
   handlers: readonly string[],
@@ -30,7 +29,6 @@ function specOf(parts: { readonly errors: string; readonly deps: string }): stri
   return `<{ errors: ${parts.errors}; deps: ${parts.deps} }>`;
 }
 
-/** One generator returning `yield* <operand>`, rewritten to `op<spec>('<name>')` returning `await use(<operand>)`. */
 function genCase(title: string, name: string, operand: string, spec: string): InvalidCase {
   return {
     name: `[migrate-gen] ${title}`,
