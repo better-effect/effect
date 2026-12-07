@@ -1,9 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { defineConfig } from '@rslib/core';
-
-// workaround: #917
-const loweredUsing = new URL('../../tools/rslib/lowered-using.json', import.meta.url);
-const define = JSON.parse(readFileSync(loweredUsing, 'utf8')) as Record<string, string>;
+import loweredUsing from '../../tools/rslib/lowered-using.json' with { type: 'json' };
 
 export default defineConfig({
   lib: [{ format: 'esm', bundle: false, syntax: 'es2022', dts: { bundle: false } }],
@@ -18,7 +14,7 @@ export default defineConfig({
       wire: ['./src/wire.ts'],
     },
     tsconfigPath: './tsconfig.lib.json',
-    define,
+    define: loweredUsing,
   },
   output: { target: 'node', distPath: { root: './dist' }, cleanDistPath: true },
 });

@@ -4,6 +4,7 @@
   "projectType": "library",
   "sourceRoot": "packages/kit/src",
   "tags": ["scope:kit", "type:kit"],
+  "implicitDependencies": ["!tools"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",

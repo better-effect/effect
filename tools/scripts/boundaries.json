@@ -11,7 +11,7 @@
     { "sourceTag": "type:plugin", "allowTags": ["scope:tooling", "type:kernel"] },
     {
       "sourceTag": "type:kit",
-      "allowTags": ["type:core", "type:package"],
+      "allowTags": ["type:core", "type:kernel", "type:package"],
       "allowProjects": ["test"]
     },
     { "sourceTag": "scope:tooling", "denyTags": ["type:kit"] },
