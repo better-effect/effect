@@ -960,7 +960,7 @@ async function proveStep(cwd, step) {
     if (found.kind !== "ok") return found;
     if (found.value !== void 0) problems.push(`${found.value} (${short})`);
   }
-  const touched = new Map(files.value.map((file) => [file, named.renames]));
+  const touched = new Map(files.value.map((file) => [file, [named.renames]]));
   return ok({ ...none, problems, touched });
 }
 async function cleanMergeId2(cwd, entries) {
@@ -1028,7 +1028,7 @@ async function proveMerge(cwd, step) {
   }
   return ok(problems);
 }
-async function chainProblem(cwd, from, file, renames) {
+async function chainProblem(cwd, from, file, groups) {
   const start = await entryOf(cwd, from, file);
   if (start.kind !== "ok") return start;
   const end = await entryOf(cwd, "HEAD", file);
@@ -1038,7 +1038,8 @@ async function chainProblem(cwd, from, file, renames) {
   if (old.kind !== "ok") return old;
   const now = await textOf(cwd, end.value);
   if (now.kind !== "ok") return now;
-  const bad = explainChange(old.value, now.value, renames);
+  const expected = groups.reduce((text, renames) => applyRenames(text, renames), old.value);
+  const bad = firstUnexplained(expected, now.value);
   return ok(bad === void 0 ? void 0 : `${file}:${String(bad.line)}:${bad.token}`);
 }
 async function proveChain(cwd, from, touched) {
@@ -1064,8 +1065,8 @@ async function proveAll(cwd, steps) {
     if (own.kind !== "ok") return own;
     names += proof.value.names;
     problems.push(...own.value);
-    for (const [file, renames] of proof.value.touched) {
-      touched.set(file, [...touched.get(file) ?? [], ...renames]);
+    for (const [file, groups] of proof.value.touched) {
+      touched.set(file, [...touched.get(file) ?? [], ...groups]);
     }
   }
   return ok({ names, problems, touched });
