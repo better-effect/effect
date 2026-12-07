@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
@@ -302,19 +303,23 @@ runRuleCases(
   { hosts: ['eslint', 'oxlint'] },
 );
 
+const isRuleModule = (value: unknown): value is Rule.RuleModule =>
+  typeof value === 'object' && value !== null && 'create' in value;
+
 function onDrive(filename: string): readonly (string | undefined)[] {
   const plugin = eslintCompatPlugin({
     meta: { name: 'better-effect-lint-drive' },
     rules: { [NAME]: airlockAtEdgesRule },
   });
-  const rules = plugin.rules as unknown as Record<string, Rule.RuleModule>;
+  const rule = plugin.rules[NAME];
+  assert(isRuleModule(rule), `${NAME} has no create function`);
   const messages = new Linter({ cwd: 'C:\\repo' }).verify(
     callFrom('@better-effect/kernel'),
     [
       {
         files: ['**/*.ts'],
         languageOptions: { parser: tseslint.parser },
-        plugins: { h: { rules } },
+        plugins: { h: { rules: { [NAME]: rule } } },
         rules: { [`h/${NAME}`]: ['error', ...KERNEL_OPTIONS] },
       },
     ],
