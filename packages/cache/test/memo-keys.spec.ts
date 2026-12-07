@@ -1,3 +1,4 @@
+import { unreachable } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
@@ -28,9 +29,9 @@ const INVALID_KEYS: readonly InvalidKey[] = [
   },
 ];
 
-interface UntypedCaller {
-  call(key: unknown): Op<number, never, object>;
-}
+type AnyKeyCall = (key: unknown) => Op<number, never, object>;
+
+const takesAnyKey = (value: unknown): value is AnyKeyCall => typeof value === 'function';
 
 type KeyPath = (
   source: Loader<MemoKey, number, never>,
@@ -143,11 +144,12 @@ describe('cache/memo keys', () => {
       for (const invalid of INVALID_KEYS) {
         const source = loader<MemoKey, number, never>((_key, load) => succeed(load));
         const memoized = build(source);
-        const untyped: UntypedCaller = { call: memoized };
+        const untyped: unknown = memoized;
+        const anyKey = takesAnyKey(untyped) ? untyped : unreachable();
         const primed = { kind: 'ok', value: 1 };
         expect(await call(memoized('a'))).toEqual(primed);
 
-        const rejected = await call(untyped.call(invalid.value));
+        const rejected = await call(anyKey(invalid.value));
         expect(rejected.kind).toBe('defect');
         const defect = rejected.kind === 'defect' ? rejected.defect : undefined;
         expect(defect).toBeInstanceOf(TypeError);
