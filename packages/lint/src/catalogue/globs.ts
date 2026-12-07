@@ -36,7 +36,6 @@ export const CONFIG_FILES: readonly string[] = Object.freeze([
 export const GENERIC_ERROR_DEBT: readonly string[] = Object.freeze([
   'packages/cli/src/bench/runtime.ts',
   'packages/cli/src/bench/tests-read.ts',
-  'packages/cli/src/codemod.ts',
   'packages/cli/src/deps.ts',
   'packages/cli/src/polish.ts',
   'packages/cli/src/polish/launchers.ts',
