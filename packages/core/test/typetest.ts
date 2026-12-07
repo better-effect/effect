@@ -207,6 +207,8 @@ async function running() {
     case 'aborted':
       expectType<unknown>()(o.reason);
       break;
+    default:
+      return o satisfies never;
   }
 
   // @ts-expect-error deps are required when the op declares some
