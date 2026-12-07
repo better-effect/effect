@@ -55,7 +55,7 @@ const SOURCE = [
   'export const viaHandler = (e: string) =>',
   '  Effect.gen(function* () {',
   "    const first = yield* lookup('first');",
-  "    const onMissing = () => lookup('again');",
+  '    const onMissing = () => [0];',
   '    const routed = yield* recover(fanOut(e), { Missing: onMissing });',
   '    return [...first, ...routed];',
   '  });',
@@ -207,7 +207,7 @@ const USE_OR_PIN = new RegExp(`${USE_MISMATCH.source}|Type 'true' is not assigna
 
 describe('codemod over generators whose callbacks, handlers and operands are body locals or parameters', () => {
   it(
-    '[T-1395] the multi-pass codemod names no body local and no parameter (valid)',
+    '[T-1395] [regression] the multi-pass codemod names no body local and no parameter (valid)',
     async () => {
       const { first, errors, tsc } = await migrated();
       expect(errors).toEqual([]);
@@ -222,7 +222,7 @@ describe('codemod over generators whose callbacks, handlers and operands are bod
   );
 
   it(
-    '[T-1395] a second codemod run changes nothing',
+    '[T-1395] [regression] a second codemod run changes nothing',
     async () => {
       const { first, second } = await migrated();
       expect(second).toBe(first);
@@ -231,7 +231,7 @@ describe('codemod over generators whose callbacks, handlers and operands are bod
   );
 
   it(
-    '[T-1395] the repair stage completes the specs and the file type-checks',
+    '[T-1395] [regression] the repair stage completes the specs and the file type-checks',
     async () => {
       const { repaired, afterRepair, tscAfterRepair } = await migrated();
       expect(repaired.exitCode).toBe(0);
