@@ -317,7 +317,10 @@ function judge(value: ESTree.Node, walk: Walk, annotated: boolean): void {
 function moduleVarsOf(node: ESTree.Node): readonly ESTree.VariableDeclaration[] {
   if (node.type === 'VariableDeclaration') return node.kind === 'var' ? [node] : [];
   if (!VAR_CONTAINERS.includes(node.type)) return [];
-  return VAR_CONTAINER_KEYS.flatMap((key) => [Reflect.get(node, key) as unknown].flat())
+  return VAR_CONTAINER_KEYS.flatMap((key) => {
+    const value: unknown = Reflect.get(node, key);
+    return [value].flat();
+  })
     .filter(isNode)
     .flatMap(moduleVarsOf);
 }
