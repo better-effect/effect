@@ -800,7 +800,7 @@ Half of every `main()` is signal handling and exit codes, and everyone writes it
 - Proposed default exit codes (to confirm with the open item already recorded for `runMain` options): 0 for ok, 1 for failure or defect, 130 for SIGINT and 143 for SIGTERM (128 + signal number), overridable with `exitCode: (outcome) => number` where `outcome` is the `settle` shape (`kind`: ok, failure, defect, aborted).
 - Q-C11-04 (open): should a `NamedError` error be able to carry process-level metadata that `runMain` reads (an exit code; an "already printed" flag), or is the `exitCode` callback mapping `name` to a code the only way? Same family as Q-C09-02 (errors carrying telemetry metadata); decide both together.
 - Other runtimes: Bun and Deno expose the same `process` API, so the same recipe works. Workers and Lambda have no `main`; their recipes own the entry point.
-- Sketch (example only): `await runMain(main, await getDeps(), { exitCode: (o) => (o.kind === "failure" && o.error.name === "ConfigInvalid" ? 78 : undefined) });`
+- Sketch (example only): `await runMain(main, unwrap(await run(app)), { exitCode: (o) => (o.kind === "failure" && o.error.name === "ConfigInvalid" ? 78 : undefined) });`
 
 ---
 <!-- file: api/packages/effect/Schedule.md -->
