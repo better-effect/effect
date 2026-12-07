@@ -142,36 +142,32 @@ function pinnedZod(): string {
   return readManifest(readFileSync(join(SCHEMA_DIR, 'package.json'), 'utf8')).devDependencies.zod;
 }
 
-function eachFamily(title: string, body: (family: Family) => void, timeout?: number): void {
-  it.each(SUITE_FAMILIES)(title, body, timeout);
-}
-
 describe('the case table without code generation', () => {
-  for (const [name, family, id] of MATRIX) {
+  it.each(MATRIX)(
+    '%s',
+    (_name, family, id) => {
+      const expected = summaryOf(EXPECTED, id);
+      expect(expected).toBeDefined();
+      expect(summaryOf(sharedRun(family, true).summaries, id)).toEqual(expected);
+    },
+    CHILD_TIMEOUT_MS,
+  );
+});
+
+describe('the code generation mode', () => {
+  for (const family of SUITE_FAMILIES) {
     it(
-      name,
+      `[AC2] [B-SchemaParser-schema04-05] [regression] ${family}: forbidding code generation changes no result`,
       () => {
-        const expected = summaryOf(EXPECTED, id);
-        expect(expected).toBeDefined();
-        expect(summaryOf(sharedRun(family, true).summaries, id)).toEqual(expected);
+        const open = sharedRun(family, false);
+        const banned = sharedRun(family, true);
+        expect([open.codegen, banned.codegen]).toEqual(['allowed', 'blocked']);
+        expect([open.jitless, banned.jitless]).toEqual([false, false]);
+        expect(open.summaries).toEqual(banned.summaries);
       },
       CHILD_TIMEOUT_MS,
     );
   }
-});
-
-describe('the code generation mode', () => {
-  eachFamily(
-    '[AC2] [B-SchemaParser-schema04-05] [regression] %s: forbidding code generation changes no result',
-    (family) => {
-      const open = sharedRun(family, false);
-      const banned = sharedRun(family, true);
-      expect([open.codegen, banned.codegen]).toEqual(['allowed', 'blocked']);
-      expect([open.jitless, banned.jitless]).toEqual([false, false]);
-      expect(open.summaries).toEqual(banned.summaries);
-    },
-    CHILD_TIMEOUT_MS,
-  );
 
   it(
     '[AC4] [QS-59] [regression] a validator that generates code cannot pass the suite',
@@ -188,31 +184,32 @@ describe('the code generation mode', () => {
 });
 
 describe('the README', () => {
-  eachFamily(
-    '[AC6] [Q-B-schema01-01] %s: the documented setup runs the whole table without code generation',
-    (family) => {
-      const label = LABELS[family];
-      const block = setupBlock(label);
-      expect(block).toContain(`from '${label}'`);
-      expect(block).toContain(NON_GENERATING);
-      mkdirSync(join(SCHEMA_DIR, 'out-tsc'), { recursive: true });
-      const dir = mkdtempSync(join(SCHEMA_DIR, 'out-tsc', 'conformance-setup-'));
-      onTestFinished(() => {
-        rmSync(dir, { recursive: true, force: true });
-      });
-      const setup = join(dir, 'setup.ts');
-      writeFileSync(setup, block);
-      const report = runChild(family, { disallowCodegen: true, setup });
-      expect(report.codegen).toBe('blocked');
-      expect(report.jitless).toBe(true);
-      expect(report.summaries).toEqual(EXPECTED);
-    },
-    CHILD_TIMEOUT_MS,
-  );
+  for (const family of SUITE_FAMILIES) {
+    it(
+      `[AC6] [Q-B-schema01-01] ${family}: the documented setup runs the whole table without code generation`,
+      () => {
+        const label = LABELS[family];
+        const block = setupBlock(label);
+        expect(block).toContain(`from '${label}'`);
+        expect(block).toContain(NON_GENERATING);
+        mkdirSync(join(SCHEMA_DIR, 'out-tsc'), { recursive: true });
+        const dir = mkdtempSync(join(SCHEMA_DIR, 'out-tsc', 'conformance-setup-'));
+        onTestFinished(() => {
+          rmSync(dir, { recursive: true, force: true });
+        });
+        const setup = join(dir, 'setup.ts');
+        writeFileSync(setup, block);
+        const report = runChild(family, { disallowCodegen: true, setup });
+        expect(report.codegen).toBe('blocked');
+        expect(report.jitless).toBe(true);
+        expect(report.summaries).toEqual(EXPECTED);
+      },
+      CHILD_TIMEOUT_MS,
+    );
+  }
 
-  eachFamily(
-    '[AC6] [Q-B-schema01-01] %s: the README lists the family, its version and its mode',
-    (family) => {
+  for (const family of SUITE_FAMILIES) {
+    it(`[AC6] [Q-B-schema01-01] ${family}: the README lists the family, its version and its mode`, () => {
       const rows = tableRows(section(readme(), '## Validators')).filter(
         (cells) => cells[0] === LABELS[family],
       );
@@ -220,8 +217,8 @@ describe('the README', () => {
       const row = (rows[0] ?? []).join(' | ');
       expect(row).toContain(pinnedZod());
       expect(row).toContain(NON_GENERATING);
-    },
-  );
+    });
+  }
 
   it('[AC6] [Q-B-schema01-01] the README drops the skeleton lines and names the real entry', () => {
     const text = readme();
