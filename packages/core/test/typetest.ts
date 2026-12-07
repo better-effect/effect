@@ -83,6 +83,7 @@ declare const dial: (url: string, o: { signal: AbortSignal }) => Promise<Conn>;
 declare const db: Db;
 declare const cache: Cache;
 
+// @scenario tagged
 {
   const e = new NotFound({ id: '42' });
   expectType<'NotFound'>()(e.name);
@@ -102,6 +103,7 @@ declare const cache: Cache;
   void wrong;
 }
 
+// @scenario op-shape
 {
   expectType<Op<User, NotFound | DbError, { db: Db }>>()(loadUser('1'));
   expectType<Op<{ user: User; at: number }, NotFound | DbError | Forbidden, { db: Db }>>()(
@@ -129,6 +131,7 @@ declare const cache: Cache;
   expectType<Promise<Result<User, NotFound | DbError>>>()(oldShape);
 }
 
+// @scenario fail-use
 {
   typeOnly(() =>
     op<{ errors: NotFound }>('typetest-136')(async ({ fail }) => {
@@ -165,6 +168,7 @@ declare const cache: Cache;
   );
 }
 
+// @scenario deps
 {
   const needsCache = op<{ deps: { cache: Cache } }>('needsCache')(async ({ deps }) =>
     deps.cache.get('k'),
@@ -198,6 +202,7 @@ declare const cache: Cache;
   );
 }
 
+// @scenario run
 async function running() {
   const signal = AbortSignal.abort();
   expectType<Promise<Result<{ user: User; at: number }, NotFound | DbError | Forbidden>>>()(
@@ -250,6 +255,7 @@ async function running() {
   await run(adminPage('42'), { db }, ctx);
 }
 
+// @scenario removed-runners
 // @ts-expect-error -- runOrThrow is not exported any more
 import type { runOrThrow } from '../src/index.ts';
 // @ts-expect-error -- OpFailure is not exported any more
@@ -263,6 +269,7 @@ import type { Outcome } from '../src/index.ts';
   void present;
 }
 
+// @scenario switch-exhaustive
 async function exhaustive(target: Op<number, NotFound, {}>) {
   const o = await run(target);
   switch (o.kind) {
@@ -302,6 +309,7 @@ async function earlyRead(target: Op<number, NotFound, {}>) {
   void o.error;
 }
 
+// @scenario clock-sleep
 {
   const good: Clock = {
     now: () => 0,
@@ -321,6 +329,7 @@ async function earlyRead(target: Op<number, NotFound, {}>) {
   expectType<AbortSignal | null | undefined>()(so.signal);
 }
 
+// @scenario result
 {
   const a = ok(42);
   const b = err('boom');
@@ -337,6 +346,7 @@ async function earlyRead(target: Op<number, NotFound, {}>) {
   void r.value;
 }
 
+// @scenario recover
 {
   const page = recover(adminPage('42'), { Forbidden: () => '/login' as const });
   expectType<Op<{ user: User; at: number } | '/login', NotFound | DbError, { db: Db }>>()(page);
@@ -377,6 +387,7 @@ async function earlyRead(target: Op<number, NotFound, {}>) {
   );
 }
 
+// @scenario provide
 async function providing() {
   const needsBoth = op<{ deps: { db: Db; cache: Cache } }>('needsBoth')(async () => 1);
   const needsCacheOnly = provide(needsBoth, { db });
@@ -391,6 +402,7 @@ async function providing() {
   provide(needsBoth, { db: 1 });
 }
 
+// @scenario settle
 async function observing() {
   expectType<Op<Result<User, NotFound | DbError>, never, { db: Db }>>()(settle(loadUser('1')));
   const body = op<{ deps: { db: Db } }>('body')(async ({ use }) => {
@@ -429,6 +441,7 @@ async function observing() {
   );
 }
 
+// @scenario collections
 {
   const one = op('one')(async () => 1);
   const two = op<{ errors: NotFound }>('two')(async () => '2');
@@ -471,6 +484,7 @@ async function observing() {
   typeOnly(() => op('typetest-448')(async ({ use }) => use(allSettled([one, two]))));
 }
 
+// @scenario timeout
 {
   const bare = timeout(loadUser('1'), 5000);
   expectType<Op<User, NotFound | DbError | TimeoutLimitError, { db: Db }>>()(bare);
@@ -498,6 +512,7 @@ async function observing() {
   timeout(loadUser('1'), 5000, () => undefined);
 }
 
+// @scenario resource-airlock
 {
   class ConnectFailed extends NamedError('ConnectFailed')<{ cause: unknown }> {}
   const connect = airlock({
@@ -536,6 +551,7 @@ async function observing() {
   );
 }
 
+// @scenario airlock-union
 {
   class ConnectionLost extends NamedError('ConnectionLost')<{
     cause: unknown;
@@ -571,6 +587,7 @@ async function observing() {
   expectType<Airlock<ConnectionLost | QueryFailed>>()(inferred);
 }
 
+// @scenario nesting
 {
   typeOnly(() =>
     op<{ errors: NotFound | DbError; deps: { db: Db } }>('typetest-544')(async ({ use }) => {
@@ -611,6 +628,7 @@ async function observing() {
   );
 }
 
+// @scenario recover-exact
 {
   const partial = recover(adminPage('42'), { Forbidden: () => 0 });
   expectType<Op<{ user: User; at: number } | number, NotFound | DbError, { db: Db }>>()(partial);
@@ -624,6 +642,7 @@ async function observing() {
   recover(adminPage('42'), { Missing: () => 0 });
 }
 
+// @scenario timeout-failures
 {
   typeOnly(() =>
     op<{ errors: NotFound | DbError; deps: { db: Db } }>('typetest-595')(async ({ use }) => {
@@ -640,6 +659,7 @@ async function observing() {
   );
 }
 
+// @scenario any-op
 {
   expectType<AnyOp>()(null as unknown as Op<unknown, unknown, never>);
   type V = ValueOf<AnyOp>;
@@ -660,6 +680,7 @@ async function observing() {
   void members;
 }
 
+// @scenario interop
 {
   const byHand = (_deps: {}, _ctx?: RunContext): Promise<Result<number, never>> =>
     Promise.resolve(ok(1));
