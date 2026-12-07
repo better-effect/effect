@@ -18,7 +18,9 @@ import { AnyOp } from '@better-effect/kernel';
 import { asResult } from '@better-effect/kernel';
 import { Clock } from '@better-effect/kernel';
 import { DEFAULT_ABANDON_AFTER } from '@better-effect/kernel';
+import { DEFAULT_EXIT_TIMEOUT } from '@better-effect/kernel';
 import { DEFAULT_ON_EXIT } from '@better-effect/kernel';
+import { DEFAULT_SIGNALS } from '@better-effect/kernel';
 import { Deps } from '@better-effect/kernel';
 import { DepsOfAll } from '@better-effect/kernel';
 import { Err } from '@better-effect/kernel';
@@ -29,9 +31,13 @@ import { HandlerReturn } from '@better-effect/kernel';
 import { Handlers } from '@better-effect/kernel';
 import { Intersect } from '@better-effect/kernel';
 import { isTransient } from '@better-effect/kernel';
+import { MainArgs } from '@better-effect/kernel';
+import { MainOptions } from '@better-effect/kernel';
+import { MainSignal } from '@better-effect/kernel';
 import { MemberOf } from '@better-effect/kernel';
 import { NamedError } from '@better-effect/kernel';
 import { NamedErrorConstructor } from '@better-effect/kernel';
+import { NameOf } from '@better-effect/kernel';
 import { Ok } from '@better-effect/kernel';
 import { ok } from '@better-effect/kernel';
 import { Op } from '@better-effect/kernel';
@@ -50,15 +56,16 @@ import { ReturnedValue } from '@better-effect/kernel';
 import { run } from '@better-effect/kernel';
 import { RunArgs } from '@better-effect/kernel';
 import { RunContext } from '@better-effect/kernel';
+import { runMain } from '@better-effect/kernel';
 import { Scope } from '@better-effect/kernel';
 import { scope } from '@better-effect/kernel';
 import { ScopeOptions } from '@better-effect/kernel';
 import { settle } from '@better-effect/kernel';
+import { settleSync } from '@better-effect/kernel';
 import { SleepOptions } from '@better-effect/kernel';
 import { SpawnOptions } from '@better-effect/kernel';
 import { SpecDeps } from '@better-effect/kernel';
 import { SpecErrors } from '@better-effect/kernel';
-import { TagOf } from '@better-effect/kernel';
 import { Task } from '@better-effect/kernel';
 import { TimeoutLimitError } from '@better-effect/kernel';
 import { TimeoutOptions } from '@better-effect/kernel';
@@ -116,10 +123,14 @@ export { Clock }
 
 export { DEFAULT_ABANDON_AFTER }
 
+export { DEFAULT_EXIT_TIMEOUT }
+
 export { DEFAULT_ON_EXIT }
 
 // @public (undocumented)
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
+
+export { DEFAULT_SIGNALS }
 
 export { Deps }
 
@@ -150,6 +161,12 @@ export { Intersect }
 
 export { isTransient }
 
+export { MainArgs }
+
+export { MainOptions }
+
+export { MainSignal }
+
 // @public (undocumented)
 export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): NoInfer<Op<B, E, R>>;
 
@@ -161,6 +178,8 @@ export { MemberOf }
 export { NamedError }
 
 export { NamedErrorConstructor }
+
+export { NameOf }
 
 export { Ok }
 
@@ -216,6 +235,8 @@ export { RunArgs }
 
 export { RunContext }
 
+export { runMain }
+
 export { Scope }
 
 export { scope }
@@ -223,6 +244,8 @@ export { scope }
 export { ScopeOptions }
 
 export { settle }
+
+export { settleSync }
 
 // @public (undocumented)
 export function shield<A, E, R>(target: Op<A, E, R>): NoInfer<Op<A, E, R>>;
@@ -234,8 +257,6 @@ export { SpawnOptions }
 export { SpecDeps }
 
 export { SpecErrors }
-
-export { TagOf }
 
 // @public (undocumented)
 export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): NoInfer<Op<A, E, R>>;

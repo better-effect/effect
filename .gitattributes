@@ -3,3 +3,5 @@ docs/migration/exports/** linguist-generated=true
 tools/gates/** linguist-generated=true
 /pnpm-lock.yaml linguist-generated=true
 **/__snapshots__/** linguist-generated=true
+/packages/kit/src/** linguist-generated=true
+.oxlintrc.json linguist-generated=true

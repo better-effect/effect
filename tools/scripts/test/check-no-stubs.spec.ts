@@ -144,7 +144,7 @@ function jsonAt(value: unknown, field: string): Json {
 
 function listAt(value: unknown, field: string): readonly unknown[] {
   if (!Array.isArray(value)) assert.fail(`${field} is no list`);
-  return value as readonly unknown[];
+  return value;
 }
 
 function textAt(value: unknown, field: string): string {
@@ -437,9 +437,10 @@ describe('tools/check-no-stubs', () => {
     expect(/\brun-many -t (\S+)/.exec(check)?.[1]?.split(',')).toContain('no-stubs');
     expect(check).not.toContain('STUBS');
     const gates = gatesSection();
-    const preflight = gates.find((line) => line.startsWith('pnpm nx run-many -t typecheck'));
-    expect(preflight?.split(' ')).toContain('no-stubs');
+    const preflight = gates.find((line) => line.startsWith('pnpm nx affected -t'));
+    expect(preflight).toBeDefined();
     expect(preflight).not.toContain('STUBS');
+    expect(gates.find((line) => line.startsWith('STUBS=error '))).toContain('tools:no-stubs');
     expect(gates.find((line) => line.startsWith('| Merge queue'))).toContain(
       'STUBS=error pnpm check',
     );

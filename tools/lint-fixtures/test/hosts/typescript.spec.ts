@@ -42,6 +42,12 @@ const ROWS: readonly HostRow[] = [
       eslint: '@typescript-eslint/prefer-nullish-coalescing',
     },
   },
+  {
+    id: 'LH-1800-01',
+    file: 'dot-notation.ts',
+    title: 'known property in bracket form is reported by rslint',
+    rules: { rslint: '@typescript-eslint/dot-notation' },
+  },
 ];
 
 describe('lint hosts', () => {
