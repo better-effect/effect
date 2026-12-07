@@ -194,6 +194,13 @@
         "command": "node tools/scripts/changed-lint.ts --base origin/main"
       }
     },
+    "lint-rule-rows": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts"
+      }
+    },
     "built-globals": {
       "cache": false,
       "dependsOn": [
