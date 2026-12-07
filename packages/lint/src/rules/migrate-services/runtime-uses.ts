@@ -32,6 +32,10 @@ export function programOf(node: NodeRecord): NodeRecord | undefined {
   return program;
 }
 
+function isProgram(value: unknown): value is ESTree.Program {
+  return isRecord(value) && value['type'] === 'Program';
+}
+
 function flatMapReadQuery(
   sourceCode: SourceCode,
   operand: NodeRecord,
@@ -46,8 +50,8 @@ function flatMapReadQuery(
 
 function cacheReadSpec(sourceCode: SourceCode, operand: NodeRecord): string {
   const program = programOf(operand);
-  if (program === undefined || operand['type'] !== 'CallExpression') return '';
-  const bindings = collectEffectBindings(program as unknown as ESTree.Program);
+  if (!isProgram(program) || operand['type'] !== 'CallExpression') return '';
+  const bindings = collectEffectBindings(program);
   const memo = cacheGetMemoOf(operand, bindings) ?? memoCallOf(operand, bindings);
   const query =
     memo === undefined
@@ -66,7 +70,7 @@ function runPromiseEdit(
 ): Edit {
   const site = siteNameOf(filename, sourceCode.getLocFromIndex(rangeOf(call)[0]).line);
   const wrapper = withOpName(
-    `${emittedName(sourceCode, 'op')}${cacheReadSpec(sourceCode, operand)}()(async ({ use }) => use(${emittedName(sourceCode, 'provide')}(${sourceCode.getText(asNode(operand))}, await use(${name}.deps))))`,
+    `${emittedName(sourceCode, 'op')}${cacheReadSpec(sourceCode, operand)}()(async ({ use }) => use(${emittedName(sourceCode, 'provide')}(${sourceCode.getText(asNode(operand))}, await use(${name}))))`,
     site,
   );
   const runName = emittedName(sourceCode, 'run');
@@ -81,10 +85,10 @@ function runPromiseEdit(
 function isCacheConstruction(operand: NodeRecord): boolean {
   const program = programOf(operand);
   const callee = operand['callee'];
-  if (program === undefined || operand['type'] !== 'CallExpression' || !isRecord(callee)) {
+  if (!isProgram(program) || operand['type'] !== 'CallExpression' || !isRecord(callee)) {
     return false;
   }
-  const bindings = collectEffectBindings(program as unknown as ESTree.Program);
+  const bindings = collectEffectBindings(program);
   const use = resolveEffectMember(asNode(callee), bindings);
   return use?.module === 'Cache' && (use.member === 'make' || use.member === 'makeWith');
 }
