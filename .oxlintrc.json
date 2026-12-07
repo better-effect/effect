@@ -15,6 +15,7 @@
     "@better-effect/forward-signal": "error",
     "@better-effect/no-nonexhaustive-switch": "error",
     "@better-effect/no-duplicate-error-name": "error",
+    "@better-effect/no-foreign-fail": "error",
     "@better-effect/no-fail-without-return": "error",
     "@better-effect/no-throw-in-op": "error",
     "@better-effect/no-nested-run": "error",
@@ -83,6 +84,7 @@
     {
       "files": ["packages/*/src/**/*.ts"],
       "rules": {
+        "@better-effect/explicit-return-type": "error",
         "@better-effect/no-duplicate-error-name": ["error", { "platformNames": "all" }]
       }
     },
@@ -122,7 +124,6 @@
         "packages/cli/src/deps.ts",
         "packages/cli/src/polish.ts",
         "packages/cli/src/polish/launchers.ts",
-        "packages/cli/src/repair.ts",
         "packages/cli/src/worktree.ts",
         "packages/core/src/resource.ts",
         "packages/kernel/src/result.ts",

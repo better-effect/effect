@@ -38,7 +38,8 @@ export type GeneratedModuleId =
   | 'airlocks/sql-failures.ts'
   | 'airlocks/pg.ts'
   | 'airlocks/mysql.ts'
-  | 'airlocks/sqlite.ts';
+  | 'airlocks/sqlite.ts'
+  | 'airlocks/fs.ts';
 
 export interface GeneratedFile {
   readonly module: GeneratedModuleId;
