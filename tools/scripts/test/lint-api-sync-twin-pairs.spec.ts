@@ -15,6 +15,8 @@ const TWIN_ROW_NAME = 'xSync, only as the twin of an exported x';
 const LONE_MESSAGE =
   'ends in "Sync": a twin that returns at once is named with the try prefix (tryFoo), and there is no blocking twin (PC-031)';
 
+const containing = (names: readonly string[]): unknown => expect.arrayContaining([...names]);
+
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
 
 const demoRoot = (...rows: readonly string[]): string =>
@@ -60,7 +62,7 @@ describe('lint:api/sync-twin-naming twin pairs (DL-381)', () => {
       );
       expect(check(root)).toStrictEqual([]);
       expect(callableNames(root)).toStrictEqual(
-        expect.arrayContaining(['settle', 'settleSync', 'airlock', 'airlockSync']),
+        containing(['settle', 'settleSync', 'airlock', 'airlockSync']),
       );
     },
     CHECK_TIMEOUT_MS,

@@ -35,7 +35,9 @@ describe('schema JSON names', () => {
   );
 
   it('[V-24-2] the casing allow list has no entry for a file of the schema package', () => {
-    const entries = readExceptions(REPO_ROOT).filter(({ file }) => file.startsWith(SCHEMA_SOURCES));
+    const entries = valueOf(readExceptions(REPO_ROOT)).filter(({ file }) =>
+      file.startsWith(SCHEMA_SOURCES),
+    );
     expect(entries.map(({ name }) => name)).toEqual([]);
   });
 });
