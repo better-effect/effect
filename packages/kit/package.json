@@ -104,6 +104,14 @@
     "@better-effect/test": "workspace:^",
     "@better-effect/wire": "workspace:^"
   },
+  "peerDependencies": {
+    "zod": "^4.1.0"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
+  },
   "engines": {
     "node": ">=24"
   }

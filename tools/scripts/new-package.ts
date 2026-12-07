@@ -9,6 +9,8 @@ import {
   kitRslibConfig,
   RSLIB_CONFIG,
   RSTEST_CONFIG,
+  SCHEMA_PEER,
+  schemaOptionalPeer,
   toJson,
   TSCONFIG,
   TSCONFIG_SPEC,
@@ -77,6 +79,7 @@ function kitManifest(options: PackageOptions): string {
       dependencies: Object.fromEntries(
         peers.map((peer) => [`@better-effect/${peer}`, 'workspace:^']),
       ),
+      ...(peers.includes(SCHEMA_PEER) ? schemaOptionalPeer() : {}),
       engines: { node: '>=24' },
     },
     false,
