@@ -935,24 +935,6 @@ async function proveStep(cwd, step) {
   const touched = new Map(files.value.map((file) => [file, [named.renames]]));
   return ok({ ...none, problems, touched });
 }
-async function cleanMergeId2(cwd, entries) {
-  const [ours, base, theirs] = entries;
-  const left = await gitBlob(cwd, ours.id);
-  if (left.kind !== "ok") return left;
-  const middle = await gitBlob(cwd, base.id);
-  if (middle.kind !== "ok") return middle;
-  const right = await gitBlob(cwd, theirs.id);
-  if (right.kind !== "ok") return right;
-  const merged = await mergeFile(cwd, {
-    ours: left.value,
-    base: middle.value,
-    theirs: right.value
-  });
-  if (merged.kind !== "ok" || merged.value === void 0) {
-    return merged.kind === "ok" ? ok(void 0) : merged;
-  }
-  return hashBytes(cwd, merged.value);
-}
 async function equalsParent(cwd, others, file, here) {
   for (const other of others) {
     const there = await entryOf(cwd, other, file);
@@ -968,13 +950,13 @@ async function isCleanMerge(cwd, parents, file, here) {
   const trio = await Promise.all(
     [first, fork.value, second].map(async (rev) => entryOf(cwd, rev, file))
   );
-  const entries = trio.flatMap(
-    (entry) => entry.kind === "ok" && entry.value !== void 0 ? [entry.value] : []
-  );
-  const [ours, base, theirs] = entries;
-  if (ours === void 0 || base === void 0 || theirs === void 0) return ok(false);
-  const merged = await cleanMergeId2(cwd, [ours, base, theirs]);
-  return merged.kind === "ok" ? ok(merged.value === here.id) : merged;
+  const onEverySide = trio.every((entry2) => entry2.kind === "ok" && entry2.value !== void 0);
+  if (!onEverySide) return ok(false);
+  const merged = await mergeTree(cwd, { ours: first, base: fork.value, theirs: second });
+  if (merged.kind !== "ok") return merged;
+  if (merged.value.conflicted.includes(file)) return ok(false);
+  const entry = await entryOf(cwd, merged.value.tree, file);
+  return entry.kind === "ok" ? ok(sameEntry(entry.value, here)) : entry;
 }
 async function mergeExplains(cwd, step, file) {
   const here = await entryOf(cwd, step.sha, file);
