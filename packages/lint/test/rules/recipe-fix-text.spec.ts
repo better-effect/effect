@@ -33,7 +33,7 @@ export async function pay() {
 `;
 
 const RAW_THROWING_FIX =
-  "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`";
+  "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })(({ signal }) => call(signal))`";
 
 const REPEATED_RAW_CALL_FIX =
   'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock';

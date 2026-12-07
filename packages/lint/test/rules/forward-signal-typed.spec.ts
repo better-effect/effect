@@ -10,17 +10,17 @@ const typedInvalid: InvalidCase[] = [
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
       'declare function download(url: string, options?: { signal?: AbortSignal }): Promise<void>;',
-      'export const get = (url: string) => io((signal) => download(url));',
+      'export const get = (url: string) => io(({ signal }) => download(url));',
     ),
     errors: [
       missing(
         4,
-        52,
+        56,
         lines(
           "import { airlock, op } from '@better-effect/core';",
           'const io = airlock({ classify: (e: unknown) => e });',
           'declare function download(url: string, options?: { signal?: AbortSignal }): Promise<void>;',
-          'export const get = (url: string) => io((signal) => download(url, { signal }));',
+          'export const get = (url: string) => io(({ signal }) => download(url, { signal }));',
         ),
         'download',
       ),

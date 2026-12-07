@@ -57,7 +57,7 @@ describe('core/airlock-no-retry-option', () => {
     const classify = spy(classifyThrown);
     const pg = airlock({ classify: classify.fn, retryOnError: false });
     const pending = run(
-      pg((signal) => untilAborted(signal)),
+      pg(({ signal }) => untilAborted(signal)),
       {},
       { signal: controller.signal },
     );

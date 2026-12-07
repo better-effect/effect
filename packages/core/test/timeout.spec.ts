@@ -710,7 +710,7 @@ describe('core/timeout', () => {
     async () => {
       const clock = manualClock();
       const seen: { chunk?: string; aborted?: boolean; reason?: unknown } = {};
-      const fetchStub = async (signal: AbortSignal): Promise<string> => {
+      const fetchStub = async ({ signal }: { readonly signal: AbortSignal }): Promise<string> => {
         seen.chunk = 'chunk-1';
         try {
           await untilAborted(signal);
@@ -721,9 +721,7 @@ describe('core/timeout', () => {
         }
         return 'unreachable';
       };
-      const read = airlock({ classify: (cause) => new NetFailed({ cause }) })((signal) =>
-        fetchStub(signal),
-      );
+      const read = airlock({ classify: (cause) => new NetFailed({ cause }) })(fetchStub);
       const seenUnhandled = await collectUnhandled(async () => {
         const { pending } = await started(timeout(read, 50), { clock });
         await clock.advance(50);
@@ -746,7 +744,7 @@ describe('core/timeout', () => {
     async () => {
       const clock = manualClock();
       let reached: AbortSignal | undefined;
-      const send = airlock({ classify: (cause) => new NetFailed({ cause }) })((signal) => {
+      const send = airlock({ classify: (cause) => new NetFailed({ cause }) })(({ signal }) => {
         reached = signal;
         return untilAborted(signal);
       });

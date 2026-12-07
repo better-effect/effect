@@ -9,7 +9,7 @@ import type { Op } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { expectType, typeOnly } from './support/expect-type.ts';
 import { abortListenerCount } from './support/listeners.ts';
-import { flush, spy, untilAborted } from './support/ops.ts';
+import { flush, keysOf, spy, untilAborted } from './support/ops.ts';
 
 class ConnectionLost extends NamedError('ConnectionLost')<{ cause: unknown }> {}
 class QueryFailed extends NamedError('QueryFailed')<{ cause: unknown }> {}
@@ -247,11 +247,25 @@ describe('core/airlock', () => {
     const controller = new AbortController();
     const pg = airlock({ classify: toQueryFailed });
     const outcome = await run(
-      pg((signal) => Promise.resolve(signal)),
+      pg(({ signal }) => Promise.resolve(signal)),
       {},
       { signal: controller.signal },
     );
     expect(outcome.kind === 'ok' && outcome.value === controller.signal).toBe(true);
+  });
+
+  it('[AS-01] the call receives one object that holds the signal and nothing else', async () => {
+    const controller = new AbortController();
+    const pg = airlock({ classify: toQueryFailed });
+    const outcome = await run(
+      pg((context) => Promise.resolve(context)),
+      {},
+      { signal: controller.signal },
+    );
+    expect(outcome.kind === 'ok' ? keysOf(outcome.value) : []).toEqual(['signal']);
+    expect(
+      outcome.kind === 'ok' && Reflect.get(outcome.value, 'signal') === controller.signal,
+    ).toBe(true);
   });
 
   it('[B-Effect-coreconc01-13] no AbortController is allocated per call', async () => {
@@ -284,7 +298,7 @@ describe('core/airlock', () => {
       const pg = airlock({ classify: toQueryFailed });
       const controller = new AbortController();
       const running = run(
-        pg((signal) => {
+        pg(({ signal }) => {
           recorded = signal;
           return gate.promise;
         }),
@@ -332,7 +346,7 @@ describe('core/airlock', () => {
     const pg = airlock({ classify: classify.fn });
     const controller = new AbortController();
     const running = run(
-      pg((signal) => untilAborted(signal)),
+      pg(({ signal }) => untilAborted(signal)),
       {},
       { signal: controller.signal },
     );
@@ -415,7 +429,7 @@ describe('core/airlock', () => {
     const reason = new Error('R');
     const pg = airlock({ classify: toQueryFailed });
     const running = run(
-      pg((own) => untilAborted(own)),
+      pg(({ signal: own }) => untilAborted(own)),
       {},
       { signal },
     );
@@ -448,7 +462,7 @@ describe('core/airlock', () => {
     const controller = new AbortController();
     const pg = airlock({ classify: classify.fn });
     const running = run(
-      pg((signal) => {
+      pg(({ signal }) => {
         received = signal;
         return untilAborted(signal);
       }),
@@ -491,7 +505,7 @@ describe('core/airlock', () => {
     const build = () =>
       airlock({
         classify: (thrown: unknown) => new AwsCallFailed({ cause: thrown }),
-      })((signal) => sdk.send('cmd', { abortSignal: signal }));
+      })(({ signal }) => sdk.send('cmd', { abortSignal: signal }));
     expect(await run(build(), {}, { signal: controller.signal })).toEqual({
       kind: 'ok',
       value: 'sent',
@@ -529,7 +543,7 @@ describe('core/airlock', () => {
     };
     const pg = airlock({ classify: toQueryFailed });
     const wrap = pg(
-      (signal) =>
+      ({ signal }) =>
         new Promise<string>((resolve, reject) => {
           const req = fakeHttp.request({ signal }, resolve);
           req.on('error', reject);
@@ -594,7 +608,7 @@ describe('core/airlock', () => {
   it('[new] the call must take at most the signal and return a value or a promise', () => {
     const pg = airlock({ classify: toQueryFailed });
     typeOnly(() => {
-      pg((signal) => Promise.resolve(signal.aborted));
+      pg(({ signal }) => Promise.resolve(signal.aborted));
       pg(() => 1);
       // @ts-expect-error a required second parameter is not allowed
       pg((_signal, _extra: number) => 1);

@@ -10,9 +10,9 @@ const valid: ValidCase[] = [
     code: lines(
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
-      'export const a = (url: string) => io((signal) => fetch(url, { signal }));',
-      'export const b = (url: string) => io((signal) => fetch(url, { signal: signal }));',
-      "export const c = (url: string) => io((signal) => fetch(url, { method: 'GET', signal }));",
+      'export const a = (url: string) => io(({ signal }) => fetch(url, { signal }));',
+      'export const b = (url: string) => io(({ signal }) => fetch(url, { signal: signal }));',
+      "export const c = (url: string) => io(({ signal }) => fetch(url, { method: 'GET', signal }));",
     ),
   },
   {
@@ -21,8 +21,8 @@ const valid: ValidCase[] = [
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
       'declare const init: RequestInit;',
-      'export const a = (url: string) => io((signal) => fetch(url, init));',
-      "export const b = (url: string) => io((signal) => fetch(url, { ...init, method: 'GET' }));",
+      'export const a = (url: string) => io(({ signal }) => fetch(url, init));',
+      "export const b = (url: string) => io(({ signal }) => fetch(url, { ...init, method: 'GET' }));",
     ),
   },
   {
@@ -48,7 +48,7 @@ const valid: ValidCase[] = [
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
       'declare function download(url: string, options?: { signal?: AbortSignal }): Promise<void>;',
-      'export const get = (url: string) => io((signal) => download(url));',
+      'export const get = (url: string) => io(({ signal }) => download(url));',
     ),
   },
 ];
@@ -59,16 +59,16 @@ const invalid: InvalidCase[] = [
     code: lines(
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
-      'export const load = (url: string) => io((signal) => fetch(url));',
+      'export const load = (url: string) => io(({ signal }) => fetch(url));',
     ),
     errors: [
       missing(
         3,
-        53,
+        57,
         lines(
           "import { airlock, op } from '@better-effect/core';",
           'const io = airlock({ classify: (e: unknown) => e });',
-          'export const load = (url: string) => io((signal) => fetch(url, { signal }));',
+          'export const load = (url: string) => io(({ signal }) => fetch(url, { signal }));',
         ),
         'fetch',
       ),
@@ -98,16 +98,16 @@ const invalid: InvalidCase[] = [
     code: lines(
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
-      "export const post = (url: string) => io((signal) => fetch(url, { method: 'POST' }));",
+      "export const post = (url: string) => io(({ signal }) => fetch(url, { method: 'POST' }));",
     ),
     errors: [
       missing(
         3,
-        53,
+        57,
         lines(
           "import { airlock, op } from '@better-effect/core';",
           'const io = airlock({ classify: (e: unknown) => e });',
-          "export const post = (url: string) => io((signal) => fetch(url, { method: 'POST', signal }));",
+          "export const post = (url: string) => io(({ signal }) => fetch(url, { method: 'POST', signal }));",
         ),
       ),
     ],
@@ -118,7 +118,7 @@ const invalid: InvalidCase[] = [
     code: lines(
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
-      'export const post = (url: string) => io((signal) =>',
+      'export const post = (url: string) => io(({ signal }) =>',
       '  fetch(url, {',
       "    method: 'POST', // verb",
       '  }),',
@@ -131,7 +131,7 @@ const invalid: InvalidCase[] = [
         lines(
           "import { airlock, op } from '@better-effect/core';",
           'const io = airlock({ classify: (e: unknown) => e });',
-          'export const post = (url: string) => io((signal) =>',
+          'export const post = (url: string) => io(({ signal }) =>',
           '  fetch(url, {',
           "    method: 'POST', // verb",
           '    signal,',
@@ -148,17 +148,17 @@ const invalid: InvalidCase[] = [
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
       'declare const client: { send(cmd: object, options?: { abortSignal?: AbortSignal }): Promise<unknown> };',
-      'export const call = (cmd: object) => io((sig) => client.send(cmd));',
+      'export const call = (cmd: object) => io(({ signal: sig }) => client.send(cmd));',
     ),
     errors: [
       missing(
         4,
-        50,
+        62,
         lines(
           "import { airlock, op } from '@better-effect/core';",
           'const io = airlock({ classify: (e: unknown) => e });',
           'declare const client: { send(cmd: object, options?: { abortSignal?: AbortSignal }): Promise<unknown> };',
-          'export const call = (cmd: object) => io((sig) => client.send(cmd, { abortSignal: sig }));',
+          'export const call = (cmd: object) => io(({ signal: sig }) => client.send(cmd, { abortSignal: sig }));',
         ),
         'send',
       ),
@@ -171,17 +171,17 @@ const invalid: InvalidCase[] = [
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
       "import { request } from 'node:http';",
-      "export const ping = (cb: () => void) => io((signal) => request({ host: 'example.test' }, cb));",
+      "export const ping = (cb: () => void) => io(({ signal }) => request({ host: 'example.test' }, cb));",
     ),
     errors: [
       missing(
         4,
-        56,
+        60,
         lines(
           "import { airlock, op } from '@better-effect/core';",
           'const io = airlock({ classify: (e: unknown) => e });',
           "import { request } from 'node:http';",
-          "export const ping = (cb: () => void) => io((signal) => request({ host: 'example.test', signal }, cb));",
+          "export const ping = (cb: () => void) => io(({ signal }) => request({ host: 'example.test', signal }, cb));",
         ),
         'request',
       ),
@@ -194,17 +194,17 @@ const invalid: InvalidCase[] = [
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
       "import http from 'node:http';",
-      'export const ping = (url: string, cb: () => void) => io((signal) => http.request(url, cb));',
+      'export const ping = (url: string, cb: () => void) => io(({ signal }) => http.request(url, cb));',
     ),
     errors: [
       missing(
         4,
-        69,
+        73,
         lines(
           "import { airlock, op } from '@better-effect/core';",
           'const io = airlock({ classify: (e: unknown) => e });',
           "import http from 'node:http';",
-          'export const ping = (url: string, cb: () => void) => io((signal) => http.request(url, { signal }, cb));',
+          'export const ping = (url: string, cb: () => void) => io(({ signal }) => http.request(url, { signal }, cb));',
         ),
       ),
     ],
@@ -216,17 +216,17 @@ const invalid: InvalidCase[] = [
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
       "import { setTimeout } from 'node:timers/promises';",
-      'export const wait = () => io((signal) => setTimeout(100));',
+      'export const wait = () => io(({ signal }) => setTimeout(100));',
     ),
     errors: [
       missing(
         4,
-        42,
+        46,
         lines(
           "import { airlock, op } from '@better-effect/core';",
           'const io = airlock({ classify: (e: unknown) => e });',
           "import { setTimeout } from 'node:timers/promises';",
-          'export const wait = () => io((signal) => setTimeout(100, undefined, { signal }));',
+          'export const wait = () => io(({ signal }) => setTimeout(100, undefined, { signal }));',
         ),
       ),
     ],
@@ -280,7 +280,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[forward-signal] an airlock callback with no parameter gets the parameter added',
+    name: '[forward-signal] [AS-08] an airlock callback with no parameter gets `({ signal })`',
     code: lines(
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
@@ -293,7 +293,127 @@ const invalid: InvalidCase[] = [
         lines(
           "import { airlock, op } from '@better-effect/core';",
           'const io = airlock({ classify: (e: unknown) => e });',
-          'export const load = (url: string) => io((signal) => fetch(url, { signal }));',
+          'export const load = (url: string) => io(({ signal }) => fetch(url, { signal }));',
+        ),
+      ),
+    ],
+    output: null,
+  },
+  {
+    name: '[forward-signal] [AS-05] an airlock callback that renames the signal in its pattern uses the new name',
+    code: lines(
+      "import { airlock, op } from '@better-effect/core';",
+      'const io = airlock({ classify: (e: unknown) => e });',
+      'export const load = (url: string) => io(({ signal: abort }) => fetch(url));',
+    ),
+    errors: [
+      missing(
+        3,
+        64,
+        lines(
+          "import { airlock, op } from '@better-effect/core';",
+          'const io = airlock({ classify: (e: unknown) => e });',
+          'export const load = (url: string) => io(({ signal: abort }) => fetch(url, { signal: abort }));',
+        ),
+      ),
+    ],
+    output: null,
+  },
+  {
+    name: '[forward-signal] [AS-06] an airlock callback that takes the whole context uses `context.signal`',
+    code: lines(
+      "import { airlock, op } from '@better-effect/core';",
+      'const io = airlock({ classify: (e: unknown) => e });',
+      'export const load = (url: string) => io((context) => fetch(url));',
+    ),
+    errors: [
+      missing(
+        3,
+        54,
+        lines(
+          "import { airlock, op } from '@better-effect/core';",
+          'const io = airlock({ classify: (e: unknown) => e });',
+          'export const load = (url: string) => io((context) => fetch(url, { signal: context.signal }));',
+        ),
+      ),
+    ],
+    output: null,
+  },
+  {
+    name: '[forward-signal] [AS-07] an airlock callback with an empty pattern gets `signal` added to it',
+    code: lines(
+      "import { airlock, op } from '@better-effect/core';",
+      'const io = airlock({ classify: (e: unknown) => e });',
+      'export const load = (url: string) => io(({}) => fetch(url));',
+    ),
+    errors: [
+      missing(
+        3,
+        49,
+        lines(
+          "import { airlock, op } from '@better-effect/core';",
+          'const io = airlock({ classify: (e: unknown) => e });',
+          'export const load = (url: string) => io(({ signal }) => fetch(url, { signal }));',
+        ),
+      ),
+    ],
+    output: null,
+  },
+  {
+    name: '[forward-signal] [AS-07] an airlock callback with another key in its pattern gets `signal` added after it',
+    code: lines(
+      "import { airlock, op } from '@better-effect/core';",
+      'const io = airlock({ classify: (e: unknown) => e });',
+      'export const load = (url: string) => io(({ other }) => fetch(url));',
+    ),
+    errors: [
+      missing(
+        3,
+        56,
+        lines(
+          "import { airlock, op } from '@better-effect/core';",
+          'const io = airlock({ classify: (e: unknown) => e });',
+          'export const load = (url: string) => io(({ other, signal }) => fetch(url, { signal }));',
+        ),
+      ),
+    ],
+    output: null,
+  },
+  {
+    name: '[forward-signal] [AS-09] [regression] an airlock callback with a rest parameter gets a report without a suggestion',
+    code: lines(
+      "import { airlock, op } from '@better-effect/core';",
+      'const io = airlock({ classify: (e: unknown) => e });',
+      'export const load = (url: string) => io((...args) => fetch(url));',
+    ),
+    errors: [reportAt('missingSignal', 3, 54)],
+    output: null,
+  },
+  {
+    name: '[forward-signal] [AS-09] [regression] an airlock callback with a default parameter gets a report without a suggestion',
+    code: lines(
+      "import { airlock, op } from '@better-effect/core';",
+      'const io = airlock({ classify: (e: unknown) => e });',
+      'export const load = (url: string) => io(({ signal } = { signal: AbortSignal.abort() }) => fetch(url));',
+    ),
+    errors: [reportAt('missingSignal', 3, 91)],
+    output: null,
+  },
+  {
+    name: '[forward-signal] [AS-06] an airlock callback parameter named signal is the context, so the signal is read from it',
+    code: lines(
+      "import { airlock, op } from '@better-effect/core';",
+      'const io = airlock({ classify: (e: unknown) => e });',
+      'export const load = (url: string) => io((signal: AbortSignal) => fetch(url));',
+    ),
+    errors: [
+      missing(
+        3,
+        66,
+        lines(
+          "import { airlock, op } from '@better-effect/core';",
+          'const io = airlock({ classify: (e: unknown) => e });',
+          'export const load = (url: string) => io((signal: AbortSignal) => fetch(url, { signal: signal.signal }));',
         ),
       ),
     ],
@@ -335,20 +455,20 @@ const invalid: InvalidCase[] = [
       "import { airlock, op } from '@better-effect/core';",
       'const io = airlock({ classify: (e: unknown) => e });',
       'declare function queryDb(sql: string, options?: { signal?: AbortSignal }): Promise<unknown>;',
-      'export const q = (sql: string) => io((signal) => queryDb(sql));',
-      'export const f = (url: string) => io((signal) => fetch(url));',
+      'export const q = (sql: string) => io(({ signal }) => queryDb(sql));',
+      'export const f = (url: string) => io(({ signal }) => fetch(url));',
     ),
     options: [{ functions: [{ name: 'queryDb', argIndex: 1 }] }],
     errors: [
       missing(
         4,
-        50,
+        54,
         lines(
           "import { airlock, op } from '@better-effect/core';",
           'const io = airlock({ classify: (e: unknown) => e });',
           'declare function queryDb(sql: string, options?: { signal?: AbortSignal }): Promise<unknown>;',
-          'export const q = (sql: string) => io((signal) => queryDb(sql, { signal }));',
-          'export const f = (url: string) => io((signal) => fetch(url));',
+          'export const q = (sql: string) => io(({ signal }) => queryDb(sql, { signal }));',
+          'export const f = (url: string) => io(({ signal }) => fetch(url));',
         ),
       ),
     ],
