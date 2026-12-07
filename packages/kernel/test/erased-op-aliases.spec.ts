@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
-import { ALIAS_FILE, erasedOpSpellingsOf } from './support/erased-op-spellings.ts';
+import { ALIAS_FILE, erasedOpSpellingsOf, parsedSource } from './support/erased-op-spellings.ts';
 
 const SAMPLE_FILE = 'sample.ts';
 const KERNEL_SRC = new URL('../src/', import.meta.url);
@@ -24,8 +24,7 @@ const sourcesUnder = (root: URL, prefix: string) =>
 
 const spellingsOf = (text: string) => erasedOpSpellingsOf(SAMPLE_FILE, text);
 
-const sourceFileOf = (url: URL): ts.SourceFile =>
-  ts.createSourceFile(url.pathname, textOf(url), ts.ScriptTarget.Latest, true);
+const sourceFileOf = (url: URL): ts.SourceFile => parsedSource(url.pathname, textOf(url));
 
 const typesFile = (): ts.SourceFile => sourceFileOf(new URL('types.ts', KERNEL_SRC));
 

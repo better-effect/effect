@@ -50,8 +50,11 @@ function isAliasDefinition(file: string, node: ts.TypeReferenceNode): boolean {
   );
 }
 
+export const parsedSource = (file: string, text: string): ts.SourceFile =>
+  ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+
 export function erasedOpSpellingsOf(file: string, text: string): readonly ErasedOpSpelling[] {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const source = parsedSource(file, text);
   const found: ErasedOpSpelling[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isTypeReferenceNode(node)) {
