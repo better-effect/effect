@@ -267,6 +267,10 @@
     {
       "text": "if (parsed === undefined) return undefined",
       "reason": "generic JS idiom; Q137 rule; #1876"
+    },
+    {
+      "text": "if (typeof value !== 'object' || value === null) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #437"
     }
   ]
 }
