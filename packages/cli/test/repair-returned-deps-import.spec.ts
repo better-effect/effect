@@ -10,6 +10,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { remainingSites } from './support/use-diagnostics.ts';
 
 afterAll(cleanupProjects);
 
@@ -128,12 +129,6 @@ function typeImports(text: string): readonly string[] {
   return names.sort();
 }
 
-function remainingMessages(result: RepairResult): readonly string[] {
-  return result.remaining
-    .map((diagnostic) => /"(use: [^"]+)"/.exec(diagnostic.message)?.[1] ?? diagnostic.message)
-    .sort();
-}
-
 describe('repair imports the core type names a written op spec uses', () => {
   it(
     '[T-1388] a recover with named handlers gets its entries and imports no Returned name',
@@ -145,7 +140,7 @@ describe('repair imports the core type names a written op spec uses', () => {
       );
       expect(text).not.toContain('Returned');
       expect(typeImports(text)).toEqual(['Deps', 'ErrorOf']);
-      expect(remainingMessages(result)).toEqual([]);
+      expect(remainingSites(result)).toEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -180,7 +175,7 @@ describe('repair imports the core type names a written op spec uses', () => {
       expect(text).not.toContain('Returned');
       expect(typeImports(text)).toEqual(['Deps', 'ErrorOf']);
       expect(text).toContain("import type { Deps } from '@better-effect/core';");
-      expect(remainingMessages(result)).toEqual([]);
+      expect(remainingSites(result)).toEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -193,7 +188,7 @@ describe('repair imports the core type names a written op spec uses', () => {
       expect(text).toContain("op<{ deps: Deps<ReturnType<typeof deliver>> }>('mixed')");
       expect(text).not.toContain('Returned');
       expect(typeImports(text)).toEqual(['Deps']);
-      expect(remainingMessages(result)).toEqual([]);
+      expect(remainingSites(result)).toEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -206,8 +201,10 @@ describe('repair imports the core type names a written op spec uses', () => {
       expect(text).toContain('ReturnType<typeof TimeoutLimitError>');
       expect(text).not.toContain('Returned');
       expect(typeImports(text)).toEqual(['Deps', 'ErrorOf']);
-      expect(remainingMessages(result).join('\n')).not.toContain('Import declaration conflicts');
-      expect(remainingMessages(result)).toEqual([]);
+      expect(result.remaining.map((diagnostic) => diagnostic.message).join('\n')).not.toContain(
+        'Import declaration conflicts',
+      );
+      expect(remainingSites(result)).toEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,

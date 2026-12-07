@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -26,12 +27,23 @@ const HISTORICAL_DIGEST = 'b7fa96cee7a3d383938ce9933a5087545fed5026826fbbd25d6ac
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
 const FIXTURE_DIRECTORY = path.join(import.meta.dirname, 'fixtures/clean-room-allow');
 const TOOLS_PROJECT_PATH = path.join(REPOSITORY_ROOT, 'tools/project.json');
+const ALLOW_CHECK_SCRIPT = path.join(REPOSITORY_ROOT, 'tools/scripts/clean-room-allow-check.ts');
 
 const digest = (text: string): string => createHash('sha256').update(text).digest('hex');
 
 const oneLine = (text: string, reason: string): { lines: { text: string; reason: string }[] } => ({
   lines: [{ text, reason }],
 });
+
+const runScript = (fixture: string) =>
+  spawnSync(
+    process.execPath,
+    [ALLOW_CHECK_SCRIPT, '--allow', path.join(FIXTURE_DIRECTORY, fixture)],
+    {
+      cwd: REPOSITORY_ROOT,
+      encoding: 'utf8',
+    },
+  );
 
 const spyOnLog = () => rs.spyOn(console, 'log').mockImplementation(() => undefined);
 const spyOnError = () => rs.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -315,4 +327,48 @@ it('[CRA-14] [regression] the shared line check keeps its existing exports', () 
   expect(normaliseLine).toBeTypeOf('function');
   expect(MIN_SHARED_LINE_LENGTH).toBe(40);
   expect(DEFAULT_ALLOW_FILE).toBe('tools/scripts/clean-room-allow.json');
+});
+
+it('[CRA-15] [regression] the script run by Node fails on the invalid fixture', () => {
+  const run = runScript('invalid.json');
+  expect(run.status).toBe(1);
+  expect(run.stdout).toContain('clean-room-allow: 5 problems');
+  expect(run.stderr).toContain('entry 1 [issue-reference]');
+});
+
+it('[CRA-16] [regression] the script run by Node passes on the valid fixture', () => {
+  const run = runScript('valid.json');
+  expect(run.status).toBe(0);
+  expect(run.stdout).toContain('clean-room-allow: 0 problems');
+  expect(run.stderr).toBe('');
+});
+
+it('[CRA-17] [regression] dot quantifiers and lookaround openers are patterns', () => {
+  for (const text of [
+    'const value = foo.+bar',
+    'abc.?def',
+    'abc(?=def)',
+    'abc(?!def)',
+    '(?<name>abc)def',
+  ]) {
+    expect(isPatternLike(text), text).toBe(true);
+    const rules = checkAllowEntries(oneLine(text, JS_REASON)).map(({ rule }) => rule);
+    expect(rules, text).toContain('pattern');
+  }
+});
+
+it('[CRA-18] [regression] an --allow option without a value is a usage error', async () => {
+  const errors = spyOnError();
+  expect(await main(['--allow'], FIXTURE_DIRECTORY)).toBe(2);
+  expect(await main(['--allow', 'valid.json', '--allow'], FIXTURE_DIRECTORY)).toBe(2);
+  const messages = errors.mock.calls.map((parts) => parts.join(' '));
+  expect(messages).toContainEqual(expect.stringContaining('usage:'));
+});
+
+it('[CRA-19] [regression] checkAllowText honours the injected Q1 digest set', () => {
+  const json = JSON.stringify(oneLine(EXACT_LINE, Q1_REASON));
+  expect(checkAllowText(json, new Set([digest(normaliseLine(EXACT_LINE))]))).toEqual([]);
+  for (const ownerLines of [new Set([digest(normaliseLine(OTHER_LINE))]), new Set<string>()]) {
+    expect(checkAllowText(json, ownerLines)).toMatchObject([{ entry: 1, rule: 'issue-reference' }]);
+  }
 });

@@ -12,7 +12,7 @@ export interface RunContext {
   readonly clock?: Clock;
   readonly random?: () => number;
   readonly attempt?: number;
-  readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+  readonly waitUntil?: (work: Work) => void;
   readonly shutdown?: AbortSignal;
   readonly detachGraceMs?: number;
 }
@@ -22,6 +22,8 @@ export interface Op<A, E = never, R = {}> {
 }
 
 export type AnyOp = Op<unknown, unknown, never>;
+export type RunnableOp = Op<unknown, unknown, unknown>;
+export type Work = Promise<Result<unknown, unknown>>;
 export type ValueOf<O> = O extends Op<infer A, unknown, never> ? A : never;
 export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
 export type Deps<O> = O extends Op<unknown, unknown, infer R> ? R : never;

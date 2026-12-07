@@ -19,6 +19,7 @@ import type {
   ReturnedError,
   ReturnedValue,
   RunContext,
+  RunnableOp,
   Scope,
   Task,
   TimeoutOptions,
@@ -96,7 +97,7 @@ async function afterDeadline(
 }
 
 async function runTimeout(
-  target: Op<unknown, unknown, unknown>,
+  target: RunnableOp,
   ms: number,
   options: TimeoutOptions<unknown> | undefined,
   deps: unknown,
@@ -146,11 +147,7 @@ export function timeout<A, E, R, X>(
   ms: number,
   options: TimeoutOptions<X>,
 ): NoInfer<Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>>;
-export function timeout(
-  op: Op<unknown, unknown, unknown>,
-  ms: number,
-  options?: TimeoutOptions<unknown>,
-): Op<unknown, unknown, unknown> {
+export function timeout(op: RunnableOp, ms: number, options?: TimeoutOptions<unknown>): RunnableOp {
   const timed = async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> =>
     runTimeout(op, ms, options, deps, ctx);
   return options === undefined && 'idempotent' in op ? idempotent(timed) : timed;
