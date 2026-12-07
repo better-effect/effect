@@ -21,6 +21,8 @@ const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES_DIR = path.join(ROOT, 'packages');
 const CONFIG_NAME = 'rslib.config.ts';
 const DEFINITION = 'tools/rslib/lowered-using.json';
+const JSON_IMPORT = `import loweredUsing from '../../${DEFINITION}' with { type: 'json' };`;
+const READ_PATTERNS = [/readFileSync/, /JSON\.parse/, / as /];
 const STUB_DECLARATION = 'tools/scripts/not-implemented.d.ts';
 const RSLIB_BIN = path.join(ROOT, 'node_modules/@rslib/core/bin/rslib.js');
 const PROBE_DIR = 'packages/probe';
@@ -306,6 +308,30 @@ describe('the one definition of the lowered helper name', () => {
   it('[LU-08] is a shared input of every cached target', () => {
     const sharedGlobals: unknown = expect.arrayContaining([`{workspaceRoot}/${DEFINITION}`]);
     expect(readJson('nx.json')).toMatchObject({ namedInputs: { sharedGlobals } });
+  });
+
+  it('[LU-13] is read by the generated config through a JSON import and nothing else', () => {
+    const config = renderedConfig();
+    expect(config).toContain(JSON_IMPORT);
+    expect(config).toContain('define: loweredUsing');
+    for (const pattern of READ_PATTERNS) {
+      expect(config).not.toMatch(pattern);
+    }
+  });
+
+  it('[LU-14] is imported by every package config next to the opt-out in its project', () => {
+    const folders = readdirSync(PACKAGES_DIR).filter((folder) => existsSync(configOf(folder)));
+    expect(folders).toContain('core');
+    for (const folder of folders) {
+      const config = readFileSync(configOf(folder), 'utf8');
+      expect(config, folder).toContain(JSON_IMPORT);
+      for (const pattern of READ_PATTERNS) {
+        expect(config, folder).not.toMatch(pattern);
+      }
+      expect(readJson(`packages/${folder}/project.json`), folder).toMatchObject({
+        implicitDependencies: ['!tools'],
+      });
+    }
   });
 });
 

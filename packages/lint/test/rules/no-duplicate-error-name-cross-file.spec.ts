@@ -1,13 +1,14 @@
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { resetRegistries } from '../../src/kit/program-registry.ts';
-import { noDuplicateErrorNameRule } from '../../src/rules/no-duplicate-error-name.ts';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
+import { duplicateErrorNameRule } from '../../src/rules/no-duplicate-error-name.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -16,27 +17,33 @@ interface Pass {
   readonly code: string;
 }
 
+const isRuleModule = (value: unknown): value is Rule.RuleModule =>
+  typeof value === 'object' && value !== null && 'create' in value;
+
 function lintPasses(
   passes: readonly Pass[],
   options: readonly unknown[],
   cwd?: string,
+  ruleOf?: (index: number) => YagniRule,
 ): string[][] {
-  const plugin = eslintCompatPlugin({
-    meta: { name: 'better-effect-lint-harness' },
-    rules: { 'no-duplicate-error-name': noDuplicateErrorNameRule },
-  });
-  const eslintRule = plugin.rules['no-duplicate-error-name'] as unknown as Rule.RuleModule;
+  const shared = duplicateErrorNameRule();
   const linter = new Linter({ cwd: cwd ?? process.cwd() });
-  const config: Linter.Config[] = [
-    {
-      files: ['**/*.ts'],
-      languageOptions: { parser: tseslint.parser },
-      plugins: { h: { rules: { 'no-duplicate-error-name': eslintRule } } },
-      rules: { 'h/no-duplicate-error-name': ['error', ...options] },
-    },
-  ];
-  return passes.map((pass) =>
-    linter
+  return passes.map((pass, index) => {
+    const plugin = eslintCompatPlugin({
+      meta: { name: 'better-effect-lint-harness' },
+      rules: { 'no-duplicate-error-name': ruleOf === undefined ? shared : ruleOf(index) },
+    });
+    const eslintRule = plugin.rules['no-duplicate-error-name'];
+    assert(isRuleModule(eslintRule), 'the rule has no create function');
+    const config: Linter.Config[] = [
+      {
+        files: ['**/*.ts'],
+        languageOptions: { parser: tseslint.parser },
+        plugins: { h: { rules: { 'no-duplicate-error-name': eslintRule } } },
+        rules: { 'h/no-duplicate-error-name': ['error', ...options] },
+      },
+    ];
+    return linter
       .verify(pass.code, config, { filename: pass.file })
       .map((message) =>
         [
@@ -46,8 +53,8 @@ function lintPasses(
           ':',
           String(message.column),
         ].join(''),
-      ),
-  );
+      );
+  });
 }
 
 const sharedA = lines(
@@ -85,9 +92,6 @@ const pkgB = lines(
 
 describe('no-duplicate-error-name cross-file (eslint)', () => {
   const roots: string[] = [];
-  beforeEach(() => {
-    resetRegistries();
-  });
   afterEach(() => {
     for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
   });
@@ -159,5 +163,18 @@ describe('no-duplicate-error-name cross-file (eslint)', () => {
       root,
     );
     expect(results).toEqual([[], ['duplicateTag@2:39']]);
+  });
+
+  it('[MS-06] two rule objects never share a name', () => {
+    const results = lintPasses(
+      [
+        { file: 'src/a.ts', code: sharedA },
+        { file: 'src/b.ts', code: sharedB },
+      ],
+      [],
+      undefined,
+      () => duplicateErrorNameRule(),
+    );
+    expect(results).toEqual([[], []]);
   });
 });

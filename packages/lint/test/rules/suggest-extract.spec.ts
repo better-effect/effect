@@ -1,14 +1,26 @@
-import { beforeEach, describe, expect, it } from '@rstest/core';
+import { join } from 'node:path';
+import { describe, expect, it } from '@rstest/core';
 import { RuleTester as OxlintRuleTester } from 'oxlint/plugins-dev';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { lintWith } from '../support/parse.ts';
-import { resetRegistries } from '../../src/kit/program-registry.ts';
 import { createSuggestExtractRule, suggestExtractRule } from '../../src/rules/suggest-extract.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
+
+const CASE_DIR = join(import.meta.dirname, 'suggest-extract-cases');
+const CASE_FILE = join(CASE_DIR, 'case.ts');
+const POLICY_CASE_FILE = join(CASE_DIR, 'policies.ts');
+
+const fileOf = (entry: { readonly filename?: string }): string => {
+  if (entry.filename === undefined) return CASE_FILE;
+  return entry.filename === 'src/policies.ts' ? POLICY_CASE_FILE : entry.filename;
+};
+
+const isolated = <T extends { readonly filename?: string }>(entries: readonly T[]): T[] =>
+  entries.map((entry) => ({ ...entry, filename: fileOf(entry) }));
 
 const valid: ValidCase[] = [
   {
@@ -206,37 +218,34 @@ const invalid: InvalidCase[] = [
   },
 ];
 
-beforeEach(() => {
-  resetRegistries();
-});
-
 runRuleCases(
   'suggest-extract',
-  suggestExtractRule,
-  { valid, invalid },
+  createSuggestExtractRule,
+  { valid: isolated(valid), invalid: isolated(invalid) },
   { hosts: ['eslint', 'oxlint'] },
 );
 
 describe('suggest-extract across files', () => {
   it('[suggest-extract] cross-file, copies split over two files are counted together and reported in the later file', () => {
+    const rule = createSuggestExtractRule();
     const first = lintWith(
-      suggestExtractRule,
+      rule,
       lines(
         "import { timeout } from '@better-effect/core';",
         'declare const op1: never;',
-        'export const first = timeout(op1, 9_000);',
-        'export const second = timeout(op1, 9_000);',
+        'export const first = timeout(op1, 9_200);',
+        'export const second = timeout(op1, 9_200);',
       ),
       [],
       'src/a.ts',
     );
     expect(first.map((message) => message.messageId)).toEqual([]);
     const second = lintWith(
-      suggestExtractRule,
+      rule,
       lines(
         "import { timeout } from '@better-effect/core';",
         'declare const op2: never;',
-        'export const third = timeout(op2, 9_000);',
+        'export const third = timeout(op2, 9_200);',
       ),
       [],
       'src/b.ts',
@@ -244,7 +253,7 @@ describe('suggest-extract across files', () => {
     expect(second.map((message) => [message.messageId, message.line, message.column])).toEqual([
       ['repeatedPolicy', 3, 22],
     ]);
-    expect(second[0]?.message).toContain('timeout(·,9000)');
+    expect(second[0]?.message).toContain('timeout(·,9200)');
     expect(second[0]?.message).toContain('3 times');
   });
   it('[suggest-extract] a re-lint of the same file does not count its own earlier copies again', () => {
@@ -253,33 +262,63 @@ describe('suggest-extract across files', () => {
       'declare const op3: never;',
       'export const only = timeout(op3, 9_500);',
     );
-    expect(
-      lintWith(suggestExtractRule, code, [], 'src/a.ts').map((message) => message.messageId),
-    ).toEqual([]);
-    expect(
-      lintWith(suggestExtractRule, code, [], 'src/a.ts').map((message) => message.messageId),
-    ).toEqual([]);
+    const rule = createSuggestExtractRule();
+    expect(lintWith(rule, code, [], 'src/a.ts').map((message) => message.messageId)).toEqual([]);
+    expect(lintWith(rule, code, [], 'src/a.ts').map((message) => message.messageId)).toEqual([]);
+  });
+});
+
+const FIRST_FILE_COPIES = lines(
+  "import { timeout } from '@better-effect/core';",
+  'declare const left: never;',
+  'export const one = timeout(left, 9_100);',
+  'export const two = timeout(left, 9_100);',
+);
+
+const SECOND_FILE_COPY = lines(
+  "import { timeout } from '@better-effect/core';",
+  'declare const right: never;',
+  'export const three = timeout(right, 9_100);',
+);
+
+describe('suggest-extract rule objects', () => {
+  it('[MS-07][regression] one rule object counts copies across its files', () => {
+    const rule = createSuggestExtractRule();
+    lintWith(rule, FIRST_FILE_COPIES, [], 'src/left.ts');
+    const second = lintWith(rule, SECOND_FILE_COPY, [], 'src/right.ts');
+    expect(second.map((message) => message.messageId)).toEqual(['repeatedPolicy']);
+    expect(second[0]?.message).toContain('timeout(·,9100)');
+  });
+
+  it('[MS-07] two rule objects never share a count', () => {
+    lintWith(createSuggestExtractRule(), FIRST_FILE_COPIES, [], 'src/left.ts');
+    const second = lintWith(createSuggestExtractRule(), SECOND_FILE_COPY, [], 'src/right.ts');
+    expect(second.map((message) => message.messageId)).toEqual([]);
   });
 });
 
 describe('suggest-extract options', () => {
   it('[suggest-extract] accepts no option and both properties', () => {
-    expect(acceptsOptions('suggest-extract', suggestExtractRule, [])).toBe(true);
+    expect(acceptsOptions('suggest-extract', createSuggestExtractRule(), [])).toBe(true);
     expect(
-      acceptsOptions('suggest-extract', suggestExtractRule, [
+      acceptsOptions('suggest-extract', createSuggestExtractRule(), [
         { minRepeats: 4, policyFiles: ['policies', 'presets'] },
       ]),
     ).toBe(true);
   });
   it('[suggest-extract] rejects one repeat, a fraction, an empty entry and an unknown property', () => {
-    expect(acceptsOptions('suggest-extract', suggestExtractRule, [{ minRepeats: 1 }])).toBe(false);
-    expect(acceptsOptions('suggest-extract', suggestExtractRule, [{ minRepeats: 2.5 }])).toBe(
+    expect(acceptsOptions('suggest-extract', createSuggestExtractRule(), [{ minRepeats: 1 }])).toBe(
       false,
     );
-    expect(acceptsOptions('suggest-extract', suggestExtractRule, [{ policyFiles: [''] }])).toBe(
+    expect(
+      acceptsOptions('suggest-extract', createSuggestExtractRule(), [{ minRepeats: 2.5 }]),
+    ).toBe(false);
+    expect(
+      acceptsOptions('suggest-extract', createSuggestExtractRule(), [{ policyFiles: [''] }]),
+    ).toBe(false);
+    expect(acceptsOptions('suggest-extract', createSuggestExtractRule(), [{ other: true }])).toBe(
       false,
     );
-    expect(acceptsOptions('suggest-extract', suggestExtractRule, [{ other: true }])).toBe(false);
   });
 });
 
@@ -291,7 +330,7 @@ const THREE_COPIES = lines(
   'export const three = timeout(target, 9_000);',
 );
 
-const FACTORY_FILE = 'src/factory.ts';
+const FACTORY_FILE = join(CASE_DIR, 'factory.ts');
 const THIRD_COPY_LINE = 5;
 const THIRD_COPY_COLUMN = 22;
 const COMBINATION = 'timeout(·,9000)';
