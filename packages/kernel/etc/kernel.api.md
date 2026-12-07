@@ -366,7 +366,7 @@ export interface ScopeOptions {
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
-export const settleSync: <A>(call: () => A) => Result<A, never>;
+export function settleSync<A>(call: () => A): Result<A, never>;
 
 // @public (undocumented)
 export interface SleepOptions {

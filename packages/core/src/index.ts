@@ -19,7 +19,7 @@ export { race, any } from './race-any.ts';
 export { op } from '@better-effect/kernel';
 export { idempotent } from './idempotent.ts';
 export type { Idempotent } from './idempotent.ts';
-export { settle, asResult } from '@better-effect/kernel';
+export { settle, settleSync, asResult } from '@better-effect/kernel';
 export { provide } from './provide.ts';
 export { recover } from './recover.ts';
 export { DEFAULT_RELEASE_DEADLINE_MS, resource } from './resource.ts';
