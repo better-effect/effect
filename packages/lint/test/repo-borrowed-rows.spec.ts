@@ -6,6 +6,7 @@ import type { RuleRow } from '../src/repo/rule-blocks.ts';
 const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
 const MODULE_STATE = 'local/no-module-state';
 const EXPORT_ALL = 'local/no-export-all';
+const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const KERNEL: readonly string[] = ['packages/kernel/**'];
 const TOOL_SCRIPTS: readonly string[] = ['tools/scripts/**/*.ts'];
@@ -103,5 +104,15 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
         id,
       ).toEqual([]);
     }
+  });
+
+  it('[BR-6] dot-notation is a root error for rslint only and a changed error for eslint only', () => {
+    const found = rowOf(DOT_NOTATION);
+    expect([...(found?.host ?? [])].toSorted()).toEqual(['eslint', 'rslint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error', hosts: ['rslint'] },
+      { gate: 'changed', level: 'error', hosts: ['eslint'] },
+    ]);
+    expect(found?.internal).toHaveLength(2);
   });
 });

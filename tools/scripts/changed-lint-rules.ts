@@ -60,6 +60,14 @@ export function promiseAsyncSet(): readonly Linter.Config[] {
   ];
 }
 
+export function listedSkipSet(): readonly Linter.Config[] {
+  throw notImplemented();
+}
+
+export function changedHints(): Promise<Readonly<Record<string, string>>> {
+  throw notImplemented();
+}
+
 type PluginRule = NonNullable<ESLint.Plugin['rules']>[string];
 
 function declaredOptions(rule: PluginRule): readonly string[] {

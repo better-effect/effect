@@ -8,7 +8,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import local from '../../lint-local/plugin.ts';
-import { changedBlocks, changedSet, repoRows } from '../changed-lint-rules.ts';
+import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
 import { writeTree } from './support/isolated-git.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -89,7 +89,7 @@ async function linter(earlier: readonly Linter.Config[]): Promise<ESLint> {
   const lintEntry: unknown = await import(pathToFileURL(LINT_ENTRY).href);
   const ours: unknown = Reflect.get(Object(lintEntry), 'plugin');
   if (!isPlugin(ours) || !isPlugin(local)) return fail('the rule plugins did not load');
-  const set = changedSet({ ours, local, blocks: await changedBlocks(repoRows()) });
+  const set = changedSet({ ours, local, blocks: await changedBlocks([]) });
   return new ESLint({
     cwd: FOLDER,
     overrideConfigFile: true,

@@ -38,6 +38,10 @@ export function gateBlocks(
   return buildHostBlocks(host, ours, [...catalogued, ...BORROWED_ROWS, ...extraRows], gate);
 }
 
+export function changedHints(): Readonly<Record<string, string>> {
+  throw notImplemented();
+}
+
 export function rootBlocks(host: LintHost): readonly HostBlock[] {
   return gateBlocks(host, 'root', []);
 }

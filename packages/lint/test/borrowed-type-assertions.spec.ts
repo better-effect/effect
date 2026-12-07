@@ -5,7 +5,7 @@ import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { borrowed, plugin } from '../src/presets.ts';
-import { changedBlocks, changedHints } from '../src/repo/changed-blocks.ts';
+import { changedHints, gateBlocks } from '../src/repo/repo-configs.ts';
 
 const ID = 'consistent-type-assertions';
 const ESLINT_ID = `@typescript-eslint/${ID}`;
@@ -17,7 +17,7 @@ const OXLINTRC = '.oxlintrc.json';
 const ROOT_CONFIGS: readonly string[] = ['eslint.config.ts', 'rslint.config.ts'];
 const NOT_ASSERTED: readonly string[] = ['no-eval', `@typescript-eslint/no-floating-promises`];
 
-type Blocks = ReturnType<typeof changedBlocks>;
+type Blocks = ReturnType<typeof gateBlocks>;
 
 const fieldOf = (found: object | undefined, key: string): unknown =>
   found === undefined ? undefined : Reflect.get(found, key);
@@ -134,7 +134,7 @@ describe('[borrowed-type-assertions] the as ban is a catalogue row', () => {
   });
 
   it('[CR-7] the changed blocks of ESLint carry the ban under its ESLint spelling with its option', () => {
-    const blocks = changedBlocks([]);
+    const blocks = gateBlocks('eslint', 'changed', []);
     expect(entryOf(blocks, ESLINT_ID)).toEqual(['error', NEVER]);
     expect(ruleNamesOf(blocks).filter((name) => name.endsWith(ID))).toEqual([ESLINT_ID]);
   });
