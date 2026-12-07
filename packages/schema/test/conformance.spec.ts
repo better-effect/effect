@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { run, settle } from '@better-effect/core';
 import { describe, expect, it, onTestFinished } from '@rstest/core';
 import { decode } from '../src/index.ts';
-import { EXPECTED, SUITE_FAMILIES } from './support/conformance-cases.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { EXPECTED, readManifest, readReport, SUITE_FAMILIES } from './support/conformance-cases.ts';
 import type { CaseSummary, ChildFamily, ChildReport, Family } from './support/conformance-cases.ts';
 import { validator } from './support/validators.ts';
 
@@ -81,7 +82,7 @@ function runChild(family: ChildFamily, options: ChildOptions): ChildReport {
     },
   );
   expect(done.status, done.stderr).toBe(0);
-  return JSON.parse(done.stdout) as ChildReport;
+  return readReport(done.stdout);
 }
 
 const reports = new Map<string, ChildReport>();
@@ -138,26 +139,29 @@ function tableRows(text: string): string[][] {
 }
 
 function pinnedZod(): string {
-  const manifest = JSON.parse(readFileSync(join(SCHEMA_DIR, 'package.json'), 'utf8')) as {
-    readonly devDependencies: { readonly zod: string };
-  };
-  return manifest.devDependencies.zod;
+  return readManifest(readFileSync(join(SCHEMA_DIR, 'package.json'), 'utf8')).devDependencies.zod;
+}
+
+function eachFamily(title: string, body: (family: Family) => void, timeout?: number): void {
+  it.each(SUITE_FAMILIES)(title, body, timeout);
 }
 
 describe('the case table without code generation', () => {
-  it.each(MATRIX)(
-    '%s',
-    (_name, family, id) => {
-      const expected = summaryOf(EXPECTED, id);
-      expect(expected).toBeDefined();
-      expect(summaryOf(sharedRun(family, true).summaries, id)).toEqual(expected);
-    },
-    CHILD_TIMEOUT_MS,
-  );
+  for (const [name, family, id] of MATRIX) {
+    it(
+      name,
+      () => {
+        const expected = summaryOf(EXPECTED, id);
+        expect(expected).toBeDefined();
+        expect(summaryOf(sharedRun(family, true).summaries, id)).toEqual(expected);
+      },
+      CHILD_TIMEOUT_MS,
+    );
+  }
 });
 
 describe('the code generation mode', () => {
-  it.each(SUITE_FAMILIES)(
+  eachFamily(
     '[AC2] [B-SchemaParser-schema04-05] [regression] %s: forbidding code generation changes no result',
     (family) => {
       const open = sharedRun(family, false);
@@ -184,7 +188,7 @@ describe('the code generation mode', () => {
 });
 
 describe('the README', () => {
-  it.each(SUITE_FAMILIES)(
+  eachFamily(
     '[AC6] [Q-B-schema01-01] %s: the documented setup runs the whole table without code generation',
     (family) => {
       const label = LABELS[family];
@@ -206,7 +210,7 @@ describe('the README', () => {
     CHILD_TIMEOUT_MS,
   );
 
-  it.each(SUITE_FAMILIES)(
+  eachFamily(
     '[AC6] [Q-B-schema01-01] %s: the README lists the family, its version and its mode',
     (family) => {
       const rows = tableRows(section(readme(), '## Validators')).filter(
@@ -242,7 +246,7 @@ describe('an abort after the result was chosen', () => {
   }
 
   it('[AC7a] [DL-132] [regression] it does not change the result', async () => {
-    const direct = new AbortController();
+    const direct = abortController();
     const result = await run(
       decode(abortingValidator(direct))('in'),
       {},
@@ -250,7 +254,7 @@ describe('an abort after the result was chosen', () => {
     );
     expect(direct.signal.aborted).toBe(true);
     expect(result).toEqual({ kind: 'ok', value: 'ordinary' });
-    const settled = new AbortController();
+    const settled = abortController();
     const outcome = await run(
       settle(decode(abortingValidator(settled))('in')),
       {},
