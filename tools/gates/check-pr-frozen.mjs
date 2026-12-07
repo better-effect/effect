@@ -341,8 +341,7 @@ function settle(target) {
 }
 
 // packages/kernel/src/run.ts
-async function run(target, ...args) {
-  const [deps, ctx] = args;
+async function run(target, deps, ctx) {
   const joined = joinable(ctx);
   try {
     const result = await settle(target)(deps ?? {}, joined.ctx);

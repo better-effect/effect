@@ -159,14 +159,22 @@ describe('catalogue and the registered rules', () => {
     );
     expect(builtBorrowed.map((row) => row.id).sort()).toEqual([
       'consistent-type-imports',
+      'no-async-promise-executor',
       'no-empty',
       'no-eval',
       'no-floating-promises',
       'no-misused-promises',
       'no-namespace',
       'no-new-func',
+      'no-unsafe-finally',
     ]);
-    const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
+    const CORE_IDS: ReadonlySet<string> = new Set([
+      'no-async-promise-executor',
+      'no-empty',
+      'no-eval',
+      'no-new-func',
+      'no-unsafe-finally',
+    ]);
     const thirdPartyId = (id: string): string =>
       CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
     for (const row of builtBorrowed) expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
