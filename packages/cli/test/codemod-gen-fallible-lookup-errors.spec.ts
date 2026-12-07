@@ -110,14 +110,12 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
   return { code: ran.code, output: ran.stdout + ran.stderr };
 }
 
-/** A second run over the migrated file changes nothing. */
 async function expectStable(dir: string, file: string, text: string): Promise<void> {
   const again = await codemod(dir, file);
   expect(again.changedFiles).toEqual([]);
   expect(await readFileText(dir, file)).toBe(text);
 }
 
-/** The output type-checks (`tsc --noEmit` prints nothing) and a second run changes nothing. */
 async function expectCleanAndStable(dir: string, file: string, text: string): Promise<void> {
   const checked = await typecheck(dir);
   expect(checked.output).toBe('');
@@ -125,7 +123,6 @@ async function expectCleanAndStable(dir: string, file: string, text: string): Pr
   await expectStable(dir, file, text);
 }
 
-/** The op declarations of a migrated file: `export const <name> = op...('<name>')`. */
 function opLine(text: string, name: string): string {
   const line = text.split('\n').find((row) => row.startsWith(`export const ${name} = op`));
   return line ?? '';
