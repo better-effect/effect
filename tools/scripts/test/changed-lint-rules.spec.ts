@@ -4,12 +4,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
-import {
-  REPO_BORROWED,
-  RULE_HINTS,
-  TYPE_ASSERTION_RULE,
-  fullSet,
-} from '../changed-lint-rules.ts';
+import { REPO_BORROWED, RULE_HINTS, TYPE_ASSERTION_RULE, fullSet } from '../changed-lint-rules.ts';
 import type { RuleSources } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
