@@ -29,6 +29,8 @@
   "packages/cli/src/dist-scan.ts",
   "packages/cli/src/ports.ts",
   "packages/cli/src/project.ts",
+  "packages/cli/src/repair-estree.ts",
+  "packages/cli/src/tidy.ts",
   "packages/cli/src/worktree.ts",
   "packages/core/src/all.ts",
   "packages/core/src/idempotent.ts",
