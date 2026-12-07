@@ -1,7 +1,8 @@
 import type { Template } from '../generate.ts';
 import { importLines } from './imports.ts';
 
-const BODY = String.raw`/** What every file-system failure carries: the call, its path, the code and the native error. */
+function moduleBody(): string {
+  return String.raw`/** What every file-system failure carries: the call, its path, the code and the native error. */
 export interface FsFailureFields {
   readonly method: string;
   readonly path: string;
@@ -189,6 +190,7 @@ export function resolveWithin(
   });
 }
 `;
+}
 
 export const fsTemplate: Template = Object.freeze<Template>({
   path: 'airlocks/fs.ts',
@@ -200,6 +202,6 @@ export const fsTemplate: Template = Object.freeze<Template>({
       "import { glob, opendir, readFile, readlink, realpath } from 'node:fs/promises';",
       "import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';",
       '',
-      BODY,
+      moduleBody(),
     ].join('\n'),
 });
