@@ -27,7 +27,7 @@ const invalid: InvalidCase[] = [
       "Effect.timeoutOrElse(send, { duration: `${ms} millis`, orElse: () => Effect.succeed('timeout') });",
     ),
     errors: [report('autoTimeout')],
-    output: withHeader("timeout(send, ms, { orElse: () => 'timeout' });"),
+    output: withHeader("timeout(send, ms, { orElse: () => op()(async () => 'timeout') });"),
   },
   {
     name: '[migrate-concurrency] timeoutOrElse with a template duration in seconds',
@@ -35,10 +35,10 @@ const invalid: InvalidCase[] = [
       'Effect.timeoutOrElse(send, { duration: `${secs} seconds`, orElse: () => Effect.succeed(null) });',
     ),
     errors: [report('autoTimeout')],
-    output: withHeader('timeout(send, secs * 1_000, { orElse: () => null });'),
+    output: withHeader('timeout(send, secs * 1_000, { orElse: () => op()(async () => null) });'),
   },
   {
-    name: '[migrate-concurrency] timeoutOrElse whose fallback is an already migrated op call',
+    name: '[migrate-concurrency] [regression] timeoutOrElse whose fallback is an already migrated op call',
     code: withHeader(
       "Effect.timeoutOrElse(send, { duration: 5000, orElse: () => op()(async () => 'timeout') });",
     ),
@@ -105,7 +105,9 @@ const invalid: InvalidCase[] = [
       "Effect.timeoutOrElse(send, { duration: Duration.millis(ms), orElse: () => Effect.succeed({ status: 0, error: 'timeout' }) });",
     ),
     errors: [report('autoTimeout')],
-    output: withHeader("timeout(send, ms, { orElse: () => ({ status: 0, error: 'timeout' }) });"),
+    output: withHeader(
+      "timeout(send, ms, { orElse: () => op()(async () => ({ status: 0, error: 'timeout' })) });",
+    ),
   },
   {
     name: '[migrate-concurrency] timeoutOrElse with a simple string duration',
@@ -113,7 +115,7 @@ const invalid: InvalidCase[] = [
       "Effect.timeoutOrElse(send, { duration: '5 seconds', orElse: () => Effect.succeed(null) });",
     ),
     errors: [report('autoTimeout')],
-    output: withHeader('timeout(send, 5_000, { orElse: () => null });'),
+    output: withHeader('timeout(send, 5_000, { orElse: () => op()(async () => null) });'),
   },
   {
     name: '[migrate-concurrency] timeout becomes timeout with milliseconds (the failure type gains TimeoutLimitError)',

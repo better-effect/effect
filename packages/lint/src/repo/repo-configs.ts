@@ -1,5 +1,5 @@
 import { CATALOGUE } from '../catalogue.ts';
-import type { LintHost } from '../catalogue.ts';
+import type { InternalGate, LintHost } from '../catalogue.ts';
 import { BORROWED_ROWS } from '../catalogue/borrowed.ts';
 import { deepFreeze } from '../catalogue/internal-settings.ts';
 import { PLUGIN_PREFIX, plugin } from '../presets.ts';
@@ -26,12 +26,20 @@ function fullIdOf(id: string): string {
   return TYPESCRIPT_ESLINT_ROW_IDS.includes(id) ? `${TYPESCRIPT_ESLINT_PREFIX}${id}` : id;
 }
 
-export function rootBlocks(host: LintHost): readonly HostBlock[] {
+export function gateBlocks(
+  host: LintHost,
+  gate: InternalGate,
+  extraRows: readonly RuleRow[],
+): readonly HostBlock[] {
   const ours = CATALOGUE.filter((row) => row.kind !== 'borrowed');
   const catalogued: readonly RuleRow[] = CATALOGUE.filter((row) => row.kind === 'borrowed').map(
     (row) => ({ id: fullIdOf(row.id), host: row.host, internal: row.internal }),
   );
-  return buildHostBlocks(host, ours, [...catalogued, ...BORROWED_ROWS], 'root');
+  return buildHostBlocks(host, ours, [...catalogued, ...BORROWED_ROWS, ...extraRows], gate);
+}
+
+export function rootBlocks(host: LintHost): readonly HostBlock[] {
+  return gateBlocks(host, 'root', []);
 }
 
 function entriesFor(host: LintHost): readonly FlatConfigEntry[] {

@@ -25,6 +25,12 @@ export interface HostRow {
   readonly rules: Partial<Record<HostName, string>>;
 }
 
+export interface HostVerdict {
+  readonly host: HostName;
+  readonly problems: readonly string[];
+  readonly reported: boolean;
+}
+
 export const repoRoot = path.resolve(import.meta.dirname, '../../../..');
 export const fixturesRoot = 'tools/lint-fixtures';
 export const HOSTS: readonly HostName[] = ['oxlint', 'rslint', 'eslint'];
@@ -158,13 +164,22 @@ export const syntheticRun = (fields: Partial<HostRunResult>): HostRunResult => (
   ...fields,
 });
 
-export const violationVerdict = (host: HostName, run: HostRun, file: string, rule: string) => ({
+export const violationVerdict = (
+  host: HostName,
+  run: HostRun,
+  file: string,
+  rule: string,
+): HostVerdict => ({
   host,
   problems: hostRunProblems(run.result, VIOLATION_RUN),
   reported: run.findings.some((finding) => finding.file === file && finding.rule === rule),
 });
 
-export const completedViolation = (host: HostName) => ({ host, problems: [], reported: true });
+export const completedViolation = (host: HostName): HostVerdict => ({
+  host,
+  problems: [],
+  reported: true,
+});
 
 export const CONFIG_REJECTION: Readonly<Record<HostName, HostExpectation>> = {
   oxlint: { status: 1, attempts: 1, diagnostic: /Failed to parse config .*does-not-exist\.json/ },

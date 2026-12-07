@@ -4,12 +4,23 @@ import {
   CONFIG_FILES,
   CONSOLE_SCOPE,
   DEPENDENCY_SCOPE,
+  KERNEL,
   LIB,
+  SRC,
+  STRICT_BOOLEAN_SCOPE,
+  TOOL_SCRIPT_TESTS,
   TS,
   UNREACHABLE_SPEC,
 } from './globs.ts';
 import { PRESET_ROWS } from './borrowed-presets.ts';
-import { UNREACHABLE_REASON, deepFreeze, rootOff, testOff } from './internal-settings.ts';
+import {
+  CHANGED_ON,
+  UNREACHABLE_REASON,
+  changedError,
+  deepFreeze,
+  rootOff,
+  testOff,
+} from './internal-settings.ts';
 
 export type PresetSource =
   | 'typescript-eslint/strict-type-checked'
@@ -30,6 +41,17 @@ const NATIVE: readonly LintHost[] = Object.freeze<LintHost[]>(['rslint', 'oxlint
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const RSLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['rslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
+const ESLINT_AND_OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'oxlint']);
+const STRICT_BOOLEAN_OPTIONS = Object.freeze({
+  allowString: false,
+  allowNumber: false,
+  allowNullableObject: true,
+  allowNullableBoolean: false,
+  allowNullableString: false,
+  allowNullableNumber: false,
+  allowNullableEnum: false,
+  allowAny: false,
+});
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
@@ -115,7 +137,30 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     },
     limit('complexity', COMPLEXITY_LIMIT, LIBRARY_COMPLEXITY_LIMIT),
     limit('max-depth', DEPTH_LIMIT),
-    plain('local/no-export-all', OXLINT),
+    {
+      id: 'local/no-export-all',
+      host: ESLINT_AND_OXLINT,
+      internal: [
+        { ...on(TS), hosts: OXLINT },
+        { ...CHANGED_ON, hosts: ESLINT },
+      ],
+    },
+    {
+      id: 'local/no-module-state',
+      host: ESLINT,
+      internal: [
+        { ...CHANGED_ON, files: SRC },
+        { gate: 'changed', level: 'off', files: KERNEL },
+      ],
+    },
+    {
+      id: '@typescript-eslint/strict-boolean-expressions',
+      host: ESLINT,
+      internal: [
+        { ...changedError(STRICT_BOOLEAN_OPTIONS), files: STRICT_BOOLEAN_SCOPE },
+        { gate: 'changed', level: 'off', files: TOOL_SCRIPT_TESTS },
+      ],
+    },
     plain('prefer-const', RSLINT),
     plain('import/no-mutable-exports', RSLINT),
     plain('unicorn/prefer-number-properties', RSLINT),

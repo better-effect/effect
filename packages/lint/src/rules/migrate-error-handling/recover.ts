@@ -12,6 +12,7 @@ export interface RecoverContext {
   readonly sourceCode: SourceCode;
   readonly bindings: ReadonlyMap<string, EffectBinding>;
   readonly opNameFor: (call: NodeRecord, explicit?: string) => string;
+  readonly errorName: (call: NodeRecord) => string;
 }
 
 export interface RecoverPlan {
@@ -134,14 +135,64 @@ function tagKey(sourceCode: SourceCode, tag: NodeRecord): string {
   return IDENTIFIER.test(tag['value']) ? tag['value'] : text;
 }
 
+function isValueHandler(site: RecoverContext, value: unknown): boolean {
+  if (!isFunction(value)) return false;
+  const body = value['body'];
+  if (!isRecord(body) || body['type'] === 'BlockStatement') return false;
+  return soleArg(effectArgs(body, 'succeed', site.bindings)) !== undefined;
+}
+
+function callable(site: RecoverContext, handler: NodeRecord, argument: string): string {
+  const text = site.sourceCode.getText(asNode(handler));
+  if (handler['type'] === 'Identifier' || handler['type'] === 'MemberExpression') {
+    return `${text}(${argument})`;
+  }
+  const params = handler['params'];
+  return Array.isArray(params) && params.length === 0 ? `(${text})()` : `(${text})(${argument})`;
+}
+
+interface Entry {
+  readonly names: readonly string[];
+  readonly handler: NodeRecord;
+}
+
+function planOrElse(
+  site: RecoverContext,
+  call: NodeRecord,
+  operand: NodeRecord,
+  entries: readonly Entry[],
+): RecoverPlan {
+  const name = site.errorName(call);
+  const orElse = emittedName(site.sourceCode, 'orElse');
+  const rethrow = withOpName(
+    `${emittedName(site.sourceCode, 'op')}<{ errors: typeof ${name} }>()(async ({ fail }) => fail(${name}))`,
+    site.opNameFor(call, 'rethrow'),
+  );
+  let chain = rethrow;
+  for (const entry of [...entries].reverse()) {
+    const test = entry.names.map((tag) => `${name}.name === ${tag}`).join(' || ');
+    chain = `${test} ? ${callable(site, entry.handler, name)} : ${chain}`;
+  }
+  return {
+    failing: true,
+    text: `${orElse}(${site.sourceCode.getText(asNode(operand))}, (${name}) => ${chain})`,
+  };
+}
+
 export function planCatchTag(
   site: RecoverContext,
+  call: NodeRecord,
   args: readonly NodeRecord[],
 ): RecoverPlan | undefined {
   const [operand] = args;
   const handlerNode = args[args.length - 1];
   if (operand === undefined || args.length < 3 || handlerNode === undefined) return undefined;
   const tags = args.slice(1, -1);
+  if (!isValueHandler(site, handlerNode)) {
+    return planOrElse(site, call, operand, [
+      { names: tags.map((tag) => site.sourceCode.getText(asNode(tag))), handler: handlerNode },
+    ]);
+  }
   const failing: Edit[] = [];
   const edit = handlerEdit(site, handlerNode, failing, keyName(tags[0]));
   const handler = splice(site.sourceCode, handlerNode, [
@@ -155,6 +206,31 @@ export function planCatchTag(
   };
 }
 
+function tagLiteral(sourceCode: SourceCode, key: unknown): string | undefined {
+  if (!isRecord(key)) return undefined;
+  if (key['type'] === 'Identifier') return `'${String(key['name'])}'`;
+  return key['type'] === 'Literal' && typeof key['value'] === 'string'
+    ? sourceCode.getText(asNode(key))
+    : undefined;
+}
+
+function entryOf(sourceCode: SourceCode, property: NodeRecord): Entry | undefined {
+  const value = property['value'];
+  const plain =
+    property['type'] === 'Property' && property['computed'] !== true && property['method'] !== true;
+  const name = plain ? tagLiteral(sourceCode, property['key']) : undefined;
+  return name === undefined || !isRecord(value) ? undefined : { names: [name], handler: value };
+}
+
+function entriesOf(site: RecoverContext, handlers: unknown): readonly Entry[] | undefined {
+  if (!isRecord(handlers) || handlers['type'] !== 'ObjectExpression') return undefined;
+  const entries = nodesOf(handlers['properties']).map((property) =>
+    entryOf(site.sourceCode, property),
+  );
+  const found = entries.filter((entry): entry is Entry => entry !== undefined);
+  return found.length === 0 || found.length !== entries.length ? undefined : found;
+}
+
 export function planCatchTags(
   site: RecoverContext,
   call: NodeRecord,
@@ -163,6 +239,10 @@ export function planCatchTags(
 ): RecoverPlan | undefined {
   const [operand, handlers] = args;
   if (operand === undefined || args.length !== 2) return undefined;
+  const entries = entriesOf(site, handlers);
+  if (entries !== undefined && !entries.every((entry) => isValueHandler(site, entry.handler))) {
+    return planOrElse(site, call, operand, entries);
+  }
   const failing: Edit[] = [];
   const edits = [...handlerEdits(site, handlers, failing), ...failing];
   const swapCallee: Edit = {
