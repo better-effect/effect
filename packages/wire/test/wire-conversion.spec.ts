@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
-import type { FactoryRecord } from '../src/index.ts';
 import { deferred, flushAll } from './support/async.ts';
 import { defectOf, valueOf } from './support/outcomes.ts';
 import { acquire } from './support/resources.ts';
@@ -25,10 +24,12 @@ async function unhandledDuring(body: () => Promise<void>): Promise<readonly unkn
 
 describe('wire/conversion', () => {
   it('[wire-conv:1] [regression] a map that holds a plain value is refused with a TypeError and its own message', () => {
-    expect(() => wire({ a: 5 } as unknown as FactoryRecord)).toThrow(
-      new TypeError(INVALID_INPUT_MESSAGE),
-    );
-    expect(() => wire(null as unknown as FactoryRecord)).toThrow(TypeError);
+    expect(() => {
+      Reflect.apply(wire, undefined, [{ a: 5 }]);
+    }).toThrow(new TypeError(INVALID_INPUT_MESSAGE));
+    expect(() => {
+      Reflect.apply(wire, undefined, [null]);
+    }).toThrow(TypeError);
   });
 
   it('[wire-conv:2] [regression] a dependency cycle names its whole path in the defect message', async () => {
@@ -58,15 +59,15 @@ describe('wire/conversion', () => {
     const reads: Array<string | undefined> = [];
     const boom = new Error('boom');
     const stubborn: AsyncDisposable = {
-      [Symbol.asyncDispose]: () => Promise.reject(new Error('release failed')),
+      [Symbol.asyncDispose]: async () => Promise.reject(new Error('release failed')),
     };
     const app = wire({
-      consumer: (deps: { readonly config: string }) => {
+      consumer: async (deps: { readonly config: string }) => {
         reads.push(deps.config);
         return answer.promise;
       },
       config: () => 'https://x',
-      boom: (): Promise<never> => Promise.reject(boom),
+      boom: async (): Promise<never> => Promise.reject(boom),
     });
     const seen = await unhandledDuring(async () => {
       const outcome = await run(app.deps);
