@@ -8,13 +8,20 @@ import {
   TS,
   UNREACHABLE_SPEC,
 } from './globs.ts';
+import { PRESET_ROWS } from './borrowed-presets.ts';
 import { UNREACHABLE_REASON, deepFreeze, rootOff, testOff } from './internal-settings.ts';
+
+export type PresetSource =
+  | 'typescript-eslint/strict-type-checked'
+  | 'typescript-eslint/eslint-recommended'
+  | 'oxlint/correctness';
 
 export interface BorrowedRow {
   readonly id: string;
   readonly host: readonly LintHost[];
   readonly internal: readonly InternalSetting[];
   readonly ids?: Readonly<Partial<Record<LintHost, string>>>;
+  readonly enabledBy?: PresetSource;
 }
 
 const ALL: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'rslint', 'oxlint']);
@@ -151,5 +158,6 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       ],
     },
     { id: 'no-console', host: RSLINT, internal: [on(CONSOLE_SCOPE)] },
+    ...PRESET_ROWS,
   ]),
 );
