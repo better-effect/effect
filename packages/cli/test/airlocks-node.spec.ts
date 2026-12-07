@@ -31,6 +31,7 @@ import { nodeFs as publicNodeFs } from '../src/index.ts';
 const MISSING_COMMAND = 'be-no-such-command';
 const NUL_COMMAND = 'gi\0t';
 const LONG_NAME = 'a'.repeat(5000);
+const CHILD_NODE_TIMEOUT_MS = 60_000;
 
 const folders: string[] = [];
 
@@ -127,14 +128,18 @@ describe('airlocks/node: valid Node calls', () => {
     await expect(run(listOp(real))).resolves.toEqual(okWith(['c.txt']));
   });
 
-  it('[AN-06] execOp returns a non-zero exit status and the error output as an ok value', async () => {
-    const folder = await scratch();
-    const script = "process.stderr.write('boom'); process.exit(3);";
+  it(
+    '[AN-06] execOp returns a non-zero exit status and the error output as an ok value',
+    async () => {
+      const folder = await scratch();
+      const script = "process.stderr.write('boom'); process.exit(3);";
 
-    await expect(run(execOp(process.execPath, ['-e', script], folder))).resolves.toEqual(
-      okWith({ code: 3, stdout: '', stderr: 'boom' }),
-    );
-  });
+      await expect(run(execOp(process.execPath, ['-e', script], folder))).resolves.toEqual(
+        okWith({ code: 3, stdout: '', stderr: 'boom' }),
+      );
+    },
+    CHILD_NODE_TIMEOUT_MS,
+  );
 
   it('[AN-07] execOp of a command that does not exist is ok with code 1', async () => {
     const folder = await scratch();
@@ -233,13 +238,17 @@ describe('airlocks/node: the ports keep their behaviour', () => {
     expect(error).not.toBeInstanceOf(NodeFsError);
   });
 
-  it('[AN-17] [regression] nodeExec.run resolves a non-zero exit status', async () => {
-    const folder = await scratch();
+  it(
+    '[AN-17] [regression] nodeExec.run resolves a non-zero exit status',
+    async () => {
+      const folder = await scratch();
 
-    await expect(
-      nodeExec.run(process.execPath, ['-e', 'process.exit(5);'], folder),
-    ).resolves.toMatchObject({ code: 5 });
-  });
+      await expect(
+        nodeExec.run(process.execPath, ['-e', 'process.exit(5);'], folder),
+      ).resolves.toMatchObject({ code: 5 });
+    },
+    CHILD_NODE_TIMEOUT_MS,
+  );
 
   it('[AN-18] [regression] nodeExec.run with a NUL byte rejects with the Node TypeError', async () => {
     const folder = await scratch();
