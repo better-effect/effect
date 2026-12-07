@@ -79,7 +79,7 @@ async function repair(source: string): Promise<Repaired> {
 
 function once(source: string): () => Promise<Repaired> {
   let pending: Promise<Repaired> | undefined;
-  return () => {
+  return async () => {
     pending ??= repair(source);
     return pending;
   };

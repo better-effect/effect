@@ -160,13 +160,13 @@ async function migrate(source: readonly string[], check: readonly string[]): Pro
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate(SOURCE, CHECK);
   return pending;
 }
 
 let pendingLocal: Promise<Migrated> | undefined;
-function migratedLocal(): Promise<Migrated> {
+async function migratedLocal(): Promise<Migrated> {
   pendingLocal ??= migrate(LOCAL_SOURCE, LOCAL_CHECK);
   return pendingLocal;
 }
