@@ -32,6 +32,7 @@ export {
   runMain,
   scope,
   settle,
+  settleSync,
   shield,
   tap,
   timeout,
