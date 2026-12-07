@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 92 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 94 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -500,6 +500,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 - An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency
   - Fix: add it to the app's `deps.ts` and to the op's declared deps and read it from `deps`
 
+## no-async-promise-executor
+
+Severity: error. Autofix: none. Presets: recommended, strict. A configured third-party rule.
+
+- The executor of `new Promise` is `async`, so a throw inside it is not a rejection and the promise stays pending
+  - Fix: Remove `async` from the executor, or write an `async` function and return its promise
+
 ## no-catch-all-in-op
 
 Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
@@ -950,6 +957,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 - `failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check
   - Fix: remove the cast and add the missing tag entry
+
+## no-unsafe-finally
+
+Severity: error. Autofix: none. Presets: recommended, strict. A configured third-party rule.
+
+- A `return`, `throw`, `break` or `continue` in `finally` replaces the outcome of the `try`, so a failure or an abort is lost
+  - Fix: Move the statement out of `finally`, and keep `finally` for cleanup that must always run
 
 ## no-unsafe-transient
 

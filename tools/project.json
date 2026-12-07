@@ -95,7 +95,11 @@
     "clean-room": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/clean-room-check.ts"
+        "commands": [
+          "node tools/scripts/clean-room-allow-check.ts",
+          "node tools/scripts/clean-room-check.ts"
+        ],
+        "parallel": false
       }
     },
     "jscpd": {
@@ -191,7 +195,12 @@
     },
     "built-globals": {
       "cache": false,
-      "dependsOn": [{ "projects": ["packages/*"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["packages/*"],
+          "target": "build"
+        }
+      ],
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/check-built-globals.ts"
