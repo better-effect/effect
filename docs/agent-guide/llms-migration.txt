@@ -80,6 +80,7 @@ Rules of the migrate-from-effect preset:
 - no-throwing-parse
 - no-unannotated-factory
 - no-unbounded-repeat
+- no-undeclared-use
 - no-underscore-tag
 - no-unfiltered-retry
 - no-unmapped-failure

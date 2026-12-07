@@ -25,7 +25,6 @@ function kinds(nodes: readonly NodeRecord[]): unknown[] {
   return nodes.map((node) => node['type']);
 }
 
-/** The edits of `specMemberEdits` on the spec literal `{ members }`, and the literal text after them. */
 function specEdited(
   members: string,
   name: string,
