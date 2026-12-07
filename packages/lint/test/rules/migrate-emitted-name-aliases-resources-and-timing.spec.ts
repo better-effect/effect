@@ -248,7 +248,7 @@ const runInvalid: InvalidCase[] = [
       'const wire = 3;',
       'const flaky = { store: () => impl };',
       'const flakyWiring = wireOp(flaky, { retryFailedBuild: false });',
-      "const r = await run(opOp<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L6')(async ({ use }) => use(provideOp(p, await use(flakyWiring.deps)))), {});",
+      "const r = await run(opOp<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L6')(async ({ use }) => use(provideOp(p, await use(flakyWiring)))), {});",
     ),
     filename: FILENAME,
   },
