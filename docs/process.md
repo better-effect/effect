@@ -121,7 +121,7 @@ Copies the specs from their master copy into the repository's read-only mirror, 
 
 ### Planner
 
-Turns an issue into a plan that the test writer and the implementer can follow without guessing. Runbook: `planning.md`. Recommended models: Opus or Sol for an architecture plan (new modules, public APIs, cross-package changes), Sonnet or DeepSeek for an implementation plan.
+Turns an issue into a plan that the test writer and the implementer can follow without guessing. Runbook: `planning.md`. Recommended models: Opus for an architecture plan (new modules, public APIs, cross-package changes), Sonnet or DeepSeek for an implementation plan.
 
 - Responsible:
   - Write the plan and hand it to plan review.
@@ -135,7 +135,7 @@ Turns an issue into a plan that the test writer and the implementer can follow w
 
 ### Plan reviewer
 
-Decides whether a plan is good enough to write tests from. Runbook: `plan-review.md`. Recommended models: a top-tier model from another vendor than the planner's, for example Sol for a plan written on Opus or Sonnet.
+Decides whether a plan is good enough to write tests from. Runbook: `plan-review.md`. Recommended models: another vendor than the planner's: `gpt-6-luna` (reasoning effort `high`) for a plan written on Opus or Sonnet, a Claude model for a plan an OpenAI model wrote ([#1843](https://github.com/better-effect/effect/issues/1843), [#2113](https://github.com/better-effect/effect/issues/2113)).
 
 - Responsible:
   - Approve the plan, or send it back with findings.
@@ -158,7 +158,7 @@ The RED half of test-driven development: writes the failing tests for one issue 
 
 ### Test reviewer (RED review)
 
-Decides whether the failing tests are the right tests, and freezes them. Runbook: `red-review.md`. Recommended models: another vendor than the test writer's: Luna or Sol for tests written on Sonnet or DeepSeek, Opus or Sonnet for tests written on Luna.
+Decides whether the failing tests are the right tests, and freezes them. Runbook: `red-review.md`. Recommended models: another vendor than the test writer's: `gpt-6-luna` (reasoning effort `high`) for tests written on Sonnet or DeepSeek, Opus or Sonnet for tests written on Luna.
 
 - Responsible:
   - Approve the tests and freeze them, or send them back with findings.
@@ -180,7 +180,7 @@ The GREEN half of test-driven development: writes the code that makes the frozen
 
 ### Code reviewer
 
-The last check before the merge. It reviews the code, gives the verdict and adds a merge-ready PR to the merge queue. It never pushes to a branch. Runbook: `code-review.md`. Recommended models: another vendor than the implementer's: Luna or Sol for code written on Sonnet or DeepSeek.
+The last check before the merge. It reviews the code, gives the verdict and adds a merge-ready PR to the merge queue. It never pushes to a branch. Runbook: `code-review.md`. Recommended models: another vendor than the implementer's: `gpt-6-luna` (reasoning effort `high`) for code written on Sonnet or DeepSeek.
 
 - Responsible:
   - Approve the code, or send it back with findings.
@@ -203,16 +203,19 @@ Not assigned yet: no role is responsible for a failed check or a conflict on a d
 
 Every session is continuous: it works, waits for work, and works again. A session holds one role or several. Roles with a scheduled check run that check inside their session on a fixed interval. The provisioner assigns roles to the slots the team offers.
 
-| Constraint      | Rule                                                                                                                                                                                                |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Other vendor    | A reviewer never runs on a model from the same vendor as the author of the work it reviews.                                                                                                         |
-| Two workers     | The test writer and the implementer of one issue are different workers.                                                                                                                             |
-| Combining roles | One session may hold several roles only if none of them reviews work that another of them writes.                                                                                                   |
-| Model tier      | Architecture planning and plan review run on a top-tier model. Code review runs on a top-tier model or on a model recommended for review. The other roles run on a recommended-tier model or above. |
-| Scheduled check | The supervisor checks every 5 minutes. The watchdog checks every 30 minutes. The provisioner checks when slots change and when a stage stays the bottleneck.                                        |
-| Worker id       | Each session has one worker id: `<login>/<machine>/<roles>-<slot>`. A subagent has no id and works under its parent's claim.                                                                        |
+| Constraint      | Rule                                                                                                                                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Other vendor    | A reviewer never runs on a model from the same vendor as the author of the work it reviews.                                                                                                                                                                                                                  |
+| GPT models      | `gpt-6-luna` with reasoning effort `high` is the only GPT model for any activity, subagents included (#1843). Never start or wake another GPT model.                                                                                                                                                         |
+| Two workers     | The test writer and the implementer of one issue are different workers.                                                                                                                                                                                                                                      |
+| Combining roles | One session may hold several roles only if none of them reviews work that another of them writes.                                                                                                                                                                                                            |
+| Model tier      | Architecture planning and plan review run on a top-tier model. Code review runs on a top-tier model or on a model recommended for review. The other roles run on a recommended-tier model or above. While `gpt-6-luna` is the only GPT model, it counts as top tier for plan review and code review (#2113). |
+| Scheduled check | The supervisor checks every 5 minutes. The watchdog checks every 30 minutes. The provisioner checks when slots change and when a stage stays the bottleneck.                                                                                                                                                 |
+| Worker id       | Each session has one worker id: `<login>/<machine>/<roles>-<slot>`. A subagent has no id and works under its parent's claim.                                                                                                                                                                                 |
 
 While slots are limited ([owner decision DL-344](https://github.com/better-effect/effect/issues/2175)), the provisioner assigns every slot to getting open PRs merged: code review and the merge queue, conflicts, red CI, and the RED, GREEN and plan steps of issues with an open PR. No slot plans or plan-reviews an issue without an open PR until the open PRs are merged or the owner says otherwise. Pickable rule 4 does not change.
+
+Review staffing ([#1843](https://github.com/better-effect/effect/issues/1843), [#2113](https://github.com/better-effect/effect/issues/2113)): five `gpt-6-luna` sessions do code review, `code-review-2` … `code-review-6`. They take `stage:code-review` and `stage:merge`, then `stage:red-review`, and no plan review or planning. Five `gpt-6-luna` sessions do plan review, `plan-review-1` … `plan-review-5`. A plan an OpenAI model wrote goes to a Claude plan reviewer. While PR review or plan review is pickable, at least 5 `gpt-6-luna` sessions run, with dogfood (#855 and its `Depends on` chain) and #1747 plans first. The slot `code-review-7` is retired.
 
 A brief is one line: the worker id, the model, the roles, and "read `AGENTS.md` and the runbook of each role".
 
@@ -758,5 +761,5 @@ Short record of the research of 1 Dec 2026 (full report in the owner's Claude pr
 - **Models favour their own output** when they judge it (arXiv 2404.13076), and structured rubrics reduce that. Hence cross-vendor review against named G8 rows.
 - **Instruction files are advice, not enforcement.** Every "never" that matters gets a CI check or a hook (S-2 to S-5).
 - **A merge queue only works when CI listens to `merge_group`**, and a required check that never reports blocks the queue (S-3).
-- **Cost grows fast with the number of agents.** Anthropic measured about 15 times the tokens of a chat for multi-agent runs. Hence two RED, two GREEN, six Codex code reviewers (DL-255), one of everything else, and scaling by stage counts.
+- **Cost grows fast with the number of agents.** Anthropic measured about 15 times the tokens of a chat for multi-agent runs. Hence two RED, two GREEN, five code reviewers and five plan reviewers on `gpt-6-luna` (DL-255, #2113), one of everything else, and scaling by stage counts.
 - **Durable state lives outside the models.** The systems that last keep the queue in a tracker and separate operational roles. Hence GitHub issues as the only queue and roles instead of personas.
