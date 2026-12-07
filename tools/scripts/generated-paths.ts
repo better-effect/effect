@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseJson, readText } from './airlocks/script-io.ts';
 import {
@@ -149,8 +149,10 @@ function checkScriptWords(manifest: JsonRecord): readonly string[] {
 
 function isRepositoryFile(root: string, relative: string): boolean {
   const target = path.resolve(root, relative);
-  const [first] = path.relative(root, target).split(path.sep);
-  return first !== '..' && statSync(target, { throwIfNoEntry: false })?.isFile() === true;
+  if (!existsSync(target)) return false;
+  const real = realpathSync(target);
+  const [first] = path.relative(realpathSync(root), real).split(path.sep);
+  return first !== '..' && statSync(real).isFile();
 }
 
 function gateResolves(repository: Repository, reference: string): boolean {
