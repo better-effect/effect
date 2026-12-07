@@ -1,3 +1,4 @@
+import { fail } from 'node:assert/strict';
 import type { ESLint, Linter } from 'eslint';
 import type { PublicExports } from './changed-lint-public.ts';
 
@@ -193,11 +194,9 @@ export interface ChangedSources {
 }
 
 export function changedSet(sources: ChangedSources): readonly Linter.Config[] {
-  // eslint-disable-next-line @better-effect/kernel-boundary -- RED stub, GREEN replaces it
-  throw notImplemented(sources);
+  return fail(notImplemented(sources));
 }
 
 export function repoRows(): readonly RepoRow[] {
-  // eslint-disable-next-line @better-effect/kernel-boundary -- RED stub, GREEN replaces it
-  throw notImplemented();
+  return fail(notImplemented());
 }
