@@ -9,6 +9,7 @@ export type {
   Handlers,
   Intersect,
   MemberOf,
+  NameOf,
   Op,
   OpCollection,
   OpContext,
@@ -27,7 +28,6 @@ export type {
   SpawnOptions,
   SpecDeps,
   SpecErrors,
-  TagOf,
   Task,
   TimeoutOptions,
   UnknownTags,
@@ -42,6 +42,8 @@ export type { NamedErrorConstructor } from './named-error.ts';
 export { op } from './op.ts';
 export { asResult, settle } from './outcome.ts';
 export { run } from './run.ts';
+export { DEFAULT_EXIT_TIMEOUT, DEFAULT_SIGNALS, runMain } from './run-main.ts';
+export type { MainArgs, MainOptions, MainSignal } from './run-main.ts';
 export {
   AIRLOCK_RETRY_BASE,
   AIRLOCK_RETRY_FACTOR,

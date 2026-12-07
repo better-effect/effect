@@ -30,7 +30,6 @@ export const requireKey = Effect.fn('requireKey')(function* (value: string | und
 });
 `;
 
-/** A stand-in for the test runner so the migrated callbacks run under plain node. */
 const HARNESS = `export const tests: Array<{ readonly name: string; readonly fn: () => unknown }> = [];
 export const it = (name: string, fn: () => unknown): void => {
   tests.push({ name, fn });

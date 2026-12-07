@@ -332,7 +332,8 @@ export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R,
  * D-01 decided 1 Dec (DL-113): `settle` is a combinator; `run` and `settle` report the same four kinds.
  * Q-P3-31 decided 30 Nov (DL-62): one result type; field names as in `Result`.
  */
-export declare function run<A, E, R>(op: Op<A, E, R>, ...args: RunArgs<R>): Promise<Result<A, E>>;
+export declare function run<A, E>(op: Op<A, E>, deps?: object, ctx?: RunContext): Promise<Result<A, E>>;
+export declare function run<A, E, R>(op: Op<A, E, R>, deps: R, ctx?: RunContext): Promise<Result<A, E>>;
 
 /** A class whose instances an airlock can classify into (any `NamedError` class qualifies). */
 export type FailureClass = abstract new (...args: any[]) => unknown;
@@ -575,10 +576,10 @@ export declare function orElse<A, E, R, X>(
  * the key check of `recover` is then lost for that op: keep failure unions to `NamedError` classes
  * (⚑ Q-API-core-20, new, open: a stricter form broke inference for inline generic ops).
  */
-export type TagOf<E> = E extends { readonly name: infer T extends string } ? T : never;
+export type NameOf<E> = E extends { readonly name: infer T extends string } ? T : never;
 
 /** One optional handler per failure name of `E`. */
-export type Handlers<E> = { readonly [T in TagOf<E>]?: (error: Extract<E, { readonly name: T }>) => unknown };
+export type Handlers<E> = { readonly [T in NameOf<E>]?: (error: Extract<E, { readonly name: T }>) => unknown };
 
 /**
  * Empty when every handler key is a failure name of `E`, or while `E` is still `unknown` (an op built
@@ -587,9 +588,9 @@ export type Handlers<E> = { readonly [T in TagOf<E>]?: (error: Extract<E, { read
  */
 export type UnknownTags<E, H> = unknown extends E
   ? []
-  : [Exclude<keyof H, TagOf<E>>] extends [never]
+  : [Exclude<keyof H, NameOf<E>>] extends [never]
     ? []
-    : [unknownTag: Exclude<keyof H, TagOf<E>>];
+    : [unknownTag: Exclude<keyof H, NameOf<E>>];
 
 /** Union of what the given handlers return. */
 export type HandlerReturn<H> = { [K in keyof H]: H[K] extends (error: never) => infer X ? X : never }[keyof H];
