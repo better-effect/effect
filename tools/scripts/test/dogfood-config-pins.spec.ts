@@ -10,6 +10,12 @@ const EXEMPTION_LISTED = Object.freeze([
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const LINT_CONFIGS: readonly string[] = ['eslint.config.ts', 'rslint.config.ts', '.oxlintrc.json'];
 const OVERRIDDEN_FILE = 'packages/test/src/expect.ts';
+const EXEMPTION_SOURCES = Object.freeze(['packages/lint/src/catalogue/globs.ts', '.oxlintrc.json']);
+const CODEMOD_MODULES = Object.freeze([
+  'packages/cli/src/codemod.ts',
+  'packages/cli/src/codemod-rules.ts',
+]);
+const MAX_MODULE_LINES = 400;
 
 function textOf(file: string): string {
   return readFileSync(path.join(ROOT, file), 'utf8');
@@ -37,6 +43,18 @@ describe('dogfood/config-pins', () => {
   for (const config of LINT_CONFIGS) {
     it(`[DFL-10] [regression] ${config} holds no per-file override for the converted assertion helper`, () => {
       expect(textOf(config)).not.toContain(OVERRIDDEN_FILE);
+    });
+  }
+
+  for (const source of EXEMPTION_SOURCES) {
+    it(`[codemod-pin-1] ${source} no longer exempts codemod.ts from no-generic-error`, () => {
+      expect(textOf(source)).not.toContain('packages/cli/src/codemod.ts');
+    });
+  }
+
+  for (const file of CODEMOD_MODULES) {
+    it(`[codemod-pin-2] ${file} has at most 400 lines`, () => {
+      expect(textOf(file).trimEnd().split('\n').length).toBeLessThanOrEqual(MAX_MODULE_LINES);
     });
   }
 });
