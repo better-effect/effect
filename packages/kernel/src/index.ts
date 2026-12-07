@@ -23,6 +23,7 @@ export type {
   ReturnedValue,
   RunArgs,
   RunContext,
+  RunnableOp,
   Scope,
   SleepOptions,
   SpawnOptions,
