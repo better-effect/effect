@@ -1,11 +1,6 @@
-import { describe, expect, it } from '@rstest/core';
-import { Linter } from 'eslint';
-import type { ESLint } from 'eslint';
-import tseslint from 'typescript-eslint';
-import plugin from '../../lint-local/plugin.ts';
-
-const RULE_NAME = 'no-module-state';
-const RULE_ID = `local/${RULE_NAME}`;
+import { assert, describe, expect, it } from '@rstest/core';
+import { RULE_ID, lint, reportsOf } from './support/module-state-lint.ts';
+import type { Report } from './support/module-state-lint.ts';
 
 type MessageId =
   | 'moduleLet'
@@ -15,35 +10,12 @@ type MessageId =
   | 'unfrozenRegex'
   | 'opaqueValue';
 
-/** An expected report: the id, the source text the reported node starts with, and a text it follows. */
 type Expected = readonly [id: MessageId, at: string, after?: string];
-
-type Report = readonly [id: string, line: number, column: number];
-
-function lint(code: string): readonly Linter.LintMessage[] {
-  const rule: unknown = Reflect.get(plugin.rules, RULE_NAME);
-  expect(rule, `the plugin has the rule ${RULE_NAME}`).toBeDefined();
-  const config: Linter.Config = {
-    files: ['**/*.ts'],
-    languageOptions: { parser: tseslint.parser },
-    plugins: { local: plugin as unknown as ESLint.Plugin },
-    rules: { [RULE_ID]: 'error' },
-  };
-  return new Linter({ configType: 'flat' }).verify(code, [config], { filename: 'sample.ts' });
-}
-
-/** Every message of a run; a parse error or a foreign message keeps its text, so it fails loudly. */
-function reportsOf(code: string): readonly Report[] {
-  return lint(code).map((message): Report => {
-    const id = message.ruleId === RULE_ID ? message.messageId : undefined;
-    return [id ?? message.message, message.line, message.column];
-  });
-}
 
 function positionOf(code: string, [id, at, after]: Expected): Report {
   const from = after === undefined ? 0 : code.indexOf(after) + after.length;
   const index = code.indexOf(at, from);
-  if (index < 0) throw new Error(`the source does not hold ${at}`);
+  assert(index >= 0, `the source does not hold ${at}`);
   const before = code.slice(0, index).split('\n');
   return [id, before.length, (before.at(-1) ?? '').length + 1];
 }
