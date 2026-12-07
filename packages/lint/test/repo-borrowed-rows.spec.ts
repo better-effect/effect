@@ -105,7 +105,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     }
   });
 
-  it('[BR-4] the no-generic-error file offs stay root-only and name exact files', () => {
+  it('[BR-4] [regression] the no-generic-error file offs stay root-only and name exact files', () => {
     const offs = settingsOf(
       CATALOGUE.find((candidate) => candidate.id === 'no-generic-error'),
     ).filter((setting) => fieldOf(setting, 'level') === 'off');

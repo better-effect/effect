@@ -197,7 +197,7 @@ describe('[changed-lint-rules] the full rule set from the rows', () => {
     expect(found).toEqual([ERROR, OFF, undefined, undefined]);
   });
 
-  it('[CLR-3] the border options come from the row and nothing is added to a row that gave none', async () => {
+  it('[CLR-3] [regression] the border options come from the row and nothing is added to a row that gave none', async () => {
     const rows = [
       row(`${OURS}/airlock-at-edges`, [on({ options: [{ allowDirs: BORDER_DIRS }] })]),
       row(`${OURS}/unwrap-at-edges`, [
@@ -213,7 +213,7 @@ describe('[changed-lint-rules] the full rule set from the rows', () => {
     expect(options(rules[`${OURS}/alpha`])).toEqual([]);
   });
 
-  it('[CLR-4] a row with an off setting for the kernel is off in the kernel and an error elsewhere', async () => {
+  it('[CLR-4] [regression] a row with an off setting for the kernel is off in the kernel and an error elsewhere', async () => {
     const id = `${OURS}/kernel-boundary`;
     const sources = await sourcesOf([row(id, [on(), on({ level: 'off', files: KERNEL })])]);
     const files = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE, KERNEL_SPEC];
@@ -230,7 +230,7 @@ describe('[changed-lint-rules] the full rule set from the rows', () => {
     expect(named.filter((name) => name.endsWith('/alpha') || name.endsWith('/gamma'))).toEqual([]);
   });
 
-  it('[CLR-6] the publicExports option reaches only a rule whose schema declares it', async () => {
+  it('[CLR-6] [regression] the publicExports option reaches only a rule whose schema declares it', async () => {
     const rows = [row(`${OURS}/documented`, [on()]), row(`${OURS}/plain`, [on()])];
     const ours = plugin({ documented: rule('publicExports'), plain: rule() });
     const given = await sourcesOf(rows, { ours, publicExports: PUBLIC_EXPORTS });
@@ -250,7 +250,7 @@ describe('[changed-lint-rules] the full rule set from the rows', () => {
     }
   });
 
-  it('[CLR-1786] the promise rule is an error everywhere except the six synchronous-contract files', async () => {
+  it('[CLR-1786] [regression] the promise rule is an error everywhere except the six synchronous-contract files', async () => {
     const sources = await sourcesOf([]);
     const found = async (files: readonly string[]): Promise<readonly unknown[]> =>
       Promise.all(
@@ -290,12 +290,12 @@ describe('[changed-lint-rules] the full rule set from the rows', () => {
     }
   });
 
-  it('[CLR-8] fullSet names no assertion rule for a caller that passes no rows', async () => {
+  it('[CLR-8] [regression] fullSet names no assertion rule for a caller that passes no rows', async () => {
     expect(namedIn(await sourcesOf([row(`${OURS}/beta`, [on()])]))).not.toContain(ASSERTION);
     expect(namedIn(await sourcesOf([]))).not.toContain(ASSERTION);
   });
 
-  it('[CLR-9] the hint table has one sentence for the assertion rule and none for a rule without a hint', () => {
+  it('[CLR-9] [regression] the hint table has one sentence for the assertion rule and none for a rule without a hint', () => {
     expect(RULE_HINTS[TYPE_ASSERTION_RULE]).toMatch(/type guard/);
     expect(RULE_HINTS['no-eval']).toBeUndefined();
     expect(Object.keys(RULE_HINTS)).toEqual([TYPE_ASSERTION_RULE]);

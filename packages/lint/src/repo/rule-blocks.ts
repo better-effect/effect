@@ -10,12 +10,7 @@ import { PLUGIN_PREFIX } from '../presets.ts';
 import type { RuleEntry } from '../presets.ts';
 import { borrowedRuleId } from './host-ids.ts';
 
-export type {
-  CompilerFlag,
-  CompilerFlagNeed,
-  InternalLevel,
-  LintHost,
-} from '../catalogue.ts';
+export type { CompilerFlag, CompilerFlagNeed, InternalLevel, LintHost } from '../catalogue.ts';
 
 export type InternalGate = CatalogueGate | 'both';
 

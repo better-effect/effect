@@ -98,7 +98,8 @@ export interface BorrowedEntry {
 export interface RuleSources {
   readonly ours: ESLint.Plugin;
   readonly local: ESLint.Plugin;
-  readonly borrowed: readonly BorrowedEntry[];
+  readonly borrowed?: readonly BorrowedEntry[];
+  readonly blocks?: readonly Linter.Config[];
   readonly publicExports?: PublicExports;
 }
 
@@ -153,7 +154,7 @@ export function fullSet(sources: RuleSources): readonly Linter.Config[] {
   const source = [...ours(SOURCE_RULES), ...known([STATE_RULE])];
   const runtime = ours(RUNTIME_RULES);
   const kernel = ours([KERNEL_RULE]);
-  const borrowed: readonly (readonly [string, Linter.RuleEntry])[] = sources.borrowed.map(
+  const borrowed: readonly (readonly [string, Linter.RuleEntry])[] = (sources.borrowed ?? []).map(
     ({ id, options }) => [id, ['error', ...options]],
   );
   return [

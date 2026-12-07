@@ -103,14 +103,17 @@ async function effectiveRules(file: string): Promise<Readonly<Record<string, unk
   return isRecord(rules) ? rules : {};
 }
 
+const globMatches = (glob: string, file: string): boolean =>
+  new RegExp(`^${glob.replace(/[.+?^${}()|[\]\\]/gu, '\\$&').replaceAll('*', '.*')}$`, 'u').test(
+    file,
+  );
+
 function ruleNamesAt(blocks: readonly Linter.Config[], file: string): readonly string[] {
   return blocks
     .filter(
       (block) =>
         block.files === undefined ||
-        block.files.some(
-          (pattern) => typeof pattern === 'string' && path.matchesGlob(file, pattern),
-        ),
+        block.files.some((pattern) => typeof pattern === 'string' && globMatches(pattern, file)),
     )
     .flatMap((block) => Object.keys(block.rules ?? {}));
 }

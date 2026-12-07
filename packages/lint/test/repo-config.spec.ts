@@ -362,7 +362,7 @@ describe('[repo-config][DL-224] the both gate serves the root configs and change
     expect(await eslintEntryAt(root, SPEC_FILE, 'no-eval')).toEqual([2]);
   });
 
-  it('[RC-33] a setting with an unknown gate fails with a message naming the row', () => {
+  it('[RC-33] [regression] a setting with an unknown gate fails with a message naming the row', () => {
     const odd: RuleRow = row('odd-gate-row', [
       // @ts-expect-error the gate is none of the three gates on purpose
       setting({ gate: 'sometimes' }),
