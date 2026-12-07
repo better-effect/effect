@@ -21,6 +21,16 @@ export const DEFAULT_ALLOW_FILE = 'tools/scripts/clean-room-allow.json';
 
 export const SKIPPED_PATHS: readonly string[] = [];
 
+export const SKIPPED_DIRECTORIES: readonly string[] = [
+  'node_modules',
+  'dist',
+  'out-tsc',
+  '.nx',
+  'coverage',
+  'artifacts',
+  '.git',
+];
+
 export const CLEAN_ROOM_FORMATS: readonly string[] = ['typescript', 'tsx', 'javascript'];
 
 export const JSCPD_CONFIG = 'tools/scripts/clean-room-jscpd.json';
@@ -65,15 +75,10 @@ interface AllowEntry {
 interface Size {
   readonly minTokens: number;
   readonly minLines: number;
-  readonly ignore: readonly string[];
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isStringArray(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
 function describeError(error: unknown): string {
@@ -142,11 +147,11 @@ function loadSize(): Size | string {
   if (data.kind !== 'ok')
     return `${SIZE_CONFIG}: ${describeError(data.kind === 'defect' ? data.defect : data)}`;
   if (!isRecord(data.value)) return `${SIZE_CONFIG}: expected an object`;
-  const { minTokens, minLines, ignore } = data.value;
-  if (typeof minTokens !== 'number' || typeof minLines !== 'number' || !isStringArray(ignore)) {
-    return `${SIZE_CONFIG}: needs numbers minTokens and minLines and a list ignore`;
+  const { minTokens, minLines } = data.value;
+  if (typeof minTokens !== 'number' || typeof minLines !== 'number') {
+    return `${SIZE_CONFIG}: needs numbers minTokens and minLines`;
   }
-  return { minTokens, minLines, ignore };
+  return { minTokens, minLines };
 }
 
 function parseLocation(value: unknown): Location | undefined {
@@ -236,6 +241,11 @@ async function runJscpd(args: readonly string[], cwd: string): Promise<Ran> {
   return ran;
 }
 
+function skippedGlobs(directory: string): readonly string[] {
+  const anchor = directory.replaceAll(/[*?[\]{}]/g, '[$&]');
+  return SKIPPED_DIRECTORIES.map((name) => `${anchor}/**/${name}/**`);
+}
+
 async function scanClones(
   scan: Scan,
   extraIgnore: readonly string[],
@@ -258,7 +268,11 @@ async function scanClones(
       minTokens: scan.size.minTokens,
       minLines: scan.size.minLines,
       output: scan.dir,
-      ignore: [...scan.size.ignore, ...scan.ignore, ...extraIgnore],
+      ignore: [
+        ...[scan.upstream, ...scan.roots].flatMap(skippedGlobs),
+        ...scan.ignore,
+        ...extraIgnore,
+      ],
     }),
   );
   const ran = await runJscpd(['--config', configFile, scan.upstream, ...scan.roots], scan.cwd);
