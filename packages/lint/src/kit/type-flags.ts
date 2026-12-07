@@ -1,36 +1,31 @@
-/* eslint-disable @better-effect/no-generic-error -- the RED stubs of Q42 throw this form until #703 lands; GREEN replaces them */
 import type { Symbol as TsSymbol, Type, TypeChecker } from 'typescript';
+
+declare function notImplemented(...unused: readonly unknown[]): never;
 
 export type KnownTypeGetter = 'getAnyType' | 'getNeverType' | 'getNumberType';
 
 export type TypeTest = (type: Type) => boolean;
 
-export const typeTestOf: (
-  checker: TypeChecker,
-  getter: KnownTypeGetter,
-) => TypeTest | undefined = () => {
-  throw new Error('not implemented');
-};
+export function typeTestOf(checker: TypeChecker, getter: KnownTypeGetter): TypeTest | undefined {
+  return notImplemented(checker, getter);
+}
 
-export const isUnknownType: (checker: TypeChecker, type: Type) => boolean = () => {
-  throw new Error('not implemented');
-};
+export function isUnknownType(checker: TypeChecker, type: Type): boolean {
+  return notImplemented(checker, type);
+}
 
-export const isTypeParameterType: (type: Type) => boolean = () => {
-  throw new Error('not implemented');
-};
+export function isTypeParameterType(type: Type): boolean {
+  return notImplemented(type);
+}
 
-export const substitutionBaseOf: (type: Type) => Type | undefined = () => {
-  throw new Error('not implemented');
-};
+export function substitutionBaseOf(type: Type): Type | undefined {
+  return notImplemented(type);
+}
 
-export const typeArgumentsOf: (checker: TypeChecker, type: Type) => readonly Type[] = () => {
-  throw new Error('not implemented');
-};
+export function typeArgumentsOf(checker: TypeChecker, type: Type): readonly Type[] {
+  return notImplemented(checker, type);
+}
 
-export const aliasTargetOf: (
-  checker: TypeChecker,
-  symbol: TsSymbol,
-) => TsSymbol | undefined = () => {
-  throw new Error('not implemented');
-};
+export function aliasTargetOf(checker: TypeChecker, symbol: TsSymbol): TsSymbol | undefined {
+  return notImplemented(checker, symbol);
+}
