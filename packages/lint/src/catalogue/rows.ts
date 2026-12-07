@@ -55,7 +55,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'explicit-return-type',
-      internal: [{ gate: 'root', level: 'off', reason: 'PT-15' }],
+      internal: [rootOff(TS, 'DL-379'), { gate: 'root', level: 'error', files: SRC }],
       requires: [{ flag: 'isolatedDeclarations', value: false }],
       goal: 'Exported functions declare their return type, so op types stay visible',
       severity: 'warn',
@@ -155,6 +155,24 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
       },
       status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-foreign-fail',
+      goal: "Only an op's own fail ends that op as a failure (DL-333)",
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      docRow: 'D1 DL-333',
+      status: 'built',
+      messages: {
+        foreignFail: [
+          "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
+          "use this op's own `fail` and declare the error in this op's spec",
+        ],
+      },
     }),
   ),
   Object.freeze(
