@@ -1,8 +1,8 @@
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { git, gitBlob, hashBytes, mergeFile } from './airlocks/git.ts';
+import { git, mergeTree } from './airlocks/git.ts';
 import { frozenChanges, readDiffEndpoints } from './frozen-diff.ts';
-import { entryOf, mergeBase, refuse } from './frozen-history.ts';
+import { entryOf, mergeBase, refuse, sameEntry } from './frozen-history.ts';
 import type { GateFailure, TreeEntry } from './frozen-history.ts';
 
 export const RENAME_TRAILER_KEY = 'Rename-only';
@@ -227,28 +227,6 @@ async function proveStep(cwd: string, step: Step): Checked<Proof> {
   return ok({ ...none, problems, touched });
 }
 
-async function cleanMergeId(
-  cwd: string,
-  entries: readonly [TreeEntry, TreeEntry, TreeEntry],
-): Checked<string | undefined> {
-  const [ours, base, theirs] = entries;
-  const left = await gitBlob(cwd, ours.id);
-  if (left.kind !== 'ok') return left;
-  const middle = await gitBlob(cwd, base.id);
-  if (middle.kind !== 'ok') return middle;
-  const right = await gitBlob(cwd, theirs.id);
-  if (right.kind !== 'ok') return right;
-  const merged = await mergeFile(cwd, {
-    ours: left.value,
-    base: middle.value,
-    theirs: right.value,
-  });
-  if (merged.kind !== 'ok' || merged.value === undefined) {
-    return merged.kind === 'ok' ? ok(undefined) : merged;
-  }
-  return hashBytes(cwd, merged.value);
-}
-
 async function equalsParent(
   cwd: string,
   others: readonly string[],
@@ -275,13 +253,13 @@ async function isCleanMerge(
   const trio = await Promise.all(
     [first, fork.value, second].map(async (rev) => entryOf(cwd, rev, file)),
   );
-  const entries = trio.flatMap((entry) =>
-    entry.kind === 'ok' && entry.value !== undefined ? [entry.value] : [],
-  );
-  const [ours, base, theirs] = entries;
-  if (ours === undefined || base === undefined || theirs === undefined) return ok(false);
-  const merged = await cleanMergeId(cwd, [ours, base, theirs]);
-  return merged.kind === 'ok' ? ok(merged.value === here.id) : merged;
+  const onEverySide = trio.every((entry) => entry.kind === 'ok' && entry.value !== undefined);
+  if (!onEverySide) return ok(false);
+  const merged = await mergeTree(cwd, { ours: first, base: fork.value, theirs: second });
+  if (merged.kind !== 'ok') return merged;
+  if (merged.value.conflicted.includes(file)) return ok(false);
+  const entry = await entryOf(cwd, merged.value.tree, file);
+  return entry.kind === 'ok' ? ok(sameEntry(entry.value, here)) : entry;
 }
 
 async function mergeExplains(cwd: string, step: Step, file: string): Checked<boolean> {
