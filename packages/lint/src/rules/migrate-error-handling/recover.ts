@@ -28,7 +28,11 @@ interface Edit {
   readonly text: string;
 }
 
-export function isFunction(node: unknown): node is NodeRecord {
+type FunctionNode = NodeRecord & {
+  readonly type: 'ArrowFunctionExpression' | 'FunctionExpression';
+};
+
+export function isFunction(node: unknown): node is FunctionNode {
   return (
     isRecord(node) &&
     (node['type'] === 'ArrowFunctionExpression' || node['type'] === 'FunctionExpression')
@@ -87,9 +91,9 @@ function handlerEdit(
   const succeed = soleArg(effectArgs(body, 'succeed', site.bindings));
   if (succeed !== undefined) return succeedEdit(body, succeed, text.slice(...rangeOf(succeed)));
   const fail = soleArg(effectArgs(body, 'fail', site.bindings));
-  const failed = fail?.['callee'];
-  if (fail?.['type'] === 'NewExpression' && isRecord(failed)) {
-    const klass = text.slice(...rangeOf(failed));
+  const callee = fail?.['callee'];
+  if (fail?.['type'] === 'NewExpression' && isRecord(callee)) {
+    const klass = text.slice(...rangeOf(callee));
     failing.push({
       range: rangeOf(body),
       text: withOpName(
