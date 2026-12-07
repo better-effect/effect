@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import {
   BorderConfigError,
@@ -9,6 +10,20 @@ import { makeProjects, removeProjects } from './support/airlock-projects.ts';
 const projects = makeProjects();
 const { at } = projects;
 const SOURCE_TEXT = 'export const value = 1;\n';
+const MANIFEST = new URL('../package.json', import.meta.url);
+const OTHER_FIELDS: readonly string[] = [
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
+];
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const namesIn = (manifest: unknown, field: string): readonly string[] => {
+  const entries = isRecord(manifest) ? manifest[field] : undefined;
+  return isRecord(entries) ? Object.keys(entries) : [];
+};
 
 afterAll(() => {
   removeProjects(projects);
@@ -40,17 +55,20 @@ describe('project file airlocks', () => {
   });
 
   it('[PF-04] parseJsonText gives ok with the parsed value (valid)', () => {
-    expect(parseJsonText('{"compilerOptions":{"rootDir":"scripts"}}')).toStrictEqual({
+    expect(
+      parseJsonText('{"compilerOptions":{"rootDir":"scripts"}}', 'tsconfig.json'),
+    ).toStrictEqual({
       kind: 'ok',
       value: { compilerOptions: { rootDir: 'scripts' } },
     });
   });
 
   it('[PF-05] parseJsonText gives a failure holding a BorderConfigError for text that is not JSON (invalid)', () => {
-    const result = parseJsonText('{ "compilerOptions": ');
+    const result = parseJsonText('{ "compilerOptions": ', 'tsconfig.json');
     const error = result.kind === 'failure' ? result.error : undefined;
     expect(result.kind).toBe('failure');
     expect(error).toBeInstanceOf(BorderConfigError);
+    expect(error?.file).toBe('tsconfig.json');
     expect(error?.message.length).toBeGreaterThan(0);
   });
 
@@ -60,5 +78,12 @@ describe('project file airlocks', () => {
     expect(error.name).toBe('BorderConfigError');
     expect(error.message).toBe('cannot read');
     expect(error.file).toBe('tsconfig.json');
+  });
+
+  it('[PF-07] the lint package depends on the kernel at run time and never on core (valid)', () => {
+    const manifest: unknown = JSON.parse(readFileSync(MANIFEST, 'utf8'));
+    expect(namesIn(manifest, 'dependencies')).toContain('@better-effect/kernel');
+    const every = ['dependencies', ...OTHER_FIELDS].flatMap((field) => namesIn(manifest, field));
+    expect(every).not.toContain('@better-effect/core');
   });
 });

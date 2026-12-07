@@ -8,20 +8,20 @@ export interface BorderConfigFields {
   readonly file: string;
 }
 
-// eslint-disable-next-line @better-effect/no-name-class-mismatch -- RED stub: GREEN extends NamedError from @better-effect/core (#1985 option A)
+// eslint-disable-next-line @better-effect/no-name-class-mismatch -- RED stub: GREEN extends NamedError from @better-effect/kernel (DL-315)
 export class BorderConfigError extends Error {
   declare readonly file: string;
 
   constructor(fields: BorderConfigFields) {
     super(fields.message);
-    throw new TypeError('not implemented');
+    throw notImplemented(fields);
   }
 }
 
 export function readProjectFile(file: string): SyncResult<string | undefined, BorderConfigError> {
-  throw new TypeError(`not implemented: ${file}`);
+  throw notImplemented(file);
 }
 
-export function parseJsonText(text: string): SyncResult<unknown, BorderConfigError> {
-  throw new TypeError(`not implemented: ${text}`);
+export function parseJsonText(text: string, file: string): SyncResult<unknown, BorderConfigError> {
+  throw notImplemented(text, file);
 }

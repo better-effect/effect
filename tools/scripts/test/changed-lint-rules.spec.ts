@@ -58,6 +58,12 @@ const MODULE_STATE = 'local/no-module-state';
 const EXPORT_ALL = 'local/no-export-all';
 const ROOT_ONLY: readonly string[] = [`${TYPESCRIPT}/no-explicit-any`, 'complexity', 'max-depth'];
 const SCOPED_RULE = 'x/scoped';
+const AIRLOCK_AT_EDGES = `${OURS}/airlock-at-edges`;
+const UNWRAP_AT_EDGES = `${OURS}/unwrap-at-edges`;
+const BORDER_OPTIONS = {
+  allowDirs: ['packages/kernel'],
+  airlockDirs: ['tools/scripts/airlocks'],
+};
 const SCOPED_OPTIONS = { depth: 2 };
 const SCOPED_ROW: RepoRow = {
   id: SCOPED_RULE,
@@ -308,6 +314,14 @@ describe('[changed-lint-rules] the full rule set', () => {
       return built;
     };
     await expect(refused()).rejects.toThrow(/x\/bad.*unknown gate/u);
+  });
+
+  it('[CLR-13] both border rules get the kernel exemption and the tools airlock folder', async () => {
+    const blocks = await realBlocks([], [AIRLOCK_AT_EDGES, UNWRAP_AT_EDGES]);
+    const entries = (id: string): readonly unknown[] =>
+      blocks.flatMap((block) => (id in block.rules ? [block.rules[id]] : []));
+    expect(entries(AIRLOCK_AT_EDGES)).toEqual([['error', BORDER_OPTIONS]]);
+    expect(entries(UNWRAP_AT_EDGES)).toEqual([['error', { anywhere: true, ...BORDER_OPTIONS }]]);
   });
 
   it('[SB-5] strict-boolean-expressions is an error with its options on source and tool scripts only', async () => {

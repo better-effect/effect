@@ -4,9 +4,9 @@ export interface Border {
 }
 
 export function findBorder(filename: string, cwd: string, airlockDirs: readonly string[]): Border {
-  throw new TypeError(`not implemented: ${filename} ${cwd} ${airlockDirs.join(',')}`);
+  throw notImplemented(filename, cwd, airlockDirs);
 }
 
 export function isInBorder(filename: string, cwd: string, border: Border): boolean {
-  throw new TypeError(`not implemented: ${filename} ${cwd} ${border.borders.join(',')}`);
+  throw notImplemented(filename, cwd, border);
 }

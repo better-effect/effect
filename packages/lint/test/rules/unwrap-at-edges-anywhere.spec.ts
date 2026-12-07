@@ -1,3 +1,4 @@
+import { cwd } from 'node:process';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { rowOf } from '../../src/catalogue.ts';
 import { unwrapAtEdgesRule } from '../../src/rules/unwrap-at-edges.ts';
@@ -53,6 +54,7 @@ const BEHAVIOURS = {
   'UE-14': 'use is offered only when the rewrite drops nothing the call says',
   'UE-15': 'use is offered only where the new text binds the same way',
   'UE-16': 'a project whose configuration cannot be read is reported with the reason',
+  'UE-17': 'without anywhere an unreadable configuration changes nothing',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
@@ -156,6 +158,11 @@ const valid: readonly ValidCase[] = [
     code: TOP,
   },
   allowed('UE-09', FILE, TOP, [{ anywhere: false }]),
+  {
+    name: `[UE-17][regression] ${BEHAVIOURS['UE-17']} (valid), a broken project with no options`,
+    filename: projects.at('broken', 'src/x.ts'),
+    code: TOP,
+  },
 ];
 
 const OFFERED_AT: ExpectedReport = {
@@ -316,7 +323,7 @@ runRuleCases(
   NAME,
   unwrapAtEdgesRule,
   { valid, invalid: [...places, ...names, ...dropping, ...positions] },
-  { hosts: ['eslint', 'oxlint'] },
+  { hosts: ['eslint', 'oxlint'], cwd: cwd() },
 );
 
 describe(`${NAME} anywhere catalogue and options`, () => {
