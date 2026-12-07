@@ -164,8 +164,10 @@ describe('catalogue and the registered rules', () => {
       'no-eval',
       'no-floating-promises',
       'no-misused-promises',
+      'no-multiple-resolved',
       'no-namespace',
       'no-new-func',
+      'no-thenable',
       'no-unsafe-finally',
     ]);
     const CORE_IDS: ReadonlySet<string> = new Set([
@@ -175,8 +177,12 @@ describe('catalogue and the registered rules', () => {
       'no-new-func',
       'no-unsafe-finally',
     ]);
+    const OTHER_NAMESPACES: Readonly<Record<string, string>> = {
+      'no-thenable': 'unicorn/no-thenable',
+      'no-multiple-resolved': 'promise/no-multiple-resolved',
+    };
     const thirdPartyId = (id: string): string =>
-      CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
+      CORE_IDS.has(id) ? id : (OTHER_NAMESPACES[id] ?? `@typescript-eslint/${id}`);
     for (const row of builtBorrowed) expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
   });
 

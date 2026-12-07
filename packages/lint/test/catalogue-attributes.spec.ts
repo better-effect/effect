@@ -107,7 +107,9 @@ describe('catalogue row attributes', () => {
       'consistent-type-imports',
       'no-floating-promises',
       'no-misused-promises',
+      'no-multiple-resolved',
       'no-namespace',
+      'no-thenable',
     ]) {
       expect(rowOf(id)?.kind, id).toBe('borrowed');
       expect(rowOf(id)?.status, id).toBe('built');
