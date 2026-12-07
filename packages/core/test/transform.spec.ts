@@ -449,7 +449,7 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc01-79] dropping a failure with an undefined-returning handler', async () => {
     const methods = ['log', 'warn', 'error', 'info', 'debug'] as const;
-    const originals = methods.map((name) => Reflect.get(console, name) as unknown);
+    const originals = methods.map((name): unknown => Reflect.get(console, name));
     const called: string[] = [];
     for (const name of methods) {
       Reflect.set(console, name, () => {

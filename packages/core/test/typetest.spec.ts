@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
+import { unreachable } from '../../kernel/src/unreachable.ts';
 
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
 const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
@@ -59,6 +60,18 @@ function compileConfig(configPath: string): Compiled {
   return { status: child.status, diagnostics: parseDiagnostics(child.stdout) };
 }
 
+function compilerOptionsOf(file: string): Readonly<Record<string, unknown>> {
+  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const options: unknown =
+    typeof parsed === 'object' && parsed !== null
+      ? Reflect.get(parsed, 'compilerOptions')
+      : undefined;
+  if (typeof options !== 'object' || options === null) {
+    return unreachable(`${file} has no compilerOptions object`);
+  }
+  return Object.fromEntries(Object.entries(options));
+}
+
 let mainCompile: Compiled | undefined;
 function compileFixture(): Compiled {
   mainCompile ??= compileConfig(CONFIG_PATH);
@@ -76,14 +89,11 @@ function compileSource(
     for (const [file, text] of Object.entries({ ...extraFiles, [name]: source })) {
       writeFileSync(join(dir, file), text);
     }
-    const tsconfig = JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) as {
-      compilerOptions: Record<string, unknown>;
-    };
     writeFileSync(
       join(dir, 'tsconfig.json'),
       JSON.stringify({
         extends: '../../../../tsconfig.base.json',
-        compilerOptions: tsconfig.compilerOptions,
+        compilerOptions: compilerOptionsOf(CONFIG_PATH),
         include: [name],
       }),
     );
@@ -142,11 +152,9 @@ describe('core/typetest', () => {
       expect(fixtureText).not.toMatch(/:\s*any\b|<any[,>]|\bas any\b|\bany\[\]|\|\s*any\b/);
       expect(fixtureText).not.toMatch(/[\w)\]]!(?!=)/);
       expect(fixtureText).not.toMatch(/import\s+\*|export\s+\*/);
-      const config = JSON.parse(readFileSync(CONFIG_PATH, 'utf8')) as {
-        compilerOptions: Record<string, unknown>;
-      };
-      expect(config.compilerOptions['target']).toBe('es2024');
-      expect(config.compilerOptions['lib']).toEqual(['es2024', 'esnext.disposable', 'dom']);
+      const options = compilerOptionsOf(CONFIG_PATH);
+      expect(options['target']).toBe('es2024');
+      expect(options['lib']).toEqual(['es2024', 'esnext.disposable', 'dom']);
     },
     COMPILE_TIMEOUT_MS,
   );
