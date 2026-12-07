@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { ESLint } from 'eslint';
-import type { Linter, SourceCode } from 'eslint';
+import type { Linter, Scope, SourceCode } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { listSourceFiles } from '../project.ts';
 import type { CheckFinding } from '../types.ts';
@@ -61,6 +61,14 @@ export interface SiteLinter {
   readonly plugins: NonNullable<Linter.Config['plugins']>;
   readonly rules: Linter.RulesRecord;
   readonly typed: boolean;
+}
+
+export function resolveVariable(scope: Scope.Scope, name: string): Scope.Variable | undefined {
+  for (let current: Scope.Scope | null = scope; current !== null; current = current.upper) {
+    const variable = current.set.get(name);
+    if (variable !== undefined) return variable;
+  }
+  return undefined;
 }
 
 function outcomeText(site: FixSite): string {

@@ -10,6 +10,7 @@ import {
   applyEdits,
   hasCommentIn,
   lintSiteFile,
+  resolveVariable,
   siteLinter,
   testFilesOf,
 } from './fix-sites.ts';
@@ -262,14 +263,6 @@ function isAirlockImport(
     imported.name === 'airlock' &&
     isAirlockSource(declaration.source.value, file)
   );
-}
-
-function resolveVariable(scope: Scope.Scope, name: string): Scope.Variable | undefined {
-  for (let current: Scope.Scope | null = scope; current !== null; current = current.upper) {
-    const variable = current.set.get(name);
-    if (variable !== undefined) return variable;
-  }
-  return undefined;
 }
 
 function recorderRule(found: FileRecord[]): Rule.RuleModule {
