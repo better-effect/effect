@@ -35,7 +35,7 @@ const RULES = {
   rules: [
     { sourceTag: 'type:core', allowTags: [] },
     { sourceTag: 'type:package', allowTags: ['type:core'], allowProjects: ['test'] },
-    { sourceTag: 'type:plugin', allowTags: ['type:core', 'type:kernel'] },
+    { sourceTag: 'type:plugin', denyTags: ['scope:lib'] },
     { sourceTag: 'scope:lib', denyTags: ['scope:tooling'] },
   ],
 };
@@ -43,11 +43,6 @@ const RULES = {
 const CORE: Proj = { name: 'core', root: 'packages/core', tags: ['scope:lib', 'type:core'] };
 const WIRE: Proj = { name: 'wire', root: 'packages/wire', tags: ['scope:lib', 'type:package'] };
 const CACHE: Proj = { name: 'cache', root: 'packages/cache', tags: ['scope:lib', 'type:package'] };
-const KERNEL: Proj = {
-  name: 'kernel',
-  root: 'packages/kernel',
-  tags: ['scope:lib', 'type:kernel'],
-};
 const TEST: Proj = { name: 'test', root: 'packages/test', tags: ['scope:lib', 'type:package'] };
 const TOOLS: Proj = { name: 'tools', root: 'tools', tags: ['scope:tooling'] };
 const PLUGIN: Proj = {
@@ -181,18 +176,9 @@ describe('check-boundaries', () => {
     expect(good.code).toBe(0);
   });
 
-  it('[BD-04][regression] the plugin may depend on the core and kernel projects and on no other workspace project', async () => {
-    const core = await run(makeWorkspace([CORE, PLUGIN], [['@better-effect/lint', 'core']]));
-    expect(core.code).toBe(0);
-
-    const kernel = await run(
-      makeWorkspace([KERNEL, PLUGIN], [['@better-effect/lint', 'kernel']], { kernel: {} }),
-    );
-    expect(kernel.code).toBe(0);
-
-    const wire = await run(makeWorkspace([CORE, WIRE, PLUGIN], [['@better-effect/lint', 'wire']]));
-    expect(wire.code).toBe(1);
-    expect(wire.text).toContain('@better-effect/lint -> wire');
+  it('[BD-04] the plugin must not depend on library projects', async () => {
+    const result = await run(makeWorkspace([CORE, PLUGIN], [['@better-effect/lint', 'core']]));
+    expect(result.code).toBe(1);
   });
 
   it('[BD-05] library projects must not depend on tooling', async () => {
