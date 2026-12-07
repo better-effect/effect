@@ -1,3 +1,4 @@
+import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Fixer, Node, SourceCode } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nodesOf, rangeOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -182,178 +183,184 @@ function timeoutOrElseOperands(
     : undefined;
 }
 
-export const migrateConcurrencyRule: YagniRule = Object.freeze(defineYagniRule({
-  name: 'migrate-concurrency',
-  meta: {
-    type: 'problem',
-    fixable: 'code',
-    schema: [],
-    docs: {
-      description:
-        'Replace Effect forEach, all, race, timeout and fork with all, any, timeout and scope.',
-      url: guideUrl('concurrency'),
-    },
-    messages: messagesOf('migrate-concurrency'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    let bindings: Bindings = new Map();
-    let consumed = new WeakSet<object>();
-
-    const replaceCall = (node: NodeRecord, text: string) => (fixer: Fixer) =>
-      fixer.replaceTextRange(span(node), text);
-
-    const isTypedNonArray = (operand: NodeRecord): boolean => {
-      const services = getTypedServices(context);
-      if (services === undefined) return false;
-      const type = services.checker.getTypeAtLocation(services.toTsNode(asNode(operand)));
-      return NON_ARRAY_ITERABLE.test(services.checker.typeToString(type));
-    };
-
-    const fallback = (node: Node, messageId: string): void => {
-      context.report({ node, messageId });
-    };
-    const pending = (node: NodeRecord, parts: readonly NodeRecord[]): boolean => {
-      if (!parts.some((part) => hasPendingInnerUse(asNode(part), bindings, true))) return false;
-      context.report({ node: asNode(node), messageId: 'pendingInner' });
-      return true;
-    };
-
-    const migrateAll = (node: NodeRecord, member: string): void => {
-      const code = context.sourceCode;
-      const args = nodesOf(node['arguments']);
-      const isForEach = member === 'forEach';
-      const operands = allOperands(args, isForEach);
-      if (operands === undefined) {
-        fallback(asNode(node), 'fallbackConcurrency');
-        return;
-      }
-      const { source, mapper, options } = operands;
-      const plan = planOptions(code, options);
-      if (plan.kind === 'manual') {
-        fallback(asNode(node), 'fallbackConcurrency');
-        return;
-      }
-      if (pending(node, args)) return;
-      const spread = isForEach && (isSyntacticNonArray(source) || isTypedNonArray(source));
-      const sourceText = isForEach
-        ? `${receiverText(code, source, spread)}.map(${code.getText(asNode(mapper ?? source))})`
-        : code.getText(asNode(source));
-      const inner = `${emittedName(code, 'all')}(${sourceText}, ${plan.text})`;
-      context.report({
-        node: asNode(node),
-        messageId: 'autoAll',
-        fix: replaceCall(
-          node,
-          plan.discard ? `${emittedName(code, 'map')}(${inner}, () => undefined)` : inner,
-        ),
-      });
-    };
-
-    const migrateRace = (node: NodeRecord, member: string): void => {
-      const code = context.sourceCode;
-      const args = nodesOf(node['arguments']);
-      const wanted = member === 'race' ? 2 : 1;
-      if (args.length !== wanted || args.some((arg) => arg['type'] === 'SpreadElement')) {
-        fallback(asNode(node), 'fallbackConcurrency');
-        return;
-      }
-      if (pending(node, args)) return;
-      const list = args.map((arg) => code.getText(asNode(arg)));
-      const text =
-        member === 'race'
-          ? `${emittedName(code, 'any')}([${list.join(', ')}])`
-          : `${emittedName(code, 'any')}(${list.join('')})`;
-      context.report({ node: asNode(node), messageId: 'autoAny', fix: replaceCall(node, text) });
-    };
-
-    const reportTimeout = (node: NodeRecord, operand: NodeRecord, rest: string): void => {
-      const code = context.sourceCode;
-      context.report({
-        node: asNode(node),
-        messageId: 'autoTimeout',
-        fix: replaceCall(
-          node,
-          `${emittedName(code, 'timeout')}(${code.getText(asNode(operand))}, ${rest})`,
-        ),
-      });
-    };
-
-    const migrateTimeout = (node: NodeRecord): void => {
-      const code = context.sourceCode;
-      const args = nodesOf(node['arguments']);
-      const [operand, duration] = args;
-      const ms =
-        duration === undefined ? undefined : durationToMs(asNode(duration), bindings, code);
-      if (args.length !== 2 || operand === undefined || ms === undefined) {
-        fallback(asNode(node), 'fallbackTimeoutShape');
-        return;
-      }
-      if (pending(node, [operand])) return;
-      reportTimeout(node, operand, ms);
-    };
-
-    const migrateTimeoutOrElse = (node: NodeRecord): void => {
-      const code = context.sourceCode;
-      const operands = timeoutOrElseOperands(
-        nodesOf(node['arguments']),
-        bindings,
-        code,
-      );
-      if (operands === undefined) {
-        fallback(asNode(node), 'fallbackTimeoutShape');
-        return;
-      }
-      const { operand, orElse, ms } = operands;
-      const value = succeedFallbackText(code, orElse, bindings);
-      if (value === undefined) {
-        fallback(asNode(node), 'fallbackTimeoutFallback');
-        return;
-      }
-      if (pending(node, [operand])) return;
-      reportTimeout(node, operand, `${ms}, { orElse: ${value} }`);
-    };
-
-    const migrateFork = (node: NodeRecord): void => {
-      const plan = planFork({ sourceCode: context.sourceCode, bindings, consumed }, node);
-      if (plan === undefined) {
-        fallback(asNode(node), 'fallbackFiber');
-        return;
-      }
-      context.report({
-        node: asNode(node),
-        messageId: 'autoScope',
-        fix: (fixer: Fixer) => fixer.replaceTextRange([plan.range[0], plan.range[1]], plan.text),
-      });
-    };
-
-    const migrateEffectMember = (record: NodeRecord, member: string): void => {
-      if (isForkCall(record, bindings)) migrateFork(record);
-      else if (member === 'forEach' || member === 'all') migrateAll(record, member);
-      else if (member === 'race' || member === 'raceAll') migrateRace(record, member);
-      else if (member === 'timeout') migrateTimeout(record);
-      else if (member === 'timeoutOrElse') migrateTimeoutOrElse(record);
-    };
-
-    const check = (node: Node): void => {
-      const record = asRecord(node);
-      const use = resolveCallee(record, bindings);
-      if (use === undefined) return;
-      if (use.module === 'Fiber') {
-        if (!consumed.has(record)) fallback(node, 'fallbackFiber');
-        return;
-      }
-      if (use.module === 'Effect') migrateEffectMember(record, use.member);
-    };
-
-    return {
-      Program(program: Node): void {
-        consumed = new WeakSet<object>();
-        if (isProgramNode(program)) {
-          bindings = collectBindingsWithGlobals(context.sourceCode, program);
-        }
+const createMigrateConcurrencyRule = (): YagniRule =>
+  defineYagniRule({
+    name: 'migrate-concurrency',
+    meta: {
+      type: 'problem',
+      fixable: 'code',
+      schema: [],
+      docs: {
+        description:
+          'Replace Effect forEach, all, race, timeout and fork with all, any, timeout and scope.',
+        url: guideUrl('concurrency'),
       },
-      CallExpression: check,
-    };
-  },
-}));
+      messages: messagesOf('migrate-concurrency'),
+    },
+    defaultOptions: [],
+    createOnce: (context) => {
+      let bindings: Bindings = new Map();
+      let consumed = new WeakSet<object>();
+
+      const replaceCall = (node: NodeRecord, text: string) => (fixer: Fixer) =>
+        fixer.replaceTextRange(span(node), text);
+
+      const isTypedNonArray = (operand: NodeRecord): boolean => {
+        const services = getTypedServices(context);
+        if (services === undefined) return false;
+        const type = services.checker.getTypeAtLocation(services.toTsNode(asNode(operand)));
+        return NON_ARRAY_ITERABLE.test(services.checker.typeToString(type));
+      };
+
+      const fallback = (node: Node, messageId: string): void => {
+        context.report({ node, messageId });
+      };
+      const pending = (node: NodeRecord, parts: readonly NodeRecord[]): boolean => {
+        if (!parts.some((part) => hasPendingInnerUse(asNode(part), bindings, true))) return false;
+        context.report({ node: asNode(node), messageId: 'pendingInner' });
+        return true;
+      };
+
+      const migrateAll = (node: NodeRecord, member: string): void => {
+        const code = context.sourceCode;
+        const args = nodesOf(node['arguments']);
+        const isForEach = member === 'forEach';
+        const operands = allOperands(args, isForEach);
+        if (operands === undefined) {
+          fallback(asNode(node), 'fallbackConcurrency');
+          return;
+        }
+        const { source, mapper, options } = operands;
+        const plan = planOptions(code, options);
+        if (plan.kind === 'manual') {
+          fallback(asNode(node), 'fallbackConcurrency');
+          return;
+        }
+        if (pending(node, args)) return;
+        const spread = isForEach && (isSyntacticNonArray(source) || isTypedNonArray(source));
+        const sourceText = isForEach
+          ? `${receiverText(code, source, spread)}.map(${code.getText(asNode(mapper ?? source))})`
+          : code.getText(asNode(source));
+        const inner = `${emittedName(code, 'all')}(${sourceText}, ${plan.text})`;
+        context.report({
+          node: asNode(node),
+          messageId: 'autoAll',
+          fix: replaceCall(
+            node,
+            plan.discard ? `${emittedName(code, 'map')}(${inner}, () => undefined)` : inner,
+          ),
+        });
+      };
+
+      const migrateRace = (node: NodeRecord, member: string): void => {
+        const code = context.sourceCode;
+        const args = nodesOf(node['arguments']);
+        const wanted = member === 'race' ? 2 : 1;
+        if (args.length !== wanted || args.some((arg) => arg['type'] === 'SpreadElement')) {
+          fallback(asNode(node), 'fallbackConcurrency');
+          return;
+        }
+        if (pending(node, args)) return;
+        const list = args.map((arg) => code.getText(asNode(arg)));
+        const text =
+          member === 'race'
+            ? `${emittedName(code, 'any')}([${list.join(', ')}])`
+            : `${emittedName(code, 'any')}(${list.join('')})`;
+        context.report({ node: asNode(node), messageId: 'autoAny', fix: replaceCall(node, text) });
+      };
+
+      const reportTimeout = (node: NodeRecord, operand: NodeRecord, rest: string): void => {
+        const code = context.sourceCode;
+        context.report({
+          node: asNode(node),
+          messageId: 'autoTimeout',
+          fix: replaceCall(
+            node,
+            `${emittedName(code, 'timeout')}(${code.getText(asNode(operand))}, ${rest})`,
+          ),
+        });
+      };
+
+      const migrateTimeout = (node: NodeRecord): void => {
+        const code = context.sourceCode;
+        const args = nodesOf(node['arguments']);
+        const [operand, duration] = args;
+        const ms =
+          duration === undefined ? undefined : durationToMs(asNode(duration), bindings, code);
+        if (args.length !== 2 || operand === undefined || ms === undefined) {
+          fallback(asNode(node), 'fallbackTimeoutShape');
+          return;
+        }
+        if (pending(node, [operand])) return;
+        reportTimeout(node, operand, ms);
+      };
+
+      const migrateTimeoutOrElse = (node: NodeRecord): void => {
+        const code = context.sourceCode;
+        const operands = timeoutOrElseOperands(nodesOf(node['arguments']), bindings, code);
+        if (operands === undefined) {
+          fallback(asNode(node), 'fallbackTimeoutShape');
+          return;
+        }
+        const { operand, orElse, ms } = operands;
+        const value = succeedFallbackText(code, orElse, bindings);
+        if (value === undefined) {
+          fallback(asNode(node), 'fallbackTimeoutFallback');
+          return;
+        }
+        if (pending(node, [operand])) return;
+        reportTimeout(node, operand, `${ms}, { orElse: ${value} }`);
+      };
+
+      const migrateFork = (node: NodeRecord): void => {
+        const plan = planFork({ sourceCode: context.sourceCode, bindings, consumed }, node);
+        if (plan === undefined) {
+          fallback(asNode(node), 'fallbackFiber');
+          return;
+        }
+        context.report({
+          node: asNode(node),
+          messageId: 'autoScope',
+          fix: (fixer: Fixer) => fixer.replaceTextRange([plan.range[0], plan.range[1]], plan.text),
+        });
+      };
+
+      const migrateEffectMember = (record: NodeRecord, member: string): void => {
+        if (isForkCall(record, bindings)) migrateFork(record);
+        else if (member === 'forEach' || member === 'all') migrateAll(record, member);
+        else if (member === 'race' || member === 'raceAll') migrateRace(record, member);
+        else if (member === 'timeout') migrateTimeout(record);
+        else if (member === 'timeoutOrElse') migrateTimeoutOrElse(record);
+      };
+
+      const check = (node: Node): void => {
+        const record = asRecord(node);
+        const use = resolveCallee(record, bindings);
+        if (use === undefined) return;
+        if (use.module === 'Fiber') {
+          if (!consumed.has(record)) fallback(node, 'fallbackFiber');
+          return;
+        }
+        if (use.module === 'Effect') migrateEffectMember(record, use.member);
+      };
+
+      return {
+        Program(program: Node): void {
+          consumed = new WeakSet<object>();
+          if (isProgramNode(program)) {
+            bindings = collectBindingsWithGlobals(context.sourceCode, program);
+          }
+        },
+        CallExpression: check,
+      };
+    },
+  });
+
+const withEslintCreate = (rule: YagniRule): YagniRule => {
+  eslintCompatPlugin({ rules: { 'migrate-concurrency': rule } });
+  return rule;
+};
+
+export const migrateConcurrencyRule: YagniRule = Object.freeze(
+  withEslintCreate(createMigrateConcurrencyRule()),
+);

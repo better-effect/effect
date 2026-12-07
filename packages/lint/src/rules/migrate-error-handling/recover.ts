@@ -4,8 +4,6 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
-import { canIntroduceName } from '../../kit/names.ts';
-import { scopeAt } from '../../kit/node-guards.ts';
 import { withOpName } from '../../kit/op-naming.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
@@ -14,6 +12,7 @@ export interface RecoverContext {
   readonly sourceCode: SourceCode;
   readonly bindings: ReadonlyMap<string, EffectBinding>;
   readonly opNameFor: (call: NodeRecord, explicit?: string) => string;
+  readonly errorName: (call: NodeRecord) => string;
 }
 
 export interface RecoverPlan {
@@ -143,15 +142,6 @@ function isValueHandler(site: RecoverContext, value: unknown): boolean {
   return soleArg(effectArgs(body, 'succeed', site.bindings)) !== undefined;
 }
 
-export function freshErrorName(sourceCode: SourceCode, call: NodeRecord): string {
-  const scope = scopeAt(sourceCode, call);
-  let name = 'e';
-  for (let counter = 2; scope !== null && !canIntroduceName(scope, name); counter += 1) {
-    name = `e${String(counter)}`;
-  }
-  return name;
-}
-
 function callable(site: RecoverContext, handler: NodeRecord, argument: string): string {
   const text = site.sourceCode.getText(asNode(handler));
   if (handler['type'] === 'Identifier' || handler['type'] === 'MemberExpression') {
@@ -172,7 +162,7 @@ function planOrElse(
   operand: NodeRecord,
   entries: readonly Entry[],
 ): RecoverPlan {
-  const name = freshErrorName(site.sourceCode, call);
+  const name = site.errorName(call);
   const orElse = emittedName(site.sourceCode, 'orElse');
   const rethrow = withOpName(
     `${emittedName(site.sourceCode, 'op')}<{ errors: typeof ${name} }>()(async ({ fail }) => fail(${name}))`,
