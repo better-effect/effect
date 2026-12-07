@@ -40,15 +40,12 @@ import type {
 } from 'typescript';
 import type { FactoryGraph, FactoryNode } from '../compose.ts';
 
-/** One spread of a factory map into the layer object, resolved to its map. */
 export interface MapSpread {
-  /** Identifier used in the spread. */
   readonly local: string;
   readonly file: string;
   readonly nodes: readonly FactoryNode[];
 }
 
-/** Everything the compose stage reads from an entry file, without type information. */
 export interface EntryAnalysis {
   readonly sf: SourceFile | undefined;
   readonly wireCall: CallExpression | undefined;
@@ -56,11 +53,9 @@ export interface EntryAnalysis {
   readonly layerDecl: VariableDeclaration | undefined;
   readonly spreads: readonly MapSpread[];
   readonly graph: FactoryGraph;
-  /** Why the wire call cannot be composed (empty when it can). */
   readonly problem: string | undefined;
 }
 
-/** Peels parentheses, `as` and `satisfies` off an expression. */
 export function unwrap(expression: Expression): Expression {
   let current = expression;
   while (
@@ -73,7 +68,6 @@ export function unwrap(expression: Expression): Expression {
   return current;
 }
 
-/** Calls `visit` for the node and every descendant. */
 export function walk(node: Node, visit: (node: Node) => void): void {
   visit(node);
   forEachChild(node, (child) => {
@@ -81,7 +75,6 @@ export function walk(node: Node, visit: (node: Node) => void): void {
   });
 }
 
-/** Names of every identifier in the subtree. */
 export function identifierCounts(node: Node): Map<string, number> {
   const counts = new Map<string, number>();
   walk(node, (n) => {
@@ -90,7 +83,6 @@ export function identifierCounts(node: Node): Map<string, number> {
   return counts;
 }
 
-/** The top-level `const name = ...` of a file. */
 export function topLevelConst(sf: SourceFile, name: string): VariableDeclaration | undefined {
   for (const statement of sf.statements) {
     if (!isVariableStatement(statement)) continue;
@@ -164,7 +156,6 @@ function readsOf(fn: SignatureDeclaration): readonly string[] {
   return reads;
 }
 
-/** The factories of a top-level const whose object literal holds only functions; undefined for anything else. */
 export function factoryMap(
   declaration: VariableDeclaration,
   file: string,
@@ -241,7 +232,6 @@ function relativeNamedBindings(statement: Statement): NamedImports | undefined {
   return bindings !== undefined && isNamedImports(bindings) ? bindings : undefined;
 }
 
-/** The named relative import specifiers of a file that bind `local`. */
 function relativeNamedImports(
   sf: SourceFile,
   local: string,
@@ -261,7 +251,6 @@ function relativeNamedImports(
   return found;
 }
 
-/** Follows the named relative imports of `local`; the last match wins, an unresolvable one is reported as a string. */
 function resolveImportedTarget(
   program: Program,
   sf: SourceFile,
@@ -278,7 +267,6 @@ function resolveImportedTarget(
   return result;
 }
 
-/** Finds the map that one spread identifier names: a const of the entry file or a named relative import. */
 function resolveSpread(program: Program, sf: SourceFile, local: string): MapSpread | string {
   const own = topLevelConst(sf, local);
   const resolved: ImportedTarget | string =
@@ -293,7 +281,6 @@ function resolveSpread(program: Program, sf: SourceFile, local: string): MapSpre
   return { local, file: owner.fileName, nodes };
 }
 
-/** Orders factories after what they read; reports the keys of one cycle when there is one. */
 export function orderFactories(nodes: readonly FactoryNode[]): {
   readonly order: readonly FactoryNode[];
   readonly cycle: readonly string[];
@@ -337,7 +324,6 @@ function findCycle(
 
 const EMPTY_GRAPH = (entry: string): FactoryGraph => ({ entry, factories: [], cycle: [] });
 
-/** Resolves every spread of a layer object; a string is the problem that stopped it. */
 function resolveSpreads(
   program: Program,
   sf: SourceFile,
@@ -355,7 +341,6 @@ function resolveSpreads(
   return spreads;
 }
 
-/** Reads an entry file: its first `wire(identifier)` call, the layer object it names and the factory maps spread into it. */
 export function analyseEntry(program: Program, entry: string): EntryAnalysis {
   const sf = program.getSourceFile(entry);
   const none = (problem?: string): EntryAnalysis => ({

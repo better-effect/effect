@@ -1,20 +1,15 @@
-// What the `lint:api` reader and its rules ask about files, declarations and exports. A rule imports from
-// here, never a value from `lint-api.ts`, which imports the rules.
 import path from 'node:path';
 import ts from 'typescript';
 
-/** The path of `file` from `root`, with `/` separators. */
 export function relativeFile(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/');
 }
 
-/** True for a `private` or `protected` declaration. */
 export function isHidden(declaration: ts.Declaration | ts.JSDocSignature): boolean {
   const flags = ts.getCombinedModifierFlags(declaration);
   return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
-/** True when a step of the alias chain says `type`: the name is no value for a consumer. */
 export function isTypeOnly(checker: ts.TypeChecker, exported: ts.Symbol): boolean {
   const chain = new Set<ts.Symbol>();
   let step: ts.Symbol | undefined = exported;
@@ -26,13 +21,11 @@ export function isTypeOnly(checker: ts.TypeChecker, exported: ts.Symbol): boolea
   return declarations.some((node) => ts.isTypeOnlyImportOrExportDeclaration(node));
 }
 
-/** A name as another module exports it: where an alias takes it from. */
 interface Origin {
   readonly specifier: ts.Expression;
   readonly name: string;
 }
 
-/** The module and name an import or export declaration takes from; none for a name of its own module. */
 function originOf(declaration: ts.Declaration): Origin | undefined {
   if (ts.isImportClause(declaration)) {
     return { specifier: declaration.parent.moduleSpecifier, name: 'default' };
@@ -46,7 +39,6 @@ function originOf(declaration: ts.Declaration): Origin | undefined {
   return specifier === undefined ? undefined : { specifier, name: text };
 }
 
-/** True when the alias hands the value on: no step to its declaration says `type`. */
 function aliasGivesValue(checker: ts.TypeChecker, alias: ts.Symbol, seen: Set<string>): boolean {
   if ((alias.flags & ts.SymbolFlags.Alias) === 0) return true;
   const declaration = alias.declarations?.[0];
@@ -61,7 +53,6 @@ function aliasGivesValue(checker: ts.TypeChecker, alias: ts.Symbol, seen: Set<st
   return source === undefined || givesValue(checker, source, origin.name, seen);
 }
 
-/** The `export *` statements of the module whose source exports the name. */
 function wildcardsFor(
   checker: ts.TypeChecker,
   moduleSymbol: ts.Symbol,
@@ -95,10 +86,6 @@ function givesValue(
   );
 }
 
-/**
- * True when a consumer of the module gets the exported name as a value: some route to its declaration has
- * no `type` step. Unlike `isTypeOnly` it also follows `export *` and `export type *`.
- */
 export function isValueExport(
   checker: ts.TypeChecker,
   moduleSymbol: ts.Symbol,

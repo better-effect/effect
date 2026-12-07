@@ -11,11 +11,9 @@ const MEMO =
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
-/** A plain async function whose only statement is `statement`. */
 const inAsync = (statement: string): string =>
   withHeader(`const main = async () => { ${statement} };`);
 
-/** A rewrite: one `autoMemo` report and the given output. */
 const rewrite = (name: string, code: string, output: string): InvalidCase => ({
   name,
   code,
@@ -23,7 +21,6 @@ const rewrite = (name: string, code: string, output: string): InvalidCase => ({
   output,
 });
 
-/** A fallback: one report and no fix. */
 const fallback = (name: string, code: string, messageId: string): InvalidCase => ({
   name,
   code,

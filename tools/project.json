@@ -14,8 +14,11 @@
         "{workspaceRoot}/nx.json",
         "{workspaceRoot}/AGENTS.md",
         "{workspaceRoot}/pnpm-lock.yaml",
+        "{workspaceRoot}/.husky/*",
         "{workspaceRoot}/.changeset/**/*",
         "{workspaceRoot}/.github/workflows/ci.yml",
+        "{workspaceRoot}/.github/workflows/merge-queue.yml",
+        "{workspaceRoot}/.github/workflows/**/*",
         "{workspaceRoot}/**/tsconfig*.json"
       ],
       "executor": "nx:run-commands",
@@ -32,11 +35,13 @@
     },
     "lint": {
       "executor": "nx:run-commands",
+      "inputs": ["default", "lintConfig", "^production", "{workspaceRoot}/packages/**/*.ts"],
       "options": {
         "commands": [
           "oxlint --deny-warnings tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts"
+          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
+          "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
+          "node --conditions=@better-effect/source tools/scripts/check-unused-disables.ts"
         ],
         "parallel": false
       }
@@ -154,6 +159,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/pr-size.ts"
+      }
+    },
+    "queue-verdict": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/run-queue-verdict.ts"
       }
     },
     "vocabulary": {
