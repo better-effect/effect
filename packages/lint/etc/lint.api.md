@@ -6,7 +6,7 @@
 
 import type { Rule } from '@oxlint/plugins';
 
-// @public
+// @public (undocumented)
 export interface BetterEffectLintPlugin {
     // (undocumented)
     readonly configs: {
@@ -135,7 +135,7 @@ export type Confidence = 'high' | 'medium' | 'low';
 // @public (undocumented)
 export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>>;
 
-// @public
+// @public (undocumented)
 export type CoreCallee = (callee: unknown) => string | undefined;
 
 // @public (undocumented)
@@ -245,7 +245,7 @@ export const MESSAGE_KEY_WINS: ReadonlySet<string>;
 // @public
 export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>>;
 
-// @public
+// @public (undocumented)
 export type NodeRecord = {
     readonly [key: string]: unknown;
 };
@@ -273,7 +273,7 @@ export type Presets = Readonly<Record<PresetName, PresetRules>>;
 // @public (undocumented)
 export const presets: Presets;
 
-// @public
+// @public (undocumented)
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 
 // @public (undocumented)
@@ -294,22 +294,27 @@ export type RuleId = 'migrate-imports' | 'migrate-pipe' | 'migrate-tagged-error'
 // @public (undocumented)
 export type RuleLevel = 'error' | 'warn' | 'off';
 
-// @public
+// @public (undocumented)
 export interface RuleMeta {
+    // (undocumented)
     readonly cites: readonly string[];
     // (undocumented)
     readonly fix: RuleFix;
+    // (undocumented)
     readonly fixMessage: string;
     // (undocumented)
     readonly id: RuleName;
     // (undocumented)
     readonly needs: RuleNeeds;
+    // (undocumented)
     readonly only?: 'migrate-from-effect';
+    // (undocumented)
     readonly severity: Exclude<Severity, 'off'>;
+    // (undocumented)
     readonly tier: 1 | 2;
 }
 
-// @public
+// @public (undocumented)
 export interface RuleModule {
     // (undocumented)
     readonly create: (context: unknown) => {
@@ -331,13 +336,13 @@ export interface RuleModule {
     };
 }
 
-// @public
-export type RuleName = 'no-unsafe-transient' | 'core-mcwa-only' | 'explicit-return-type' | 'explicit-scope-exit' | 'forward-signal' | 'loop-checks-signal' | 'max-wrapper-depth' | 'migrate-cache' | 'migrate-combinators' | 'migrate-concurrency' | 'migrate-error-handling' | 'migrate-gen' | 'migrate-imports' | 'migrate-logging' | 'migrate-pipe' | 'migrate-promise-interop' | 'migrate-resources' | 'migrate-run' | 'migrate-schedule' | 'migrate-schema' | 'migrate-services' | 'migrate-tagged-error' | 'migrate-time' | 'name-your-ops' | 'no-ambient-clock' | 'no-ambient-deps' | 'no-catch-all-in-op' | 'no-comments' | 'no-detached-work' | 'no-duration-string' | 'no-dynamic-span-name' | 'no-effect-data-shape' | 'no-effect-import' | 'no-escaping-lease-value' | 'no-fail-without-return' | 'no-floating-op' | 'no-floating-spawn' | 'no-generator-ops' | 'no-generic-error' | 'no-handle-in-op-body' | 'no-ignored-outcome' | 'no-instanceof-failure' | 'no-instant-network-retry' | 'no-leaked-secret' | 'no-leaky-failure-body' | 'no-magic-option-values' | 'no-manual-release' | 'no-nested-run' | 'no-nonexhaustive-switch' | 'no-orphan-promise' | 'no-pipe-chains' | 'no-platform-duplicate' | 'no-promise-all-in-op' | 'no-raw-throwing-call' | 'no-renamed-api' | 'no-result-in-factory' | 'no-retry-if' | 'no-runtime-sniffing' | 'airlock-at-edges' | 'no-shared-op-state' | 'no-signal-swallow' | 'no-suspicious-duration' | 'no-name-class-mismatch' | 'no-tag-on-data' | 'no-throw-in-op' | 'no-throwing-parse' | 'no-top-level-await' | 'kernel-boundary' | 'no-weakmap-side-table' | 'no-unannotated-factory' | 'no-unbounded-capacity' | 'no-unbounded-repeat' | 'no-underscore-tag' | 'no-unfiltered-retry' | 'no-unlisted-secret' | 'no-unmapped-failure' | 'no-unused-deps' | 'no-use-in-stream-callback' | 'race-semantics' | 'require-abandon-after' | 'require-using' | 'suggest-extract' | 'no-duplicate-error-name' | 'unwrap-at-edges';
+// @public (undocumented)
+export type RuleName = 'no-unsafe-transient' | 'core-mcwa-only' | 'explicit-return-type' | 'explicit-scope-exit' | 'forward-signal' | 'loop-checks-signal' | 'max-wrapper-depth' | 'migrate-cache' | 'migrate-combinators' | 'migrate-concurrency' | 'migrate-error-handling' | 'migrate-gen' | 'migrate-imports' | 'migrate-logging' | 'migrate-pipe' | 'migrate-promise-interop' | 'migrate-resources' | 'migrate-run' | 'migrate-schedule' | 'migrate-schema' | 'migrate-services' | 'migrate-tagged-error' | 'migrate-time' | 'name-your-ops' | 'no-ambient-clock' | 'no-ambient-deps' | 'no-catch-all-in-op' | 'no-comments' | 'no-detached-work' | 'no-duration-string' | 'no-dynamic-span-name' | 'no-effect-data-shape' | 'no-effect-import' | 'no-escaping-lease-value' | 'no-fail-without-return' | 'no-floating-op' | 'no-floating-spawn' | 'no-generator-ops' | 'no-generic-error' | 'no-handle-in-op-body' | 'no-ignored-outcome' | 'no-instanceof-failure' | 'no-instant-network-retry' | 'no-leaked-secret' | 'no-leaky-failure-body' | 'no-magic-option-values' | 'no-manual-release' | 'no-nested-run' | 'no-nonexhaustive-switch' | 'no-orphan-promise' | 'no-pipe-chains' | 'no-platform-duplicate' | 'no-promise-all-in-op' | 'no-raw-throwing-call' | 'no-renamed-api' | 'no-result-in-factory' | 'no-retry-if' | 'no-runtime-sniffing' | 'airlock-at-edges' | 'no-shared-op-state' | 'no-signal-swallow' | 'no-suspicious-duration' | 'no-name-class-mismatch' | 'no-tag-on-data' | 'no-throw-in-op' | 'no-throwing-parse' | 'no-top-level-await' | 'kernel-boundary' | 'no-weakmap-side-table' | 'no-unannotated-factory' | 'no-unbounded-capacity' | 'no-unbounded-repeat' | 'no-underscore-tag' | 'no-unfiltered-retry' | 'no-unlisted-secret' | 'no-undeclared-use' | 'no-unmapped-failure' | 'no-unused-deps' | 'no-use-in-stream-callback' | 'race-semantics' | 'require-abandon-after' | 'require-using' | 'suggest-extract' | 'no-duplicate-error-name' | 'unwrap-at-edges';
 
 // @public (undocumented)
 export type RuleNeeds = 'syntax' | 'syntax-subset' | 'types';
 
-// @public
+// @public (undocumented)
 export interface RuleOptions {
     // (undocumented)
     'airlock-at-edges': {
@@ -397,7 +402,7 @@ export interface RuleOptions {
     };
 }
 
-// @public
+// @public (undocumented)
 export type Severity = RuleLevel;
 
 // @public
@@ -428,7 +433,7 @@ export interface YagniPlugin {
 
 // Warnings were encountered during analysis:
 //
-// dist/types.d.ts:127:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
+// dist/types.d.ts:100:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
