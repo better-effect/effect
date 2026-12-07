@@ -330,4 +330,39 @@ describe('process documents state the queued decisions', () => {
     states(AGENTS, '- **No comments in code', ...LINT_EXCEPTION);
     states(CODE_REVIEW, '4. **Standards.**', ...LINT_EXCEPTION);
   });
+
+  it('[PD-23] the RED scope texts of AGENTS.md and docs/process.md say generated files never count as out of RED scope and name red-scope', () => {
+    states(
+      AGENTS,
+      '- **RED scope',
+      'red-scope',
+      'linguist-generated=true',
+      '.gitattributes',
+      'never counts as out of RED scope',
+      2475,
+    );
+    states(
+      PROCESS,
+      '**RED scope',
+      'red-scope',
+      'linguist-generated=true',
+      '.gitattributes',
+      'never counts as out of RED scope',
+      2475,
+    );
+  });
+
+  it('[PD-24] the Gates table, the preflight and the RED runbooks list red-scope', () => {
+    const gates = gatesSection();
+    expect(gates.find((line) => line.startsWith('| Pull request'))).toContain('`red-scope`');
+    expect(
+      gates.find((line) =>
+        line.startsWith(
+          'node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <RED sha>',
+        ),
+      ),
+    ).toBeDefined();
+    states(`${RUNBOOKS}/red-review.md`, '4. **Form**', 'check-red-scope.ts');
+    states(RED, '4. Prove RED:', 'check-red-scope.ts');
+  });
 });
