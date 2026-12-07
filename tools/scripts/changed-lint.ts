@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import process, { argv, cwd, env } from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -42,6 +42,11 @@ type Configured =
 interface Linted {
   readonly code: number;
   readonly remaining: readonly string[];
+}
+
+interface Target {
+  readonly file: string;
+  readonly target: string;
 }
 
 type Command =
@@ -211,19 +216,32 @@ async function lintListed(
   return lines.length === 0 ? 0 : EXIT_FINDINGS;
 }
 
-function isOutside(root: string, file: string): boolean {
-  const inside = path.relative(root, path.resolve(root, file));
+function isOutside(root: string, target: string): boolean {
+  const inside = path.relative(root, target);
   return inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside);
+}
+
+function targetsOf(root: string, files: readonly string[]): Outcome<readonly Target[]> {
+  const outsideOf = (file: string): Outcome<readonly Target[]> => ({
+    ok: false,
+    reason: `${file} is outside the repository`,
+  });
+  const named = files.find((file) => isOutside(root, path.resolve(root, file)));
+  if (named !== undefined) return outsideOf(named);
+  const missing = files.find((file) => !existsSync(path.join(root, file)));
+  if (missing !== undefined) return { ok: false, reason: `${missing} does not exist` };
+  const base = realpathSync(root);
+  const value = files.map((file) => ({ file, target: realpathSync(path.join(root, file)) }));
+  const escaped = value.find(({ target }) => isOutside(base, target));
+  return escaped === undefined ? { ok: true, value } : outsideOf(escaped.file);
 }
 
 async function sweepFiles(root: string, rule: string, files: readonly string[]): Promise<number> {
   const configured = await configOf(root);
   if (!configured.ok) return refuse(configured.reason);
   const sweeper = createSweeper(configured.config, root);
-  const outside = files.find((file) => isOutside(root, file));
-  if (outside !== undefined) return refuse(`${outside} is outside the repository`);
-  const missing = files.find((file) => !existsSync(path.join(root, file)));
-  if (missing !== undefined) return refuse(`${missing} does not exist`);
+  const targets = targetsOf(root, files);
+  if (!targets.ok) return refuse(targets.reason);
   for (const file of files) {
     const fixable = settled(await sweeper.hasAutofix(file, rule));
     if (!fixable.ok) return refuse(fixable.reason);
@@ -233,12 +251,12 @@ async function sweepFiles(root: string, rule: string, files: readonly string[]):
     }
   }
   let rewritten = 0;
-  for (const file of files) {
-    const text = readFileSync(path.join(root, file), 'utf8');
+  for (const { file, target } of targets.value) {
+    const text = readFileSync(target, 'utf8');
     const swept = settled(await sweeper.sweptText(file, rule, text));
     if (!swept.ok) return refuse(swept.reason);
     if (swept.value === text) continue;
-    writeFileSync(path.join(root, file), swept.value);
+    writeFileSync(target, swept.value);
     rewritten += 1;
   }
   say(
