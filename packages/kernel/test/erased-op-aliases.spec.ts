@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
-import { erasedOpSpellingsOf } from './support/erased-op-spellings.ts';
+import { ALIAS_FILE, erasedOpSpellingsOf } from './support/erased-op-spellings.ts';
 
 const SAMPLE_FILE = 'sample.ts';
 const KERNEL_SRC = new URL('../src/', import.meta.url);
@@ -102,13 +102,39 @@ describe('erased op aliases', () => {
     ]);
   });
 
-  it('[regression] the detector allows the right-hand side of AnyOp and RunnableOp only', () => {
+  it('[regression] the detector allows the right-hand side of AnyOp and RunnableOp in types.ts only', () => {
     const text = [
       'export type AnyOp = Op<unknown, unknown, never>;',
       'export type RunnableOp = Op<unknown, unknown, unknown>;',
       'export type Mine = Op<unknown, unknown, never>;',
     ].join('\n');
-    expect(spellingsOf(text)).toEqual([{ file: SAMPLE_FILE, line: 3, shape: 'holding' }]);
+    expect(erasedOpSpellingsOf(ALIAS_FILE, text)).toEqual([
+      { file: ALIAS_FILE, line: 3, shape: 'holding' },
+    ]);
+  });
+
+  it('[regression] the detector reports an AnyOp or RunnableOp alias declared in another file', () => {
+    const text = [
+      'export type AnyOp = Op<unknown, unknown, never>;',
+      'export type RunnableOp = Op<unknown, unknown, unknown>;',
+    ].join('\n');
+    expect(spellingsOf(text)).toEqual([
+      { file: SAMPLE_FILE, line: 1, shape: 'holding' },
+      { file: SAMPLE_FILE, line: 2, shape: 'runnable' },
+    ]);
+  });
+
+  it('[regression] the detector reports a types.ts alias that has the shape of the other alias or sits in a module block', () => {
+    const text = [
+      'export type AnyOp = Op<unknown, unknown, unknown>;',
+      'declare module "x" {',
+      '  type RunnableOp = Op<unknown, unknown, unknown>;',
+      '}',
+    ].join('\n');
+    expect(erasedOpSpellingsOf(ALIAS_FILE, text)).toEqual([
+      { file: ALIAS_FILE, line: 1, shape: 'runnable' },
+      { file: ALIAS_FILE, line: 3, shape: 'runnable' },
+    ]);
   });
 
   it('[new] kernel and core sources spell no erased op shape outside its alias', () => {

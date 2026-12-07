@@ -10,7 +10,12 @@ export interface ErasedOpSpelling {
 
 export const OP_TYPE_NAME = 'Op';
 
-export const ALIAS_NAMES: readonly string[] = ['AnyOp', 'RunnableOp'];
+export const ALIAS_FILE = 'kernel/src/types.ts';
+
+export const ALIAS_SHAPES: ReadonlyMap<string, ErasedOpShape> = new Map([
+  ['AnyOp', 'holding'],
+  ['RunnableOp', 'runnable'],
+]);
 
 const RUNNABLE_KINDS: readonly ts.SyntaxKind[] = [
   ts.SyntaxKind.UnknownKeyword,
@@ -34,12 +39,14 @@ function shapeOf(node: ts.TypeReferenceNode): ErasedOpShape | undefined {
   return sameKinds(kinds, HOLDING_KINDS) ? 'holding' : undefined;
 }
 
-function isAliasDefinition(node: ts.TypeReferenceNode): boolean {
+function isAliasDefinition(file: string, node: ts.TypeReferenceNode): boolean {
   const { parent } = node;
   return (
+    file === ALIAS_FILE &&
     ts.isTypeAliasDeclaration(parent) &&
     parent.type === node &&
-    ALIAS_NAMES.includes(parent.name.text)
+    ts.isSourceFile(parent.parent) &&
+    ALIAS_SHAPES.get(parent.name.text) === shapeOf(node)
   );
 }
 
@@ -47,9 +54,9 @@ export function erasedOpSpellingsOf(file: string, text: string): readonly Erased
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const found: ErasedOpSpelling[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isTypeReferenceNode(node) && !isAliasDefinition(node)) {
+    if (ts.isTypeReferenceNode(node)) {
       const shape = shapeOf(node);
-      if (shape !== undefined) {
+      if (shape !== undefined && !isAliasDefinition(file, node)) {
         const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
         found.push({ file, line, shape });
       }
