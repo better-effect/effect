@@ -113,6 +113,46 @@ export function rulesFromBlocks(blocks: readonly ConfigBlock[], file: string): E
   return normalizeRules(merged);
 }
 
+const ANY_SEGMENT = 'a';
+const SAMPLE_ROOT = 'a.ts';
+const TRAILING_RECURSIVE = /\/\*\*$/u;
+const LEADING_RECURSIVE = /\*\*\//gu;
+const STAR = /\*/gu;
+
+export function sampleFileOf(pattern: string): string {
+  return pattern
+    .replace(TRAILING_RECURSIVE, `/${SAMPLE_ROOT}`)
+    .replace(LEADING_RECURSIVE, `${ANY_SEGMENT}/`)
+    .replace(STAR, ANY_SEGMENT);
+}
+
+export function sampleFilesOf(blocks: readonly ConfigBlock[]): readonly string[] {
+  const patterns = blocks.flatMap((block) => block.files ?? []);
+  return [...new Set([SAMPLE_ROOT, ...patterns.map(sampleFileOf)])];
+}
+
+function levelOf(entry: unknown): string | undefined {
+  const head = Array.isArray(entry) ? asList(entry)[0] : entry;
+  return typeof head === 'string' ? head : undefined;
+}
+
+export function missingRules(
+  host: HostName,
+  file: string,
+  expected: EffectiveRules,
+  actual: EffectiveRules,
+): readonly string[] {
+  const found = normalizeRules(actual);
+  return Object.entries(normalizeRules(expected)).flatMap(([name, entry]) => {
+    const wanted = levelOf(entry);
+    const level = levelOf(found[name]);
+    if (level === undefined) return [`row ${name} is missing in ${host} for ${file}`];
+    return level === wanted
+      ? []
+      : [`row ${name} is ${level} in ${host} for ${file}, the generator says ${wanted ?? ''}`];
+  });
+}
+
 function toBlock(entry: unknown): ConfigBlock[] {
   if (!isRecord(entry)) {
     return [];
