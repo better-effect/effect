@@ -207,7 +207,11 @@ function expectOneSourceOnlyFullList(entries: readonly Readonly<Record<string, u
     level: levelIn(entry),
   }));
   expect(shapes).toEqual([
-    { keys: ['files', 'rules'], files: [SOURCE_GLOB], level: FULL_LIST_LEVEL },
+    {
+      keys: ['files', 'name', 'plugins', 'rules'],
+      files: [SOURCE_GLOB],
+      level: FULL_LIST_LEVEL,
+    },
   ]);
   expect(naming.at(-1)).toBe(full[0]);
 }
