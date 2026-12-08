@@ -2,7 +2,7 @@ import { op, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_MEMO_CAPACITY, DEFAULT_SHARE_IN_FLIGHT, memo } from '../src/index.ts';
+import { DEFAULT_MEMO_CAPACITY, DEFAULT_MEMO_IN_FLIGHT, memo } from '../src/index.ts';
 import { typeOnly } from './support/expect-type.ts';
 import { failure, id } from './support/memo-fixtures.ts';
 import type { Failure } from './support/memo-fixtures.ts';
@@ -240,6 +240,12 @@ describe('cache/memo', () => {
       memo((prefix: string, suffix: string) => l.factory(`${prefix}${suffix}`));
       // @ts-expect-error -- a factory with an object argument needs `key`
       memo((input: { readonly id: string }) => l.factory(input.id), { ttl: 1 });
+      // @ts-expect-error -- the boolean option is gone
+      memo(l.factory, { key: id, shareInFlight: false });
+      // @ts-expect-error -- only 'share' and 'separate' are values
+      memo(l.factory, { key: id, inFlight: 'shared' });
+      // @ts-expect-error -- a boolean is not a value
+      memo(l.factory, { key: id, inFlight: true });
     });
 
     for (const bad of [Number.NaN, -5]) {
@@ -259,21 +265,54 @@ describe('cache/memo', () => {
     expect(throwing.loads).toHaveLength(2);
   });
 
-  it('[s2-only] sharing can be turned off', async () => {
+  it('[V-16] concurrent loads share by default and with inFlight share', async () => {
+    const clock = fakeClock();
+    for (const options of [{ key: id, inFlight: 'share' } as const, { key: id }]) {
+      const l = loader<string, number, never>(always(succeed(1, 10)));
+      const m = memo(l.factory, options);
+      const both = [call(m('k'), { clock }), call(m('k'), { clock })];
+      await flush();
+      expect(l.loads).toHaveLength(1);
+      await clock.advance(10);
+      expect(await Promise.all(both)).toStrictEqual([
+        { kind: 'ok', value: 1 },
+        { kind: 'ok', value: 1 },
+      ]);
+    }
+    expect(DEFAULT_MEMO_IN_FLIGHT).toBe('share');
+    expect(Object.keys(await import('../src/index.ts'))).not.toContain('DEFAULT_SHARE_IN_FLIGHT');
+  });
+
+  it('[V-16] inFlight separate gives each call its own load', async () => {
     const clock = fakeClock();
     const l = loader<string, number, never>((_k, n) => succeed(n, n === 1 ? 20 : 10));
-    const m = memo(l.factory, { key: id, shareInFlight: false });
+    const m = memo(l.factory, { key: id, inFlight: 'separate' });
     const first = call(m('k'), { clock });
     const second = call(m('k'), { clock });
     await flush();
     expect(l.loads).toHaveLength(2);
     await clock.advance(10);
-    expect(await second).toEqual({ kind: 'ok', value: 2 });
+    expect(await second).toStrictEqual({ kind: 'ok', value: 2 });
     await clock.advance(10);
-    expect(await first).toEqual({ kind: 'ok', value: 1 });
-    expect(await call(m('k'), { clock })).toEqual({ kind: 'ok', value: 1 });
+    expect(await first).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await call(m('k'), { clock })).toStrictEqual({ kind: 'ok', value: 1 });
     expect(l.loads).toHaveLength(2);
-    expect(DEFAULT_SHARE_IN_FLIGHT).toBe(true);
+  });
+
+  it('[V-16] inFlight is read once at the call', async () => {
+    const clock = fakeClock();
+    const l = loader<string, number, never>(always(succeed(1, 10)));
+    const options: { key: typeof id; inFlight: 'share' | 'separate' } = {
+      key: id,
+      inFlight: 'separate',
+    };
+    const m = memo(l.factory, options);
+    options.inFlight = 'share';
+    const both = [call(m('k'), { clock }), call(m('k'), { clock })];
+    await flush();
+    expect(l.loads).toHaveLength(2);
+    await clock.advance(10);
+    await Promise.all(both);
   });
 
   it('[new] memo and batch are separate features', async () => {
