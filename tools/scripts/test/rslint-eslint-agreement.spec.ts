@@ -256,13 +256,13 @@ describe('rslint and ESLint agree on typescript-eslint findings', () => {
     const compared = (finding: Finding): boolean =>
       inViolations(finding) && eslintRules.includes(finding.rule);
     const verdict = compareHosts(runFor('rslint'), runFor('eslint'), compared);
-    expect(verdict).toEqual({ agree: true, problems: [], differences: [] });
+    expect(verdict).toStrictEqual({ agree: true, problems: [], differences: [] });
     expect(typedTriples(runFor('eslint'), compared).length).toBeGreaterThan(0);
   });
 
   it('[RA-02][regression] on the repository lint targets neither host reports a typescript-eslint finding', () => {
     for (const host of HOSTS) {
-      expect({ host, triples: typedTriples(runFor(host), outsideViolations) }).toEqual({
+      expect({ host, triples: typedTriples(runFor(host), outsideViolations) }).toStrictEqual({
         host,
         triples: [],
       });
@@ -279,7 +279,7 @@ describe('rslint and ESLint agree on typescript-eslint findings', () => {
       const level = effectiveLevel(applying, rule);
       return level === undefined || level === 'off';
     });
-    expect(missing).toEqual([]);
+    expect(missing).toStrictEqual([]);
   });
 
   it('[RA-04] the root rslint config turns require-await off only for the unreachable spec', async () => {
@@ -296,7 +296,7 @@ describe('rule ownership', () => {
     const rslintOnly = rulesTurnedOn(await loadConfigBlocks(RSLINT_CONFIG)).filter(
       (rule) => !eslintRules.includes(rule),
     );
-    expect(rslintOnly).toEqual([DOT_NOTATION]);
+    expect(rslintOnly).toStrictEqual([DOT_NOTATION]);
   });
 });
 
@@ -306,19 +306,19 @@ describe('agreement verdicts', () => {
   it('[RA-05] a host that exits with status 137 is a problem, never an agreement on no findings', () => {
     const crashed = syntheticRun({ status: 137 }, []);
     const healthy = syntheticRun({}, []);
-    expect(compareHosts(crashed, healthy, outsideViolations)).toEqual({
+    expect(compareHosts(crashed, healthy, outsideViolations)).toStrictEqual({
       agree: false,
       problems: ['rslint exit status 137, expected 1'],
       differences: [],
     });
-    expect(compareHosts(healthy, crashed, outsideViolations).problems).toEqual([
+    expect(compareHosts(healthy, crashed, outsideViolations).problems).toStrictEqual([
       'eslint exit status 137, expected 1',
     ]);
   });
 
   it('[RA-06] two empty finding sets agree, and a difference names the side and the triple', () => {
     const empty = syntheticRun({}, []);
-    expect(compareHosts(empty, empty, outsideViolations)).toEqual({
+    expect(compareHosts(empty, empty, outsideViolations)).toStrictEqual({
       agree: true,
       problems: [],
       differences: [],
@@ -329,10 +329,10 @@ describe('agreement verdicts', () => {
       outsideViolations,
     );
     expect(verdict.agree).toBe(false);
-    expect(verdict.differences).toEqual([`only rslint: ${finding.file}:3:${finding.rule}`]);
-    expect(compareHosts(empty, syntheticRun({}, [finding]), outsideViolations).differences).toEqual(
-      [`only eslint: ${finding.file}:3:${finding.rule}`],
-    );
+    expect(verdict.differences).toStrictEqual([`only rslint: ${finding.file}:3:${finding.rule}`]);
+    expect(
+      compareHosts(empty, syntheticRun({}, [finding]), outsideViolations).differences,
+    ).toStrictEqual([`only eslint: ${finding.file}:3:${finding.rule}`]);
   });
 
   it('[RA-07] findings of other rules and a repeated finding do not break an agreement', () => {
@@ -342,6 +342,6 @@ describe('agreement verdicts', () => {
       syntheticRun({}, [finding]),
       outsideViolations,
     );
-    expect(verdict).toEqual({ agree: true, problems: [], differences: [] });
+    expect(verdict).toStrictEqual({ agree: true, problems: [], differences: [] });
   });
 });

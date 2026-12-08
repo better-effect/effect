@@ -77,6 +77,7 @@
     "no-implied-eval": "error",
     "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
     "import/no-namespace": "error",
+    "import/no-cycle": ["error", { "ignoreTypes": true }],
     "local/no-export-all": "error",
     "oxc/no-accumulating-spread": "error",
     "unicorn/no-array-sort": ["error", { "allowExpressionStatement": false }],
