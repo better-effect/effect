@@ -65,7 +65,7 @@ function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: Inval
   return { valid, invalid: [...cases.invalid] };
 }
 
-const isRuleModule = (value: unknown): value is Rule.RuleModule =>
+export const isRuleModule = (value: unknown): value is Rule.RuleModule =>
   typeof value === 'object' && value !== null && 'create' in value;
 
 type EslintSuite = Parameters<EslintRuleTester['run']>[2];

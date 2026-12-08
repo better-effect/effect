@@ -129,6 +129,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
         ]),
       ],
     },
+    {
+      id: '@typescript-eslint/promise-function-async',
+      host: ESLINT,
+      internal: [on(['packages/kernel/src/internal/context.ts'])],
+    },
     { ...plain('@typescript-eslint/no-implied-eval', ALL), ids: { oxlint: 'no-implied-eval' } },
     {
       id: 'import/consistent-type-specifier-style',
