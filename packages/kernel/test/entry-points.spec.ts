@@ -124,7 +124,6 @@ const ROOT_TYPES_KEPT: readonly string[] = [
   'Task',
   'TimeoutOptions',
   'UnknownTags',
-  'UseArg',
   'ValueOf',
   'ValuesOf',
 ];
