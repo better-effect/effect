@@ -173,8 +173,8 @@ function parseClone(value: unknown): Clone | undefined {
 function parseReport(file: string): readonly Clone[] | undefined {
   const parsed = settleSync(() => readJson(file));
   if (parsed.kind !== 'ok') return undefined;
-  const report = parsed.value;
-  const duplicates = isRecord(report) ? report['duplicates'] : undefined;
+  const contents = parsed.value;
+  const duplicates = isRecord(contents) ? contents['duplicates'] : undefined;
   if (!Array.isArray(duplicates)) return undefined;
   const clones: Clone[] = [];
   for (const duplicate of duplicates) {
