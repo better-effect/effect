@@ -116,6 +116,24 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('@typescript-eslint/no-explicit-any', ALL),
     plain('@typescript-eslint/no-non-null-assertion', ALL),
     plain('@typescript-eslint/prefer-nullish-coalescing', TYPED),
+    {
+      id: '@typescript-eslint/switch-exhaustiveness-check',
+      host: TYPED,
+      internal: [
+        on(TS, [
+          {
+            allowDefaultCaseForExhaustiveSwitch: true,
+            considerDefaultExhaustiveForUnions: false,
+            requireDefaultForNonUnion: true,
+          },
+        ]),
+      ],
+    },
+    {
+      id: '@typescript-eslint/promise-function-async',
+      host: ESLINT,
+      internal: [on(['packages/kernel/src/internal/context.ts'])],
+    },
     { ...plain('@typescript-eslint/no-implied-eval', ALL), ids: { oxlint: 'no-implied-eval' } },
     {
       id: 'import/consistent-type-specifier-style',

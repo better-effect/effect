@@ -6,12 +6,7 @@
   "tags": ["scope:tooling"],
   "targets": {
     "test": {
-      "dependsOn": [
-        {
-          "projects": ["kernel"],
-          "target": "build"
-        }
-      ],
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "inputs": [
         "default",
         "^production",
@@ -192,6 +187,7 @@
       }
     },
     "vocabulary": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
