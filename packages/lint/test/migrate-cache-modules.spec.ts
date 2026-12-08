@@ -1,9 +1,11 @@
+import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 import { lineCount, relativeTargets } from './support/module-split.ts';
+import { sourceFileOf } from './support/airlocks/source-file.ts';
 
 const RULES_DIR = resolve(import.meta.dirname, '../src/rules');
 const MODULE_DIR = join(RULES_DIR, 'migrate-cache');
@@ -16,7 +18,6 @@ const MODULE_LINE_LIMIT = 400;
 
 const ENTRY_EXPORTS: readonly string[] = [KEY_NAME, 'migrateCacheRule'];
 
-/** The four modules beside the entry and their runtime exports, by path inside the rules folder. */
 const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   'migrate-cache/cache-file.ts': [
     'isFunctionExpression',
@@ -31,7 +32,6 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
 };
 const MODULE_NAMES = Object.keys(MODULE_EXPORTS);
 
-/** Modules of the folder `migrate-cache` that depend on the entry and on nothing else, one spelling each. */
 const ENTRY_SPELLINGS: ReadonlyArray<readonly [string, string]> = [
   ['a type import', "import type { Options } from '../migrate-cache.js';"],
   ['a value import', "import { migrateCacheRule } from '../migrate-cache.ts';"],
@@ -68,17 +68,14 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
 }
 
-/** Loads one module by a computed path, so the spec compiles before the module exists. */
 async function load(name: string): Promise<Readonly<Record<string, unknown>>> {
   const loaded: unknown = await import(pathToFileURL(rulePath(name)).href);
-  if (!isObject(loaded)) throw new Error(`${name} did not load as a module`);
+  assert(isObject(loaded), `${name} did not load as a module`);
   return loaded;
 }
 
-/** The names that the top-level variable statements of a module declare. */
 function declaredVariables(file: string, text: string): readonly string[] {
-  return ts
-    .createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  return sourceFileOf(file, text, ts.ScriptTarget.Latest, true)
     .statements.filter((statement) => ts.isVariableStatement(statement))
     .flatMap((statement) =>
       statement.declarationList.declarations.map((declaration) => declaration.name.getText()),
@@ -88,16 +85,16 @@ function declaredVariables(file: string, text: string): readonly string[] {
 describe('lint/migrate-cache-modules', () => {
   it('[MC-01] [regression] the entry keeps its two runtime exports (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
     expect(entry[KEY_NAME]).toBe(KEY_VALUE);
   });
 
   it('[MC-02] each module exports its own names and the entry passes the key name on (valid)', async () => {
     expect(missingModules()).toEqual([]);
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
-      expect(Object.keys(await load(name)).sort(), name).toEqual([...exported].sort());
+      expect(Object.keys(await load(name)).toSorted(), name).toEqual([...exported].toSorted());
     }
     const keyModule = await load(KEY_MODULE);
     expect(entry[KEY_NAME]).toBe(keyModule[KEY_NAME]);

@@ -1,5 +1,4 @@
 import { describe, expect, it } from '@rstest/core';
-import { airlock } from '../../kernel/src/airlock.ts';
 import { reportEnding } from '../../kernel/src/internal/ending.ts';
 import { op } from '../../kernel/src/op.ts';
 import { settle } from '../../kernel/src/outcome.ts';
@@ -8,9 +7,11 @@ import { resource } from '../src/resource.ts';
 import { run } from '../../kernel/src/run.ts';
 import { NamedError } from '../../kernel/src/named-error.ts';
 import type { Op } from '../../kernel/src/types.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { classifiedWithoutRetry } from '../../kernel/test/support/classified-without-retry.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import { untilAborted } from '../../kernel/test/support/ops.ts';
+import { abortAware, onAbort, throwNow, untilAborted } from '../../kernel/test/support/ops.ts';
 
 const boom = new Error('boom');
 const gone = new Error('gone');
@@ -19,7 +20,7 @@ class Busy extends NamedError('Busy')<{ cause: unknown }> {
   readonly transient = true as const;
 }
 
-const waiting: Op<never> = op('characterization-waiting')<never>((ctx) => untilAborted(ctx.signal));
+const waiting: Op<never> = abortAware();
 
 function throwingProducer(before: readonly Op<never>[]): Iterable<Op<never>> {
   return {
@@ -30,7 +31,7 @@ function throwingProducer(before: readonly Op<never>[]): Iterable<Op<never>> {
           const value = before[index];
           index += 1;
           if (value === undefined) {
-            throw boom;
+            return throwNow(boom);
           }
           return { done: false, value };
         },
@@ -41,28 +42,34 @@ function throwingProducer(before: readonly Op<never>[]): Iterable<Op<never>> {
 
 describe('core/src characterization (T-1241)', () => {
   it('airlock checks the abort before the retry count', async () => {
-    const controller = new AbortController();
+    const controller = abortController();
     let asked = 0;
     const random = (): number => {
       asked += 1;
       return 0.5;
     };
-    const busy = airlock({
-      classify: (thrown) => new Busy({ cause: thrown }),
-      times: 0,
-    })((signal) => untilAborted(signal).catch(() => Promise.reject(new Error('busy'))));
+    const busy = classifiedWithoutRetry(
+      (thrown) => new Busy({ cause: thrown }),
+      async (signal) => {
+        const failing = deferred<never>();
+        onAbort(signal, () => {
+          failing.reject(new Error('busy'));
+        });
+        return failing.promise;
+      },
+    );
     const pending = run(busy, {}, { clock: manualClock(), random, signal: controller.signal });
     controller.abort('halt');
-    expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'halt' });
     expect(asked).toBe(0);
   });
 
   it('race and any treat a producer that throws first as a defect', async () => {
-    expect(await run(race(throwingProducer([])))).toEqual({
+    expect(await run(race(throwingProducer([])))).toStrictEqual({
       kind: 'defect',
       defect: boom,
     });
-    expect(await run(any(throwingProducer([])))).toEqual({
+    expect(await run(any(throwingProducer([])))).toStrictEqual({
       kind: 'defect',
       defect: boom,
     });
@@ -70,13 +77,13 @@ describe('core/src characterization (T-1241)', () => {
 
   it('any aborts the started op when the producer throws later', async () => {
     const aborted: unknown[] = [];
-    const watched: Op<never> = op('characterization-watched')<never>((ctx) =>
-      untilAborted(ctx.signal).catch((reason: unknown) => {
-        aborted.push(reason);
-        throw reason;
-      }),
-    );
-    expect(await run(any(throwingProducer([watched])))).toEqual({
+    const watched: Op<never> = op('characterization-watched')<never>(async (ctx) => {
+      onAbort(ctx.signal, () => {
+        aborted.push(ctx.signal.reason);
+      });
+      return untilAborted(ctx.signal);
+    });
+    expect(await run(any(throwingProducer([watched])))).toStrictEqual({
       kind: 'defect',
       defect: boom,
     });
@@ -84,12 +91,11 @@ describe('core/src characterization (T-1241)', () => {
   });
 
   it('any stops starting ops once the caller is aborted', async () => {
-    const controller = new AbortController();
+    const controller = abortController();
     const startedB: string[] = [];
-    // A bare op function (no op() guard) so a start under an aborted signal is still recorded.
-    const b: Op<never> = (_deps, ctx) => {
+    const unguardedB: Op<never> = async (_deps, ctx) => {
       startedB.push('b');
-      return untilAborted(ctx?.signal ?? new AbortController().signal);
+      return untilAborted(ctx?.signal ?? abortController().signal);
     };
     const input: Iterable<Op<never>> = {
       [Symbol.iterator]: () => {
@@ -102,18 +108,18 @@ describe('core/src characterization (T-1241)', () => {
             }
             if (step === 2) {
               controller.abort('halt');
-              return { done: false, value: b };
+              return { done: false, value: unguardedB };
             }
             return { done: true, value: undefined };
           },
         };
       },
     };
-    expect(await run(any(input), {}, { signal: controller.signal })).toEqual({
+    expect(await run(any(input), {}, { signal: controller.signal })).toStrictEqual({
       kind: 'aborted',
       reason: 'halt',
     });
-    expect(startedB).toEqual([]);
+    expect(startedB).toStrictEqual([]);
   });
 
   it('a race that started nothing because the caller aborted is aborted, not empty', async () => {
@@ -125,36 +131,36 @@ describe('core/src characterization (T-1241)', () => {
         },
       }),
     });
-    const first = new AbortController();
-    expect(await run(race(abortingEmpty(first)), {}, { signal: first.signal })).toEqual({
+    const first = abortController();
+    expect(await run(race(abortingEmpty(first)), {}, { signal: first.signal })).toStrictEqual({
       kind: 'aborted',
       reason: 'halt',
     });
-    const second = new AbortController();
-    expect(await run(any(abortingEmpty(second)), {}, { signal: second.signal })).toEqual({
+    const second = abortController();
+    expect(await run(any(abortingEmpty(second)), {}, { signal: second.signal })).toStrictEqual({
       kind: 'aborted',
       reason: 'halt',
     });
   });
 
   it('settle trusts an aborted ending the op recorded for the value it throws', async () => {
-    const recorded: Op<never> = (_deps, ctx) => {
+    const recorded: Op<never> = async (_deps, ctx) => {
       reportEnding(ctx, { kind: 'aborted', value: gone, errors: ['lost'] });
       return Promise.reject(gone);
     };
-    expect(await run(settle(recorded))).toEqual({
+    expect(await run(settle(recorded))).toStrictEqual({
       kind: 'ok',
       value: { kind: 'aborted', reason: gone, errors: ['lost'] },
     });
   });
 
   it('resource keeps the abort reason when the shielded acquire throws after the abort', async () => {
-    const controller = new AbortController();
+    const controller = abortController();
     const gate = deferred<undefined>();
     const thrown = new Error('acquire');
     const acquire: Op<number> = op('characterization-acquire')(async () => {
       await gate.promise;
-      throw thrown;
+      return throwNow(thrown);
     });
     const pending = run(
       resource(acquire, () => undefined),
@@ -163,7 +169,7 @@ describe('core/src characterization (T-1241)', () => {
     );
     controller.abort('halt');
     gate.resolve(undefined);
-    expect(await pending).toEqual({
+    expect(await pending).toStrictEqual({
       kind: 'defect',
       defect: thrown,
       errors: ['halt'],
@@ -171,7 +177,7 @@ describe('core/src characterization (T-1241)', () => {
   });
 
   it('resource keeps the abort reason when the release after an aborted acquire throws', async () => {
-    const controller = new AbortController();
+    const controller = abortController();
     const gate = deferred<undefined>();
     const thrown = new Error('release');
     const acquire: Op<number> = op('characterization-acquire-ok')(async () => {
@@ -179,15 +185,13 @@ describe('core/src characterization (T-1241)', () => {
       return 1;
     });
     const pending = run(
-      resource(acquire, () => {
-        throw thrown;
-      }),
+      resource(acquire, () => throwNow(thrown)),
       {},
       { signal: controller.signal },
     );
     controller.abort('halt');
     gate.resolve(undefined);
-    expect(await pending).toEqual({
+    expect(await pending).toStrictEqual({
       kind: 'defect',
       defect: thrown,
       errors: ['halt'],

@@ -1,5 +1,6 @@
 import { chmod, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import assert from 'node:assert/strict';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import type { CodemodResult } from '../src/codemod.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
@@ -31,7 +32,6 @@ const CLEAN_CHECK: CheckResult = {
 
 const OK: ExecResult = { code: 0, stdout: '', stderr: '' };
 
-/** What the fake stages change; every list is project-relative. */
 interface StageChoices {
   readonly codemodChanged: readonly string[];
   readonly generated: readonly GeneratedFile[];
@@ -48,33 +48,31 @@ function repairResult(
   return { rounds: 1, changedFiles, remaining: [], unknownFailureSites: [], exitCode: 0 };
 }
 
-/** Stages that change nothing on disk by themselves; `log` records the stage order. */
 function quietStages(log: string[]): Partial<UpgradeStages> {
   return {
-    compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-    applyDependencies: () =>
+    applyDependencies: async () =>
       Promise.resolve({ changes: [], installCode: undefined, installOutput: '', exitCode: 0 }),
-    check: () => {
+    check: async () => {
       log.push('check');
       return Promise.resolve(CLEAN_CHECK);
     },
   };
 }
 
-/** Fake stages that report the given changes without writing them. */
 function reportingStages(log: string[], choices: StageChoices): Partial<UpgradeStages> {
   return {
     ...quietStages(log),
-    codemod: () => {
+    codemod: async () => {
       log.push('codemod');
       return Promise.resolve(codemodResult(choices.codemodChanged));
     },
-    generate: () => {
+    generate: async () => {
       log.push('generate');
       return Promise.resolve(choices.generated);
     },
-    repair: () => {
+    repair: async () => {
       log.push('repair');
       return Promise.resolve(repairResult(choices.repairChanged));
     },
@@ -118,7 +116,6 @@ function reportFiles(dir: string): readonly string[] {
   return ['report.json', 'report.md', 'upgrade.json'].map((name) => `${CWD}/${dir}/${name}`);
 }
 
-/** A fake world whose `bins` exist in node_modules/.bin; formatter processes log `format` and answer `answer`. */
 function formatterWorld(
   log: string[],
   bins: readonly string[],
@@ -145,7 +142,7 @@ const isNotes = hasFields({ notes: isStringList });
 
 function record(w: FakeWorld, dir = 'be-migration'): Guarded<typeof isNotes> {
   const text = w.files.get(`${CWD}/${dir}/upgrade.json`);
-  if (text === undefined) throw new Error('no upgrade.json written');
+  assert(text !== undefined, 'no upgrade.json written');
   return readJson(text, isNotes, 'upgrade.json');
 }
 
@@ -250,11 +247,9 @@ const OXFMT_CONFIG = `${JSON.stringify(
 const MIGRATED =
   "import { consoleLogger } from './migrated/log.ts';\n\nexport const log = consoleLogger();\n";
 
-/** One line that repair appends, far wider than the print width. */
 const REPAIR_LINE =
   "export type Logged = ReturnType<typeof consoleLogger>['debug'] | ReturnType<typeof consoleLogger>['info'] | ReturnType<typeof consoleLogger>['warn'];\n";
 
-/** Fake codemod and repair that write real files, once each; the generate stage is the real one. */
 function writingStages(dir: string, ports: Ports): Partial<UpgradeStages> {
   const index = join(dir, 'src', 'index.ts');
   return {
@@ -283,24 +278,25 @@ async function oxfmtProject(): Promise<string> {
     'node_modules/.bin/oxfmt': OXFMT_WRAPPER,
   });
   await chmod(join(dir, 'node_modules', '.bin', 'oxfmt'), 0o755);
-  // Given: the original tree passes its own format check.
   await realPorts.exec.run(join(dir, 'node_modules', '.bin', 'oxfmt'), [], dir);
   return dir;
 }
 
-function formatCheck(dir: string): Promise<ExecResult> {
+async function formatCheck(dir: string): Promise<ExecResult> {
   return realPorts.exec.run(join(dir, 'node_modules', '.bin', 'oxfmt'), ['--check'], dir);
 }
 
 function projectPorts(): Ports {
   return {
     ...realPorts,
-    git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+    git: {
+      isClean: async () => Promise.resolve(true),
+      headSha: async () => Promise.resolve('abc1234'),
+    },
     clock: { nowMs: () => 1_000 },
   };
 }
 
-/** Every file of the project outside node_modules and the report directory, by path. */
 async function sourceTree(dir: string): Promise<ReadonlyMap<string, string>> {
   const tree = new Map<string, string>();
   for (const path of await readdir(dir, { recursive: true })) {

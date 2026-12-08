@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import assert from 'node:assert/strict';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
 import type { DepSource, UsedImport } from '../src/deps.ts';
@@ -25,7 +26,7 @@ function manifest(fields: Readonly<Record<string, Readonly<Record<string, string
 
 function releaseVersionOf(name: string): string {
   const version = RELEASE_VERSIONS[name];
-  if (version === undefined) throw new Error(`no release version for ${name}`);
+  assert(version !== undefined, `no release version for ${name}`);
   return version;
 }
 

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
@@ -17,6 +17,19 @@ const NODE_RULES: readonly string[] = [
 const CLI_PACKAGE = 'cli';
 const CLI_FLOOR = '>=24.8.0';
 const DEFAULT_FLOOR = '>=24';
+const PACKAGES: readonly string[] = [
+  'cache',
+  'cli',
+  'core',
+  'kernel',
+  'kit',
+  'lint',
+  'schedule',
+  'schema',
+  'sync',
+  'test',
+  'wire',
+];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -39,8 +52,8 @@ const parseText = async (file: string, what: string): Promise<unknown> => {
   return parsed.kind === 'ok' ? parsed.value : undefined;
 };
 
-const loadRslintBlocks = async (): Promise<readonly Record<string, unknown>[]> => {
-  const loaded: unknown = await import(pathToFileURL(path.join(repoRoot, 'rslint.config.ts')).href);
+const loadEslintBlocks = async (): Promise<readonly Record<string, unknown>[]> => {
+  const loaded: unknown = await import(pathToFileURL(path.join(repoRoot, 'eslint.config.ts')).href);
   return asList(isRecord(loaded) ? loaded['default'] : undefined).filter(isRecord);
 };
 
@@ -55,14 +68,7 @@ const packageNames = (): readonly string[] =>
   readdirSync(path.join(repoRoot, 'packages'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter((name) => {
-      try {
-        readFileSync(path.join(repoRoot, 'packages', name, 'package.json'), 'utf8');
-        return true;
-      } catch {
-        return false;
-      }
-    });
+    .filter((name) => existsSync(path.join(repoRoot, 'packages', name, 'package.json')));
 
 const nodeFloorOf = async (name: string): Promise<unknown> => {
   const manifest = await parseText(`packages/${name}/package.json`, `${name} package.json`);
@@ -71,20 +77,23 @@ const nodeFloorOf = async (name: string): Promise<unknown> => {
 };
 
 describe('node rules in the root configs', () => {
-  it('[ND-01] the rslint config declares the node plugin and holds the five node rules at error with no options', async () => {
-    const blocks = await loadRslintBlocks();
-    const declaring = blocks.filter((block) => asList(block['plugins']).includes(NODE_PLUGIN));
+  it('[ND-01] the eslint config declares the node plugin and holds the five node rules at error with no options', async () => {
+    const blocks = await loadEslintBlocks();
+    const declaring = blocks.filter((block) => {
+      const plugins = block['plugins'];
+      return isRecord(plugins) && NODE_PLUGIN in plugins;
+    });
     expect(declaring.length).toBeGreaterThan(0);
+    expect(declaring.map((block) => block['files'])).toEqual([['**/*.ts']]);
     for (const rule of NODE_RULES) {
       const holders = blocksSetting(blocks, rule);
       expect({ rule, holders: holders.length }).toEqual({ rule, holders: 1 });
       expect({ rule, value: rulesOf(holders[0] ?? {})[rule] }).toEqual({ rule, value: 'error' });
-      expect(declaring).toContain(holders[0]);
     }
   });
 
-  it('[ND-02] [regression] no rslint block turns one of the five node rules off, sets a version or lists ignores', async () => {
-    const blocks = await loadRslintBlocks();
+  it('[ND-02] [regression] no eslint block turns one of the five node rules off, sets a version or lists ignores', async () => {
+    const blocks = await loadEslintBlocks();
     const offenders = blocks.flatMap((block) =>
       Object.entries(rulesOf(block))
         .filter(([id, value]) => NODE_RULES.includes(id) && value !== 'error')
@@ -112,7 +121,7 @@ describe('node rules in the root configs', () => {
   it('[ND-04] the CLI states the Node 24.8 floor and every other package keeps Node 24', async () => {
     const names = packageNames();
     expect(names).toContain(CLI_PACKAGE);
-    expect(names.length).toBe(10);
+    expect(names.toSorted()).toEqual(PACKAGES);
     const floors = await Promise.all(
       names.map(async (name) => ({ name, node: await nodeFloorOf(name) })),
     );

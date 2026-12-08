@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -7,11 +6,10 @@ import type { ESLint } from 'eslint';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { NamedError } from '@better-effect/core';
 import { attempt } from '../../src/airlocks/attempt.ts';
+import { nodeClock, nodeExec, nodeFs, nodeGit } from '../../src/airlocks/node.ts';
 import { refuse } from '../../src/airlocks/refuse.ts';
-import { nodeClock, nodeExec, nodeFs, nodeGit } from '../../src/node-ports.ts';
 import type { Fs, Ports } from '../../src/ports.ts';
 import type { ProjectInfo } from '../../src/types.ts';
-import { isRecord } from './json-read.ts';
 
 export const PACKAGES_DIR: string = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -40,6 +38,9 @@ const created: string[] = [];
 
 class FixtureError extends NamedError('FixtureError')<{ readonly message: string }> {}
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 export async function makeProject(files: Readonly<Record<string, string>>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'be-cli-'));
   created.push(dir);
@@ -58,19 +59,21 @@ export async function writeTree(
   }
 }
 
-export function readFileText(dir: string, path: string): Promise<string> {
+export async function readFileText(dir: string, path: string): Promise<string> {
   return readFile(join(dir, path), 'utf8');
 }
 
 export async function listDir(dir: string, path: string): Promise<readonly string[]> {
-  return (await readdir(join(dir, path))).sort();
+  return (await readdir(join(dir, path))).toSorted();
 }
 
 export async function cleanupProjects(): Promise<void> {
   await Promise.all(
     created
       .splice(0)
-      .map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })),
+      .map(async (dir) =>
+        rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
+      ),
   );
 }
 
@@ -96,17 +99,17 @@ export const OXFMT_WRAPPER = `#!/bin/sh\nexec ${shellWord(process.execPath)} ${s
 export function failingWritePorts(shouldFail: (path: string) => boolean): Ports {
   const fs: Fs = {
     ...nodeFs,
-    writeText: (path, content) =>
+    writeText: async (path, content) =>
       shouldFail(path)
         ? Promise.reject(new FixtureError({ message: `disk full: ${path}` }))
         : nodeFs.writeText(path, content),
-    createText: (path, content) =>
+    createText: async (path, content) =>
       shouldFail(path)
         ? Promise.reject(new FixtureError({ message: `disk full: ${path}` }))
         : nodeFs.createText === undefined
           ? nodeFs.writeText(path, content)
           : nodeFs.createText(path, content),
-    rename: (from, to) =>
+    rename: async (from, to) =>
       shouldFail(to)
         ? Promise.reject(new FixtureError({ message: `rename failed: ${to}` }))
         : nodeFs.rename(from, to),
@@ -134,40 +137,28 @@ export async function projectInfo(
   };
 }
 
+const isCompatInput = (value: unknown): value is Parameters<typeof eslintCompatPlugin>[0] =>
+  isRecord(value) && isRecord(value['meta']) && isRecord(value['rules']);
+
+const isPlugin = (value: unknown): value is ESLint.Plugin =>
+  isRecord(value) && isRecord(value['rules']);
+
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
+
 export async function loadRealPlugin(): Promise<ESLint.Plugin> {
   const url = pathToFileURL(join(PACKAGES_DIR, 'lint', 'src', 'rules', 'index.ts')).href;
   const loaded: unknown = await import(url);
   if (typeof loaded !== 'object' || loaded === null || !('rules' in loaded)) {
     return refuse(new FixtureError({ message: 'lint rules index has no `rules` export' }));
   }
-  const rules: unknown = loaded.rules;
-  assert(isRuleMap(rules), 'lint rules index `rules` is not a map of rule objects');
-  const compat: unknown = eslintCompatPlugin({ meta: { name: 'be' }, rules });
-  assert(isEslintPlugin(compat), 'the compat plugin holds no rule objects');
-  return compat;
-}
-
-type CompatRules = Parameters<typeof eslintCompatPlugin>[0]['rules'];
-
-function isRuleMap(value: unknown): value is CompatRules {
-  return (
-    isRecord(value) &&
-    Object.values(value).every(
-      (rule) =>
-        isRecord(rule) &&
-        (typeof rule['create'] === 'function' || typeof rule['createOnce'] === 'function'),
-    )
-  );
-}
-
-function isEslintPlugin(value: unknown): value is ESLint.Plugin {
-  return (
-    isRecord(value) &&
-    isRecord(value['rules']) &&
-    Object.values(value['rules']).every(
-      (rule) => isRecord(rule) && typeof rule['create'] === 'function',
-    )
-  );
+  const input: unknown = { meta: { name: 'be' }, rules: loaded.rules };
+  if (!isCompatInput(input)) {
+    return refuse(new FixtureError({ message: 'lint `rules` export is not a rule record' }));
+  }
+  const compat: unknown = eslintCompatPlugin(input);
+  return isPlugin(compat)
+    ? compat
+    : refuse(new FixtureError({ message: 'the compat plugin has no rules' }));
 }
 
 export interface MappingFacts {
@@ -183,7 +174,7 @@ export async function loadMappingTable(): Promise<ReadonlyMap<string, MappingFac
     return refuse(new FixtureError({ message: 'lint mapping module has no `MAPPING` export' }));
   }
   const rows: unknown = loaded.MAPPING;
-  if (!Array.isArray(rows)) return refuse(new FixtureError({ message: 'MAPPING is not an array' }));
+  if (!isList(rows)) return refuse(new FixtureError({ message: 'MAPPING is not an array' }));
   const table = new Map<string, MappingFacts>();
   for (const row of rows) {
     const entry = readMappingRow(row);

@@ -17,7 +17,12 @@ describe('core/index', () => {
     function ex4(delays: Record<string, number>, firstDelay = 0) {
       const stopped: string[] = [];
       const aborted: string[] = [];
-      const log = { inFlight: 0, peak: 0, stopped, aborted };
+      const log = {
+        inFlight: 0,
+        peak: 0,
+        stopped,
+        aborted,
+      };
       const loadUser = (id: string, ms: number | undefined = delays[id]) =>
         op<{ errors: NotFound | DbError }>('index-930')(async (ctx) => {
           log.inFlight += 1;
@@ -57,7 +62,7 @@ describe('core/index', () => {
       const outcome = await pending;
       expect(outcome.kind).toBe('ok');
       if (outcome.kind === 'ok') {
-        expect(outcome.value.users).toEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+        expect(outcome.value.users).toStrictEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
       }
       expect(log.peak).toBeLessThanOrEqual(4);
     });
@@ -78,11 +83,11 @@ describe('core/index', () => {
       const { log, dashboard } = ex4({ a: 100, c: 100 });
       const clock = manualClock();
       const outcome = await run(dashboard(['a', 'b-fails', 'c']), {}, { clock });
-      expect(outcome).toEqual({
+      expect(outcome).toStrictEqual({
         kind: 'failure',
         error: new NotFound({ id: 'b-fails' }),
       });
-      expect(log.aborted.sort()).toEqual(['a', 'c']);
+      expect(log.aborted.toSorted()).toStrictEqual(['a', 'c']);
     });
 
     it('[PS-03] ex4 the dashboard loads run as children of a scope from the entry', async () => {
@@ -103,7 +108,7 @@ describe('core/index', () => {
       const clock = manualClock();
       const pending = run(dashboard, {}, { clock });
       await clock.advance(10);
-      expect(await pending).toEqual({
+      expect(await pending).toStrictEqual({
         kind: 'ok',
         value: [
           { kind: 'ok', value: { id: 'a' } },
@@ -111,7 +116,7 @@ describe('core/index', () => {
           { kind: 'ok', value: { id: 'c' } },
         ],
       });
-      expect(sizes).toEqual([3]);
+      expect(sizes).toStrictEqual([3]);
     });
 
     it('[PS-04] AbandonedWork from the entry is the defect of an abandoned scope', async () => {
@@ -122,7 +127,7 @@ describe('core/index', () => {
         return 'late';
       });
       const target = scope(
-        (group) => {
+        async (group) => {
           group.spawn(stuck);
           return Promise.resolve(1);
         },
@@ -156,7 +161,9 @@ describe('core/index', () => {
       const countUsers = op<{ errors: InstanceType<typeof ConnectFailed> }>('countUsers')(async (
         ctx,
       ) => {
-        await using lease = await ctx.use(resource(connect, (conn) => conn.close()));
+        await using lease = await ctx.use(
+          resource(connect, async (connection) => connection.close()),
+        );
         return await lease.value.query(ctx.signal);
       });
       return { ConnectFailed, countUsers };
@@ -165,7 +172,7 @@ describe('core/index', () => {
       const closed = { count: 0 };
       const value: Conn = {
         query,
-        close: () => {
+        close: async () => {
           closed.count += 1;
           return Promise.resolve();
         },
@@ -174,35 +181,36 @@ describe('core/index', () => {
     }
 
     it('[new] ex5 connect releases the connection once after countUsers', async () => {
-      const c = conn(() => Promise.resolve(3));
-      const { countUsers } = ex5(() => Promise.resolve(c.value));
-      expect(await run(countUsers)).toEqual({ kind: 'ok', value: 3 });
+      const c = conn(async () => Promise.resolve(3));
+      const { countUsers } = ex5(async () => Promise.resolve(c.value));
+      expect(await run(countUsers)).toStrictEqual({ kind: 'ok', value: 3 });
       expect(c.closed.count).toBe(1);
     });
 
     it('[new] ex5 close runs when the query rejects (defect)', async () => {
       const boom = new Error('q');
-      const c = conn(() => Promise.reject(boom));
-      const { countUsers } = ex5(() => Promise.resolve(c.value));
-      expect(await run(countUsers)).toEqual({ kind: 'defect', defect: boom });
+      const c = conn(async () => Promise.reject(boom));
+      const { countUsers } = ex5(async () => Promise.resolve(c.value));
+      expect(await run(countUsers)).toStrictEqual({ kind: 'defect', defect: boom });
       expect(c.closed.count).toBe(1);
     });
 
     it('[new] ex5 close runs when the run is aborted', async () => {
-      const c = conn((signal) => untilAborted(signal));
-      const { countUsers } = ex5(() => Promise.resolve(c.value));
+      const c = conn(async (signal) => untilAborted(signal));
+      const { countUsers } = ex5(async () => Promise.resolve(c.value));
       const controller = abortController();
       const pending = run(countUsers, {}, { signal: controller.signal });
       await flush();
+      expect(c.closed.count).toBe(0);
       controller.abort('stop');
-      expect(await pending).toEqual({ kind: 'aborted', reason: 'stop' });
+      expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'stop' });
       expect(c.closed.count).toBe(1);
     });
 
     it('[new] ex5 a failed dial is a typed ConnectFailed and nothing is closed', async () => {
-      const c = conn(() => Promise.resolve(1));
+      const c = conn(async () => Promise.resolve(1));
       const refused = new Error('refused');
-      const { ConnectFailed, countUsers } = ex5(() => Promise.reject(refused));
+      const { ConnectFailed, countUsers } = ex5(async () => Promise.reject(refused));
       const outcome = await run(countUsers);
       expect(outcome.kind).toBe('failure');
       if (outcome.kind === 'failure') {
@@ -217,7 +225,7 @@ describe('core/index', () => {
     const time = { now: 0 };
     const clock: Clock = {
       now: () => time.now,
-      sleep: (ms) => {
+      sleep: async (ms) => {
         time.now += ms;
         return Promise.resolve();
       },
@@ -229,7 +237,7 @@ describe('core/index', () => {
       return ctx.now() - started;
     });
     const began = performance.now();
-    expect(await run(poll, {}, { clock })).toEqual({
+    expect(await run(poll, {}, { clock })).toStrictEqual({
       kind: 'ok',
       value: 300000,
     });

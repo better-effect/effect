@@ -1,11 +1,11 @@
-import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run, settle } from '@better-effect/core';
 import { describe, expect, it, onTestFinished } from '@rstest/core';
 import { decode } from '../src/index.ts';
-import { EXPECTED, SUITE_FAMILIES } from './support/conformance-cases.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { EXPECTED, readManifest, readReport, SUITE_FAMILIES } from './support/conformance-cases.ts';
 import type { CaseSummary, ChildFamily, ChildReport, Family } from './support/conformance-cases.ts';
 import { validator } from './support/validators.ts';
 
@@ -59,33 +59,6 @@ const MATRIX: readonly (readonly [string, Family, string])[] = SUITE_FAMILIES.fl
   ),
 );
 
-const CASE_KINDS: readonly unknown[] = ['ok', 'failure', 'defect', 'aborted'];
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isCaseSummary(value: unknown): value is CaseSummary {
-  return (
-    isRecord(value) &&
-    typeof value['id'] === 'string' &&
-    CASE_KINDS.includes(value['kind']) &&
-    (value['errorName'] === undefined || typeof value['errorName'] === 'string') &&
-    (value['issuePaths'] === undefined || Array.isArray(value['issuePaths'])) &&
-    (value['checks'] === undefined || isRecord(value['checks']))
-  );
-}
-
-function isChildReport(value: unknown): value is ChildReport {
-  return (
-    isRecord(value) &&
-    (value['codegen'] === 'allowed' || value['codegen'] === 'blocked') &&
-    typeof value['jitless'] === 'boolean' &&
-    Array.isArray(value['summaries']) &&
-    value['summaries'].every(isCaseSummary)
-  );
-}
-
 interface ChildOptions {
   readonly disallowCodegen: boolean;
   readonly setup?: string;
@@ -109,9 +82,7 @@ function runChild(family: ChildFamily, options: ChildOptions): ChildReport {
     },
   );
   expect(done.status, done.stderr).toBe(0);
-  const parsed: unknown = JSON.parse(done.stdout);
-  assert(isChildReport(parsed), `the child of ${family} printed no report: ${done.stdout}`);
-  return parsed;
+  return readReport(done.stdout);
 }
 
 const reports = new Map<string, ChildReport>();
@@ -168,14 +139,7 @@ function tableRows(text: string): string[][] {
 }
 
 function pinnedZod(): string {
-  const manifest: unknown = JSON.parse(readFileSync(join(SCHEMA_DIR, 'package.json'), 'utf8'));
-  assert(
-    isRecord(manifest) && isRecord(manifest['devDependencies']),
-    'package.json has no devDependencies',
-  );
-  const zod = manifest['devDependencies']['zod'];
-  assert(typeof zod === 'string', 'package.json does not pin zod');
-  return zod;
+  return readManifest(readFileSync(join(SCHEMA_DIR, 'package.json'), 'utf8')).devDependencies.zod;
 }
 
 describe('the case table without code generation', () => {
@@ -191,17 +155,19 @@ describe('the case table without code generation', () => {
 });
 
 describe('the code generation mode', () => {
-  it.each(SUITE_FAMILIES)(
-    '[AC2] [B-SchemaParser-schema04-05] [regression] %s: forbidding code generation changes no result',
-    (family) => {
-      const open = sharedRun(family, false);
-      const banned = sharedRun(family, true);
-      expect([open.codegen, banned.codegen]).toEqual(['allowed', 'blocked']);
-      expect([open.jitless, banned.jitless]).toEqual([false, false]);
-      expect(open.summaries).toEqual(banned.summaries);
-    },
-    CHILD_TIMEOUT_MS,
-  );
+  for (const family of SUITE_FAMILIES) {
+    it(
+      `[AC2] [B-SchemaParser-schema04-05] [regression] ${family}: forbidding code generation changes no result`,
+      () => {
+        const open = sharedRun(family, false);
+        const banned = sharedRun(family, true);
+        expect([open.codegen, banned.codegen]).toEqual(['allowed', 'blocked']);
+        expect([open.jitless, banned.jitless]).toEqual([false, false]);
+        expect(open.summaries).toEqual(banned.summaries);
+      },
+      CHILD_TIMEOUT_MS,
+    );
+  }
 
   it(
     '[AC4] [QS-59] [regression] a validator that generates code cannot pass the suite',
@@ -218,31 +184,32 @@ describe('the code generation mode', () => {
 });
 
 describe('the README', () => {
-  it.each(SUITE_FAMILIES)(
-    '[AC6] [Q-B-schema01-01] %s: the documented setup runs the whole table without code generation',
-    (family) => {
-      const label = LABELS[family];
-      const block = setupBlock(label);
-      expect(block).toContain(`from '${label}'`);
-      expect(block).toContain(NON_GENERATING);
-      mkdirSync(join(SCHEMA_DIR, 'out-tsc'), { recursive: true });
-      const dir = mkdtempSync(join(SCHEMA_DIR, 'out-tsc', 'conformance-setup-'));
-      onTestFinished(() => {
-        rmSync(dir, { recursive: true, force: true });
-      });
-      const setup = join(dir, 'setup.ts');
-      writeFileSync(setup, block);
-      const report = runChild(family, { disallowCodegen: true, setup });
-      expect(report.codegen).toBe('blocked');
-      expect(report.jitless).toBe(true);
-      expect(report.summaries).toEqual(EXPECTED);
-    },
-    CHILD_TIMEOUT_MS,
-  );
+  for (const family of SUITE_FAMILIES) {
+    it(
+      `[AC6] [Q-B-schema01-01] ${family}: the documented setup runs the whole table without code generation`,
+      () => {
+        const label = LABELS[family];
+        const block = setupBlock(label);
+        expect(block).toContain(`from '${label}'`);
+        expect(block).toContain(NON_GENERATING);
+        mkdirSync(join(SCHEMA_DIR, 'out-tsc'), { recursive: true });
+        const dir = mkdtempSync(join(SCHEMA_DIR, 'out-tsc', 'conformance-setup-'));
+        onTestFinished(() => {
+          rmSync(dir, { recursive: true, force: true });
+        });
+        const setup = join(dir, 'setup.ts');
+        writeFileSync(setup, block);
+        const report = runChild(family, { disallowCodegen: true, setup });
+        expect(report.codegen).toBe('blocked');
+        expect(report.jitless).toBe(true);
+        expect(report.summaries).toEqual(EXPECTED);
+      },
+      CHILD_TIMEOUT_MS,
+    );
+  }
 
-  it.each(SUITE_FAMILIES)(
-    '[AC6] [Q-B-schema01-01] %s: the README lists the family, its version and its mode',
-    (family) => {
+  for (const family of SUITE_FAMILIES) {
+    it(`[AC6] [Q-B-schema01-01] ${family}: the README lists the family, its version and its mode`, () => {
       const rows = tableRows(section(readme(), '## Validators')).filter(
         (cells) => cells[0] === LABELS[family],
       );
@@ -250,8 +217,8 @@ describe('the README', () => {
       const row = (rows[0] ?? []).join(' | ');
       expect(row).toContain(pinnedZod());
       expect(row).toContain(NON_GENERATING);
-    },
-  );
+    });
+  }
 
   it('[AC6] [Q-B-schema01-01] the README drops the skeleton lines and names the real entry', () => {
     const text = readme();
@@ -276,7 +243,7 @@ describe('an abort after the result was chosen', () => {
   }
 
   it('[AC7a] [DL-132] [regression] it does not change the result', async () => {
-    const direct = new AbortController();
+    const direct = abortController();
     const result = await run(
       decode(abortingValidator(direct))('in'),
       {},
@@ -284,7 +251,7 @@ describe('an abort after the result was chosen', () => {
     );
     expect(direct.signal.aborted).toBe(true);
     expect(result).toEqual({ kind: 'ok', value: 'ordinary' });
-    const settled = new AbortController();
+    const settled = abortController();
     const outcome = await run(
       settle(decode(abortingValidator(settled))('in')),
       {},

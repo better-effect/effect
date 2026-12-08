@@ -58,7 +58,7 @@ describe('packageKeyOf', () => {
 describe('program-registry exports', () => {
   it('[MS-05] exports exactly createRegistry and packageKeyOf', async () => {
     const loaded = await import('../../src/kit/program-registry.ts');
-    expect(Object.keys(loaded).toSorted()).toEqual(['createRegistry', 'packageKeyOf']);
+    expect(Object.keys(loaded).toSorted()).toStrictEqual(['createRegistry', 'packageKeyOf']);
   });
 });
 
@@ -67,48 +67,48 @@ describe('createRegistry', () => {
     const registry = createRegistry<string>();
     registry.replaceFile('pkg', 'a.ts', ['A']);
     registry.replaceFile('pkg', 'b.ts', ['B']);
-    expect(registry.others('pkg', 'a.ts')).toEqual([{ file: 'b.ts', value: 'B' }]);
+    expect(registry.others('pkg', 'a.ts')).toStrictEqual([{ file: 'b.ts', value: 'B' }]);
   });
 
   it('[MS-03] replaces a file on re-lint instead of duplicating', () => {
     const registry = createRegistry<string>();
     registry.replaceFile('pkg', 'a.ts', ['A1']);
     registry.replaceFile('pkg', 'a.ts', ['A2']);
-    expect(registry.others('pkg', 'b.ts')).toEqual([{ file: 'a.ts', value: 'A2' }]);
+    expect(registry.others('pkg', 'b.ts')).toStrictEqual([{ file: 'a.ts', value: 'A2' }]);
   });
 
   it('[MS-03] clears a file that is replaced with no values', () => {
     const registry = createRegistry<string>();
     registry.replaceFile('pkg', 'a.ts', ['A']);
     registry.replaceFile('pkg', 'a.ts', []);
-    expect(registry.others('pkg', 'b.ts')).toEqual([]);
+    expect(registry.others('pkg', 'b.ts')).toStrictEqual([]);
   });
 
   it('[MS-03] keeps several values of one file', () => {
     const registry = createRegistry<string>();
     registry.replaceFile('pkg', 'a.ts', ['A1', 'A2']);
-    expect(registry.others('pkg', 'b.ts').map((entry) => entry.value)).toEqual(['A1', 'A2']);
+    expect(registry.others('pkg', 'b.ts').map((entry) => entry.value)).toStrictEqual(['A1', 'A2']);
   });
 
   it('[MS-03] separates packages by key', () => {
     const registry = createRegistry<string>();
     registry.replaceFile('one', 'a.ts', ['A']);
     registry.replaceFile('two', 'b.ts', ['B']);
-    expect(registry.others('one', 'z.ts')).toEqual([{ file: 'a.ts', value: 'A' }]);
-    expect(registry.others('two', 'z.ts')).toEqual([{ file: 'b.ts', value: 'B' }]);
+    expect(registry.others('one', 'z.ts')).toStrictEqual([{ file: 'a.ts', value: 'A' }]);
+    expect(registry.others('two', 'z.ts')).toStrictEqual([{ file: 'b.ts', value: 'B' }]);
   });
 
   it('[MS-02] two registries share nothing', () => {
     const first = createRegistry<string>();
     const second = createRegistry<string>();
     first.replaceFile('pkg', 'a.ts', ['A']);
-    expect(second.others('pkg', 'b.ts')).toEqual([]);
+    expect(second.others('pkg', 'b.ts')).toStrictEqual([]);
     second.replaceFile('pkg', 'a.ts', ['S']);
-    expect(first.others('pkg', 'b.ts').map((entry) => entry.value)).toEqual(['A']);
-    expect(second.others('pkg', 'b.ts').map((entry) => entry.value)).toEqual(['S']);
+    expect(first.others('pkg', 'b.ts').map((entry) => entry.value)).toStrictEqual(['A']);
+    expect(second.others('pkg', 'b.ts').map((entry) => entry.value)).toStrictEqual(['S']);
   });
 
   it('[MS-03] returns an empty list for an unknown key', () => {
-    expect(createRegistry<string>().others('nothing', 'a.ts')).toEqual([]);
+    expect(createRegistry<string>().others('nothing', 'a.ts')).toStrictEqual([]);
   });
 });

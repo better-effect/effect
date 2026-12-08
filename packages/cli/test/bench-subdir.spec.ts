@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { addBeforeWorktree, removeWorktree } from '../src/worktree.ts';
+import { attempt } from '../src/airlocks/attempt.ts';
+import { WorktreeError, addBeforeWorktree, removeWorktree } from '../src/worktree.ts';
+import type { ExecResult } from '../src/ports.ts';
 import type { ExecCall } from './support/fake-ports.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
 
@@ -17,6 +19,22 @@ function addedRoot(calls: readonly ExecCall[]): string {
   const index = add === undefined ? -1 : add.args.indexOf('--detach');
   return add?.args[index + 1] ?? '<no worktree add>';
 }
+
+async function rejectionOfBefore(
+  exec: (call: ExecCall) => ExecResult,
+): Promise<{ readonly error: WorktreeError | undefined; readonly calls: readonly ExecCall[] }> {
+  const w = fakeWorld({ exec });
+  const caught = await attempt(async () => addBeforeWorktree(PROJECT, w.ports));
+  const error = !caught.ok && caught.error instanceof WorktreeError ? caught.error : undefined;
+  return { error, calls: w.execCalls };
+}
+
+const failingAt =
+  (isStep: (call: ExecCall) => boolean, code: number) =>
+  (call: ExecCall): ExecResult => {
+    if (isStep(call)) return { code, stdout: 'out\n', stderr: 'err ' };
+    return { code: 0, stdout: isPrefix(call) ? `${PREFIX}\n` : '', stderr: '' };
+  };
 
 describe('before worktree of a project in a subdirectory of the git root', () => {
   it('[bench-subdir] a project at the git root installs in the worktree root', async () => {
@@ -82,5 +100,60 @@ describe('before worktree of a project in a subdirectory of the git root', () =>
       'git rev-parse --show-prefix failed: fatal: not a git repository',
     );
     expect(w.execCalls.some(isAdd)).toBe(false);
+  });
+});
+
+describe('a git step that has to succeed', () => {
+  it('[WT-01] a failing git rev-parse rejects with a WorktreeError that names the step and status', async () => {
+    const { error, calls } = await rejectionOfBefore(failingAt(isPrefix, 128));
+
+    expect(error).toMatchObject({
+      name: 'WorktreeError',
+      step: 'git rev-parse --show-prefix',
+      code: 128,
+      message: 'git rev-parse --show-prefix failed: err out',
+    });
+    expect(calls.some(isAdd)).toBe(false);
+  });
+
+  it('[WT-02] a failing git worktree add rejects with a WorktreeError and installs nothing', async () => {
+    const { error, calls } = await rejectionOfBefore(failingAt(isAdd, 128));
+
+    expect(error).toMatchObject({
+      name: 'WorktreeError',
+      step: 'git worktree add',
+      code: 128,
+      message: 'git worktree add failed: err out',
+    });
+    expect(calls.some(isInstall)).toBe(false);
+  });
+
+  it('[WT-03] a failing install removes the worktree and rejects with a WorktreeError', async () => {
+    const { error, calls } = await rejectionOfBefore(failingAt(isInstall, 1));
+
+    expect(error).toMatchObject({
+      name: 'WorktreeError',
+      step: 'pnpm install --frozen-lockfile',
+      code: 1,
+      message: 'pnpm install --frozen-lockfile failed: err out',
+    });
+    expect(calls.some(isRemove)).toBe(true);
+  });
+
+  it('[WT-04] [regression] removeWorktree resolves when the exec port rejects', async () => {
+    const w = fakeWorld();
+    const attempted: string[] = [];
+    const ports = {
+      ...w.ports,
+      exec: {
+        run: async (command: string): Promise<never> => {
+          attempted.push(command);
+          return Promise.reject(new TypeError('spawn failed'));
+        },
+      },
+    };
+
+    await expect(removeWorktree(PROJECT, '/tmp/be-before-x', ports)).resolves.toBeUndefined();
+    expect(attempted).toStrictEqual(['git']);
   });
 });
