@@ -66,6 +66,7 @@
   "tools/scripts/api-report-inventory.ts",
   "tools/scripts/api-report-settings.ts",
   "tools/scripts/api-report.ts",
+  "tools/scripts/check-tests-frozen.ts",
   "tools/scripts/pr-size-claims.ts",
   "tools/scripts/pr-size.ts",
   "tools/scripts/size-exceptions.ts"
