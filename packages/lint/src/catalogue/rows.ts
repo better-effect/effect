@@ -1137,18 +1137,19 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'no-raw-throwing-call',
-      docRow: 'lint-and-tooling-plan §3.2 #49',
-      goal: 'Third-party calls go through an airlock (G1)',
+      id: 'no-raw-library-call',
+      renamedFrom: 'no-raw-throwing-call',
+      docRow: 'lint-and-tooling-plan §3.2e #64',
+      goal: 'Library promises inside ops go through an airlock (G1, G2, DL-122)',
       severity: 'warn',
       needs: 'syntax-subset',
       fix: 'none',
       letter: 'R',
       status: 'built',
       messages: {
-        rawThrowingCall: [
-          'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
-          "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
+        rawLibraryCall: [
+          'Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed',
+          "Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
         ],
       },
     }),

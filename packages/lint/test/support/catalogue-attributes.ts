@@ -163,6 +163,7 @@ export const CK05_IDS: readonly string[] = [
 ];
 
 export const RENAMES: ReadonlyArray<readonly [string, string]> = [
+  ['no-raw-library-call', 'no-raw-throwing-call'],
   ['no-name-class-mismatch', 'no-tag-class-mismatch'],
   ['no-duplicate-error-name', 'unique-tag'],
   ['no-nonexhaustive-switch', 'no-nonexhaustive-tag-switch'],
