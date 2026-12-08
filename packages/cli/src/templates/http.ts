@@ -98,11 +98,13 @@ function statusFailure(response: Response, now: number): HTTPUnavailable | HTTPS
   return new HTTPUnavailable(retryAfter === undefined ? { status } : { status, retryAfter });
 }
 
+function isStatusFailure(thrown: unknown): thrown is HTTPUnavailable | HTTPStatus {
+  if (!(thrown instanceof Error)) return false;
+  return thrown.name === 'HTTPUnavailable' || thrown.name === 'HTTPStatus';
+}
+
 const http = airlock<HTTPFailure>({
-  classify: (thrown) =>
-    thrown instanceof HTTPUnavailable || thrown instanceof HTTPStatus
-      ? thrown
-      : new HTTPNoResponse({ cause: thrown }),
+  classify: (thrown) => (isStatusFailure(thrown) ? thrown : new HTTPNoResponse({ cause: thrown })),
   retryOnError: false,
 });
 
