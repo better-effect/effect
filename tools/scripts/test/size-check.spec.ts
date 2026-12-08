@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -293,7 +301,7 @@ describe('size-check', () => {
     const result = await run(workspace, ['demo', '--json']);
     expect(result.code).toBe(0);
     const parsed = parseObject(result.text);
-    expect(Object.keys(parsed).sort()).toEqual(['entry', 'gzip', 'minified', 'project', 'raw']);
+    expect(Object.keys(parsed).toSorted()).toEqual(['entry', 'gzip', 'minified', 'project', 'raw']);
     expect(parsed).toMatchObject({ project: 'demo', entry: 'dist/index.js' });
     expect(typeof parsed['gzip']).toBe('number');
   });
@@ -408,7 +416,10 @@ describe('size-check', () => {
 
   it('[SZ-19] every size target runs the script with the source condition', () => {
     const packagesDir = path.join(ROOT, 'packages');
-    const commands = readdirSync(packagesDir).flatMap((folder) => {
+    const folders = readdirSync(packagesDir).filter((folder) =>
+      existsSync(path.join(packagesDir, folder, 'project.json')),
+    );
+    const commands = folders.flatMap((folder) => {
       const project = readJson(path.join(packagesDir, folder, 'project.json'));
       const size = field(field(project, 'targets'), 'size');
       return size === undefined
@@ -424,7 +435,8 @@ describe('size-check', () => {
   it('[SZ-20] the size cache key covers every source file the script loads', () => {
     const nxJson = readJson(path.join(ROOT, 'nx.json'));
     const inputs = field(field(field(nxJson, 'targetDefaults'), 'size'), 'inputs');
-    expect(Array.isArray(inputs) ? inputs : []).toEqual(expect.arrayContaining([...SIZE_SOURCES]));
+    const listed: readonly unknown[] = Array.isArray(inputs) ? inputs : [];
+    expect(SIZE_SOURCES.filter((source) => !listed.includes(source))).toEqual([]);
   });
 
   it('[SZ-21] a budget row may be marked standalone and a row without the mark keeps only its entry', async () => {
@@ -468,7 +480,7 @@ describe('size-check', () => {
     const rows = result.text.split('\n').map(parseObject);
     expect(rows.map((row) => row['project'])).toEqual(['kit/solid', 'kit/plain']);
     for (const row of rows) {
-      expect(Object.keys(row).sort()).toEqual(['entry', 'gzip', 'minified', 'project', 'raw']);
+      expect(Object.keys(row).toSorted()).toEqual(['entry', 'gzip', 'minified', 'project', 'raw']);
       expect(row['entry']).toBe('dist/index.js');
     }
   });

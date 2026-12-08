@@ -44,8 +44,8 @@ describe('run provide site keys (T-1415)', () => {
   });
 
   it('[run-provide-site-key] MESSAGE_KEY_WINS holds the two provide messages and the three throwing-check messages', () => {
-    expect([...MESSAGE_KEY_WINS].sort()).toEqual(
-      [...PROVIDE_MESSAGES, ...THROWING_CHECK_MESSAGES].sort(),
+    expect([...MESSAGE_KEY_WINS].toSorted()).toEqual(
+      [...PROVIDE_MESSAGES, ...THROWING_CHECK_MESSAGES].toSorted(),
     );
   });
 

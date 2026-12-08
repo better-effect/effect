@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { main, USAGE } from '../src/main.ts';
-import { nodeIo } from '../src/node-ports.ts';
+import { nodeIo } from '../src/airlocks/node.ts';
 import { cleanupProjects, makeProject, PACKAGES_DIR } from './support/project.ts';
 
 afterAll(cleanupProjects);

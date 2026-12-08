@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { EXIT_PRIORITY, ExitCode } from '../src/exit-codes.ts';
 import { main, USAGE } from '../src/main.ts';
-import { nodeIo } from '../src/node-ports.ts';
+import { nodeIo } from '../src/airlocks/node.ts';
 import {
   cleanupProjects,
   linkWorkspace,

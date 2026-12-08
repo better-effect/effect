@@ -122,7 +122,7 @@ function scenarioKeys(): string[] {
   return readdirSync(SCENARIO_DIR)
     .filter((name) => name.endsWith('.ts'))
     .map((name) => name.slice(0, -'.ts'.length))
-    .sort();
+    .toSorted();
 }
 
 function allSources(): string {
@@ -228,7 +228,7 @@ describe('core/typetest', () => {
     expect(fixtureText).not.toMatch(/\bspawn\b/);
     expect(fixtureText).not.toMatch(/\bTask\b/);
     const listed = SCENARIO_CASES.map(([, key]) => key).filter((key) => key !== 'airlock-classify');
-    expect(scenarioKeys()).toEqual([...listed, 'fixtures'].sort());
+    expect(scenarioKeys()).toEqual([...listed, 'fixtures'].toSorted());
   });
 
   describe('use of a sub-op with an undeclared error or dep', () => {
