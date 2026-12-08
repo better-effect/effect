@@ -1,6 +1,8 @@
 import { run } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { observe } from '../../kernel/test/support/probes.ts';
 import { retry } from '../src/index.ts';
 import type { PolicyInfo, RetryOptions } from '../src/index.ts';
 import { failWith, flush, scripted, sequence, succeed } from './support/ops.ts';
@@ -31,23 +33,19 @@ function downTwice(): Target {
 
 function start(target: Target, options: Options) {
   const clock = fakeClock();
-  const controller = new AbortController();
-  let done = false;
+  const controller = abortController();
   const outcome = run(retry(target.op, options), {}, { clock, signal: controller.signal });
-  void outcome.then(() => {
-    done = true;
-  });
+  const seen = observe(outcome);
   return {
     clock,
     outcome,
-    settled: () => done,
+    settled: () => seen().state === 'resolved',
     stop: () => {
       controller.abort();
     },
   };
 }
 
-/** Starts the retry, lets it move as far as it can without time passing, and checks the defect. */
 async function expectInvalidResult(target: Target, options: Options): Promise<void> {
   const started = start(target, options);
   try {
@@ -65,7 +63,6 @@ async function expectInvalidResult(target: Target, options: Options): Promise<vo
   }
 }
 
-/** The invalid-result defect for an op that always fails, with exactly one record for onAttempt. */
 async function expectRefused(planned: number): Promise<void> {
   const records: PolicyInfo<Trouble, string>[] = [];
   await expectInvalidResult(alwaysDown(), {
@@ -78,7 +75,6 @@ async function expectRefused(planned: number): Promise<void> {
   expect(records).toHaveLength(1);
 }
 
-/** The state of a retry of an op that fails twice, after one flush. */
 async function afterFlush(planned: number | undefined) {
   const target = downTwice();
   const started = start(target, { times: 2, policy: () => planned });

@@ -1,13 +1,17 @@
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
+import { COMPILE_TIMEOUT_MS, compileFixture } from '../../kernel/test/support/scratch-compile.ts';
+import type { ScratchProject } from '../../kernel/test/support/scratch-compile.ts';
 
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
-const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
-const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
-const COMPILE_TIMEOUT_MS = 120_000;
+const REPOSITORY_DIR = join(TEST_DIR, '..', '..', '..');
+const SCRATCH_PROJECT: ScratchProject = {
+  scratchRoot: join(TEST_DIR, '..', 'node_modules'),
+  typetestConfigPath: join(TEST_DIR, 'tsconfig.typetest.json'),
+  baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
+  tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
+};
 
 const FILE_DIAGNOSTIC = /^(.+?)\(\d+,\d+\): error (TS\d+): (.*)$/u;
 const PROJECT_DIAGNOSTIC = /^error (TS\d+): (.*)$/u;
@@ -123,48 +127,14 @@ function parseOutput(output: string): Pick<CompileResult, 'diagnostics' | 'unpar
   return { diagnostics, unparsed };
 }
 
-function scratchConfig(fileName: string): string {
-  return JSON.stringify({
-    extends: '../../../../tsconfig.base.json',
-    compilerOptions: {
-      noEmit: true,
-      composite: false,
-      incremental: false,
-      declaration: false,
-      emitDeclarationOnly: false,
-      isolatedDeclarations: false,
-      rewriteRelativeImportExtensions: false,
-      types: ['node'],
-    },
-    include: [fileName],
-  });
-}
-
-function compileScratch(
-  fileName: string,
-  source: string,
-  extraFiles: Readonly<Record<string, string>> = {},
-): CompileResult {
-  const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
-  try {
-    for (const [file, text] of Object.entries({ ...extraFiles, [fileName]: source })) {
-      writeFileSync(join(dir, file), text);
-    }
-    const config = join(dir, 'tsconfig.json');
-    writeFileSync(config, scratchConfig(fileName));
-    const child = spawnSync(process.execPath, [TSC_PATH, '-p', config, '--pretty', 'false'], {
-      encoding: 'utf8',
-      timeout: COMPILE_TIMEOUT_MS,
-    });
-    return {
-      spawnError: child.error,
-      timedOut: child.signal === 'SIGTERM',
-      status: child.status,
-      ...parseOutput(`${child.stdout}\n${child.stderr}`),
-    };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+function compileNamed(fileName: string, source: string): CompileResult {
+  const compiled = compileFixture(SCRATCH_PROJECT, { fileName, source });
+  return {
+    spawnError: compiled.spawnError,
+    timedOut: compiled.signal === 'SIGTERM',
+    status: compiled.status,
+    ...parseOutput(`${compiled.stdout}\n${compiled.stderr}`),
+  };
 }
 
 function expectClean(result: CompileResult): void {
@@ -199,7 +169,7 @@ describe('schedule/policy-info-types', () => {
   it(
     '[policy-info-types:1] a consumer written against PolicyInfo compiles clean',
     () => {
-      expectClean(compileScratch('valid.ts', VALID_SOURCE));
+      expectClean(compileNamed('valid.ts', VALID_SOURCE));
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -207,7 +177,7 @@ describe('schedule/policy-info-types', () => {
   it(
     '[policy-info-types:2] the retired record names are not exported',
     () => {
-      const result = compileScratch('retired.ts', RETIRED_SOURCE);
+      const result = compileNamed('retired.ts', RETIRED_SOURCE);
       expectOnly(result, 'retired.ts', ['TS2305', 'TS2724']);
       expect(missingMembers(result)).toEqual(['RetryFailureInfo', 'RetryInfo', 'RetryValueInfo']);
     },
@@ -217,7 +187,7 @@ describe('schedule/policy-info-types', () => {
   it(
     '[policy-info-types:3] [regression] a callback that checks for the optional fields compiles before and after',
     () => {
-      expectClean(compileScratch('optional-fields.ts', OPTIONAL_FIELDS_SOURCE));
+      expectClean(compileNamed('optional-fields.ts', OPTIONAL_FIELDS_SOURCE));
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -225,7 +195,7 @@ describe('schedule/policy-info-types', () => {
   it(
     '[policy-info-types:4] a callback that relied on union narrowing no longer compiles (the documented break)',
     () => {
-      const result = compileScratch('union-narrowing.ts', UNION_NARROWING_SOURCE);
+      const result = compileNamed('union-narrowing.ts', UNION_NARROWING_SOURCE);
       expectOnly(result, 'union-narrowing.ts', ['TS18048']);
       expect(result.diagnostics).toHaveLength(1);
     },
