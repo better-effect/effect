@@ -169,7 +169,7 @@ function planOrElse(
     site.opNameFor(call, 'rethrow'),
   );
   let chain = rethrow;
-  for (const entry of [...entries].reverse()) {
+  for (const entry of [...entries].toReversed()) {
     const test = entry.names.map((tag) => `${name}.name === ${tag}`).join(' || ');
     chain = `${test} ? ${callable(site, entry.handler, name)} : ${chain}`;
   }

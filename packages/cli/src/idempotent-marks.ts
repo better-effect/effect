@@ -56,7 +56,7 @@ function isIdempotentCall(node: Node): boolean {
 
 /** The nearest enclosing op name, else the nearest enclosing binding name, else `-`. */
 function enclosingName(ancestors: readonly Node[]): string {
-  const nearestFirst = [...ancestors].reverse();
+  const nearestFirst = [...ancestors].toReversed();
   for (const parent of nearestFirst) {
     const name = opNameOf(parent);
     if (name !== undefined) return name;

@@ -298,7 +298,7 @@ function lambdaRewrite(
 }
 
 function importInsertion(sf: SourceFile, imports: readonly string[]): Edit {
-  const lastImport = [...sf.statements].reverse().find(isImportDeclaration);
+  const lastImport = [...sf.statements].toReversed().find(isImportDeclaration);
   const at = lastImport?.end ?? 0;
   const lines = imports.join('\n');
   return { start: at, end: at, text: lastImport === undefined ? `${lines}\n` : `\n${lines}` };
