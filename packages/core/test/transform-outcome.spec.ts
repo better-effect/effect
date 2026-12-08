@@ -27,7 +27,7 @@ describe('core/transform', () => {
       const outcome = await settledPlain(wrap(throws(x), callback.fn));
       expect(outcome.kind).toBe('defect');
       expect(outcome.kind === 'defect' && Object.is(outcome.defect, x)).toBe(true);
-      expect(callback.calls.length).toBe(0);
+      expect(callback.calls).toHaveLength(0);
     });
 
     it(`[B-Exit-coreconc02-02] no callback runs for an abort and the same reason comes out (${name})`, async () => {
@@ -42,7 +42,7 @@ describe('core/transform', () => {
       const outcome = await pending;
       expect(outcome.kind).toBe('aborted');
       expect(outcome.kind === 'aborted' && Object.is(outcome.reason, reason)).toBe(true);
-      expect(callback.calls.length).toBe(0);
+      expect(callback.calls).toHaveLength(0);
     });
   }
 
@@ -50,7 +50,7 @@ describe('core/transform', () => {
     const f = spy((e: never) => e);
     const outcome = await settledPlain(mapError(returns('v'), f.fn));
     expect(outcome).toEqual({ kind: 'ok', value: 'v' });
-    expect(f.calls.length).toBe(0);
+    expect(f.calls).toHaveLength(0);
   });
 
   const boom = new Error('T');
@@ -115,8 +115,8 @@ describe('core/transform', () => {
     const outcome = await settledPlain(map(map(returns(1), f1.fn), f2.fn), {
       signal: controller.signal,
     });
-    expect(f1.calls.length).toBe(1);
-    expect(f2.calls.length).toBe(0);
+    expect(f1.calls).toHaveLength(1);
+    expect(f2.calls).toHaveLength(0);
     expect(outcome).toEqual({ kind: 'aborted', reason: 'stop' });
   });
 
@@ -140,7 +140,7 @@ describe('core/transform', () => {
         wrapped = next === 'tap' ? tap(inner, spyFn.fn) : map(inner, spyFn.fn);
       }
       const outcome = await settledPlain(wrapped, { signal: controller.signal });
-      expect(spyFn.calls.length).toBe(0);
+      expect(spyFn.calls).toHaveLength(0);
       expect(outcome).toEqual({ kind: 'aborted', reason: 'stop' });
     });
   }
@@ -179,6 +179,6 @@ describe('core/transform', () => {
     );
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, t)).toBe(true);
-    expect(spyOuter.calls.length).toBe(0);
+    expect(spyOuter.calls).toHaveLength(0);
   });
 });
