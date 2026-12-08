@@ -17,7 +17,13 @@ import {
 import type { SweepRange } from './changed-lint-files.ts';
 import { directiveFindings, readListed } from './changed-lint-listed.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
-import { RULE_HINTS, changedBlocks, changedSet, repoRows } from './changed-lint-rules.ts';
+import {
+  RULE_HINTS,
+  changedBlocks,
+  changedSet,
+  promiseAsyncSet,
+  repoRows,
+} from './changed-lint-rules.ts';
 import { SWEEP_TRAILER, missingFixOf, settled, verifySweeps } from './changed-lint-sweep.ts';
 import type { Outcome } from './changed-lint-sweep.ts';
 
@@ -134,7 +140,7 @@ async function configOf(root: string): Promise<Configured> {
   const listed = changedSet({ ...sources, blocks: await changedBlocks([]) });
   return {
     ok: true,
-    config: [...base, ...changed],
+    config: [...base, ...changed, ...promiseAsyncSet()],
     listedConfig: [...base, ...listed],
   };
 }

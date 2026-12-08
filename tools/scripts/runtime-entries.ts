@@ -73,7 +73,7 @@ async function libraryOf(packages: string, name: string): Promise<LibraryPackage
 export async function libraryPackages(root: string): Promise<readonly LibraryPackage[]> {
   const packages = path.join(root, 'packages');
   const found: LibraryPackage[] = [];
-  for (const name of readdirSync(packages).sort()) {
+  for (const name of readdirSync(packages).toSorted()) {
     const library = await libraryOf(packages, name);
     if (library !== undefined) found.push(library);
   }

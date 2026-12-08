@@ -1,4 +1,6 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
+import { asRecord, isRecord, nodesOf } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import {
   calleeName,
@@ -13,19 +15,19 @@ import {
 import { parse } from '../support/parse.ts';
 
 function expressionOf(code: string): NodeRecord {
-  const body = (parse(code).program as unknown as { body: NodeRecord[] }).body;
+  const body = nodesOf(asRecord(parse(code).program)['body']);
   const statement = body[0];
   const expression = statement?.['expression'];
-  if (typeof expression !== 'object' || expression === null) throw new Error('no expression');
-  return expression as NodeRecord;
+  assert(isRecord(expression), 'no expression');
+  return expression;
 }
 
 function propertiesOf(object: NodeRecord): readonly NodeRecord[] {
-  return object['properties'] as readonly NodeRecord[];
+  return nodesOf(object['properties']);
 }
 
 function argumentsOf(call: NodeRecord): readonly NodeRecord[] {
-  return call['arguments'] as readonly NodeRecord[];
+  return nodesOf(call['arguments']);
 }
 
 describe('lastObjectArgument', () => {
@@ -158,16 +160,10 @@ describe('numericValue', () => {
   });
 
   it('reads a shadowed Infinity as syntax-Infinity (documented: no scope analysis)', () => {
-    const body = (
-      parse('const Infinity = 3; (Infinity);').program as unknown as { body: NodeRecord[] }
-    ).body;
+    const body = nodesOf(asRecord(parse('const Infinity = 3; (Infinity);').program)['body']);
     const statement = body[1];
     const expression = statement?.['expression'];
-    expect(
-      typeof expression === 'object' && expression !== null
-        ? numericValue(expression as NodeRecord)
-        : 0,
-    ).toBe(Infinity);
+    expect(isRecord(expression) ? numericValue(expression) : 0).toBe(Infinity);
   });
 
   it('returns undefined for non-numeric expressions', () => {

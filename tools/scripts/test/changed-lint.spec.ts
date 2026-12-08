@@ -63,7 +63,7 @@ describe('[changed-lint] the full rule set on the changed files', () => {
           '../../packages/cache/src/other.ts',
         ),
       });
-      expect(pathsOf(expectFindings(run(fixture), 2))).toEqual([
+      expect(pathsOf(expectFindings(run(fixture), 2))).toStrictEqual([
         'packages/cache/test/memo.spec.ts',
         'tools/scripts/report.ts',
       ]);
@@ -82,7 +82,9 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       rmSync(path.join(source, 'gone.ts'));
       renameSync(path.join(source, 'before.ts'), path.join(source, 'after.ts'));
       commitAll(fixture.root, {}, fixture.environment);
-      expect(pathsOf(expectFindings(run(fixture), 1))).toEqual(['packages/cache/src/after.ts']);
+      expect(pathsOf(expectFindings(run(fixture), 1))).toStrictEqual([
+        'packages/cache/src/after.ts',
+      ]);
     },
     PROCESS_TIMEOUT_MS,
   );

@@ -238,7 +238,7 @@ export function expectSameAsPlain(rows: readonly Described[], id: string): void 
   const plain = rowOf(rows, id);
   const explicit = rowOf(rows, falseId(id));
   expect(plain.name, id).not.toBe('CommitOutcomeUnknown');
-  expect(factsOf(explicit), id).toEqual(factsOf(plain));
+  expect(factsOf(explicit), id).toStrictEqual(factsOf(plain));
   expect(explicit.causeSame, id).toBe(true);
 }
 
@@ -258,7 +258,7 @@ export async function described(id: string): Promise<Described> {
   return found;
 }
 
-export function check(found: Described, expected: Expected): void {
+export function expectDescribed(found: Described, expected: Expected): void {
   expect(found.name).toBe(expected.name);
   if (expected.code !== undefined) expect(found.code).toBe(expected.code);
   if (expected.codeIn !== undefined) expect(expected.codeIn).toContain(found.code);
@@ -277,7 +277,7 @@ export function eachCase(tag: string, family: string, cases: readonly Case[]): v
     it(
       title,
       async () => {
-        check(await described(entry.row.id), entry.expected);
+        expectDescribed(await described(entry.row.id), entry.expected);
       },
       FIXTURE_TIMEOUT_MS,
     );

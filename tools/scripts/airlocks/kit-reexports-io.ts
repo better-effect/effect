@@ -71,7 +71,7 @@ function exportedNames(root: string, name: string): ExportedNames {
     if (isValueSymbol(checker, exported)) values.push(exported.name);
     else types.push(exported.name);
   }
-  return { values: values.sort(), types: types.sort() };
+  return { values: values.toSorted(), types: types.toSorted() };
 }
 
 export async function readExportedNames(

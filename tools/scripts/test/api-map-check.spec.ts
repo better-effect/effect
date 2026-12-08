@@ -55,7 +55,7 @@ function writeFixture(): void {
 }
 
 const entries = (): readonly string[] =>
-  readdirSync(root, { recursive: true, encoding: 'utf8' }).sort();
+  readdirSync(root, { recursive: true, encoding: 'utf8' }).toSorted();
 
 function snapshot(): Readonly<Record<string, string>> {
   return Object.fromEntries(

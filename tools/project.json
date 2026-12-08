@@ -6,6 +6,7 @@
   "tags": ["scope:tooling"],
   "targets": {
     "test": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "inputs": [
         "default",
         "^production",
@@ -18,7 +19,8 @@
         "{workspaceRoot}/.changeset/**/*",
         "{workspaceRoot}/.github/workflows/**/*",
         "{workspaceRoot}/**/tsconfig*.json",
-        "{workspaceRoot}/eslint.config.ts"
+        "{workspaceRoot}/eslint.config.ts",
+        "{workspaceRoot}/.jscpd.json"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -38,9 +40,7 @@
       "options": {
         "commands": [
           "oxlint --deny-warnings tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "node --conditions=@better-effect/source tools/scripts/check-unused-disables.ts"
+          "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts"
         ],
         "parallel": false
       }
@@ -94,11 +94,7 @@
     "clean-room": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": [
-          "node tools/scripts/clean-room-allow-check.ts",
-          "node tools/scripts/clean-room-check.ts"
-        ],
-        "parallel": false
+        "command": "node --conditions=@better-effect/source tools/scripts/clean-room-check.ts"
       }
     },
     "jscpd": {
@@ -147,7 +143,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/banned-words.ts"
+        "command": "nx run tools-banned-words:run"
       }
     },
     "no-stubs": {
@@ -186,6 +182,7 @@
       }
     },
     "vocabulary": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {

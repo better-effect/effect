@@ -7,6 +7,8 @@ import type { CheckResult, ToolingChange } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
+import { hasFields, isListOf, isManifest, isRecord, readJson } from './support/json-read.ts';
+import { containing } from './support/matchers.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -26,7 +28,6 @@ function manifestWith(scripts: Readonly<Record<string, string>>): string {
   return `${JSON.stringify(body, null, 2)}\n`;
 }
 
-/** A tsconfig whose plugins lines are `lines` (each already indented); `tail` follows the array. */
 function tsconfigWith(lines: readonly string[], tail = ''): string {
   const plugins = ['    "plugins": [', ...lines, `    ]${tail}`];
   return ['{', '  "compilerOptions": {', ...plugins, '  }', '}', ''].join('\n');
@@ -122,14 +123,10 @@ describe('[tooling-edge] quoted scripts', () => {
       setup: "echo 'a' && effect-language-service patch",
     };
     const { dir, outcome } = await applyTo({ 'package.json': manifestWith(scripts) });
-    const written = JSON.parse(await readFileText(dir, 'package.json')) as {
-      scripts?: Record<string, string>;
-    };
+    const written = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
     expect(written.scripts).toEqual(scripts);
     for (const name of ['prepare', 'setup']) {
-      expect(outcome.tooling).toContainEqual(
-        expect.objectContaining({ kind: 'script-left', name }),
-      );
+      expect(outcome.tooling).toContainEqual(containing({ kind: 'script-left', name }));
     }
   });
 });
@@ -192,7 +189,6 @@ function stagesWith(tooling: readonly ToolingChange[]): Partial<UpgradeStages> {
   };
 }
 
-/** Files the formatter was asked to format in its first run, project-relative. */
 async function formattedFirst(tooling: readonly ToolingChange[]): Promise<readonly string[]> {
   const files: Record<string, string> = {
     [`${CWD}/package.json`]: JSON.stringify({ name: 'app' }),
@@ -247,9 +243,11 @@ describe('[tooling-edge] report on disk', () => {
     };
     const code = await upgrade({ ...BASE, cwd: dir, stages: stagesWith(tooling) }, ports);
     expect(code).toBe(0);
-    const report = JSON.parse(await readFileText(dir, 'be-migration/report.json')) as {
-      dependencies: { tooling: readonly ToolingChange[] };
-    };
+    const report = readJson(
+      await readFileText(dir, 'be-migration/report.json'),
+      hasFields({ dependencies: hasFields({ tooling: isListOf(isRecord) }) }),
+      'report.json',
+    );
     expect(report.dependencies.tooling).toEqual(tooling);
   });
 });

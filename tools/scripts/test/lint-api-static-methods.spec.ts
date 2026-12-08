@@ -137,7 +137,7 @@ describe('lint:api static methods', () => {
   it(
     '[SM-01] a public static method is listed as Class.member with its parameters and line (valid)',
     () => {
-      expect(shapeOf(readApi(BOX_OF), /^Box\.of$/)).toEqual([
+      expect(shapeOf(readApi(BOX_OF), /^Box\.of$/)).toStrictEqual([
         {
           name: 'Box.of',
           kind: 'method',
@@ -153,7 +153,7 @@ describe('lint:api static methods', () => {
   it(
     '[SM-02] hidden, computed-name and inherited statics give no signature of the subclass (invalid)',
     () => {
-      expect(namesOf(readApi(HIDDEN_AND_INHERITED))).toEqual([
+      expect(namesOf(readApi(HIDDEN_AND_INHERITED))).toStrictEqual([
         'Base.constructor',
         'Base.inherited',
         'Box.constructor',
@@ -166,7 +166,7 @@ describe('lint:api static methods', () => {
     '[SM-03] each written overload of a static method is listed, the implementation is not (edge)',
     () => {
       const lines = shapeOf(readApi(OVERLOADED), /^Box\.of$/).map((signature) => signature.line);
-      expect(lines).toEqual([2, 3]);
+      expect(lines).toStrictEqual([2, 3]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -174,7 +174,7 @@ describe('lint:api static methods', () => {
   it(
     '[SM-04] a static and an instance method of one name both stay listed at their own lines (edge)',
     () => {
-      expect(shapeOf(readApi(SAME_NAME), /^Counter\.make$/)).toEqual([
+      expect(shapeOf(readApi(SAME_NAME), /^Counter\.make$/)).toStrictEqual([
         { name: 'Counter.make', kind: 'method', file: DEMO_FILE, line: 2, parameters: ['seed'] },
         { name: 'Counter.make', kind: 'method', file: DEMO_FILE, line: 5, parameters: ['seed'] },
       ]);
@@ -186,7 +186,7 @@ describe('lint:api static methods', () => {
     '[SM-05] [regression] a static property, an unexported class and a type-only export give no static signature (edge)',
     () => {
       const api = readApi(NOT_CALLABLE_STATICS, { 'src/wild.ts': WILD_SOURCE });
-      expect(namesOf(api)).toEqual(['Box.constructor', 'OnlyType.run']);
+      expect(namesOf(api)).toStrictEqual(['Box.constructor', 'OnlyType.run']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -194,7 +194,7 @@ describe('lint:api static methods', () => {
   it(
     '[SM-06] [regression] a class with no static member keeps its constructor and method signatures (valid)',
     () => {
-      expect(shapeOf(readApi(PLAIN), /^Plain\./)).toEqual([
+      expect(shapeOf(readApi(PLAIN), /^Plain\./)).toStrictEqual([
         {
           name: 'Plain.constructor',
           kind: 'constructor',

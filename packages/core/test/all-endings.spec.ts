@@ -52,7 +52,7 @@ describe('all and allSettled endings', () => {
       const nested = all([failing(LOST), throwing(boom)]);
       const outcome = await settledPlain(combine([nested]));
       expect(defectOf(outcome)).toBe(boom);
-      expect(suppressedOf(outcome)).toEqual([LOST]);
+      expect(suppressedOf(outcome)).toStrictEqual([LOST]);
     });
   }
 
@@ -64,7 +64,7 @@ describe('all and allSettled endings', () => {
         { attempt: ATTEMPT },
       );
       expect(outcome.kind).toBe('ok');
-      expect(seen).toEqual([ATTEMPT, ATTEMPT, ATTEMPT]);
+      expect(seen).toStrictEqual([ATTEMPT, ATTEMPT, ATTEMPT]);
     });
   }
 
@@ -73,7 +73,7 @@ describe('all and allSettled endings', () => {
       const kept: AbortSignal[] = [];
       const outcome = await settledPlain(combine([keepsSignal(kept), keepsSignal(kept)]));
       expect(outcome.kind).toBe('ok');
-      expect(kept.map((signal) => signal.aborted)).toEqual([false, false]);
+      expect(kept.map((signal) => signal.aborted)).toStrictEqual([false, false]);
     });
   }
 

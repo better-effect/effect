@@ -1,5 +1,6 @@
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { rejectionOf } from '../../../kernel/test/support/thrown-by.ts';
 import { brotliSize, gzipSize, measureBundles, readEntries } from '../../src/bench/bundle.ts';
 import { BenchError } from '../../src/bench/types.ts';
 import type { Worktree } from '../../src/bench/types.ts';
@@ -15,7 +16,6 @@ interface Fake {
   readonly builds: () => number;
 }
 
-/** Fake worktree: a bundler config text, one build output per build (the last repeats), a scripted build exit. */
 function fake(options: {
   config: string;
   outputs: readonly string[];
@@ -122,10 +122,7 @@ describe('bench bundle', () => {
 
   it('[bench-bundle] a failed build is reported as build/failed with exit 7', async () => {
     const f = fake({ config: 'export default {};', outputs: [RAW_TEXT], code: 1, stderr: 'boom' });
-    const error = await measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
+    const error = await rejectionOf(measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports));
     expect(error).toBeInstanceOf(BenchError);
     expect(error instanceof BenchError && error.code).toBe('build/failed');
     expect(error instanceof BenchError && error.exitCode).toBe(7);
@@ -134,10 +131,7 @@ describe('bench bundle', () => {
 
   it('[bench-bundle] a build that leaves no output for an entry is reported as build/failed', async () => {
     const f = fake({ config: 'export default {};', outputs: [RAW_TEXT], distFiles: ['other.mjs'] });
-    const error = await measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
+    const error = await rejectionOf(measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports));
     expect(error).toBeInstanceOf(BenchError);
     expect(error instanceof BenchError && error.code).toBe('build/failed');
     expect(error instanceof Error && error.message).toContain('lambda');

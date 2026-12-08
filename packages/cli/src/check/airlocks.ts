@@ -45,7 +45,7 @@ export async function checkAirlocks(
     .filter(
       (name) => name.endsWith('.ts') && !name.endsWith('.d.ts') && !name.endsWith(PROBE_SUFFIX),
     )
-    .sort();
+    .toSorted();
   const findings: CheckFinding[] = [];
   const probes: Probe[] = [];
   try {

@@ -28,35 +28,35 @@ function firstLine(code: string): readonly Linter.LintMessage[] {
   return lint(code).filter((message) => message.line === 1 && message.messageId !== 'moduleLet');
 }
 
-function rewrites(table: readonly Rewrite[]): void {
+function expectRewrites(table: readonly Rewrite[]): void {
   for (const [source, expected] of table) {
     expect(applyFixes(source), source).toBe(expected);
-    expect(reportsOf(expected), expected).toEqual([]);
+    expect(reportsOf(expected), expected).toStrictEqual([]);
   }
 }
 
-function keepsFix(table: readonly Carried[]): void {
+function expectFix(table: readonly Carried[]): void {
   for (const [label, literal, rest] of table) {
     const code = `const X = ${literal};\n${rest}`;
     expect(
       firstLine(code).map((message) => message.fix !== undefined),
       label,
-    ).toEqual([true]);
+    ).toStrictEqual([true]);
     expect(applyFixes(code).split('\n')[0], label).toBe(`const X = Object.freeze(${literal});`);
   }
 }
 
-function dropsFix(table: readonly Carried[]): void {
+function expectNoFix(table: readonly Carried[]): void {
   for (const [label, literal, rest] of table) {
     const messages = firstLine(`const X = ${literal};\n${rest}`);
     expect(
       messages.map((message) => message.messageId),
       label,
-    ).toEqual(['unfrozenLiteral']);
+    ).toStrictEqual(['unfrozenLiteral']);
     expect(
       messages.map((message) => message.fix),
       label,
-    ).toEqual([undefined]);
+    ).toStrictEqual([undefined]);
   }
 }
 
@@ -214,7 +214,7 @@ const NO_FIX_MESSAGES: readonly NoFix[] = [
 
 describe('no-module-state autofix', () => {
   it('[MS-15] a flat literal gets one wrap, with as const and satisfies kept inside', () => {
-    rewrites([
+    expectRewrites([
       ["const NAMES = ['a', 'b'];", "const NAMES = Object.freeze(['a', 'b']);"],
       [
         'export const DEFAULTS = { retries: 3 };',
@@ -234,7 +234,7 @@ describe('no-module-state autofix', () => {
   });
 
   it('[MS-16] one fix wraps the literal and every nested literal', () => {
-    rewrites([
+    expectRewrites([
       [
         'const TABLE = { a: { b: 1 }, c: [1, { d: 2 }] };',
         'const TABLE = Object.freeze({ a: Object.freeze({ b: 1 }), c: Object.freeze([1, Object.freeze({ d: 2 })]) });',
@@ -264,15 +264,15 @@ describe('no-module-state autofix', () => {
   });
 
   it('[MS-17] a regular expression without g or y gets one wrap', () => {
-    rewrites([
+    expectRewrites([
       ['const word = /a+/u;', 'const word = Object.freeze(/a+/u);'],
       ['export const WORD = /a+/iu;', 'export const WORD = Object.freeze(/a+/iu);'],
     ]);
   });
 
   it('[MS-18] a value the module writes keeps no fix, and a value it only reads keeps one', () => {
-    dropsFix(WRITTEN);
-    keepsFix(READ_ONLY);
+    expectNoFix(WRITTEN);
+    expectFix(READ_ONLY);
   });
 
   it('[MS-19] [regression] no fix is offered for a form that cannot be wrapped as written', () => {
@@ -282,7 +282,7 @@ describe('no-module-state autofix', () => {
       expect(
         messages.map((message) => message.fix),
         label,
-      ).toEqual(messages.map(() => undefined));
+      ).toStrictEqual(messages.map(() => undefined));
     }
   });
 
@@ -303,11 +303,11 @@ describe('no-module-state autofix', () => {
       expect(
         messages.map((message) => message.message),
         label,
-      ).toEqual([`${LITERAL_MESSAGE}${HAND_REPAIR}`]);
+      ).toStrictEqual([`${LITERAL_MESSAGE}${HAND_REPAIR}`]);
     }
     for (const [label, source, messageId, base] of NO_FIX_MESSAGES) {
       const messages = lint(source);
-      expect(messages.length, label).toBe(1);
+      expect(messages, label).toHaveLength(1);
       expect(messages[0]?.messageId, label).toBe(messageId);
       expect(messages[0]?.fix, label).toBeUndefined();
       expect(messages[0]?.message, label).toBe(`${base}${HAND_REPAIR}`);

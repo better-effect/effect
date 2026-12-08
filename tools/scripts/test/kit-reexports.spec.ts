@@ -139,7 +139,7 @@ describe('kit-reexports: which packages get a subpath', () => {
       lint: { tags: ['scope:tooling', 'type:plugin'] },
       kit: { tags: ['scope:kit', 'type:kit'], isPrivate: true },
     });
-    expect(await discoverKitPackages(root)).toEqual(['alpha', 'probe', 'zeta']);
+    expect(await discoverKitPackages(root)).toStrictEqual(['alpha', 'probe', 'zeta']);
   });
 
   it('[KR-05] a listed package without src/index.ts is an error that names its folder', async () => {
@@ -189,7 +189,7 @@ describe('kit-reexports: the check and the writer', () => {
     '[KR-07] the committed kit files equal the generated ones for this repository',
     async () => {
       expect(await main(['--check'], REPO_ROOT)).toBe(0);
-      expect(capture.errors).toEqual([]);
+      expect(capture.errors).toStrictEqual([]);
     },
     TOOLING_TIMEOUT_MS,
   );

@@ -51,7 +51,7 @@ describe('[T-1245 idempotent scanners]', () => {
       '}',
       'idempotent(z);',
     ].join('\n');
-    expect(idempotentCalls(text)).toEqual([
+    expect(idempotentCalls(text)).toStrictEqual([
       { line: 1, op: 'fetch' },
       { line: 3, op: 'named' },
       { line: 5, op: '-' },
@@ -59,8 +59,8 @@ describe('[T-1245 idempotent scanners]', () => {
   });
 
   it('an unparsable text has no calls', () => {
-    expect(idempotentCalls('const = = (')).toEqual([]);
-    expect(retryCalls('const = = (')).toEqual([]);
+    expect(idempotentCalls('const = = (')).toStrictEqual([]);
+    expect(retryCalls('const = = (')).toStrictEqual([]);
   });
 
   it('retry calls need two arguments and tell marked from plain ones', () => {
@@ -71,7 +71,7 @@ describe('[T-1245 idempotent scanners]', () => {
       "x['retry'](d, 1);",
       'y.other(e, 1);',
     ].join('\n');
-    expect(retryCalls(text)).toEqual([
+    expect(retryCalls(text)).toStrictEqual([
       { text: 'retry(idempotent(a), 3)', marked: true },
       { text: 'x.retry(b, 2)', marked: false },
     ]);

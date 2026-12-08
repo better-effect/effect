@@ -47,7 +47,6 @@ function typecheck(): TypecheckSeries {
   };
 }
 
-/** Fake measures that log `<side>:<measure>` and fail a side's test while that side has no bundle. */
 function recording(bundleError?: BenchError): {
   readonly log: string[];
   readonly measures: Partial<HarnessMeasures>;
@@ -77,7 +76,6 @@ function recording(bundleError?: BenchError): {
   };
 }
 
-/** Ports whose `rslib build` writes the next queued output to `/w/dist/lambda.mjs`. */
 function building(config: string, outputs: readonly string[]) {
   const queue = [...outputs];
   const files = new Map<string, string>([['/w/rslib.config.ts', config]]);

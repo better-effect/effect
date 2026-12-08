@@ -59,7 +59,7 @@ function entryExports(subpath: string, withSource: boolean): Readonly<Record<str
 }
 
 function kitManifest(options: PackageOptions): string {
-  const peers = [...options.peers].sort();
+  const peers = [...options.peers].toSorted();
   const subpaths = (withSource: boolean): Readonly<Record<string, unknown>> => ({
     ...Object.fromEntries(peers.map((peer) => [`./${peer}`, entryExports(peer, withSource)])),
     './package.json': './package.json',
@@ -88,7 +88,7 @@ function kitManifest(options: PackageOptions): string {
 
 function manifest(options: PackageOptions): string {
   if (options.kind === 'kit') return kitManifest(options);
-  const peers = [...options.peers].sort();
+  const peers = [...options.peers].toSorted();
   const peerEntries = (range: string): Readonly<Record<string, string>> =>
     Object.fromEntries(peers.map((peer) => [`@better-effect/${peer}`, range]));
   return toJson(
@@ -142,11 +142,7 @@ function project(options: PackageOptions): string {
     lint: {
       executor: 'nx:run-commands',
       options: {
-        commands: [
-          'oxlint --deny-warnings {projectRoot}',
-          'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}',
-          'eslint --max-warnings 0 {projectRoot}',
-        ],
+        commands: ['oxlint --deny-warnings {projectRoot}', 'eslint --max-warnings 0 {projectRoot}'],
         parallel: false,
       },
     },
@@ -214,7 +210,7 @@ function indexSource(options: PackageOptions): string {
 function kitReadme(options: PackageOptions): string {
   const npm = npmName(options);
   const rows = [...options.peers]
-    .sort()
+    .toSorted()
     .map((peer) => `| \`${npm}/${peer}\` | \`@better-effect/${peer}\` |`)
     .join('\n');
   return `# ${npm}
@@ -259,7 +255,7 @@ export function renderPackage(options: PackageOptions): readonly RenderedFile[] 
     ['rstest.config.ts', RSTEST_CONFIG],
   ];
   if (options.kind === 'kit') {
-    for (const peer of [...options.peers].sort()) {
+    for (const peer of [...options.peers].toSorted()) {
       files.push([`src/${peer}.ts`, 'export {};\n']);
     }
   } else {
@@ -374,7 +370,7 @@ export async function addRootReference(
     if (value !== undefined) paths.add(value);
   }
   paths.add(`./packages/${name}`);
-  const references = [...paths].sort().map((entry) => ({ path: entry }));
+  const references = [...paths].toSorted().map((entry) => ({ path: entry }));
   return ok(toJson({ ...root, references }));
 }
 

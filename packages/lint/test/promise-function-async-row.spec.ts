@@ -19,12 +19,11 @@ const EXCEPTION_FILES: readonly string[] = [
   'packages/core/test/resource.spec.ts',
   'tools/scripts/behaviour-coverage.ts',
   'tools/scripts/vocabulary-check.ts',
-  'packages/core/test/typetest.ts',
 ];
 const OTHER_HOST_FILES: readonly string[] = [...NORMAL_FILES, FAKE_CLOCK];
 
 describe('the promise-function-async catalogue row', () => {
-  it('[PF-1] the eslint host holds the rule at error on code files and off on the ten exception files', async () => {
+  it('[PF-1] the eslint host holds the rule at error on code files and off on the nine exception files', async () => {
     const normal = await Promise.all(
       NORMAL_FILES.map(async (file) => (await effectiveRules('eslint', file))[RULE]),
     );
@@ -35,12 +34,10 @@ describe('the promise-function-async catalogue row', () => {
     expect(exceptions).toEqual(EXCEPTION_FILES.map(() => undefined));
   });
 
-  it('[PF-2] [regression] the rslint and oxlint hosts carry no entry for the rule', async () => {
-    for (const host of ['rslint', 'oxlint'] as const) {
-      const entries = await Promise.all(
-        OTHER_HOST_FILES.map(async (file) => (await effectiveRules(host, file))[RULE]),
-      );
-      expect({ host, entries }).toEqual({ host, entries: OTHER_HOST_FILES.map(() => undefined) });
-    }
+  it('[PF-2] [regression] the oxlint host carries no entry for the rule', async () => {
+    const entries = await Promise.all(
+      OTHER_HOST_FILES.map(async (file) => (await effectiveRules('oxlint', file))[RULE]),
+    );
+    expect(entries).toEqual(OTHER_HOST_FILES.map(() => undefined));
   });
 });

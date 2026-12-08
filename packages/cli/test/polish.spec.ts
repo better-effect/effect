@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import type { CodemodResult } from '../src/codemod.ts';
 import { ExitCode } from '../src/exit-codes.ts';
@@ -21,10 +22,10 @@ import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
+import { isRecord, readJson } from './support/json-read.ts';
 
 const CWD = '/work/app';
 
-/** What one scripted round does to the fake working tree. */
 interface Script {
   readonly after: number;
   readonly changes?: readonly FileChange[];
@@ -42,7 +43,6 @@ interface Fake {
 interface FakeChoices {
   readonly initial: number;
   readonly scripts: readonly Script[];
-  /** Used for every round after the scripts run out. */
   readonly step?: number;
   readonly marked?: ReadonlySet<string>;
   readonly head?: string;
@@ -114,7 +114,7 @@ const ON: PolishOptions = { cwd: CWD, harness: 'claude-code' };
 
 async function outcomeOf(options: PolishOptions, f: Fake) {
   const outcome = await runPolish(options, f.deps);
-  if (outcome === undefined) throw new Error('the loop did not run');
+  assert(outcome !== undefined, 'the loop did not run');
   return outcome;
 }
 
@@ -464,7 +464,7 @@ describe('[polish]', () => {
       exitCode: 1,
     });
     const forward = batchOf(result(findings));
-    const backward = batchOf(result([...findings].reverse()));
+    const backward = batchOf(result([...findings].toReversed()));
     expect(forward).toEqual(backward);
     expect(forward.total).toBe(12);
     const lines = forward.text.trimEnd().split('\n');
@@ -549,7 +549,6 @@ describe('[polish] inside upgrade', () => {
     exitCode: count === 0 ? 0 : 1,
   });
 
-  /** Stages whose check reads the number of findings left from `state`. */
   function stages(state: { findings: number }, log: string[]): Partial<UpgradeStages> {
     return {
       codemod: async () => Promise.resolve(CODEMOD),
@@ -610,7 +609,7 @@ describe('[polish] inside upgrade', () => {
   }
 
   const reportOf = (w: ReturnType<typeof fakeWorld>): Record<string, unknown> =>
-    JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as Record<string, unknown>;
+    readJson(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}', isRecord, 'report.json');
 
   it('[DL-31 DL-56] upgrade runs the loop only when asked, and checks again afterwards', async () => {
     const w = fakeWorld({ files: FILES });

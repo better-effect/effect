@@ -133,7 +133,7 @@ function collectCandidates(program: NodeRecord, env: BodyEnv): Candidate[] {
       callees: new Set(),
     });
   }
-  return found.sort(
+  return found.toSorted(
     (leftSite, rightSite) => rangeOf(leftSite.call)[0] - rangeOf(rightSite.call)[0],
   );
 }

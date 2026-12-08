@@ -67,7 +67,7 @@ function userFixtures() {
       return { user, at: ctx.now() };
     });
   const page = (id: string) => recover(adminPage(id), { Forbidden: () => '/login' as const });
-  return { loadUser, adminPage, page };
+  return { adminPage, page };
 }
 
 describe('core/index', () => {
@@ -78,12 +78,12 @@ describe('core/index', () => {
       none: [],
       boom: new Error('down'),
     });
-    expect(await run(page('42'), { db })).toEqual({
+    expect(await run(page('42'), { db })).toStrictEqual({
       kind: 'ok',
       value: '/login',
     });
     const missing = await run(page('none'), { db });
-    expect(missing).toEqual({
+    expect(missing).toStrictEqual({
       kind: 'failure',
       error: new NotFound({ id: 'none' }),
     });
@@ -116,7 +116,7 @@ describe('core/index', () => {
       { db: fakeDb({ '1': [{ id: '1', admin: true }] }) },
       { clock },
     );
-    expect(outcome).toEqual({
+    expect(outcome).toStrictEqual({
       kind: 'ok',
       value: { user: { id: '1', admin: true }, at: 1000 },
     });
@@ -180,9 +180,9 @@ describe('core/index', () => {
         if (label.startsWith('because')) controller.abort('stop');
         const reported: unknown[] = [];
         const result = await handler(build(), controller.signal, (e) => reported.push(e));
-        expect(result).toEqual(reply);
+        expect(result).toStrictEqual(reply);
         if (reply?.status === 500) expect(reported[0]).toBe(bug);
-        else expect(reported).toEqual([]);
+        else expect(reported).toStrictEqual([]);
       });
     }
 
@@ -202,7 +202,7 @@ describe('core/index', () => {
           { signal: controller.signal },
         ),
       ];
-      expect(outcomes.map((o) => o.kind)).toEqual(['ok', 'failure', 'defect', 'aborted']);
+      expect(outcomes.map((o) => o.kind)).toStrictEqual(['ok', 'failure', 'defect', 'aborted']);
     });
   });
 
@@ -259,13 +259,11 @@ describe('core/index', () => {
           return { paid: true as const, chargeId: r.value };
         });
       return {
-        ChargeFailed,
         OutOfStock,
         refunds,
         pay,
         placeOrder,
         tryCharge,
-        charge,
       };
     }
 
@@ -279,11 +277,11 @@ describe('core/index', () => {
         ),
         { pay },
       );
-      expect(outcome).toEqual({
+      expect(outcome).toStrictEqual({
         kind: 'failure',
         error: new OutOfStock({ sku: 's1' }),
       });
-      expect(refunds).toEqual(['ch-1']);
+      expect(refunds).toStrictEqual(['ch-1']);
     });
 
     it('[new] ex3 refund also happens for a defect of reserve', async () => {
@@ -293,8 +291,8 @@ describe('core/index', () => {
         placeOrder('o1', () => throwing(crash)),
         { pay },
       );
-      expect(refunds).toEqual(['ch-1']);
-      expect(outcome).toEqual({ kind: 'defect', defect: crash });
+      expect(refunds).toStrictEqual(['ch-1']);
+      expect(outcome).toStrictEqual({ kind: 'defect', defect: crash });
       if (outcome.kind === 'defect') expect(outcome.defect).toBe(crash);
     });
 
@@ -308,8 +306,8 @@ describe('core/index', () => {
       );
       await flush();
       controller.abort('stop');
-      expect(await pending).toEqual({ kind: 'aborted', reason: 'stop' });
-      expect(refunds).toEqual(['ch-1']);
+      expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'stop' });
+      expect(refunds).toStrictEqual(['ch-1']);
     });
 
     it('[new] ex3 refund is not called when reserve succeeds', async () => {
@@ -318,11 +316,11 @@ describe('core/index', () => {
         placeOrder('o1', () => op('index-884')(async () => Promise.resolve(undefined))),
         { pay },
       );
-      expect(outcome).toEqual({
+      expect(outcome).toStrictEqual({
         kind: 'ok',
         value: { orderId: 'o1', chargeId: 'ch-1' },
       });
-      expect(refunds).toEqual([]);
+      expect(refunds).toStrictEqual([]);
     });
 
     const chargeBehaviours = [
@@ -340,7 +338,7 @@ describe('core/index', () => {
           charge: behave,
           refund: async () => Promise.resolve(),
         };
-        expect(await run(tryCharge('o1'), { pay })).toEqual({
+        expect(await run(tryCharge('o1'), { pay })).toStrictEqual({
           kind: 'ok',
           value,
         });

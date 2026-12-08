@@ -9,7 +9,6 @@ import { realPorts } from './support/project.ts';
 
 const SIDE: Worktree = { path: '/var/x', gitSha: 'aaa111' };
 
-/** Resolves like macOS: `/var` is a symlink to `/private/var`. */
 const macResolve = async (path: string): Promise<string> =>
   Promise.resolve(path.startsWith('/var') ? `/private${path}` : path);
 
