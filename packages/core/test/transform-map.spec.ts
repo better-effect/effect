@@ -11,7 +11,7 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc02-03] map turns the value of a successful op', async () => {
     const f = spy((n: number) => n * 2);
     const result = await run(map(returns(5), f.fn), {});
-    expect(result).toEqual({ kind: 'ok', value: 10 });
+    expect(result).toStrictEqual({ kind: 'ok', value: 10 });
     expect(f.calls).toHaveLength(1);
   });
 
@@ -26,14 +26,14 @@ describe('core/transform', () => {
     await flush();
     expect(f.calls).toHaveLength(0);
     await clock.advance(1);
-    expect(await pending).toEqual({ kind: 'ok', value: 15 });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 15 });
     expect(f.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc02-03] map is skipped for a typed failure', async () => {
     const f = spy((n: never) => n);
     const result = await run(map(failsWith('error'), f.fn), {});
-    expect(result).toEqual({ kind: 'failure', error: 'error' });
+    expect(result).toStrictEqual({ kind: 'failure', error: 'error' });
     expect(f.calls).toHaveLength(0);
   });
 

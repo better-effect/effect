@@ -19,8 +19,8 @@ describe('run provide site keys (T-1415)', () => {
       expect(key).not.toBe('Effect.provide');
       const row = rowOf(key);
       expect(row).toBeDefined();
-      expect([row?.rule, row?.fix]).toEqual(['migrate-run', 'auto']);
-      expect([row?.group, row?.outcome, row?.confidence]).toEqual(['MG-01', 'exact', 'high']);
+      expect([row?.rule, row?.fix]).toStrictEqual(['migrate-run', 'auto']);
+      expect([row?.group, row?.outcome, row?.confidence]).toStrictEqual(['MG-01', 'exact', 'high']);
     });
   }
 
@@ -29,12 +29,12 @@ describe('run provide site keys (T-1415)', () => {
       .filter(([id]) => id.split('/')[1]?.startsWith('auto') === true)
       .filter(([, key]) => rowOf(key)?.fix === 'manual')
       .map(([id]) => id);
-    expect(manual).toEqual([]);
+    expect(manual).toStrictEqual([]);
   });
 
   it('[run-provide-site-key] the Effect.provide row stays the manual migrate-imports row', () => {
     const row = rowOf('Effect.provide');
-    expect([row?.rule, row?.fix, row?.group, row?.outcome, row?.confidence]).toEqual([
+    expect([row?.rule, row?.fix, row?.group, row?.outcome, row?.confidence]).toStrictEqual([
       'migrate-imports',
       'manual',
       'IL',
@@ -44,7 +44,7 @@ describe('run provide site keys (T-1415)', () => {
   });
 
   it('[run-provide-site-key] MESSAGE_KEY_WINS holds the two provide messages and the three throwing-check messages', () => {
-    expect([...MESSAGE_KEY_WINS].toSorted()).toEqual(
+    expect([...MESSAGE_KEY_WINS].toSorted()).toStrictEqual(
       [...PROVIDE_MESSAGES, ...THROWING_CHECK_MESSAGES].toSorted(),
     );
   });
@@ -54,7 +54,9 @@ describe('run provide site keys (T-1415)', () => {
       CATALOGUE.flatMap((row) => Object.keys(row.messages).map((id) => `${row.id}/${id}`)),
     );
     const keyed = new Set(Object.keys(MESSAGE_KEYS));
-    expect([...MESSAGE_KEY_WINS].filter((id) => !messages.has(id) || !keyed.has(id))).toEqual([]);
+    expect([...MESSAGE_KEY_WINS].filter((id) => !messages.has(id) || !keyed.has(id))).toStrictEqual(
+      [],
+    );
     expect(MESSAGE_KEY_WINS.has('migrate-run/notAMessage')).toBe(false);
   });
 });

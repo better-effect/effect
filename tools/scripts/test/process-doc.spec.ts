@@ -45,7 +45,7 @@ function expectStates(file: string, start: string, ...parts: readonly (string | 
   const wanted = parts.map((part) =>
     typeof part === 'number' ? `/issues/${String(part)})` : part,
   );
-  expect(wanted.filter((part) => !line.includes(part))).toEqual([]);
+  expect(wanted.filter((part) => !line.includes(part))).toStrictEqual([]);
 }
 
 function blockStates(file: string, start: string, ...parts: readonly (string | number)[]): void {
@@ -59,12 +59,12 @@ function blockStates(file: string, start: string, ...parts: readonly (string | n
   const wanted = parts.map((part) =>
     typeof part === 'number' ? `/issues/${String(part)})` : part,
   );
-  expect(wanted.filter((part) => !block.includes(part))).toEqual([]);
+  expect(wanted.filter((part) => !block.includes(part))).toStrictEqual([]);
 }
 
 function absent(file: string, ...parts: readonly string[]): void {
   const text = textOf(file);
-  expect(parts.filter((part) => text.includes(part))).toEqual([]);
+  expect(parts.filter((part) => text.includes(part))).toStrictEqual([]);
 }
 
 function gatesSection(): readonly string[] {
@@ -105,15 +105,15 @@ describe('process documents state the queued decisions', () => {
     expect(bare(local ?? '')).toBe(bare(workflow ?? ''));
     expect(
       localCommands().filter((line) => line.startsWith('pnpm nx run-many -t typecheck')),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[PD-02] the local repository gates are the five of DL-314 and the workflow runs each', () => {
     const local = gateTargets(localCommands(), 'changed-lint');
     const workflow = gateTargets(workflowCommands(), 'changed-lint');
 
-    expect(local).toEqual(REPOSITORY_GATES);
-    expect(REPOSITORY_GATES.filter((gate) => !workflow.includes(gate))).toEqual([]);
+    expect(local).toStrictEqual(REPOSITORY_GATES);
+    expect(REPOSITORY_GATES.filter((gate) => !workflow.includes(gate))).toStrictEqual([]);
   });
 
   it('[PD-03] the rule before every push names the affected projects and DL-314', () => {

@@ -87,9 +87,9 @@ async function migrate(): Promise<{
     Object.fromEntries(
       await Promise.all(FILES.map(async (file) => [file, await readFileText(dir, file)] as const)),
     );
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   const first = await read();
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   return { dir, first, second: await read() };
 }
 
@@ -109,12 +109,12 @@ describe('codemod over a command and a test that provide layer maps', () => {
       ['--conditions=@better-effect/source', 'src/check.ts'],
       { cwd: dir },
     );
-    expect(JSON.parse(stdout)).toEqual({ command: 'kv', secret: 'ab' });
+    expect(JSON.parse(stdout)).toStrictEqual({ command: 'kv', secret: 'ab' });
   }, 90_000);
 
   it('[T-1361] a second run changes nothing', async () => {
     const { first, second } = await migrate();
-    expect(second).toEqual(first);
+    expect(second).toStrictEqual(first);
   }, 90_000);
 
   it('[T-1361] the maps are built by wire and not handed over as deps (exceptional)', async () => {

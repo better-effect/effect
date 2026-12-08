@@ -181,9 +181,11 @@ describe('[changed-lint-rules] the full rule set', () => {
     const rules = await rulesAt(CORE_FILE, SOURCES, [off]);
     expect(severity(rules['no-eval'])).toBe(ERROR);
     expect(severity(rules[`${OURS}/alpha`])).toBe(WARN);
-    expect(options(rules[`${TYPESCRIPT}/consistent-type-imports`])).toEqual([BORROWED_OPTIONS]);
+    expect(options(rules[`${TYPESCRIPT}/consistent-type-imports`])).toStrictEqual([
+      BORROWED_OPTIONS,
+    ]);
     const given = changedSet(SOURCES).slice(1);
-    expect(given.map((config) => Object.keys(config.rules ?? {}))).toEqual(
+    expect(given.map((config) => Object.keys(config.rules ?? {}))).toStrictEqual(
       BLOCKS.map((block) => Object.keys(block.rules)),
     );
   });
@@ -194,12 +196,12 @@ describe('[changed-lint-rules] the full rule set', () => {
         severity((await rulesAt(file, SOURCES))[`${OURS}/alpha`]),
       ),
     );
-    expect(found).toEqual([WARN, OFF, undefined]);
+    expect(found).toStrictEqual([WARN, OFF, undefined]);
   });
 
   it('[CLR-3] the first entry registers both plugins and allows inline config', () => {
     const [first] = changedSet(SOURCES);
-    expect(first?.linterOptions).toEqual({ noInlineConfig: false });
+    expect(first?.linterOptions).toStrictEqual({ noInlineConfig: false });
     expect(first?.plugins?.[OURS]).toBe(SOURCES.ours);
     expect(first?.plugins?.['local']).toBe(SOURCES.local);
     expect(first?.files).toBeUndefined();
@@ -218,30 +220,30 @@ describe('[changed-lint-rules] the full rule set', () => {
     ];
     const sources: ChangedSources = { ...SOURCES, blocks, publicExports: PUBLIC_EXPORTS };
     const rules = await rulesAt(CORE_FILE, sources);
-    expect(options(rules[`${OURS}/documented`])).toEqual([
+    expect(options(rules[`${OURS}/documented`])).toStrictEqual([
       { ...border, publicExports: PUBLIC_EXPORTS },
     ]);
-    expect(options(rules[`${OURS}/plain`])).toEqual([border]);
+    expect(options(rules[`${OURS}/plain`])).toStrictEqual([border]);
     expect(severity((await rulesAt(KERNEL_FILE, sources))[`${OURS}/documented`])).toBe(OFF);
     for (const given of [
       { ...SOURCES, blocks },
       { ...SOURCES, blocks, publicExports: NO_PUBLIC_EXPORTS },
     ]) {
       const plainRules = await rulesAt(CORE_FILE, given);
-      expect(options(plainRules[`${OURS}/documented`])).toEqual([border]);
+      expect(options(plainRules[`${OURS}/documented`])).toStrictEqual([border]);
     }
   });
 
   it('[CLR-5] a rule that no plugin of ours has gets no injected option', () => {
     const rules = { 'no-eval': 'error', [`${OURS}/absent`]: 'error' } as const;
     const set = changedSet({ ...SOURCES, blocks: [{ rules }], publicExports: PUBLIC_EXPORTS });
-    expect(set.at(-1)?.rules).toEqual(rules);
+    expect(set.at(-1)?.rules).toStrictEqual(rules);
   });
 
   it('[CLR-6] empty blocks give the plugin entry only', () => {
     const set = changedSet({ ...SOURCES, blocks: [] });
     expect(set).toHaveLength(1);
-    expect(Object.keys(set[0]?.rules ?? {})).toEqual([]);
+    expect(Object.keys(set[0]?.rules ?? {})).toStrictEqual([]);
   });
 
   it('[CLR-7] the repository rows carry the assertion ban and dot-notation, and both are errors on every kind of file', async () => {
@@ -255,26 +257,26 @@ describe('[changed-lint-rules] the full rule set', () => {
       { id: DOT_NOTATION_RULE, host: ['eslint'], internal: [{ gate: 'changed', level: 'error' }] },
     ]);
     expect(rows).toHaveLength(2);
-    expect(rows.map((row) => row.internal[0]?.options ?? [])).toEqual([[NEVER_ASSERT], []]);
+    expect(rows.map((row) => row.internal[0]?.options ?? [])).toStrictEqual([[NEVER_ASSERT], []]);
     const blocks = await realBlocks(rows, [TYPE_ASSERTION_RULE, DOT_NOTATION_RULE]);
     for (const file of ASSERTED_FILES) {
       const rules = await rulesAt(file, { ...SOURCES, blocks });
       expect(severity(rules[TYPE_ASSERTION_RULE]), file).toBe(ERROR);
-      expect(options(rules[TYPE_ASSERTION_RULE]), file).toEqual([NEVER_ASSERT]);
+      expect(options(rules[TYPE_ASSERTION_RULE]), file).toStrictEqual([NEVER_ASSERT]);
       expect(severity(rules[DOT_NOTATION_RULE]), file).toBe(ERROR);
-      expect(options(rules[DOT_NOTATION_RULE]), file).toEqual([]);
+      expect(options(rules[DOT_NOTATION_RULE]), file).toStrictEqual([]);
     }
   });
 
   it('[CLR-8] without the repository rows no block names the assertion ban or dot-notation', async () => {
     const blocks = await realBlocks([], [TYPE_ASSERTION_RULE, DOT_NOTATION_RULE]);
-    expect(namedIn(blocks)).toEqual([]);
+    expect(namedIn(blocks)).toStrictEqual([]);
   });
 
   it('[CLR-9][regression] the hint table has one sentence for the assertion rule and none for a rule without a hint', () => {
     expect(RULE_HINTS[TYPE_ASSERTION_RULE]).toMatch(/type guard/);
     expect(RULE_HINTS['no-eval']).toBeUndefined();
-    expect(Object.keys(RULE_HINTS)).toEqual([TYPE_ASSERTION_RULE]);
+    expect(Object.keys(RULE_HINTS)).toStrictEqual([TYPE_ASSERTION_RULE]);
   });
 
   it('[CLR-1786][regression] the promise rule is an error everywhere except the six synchronous-contract files', async () => {
@@ -284,16 +286,16 @@ describe('[changed-lint-rules] the full rule set', () => {
           severity((await effective(file, promiseAsyncSet()))[PROMISE_ASYNC]),
         ),
       );
-    expect(await found(ASYNC_CHECKED)).toEqual(ASYNC_CHECKED.map(() => ERROR));
-    expect(await found(SYNC_CONTRACTS)).toEqual(SYNC_CONTRACTS.map(() => OFF));
+    expect(await found(ASYNC_CHECKED)).toStrictEqual(ASYNC_CHECKED.map(() => ERROR));
+    expect(await found(SYNC_CONTRACTS)).toStrictEqual(SYNC_CONTRACTS.map(() => OFF));
   });
 
   it('[CLR-10] changedBlocks gives the eslint blocks of the changed gate with no extra rows', async () => {
     const names = namedIn(await changedBlocks([]));
     const wanted = [MODULE_STATE, STRICT_BOOLEAN, EXPORT_ALL];
-    expect(wanted.filter((name) => !names.includes(name))).toEqual([]);
-    expect(names.filter((name) => name.startsWith('typescript/'))).toEqual([]);
-    expect(names.filter((name) => ROOT_ONLY.includes(name))).toEqual([]);
+    expect(wanted.filter((name) => !names.includes(name))).toStrictEqual([]);
+    expect(names.filter((name) => name.startsWith('typescript/'))).toStrictEqual([]);
+    expect(names.filter((name) => ROOT_ONLY.includes(name))).toStrictEqual([]);
   });
 
   it('[CLR-11] an extra row keeps its changed settings in order and drops its root setting', async () => {
@@ -304,7 +306,7 @@ describe('[changed-lint-rules] the full rule set', () => {
     };
     const entryAt = async (file: string): Promise<unknown> =>
       (await rulesAt(file, { ...SOURCES, blocks }, [host]))[SCOPED_RULE];
-    expect(await entryAt(CORE_FILE)).toEqual([ERROR, SCOPED_OPTIONS]);
+    expect(await entryAt(CORE_FILE)).toStrictEqual([ERROR, SCOPED_OPTIONS]);
     expect(severity(await entryAt(KERNEL_FILE))).toBe(OFF);
     expect(await entryAt(TOOL_FILE)).toBeUndefined();
   });
@@ -322,8 +324,10 @@ describe('[changed-lint-rules] the full rule set', () => {
     const blocks = await realBlocks([], [AIRLOCK_AT_EDGES, UNWRAP_AT_EDGES]);
     const entries = (id: string): readonly unknown[] =>
       blocks.flatMap((block) => (id in block.rules ? [block.rules[id]] : []));
-    expect(entries(AIRLOCK_AT_EDGES)).toEqual([['error', BORDER_OPTIONS]]);
-    expect(entries(UNWRAP_AT_EDGES)).toEqual([['error', { anywhere: true, ...BORDER_OPTIONS }]]);
+    expect(entries(AIRLOCK_AT_EDGES)).toStrictEqual([['error', BORDER_OPTIONS]]);
+    expect(entries(UNWRAP_AT_EDGES)).toStrictEqual([
+      ['error', { anywhere: true, ...BORDER_OPTIONS }],
+    ]);
   });
 
   it('[SB-5] strict-boolean-expressions is an error with its options on source and tool scripts only', async () => {
@@ -332,7 +336,7 @@ describe('[changed-lint-rules] the full rule set', () => {
     for (const file of [CORE_FILE, TOOL_FILE]) {
       const entry = (await rulesAt(file, sources))[STRICT_BOOLEAN];
       expect(severity(entry)).toBe(ERROR);
-      expect(options(entry)).toEqual([STRICT_BOOLEAN_OPTIONS]);
+      expect(options(entry)).toStrictEqual([STRICT_BOOLEAN_OPTIONS]);
     }
     for (const file of [SPEC_FILE, TOOL_SPEC_FILE]) {
       expect(severity((await rulesAt(file, sources))[STRICT_BOOLEAN]) ?? OFF).toBe(OFF);
@@ -345,7 +349,7 @@ describe('[changed-lint-rules] the full rule set', () => {
     for (const file of [TOOL_PACKAGE_FILE, TOOL_FILE]) {
       const entry = (await rulesAt(file, sources))[STRICT_BOOLEAN];
       expect(severity(entry)).toBe(ERROR);
-      expect(options(entry)).toEqual([STRICT_BOOLEAN_OPTIONS]);
+      expect(options(entry)).toStrictEqual([STRICT_BOOLEAN_OPTIONS]);
     }
     expect(severity((await rulesAt(TOOL_PACKAGE_SPEC_FILE, sources))[STRICT_BOOLEAN]) ?? OFF).toBe(
       OFF,

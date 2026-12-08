@@ -67,7 +67,7 @@ async function sourceFiles(dir: string): Promise<readonly string[]> {
 describe('bin better-effect', () => {
   it('[DL-49] the package installs exactly one command, better-effect', async () => {
     const manifest = await readManifest();
-    expect(Object.keys(manifest.bin ?? {})).toEqual(['better-effect']);
+    expect(Object.keys(manifest.bin ?? {})).toStrictEqual(['better-effect']);
     expect(manifest.bin?.['better-effect']).toBe('./dist/main.js');
     expect(manifest.description ?? '').not.toMatch(/^be\b/);
   });
@@ -116,6 +116,6 @@ describe('bin better-effect', () => {
           offenders.push(`${file.slice(CLI_DIR.length + 1)}:${String(index + 1)}`);
       });
     }
-    expect(offenders).toEqual([]);
+    expect(offenders).toStrictEqual([]);
   });
 });

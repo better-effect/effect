@@ -147,7 +147,7 @@ function inspectScenario(key: string): {
 function expectRegionClean(key: string, expectedErrors: number): void {
   const found = inspectScenario(key);
   expect(found.expectedErrors).toBe(expectedErrors);
-  expect(found.diagnostics).toEqual([]);
+  expect(found.diagnostics).toStrictEqual([]);
 }
 
 const SCENARIO_CASES: readonly (readonly [string, string, number])[] = [
@@ -209,7 +209,7 @@ describe('core/typetest', () => {
     '[new] the fixture file compiles clean under the strict flags',
     () => {
       const compiled = compileFixture();
-      expect(compiled.diagnostics).toEqual([]);
+      expect(compiled.diagnostics).toStrictEqual([]);
       expect(compiled.status).toBe(0);
       const fixtureText = allSources();
       expect(fixtureText).not.toMatch(/:\s*any\b|<any[,>]|\bas any\b|\bany\[\]|\|\s*any\b/);
@@ -217,7 +217,7 @@ describe('core/typetest', () => {
       expect(fixtureText).not.toMatch(/import\s+\*|export\s+\*/);
       const options = compilerOptionsOf(CONFIG_PATH);
       expect(options['target']).toBe('es2024');
-      expect(options['lib']).toEqual(['es2024', 'esnext.disposable', 'dom']);
+      expect(options['lib']).toStrictEqual(['es2024', 'esnext.disposable', 'dom']);
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -228,7 +228,7 @@ describe('core/typetest', () => {
     expect(fixtureText).not.toMatch(/\bspawn\b/);
     expect(fixtureText).not.toMatch(/\bTask\b/);
     const listed = SCENARIO_CASES.map(([, key]) => key).filter((key) => key !== 'airlock-classify');
-    expect(scenarioKeys()).toEqual([...listed, 'fixtures'].toSorted());
+    expect(scenarioKeys()).toStrictEqual([...listed, 'fixtures'].toSorted());
   });
 
   describe('use of a sub-op with an undeclared error or dep', () => {
@@ -263,7 +263,7 @@ describe('core/typetest', () => {
         );
         expect(diagnostic).toBeDefined();
         expect(diagnostic?.line).toBe(line);
-        expect(diagnostic?.continuation).toEqual([]);
+        expect(diagnostic?.continuation).toStrictEqual([]);
         expect(diagnostic?.message).toContain('DbError');
       },
       COMPILE_TIMEOUT_MS,
@@ -278,7 +278,7 @@ describe('core/typetest', () => {
         );
         expect(diagnostic).toBeDefined();
         expect(diagnostic?.line).toBe(line);
-        expect(diagnostic?.continuation).toEqual([]);
+        expect(diagnostic?.continuation).toStrictEqual([]);
         expect(diagnostic?.message).toContain('db');
       },
       COMPILE_TIMEOUT_MS,
@@ -296,7 +296,7 @@ describe('core/typetest', () => {
           (d) =>
             resolve(d.file) === scenarioPath('run') && (d.line === line || d.line === line - 1),
         ),
-      ).toEqual([]);
+      ).toStrictEqual([]);
       const loosened = source.replace(LOOSENED_LINE, LOOSENED_REPLACEMENT);
       const compiled = compileSource(RUN_FIXTURE_NAME, loosened, {
         'fixtures.ts': readFileSync(scenarioPath('fixtures'), 'utf8'),
@@ -312,7 +312,7 @@ describe('core/typetest', () => {
     '[new] a scratch compile writes its folder under the package node_modules and removes it',
     () => {
       const compiled = compileSource('scratch-root.ts', "export const count: number = 'one';\n");
-      expect(compiled.diagnostics.map((d) => d.code)).toEqual(['TS2322']);
+      expect(compiled.diagnostics.map((d) => d.code)).toStrictEqual(['TS2322']);
       const file = resolve(compiled.diagnostics[0]?.file ?? '');
       expect(basename(file)).toBe('scratch-root.ts');
       expect(basename(dirname(file))).toMatch(/^\.work-/);

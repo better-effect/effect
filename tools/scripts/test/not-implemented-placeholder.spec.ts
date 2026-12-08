@@ -101,7 +101,7 @@ describe('tools/not-implemented placeholder', () => {
       const compiled = spawnSync(execPath, [COMPILER, '-p', project, '--pretty', 'false'], {
         encoding: 'utf8',
       });
-      expect({ status: compiled.status, stdout: compiled.stdout }, compiled.stderr).toEqual({
+      expect({ status: compiled.status, stdout: compiled.stdout }, compiled.stderr).toStrictEqual({
         status: 0,
         stdout: '',
       });
@@ -126,7 +126,7 @@ describe('tools/not-implemented placeholder', () => {
         env: environment,
         encoding: 'utf8',
       });
-      expect({ status: linted.status, stdout: linted.stdout }, linted.stderr).toEqual({
+      expect({ status: linted.status, stdout: linted.stdout }, linted.stderr).toStrictEqual({
         status: 0,
         stdout: 'changed-lint: 1 files, 0 findings\n',
       });

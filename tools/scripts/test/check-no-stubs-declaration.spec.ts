@@ -60,8 +60,8 @@ describe('tools/check-no-stubs declaration', () => {
       const compiled = compileStubFile(
         'export function missing(): string {\n  return notImplemented();\n}\n',
       );
-      expect(configOptionCodes(compiled.codes)).toEqual([]);
-      expect(compiled).toEqual({ status: 2, codes: ['TS2304'] });
+      expect(configOptionCodes(compiled.codes)).toStrictEqual([]);
+      expect(compiled).toStrictEqual({ status: 2, codes: ['TS2304'] });
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -81,8 +81,8 @@ describe('tools/check-no-stubs declaration', () => {
           '',
         ].join('\n'),
       );
-      expect(configOptionCodes(compiled.codes)).toEqual([]);
-      expect(compiled).toEqual({ status: 0, codes: [] });
+      expect(configOptionCodes(compiled.codes)).toStrictEqual([]);
+      expect(compiled).toStrictEqual({ status: 0, codes: [] });
     },
     COMPILE_TIMEOUT_MS,
   );

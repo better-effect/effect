@@ -9,6 +9,7 @@ import {
   LIB,
   SPEC_FILES,
   STRICT_BOOLEAN_SCOPE,
+  STRICT_EQUAL_SPECS,
   TOOL_SCRIPT_TESTS,
   TS,
   UNREACHABLE_SPEC,
@@ -145,6 +146,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       host: NATIVE,
       internal: [on(TS), rootOff(UNREACHABLE_SPEC, UNREACHABLE_REASON)],
     },
+    { id: 'import/no-cycle', host: OXLINT, internal: [on(TS, [{ ignoreTypes: true }])] },
     {
       id: 'no-restricted-syntax',
       host: TYPED,
@@ -240,6 +242,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     specRule('jest/consistent-test-it', [{ fn: 'it', withinDescribe: 'it' }]),
     specRule('jest/no-alias-methods'),
     specRule('jest/no-duplicate-hooks'),
+    { id: 'jest/prefer-strict-equal', host: ESLINT, internal: [on(STRICT_EQUAL_SPECS)] },
     specRule('jest/prefer-to-be'),
     specRule('jest/prefer-to-have-length'),
     specRule('jest/valid-title', [{ ignoreTypeOfDescribeName: true, ignoreTypeOfTestName: true }]),
