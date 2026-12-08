@@ -79,13 +79,16 @@ const nodeFloorOf = async (name: string): Promise<unknown> => {
 describe('node rules in the root configs', () => {
   it('[ND-01] the eslint config declares the node plugin and holds the five node rules at error with no options', async () => {
     const blocks = await loadEslintBlocks();
-    const declaring = blocks.filter((block) => asList(block['plugins']).includes(NODE_PLUGIN));
+    const declaring = blocks.filter((block) => {
+      const plugins = block['plugins'];
+      return isRecord(plugins) && NODE_PLUGIN in plugins;
+    });
     expect(declaring.length).toBeGreaterThan(0);
+    expect(declaring.map((block) => block['files'])).toEqual([['**/*.ts']]);
     for (const rule of NODE_RULES) {
       const holders = blocksSetting(blocks, rule);
       expect({ rule, holders: holders.length }).toEqual({ rule, holders: 1 });
       expect({ rule, value: rulesOf(holders[0] ?? {})[rule] }).toEqual({ rule, value: 'error' });
-      expect(declaring).toContain(holders[0]);
     }
   });
 

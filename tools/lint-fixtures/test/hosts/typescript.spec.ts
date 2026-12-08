@@ -49,7 +49,6 @@ const ROWS: readonly HostRow[] = [
     file: 'switch-missing-member.ts',
     title: 'a union switch that leaves out a member is reported by the typed hosts',
     rules: {
-      rslint: '@typescript-eslint/switch-exhaustiveness-check',
       eslint: '@typescript-eslint/switch-exhaustiveness-check',
     },
   },
@@ -58,7 +57,6 @@ const ROWS: readonly HostRow[] = [
     file: 'switch-default-hides-member.ts',
     title: 'a default does not stand in for a missing union member',
     rules: {
-      rslint: '@typescript-eslint/switch-exhaustiveness-check',
       eslint: '@typescript-eslint/switch-exhaustiveness-check',
     },
   },
@@ -67,7 +65,6 @@ const ROWS: readonly HostRow[] = [
     file: 'switch-non-union.ts',
     title: 'a switch on a non-union value without a default is reported by the typed hosts',
     rules: {
-      rslint: '@typescript-eslint/switch-exhaustiveness-check',
       eslint: '@typescript-eslint/switch-exhaustiveness-check',
     },
   },

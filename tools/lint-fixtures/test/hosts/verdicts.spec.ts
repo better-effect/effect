@@ -11,27 +11,27 @@ import {
 import type { HostName } from './expectations.ts';
 
 describe('lint host verdicts', () => {
-  it('[LH-14] a wrapped engine crash or an unrelated failure is not a config rejection', () => {
-    const named = 'Error: config file not found: /repo/does-not-exist.ts';
+  it('[LH-14] [regression] an unrelated failure is not a config rejection', () => {
+    const named = "Error: ENOENT: no such file or directory, stat '/repo/does-not-exist.ts'";
     const unrelated = 'Error: no files matched';
-    const spawnFailure = 'eslint: Go spawn/runtime error: spawn EAGAIN';
+    const spawnFailure = 'Error: spawn EAGAIN';
     const problems = (fields: Partial<HostRunResult>) => rejectionProblems('eslint', fields);
-    expect(problems({ stderr: named })).toEqual([]);
-    expect(problems({ stderr: named, status: 137 })).toEqual(['exit status 137, expected 1']);
-    expect(problems({ stderr: unrelated })).toEqual([noDiagnostic('eslint', unrelated)]);
+    expect(problems({ stderr: named, status: 2 })).toEqual([]);
+    expect(problems({ stderr: named, status: 1 })).toEqual(['exit status 1, expected 2']);
+    expect(problems({ stderr: unrelated, status: 2 })).toEqual([noDiagnostic('eslint', unrelated)]);
     expect(problems({ status: 137 })).toEqual([
-      'exit status 137, expected 1',
+      'exit status 137, expected 2',
       noDiagnostic('eslint', '(empty)'),
     ]);
     expect(problems({ status: 128 })).toEqual([
-      'exit status 128, expected 1',
+      'exit status 128, expected 2',
       noDiagnostic('eslint', '(empty)'),
     ]);
-    expect(problems({ status: 2, stderr: spawnFailure })).toEqual([
-      'exit status 2, expected 1',
+    expect(problems({ status: 1, stderr: spawnFailure })).toEqual([
+      'exit status 1, expected 2',
       noDiagnostic('eslint', spawnFailure),
     ]);
-    expect(problems({ stderr: named, attempts: 2 })).toEqual(['attempts 2, expected 1']);
+    expect(problems({ stderr: named, status: 2, attempts: 2 })).toEqual(['attempts 2, expected 1']);
   });
 
   it('[LH-15] a config rejection at a path with spaces is accepted', () => {

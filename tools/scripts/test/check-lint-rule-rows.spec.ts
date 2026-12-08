@@ -48,7 +48,7 @@ const rulesList = (...rules: readonly OxlintRule[]): string => JSON.stringify(ru
 
 const unusedRslintNames: { readonly rslint: readonly string[] } = { rslint: [] };
 const none = { ...unusedRslintNames, eslint: [], oxlint: [] };
-const unusedRslintSource = { rslint: async () => Promise.resolve([{ rules: {} }]) };
+const unusedRslintSource = { rslint: async () => Promise.resolve([{ rules: { 'no-eval': [2] } }]) };
 
 const healthySources = (overrides: Partial<ConfigSources> = {}): ConfigSources => ({
   ...unusedRslintSource,
@@ -268,6 +268,7 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
 
   it('[LR-13] a tool that reports no rules at all is an error, never success', async () => {
     const empty: readonly [LintTool, Partial<ConfigSources>][] = [
+      ['eslint', { eslint: async () => Promise.resolve([{ rules: {} }]) }],
       ['eslint', { eslint: async () => Promise.resolve([]) }],
       [
         'oxlint',
@@ -292,7 +293,7 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
         return Promise.resolve([{ rules: { 'no-eval': 'error' } }]);
       },
     };
-    const sources = healthySources(removedReader);
+    const sources = { ...healthySources(), ...removedReader };
     expect(await gate([], sources)).toMatchObject({ code: 0 });
     expect(reads).toBe(0);
   });
