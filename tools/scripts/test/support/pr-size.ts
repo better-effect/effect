@@ -136,19 +136,19 @@ export function run(repo: Repo, variables: GitEnvironment = {}): Outcome {
   };
 }
 
-export function expectPass(outcome: Outcome, added: number): void {
-  expect(outcome.output).toContain(`pr-size: ${String(added)} added lines ${PASS_TAIL}`);
+export function expectPass(outcome: Outcome, count: number): void {
+  expect(outcome.output).toContain(`pr-size: ${String(count)} added lines ${PASS_TAIL}`);
   expect(outcome.output).not.toContain(WARNING);
   expect(outcome.status, outcome.output).toBe(0);
 }
 
-export function expectWarning(outcome: Outcome, added: number): void {
-  expect(outcome.output).toContain(`pr-size: ${String(added)} ${WARNING} (limit 2000)`);
+export function expectWarning(outcome: Outcome, count: number): void {
+  expect(outcome.output).toContain(`pr-size: ${String(count)} ${WARNING} (limit 2000)`);
   expect(outcome.status, outcome.output).toBe(0);
 }
 
-export function expectFailure(outcome: Outcome, added: number): void {
-  expect(outcome.output).toContain(`pr-size: ${String(added)} ${FAILURE} 2000;`);
+export function expectFailure(outcome: Outcome, count: number): void {
+  expect(outcome.output).toContain(`pr-size: ${String(count)} ${FAILURE} 2000;`);
   expect(outcome.status, outcome.output).toBe(1);
 }
 
