@@ -30,7 +30,7 @@ describe('tools/lint-module-state-kit', () => {
         .filter((line) => line.startsWith(LINT_SOURCE))
         .map((line) => line.slice(LINT_SOURCE.length))
         .filter((rest) => !NOT_SWEPT_YET.some((prefix) => rest.startsWith(prefix)));
-      expect(outside).toEqual([]);
+      expect(outside).toStrictEqual([]);
     },
     REPORT_TIMEOUT_MS,
   );

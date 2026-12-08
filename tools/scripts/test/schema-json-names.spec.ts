@@ -28,8 +28,10 @@ describe('schema JSON names', () => {
     '[V-24-1] the entry exports the five capitalised JSON names and none of the old spellings',
     () => {
       const names = schemaExportNames();
-      expect(RENAMED.filter(([, next]) => !names.has(next)).map(([, next]) => next)).toEqual([]);
-      expect(RENAMED.filter(([old]) => names.has(old)).map(([old]) => old)).toEqual([]);
+      expect(RENAMED.filter(([, next]) => !names.has(next)).map(([, next]) => next)).toStrictEqual(
+        [],
+      );
+      expect(RENAMED.filter(([old]) => names.has(old)).map(([old]) => old)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -38,6 +40,6 @@ describe('schema JSON names', () => {
     const entries = valueOf(readExceptions(REPO_ROOT)).filter(({ file }) =>
       file.startsWith(SCHEMA_SOURCES),
     );
-    expect(entries.map(({ name }) => name)).toEqual([]);
+    expect(entries.map(({ name }) => name)).toStrictEqual([]);
   });
 });

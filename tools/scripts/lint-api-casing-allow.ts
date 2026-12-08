@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { NamedError, err, ok } from '@better-effect/core';
+import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { readJsonFile } from './airlocks/casing-allow-io.ts';
+import { CASING_ALLOW_FILE, CasingAllowError } from './lint-api-casing-allow-error.ts';
 
-export const CASING_ALLOW_FILE = 'tools/scripts/lint-api-casing-allow.json';
+export { CASING_ALLOW_FILE };
 
 const MIDNIGHT_UTC = 'T00:00:00Z';
 const DAY_LENGTH = 'YYYY-MM-DD'.length;
@@ -15,10 +16,6 @@ export interface CasingException {
   readonly reason: string;
   readonly expires: string;
 }
-
-export class CasingAllowError extends NamedError('CasingAllowError')<{
-  readonly message: string;
-}> {}
 
 type Json = Readonly<Record<string, unknown>>;
 

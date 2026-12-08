@@ -282,7 +282,7 @@ describe('[changed-lint] the oxlint replay airlock', () => {
       const fixture = repository({ [MEMO]: SORT_BASE }, '{ not json');
       const replay = createOxlintReplay(fixture.root, identity);
       const known = await replay.hasReplay(SORT);
-      expect({ kind: known.kind, message: messageOf(known).length > 0 }).toEqual({
+      expect({ kind: known.kind, message: messageOf(known).length > 0 }).toStrictEqual({
         kind: 'failure',
         message: true,
       });

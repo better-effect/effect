@@ -142,7 +142,7 @@ describe('render-migration-guide', () => {
     const { markdownBlocks } = valueOf(renderGuide(INPUT));
     const naming = rows(markdownBlocks['naming']);
     expect(naming).toHaveLength(ENTRIES.length);
-    expect(naming.map((row) => cells(row)[0])).toEqual([
+    expect(naming.map((row) => cells(row)[0])).toStrictEqual([
       '`Duration.seconds`',
       '`Effect.map`',
       '`Effect.mapError`',
@@ -154,7 +154,7 @@ describe('render-migration-guide', () => {
     const naming = rows(valueOf(renderGuide(INPUT)).markdownBlocks['naming']);
     const withDv = naming.map(cells).find((row) => row[0] === '`Effect.mapError`');
     const without = naming.map(cells).find((row) => row[0] === '`Effect.map`');
-    expect(withDv?.slice(1, 5)).toEqual(['@better-effect/core', 'exact', 'high', 'MG-01']);
+    expect(withDv?.slice(1, 5)).toStrictEqual(['@better-effect/core', 'exact', 'high', 'MG-01']);
     expect(withDv?.[5]).toContain('DV-05');
     expect(withDv?.[5]).toContain('DV-06');
     expect(without?.[5]).not.toContain('DV-');
@@ -187,8 +187,8 @@ describe('render-migration-guide', () => {
   it('[RMG-05] deviations block lists only the deviations the migration touches', () => {
     const block = valueOf(renderGuide(INPUT)).markdownBlocks['deviations'];
     const dev = rows(block).map(cells);
-    expect(dev.map((row) => row[0])).toEqual(['DV-05', 'DV-06']);
-    expect(dev[0]).toEqual(['DV-05', DV05.effectDefault, DV05.ourDefault, DV05.migration]);
+    expect(dev.map((row) => row[0])).toStrictEqual(['DV-05', 'DV-06']);
+    expect(dev[0]).toStrictEqual(['DV-05', DV05.effectDefault, DV05.ourDefault, DV05.migration]);
     expect(block).not.toContain('DV-07');
   });
 
@@ -202,7 +202,9 @@ describe('render-migration-guide', () => {
 
   it('[RMG-07] empty data still renders every block', () => {
     const out = valueOf(renderGuide({ mapping: [], catalogue: [], deviations: [] }));
-    expect(Object.keys(out.markdownBlocks).toSorted()).toEqual([...GENERATED_BLOCKS].toSorted());
+    expect(Object.keys(out.markdownBlocks).toSorted()).toStrictEqual(
+      [...GENERATED_BLOCKS].toSorted(),
+    );
     for (const name of ['naming', 'rules', 'deviations']) {
       expect(rows(out.markdownBlocks[name])).toHaveLength(0);
     }
@@ -215,8 +217,8 @@ describe('render-migration-guide', () => {
       deviations: [DV07, DV06, DV05],
     };
     const first = valueOf(renderGuide(INPUT));
-    expect(valueOf(renderGuide(INPUT))).toEqual(first);
-    expect(valueOf(renderGuide(reversed))).toEqual(first);
+    expect(valueOf(renderGuide(INPUT))).toStrictEqual(first);
+    expect(valueOf(renderGuide(reversed))).toStrictEqual(first);
   });
 
   it('[RMG-09] retired names appear only in the retired note', () => {
@@ -252,7 +254,7 @@ describe('render-migration-guide', () => {
   });
 
   it('[RMG-13] files rendered from the data have no drift', () => {
-    expect(valueOf(checkDrift(freshFiles().files))).toEqual([]);
+    expect(valueOf(checkDrift(freshFiles().files))).toStrictEqual([]);
   });
 
   it('[RMG-14] a hand-edited guide line is drift', () => {
@@ -280,7 +282,7 @@ describe('render-migration-guide', () => {
 
   it('[RMG-16] every referenced anchor exists as a heading', () => {
     const findings = valueOf(checkDrift(freshFiles().files));
-    expect(findings.filter((f) => f.kind === 'missing-anchor')).toEqual([]);
+    expect(findings.filter((f) => f.kind === 'missing-anchor')).toStrictEqual([]);
   });
 
   it('[RMG-17] an anchor without a heading is reported', () => {
@@ -297,7 +299,7 @@ describe('render-migration-guide', () => {
       deviations: [],
     };
     const { files } = freshFiles(input, '## Retry on value (R-1)\n');
-    expect(valueOf(checkDrift(files)).filter((f) => f.kind === 'missing-anchor')).toEqual([]);
+    expect(valueOf(checkDrift(files)).filter((f) => f.kind === 'missing-anchor')).toStrictEqual([]);
   });
 
   it('[RMG-19] a missing generated marker is an error naming the block', () => {
@@ -307,7 +309,9 @@ describe('render-migration-guide', () => {
   });
 
   it('[RMG-20] the rendered blocks are exactly the generated block names', () => {
-    expect(Object.keys(valueOf(renderGuide(INPUT)).markdownBlocks)).toEqual([...GENERATED_BLOCKS]);
+    expect(Object.keys(valueOf(renderGuide(INPUT)).markdownBlocks)).toStrictEqual([
+      ...GENERATED_BLOCKS,
+    ]);
   });
 
   it('[RMG-21] a hand-written rule section whose fix is not a catalogue fix is reported', () => {
@@ -325,7 +329,7 @@ describe('render-migration-guide', () => {
     const section =
       '### rule-migrate-pipe\n\nPipes are flat (G1). Severity: error. Fix: Fix of migrate-pipe.\n';
     const { files } = freshFiles(INPUT, `${headings(ALL_ANCHORS)}\n${section}`);
-    expect(valueOf(checkDrift(files))).toEqual([]);
+    expect(valueOf(checkDrift(files))).toStrictEqual([]);
   });
 
   it('[RMG-23] a rule section without a fix sentence is reported', () => {
@@ -340,7 +344,7 @@ describe('render-migration-guide', () => {
     const section =
       '### rule-not-in-catalogue\n\nSomething (G1). Severity: error. Fix: anything.\n';
     const { files } = freshFiles(INPUT, `${headings(ALL_ANCHORS)}\n${section}`);
-    expect(valueOf(checkDrift(files))).toEqual([]);
+    expect(valueOf(checkDrift(files))).toStrictEqual([]);
   });
 
   it('[RMG-25] writeBlocks replaces each generated block and keeps the text around them', () => {
@@ -364,8 +368,8 @@ describe('runCli', () => {
 
   it('[RMG-27] [regression] an unknown argument is exit code 2 with the usage line', async () => {
     expect(await runCli(['--bogus'])).toBe(2);
-    expect(capture.errors).toEqual(['usage: render-migration-guide.ts (--check | --write)']);
-    expect(capture.logs).toEqual([]);
+    expect(capture.errors).toStrictEqual(['usage: render-migration-guide.ts (--check | --write)']);
+    expect(capture.logs).toStrictEqual([]);
   });
 
   it('[RMG-28] [regression] a missing guide file is exit code 1 with the marker message', async () => {
@@ -387,7 +391,7 @@ describe('runCli', () => {
       process.chdir(previous);
       rmSync(root, { recursive: true, force: true });
     }
-    expect(capture.errors).toEqual([
+    expect(capture.errors).toStrictEqual([
       'docs/migration/effect-to-better-effect.md does not exist: the generated block markers are missing',
     ]);
   });
