@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { join, posix } from 'node:path';
-import { argv } from 'node:process';
 import { NamedError, op, runMain } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { nodeIo } from './airlocks/node.ts';
+import { commandLineArgs, entryPath, workingDirectory, writeStderr } from './airlocks/process.ts';
 import { runBenchCommand } from './bench-command.ts';
 import { runCheckCommand, parseCheckArgs } from './check.ts';
 import { ExitCode } from './exit-codes.ts';
@@ -150,16 +150,14 @@ export async function exitCodeOf(
 }
 
 async function runCli(): Promise<number> {
-  return main(argv.slice(2), nodeIo(process.cwd()));
+  return main(commandLineArgs(), nodeIo(workingDirectory()));
 }
 
 async function startCli(): Promise<number> {
-  return exitCodeOf(runCli(), (text) => {
-    process.stderr.write(text);
-  });
+  return exitCodeOf(runCli(), writeStderr);
 }
 
-if (argv[1] === import.meta.filename) {
+if (entryPath() === import.meta.filename) {
   runMain(
     op<{ errors: CommandFailed }>('better-effect')(async (context) => {
       const code = await startCli();
