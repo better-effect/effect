@@ -22,9 +22,6 @@ import type {
 
 type Settled = Result<unknown, unknown>;
 
-export const FOREIGN_FAILURE_MESSAGE =
-  'a failure raised by another op reached this op: call fail() only on the context of the op that is running';
-
 function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
   if (!lost.includes(reason)) {
     lost.push(reason);
