@@ -1,8 +1,14 @@
 import ts from 'typescript';
 import {
+  isClassDeclaration,
   isClassLike,
   isComputedPropertyName,
+  isFunctionDeclaration,
   isFunctionLike,
+  isIdentifier,
+  isInterfaceDeclaration,
+  isTypeAliasDeclaration,
+  isTypeReferenceNode,
   isVariableDeclaration,
 } from './airlocks/ts-nodes.ts';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
@@ -132,12 +138,12 @@ function exportName(
 
 function isNamedOwner(node: ts.Node): node is NamedOwner {
   const owns =
-    ts.isInterfaceDeclaration(node) ||
-    ts.isTypeAliasDeclaration(node) ||
-    ts.isClassDeclaration(node) ||
+    isInterfaceDeclaration(node) ||
+    isTypeAliasDeclaration(node) ||
+    isClassDeclaration(node) ||
     isVariableDeclaration(node) ||
-    ts.isFunctionDeclaration(node);
-  return owns && node.name !== undefined && ts.isIdentifier(node.name);
+    isFunctionDeclaration(node);
+  return owns && node.name !== undefined && isIdentifier(node.name);
 }
 
 function isValueData(declaration: ts.Declaration): boolean {
@@ -147,8 +153,8 @@ function isValueData(declaration: ts.Declaration): boolean {
     declaration.parent,
     (node) =>
       isVariableDeclaration(node) ||
-      ts.isInterfaceDeclaration(node) ||
-      ts.isTypeAliasDeclaration(node) ||
+      isInterfaceDeclaration(node) ||
+      isTypeAliasDeclaration(node) ||
       isClassLike(node) ||
       isFunctionLike(node),
   );
@@ -159,7 +165,7 @@ function isConstAsserted(declaration: ts.Declaration): boolean {
   const literal = declaration.parent;
   if (!ts.isObjectLiteralExpression(literal) || !ts.isAsExpression(literal.parent)) return false;
   const { type } = literal.parent;
-  if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) return false;
+  if (!isTypeReferenceNode(type) || !isIdentifier(type.typeName)) return false;
   return type.typeName.text === CONST_ASSERTION;
 }
 

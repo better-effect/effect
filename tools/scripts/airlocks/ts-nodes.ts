@@ -22,6 +22,10 @@ export function nameOfDeclaration(
   return ts.getNameOfDeclaration(declaration);
 }
 
+export function isIdentifier(node: ts.Node): node is ts.Identifier {
+  return ts.isIdentifier(node);
+}
+
 export function isVariableDeclaration(node: ts.Node): node is ts.VariableDeclaration {
   return ts.isVariableDeclaration(node);
 }

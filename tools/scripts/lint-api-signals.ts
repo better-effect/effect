@@ -1,6 +1,7 @@
 import ts from 'typescript';
 import {
   forEachChildOf,
+  isClassDeclaration,
   isConstructorDeclaration,
   isFunctionLike,
   isInterfaceDeclaration,
@@ -217,7 +218,7 @@ function memberName(owner: string, member: ts.ClassElement | ts.TypeElement): st
 type Container = ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeLiteralNode;
 
 function isContainer(node: ts.Node): node is Container {
-  return ts.isClassDeclaration(node) || isInterfaceDeclaration(node) || ts.isTypeLiteralNode(node);
+  return isClassDeclaration(node) || isInterfaceDeclaration(node) || ts.isTypeLiteralNode(node);
 }
 
 function visitContainer(walk: Walk, place: Place, node: Container): void {
