@@ -93,7 +93,13 @@ export const SYNC_CONTRACT = 'packages/kernel/src/fake-clock.ts';
 
 export const CHECKED_NEIGHBOUR = 'packages/kernel/src/other-clock.ts';
 
-export const THROWING_CONFIG = "throw new Error('config boom');\n";
+export const CONFIG_MARKER = 'config boom';
+
+export const THROWING_CONFIG = `throw new Error('${CONFIG_MARKER}');\n`;
+
+export const STARTUP_WARNING = '--import=data:text/javascript,process.emitWarning(%22startup%22)';
+
+export const WARNING_LINE = /Warning: startup/;
 
 export const CONFIG = `import tseslint from 'typescript-eslint';
 
