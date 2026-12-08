@@ -1,10 +1,9 @@
-import { childNodes, identifierName, isRecord } from '../../kit/ast.ts';
+import { childNodes, identifierName, isRecord, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { ContextMember } from '../../kit/text.ts';
 import { FUNCTIONS } from './yield-shapes.ts';
 
-/** The context members that an op body can read by name. */
-export const CONTEXT_NAMES: readonly ContextMember[] = [
+export const CONTEXT_NAMES: readonly ContextMember[] = Object.freeze([
   'use',
   'fail',
   'deps',
@@ -12,7 +11,7 @@ export const CONTEXT_NAMES: readonly ContextMember[] = [
   'now',
   'sleep',
   'random',
-];
+]);
 
 function patternNames(node: unknown, into: Set<string>): void {
   if (!isRecord(node)) return;
@@ -23,7 +22,7 @@ function patternNames(node: unknown, into: Set<string>): void {
   }
   switch (node['type']) {
     case 'ObjectPattern':
-      for (const property of node['properties'] as readonly NodeRecord[]) {
+      for (const property of nodesOf(node['properties'])) {
         patternNames(
           property['type'] === 'RestElement' ? property['argument'] : property['value'],
           into,
@@ -31,17 +30,19 @@ function patternNames(node: unknown, into: Set<string>): void {
       }
       return;
     case 'ArrayPattern':
-      for (const element of node['elements'] as readonly unknown[]) patternNames(element, into);
+      for (const element of nodesOf(node['elements'])) patternNames(element, into);
       return;
     case 'AssignmentPattern':
       patternNames(node['left'], into);
       return;
     case 'RestElement':
       patternNames(node['argument'], into);
+      return;
+    default:
+      return;
   }
 }
 
-/** Names declared by the body itself (not inside nested functions): variables, catch params, function declarations. */
 export function bodyLocals(body: NodeRecord): ReadonlySet<string> {
   const names = new Set<string>();
   const walk = (node: NodeRecord): void => {
@@ -61,7 +62,6 @@ export function bodyLocals(body: NodeRecord): ReadonlySet<string> {
   return names;
 }
 
-/** `name` with its first letter in upper case. */
 export function capitalised(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
