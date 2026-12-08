@@ -6,7 +6,7 @@
 
 import type { ESLint } from 'eslint';
 import type { FixMessagePlugin } from '@better-effect/lint';
-import type { NamedErrorConstructor } from '@better-effect/core';
+import { NamedErrorConstructor } from '@better-effect/core';
 import type { Program } from 'typescript';
 
 // @public (undocumented)
@@ -41,10 +41,10 @@ export function assertionsUnchanged(beforeFiles: Readonly<Record<string, string>
 // @public (undocumented)
 export function batchOf(result: CheckResult, size?: number): PolishBatch;
 
-// Warning: (ae-forgotten-export) The symbol "BenchBase" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "BenchError_base" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export class BenchError extends BenchBase<{
+export class BenchError extends BenchError_base<{
     readonly code: string;
     readonly exitCode: 2 | 4 | 7;
     readonly message: string;
@@ -482,7 +482,7 @@ export interface FileRecord {
 // @public
 export function findEntries(project: ProjectInfo): readonly EntryPoint[];
 
-// @public
+// @public (undocumented)
 export function formatFinding(finding: CheckFinding): string;
 
 // @public (undocumented)

@@ -48,6 +48,33 @@ const ROWS: readonly HostRow[] = [
     title: 'known property in bracket form is reported by rslint',
     rules: { rslint: '@typescript-eslint/dot-notation' },
   },
+  {
+    id: 'LH-1782-01',
+    file: 'switch-missing-member.ts',
+    title: 'a union switch that leaves out a member is reported by the typed hosts',
+    rules: {
+      rslint: '@typescript-eslint/switch-exhaustiveness-check',
+      eslint: '@typescript-eslint/switch-exhaustiveness-check',
+    },
+  },
+  {
+    id: 'LH-1782-02',
+    file: 'switch-default-hides-member.ts',
+    title: 'a default does not stand in for a missing union member',
+    rules: {
+      rslint: '@typescript-eslint/switch-exhaustiveness-check',
+      eslint: '@typescript-eslint/switch-exhaustiveness-check',
+    },
+  },
+  {
+    id: 'LH-1782-03',
+    file: 'switch-non-union.ts',
+    title: 'a switch on a non-union value without a default is reported by the typed hosts',
+    rules: {
+      rslint: '@typescript-eslint/switch-exhaustiveness-check',
+      eslint: '@typescript-eslint/switch-exhaustiveness-check',
+    },
+  },
 ];
 
 describe('lint hosts', () => {
