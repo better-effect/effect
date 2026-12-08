@@ -39,7 +39,7 @@ describe('[mapping-table]', () => {
     const names = await loadGeneratedNames();
     expect(names.length).toBeGreaterThan(0);
     for (const row of names) {
-      expect([typeof row.name, typeof row.module, typeof row.typeOnly]).toEqual([
+      expect([typeof row.name, typeof row.module, typeof row.typeOnly]).toStrictEqual([
         'string',
         'string',
         'boolean',

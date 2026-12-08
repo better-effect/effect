@@ -153,7 +153,7 @@ function expectNote(outcome: Outcome): void {
 
 function expectNoNote(outcome: Outcome): void {
   expect(outcome.report).not.toHaveProperty('spansNote');
-  expect(noteLines(outcome.markdown)).toEqual([]);
+  expect(noteLines(outcome.markdown)).toStrictEqual([]);
 }
 
 async function rewritten(after: Files): Promise<Outcome> {
@@ -295,7 +295,7 @@ describe('report builder: the note about more spans', () => {
   it('[SN-05] the same parts give the same texts, each with the note once', () => {
     const first = rendered({ ...PARTS, spansNote: NOTE });
     const second = rendered({ ...PARTS, spansNote: NOTE });
-    expect(second).toEqual(first);
+    expect(second).toStrictEqual(first);
     expect(first.json.split(NOTE)).toHaveLength(2);
     expect(noteLines(first.markdown)).toHaveLength(1);
     const withoutNote = first.markdown.split('\n').filter((line) => !line.includes(NOTE));
@@ -304,7 +304,7 @@ describe('report builder: the note about more spans', () => {
 
   it('[SN-12] [regression] parts without the note keep the report as it is today', () => {
     const report = buildReport(PARTS);
-    expect(Object.keys(report)).toEqual([
+    expect(Object.keys(report)).toStrictEqual([
       'schemaVersion',
       'tool',
       'startedAt',
@@ -322,6 +322,9 @@ describe('report builder: the note about more spans', () => {
       'problems',
       'exitCode',
     ]);
-    expect(summaryAfterCheck(renderMarkdown(report)).slice(0, 2)).toEqual(['repair: 0 rounds', '']);
+    expect(summaryAfterCheck(renderMarkdown(report)).slice(0, 2)).toStrictEqual([
+      'repair: 0 rounds',
+      '',
+    ]);
   });
 });
