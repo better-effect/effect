@@ -40,7 +40,7 @@ function lineStarting(file: string, start: string): string {
   return line;
 }
 
-function states(file: string, start: string, ...parts: readonly (string | number)[]): void {
+function expectStates(file: string, start: string, ...parts: readonly (string | number)[]): void {
   const line = lineStarting(file, start);
   const wanted = parts.map((part) =>
     typeof part === 'number' ? `/issues/${String(part)})` : part,
@@ -117,29 +117,37 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-03] the rule before every push names the affected projects and DL-314', () => {
-    states(AGENTS, '- **Before every push:**', 'affected projects', 2057);
+    expectStates(AGENTS, '- **Before every push:**', 'affected projects', 2057);
   });
 
   it('[PD-04] one bullet bans as assertions and keeps as const and satisfies', () => {
-    states(AGENTS, '- **No `as` type assertions', '`as const`', '`satisfies`', 2009, 'tests', 2017);
+    expectStates(
+      AGENTS,
+      '- **No `as` type assertions',
+      '`as const`',
+      '`satisfies`',
+      2009,
+      'tests',
+      2017,
+    );
   });
 
   it('[PD-05] the clean-room bullet gives the DL-287 allow reason', () => {
-    states(AGENTS, '- **Clean room', 'generic TS idiom; DL-287; #<issue>', 1737);
+    expectStates(AGENTS, '- **Clean room', 'generic TS idiom; DL-287; #<issue>', 1737);
   });
 
   it('[PD-06] the three RED scope texts say a stub calls the kernel notImplemented', () => {
-    states(AGENTS, '- **RED scope', STUB_CALL, 1698, AMBIENT_LIMIT, '#1722');
-    states(PROCESS, '**RED scope', STUB_CALL, 1698, AMBIENT_LIMIT, '#1722');
-    states(RED, '3. **Failing spec**', STUB_CALL);
+    expectStates(AGENTS, '- **RED scope', STUB_CALL, 1698, AMBIENT_LIMIT, '#1722');
+    expectStates(PROCESS, '**RED scope', STUB_CALL, 1698, AMBIENT_LIMIT, '#1722');
+    expectStates(RED, '3. **Failing spec**', STUB_CALL);
   });
 
   it('[PD-07] the GREEN scope bullet lets the file list grow by a conversion file', () => {
-    states(AGENTS, '- **GREEN scope', 1698, 1738, 'row I41');
+    expectStates(AGENTS, '- **GREEN scope', 1698, 1738, 'row I41');
   });
 
   it('[PD-08] a paragraph states the one-line additions of DL-288', () => {
-    states(
+    expectStates(
       PROCESS,
       '**One-line additions',
       'RED or GREEN',
@@ -152,8 +160,8 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-09] the issue table has the rows I41 and I42', () => {
-    states(PROCESS, '| I41 ', 'PLAN GAP (DL-276): <files>', 1698);
-    states(
+    expectStates(PROCESS, '| I41 ', 'PLAN GAP (DL-276): <files>', 1698);
+    expectStates(
       PROCESS,
       '| I42 ',
       'PLAN FILES ADDED (DL-276): <files>',
@@ -164,21 +172,21 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-10] a verify-only or delivered issue closes without a pull request', () => {
-    states(AGENTS, '- One issue is one concern', 'verify-only', 1700, 2104);
-    states(PROCESS, '| I43 ', VERIFIED_LINE, 'delivered-by=#<PR>', 2104);
-    states(
+    expectStates(AGENTS, '- One issue is one concern', 'verify-only', 1700, 2104);
+    expectStates(PROCESS, '| I43 ', VERIFIED_LINE, 'delivered-by=#<PR>', 2104);
+    expectStates(
       PROCESS,
       '| I44 ',
       'VERDICT: APPROVED',
       'another vendor',
       'The supervisor pass closes the issue',
     );
-    states(`${RUNBOOKS}/planning.md`, '   - **Verify-only', 'row I43');
-    states(`${RUNBOOKS}/plan-review.md`, '- **Verify-only', 'row I44');
+    expectStates(`${RUNBOOKS}/planning.md`, '   - **Verify-only', 'row I43');
+    expectStates(`${RUNBOOKS}/plan-review.md`, '- **Verify-only', 'row I44');
   });
 
   it('[PD-11] GREEN carries RED commits and a fresh RED reviewer writes the new RED-SHA', () => {
-    states(
+    expectStates(
       PROCESS,
       '**GREEN carries RED commits',
       'RED-SHA',
@@ -187,12 +195,18 @@ describe('process documents state the queued decisions', () => {
       'frozen paths',
       'before code review',
     );
-    states(PROCESS, '| I45 ', 'RED CARRIED sha=<sha>');
-    states(`${RUNBOOKS}/red-review.md`, '   - **Carried RED', 'RED CARRIED', 'frozen paths', 'P02');
+    expectStates(PROCESS, '| I45 ', 'RED CARRIED sha=<sha>');
+    expectStates(
+      `${RUNBOOKS}/red-review.md`,
+      '   - **Carried RED',
+      'RED CARRIED',
+      'frozen paths',
+      'P02',
+    );
   });
 
   it('[PD-12] a pause on new work stops only claims on issues without an open pull request', () => {
-    states(
+    expectStates(
       PROCESS,
       '**A pause on new work',
       'open PR',
@@ -203,7 +217,7 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-13] every naming decision gets its vocabulary row issue in the same pass', () => {
-    states(
+    expectStates(
       `${RUNBOOKS}/owner-desk.md`,
       '5. **Enforcement**',
       'tools/scripts/vocabulary.json',
@@ -213,11 +227,11 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-14] Effect code held as test input strings is data under the wildcard rule', () => {
-    states(AGENTS, '- **No wildcard module syntax', 'test input strings', 2107);
+    expectStates(AGENTS, '- **No wildcard module syntax', 'test input strings', 2107);
   });
 
   it('[PD-15] a cleanup repair is one commit with the same spec names and passing count', () => {
-    states(
+    expectStates(
       PROCESS,
       '**Cleanup repair',
       'one commit',
@@ -228,11 +242,11 @@ describe('process documents state the queued decisions', () => {
       'bug in a frozen path still needs a failing commit',
       2108,
     );
-    states(RED, '8. **Test repair', 'cleanup repair', 'one commit', 'PR body');
+    expectStates(RED, '8. **Test repair', 'cleanup repair', 'one commit', 'PR body');
   });
 
   it('[PD-16] a tool that moves into packages/tools has its own issue update the frozen specs in RED', () => {
-    states(
+    expectStates(
       PROCESS,
       '**Tool move',
       'packages/tools/<tool>',
@@ -243,7 +257,7 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-17] while slots are limited every slot goes to getting open pull requests merged', () => {
-    states(
+    expectStates(
       PROCESS,
       'While slots are limited',
       'provisioner assigns every slot',
@@ -253,7 +267,7 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-18] no process text names another repository, and the website and benchmark rules stay in AGENTS.md', () => {
-    states(
+    expectStates(
       AGENTS,
       '- **Website and benchmarks',
       'apps/website',
@@ -262,7 +276,7 @@ describe('process documents state the queued decisions', () => {
       2224,
       2229,
     );
-    states(
+    expectStates(
       AGENTS,
       '- **Website and benchmark content',
       'DL-175',
@@ -282,7 +296,7 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-19] the code review step on standards asks a recipe to use the standard API', () => {
-    states(
+    expectStates(
       CODE_REVIEW,
       '4. **Standards.**',
       'A recipe uses the JS or platform standard API and does not rebuild what it provides.',
@@ -292,15 +306,15 @@ describe('process documents state the queued decisions', () => {
 
   it('[PD-20] a pure rename is one commit with Rename-only trailers and has no GREEN step', () => {
     blockStates(PROCESS, '**Rename repair', RENAME_TRAILER, 'one commit', 2263);
-    states(AGENTS, '- **Rename repair (DL-359)', RENAME_TRAILER, 'docs/process.md');
-    states(
+    expectStates(AGENTS, '- **Rename repair (DL-359)', RENAME_TRAILER, 'docs/process.md');
+    expectStates(
       `${RUNBOOKS}/planning.md`,
       '   - A change that only renames',
       'rename repair (DL-359)',
       'no RED/GREEN split',
     );
-    states(`${RUNBOOKS}/red-review.md`, '   - For a rename repair', 'trailer per name');
-    states(
+    expectStates(`${RUNBOOKS}/red-review.md`, '   - For a rename repair', 'trailer per name');
+    expectStates(
       `${RUNBOOKS}/green.md`,
       'A rename repair (DL-359) has no GREEN step',
       'Do not claim it at GREEN',
@@ -309,7 +323,7 @@ describe('process documents state the queued decisions', () => {
 
   it('[PD-21] RED commits the regenerated API report and a changeset, and a hand edit is critical', () => {
     for (const file of [AGENTS, PROCESS]) {
-      states(
+      expectStates(
         file,
         file === AGENTS ? '- **RED scope' : '**RED scope',
         'api-report-write',
@@ -317,7 +331,7 @@ describe('process documents state the queued decisions', () => {
         '(DL-367)',
       );
     }
-    states(
+    expectStates(
       `${RUNBOOKS}/red-review.md`,
       '   - When RED changed a public declaration',
       'api-report-write',
@@ -327,7 +341,7 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-22] a code exception to a lint rule is an inline disable and never a config-level rule off', () => {
-    states(AGENTS, '- **No comments in code', ...LINT_EXCEPTION);
-    states(CODE_REVIEW, '4. **Standards.**', ...LINT_EXCEPTION);
+    expectStates(AGENTS, '- **No comments in code', ...LINT_EXCEPTION);
+    expectStates(CODE_REVIEW, '4. **Standards.**', ...LINT_EXCEPTION);
   });
 });
