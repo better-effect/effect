@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import {
   HARNESS_ORDER,
@@ -9,6 +10,7 @@ import {
 import type { HarnessName } from '../src/polish.ts';
 import type { ExecCall } from './support/fake-ports.ts';
 import { fakeWorld } from './support/fake-ports.ts';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 
 const REPO = '/work/repo';
 const NAMES: readonly HarnessName[] = ['claude-code', 'codex', 'cursor', 'gemini'];
@@ -31,12 +33,9 @@ function world(exec?: (call: ExecCall) => { code: number; stdout: string; stderr
 }
 
 async function rejection(promise: Promise<unknown>): Promise<Error> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof Error) return error;
-  }
-  throw new Error('expected a rejection');
+  const error = await rejectionOf(promise);
+  assert(error instanceof Error, 'expected a rejection');
+  return error;
 }
 
 describe('polish launchers', () => {
@@ -140,7 +139,7 @@ describe('polish launchers', () => {
     const base = world();
     const ports = {
       ...base.ports,
-      exec: { run: () => Promise.reject(new Error('spawn claude ENOENT')) },
+      exec: { run: async () => Promise.reject(new Error('spawn claude ENOENT')) },
     };
     const error = await rejection(
       launcherFor('claude-code', ports).fix({ batch: 'B', repo: REPO, round: 1 }),
@@ -218,7 +217,7 @@ describe('polish launchers', () => {
       ...base.ports,
       fs: {
         ...base.ports.fs,
-        exists: (path: string) => {
+        exists: async (path: string) => {
           looked += 1;
           return base.ports.fs.exists(path);
         },
