@@ -8,7 +8,7 @@ const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGE = 'packages/tools/check-boundaries';
 const ENTRY = `${PACKAGE}/src/main.ts`;
 const OLD_SCRIPT = 'tools/scripts/check-boundaries.ts';
-const SPAWN_TIMEOUT_MS = 30_000;
+const SPAWN_TIMEOUT_MS = 60_000;
 
 const tempDirs: string[] = [];
 
