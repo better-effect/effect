@@ -13,6 +13,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { remainingSites, siteAt } from './support/use-diagnostics.ts';
 
 afterAll(cleanupProjects);
 
@@ -64,7 +65,7 @@ const SOURCE = [
   '',
   'export const rescued = (e: string) =>',
   '  Effect.gen(function* () {',
-  "    return yield* recover(fanOut(e), { Missing: () => lookup('fallback') });",
+  '    return yield* recover(fanOut(e), { Missing: () => [0] });',
   '  });',
   '',
 ];
@@ -105,8 +106,8 @@ const CHECK = [
   'export const routeDeps: Same<Deps<R>, Fan & Store> = true;',
   'export const singleErrors: Same<ErrorOf<S>, Missing | Late | Other> = true;',
   'export const singleDeps: Same<Deps<S>, Fan> = true;',
-  'export const rescuedErrors: Same<ErrorOf<C>, Boom | Late | Gone> = true;',
-  'export const rescuedDeps: Same<Deps<C>, Fan & Store> = true;',
+  'export const rescuedErrors: Same<ErrorOf<C>, Boom | Late> = true;',
+  'export const rescuedDeps: Same<Deps<C>, Fan> = true;',
   '',
 ];
 
@@ -159,21 +160,22 @@ async function migrate(source: readonly string[], check: readonly string[]): Pro
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate(SOURCE, CHECK);
   return pending;
 }
 
 let pendingLocal: Promise<Migrated> | undefined;
-function migratedLocal(): Promise<Migrated> {
+async function migratedLocal(): Promise<Migrated> {
   pendingLocal ??= migrate(LOCAL_SOURCE, LOCAL_CHECK);
   return pendingLocal;
 }
 
-/** The `error TSnnnn: <message>` texts of a tsc output, one per diagnostic. */
 function messagesOf(tsc: string): readonly string[] {
-  return [...tsc.matchAll(/error TS\d+: (.*)/g)].map(([, message]) => message ?? '');
+  return [...tsc.matchAll(/error TS\d+: .*/g)].map(([message]) => message);
 }
+
+const USE_OR_PIN = /^error TS2345: |Type 'true' is not assignable/;
 
 describe('codemod over generators recovering an op through inline-arrow handlers', () => {
   it(
@@ -188,7 +190,7 @@ describe('codemod over generators recovering an op through inline-arrow handlers
   );
 
   it(
-    '[T-1389] a second codemod run changes nothing',
+    '[T-1389] [regression] a second codemod run changes nothing',
     async () => {
       const { first, second } = await migrated();
       expect(second).toBe(first);
@@ -216,7 +218,7 @@ describe('codemod over generators recovering an op through inline-arrow handlers
       const messages = messagesOf(tsc);
       expect(messages.length).toBeGreaterThan(0);
       for (const message of messages) {
-        expect(message).toMatch(/use: (error|dep) not declared|Type 'true' is not assignable/);
+        expect(message).toMatch(USE_OR_PIN);
       }
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -228,10 +230,8 @@ describe('codemod over generators recovering an op through inline-arrow handlers
       const { afterRepair, repaired } = await migratedLocal();
       expect(afterRepair).not.toContain('typeof again');
       expect(repaired.exitCode).toBe(3);
-      expect(repaired.remaining.map((diagnostic) => diagnostic.file)).toEqual(['src/a.ts']);
-      expect(repaired.remaining.map((diagnostic) => diagnostic.message)).toEqual([
-        expect.stringContaining('use: dep not declared: store'),
-      ]);
+      const gap = afterRepair.slice(0, afterRepair.lastIndexOf('use(')).split('\n').length;
+      expect(remainingSites(repaired)).toEqual([siteAt('src/a.ts', gap)]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

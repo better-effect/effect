@@ -57,7 +57,9 @@ function abortReason(signal) {
 }
 var HOST_TIMER_LIMIT = 2147483647;
 function restOfWait(ms, elapsed) {
-  return BigInt(Math.ceil(ms)) - BigInt(Math.floor(elapsed));
+  const wholeMs = BigInt(Math.ceil(ms));
+  const wholeElapsed = BigInt(Math.floor(elapsed));
+  return wholeMs - wholeElapsed;
 }
 function monotonicReading() {
   return performance.now();
@@ -341,8 +343,7 @@ function settle(target) {
 }
 
 // packages/kernel/src/run.ts
-async function run(target, ...args) {
-  const [deps, ctx] = args;
+async function run(target, deps, ctx) {
   const joined = joinable(ctx);
   try {
     const result = await settle(target)(deps ?? {}, joined.ctx);
@@ -478,21 +479,17 @@ function airlock(options) {
 
 // tools/scripts/airlocks/git.ts
 import { execFileSync, spawnSync } from "node:child_process";
-import { lstatSync, mkdtempSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { lstatSync, readlinkSync, realpathSync } from "node:fs";
 var GitError = class extends NamedError("GitError") {
 };
 var GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
-var MERGE_TEMP_PREFIX = "pr-frozen-";
 var STATUS_YES = 0;
 var STATUS_NO = 1;
-var MERGE_NAMES = ["ours", "base", "theirs"];
 var failing = () => airlock({
   classify: (thrown) => new GitError({ message: thrown instanceof Error ? thrown.message : String(thrown) }),
   retryOnError: false
 });
-function git(cwd, args, input) {
+async function git(cwd, args, input) {
   const call = failing();
   return run(
     call(
@@ -506,7 +503,7 @@ function git(cwd, args, input) {
     )
   );
 }
-function statusOf(cwd, args) {
+async function statusOf(cwd, args) {
   const probe = failing();
   return run(probe(() => spawnSync("git", [...args], { cwd, stdio: "ignore" }).status));
 }
@@ -518,55 +515,33 @@ async function gitSucceeds(cwd, args) {
   const message = `git ${args.join(" ")}: ended with status ${String(status.value)}`;
   return err(new GitError({ message }));
 }
-function gitBlob(cwd, id) {
+async function mergeTree(cwd, commits) {
+  const args = [
+    "merge-tree",
+    "--write-tree",
+    "--name-only",
+    "-z",
+    `--merge-base=${commits.base}`,
+    commits.ours,
+    commits.theirs
+  ];
   const call = failing();
-  return run(
-    call(
-      () => execFileSync("git", ["cat-file", "blob", id], {
-        cwd,
-        stdio: ["ignore", "pipe", "pipe"],
-        maxBuffer: GIT_OUTPUT_LIMIT
-      })
-    )
+  const merged = await run(
+    call(() => spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: GIT_OUTPUT_LIMIT }))
   );
+  if (merged.kind !== "ok") return merged;
+  const { status, stdout, stderr } = merged.value;
+  if (status !== STATUS_YES && status !== STATUS_NO) {
+    const detail = stderr.trim();
+    const reason = detail === "" ? `ended with status ${String(status)}` : detail;
+    return err(new GitError({ message: `git merge-tree: ${reason}` }));
+  }
+  const [tree = "", ...names] = stdout.split("\0");
+  const firstBreak = names.indexOf("");
+  const conflicted = firstBreak === -1 ? names : names.slice(0, firstBreak);
+  return ok({ tree, conflicted });
 }
-function hashBytes(cwd, content) {
-  const call = failing();
-  return run(
-    call(
-      () => execFileSync("git", ["hash-object", "--stdin"], {
-        cwd,
-        input: content,
-        encoding: "utf8",
-        maxBuffer: GIT_OUTPUT_LIMIT
-      }).trim()
-    )
-  );
-}
-function mergeFile(cwd, versions) {
-  const call = failing();
-  return run(
-    call(() => {
-      const folder = mkdtempSync(path.join(tmpdir(), MERGE_TEMP_PREFIX));
-      try {
-        const files = MERGE_NAMES.map((name) => path.join(folder, name));
-        const contents = [versions.ours, versions.base, versions.theirs];
-        files.forEach((file, index) => {
-          writeFileSync(file, contents[index] ?? Buffer.alloc(0));
-        });
-        const merged = spawnSync("git", ["merge-file", "-p", ...files], {
-          cwd,
-          stdio: ["ignore", "pipe", "pipe"],
-          maxBuffer: GIT_OUTPUT_LIMIT
-        });
-        return merged.status === STATUS_YES ? merged.stdout : void 0;
-      } finally {
-        rmSync(folder, { recursive: true, force: true });
-      }
-    })
-  );
-}
-function realPath(file) {
+async function realPath(file) {
   const resolve = failing();
   return run(resolve(() => realpathSync(file)));
 }
@@ -659,7 +634,7 @@ async function readDiffEndpoints(cwd, revisions) {
 function groupByKey(endpoints) {
   const groups = /* @__PURE__ */ new Map();
   for (const { path: file, key } of endpoints) {
-    groups.set(key, [...groups.get(key) ?? [], file].sort());
+    groups.set(key, [...groups.get(key) ?? [], file].toSorted());
   }
   return groups;
 }
@@ -684,7 +659,7 @@ function filterEndpoints(endpoints, keep) {
 function frozenChanges(endpoints) {
   const listed = endpoints.listed.filter(isFrozenPath);
   const unpaired = unpairedPaths(endpoints.removed, endpoints.added);
-  return [.../* @__PURE__ */ new Set([...listed, ...unpaired])].sort();
+  return [.../* @__PURE__ */ new Set([...listed, ...unpaired])].toSorted();
 }
 function frozenFiles(endpoints) {
   const files = [
@@ -727,7 +702,7 @@ async function runAsEntry(script, own, start) {
   }
   return entry.value === own ? start() : void 0;
 }
-function knowsCommit(cwd, sha) {
+async function knowsCommit(cwd, sha) {
   return gitSucceeds(cwd, ["rev-parse", "--verify", "--quiet", `${sha}^{commit}`]);
 }
 async function isAncestor(cwd, ancestor, descendant) {
@@ -780,32 +755,30 @@ function isRegularFile(entry) {
 function keepsBaseEntry({ red, fork, base, head }) {
   return sameEntry(red, fork) && !sameEntry(fork, base) && sameEntry(head, base);
 }
-async function cleanMergeId(cwd, ids) {
-  const ours = await gitBlob(cwd, ids.red);
-  if (ours.kind !== "ok") return ours;
-  const base = await gitBlob(cwd, ids.fork);
-  if (base.kind !== "ok") return base;
-  const theirs = await gitBlob(cwd, ids.base);
-  if (theirs.kind !== "ok") return theirs;
-  const merged = await mergeFile(cwd, { ours: ours.value, base: base.value, theirs: theirs.value });
-  if (merged.kind !== "ok" || merged.value === void 0)
-    return merged.kind === "ok" ? ok(void 0) : merged;
-  return hashBytes(cwd, merged.value);
-}
-async function isCleanMergeOfBase(cwd, { red, fork, base, head }) {
+function isMergeCandidate({ red, fork, base, head }) {
   if (!isRegularFile(red) || !isRegularFile(fork) || !isRegularFile(base) || !isRegularFile(head)) {
-    return ok(false);
+    return false;
   }
   const sameMode = [fork, base, head].every((entry) => entry.mode === red.mode);
-  if (!sameMode || sameEntry(red, fork) || sameEntry(fork, base)) return ok(false);
-  const merged = await cleanMergeId(cwd, { red: red.id, fork: fork.id, base: base.id });
-  return merged.kind === "ok" ? ok(merged.value === head.id) : merged;
+  return sameMode && !sameEntry(red, fork) && !sameEntry(fork, base);
+}
+async function isCleanMergeOfBase(cwd, file, history, versions) {
+  if (!isMergeCandidate(versions)) return ok(false);
+  const merged = await mergeTree(cwd, {
+    ours: history.red,
+    base: history.redFork,
+    theirs: history.mergedBase
+  });
+  if (merged.kind !== "ok") return merged;
+  if (merged.value.conflicted.includes(file)) return ok(false);
+  const entry = await entryOf(cwd, merged.value.tree, file);
+  return entry.kind === "ok" ? ok(sameEntry(entry.value, versions.head)) : entry;
 }
 async function isInheritedFromBase(cwd, file, history) {
   const versions = await versionsOf(cwd, file, history);
   if (versions.kind !== "ok") return versions;
   if (keepsBaseEntry(versions.value)) return ok(true);
-  return isCleanMergeOfBase(cwd, versions.value);
+  return isCleanMergeOfBase(cwd, file, history, versions.value);
 }
 async function ownFrozenChanges(endpoints, isInherited) {
   const inherited = /* @__PURE__ */ new Set();
@@ -842,7 +815,7 @@ function readBaseline(body) {
 }
 function report(heading, files) {
   console.log(heading);
-  for (const file of [...files].sort()) {
+  for (const file of [...files].toSorted()) {
     console.log(file);
   }
   return EXIT_VIOLATION;

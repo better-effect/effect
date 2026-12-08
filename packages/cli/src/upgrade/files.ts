@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import ts from 'typescript';
+import { attempt } from '../airlocks/attempt.ts';
 import type { DepSource, UsedImport } from '../deps.ts';
 import type { Ports } from '../ports.ts';
 import type { UpgradeOptions } from '../upgrade.ts';
@@ -10,18 +11,15 @@ export function sha256(text: string): string {
 }
 
 async function readOr(ports: Ports, path: string, fallback: string): Promise<string> {
-  try {
-    return await ports.fs.readText(path);
-  } catch {
-    return fallback;
-  }
+  const read = await attempt(async () => ports.fs.readText(path));
+  return read.ok ? read.value : fallback;
 }
 
-const TEST_FILE =
-  /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:(?:^|\/)(?:test|tests|__tests__|__mocks__)\/)|(?:(?:^|\/)(?:vitest|jest|rstest)\.(?:setup|config)(?:\.[\w-]+)*\.[cm]?[jt]s$)|(?:(?:^|\/)test-setup\.[cm]?[jt]s$)/;
-const TRACKED_SPECIFIER = /^(?:@better-effect\/|zod(?:\/|$))/;
+const TEST_FILE = Object.freeze(
+  /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:(?:^|\/)(?:test|tests|__tests__|__mocks__)\/)|(?:(?:^|\/)(?:vitest|jest|rstest)\.(?:setup|config)(?:\.[\w-]+)*\.[cm]?[jt]s$)|(?:(?:^|\/)test-setup\.[cm]?[jt]s$)/,
+);
+const TRACKED_SPECIFIER = Object.freeze(/^(?:@better-effect\/|zod(?:\/|$))/);
 
-/** Every `@better-effect/*` and `zod` specifier (import, export-from or `require`) in the given files, comments ignored; `production` is false when only test files use it. */
 export async function usedImports(
   cwd: string,
   files: readonly string[],
@@ -54,6 +52,7 @@ export async function hashes(
 export async function depSource(options: UpgradeOptions, ports: Ports): Promise<DepSource> {
   if (options.depsFrom === undefined) return { kind: 'registry' };
   const dir = resolve(options.cwd, options.depsFrom);
-  const names = await ports.fs.list(dir).catch(() => [] as readonly string[]);
+  const listed = await attempt(async () => ports.fs.list(dir));
+  const names = listed.ok ? listed.value : [];
   return { kind: 'tarballs', dir, files: names.filter((name) => name.endsWith('.tgz')) };
 }

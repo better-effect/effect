@@ -1,90 +1,71 @@
-// The clock contract: one list of cases that every Clock implementation passes. Test code only; frozen once committed.
-import { op } from '@better-effect/core';
+import { op, run } from '@better-effect/core';
 import type { Clock, RunContext } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
+import { abortController } from '../../../kernel/test/support/abort-controller.ts';
+import { nextTask, trackTimers } from '../../../kernel/test/support/host-timers.ts';
+import { throwNow } from '../../../kernel/test/support/ops.ts';
 import { early, watch } from './async.ts';
 
 export interface ClockDriver {
   readonly name: string;
-  /** The run context that selects the implementation. Called once at the start of each case. */
   readonly context: () => RunContext;
-  /** Lets the given time pass on the clock under test. */
   readonly pass: (ms: number) => Promise<void>;
-  /** Gives already woken work a chance to finish. */
   readonly idle: () => Promise<void>;
 }
 
 type SeenClock = Pick<Clock, 'now' | 'sleep'>;
 
-const TIMER_SLACK_MS = 5;
-
-/** A microtask checkpoint: no timer and no `setImmediate`, so no macrotask runs. */
 export async function microtasks(): Promise<void> {
   for (let turn = 0; turn < 10; turn += 1) {
     await Promise.resolve();
   }
 }
 
-/** A wait on a host timer, which never moves a fake clock. */
-export function hostTimerTurn(): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, TIMER_SLACK_MS);
-  });
-}
+export const hostTimerTurn = nextTask;
 
 const view = op('clock-view')(async (ctx) =>
   Promise.resolve<SeenClock>({
     now: () => ctx.now(),
-    sleep: (ms, options) => ctx.sleep(ms, options),
+    sleep: async (ms, options) => ctx.sleep(ms, options),
   }),
 );
 
-/** The clock as an op sees it, which is the only public way to the default clock. */
 async function clockSeenBy(context: RunContext): Promise<SeenClock> {
   const seen = await view({}, context);
-  if (seen.kind !== 'ok') throw new Error(`clock-view settled ${seen.kind}`);
-  return seen.value;
+  return seen.kind === 'ok' ? seen.value : throwNow(new Error(`clock-view settled ${seen.kind}`));
 }
 
-/** What a sleep did. The tag keeps a rejection apart from a fulfilment whatever its reason is. */
 export interface SleepOutcome {
   readonly rejected: boolean;
-  /** The rejection reason itself; `undefined` for a sleep that resolved. */
   readonly reason: unknown;
 }
 
-/** The outcome of a sleep that resolved. */
 export const RESOLVED: SleepOutcome = { rejected: false, reason: undefined };
 
-/** A sleep with its outcome. */
-export function observe(sleeping: Promise<void>) {
-  const outcome: Promise<SleepOutcome> = sleeping.then(
-    () => RESOLVED,
-    (reason: unknown): SleepOutcome => ({ rejected: true, reason }),
-  );
-  return { outcome, isDone: watch(outcome).isDone };
+export interface ObservedSleep {
+  readonly outcome: Promise<SleepOutcome>;
+  readonly isDone: () => boolean;
 }
 
-/** Runs the synchronous `act` and records the host timers it started and cleared. */
-function recordHostTimers<T>(act: () => T) {
-  const realSet = globalThis.setTimeout;
-  const realClear = globalThis.clearTimeout;
-  const started: unknown[] = [];
-  const cleared: unknown[] = [];
-  globalThis.setTimeout = ((handler: () => void, ms?: number) => {
-    const handle = realSet(handler, ms);
-    started.push(handle);
-    return handle;
-  }) as typeof setTimeout;
-  globalThis.clearTimeout = (handle: Parameters<typeof clearTimeout>[0]) => {
-    cleared.push(handle);
-    realClear(handle);
-  };
+async function outcomeOf(sleeping: Promise<void>): Promise<SleepOutcome> {
+  const ran = await run(
+    op('sleep-outcome')(async () => sleeping),
+    {},
+  );
+  if (ran.kind === 'ok') return RESOLVED;
+  return { rejected: true, reason: ran.kind === 'defect' ? ran.defect : ran };
+}
+
+export function observe(sleeping: Promise<void>): ObservedSleep {
+  return { outcome: outcomeOf(sleeping), isDone: watch(sleeping).isDone };
+}
+
+function countHostTimers<T>(act: () => T) {
+  const timers = trackTimers();
   try {
-    return { result: act(), started, cleared };
+    return { result: act(), created: timers.created(), live: timers.live() };
   } finally {
-    globalThis.setTimeout = realSet;
-    globalThis.clearTimeout = realClear;
+    timers.restore();
   }
 }
 
@@ -116,7 +97,7 @@ export function clockContract(driver: ClockDriver): void {
       title(3, 'a sleep of 100 ms or 0 ms with an aborted signal rejects at once with its reason'),
       async () => {
         const clock = await clockSeenBy(driver.context());
-        const controller = new AbortController();
+        const controller = abortController();
         const reason = new Error('stopped before');
         controller.abort(reason);
         const long = observe(clock.sleep(100, { signal: controller.signal }));
@@ -132,7 +113,7 @@ export function clockContract(driver: ClockDriver): void {
 
     it(title(4, 'a sleep aborted while waiting rejects with the reason'), async () => {
       const clock = await clockSeenBy(driver.context());
-      const controller = new AbortController();
+      const controller = abortController();
       const reason = new Error('stopped while waiting');
       const sleeping = early(clock.sleep(100, { signal: controller.signal }));
       await driver.pass(20);
@@ -153,26 +134,26 @@ export function clockContract(driver: ClockDriver): void {
         expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual([false, false, false]);
         await hostTimerTurn();
         expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual([true, true, true]);
-        const outcomes = await Promise.all(sleeps.map((sleeping) => sleeping.outcome));
+        const outcomes = await Promise.all(sleeps.map(async (sleeping) => sleeping.outcome));
         expect(outcomes).toEqual([RESOLVED, RESOLVED, RESOLVED]);
       },
     );
 
     it(title(6, 'a zero sleep aborted before its timer turn rejects with the reason'), async () => {
       const clock = await clockSeenBy(driver.context());
-      const controller = new AbortController();
+      const controller = abortController();
       const reason = new Error('stopped before the timer turn');
       const {
         result: sleeping,
-        started,
-        cleared,
-      } = recordHostTimers(() => {
+        created,
+        live,
+      } = countHostTimers(() => {
         const zero = observe(clock.sleep(0, { signal: controller.signal }));
         controller.abort(reason);
         return zero;
       });
-      expect(started).toHaveLength(1);
-      expect(cleared).toContain(started[0]);
+      expect(created).toBe(1);
+      expect(live).toBe(0);
       await hostTimerTurn();
       expect(sleeping.isDone()).toBe(true);
       const outcome = await sleeping.outcome;

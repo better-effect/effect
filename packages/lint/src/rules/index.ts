@@ -37,6 +37,7 @@ import { noEffectImportRule } from './no-effect-import.ts';
 import { noEscapingLeaseValueRule } from './no-escaping-lease-value.ts';
 import { noFailWithoutReturnRule } from './no-fail-without-return.ts';
 import { noFloatingOpRule } from './no-floating-op.ts';
+import { noForeignFailRule } from './no-foreign-fail.ts';
 import { noFloatingSpawnRule } from './no-floating-spawn.ts';
 import { noGeneratorOpsRule } from './no-generator-ops.ts';
 import { noGenericErrorRule } from './no-generic-error.ts';
@@ -73,6 +74,7 @@ import { noUnboundedCapacityRule } from './no-unbounded-capacity.ts';
 import { noUnboundedRepeatRule } from './no-unbounded-repeat.ts';
 import { noUnderscoreTagRule } from './no-underscore-tag.ts';
 import { noUnfilteredRetryRule } from './no-unfiltered-retry.ts';
+import { noUndeclaredUseRule } from './no-undeclared-use.ts';
 import { noUnlistedSecretRule } from './no-unlisted-secret.ts';
 import { noUnmappedFailureRule } from './no-unmapped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
@@ -123,6 +125,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-escaping-lease-value': noEscapingLeaseValueRule,
   'no-fail-without-return': noFailWithoutReturnRule,
   'no-floating-op': noFloatingOpRule,
+  'no-foreign-fail': noForeignFailRule,
   'no-floating-spawn': noFloatingSpawnRule,
   'no-generator-ops': noGeneratorOpsRule,
   'no-generic-error': noGenericErrorRule,
@@ -159,6 +162,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unbounded-repeat': noUnboundedRepeatRule,
   'no-underscore-tag': noUnderscoreTagRule,
   'no-unfiltered-retry': noUnfilteredRetryRule,
+  'no-undeclared-use': noUndeclaredUseRule,
   'no-unlisted-secret': noUnlistedSecretRule,
   'no-unmapped-failure': noUnmappedFailureRule,
   'no-unused-deps': noUnusedDepsRule,

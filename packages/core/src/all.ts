@@ -3,6 +3,7 @@ import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/
 import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
   AllOptions,
+  AnyOp,
   DepsOfAll,
   ErrorOf,
   MemberOf,
@@ -12,6 +13,7 @@ import type {
   ResultsOf,
   Result,
   RunContext,
+  RunnableOp,
   Scope,
   SpawnOptions,
   Task,
@@ -23,8 +25,7 @@ export { INVALID_CONCURRENCY_MESSAGE } from './airlocks/all.ts';
 
 export const UNBOUNDED_CONCURRENCY = 'unbounded';
 
-type AnyRun = Op<unknown, unknown, unknown>;
-type OpInput = Iterable<AnyRun> | { readonly [key: PropertyKey]: AnyRun };
+type OpInput = Iterable<RunnableOp> | { readonly [key: PropertyKey]: RunnableOp };
 type Mode = 'all' | 'settled';
 type Racers = Scope<never, unknown>;
 type Racer = Task<Result<unknown, unknown>, never>;
@@ -34,7 +35,7 @@ type Slot = OpResult<unknown, unknown> | undefined;
 interface Entry {
   readonly index: number;
   readonly key: PropertyKey | undefined;
-  readonly op: AnyRun;
+  readonly op: RunnableOp;
 }
 
 interface Source {
@@ -61,11 +62,14 @@ function limitOf(options: AllOptions | undefined): number {
   return refuseInvalidConcurrency();
 }
 
-function isIterable(input: OpInput): input is Iterable<AnyRun> {
+function isIterable(input: OpInput): input is Iterable<RunnableOp> {
   return typeof Reflect.get(input, Symbol.iterator) === 'function';
 }
 
-function listSource(ops: readonly (AnyRun | undefined)[], keys: PropertyKey[] | undefined): Source {
+function listSource(
+  ops: readonly (RunnableOp | undefined)[],
+  keys: PropertyKey[] | undefined,
+): Source {
   let position = 0;
   return {
     keys,
@@ -313,7 +317,7 @@ export function all<A, E, R>(
   ops: Iterable<Op<A, E, R>>,
   options?: AllOptions,
 ): NoInfer<Op<A[], E, R>>;
-export function all(ops: OpInput, options?: AllOptions): Op<unknown, unknown, never> {
+export function all(ops: OpInput, options?: AllOptions): AnyOp {
   return async (deps: unknown, ctx?: RunContext) => runCollection('all', ops, options, deps, ctx);
 }
 
@@ -325,7 +329,7 @@ export function allSettled<A, E, R>(
   ops: Iterable<Op<A, E, R>>,
   options?: AllOptions,
 ): NoInfer<Op<Result<A, E>[], never, R>>;
-export function allSettled(ops: OpInput, options?: AllOptions): Op<unknown, unknown, never> {
+export function allSettled(ops: OpInput, options?: AllOptions): AnyOp {
   return async (deps: unknown, ctx?: RunContext) =>
     runCollection('settled', ops, options, deps, ctx);
 }

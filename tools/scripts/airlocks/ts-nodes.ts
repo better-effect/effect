@@ -8,6 +8,10 @@ export function isConstructorDeclaration(node: ts.Node): node is ts.ConstructorD
   return ts.isConstructorDeclaration(node);
 }
 
+export function isStringLiteral(node: ts.Node): node is ts.StringLiteral {
+  return ts.isStringLiteral(node);
+}
+
 export function modifierFlagsOf(declaration: ts.Declaration): ts.ModifierFlags {
   return ts.getCombinedModifierFlags(declaration);
 }

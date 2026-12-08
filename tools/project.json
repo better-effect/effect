@@ -6,6 +6,12 @@
   "tags": ["scope:tooling"],
   "targets": {
     "test": {
+      "dependsOn": [
+        {
+          "projects": ["kernel"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "default",
         "^production",
@@ -16,8 +22,9 @@
         "{workspaceRoot}/pnpm-lock.yaml",
         "{workspaceRoot}/.husky/*",
         "{workspaceRoot}/.changeset/**/*",
-        "{workspaceRoot}/.github/workflows/ci.yml",
-        "{workspaceRoot}/**/tsconfig*.json"
+        "{workspaceRoot}/.github/workflows/**/*",
+        "{workspaceRoot}/**/tsconfig*.json",
+        "{workspaceRoot}/eslint.config.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -93,7 +100,11 @@
     "clean-room": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/clean-room-check.ts"
+        "commands": [
+          "node tools/scripts/clean-room-allow-check.ts",
+          "node tools/scripts/clean-room-check.ts"
+        ],
+        "parallel": false
       }
     },
     "jscpd": {
@@ -159,6 +170,27 @@
         "command": "node tools/scripts/pr-size.ts"
       }
     },
+    "generated-paths": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/generated-paths.ts"
+      }
+    },
+    "generated-paths-write": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/generated-paths.ts --write"
+      }
+    },
+    "queue-verdict": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/run-queue-verdict.ts"
+      }
+    },
     "vocabulary": {
       "cache": false,
       "executor": "nx:run-commands",
@@ -180,9 +212,21 @@
         "command": "node tools/scripts/changed-lint.ts --base origin/main"
       }
     },
+    "lint-rule-rows": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts"
+      }
+    },
     "built-globals": {
       "cache": false,
-      "dependsOn": [{ "projects": ["packages/*"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["packages/*"],
+          "target": "build"
+        }
+      ],
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/check-built-globals.ts"
