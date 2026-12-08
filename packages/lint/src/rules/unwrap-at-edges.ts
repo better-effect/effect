@@ -287,7 +287,7 @@ function unwrapAtEdges(): YagniRule {
             border ??= findBorder(context.filename, context.cwd, options.airlockDirs);
             if (isInBorder(context.filename, context.cwd, border)) return;
           }
-          if (insideOpOrAirlock(call)) {
+          if (border?.unreadable === undefined && insideOpOrAirlock(call)) {
             report(node, call);
             return;
           }
