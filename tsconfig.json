@@ -13,6 +13,7 @@
     { "path": "./packages/schema" },
     { "path": "./packages/sync" },
     { "path": "./packages/test" },
+    { "path": "./packages/tools/banned-words" },
     { "path": "./packages/tools/release-version" },
     { "path": "./packages/wire" },
     { "path": "./tools" }
