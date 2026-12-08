@@ -466,6 +466,15 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
+  packages/tools/behaviour-coverage:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
   packages/tools/check-boundaries:
     dependencies:
       '@better-effect/kernel':

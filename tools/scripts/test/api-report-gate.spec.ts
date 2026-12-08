@@ -214,7 +214,7 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
     expect(valueOf(await reportProblems(root))).toStrictEqual([]);
   });
 
-  it('[AR-19] [regression] the kernel and kit packages stay private (valid)', () => {
+  it('[AR-19] the kernel is published and the kit package stays private (valid)', () => {
     const privacy = ['kernel', 'kit'].map((folder) => {
       const manifest: unknown = JSON.parse(
         read(REPOSITORY_ROOT, `packages/${folder}/package.json`),
@@ -222,7 +222,7 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
       return [folder, field(manifest, 'private')];
     });
     expect(privacy).toStrictEqual([
-      ['kernel', true],
+      ['kernel', undefined],
       ['kit', true],
     ]);
   });
