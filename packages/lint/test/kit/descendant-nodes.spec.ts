@@ -16,7 +16,7 @@ const belowProgram = (parsed: Parsed): readonly NodeRecord[] =>
 
 function expectSameNodes(actual: readonly NodeRecord[], expected: readonly NodeRecord[]): void {
   const found = new Set(actual);
-  expect(actual.length).toBe(expected.length);
+  expect(actual).toHaveLength(expected.length);
   expect(found.size).toBe(expected.length);
   expect(expected.every((node) => found.has(node))).toBe(true);
 }
@@ -50,7 +50,7 @@ describe('descendantNodes', () => {
       asRecord(nodeOf(parsed, 'Identifier', 'argument')),
     ];
     expectSameNodes(descendantNodes(inner), own);
-    expect(descendantNodes(chain(CHAIN_LENGTH)).length).toBe(CHAIN_LENGTH);
+    expect(descendantNodes(chain(CHAIN_LENGTH))).toHaveLength(CHAIN_LENGTH);
   });
 
   it('[DN-04] [regression] descendantsOf returns the same nodes ordered by start offset', () => {

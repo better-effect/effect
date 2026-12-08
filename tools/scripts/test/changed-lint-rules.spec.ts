@@ -26,6 +26,8 @@ const CORE_FILE = 'packages/core/src/a.ts';
 const KERNEL_FILE = 'packages/kernel/src/a.ts';
 const SPEC_FILE = 'packages/core/test/a.spec.ts';
 const TOOL_FILE = 'tools/scripts/a.ts';
+const TOOL_PACKAGE_FILE = 'packages/tools/a/src/a.ts';
+const TOOL_PACKAGE_SPEC_FILE = 'packages/tools/a/test/a.spec.ts';
 const PROMISE_ASYNC = `${TYPESCRIPT}/promise-function-async`;
 const ASYNC_CHECKED: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
 const SYNC_CONTRACTS: readonly string[] = [
@@ -335,5 +337,18 @@ describe('[changed-lint-rules] the full rule set', () => {
     for (const file of [SPEC_FILE, TOOL_SPEC_FILE]) {
       expect(severity((await rulesAt(file, sources))[STRICT_BOOLEAN]) ?? OFF).toBe(OFF);
     }
+  });
+
+  it('[CLR-13] strict-boolean-expressions is an error with its options on the source of a tool package and off in its tests', async () => {
+    const blocks = await realBlocks(repoRows(), [STRICT_BOOLEAN]);
+    const sources: ChangedSources = { ...SOURCES, blocks };
+    for (const file of [TOOL_PACKAGE_FILE, TOOL_FILE]) {
+      const entry = (await rulesAt(file, sources))[STRICT_BOOLEAN];
+      expect(severity(entry)).toBe(ERROR);
+      expect(options(entry)).toEqual([STRICT_BOOLEAN_OPTIONS]);
+    }
+    expect(severity((await rulesAt(TOOL_PACKAGE_SPEC_FILE, sources))[STRICT_BOOLEAN]) ?? OFF).toBe(
+      OFF,
+    );
   });
 });

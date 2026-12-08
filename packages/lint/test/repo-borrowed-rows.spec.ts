@@ -7,6 +7,7 @@ const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
 const MODULE_STATE = 'local/no-module-state';
 const EXPORT_ALL = 'local/no-export-all';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
+const TOOL_PACKAGE_SRC: readonly string[] = ['packages/tools/*/src/**/*.ts'];
 const KERNEL: readonly string[] = ['packages/kernel/**'];
 const TOOL_SCRIPTS: readonly string[] = ['tools/scripts/**/*.ts'];
 const TOOL_TESTS: readonly string[] = ['tools/scripts/test/**'];
@@ -54,7 +55,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     const found = rowOf(MODULE_STATE);
     expect(found?.host).toEqual(['eslint']);
     expect(found?.internal).toMatchObject([
-      { gate: 'changed', level: 'error', files: SRC },
+      { gate: 'changed', level: 'error', files: [...SRC, ...TOOL_PACKAGE_SRC] },
       { gate: 'changed', level: 'off', files: KERNEL },
     ]);
     expect(found?.internal).toHaveLength(2);
@@ -67,7 +68,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       {
         gate: 'changed',
         level: 'error',
-        files: [...SRC, ...TOOL_SCRIPTS],
+        files: [...SRC, ...TOOL_PACKAGE_SRC, ...TOOL_SCRIPTS],
         options: [STRICT_BOOLEAN_OPTIONS],
       },
       { gate: 'changed', level: 'off', files: TOOL_TESTS },
