@@ -36,23 +36,23 @@ function commandRun(): CommandRun {
   const attempts: string[] = [];
   const note =
     (label: string) =>
-    (path: string): Promise<void> => {
+    async (path: string): Promise<void> => {
       attempts.push(`${label} ${path}`);
       return Promise.resolve();
     };
   const fs: Fs = {
-    readText: () => Promise.resolve(''),
-    writeText: (path) => note('write')(path),
-    exists: () => Promise.resolve(false),
-    list: () => Promise.resolve([]),
-    rename: (path) => note('rename')(path),
-    remove: (path) => note('remove')(path),
-    createText: (path) => note('create')(path),
-    createDir: (path) => {
+    readText: async () => Promise.resolve(''),
+    writeText: async (path) => note('write')(path),
+    exists: async () => Promise.resolve(false),
+    list: async () => Promise.resolve([]),
+    rename: async (path) => note('rename')(path),
+    remove: async (path) => note('remove')(path),
+    createText: async (path) => note('create')(path),
+    createDir: async (path) => {
       attempts.push(`createDir ${path}`);
       return Promise.resolve(true);
     },
-    link: (target, path) => {
+    link: async (target, path) => {
       attempts.push(`link ${target} ${path}`);
       return Promise.resolve();
     },
@@ -63,8 +63,11 @@ function commandRun(): CommandRun {
     err: (text) => {
       err.push(text);
     },
-    exec: { run: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }) },
-    git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc') },
+    exec: { run: async () => Promise.resolve({ code: 0, stdout: '', stderr: '' }) },
+    git: {
+      isClean: async () => Promise.resolve(true),
+      headSha: async () => Promise.resolve('abc'),
+    },
     clock: { nowMs: () => 0 },
     fs,
   };

@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { ExitCode } from '../exit-codes.ts';
 import type { Ports } from '../ports.ts';
 import type { SiteOutcome } from '../report.ts';
@@ -31,16 +32,11 @@ export interface PlanOutput {
   readonly notes: readonly string[];
 }
 
-declare function notImplemented(...unused: readonly unknown[]): Error;
-
-export async function runPlan(
+export const runPlan: (
   options: UpgradeOptions,
   ports: Ports,
   format: 'text' | 'json',
-): Promise<{ readonly exitCode: ExitCode; readonly text: string }> {
-  return Promise.reject(notImplemented(options, ports, format));
-}
+) => Promise<{ readonly exitCode: ExitCode; readonly text: string }> = notImplemented;
 
-export function planFailureLine(exitCode: ExitCode, failure: string | undefined): string {
-  throw notImplemented(exitCode, failure);
-}
+export const planFailureLine: (exitCode: ExitCode, failure: string | undefined) => string =
+  notImplemented;

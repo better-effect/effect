@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import { attempt } from './airlocks/attempt.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
@@ -85,14 +86,8 @@ export interface UpgradeOutcome {
   readonly failure: string | undefined;
 }
 
-declare function notImplemented(...unused: readonly unknown[]): Error;
-
-export async function upgradeOutcome(
-  options: UpgradeOptions,
-  ports: Ports,
-): Promise<UpgradeOutcome> {
-  return Promise.reject(notImplemented(options, ports));
-}
+export const upgradeOutcome: (options: UpgradeOptions, ports: Ports) => Promise<UpgradeOutcome> =
+  notImplemented;
 
 export type ParsedUpgradeArgs =
   | { readonly ok: true; readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion'> }

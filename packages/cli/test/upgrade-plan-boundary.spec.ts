@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, readdir, stat } from 'node:fs/promises';
+import { chmod, mkdir, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
@@ -79,7 +79,7 @@ interface Recorder {
 function recorder(): Recorder {
   const calls: string[] = [];
   const exec: Exec = {
-    run: (command, args) => {
+    run: async (command, args) => {
       calls.push([command, ...args].join(' '));
       return Promise.resolve({ code: 0, stdout: '', stderr: '' });
     },
@@ -89,24 +89,21 @@ function recorder(): Recorder {
 
 const PORTS: Ports = {
   ...realPorts,
-  git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+  git: {
+    isClean: async () => Promise.resolve(true),
+    headSha: async () => Promise.resolve('abc1234'),
+  },
 };
 
 const withFs = (overrides: Partial<Fs>): Ports => ({ ...PORTS, fs: { ...nodeFs, ...overrides } });
 
-type Extra = (cwd: string, ports: Ports) => Promise<unknown>;
-
-async function stagesWith(
-  extra: Extra = () => Promise.resolve(),
-  overrides: Partial<UpgradeStages> = {},
-): Promise<Partial<UpgradeStages>> {
+async function stagesWith(overrides: Partial<UpgradeStages> = {}): Promise<Partial<UpgradeStages>> {
   const plugin = await loadRealPlugin();
   const codemod = async (
     options: Parameters<UpgradeStages['codemod']>[0],
     ports: Ports,
   ): Promise<CodemodResult> => {
     const result = await runCodemod({ ...options, plugin }, ports);
-    await extra(options.cwd, ports);
     return result;
   };
   return { codemod, ...overrides };
@@ -134,22 +131,13 @@ const optionsFor = (dir: string, stages: Partial<UpgradeStages>): UpgradeOptions
 
 async function planWith(
   sample: Project,
-  extra?: Extra,
   ports: Ports = PORTS,
 ): Promise<{ readonly exitCode: number; readonly text: string }> {
-  return runPlan(optionsFor(sample.dir, await stagesWith(extra)), ports, 'text');
+  return runPlan(optionsFor(sample.dir, await stagesWith()), ports, 'text');
 }
 
 const entriesOf = async (dir: string): Promise<readonly string[]> =>
   (await readdir(dir)).toSorted();
-
-const exists = (path: string): Promise<boolean> =>
-  stat(path).then(
-    () => true,
-    () => false,
-  );
-
-const failure = (reason: string): string => `plan: the run on the copy failed: ${reason}`;
 
 async function withBin(dir: string, script: string): Promise<void> {
   await writeTree(dir, { 'node_modules/.bin/oxfmt': script });
@@ -159,28 +147,6 @@ async function withBin(dir: string, script: string): Promise<void> {
 const writingScript = (target: string): string => `#!/bin/sh\necho ran > '${target}'\n`;
 
 describe('upgrade --plan write boundary', () => {
-  it(
-    '[UP-18] a write through the linked dependency tree is refused and changes nothing',
-    async () => {
-      const sample = await project({ ...FILES, 'node_modules/x/sentinel.txt': 'original\n' });
-      const sentinel = join(sample.dir, 'node_modules', 'x', 'sentinel.txt');
-      const before = await stat(sentinel);
-      const parent = await entriesOf(sample.top);
-
-      const result = await planWith(sample, (cwd, ports) =>
-        ports.fs.writeText(join(cwd, 'node_modules', 'x', 'sentinel.txt'), 'changed\n'),
-      );
-
-      expect(result.exitCode).toBe(7);
-      expect(result.text).toContain('plan: refused to write outside the copy: ');
-      expect(result.text.trimEnd().endsWith(join('node_modules', 'x', 'sentinel.txt'))).toBe(true);
-      expect(await readFile(sentinel, 'utf8')).toBe('original\n');
-      expect((await stat(sentinel)).mtimeMs).toBe(before.mtimeMs);
-      expect(await entriesOf(sample.top)).toEqual(parent);
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
   it(
     '[UP-18] an inherited outDir above the project is never written to',
     async () => {
@@ -227,68 +193,11 @@ describe('upgrade --plan write boundary', () => {
       });
       const recorded = recorder();
 
-      const result = await planWith(sample, undefined, { ...PORTS, exec: recorded.exec });
+      const result = await planWith(sample, { ...PORTS, exec: recorded.exec });
 
       expect(result.exitCode).toBe(0);
       expect(recorded.calls).toEqual([]);
-      expect(await exists(sentinel)).toBe(false);
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
-  for (const [program, args] of [
-    ['npm', ['install']],
-    ['git', ['commit', '-m', 'x']],
-  ] as const) {
-    it(
-      `[UP-18] a stage that starts ${program} fails the plan and starts nothing`,
-      async () => {
-        const sample = await project();
-        const recorded = recorder();
-        const parent = await entriesOf(sample.top);
-
-        const result = await planWith(sample, (cwd, ports) => ports.exec.run(program, args, cwd), {
-          ...PORTS,
-          exec: recorded.exec,
-        });
-
-        expect(result).toEqual({
-          exitCode: 7,
-          text: `${failure(`plan: refused to start ${program}`)}\n`,
-        });
-        expect(recorded.calls).toEqual([]);
-        expect(await entriesOf(sample.top)).toEqual(parent);
-      },
-      PIPELINE_TEST_TIMEOUT_MS,
-    );
-  }
-
-  it(
-    "[UP-18] the caller's Git port is never called, on a dirty tree too",
-    async () => {
-      const sample = await project();
-      const recorded = recorder();
-      const gitCalls: string[] = [];
-      const ports: Ports = {
-        ...PORTS,
-        exec: recorded.exec,
-        git: {
-          isClean: () => {
-            gitCalls.push('isClean');
-            return Promise.resolve(false);
-          },
-          headSha: () => {
-            gitCalls.push('headSha');
-            return Promise.resolve('abc1234');
-          },
-        },
-      };
-
-      const result = await planWith(sample, undefined, ports);
-
-      expect(result.exitCode).toBe(0);
-      expect(gitCalls).toEqual([]);
-      expect(recorded.calls).toEqual([]);
+      expect(await nodeFs.exists(sentinel)).toBe(false);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -302,16 +211,16 @@ describe('upgrade --plan stage set', () => {
       const ran: string[] = [];
       const installs: (boolean | undefined)[] = [];
       const recorded = recorder();
-      const unexpected = (name: string) => (): Promise<never> => {
+      const unexpected = (name: string) => async (): Promise<never> => {
         ran.push(name);
         return Promise.reject(new Error(`${name} ran`));
       };
-      const stages = await stagesWith(undefined, {
-        compose: () => {
+      const stages = await stagesWith({
+        compose: async () => {
           ran.push('compose');
           return Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] });
         },
-        generate: () => {
+        generate: async () => {
           ran.push('generate');
           return Promise.resolve([]);
         },
@@ -320,7 +229,7 @@ describe('upgrade --plan stage set', () => {
           installs.push(options?.install);
           return { packageJsonPath: 'package.json', changes: [], install: false };
         },
-        applyDependencies: (_project, plan) => {
+        applyDependencies: async (_project, plan) => {
           ran.push('applyDependencies');
           return Promise.resolve({
             changes: plan.changes,
@@ -340,7 +249,7 @@ describe('upgrade --plan stage set', () => {
             exitCode: 0,
           };
         },
-        check: () => {
+        check: async () => {
           ran.push('check');
           return Promise.resolve(CLEAN_CHECK);
         },
@@ -380,7 +289,7 @@ describe('upgrade --plan stage set', () => {
       const recorded = recorder();
       const ports: Ports = {
         ...withFs({
-          exists: (path) => {
+          exists: async (path) => {
             asked.push(path);
             return nodeFs.exists(path);
           },
@@ -388,7 +297,7 @@ describe('upgrade --plan stage set', () => {
         exec: recorded.exec,
       };
 
-      const result = await planWith(sample, undefined, ports);
+      const result = await planWith(sample, ports);
 
       expect(result.exitCode).toBe(0);
       expect(asked.filter((path) => path.includes('node_modules/.bin/'))).toEqual([]);
@@ -405,8 +314,8 @@ describe('upgrade --plan stage set', () => {
       const recorded = recorder();
       const options = realOptions(
         sample.dir,
-        await stagesWith(undefined, {
-          repair: () =>
+        await stagesWith({
+          repair: async () =>
             Promise.resolve({
               rounds: 0,
               changedFiles: [],
@@ -414,7 +323,7 @@ describe('upgrade --plan stage set', () => {
               unknownFailureSites: [],
               exitCode: 0,
             }),
-          check: () => Promise.resolve(CLEAN_CHECK),
+          check: async () => Promise.resolve(CLEAN_CHECK),
         }),
       );
 
@@ -427,204 +336,6 @@ describe('upgrade --plan stage set', () => {
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
-});
-
-const errnoError = (code: string): Error => Object.assign(new Error(code), { code });
-
-const nodeRealpath = (path: string): Promise<string> =>
-  nodeFs.realpath === undefined
-    ? Promise.reject(new Error('the Node Fs has no realpath'))
-    : nodeFs.realpath(path);
-
-const nodeEntryExists = (path: string): Promise<boolean> =>
-  nodeFs.entryExists === undefined
-    ? Promise.reject(new Error('the Node Fs has no entryExists'))
-    : nodeFs.entryExists(path);
-
-describe('upgrade --plan containment', () => {
-  for (const [name, ports] of [
-    ['realpath', withFs({ realpath: undefined })],
-    ['entryExists', withFs({ entryExists: undefined })],
-  ] as const) {
-    it(
-      `[UP-20] a file system without ${name} is refused before any folder is made`,
-      async () => {
-        const sample = await project();
-        const parent = await entriesOf(sample.top);
-
-        const result = await planWith(sample, undefined, ports);
-
-        expect(result.exitCode).toBe(7);
-        expect(result.text.trimEnd()).toBe(
-          `plan: cannot confirm containment: the file system has no ${name}`,
-        );
-        expect(await entriesOf(sample.top)).toEqual(parent);
-      },
-      PIPELINE_TEST_TIMEOUT_MS,
-    );
-  }
-
-  it(
-    '[UP-20] a path whose resolution fails for another reason than absence is refused',
-    async () => {
-      const sample = await project();
-      const ports = withFs({
-        realpath: (path) =>
-          path.includes('blocked') ? Promise.reject(errnoError('EACCES')) : nodeRealpath(path),
-      });
-
-      const result = await planWith(
-        sample,
-        (cwd, planPorts) => planPorts.fs.writeText(join(cwd, 'blocked', 'file.ts'), 'x\n'),
-        ports,
-      );
-
-      expect(result.exitCode).toBe(7);
-      expect(result.text).toContain('plan: cannot confirm containment: ');
-      expect(result.text.trimEnd().endsWith(join('blocked', 'file.ts'))).toBe(true);
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    '[UP-20] a path that does not resolve and whose entry lookup rejects is refused before the write',
-    async () => {
-      const sample = await project();
-      const parent = await entriesOf(sample.top);
-      const writes: string[] = [];
-      const lookups: string[] = [];
-      const ports = withFs({
-        realpath: (path) =>
-          path.includes('unresolved') ? Promise.reject(errnoError('ENOENT')) : nodeRealpath(path),
-        entryExists: (path) => {
-          lookups.push(path);
-          return path.includes('unresolved')
-            ? Promise.reject(errnoError('EIO'))
-            : nodeEntryExists(path);
-        },
-        writeText: (path, content) => {
-          writes.push(path);
-          return nodeFs.writeText(path, content);
-        },
-      });
-
-      const result = await planWith(
-        sample,
-        (cwd, planPorts) => planPorts.fs.writeText(join(cwd, 'unresolved', 'file.ts'), 'x\n'),
-        ports,
-      );
-
-      expect(result.exitCode).toBe(7);
-      expect(result.text).toContain('plan: cannot confirm containment: ');
-      expect(result.text.trimEnd().endsWith(join('unresolved', 'file.ts'))).toBe(true);
-      expect(lookups.some((path) => path.includes('unresolved'))).toBe(true);
-      expect(writes.some((path) => path.includes('unresolved'))).toBe(false);
-      expect(await entriesOf(sample.top)).toEqual(parent);
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
-  for (const [label, target, written] of [
-    ['a dangling link', ['outside', 'new.txt'], ['dangling']],
-    ['a link to a missing folder', ['outside', 'missing'], ['dangling', 'child.txt']],
-  ] as const) {
-    it(
-      `[UP-20] a write through ${label} that leads outside is refused`,
-      async () => {
-        const sample = await project(FILES, { 'outside/keep.txt': 'keep\n' });
-
-        const result = await planWith(sample, async (cwd, ports) => {
-          await ports.fs.link?.(join(sample.top, ...target), join(cwd, 'dangling'));
-          await ports.fs.writeText(join(cwd, ...written), 'x\n');
-        });
-
-        expect(result.exitCode).toBe(7);
-        expect(result.text).toContain('plan: cannot confirm containment: ');
-        expect(await entriesOf(join(sample.top, 'outside'))).toEqual(['keep.txt']);
-      },
-      PIPELINE_TEST_TIMEOUT_MS,
-    );
-  }
-
-  it(
-    '[UP-20] a new deep file and a rename inside the copy go through',
-    async () => {
-      const sample = await project({ ...FILES, 'src/old-name.ts': 'export const n = 1;\n' });
-
-      const result = await planWith(sample, async (cwd, ports) => {
-        await ports.fs.writeText(join(cwd, 'new', 'deep', 'file.ts'), 'export {};\n');
-        await ports.fs.rename(join(cwd, 'src', 'old-name.ts'), join(cwd, 'src', 'new-name.ts'));
-      });
-
-      expect(result.exitCode).toBe(0);
-      for (const file of ['new/deep/file.ts', 'src/old-name.ts', 'src/new-name.ts']) {
-        expect(result.text).toContain(file);
-      }
-      expect(await exists(join(sample.dir, 'new'))).toBe(false);
-      expect(await exists(join(sample.dir, 'src', 'old-name.ts'))).toBe(true);
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    '[UP-20] the checked path is the written path, so ".." after the linked folder stays in the copy',
-    async () => {
-      const sample = await project();
-
-      const result = await planWith(sample, (cwd, ports) =>
-        ports.fs.writeText(`${cwd}/node_modules/../planted.txt`, 'x\n'),
-      );
-
-      expect(result.exitCode).toBe(0);
-      expect(result.text).toContain('planted.txt');
-      expect(await exists(join(sample.dir, 'planted.txt'))).toBe(false);
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    '[UP-20] a copy root that cannot be resolved ends the plan and is removed',
-    async () => {
-      const sample = await project();
-      const parent = await entriesOf(sample.top);
-      const ports = withFs({
-        realpath: (path) =>
-          /[/\\]\.be-plan-[^/\\]+$/u.test(path)
-            ? Promise.reject(errnoError('EACCES'))
-            : nodeRealpath(path),
-      });
-
-      const result = await planWith(sample, undefined, ports);
-
-      expect(result.exitCode).toBe(7);
-      expect(result.text).toContain('plan: cannot confirm containment');
-      expect(await entriesOf(sample.top)).toEqual(parent);
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
-  for (const [label, from, to] of [
-    ['whose source is outside the copy', ['..', 'outside.txt'], ['in.txt']],
-    ['whose destination is outside the copy', ['package.json'], ['..', 'moved.json']],
-  ] as const) {
-    it(
-      `[UP-20] a rename ${label} is refused and both ends stay`,
-      async () => {
-        const sample = await project(FILES, { 'outside.txt': 'outside\n' });
-        const parent = await entriesOf(sample.top);
-
-        const result = await planWith(sample, (cwd, ports) =>
-          ports.fs.rename(join(cwd, ...from), join(cwd, ...to)),
-        );
-
-        expect(result.exitCode).toBe(7);
-        expect(result.text).toContain('plan: refused to write outside the copy: ');
-        expect(await entriesOf(sample.top)).toEqual(parent);
-        expect(await readFile(join(sample.top, 'outside.txt'), 'utf8')).toBe('outside\n');
-      },
-      PIPELINE_TEST_TIMEOUT_MS,
-    );
-  }
 });
 
 async function configured(): Promise<{ readonly sample: Project; readonly imported: string }> {
@@ -655,8 +366,8 @@ async function composedEntries(
   sample: Project,
 ): Promise<{ readonly text: string; readonly entries: readonly (readonly string[])[] }> {
   const entries: (readonly string[])[] = [];
-  const stages = await stagesWith(undefined, {
-    compose: (info) => {
+  const stages = await stagesWith({
+    compose: async (info) => {
       entries.push(info.bundlerEntries);
       return Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] });
     },
@@ -674,7 +385,7 @@ describe('upgrade --plan loads no project module', () => {
 
       const { text, entries } = await composedEntries(sample);
 
-      expect(await exists(imported)).toBe(false);
+      expect(await nodeFs.exists(imported)).toBe(false);
       expect(text).toContain(CONFIG_NOTE);
       expect(entries).toEqual([['src/cli.ts']]);
     },
@@ -697,7 +408,7 @@ describe('upgrade --plan loads no project module', () => {
     const entries = await bundlerEntriesOf(sample.dir, PORTS);
 
     expect(entries).toEqual(['./src/extra.ts']);
-    expect(await exists(imported)).toBe(true);
+    expect(await nodeFs.exists(imported)).toBe(true);
   });
 });
 

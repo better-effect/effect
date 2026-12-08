@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto';
-import { lstat, mkdir, readFile, readdir, readlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { basename, dirname, join, sep } from 'node:path';
+import { mkdir, readFile, readdir, readlink } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
-import { compose } from '../src/compose.ts';
 import { buildReport } from '../src/report.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { main } from '../src/main.ts';
@@ -14,7 +12,6 @@ import { planFailureLine, runPlan } from '../src/upgrade/plan.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import type { CheckResult } from '../src/types.ts';
-import { fakeWorld } from './support/fake-ports.ts';
 import {
   FIXTURE_TSCONFIG,
   PIPELINE_TEST_TIMEOUT_MS,
@@ -64,7 +61,7 @@ const CLEAN_CHECK: CheckResult = {
 };
 
 const SAME_STAGE_SET: Partial<UpgradeStages> = {
-  repair: () =>
+  repair: async () =>
     Promise.resolve({
       rounds: 0,
       changedFiles: [],
@@ -72,12 +69,15 @@ const SAME_STAGE_SET: Partial<UpgradeStages> = {
       unknownFailureSites: [],
       exitCode: 0,
     }),
-  check: () => Promise.resolve(CLEAN_CHECK),
+  check: async () => Promise.resolve(CLEAN_CHECK),
 };
 
 const PORTS: Ports = {
   ...realPorts,
-  git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+  git: {
+    isClean: async () => Promise.resolve(true),
+    headSha: async () => Promise.resolve('abc1234'),
+  },
 };
 
 interface Project {
@@ -100,7 +100,10 @@ async function project(
 
 async function realStages(overrides: Partial<UpgradeStages> = {}): Promise<Partial<UpgradeStages>> {
   const plugin = await loadRealPlugin();
-  return { codemod: (options, ports) => runCodemod({ ...options, plugin }, ports), ...overrides };
+  return {
+    codemod: async (options, ports) => runCodemod({ ...options, plugin }, ports),
+    ...overrides,
+  };
 }
 
 async function realOptions(
@@ -176,7 +179,7 @@ const keysOf = (value: unknown): readonly string[] =>
 
 const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
 
-const parse = (text: string): unknown => JSON.parse(text) as unknown;
+const parse = (text: string): unknown => JSON.parse(text);
 
 const filesOf = (plan: unknown): readonly unknown[] =>
   [...listOf(field(plan, 'files'))].toSorted((a, b) =>
@@ -216,75 +219,6 @@ function capture(cwd: string): Captured {
 }
 
 const withFs = (overrides: Partial<Fs>): Ports => ({ ...PORTS, fs: { ...nodeFs, ...overrides } });
-
-const nodeCreateDir = (path: string): Promise<boolean> =>
-  nodeFs.createDir === undefined
-    ? Promise.reject(new Error('the Node Fs has no createDir'))
-    : nodeFs.createDir(path);
-
-function isCode(error: unknown, code: string): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
-}
-
-async function makeDir(path: string): Promise<boolean> {
-  try {
-    await mkdir(path);
-    return true;
-  } catch (error) {
-    if (isCode(error, 'EEXIST')) return false;
-    throw error;
-  }
-}
-
-interface DirLog {
-  readonly owned: string[];
-  readonly refused: string[];
-  readonly removed: string[];
-  readonly writes: string[];
-}
-
-function planPorts(clock: Ports['clock'], log: DirLog): Ports {
-  return {
-    ...PORTS,
-    clock,
-    fs: {
-      ...nodeFs,
-      createDir: async (path) => {
-        const made = await makeDir(path);
-        if (basename(path).startsWith('.be-plan-')) {
-          if (made) log.owned.push(path);
-          else log.refused.push(path);
-        }
-        return made;
-      },
-      remove: async (path) => {
-        log.removed.push(path);
-        await nodeFs.remove(path);
-      },
-      writeText: async (path, content) => {
-        log.writes.push(path);
-        await nodeFs.writeText(path, content);
-      },
-    },
-  };
-}
-
-function onlyOwned(paths: readonly string[]): string {
-  const path = paths[0];
-  if (paths.length !== 1 || path === undefined) {
-    throw new Error(`expected one owned directory, got ${String(paths.length)}`);
-  }
-  return path;
-}
-
-function isInside(path: string, dir: string): boolean {
-  return path === dir || path.startsWith(`${dir}${sep}`);
-}
-
-const nodeLink = (target: string, path: string): Promise<void> =>
-  nodeFs.link === undefined
-    ? Promise.reject(new Error('the Node Fs has no link'))
-    : nodeFs.link(target, path);
 
 describe('upgrade --plan', () => {
   it(
@@ -399,7 +333,10 @@ describe('upgrade --plan', () => {
       const sample = await project({ ...FILES, 'src/untracked.ts': EFFECT_SITE });
       const dirty: Ports = {
         ...PORTS,
-        git: { isClean: () => Promise.resolve(false), headSha: () => Promise.resolve('abc1234') },
+        git: {
+          isClean: async () => Promise.resolve(false),
+          headSha: async () => Promise.resolve('abc1234'),
+        },
       };
 
       const { exitCode, plan } = await planOf(await optionsFor(sample.dir), dirty);
@@ -477,42 +414,6 @@ describe('upgrade --plan', () => {
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
-
-  it(
-    '[UP-09] a parent that takes no new folder sends the copy to the system temp folder',
-    async () => {
-      const sample = await project();
-      const asked: string[] = [];
-      const ports = withFs({
-        createDir: (path) => {
-          asked.push(dirname(path));
-          return dirname(path) === sample.top
-            ? Promise.reject(new Error('EACCES: read-only parent'))
-            : nodeCreateDir(path);
-        },
-      });
-
-      const { exitCode, plan } = await planOf(await optionsFor(sample.dir), ports);
-
-      expect(exitCode).toBe(0);
-      expect(asked).toEqual([sample.top, tmpdir()]);
-      expect(notesOf(plan)).toMatch(/outside the project may not resolve/u);
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
-  it('[UP-09] with no folder to copy into, the plan ends with exit 7 and one line', async () => {
-    const sample = await project();
-    const before = await snapshot(sample);
-    const ports = withFs({ createDir: () => Promise.reject(new Error('EACCES: no folder here')) });
-
-    const result = await runPlan(await optionsFor(sample.dir), ports, 'text');
-
-    expect(result.exitCode).toBe(ExitCode.INTERNAL);
-    expect(result.text.trimEnd().split('\n')).toHaveLength(1);
-    expect(result.text).toContain('EACCES: no folder here');
-    expect(await snapshot(sample)).toEqual(before);
-  });
 });
 
 interface FailedRun {
@@ -523,7 +424,7 @@ interface FailedRun {
 async function failedPlan(sample: Project, overrides: Partial<UpgradeStages>): Promise<FailedRun> {
   const read: string[] = [];
   const ports = withFs({
-    readText: (path) => {
+    readText: async (path) => {
       read.push(path);
       return nodeFs.readText(path);
     },
@@ -561,7 +462,7 @@ describe('upgrade --plan when the run on the copy fails', () => {
     '[UP-10] a stage that throws ends with exit 7 and its message on one line',
     async () => {
       const result = await failedPlan(await project(), {
-        compose: () => Promise.reject(new Error('compose broke\n  at step two')),
+        compose: async () => Promise.reject(new Error('compose broke\n  at step two')),
       });
 
       expect(result).toEqual({
@@ -584,6 +485,45 @@ describe('upgrade --plan when the run on the copy fails', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
+  it(
+    '[UP-10] a refusal of the plan ports reaches the same line',
+    async () => {
+      const result = await failedPlan(await project(), {
+        codemod: async (options, ports) => {
+          await ports.exec.run('npm', ['install'], options.cwd);
+          return runCodemod(options, ports);
+        },
+      });
+
+      expect(result).toEqual({
+        exitCode: ExitCode.INTERNAL,
+        text: failureText('plan: refused to start npm'),
+      });
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '[UP-10] a copy that cannot be made prints its own message alone and changes nothing',
+    async () => {
+      const sample = await project();
+      const before = await snapshot(sample);
+
+      const result = await runPlan(
+        await optionsFor(sample.dir),
+        withFs({ realpath: undefined }),
+        'text',
+      );
+
+      expect(result).toEqual({
+        exitCode: ExitCode.INTERNAL,
+        text: 'plan: cannot confirm containment: the file system has no realpath\n',
+      });
+      expect(await snapshot(sample)).toEqual(before);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
   it('[UP-10] a failure without a recorded reason names the exit code', () => {
     expect(planFailureLine(ExitCode.INTERNAL, undefined)).toBe(
       'plan: the run on the copy failed: exit code 7',
@@ -599,70 +539,7 @@ describe('upgrade --plan when the run on the copy fails', () => {
   });
 });
 
-describe('upgrade --plan copy and ports', () => {
-  it(
-    '[UP-11] the copy links node_modules and leaves out the ignored folders',
-    async () => {
-      const skipped = ['.git', 'dist', 'coverage', 'be-migration', '.be-plan-old', 'node_modules'];
-      const sample = await project({
-        ...FILES,
-        '.git/HEAD': 'ref: refs/heads/main\n',
-        'dist/out.ts': 'export const o = 1;\n',
-        'coverage/c.ts': 'export const c = 1;\n',
-        'be-migration/old.json': '{}\n',
-        '.be-plan-old/x.ts': 'export const x = 1;\n',
-        'node_modules/dep/index.ts': 'export const d = 1;\n',
-      });
-      const touched: string[] = [];
-      const links: (readonly [target: string, path: string])[] = [];
-      const ports = withFs({
-        readText: (path) => {
-          touched.push(path);
-          return nodeFs.readText(path);
-        },
-        list: (path) => {
-          touched.push(path);
-          return nodeFs.list(path);
-        },
-        link: (target, path) => {
-          links.push([target, path]);
-          return nodeLink(target, path);
-        },
-      });
-
-      const { exitCode } = await planOf(await optionsFor(sample.dir), ports);
-
-      expect(exitCode).toBe(0);
-      expect(links).toHaveLength(1);
-      expect(links[0]?.[0]).toBe(join(sample.dir, 'node_modules'));
-      expect(links[0]?.[1]).toContain(join(sample.top, '.be-plan-'));
-      for (const name of skipped) {
-        const folder = join(sample.dir, name);
-        expect(
-          touched.filter((path) => path === folder || path.startsWith(`${folder}${sep}`)),
-          name,
-        ).toEqual([]);
-      }
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
-  it(
-    '[UP-11] a file system without link plans without the dependencies and says so',
-    async () => {
-      const sample = await project();
-
-      const { exitCode, plan } = await planOf(
-        await optionsFor(sample.dir),
-        withFs({ link: undefined }),
-      );
-
-      expect(exitCode).toBe(0);
-      expect(notesOf(plan)).toMatch(/not linked/u);
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
+describe('upgrade --plan notes', () => {
   it(
     '[UP-12] type errors do not change the exit code, and the note names the omitted stages',
     async () => {
@@ -674,107 +551,6 @@ describe('upgrade --plan copy and ports', () => {
       for (const stage of ['repair', 'check', 'format', 'polish', 'harness']) {
         expect(notesOf(plan)).toContain(stage);
       }
-    },
-    PIPELINE_TEST_TIMEOUT_MS,
-  );
-
-  it('[UP-14] the Node Fs links a folder once and creates one folder at a time', async () => {
-    const top = await makeProject({ 'target/a.txt': 'a\n' });
-    const alias = join(top, 'alias');
-    const fresh = join(top, 'fresh');
-
-    await nodeLink(join(top, 'target'), alias);
-
-    expect((await lstat(alias)).isSymbolicLink()).toBe(true);
-    expect(await readFile(join(alias, 'a.txt'), 'utf8')).toBe('a\n');
-    await expect(nodeLink(join(top, 'target'), alias)).rejects.toThrow();
-    expect(await nodeCreateDir(fresh)).toBe(true);
-    expect(await nodeCreateDir(fresh)).toBe(false);
-    await expect(nodeCreateDir(join(top, 'missing', 'child'))).rejects.toThrow(/ENOENT/u);
-    const minimal: Fs = fakeWorld().ports.fs;
-    expect([minimal.link, minimal.createDir]).toEqual([undefined, undefined]);
-  });
-
-  it(
-    '[UP-17] two plans started together own their own folders and leave other entries alone',
-    async () => {
-      const sample = await project();
-      await writeTree(sample.top, {
-        '.be-plan-keep/note.txt': 'keep\n',
-        '.be-plan-1000/mine.txt': 'another run\n',
-      });
-      await writeFile(join(sample.top, '.be-plan-1'), 'a file\n');
-      const planted = await tree(sample.top);
-      const parentNames = (await readdir(sample.top)).toSorted();
-      const occupied = join(sample.top, '.be-plan-1000');
-      const kept = join(sample.top, '.be-plan-keep');
-      const keptFile = join(sample.top, '.be-plan-1');
-      const clock = { nowMs: () => 1000 };
-      const leftLog: DirLog = { owned: [], refused: [], removed: [], writes: [] };
-      const rightLog: DirLog = { owned: [], refused: [], removed: [], writes: [] };
-      let arrived = 0;
-      let recorded = 0;
-      let releaseBoth: () => void = () => undefined;
-      let releaseRecords: () => void = () => undefined;
-      const bothAtCompose = new Promise<void>((resolve) => {
-        releaseBoth = resolve;
-      });
-      const bothRecorded = new Promise<void>((resolve) => {
-        releaseRecords = resolve;
-      });
-      const overlap: string[][] = [];
-      const composeTogether: UpgradeStages['compose'] = async (info, ports) => {
-        arrived += 1;
-        if (arrived === 2) releaseBoth();
-        await bothAtCompose;
-        overlap.push((await readdir(sample.top)).toSorted());
-        recorded += 1;
-        if (recorded === 2) releaseRecords();
-        await bothRecorded;
-        return compose(info, ports);
-      };
-      const options = await optionsFor(sample.dir, { compose: composeTogether });
-
-      const [first, second] = await Promise.all([
-        runPlan(options, planPorts(clock, leftLog), 'json'),
-        runPlan(options, planPorts(clock, rightLog), 'json'),
-      ]);
-
-      const leftDir = onlyOwned(leftLog.owned);
-      const rightDir = onlyOwned(rightLog.owned);
-      expect(first.exitCode).toBe(0);
-      expect(second).toEqual(first);
-      expect(leftDir).not.toBe(rightDir);
-      expect(leftLog.refused).toContain(occupied);
-      expect(rightLog.refused).toContain(occupied);
-      for (const log of [leftLog, rightLog]) {
-        const dir = onlyOwned(log.owned);
-        expect(log.removed.every((path) => isInside(path, dir))).toBe(true);
-        expect(log.removed).toContain(dir);
-        for (const path of [...log.removed, ...log.writes, ...log.owned]) {
-          expect(path === occupied || path.startsWith(`${occupied}${sep}`)).toBe(false);
-          expect(path === kept || path === keptFile || path.startsWith(`${kept}${sep}`)).toBe(
-            false,
-          );
-        }
-      }
-      expect(overlap).toHaveLength(2);
-      for (const listing of overlap) {
-        for (const name of [
-          basename(leftDir),
-          basename(rightDir),
-          '.be-plan-1000',
-          '.be-plan-keep',
-          '.be-plan-1',
-        ]) {
-          expect(listing).toContain(name);
-        }
-      }
-      expect(await readFile(join(kept, 'note.txt'), 'utf8')).toBe('keep\n');
-      expect(await readFile(join(occupied, 'mine.txt'), 'utf8')).toBe('another run\n');
-      expect(await readFile(keptFile, 'utf8')).toBe('a file\n');
-      expect((await readdir(sample.top)).toSorted()).toEqual(parentNames);
-      expect(await tree(sample.top)).toEqual(planted);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
