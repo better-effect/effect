@@ -124,7 +124,7 @@ async function run(args: readonly string[], cwd: string = folder): Promise<Run> 
 
 async function reportOf(made: Fixture): Promise<string> {
   const result = await run(argumentsOf(made));
-  expect({ code: result.code, err: result.err }).toEqual({ code: 0, err: '' });
+  expect({ code: result.code, err: result.err }).toStrictEqual({ code: 0, err: '' });
   expect(result.out.split('\n')[0]).toBe(`export drift against ${made.pin}`);
   return result.out;
 }
@@ -215,7 +215,7 @@ describe('export-drift', () => {
       expect({
         file,
         named: readFileSync(path.join(REPO_ROOT, file), 'utf8').includes('export-drift'),
-      }).toEqual({ file, named: false });
+      }).toStrictEqual({ file, named: false });
     }
   });
 
