@@ -3,9 +3,11 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { BORROWED_ROWS } from '../src/catalogue/borrowed.ts';
 import { CATALOGUE } from '../src/catalogue.ts';
+import { TS } from '../src/catalogue/globs.ts';
 import { borrowedRuleId } from '../src/repo/host-ids.ts';
 import { rootBlocks, gateBlocks } from '../src/repo/repo-configs.ts';
 import { renderOxlintrc } from '../src/repo/oxlint-config.ts';
+import { sameFiles } from '../src/repo/rule-blocks.ts';
 import { PLUGIN_PREFIX } from '../src/presets.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -127,7 +129,17 @@ describe('repository lint rule hosts', () => {
     const config: unknown = JSON.parse(renderOxlintrc());
     const record = isRecord(config) ? config : {};
     const rules = isRecord(record['rules']) ? record['rules'] : {};
+    const overrides = Array.isArray(record['overrides']) ? record['overrides'] : [];
     const jsPlugins = Array.isArray(record['jsPlugins']) ? record['jsPlugins'] : [];
+    const blocks = rootBlocks('oxlint');
+    const expectedRules = Object.fromEntries(
+      blocks
+        .filter(({ files }) => files === undefined || sameFiles(files, TS))
+        .flatMap(({ rules: blockRules }) => Object.entries(blockRules)),
+    );
+    const expectedOverrides = blocks
+      .filter(({ files }) => files !== undefined && !sameFiles(files, TS))
+      .map(({ files, rules: blockRules }) => ({ files, rules: blockRules }));
     expect({
       correctness: isRecord(record['categories']) ? record['categories']['correctness'] : undefined,
       extends: record['extends'],
@@ -138,7 +150,8 @@ describe('repository lint rule hosts', () => {
           plugin['specifier'] === '@better-effect/lint',
       ),
     }).toEqual({ correctness: 'off', extends: undefined, plugin: true });
-    expect(Object.keys(rules).length).toBeGreaterThan(0);
+    expect(rules).toStrictEqual(expectedRules);
+    expect(overrides).toStrictEqual(expectedOverrides);
   });
 
   it('[RH-06] [regression] the changed ESLint gate keeps every rule with a changed setting', () => {
