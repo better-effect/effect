@@ -372,7 +372,7 @@ export type RuleNeeds = 'syntax' | 'syntax-subset' | 'types';
 export interface RuleOptions {
     // (undocumented)
     'airlock-at-edges': {
-        readonly borderDirs?: readonly string[];
+        readonly airlockDirs?: readonly string[];
         readonly allowDirs?: readonly string[];
         readonly airlockModules?: readonly string[];
     };
@@ -422,7 +422,7 @@ export interface RuleOptions {
     'unwrap-at-edges': {
         readonly edgeDirs?: readonly string[];
         readonly anywhere?: boolean;
-        readonly borderDirs?: readonly string[];
+        readonly airlockDirs?: readonly string[];
         readonly allowDirs?: readonly string[];
         readonly unwrapModules?: readonly string[];
     };
