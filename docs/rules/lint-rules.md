@@ -75,7 +75,7 @@ Severity: error. Autofix: none. Presets: none.
 - a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
   - Fix: return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`
 - a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
-  - Fix: read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`
+  - Fix: read the outcome with `settle`, or with `settleSync` for a synchronous call, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`
 - `.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)
   - Fix: remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option
 - `{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)

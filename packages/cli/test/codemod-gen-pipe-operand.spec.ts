@@ -190,7 +190,7 @@ describe('codemod over generators that yield a pipeline (T-1403)', () => {
     expect(text).toContain('yield* job.pipe(mine)');
     expect(text).not.toContain('typeof pipe');
     expect(text).not.toContain('op(');
-    expect(residualOf(result).sort()).toEqual([
+    expect(residualOf(result).toSorted()).toEqual([
       'migrate-gen:fallbackYield',
       'migrate-gen:fallbackYield',
       'migrate-imports:fallbackModule',

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
@@ -371,6 +371,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
   it('[BG-15] the published maps of this repository are accepted (valid)', () => {
     const folders = readdirSync(path.join(REPOSITORY, 'packages'), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
+      .filter((entry) => existsSync(path.join(REPOSITORY, 'packages', entry.name, 'package.json')))
       .map((entry) => entry.name);
     let entries = 0;
     const packages = folders.map((folder): [string, FixturePackage] => {

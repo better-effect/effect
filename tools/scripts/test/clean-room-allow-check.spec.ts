@@ -263,7 +263,7 @@ it('[CRA-10] an entry receives one finding per broken rule', () => {
   expect(
     findings
       .map(({ entry, rule }) => ({ entry, rule }))
-      .sort((left, right) => left.rule.localeCompare(right.rule)),
+      .toSorted((left, right) => left.rule.localeCompare(right.rule)),
   ).toEqual([
     { entry: 2, rule: 'issue-reference' },
     { entry: 2, rule: 'pattern' },
@@ -299,7 +299,7 @@ it('[CRA-11] the CLI returns exit codes and prints the expected diagnostics', as
 
 it('[CRA-12] the shipped file passes and the Q1 set matches the historical lines', async () => {
   expect(OWNER_Q1_LINE_DIGESTS.size).toBe(31);
-  expect(digest([...OWNER_Q1_LINE_DIGESTS].sort().join('\n'))).toBe(HISTORICAL_DIGEST);
+  expect(digest([...OWNER_Q1_LINE_DIGESTS].toSorted().join('\n'))).toBe(HISTORICAL_DIGEST);
   const logs = spyOnLog();
   expect(await main([], REPOSITORY_ROOT)).toBe(0);
   expect(logs).toHaveBeenCalledWith('clean-room-allow: 0 problems');

@@ -339,7 +339,9 @@ function retryEdit(
 
 /** One replacement covering every edit, or undefined when two edits overlap. */
 function mergeEdits(text: string, edits: readonly Edit[]): RetryOnValueFix | undefined {
-  const sorted = [...edits].sort((leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0]);
+  const sorted = [...edits].toSorted(
+    (leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0],
+  );
   const start = sorted[0]?.range[0] ?? 0;
   const end = Math.max(...sorted.map((edit) => edit.range[1]));
   let cursor = start;
