@@ -18,7 +18,7 @@ import {
   fixture,
   expectKeptFields,
   rowOf,
-  check,
+  expectDescribed,
 } from './support/templates-sql-fixture.ts';
 
 afterAll(cleanupProjects);
@@ -79,7 +79,11 @@ describe('cli/templates-sql', () => {
     '[SQ-12] a DrizzleQueryError is unwrapped once and the cause is the pg error (valid)',
     async () => {
       const found = await described('fields:drizzle');
-      check(found, { name: 'UniqueViolation', code: '23505', constraint: 'users_email_key' });
+      expectDescribed(found, {
+        name: 'UniqueViolation',
+        code: '23505',
+        constraint: 'users_email_key',
+      });
       expect(found.causeInner).toBe(true);
       expect(found.causeSame).toBe(false);
     },

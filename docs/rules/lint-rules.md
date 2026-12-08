@@ -6,6 +6,8 @@ This page lists the 95 rules of the better-effect lint catalogue. It is generate
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
+The test files of this repository also run eight `jest/*` rules on `@rstest/core` tests: `jest/` is the name of the lint plugin, not of the test runner.
+
 ```sh
 eslint --max-warnings 0 .
 oxlint --max-warnings 0 .
@@ -18,6 +20,8 @@ Severity: error. Autofix: none. Presets: none.
 
 - `airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
   - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used
+- `airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
+  - Fix: make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule
 
 ## consistent-type-imports
 
@@ -1044,5 +1048,7 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test
 - `unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border
   - Fix: return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there
+- `unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
+  - Fix: make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule
 - This `unwrap` wraps `await run(...)` inside an op
   - Fix: write `await use(sub)` instead

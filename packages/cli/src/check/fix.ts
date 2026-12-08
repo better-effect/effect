@@ -4,6 +4,8 @@ import { attempt } from '../airlocks/attempt.ts';
 import { refuse, rethrow } from '../airlocks/refuse.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
+import { airlockFixes } from './fix-airlock.ts';
+import { requireAwaitFixes } from './fix-require-await.ts';
 import { lintFixes } from './lint.ts';
 
 export interface FileEdit {
@@ -11,10 +13,20 @@ export interface FileEdit {
   readonly text: string;
 }
 
+export interface FixSite {
+  readonly file: string;
+  readonly line: number;
+  readonly rule: string;
+  readonly outcome: 'mechanical' | 'left';
+  readonly suggestion?: string;
+}
+
 export interface FixContext {
   readonly cwd: string;
   readonly ports: Ports;
+  readonly scope: readonly string[];
   readonly read: (file: string) => Promise<string | undefined>;
+  readonly site: (site: FixSite) => void;
 }
 
 export interface FixGenerator {
@@ -37,13 +49,17 @@ export interface MechanicalFixes {
   readonly producers: ReadonlyMap<string, readonly string[]>;
   readonly originals: ReadonlyMap<string, string | undefined>;
   readonly targets: ReadonlyMap<string, string>;
+  readonly sites?: readonly FixSite[];
 }
 
 export type AppliedFixes =
   | { readonly written: true; readonly lines: readonly string[] }
   | { readonly written: false; readonly changed: readonly string[] };
 
-export const FIX_GENERATORS: readonly FixGenerator[] = Object.freeze([]);
+export const FIX_GENERATORS: readonly FixGenerator[] = Object.freeze([
+  requireAwaitFixes,
+  airlockFixes,
+]);
 
 export const CONFIRM_ANSWERS: readonly string[] = Object.freeze(['y', 'yes']);
 
@@ -66,6 +82,7 @@ interface Collected {
   readonly texts: Map<string, string>;
   readonly producers: Map<string, string[]>;
   readonly snapshot: Snapshot;
+  readonly sites: FixSite[];
 }
 
 function messageOf(cause: unknown): string {
@@ -154,11 +171,18 @@ async function runGenerator(
   cwd: string,
   ports: Ports,
   collected: Collected,
+  scope: readonly string[],
   generator: FixGenerator,
 ): Promise<void> {
   const read = new Set<string>();
   const generated = await attempt(async () =>
-    generator.generate({ cwd, ports, read: snapshotReader(cwd, ports, collected, read) }),
+    generator.generate({
+      cwd,
+      ports,
+      scope,
+      read: snapshotReader(cwd, ports, collected, read),
+      site: (site) => void collected.sites.push(site),
+    }),
   );
   if (!generated.ok) {
     return refuse(
@@ -181,6 +205,17 @@ async function runGenerator(
     collected.texts.set(key, edit.text);
     addProducer(collected.producers, key, generator.id);
   }
+}
+
+function emptyCollected(): Collected {
+  return { texts: new Map(), producers: new Map(), snapshot: new Map(), sites: [] };
+}
+
+function sortedSites(sites: readonly FixSite[]): readonly FixSite[] {
+  return [...sites].sort((a, b) => {
+    if (a.file !== b.file) return a.file < b.file ? -1 : 1;
+    return a.line - b.line;
+  });
 }
 
 async function targetsOf(
@@ -234,20 +269,41 @@ export async function collectMechanicalFixes(
   scope: readonly string[],
 ): Promise<MechanicalFixes> {
   const realpath = realpathOf(ports);
-  const collected: Collected = { texts: new Map(), producers: new Map(), snapshot: new Map() };
+  const collected = emptyCollected();
   for (const [key, fix] of await lintFixes(cwd, ports, scope)) {
     collected.texts.set(key, fix.text);
     collected.snapshot.set(key, Promise.resolve(fix.base));
     collected.producers.set(key, [LINT_PRODUCER]);
   }
-  for (const generator of generators) await runGenerator(cwd, ports, collected, generator);
+  for (const generator of generators) {
+    await runGenerator(cwd, ports, collected, scope, generator);
+  }
   const targets = await targetsOf(cwd, realpath, collected.producers);
   refuseSharedTarget(targets);
   const originals = new Map<string, string | undefined>();
   for (const key of collected.texts.keys()) {
     originals.set(key, await collected.snapshot.get(key));
   }
-  return { texts: collected.texts, producers: collected.producers, originals, targets };
+  return {
+    texts: collected.texts,
+    producers: collected.producers,
+    originals,
+    targets,
+    sites: sortedSites(collected.sites),
+  };
+}
+
+export async function scanFixSites(
+  cwd: string,
+  ports: Ports,
+  generators: readonly FixGenerator[],
+  scope: readonly string[],
+): Promise<readonly FixSite[]> {
+  const collected = emptyCollected();
+  for (const generator of generators) {
+    await runGenerator(cwd, ports, collected, scope, generator);
+  }
+  return sortedSites(collected.sites);
 }
 
 async function hasEntry(ports: Ports, target: string): Promise<boolean> {

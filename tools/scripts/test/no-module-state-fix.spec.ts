@@ -28,14 +28,14 @@ function firstLine(code: string): readonly Linter.LintMessage[] {
   return lint(code).filter((message) => message.line === 1 && message.messageId !== 'moduleLet');
 }
 
-function rewrites(table: readonly Rewrite[]): void {
+function expectRewrites(table: readonly Rewrite[]): void {
   for (const [source, expected] of table) {
     expect(applyFixes(source), source).toBe(expected);
     expect(reportsOf(expected), expected).toEqual([]);
   }
 }
 
-function keepsFix(table: readonly Carried[]): void {
+function expectFix(table: readonly Carried[]): void {
   for (const [label, literal, rest] of table) {
     const code = `const X = ${literal};\n${rest}`;
     expect(
@@ -46,7 +46,7 @@ function keepsFix(table: readonly Carried[]): void {
   }
 }
 
-function dropsFix(table: readonly Carried[]): void {
+function expectNoFix(table: readonly Carried[]): void {
   for (const [label, literal, rest] of table) {
     const messages = firstLine(`const X = ${literal};\n${rest}`);
     expect(
@@ -214,7 +214,7 @@ const NO_FIX_MESSAGES: readonly NoFix[] = [
 
 describe('no-module-state autofix', () => {
   it('[MS-15] a flat literal gets one wrap, with as const and satisfies kept inside', () => {
-    rewrites([
+    expectRewrites([
       ["const NAMES = ['a', 'b'];", "const NAMES = Object.freeze(['a', 'b']);"],
       [
         'export const DEFAULTS = { retries: 3 };',
@@ -234,7 +234,7 @@ describe('no-module-state autofix', () => {
   });
 
   it('[MS-16] one fix wraps the literal and every nested literal', () => {
-    rewrites([
+    expectRewrites([
       [
         'const TABLE = { a: { b: 1 }, c: [1, { d: 2 }] };',
         'const TABLE = Object.freeze({ a: Object.freeze({ b: 1 }), c: Object.freeze([1, Object.freeze({ d: 2 })]) });',
@@ -264,15 +264,15 @@ describe('no-module-state autofix', () => {
   });
 
   it('[MS-17] a regular expression without g or y gets one wrap', () => {
-    rewrites([
+    expectRewrites([
       ['const word = /a+/u;', 'const word = Object.freeze(/a+/u);'],
       ['export const WORD = /a+/iu;', 'export const WORD = Object.freeze(/a+/iu);'],
     ]);
   });
 
   it('[MS-18] a value the module writes keeps no fix, and a value it only reads keeps one', () => {
-    dropsFix(WRITTEN);
-    keepsFix(READ_ONLY);
+    expectNoFix(WRITTEN);
+    expectFix(READ_ONLY);
   });
 
   it('[MS-19] [regression] no fix is offered for a form that cannot be wrapped as written', () => {

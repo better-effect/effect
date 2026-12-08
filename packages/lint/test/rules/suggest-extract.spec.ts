@@ -369,25 +369,26 @@ describe('suggest-extract rule factory', () => {
       eslintCompat: true,
       languageOptions: { parserOptions: { lang: 'ts' } },
     });
-
-    tester.run('suggest-extract factory', createSuggestExtractRule(), {
-      valid: [],
-      invalid: [
-        {
-          code: THREE_COPIES,
-          filename: FACTORY_FILE,
-          output: null,
-          errors: [
-            {
-              messageId: 'repeatedPolicy',
-              line: THIRD_COPY_LINE,
-              column: THIRD_COPY_COLUMN,
-              data: { combination: COMBINATION, count: COPY_COUNT },
-            },
-          ],
-        },
-      ],
-    });
+    expect(() => {
+      tester.run('suggest-extract factory', createSuggestExtractRule(), {
+        valid: [],
+        invalid: [
+          {
+            code: THREE_COPIES,
+            filename: FACTORY_FILE,
+            output: null,
+            errors: [
+              {
+                messageId: 'repeatedPolicy',
+                line: THIRD_COPY_LINE,
+                column: THIRD_COPY_COLUMN,
+                data: { combination: COMBINATION, count: COPY_COUNT },
+              },
+            ],
+          },
+        ],
+      });
+    }).not.toThrow();
   });
 
   it('[suggest-extract] a rule from the factory accepts the defaults and rejects one repeat', () => {
