@@ -2,13 +2,15 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { ApiReportUsageError, reportProblems, reportedPackages } from '../api-report.ts';
+import { reportProblems, reportedPackages } from '../api-report-inventory.ts';
+import { messageOf, valueOf } from './support/api-map-results.ts';
 import {
   CHECK_TIMEOUT_MS,
   DEMO_MANIFEST,
   MANIFEST,
   REPORT,
   REPOSITORY_ROOT,
+  SOURCE_CONDITION,
   read,
   tempDir,
   useApiReportSandbox,
@@ -33,7 +35,11 @@ interface GateTree {
 
 const PROJECT = 'packages/demo/project.json';
 
-const CHECK_COMMAND = 'node tools/scripts/api-report.ts demo';
+const SOURCE_COMMAND = `node ${SOURCE_CONDITION} tools/scripts/api-report.ts demo`;
+
+const OLD_COMMAND = 'node tools/scripts/api-report.ts demo';
+
+const CHECK_COMMAND = SOURCE_COMMAND;
 
 const CHECK_TARGET: Target = { executor: 'nx:run-commands', options: { command: CHECK_COMMAND } };
 
@@ -46,9 +52,24 @@ const BOTH_TARGETS: Targets = { 'api-report': CHECK_TARGET, 'api-report-write': 
 
 const BUILT = ['build', '^build'];
 
+const API_REPORT_SOURCES: string[] = [
+  '{workspaceRoot}/tools/scripts/api-report.ts',
+  '{workspaceRoot}/tools/scripts/api-report-error.ts',
+  '{workspaceRoot}/tools/scripts/api-report-settings.ts',
+  '{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts',
+  '{workspaceRoot}/packages/core/package.json',
+  '{workspaceRoot}/packages/core/src/**/*',
+  '{workspaceRoot}/packages/kernel/package.json',
+  '{workspaceRoot}/packages/kernel/src/**/*',
+];
+
 const CHECK_NAMED = /api-report(?!-write)/;
 
 const WRITE_NAMED = /api-report-write/;
+
+function field(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+}
 
 function git(root: string, ...args: readonly string[]): void {
   execFileSync('git', [...args], { cwd: root, stdio: 'pipe' });
@@ -92,15 +113,15 @@ function publishedFolders(): readonly string[] {
   return readdirSync(packages)
     .filter((folder) => existsSync(path.join(packages, folder, 'package.json')))
     .filter((folder) => !/"private":\s*true/.test(read(packages, `${folder}/package.json`)))
-    .sort();
+    .toSorted();
 }
 
 useApiReportSandbox();
 
 describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () => {
-  it('[AR-09] every published package of the repository takes part in the report gate (valid)', () => {
-    expect(reportedPackages(REPOSITORY_ROOT)).toStrictEqual(publishedFolders());
-    expect(reportProblems(REPOSITORY_ROOT)).toStrictEqual([]);
+  it('[AR-09] every published package of the repository takes part in the report gate (valid)', async () => {
+    expect(valueOf(await reportedPackages(REPOSITORY_ROOT))).toEqual(publishedFolders());
+    expect(valueOf(await reportProblems(REPOSITORY_ROOT))).toEqual([]);
   });
 
   it.each([
@@ -123,19 +144,29 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
       { checkDefault: { cache: true, dependsOn: ['build'] } },
       CHECK_NAMED,
     ],
+    [
+      'a command without the source condition',
+      {
+        targets: {
+          ...BOTH_TARGETS,
+          'api-report': { executor: 'nx:run-commands', options: { command: OLD_COMMAND } },
+        },
+      },
+      CHECK_NAMED,
+    ],
   ])(
     '[AR-10] a package that leaves the report gate is a problem: %s (invalid)',
-    (_what, tree, named) => {
-      expect(reportProblems(gateTree())).toStrictEqual([]);
-      const problems = reportProblems(gateTree(tree));
+    async (_what, tree, named) => {
+      expect(valueOf(await reportProblems(gateTree()))).toEqual([]);
+      const problems = valueOf(await reportProblems(gateTree(tree)));
       expect(problems).toHaveLength(1);
       expect(problems[0]?.startsWith('@better-effect/demo:')).toBe(true);
       expect(problems[0]).toMatch(named);
     },
   );
 
-  it('[AR-11] a package without project.json has one problem per target (exceptional)', () => {
-    const problems = reportProblems(gateTree({ projectText: null }));
+  it('[AR-11] a package without project.json has one problem per target (exceptional)', async () => {
+    const problems = valueOf(await reportProblems(gateTree({ projectText: null })));
     expect(problems).toHaveLength(2);
     expect(problems.filter((problem) => problem.startsWith('@better-effect/demo:'))).toHaveLength(
       2,
@@ -144,9 +175,15 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
     expect(problems.some((problem) => WRITE_NAMED.test(problem))).toBe(true);
   });
 
-  it('[AR-11] a project.json that is not JSON throws a usage error that names it (exceptional)', () => {
-    const root = gateTree({ projectText: '{ not json' });
-    expect(() => reportProblems(root)).toThrow(ApiReportUsageError);
-    expect(() => reportProblems(root)).toThrow(PROJECT);
+  it('[AR-11] a project.json that is not JSON is a failure result that names it (exceptional)', async () => {
+    const result = await reportProblems(gateTree({ projectText: '{ not json' }));
+    expect(result.kind === 'failure' ? result.error.name : result.kind).toBe('ApiReportUsageError');
+    expect(messageOf(result)).toContain(PROJECT);
+  });
+
+  it('[AR-14] the report cache key covers every file the script loads and the core and kernel sources', () => {
+    const nx: unknown = JSON.parse(read(REPOSITORY_ROOT, 'nx.json'));
+    const inputs = field(field(field(nx, 'targetDefaults'), 'api-report'), 'inputs');
+    expect(Array.isArray(inputs) ? inputs : []).toEqual(expect.arrayContaining(API_REPORT_SOURCES));
   });
 });

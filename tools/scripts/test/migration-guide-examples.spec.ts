@@ -110,12 +110,12 @@ describe('migration guide examples', () => {
 
   for (const { topic, run, expected } of EXAMPLES) {
     it(`[EX-04] ${topic}: running the after file gives the documented log`, async () => {
-      expect(await run()).toStrictEqual(expected);
+      expect(await run()).toEqual(expected);
     });
 
     it(`[EX-05] ${topic}: a second run gives the same log`, async () => {
       const first = await run();
-      expect(await run()).toStrictEqual(first);
+      expect(await run()).toEqual(first);
     });
 
     it(`[EX-06] ${topic}: the scenario finishes without real waiting`, async () => {

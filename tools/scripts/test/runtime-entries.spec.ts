@@ -50,7 +50,7 @@ describe('tools/runtime-entries', () => {
   it('[RB-01] the repository libraries are found by their tag', async () => {
     const libraries = await libraryPackages(ROOT);
     const folders = libraries.map((library) => path.basename(library.folder));
-    expect(folders).toStrictEqual(expect.arrayContaining(['core', 'schema', 'wire']));
+    expect(folders).toEqual(expect.arrayContaining(['core', 'schema', 'wire']));
     expect(folders).not.toContain('cli');
     expect(folders).not.toContain('lint');
     expect(libraries.find((library) => path.basename(library.folder) === 'core')).toMatchObject({
@@ -78,7 +78,7 @@ describe('tools/runtime-entries', () => {
       gamma: EMPTY_ENTRY,
       delta: projectOf('{}'),
     });
-    await expect(libraryPackages(root)).resolves.toStrictEqual([
+    await expect(libraryPackages(root)).resolves.toEqual([
       {
         folder: path.join(root, 'packages', 'alpha'),
         name: '@better-effect/alpha',

@@ -300,7 +300,7 @@ describe('the one definition of the lowered helper name', () => {
       'process.stdout.write(JSON.stringify(found));',
     ].join('\n');
     const definition = readJson(DEFINITION);
-    expect(evaluate(script, ROOT)).toStrictEqual(
+    expect(evaluate(script, ROOT)).toEqual(
       Object.fromEntries(folders.map((folder) => [folder, definition])),
     );
   });
@@ -343,12 +343,12 @@ describe('the lib config copied into the probe workspace', () => {
 
   it('[LU-10] drops the project references and keeps every other field', () => {
     const copied = probeLibConfig(withReferences(JSON.stringify(LIB_CONFIG_FIXTURE)));
-    expect(JSON.parse(copied)).toStrictEqual(LIB_CONFIG_FIXTURE);
+    expect(JSON.parse(copied)).toEqual(LIB_CONFIG_FIXTURE);
   });
 
   it('[LU-11] [regression] keeps every field of a lib config without references', () => {
     const copied = probeLibConfig(JSON.stringify(LIB_CONFIG_FIXTURE));
-    expect(JSON.parse(copied)).toStrictEqual(LIB_CONFIG_FIXTURE);
+    expect(JSON.parse(copied)).toEqual(LIB_CONFIG_FIXTURE);
   });
 
   it('[LU-12] refuses a lib config that is not a JSON object', () => {

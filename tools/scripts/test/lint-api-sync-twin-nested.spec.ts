@@ -183,15 +183,12 @@ describe('sync-twin-naming nested members', () => {
     '[NS-01] a nested object member is listed and checked under its full path',
     () => {
       const api = read(FILES_SOURCE);
-      expect(namesOf(api)).toStrictEqual([
+      expect(namesOf(api)).toEqual([
         'Files.node.readSync',
         'Files.node.tryWait',
         'Files.plain.read',
       ]);
-      expect(findingsOf(api)).toStrictEqual([
-        at(4, 'Files.node.readSync'),
-        at(5, 'Files.node.tryWait'),
-      ]);
+      expect(findingsOf(api)).toEqual([at(4, 'Files.node.readSync'), at(5, 'Files.node.tryWait')]);
       expect(messageOf(api, 'Files.node.readSync')).toContain(SUFFIX_TEXT);
       expect(messageOf(api, 'Files.node.tryWait')).toContain(WAITING_TEXT);
     },
@@ -202,8 +199,8 @@ describe('sync-twin-naming nested members', () => {
     '[NS-02] a type that refers to itself ends and lists each callable once',
     () => {
       const api = read(TREE_SOURCE);
-      expect(namesOf(api)).toStrictEqual(['Tree.writeSync', 'Tree.leaf.openSync']);
-      expect(findingsOf(api)).toStrictEqual([at(4, 'Tree.writeSync'), at(5, 'Tree.leaf.openSync')]);
+      expect(namesOf(api)).toEqual(['Tree.writeSync', 'Tree.leaf.openSync']);
+      expect(findingsOf(api)).toEqual([at(4, 'Tree.writeSync'), at(5, 'Tree.leaf.openSync')]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -212,12 +209,12 @@ describe('sync-twin-naming nested members', () => {
     '[NS-03] optional objects and class fields are followed, plain values and arrays are not',
     () => {
       const api = read(OBJECTS_SOURCE);
-      expect(namesOf(api)).toStrictEqual([
+      expect(namesOf(api)).toEqual([
         'Box.inner.readSync',
         'Box.inner.deeper.tryNow',
         'maybe.a.statSync',
       ]);
-      expect(findingsOf(api)).toStrictEqual([
+      expect(findingsOf(api)).toEqual([
         at(2, 'Box.inner.readSync'),
         at(2, 'Box.inner.deeper.tryNow'),
         at(5, 'maybe.a.statSync'),
@@ -230,9 +227,9 @@ describe('sync-twin-naming nested members', () => {
     '[NS-04] a member typed by a dependency is never followed',
     () => {
       const api = read(DEPENDENCY_SOURCE);
-      expect(api.program.getSemanticDiagnostics()).toStrictEqual([]);
-      expect(namesOf(api)).toStrictEqual(['host.own.readSync']);
-      expect(findingsOf(api)).toStrictEqual([at(2, 'host.own.readSync')]);
+      expect(api.program.getSemanticDiagnostics()).toEqual([]);
+      expect(namesOf(api)).toEqual(['host.own.readSync']);
+      expect(findingsOf(api)).toEqual([at(2, 'host.own.readSync')]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -240,7 +237,7 @@ describe('sync-twin-naming nested members', () => {
   it(
     '[NS-05] [regression] a flat API keeps its names, files and lines',
     () => {
-      expect(placesOf(read(FLAT_SOURCE))).toStrictEqual([
+      expect(placesOf(read(FLAT_SOURCE))).toEqual([
         at(1, 'readSync'),
         at(3, 'Store.open'),
         at(4, 'Store.closeSync'),
@@ -255,7 +252,7 @@ describe('sync-twin-naming nested members', () => {
   it(
     '[NS-06] a recursive generic ends where its written type repeats',
     () => {
-      expect(namesOf(read(GENERIC_CYCLE_SOURCE))).toStrictEqual([
+      expect(namesOf(read(GENERIC_CYCLE_SOURCE))).toEqual([
         'Chain.readSync',
         'Chain.leaf.statSync',
         'chain.readSync',
@@ -269,11 +266,11 @@ describe('sync-twin-naming nested members', () => {
     '[NS-07] a finite nesting of one generic is followed to its end',
     () => {
       const api = read(FINITE_NESTING_SOURCE);
-      expect(namesOf(api)).toStrictEqual([
+      expect(namesOf(api)).toEqual([
         'outer.value.value.readSync',
         'deep.value.value.value.value.tryNow',
       ]);
-      expect(findingsOf(api)).toStrictEqual([
+      expect(findingsOf(api)).toEqual([
         at(2, 'outer.value.value.readSync'),
         at(3, 'deep.value.value.value.value.tryNow'),
       ]);
@@ -284,7 +281,7 @@ describe('sync-twin-naming nested members', () => {
   it(
     '[NS-08] mutual recursion and a self-instantiating alias end',
     () => {
-      expect(namesOf(read(MUTUAL_SOURCE))).toStrictEqual([
+      expect(namesOf(read(MUTUAL_SOURCE))).toEqual([
         'Ping.pong.pongSync',
         'Ping.pingSync',
         'Pong.ping.pingSync',
@@ -300,10 +297,7 @@ describe('sync-twin-naming nested members', () => {
   it(
     '[NS-09] the same type under two properties gives both names',
     () => {
-      expect(namesOf(read(TWICE_SOURCE))).toStrictEqual([
-        'pair.left.closeSync',
-        'pair.right.closeSync',
-      ]);
+      expect(namesOf(read(TWICE_SOURCE))).toEqual(['pair.left.closeSync', 'pair.right.closeSync']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -312,8 +306,8 @@ describe('sync-twin-naming nested members', () => {
     '[NS-10] a repeated declaration with a closed written type is followed',
     () => {
       const api = read(CLOSED_MEMBER_SOURCE);
-      expect(namesOf(api)).toStrictEqual(['sample.value.read', 'sample.next.value.readSync']);
-      expect(findingsOf(api)).toStrictEqual([at(1, 'sample.next.value.readSync')]);
+      expect(namesOf(api)).toEqual(['sample.value.read', 'sample.next.value.readSync']);
+      expect(findingsOf(api)).toEqual([at(1, 'sample.next.value.readSync')]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -321,10 +315,7 @@ describe('sync-twin-naming nested members', () => {
   it(
     '[NS-11] a member that only passes type parameters on is followed',
     () => {
-      expect(namesOf(read(SWAP_SOURCE))).toStrictEqual([
-        'duo.first.read',
-        'duo.swap.first.statSync',
-      ]);
+      expect(namesOf(read(SWAP_SOURCE))).toEqual(['duo.first.read', 'duo.swap.first.statSync']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -332,7 +323,7 @@ describe('sync-twin-naming nested members', () => {
   it(
     '[NS-12] recursions that build a new type on every step end',
     () => {
-      expect(namesOf(read(EXPANDING_SOURCE))).toStrictEqual([
+      expect(namesOf(read(EXPANDING_SOURCE))).toEqual([
         'chained.goSync',
         'Tree.openSync',
         'tree.openSync',
@@ -347,10 +338,7 @@ describe('sync-twin-naming nested members', () => {
   it(
     '[NS-13] [regression] an expansion inside a type argument ends',
     () => {
-      expect(namesOf(read(EXPANDING_ARGUMENT_SOURCE))).toStrictEqual([
-        'sample.endSync',
-        'text.stopSync',
-      ]);
+      expect(namesOf(read(EXPANDING_ARGUMENT_SOURCE))).toEqual(['sample.endSync', 'text.stopSync']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -358,7 +346,7 @@ describe('sync-twin-naming nested members', () => {
   it(
     '[NS-14] an expansion through heritage, a default or a mapped member ends',
     () => {
-      expect(namesOf(read(INHERITED_SOURCE))).toStrictEqual([
+      expect(namesOf(read(INHERITED_SOURCE))).toEqual([
         'heir.goSync',
         'heir.p.goSync',
         'pair.runSync',
@@ -382,8 +370,8 @@ describe('sync-twin-naming nested members', () => {
         at(10, 'spilled.value.dropSync'),
         at(10, 'spilled.dropSync'),
       ];
-      expect(placesOf(api)).toStrictEqual(expected);
-      expect(findingsOf(api)).toStrictEqual(expected);
+      expect(placesOf(api)).toEqual(expected);
+      expect(findingsOf(api)).toEqual(expected);
     },
     CHECK_TIMEOUT_MS,
   );

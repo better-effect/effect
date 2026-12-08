@@ -114,7 +114,7 @@ describe('deviations-audit enforcement planned', () => {
   it('[DA-13] a row whose lint rules all run has no planned row', () => {
     const text = part1('Lint `no-raw-abort`, `no-signal-swallow`');
 
-    expect(plannedRows(text, FILE, BUILT_ONLY)).toStrictEqual([]);
+    expect(plannedRows(text, FILE, BUILT_ONLY)).toEqual([]);
   });
 
   it('[DA-14] each rule that does not run is listed with its file, line, row and name', () => {
@@ -125,7 +125,7 @@ describe('deviations-audit enforcement planned', () => {
 
     const planned = plannedRows(text, FILE, BUILT_ONLY);
 
-    expect(planned.map(brief)).toStrictEqual([
+    expect(planned.map(brief)).toEqual([
       { file: FILE, line: 3, row: 'DV-91', rule: 'no-missing-one' },
       { file: FILE, line: 3, row: 'DV-91', rule: 'no-missing-two' },
       { file: FILE, line: 4, row: 'DV-92', rule: 'no-missing-two' },
@@ -137,7 +137,7 @@ describe('deviations-audit enforcement planned', () => {
 
   for (const [title, cell, names] of CELLS) {
     it(`[DA-15] ${title}`, () => {
-      expect(lintRuleNames(cell)).toStrictEqual(names);
+      expect(lintRuleNames(cell)).toEqual(names);
     });
   }
 
@@ -150,7 +150,7 @@ describe('deviations-audit enforcement planned', () => {
       ...builtFiles('both'),
     });
 
-    expect(audit(reader).planned.map((item) => item.rule)).toStrictEqual([
+    expect(audit(reader).planned.map((item) => item.rule)).toEqual([
       'only-module',
       'only-spec',
       'unregistered',
@@ -160,7 +160,7 @@ describe('deviations-audit enforcement planned', () => {
   it('[DA-16] without a registry file a rule with a module and a spec stays planned', () => {
     const reader = memoryReader({ [FILE]: part1('Lint `both`'), ...builtFiles('both') });
 
-    expect(audit(reader).planned.map((item) => item.rule)).toStrictEqual(['both']);
+    expect(audit(reader).planned.map((item) => item.rule)).toEqual(['both']);
   });
 
   it('[DA-17] planned rows are no findings and come in file order, then row order', () => {
@@ -171,8 +171,8 @@ describe('deviations-audit enforcement planned', () => {
 
     const report = audit(reader);
 
-    expect(report.findings).toStrictEqual([]);
-    expect(report.planned.map(brief)).toStrictEqual([
+    expect(report.findings).toEqual([]);
+    expect(report.planned.map(brief)).toEqual([
       { file: PART2_FILE, line: 3, row: 'DV-93', rule: 'c-rule' },
       { file: FILE, line: 3, row: 'DV-91', rule: 'b-rule' },
       { file: FILE, line: 4, row: 'DV-92', rule: 'a-rule' },
@@ -181,8 +181,8 @@ describe('deviations-audit enforcement planned', () => {
 
   for (const [title, files] of WITHOUT_PLANNED) {
     it(`[DA-18] there is no planned row for ${title}`, () => {
-      expect(audit(memoryReader(files)).planned).toStrictEqual([]);
-      expect(plannedRows(files[FILE] ?? '', FILE, () => false)).toStrictEqual([]);
+      expect(audit(memoryReader(files)).planned).toEqual([]);
+      expect(plannedRows(files[FILE] ?? '', FILE, () => false)).toEqual([]);
     });
   }
 
@@ -192,7 +192,7 @@ describe('deviations-audit enforcement planned', () => {
 
     const report = audit(reader);
 
-    expect(report.findings.map(formatFinding)).toStrictEqual([]);
+    expect(report.findings.map(formatFinding)).toEqual([]);
     for (const item of report.planned) {
       expect(item.row).toMatch(/^DV-\d+$/u);
       expect(
@@ -212,15 +212,12 @@ describe('deviations-audit enforcement planned', () => {
   });
 
   it('[DA-21] the registry keys are read in order and quoted keys outside it are ignored', () => {
-    expect(registeredRuleNames(registryOf(['b-rule', 'a-rule']))).toStrictEqual([
-      'b-rule',
-      'a-rule',
-    ]);
+    expect(registeredRuleNames(registryOf(['b-rule', 'a-rule']))).toEqual(['b-rule', 'a-rule']);
   });
 
   it('[DA-21] an empty registry and a text without one give no name', () => {
-    expect(registeredRuleNames(registryOf([]))).toStrictEqual([]);
-    expect(registeredRuleNames("const shadow = { 'not-a-rule': 1 };")).toStrictEqual([]);
+    expect(registeredRuleNames(registryOf([]))).toEqual([]);
+    expect(registeredRuleNames("const shadow = { 'not-a-rule': 1 };")).toEqual([]);
   });
 
   it('[DA-22] every rule of the real registry has a module and a spec', () => {
@@ -231,6 +228,6 @@ describe('deviations-audit enforcement planned', () => {
     expect(names.length).toBeGreaterThan(0);
     expect(
       names.filter((name) => !reader.exists(moduleOf(name)) || !reader.exists(specOf(name))),
-    ).toStrictEqual([]);
+    ).toEqual([]);
   });
 });

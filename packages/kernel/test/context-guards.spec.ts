@@ -1,9 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { NEVER_ABORTED_SIGNAL } from '../src/internal/context.ts';
 import { detachedSignalOf, JOIN_LIST, joinable, sinkOf } from '../src/internal/join.ts';
-import type { Work } from '../src/internal/join.ts';
 import { ok } from '../src/result.ts';
-import type { RunContext } from '../src/types.ts';
+import type { RunContext, Work } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 
 const WAIT_UNTIL_MESSAGE = 'waitUntil needs a host sink or a run()';

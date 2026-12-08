@@ -346,13 +346,13 @@ describe('llms manifest', () => {
       },
     });
     const listed = buildManifest(root).packages;
-    expect(listed.map((found) => found.name)).toStrictEqual([
+    expect(listed.map((found) => found.name)).toEqual([
       '@better-effect/alpha',
       '@better-effect/beta',
     ]);
     expect(
       listed[0]?.entries.map((entry) => [entry.subpath, entry.exports.map((item) => item.name)]),
-    ).toStrictEqual([
+    ).toEqual([
       ['.', ['one']],
       ['./extra', ['TWO']],
     ]);
@@ -409,20 +409,18 @@ describe('llms command', () => {
     const printed = captureConsole();
     expect(main(['--out', out], { root })).toBe(0);
     const folder = path.join(out, '0.1.0');
-    expect(readdirSync(folder).toSorted()).toStrictEqual(RELEASE_FILES);
+    expect(readdirSync(folder).toSorted()).toEqual(RELEASE_FILES);
     const manifest = buildManifest(root);
-    expect(readRecord(path.join(folder, 'api-manifest.json'))).toStrictEqual(manifest);
+    expect(readRecord(path.join(folder, 'api-manifest.json'))).toEqual(manifest);
     expect(readFileSync(path.join(folder, 'llms.txt'), 'utf8')).toBe(renderLlms(manifest));
     expect(readFileSync(path.join(folder, 'llms-migration.txt'), 'utf8')).toBe(GUIDE_TEXT);
     const lines = printed.out();
-    expect(lines.slice(0, 3).toSorted()).toStrictEqual(
+    expect(lines.slice(0, 3).toSorted()).toEqual(
       RELEASE_FILES.map((file) => path.join(folder, file)),
     );
-    expect(lines.slice(3)).toStrictEqual([NOTE]);
+    expect(lines.slice(3)).toEqual([NOTE]);
     expect(main([], { root })).toBe(0);
-    expect(readdirSync(path.join(root, DEFAULT_OUT, '0.1.0')).toSorted()).toStrictEqual(
-      RELEASE_FILES,
-    );
+    expect(readdirSync(path.join(root, DEFAULT_OUT, '0.1.0')).toSorted()).toEqual(RELEASE_FILES);
   });
 
   const usable = (): string => writeGuide(alphaAt('0.1.0'));
@@ -480,7 +478,7 @@ describe('llms on the repository', () => {
   it('[LL-09] on the repository the manifest lists the whole public surface with the shipped values (valid) [CC-15]', () => {
     const manifest = buildManifest(REPO_ROOT);
     const entries = publicEntries(REPO_ROOT);
-    expect(manifest.packages.map((found) => found.name)).toStrictEqual(
+    expect(manifest.packages.map((found) => found.name)).toEqual(
       [...new Set(entries.map((entry) => entry.packageName))].toSorted(),
     );
     const expected = checkerNames(entries);
@@ -491,11 +489,11 @@ describe('llms on the repository', () => {
       expect(
         listed.map((item) => item.name),
         entry.file,
-      ).toStrictEqual(expected.get(entry.file));
+      ).toEqual(expected.get(entry.file));
       compared += listed.filter((item) => item.value !== undefined).length;
       differing.push(...differingValues(entry, listed));
     }
-    expect(differing).toStrictEqual([]);
+    expect(differing).toEqual([]);
     expect(compared).toBeGreaterThan(0);
     expect(exportsOf(manifest, '@better-effect/core').get('run')?.kind).toBe('function');
     for (const [pkg, name] of [

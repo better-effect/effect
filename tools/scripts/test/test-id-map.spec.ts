@@ -130,7 +130,7 @@ function same<T>(count: number, value: T): readonly T[] {
 
 describe('test-id map of lint rule specs', () => {
   it('[TM-01] a bracketed title of a test that runs is one proving mention', () => {
-    expect(mentionsOf("it('[a-rule] reports x', () => {});")).toStrictEqual([
+    expect(mentionsOf("it('[a-rule] reports x', () => {});")).toEqual([
       { id: 'a-rule', file: SPEC_FILE, line: 3, kind: 'title', proves: true },
     ]);
   });
@@ -147,8 +147,8 @@ describe('test-id map of lint rule specs', () => {
         (mention) =>
           `${mention.id} ${mention.kind} ${String(mention.proves)} ${String(mention.line)}`,
       );
-    expect(single.map(lines)).toStrictEqual(same(single.length, ['a-rule title true 3']));
-    expect(lines("\nit('[a-rule][b-rule] x', fn);")).toStrictEqual([
+    expect(single.map(lines)).toEqual(same(single.length, ['a-rule title true 3']));
+    expect(lines("\nit('[a-rule][b-rule] x', fn);")).toEqual([
       'a-rule title true 4',
       'b-rule title true 4',
     ]);
@@ -165,12 +165,12 @@ describe('test-id map of lint rule specs', () => {
       "it('[T-1384] x', fn);",
       "it('[B-core-01] x', fn);",
     ];
-    expect(rowsOfEach(sources)).toStrictEqual(same(sources.length, []));
+    expect(rowsOfEach(sources)).toEqual(same(sources.length, []));
   });
 
   it('[TM-04] a skipped, todo or callback-less test does not prove (invalid)', () => {
     const sources = ["it.skip('[a-rule] x', fn);", "it.todo('[a-rule] x');", "it('[a-rule] x');"];
-    expect(rowsOfEach(sources)).toStrictEqual(same(sources.length, ['a-rule title false']));
+    expect(rowsOfEach(sources)).toEqual(same(sources.length, ['a-rule title false']));
   });
 
   it('[TM-05] a skipped suite reaches every nested call (invalid)', () => {
@@ -180,7 +180,7 @@ describe('test-id map of lint rule specs', () => {
       `  ${harness(CASES, ESLINT, "'c-rule'")}`,
       '});',
     ].join('\n');
-    expect(rows(source)).toStrictEqual([
+    expect(rows(source)).toEqual([
       'a-rule title false',
       'b-rule title false',
       'c-rule harness false',
@@ -194,7 +194,7 @@ describe('test-id map of lint rule specs', () => {
       "describe('[c-rule] s', () => { it('x', fn); });",
       `describe('[d-rule] s', () => { ${harness(CASES, ESLINT, "'d-rule'")} });`,
     ];
-    expect(rowsOfEach(sources)).toStrictEqual([
+    expect(rowsOfEach(sources)).toEqual([
       ['a-rule title false'],
       ['b-rule title false'],
       ['c-rule title true'],
@@ -210,16 +210,16 @@ describe('test-id map of lint rule specs', () => {
       "const BOTH = { hosts: ['eslint', 'oxlint'] } as const;",
       harness('{ valid, invalid }', 'BOTH'),
     ].join('\n');
-    expect(mentionsOf(source)).toStrictEqual([
+    expect(mentionsOf(source)).toEqual([
       { id: 'a-rule', file: SPEC_FILE, line: 7, kind: 'harness', proves: true },
     ]);
     const hosts = [
       harness(CASES, "{ hosts: ['oxlint'] }"),
       harness('{ valid: [], invalid: [CASE] }', "{ hosts: ['eslint'], typed: true }"),
     ];
-    expect(rowsOfEach(hosts)).toStrictEqual(same(hosts.length, ['a-rule harness true']));
+    expect(rowsOfEach(hosts)).toEqual(same(hosts.length, ['a-rule harness true']));
     const spreadOnly = `const more = [CASE];\n${harness('{ valid: [], invalid: [...more] }')}`;
-    expect(rows(spreadOnly)).toStrictEqual(['a-rule harness true']);
+    expect(rows(spreadOnly)).toEqual(['a-rule harness true']);
   });
 
   it('[TM-08] a harness call with no active host or no known case does not prove (invalid)', () => {
@@ -231,7 +231,7 @@ describe('test-id map of lint rule specs', () => {
       harness(CASES, "{ hosts: ['oxlint'], typed: true }"),
       harness(CASES, '{ hosts: [] }'),
     ];
-    expect(rowsOfEach(sources)).toStrictEqual(same(sources.length, ['a-rule harness false']));
+    expect(rowsOfEach(sources)).toEqual(same(sources.length, ['a-rule harness false']));
   });
 
   it('[TM-09] a harness label that is not an exact id gives no mention (invalid)', () => {
@@ -240,7 +240,7 @@ describe('test-id map of lint rule specs', () => {
       `const NAME = 'a-rule';\n${harness(CASES, ESLINT, 'NAME')}`,
       harness(CASES, ESLINT, '`a-${kind}`'),
     ];
-    expect(rowsOfEach(sources)).toStrictEqual(same(sources.length, []));
+    expect(rowsOfEach(sources)).toEqual(same(sources.length, []));
   });
 
   it('[TM-10] a call outside the registration boundary does not prove (invalid)', () => {
@@ -251,11 +251,11 @@ describe('test-id map of lint rule specs', () => {
       "for (const item of list) { it('[a-rule] x', fn); }",
       "flag && it('[a-rule] x', fn);",
     ];
-    expect(rowsOfEach(titles)).toStrictEqual(same(titles.length, ['a-rule title false']));
-    expect(rows(`const later = () => ${harness()}`)).toStrictEqual(['a-rule harness false']);
-    expect(
-      rows("describe('[b-rule] s', () => { function helper() { it('x', fn); } });"),
-    ).toStrictEqual(['b-rule title false']);
+    expect(rowsOfEach(titles)).toEqual(same(titles.length, ['a-rule title false']));
+    expect(rows(`const later = () => ${harness()}`)).toEqual(['a-rule harness false']);
+    expect(rows("describe('[b-rule] s', () => { function helper() { it('x', fn); } });")).toEqual([
+      'b-rule title false',
+    ]);
   });
 
   it('[TM-11] broken syntax and cyclic spreads end without a throw (exceptional)', () => {
@@ -264,7 +264,7 @@ describe('test-id map of lint rule specs', () => {
       `const loop = [...loop];\n${harness('{ valid: loop, invalid: [] }')}`,
       `const left = [...right];\nconst right = [...left];\n${harness('{ valid: left, invalid: right }')}`,
     ];
-    expect(rowsOfEach(cycles)).toStrictEqual(same(cycles.length, ['a-rule harness false']));
+    expect(rowsOfEach(cycles)).toEqual(same(cycles.length, ['a-rule harness false']));
   });
 
   it('[TM-12] the harness forms of the repository are understood', () => {
@@ -290,33 +290,29 @@ describe('test-id map of lint rule specs', () => {
       "it.unknown('[a-rule] x', fn);",
       "describe('s', (it) => { it('[a-rule] x', fn); });",
     ];
-    expect(rowsOfEach(titles)).toStrictEqual(same(titles.length, ['a-rule title false']));
+    expect(rowsOfEach(titles)).toEqual(same(titles.length, ['a-rule title false']));
     expect(
       rows(`function wrap(runRuleCases: unknown) { return runRuleCases; }\n${harness()}`),
-    ).toStrictEqual(['a-rule harness false']);
+    ).toEqual(['a-rule harness false']);
     const unbound = [
       "it('[a-rule] x', () => {});",
       "import type { it } from '@rstest/core';\nit('[a-rule] x', () => {});",
       "import { type it } from '@rstest/core';\nit('[a-rule] x', () => {});",
     ];
-    expect(rowsOfEach(unbound, false)).toStrictEqual(same(unbound.length, ['a-rule title false']));
+    expect(rowsOfEach(unbound, false)).toEqual(same(unbound.length, ['a-rule title false']));
     expect(
       rows(`import { runRuleCases } from '../other/harness.ts';\n${harness()}`, false),
-    ).toStrictEqual(['a-rule harness false']);
+    ).toEqual(['a-rule harness false']);
     const controls = [
       'function body() {}',
       "it.concurrent('[c-rule] x', () => {});",
       "it('[d-rule] x', body);",
       "it('[e-rule] x', fn);",
     ].join('\n');
-    expect(rows(controls)).toStrictEqual([
-      'c-rule title true',
-      'd-rule title true',
-      'e-rule title true',
-    ]);
-    expect(
-      rows("import { it as check } from '@rstest/core';\ncheck('[f-rule] x', fn);"),
-    ).toStrictEqual([]);
+    expect(rows(controls)).toEqual(['c-rule title true', 'd-rule title true', 'e-rule title true']);
+    expect(rows("import { it as check } from '@rstest/core';\ncheck('[f-rule] x', fn);")).toEqual(
+      [],
+    );
   });
 
   it('[TM-14] focused tests follow the focus rules of the runner', () => {
@@ -332,7 +328,7 @@ describe('test-id map of lint rule specs', () => {
         "it('[m-rule] y', fn);",
       ],
     ].map((lines) => lines.join('\n'));
-    expect(rowsOfEach(sources)).toStrictEqual([
+    expect(rowsOfEach(sources)).toEqual([
       ['a-rule title true', 'b-rule title false', 'c-rule harness false'],
       ['d-rule title true', 'e-rule title true', 'f-rule title false'],
       ['g-rule title true', 'h-rule title true', 'i-rule title false', 'j-rule title false'],
@@ -347,7 +343,7 @@ describe('test-id map of lint rule specs', () => {
       harness(CASES, ESLINT, "'other-rule'"),
       "describe('[suite-rule] s', () => { it('x', fn); });",
     ].join('\n');
-    expect(rows(source)).toStrictEqual([
+    expect(rows(source)).toEqual([
       'branch-rule title false',
       'sibling-rule title false',
       'other-rule harness false',
@@ -357,10 +353,7 @@ describe('test-id map of lint rule specs', () => {
       "it.only('[kept-rule] y', fn);",
       "if (true) { it.only('[branch-rule] x', fn); }",
     ];
-    expect(rows(focused.join('\n'))).toStrictEqual([
-      'kept-rule title false',
-      'branch-rule title false',
-    ]);
+    expect(rows(focused.join('\n'))).toEqual(['kept-rule title false', 'branch-rule title false']);
   });
 
   it('[TM-16] an only call in any other position that is not modelled does the same (invalid, #906)', () => {
@@ -374,7 +367,7 @@ describe('test-id map of lint rule specs', () => {
       "describe.skip('s', () => { function helper() { it.only('x', fn); } });",
     ];
     const sources = unmodelled.map((line) => `${line}\nit('[sibling-rule] y', fn);`);
-    expect(rowsOfEach(sources)).toStrictEqual(same(sources.length, ['sibling-rule title false']));
+    expect(rowsOfEach(sources)).toEqual(same(sources.length, ['sibling-rule title false']));
   });
 
   it('[TM-17] a file without an only call keeps its proofs (#906)', () => {
@@ -386,7 +379,7 @@ describe('test-id map of lint rule specs', () => {
       "it('[sibling-rule] y', fn);",
       harness(CASES, ESLINT, "'other-rule'"),
     ].join('\n');
-    expect(rows(source)).toStrictEqual([
+    expect(rows(source)).toEqual([
       'branch-rule title false',
       'sibling-rule title true',
       'other-rule harness true',

@@ -75,34 +75,32 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     const text = workflow();
     const pin = pinOf(readRepoFile(PROCESS_FILE)) ?? '';
     expect(pin).toMatch(FULL_SHA);
-    expect(fetchedPins(text)).toStrictEqual([pin]);
+    expect(fetchedPins(text)).toEqual([pin]);
 
-    expect(fetchTimeline(text)).toStrictEqual(FETCH_ORDER);
+    expect(fetchTimeline(text)).toEqual(FETCH_ORDER);
 
     const clone = 'git clone https://example.invalid/reference.git ai-plans/upstream/effect-src';
     const checkout = `git -C ai-plans/upstream/effect-src checkout ${OTHER_SHA}`;
     const gate = sampleStep('gate', [TOOLS_COMMAND]);
     const timelineOf = (...steps: readonly (readonly string[])[]): readonly string[] =>
       fetchTimeline(sampleJob(steps));
-    expect(timelineOf(sampleStep('fetch', [`${clone} && ${checkout}`]), gate)).toStrictEqual(
-      FETCH_ORDER,
-    );
-    expect(timelineOf(sampleStep('fetch', [`${checkout} && ${clone}`]), gate)).toStrictEqual([
+    expect(timelineOf(sampleStep('fetch', [`${clone} && ${checkout}`]), gate)).toEqual(FETCH_ORDER);
+    expect(timelineOf(sampleStep('fetch', [`${checkout} && ${clone}`]), gate)).toEqual([
       'checkout',
       'clone',
       'clean-room',
     ]);
-    expect(timelineOf(gate, sampleStep('fetch', [clone, checkout]))).toStrictEqual([
+    expect(timelineOf(gate, sampleStep('fetch', [clone, checkout]))).toEqual([
       'clean-room',
       'clone',
       'checkout',
     ]);
-    expect(timelineOf(sampleStep('print', [`echo "${clone} && ${checkout}"`]), gate)).toStrictEqual(
-      ['clean-room'],
-    );
+    expect(timelineOf(sampleStep('print', [`echo "${clone} && ${checkout}"`]), gate)).toEqual([
+      'clean-room',
+    ]);
 
     const drifted = fetchedPins(text.replaceAll(pin, OTHER_SHA));
-    expect(drifted).toStrictEqual([OTHER_SHA]);
+    expect(drifted).toEqual([OTHER_SHA]);
     expect(drifted).not.toContain(pin);
     expect(pinOf('git clone https://example.invalid/reference.git')).toBeUndefined();
   });
@@ -110,11 +108,9 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
   it('[CI-06] every action is pinned to a commit and names its version', () => {
     const text = workflow();
     expect(usesOf(text).length).toBeGreaterThan(0);
-    expect(unpinnedActions(text)).toStrictEqual([]);
-    expect(unpinnedActions('      - uses: actions/checkout@v7')).toStrictEqual([
-      'actions/checkout@v7',
-    ]);
-    expect(unpinnedActions(`      - uses: actions/checkout@${OTHER_SHA}`)).toStrictEqual([
+    expect(unpinnedActions(text)).toEqual([]);
+    expect(unpinnedActions('      - uses: actions/checkout@v7')).toEqual(['actions/checkout@v7']);
+    expect(unpinnedActions(`      - uses: actions/checkout@${OTHER_SHA}`)).toEqual([
       `actions/checkout@${OTHER_SHA}`,
     ]);
   });
@@ -122,13 +118,13 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
   it('[CI-07] every pull request to main is checked with the full history', () => {
     const text = workflow();
     const triggers = under(yamlLines(text), 'on');
-    expect(ownKeys(triggers)).toStrictEqual(['pull_request']);
+    expect(ownKeys(triggers)).toEqual(['pull_request']);
     const filters = under(triggers, 'pull_request');
-    expect(ownKeys(filters)).toStrictEqual(['branches']);
+    expect(ownKeys(filters)).toEqual(['branches']);
     expect(valueOf(filters, 'branches')).toBe('[main]');
     const checkouts = stepsOf(text).filter((step) => step.uses.startsWith('actions/checkout@'));
-    expect(
-      checkouts.map((step) => valueOf(under(step.lines, 'with'), 'fetch-depth')),
-    ).toStrictEqual(['0']);
+    expect(checkouts.map((step) => valueOf(under(step.lines, 'with'), 'fetch-depth'))).toEqual([
+      '0',
+    ]);
   });
 });

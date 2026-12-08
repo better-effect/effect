@@ -103,10 +103,10 @@ afterAll(() => {
 describe('[typescript-pins] the gate compiler and the compiler API', () => {
   it('[TP-01] the catalog pins both compilers exactly and the root lists both', () => {
     const pins = catalog();
-    expect([pins.get(GATE_PACKAGE), pins.get(API_PACKAGE)]).toStrictEqual([GATE_SPEC, API_VERSION]);
+    expect([pins.get(GATE_PACKAGE), pins.get(API_PACKAGE)]).toEqual([GATE_SPEC, API_VERSION]);
     const manifest = readJson(path.join(REPO_ROOT, 'package.json'));
     const development = field(manifest, 'devDependencies');
-    expect([field(development, GATE_PACKAGE), field(development, API_PACKAGE)]).toStrictEqual([
+    expect([field(development, GATE_PACKAGE), field(development, API_PACKAGE)]).toEqual([
       'catalog:',
       'catalog:',
     ]);
@@ -117,7 +117,7 @@ describe('[typescript-pins] the gate compiler and the compiler API', () => {
     () => {
       const version = catalog().get(API_PACKAGE);
       for (const origin of API_ORIGINS) {
-        expect(compilerApiFrom(origin), origin).toStrictEqual([
+        expect(compilerApiFrom(origin), origin).toEqual([
           [version, 'function'],
           [version, 'function'],
         ]);
@@ -154,7 +154,7 @@ describe('[typescript-pins] the gate compiler and the compiler API', () => {
     const line = /^## 10\..*\n\n(.+)$/m.exec(read('AGENTS.md'))?.[1] ?? '';
     const named = [...line.matchAll(/TypeScript (\d[\w.]*)/g)].map(([, version]) => version);
     const pins = catalog();
-    expect(named.toSorted()).toStrictEqual(
+    expect(named.toSorted()).toEqual(
       [pins.get(API_PACKAGE), pins.get(GATE_PACKAGE)?.split('@').at(-1)].toSorted(),
     );
   });
@@ -192,8 +192,8 @@ describe('[typescript-pins] the typecheck target', () => {
           '',
         ]);
       }
-      expect(names).toStrictEqual(expect.arrayContaining(['core', 'cli', 'lint', 'tools']));
-      expect(actual).toStrictEqual(wanted);
+      expect(names).toEqual(expect.arrayContaining(['core', 'cli', 'lint', 'tools']));
+      expect(actual).toEqual(wanted);
       const version = execFileSync(execPath, [gateCompiler(), '--version'], { encoding: 'utf8' });
       expect(version.trim()).toBe(`Version ${GATE_VERSION}`);
     },

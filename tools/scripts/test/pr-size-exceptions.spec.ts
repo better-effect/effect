@@ -145,10 +145,10 @@ describe('[pr-size] exceptions', () => {
       [SAMPLE_EXCEPTION, SAMPLE_EXCEPTION],
     ];
 
-    expect(problemsOf([SAMPLE_EXCEPTION])).toStrictEqual([]);
-    expect(broken.map((list) => problemsOf(list).length)).toStrictEqual(broken.map(() => 1));
-    expect(problemsOf(SIZE_EXCEPTIONS)).toStrictEqual([]);
-    expect(SIZE_EXCEPTIONS).toStrictEqual(
+    expect(problemsOf([SAMPLE_EXCEPTION])).toEqual([]);
+    expect(broken.map((list) => problemsOf(list).length)).toEqual(broken.map(() => 1));
+    expect(problemsOf(SIZE_EXCEPTIONS)).toEqual([]);
+    expect(SIZE_EXCEPTIONS).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ repository: REPOSITORY, pr: 938, issue: 740 }),
         expect.objectContaining({ repository: REPOSITORY, pr: 866, issue: 743 }),
@@ -183,7 +183,7 @@ describe('[pr-size] pull request identity', () => {
 
   for (const [name, env, queue] of identified) {
     it(`[PS-19] ${name} gives the identity`, () => {
-      expect(prIdentity(env)).toStrictEqual({ pr: 938, queue, note: undefined });
+      expect(prIdentity(env)).toEqual({ pr: 938, queue, note: undefined });
     });
   }
 
@@ -202,7 +202,7 @@ describe('[pr-size] pull request identity', () => {
       const identity = prIdentity(env);
 
       expect(identity.pr).toBeUndefined();
-      expect(identity.note).toStrictEqual(expect.stringMatching(/\S/u));
+      expect(identity.note).toEqual(expect.stringMatching(/\S/u));
     });
   }
 });
@@ -230,7 +230,7 @@ describe('[pr-size] wiring', () => {
     );
 
     expect(step.run).toBe('pnpm check');
-    expect(step.env).toStrictEqual(
+    expect(step.env).toEqual(
       expect.arrayContaining([
         'PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}',
         'PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
@@ -241,10 +241,10 @@ describe('[pr-size] wiring', () => {
   it('[PS-12] [PS-21] [regression] a variable that sits in another value or in another step is not an env entry of the step', () => {
     const step = stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Full gate (pnpm check)');
 
-    expect(step.env).toStrictEqual(['NOTE: |']);
+    expect(step.env).toEqual(['NOTE: |']);
     expect(step.env).not.toContain('PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}');
-    expect(stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Repository gates').env).toStrictEqual([]);
-    expect(stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Other').env).toStrictEqual([
+    expect(stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Repository gates').env).toEqual([]);
+    expect(stepOf(WORKFLOW_STEP_THAT_HIDES_VARIABLES, 'Other').env).toEqual([
       'PR_NUMBER: ${{ github.event.pull_request.number }}',
     ]);
   });

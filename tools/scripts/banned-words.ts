@@ -143,7 +143,7 @@ function listFiles(root: string, directory: string, extensions: readonly string[
       out.push(relative);
     }
   }
-  return out.sort();
+  return out.toSorted();
 }
 
 function packageNames(root: string): string[] {
@@ -154,7 +154,7 @@ function packageNames(root: string): string[] {
   return readdirSync(packages, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .sort();
+    .toSorted();
 }
 
 /** Blanks out the parts of a line that may contain a banned word: allowed phrases and third-party package names. */

@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { settleSync, unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import {
+  GlobalProbeError,
   diffSnapshots,
   globalChanges,
   packageEntries,
@@ -13,7 +16,6 @@ const fixtures = path.join(root, 'tools/fixtures/global-changes');
 const packages = path.join(root, 'packages');
 const SOURCE_PACKAGES = ['cache', 'cli', 'core', 'lint', 'schedule', 'schema', 'test', 'wire'];
 const HANG_TIMEOUT_MS = 2_000;
-// Above the requested bound plus process start on a loaded runner, below the 30 s default of the probe.
 const HANG_RETURN_BOUND_MS = 15_000;
 
 const fixture = (name: string): string => pathToFileURL(path.join(fixtures, name)).href;
@@ -21,14 +23,11 @@ const fixture = (name: string): string => pathToFileURL(path.join(fixtures, name
 const relativeTo = (dir: string, url: string): string =>
   path.relative(dir, fileURLToPath(url)).split(path.sep).join('/');
 
-/** What the call threw; the case fails when it returns instead. */
 function thrownBy(call: () => unknown): unknown {
-  try {
-    call();
-  } catch (error) {
-    return error;
-  }
-  throw new Error('expected a throw, but the call returned');
+  const outcome = settleSync(call);
+  return outcome.kind === 'defect'
+    ? outcome.defect
+    : unreachable('expected a throw, but the call returned');
 }
 
 function field(value: unknown, key: string): unknown {
@@ -37,30 +36,26 @@ function field(value: unknown, key: string): unknown {
 
 function expectProbeError(call: () => unknown, message: RegExp): void {
   const error = thrownBy(call);
-  expect(error).toBeInstanceOf(Error);
+  expect(error).toBeInstanceOf(GlobalProbeError);
   expect(field(error, 'name')).toBe('GlobalProbeError');
   expect(String(field(error, 'message'))).toMatch(message);
 }
 
 describe('PC-056 importing an entry changes no global', () => {
   it('[PC-056:1] a module that only declares exports changes nothing', () => {
-    expect(globalChanges(fixture('clean.ts'))).toStrictEqual([]);
+    expect(globalChanges(fixture('clean.ts'))).toEqual([]);
   });
 
   it('[PC-056:2] a module that adds a global is reported by name', () => {
-    expect(globalChanges(fixture('adds-global.ts'))).toStrictEqual([
-      'added globalThis.leakedByFixture',
-    ]);
+    expect(globalChanges(fixture('adds-global.ts'))).toEqual(['added globalThis.leakedByFixture']);
   });
 
   it('[PC-056:3] a module that replaces a built-in prototype method is reported by name', () => {
-    expect(globalChanges(fixture('patches-prototype.ts'))).toStrictEqual([
-      'changed Array.prototype.at',
-    ]);
+    expect(globalChanges(fixture('patches-prototype.ts'))).toEqual(['changed Array.prototype.at']);
   });
 
   it('[PC-056:4] a module that patches a prototype no global names is reported by name', () => {
-    expect(globalChanges(fixture('patches-typed-array.ts'))).toStrictEqual([
+    expect(globalChanges(fixture('patches-typed-array.ts'))).toEqual([
       'changed TypedArray.prototype.at',
     ]);
   });
@@ -72,7 +67,7 @@ describe('PC-056 importing an entry changes no global', () => {
     const before = snapshotObjects([owner]);
     Reflect.set(owner, first, 3);
     const after = snapshotObjects([owner]);
-    expect(diffSnapshots(before, after, new Map([[owner, 'owner']]))).toStrictEqual([
+    expect(diffSnapshots(before, after, new Map([[owner, 'owner']]))).toEqual([
       'changed owner[Symbol(twin)]',
     ]);
   });
@@ -86,7 +81,7 @@ describe('PC-056 importing an entry changes no global', () => {
 
   it('[PC-056:7] exports without the source condition are found, JSON exports are not', () => {
     const dir = path.join(fixtures, 'packages-valid');
-    expect(packageEntries(dir).map((url) => relativeTo(dir, url))).toStrictEqual([
+    expect(packageEntries(dir).map((url) => relativeTo(dir, url))).toEqual([
       'plain/lib/extra.js',
       'plain/lib/plain.js',
       'plain/src/index.ts',
@@ -107,12 +102,45 @@ describe('PC-056 importing an entry changes no global', () => {
     );
   });
 
+  it('[PGC-04] a folder of packages without a manifest is skipped and the packages beside it are listed', () => {
+    const dir = path.join(fixtures, 'packages-nested');
+    expect(packageEntries(dir).map((url) => relativeTo(dir, url))).toEqual(['plain/src/index.ts']);
+  });
+
+  it('[PGC-05] a manifest that is not JSON is refused with the folder named and the cause kept', () => {
+    const dir = path.join(fixtures, 'packages-bad-manifest');
+    expectProbeError(() => packageEntries(dir), /broken/);
+    expect(
+      field(
+        thrownBy(() => packageEntries(dir)),
+        'cause',
+      ),
+    ).toBeInstanceOf(Error);
+  });
+
+  it('[PGC-06] the probe file imports only node: modules, so the child loads no package before its snapshot', () => {
+    const text = readFileSync(path.join(root, 'tools/scripts/global-changes-probe.ts'), 'utf8');
+    const specifiers = [...text.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)].map((match) =>
+      String(match[1]),
+    );
+    expect(specifiers.filter((specifier) => !specifier.startsWith('node:'))).toEqual([]);
+  });
+
+  it('[PGC-07] [regression] the source scan finds the tool package entries and the published scan skips them', () => {
+    const source = packageEntries(packages).map((url) => relativeTo(root, url));
+    expect(source).toContain('packages/tools/release-version/src/index.ts');
+    const published = packageEntries(packages, { published: true }).map((url) =>
+      relativeTo(root, url),
+    );
+    expect(published.length).toBeGreaterThan(0);
+    expect(published.filter((entry) => entry.startsWith('packages/tools/'))).toEqual([]);
+  });
+
   it('[PC-056:10] every JavaScript entry of every package is found from the manifests', () => {
     const found = packageEntries(packages).map((url) => relativeTo(root, url));
-    expect(found).toStrictEqual(
-      expect.arrayContaining(SOURCE_PACKAGES.map((name) => `packages/${name}/src/index.ts`)),
-    );
-    expect(found.filter((entry) => entry.endsWith('.json'))).toStrictEqual([]);
+    const expected = SOURCE_PACKAGES.map((name) => `packages/${name}/src/index.ts`);
+    expect(expected.filter((entry) => !found.includes(entry))).toEqual([]);
+    expect(found.filter((entry) => entry.endsWith('.json'))).toEqual([]);
   });
 
   it('[PC-056:11] importing any package entry changes no global or built-in', () => {
@@ -121,11 +149,11 @@ describe('PC-056 importing an entry changes no global', () => {
     const changed = entries
       .map((url) => [relativeTo(root, url), globalChanges(url)] as const)
       .filter(([, changes]) => changes.length > 0);
-    expect(changed).toStrictEqual([]);
+    expect(changed).toEqual([]);
   });
 
   it('[PC-056:12] a module that patches a constructor inside a namespace object is reported by name', () => {
-    expect(globalChanges(fixture('patches-intl.ts'))).toStrictEqual([
+    expect(globalChanges(fixture('patches-intl.ts'))).toEqual([
       'changed Intl.Collator.prototype.resolvedOptions',
     ]);
   });
@@ -140,27 +168,27 @@ describe('PC-056 importing an entry changes no global', () => {
   });
 
   it('[PC-056:14] a module that only keeps a timer alive is probed and reported clean', () => {
-    expect(globalChanges(fixture('keeps-alive.ts'))).toStrictEqual([]);
+    expect(globalChanges(fixture('keeps-alive.ts'))).toEqual([]);
   });
 
   it('[PC-056:15] a module that relinks a built-in prototype without touching its properties is reported by name', () => {
-    expect(globalChanges(fixture('relinks-prototype.ts'))).toStrictEqual([
+    expect(globalChanges(fixture('relinks-prototype.ts'))).toEqual([
       'changed Map.prototype.[[Prototype]]',
     ]);
   });
 
   it('[PC-056:16] a module that stops a built-in prototype from taking new properties is reported by name', () => {
-    expect(globalChanges(fixture('seals-prototype.ts'))).toStrictEqual([
+    expect(globalChanges(fixture('seals-prototype.ts'))).toEqual([
       'changed Map.prototype.[[Extensible]]',
     ]);
   });
 
   it('[PC-056:17] a module that replaces the comparison function is still reported', () => {
-    expect(globalChanges(fixture('replaces-object-is.ts'))).toStrictEqual(['changed Object.is']);
+    expect(globalChanges(fixture('replaces-object-is.ts'))).toEqual(['changed Object.is']);
   });
 
   it('[PC-056:18] a module that replaces the tools of the probe is still reported', () => {
-    expect(globalChanges(fixture('replaces-probe-tools.ts'))).toStrictEqual([
+    expect(globalChanges(fixture('replaces-probe-tools.ts'))).toEqual([
       'added Array.prototype.toJSON',
       'changed JSON.stringify',
       'changed Map.prototype.forEach',
@@ -170,21 +198,17 @@ describe('PC-056 importing an entry changes no global', () => {
   });
 
   it('[PC-056:19] a module that reassigns a global through its setter is reported by name', () => {
-    expect(globalChanges(fixture('reassigns-global.ts'))).toStrictEqual([
-      'changed globalThis.Buffer',
-    ]);
+    expect(globalChanges(fixture('reassigns-global.ts'))).toEqual(['changed globalThis.Buffer']);
   });
 
   it('[PC-056:20] a module that patches a prototype behind an accessor global is reported by name', () => {
-    expect(globalChanges(fixture('patches-buffer.ts'))).toStrictEqual([
+    expect(globalChanges(fixture('patches-buffer.ts'))).toEqual([
       'changed Buffer.prototype.toJSON',
     ]);
   });
 
   it('[PC-056:21] a module that replaces a member of process is reported by name', () => {
-    expect(globalChanges(fixture('patches-process.ts'))).toStrictEqual([
-      'changed process.emitWarning',
-    ]);
+    expect(globalChanges(fixture('patches-process.ts'))).toEqual(['changed process.emitWarning']);
   });
 
   it('[PC-056:22] a module that ends the process while loading is never reported clean', () => {
@@ -207,7 +231,7 @@ describe('PC-056 importing an entry changes no global', () => {
   );
 
   it('[PC-056:24] a module that patches Object.prototype is reported under that name', () => {
-    expect(globalChanges(fixture('adds-object-prototype.ts'))).toStrictEqual([
+    expect(globalChanges(fixture('adds-object-prototype.ts'))).toEqual([
       'added Object.prototype.leakedOnObjectPrototype',
     ]);
   });

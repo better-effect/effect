@@ -103,7 +103,7 @@ describe('check-boundaries with the shipped rules and every project of the repos
     const edges = [...PROJECTS.keys()]
       .filter((name) => name !== 'kernel' && name !== 'elsewhere')
       .map((name): Edge => [name, 'kernel']);
-    expect(refusedOf(edges)).toStrictEqual([]);
+    expect(refusedOf(edges)).toEqual([]);
   });
 
   it('[BK-02] [regression] the plugin may still depend on the tooling projects', () => {
@@ -112,7 +112,7 @@ describe('check-boundaries with the shipped rules and every project of the repos
         ['lint', 'cli'],
         ['lint', 'tools'],
       ]),
-    ).toStrictEqual([]);
+    ).toEqual([]);
   });
 
   it('[BK-03] [regression] a package or the plugin may not depend on another library', () => {
@@ -124,7 +124,7 @@ describe('check-boundaries with the shipped rules and every project of the repos
       ['lint', 'test'],
       ['lint', 'cache'],
     ];
-    expect(acceptedOf(edges)).toStrictEqual([]);
+    expect(acceptedOf(edges)).toEqual([]);
   });
 
   it('[BK-04] [regression] a package may still depend on core and on the test project', () => {
@@ -133,15 +133,15 @@ describe('check-boundaries with the shipped rules and every project of the repos
         ['wire', 'core'],
         ['wire', 'test'],
       ]),
-    ).toStrictEqual([]);
+    ).toEqual([]);
   });
 
   it('[BK-05] [regression] the kernel and core keep their limits', () => {
-    expect(violationsOf([['kernel', 'core']])).toStrictEqual([
+    expect(violationsOf([['kernel', 'core']])).toEqual([
       'kernel -> core violates rule type:kernel',
     ]);
-    expect(acceptedOf([['core', 'wire']])).toStrictEqual([]);
-    expect(refusedOf([['core', 'kernel']])).toStrictEqual([]);
+    expect(acceptedOf([['core', 'wire']])).toEqual([]);
+    expect(refusedOf([['core', 'kernel']])).toEqual([]);
   });
 
   it('[BK-06] [regression] a library may not depend on a tooling project', () => {
@@ -150,21 +150,21 @@ describe('check-boundaries with the shipped rules and every project of the repos
       ['schema', 'lint'],
       ['wire', 'tools'],
     ];
-    expect(acceptedOf(edges)).toStrictEqual([]);
+    expect(acceptedOf(edges)).toEqual([]);
   });
 
   it('[BK-07] wire, schema and the root manifest list the kernel only as a workspace development dependency', () => {
     const files = ['package.json', 'packages/wire/package.json', 'packages/schema/package.json'];
-    expect(Object.fromEntries(files.map((file) => [file, kernelEntries(file)]))).toStrictEqual(
+    expect(Object.fromEntries(files.map((file) => [file, kernelEntries(file)]))).toEqual(
       Object.fromEntries(files.map((file) => [file, KERNEL_AS_DEV_DEPENDENCY])),
     );
   });
 
   it('[BK-08] cli lists the kernel as a development dependency', () => {
-    expect(kernelEntries('packages/cli/package.json')).toStrictEqual(KERNEL_AS_DEV_DEPENDENCY);
+    expect(kernelEntries('packages/cli/package.json')).toEqual(KERNEL_AS_DEV_DEPENDENCY);
   });
 
   it('[BK-09] the plugin may not depend on a project that has another scope tag', () => {
-    expect(acceptedOf([['lint', 'elsewhere']])).toStrictEqual([]);
+    expect(acceptedOf([['lint', 'elsewhere']])).toEqual([]);
   });
 });

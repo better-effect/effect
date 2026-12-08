@@ -36,7 +36,7 @@ const SCRATCH_PROJECT: ScratchProject = {
   baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
   tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
 };
-const ENTRY_NAME_COUNT = 39;
+const ENTRY_NAME_COUNT = 41;
 
 const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['AIRLOCK_RETRY_BASE', 'number'],
@@ -109,6 +109,7 @@ const WAVE_A_NAMES = [
   'NamedError',
   'TimeoutLimitError',
   'airlock',
+  'airlockSync',
   'all',
   'allSettled',
   'any',
@@ -129,6 +130,7 @@ const WAVE_A_NAMES = [
   'runMain',
   'scope',
   'settle',
+  'settleSync',
   'shield',
   'tap',
   'timeout',
@@ -142,9 +144,9 @@ function moduleUrl(path: string): string {
 }
 
 describe('core/index', () => {
-  it('[new] the entry exports exactly the 39 runtime names', async () => {
-    const keys = Object.keys(await entryNamespace()).sort();
-    expect(keys).toEqual([...WAVE_A_NAMES].sort());
+  it('[new] the entry exports exactly the 41 runtime names', async () => {
+    const keys = Object.keys(await entryNamespace()).toSorted();
+    expect(keys).toEqual([...WAVE_A_NAMES].toSorted());
     expect(keys).toHaveLength(ENTRY_NAME_COUNT);
   });
 
@@ -200,7 +202,7 @@ describe('core/index', () => {
     const ns = await entryNamespace();
     const constants = Object.entries(ns)
       .filter(([, value]) => typeof value !== 'function')
-      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+      .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
     expect(constants).toEqual([
       ['AIRLOCK_RETRY_BASE', 100],
       ['AIRLOCK_RETRY_FACTOR', 2],

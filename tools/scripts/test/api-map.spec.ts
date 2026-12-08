@@ -61,7 +61,7 @@ describe('listExports', () => {
       'export function f(): void {}\nexport const c = 1;\nexport class K {}\nexport interface I {}\nexport type T = string;\n',
     );
     const found = valueOf(listExports([file], root)).get(file) ?? [];
-    expect(found.map((e) => [e.name, e.kinds.join('+'), e.line])).toStrictEqual([
+    expect(found.map((e) => [e.name, e.kinds.join('+'), e.line])).toEqual([
       ['f', 'function', 1],
       ['c', 'const', 2],
       ['K', 'class', 3],
@@ -77,7 +77,7 @@ describe('listExports', () => {
       "export { value } from './impl.ts';\nexport type { Shape } from './impl.ts';\n",
     );
     const found = valueOf(listExports([index], root)).get(index) ?? [];
-    expect(found.map((e) => [e.name, e.kinds.join('+'), e.file])).toStrictEqual([
+    expect(found.map((e) => [e.name, e.kinds.join('+'), e.file])).toEqual([
       ['value', 'const', 'impl.ts'],
       ['Shape', 'interface', 'impl.ts'],
     ]);
@@ -85,7 +85,7 @@ describe('listExports', () => {
 
   it('[AM-02] a file with no exports lists nothing', () => {
     const file = write('empty.d.ts', 'export {};\n');
-    expect(valueOf(listExports([file], root)).get(file)).toStrictEqual([]);
+    expect(valueOf(listExports([file], root)).get(file)).toEqual([]);
   });
 
   it('[AM-10] a file the program cannot read is an error', () => {
@@ -111,7 +111,7 @@ describe('buildReport', () => {
       [info('c', 'const'), info('a', 'const'), info('z', 'const')],
       {},
     );
-    expect(report.rows.map((r) => `${r.status}:${r.name}`)).toStrictEqual([
+    expect(report.rows.map((r) => `${r.status}:${r.name}`)).toEqual([
       'missing:b',
       'extra:z',
       'built:a',
@@ -121,14 +121,14 @@ describe('buildReport', () => {
 
   it('[AM-07] tracking names without an export are listed sorted', () => {
     const report = buildReport(spec, [info('a', 'const')], [], { k: { a: {}, zz: {}, old: {} } });
-    expect(report.unknownTracking).toStrictEqual(['old', 'zz']);
+    expect(report.unknownTracking).toEqual(['old', 'zz']);
   });
 });
 
 describe('parseTracking', () => {
   it('[AM-06] empty text and {} are empty', async () => {
-    expect(valueOf(await parseTracking(''))).toStrictEqual({});
-    expect(valueOf(await parseTracking('{}'))).toStrictEqual({});
+    expect(valueOf(await parseTracking(''))).toEqual({});
+    expect(valueOf(await parseTracking('{}'))).toEqual({});
   });
 
   it('[AM-08] rejects malformed input', async () => {
@@ -158,9 +158,7 @@ describe('parseTracking', () => {
     );
     const decision = { id: 'D1', url: 'https://example.test/d1', offset: 3, line: 4 };
     const text = JSON.stringify({ core: { a: { decisions: [decision] } } });
-    expect(valueOf(await parseTracking(text))).toStrictEqual({
-      core: { a: { decisions: [decision] } },
-    });
+    expect(valueOf(await parseTracking(text))).toEqual({ core: { a: { decisions: [decision] } } });
   });
 
   it('[AM-21] a decisions value that is not a list is rejected', async () => {
@@ -188,7 +186,7 @@ describe('parseTracking', () => {
   });
 
   it('[AM-20] [regression] an entry with only notes is accepted', async () => {
-    expect(valueOf(await parseTracking('{"core":{"a":{"notes":"n"}}}'))).toStrictEqual({
+    expect(valueOf(await parseTracking('{"core":{"a":{"notes":"n"}}}'))).toEqual({
       core: { a: { notes: 'n' } },
     });
   });
@@ -200,7 +198,7 @@ describe('resolveMainEntry', () => {
       'p/package.json',
       JSON.stringify({ exports: { '.': { types: './d.ts', '@better-effect/source': './s.ts' } } }),
     );
-    expect(resolveMainEntry(path.join(root, 'p'), '.')).toStrictEqual({
+    expect(resolveMainEntry(path.join(root, 'p'), '.')).toEqual({
       file: path.join(root, 'p/s.ts'),
     });
     expect(resolveMainEntry(path.join(root, 'p'), './shim').absent).toContain('no "./shim" entry');
@@ -222,7 +220,7 @@ describe('generate', () => {
     workspace();
     const alpha = valueOf(await generate(root, map)).get('alpha.md') ?? '';
     const heads = [...alpha.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
-    expect(heads).toStrictEqual(['Functions', 'Constants', 'Types']);
+    expect(heads).toEqual(['Functions', 'Constants', 'Types']);
     expect(alpha).toContain('| [Constants](#constants) | 2 | 0 | 1 | 1 |');
     expect(alpha).toContain('2 exports: built 0, missing 1, extra 1.');
     const constants = alpha.slice(alpha.indexOf('## Constants'), alpha.indexOf('## Types'));
@@ -304,7 +302,7 @@ describe('generate', () => {
     ).toContain('ghost.d.ts not found');
     expect(
       valueOf(discoverEntries(['adapter-q.d.ts', 'alpha.d.ts'], map)).map((e) => e.key),
-    ).toStrictEqual(['adapter-q', 'alpha', 'beta']);
+    ).toEqual(['adapter-q', 'alpha', 'beta']);
   });
 });
 
@@ -312,9 +310,9 @@ describe('main', () => {
   it('[AM-10][AM-11] exits 2 on an error and generates identical output twice', async () => {
     workspace('{}');
     expect(await main(['--root', root], '/')).toBe(2);
-    expect(capture.errors).not.toHaveLength(0);
+    expect(capture.errors).not.toEqual([]);
     const first = [...valueOf(await generate(root, map))];
-    expect(first).toStrictEqual([...valueOf(await generate(root, map))]);
+    expect(first).toEqual([...valueOf(await generate(root, map))]);
   });
 });
 

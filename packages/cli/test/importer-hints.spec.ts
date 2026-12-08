@@ -261,7 +261,7 @@ describe('scanImporters: ignored and exceptional input', () => {
       ],
     ];
     const forward = scanImporters(new Map(entries));
-    const backward = scanImporters(new Map([...entries].reverse()));
+    const backward = scanImporters(new Map([...entries].toReversed()));
     expect([...forward.entries()]).toEqual([...backward.entries()]);
     expect(forward.size).toBe(2);
   });

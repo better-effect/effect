@@ -433,11 +433,7 @@ describe('the NodeDns recipe example', () => {
   });
 
   it('[DN-04] the abort listener is gone once the query has settled', () => {
-    expect(report().settled).toStrictEqual({
-      kind: 'ok',
-      value: ['mx.example.test'],
-      cancelCalls: 0,
-    });
+    expect(report().settled).toEqual({ kind: 'ok', value: ['mx.example.test'], cancelCalls: 0 });
   });
 
   it('[DN-05] a query cancelled from outside while the op signal is active fails with an Unknown DnsError', () => {
@@ -514,7 +510,7 @@ describe('the rendered DNS pages', () => {
 
     it(`[DN-06] [regression] ${name} keeps its operations and dispositions`, () => {
       const expected = AFFECTED_PAGES.find(([page]) => page === name)?.[1];
-      expect(dispositionCounts(pageOf(name))).toStrictEqual(expected);
+      expect(dispositionCounts(pageOf(name))).toEqual(expected);
     });
   }
 

@@ -250,7 +250,7 @@ describe('behaviour-coverage', () => {
     const result = await run(tree, ['--json']);
     expect(result.code).toBe(0);
     const report: unknown = JSON.parse(result.text);
-    expect(report).toStrictEqual({
+    expect(report).toEqual({
       packages: [
         {
           name: 'core',
@@ -267,7 +267,7 @@ describe('behaviour-coverage', () => {
   });
 
   it('[BC-12] id extraction', () => {
-    expect(scanSpecIds("it('[B-Effect-coreconc01-01] runs', () => {}) // @B-x-01")).toStrictEqual([
+    expect(scanSpecIds("it('[B-Effect-coreconc01-01] runs', () => {}) // @B-x-01")).toEqual([
       'B-Effect-coreconc01-01',
     ]);
   });

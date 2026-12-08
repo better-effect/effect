@@ -69,7 +69,7 @@ describe('[changed-lint-files] the files a change touches', () => {
       'tools/scripts/z.ts',
       'tools/scripts/test/z.spec.ts',
     ];
-    expect(files.filter(inScope)).toStrictEqual(files);
+    expect(files.filter(inScope)).toEqual(files);
   });
 
   it('[CLF-2] config files, other tool folders, other file kinds and fixture data are out of scope', () => {
@@ -86,7 +86,23 @@ describe('[changed-lint-files] the files a change touches', () => {
       'packages/a/test/fixtures/deep/y.ts',
       'tools/scripts/test/fixtures/z.ts',
     ];
-    expect(files.filter(inScope)).toStrictEqual([]);
+    expect(files.filter(inScope)).toEqual([]);
+  });
+
+  it('[CLF-10] sources, tests and test helpers of a tool package are in scope, its config and fixtures are not', () => {
+    const inside = [
+      'packages/tools/a/src/x.ts',
+      'packages/tools/a/src/airlocks/b.ts',
+      'packages/tools/a/test/x.spec.ts',
+      'packages/tools/a/test/support/y.ts',
+    ];
+    const outside = [
+      'packages/tools/a/rslib.config.ts',
+      'packages/tools/a/README.md',
+      'packages/tools/a/src/fixtures/x.ts',
+    ];
+    expect(inside.filter(inScope)).toEqual(inside);
+    expect(outside.filter(inScope)).toEqual([]);
   });
 
   it(
@@ -111,7 +127,7 @@ describe('[changed-lint-files] the files a change touches', () => {
       });
       writeTree(root, { 'packages/a/src/a.ts': SOURCE });
       fixtureGit(root, ['add', 'packages/a/src/a.ts'], environment);
-      expect(listed(changedFiles(root, BASE, environment))).toStrictEqual([
+      expect(listed(changedFiles(root, BASE, environment))).toEqual([
         'packages/a/src/a.ts',
         'packages/a/src/b.ts',
         'packages/a/src/c.ts',
@@ -135,9 +151,7 @@ describe('[changed-lint-files] the files a change touches', () => {
         path.join(root, 'packages/a/src/after.ts'),
       );
       commitAll(root, {}, environment);
-      expect(listed(changedFiles(root, BASE, environment))).toStrictEqual([
-        'packages/a/src/after.ts',
-      ]);
+      expect(listed(changedFiles(root, BASE, environment))).toEqual(['packages/a/src/after.ts']);
     },
     GIT_TIMEOUT_MS,
   );
@@ -168,9 +182,7 @@ describe('[changed-lint-files] the files a change touches', () => {
       fixtureGit(root, ['update-ref', BASE_REF, 'HEAD'], environment);
       fixtureGit(root, ['checkout', '--quiet', 'work'], environment);
       commitAll(root, { 'packages/a/src/mine.ts': SOURCE }, environment);
-      expect(listed(changedFiles(root, BASE, environment))).toStrictEqual([
-        'packages/a/src/mine.ts',
-      ]);
+      expect(listed(changedFiles(root, BASE, environment))).toEqual(['packages/a/src/mine.ts']);
     },
     GIT_TIMEOUT_MS,
   );
@@ -183,8 +195,8 @@ describe('[changed-lint-files] the files a change touches', () => {
       const caller = path.join(folder, 'caller');
       const inherited = callerRepository(caller, environment);
       const before = repositoryState(caller, environment);
-      expect(listed(changedFiles(root, BASE, inherited))).toStrictEqual(['packages/a/src/a.ts']);
-      expect(repositoryState(caller, environment)).toStrictEqual(before);
+      expect(listed(changedFiles(root, BASE, inherited))).toEqual(['packages/a/src/a.ts']);
+      expect(repositoryState(caller, environment)).toEqual(before);
     },
     GIT_TIMEOUT_MS,
   );

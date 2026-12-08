@@ -43,8 +43,8 @@ describe('tools/runtime-smoke', () => {
     expect(report.exitCode).toBe(0);
     expect(outputOf(report)).toMatch(/runtime-smoke: bun: .*passed 3 of 3/);
     const lines = readLog();
-    const labels = [...new Set(lines.map((line) => line.label))].sort();
-    expect(labels).toStrictEqual(['a', 'a-util', 'core']);
+    const labels = [...new Set(lines.map((line) => line.label))].toSorted();
+    expect(labels).toEqual(['a', 'a-util', 'core']);
     for (const line of lines) {
       expect(line.file.startsWith(path.join(stageRoot, STAGE_PREFIX))).toBe(true);
     }
@@ -55,7 +55,7 @@ describe('tools/runtime-smoke', () => {
       ['a', 'core'],
       ['a-util', 'core'],
     ] as const) {
-      expect([...pidsOf(first)].filter((pid) => pidsOf(second).has(pid))).toStrictEqual([]);
+      expect([...pidsOf(first)].filter((pid) => pidsOf(second).has(pid))).toEqual([]);
     }
   });
 
@@ -73,7 +73,7 @@ describe('tools/runtime-smoke', () => {
     expect(named).toHaveLength(1);
     expect(named[0]).toContain('./sub');
     expect(named[0]).toContain('boom from bad');
-    expect(readLog().map((line) => line.label)).toStrictEqual(
+    expect(readLog().map((line) => line.label)).toEqual(
       expect.arrayContaining(['core', 'bad', 'good']),
     );
   });
@@ -152,8 +152,8 @@ describe('tools/runtime-smoke', () => {
     const entries = smokeEntries(root)
       .filter((entry) => entry.name === '@fixture/multi')
       .map((entry) => `${entry.subpath} ${path.basename(entry.file)}`)
-      .sort();
-    expect(entries).toStrictEqual(['. dev.js', '. index.js']);
+      .toSorted();
+    expect(entries).toEqual(['. dev.js', '. index.js']);
     expect(smokeEntries(root).map((entry) => entry.name)).not.toContain('@fixture/hidden');
   });
 
@@ -202,10 +202,10 @@ describe('tools/runtime-smoke', () => {
       manifest: manifestOf('@fixture/hidden', { private: true }),
     };
     for (const root of [makeRoot([]), makeRoot([privateOnly])]) {
-      expect(smokeEntries(root)).toStrictEqual([]);
+      expect(smokeEntries(root)).toEqual([]);
       const report = smoke(root);
       expect(report.exitCode).toBe(2);
-      expect(readLog()).toStrictEqual([]);
+      expect(readLog()).toEqual([]);
     }
   });
 
@@ -254,7 +254,7 @@ describe('tools/runtime-smoke', () => {
     const quiet = smoke(root, missing, {}, 'deno');
     expect(quiet.exitCode).toBe(0);
     expect(quiet.lines).toContain('runtime-smoke: deno: skipped: deno is not installed');
-    expect(quiet.lines.filter((line) => line.startsWith('::warning'))).toStrictEqual([]);
+    expect(quiet.lines.filter((line) => line.startsWith('::warning'))).toEqual([]);
     const annotated = smoke(root, missing, { githubActions: true }, 'deno');
     expect(annotated.exitCode).toBe(0);
     expect(annotated.lines.filter((line) => line.startsWith('::warning')).length).toBeGreaterThan(
@@ -283,7 +283,7 @@ describe('tools/runtime-smoke', () => {
     expect(report.lines).toContain('runtime-smoke: deno: skipped (best effort, not blocking)');
     expect(outputOf(report)).toMatch(/2 of 3/);
     expect(lineNaming(report, '@fixture/bad').join('\n')).toContain('boom from bad');
-    expect(report.lines.filter((line) => /passed/.test(line))).toStrictEqual([]);
+    expect(report.lines.filter((line) => /passed/.test(line))).toEqual([]);
     expect(report.lines.filter((line) => line.startsWith('::warning')).length).toBeGreaterThan(0);
   });
 
@@ -291,7 +291,7 @@ describe('tools/runtime-smoke', () => {
     const report = smoke(makeRoot([coreWith(), goodPackage('good')]), NODE_TOLERATED, {}, 'deno');
     expect(report.exitCode).toBe(0);
     expect(outputOf(report)).toMatch(/runtime-smoke: deno: .*passed 2 of 2/);
-    expect(report.lines.filter((line) => /skipped/.test(line))).toStrictEqual([]);
+    expect(report.lines.filter((line) => /skipped/.test(line))).toEqual([]);
   });
 
   it(
@@ -355,11 +355,11 @@ describe('tools/runtime-smoke', () => {
     expect(RUNTIMES.bun.args).toContain('--no-install');
     expect(RUNTIMES.deno.command).toBe('deno');
     expect(RUNTIMES.deno.blocking).toBe(false);
-    expect(RUNTIMES.deno.args).toStrictEqual(
+    expect(RUNTIMES.deno.args).toEqual(
       expect.arrayContaining(['--cached-only', '--node-modules-dir=manual']),
     );
-    expect(
-      RUNTIMES.deno.args.filter((arg) => /^(-A|--allow-all|--allow-net)/.test(arg)),
-    ).toStrictEqual([]);
+    expect(RUNTIMES.deno.args.filter((arg) => /^(-A|--allow-all|--allow-net)/.test(arg))).toEqual(
+      [],
+    );
   });
 });

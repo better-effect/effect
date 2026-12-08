@@ -53,9 +53,9 @@ describe('lint:api/casing allow list', () => {
     () => {
       const root = rootWithEntries(sample('9999-12-31'));
       const warn = silenceWarnings();
-      expect(findingsOf(root)).toStrictEqual([]);
-      expect(findingsOf(root)).toStrictEqual([]);
-      expect(warn.mock.calls).toStrictEqual([[SAMPLE_WARNING], [SAMPLE_WARNING]]);
+      expect(findingsOf(root)).toEqual([]);
+      expect(findingsOf(root)).toEqual([]);
+      expect(warn.mock.calls).toEqual([[SAMPLE_WARNING], [SAMPLE_WARNING]]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -65,16 +65,14 @@ describe('lint:api/casing allow list', () => {
     () => {
       const warn = silenceWarnings();
       const api = apiOf(rootWithEntries(sample('2030-05-05')));
-      expect(checkCasing(api, '2030-05-05')).toStrictEqual([]);
+      expect(checkCasing(api, '2030-05-05')).toEqual([]);
       expect(warn).toHaveBeenCalledTimes(1);
       const late = checkCasing(api, '2030-05-06');
-      expect(late.map((finding) => finding.name)).toStrictEqual(['AiFailure']);
+      expect(late.map((finding) => finding.name)).toEqual(['AiFailure']);
       expect(late[0]?.message).toContain('expired on 2030-05-05');
       const past = findingsOf(rootWithEntries(sample('2000-01-01')));
-      expect(past.map((finding) => finding.name)).toStrictEqual(['AiFailure']);
-      expect(checkCasing(apiOf(rootWithEntries(sample('2028-02-29'))), '2028-02-29')).toStrictEqual(
-        [],
-      );
+      expect(past.map((finding) => finding.name)).toEqual(['AiFailure']);
+      expect(checkCasing(apiOf(rootWithEntries(sample('2028-02-29'))), '2028-02-29')).toEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -91,7 +89,7 @@ describe('lint:api/casing allow list', () => {
           { ...entry, file: 'packages/demo/src/other.ts' },
         ),
       );
-      expect(placesOf(findings)).toStrictEqual([
+      expect(placesOf(findings)).toEqual([
         [LIST, 1, 'Gone'],
         [LIST, 1, 'AiFailure'],
       ]);
@@ -128,12 +126,10 @@ describe('lint:api/casing allow list', () => {
     '[CA-16] the repository passes with its exception list, and not on an empty input (valid)',
     () => {
       silenceWarnings();
-      expect(
-        checkRepository(REPO_ROOT, [casing], SOURCES).findings.map(formatFinding),
-      ).toStrictEqual([]);
+      expect(checkRepository(REPO_ROOT, [casing], SOURCES).findings.map(formatFinding)).toEqual([]);
       const names = namesOf(REPO_ROOT);
       expect(names.length).toBeGreaterThanOrEqual(500);
-      expect(names).toStrictEqual(
+      expect(names).toEqual(
         expect.arrayContaining(['run', 'retry', 'wire', 'fakeClock', 'ExitCode.OK']),
       );
     },

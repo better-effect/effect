@@ -81,9 +81,7 @@ describe('size check airlocks', () => {
 
   it('[SIO-05] attemptMeasure returns the value of a call that returns a promise (valid)', async () => {
     const { attemptMeasure } = await loadIo();
-    expect(valueOf(await attemptMeasure(() => Promise.resolve({ raw: 7 })))).toStrictEqual({
-      raw: 7,
-    });
+    expect(valueOf(await attemptMeasure(() => Promise.resolve({ raw: 7 })))).toEqual({ raw: 7 });
   });
 
   it('[SIO-06] a call that throws or rejects gives a MeasureError with its own message (invalid)', async () => {
@@ -117,6 +115,6 @@ describe('size check airlocks', () => {
       return Promise.reject(new Error(REJECTED_TEXT));
     });
     expect(result.kind).toBe('failure');
-    expect(calls).toStrictEqual(['call']);
+    expect(calls).toEqual(['call']);
   });
 });

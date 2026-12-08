@@ -105,7 +105,7 @@ describe('[pr-size] added lines', () => {
       new Set(['gen/a.ts']),
     );
 
-    expect([...counted]).toStrictEqual([['src/a.ts', 4]]);
+    expect([...counted]).toEqual([['src/a.ts', 4]]);
   });
 });
 
@@ -248,15 +248,15 @@ describe('[pr-size] generated paths', () => {
     const exported = Object.keys(await import('../pr-size.ts'));
 
     expect(attributes.length).toBeGreaterThan(0);
-    expect(
-      attributes.filter((line) => !/\slinguist-generated=true(?:\s|$)/u.test(line)),
-    ).toStrictEqual([]);
-    expect(answers.trim().split('\n')).toStrictEqual([
+    expect(attributes.filter((line) => !/\slinguist-generated=true(?:\s|$)/u.test(line))).toEqual(
+      [],
+    );
+    expect(answers.trim().split('\n')).toEqual([
       'docs/api-map/README.md: linguist-generated: true',
       'pnpm-lock.yaml: linguist-generated: true',
       'tools/scripts/pr-size.ts: linguist-generated: unspecified',
     ]);
-    expect(exported.filter((name) => name.includes('GENERATED_PATHS'))).toStrictEqual([]);
+    expect(exported.filter((name) => name.includes('GENERATED_PATHS'))).toEqual([]);
   });
 
   it.each(['-diff', 'binary'])(

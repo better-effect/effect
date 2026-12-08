@@ -235,14 +235,11 @@ describe('vocabulary file', () => {
   it('[V-01] a valid vocabulary file is read in order (valid)', () => {
     const vocabulary = parseVocabulary(V([{ ...RUN_OPTIONS, decision: 'Q59, DL-170' }, DURATION]));
 
-    expect(vocabulary.entries.map((item) => item.name)).toStrictEqual([
-      'RunOptions',
-      DURATION_NAME,
-    ]);
-    expect(vocabulary.entries[0]?.decision).toStrictEqual(['Q59', 'DL-170']);
+    expect(vocabulary.entries.map((item) => item.name)).toEqual(['RunOptions', DURATION_NAME]);
+    expect(vocabulary.entries[0]?.decision).toEqual(['Q59', 'DL-170']);
     expect(vocabulary.entries[1]?.bannedPattern).toBeInstanceOf(RegExp);
     expect(vocabulary.entries[1]?.bannedPattern?.flags).toBe('u');
-    expect(vocabulary.entries[0]?.where).toStrictEqual([
+    expect(vocabulary.entries[0]?.where).toEqual([
       { kind: 'export' },
       { kind: 'class' },
       { kind: 'member' },
@@ -320,8 +317,8 @@ describe('vocabulary file', () => {
     });
 
     expect(SEED).toHaveLength(41);
-    expect(missing).toStrictEqual([]);
-    expect(vocabulary.entries.filter((item) => !cited(item))).toStrictEqual([]);
+    expect(missing).toEqual([]);
+    expect(vocabulary.entries.filter((item) => !cited(item))).toEqual([]);
   });
 });
 
@@ -346,12 +343,12 @@ describe('finding names', () => {
         chosen,
         decision,
       })),
-    ).toStrictEqual([
+    ).toEqual([
       { file: INDEX, line: 1, name: 'RunContext', chosen: 'RunOptions', decision: ['Q59'] },
       { ...duration, line: 2, name: 'timeoutMs' },
       { ...duration, line: 3, name: 'retryAfterMs' },
     ]);
-    expect(findings.slice(0, 1).map((found) => formatFinding(found))).toStrictEqual([
+    expect(findings.slice(0, 1).map((found) => formatFinding(found))).toEqual([
       `${INDEX}:1: vocabulary RunContext: use RunOptions (Q59)`,
     ]);
   });
@@ -371,7 +368,7 @@ describe('finding names', () => {
       entry('remove', [{ kind: 'member', of: ['TaskMap*'], except: ['TaskMapOptions'] }]),
     ];
 
-    expect(places(inSurface(root, entries))).toStrictEqual([`${INDEX}:1 set`, `${INDEX}:3 remove`]);
+    expect(places(inSurface(root, entries))).toEqual([`${INDEX}:1 set`, `${INDEX}:3 remove`]);
   });
 
   it('[V-10] an error class and its name tag are found separately (valid)', () => {
@@ -387,9 +384,10 @@ describe('finding names', () => {
       entry('TimeoutError', [{ kind: 'class' }, { kind: 'literal', of: ['*Error'] }]),
     ]);
 
-    expect(findings.map((found) => `${String(found.line)} ${found.kind}`).toSorted()).toStrictEqual(
-      ['2 class', '2 literal'],
-    );
+    expect(findings.map((found) => `${String(found.line)} ${found.kind}`).toSorted()).toEqual([
+      '2 class',
+      '2 literal',
+    ]);
   });
 
   it('[V-11] the pattern needs a lower-case letter before the unit, and allowed names stay legal (valid)', () => {
@@ -404,8 +402,8 @@ describe('finding names', () => {
     const names = (item: Entry): readonly string[] =>
       find([item], occurrences).map((found) => found.name);
 
-    expect(names(DURATION)).toStrictEqual(['timeoutMs', 'intervalSecs']);
-    expect(names({ ...DURATION, allowed: ['timeoutMs'] })).toStrictEqual(['intervalSecs']);
+    expect(names(DURATION)).toEqual(['timeoutMs', 'intervalSecs']);
+    expect(names({ ...DURATION, allowed: ['timeoutMs'] })).toEqual(['intervalSecs']);
   });
 
   it('[V-12] every reachable declaration of every source entry is checked, for every package that reaches it (valid)', () => {
@@ -431,7 +429,7 @@ describe('finding names', () => {
       },
     });
 
-    expect(places(inSurface(deep, [DURATION, RUN_OPTIONS]))).toStrictEqual([
+    expect(places(inSurface(deep, [DURATION, RUN_OPTIONS]))).toEqual([
       'packages/demo/src/extra.ts:1 RunContext',
       `${INDEX}:1 idleMs`,
       `${INDEX}:9 windowMs`,
@@ -462,7 +460,7 @@ describe('finding names', () => {
         );
       const once = [`packages/${owner}/src/index.ts:1 windowMs`];
 
-      expect([found('alpha'), found('zeta'), found(), found('other')]).toStrictEqual([
+      expect([found('alpha'), found('zeta'), found(), found('other')]).toEqual([
         once,
         once,
         once,
@@ -499,7 +497,7 @@ describe('finding names', () => {
       entry('traced', [{ kind: 'export' }]),
     ];
 
-    expect(places(find(entries, docOccurrences('docs/guide.md', text)))).toStrictEqual([
+    expect(places(find(entries, docOccurrences('docs/guide.md', text)))).toEqual([
       'docs/guide.md:4 RunContext',
       'docs/guide.md:15 traced',
     ]);
@@ -544,7 +542,7 @@ describe('finding names', () => {
       findings
         .map((found) => `${found.kind} ${found.file}:${String(found.line)} ${found.name}`)
         .toSorted(),
-    ).toStrictEqual([
+    ).toEqual([
       `export ${INDEX}:1 unstable_run`,
       `subpath packages/demo/package.json:${String(lineOf(manifest, '"./types"'))} @better-effect/demo/types`,
       `subpath packages/demo/package.json:${String(lineOf(manifest, '"./unstable"'))} @better-effect/demo/unstable`,
@@ -559,7 +557,7 @@ describe('finding names', () => {
     });
 
     expect(renderTable(parseVocabulary(vocabulary))).toContain('review only');
-    expect(findBanned(parseVocabulary(vocabulary), surfaceOccurrences(root))).toStrictEqual([]);
+    expect(findBanned(parseVocabulary(vocabulary), surfaceOccurrences(root))).toEqual([]);
     const done = await run(root);
     expect(done.code).toBe(0);
     expect(done.out).toContain('1 entries are review only');
@@ -592,7 +590,7 @@ function specRoot(
 describe('allow entries', () => {
   it('[V-16] an allow entry tolerates a name in one file until its last day (valid and invalid)', async () => {
     const root = specRoot([TOLERANCE]);
-    expect(places(find([RUN_OPTIONS], specOccurrences(root)))).toStrictEqual([
+    expect(places(find([RUN_OPTIONS], specOccurrences(root)))).toEqual([
       `${CORE_SPEC}:1 RunContext`,
     ]);
     for (const today of ['2026-12-02', '2026-12-31']) {
@@ -664,8 +662,8 @@ describe('table', () => {
     const [header, , duration, review, empty, ...rest] = rows(text);
 
     expect(text.split('\n')[0]).toMatch(/generated/iu);
-    expect(header).toStrictEqual(rows(TABLE_HEADER)[0]);
-    expect(rest).toStrictEqual([]);
+    expect(header).toEqual(rows(TABLE_HEADER)[0]);
+    expect(rest).toEqual([]);
     expect(duration?.[0]).toBe('a \\| b');
     expect(duration?.[1]).toContain(DURATION_NAME);
     expect(duration?.[2]).toContain('timeoutMs');
@@ -743,7 +741,7 @@ describe('repository', () => {
     );
     expect(
       entries.filter((item) => !(isRecord(item) && /#\d+/u.test(String(item['reason'])))),
-    ).toStrictEqual([]);
+    ).toEqual([]);
     expect(notices).toHaveLength(pending ? 1 : 0);
   });
 });

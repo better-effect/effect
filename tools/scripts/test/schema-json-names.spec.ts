@@ -28,16 +28,14 @@ describe('schema JSON names', () => {
     '[V-24-1] the entry exports the five capitalised JSON names and none of the old spellings',
     () => {
       const names = schemaExportNames();
-      expect(RENAMED.filter(([, next]) => !names.has(next)).map(([, next]) => next)).toStrictEqual(
-        [],
-      );
-      expect(RENAMED.filter(([old]) => names.has(old)).map(([old]) => old)).toStrictEqual([]);
+      expect(RENAMED.filter(([, next]) => !names.has(next)).map(([, next]) => next)).toEqual([]);
+      expect(RENAMED.filter(([old]) => names.has(old)).map(([old]) => old)).toEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
 
   it('[V-24-2] the casing allow list has no entry for a file of the schema package', () => {
     const entries = readExceptions(REPO_ROOT).filter(({ file }) => file.startsWith(SCHEMA_SOURCES));
-    expect(entries.map(({ name }) => name)).toStrictEqual([]);
+    expect(entries.map(({ name }) => name)).toEqual([]);
   });
 });

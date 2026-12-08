@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
@@ -8,8 +16,6 @@ import { unreachable } from '../../kernel/src/unreachable.ts';
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
 const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
 const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
-const FIXTURE_NAME = 'typetest.ts';
-const FIXTURE_PATH = join(TEST_DIR, FIXTURE_NAME);
 const CONFIG_PATH = join(TEST_DIR, 'tsconfig.typetest.json');
 const COMPILE_TIMEOUT_MS = 120000;
 const LOOSENED_LINE = "  await run(adminPage('42'));\n";
@@ -103,52 +109,109 @@ function compileSource(
   }
 }
 
-const fixtureText = readFileSync(FIXTURE_PATH, 'utf8');
-const fixtureLines = fixtureText.split('\n');
+const SCENARIO_DIR = join(TEST_DIR, 'typetest');
+const KERNEL_FIXTURE_NAME = 'typetest-airlock-classify.ts';
+const KERNEL_FIXTURE_PATH = join(TEST_DIR, '..', '..', 'kernel', 'test', KERNEL_FIXTURE_NAME);
+const RUN_FIXTURE_NAME = 'run.ts';
 
-interface Region {
-  readonly start: number;
-  readonly end: number;
+function scenarioPath(key: string): string {
+  return key === 'airlock-classify' ? KERNEL_FIXTURE_PATH : join(SCENARIO_DIR, `${key}.ts`);
 }
 
-function regionOf(key: string): Region | undefined {
-  const marker = `// @scenario ${key}`;
-  const start = fixtureLines.findIndex((line) => line.trim() === marker) + 1;
-  if (start === 0) return undefined;
-  const next = fixtureLines.findIndex(
-    (line, index) => index >= start && line.startsWith('// @scenario '),
-  );
-  return { start, end: next === -1 ? fixtureLines.length : next };
+function scenarioKeys(): string[] {
+  return readdirSync(SCENARIO_DIR)
+    .filter((name) => name.endsWith('.ts'))
+    .map((name) => name.slice(0, -'.ts'.length))
+    .toSorted();
 }
 
-function inspectRegion(key: string): {
+function allSources(): string {
+  return [...scenarioKeys().map(scenarioPath), KERNEL_FIXTURE_PATH]
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n');
+}
+
+function inspectScenario(key: string): {
   diagnostics: Diagnostic[];
   expectedErrors: number;
 } {
-  const region = regionOf(key);
-  if (region === undefined) return { diagnostics: [], expectedErrors: -1 };
-  const diagnostics = compileFixture().diagnostics.filter(
-    (d) => d.file.endsWith(FIXTURE_NAME) && d.line >= region.start && d.line <= region.end,
-  );
-  const expectedErrors = fixtureLines
-    .slice(region.start - 1, region.end)
+  const file = scenarioPath(key);
+  const text = readFileSync(file, 'utf8');
+  const diagnostics = compileFixture().diagnostics.filter((d) => resolve(d.file) === file);
+  const expectedErrors = text
+    .split('\n')
     .filter((line) => /^\s*\/\/ @ts-expect-error/.test(line)).length;
   return { diagnostics, expectedErrors };
 }
 
 function expectRegionClean(key: string, expectedErrors: number): void {
-  const found = inspectRegion(key);
+  const found = inspectScenario(key);
   expect(found.expectedErrors).toBe(expectedErrors);
   expect(found.diagnostics).toEqual([]);
 }
 
+const SCENARIO_CASES: readonly (readonly [string, string, number])[] = [
+  ['[new] NamedError classes have literal tags, typed fields and read-only fields', 'tagged', 3],
+  [
+    '[new] op shape, inference of value, errors and deps, and the plain function shape',
+    'op-shape',
+    1,
+  ],
+  ['[new] declared errors are checked for fail and use', 'fail-use', 2],
+  ['[new] declared deps are checked for use and in the body', 'deps', 3],
+  ['[new] run returns a promise of the outcome and checks its arguments', 'run', 4],
+  ['[new] the removed runners are not part of the entry', 'removed-runners', 4],
+  [
+    '[new] a switch over the four outcome kinds is exhaustive and three cases are not',
+    'switch-exhaustive',
+    2,
+  ],
+  ['[new] Clock.sleep takes the signal inside an options object', 'clock-sleep', 1],
+  ['[new] Result is a plain data union that narrows', 'result', 1],
+  ['[new] recover, orElse, map, mapError and tap compute exact types', 'recover', 3],
+  ['[new] provide narrows the deps and rejects wrong types', 'provide', 3],
+  ['[new] settle, asResult and shield types and misuse', 'settle', 3],
+  ['[new] all, allSettled, race and any keep shape, failures and deps', 'collections', 3],
+  ['[new] timeout adds TimeoutLimitError unless a fallback is given', 'timeout', 3],
+  ['[new] resource and airlock types and misuse', 'resource-airlock', 2],
+  [
+    '[new] an explicit exported union is checked against classify by assignment',
+    'airlock-classify',
+    2,
+  ],
+  ['[new] combinators nested inside use keep inference', 'nesting', 1],
+  ['[new] recover removes exactly the handled tags and refuses unknown ones', 'recover-exact', 1],
+  [
+    '[new] timeout adds TimeoutLimitError to the failures and the fallback form removes the need for it',
+    'timeout-failures',
+    1,
+  ],
+  ['[new] types infer without any in the library constraints', 'any-op', 0],
+  [
+    '[new] two structurally identical op types from different declarations interoperate',
+    'interop',
+    0,
+  ],
+];
+
 describe('core/typetest', () => {
+  for (const [title, key, count] of SCENARIO_CASES) {
+    it(
+      title,
+      () => {
+        expectRegionClean(key, count);
+      },
+      COMPILE_TIMEOUT_MS,
+    );
+  }
+
   it(
     '[new] the fixture file compiles clean under the strict flags',
     () => {
       const compiled = compileFixture();
       expect(compiled.diagnostics).toEqual([]);
       expect(compiled.status).toBe(0);
+      const fixtureText = allSources();
       expect(fixtureText).not.toMatch(/:\s*any\b|<any[,>]|\bas any\b|\bany\[\]|\|\s*any\b/);
       expect(fixtureText).not.toMatch(/[\w)\]]!(?!=)/);
       expect(fixtureText).not.toMatch(/import\s+\*|export\s+\*/);
@@ -159,148 +222,14 @@ describe('core/typetest', () => {
     COMPILE_TIMEOUT_MS,
   );
 
-  it(
-    '[new] NamedError classes have literal tags, typed fields and read-only fields',
-    () => {
-      expectRegionClean('tagged', 4);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] op shape, inference of value, errors and deps, and the plain function shape',
-    () => {
-      expectRegionClean('op-shape', 1);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] declared errors are checked for fail and use',
-    () => {
-      expectRegionClean('fail-use', 4);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] declared deps are checked for use and in the body',
-    () => {
-      expectRegionClean('deps', 4);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] run returns a promise of the outcome and checks its arguments',
-    () => {
-      expectRegionClean('run', 4);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] the removed runners are not part of the entry',
-    () => {
-      expectRegionClean('removed-runners', 4);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] a switch over the four outcome kinds is exhaustive and three cases are not',
-    () => {
-      expectRegionClean('switch-exhaustive', 2);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] Clock.sleep takes the signal inside an options object',
-    () => {
-      expectRegionClean('clock-sleep', 1);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] Result is a plain data union that narrows',
-    () => {
-      expectRegionClean('result', 1);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] recover, orElse, map, mapError and tap compute exact types',
-    () => {
-      expectRegionClean('recover', 3);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] provide narrows the deps and rejects wrong types',
-    () => {
-      expectRegionClean('provide', 3);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] settle, asResult and shield types and misuse',
-    () => {
-      expectRegionClean('settle', 3);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
   it('[new] scope and spawn type checks are not part of wave A', () => {
+    const fixtureText = allSources();
     expect(fixtureText).not.toMatch(/\bscope\b/);
     expect(fixtureText).not.toMatch(/\bspawn\b/);
     expect(fixtureText).not.toMatch(/\bTask\b/);
-    expect(regionOf('tagged')).toBeDefined();
+    const listed = SCENARIO_CASES.map(([, key]) => key).filter((key) => key !== 'airlock-classify');
+    expect(scenarioKeys()).toEqual([...listed, 'fixtures'].toSorted());
   });
-
-  it(
-    '[new] all, allSettled, race and any keep shape, failures and deps',
-    () => {
-      expectRegionClean('collections', 3);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] timeout adds TimeoutLimitError unless a fallback is given',
-    () => {
-      expectRegionClean('timeout', 3);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] resource and airlock types and misuse',
-    () => {
-      expectRegionClean('resource-airlock', 3);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] an explicit exported union is checked against classify by assignment',
-    () => {
-      expectRegionClean('airlock-union', 1);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] combinators nested inside use keep inference',
-    () => {
-      expectRegionClean('nesting', 1);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
 
   describe('use of a sub-op with an undeclared error or dep', () => {
     const header = [
@@ -357,53 +286,24 @@ describe('core/typetest', () => {
   });
 
   it(
-    '[new] recover removes exactly the handled tags and refuses unknown ones',
-    () => {
-      expectRegionClean('recover-exact', 1);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] timeout adds TimeoutLimitError to the failures and the fallback form removes the need for it',
-    () => {
-      expectRegionClean('timeout-failures', 1);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
     '[new] a weakened signature is caught',
     () => {
-      expect(fixtureText).toContain(LOOSENED_LINE);
-      const line = fixtureLines.indexOf(LOOSENED_LINE.trimEnd()) + 1;
+      const source = readFileSync(scenarioPath('run'), 'utf8');
+      expect(source).toContain(LOOSENED_LINE);
+      const line = source.split('\n').indexOf(LOOSENED_LINE.trimEnd()) + 1;
       expect(
-        compileFixture().diagnostics.filter((d) => d.line === line || d.line === line - 1),
+        compileFixture().diagnostics.filter(
+          (d) =>
+            resolve(d.file) === scenarioPath('run') && (d.line === line || d.line === line - 1),
+        ),
       ).toEqual([]);
-      const loosened = fixtureText
-        .replace(LOOSENED_LINE, LOOSENED_REPLACEMENT)
-        .replace("'../src/index.ts'", "'../../src/index.ts'")
-        .replace("'../src/index.ts'", "'../../src/index.ts'");
-      const compiled = compileSource(FIXTURE_NAME, loosened);
+      const loosened = source.replace(LOOSENED_LINE, LOOSENED_REPLACEMENT);
+      const compiled = compileSource(RUN_FIXTURE_NAME, loosened, {
+        'fixtures.ts': readFileSync(scenarioPath('fixtures'), 'utf8'),
+      });
       expect(compiled.status).not.toBe(0);
       const onDirective = compiled.diagnostics.filter((d) => d.line === line - 1);
       expect(onDirective.map((d) => d.code)).toContain('TS2578');
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] types infer without any in the library constraints',
-    () => {
-      expectRegionClean('any-op', 0);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] two structurally identical op types from different declarations interoperate',
-    () => {
-      expectRegionClean('interop', 0);
     },
     COMPILE_TIMEOUT_MS,
   );

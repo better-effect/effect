@@ -203,7 +203,7 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
     const dir = await projectWith(BASE);
     const result = await codemodOf(dir, BASE_FILES);
     const sites = provideSites(result, 'autoRunFactoryDeps');
-    expect(sites.map((site) => site.file).sort()).toEqual([
+    expect(sites.map((site) => site.file).toSorted()).toEqual([
       'src/command.ts',
       'src/secrets.test.ts',
     ]);
