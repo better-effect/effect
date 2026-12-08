@@ -95,6 +95,18 @@ describe('schema/sync-doors', () => {
     }
   });
 
+  it('[D-32] a toJSON that gives no JSON text prints <unreadable>', () => {
+    for (const result of [undefined, () => 1, Symbol('none')]) {
+      const input = { value: { toJSON: () => result } };
+      expect(gotLine(['value'], input)).toBe(`value: m, got ${UNREADABLE}`);
+    }
+  });
+
+  it('[regression] [D-32] a nested member with no JSON text is left out of the printed object', () => {
+    const input = { value: { inner: { toJSON: () => undefined } } };
+    expect(gotLine(['value'], input)).toBe('value: m, got {}');
+  });
+
   it('[regression] [D-32] values print as plain text, strings in single quotes', () => {
     const input = {
       count: 12,

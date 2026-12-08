@@ -51,7 +51,7 @@ function scaledText(expression: string, multiplier: number): string {
 }
 
 function declaredIn(text: string, type: string): readonly string[] {
-  return [...declaredBy(asRecord(nodeOf(parse(text), type)))].sort();
+  return [...declaredBy(asRecord(nodeOf(parse(text), type)))].toSorted();
 }
 
 const CORE_RUN = "import { run } from '@better-effect/core';\nexport const f = (x) => run(x);\n";

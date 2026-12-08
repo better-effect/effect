@@ -189,7 +189,7 @@ describe('generate', () => {
     });
     const project = await projectInfo(dir);
     const result = await generateModules(project, ['src/sub/b.ts', 'src/a.ts'], realPorts);
-    expect(result.map((f) => f.module).sort()).toEqual([
+    expect(result.map((f) => f.module).toSorted()).toEqual([
       'airlocks/unknown.ts',
       'src/migrated/duration.ts',
     ]);

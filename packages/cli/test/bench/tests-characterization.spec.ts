@@ -42,7 +42,7 @@ async function exitCodeOf(promise: Promise<unknown>): Promise<number | undefined
 }
 
 function sorted<T extends readonly unknown[]>(rows: readonly T[]): readonly T[] {
-  return [...rows].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  return [...rows].toSorted((a, b) => String(a[0]).localeCompare(String(b[0])));
 }
 
 describe('bench tests characterization', () => {

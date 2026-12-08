@@ -28,8 +28,8 @@ function renderList(directory: Directory, names: readonly string[], name: string
 }
 
 export function renderSubpath(name: string, exported: PackageExports): string {
-  const values = [...exported.values].sort();
-  const types = [...exported.types].sort();
+  const values = [...exported.values].toSorted();
+  const types = [...exported.types].toSorted();
   if (values.length === 0 && types.length === 0) return 'export {};\n';
   return [
     values.length === 0 ? '' : renderList('value', values, name),
@@ -71,7 +71,7 @@ export async function discoverKitPackages(root: string): Promise<readonly string
     if (manifest === undefined || manifest['private'] === true) continue;
     names.push(entry.name);
   }
-  return names.sort();
+  return names.toSorted();
 }
 
 function failureLine(name: string, error: string): void {

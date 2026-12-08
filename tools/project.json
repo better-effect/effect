@@ -6,6 +6,12 @@
   "tags": ["scope:tooling"],
   "targets": {
     "test": {
+      "dependsOn": [
+        {
+          "projects": ["kernel"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "default",
         "^production",

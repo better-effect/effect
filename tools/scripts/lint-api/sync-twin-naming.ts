@@ -9,7 +9,8 @@ import {
   isTypeReferenceNode,
   nameOfDeclaration,
 } from '../airlocks/ts-nodes.ts';
-import { isHidden, isValueExport, relativeFile } from '../lint-api-symbols.ts';
+import { entryExports, isHidden, relativeFile } from '../lint-api-symbols.ts';
+import type { EntryExport } from '../lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
 
 export const SYNC_TWIN_NAMING_RULE = 'sync-twin-naming';
@@ -39,11 +40,7 @@ interface Found {
   readonly callable: PublicCallable;
 }
 
-interface Exported extends Pick<ApiFinding, 'packageName' | 'subpath'> {
-  readonly name: string;
-  readonly target: ts.Symbol;
-  readonly value: boolean;
-}
+interface Exported extends EntryExport, Pick<ApiFinding, 'packageName' | 'subpath'> {}
 
 type Identity = ts.Symbol | ts.Declaration;
 
@@ -256,17 +253,11 @@ function callablesOf(api: PublicApi, exported: Exported): readonly Found[] {
 }
 
 function exportsOf(api: PublicApi, entry: ApiEntry): readonly Exported[] {
-  const checker = api.program.getTypeChecker();
-  const source = api.program.getSourceFile(entry.file);
-  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
-  if (moduleSymbol === undefined) return [];
-  return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
-    packageName: entry.packageName,
-    subpath: entry.subpath,
-    name: exported.name,
-    target:
-      (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
-    value: isValueExport(checker, moduleSymbol, exported.name),
+  const { packageName, subpath } = entry;
+  return entryExports(api.program, entry).map((exported) => ({
+    packageName,
+    subpath,
+    ...exported,
   }));
 }
 

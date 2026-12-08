@@ -8,6 +8,10 @@ export function isConstructorDeclaration(node: ts.Node): node is ts.ConstructorD
   return ts.isConstructorDeclaration(node);
 }
 
+export function isStringLiteral(node: ts.Node): node is ts.StringLiteral {
+  return ts.isStringLiteral(node);
+}
+
 export function modifierFlagsOf(declaration: ts.Declaration): ts.ModifierFlags {
   return ts.getCombinedModifierFlags(declaration);
 }
@@ -30,6 +34,10 @@ export function isInterfaceDeclaration(node: ts.Node): node is ts.InterfaceDecla
   return ts.isInterfaceDeclaration(node);
 }
 
+export function isTypeNode(node: ts.Node): node is ts.TypeNode {
+  return ts.isTypeNode(node);
+}
+
 export function isTypeReferenceNode(node: ts.Node): node is ts.TypeReferenceNode {
   return ts.isTypeReferenceNode(node);
 }
@@ -40,6 +48,38 @@ export function isImportSpecifier(node: ts.Node): node is ts.ImportSpecifier {
 
 export function isPrivateIdentifier(node: ts.Node): node is ts.PrivateIdentifier {
   return ts.isPrivateIdentifier(node);
+}
+
+export function isImportTypeNode(node: ts.Node): node is ts.ImportTypeNode {
+  return ts.isImportTypeNode(node);
+}
+
+export function isUnionTypeNode(node: ts.Node): node is ts.UnionTypeNode {
+  return ts.isUnionTypeNode(node);
+}
+
+export function isIntersectionTypeNode(node: ts.Node): node is ts.IntersectionTypeNode {
+  return ts.isIntersectionTypeNode(node);
+}
+
+export function isParenthesizedTypeNode(node: ts.Node): node is ts.ParenthesizedTypeNode {
+  return ts.isParenthesizedTypeNode(node);
+}
+
+export function isArrayTypeNode(node: ts.Node): node is ts.ArrayTypeNode {
+  return ts.isArrayTypeNode(node);
+}
+
+export function isTupleTypeNode(node: ts.Node): node is ts.TupleTypeNode {
+  return ts.isTupleTypeNode(node);
+}
+
+export function isNamedTupleMember(node: ts.Node): node is ts.NamedTupleMember {
+  return ts.isNamedTupleMember(node);
+}
+
+export function isTypeOperatorNode(node: ts.Node): node is ts.TypeOperatorNode {
+  return ts.isTypeOperatorNode(node);
 }
 
 export function isTypeAliasDeclaration(node: ts.Node): node is ts.TypeAliasDeclaration {
@@ -68,6 +108,10 @@ export function isClassLike(node: ts.Node): node is ts.ClassLikeDeclaration {
 
 export function isFunctionLike(node: ts.Node): node is ts.SignatureDeclaration {
   return ts.isFunctionLike(node);
+}
+
+export function isMappedTypeNode(node: ts.Node): node is ts.MappedTypeNode {
+  return ts.isMappedTypeNode(node);
 }
 
 export function isComputedPropertyName(node: ts.Node): node is ts.ComputedPropertyName {

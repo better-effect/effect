@@ -207,7 +207,7 @@ function reported(checked: readonly Checked[]): {
   readonly code: number;
   readonly lines: readonly string[];
 } {
-  const sorted = [...checked].sort((left, right) => left.number - right.number);
+  const sorted = [...checked].toSorted((left, right) => left.number - right.number);
   const failing = sorted.filter((entry) => entry.verdict !== 'pass');
   const shown = failing.length === 0 ? sorted : failing;
   const code = failing.some((entry) => entry.verdict === 'unreadable')

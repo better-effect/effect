@@ -130,7 +130,7 @@ export const TYPES_ROWS: readonly string[] = [
 export const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];
 
 export function sorted(ids: readonly string[]): string[] {
-  return [...ids].sort();
+  return [...ids].toSorted();
 }
 
 export function plainIds(rulesOfPreset: PresetRules): string[] {

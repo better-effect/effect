@@ -48,7 +48,7 @@ export async function reportedPackages(root: string): Checked<readonly string[]>
       published.push(folder);
     }
   }
-  return ok(published.sort());
+  return ok(published.toSorted());
 }
 
 async function targetDefaults(root: string): Checked<JsonRecord> {

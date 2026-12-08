@@ -154,7 +154,7 @@ describe('render-rules-page text', () => {
   it('[RP-03] sections are sorted by id in code unit order whatever the row order', () => {
     const rows = ['ab-rule', 'a-z', 'Zed', 'a-b'].map((id) => row(id));
     const first = textOf(renderRulesPage(rows));
-    const second = textOf(renderRulesPage([...rows].reverse()));
+    const second = textOf(renderRulesPage([...rows].toReversed()));
     expect(idsOf(first)).toEqual(['Zed', 'a-b', 'a-z', 'ab-rule']);
     expect(second).toBe(first);
   });
@@ -179,7 +179,7 @@ describe('render-rules-page text', () => {
       row('later-rule', { status: 'backlog', messages: {} }),
     ]);
     expect(page.kind).toBe('incomplete');
-    expect(page.kind === 'incomplete' ? [...page.ids].sort() : []).toEqual([
+    expect(page.kind === 'incomplete' ? [...page.ids].toSorted() : []).toEqual([
       'blank-fix-rule',
       'empty-fix-rule',
       'silent-rule',

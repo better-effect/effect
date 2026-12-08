@@ -44,7 +44,7 @@ export function listPublishable(packagesRoot: string): readonly PackageDir[] {
       });
     }
   }
-  return found.sort((a, b) => a.name.localeCompare(b.name));
+  return found.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 function exportTargets(value: unknown, out: string[]): void {
@@ -132,7 +132,7 @@ export interface SumEntry {
 
 export function formatSums(entries: readonly SumEntry[]): string {
   return [...entries]
-    .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
+    .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
     .map((entry) => `${entry.sha256}  ${entry.file}\n`)
     .join('');
 }

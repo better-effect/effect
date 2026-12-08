@@ -268,7 +268,7 @@ describe('lint-api', () => {
       const expected = shippedEntries();
       expect(expected.length).toBeGreaterThan(0);
       const report = checkRepository(REPO_ROOT);
-      expect([...entryNames(report)].sort(byEntry)).toEqual([...expected].sort(byEntry));
+      expect([...entryNames(report)].toSorted(byEntry)).toEqual([...expected].toSorted(byEntry));
       expect(report.findings.map(formatFinding)).toEqual([]);
       const seen: PublicApi[] = [];
       const read = checkRepository(REPO_ROOT, [recorder(seen)]);
