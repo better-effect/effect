@@ -105,10 +105,11 @@ describe('clean-room airlocks', () => {
 
   it('[CRI-09] withTempDirectory gives a folder that exists inside the callback and is gone after it (valid)', async () => {
     const seen: string[] = [];
-    const result = await withTempDirectory(TEMP_PREFIX, (directory) => {
+    const result = await withTempDirectory(TEMP_PREFIX, async (directory) => {
       seen.push(directory);
       writeFileSync(path.join(directory, 'inside.txt'), 'x');
-      return Promise.resolve(existsSync(directory) ? 'inside' : 'missing');
+      const inside = await Promise.resolve(existsSync(directory));
+      return inside ? 'inside' : 'missing';
     });
     expect(valueOf(result)).toBe('inside');
     expect(seen).toHaveLength(1);
@@ -118,9 +119,9 @@ describe('clean-room airlocks', () => {
 
   it('[CRI-10] a rejecting callback gives a CleanRoomError and the folder is still gone (exceptional)', async () => {
     const seen: string[] = [];
-    const result = await withTempDirectory(TEMP_PREFIX, (directory) => {
+    const result = await withTempDirectory(TEMP_PREFIX, async (directory) => {
       seen.push(directory);
-      return Promise.reject(new Error('callback broke'));
+      return await Promise.reject(new Error('callback broke'));
     });
     expect(nameOf(result)).toBe(ERROR_NAME);
     expect(messageOf(result)).toBe('callback broke');
