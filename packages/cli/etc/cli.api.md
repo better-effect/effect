@@ -255,7 +255,7 @@ export interface ComposeResult {
 // @public
 export type Confidence = 'high' | 'medium' | 'low';
 
-// @public
+// @public (undocumented)
 export const DEFAULT_HARNESS_RUNS = 3;
 
 // @public (undocumented)
@@ -397,7 +397,7 @@ export interface ExecResult {
     readonly stdout: string;
 }
 
-// @public
+// @public (undocumented)
 export const EXIT_PRIORITY: readonly ExitCode[];
 
 // @public (undocumented)
@@ -509,7 +509,7 @@ export interface Fs {
     writeText(path: string, content: string): Promise<void>;
 }
 
-// @public
+// @public (undocumented)
 export const GATE_LIMITS: {
     readonly bundle: 1;
     readonly throughput: 0.9;
@@ -519,16 +519,19 @@ export const GATE_LIMITS: {
     readonly coldStart: 1.1;
 };
 
-// @public
+// @public (undocumented)
 export interface GateMiss {
     // (undocumented)
     readonly after: number;
     // (undocumented)
     readonly before: number;
+    // (undocumented)
     readonly entry?: string;
+    // (undocumented)
     readonly gate: string;
     // (undocumented)
     readonly limit: number;
+    // (undocumented)
     readonly measure?: 'min' | 'minGzip';
 }
 
@@ -586,7 +589,7 @@ export interface HarnessChoice {
     readonly report?: string;
 }
 
-// @public
+// @public (undocumented)
 export interface HarnessMeasures {
     // (undocumented)
     readonly measureBundles: typeof measureBundles;
@@ -603,17 +606,19 @@ export interface HarnessMeasures {
 // @public (undocumented)
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
 
-// @public
+// @public (undocumented)
 export interface HarnessOptions {
+    // (undocumented)
     readonly gate: boolean;
     // (undocumented)
     readonly measures?: Partial<HarnessMeasures>;
+    // (undocumented)
     readonly runs: number;
     // (undocumented)
     readonly runtime?: RuntimeOptions;
 }
 
-// @public
+// @public (undocumented)
 export interface HarnessResult {
     // (undocumented)
     readonly bundle: {
@@ -622,7 +627,9 @@ export interface HarnessResult {
     };
     // (undocumented)
     readonly entries: EntryMap;
+    // (undocumented)
     readonly exitCode: 0 | 4 | 5;
+    // (undocumented)
     readonly gateMisses: readonly GateMiss[];
     // (undocumented)
     readonly machine: MachineInfo;
@@ -680,10 +687,10 @@ export interface Io {
 // @public (undocumented)
 export function launcherFor(name: HarnessName, ports: Ports): PolishHarness;
 
-// @public
+// @public (undocumented)
 export const LOCKFILE_NAMES: readonly string[];
 
-// @public
+// @public (undocumented)
 export interface MachineInfo {
     // (undocumented)
     readonly arch: string;
@@ -728,7 +735,7 @@ export interface MappingRow {
     readonly target?: string;
 }
 
-// @public
+// @public (undocumented)
 export const MAPPINGS_HASH_UNAVAILABLE = "unavailable";
 
 // @public (undocumented)
@@ -1006,20 +1013,24 @@ export interface PolishRound {
 // @public (undocumented)
 export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock' | 'env'>;
 
-// @public
+// @public (undocumented)
 export function preflight(project: ProjectInfo, ports: Ports, options?: PreflightOptions): Promise<PreflightResult>;
 
-// @public
+// @public (undocumented)
 export interface PreflightOptions {
+    // (undocumented)
     readonly allowNodeMismatch?: boolean;
+    // (undocumented)
     readonly nodeVersion?: string;
 }
 
-// @public
+// @public (undocumented)
 export interface PreflightResult {
     // (undocumented)
     readonly exitCode: 0 | 6;
+    // (undocumented)
     readonly gitSha: string;
+    // (undocumented)
     readonly node: {
         readonly version: string;
         readonly engines: string | undefined;
@@ -1028,6 +1039,7 @@ export interface PreflightResult {
     };
     // (undocumented)
     readonly ok: boolean;
+    // (undocumented)
     readonly problems: readonly string[];
 }
 
@@ -1157,7 +1169,7 @@ export function runCheckCommand(args: readonly string[], project: ProjectInfo, p
 // @public (undocumented)
 export function runCodemod(options: CodemodOptions, ports: Ports): Promise<CodemodResult>;
 
-// @public
+// @public (undocumented)
 export function runHarness(before: Worktree, after: Worktree, options: HarnessOptions, ports: Ports): Promise<HarnessResult>;
 
 // @public (undocumented)
@@ -1236,7 +1248,7 @@ export interface RuntimeSeries {
     readonly proxy: boolean;
 }
 
-// @public
+// @public (undocumented)
 export function satisfiesRange(version: string, range: string): boolean;
 
 // @public (undocumented)
