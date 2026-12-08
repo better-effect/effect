@@ -15,7 +15,7 @@ export const JSCPD_CONFIG = '.jscpd.json';
 export const OXLINT_CONFIG = '.oxlintrc.json';
 export const IGNORE_KEY = 'ignorePatterns';
 export const GENERATOR_FORMS =
-  'nx:<target>, script:<path of package.json>:<script>, tool:pnpm, tool:rstest';
+  'nx:<target>, script:<path of package.json>:<script>, tool:pnpm, tool:rstest, tool:nx';
 export const GATE_FORMS = 'spec:<path>, ci:<fragment of ci.yml>, check:<target>';
 export const EXIT_CLEAN = 0;
 export const EXIT_FINDINGS = 1;
@@ -50,6 +50,7 @@ export const EXTERNAL_TOOLS: Readonly<Record<string, (manifest: JsonRecord) => b
   Object.freeze({
     pnpm: (manifest) => String(manifest['packageManager']).startsWith('pnpm@'),
     rstest: (manifest) => '@rstest/core' in recordOf(manifest['devDependencies']),
+    nx: (manifest) => 'nx' in recordOf(manifest['devDependencies']),
   });
 
 export type Inspection =
