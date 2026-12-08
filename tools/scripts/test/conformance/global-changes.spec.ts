@@ -126,6 +126,16 @@ describe('PC-056 importing an entry changes no global', () => {
     expect(specifiers.filter((specifier) => !specifier.startsWith('node:'))).toEqual([]);
   });
 
+  it('[PGC-07] [regression] the source scan finds the tool package entries and the published scan skips them', () => {
+    const source = packageEntries(packages).map((url) => relativeTo(root, url));
+    expect(source).toContain('packages/tools/release-version/src/index.ts');
+    const published = packageEntries(packages, { published: true }).map((url) =>
+      relativeTo(root, url),
+    );
+    expect(published.length).toBeGreaterThan(0);
+    expect(published.filter((entry) => entry.startsWith('packages/tools/'))).toEqual([]);
+  });
+
   it('[PC-056:10] every JavaScript entry of every package is found from the manifests', () => {
     const found = packageEntries(packages).map((url) => relativeTo(root, url));
     const expected = SOURCE_PACKAGES.map((name) => `packages/${name}/src/index.ts`);
