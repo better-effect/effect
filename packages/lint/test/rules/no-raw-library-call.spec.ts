@@ -256,6 +256,8 @@ const SKIPPED: readonly Probe[] = [
   typedAs('an optional never through an alias', '{ then?: Never }', ['type Never = never;']),
 ];
 
+const REMAP = 'type Remap<T> = { [K in keyof T]: () => void };';
+
 const REPORTED: readonly Probe[] = [
   { label: 'a promise', from: 'http-lib', names: 'get', call: 'get(url)' },
   { label: 'a string or a promise-like', from: 'http-lib', names: 'maybe', call: 'maybe(url)' },
@@ -266,6 +268,16 @@ const REPORTED: readonly Probe[] = [
   typedAs('a then that is a string', '{ then: string }'),
   typedAs('an optional then that is undefined', '{ then?: undefined }'),
   typedAs('an optional then from a mapped type', "Partial<Record<'then', never>>"),
+  typedAs('[regression] a then method that returns never', '{ then(): never }'),
+  typedAs('[regression] an optional then method that returns never', '{ then?(): never }'),
+  typedAs('[regression] a mapped never that became a method', 'Remap<{ then: never }>', [REMAP]),
+  typedAs('[regression] a mapped optional never that became a method', 'Remap<{ then?: never }>', [
+    REMAP,
+  ]),
+  typedAs(
+    '[regression] a string with a then method that returns never',
+    'string & { then(): never }',
+  ),
   loose('object', 'build()'),
   loose('an empty object type', 'empty()'),
   loose('the global Object', 'global()'),
