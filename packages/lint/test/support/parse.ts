@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import type { ESTree, Node, Scope, SourceCode } from '@oxlint/plugins';
 import { Linter, SourceCode as EslintSourceCode } from 'eslint';
-import type { ESLint } from 'eslint';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import tseslint from 'typescript-eslint';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
 import { isRecord } from '../../src/kit/ast.ts';
+import { eslintPluginOf } from '../harness.ts';
 
 type Program = ESTree.Program;
 
@@ -42,10 +42,6 @@ function isSourceCode(value: unknown): value is SourceCode {
 
 function isNodeValue(value: unknown): value is Node {
   return isRecord(value) && typeof value['type'] === 'string';
-}
-
-function isEslintPlugin(value: unknown): value is ESLint.Plugin {
-  return isRecord(value) && isRecord(value['rules']);
 }
 
 function link(node: object, parent: unknown): void {
@@ -118,14 +114,13 @@ export function lintWith(
   filename = 'file.ts',
 ): Linter.LintMessage[] {
   const plugin = eslintCompatPlugin({ meta: { name: 'kit' }, rules: { subject: rule } });
-  assert(isEslintPlugin(plugin), 'the plugin is not an object of rules');
   return new Linter().verify(
     code,
     [
       {
         files: ['**/*.ts'],
         languageOptions: { parser: tseslint.parser },
-        plugins: { kit: plugin },
+        plugins: { kit: eslintPluginOf(plugin) },
         rules: { 'kit/subject': ['error', ...options] },
       },
     ],
