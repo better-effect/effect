@@ -93,7 +93,13 @@ export const SYNC_CONTRACT = 'packages/kernel/src/fake-clock.ts';
 
 export const CHECKED_NEIGHBOUR = 'packages/kernel/src/other-clock.ts';
 
-export const THROWING_CONFIG = "throw new Error('config boom');\n";
+export const CONFIG_MARKER = 'config boom';
+
+export const THROWING_CONFIG = `throw new Error('${CONFIG_MARKER}');\n`;
+
+export const STARTUP_WARNING = '--import=data:text/javascript,process.emitWarning(%22startup%22)';
+
+export const WARNING_LINE = /Warning: startup/;
 
 export const CONFIG = `import tseslint from 'typescript-eslint';
 
@@ -169,7 +175,8 @@ export function expectPass(result: Run, line: string): void {
 
 export function expectNotEnforced(result: Run): void {
   expectPass(result, NOT_ENFORCED);
-  expect(result.stderr).toBe('');
+  expect(result.stderr).not.toMatch(DID_NOT_LOAD);
+  expect(result.stderr).not.toContain(CONFIG_MARKER);
 }
 
 export function expectRefusal(result: Run, message: RegExp): void {
