@@ -13,6 +13,15 @@ import {
 } from './support/project.ts';
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
+const EXPECTED_RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
+  '@better-effect/core': '0.1.0-alpha.0',
+  '@better-effect/wire': '0.1.0-alpha.0',
+  '@better-effect/cache': '0.1.0-alpha.0',
+  '@better-effect/schedule': '0.1.0-alpha.0',
+  '@better-effect/test': '0.1.0-alpha.0',
+  '@better-effect/kit': '0.1.0-alpha.0',
+  '@better-effect/schema': '0.1.0-alpha.0',
+});
 const REGISTRY: DepSource = { kind: 'registry' };
 
 const ORIGINAL = `{
@@ -241,7 +250,7 @@ describe('deps', () => {
 
   it('[deps] the release versions cannot be changed at run time', () => {
     expect(Object.isFrozen(RELEASE_VERSIONS)).toBe(true);
-    for (const version of Object.values(RELEASE_VERSIONS)) expect(version).toMatch(SEMVER);
+    expect(RELEASE_VERSIONS).toEqual(EXPECTED_RELEASE_VERSIONS);
   });
 
   it('[deps] kit style adds only the kit package', async () => {
