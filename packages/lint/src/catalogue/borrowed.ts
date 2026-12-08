@@ -219,6 +219,12 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     specRule('jest/no-identical-title'),
     specRule('jest/no-standalone-expect'),
     specRule('jest/valid-expect-in-promise'),
+    specRule('jest/consistent-test-it', [{ fn: 'it', withinDescribe: 'it' }]),
+    specRule('jest/no-alias-methods'),
+    specRule('jest/no-duplicate-hooks'),
+    specRule('jest/prefer-to-be'),
+    specRule('jest/prefer-to-have-length'),
+    specRule('jest/valid-title', [{ ignoreTypeOfDescribeName: true, ignoreTypeOfTestName: true }]),
     ...PRESET_ROWS,
   ]),
 );
