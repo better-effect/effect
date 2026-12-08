@@ -275,7 +275,7 @@ runRuleCases(NAME, noHandleInOpBodyRule, { valid, invalid }, { hosts: ['eslint',
 
 describe('no-handle-in-op-body options', () => {
   it('[no-handle-in-op-body] the default handle names are exactly memo, batch, lazy, resourceMap and wire', () => {
-    expect(DEFAULT_HANDLE_NAMES).toEqual(['memo', 'batch', 'lazy', 'resourceMap', 'wire']);
+    expect(DEFAULT_HANDLE_NAMES).toStrictEqual(['memo', 'batch', 'lazy', 'resourceMap', 'wire']);
   });
   it('[no-handle-in-op-body] accepts no option and a list of exported names', () => {
     expect(acceptsOptions(NAME, noHandleInOpBodyRule, [])).toBe(true);

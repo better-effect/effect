@@ -124,7 +124,7 @@ runRuleCases(
 
 describe('no-instant-network-retry options', () => {
   it('[no-instant-network-retry] the exported default lists the documented network calls', () => {
-    expect(DEFAULT_NETWORK_CALLS).toEqual(['fetch', 'send', 'request']);
+    expect(DEFAULT_NETWORK_CALLS).toStrictEqual(['fetch', 'send', 'request']);
   });
 
   it('[no-instant-network-retry] a valid option value is accepted', () => {
