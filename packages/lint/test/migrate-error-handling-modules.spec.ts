@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -24,7 +25,7 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
 
 async function load(name: string): Promise<Readonly<Record<string, unknown>>> {
   const loaded: unknown = await import(pathToFileURL(join(RULES_DIR, name)).href);
-  if (!isObject(loaded)) throw new Error(`${name} did not load as a module`);
+  assert(isObject(loaded), `${name} did not load as a module`);
   return loaded;
 }
 
@@ -32,7 +33,7 @@ describe('lint/migrate-error-handling-modules', () => {
   it('[EH-01] [regression] the entry keeps its one runtime export (valid)', async () => {
     const entry = await load(ENTRY_NAME);
 
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[EH-02] the recover module exports exactly its four names (valid)', async () => {
@@ -40,7 +41,7 @@ describe('lint/migrate-error-handling-modules', () => {
 
     const loaded = await load(MODULE_NAME);
 
-    expect(Object.keys(loaded).sort()).toEqual([...MODULE_EXPORTS].sort());
+    expect(Object.keys(loaded).toSorted()).toEqual([...MODULE_EXPORTS].toSorted());
   });
 
   it('[EH-03] the entry and the recover module stay within 400 lines (exceptional)', () => {

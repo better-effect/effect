@@ -97,7 +97,7 @@ async function migrate(file: string, source: string): Promise<Migrated> {
   const dir = await makeProject({ [file]: source, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const result = await codemod(dir, file);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return { dir, text: await readFileText(dir, file), result };
 }
 
@@ -112,7 +112,7 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
 
 async function expectStable(dir: string, file: string, text: string): Promise<void> {
   const again = await codemod(dir, file);
-  expect(again.changedFiles).toEqual([]);
+  expect(again.changedFiles).toStrictEqual([]);
   expect(await readFileText(dir, file)).toBe(text);
 }
 
@@ -177,7 +177,7 @@ describe('codemod over a fallible cache lookup (T-1400)', () => {
 
   it('[T-1400] a read of a member path cache is left as before and the run does not throw', async () => {
     const { text, result } = await migrate('src/member.ts', MEMBER_PATH);
-    expect(result.errors).toEqual([]);
+    expect(result.errors).toStrictEqual([]);
     expect(text).not.toContain('errors: ErrorOf<ReturnType<typeof caches');
     expect(text).toContain("op('main')");
   }, 120_000);

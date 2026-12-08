@@ -54,7 +54,7 @@ function mergeRows(rows: readonly ExportRow[]): readonly ExportRow[] {
       key,
       found === undefined
         ? row
-        : { ...found, kinds: [...new Set([...found.kinds, ...row.kinds])].sort(byText) },
+        : { ...found, kinds: [...new Set([...found.kinds, ...row.kinds])].toSorted(byText) },
     );
   }
   return [...merged.values()];
@@ -181,7 +181,7 @@ export function groupTable(
 ): string[] {
   const rows = doc.rows
     .filter((r) => group.dispositions.includes(r.disposition))
-    .sort((a, b) => {
+    .toSorted((a, b) => {
       const byName = byText(a.name, b.name);
       return byName === 0 ? byText(a.instead, b.instead) : byName;
     });

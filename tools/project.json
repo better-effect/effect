@@ -6,6 +6,7 @@
   "tags": ["scope:tooling"],
   "targets": {
     "test": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "inputs": [
         "default",
         "^production",
@@ -39,9 +40,7 @@
       "options": {
         "commands": [
           "oxlint --deny-warnings tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "node --conditions=@better-effect/source tools/scripts/check-unused-disables.ts"
+          "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts"
         ],
         "parallel": false
       }
@@ -183,6 +182,7 @@
       }
     },
     "vocabulary": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {

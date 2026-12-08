@@ -55,6 +55,8 @@ export {
   isTransient,
 } from './airlock.ts';
 export type { Airlock, AirlockBaseOptions, AirlockOptions, FailureClass } from './airlock.ts';
+export { airlockSync } from './airlock-sync.ts';
+export type { SyncResult } from './airlock-sync.ts';
 export {
   AbandonedWork,
   DEFAULT_ABANDON_AFTER,

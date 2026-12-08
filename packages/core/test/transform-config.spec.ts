@@ -93,7 +93,7 @@ describe('core/transform', () => {
         },
       );
       expect(typeof built).toBe('function');
-      expect(counters).toEqual({ source: 0, f: 0, g: 0, h: 0 });
+      expect(counters).toStrictEqual({ source: 0, f: 0, g: 0, h: 0 });
     });
   }
 
@@ -120,10 +120,10 @@ describe('core/transform', () => {
       },
     );
     const first = await run(wrapped, {});
-    expect(first).toEqual({ kind: 'ok', value: 'xghf' });
-    expect(counters).toEqual({ source: 1, f: 1, g: 1, h: 1 });
+    expect(first).toStrictEqual({ kind: 'ok', value: 'xghf' });
+    expect(counters).toStrictEqual({ source: 1, f: 1, g: 1, h: 1 });
     await run(wrapped, {});
-    expect(counters).toEqual({ source: 2, f: 2, g: 2, h: 2 });
+    expect(counters).toStrictEqual({ source: 2, f: 2, g: 2, h: 2 });
   });
 
   it('[B-Config-coreother01-08] a handler runs for a missing key and for an invalid value', async () => {
@@ -134,13 +134,13 @@ describe('core/transform', () => {
         return 'default for ' + error.message;
       });
     const missing = await run(recovered({}), {});
-    expect(seen.length).toBe(1);
+    expect(seen).toHaveLength(1);
     expect(seen[0]).toBeInstanceOf(ConfigProblem);
     expect(seen[0]?.reason).toBe('missing');
     expect(missing.kind).toBe('ok');
     expect(missing.kind === 'ok' ? missing.value : '').toContain('PORT');
     const invalid = await run(recovered({ PORT: 'abc' }), {});
-    expect(seen.length).toBe(2);
+    expect(seen).toHaveLength(2);
     expect(seen[1]?.reason).toBe('invalid');
     expect(invalid.kind === 'ok' ? invalid.value : '').toContain('PORT');
   });
@@ -150,11 +150,11 @@ describe('core/transform', () => {
       readKey('FALLBACK_PORT', { FALLBACK_PORT: '81' }),
     );
     const present = await run(orElse(readKey('PORT', { PORT: '80' }), handler.fn), {});
-    expect(present).toEqual({ kind: 'ok', value: '80' });
-    expect(handler.calls.length).toBe(0);
+    expect(present).toStrictEqual({ kind: 'ok', value: '80' });
+    expect(handler.calls).toHaveLength(0);
     const absent = await run(orElse(readKey('PORT', {}), handler.fn), {});
-    expect(absent).toEqual({ kind: 'ok', value: '81' });
-    expect(handler.calls.length).toBe(1);
+    expect(absent).toStrictEqual({ kind: 'ok', value: '81' });
+    expect(handler.calls).toHaveLength(1);
   });
 
   it('[B-Config-coreother01-08] sequential reads fail with their own path', async () => {
@@ -173,6 +173,6 @@ describe('core/transform', () => {
       orElse(body, (e) => e.path),
       {},
     );
-    expect(recovered).toEqual({ kind: 'ok', value: 'PORT' });
+    expect(recovered).toStrictEqual({ kind: 'ok', value: 'PORT' });
   });
 });

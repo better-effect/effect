@@ -18,7 +18,9 @@ import { RUNNING_ROWS } from './rows/migrate/running.ts';
 import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 
-const BORDER: readonly string[] = Object.freeze(['packages/kernel', 'tools/scripts/airlocks']);
+const BORDER: readonly string[] = Object.freeze(['packages/kernel']);
+
+const TOOLS_BORDER: readonly string[] = Object.freeze(['tools/scripts/airlocks']);
 const TYPE_IMPORT_OPTIONS = Object.freeze({
   prefer: 'type-imports',
   fixStyle: 'separate-type-imports',
@@ -55,7 +57,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'explicit-return-type',
-      internal: [{ gate: 'root', level: 'off', reason: 'PT-15' }],
+      internal: [rootOff(TS, 'DL-379'), { gate: 'root', level: 'error', files: SRC }],
       requires: [{ flag: 'isolatedDeclarations', value: false }],
       goal: 'Exported functions declare their return type, so op types stay visible',
       severity: 'warn',
@@ -1135,18 +1137,19 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'no-raw-throwing-call',
-      docRow: 'lint-and-tooling-plan §3.2 #49',
-      goal: 'Third-party calls go through an airlock (G1)',
+      id: 'no-raw-library-call',
+      renamedFrom: 'no-raw-throwing-call',
+      docRow: 'lint-and-tooling-plan §3.2e #64',
+      goal: 'Library promises inside ops go through an airlock (G1, G2, DL-122)',
       severity: 'warn',
       needs: 'syntax-subset',
       fix: 'none',
       letter: 'R',
       status: 'built',
       messages: {
-        rawThrowingCall: [
-          'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
-          "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
+        rawLibraryCall: [
+          'Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed',
+          "Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
         ],
       },
     }),
@@ -1349,7 +1352,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         rawCatch: [
           'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
-          'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+          'read the outcome with `settle`, or with `settleSync` for a synchronous call, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
         ],
         promiseCatch: [
           '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
@@ -1393,7 +1396,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'airlock-at-edges',
-      internal: [changedError({ allowDirs: BORDER })],
+      internal: [changedError({ allowDirs: BORDER, airlockDirs: TOOLS_BORDER })],
       goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
       severity: 'error',
       needs: 'syntax',
@@ -1404,6 +1407,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         airlockOutsideEdge: [
           '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
           'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+        ],
+        borderConfigUnreadable: [
+          '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+          'make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule',
         ],
       },
       status: 'built',
@@ -1430,7 +1437,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'unwrap-at-edges',
-      internal: [changedError({ allowDirs: BORDER, anywhere: true })],
+      internal: [changedError({ allowDirs: BORDER, airlockDirs: TOOLS_BORDER, anywhere: true })],
       goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62); with `anywhere`, only a border folder or the kernel calls it (DL-196)',
       severity: 'error',
       needs: 'syntax-subset',
@@ -1445,6 +1452,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         unwrapOutsideEdge: [
           '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
           'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
+        ],
+        borderConfigUnreadable: [
+          '`unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+          'make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule',
         ],
         useUse: [
           'This `unwrap` wraps `await run(...)` inside an op',

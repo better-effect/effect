@@ -44,7 +44,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
       ),
     );
     const found = findUndeclaredUses(program, file);
-    expect(summarize(found, file)).toEqual([dbMissing("op<{ errors: NetError }>('parent')")]);
+    expect(summarize(found, file)).toStrictEqual([dbMissing("op<{ errors: NetError }>('parent')")]);
     const [item] = found;
     expect(item?.callNode.getText(file)).toBe('ctx.use(failsDb)');
     expect(item?.opNode.getText(file).startsWith("op<{ errors: NetError }>('parent')(")).toBe(true);
@@ -64,7 +64,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([
+    ).toStrictEqual([
       {
         kind: 'dep',
         name: 'db',
@@ -87,7 +87,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([
+    ).toStrictEqual([
       { kind: 'error', name: 'DbError', argument: 'failsBoth', builder },
       { kind: 'error', name: 'NetError', argument: 'failsBoth', builder },
       { kind: 'dep', name: 'cache', argument: 'failsBoth', builder },
@@ -114,7 +114,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([
+    ).toStrictEqual([
       { kind: 'error', name: 'DbError', argument: 'either', builder },
       { kind: 'error', name: 'NetError', argument: 'either', builder },
       { kind: 'dep', name: 'db', argument: 'either', builder },
@@ -147,7 +147,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           "  op<{ errors: E; deps: R }>('generic')(async (ctx) => ctx.use(sub));",
         ),
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[UU-05] a dep that the op declares with a type that does not fit, or as optional, is named', () => {
@@ -160,7 +160,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([
+    ).toStrictEqual([
       {
         kind: 'dep',
         name: 'db',
@@ -177,7 +177,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([
+    ).toStrictEqual([
       {
         kind: 'dep',
         name: 'db',
@@ -210,7 +210,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
       ),
     ];
     for (const source of sources) {
-      expect(itemsOf(source), source).toEqual([dbMissing(owner)]);
+      expect(itemsOf(source), source).toStrictEqual([dbMissing(owner)]);
     }
     const inner = "op<{ errors: NetError }>('inner')";
     expect(
@@ -225,7 +225,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([dbMissing(inner)]);
+    ).toStrictEqual([dbMissing(inner)]);
     expect(
       itemsOf(
         lines(
@@ -234,7 +234,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([dbMissing("op('bare')")]);
+    ).toStrictEqual([dbMissing("op('bare')")]);
   });
 
   it('[UU-07] a nested op that calls the use of the outer context points at the outer op, also when both specs are equal', () => {
@@ -248,7 +248,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([dbMissing(outer)]);
+    ).toStrictEqual([dbMissing(outer)]);
     expect(
       itemsOf(
         lines(
@@ -258,7 +258,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([dbMissing(outer)]);
+    ).toStrictEqual([dbMissing(outer)]);
   });
 
   it('[UU-08] a failure without a literal name, or a type parameter, is named by the type text of the checker', () => {
@@ -274,7 +274,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([
+    ).toStrictEqual([
       { kind: 'error', name: 'string', argument: 'plainString', builder },
       { kind: 'error', name: 'unknown', argument: 'unknownFail', builder },
     ]);
@@ -285,7 +285,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           "  op('loose')(async (ctx) => ctx.use(sub));",
         ),
       ),
-    ).toEqual([{ kind: 'error', name: 'E', argument: 'sub', builder }]);
+    ).toStrictEqual([{ kind: 'error', name: 'E', argument: 'sub', builder }]);
     expect(
       itemsOf(
         lines(
@@ -293,7 +293,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           "  op('loose')(async (ctx) => ctx.use(sub));",
         ),
       ),
-    ).toEqual([{ kind: 'dep', name: 'R', argument: 'sub', builder }]);
+    ).toStrictEqual([{ kind: 'dep', name: 'R', argument: 'sub', builder }]);
   });
 
   it('[UU-09] a use that @ts-expect-error or @ts-ignore covers gives no item', () => {
@@ -308,7 +308,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[UU-09] only the covered use is dropped when a second use of the same op is rejected', () => {
@@ -322,7 +322,9 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([{ kind: 'error', name: 'NetError', argument: 'failsNet', builder: "op('half')" }]);
+    ).toStrictEqual([
+      { kind: 'error', name: 'NetError', argument: 'failsNet', builder: "op('half')" },
+    ]);
   });
 
   it('[UU-10] the use member of another object, or a helper without an enclosing op, gives no item', () => {
@@ -336,7 +338,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '});',
         ),
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
     expect(
       itemsOf(
         lines(
@@ -345,7 +347,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
           '}',
         ),
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[UU-11] incomplete or wrong code gives no item and does not throw', () => {
@@ -367,7 +369,7 @@ describe('[undeclared-uses][DL-327] findUndeclaredUses lists the use() calls who
     ];
     for (const source of sources) {
       expect(() => itemsOf(source), source).not.toThrow();
-      expect(itemsOf(source), source).toEqual([]);
+      expect(itemsOf(source), source).toStrictEqual([]);
     }
   });
 });

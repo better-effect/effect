@@ -54,14 +54,14 @@ describe('mapping table [phase3]', () => {
   });
 
   it('[mapping-phase3] every entry owned by a migrate rule is auto', () => {
-    expect(nonAutoMigrateKeys(MAPPING)).toEqual([]);
+    expect(nonAutoMigrateKeys(MAPPING)).toStrictEqual([]);
   });
 
   it('[mapping-phase3] the table property rejects a migrate entry with suggest or manual', () => {
     const base = entryOf('Effect', 'gen');
-    expect(nonAutoMigrateKeys([{ ...base, fix: 'suggest' }])).toEqual(['Effect.gen']);
-    expect(nonAutoMigrateKeys([{ ...base, fix: 'manual' }])).toEqual(['Effect.gen']);
-    expect(nonAutoMigrateKeys([base])).toEqual([]);
+    expect(nonAutoMigrateKeys([{ ...base, fix: 'suggest' }])).toStrictEqual(['Effect.gen']);
+    expect(nonAutoMigrateKeys([{ ...base, fix: 'manual' }])).toStrictEqual(['Effect.gen']);
+    expect(nonAutoMigrateKeys([base])).toStrictEqual([]);
   });
 
   it('[mapping-phase3] the generic C08 rows stay manual with outcome fallback', () => {
@@ -177,8 +177,8 @@ describe('mapping table [phase3]', () => {
 
   it('[mapping-phase3] every generated name maps to exactly one generated module', () => {
     const names = GENERATED_NAMES.map((entry) => entry.name);
-    expect([...names].sort()).toEqual(Object.keys(EXPECTED_GENERATED).sort());
-    expect(duplicates(names)).toEqual([]);
+    expect([...names].toSorted()).toStrictEqual(Object.keys(EXPECTED_GENERATED).toSorted());
+    expect(duplicates(names)).toStrictEqual([]);
     for (const [name, module] of Object.entries(EXPECTED_GENERATED)) {
       expect(generatedModuleOf(name), name).toBe(module);
     }
@@ -193,7 +193,7 @@ describe('mapping table [phase3]', () => {
   });
 
   it('[mapping-phase3] a duplicate name is detected and an unknown name has no module', () => {
-    expect(duplicates(['a', 'b', 'a'])).toEqual(['a']);
+    expect(duplicates(['a', 'b', 'a'])).toStrictEqual(['a']);
     expect(generatedModuleOf('noSuchGeneratedName')).toBeUndefined();
   });
 });

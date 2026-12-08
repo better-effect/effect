@@ -33,7 +33,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-pipe-chains',
   'no-platform-duplicate',
   'no-promise-all-in-op',
-  'no-raw-throwing-call',
+  'no-raw-library-call',
   'no-renamed-api',
   'no-result-in-factory',
   'no-retry-if',
@@ -67,7 +67,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
   'no-instant-network-retry',
   'no-manual-release',
   'no-promise-all-in-op',
-  'no-raw-throwing-call',
+  'no-raw-library-call',
   'no-shared-op-state',
   'no-signal-swallow',
   'no-suspicious-duration',
@@ -130,7 +130,7 @@ export const TYPES_ROWS: readonly string[] = [
 export const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];
 
 export function sorted(ids: readonly string[]): string[] {
-  return [...ids].sort();
+  return [...ids].toSorted();
 }
 
 export function plainIds(rulesOfPreset: PresetRules): string[] {

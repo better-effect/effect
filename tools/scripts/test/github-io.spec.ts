@@ -86,7 +86,7 @@ describe('github-io', () => {
     await withServer(answering(200, '{"value":42}'), async (harness) => {
       const outcome = await getJson(harness.origin, PULL_PATH, TOKEN);
       expect(outcome.kind).toBe('ok');
-      if (outcome.kind === 'ok') expect(outcome.value).toEqual({ value: 42 });
+      if (outcome.kind === 'ok') expect(outcome.value).toStrictEqual({ value: 42 });
       const [received] = harness.received;
       expect(received?.authorization).toBe(`Bearer ${TOKEN}`);
       expect(received?.accept).toBe('application/vnd.github+json');
@@ -150,8 +150,8 @@ describe('github-io', () => {
           const outcome = await getJson(first.origin, path, TOKEN);
           expect(outcome.kind).toBe('failure');
         }
-        expect(first.received.length).toBe(0);
-        expect(second.received.length).toBe(0);
+        expect(first.received).toHaveLength(0);
+        expect(second.received).toHaveLength(0);
       });
     });
   });
@@ -166,8 +166,8 @@ describe('github-io', () => {
       await withServer(redirecting, async (first) => {
         const outcome = await getJson(first.origin, PULL_PATH, TOKEN);
         expect(outcome.kind).toBe('failure');
-        expect(second.received.length).toBe(0);
-        expect(first.received.length).toBe(1);
+        expect(second.received).toHaveLength(0);
+        expect(first.received).toHaveLength(1);
       });
     });
   });

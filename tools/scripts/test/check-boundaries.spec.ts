@@ -193,7 +193,7 @@ describe('check-boundaries', () => {
     ];
     const result = await run(makeWorkspace([CORE], edges));
     expect(result.code).toBe(0);
-    expect(parseGraph(nxGraph([CORE], edges)).edges).toEqual([]);
+    expect(parseGraph(nxGraph([CORE], edges)).edges).toStrictEqual([]);
   });
 
   it('[BD-07] tags are mandatory', async () => {
@@ -260,7 +260,7 @@ describe('check-boundaries', () => {
       ['kit', 'wire'],
       ['kit', 'test'],
     ];
-    expect(violationsOf([KIT, CORE, WIRE, TEST], edges)).toEqual([]);
+    expect(violationsOf([KIT, CORE, WIRE, TEST], edges)).toStrictEqual([]);
   });
 
   it('[BD-12] with the shipped rules a kit may not import a plugin or a tooling project', () => {

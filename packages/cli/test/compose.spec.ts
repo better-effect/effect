@@ -120,7 +120,7 @@ describe('compose', () => {
       },
       bundlerEntries: ['src/lambda.ts', 'src/index.ts'],
     });
-    expect(findEntries(project)).toEqual([
+    expect(findEntries(project)).toStrictEqual([
       { file: 'src/cli.ts', origins: ['bin'] },
       { file: 'src/index.ts', origins: ['main', 'exports', 'bundler'] },
       { file: 'src/lambda.ts', origins: ['bundler'] },
@@ -142,8 +142,8 @@ describe('compose', () => {
       });
       const graph = buildGraph(program, join(dir, 'src/index.ts'));
       expect(graph.entry).toBe(join(dir, 'src/index.ts'));
-      expect(graph.cycle).toEqual([]);
-      expect(graph.factories).toEqual([
+      expect(graph.cycle).toStrictEqual([]);
+      expect(graph.factories).toStrictEqual([
         { key: 'routerConfig', file: join(dir, 'src/config.ts'), reads: [] },
         { key: 'queue', file: join(dir, 'src/aws.ts'), reads: ['routerConfig'] },
       ]);
@@ -157,9 +157,11 @@ describe('compose', () => {
       const dir = await makeProject(ROUTER_FILES);
       const project = await projectInfo(dir, { bundlerEntries: ['src/index.ts'] });
       const result = await compose(project, realPorts);
-      expect(result.changedFiles).toEqual(['src/index.ts']);
-      expect(result.entries).toEqual([{ entry: 'src/index.ts', kind: 'lambda', factories: 2 }]);
-      expect(result.fallbacks).toEqual([]);
+      expect(result.changedFiles).toStrictEqual(['src/index.ts']);
+      expect(result.entries).toStrictEqual([
+        { entry: 'src/index.ts', kind: 'lambda', factories: 2 },
+      ]);
+      expect(result.fallbacks).toStrictEqual([]);
       const index = await readFileText(dir, 'src/index.ts');
       expect(index).toMatch(
         /const factories = \{[^}]*configFactories[^}]*awsFactories[^}]*\} satisfies Factories</,
@@ -185,8 +187,8 @@ describe('compose', () => {
       const dir = await makeProject(TWO_ENTRY_FILES);
       const project = await projectInfo(dir);
       const result = await compose(project, realPorts);
-      expect(result.changedFiles.slice().sort()).toEqual(['src/a.ts', 'src/b.ts']);
-      expect(result.entries).toEqual([
+      expect(result.changedFiles.slice().toSorted()).toStrictEqual(['src/a.ts', 'src/b.ts']);
+      expect(result.entries).toStrictEqual([
         { entry: 'src/a.ts', kind: 'main', factories: 1 },
         { entry: 'src/b.ts', kind: 'main', factories: 2 },
       ]);
@@ -212,7 +214,7 @@ describe('compose', () => {
         expect(text.match(/retryFailedBuild/g)).toHaveLength(1);
       }
       await compose(project, realPorts);
-      expect(await snapshot(dir, ['src/a.ts', 'src/b.ts'])).toEqual(once);
+      expect(await snapshot(dir, ['src/a.ts', 'src/b.ts'])).toStrictEqual(once);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -242,12 +244,12 @@ describe('compose', () => {
       const dir = await makeProject(CYCLE_FILES);
       const before = await snapshot(dir, ['src/x.ts', 'src/y.ts', 'src/index.ts']);
       const result = await compose(await projectInfo(dir), realPorts);
-      expect(result.changedFiles).toEqual([]);
-      expect(result.fallbacks).toEqual([
+      expect(result.changedFiles).toStrictEqual([]);
+      expect(result.fallbacks).toStrictEqual([
         expect.objectContaining({ entry: 'src/index.ts', reason: 'cycle' }),
       ]);
       expect(result.fallbacks[0]?.detail).toMatch(/\ba\b.*\bb\b|\bb\b.*\ba\b/);
-      expect(await snapshot(dir, ['src/x.ts', 'src/y.ts', 'src/index.ts'])).toEqual(before);
+      expect(await snapshot(dir, ['src/x.ts', 'src/y.ts', 'src/index.ts'])).toStrictEqual(before);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -258,9 +260,11 @@ describe('compose', () => {
       const dir = await makeProject(LIBRARY_FILES);
       const before = await snapshot(dir, ['src/config.ts', 'src/lib.ts']);
       const result = await compose(await projectInfo(dir), realPorts);
-      expect(result.changedFiles).toEqual([]);
-      expect(result.entries).toEqual([{ entry: 'src/lib.ts', kind: 'library', factories: 0 }]);
-      expect(await snapshot(dir, ['src/config.ts', 'src/lib.ts'])).toEqual(before);
+      expect(result.changedFiles).toStrictEqual([]);
+      expect(result.entries).toStrictEqual([
+        { entry: 'src/lib.ts', kind: 'library', factories: 0 },
+      ]);
+      expect(await snapshot(dir, ['src/config.ts', 'src/lib.ts'])).toStrictEqual(before);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -278,8 +282,8 @@ describe('compose', () => {
         'src/handler.ts',
       ]);
       const second = await compose(project, realPorts);
-      expect(second.changedFiles).toEqual([]);
-      expect(await snapshot(dir, Object.keys(once))).toEqual(once);
+      expect(second.changedFiles).toStrictEqual([]);
+      expect(await snapshot(dir, Object.keys(once))).toStrictEqual(once);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
