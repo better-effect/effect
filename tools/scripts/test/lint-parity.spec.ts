@@ -1,20 +1,31 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import {
   ALLOW_LIST_FILE,
   FIXTURE_ROOT,
   HOSTS,
+  LintParityError,
+  applyAllowList,
   compareHosts,
   prepareHostProject,
   readTree,
   resolveHostBin,
   runHost,
-} from '../lint-parity.ts';
-import type { FileTree, FixtureName, HostName, ParityFinding } from '../lint-parity.ts';
+} from '../../../packages/tools/lint-parity/src/index.ts';
+import type {
+  AllowList,
+  FileTree,
+  FixtureName,
+  HostName,
+  ParityFinding,
+} from '../../../packages/tools/lint-parity/src/index.ts';
+import { parseJson } from '../airlocks/script-io.ts';
+import { messageOf, valueOf } from './support/api-map-results.ts';
 
 const FIXTURES: readonly FixtureName[] = ['migrate', 'recommended'];
 const REPO_NODE_MODULES = path.resolve(import.meta.dirname, '../../../node_modules');
@@ -26,6 +37,9 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 const isStrings = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.every((item: unknown) => typeof item === 'string');
 
+const isHosts = (value: unknown): value is readonly HostName[] =>
+  isStrings(value) && value.every((item) => HOSTS.some((host) => host === item));
+
 const isFinding = (value: unknown): value is ParityFinding =>
   isRecord(value) &&
   typeof value['rule'] === 'string' &&
@@ -33,34 +47,25 @@ const isFinding = (value: unknown): value is ParityFinding =>
   typeof value['line'] === 'number' &&
   typeof value['col'] === 'number';
 
-function listedFindingsOf(text: string, file: string): readonly ParityFinding[] {
-  const parsed: unknown = JSON.parse(text);
+async function listedFindingsOf(text: string, file: string): Promise<readonly ParityFinding[]> {
+  const parsed = valueOf(await parseJson(text, file));
   if (!Array.isArray(parsed) || !parsed.every(isFinding)) {
     return unreachable(`${file} is not a list of findings`);
   }
   return parsed;
 }
 
-interface AllowList {
-  readonly typedOnly: {
-    readonly note: string;
-    readonly absentIn: readonly string[];
-    readonly rules: readonly string[];
-  };
-  readonly hostSpecificIds: readonly { readonly rule: string; readonly note: string }[];
-}
-
 const isIdEntry = (value: unknown): value is { readonly rule: string; readonly note: string } =>
   isRecord(value) && typeof value['rule'] === 'string' && typeof value['note'] === 'string';
 
-function allowListOf(text: string): AllowList {
-  const parsed: unknown = JSON.parse(text);
+async function allowListOf(text: string): Promise<AllowList> {
+  const parsed = valueOf(await parseJson(text, ALLOW_LIST_FILE));
   const typedOnly = isRecord(parsed) ? parsed['typedOnly'] : undefined;
   const ids = isRecord(parsed) ? parsed['hostSpecificIds'] : undefined;
   if (
     !isRecord(typedOnly) ||
     typeof typedOnly['note'] !== 'string' ||
-    !isStrings(typedOnly['absentIn']) ||
+    !isHosts(typedOnly['absentIn']) ||
     !isStrings(typedOnly['rules']) ||
     !Array.isArray(ids) ||
     !ids.every(isIdEntry)
@@ -77,17 +82,18 @@ function allowListOf(text: string): AllowList {
   };
 }
 
-function loadExpected(fixture: FixtureName): readonly ParityFinding[] {
+async function loadExpected(fixture: FixtureName): Promise<readonly ParityFinding[]> {
   const dir = path.join(FIXTURE_ROOT, fixture, 'findings');
-  return readdirSync(dir)
-    .filter((name) => name.endsWith('.json'))
-    .toSorted()
-    .flatMap((name) => listedFindingsOf(readFileSync(path.join(dir, name), 'utf8'), name));
+  const names = (await readdir(dir)).filter((name) => name.endsWith('.json')).toSorted();
+  const lists = await Promise.all(
+    names.map(async (name) => listedFindingsOf(await readFile(path.join(dir, name), 'utf8'), name)),
+  );
+  return lists.flat();
 }
 
 const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
-  migrate: loadExpected('migrate'),
-  recommended: loadExpected('recommended'),
+  migrate: await loadExpected('migrate'),
+  recommended: await loadExpected('recommended'),
 };
 
 const tempRoot = mkdtempSync(path.join(tmpdir(), 'lint-parity-'));
@@ -115,7 +121,14 @@ async function projects(
 ): Promise<Readonly<Record<HostName, string>>> {
   const dirs: Record<HostName, string> = { rslint: '', eslint: '', oxlint: '' };
   for (const host of HOSTS) {
-    dirs[host] = await prepareHostProject(host, fixture, path.join(tempRoot, label, fixture, host));
+    dirs[host] = valueOf(
+      await prepareHostProject(
+        host,
+        fixture,
+        path.join(tempRoot, label, fixture, host),
+        FIXTURE_ROOT,
+      ),
+    );
   }
   return dirs;
 }
@@ -129,7 +142,7 @@ async function findingsOf(
     eslint: [],
     oxlint: [],
   };
-  for (const host of HOSTS) out[host] = await runHost(host, dirs[host], mode);
+  for (const host of HOSTS) out[host] = valueOf(await runHost(host, dirs[host], mode));
   return out;
 }
 
@@ -141,8 +154,37 @@ async function treesOf(
     eslint: {},
     oxlint: {},
   };
-  for (const host of HOSTS) out[host] = await readTree(path.join(dirs[host], 'src'));
+  for (const host of HOSTS) out[host] = valueOf(await readTree(path.join(dirs[host], 'src')));
   return out;
+}
+
+function folderWith(label: string, files: Readonly<Record<string, string>>): string {
+  const root = path.join(tempRoot, label);
+  mkdirSync(root, { recursive: true });
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  }
+  return root;
+}
+
+function failureOf<A>(result: Result<A, LintParityError>): LintParityError | undefined {
+  return result.kind === 'failure' ? result.error : undefined;
+}
+
+function expectParityFailure<A>(result: Result<A, LintParityError>, text: string): void {
+  expect(failureOf(result)).toBeInstanceOf(LintParityError);
+  expect(failureOf(result)?.name).toBe('LintParityError');
+  expect(messageOf(result)).toContain(text);
+}
+
+const TYPED_RULE = '@better-effect/typed-demo';
+
+function allowing(absentIn: readonly HostName[]): AllowList {
+  return {
+    typedOnly: { note: 'typed rules need a type checker', absentIn, rules: [TYPED_RULE] },
+    hostSpecificIds: [],
+  };
 }
 
 afterAll(() => {
@@ -185,7 +227,7 @@ describe('[lint-host-parity] compareHosts', () => {
   });
 
   it('[lint-host-parity] the allow-list names the four typed rows as typed-only', async () => {
-    const allow = allowListOf(await readFile(ALLOW_LIST_FILE, 'utf8'));
+    const allow = await allowListOf(await readFile(ALLOW_LIST_FILE, 'utf8'));
     expect([...allow.typedOnly.rules].toSorted()).toStrictEqual([
       '@better-effect/no-leaky-failure-body',
       '@better-effect/no-orphan-promise',
@@ -195,7 +237,9 @@ describe('[lint-host-parity] compareHosts', () => {
   });
 
   it('[lint-host-parity] typed-only behaviour is absent in oxlint and present in ESLint (expected difference listed in an allow-list file)', async () => {
-    const { typedOnly, hostSpecificIds } = allowListOf(await readFile(ALLOW_LIST_FILE, 'utf8'));
+    const { typedOnly, hostSpecificIds } = await allowListOf(
+      await readFile(ALLOW_LIST_FILE, 'utf8'),
+    );
     expect(typedOnly.absentIn).toContain('oxlint');
     expect(typedOnly.note.length).toBeGreaterThan(0);
     expect(hostSpecificIds.map((entry) => entry.rule)).toContain('no-wildcard-export');
@@ -216,13 +260,73 @@ describe('[lint-host-parity] compareHosts', () => {
   });
 });
 
+describe('[lint-host-parity] gate values', () => {
+  it('[LPR-01] resolveHostBin returns the path of an installed host (valid)', () => {
+    const root = folderWith('installed-hosts', { '.bin/oxlint': '' });
+    expect(valueOf(resolveHostBin('oxlint', root))).toBe(path.join(root, '.bin', 'oxlint'));
+  });
+
+  it('[LPR-02] runHost fails with a typed error when the host prints no JSON (invalid)', async () => {
+    const empty = folderWith('empty-project', {});
+    expectParityFailure(await runHost('eslint', empty, 'lint'), 'eslint output');
+  });
+
+  it('[LPR-03] prepareHostProject fails when the fixture root holds no src for the fixture (exceptional)', async () => {
+    const bare = folderWith('bare-fixture-root', { 'migrate/expected/a.ts': 'export {};\n' });
+    const dest = path.join(tempRoot, 'bare-dest');
+    const prepared = await prepareHostProject('eslint', 'migrate', dest, bare);
+    expect(failureOf(prepared)).toBeInstanceOf(LintParityError);
+    expect(failureOf(prepared)?.name).toBe('LintParityError');
+  });
+
+  it('[LPR-04] readTree keys the files of nested folders by their / path (valid)', async () => {
+    const root = folderWith('nested-tree', { 'a.ts': 'one', 'inner/deep/b.ts': 'two' });
+    expect(valueOf(await readTree(root))).toStrictEqual({
+      'a.ts': 'one',
+      'inner/deep/b.ts': 'two',
+    });
+  });
+
+  it('[LPR-05] applyAllowList drops a typed-only rule that only an absent host misses (valid)', () => {
+    const typed = sample(TYPED_RULE, 2);
+    const report = compareHosts({ rslint: [typed], eslint: [typed], oxlint: [] });
+    expect(applyAllowList(report, allowing(['oxlint']))).toStrictEqual({
+      identical: true,
+      differences: [],
+    });
+  });
+
+  it('[LPR-06] applyAllowList keeps a difference of a rule that is not listed (invalid)', () => {
+    const other = sample('@better-effect/no-floating-op', 3);
+    const report = compareHosts({ rslint: [other], eslint: [other], oxlint: [] });
+    const kept = applyAllowList(report, allowing(['oxlint']));
+    expect(kept.identical).toBe(false);
+    expect(kept.differences).toStrictEqual(report.differences);
+  });
+
+  it('[LPR-07] applyAllowList keeps a typed-only rule that a host outside the list misses (exceptional)', () => {
+    const typed = sample(TYPED_RULE, 2);
+    const report = compareHosts({ rslint: [typed], eslint: [], oxlint: [typed] });
+    const kept = applyAllowList(report, allowing(['oxlint']));
+    expect(kept.identical).toBe(false);
+    expect(kept.differences[0]?.missingIn).toStrictEqual(['eslint']);
+  });
+
+  it('[LPR-08] readTree of a missing folder is a failure value (exceptional)', async () => {
+    expectParityFailure(await readTree(path.join(tempRoot, 'absent-folder')), 'ENOENT');
+  });
+});
+
 describe('[lint-host-parity] real CLIs (integration, slow)', () => {
   it('[lint-host-parity] exceptional: a host missing from node_modules fails with a message naming the host', () => {
     const empty = path.join(tempRoot, 'empty-node-modules');
     for (const host of HOSTS) {
-      expect(() => resolveHostBin(host, empty), host).toThrow(new RegExp(host));
+      const message = messageOf(resolveHostBin(host, empty));
+      expect(message, host).toMatch(new RegExp(host));
+      expect(message, host).toContain(path.join(empty, '.bin', host));
+      expect(message, host).toContain('run pnpm install');
     }
-    expect(() => resolveHostBin('oxlint', REPO_NODE_MODULES)).not.toThrow();
+    expect(resolveHostBin('oxlint', REPO_NODE_MODULES).kind).toBe('ok');
   });
 
   describe.each(FIXTURES)('fixture %s', (fixture) => {
@@ -261,7 +365,7 @@ describe('[lint-host-parity] real CLIs (integration, slow)', () => {
       async () => {
         await findingsOf(dirs, 'fix');
         const trees = await treesOf(dirs);
-        const expected = await readTree(path.join(FIXTURE_ROOT, fixture, 'expected'));
+        const expected = valueOf(await readTree(path.join(FIXTURE_ROOT, fixture, 'expected')));
         expect(Object.keys(expected).length).toBeGreaterThan(0);
         for (const host of HOSTS) expect(trees[host], host).toStrictEqual(expected);
       },
