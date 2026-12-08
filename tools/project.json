@@ -94,7 +94,7 @@
     "clean-room": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/clean-room-check.ts"
+        "command": "nx run tools-clean-room:run"
       }
     },
     "jscpd": {
