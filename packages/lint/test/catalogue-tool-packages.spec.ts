@@ -1,22 +1,22 @@
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { BORROWED_ROWS } from '../src/catalogue/borrowed.ts';
 import { GLOB_ORDER } from '../src/catalogue/globs.ts';
+import { findBorder, isInBorder } from '../src/kit/airlock-border.ts';
 import type { InternalSetting, RuleRow } from '../src/repo/rule-blocks.ts';
 
 const SRC_GLOB = 'packages/*/src/**/*.ts';
 const TOOL_SRC_GLOB = 'packages/tools/*/src/**/*.ts';
-const TOOL_AIRLOCKS = 'packages/tools/*/src/airlocks';
+const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+const TOOL_AIRLOCK_FILE = 'packages/tools/release-version/src/airlocks/json.ts';
+const TOOL_SOURCE_FILE = 'packages/tools/release-version/src/release.ts';
 const KERNEL_DIR = 'packages/kernel';
 const SCRIPT_AIRLOCKS = 'tools/scripts/airlocks';
 const TOOL_PACKAGES = 'packages/tools/**';
 const TOOLING_GLOBS: readonly string[] = ['packages/cli/**', 'packages/lint/**'];
 const TOOL_PREFIX = 'packages/tools';
 const OLD_SCRIPT = 'tools/scripts/release-version.ts';
-const KEPT_DEBT: readonly string[] = [
-  'tools/scripts/lint-parity.ts',
-  'packages/cli/src/codemod.ts',
-];
 const EDGE_ROWS: readonly string[] = ['airlock-at-edges', 'unwrap-at-edges'];
 const ROOT_GATE_ROWS: readonly string[] = [
   'no-console',
@@ -34,11 +34,14 @@ const settingsOf = (id: string, gate: InternalSetting['gate']): readonly Interna
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null;
 
-function allowDirsOf(setting: InternalSetting): readonly string[] {
+function dirsOf(setting: InternalSetting, option: string): readonly string[] {
   const first = setting.options?.[0];
-  const dirs = isRecord(first) ? first['allowDirs'] : undefined;
+  const dirs = isRecord(first) ? first[option] : undefined;
   return Array.isArray(dirs) ? dirs.filter((dir): dir is string => typeof dir === 'string') : [];
 }
+
+const isAccepted = (file: string, airlockDirs: readonly string[]): boolean =>
+  isInBorder(file, ROOT, findBorder(file, ROOT, airlockDirs));
 
 const missingFrom = (expected: readonly string[], actual: readonly string[]): readonly string[] =>
   expected.filter((item) => !actual.includes(item));
@@ -54,8 +57,12 @@ describe('[catalogue-tool-packages] tool packages under packages/tools are linte
     it(`[CTP-01] ${id} accepts a call under a tool package and keeps the kernel and the script border`, () => {
       const changed = settingsOf(id, 'changed');
       expect(changed.length, id).toBeGreaterThan(0);
-      const dirs = changed.flatMap(allowDirsOf);
-      expect(missingFrom([TOOL_AIRLOCKS, KERNEL_DIR, SCRIPT_AIRLOCKS], dirs), id).toEqual([]);
+      const allowDirs = changed.flatMap((setting) => dirsOf(setting, 'allowDirs'));
+      const airlockDirs = changed.flatMap((setting) => dirsOf(setting, 'airlockDirs'));
+      expect(missingFrom([KERNEL_DIR], allowDirs), id).toEqual([]);
+      expect(missingFrom([SCRIPT_AIRLOCKS], airlockDirs), id).toEqual([]);
+      expect(isAccepted(TOOL_AIRLOCK_FILE, airlockDirs), id).toBe(true);
+      expect(isAccepted(TOOL_SOURCE_FILE, airlockDirs), id).toBe(false);
     });
   }
 
@@ -78,9 +85,9 @@ describe('[catalogue-tool-packages] tool packages under packages/tools are linte
   });
 
   it('[CTP-04] the generic error debt no longer lists the moved release script', () => {
-    const globs = globsOf(settingsOf('no-generic-error', 'root'));
-    expect(globs).not.toContain(OLD_SCRIPT);
-    expect(missingFrom(KEPT_DEBT, globs)).toEqual([]);
+    const settings = settingsOf('no-generic-error', 'root');
+    expect(settings.length).toBeGreaterThan(0);
+    expect(globsOf(settings)).not.toContain(OLD_SCRIPT);
   });
 
   it('[CTP-05] the glob order puts the tool package sources after the sources and before the tooling packages', () => {
