@@ -87,12 +87,14 @@ describe('[presets] generated presets', () => {
     const typedRows = CATALOGUE.filter(
       (r) => r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed',
     );
-    expect(Object.keys(presets.typed).sort()).toEqual(typedRows.map((r) => fullId(r.id)).sort());
+    expect(Object.keys(presets.typed).toSorted()).toEqual(
+      typedRows.map((r) => fullId(r.id)).toSorted(),
+    );
     expect(typedRows).toHaveLength(6);
   });
 
   it('[presets] borrowed holds the recommended and typed lists only: the repository rules live in the catalogue rows', () => {
-    expect(Object.keys(borrowed).sort()).toEqual(['recommended', 'typed']);
+    expect(Object.keys(borrowed).toSorted()).toEqual(['recommended', 'typed']);
   });
 
   it('[presets] presets are generated from the rows given to buildPresets', () => {
@@ -114,7 +116,7 @@ describe('[presets] generated presets', () => {
   it('[presets] the plugin object carries meta, rules, flat configs and the borrowed lists', () => {
     expect(plugin.meta.name.length).toBeGreaterThan(0);
     expect(plugin.meta.version).toMatch(/^\d+\.\d+\.\d+/);
-    expect(Object.keys(plugin.rules).sort()).toEqual(Object.keys(rules).sort());
+    expect(Object.keys(plugin.rules).toSorted()).toEqual(Object.keys(rules).toSorted());
     expect(plugin.borrowed).toBe(borrowed);
     for (const name of PRESET_NAMES) {
       const entries = configs[name];
@@ -164,7 +166,7 @@ describe('[presets] strict, borrowed and flagged rows', () => {
       syntheticRow('nope-only', ['nope']),
       syntheticRow('s-only', ['strict']),
     ]);
-    expect(Object.keys(result).sort()).toEqual([
+    expect(Object.keys(result).toSorted()).toEqual([
       'migrate-from-effect',
       'recommended',
       'strict',

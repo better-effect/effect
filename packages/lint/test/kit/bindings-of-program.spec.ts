@@ -16,7 +16,7 @@ async function boundNames(code: string): Promise<readonly string[]> {
     throw new Error('src/kit/global-bindings.ts exports no bindingsOfProgram');
   }
   const parsed = parse(code);
-  return [...found(parsed.sourceCode, parsed.program).keys()].sort();
+  return [...found(parsed.sourceCode, parsed.program).keys()].toSorted();
 }
 
 describe('bindingsOfProgram', () => {

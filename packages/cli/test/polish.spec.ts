@@ -464,7 +464,7 @@ describe('[polish]', () => {
       exitCode: 1,
     });
     const forward = batchOf(result(findings));
-    const backward = batchOf(result([...findings].reverse()));
+    const backward = batchOf(result([...findings].toReversed()));
     expect(forward).toEqual(backward);
     expect(forward.total).toBe(12);
     const lines = forward.text.trimEnd().split('\n');

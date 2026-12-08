@@ -16,7 +16,7 @@ describe('core/transform', () => {
     const h = spy<[never], number>(() => 0);
     const result = await run(orElse(returns(42), h.fn), {});
     expect(result).toEqual({ kind: 'ok', value: 42 });
-    expect(h.calls.length).toBe(0);
+    expect(h.calls).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc02-05] orElse with a plain value handler recovers', async () => {
@@ -36,10 +36,10 @@ describe('core/transform', () => {
     });
     const pending = run(orElse(source, h.fn), {}, { clock });
     await flush();
-    expect(h.calls.length).toBe(0);
+    expect(h.calls).toHaveLength(0);
     await clock.advance(20);
     expect(await pending).toEqual({ kind: 'ok', value: 'recovered: slow' });
-    expect(h.calls.length).toBe(1);
+    expect(h.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc01-83] orElse handler returning an op that fails replaces the failure', async () => {
@@ -109,8 +109,8 @@ describe('core/transform', () => {
     const outer = spy<[unknown], string>(() => 'fallback');
     const result = await run(orElse(orElse(failsWith<unknown>(failure), inner.fn), outer.fn), {});
     expect(result).toEqual({ kind: 'ok', value: 'fallback' });
-    expect(inner.calls.length).toBe(1);
-    expect(outer.calls.length).toBe(1);
+    expect(inner.calls).toHaveLength(1);
+    expect(outer.calls).toHaveLength(1);
     expect(outer.calls[0]?.[0]).toBe(failure);
   });
 
@@ -118,10 +118,10 @@ describe('core/transform', () => {
     const h = spy((e: string) => failsWith(e));
     const first = await run(orElse(returns(1), h.fn), {});
     expect(first).toEqual({ kind: 'ok', value: 1 });
-    expect(h.calls.length).toBe(0);
+    expect(h.calls).toHaveLength(0);
     const second = await run(orElse(failsWith('same'), h.fn), {});
     expect(second).toEqual({ kind: 'failure', error: 'same' });
-    expect(h.calls.length).toBe(1);
+    expect(h.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc01-83] an asynchronous handler is awaited before it decides', async () => {
@@ -204,8 +204,8 @@ describe('core/transform', () => {
       const result = await run(recipe, {});
       expect(result).toEqual({ kind: 'ok', value: row.value });
       const failed = row.sub !== "returns 'a'";
-      expect(onFailure.calls.length).toBe(failed ? 1 : 0);
-      expect(onSuccess.calls.length).toBe(1);
+      expect(onFailure.calls).toHaveLength(failed ? 1 : 0);
+      expect(onSuccess.calls).toHaveLength(1);
       expect(onSuccess.calls[0]?.length).toBe(1);
       if (failed) {
         expect(onFailure.calls[0]?.length).toBe(1);
@@ -230,12 +230,12 @@ describe('core/transform', () => {
       { clock },
     );
     await flush();
-    expect(onFailure.calls.length).toBe(0);
-    expect(onSuccess.calls.length).toBe(0);
+    expect(onFailure.calls).toHaveLength(0);
+    expect(onSuccess.calls).toHaveLength(0);
     await clock.advance(5);
     expect(await pending).toEqual({ kind: 'ok', value: 'got failed with bad' });
-    expect(onFailure.calls.length).toBe(1);
-    expect(onSuccess.calls.length).toBe(1);
+    expect(onFailure.calls).toHaveLength(1);
+    expect(onSuccess.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc02-06] the folding recipe can be run twice and picks one branch each time', async () => {
@@ -254,8 +254,8 @@ describe('core/transform', () => {
     const second = await run(recipe, {});
     expect(first).toEqual({ kind: 'ok', value: 'got a' });
     expect(second).toEqual({ kind: 'ok', value: 'got failed with b' });
-    expect(onFailure.calls.length).toBe(1);
-    expect(onSuccess.calls.length).toBe(2);
+    expect(onFailure.calls).toHaveLength(1);
+    expect(onSuccess.calls).toHaveLength(2);
   });
 
   it('[B-Effect-coreconc01-84] a throwing handler in the match recipe is a defect', async () => {
@@ -274,8 +274,8 @@ describe('core/transform', () => {
     const outcome = await settledPlain(map(orElse(throws(e2), onFailure.fn), onSuccess.fn));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, e2)).toBe(true);
-    expect(onFailure.calls.length).toBe(0);
-    expect(onSuccess.calls.length).toBe(0);
+    expect(onFailure.calls).toHaveLength(0);
+    expect(onSuccess.calls).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc01-89] first-success chain stops at the first success', async () => {

@@ -44,7 +44,7 @@ function rootsOf(
     { parser: tseslint.parser },
   );
   expect(messages).toEqual([]);
-  return seen.sort((left, right) => left.line - right.line);
+  return seen.toSorted((left, right) => left.line - right.line);
 }
 
 describe('platform globals', () => {

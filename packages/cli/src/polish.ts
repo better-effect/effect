@@ -300,7 +300,7 @@ async function runRound(round: number, ctx: LoopContext, state: LoopState): Prom
     return false;
   }
   const changes = await git.changes(cwd);
-  const filesChanged = changes.map((change) => change.file).sort();
+  const filesChanged = changes.map((change) => change.file).toSorted();
   const fence = fenceCheck(changes, markedTests ?? new Set(), ctx.reportDir);
   if (fence.assertionsRemoved) state.assertionsUnchanged = false;
   if (fence.violations.length > 0) {
