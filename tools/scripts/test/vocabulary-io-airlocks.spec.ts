@@ -94,10 +94,6 @@ function nodeOfKind(source: ts.SourceFile, kind: ts.SyntaxKind): ts.Node {
   );
 }
 
-function parseSnippet(text: string): ts.SourceFile {
-  return ts.createSourceFile('snippet.ts', text, ts.ScriptTarget.Latest, true);
-}
-
 function failureOf<A, E>(result: Result<A, E>): E | undefined {
   return result.kind === 'failure' ? result.error : undefined;
 }
@@ -167,7 +163,7 @@ describe('vocabulary io airlocks', () => {
 });
 
 describe('vocabulary typescript guards', () => {
-  const source = parseSnippet(SNIPPET);
+  const source = parseTsxSource('snippet.ts', SNIPPET);
   const samples: readonly ts.Node[] = [
     ...GUARDS.map(({ kind }) => nodeOfKind(source, kind)),
     nodeOfKind(source, ts.SyntaxKind.NumericLiteral),
