@@ -8,13 +8,12 @@ import { LintRuleRowsError } from '../lint-rule-rows-error.ts';
 
 export const SOURCE_GLOBS: readonly string[] = Object.freeze(['packages/*.ts', 'tools/*.ts']);
 export const OXLINT_BIN = 'node_modules/.bin/oxlint';
-export const RSLINT_CONFIG = 'rslint.config.ts';
 export const CATALOGUE_FILE = 'packages/lint/src/catalogue.ts';
 export const BORROWED_FILE = 'packages/lint/src/catalogue/borrowed.ts';
 export const ROOT_BLOCKS_FILE = 'packages/lint/src/repo/repo-configs.ts';
 export const OUTPUT_LIMIT_BYTES = 16 * 1024 * 1024;
 
-const ROW_HOSTS: readonly string[] = Object.freeze(['eslint', 'rslint', 'oxlint']);
+const ROW_HOSTS: readonly string[] = Object.freeze(['eslint', 'oxlint']);
 
 const reasonOf = (thrown: unknown): string =>
   thrown instanceof Error ? thrown.message : String(thrown);
@@ -57,10 +56,6 @@ export async function eslintConfigs(cwd: string): Promise<readonly unknown[]> {
   return Promise.all(
     trackedSources(cwd).map(async (file): Promise<unknown> => eslint.calculateConfigForFile(file)),
   );
-}
-
-export async function rslintEntries(cwd: string): Promise<unknown> {
-  return memberOf(await moduleAt(cwd, RSLINT_CONFIG), 'default');
 }
 
 const oxlint = (cwd: string, args: readonly string[]): string =>

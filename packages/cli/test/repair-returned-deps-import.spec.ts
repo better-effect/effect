@@ -139,8 +139,8 @@ describe('repair imports the core type names a written op spec uses', () => {
         "op<{ errors: Exclude<ErrorOf<ReturnType<typeof deliver>>, { readonly name: 'Boom' }>; deps: Deps<ReturnType<typeof deliver>> }>('partial')",
       );
       expect(text).not.toContain('Returned');
-      expect(typeImports(text)).toEqual(['Deps', 'ErrorOf']);
-      expect(remainingSites(result)).toEqual([]);
+      expect(typeImports(text)).toStrictEqual(['Deps', 'ErrorOf']);
+      expect(remainingSites(result)).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -160,7 +160,7 @@ describe('repair imports the core type names a written op spec uses', () => {
       const { dir, text } = await valid();
       const again = await repairLoop(await projectInfo(dir), realPorts);
       expect(again.rounds).toBe(0);
-      expect(again.changedFiles).toEqual([]);
+      expect(again.changedFiles).toStrictEqual([]);
       expect(again.exitCode).toBe(0);
       expect(await readFileText(dir, 'src/a.ts')).toBe(text);
     },
@@ -173,9 +173,9 @@ describe('repair imports the core type names a written op spec uses', () => {
       const { result, text } = await preimported();
       expect(text).toContain('Deps<ReturnType<typeof deliver>>');
       expect(text).not.toContain('Returned');
-      expect(typeImports(text)).toEqual(['Deps', 'ErrorOf']);
+      expect(typeImports(text)).toStrictEqual(['Deps', 'ErrorOf']);
       expect(text).toContain("import type { Deps } from '@better-effect/core';");
-      expect(remainingSites(result)).toEqual([]);
+      expect(remainingSites(result)).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -187,8 +187,8 @@ describe('repair imports the core type names a written op spec uses', () => {
       const { result, text } = await inline();
       expect(text).toContain("op<{ deps: Deps<ReturnType<typeof deliver>> }>('mixed')");
       expect(text).not.toContain('Returned');
-      expect(typeImports(text)).toEqual(['Deps']);
-      expect(remainingSites(result)).toEqual([]);
+      expect(typeImports(text)).toStrictEqual(['Deps']);
+      expect(remainingSites(result)).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -200,11 +200,11 @@ describe('repair imports the core type names a written op spec uses', () => {
       const { result, text } = await exceptional();
       expect(text).toContain('ReturnType<typeof TimeoutLimitError>');
       expect(text).not.toContain('Returned');
-      expect(typeImports(text)).toEqual(['Deps', 'ErrorOf']);
+      expect(typeImports(text)).toStrictEqual(['Deps', 'ErrorOf']);
       expect(result.remaining.map((diagnostic) => diagnostic.message).join('\n')).not.toContain(
         'Import declaration conflicts',
       );
-      expect(remainingSites(result)).toEqual([]);
+      expect(remainingSites(result)).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,

@@ -293,7 +293,7 @@ describe('frozen-tests gate bundle', () => {
     for (const { cwd, variables } of scenes) {
       const fromSource = runProcess(execPath, [...NODE_ARGS, GATE_SCRIPT], cwd, variables);
       const fromBundle = runProcess(execPath, [bundle], cwd, variables);
-      expect(fromBundle).toEqual(fromSource);
+      expect(fromBundle).toStrictEqual(fromSource);
     }
   });
 
