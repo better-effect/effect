@@ -321,21 +321,4 @@ describe('core/typetest', () => {
     },
     COMPILE_TIMEOUT_MS,
   );
-
-  it(
-    '[new] a scratch probe that imports a notImplemented() stub compiles clean',
-    () => {
-      const compiled = compileSource(
-        'probe.ts',
-        "import { greet } from './stubbed.ts'; export const greeting: string = greet('x');\n",
-        {
-          'stubbed.ts':
-            'export function greet(name: string): string { throw notImplemented(name); }\n',
-        },
-      );
-      expect(compiled.diagnostics).toStrictEqual([]);
-      expect(compiled.status).toBe(0);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
 });

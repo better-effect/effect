@@ -251,9 +251,9 @@ describe('wire/build', () => {
     let sawAbort = false;
     const app = wire({
       r: async (_deps: unknown, { signal }: { readonly signal: AbortSignal }) => {
-        signal.onabort = () => {
+        signal.addEventListener('abort', () => {
           sawAbort = true;
-        };
+        });
         await buildGate.promise;
         return acquire(log, 'late');
       },

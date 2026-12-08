@@ -202,7 +202,7 @@ function importBoundIn(file: SourceFile): (record: NodeRecord) => boolean {
   let checker: TypeChecker | undefined;
   return (record) => {
     const node = originOf(record);
-    if (node === undefined || node.getSourceFile() !== file) return true;
+    if (node?.getSourceFile() !== file) return true;
     checker ??= checkerOf(file);
     const declaration = checker.getSymbolAtLocation(node)?.declarations?.[0];
     return (

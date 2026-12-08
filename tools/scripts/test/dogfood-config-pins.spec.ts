@@ -8,7 +8,7 @@ const EXEMPTION_LISTED = Object.freeze([
   'packages/cli/src/dist-scan.ts',
 ]);
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
-const LINT_CONFIGS: readonly string[] = ['eslint.config.ts', 'rslint.config.ts', '.oxlintrc.json'];
+const LINT_CONFIGS: readonly string[] = ['eslint.config.ts', '.oxlintrc.json'];
 const OVERRIDDEN_FILE = 'packages/test/src/expect.ts';
 const REPAIR_EXEMPTION_SOURCES: readonly string[] = Object.freeze([
   'packages/lint/src/catalogue/globs.ts',

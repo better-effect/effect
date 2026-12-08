@@ -37,13 +37,9 @@ export interface BorrowedRow {
   readonly enabledBy?: PresetSource;
 }
 
-const ALL: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'rslint', 'oxlint']);
-const TYPED: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'rslint']);
-const NATIVE: readonly LintHost[] = Object.freeze<LintHost[]>(['rslint', 'oxlint']);
+const ALL: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'oxlint']);
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
-const RSLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['rslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
-const ESLINT_AND_OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'oxlint']);
 const STRICT_BOOLEAN_OPTIONS = Object.freeze({
   allowString: false,
   allowNumber: false,
@@ -55,6 +51,10 @@ const STRICT_BOOLEAN_OPTIONS = Object.freeze({
   allowAny: false,
 });
 const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
+const SHADOW_OPTIONS = Object.freeze({
+  ignoreTypeValueShadow: true,
+  ignoreFunctionTypeParameterNameValueShadow: true,
+});
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
@@ -95,7 +95,7 @@ function specRule(id: string, options?: readonly unknown[]): BorrowedRow {
 function limit(id: string, everywhere: number, library?: number): BorrowedRow {
   const forOthers = (files: readonly string[], max: number): InternalSetting => ({
     ...on(files, [max]),
-    hosts: TYPED,
+    hosts: ESLINT,
   });
   const oxlint = (max: number, files?: readonly string[]): InternalSetting => ({
     gate: 'root',
@@ -116,10 +116,17 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
   deepFreeze<BorrowedRow[]>([
     plain('@typescript-eslint/no-explicit-any', ALL),
     plain('@typescript-eslint/no-non-null-assertion', ALL),
-    plain('@typescript-eslint/prefer-nullish-coalescing', TYPED),
+    plain('@typescript-eslint/prefer-nullish-coalescing', ESLINT),
+    plain('@typescript-eslint/prefer-readonly', ESLINT),
+    {
+      id: '@typescript-eslint/no-shadow',
+      host: ESLINT,
+      internal: [changedError(SHADOW_OPTIONS)],
+    },
+    { id: '@typescript-eslint/prefer-optional-chain', host: ESLINT, internal: [CHANGED_ON] },
     {
       id: '@typescript-eslint/switch-exhaustiveness-check',
-      host: TYPED,
+      host: ESLINT,
       internal: [
         on(TS, [
           {
@@ -138,34 +145,33 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     { ...plain('@typescript-eslint/no-implied-eval', ALL), ids: { oxlint: 'no-implied-eval' } },
     {
       id: 'import/consistent-type-specifier-style',
-      host: NATIVE,
+      host: OXLINT,
       internal: [on(TS, ['prefer-top-level'])],
     },
     {
       id: 'import/no-namespace',
-      host: NATIVE,
+      host: OXLINT,
       internal: [on(TS), rootOff(UNREACHABLE_SPEC, UNREACHABLE_REASON)],
     },
     { id: 'import/no-cycle', host: OXLINT, internal: [on(TS, [{ ignoreTypes: true }])] },
     {
       id: 'no-restricted-syntax',
-      host: TYPED,
+      host: ESLINT,
       internal: [
         { ...on(TS, ESLINT_SELECTORS), hosts: ESLINT },
-        { ...on(TS, [EXPORT_ALL_SELECTOR]), hosts: RSLINT },
         { ...rootOff(UNREACHABLE_SPEC, UNREACHABLE_REASON), hosts: ESLINT },
       ],
     },
     {
       id: '@typescript-eslint/require-await',
-      host: TYPED,
+      host: ESLINT,
       internal: [rootOff(UNREACHABLE_SPEC, UNREACHABLE_REASON)],
     },
     limit('complexity', COMPLEXITY_LIMIT, LIBRARY_COMPLEXITY_LIMIT),
     limit('max-depth', DEPTH_LIMIT),
     {
       id: 'local/no-export-all',
-      host: ESLINT_AND_OXLINT,
+      host: ALL,
       internal: [
         { ...on(TS), hosts: OXLINT },
         { ...CHANGED_ON, hosts: ESLINT },
@@ -187,21 +193,23 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
         { gate: 'changed', level: 'off', files: TOOL_SCRIPT_TESTS },
       ],
     },
-    plain('prefer-const', RSLINT),
-    plain('import/no-mutable-exports', RSLINT),
-    plain('unicorn/prefer-number-properties', RSLINT),
-    plain('promise/no-multiple-resolved', RSLINT),
-    plain('node/no-process-exit', RSLINT),
-    plain('node/no-deprecated-api', RSLINT),
-    plain('node/no-unsupported-features/node-builtins', RSLINT),
-    plain('node/no-unsupported-features/es-builtins', RSLINT),
-    plain('node/no-unsupported-features/es-syntax', RSLINT),
-    plain('no-param-reassign', RSLINT),
-    plain('@typescript-eslint/dot-notation', RSLINT),
-    { id: 'eqeqeq', host: RSLINT, internal: [on(TS, ['always', { null: 'ignore' }])] },
+    plain('prefer-const', ESLINT),
+    plain('import/no-mutable-exports', ESLINT),
+    plain('unicorn/prefer-number-properties', ESLINT),
+    plain('unicorn/prefer-global-this', ESLINT),
+    plain('unicorn/prefer-add-event-listener', ESLINT),
+    plain('promise/no-multiple-resolved', ESLINT),
+    plain('node/no-process-exit', ESLINT),
+    plain('node/no-deprecated-api', ESLINT),
+    plain('node/no-unsupported-features/node-builtins', ESLINT),
+    plain('node/no-unsupported-features/es-builtins', ESLINT),
+    plain('node/no-unsupported-features/es-syntax', ESLINT),
+    plain('no-param-reassign', ESLINT),
+    plain('@typescript-eslint/dot-notation', ESLINT),
+    { id: 'eqeqeq', host: ESLINT, internal: [on(TS, ['always', { null: 'ignore' }])] },
     {
       id: 'no-template-curly-in-string',
-      host: RSLINT,
+      host: ESLINT,
       internal: [on(TS), testOff(TEMPLATE_TEXT_REASON)],
     },
     plain('oxc/no-accumulating-spread', OXLINT),
@@ -209,12 +217,12 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     { id: 'unicorn/no-array-reverse', host: OXLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     {
       id: 'import/no-default-export',
-      host: RSLINT,
+      host: ESLINT,
       internal: [on(TS), rootOff(CONFIG_FILES, 'a tool loads the default export of these files')],
     },
     {
       id: 'import/no-extraneous-dependencies',
-      host: RSLINT,
+      host: ESLINT,
       internal: [
         on(DEPENDENCY_SCOPE, [
           { devDependencies: false, optionalDependencies: false, includeTypes: true },
@@ -223,14 +231,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     },
     {
       id: 'node/no-unpublished-import',
-      host: RSLINT,
+      host: ESLINT,
       internal: [
         on(DEPENDENCY_SCOPE, [
           { convertPath: { 'src/**/*.ts': ['^src/(.+)\\.ts$', 'dist/$1.js'] } },
         ]),
       ],
     },
-    { id: 'no-console', host: RSLINT, internal: [on(CONSOLE_SCOPE)] },
+    { id: 'no-console', host: ESLINT, internal: [on(CONSOLE_SCOPE)] },
     specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),
     specRule('jest/valid-expect', [{ maxArgs: 2 }]),
     specRule('jest/no-commented-out-tests'),

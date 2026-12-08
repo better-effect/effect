@@ -67,7 +67,7 @@ function userFixtures() {
       return { user, at: ctx.now() };
     });
   const page = (id: string) => recover(adminPage(id), { Forbidden: () => '/login' as const });
-  return { loadUser, adminPage, page };
+  return { adminPage, page };
 }
 
 describe('core/index', () => {
@@ -259,13 +259,11 @@ describe('core/index', () => {
           return { paid: true as const, chargeId: r.value };
         });
       return {
-        ChargeFailed,
         OutOfStock,
         refunds,
         pay,
         placeOrder,
         tryCharge,
-        charge,
       };
     }
 

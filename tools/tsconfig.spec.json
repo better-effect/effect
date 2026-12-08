@@ -28,6 +28,7 @@
     "../packages/wire/src/**/*.ts",
     "../packages/test/src/**/*.ts",
     "../packages/tools/release-version/src/**/*.ts",
+    "../packages/tools/banned-words/src/**/*.ts",
     "../packages/tools/behaviour-coverage/src/**/*.ts"
   ],
   "references": [{ "path": "./tsconfig.lib.json" }]
