@@ -75,21 +75,23 @@ describe(`${NAME} options and drives`, () => {
   });
 
   it('[AA-17] a project on a Windows drive is judged in ESLint (invalid)', () => {
-    expect(onDrive('C:\\repo\\packages\\kernel\\src\\x.ts')).toEqual([]);
-    expect(onDrive('C:\\repo\\packages\\cache\\src\\x.ts')).toEqual([MESSAGE_ID]);
-    expect(onDrive('C:\\repo\\packages\\kernel\\..\\cache\\x.ts')).toEqual([MESSAGE_ID]);
+    expect(onDrive('C:\\repo\\packages\\kernel\\src\\x.ts')).toStrictEqual([]);
+    expect(onDrive('C:\\repo\\packages\\cache\\src\\x.ts')).toStrictEqual([MESSAGE_ID]);
+    expect(onDrive('C:\\repo\\packages\\kernel\\..\\cache\\x.ts')).toStrictEqual([MESSAGE_ID]);
   });
 
   it('[AA-24] a call in an airlockDirs or allowDirs folder is not reported while the configuration is unreadable (exceptional)', () => {
     const options = [{ airlockDirs: ['src/gateways'], allowDirs: ['packages/kernel'] }];
     for (const project of ['broken', 'unreadable'] as const) {
       const cwd = projects.at(project);
-      expect(idsAt(cwd, projects.at(project, 'src/gateways/x.ts'), options), project).toEqual([]);
+      expect(idsAt(cwd, projects.at(project, 'src/gateways/x.ts'), options), project).toStrictEqual(
+        [],
+      );
       expect(
         idsAt(cwd, projects.at(project, 'packages/kernel/src/x.ts'), options),
         project,
-      ).toEqual([]);
-      expect(idsAt(cwd, projects.at(project, 'src/x.ts'), options), project).toEqual([
+      ).toStrictEqual([]);
+      expect(idsAt(cwd, projects.at(project, 'src/x.ts'), options), project).toStrictEqual([
         UNREADABLE_ID,
       ]);
     }

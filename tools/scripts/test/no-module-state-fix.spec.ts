@@ -31,7 +31,7 @@ function firstLine(code: string): readonly Linter.LintMessage[] {
 function expectRewrites(table: readonly Rewrite[]): void {
   for (const [source, expected] of table) {
     expect(applyFixes(source), source).toBe(expected);
-    expect(reportsOf(expected), expected).toEqual([]);
+    expect(reportsOf(expected), expected).toStrictEqual([]);
   }
 }
 
@@ -41,7 +41,7 @@ function expectFix(table: readonly Carried[]): void {
     expect(
       firstLine(code).map((message) => message.fix !== undefined),
       label,
-    ).toEqual([true]);
+    ).toStrictEqual([true]);
     expect(applyFixes(code).split('\n')[0], label).toBe(`const X = Object.freeze(${literal});`);
   }
 }
@@ -52,11 +52,11 @@ function expectNoFix(table: readonly Carried[]): void {
     expect(
       messages.map((message) => message.messageId),
       label,
-    ).toEqual(['unfrozenLiteral']);
+    ).toStrictEqual(['unfrozenLiteral']);
     expect(
       messages.map((message) => message.fix),
       label,
-    ).toEqual([undefined]);
+    ).toStrictEqual([undefined]);
   }
 }
 
@@ -282,7 +282,7 @@ describe('no-module-state autofix', () => {
       expect(
         messages.map((message) => message.fix),
         label,
-      ).toEqual(messages.map(() => undefined));
+      ).toStrictEqual(messages.map(() => undefined));
     }
   });
 
@@ -303,7 +303,7 @@ describe('no-module-state autofix', () => {
       expect(
         messages.map((message) => message.message),
         label,
-      ).toEqual([`${LITERAL_MESSAGE}${HAND_REPAIR}`]);
+      ).toStrictEqual([`${LITERAL_MESSAGE}${HAND_REPAIR}`]);
     }
     for (const [label, source, messageId, base] of NO_FIX_MESSAGES) {
       const messages = lint(source);

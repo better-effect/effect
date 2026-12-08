@@ -103,7 +103,7 @@ describe('the package-check door', () => {
   it('[PIO-06] a JSON file is read and parsed (valid)', async () => {
     const { readJson } = await loadDoor();
     const file = fileIn(tempRoot(), 'package.json', '{ "name": "demo", "private": true }');
-    expect(valueOf(await readJson(file))).toEqual({ name: 'demo', private: true });
+    expect(valueOf(await readJson(file))).toStrictEqual({ name: 'demo', private: true });
   });
 
   it('[PIO-07] broken JSON and a folder are failures (exceptional)', async () => {
@@ -117,15 +117,15 @@ describe('the package-check door', () => {
     const { listDirectory } = await loadDoor();
     const file = fileIn(tempRoot(), 'b', '');
     mkdirSync(path.join(tempRoot(), 'a'));
-    expect(valueOf(await listDirectory(tempRoot())).toSorted()).toEqual(['a', 'b']);
-    expect(valueOf(await listDirectory(path.join(tempRoot(), 'nowhere')))).toEqual([]);
-    expect(valueOf(await listDirectory(path.join(file, 'under')))).toEqual([]);
+    expect(valueOf(await listDirectory(tempRoot())).toSorted()).toStrictEqual(['a', 'b']);
+    expect(valueOf(await listDirectory(path.join(tempRoot(), 'nowhere')))).toStrictEqual([]);
+    expect(valueOf(await listDirectory(path.join(file, 'under')))).toStrictEqual([]);
   });
 
   it('[PIO-09] listing a file is a named failure with its error code (exceptional)', async () => {
     const { listDirectory } = await loadDoor();
     const failure = failureOf(await listDirectory(fileIn(tempRoot(), 'file', '')));
-    expect([failure.name, failure.code]).toEqual(['PackageCheckError', 'ENOTDIR']);
+    expect([failure.name, failure.code]).toStrictEqual(['PackageCheckError', 'ENOTDIR']);
   });
 
   it('[PIO-10] listing a link loop is a failure with its error code (exceptional)', async () => {

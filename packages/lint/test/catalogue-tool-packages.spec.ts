@@ -59,8 +59,8 @@ describe('[catalogue-tool-packages] tool packages under packages/tools are linte
       expect(changed.length, id).toBeGreaterThan(0);
       const allowDirs = changed.flatMap((setting) => dirsOf(setting, 'allowDirs'));
       const airlockDirs = changed.flatMap((setting) => dirsOf(setting, 'airlockDirs'));
-      expect(missingFrom([KERNEL_DIR], allowDirs), id).toEqual([]);
-      expect(missingFrom([SCRIPT_AIRLOCKS], airlockDirs), id).toEqual([]);
+      expect(missingFrom([KERNEL_DIR], allowDirs), id).toStrictEqual([]);
+      expect(missingFrom([SCRIPT_AIRLOCKS], airlockDirs), id).toStrictEqual([]);
       expect(isAccepted(TOOL_AIRLOCK_FILE, airlockDirs), id).toBe(true);
       expect(isAccepted(TOOL_SOURCE_FILE, airlockDirs), id).toBe(false);
     });
@@ -70,17 +70,17 @@ describe('[catalogue-tool-packages] tool packages under packages/tools are linte
     const weakmap = settingsOf('no-weakmap-side-table', 'changed').filter(
       (setting) => setting.level === 'error',
     );
-    expect(missingFrom([SRC_GLOB, TOOL_SRC_GLOB], globsOf(weakmap))).toEqual([]);
+    expect(missingFrom([SRC_GLOB, TOOL_SRC_GLOB], globsOf(weakmap))).toStrictEqual([]);
     const runtimeOff = settingsOf('core-mcwa-only', 'changed').filter(
       (setting) => setting.level === 'off' && setting.files !== undefined,
     );
-    expect(missingFrom([...TOOLING_GLOBS, TOOL_PACKAGES], globsOf(runtimeOff))).toEqual([]);
+    expect(missingFrom([...TOOLING_GLOBS, TOOL_PACKAGES], globsOf(runtimeOff))).toStrictEqual([]);
   });
 
   it('[CTP-03] [regression] the root gate rows name no tool package glob', () => {
     for (const id of ROOT_GATE_ROWS) {
       const named = globsOf(settingsOf(id, 'root')).filter((glob) => glob.startsWith(TOOL_PREFIX));
-      expect(named, id).toEqual([]);
+      expect(named, id).toStrictEqual([]);
     }
   });
 
