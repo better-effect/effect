@@ -20,6 +20,13 @@ export const SKIPPED_SAMPLE_PREFIXES: readonly string[] = [
   'docs/migration/exports/',
 ];
 
+export const SWITCH_EXEMPT_PREFIXES: readonly string[] = ['docs/specs/'];
+
+export const FULL_SWITCH_ALLOWANCES: ReadonlyMap<string, number> = new Map([
+  ['docs/conversion/C07-effect-ai-01.md', 1],
+  ['docs/conversion/P01-docs-v4.md', 1],
+]);
+
 export const SAMPLE_LANGUAGES: ReadonlyMap<string, string> = new Map([
   ['ts', '.ts'],
   ['typescript', '.ts'],

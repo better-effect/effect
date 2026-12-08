@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { RULE_MESSAGES, checkDocSamples } from '../docs-samples.ts';
+import { FULL_SWITCH_ALLOWANCES, RULE_MESSAGES, checkDocSamples } from '../docs-samples.ts';
 import type { SampleFinding, SampleRule } from '../docs-samples.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -188,6 +188,41 @@ describe('docs sample check: what is read', () => {
         'docs/migration/examples/runners/after.ts',
       ]),
     );
+  });
+});
+
+describe('docs sample check: where a full switch may stay', () => {
+  it('[DS-13] a listed page may hold its allowed switches and no more (invalid)', () => {
+    const [listed = ''] = FULL_SWITCH_ALLOWANCES.keys();
+    const once = fenced('ts', SWITCH);
+
+    expect(findingsOf({ [listed]: once })).toEqual([]);
+    expect(findingsOf({ [listed]: [...once, ...once] })).toEqual([
+      finding(listed, 10, 'copied-result-switch'),
+    ]);
+  });
+
+  it('[DS-14] a spec file may switch over all kinds but not use the placeholder name (invalid)', () => {
+    const spec = 'docs/specs/api-sources/sample.ts';
+
+    expect(checkDocSamples(fixtureRoot({ [spec]: [...SWITCH, CALL] }))).toEqual({
+      checked: [spec],
+      findings: [finding(spec, 7, 'placeholder-op-name')],
+    });
+  });
+
+  it('[DS-15] each allowance equals the number of switches its page holds today (valid)', () => {
+    const held = [...FULL_SWITCH_ALLOWANCES.keys()].map((listed) => {
+      const text = readFileSync(path.join(REPO_ROOT, listed), 'utf8');
+      const found = findingsOf({ [PAGE]: text.split('\n') });
+      return [listed, found.filter(({ rule }) => rule === 'copied-result-switch').length];
+    });
+
+    expect(held).toEqual([...FULL_SWITCH_ALLOWANCES]);
+    expect([...FULL_SWITCH_ALLOWANCES]).toEqual([
+      ['docs/conversion/C07-effect-ai-01.md', 1],
+      ['docs/conversion/P01-docs-v4.md', 1],
+    ]);
   });
 });
 
