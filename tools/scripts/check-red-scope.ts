@@ -1,13 +1,11 @@
+import { notImplemented } from '@better-effect/kernel';
+
 export const DEFAULT_BASE_REF = 'origin/main';
 
-export function isRedScopePath(file: string): boolean {
-  return Boolean(notImplemented(file));
-}
+export const isRedScopePath: (file: string) => boolean = notImplemented;
 
-export async function main(
+export const main: (
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
   cwd: string,
-): Promise<number> {
-  return Promise.reject(notImplemented(args, env, cwd));
-}
+) => Promise<number> = notImplemented;
