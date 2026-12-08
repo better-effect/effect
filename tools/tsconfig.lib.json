@@ -10,9 +10,7 @@
   "include": ["scripts/**/*.ts", "lint-local/**/*.ts"],
   "exclude": ["scripts/test/**", "out-tsc/**"],
   "references": [
-    {
-      "path": "../packages/kernel/tsconfig.lib.json"
-    },
+    { "path": "../packages/kernel/tsconfig.lib.json" },
     {
       "path": "../packages/core/tsconfig.lib.json"
     },

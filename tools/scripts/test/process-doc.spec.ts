@@ -346,7 +346,7 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-23] the RED scope texts of AGENTS.md and docs/process.md say generated files never count as out of RED scope and name red-scope', () => {
-    states(
+    expectStates(
       AGENTS,
       '- **RED scope',
       'red-scope',
@@ -355,7 +355,7 @@ describe('process documents state the queued decisions', () => {
       'never counts as out of RED scope',
       2475,
     );
-    states(
+    expectStates(
       PROCESS,
       '**RED scope',
       'red-scope',
@@ -376,7 +376,7 @@ describe('process documents state the queued decisions', () => {
         ),
       ),
     ).toBeDefined();
-    states(`${RUNBOOKS}/red-review.md`, '4. **Form**', 'check-red-scope.ts');
-    states(RED, '4. Prove RED:', 'check-red-scope.ts');
+    expectStates(`${RUNBOOKS}/red-review.md`, '4. **Form**', 'check-red-scope.ts');
+    expectStates(RED, '4. Prove RED:', 'check-red-scope.ts');
   });
 });
