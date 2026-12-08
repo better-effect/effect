@@ -22,6 +22,12 @@
       "import": "./dist/internal/index.js",
       "default": "./dist/internal/index.js"
     },
+    "./guards": {
+      "@better-effect/source": "./src/guards.ts",
+      "types": "./dist/guards.d.ts",
+      "import": "./dist/guards.js",
+      "default": "./dist/guards.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -35,6 +41,11 @@
         "types": "./dist/internal/index.d.ts",
         "import": "./dist/internal/index.js",
         "default": "./dist/internal/index.js"
+      },
+      "./guards": {
+        "types": "./dist/guards.d.ts",
+        "import": "./dist/guards.js",
+        "default": "./dist/guards.js"
       },
       "./package.json": "./package.json"
     }

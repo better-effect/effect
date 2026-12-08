@@ -20,3 +20,4 @@ export type { CombinedEnding, ObservedEnding } from './combine.ts';
 export { DEFAULT_DETACH_GRACE_MS, JOIN_LIST, detachedSignalOf, joinable, sinkOf } from './join.ts';
 export type { Work } from '../types.ts';
 export { runReturned } from './returned.ts';
+export { retryAfterOf } from './retry-after.ts';

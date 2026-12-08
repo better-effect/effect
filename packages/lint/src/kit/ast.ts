@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { ESTree, Node } from '@oxlint/plugins';
 
 export type NodeRecord = { readonly [key: string]: unknown };
@@ -234,3 +235,15 @@ export function rootIdentifier(node: unknown): NodeRecord | undefined {
   }
   return undefined;
 }
+
+/** The nearest ancestor of a node, not the node itself, that passes a test. */
+export const enclosing: (
+  node: NodeRecord,
+  test: (ancestor: NodeRecord) => boolean,
+) => NodeRecord | undefined = notImplemented;
+
+/** The Program node that holds a node, or the node itself when it is the Program. */
+export const programOf: (node: NodeRecord) => NodeRecord | undefined = notImplemented;
+
+/** The first item of a list value, such as call arguments or parameters; `undefined` for any other value. */
+export const firstOf: (list: unknown) => unknown = notImplemented;
