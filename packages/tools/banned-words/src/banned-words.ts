@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
 import ts from 'typescript';
+import { AllowListError } from './errors.ts';
 
 /** One banned word, the text that says what to write instead, and phrases that stay allowed. */
 export interface BannedWord {
@@ -111,10 +112,6 @@ const SCOPED_PACKAGE = /@[\w.~-]+\/[\w.~-]+/g;
 const MODULE_SPECIFIER =
   /(?:\b(?:import|export)\b[^'"]*?\bfrom\s+|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)(['"])([^'"]+)\1/g;
 const OWN_SCOPE = '@better-effect/';
-
-class AllowListError extends Error {
-  override readonly name = 'AllowListError';
-}
 
 interface Hit {
   readonly file: string;
@@ -511,10 +508,10 @@ export function parseAllowList(text: string): readonly AllowEntry[] {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new AllowListError('invalid banned-words allow-list: not valid JSON');
+    throw new AllowListError({ message: 'invalid banned-words allow-list: not valid JSON' });
   }
   if (!Array.isArray(data)) {
-    throw new AllowListError('invalid banned-words allow-list: expected an array');
+    throw new AllowListError({ message: 'invalid banned-words allow-list: expected an array' });
   }
   return data.map((entry: unknown, index: number): AllowEntry => {
     const value = (key: string): unknown => (isRecord(entry) ? entry[key] : undefined);
@@ -530,9 +527,9 @@ export function parseAllowList(text: string): readonly AllowEntry[] {
       typeof expires !== 'string' ||
       !DATE.test(expires)
     ) {
-      throw new AllowListError(
-        `invalid banned-words allow-list: entry ${String(index)} needs file, text, reason and expires (YYYY-MM-DD)`,
-      );
+      throw new AllowListError({
+        message: `invalid banned-words allow-list: entry ${String(index)} needs file, text, reason and expires (YYYY-MM-DD)`,
+      });
     }
     return { file, text: match, reason, expires };
   });
