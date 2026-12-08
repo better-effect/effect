@@ -19,6 +19,10 @@ Each site gets one report line after the `fixed:` lines, in file and line order:
 - `check --fix: <file>:<line> <rule>: mechanical (allow-list)` for a site the tool rewrote.
 - `check --fix: <file>:<line> <rule>: left for the agent: <suggestion>` for a site the tool did not rewrite. With `--agent`, these sites reach the agent step as findings.
 
+With file arguments, step 1 does not apply an edit for a file outside them. Each such file gets one line, in file order, after the `fixed:` lines and before the site lines:
+
+- `check --fix: <file> (<producers>): not selected, so this edit was not applied. Add the file to the file arguments to apply it.`
+
 ### Await-free callbacks
 
 The rule is `@typescript-eslint/require-await`. It runs on its own, and a lint header in the file does not hide a site. Only an `async` arrow function is rewritten, and only when it returns one value on the allow-list. The arrow keeps `async`, its parameters, its defaults and its return type, so a throwing default is still a rejection. The body becomes `Promise.resolve(<value>)`, or `Promise.resolve()` when nothing is returned. The promise settles two microtasks later than before.

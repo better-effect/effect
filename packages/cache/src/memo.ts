@@ -1,12 +1,12 @@
 import { err, ok, scope, settle } from '@better-effect/core';
 import type { Err, Ok, Op, Result, RunContext } from '@better-effect/core';
-import { abortedBy, endWith, refuseCapacity, refuseKey } from './airlocks/memo.ts';
+import { abortedBy, endWith, refuseCapacity, refuseInFlight, refuseKey } from './airlocks/memo.ts';
 
 type Done<A, E> = Ok<A> | Err<E>;
 
 export const DEFAULT_MEMO_CAPACITY = 1000;
 
-export const DEFAULT_SHARE_IN_FLIGHT = true;
+export const DEFAULT_MEMO_IN_FLIGHT = 'share';
 
 export type MemoKey = string | number | bigint | boolean | null | undefined;
 
@@ -19,7 +19,7 @@ export type KeyArg<K> = undefined extends K ? [key?: K] : [key: K];
 export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
   readonly ttl?: number | ((result: Result<A, E>, key: K) => number);
   readonly capacity?: number;
-  readonly shareInFlight?: boolean;
+  readonly inFlight?: 'share' | 'separate';
 }
 
 export type MemoOptions<
@@ -61,6 +61,12 @@ interface Consulted<A, E> {
   readonly result?: Done<A, E>;
   readonly ms: number;
   readonly settled: Result<A, E>;
+}
+
+function sharesInFlight(value: unknown): boolean {
+  if (value === undefined || value === DEFAULT_MEMO_IN_FLIGHT) return true;
+  if (value === 'separate') return false;
+  return refuseInFlight(value);
 }
 
 function usableCapacity(capacity: number): boolean {
@@ -121,7 +127,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   const keyOf = options?.key;
   const capacity = options?.capacity ?? DEFAULT_MEMO_CAPACITY;
   if (!usableCapacity(capacity)) return refuseCapacity(capacity);
-  const share = options?.shareInFlight ?? DEFAULT_SHARE_IN_FLIGHT;
+  const share = sharesInFlight(options?.inFlight);
   const ttl = options?.ttl ?? Number.POSITIVE_INFINITY;
   const slots = new Map<MemoKey, Slot<A, E>>();
 
