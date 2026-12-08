@@ -222,6 +222,6 @@ describe('wire/build', () => {
     expect(log.filter((line) => line.startsWith('release'))).toHaveLength(2);
     const acquired = log.filter((line) => line.startsWith('acquire')).map((l) => l.slice(8));
     const released = log.filter((line) => line.startsWith('release')).map((l) => l.slice(8));
-    expect(released).toEqual([...acquired].reverse());
+    expect(released).toEqual([...acquired].toReversed());
   });
 });
