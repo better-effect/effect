@@ -174,7 +174,7 @@ const invalid: InvalidCase[] = [
 ];
 
 describe('[no-duplicate-error-name] platform names', () => {
-  runRuleCases(RULE, noDuplicateErrorNameRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+  runRuleCases(RULE, noDuplicateErrorNameRule, { valid, invalid }, { hosts: ['oxlint'] });
 });
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {

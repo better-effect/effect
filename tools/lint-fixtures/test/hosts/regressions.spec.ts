@@ -5,7 +5,6 @@ import {
   CONFIG_REJECTION,
   FOLDERS,
   HOSTS,
-  TYPED_HOSTS,
   completedViolation,
   fixturesRoot,
   key,
@@ -71,13 +70,16 @@ describe('lint hosts', () => {
     });
   });
 
-  it('[LH-1782-04] [regression] a switch on a kind without a default is an error in the typed hosts', async () => {
-    for (const host of TYPED_HOSTS) {
-      const file = 'nonexhaustive-kind-switch.ts';
-      const run = await runHost(host, `${fixturesRoot}/violations/${file}`);
-      const verdict = violationVerdict(host, run, file, '@better-effect/no-nonexhaustive-switch');
-      expect(verdict).toEqual(completedViolation(host));
-    }
+  it('[LH-1782-04] [regression] a switch on a kind without a default is an error in oxlint', async () => {
+    const file = 'nonexhaustive-kind-switch.ts';
+    const run = await runHost('oxlint', `${fixturesRoot}/violations/${file}`);
+    const verdict = violationVerdict(
+      'oxlint',
+      run,
+      file,
+      '@better-effect(no-nonexhaustive-switch)',
+    );
+    expect(verdict).toEqual(completedViolation('oxlint'));
   });
 
   it('[LH-07] code that follows the rules passes every host', () => {

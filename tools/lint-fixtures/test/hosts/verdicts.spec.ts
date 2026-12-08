@@ -71,10 +71,9 @@ describe('lint host verdicts', () => {
     id: 'LH-01',
     file: 'export-all.ts',
     title: 'export-star re-export',
-    owner: 'rslint' as const,
+    owner: 'oxlint' as const,
     rules: {
       oxlint: 'local(no-export-all)',
-      rslint: 'no-restricted-syntax',
       eslint: 'no-restricted-syntax',
     },
   };
@@ -88,22 +87,17 @@ describe('lint host verdicts', () => {
     });
     const verdict = ownershipVerdict(firstRow, {
       oxlint: quiet(),
-      rslint: reporting(firstRow.rules.rslint),
       eslint: reporting(firstRow.rules.eslint),
     });
     expect(verdict).not.toEqual(ownedViolation(firstRow));
-    expect(verdict.others).toEqual([
-      { host: 'oxlint', reported: false },
-      { host: 'eslint', reported: true },
-    ]);
+    expect(verdict.others).toEqual([{ host: 'eslint', reported: true }]);
   });
 
   it('[LH-20][regression] an owner that crashed with status 137 is not counted as having reported', () => {
     const verdict = ownershipVerdict(firstRow, {
-      oxlint: quiet(),
-      rslint: {
+      oxlint: {
         result: syntheticRun({ status: 137 }),
-        findings: [{ file: firstRow.file, rule: firstRow.rules.rslint }],
+        findings: [{ file: firstRow.file, rule: firstRow.rules.oxlint }],
       },
       eslint: quiet(),
     });

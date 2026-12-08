@@ -182,7 +182,6 @@ export const noDiagnostic = (host: HostName, output: string): string =>
 
 export const violationRuns = (): Readonly<Record<HostName, HostRun>> => ({
   oxlint: runFor(key('oxlint', 'violations')),
-  rslint: runFor(key('rslint', 'violations')),
   eslint: runFor(key('eslint', 'violations')),
 });
 
