@@ -14,7 +14,7 @@ import {
 } from './support/files.ts';
 import { runNode } from './support/node-child.ts';
 import { throwNow } from './support/ops.ts';
-import { COMPILE_TIMEOUT_MS, compileScratch } from './support/scratch-compile.ts';
+import { COMPILE_TIMEOUT_MS, compileFixture, compileScratch } from './support/scratch-compile.ts';
 import type { ScratchProject } from './support/scratch-compile.ts';
 import { thrownBy } from './support/thrown-by.ts';
 
@@ -101,6 +101,31 @@ describe('kernel/support-entry-helpers', () => {
     const thrown = await thrownBy(() => compileScratch(missing, 'export {};\n'));
     expect(thrown).toHaveProperty('code', 'ENOENT');
     expect(scratchDirs()).toEqual([]);
+  });
+
+  it(
+    '[new] compileFixture returns the whole compiler outcome of a named fixture with an extra file',
+    () => {
+      const compiled = compileFixture(SCRATCH_PROJECT, {
+        fileName: 'named.ts',
+        source: "import { label } from './label.ts';\nexport const value: number = label;\n",
+        extraFiles: { 'label.ts': "export const label = 'text';\n" },
+      });
+      expect(compiled.status).not.toBe(0);
+      expect(compiled.codes).toEqual(['TS2322']);
+      expect(compiled.stdout).toContain('named.ts(2,');
+      expect(compiled.stderr).toBe('');
+      expect(compiled).not.toHaveProperty('spawnError');
+      expect(compiled).not.toHaveProperty('signal');
+      expect(scratchDirs()).toEqual([]);
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it('[new] runNode names the signal and the spawn error of a child that its timeout kills', () => {
+    const child = runNode(['-e', 'setTimeout(() => {}, 60000)'], { timeoutMs: SHORT_TIMEOUT_MS });
+    expect(child.signal).toBe('SIGTERM');
+    expect(child.spawnError).toHaveProperty('code', 'ETIMEDOUT');
   });
 
   it('[new] readText and readJson read a file of the repository', () => {
