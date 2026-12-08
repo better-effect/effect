@@ -202,7 +202,7 @@ describe('render-migration-guide', () => {
 
   it('[RMG-07] empty data still renders every block', () => {
     const out = valueOf(renderGuide({ mapping: [], catalogue: [], deviations: [] }));
-    expect(Object.keys(out.markdownBlocks).sort()).toEqual([...GENERATED_BLOCKS].sort());
+    expect(Object.keys(out.markdownBlocks).toSorted()).toEqual([...GENERATED_BLOCKS].toSorted());
     for (const name of ['naming', 'rules', 'deviations']) {
       expect(rows(out.markdownBlocks[name])).toHaveLength(0);
     }

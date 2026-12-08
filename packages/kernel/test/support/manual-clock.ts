@@ -62,7 +62,7 @@ export function manualClock(startWall = 0): ManualClock {
           },
         };
         timers.push(timer);
-        timers.sort((a, b) => a.due - b.due);
+        timers.toSorted((a, b) => a.due - b.due);
         signal?.addEventListener('abort', onAbort, { once: true });
       }
       return waiting.promise;

@@ -44,7 +44,7 @@ describe('core/yield-now', () => {
     const ns: Record<string, unknown> = { ...(await import('../src/index.ts')) };
     expect(ns['yieldNow']).toBe(yieldNow);
     expect(yieldNow).toHaveLength(0);
-    expect(Object.keys(ns).sort()).toEqual([...NAMES, 'yieldNow'].sort());
+    expect(Object.keys(ns).toSorted()).toEqual([...NAMES, 'yieldNow'].toSorted());
   });
 
   it('[DL-19] the type is a function of no arguments returning Promise<void>', () => {

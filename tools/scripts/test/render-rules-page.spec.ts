@@ -179,7 +179,7 @@ describe('render-rules-page text', () => {
       row('later-rule', { status: 'backlog', messages: {} }),
     ]);
     expect(page.kind).toBe('incomplete');
-    expect(page.kind === 'incomplete' ? [...page.ids].sort() : []).toEqual([
+    expect(page.kind === 'incomplete' ? [...page.ids].toSorted() : []).toEqual([
       'blank-fix-rule',
       'empty-fix-rule',
       'silent-rule',

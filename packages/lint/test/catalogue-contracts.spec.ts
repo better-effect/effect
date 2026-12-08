@@ -58,7 +58,7 @@ describe('catalogue H7 texts', () => {
 
   it('[DL-58][T-1172] migrate-tagged-error has the tag-read message and the wire note, its other ids stay', () => {
     const row = rowOf('migrate-tagged-error');
-    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+    expect(Object.keys(row?.messages ?? {}).toSorted()).toEqual([
       'autoDataClass',
       'autoDataError',
       'autoErrorTagRead',
@@ -84,7 +84,7 @@ describe('catalogue H7 texts', () => {
 
   it('[T-1317] migrate-cache has the hoist message, its other ids stay', () => {
     const row = rowOf('migrate-cache');
-    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+    expect(Object.keys(row?.messages ?? {}).toSorted()).toEqual([
       'autoCacheGet',
       'autoCacheMember',
       'autoMemo',
@@ -102,7 +102,7 @@ describe('catalogue H7 texts', () => {
 
   it('[SP-17][T-1177] migrate-schedule has the idempotent-mark message, its other ids stay', () => {
     const row = rowOf('migrate-schedule');
-    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+    expect(Object.keys(row?.messages ?? {}).toSorted()).toEqual([
       'autoRepeat',
       'autoRetry',
       'autoRetryIdempotent',
@@ -132,7 +132,7 @@ describe('catalogue H7 texts', () => {
 
   it('[DL-54] no-unsafe-transient names the flag and the statement-level deadlock', () => {
     const row = rowOf('no-unsafe-transient');
-    expect(Object.keys(row?.messages ?? {}).sort()).toEqual([
+    expect(Object.keys(row?.messages ?? {}).toSorted()).toEqual([
       'transientNotLiteral',
       'transientUnjustified',
     ]);
@@ -253,7 +253,9 @@ describe('catalogue message contracts', () => {
       const found = rowOf(id);
       expect(found, id).toBeDefined();
       const expected = MESSAGE_CONTRACTS[id] ?? {};
-      expect(Object.keys(found?.messages ?? {}).sort(), id).toEqual(Object.keys(expected).sort());
+      expect(Object.keys(found?.messages ?? {}).toSorted(), id).toEqual(
+        Object.keys(expected).toSorted(),
+      );
       for (const [messageId, [what, fix]] of Object.entries(expected)) {
         expect(found?.messages[messageId], `${id}.${messageId}`).toEqual({
           what,

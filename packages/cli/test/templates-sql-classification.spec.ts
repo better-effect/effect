@@ -138,7 +138,7 @@ describe('cli/templates-sql', () => {
     '[SQ-14] a pg 23503 failure serialises to exactly name, message, code and constraint and keeps kind on the instance (valid)',
     async () => {
       const found = await described('fields:wire');
-      expect(Object.keys(found.json).sort()).toEqual(['code', 'constraint', 'message', 'name']);
+      expect(Object.keys(found.json).toSorted()).toEqual(['code', 'constraint', 'message', 'name']);
       expect(found.json).toEqual({
         name: 'ConstraintViolation',
         message: 'fk',

@@ -113,7 +113,7 @@ describe('bench tests', () => {
         .ports,
     );
     const comparison = compareTests(before, after);
-    expect(comparison.differences.map((d) => d.kind).sort()).toEqual(['added', 'missing']);
+    expect(comparison.differences.map((d) => d.kind).toSorted()).toEqual(['added', 'missing']);
     expect(comparison.exitCode).toBe(4);
   });
 
@@ -134,7 +134,7 @@ describe('bench tests', () => {
     const run = await runTests(SIDE, 1, scripted('node --test', [tap]).ports);
     expect(run.runner).toBe('node-test');
     const statuses = run.cases.map((c) => [c.id.includes('adds') ? 'adds' : 'subtracts', c.status]);
-    expect(statuses.sort()).toEqual([
+    expect(statuses.toSorted()).toEqual([
       ['adds', 'passed'],
       ['subtracts', 'failed'],
     ]);
