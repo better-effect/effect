@@ -291,6 +291,10 @@
     {
       "text": "for (const [index, text] of lines.entries()) {",
       "reason": "generic JS idiom; Q137 rule; #1039"
+    },
+    {
+      "text": "const gate = Promise.withResolvers<void>()",
+      "reason": "generic TS idiom; DL-287; #425"
     }
   ]
 }
