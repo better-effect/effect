@@ -178,7 +178,7 @@ function exported(exports: unknown, subpath: string): string | undefined {
   if (Object.hasOwn(map, subpath) && !subpath.includes('*')) return targetString(map[subpath]);
   const key = Object.keys(map)
     .filter((candidate) => matched(candidate, subpath) !== undefined)
-    .sort(byPrecedence)[0];
+    .toSorted(byPrecedence)[0];
   if (key === undefined) return undefined;
   const star = matched(key, subpath) ?? '';
   return targetString(map[key])?.replaceAll('*', () => star);
@@ -193,7 +193,7 @@ function spellings(base: string): readonly string[] {
 function named(packages: readonly Package[], specifier: string): Package | undefined {
   return packages
     .filter(({ name }) => name !== '' && (specifier === name || specifier.startsWith(`${name}/`)))
-    .sort((a, b) => b.name.length - a.name.length)[0];
+    .toSorted((a, b) => b.name.length - a.name.length)[0];
 }
 
 function resolver(

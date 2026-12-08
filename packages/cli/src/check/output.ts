@@ -44,7 +44,7 @@ function countsPerRule(entries: readonly OutputEntry[]): string {
   const counts = new Map<string, number>();
   for (const { finding } of entries) counts.set(finding.rule, (counts.get(finding.rule) ?? 0) + 1);
   return [...counts]
-    .sort(([left, many], [right, few]) => few - many || (left < right ? -1 : 1))
+    .toSorted(([left, many], [right, few]) => few - many || (left < right ? -1 : 1))
     .map(([rule, count]) => `${rule} ×${String(count)}`)
     .join(', ');
 }

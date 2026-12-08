@@ -39,14 +39,14 @@ async function load(path: string): Promise<Readonly<Record<string, unknown>>> {
 describe('lint/migrate-cache-hoist-modules', () => {
   it('[HM-01] [regression] the entry keeps its eight runtime exports', async () => {
     const entry = await load(ENTRY_PATH);
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[HM-02] the module exports the four reach readers and the entry passes the same values on', async () => {
     expect(existsSync(MODULE_PATH)).toBe(true);
     const reach = await load(MODULE_PATH);
     const entry = await load(ENTRY_PATH);
-    expect(Object.keys(reach).sort()).toEqual([...REACH_EXPORTS].sort());
+    expect(Object.keys(reach).toSorted()).toEqual([...REACH_EXPORTS].toSorted());
     for (const name of REACH_EXPORTS) {
       expect(entry[name], name).toBe(reach[name]);
     }

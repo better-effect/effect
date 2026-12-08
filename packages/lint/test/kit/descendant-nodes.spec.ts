@@ -58,6 +58,6 @@ describe('descendantNodes', () => {
     const ordered = descendantsOf(asRecord(parsed.program));
     expectSameNodes(ordered, belowProgram(parsed));
     const starts = ordered.map((node) => rangeOf(node)[0]);
-    expect(starts).toEqual([...starts].sort((left, right) => left - right));
+    expect(starts).toEqual([...starts].toSorted((left, right) => left - right));
   });
 });

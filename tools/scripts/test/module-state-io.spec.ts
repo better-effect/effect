@@ -109,7 +109,7 @@ describe('module-state airlocks', () => {
     write('packages/alpha/src/one.ts');
     write('packages/beta/src/deep/two.ts');
     const results = valueOf(await lintFiles(root, PARSE_ONLY, GLOB));
-    expect(results.map((result) => path.relative(root, result.filePath)).sort()).toEqual([
+    expect(results.map((result) => path.relative(root, result.filePath)).toSorted()).toEqual([
       path.join('packages', 'alpha', 'src', 'one.ts'),
       path.join('packages', 'beta', 'src', 'deep', 'two.ts'),
     ]);

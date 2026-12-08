@@ -76,7 +76,7 @@ function targetsOf(file: string): readonly string[] {
 function kitTargets(file: string): readonly string[] {
   return targetsOf(file)
     .flatMap((target) => KIT_PATHS.get(target) ?? [])
-    .sort();
+    .toSorted();
 }
 
 function importedNames(file: string, specifier: string): readonly string[] {
@@ -109,12 +109,12 @@ describe('lint/namespace-visibility-modules', () => {
   it('[NV-01] the namespace module exists and exports exactly the five names of the visibility analysis (valid)', async () => {
     expect(existsSync(kitPath(MODULE_NAME))).toBe(true);
     const loaded = await load(MODULE_NAME);
-    expect(Object.keys(loaded).sort()).toEqual([...MODULE_EXPORTS].sort());
+    expect(Object.keys(loaded).toSorted()).toEqual([...MODULE_EXPORTS].toSorted());
   });
 
   it('[NV-02] the reader keeps only the global reading and the member helpers, and nodesOf moves to the AST module (valid)', async () => {
     const reader = await load(READER_NAME);
-    expect(Object.keys(reader).sort()).toEqual([...READER_EXPORTS].sort());
+    expect(Object.keys(reader).toSorted()).toEqual([...READER_EXPORTS].toSorted());
     const ast = await load(AST_NAME);
     expect(typeof ast[NODES_OF]).toBe('function');
   });
@@ -139,7 +139,7 @@ describe('lint/namespace-visibility-modules', () => {
     expect(missingFiles()).toEqual([]);
     const found = Object.fromEntries(KIT_NAMES.map((name) => [name, kitTargets(kitPath(name))]));
     const expected = Object.fromEntries(
-      Object.entries(KIT_DEPENDS_ON).map(([name, targets]) => [name, [...targets].sort()]),
+      Object.entries(KIT_DEPENDS_ON).map(([name, targets]) => [name, [...targets].toSorted()]),
     );
     expect(found).toEqual(expected);
     expect(hasCycle(found)).toBe(false);

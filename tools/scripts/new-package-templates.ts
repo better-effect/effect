@@ -67,7 +67,7 @@ export default defineConfig({
 
 export function kitRslibConfig(peers: readonly string[]): string {
   const entries = [...peers]
-    .sort()
+    .toSorted()
     .map((peer) => `      ${peer}: ['./src/${peer}.ts'],`)
     .join('\n');
   return `import { defineConfig } from '@rslib/core';

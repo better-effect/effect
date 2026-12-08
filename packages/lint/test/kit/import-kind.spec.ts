@@ -37,7 +37,7 @@ function fixture(text: string, index = 0): Fixture {
 
 function apply(text: string, edits: readonly Edit[]): string {
   return [...edits]
-    .sort((a, b) => b.range[0] - a.range[0])
+    .toSorted((a, b) => b.range[0] - a.range[0])
     .reduce(
       (out, edit) => out.slice(0, edit.range[0]) + edit.text + out.slice(edit.range[1]),
       text,

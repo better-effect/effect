@@ -61,7 +61,7 @@ async function load(name: string): Promise<Readonly<Record<string, unknown>>> {
 describe('lint/migrate-error-handling-catch-cause-modules', () => {
   it('[CC-01] [regression] the entry keeps its four runtime exports (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[CC-02] each module exports its own names and the entry passes three of them on (valid)', async () => {
@@ -69,7 +69,7 @@ describe('lint/migrate-error-handling-catch-cause-modules', () => {
     const entry = await load(ENTRY_NAME);
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
       const loaded = await load(name);
-      expect(Object.keys(loaded).sort(), name).toEqual([...exported].sort());
+      expect(Object.keys(loaded).toSorted(), name).toEqual([...exported].toSorted());
     }
     for (const [name, passed] of Object.entries(PASSED_ON)) {
       const loaded = await load(name);

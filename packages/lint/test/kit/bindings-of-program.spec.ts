@@ -4,7 +4,7 @@ import { bindingsOfProgram } from '../../src/kit/global-bindings.ts';
 
 function boundNames(code: string): readonly string[] {
   const parsed = parse(code);
-  return [...bindingsOfProgram(parsed.sourceCode, parsed.program).keys()].sort();
+  return [...bindingsOfProgram(parsed.sourceCode, parsed.program).keys()].toSorted();
 }
 
 describe('bindingsOfProgram', () => {

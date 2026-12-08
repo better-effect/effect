@@ -81,7 +81,7 @@ function loadExpected(fixture: FixtureName): readonly ParityFinding[] {
   const dir = path.join(FIXTURE_ROOT, fixture, 'findings');
   return readdirSync(dir)
     .filter((name) => name.endsWith('.json'))
-    .sort()
+    .toSorted()
     .flatMap((name) => listedFindingsOf(readFileSync(path.join(dir, name), 'utf8'), name));
 }
 
@@ -186,7 +186,7 @@ describe('[lint-host-parity] compareHosts', () => {
 
   it('[lint-host-parity] the allow-list names the four typed rows as typed-only', async () => {
     const allow = allowListOf(await readFile(ALLOW_LIST_FILE, 'utf8'));
-    expect([...allow.typedOnly.rules].sort()).toEqual([
+    expect([...allow.typedOnly.rules].toSorted()).toEqual([
       '@better-effect/no-leaky-failure-body',
       '@better-effect/no-orphan-promise',
       '@better-effect/no-tag-on-data',

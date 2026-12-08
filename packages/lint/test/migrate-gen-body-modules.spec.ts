@@ -80,7 +80,7 @@ function reachable(start: string, targetsOf: Targets): ReadonlySet<string> {
 describe('lint/migrate-gen-body-modules', () => {
   it('[GB-01] [regression] the entry keeps its seven runtime exports (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[GB-02] each module exports its own names and the entry passes them on (valid)', async () => {
@@ -88,7 +88,7 @@ describe('lint/migrate-gen-body-modules', () => {
     const entry = await load(ENTRY_NAME);
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
       const loaded = await load(name);
-      expect(Object.keys(loaded).sort(), name).toEqual([...exported].sort());
+      expect(Object.keys(loaded).toSorted(), name).toEqual([...exported].toSorted());
     }
     for (const [name, passed] of Object.entries(PASSED_ON)) {
       const loaded = await load(name);

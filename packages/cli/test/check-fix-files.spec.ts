@@ -65,7 +65,7 @@ async function observe(
       interactive: true,
       ask: async (question) => {
         questions.push(question);
-        reads.push([...seen].sort());
+        reads.push([...seen].toSorted());
         return Promise.resolve('n');
       },
     },
