@@ -1,12 +1,10 @@
 import { err, ok, scope, settle } from '@better-effect/core';
 import type { Err, Ok, Op, Result, RunContext } from '@better-effect/core';
-import { abortedBy, endWith, refuseCapacity, refuseKey } from './airlocks/memo.ts';
+import { abortedBy, endWith, refuseCapacity, refuseInFlight, refuseKey } from './airlocks/memo.ts';
 
 type Done<A, E> = Ok<A> | Err<E>;
 
 export const DEFAULT_MEMO_CAPACITY = 1000;
-
-export const DEFAULT_SHARE_IN_FLIGHT = true;
 
 export const DEFAULT_MEMO_IN_FLIGHT = 'share';
 
@@ -65,7 +63,11 @@ interface Consulted<A, E> {
   readonly settled: Result<A, E>;
 }
 
-const sharesInFlight: (value: unknown) => boolean = () => DEFAULT_SHARE_IN_FLIGHT;
+function sharesInFlight(value: unknown): boolean {
+  if (value === undefined || value === DEFAULT_MEMO_IN_FLIGHT) return true;
+  if (value === 'separate') return false;
+  return refuseInFlight(value);
+}
 
 function usableCapacity(capacity: number): boolean {
   return capacity === Number.POSITIVE_INFINITY || (Number.isInteger(capacity) && capacity >= 1);

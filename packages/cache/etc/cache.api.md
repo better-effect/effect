@@ -24,9 +24,6 @@ export const DEFAULT_MEMO_CAPACITY = 1000;
 export const DEFAULT_MEMO_IN_FLIGHT = "share";
 
 // @public (undocumented)
-export const DEFAULT_SHARE_IN_FLIGHT = true;
-
-// @public (undocumented)
 export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly [] ? undefined : Args[0];
 
 // @public (undocumented)
