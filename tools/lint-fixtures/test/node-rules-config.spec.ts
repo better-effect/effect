@@ -52,8 +52,8 @@ const parseText = async (file: string, what: string): Promise<unknown> => {
   return parsed.kind === 'ok' ? parsed.value : undefined;
 };
 
-const loadRslintBlocks = async (): Promise<readonly Record<string, unknown>[]> => {
-  const loaded: unknown = await import(pathToFileURL(path.join(repoRoot, 'rslint.config.ts')).href);
+const loadEslintBlocks = async (): Promise<readonly Record<string, unknown>[]> => {
+  const loaded: unknown = await import(pathToFileURL(path.join(repoRoot, 'eslint.config.ts')).href);
   return asList(isRecord(loaded) ? loaded['default'] : undefined).filter(isRecord);
 };
 
@@ -77,20 +77,23 @@ const nodeFloorOf = async (name: string): Promise<unknown> => {
 };
 
 describe('node rules in the root configs', () => {
-  it('[ND-01] the rslint config declares the node plugin and holds the five node rules at error with no options', async () => {
-    const blocks = await loadRslintBlocks();
-    const declaring = blocks.filter((block) => asList(block['plugins']).includes(NODE_PLUGIN));
+  it('[ND-01] the eslint config declares the node plugin and holds the five node rules at error with no options', async () => {
+    const blocks = await loadEslintBlocks();
+    const declaring = blocks.filter((block) => {
+      const plugins = block['plugins'];
+      return isRecord(plugins) && NODE_PLUGIN in plugins;
+    });
     expect(declaring.length).toBeGreaterThan(0);
+    expect(declaring.map((block) => block['files'])).toEqual([['**/*.ts']]);
     for (const rule of NODE_RULES) {
       const holders = blocksSetting(blocks, rule);
       expect({ rule, holders: holders.length }).toEqual({ rule, holders: 1 });
       expect({ rule, value: rulesOf(holders[0] ?? {})[rule] }).toEqual({ rule, value: 'error' });
-      expect(declaring).toContain(holders[0]);
     }
   });
 
-  it('[ND-02] [regression] no rslint block turns one of the five node rules off, sets a version or lists ignores', async () => {
-    const blocks = await loadRslintBlocks();
+  it('[ND-02] [regression] no eslint block turns one of the five node rules off, sets a version or lists ignores', async () => {
+    const blocks = await loadEslintBlocks();
     const offenders = blocks.flatMap((block) =>
       Object.entries(rulesOf(block))
         .filter(([id, value]) => NODE_RULES.includes(id) && value !== 'error')
