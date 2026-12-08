@@ -28,6 +28,7 @@ export const SPEC_FILES: readonly string[] = Object.freeze([
   'tools/**/test/**',
   '**/*.spec.ts',
 ]);
+export const STRICT_EQUAL_SPECS: readonly string[] = Object.freeze(['packages/core/test/**']);
 export const UNREACHABLE_SPEC: readonly string[] = Object.freeze([
   'packages/core/test/unreachable.spec.ts',
 ]);
