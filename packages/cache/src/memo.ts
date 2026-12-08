@@ -8,6 +8,8 @@ export const DEFAULT_MEMO_CAPACITY = 1000;
 
 export const DEFAULT_SHARE_IN_FLIGHT = true;
 
+export const DEFAULT_MEMO_IN_FLIGHT = 'share';
+
 export type MemoKey = string | number | bigint | boolean | null | undefined;
 
 export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly []
@@ -19,7 +21,7 @@ export type KeyArg<K> = undefined extends K ? [key?: K] : [key: K];
 export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
   readonly ttl?: number | ((result: Result<A, E>, key: K) => number);
   readonly capacity?: number;
-  readonly shareInFlight?: boolean;
+  readonly inFlight?: 'share' | 'separate';
 }
 
 export type MemoOptions<
@@ -62,6 +64,8 @@ interface Consulted<A, E> {
   readonly ms: number;
   readonly settled: Result<A, E>;
 }
+
+const sharesInFlight: (value: unknown) => boolean = () => DEFAULT_SHARE_IN_FLIGHT;
 
 function usableCapacity(capacity: number): boolean {
   return capacity === Number.POSITIVE_INFINITY || (Number.isInteger(capacity) && capacity >= 1);
@@ -121,7 +125,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   const keyOf = options?.key;
   const capacity = options?.capacity ?? DEFAULT_MEMO_CAPACITY;
   if (!usableCapacity(capacity)) return refuseCapacity(capacity);
-  const share = options?.shareInFlight ?? DEFAULT_SHARE_IN_FLIGHT;
+  const share = sharesInFlight(options?.inFlight);
   const ttl = options?.ttl ?? Number.POSITIVE_INFINITY;
   const slots = new Map<MemoKey, Slot<A, E>>();
 
