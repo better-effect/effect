@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { fullSet } from '../changed-lint-rules.ts';
+import { changedBlocks, changedSet, repoRows } from '../changed-lint-rules.ts';
+import type { ChangedBlock } from '../changed-lint-rules.ts';
 import { writeTree } from './support/isolated-git.ts';
 
 const RULE = '@typescript-eslint/strict-boolean-expressions';
@@ -86,11 +87,25 @@ interface Report {
   readonly line: number;
 }
 
+async function conditionBlocks(): Promise<readonly ChangedBlock[]> {
+  return (await changedBlocks(repoRows())).map((block) => ({
+    ...block,
+    rules: Object.fromEntries(Object.entries(block.rules).filter(([id]) => id === RULE)),
+  }));
+}
+
 async function reportsOn(file: string): Promise<readonly Report[]> {
   const eslint = new ESLint({
     cwd: FOLDER,
     overrideConfigFile: true,
-    overrideConfig: [HOST, ...fullSet({ ours: { rules: {} }, local: { rules: {} }, borrowed: [] })],
+    overrideConfig: [
+      HOST,
+      ...changedSet({
+        ours: { rules: {} },
+        local: { rules: {} },
+        blocks: await conditionBlocks(),
+      }),
+    ],
   });
   const results = await eslint.lintFiles([file]);
   return results.flatMap((result) => result.messages.map(({ ruleId, line }) => ({ ruleId, line })));

@@ -1,136 +1,53 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { checkManifest, checkPackages, formatFinding } from '../package-check.ts';
-import type { PackageFinding } from '../package-check.ts';
+import { messageOf, valueOf } from './support/api-map-results.ts';
+import {
+  ADD_EXPORTS,
+  ADD_PUBLISH,
+  ADD_TYPES,
+  BAD_BRANCH,
+  BASE_EXPORTS,
+  BASE_PUBLISHED,
+  BRANCH_SCRIPT,
+  BRANCH_TYPES,
+  DEV_ORDER,
+  ENTRY_WITHOUT_TYPES,
+  NO_EXPORTS,
+  NO_PUBLISHED_MAP,
+  NO_TYPES,
+  OWN_FILES,
+  OUT_OF_ORDER,
+  PACKAGE_NAME,
+  PUB_ORDER,
+  ROOT_PUBLISHED,
+  VALID_BRANCH,
+  VALID_ENTRY,
+  VALID_EXTRA_WITH_BRANCH,
+  badEntry,
+  badTarget,
+  fallback,
+  finding,
+  inBothMaps,
+  inExports,
+  inPublished,
+  manifest,
+  manifestWith,
+  notAllowed,
+  outOfOrder,
+  refused,
+  remove,
+  script,
+  types,
+} from './support/package-check-fixtures.ts';
+import { loadPackageCheck } from './support/package-check-module.ts';
 
-type Entries = Readonly<Record<string, unknown>>;
+const { checkManifest, checkPackages, formatFinding } = await loadPackageCheck();
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-
-const PACKAGE_NAME = 'demo';
-
-const VALID_ENTRY = {
-  types: './dist/extra.d.ts',
-  import: './dist/extra.js',
-  default: './dist/extra.js',
-};
-
-const BRANCH_TYPES = './dist/extra.development.d.ts';
-
-const BRANCH_SCRIPT = './dist/extra.development.js';
-
-const VALID_BRANCH = { types: BRANCH_TYPES, import: BRANCH_SCRIPT, default: BRANCH_SCRIPT };
-
-const VALID_EXTRA_WITH_BRANCH = { development: VALID_BRANCH, ...VALID_ENTRY };
-
-const ENTRY_WITHOUT_TYPES = { import: './dist/extra.js', default: './dist/extra.js' };
-
-const DEV_ORDER = '@better-effect/source, development, types, import, default';
-
-const PUB_ORDER = 'development, types, import, default';
-
-const NO_TYPES = 'has no "types" condition';
-
-const ADD_TYPES = 'add a "types" condition before "import" and "default"';
-
-const NOT_A_PATH = 'is not a package path';
-
-const OUT_OF_ORDER = 'lists its conditions out of order';
-
-const BAD_BRANCH = 'must map "types", "import" and "default" to package paths, in this order';
-
-const OWN_FILES =
-  'give the development branch its own "types", "import" and "default" files, "types" first';
-
-const NO_EXPORTS = 'is missing or is not an object';
-
-const ADD_EXPORTS = 'add an exports map whose entries put "types" first';
-
-const ADD_PUBLISH =
-  'add publishConfig.exports with the entries of exports, without "@better-effect/source"';
-
-const ROOT_PUBLISHED = {
-  types: './dist/index.d.ts',
-  import: './dist/index.js',
-  default: './dist/index.js',
-};
-
-const BASE_EXPORTS = {
-  '.': { '@better-effect/source': './src/index.ts', ...ROOT_PUBLISHED },
-  './package.json': './package.json',
-};
-
-const BASE_PUBLISHED = { '.': ROOT_PUBLISHED, './package.json': './package.json' };
-
-const manifest = (name: string, extras: Entries = {}, published: Entries = extras): unknown => ({
-  name,
-  exports: { ...BASE_EXPORTS, ...extras },
-  publishConfig: { exports: { ...BASE_PUBLISHED, ...published } },
-});
-
-const manifestWith = (devExtra: unknown, publishExtra: unknown = devExtra): unknown =>
-  manifest(PACKAGE_NAME, { './extra': devExtra }, { './extra': publishExtra });
-
-const finding = (field: string, problem: string, fix: string): PackageFinding => ({
-  packageName: PACKAGE_NAME,
-  field,
-  problem,
-  fix,
-});
-
-const inExports = (problem: string, fix: string, suffix: string = ''): PackageFinding =>
-  finding(`exports["./extra"]${suffix}`, problem, fix);
-
-const inPublished = (problem: string, fix: string, suffix: string = ''): PackageFinding =>
-  finding(`publishConfig.exports["./extra"]${suffix}`, problem, fix);
-
-const inBothMaps = (
-  problem: string,
-  fix: string,
-  suffix: string = '',
-): readonly PackageFinding[] => [
-  inExports(problem, fix, suffix),
-  inPublished(problem, fix, suffix),
-];
-
-const outOfOrder = (): readonly PackageFinding[] => [
-  inExports(OUT_OF_ORDER, `order them as ${DEV_ORDER}`),
-  inPublished(OUT_OF_ORDER, `order them as ${PUB_ORDER}`),
-];
-
-const notAllowed = (condition: string): string =>
-  `uses the condition "${condition}", which is not allowed here`;
-
-const remove = (condition: string, order: string): string =>
-  `remove "${condition}"; allowed here, in this order: ${order}`;
-
-const refused = (condition: string): readonly PackageFinding[] => [
-  inExports(notAllowed(condition), remove(condition, DEV_ORDER)),
-  inPublished(notAllowed(condition), remove(condition, PUB_ORDER)),
-];
-
-const badTarget = (
-  key: 'types' | 'import' | 'default',
-  target: unknown,
-): { readonly entry: unknown; readonly findings: readonly PackageFinding[] } => ({
-  entry: { ...VALID_ENTRY, [key]: target },
-  findings: inBothMaps(
-    NOT_A_PATH,
-    `point "${key}" at a file in the package, as a "./..." string`,
-    `.${key}`,
-  ),
-});
-
-const badEntry = (
-  target: string,
-): { readonly entry: unknown; readonly findings: readonly PackageFinding[] } => ({
-  entry: target,
-  findings: inBothMaps(NOT_A_PATH, 'point the entry at a file in the package, as a "./..." string'),
-});
-
-const { types, import: script, default: fallback } = VALID_ENTRY;
+const LATER_TARGET = '../outside.d.ts';
 
 const CONDITION_ROWS = [
   {
@@ -217,31 +134,7 @@ const missingExports = {
   fix: ADD_EXPORTS,
 };
 
-function writeManifestText(root: string, dir: string, text: string): void {
-  mkdirSync(path.join(root, dir), { recursive: true });
-  writeFileSync(path.join(root, dir, 'package.json'), text);
-}
-
-function writePackage(root: string, dir: string, content: unknown): void {
-  writeManifestText(root, dir, JSON.stringify(content));
-}
-
-function inTempRoot(run: (root: string) => void): void {
-  const root = mkdtempSync(path.join(tmpdir(), 'package-check-'));
-  try {
-    run(root);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-}
-
-const ENTRY_ROWS = [
-  { label: 'an object without types', entry: ENTRY_WITHOUT_TYPES },
-  { label: 'a string', entry: './dist/extra.js' },
-  { label: 'a list', entry: ['./dist/extra.js'] },
-];
-
-const MISSING_EXPORT_ROWS = [
+const NO_EXPORT_MAPS_ROWS = [
   { label: 'null', input: null, ...missingExports },
   { label: 'an empty list', input: [], ...missingExports },
   { label: 'only a name', input: { name: PACKAGE_NAME }, ...missingExports },
@@ -255,6 +148,42 @@ const MISSING_EXPORT_ROWS = [
   },
 ];
 
+const ABSENT_ROOT_ROWS = [
+  { label: 'a missing root', rootIn: (root: string): string => path.join(root, 'nowhere') },
+  {
+    label: 'a root below a file',
+    rootIn: (root: string): string => {
+      writeFileSync(path.join(root, 'file'), '');
+      return path.join(root, 'file', 'packages');
+    },
+  },
+  {
+    label: 'a dangling link as the root',
+    rootIn: (root: string): string => {
+      symlinkSync(path.join(root, 'nowhere'), path.join(root, 'link'));
+      return path.join(root, 'link');
+    },
+  },
+];
+
+function writeManifestText(root: string, dir: string, text: string): void {
+  mkdirSync(path.join(root, dir), { recursive: true });
+  writeFileSync(path.join(root, dir, 'package.json'), text);
+}
+
+function writePackage(root: string, dir: string, content: unknown): void {
+  writeManifestText(root, dir, JSON.stringify(content));
+}
+
+async function inTempRoot(run: (root: string) => Promise<void>): Promise<void> {
+  const root = mkdtempSync(path.join(tmpdir(), 'package-check-'));
+  try {
+    await run(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 describe('package-check', () => {
   it('[PKC-01] a manifest that follows the policy has no finding (PC-113)', () => {
     const presets = { './presets/*.json': './presets/*.json' };
@@ -262,7 +191,11 @@ describe('package-check', () => {
     expect(checkManifest(manifest(PACKAGE_NAME, extras), PACKAGE_NAME)).toEqual([]);
   });
 
-  for (const { label, entry } of ENTRY_ROWS) {
+  for (const { label, entry } of [
+    { label: 'an object without types', entry: ENTRY_WITHOUT_TYPES },
+    { label: 'a string', entry: './dist/extra.js' },
+    { label: 'a list', entry: ['./dist/extra.js'] },
+  ]) {
     it(`[PKC-02] an entry without a types condition is reported in both maps (DL-37): ${label}`, () => {
       const findings = checkManifest(manifestWith(entry), PACKAGE_NAME);
       expect(findings).toEqual(inBothMaps(NO_TYPES, ADD_TYPES));
@@ -287,14 +220,14 @@ describe('package-check', () => {
     });
   }
 
-  for (const { label, input, field, problem, fix } of MISSING_EXPORT_ROWS) {
+  for (const { label, input, field, problem, fix } of NO_EXPORT_MAPS_ROWS) {
     it(`[PKC-05] a manifest without both export maps is reported once (PC-050): ${label}`, () => {
       expect(checkManifest(input, PACKAGE_NAME)).toEqual([finding(field, problem, fix)]);
     });
   }
 
-  it('[PKC-06] the folder scan reads published packages and skips private ones (PC-113)', () => {
-    inTempRoot((root) => {
+  it('[PKC-06] the folder scan reads published packages and skips private ones (PC-113)', async () => {
+    await inTempRoot(async (root) => {
       const broken = { './extra': ENTRY_WITHOUT_TYPES };
       writePackage(root, 'a', manifest('@demo/a', broken));
       writePackage(root, 'b', {
@@ -305,7 +238,7 @@ describe('package-check', () => {
       });
       writePackage(root, 'c', manifest('@demo/c'));
       mkdirSync(path.join(root, 'notes'));
-      expect(checkPackages(root)).toEqual({
+      expect(valueOf(await checkPackages(root))).toEqual({
         checked: ['@demo/a', '@demo/c'],
         skipped: ['@demo/b'],
         findings: inBothMaps(NO_TYPES, ADD_TYPES).map((found) => ({
@@ -316,16 +249,16 @@ describe('package-check', () => {
     });
   });
 
-  it('[PKC-07] a manifest that cannot be parsed fails the run (EA-14)', () => {
-    inTempRoot((root) => {
+  it('[PKC-07] a manifest that cannot be parsed fails the run (EA-14)', async () => {
+    await inTempRoot(async (root) => {
       writeManifestText(root, 'bad', '{ "name": ');
-      expect(() => checkPackages(root)).toThrow(SyntaxError);
+      expect(messageOf(await checkPackages(root))).toContain('JSON');
     });
   });
 
-  it('[PKC-08] the export maps of this repository follow the policy (DL-37)', () => {
+  it('[PKC-08] the export maps of this repository follow the policy (DL-37)', async () => {
     const root = path.join(REPO_ROOT, 'packages');
-    const result = checkPackages(root);
+    const result = valueOf(await checkPackages(root));
     const manifestFolders = readdirSync(root, { withFileTypes: true }).filter(
       (entry) =>
         entry.isDirectory() && readdirSync(path.join(root, entry.name)).includes('package.json'),
@@ -333,5 +266,99 @@ describe('package-check', () => {
     expect(result.checked.length + result.skipped.length).toBe(manifestFolders);
     expect(result.checked).toContain('@better-effect/core');
     expect(result.findings.map(formatFinding)).toEqual([]);
+  });
+
+  it('[PKC-09] a manifest that parses but is not an object is a finding (EA-14)', async () => {
+    await inTempRoot(async (root) => {
+      writePackage(root, 'c', manifest('@demo/c'));
+      writePackage(root, 'nul', null);
+      writePackage(root, 'arr', []);
+      expect(valueOf(await checkPackages(root))).toEqual({
+        checked: ['@demo/c'],
+        skipped: [],
+        findings: ['arr', 'nul'].map((packageName) => ({
+          packageName,
+          field: 'package.json',
+          problem: 'is not a JSON object',
+          fix: 'replace the file with a manifest object that has "name" and "exports"',
+        })),
+      });
+    });
+  });
+
+  it('[PKC-10] [regression] a manifest entry that cannot be read fails the run (EA-14)', async () => {
+    await inTempRoot(async (root) => {
+      writePackage(root, 'c', manifest('@demo/c'));
+      const dangling = path.join(root, 'dangling', 'package.json');
+      mkdirSync(path.dirname(dangling));
+      symlinkSync(path.join(root, 'nowhere.json'), dangling);
+      expect(messageOf(await checkPackages(root))).toContain(dangling);
+    });
+  });
+
+  it('[PKC-18] a packages root that is a file fails the run (EA-14)', async () => {
+    await inTempRoot(async (root) => {
+      const file = path.join(root, 'file');
+      writeFileSync(file, '');
+      expect(messageOf(await checkPackages(file))).toContain('ENOTDIR');
+    });
+  });
+
+  for (const { label, rootIn } of ABSENT_ROOT_ROWS) {
+    it(`[PKC-19] a packages root that does not exist gives the empty result: ${label}`, async () => {
+      await inTempRoot(async (root) => {
+        expect(valueOf(await checkPackages(rootIn(root)))).toEqual({
+          checked: [],
+          skipped: [],
+          findings: [],
+        });
+      });
+    });
+  }
+
+  it('[PKC-20] [regression] a refused condition that points back to its entry is only refused', () => {
+    const entry: Record<string, unknown> = { ...VALID_ENTRY };
+    entry['extra'] = { back: entry };
+    expect(checkManifest({ exports: { './extra': entry } }, PACKAGE_NAME)).toEqual([
+      inExports(notAllowed('extra'), remove('extra', DEV_ORDER)),
+      NO_PUBLISHED_MAP,
+    ]);
+  });
+
+  it('[PKC-21] [regression] a refused condition is never read in either map', () => {
+    const unread = (key: string): unknown =>
+      Object.defineProperty({ ...ROOT_PUBLISHED }, key, {
+        enumerable: true,
+        get: () => unreachable(`the refused condition "${key}" was read`),
+      });
+    const guarded = {
+      exports: { '.': unread('extra') },
+      publishConfig: { exports: { '.': unread('@better-effect/source') } },
+    };
+    expect(checkManifest(guarded, PACKAGE_NAME)).toEqual([
+      finding('exports["."]', notAllowed('extra'), remove('extra', DEV_ORDER)),
+      finding(
+        'publishConfig.exports["."]',
+        notAllowed('@better-effect/source'),
+        remove('@better-effect/source', PUB_ORDER),
+      ),
+    ]);
+  });
+
+  it('[PKC-22] [regression] an allowed condition is read once, so a later value is not seen', () => {
+    const reads: string[] = [];
+    const entry = Object.defineProperties(
+      {},
+      {
+        types: {
+          enumerable: true,
+          get: () => (reads.push('types') === 1 ? ROOT_PUBLISHED.types : LATER_TARGET),
+        },
+        import: { enumerable: true, value: ROOT_PUBLISHED.import },
+        default: { enumerable: true, value: ROOT_PUBLISHED.default },
+      },
+    );
+    expect(checkManifest({ exports: { '.': entry } }, PACKAGE_NAME)).toEqual([NO_PUBLISHED_MAP]);
+    expect(reads).toHaveLength(1);
   });
 });

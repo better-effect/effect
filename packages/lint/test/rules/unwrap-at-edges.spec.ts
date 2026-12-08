@@ -8,7 +8,6 @@ import { unwrapAtEdgesRule } from '../../src/rules/unwrap-at-edges.ts';
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:none @DL-62
   {
     name: '[unwrap-at-edges] valid, an exported handler function is an edge',
     code: lines(
@@ -20,7 +19,6 @@ const valid: ValidCase[] = [
       'export const fetcher = async (): Promise<number> => unwrap(await run(job, {}));',
     ),
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:none @DL-62 @DL-16
   {
     name: '[unwrap-at-edges] valid, a file under airlocks/ is an edge module even around an op body',
     code: lines(
@@ -30,7 +28,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'src/airlocks/lambda.ts',
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:none @DL-62
   {
     name: '[unwrap-at-edges] valid, a test file may unwrap anywhere',
     code: lines(
@@ -40,7 +37,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'src/sample.test.ts',
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:none @DL-62
   {
     name: '[unwrap-at-edges] valid, an unwrap of another library is not judged',
     code: lines(
@@ -50,7 +46,6 @@ const valid: ValidCase[] = [
       'export const main = op()(async () => unwrap(box));',
     ),
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:none @DL-62
   {
     name: '[unwrap-at-edges] valid, a local function named unwrap is not judged',
     code: lines(
@@ -61,7 +56,6 @@ const valid: ValidCase[] = [
       'export const main = op()(async () => unwrap(2));',
     ),
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:none @DL-62
   {
     name: '[unwrap-at-edges] option edgeDirs replaces the default: a custom directory is an edge',
     code: lines(
@@ -75,7 +69,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:none @DL-62 @DV-36 @⚑LB-02
   {
     name: '[unwrap-at-edges] unwrap(await use(settle(x))) inside an op body is reported',
     code: lines(
@@ -88,7 +81,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('unwrapInOp', 4, 10)],
     output: null,
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:none @DL-62
   {
     name: '[unwrap-at-edges] an unwrap in a callback nested inside an op body is reported',
     code: lines(
@@ -102,7 +94,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('unwrapInOp', 5, 27)],
     output: null,
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:none @DL-62
   {
     name: '[unwrap-at-edges] an aliased unwrap is recognised',
     code: lines(
@@ -115,7 +106,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('unwrapInOp', 4, 10)],
     output: null,
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:none @DL-62 @DL-16
   {
     name: '[unwrap-at-edges] an unwrap in an airlock callback outside an edge directory is reported',
     code: lines(
@@ -130,7 +120,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('unwrapInOp', 5, 18)],
     output: null,
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:none @DL-62
   {
     name: '[unwrap-at-edges] option edgeDirs replaces the default: airlocks no longer is an edge',
     code: lines(
@@ -145,7 +134,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('unwrapInOp', 4, 10)],
     output: null,
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:none @DL-62 @DV-36
   {
     name: '[unwrap-at-edges] same output in all hosts',
     code: lines(
@@ -175,7 +163,6 @@ const noSuggestion = (line: number, column: number): ReturnType<typeof reportAt>
 });
 
 const suggestCases: InvalidCase[] = [
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
   {
     name: '[unwrap-at-edges] unwrap(await run(x, deps)) in an op with a destructured use offers await use(x)',
     code: lines(
@@ -200,7 +187,6 @@ const suggestCases: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
   {
     name: '[unwrap-at-edges] a context parameter reached by member access offers await ctx.use(x)',
     code: lines(
@@ -227,7 +213,6 @@ const suggestCases: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
   {
     name: '[unwrap-at-edges] an aliased run is recognised from a nested callback',
     code: lines(
@@ -254,7 +239,6 @@ const suggestCases: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
   {
     name: '[unwrap-at-edges] other arguments get the report without a suggestion',
     code: lines(
@@ -270,7 +254,6 @@ const suggestCases: InvalidCase[] = [
     errors: [noSuggestion(5, 42), noSuggestion(6, 42), noSuggestion(7, 42), noSuggestion(8, 35)],
     output: null,
   },
-  // @rule:unwrap-at-edges @phase3 @catalogue:unwrap-at-edges @fix:suggestion @DL-62 @T-1132
   {
     name: '[unwrap-at-edges] an airlock callback outside an edge gets no suggestion',
     code: lines(

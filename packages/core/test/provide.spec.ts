@@ -100,7 +100,7 @@ describe('core/provide', () => {
     const callerDeps = { other: true };
     const result = await run(provide(source, { tag: 'A', unrelated: 99 }), callerDeps);
     expect(result).toEqual({ kind: 'ok', value: 'A' });
-    expect(seenDeps.length).toBe(1);
+    expect(seenDeps).toHaveLength(1);
     expect(seenDeps[0]).toEqual({ other: true, tag: 'A', unrelated: 99 });
     expect(callerDeps).toEqual({ other: true });
   });
@@ -239,7 +239,7 @@ describe('core/provide', () => {
     expect(result).toEqual({ kind: 'ok', value: { a: 'old-a', b: 'new', c: 'added' } });
     expect(Object.keys(callerDeps)).toEqual(['a', 'b']);
     expect(callerDeps).toEqual({ a: 'old-a', b: 'old-b' });
-    expect(seen.length).toBe(1);
+    expect(seen).toHaveLength(1);
     expect(seen[0]).not.toBe(callerDeps);
   });
 
@@ -333,7 +333,7 @@ describe('core/provide', () => {
       return Promise.resolve(deps.n);
     });
     const provided = provide(source, { n: 2 });
-    expect(seen.length).toBe(0);
+    expect(seen).toHaveLength(0);
     const first = { n: 1 };
     const second = { n: 100 };
     expect(await run(provided, first)).toEqual({ kind: 'ok', value: 2 });

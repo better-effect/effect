@@ -1,10 +1,11 @@
 import { access } from 'node:fs/promises';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { attempt } from '../src/airlocks/attempt.ts';
+import { nodeIo } from '../src/airlocks/node.ts';
 import { measureBundles, ownRslibScript } from '../src/bench/bundle.ts';
 import { resolveBenchEntries } from '../src/bench/entry.ts';
 import { BenchError } from '../src/bench/types.ts';
 import { parseBenchArgs, runBenchCommand } from '../src/bench-command.ts';
-import { nodeIo } from '../src/node-ports.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { cleanupProjects, makeProject, realPorts } from './support/project.ts';
 
@@ -19,11 +20,8 @@ function manifest(fields: Readonly<Record<string, unknown>>): string {
 }
 
 async function failureOf(run: Promise<unknown>): Promise<BenchError | undefined> {
-  const caught = await run.then(
-    () => undefined,
-    (error: unknown) => error,
-  );
-  return caught instanceof BenchError ? caught : undefined;
+  const caught = await attempt(async () => run);
+  return !caught.ok && caught.error instanceof BenchError ? caught.error : undefined;
 }
 
 describe('bench entry detection', () => {
@@ -146,7 +144,7 @@ describe('bench bundling with the CLI rslib', () => {
   it('[T-1282] a project without its own rslib is built with the CLI rslib', async () => {
     const world = fakeWorld({ files: { [`${ROOT}/dist/app.mjs`]: OUTPUT } });
     await measureBundles(SIDE, entries, world.ports, { rslibScript: OWN });
-    expect(world.execCalls.length).toBe(2);
+    expect(world.execCalls).toHaveLength(2);
     for (const call of world.execCalls) {
       expect(call.command).toBe('node');
       expect(call.args.slice(0, 2)).toEqual([OWN, 'build']);

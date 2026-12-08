@@ -1,14 +1,12 @@
 import type { Template } from '../generate.ts';
 import { importLines } from './imports.ts';
 
-/** `airlocks/lambda.ts`: the inbound recipe that runs one Lambda invocation over a wired app. */
-export const lambdaTemplate: Template = {
+export const lambdaTemplate: Template = Object.freeze<Template>({
   path: 'airlocks/lambda.ts',
   text: ({ importStyle }) =>
     [
       ...importLines(importStyle, [
         { from: 'core', values: ['run'], types: ['Op', 'Result', 'RunContext'] },
-        { from: 'wire', types: ['Wired'] },
       ]),
       '',
       '/** What the platform hands the handler: the time left of the invocation. */',
@@ -24,7 +22,7 @@ export const lambdaTemplate: Template = {
       '',
       'export interface LambdaOptions<Ev, A, F, D, E> {',
       '  /** The lazy wired app; built on first use and reused while the container is warm. */',
-      '  readonly app: Wired<D, E>;',
+      '  readonly app: Op<D, E, {}>;',
       '  /** The op for one event. */',
       '  readonly handle: (event: Ev) => Op<A, F, NoInfer<D>>;',
       '  /** Milliseconds to wait, after the remaining time ran out, for an op that ignores the abort before giving up. */',
@@ -51,7 +49,7 @@ export const lambdaTemplate: Template = {
       '): (event: Ev, context: LambdaContext) => Promise<LambdaResponse> {',
       '  return async (event, context) => {',
       '    const program = async (_deps: object, ctx?: RunContext): Promise<Result<A, E | F>> => {',
-      '      const built = await options.app.deps({}, ctx);',
+      '      const built = await options.app({}, ctx);',
       "      if (built.kind !== 'ok') return built;",
       '      return options.handle(event)(built.value, ctx);',
       '    };',
@@ -63,7 +61,7 @@ export const lambdaTemplate: Template = {
       "          controller.abort(new Error('lambda: out of time'));",
       '          timers.push(',
       '            setTimeout(() => {',
-      '              reject(new Error(`lambda: abandoned ${String(options.abandonAfter)} ms after the deadline`));',
+      `              reject(new Error(\`lambda: abandoned \${String(options.abandonAfter)} ms after the deadline\`));`,
       '            }, options.abandonAfter),',
       '          );',
       '        }, context.getRemainingTimeInMillis()),',
@@ -83,4 +81,4 @@ export const lambdaTemplate: Template = {
       '}',
       '',
     ].join('\n'),
-};
+});
