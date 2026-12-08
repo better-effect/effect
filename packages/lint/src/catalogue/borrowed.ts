@@ -9,6 +9,7 @@ import {
   LIB,
   SPEC_FILES,
   STRICT_BOOLEAN_SCOPE,
+  STRICT_EQUAL_SPECS,
   TOOL_SCRIPT_TESTS,
   TS,
   UNREACHABLE_SPEC,
@@ -116,6 +117,19 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('@typescript-eslint/no-explicit-any', ALL),
     plain('@typescript-eslint/no-non-null-assertion', ALL),
     plain('@typescript-eslint/prefer-nullish-coalescing', TYPED),
+    {
+      id: '@typescript-eslint/switch-exhaustiveness-check',
+      host: TYPED,
+      internal: [
+        on(TS, [
+          {
+            allowDefaultCaseForExhaustiveSwitch: true,
+            considerDefaultExhaustiveForUnions: false,
+            requireDefaultForNonUnion: true,
+          },
+        ]),
+      ],
+    },
     {
       id: '@typescript-eslint/promise-function-async',
       host: ESLINT,
@@ -227,6 +241,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     specRule('jest/consistent-test-it', [{ fn: 'it', withinDescribe: 'it' }]),
     specRule('jest/no-alias-methods'),
     specRule('jest/no-duplicate-hooks'),
+    { id: 'jest/prefer-strict-equal', host: ESLINT, internal: [on(STRICT_EQUAL_SPECS)] },
     specRule('jest/prefer-to-be'),
     specRule('jest/prefer-to-have-length'),
     specRule('jest/valid-title', [{ ignoreTypeOfDescribeName: true, ignoreTypeOfTestName: true }]),

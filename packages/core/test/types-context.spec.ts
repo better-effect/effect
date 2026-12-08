@@ -51,7 +51,7 @@ describe('core/types', () => {
       const bad: RunContext = { random: 4 };
       void bad;
     });
-    expect(Object.keys(ctx)).toEqual(['signal', 'clock', 'random']);
+    expect(Object.keys(ctx)).toStrictEqual(['signal', 'clock', 'random']);
   });
 
   it('[types:RunContext] RunContext is open to declaration merging', () => {

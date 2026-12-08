@@ -17,8 +17,8 @@ describe('core/settle-sync-reexport', () => {
     expect(typeof settleSync).toBe('function');
     if (typeof settleSync !== 'function') return;
     const fine: unknown = Reflect.apply(settleSync, undefined, [() => 'fine']);
-    expect(fine).toEqual({ kind: 'ok', value: 'fine' });
+    expect(fine).toStrictEqual({ kind: 'ok', value: 'fine' });
     const broken: unknown = Reflect.apply(settleSync, undefined, [() => unreachable('boom')]);
-    expect(broken).toEqual({ kind: 'defect', defect: new Error('unreachable: boom') });
+    expect(broken).toStrictEqual({ kind: 'defect', defect: new Error('unreachable: boom') });
   });
 });
