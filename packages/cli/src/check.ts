@@ -7,6 +7,8 @@ import { checkDepNames } from './check/dep-names.ts';
 import { docMentions } from './check/doc-mentions.ts';
 import { fallbackNotes } from './check/fallback-notes.ts';
 import { fixMessageFindings } from './check/fix-messages.ts';
+import { agentBatch, sortFindings } from './check/finding-order.ts';
+import type { AgentBatch } from './check/finding-order.ts';
 import { checkDuplicates } from './check/jscpd.ts';
 import {
   CHECK_OUTPUT_LIMIT,
@@ -49,7 +51,8 @@ import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
 
-export { PROBE_SUFFIX, formatFinding };
+export { PROBE_SUFFIX, agentBatch, formatFinding, sortFindings };
+export type { AgentBatch };
 
 export interface CheckOptions {
   readonly strict: boolean;
@@ -61,13 +64,6 @@ export interface CheckOptions {
   readonly fixAgent?: HarnessName;
   readonly files?: readonly string[];
   readonly duplicates?: boolean;
-}
-
-export interface AgentBatch {
-  readonly shown: readonly CheckFinding[];
-  readonly total: number;
-  readonly left: number;
-  readonly summary: string;
 }
 
 export type ParsedCheckArgs =
@@ -169,19 +165,6 @@ export async function checkWithLookup(
   return withCatalogueCheck(assembled, source, lookup);
 }
 
-function byPlace(a: CheckFinding, b: CheckFinding): number {
-  if (a.file !== b.file) return a.file < b.file ? -1 : 1;
-  const line = (a.line ?? 0) - (b.line ?? 0);
-  if (line !== 0) return line;
-  if (a.rule !== b.rule) return a.rule < b.rule ? -1 : 1;
-  if (a.message === b.message) return 0;
-  return a.message < b.message ? -1 : 1;
-}
-
-export function sortFindings(findings: readonly CheckFinding[]): readonly CheckFinding[] {
-  return [...findings].toSorted(byPlace);
-}
-
 export const SUMMARY_NEXT_STEP = ' Next: better-effect check --fix';
 
 function summaryLine(errors: number, warnings: number, autofixable: number): string {
@@ -217,18 +200,6 @@ export function textReport(
     `${String(filesWithEffect)} of ${String(files)} files still use Effect`,
     summaryLine(result.findings.length, result.warnings.length, autofixable),
   ];
-}
-
-export function agentBatch(findings: readonly CheckFinding[], size: number): AgentBatch {
-  const shown = [...findings].toSorted(byPlace).slice(0, size);
-  const total = findings.length;
-  const left = total - shown.length;
-  return {
-    shown,
-    total,
-    left,
-    summary: `${String(shown.length)} of ${String(total)} findings shown, ${String(left)} left. Fix these, commit, run again.`,
-  };
 }
 
 const USAGE_TEXT =

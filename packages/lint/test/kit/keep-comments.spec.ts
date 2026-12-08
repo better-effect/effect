@@ -34,7 +34,7 @@ describe('keepingComments', () => {
   it('[KM-02] writes a line comment on its own line before the statement', () => {
     const { output } = fixed(replacingProbe('next(a)'), 'export const value = old(a // why\n);');
     expect(output).toBe('// why\nexport const value = next(a);');
-    expect(commentValues(output)).toEqual([' why']);
+    expect(commentValues(output)).toStrictEqual([' why']);
   });
 
   it('[KM-03] does not write a comment again when the replacement already holds it', () => {
@@ -82,7 +82,7 @@ describe('keepingComments', () => {
   it('[KM-09] still reports and changes nothing without a fix or with an empty one', () => {
     const code = 'old(a /* why */);';
     const probes: readonly Probe[] = [{}, { fix: () => () => null }, { fix: () => () => [] }];
-    expect(probes.map((spec) => outcome(probe(spec), code))).toEqual(
+    expect(probes.map((spec) => outcome(probe(spec), code))).toStrictEqual(
       probes.map(() => untouched(code)),
     );
   });
@@ -133,15 +133,15 @@ describe('keepingComments', () => {
 
   it('[KM-14] withholds a fix that would drop a same-line directive', () => {
     const code = `old(\n  missing, ${SAME_LINE}\n  1,\n);`;
-    expect(outcome(replacingProbe('next(missing, 1)'), code, { directivesChecked: true })).toEqual(
-      untouched(code),
-    );
+    expect(
+      outcome(replacingProbe('next(missing, 1)'), code, { directivesChecked: true }),
+    ).toStrictEqual(untouched(code));
   });
 
   for (const directive of RANGE_DIRECTIVES) {
     it(`[KM-15] withholds a fix whose replaced range holds ${directive}`, () => {
       const code = `old(a, ${directive}\n  b);`;
-      expect(outcome(replacingProbe('next(a, b)'), code)).toEqual(untouched(code));
+      expect(outcome(replacingProbe('next(a, b)'), code)).toStrictEqual(untouched(code));
     });
   }
 
@@ -150,7 +150,7 @@ describe('keepingComments', () => {
       offers: [replacing('next(a)'), (call) => (fixer) => fixer.insertTextBefore(call, 'void ')],
     });
     const offers = verified(rule, `old(a ${IGNORE_COMMENT});`)[0]?.suggestions ?? [];
-    expect(offers.map((offer) => offer.fix.text)).toEqual(['void ']);
+    expect(offers.map((offer) => offer.fix.text)).toStrictEqual(['void ']);
   });
 
   it('[KM-16] never moves or rewrites a directive the replacement carries', () => {
@@ -161,7 +161,7 @@ describe('keepingComments', () => {
     ];
     expect(
       writes.map((write) => outcome(replacingProbe(write), code, { directivesChecked: true })),
-    ).toEqual(writes.map(() => untouched(code)));
+    ).toStrictEqual(writes.map(() => untouched(code)));
   });
 
   it('[KM-20] writes a line comment above a next-line directive so the directive still holds', () => {
@@ -171,19 +171,19 @@ describe('keepingComments', () => {
       { directivesChecked: true },
     );
     expect(output).toBe(`// why\n${NEXT_LINE}next(missing, 1);`);
-    expect(messages).toEqual([]);
+    expect(messages).toStrictEqual([]);
   });
 
   it('[KM-21] withholds a fix that would push the statement off the line a directive covers', () => {
     const code = `${NEXT_LINE}missing(); old(1 // why\n);`;
-    expect(outcome(replacingProbe('next(1)'), code, { directivesChecked: true })).toEqual(
+    expect(outcome(replacingProbe('next(1)'), code, { directivesChecked: true })).toStrictEqual(
       untouched(code),
     );
   });
 
   it('[KM-22] withholds a fix after a same-line directive earlier on the line', () => {
     const code = `missing(); ${SAME_LINE_BLOCK} old(1 // why\n);`;
-    expect(outcome(replacingProbe('next(1)'), code, { directivesChecked: true })).toEqual(
+    expect(outcome(replacingProbe('next(1)'), code, { directivesChecked: true })).toStrictEqual(
       untouched(code),
     );
   });
