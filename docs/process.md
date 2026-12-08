@@ -213,7 +213,7 @@ Every session is continuous: it works, waits for work, and works again. A sessio
 | Scheduled check | The supervisor checks every 5 minutes. The watchdog checks every 30 minutes. The provisioner checks when slots change and when a stage stays the bottleneck.                                                                                                                                                 |
 | Worker id       | Each session has one worker id: `<login>/<machine>/<roles>-<slot>`. A subagent has no id and works under its parent's claim.                                                                                                                                                                                 |
 
-While slots are limited ([owner decision DL-344](https://github.com/better-effect/effect/issues/2175)), the provisioner assigns every slot to getting open PRs merged: code review and the merge queue, conflicts, red CI, and the RED, GREEN and plan steps of issues with an open PR. No slot plans or plan-reviews an issue without an open PR until the open PRs are merged or the owner says otherwise. Pickable rule 4 does not change.
+While slots are limited ([owner decision DL-344](https://github.com/better-effect/effect/issues/2175)), the provisioner assigns every slot to getting open PRs merged: code review and the merge queue, conflicts, red CI, and the RED, GREEN and plan steps of issues with an open PR. No slot plans or plan-reviews an issue without an open PR until the open PRs are merged or the owner says otherwise. Two kinds of issue stay pickable during this pause ([owner decision DL-398](https://github.com/better-effect/effect/issues/2532)): every `priority:P0` issue, and every issue that an open PR waits on through a `Depends on` line. Pickable rule 4 does not change.
 
 Review staffing ([#1843](https://github.com/better-effect/effect/issues/1843), [#2113](https://github.com/better-effect/effect/issues/2113)): five `gpt-6-luna` sessions do code review, `code-review-2` … `code-review-6`. They take `stage:code-review` and `stage:merge`, then `stage:red-review`, and no plan review or planning. Five `gpt-6-luna` sessions do plan review, `plan-review-1` … `plan-review-5`. A plan an OpenAI model wrote goes to a Claude plan reviewer. While PR review or plan review is pickable, at least 5 `gpt-6-luna` sessions run, with dogfood (#855 and its `Depends on` chain) and #1747 plans first. The slot `code-review-7` is retired.
 
@@ -508,7 +508,8 @@ Order ([owner decision DL-254](https://github.com/better-effect/effect/issues/14
 - fix a failed check, a conflict with `main` or a queue ejection,
 - answer review findings or a dispute,
 - review tests or code that wait for review,
-- queue a merge-ready PR.
+- queue a merge-ready PR,
+- plan, test or build an issue that the PR waits on through a `Depends on` line (DL-398).
 
 A worker that finds such a PR takes it, even when another worker started it. The test writer and the implementer may also take each other's repair work on a PR whose tests they did not write. New issues wait until every open PR is either moving or waiting on the owner.
 
