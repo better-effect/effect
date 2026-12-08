@@ -56,6 +56,23 @@ const SHADOW_OPTIONS = Object.freeze({
   ignoreFunctionTypeParameterNameValueShadow: true,
 });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
+const PINNED_SYNC_FILES: readonly string[] = Object.freeze([
+  'packages/kernel/src/fake-clock.ts',
+  'packages/kernel/src/internal/invoke.ts',
+  'packages/kernel/test/fake-clock.spec.ts',
+  'packages/test/test/fake-clock.spec.ts',
+  'packages/core/test/transform.spec.ts',
+  'packages/test/test/support/async.ts',
+]);
+const PINNED_SYNC_REASON =
+  'a spec pins a synchronous throw, a finally order, a promise identity or a rejection timing';
+const RESOURCE_SPEC_FILES: readonly string[] = Object.freeze([
+  'packages/core/test/resource.spec.ts',
+]);
+const GATE_SCRIPT_FILES: readonly string[] = Object.freeze([
+  'tools/scripts/behaviour-coverage.ts',
+  'tools/scripts/vocabulary-check.ts',
+]);
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
 const DEPTH_LIMIT = 3;
@@ -140,7 +157,12 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: '@typescript-eslint/promise-function-async',
       host: ESLINT,
-      internal: [on(['packages/kernel/src/internal/context.ts'])],
+      internal: [
+        on(TS),
+        rootOff(PINNED_SYNC_FILES, PINNED_SYNC_REASON),
+        rootOff(RESOURCE_SPEC_FILES, 'until #1014'),
+        rootOff(GATE_SCRIPT_FILES, 'until #1040 and #1591'),
+      ],
     },
     { ...plain('@typescript-eslint/no-implied-eval', ALL), ids: { oxlint: 'no-implied-eval' } },
     {
