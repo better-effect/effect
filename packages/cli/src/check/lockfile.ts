@@ -59,7 +59,7 @@ function chainTo(
 
 function uniqueByChain(items: readonly EffectChain[]): readonly EffectChain[] {
   const found = new Map(items.map((item) => [item.chain, item]));
-  return [...found.keys()].sort().flatMap((chain) => found.get(chain) ?? []);
+  return [...found.keys()].toSorted().flatMap((chain) => found.get(chain) ?? []);
 }
 
 function effectChains(graph: Graph): readonly EffectChain[] {

@@ -170,7 +170,7 @@ function everyTool(calls: Calls): readonly (readonly string[])[] {
 }
 
 function sorted(lists: readonly (readonly string[])[]): readonly string[] {
-  return lists.flat().sort();
+  return lists.flat().toSorted();
 }
 
 describe('[staged-checks] the pre-commit hook on the staged files', () => {
@@ -271,7 +271,7 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       });
       const { status, calls } = await hook(fixture);
       expect(status).toBe(EXIT_CLEAN);
-      expect(sorted(calls.format)).toEqual([notes, manifest, SOURCE, violation].sort());
+      expect(sorted(calls.format)).toEqual([notes, manifest, SOURCE, violation].toSorted());
       expect(calls.oxlint).toEqual([[SOURCE]]);
       expect(calls.rslint).toEqual([[SOURCE]]);
     },
@@ -333,9 +333,9 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       stage(fixture, Object.fromEntries([...lintable, dashed].map((file) => [file, NEAT])));
       const { status, calls } = await hook(fixture);
       expect(status).toBe(EXIT_CLEAN);
-      expect(sorted(calls.format)).toEqual([...lintable, dashed].sort());
-      expect(sorted(calls.oxlint)).toEqual([...lintable].sort());
-      expect(sorted(calls.rslint)).toEqual([...lintable].sort());
+      expect(sorted(calls.format)).toEqual([...lintable, dashed].toSorted());
+      expect(sorted(calls.oxlint)).toEqual([...lintable].toSorted());
+      expect(sorted(calls.rslint)).toEqual([...lintable].toSorted());
     },
     GIT_TIMEOUT_MS,
   );

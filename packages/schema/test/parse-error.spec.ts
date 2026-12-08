@@ -62,7 +62,7 @@ describe('schema/parse-error', () => {
     };
     const failure = await parseFailure([vendorIssue]);
     const [issue] = failure.issues;
-    expect(Object.keys(issue ?? {}).sort()).toEqual(['message', 'path']);
+    expect(Object.keys(issue ?? {}).toSorted()).toEqual(['message', 'path']);
     expect(JSON.stringify(failure)).not.toContain('secret-token');
   });
 

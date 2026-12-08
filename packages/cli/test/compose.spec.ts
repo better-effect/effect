@@ -185,7 +185,7 @@ describe('compose', () => {
       const dir = await makeProject(TWO_ENTRY_FILES);
       const project = await projectInfo(dir);
       const result = await compose(project, realPorts);
-      expect(result.changedFiles.slice().sort()).toEqual(['src/a.ts', 'src/b.ts']);
+      expect(result.changedFiles.slice().toSorted()).toEqual(['src/a.ts', 'src/b.ts']);
       expect(result.entries).toEqual([
         { entry: 'src/a.ts', kind: 'main', factories: 1 },
         { entry: 'src/b.ts', kind: 'main', factories: 2 },
