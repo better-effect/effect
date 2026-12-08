@@ -1,5 +1,4 @@
 import { NamedError } from '@better-effect/core';
-import type { NamedErrorConstructor } from '@better-effect/core';
 import { join } from 'node:path';
 import { writeAtomic } from '../atomic-write.ts';
 import { EXIT_PRIORITY, ExitCode } from '../exit-codes.ts';
@@ -17,11 +16,7 @@ export function exitCodeOf(results: readonly ExitCode[]): ExitCode {
   return EXIT_PRIORITY.find((code) => results.includes(code)) ?? ExitCode.OK;
 }
 
-const StageFailureBase: NamedErrorConstructor<'StageFailure'> = Object.freeze(
-  NamedError('StageFailure'),
-);
-
-export class StageFailure extends StageFailureBase<{ readonly message: string }> {}
+export class StageFailure extends NamedError('StageFailure')<{ readonly message: string }> {}
 
 const STAGE_FAILURE_EXIT: Readonly<Record<StageFailure['name'], ExitCode>> = Object.freeze({
   StageFailure: ExitCode.INTERNAL,

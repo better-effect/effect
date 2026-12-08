@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NamedError } from '@better-effect/core';
-import type { NamedErrorConstructor } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { refuse } from './airlocks/refuse.ts';
 import type { Worktree } from './bench/types.ts';
@@ -26,11 +25,7 @@ export async function frozenInstall(cwd: string, ports: Ports): Promise<InstallC
   return { command: 'pnpm', args: ['install', '--frozen-lockfile'] };
 }
 
-const WorktreeBase: NamedErrorConstructor<'WorktreeError'> = Object.freeze(
-  NamedError('WorktreeError'),
-);
-
-export class WorktreeError extends WorktreeBase<{
+export class WorktreeError extends NamedError('WorktreeError')<{
   readonly message: string;
   readonly step: string;
   readonly code: number;
