@@ -76,21 +76,21 @@ describe('release-versions: the repository', () => {
   });
 
   it('[RV-05] has no pending major changeset', () => {
-    expect(majorChangesets(REPO_ROOT)).toEqual([]);
+    expect(majorChangesets(REPO_ROOT)).toStrictEqual([]);
   });
 
   it('[RV-08] spells the group version in every literal', () => {
     const version = readGroupVersion(REPO_ROOT);
     const constants = readVersionConstants(REPO_ROOT);
-    expect(relativeSorted(REPO_ROOT, [...new Set(constants.map((entry) => entry.file))])).toEqual(
-      [...SITES].toSorted(),
-    );
+    expect(
+      relativeSorted(REPO_ROOT, [...new Set(constants.map((entry) => entry.file))]),
+    ).toStrictEqual([...SITES].toSorted());
     const names = constants.map((entry) => entry.name);
     expect(
       ['CLI_VERSION', 'PLUGIN_VERSION', 'SCAFFOLD_VERSION'].filter((name) => !names.includes(name)),
-    ).toEqual([]);
-    expect([...new Set(constants.map((entry) => entry.version))]).toEqual([version]);
-    expect([...new Set(spelledLiterals(REPO_ROOT))]).toEqual([version]);
+    ).toStrictEqual([]);
+    expect([...new Set(constants.map((entry) => entry.version))]).toStrictEqual([version]);
+    expect([...new Set(spelledLiterals(REPO_ROOT))]).toStrictEqual([version]);
     const scaffolded = renderPackage({
       name: 'probe',
       kind: 'package',
@@ -155,16 +155,16 @@ describe('release-versions: the real changeset version', () => {
     const changed = bootstrapAlpha(root);
     const after = snapshot(root);
     const expected = [...members, ...SITES].toSorted();
-    expect(relativeSorted(root, changed)).toEqual(expected);
+    expect(relativeSorted(root, changed)).toStrictEqual(expected);
     expect(
       Object.keys({ ...before, ...after })
         .filter((file) => before[file] !== after[file])
         .toSorted(),
-    ).toEqual(expected);
-    expect(publicVersions(root)).toEqual(['0.1.0-alpha.0']);
-    expect([...new Set(spelledLiterals(root))]).toEqual(['0.1.0-alpha.0']);
+    ).toStrictEqual(expected);
+    expect(publicVersions(root)).toStrictEqual(['0.1.0-alpha.0']);
+    expect([...new Set(spelledLiterals(root))]).toStrictEqual(['0.1.0-alpha.0']);
     runRealChangesetVersion(root);
-    expect(publicVersions(root)).toEqual(['0.1.0-alpha.1']);
+    expect(publicVersions(root)).toStrictEqual(['0.1.0-alpha.1']);
   });
 });
 
@@ -218,7 +218,7 @@ describe('release-versions: the literal sync', () => {
   it('[RV-07] rewrites every literal and nothing else', () => {
     const root = makeTree(literalSites(OLD, OLD));
     const changed = syncVersionConstants(root, NEXT);
-    expect(relativeSorted(root, changed)).toEqual([...SITES].toSorted());
+    expect(relativeSorted(root, changed)).toStrictEqual([...SITES].toSorted());
     for (const [file, content] of Object.entries(literalSites(NEXT, OLD))) {
       expect(read(root, file)).toBe(content);
     }
@@ -236,14 +236,34 @@ describe('release-versions: the literal sync', () => {
       const root = makeTree({ ...sites, [file]: String(sites[file]).replaceAll(name, 'MOVED') });
       const before = snapshot(root);
       expect(errorOf(() => syncVersionConstants(root, NEXT))).toContain(path.basename(file));
-      expect(snapshot(root)).toEqual(before);
+      expect(snapshot(root)).toStrictEqual(before);
     });
 
     it(`[RV-09] writes nothing when the file of ${name} is missing`, () => {
       const root = makeTree({ ...literalSites(OLD, OLD), [file]: null });
       const before = snapshot(root);
       expect(errorOf(() => syncVersionConstants(root, NEXT))).toContain(path.basename(file));
-      expect(snapshot(root)).toEqual(before);
+      expect(snapshot(root)).toStrictEqual(before);
     });
   }
+
+  it('[RV-24] a version record written with Object.freeze ends at its own closing brace', () => {
+    const frozenRecord = [
+      'export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({',
+      `  '@better-effect/core': '${OLD}',`,
+      '});',
+      '',
+      "export const DepSource = { kind: 'registry', mode: 'tarballs' };",
+      '',
+    ].join('\n');
+    const root = makeTree({ ...literalSites(OLD, OLD), [DEPS]: frozenRecord });
+    syncVersionConstants(root, NEXT);
+    expect(read(root, DEPS)).toBe(frozenRecord.replaceAll(`'${OLD}'`, `'${NEXT}'`));
+  });
+
+  it('[RV-25] [regression] a plain object record still ends at its closing brace', () => {
+    const root = makeTree(literalSites(OLD, OLD));
+    syncVersionConstants(root, NEXT);
+    expect(read(root, DEPS)).toBe(literalSites(NEXT, OLD)[DEPS]);
+  });
 });

@@ -34,7 +34,7 @@ describe('migrate readers', () => {
   it(
     '[MR-01] the 9 clone pairs of the node and text readers are gone',
     () => {
-      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toEqual([]);
+      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toStrictEqual([]);
     },
     SCAN_TIMEOUT_MS,
   );

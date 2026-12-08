@@ -1,4 +1,4 @@
-export type LintTool = 'eslint' | 'rslint' | 'oxlint';
+export type LintTool = 'eslint' | 'oxlint';
 
 export interface MissingRow {
   readonly rule: string;
@@ -10,7 +10,7 @@ export const OXLINT_TYPESCRIPT_PREFIX = 'typescript/';
 export const BETTER_EFFECT_PREFIX = '@better-effect/';
 export const LOCAL_PREFIX = 'local/';
 export const ROWS_FILE = 'packages/lint/src/catalogue/borrowed.ts';
-export const LINT_TOOLS: readonly LintTool[] = Object.freeze(['eslint', 'rslint', 'oxlint']);
+export const LINT_TOOLS: readonly LintTool[] = Object.freeze(['eslint', 'oxlint']);
 export const OXLINT_CORE_SCOPE = 'eslint';
 
 const OFF_LEVELS: ReadonlySet<unknown> = new Set(['off', 'allow', 0]);
@@ -63,10 +63,6 @@ function rulesOf(config: unknown): unknown {
 
 export function enabledFromEslint(configs: readonly unknown[]): readonly string[] {
   return sortedUnique(configs.flatMap((config) => idsWhere(rulesOf(config), true)));
-}
-
-export function enabledFromRslint(entries: unknown): readonly string[] {
-  return enabledFromEslint(listOf(entries));
 }
 
 function isOxlintRule(value: unknown): value is OxlintRule {

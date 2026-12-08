@@ -28,7 +28,8 @@ function singleContent(site: LiteralSite, text: string): Step<SiteContent> {
 
 function recordContent(site: LiteralSite, text: string): Step<SiteContent> {
   const start = text.search(new RegExp(String.raw`\bconst ${site.name}\b`, 'u'));
-  const end = start < 0 ? -1 : text.indexOf('};', start);
+  const open = start < 0 ? -1 : text.indexOf('{', start);
+  const end = open < 0 ? -1 : text.indexOf('}', open);
   if (end < 0) return missingConstant(site);
   const block = text.slice(start, end);
   const entry = new RegExp(RECORD_ENTRY_SOURCE, 'gu');
