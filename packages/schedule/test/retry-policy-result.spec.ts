@@ -1,10 +1,10 @@
-import { run } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { retry } from '../src/index.ts';
 import type { PolicyInfo, RetryOptions } from '../src/index.ts';
 import { failWith, flush, scripted, sequence, succeed } from './support/ops.ts';
 import type { Scripted } from './support/ops.ts';
+import { abortable } from './support/retry.ts';
 
 const POLICY_RESULT_MESSAGE =
   'retry needs a policy result of 0 or more milliseconds, or undefined to stop';
@@ -31,19 +31,18 @@ function downTwice(): Target {
 
 function start(target: Target, options: Options) {
   const clock = fakeClock();
-  const controller = new AbortController();
+  const host = abortable(retry(target.op, options), clock);
   let done = false;
-  const outcome = run(retry(target.op, options), {}, { clock, signal: controller.signal });
-  const watched = outcome.then(() => {
+  const outcome = host.start().then((result) => {
     done = true;
+    return result;
   });
   return {
     clock,
     outcome,
-    watched,
     settled: () => done,
     stop: () => {
-      controller.abort();
+      host.abort('test over');
     },
   };
 }
