@@ -146,6 +146,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       host: NATIVE,
       internal: [on(TS), rootOff(UNREACHABLE_SPEC, UNREACHABLE_REASON)],
     },
+    { id: 'import/no-cycle', host: OXLINT, internal: [on(TS, [{ ignoreTypes: true }])] },
     {
       id: 'no-restricted-syntax',
       host: TYPED,

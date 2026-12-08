@@ -67,7 +67,7 @@ describe('release-versions: a release run', () => {
       calls.push(path.resolve(cwd));
       consume(cwd, NEXT);
     });
-    expect(calls).toEqual([root]);
+    expect(calls).toStrictEqual([root]);
     expect(result).toBe(NEXT);
     for (const [file, content] of Object.entries(literalSites(NEXT, OLD))) {
       expect(read(root, file)).toBe(content);
@@ -84,8 +84,8 @@ describe('release-versions: a release run', () => {
     write(root, PENDING, PATCH);
     const expected = nextAlpha(singleVersion(root));
     expect(releaseVersion(root)).toBe(expected);
-    expect(publicVersions(root)).toEqual([expected]);
-    expect([...new Set(spelledLiterals(root))]).toEqual([expected]);
+    expect(publicVersions(root)).toStrictEqual([expected]);
+    expect([...new Set(spelledLiterals(root))]).toStrictEqual([expected]);
     expect(existsSync(path.join(root, CONSUMED))).toBe(true);
   });
 
@@ -182,7 +182,7 @@ describe('release-versions: a release run', () => {
       );
       expect(message).toMatch(refusal.reason);
       expect(calls).toBe(0);
-      expect(snapshot(root)).toEqual(before);
+      expect(snapshot(root)).toStrictEqual(before);
     });
   }
 
@@ -225,7 +225,7 @@ describe('release-versions: a release run', () => {
       const root = makeTree(releaseTree(OLD, { [DEPS]: edited }));
       const before = snapshot(root);
       expect(errorOf(() => releaseVersion(root, runner))).toMatch(reason);
-      expect(snapshot(root)).toEqual(before);
+      expect(snapshot(root)).toStrictEqual(before);
     });
   }
 });
@@ -270,7 +270,7 @@ describe('release-versions: the bootstrap', () => {
       const root = makeTree(refusal.files);
       const before = snapshot(root);
       expect(errorOf(() => bootstrapAlpha(root))).toMatch(refusal.reason);
-      expect(snapshot(root)).toEqual(before);
+      expect(snapshot(root)).toStrictEqual(before);
     });
   }
 
@@ -279,6 +279,6 @@ describe('release-versions: the bootstrap', () => {
     bootstrapAlpha(root);
     const before = snapshot(root);
     expect(errorOf(() => bootstrapAlpha(root))).toMatch(/0\.1\.0/);
-    expect(snapshot(root)).toEqual(before);
+    expect(snapshot(root)).toStrictEqual(before);
   });
 });

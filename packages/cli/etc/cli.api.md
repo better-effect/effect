@@ -1562,6 +1562,10 @@ export interface UpgradeStages {
     readonly generate: typeof generateModules;
     // (undocumented)
     readonly harness: typeof runHarness;
+    // Warning: (ae-forgotten-export) The symbol "runInit" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly init: typeof runInit;
     // (undocumented)
     readonly planDependencies: typeof planDependencies;
     // (undocumented)

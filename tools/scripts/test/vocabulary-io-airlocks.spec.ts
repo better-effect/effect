@@ -187,7 +187,7 @@ describe('vocabulary typescript guards', () => {
       return undefined;
     });
     expect(result).toBeUndefined();
-    expect(seen).toEqual([
+    expect(seen).toStrictEqual([
       ts.SyntaxKind.ExpressionStatement,
       ts.SyntaxKind.ClassDeclaration,
       ts.SyntaxKind.VariableStatement,
