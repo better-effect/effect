@@ -145,6 +145,22 @@
       }
     },
     {
+      "files": ["packages/kernel/src/**/*.ts"],
+      "rules": {
+        "@better-effect/no-raw-throw": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/kernel/src/internal/ending.ts",
+        "packages/kernel/src/op.ts",
+        "packages/kernel/src/result.ts"
+      ],
+      "rules": {
+        "@better-effect/no-raw-throw": "off"
+      }
+    },
+    {
       "files": ["packages/core/test/unreachable.spec.ts"],
       "rules": {
         "import/no-namespace": "off"
