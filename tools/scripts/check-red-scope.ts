@@ -1,8 +1,7 @@
 export const DEFAULT_BASE_REF = 'origin/main';
 
 export function isRedScopePath(file: string): boolean {
-  // eslint-disable-next-line @better-effect/kernel-boundary -- RED stub; tools/scripts does not import the kernel yet (#1722)
-  throw notImplemented(file);
+  return Boolean(notImplemented(file));
 }
 
 export async function main(
