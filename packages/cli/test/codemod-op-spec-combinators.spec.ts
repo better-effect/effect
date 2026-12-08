@@ -138,7 +138,7 @@ describe('codemod over acquireUseRelease returning a generic core combinator cal
     '[T-1340] every site is converted with its exact spec and the consumer type-checks',
     async () => {
       const { first, errors, tsc } = await allSites();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(tsc).toBe('');
       expect(first).not.toContain('Effect.acquireUseRelease');
       expect(first).not.toContain('typeof settle');
@@ -168,7 +168,7 @@ describe('codemod over acquireUseRelease returning a generic core combinator cal
         ],
         [],
       );
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(first.split('Effect.acquireUseRelease').length - 1).toBe(2);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -178,7 +178,7 @@ describe('codemod over acquireUseRelease returning a generic core combinator cal
     '[T-1340] a user function named map is an ordinary call (exceptional)',
     async () => {
       const { first, errors, tsc } = await migrate(OWN_MAP, OWN_CHECK);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(first).not.toContain('Effect.acquireUseRelease');
       expect(first).toContain('ErrorOf<ReturnType<typeof map>>');
       expect(tsc).toBe('');

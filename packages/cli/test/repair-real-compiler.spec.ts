@@ -96,7 +96,7 @@ describe('repair of a use call against the real compiler', () => {
     async () => {
       const { result, text } = await missingError();
       expect(text).toContain("op<{ errors: ErrorOf<ReturnType<typeof failing>> }>('caller')");
-      expect(result.remaining).toEqual([]);
+      expect(result.remaining).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     REAL_COMPILER_TIMEOUT_MS,
@@ -107,7 +107,7 @@ describe('repair of a use call against the real compiler', () => {
     async () => {
       const { result, text } = await missingDep();
       expect(text).toContain("op<{ deps: Deps<ReturnType<typeof reading>> }>('caller')");
-      expect(result.remaining).toEqual([]);
+      expect(result.remaining).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     REAL_COMPILER_TIMEOUT_MS,
@@ -120,7 +120,7 @@ describe('repair of a use call against the real compiler', () => {
       expect(text).toContain(
         "op<{ errors: ErrorOf<ReturnType<typeof both>>; deps: Deps<ReturnType<typeof both>> }>('caller')",
       );
-      expect(result.remaining).toEqual([]);
+      expect(result.remaining).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     REAL_COMPILER_TIMEOUT_MS,
@@ -132,7 +132,7 @@ describe('repair of a use call against the real compiler', () => {
       const { dir, text } = await missingBoth();
       const again = await repairLoop(await projectInfo(dir), realPorts);
       expect(again.rounds).toBe(0);
-      expect(again.changedFiles).toEqual([]);
+      expect(again.changedFiles).toStrictEqual([]);
       expect(again.exitCode).toBe(0);
       expect(await readFileText(dir, FILE)).toBe(text);
     },
@@ -144,7 +144,7 @@ describe('repair of a use call against the real compiler', () => {
     async () => {
       const { result, text } = await unnameable();
       expect(text).toBe(UNNAMEABLE);
-      expect(remainingSites(result)).toEqual([siteAt(FILE, lineOf(UNNAMEABLE, 'use(flag'))]);
+      expect(remainingSites(result)).toStrictEqual([siteAt(FILE, lineOf(UNNAMEABLE, 'use(flag'))]);
       expect(result.exitCode).toBe(3);
     },
     REAL_COMPILER_TIMEOUT_MS,

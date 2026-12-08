@@ -144,11 +144,11 @@ export function expectFindings(result: Run, files: number): readonly string[] {
   const lines = linesOf(result.stdout);
   const findings = lines.slice(0, -1);
   const summary = SUMMARY.exec(lines.at(-1) ?? '');
-  expect(summary?.slice(1), `${result.stdout}\n${result.stderr}`).toEqual([
+  expect(summary?.slice(1), `${result.stdout}\n${result.stderr}`).toStrictEqual([
     String(files),
     String(findings.length),
   ]);
-  expect(findings.filter((line) => !FINDING_LINE.test(line))).toEqual([]);
+  expect(findings.filter((line) => !FINDING_LINE.test(line))).toStrictEqual([]);
   expect(result.status, result.stderr).toBe(1);
   return findings;
 }
@@ -163,7 +163,7 @@ export function pathsOf(findings: readonly string[]): readonly string[] {
 }
 
 export function expectPass(result: Run, line: string): void {
-  expect(linesOf(result.stdout), result.stderr).toEqual([line]);
+  expect(linesOf(result.stdout), result.stderr).toStrictEqual([line]);
   expect(result.status, result.stderr).toBe(0);
 }
 

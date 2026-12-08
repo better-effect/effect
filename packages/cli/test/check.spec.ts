@@ -106,8 +106,8 @@ describe('check', () => {
     async () => {
       const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
       const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-      expect(result.findings).toEqual([]);
-      expect(result.warnings).toEqual([]);
+      expect(result.findings).toStrictEqual([]);
+      expect(result.warnings).toStrictEqual([]);
       expect(result.clean).toBe(true);
       expect(result.exitCode).toBe(0);
       expect(result.progress.filesWithEffect).toBe(0);
@@ -161,7 +161,7 @@ describe('check', () => {
       });
       const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
       expect(result.findings.map((f) => f.rule)).not.toContain('CK-02');
-      expect(result.findings.map((f) => f.file)).toEqual(['src/late.ts']);
+      expect(result.findings.map((f) => f.file)).toStrictEqual(['src/late.ts']);
       expect(result.findings[0]?.rule).toContain('no-effect-import');
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -225,7 +225,7 @@ describe('check', () => {
         'pnpm-lock.yaml': LOCKFILE,
       });
       const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-      expect(result.findings).toEqual([]);
+      expect(result.findings).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
       expect(result.warnings).toHaveLength(1);
       expect(result.warnings[0]?.rule).toBe('CK-03');
@@ -247,7 +247,7 @@ describe('check', () => {
       const ck03 = result.findings.filter((f) => f.rule === 'CK-03');
       expect(ck03).toHaveLength(1);
       expect(ck03[0]?.message).toContain('some-lib@1.0.0 > @effect/platform@0.1.0');
-      expect(result.warnings).toEqual([]);
+      expect(result.warnings).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -268,12 +268,12 @@ describe('check', () => {
           'Effect package in the dependency tree: some-lib@1.0.0 > @effect/platform@0.1.0. Remove or replace the package that pulls it in.',
       };
       const lenient = await check(project, NO_FLAGS, realPorts);
-      expect(lenient.warnings).toEqual([entry]);
-      expect(lenient.findings).toEqual([]);
+      expect(lenient.warnings).toStrictEqual([entry]);
+      expect(lenient.findings).toStrictEqual([]);
       expect(lenient.exitCode).toBe(0);
       const strict = await check(project, { strict: true, json: false }, realPorts);
-      expect(strict.findings).toEqual([entry]);
-      expect(strict.warnings).toEqual([]);
+      expect(strict.findings).toStrictEqual([entry]);
+      expect(strict.warnings).toStrictEqual([]);
       expect(strict.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -330,7 +330,7 @@ describe('check', () => {
       });
       const tsc = fixedTsc('');
       const result = await check(await projectInfo(dir), NO_FLAGS, tsc.ports);
-      expect(result.findings.filter((f) => f.rule === 'CK-06')).toEqual([]);
+      expect(result.findings.filter((f) => f.rule === 'CK-06')).toStrictEqual([]);
       expect(tsc.calls.filter((call) => call.includes('--noEmit'))).toHaveLength(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -365,11 +365,11 @@ describe('check', () => {
   );
 
   it('[check] arguments are read', () => {
-    expect(parseCheckArgs(['--strict', '--format=json'])).toEqual({
+    expect(parseCheckArgs(['--strict', '--format=json'])).toStrictEqual({
       ok: true,
       options: { strict: true, json: true },
     });
-    expect(parseCheckArgs([])).toEqual({ ok: true, options: { strict: false, json: false } });
+    expect(parseCheckArgs([])).toStrictEqual({ ok: true, options: { strict: false, json: false } });
   });
 
   it('[FA-07] --json names --format=json', async () => {
@@ -380,7 +380,7 @@ describe('check', () => {
     expect(outcome.exitCode).toBe(2);
     expect(outcome.lines).toHaveLength(1);
     expect(outcome.lines[0]).toContain('--json is now --format=json');
-    expect(tsc.calls).toEqual([]);
+    expect(tsc.calls).toStrictEqual([]);
   });
 
   it(
@@ -391,7 +391,7 @@ describe('check', () => {
       expect(result.findings).toHaveLength(1);
       const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
       expect(outcome.exitCode).toBe(1);
-      expect(outcome.lines).toEqual([
+      expect(outcome.lines).toStrictEqual([
         ...result.findings.map(formatFinding),
         'warning: pnpm-lock.yaml: CK-03: Effect package in the dependency tree: some-lib@1.0.0 > @effect/platform@0.1.0. Remove or replace the package that pulls it in.',
         `1 of ${String(result.progress.files)} files still use Effect`,
@@ -409,7 +409,7 @@ describe('check', () => {
       const plain = await runCheckCommand([], await projectInfo(dir), realPorts);
       const text = await runCheckCommand(['--format=text'], await projectInfo(dir), realPorts);
       expect(text.exitCode).toBe(plain.exitCode);
-      expect(text.lines).toEqual(plain.lines);
+      expect(text.lines).toStrictEqual(plain.lines);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -422,7 +422,7 @@ describe('check', () => {
     const outcome = await runCheckCommand(['--bogus'], await projectInfo(dir), tsc.ports);
     expect(outcome.exitCode).toBe(2);
     expect(outcome.lines.join('\n')).toContain('--bogus');
-    expect(tsc.calls).toEqual([]);
+    expect(tsc.calls).toStrictEqual([]);
   });
 
   it(
