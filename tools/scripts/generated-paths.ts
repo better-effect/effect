@@ -141,7 +141,7 @@ async function generatorResolves(repository: Repository, reference: string): Pro
   if (form === 'nx') return repository.targets.has(rest);
   if (form === 'script') return resolveScript(repository, rest);
   const probe = new Map(Object.entries(EXTERNAL_TOOLS)).get(rest);
-  return form === 'tool' && probe !== undefined && probe(repository.manifest);
+  return form === 'tool' && probe?.(repository.manifest) === true;
 }
 
 function checkScriptWords(manifest: JsonRecord): readonly string[] {
