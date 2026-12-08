@@ -4,7 +4,7 @@ import { run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { raise } from '../src/airlocks/raise.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
-import { early, flush, flushAll, gate, untilAborted } from './support/async.ts';
+import { early, flushAll, gate, untilAborted } from './support/async.ts';
 import { defectOf, valueOf } from './support/outcomes.ts';
 import { acquire, chainOf, failingRelease } from './support/resources.ts';
 
