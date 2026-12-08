@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { NamedError } from '@better-effect/core';
 
 export const GIT_OUTPUT_LIMIT: number = 256 * 1024 * 1024;
 
@@ -13,15 +14,10 @@ const VENDOR = 'node_modules';
 const PRIVATE = 'internal';
 const CONDITIONS = ['types', 'import', 'default'] as const;
 
-export class TreeError extends Error {
-  override readonly name = 'TreeError';
+export class TreeError extends NamedError('TreeError')<{
+  readonly message: string;
   readonly checkout: boolean;
-
-  constructor(message: string, checkout: boolean) {
-    super(message);
-    this.checkout = checkout;
-  }
-}
+}> {}
 
 export interface ModuleFile {
   readonly path: string;
@@ -70,17 +66,25 @@ function revision(dir: string, what: string): string {
   try {
     return git(dir, ['rev-parse', what]).toString('utf8').replace(LINE_END, '');
   } catch {
-    throw new TreeError(`${dir} is not a Git checkout`, true);
+    throw new TreeError({ message: `${dir} is not a Git checkout`, checkout: true });
   }
 }
 
 function checkCheckout(dir: string, pin: string): void {
   const top = revision(dir, '--show-toplevel');
   if (realpathSync(top) !== realpathSync(dir)) {
-    throw new TreeError(`${dir} is not the top folder of its checkout ${top}`, true);
+    throw new TreeError({
+      message: `${dir} is not the top folder of its checkout ${top}`,
+      checkout: true,
+    });
   }
   const head = revision(dir, 'HEAD');
-  if (head !== pin) throw new TreeError(`${dir} is at ${head}, not at the pin ${pin}`, true);
+  if (head !== pin) {
+    throw new TreeError({
+      message: `${dir} is at ${head}, not at the pin ${pin}`,
+      checkout: true,
+    });
+  }
 }
 
 function listed(dir: string, pin: string): readonly Entry[] {
@@ -106,7 +110,10 @@ function blobs(dir: string, entries: readonly Entry[]): ReadonlyMap<string, stri
     const end = out.indexOf('\n', at);
     const [, type, size] = out.toString('utf8', at, end).split(' ');
     if (type !== 'blob') {
-      throw new TreeError(`the object of ${entry.path} is missing from ${dir}`, true);
+      throw new TreeError({
+        message: `the object of ${entry.path} is missing from ${dir}`,
+        checkout: true,
+      });
     }
     const start = end + 1;
     texts.set(entry.path, out.toString('utf8', start, start + Number(size)));
@@ -203,7 +210,10 @@ function resolver(
 ): PinnedTree['resolveSpecifier'] {
   const found = (from: string, specifier: string, file: string | undefined): string => {
     if (file !== undefined) return file;
-    throw new TreeError(`${idOf(from, folders)}: no source for '${specifier}'`, false);
+    throw new TreeError({
+      message: `${idOf(from, folders)}: no source for '${specifier}'`,
+      checkout: false,
+    });
   };
   return (from, specifier) => {
     if (isRelative(specifier)) {
