@@ -48,7 +48,6 @@ export interface PackageFinding {
 
 export interface PackageCheckResult {
   readonly checked: readonly string[];
-  readonly skipped: readonly string[];
   readonly findings: readonly PackageFinding[];
 }
 
@@ -324,12 +323,11 @@ function folderResult(folder: string, manifest: unknown): PackageCheckResult {
   if (!isObjectRecord(manifest)) {
     const fix = 'replace the file with a manifest object that has "name" and "exports"';
     const broken = { packageName: folder, field: 'package.json', problem: 'is not a JSON object' };
-    return { checked: [], skipped: [], findings: [{ ...broken, fix }] };
+    return { checked: [], findings: [{ ...broken, fix }] };
   }
   const declared = manifest['name'];
   const name = typeof declared === 'string' ? declared : folder;
-  if (manifest['private'] === true) return { checked: [], skipped: [name], findings: [] };
-  return { checked: [name], skipped: [], findings: checkManifest(manifest, name) };
+  return { checked: [name], findings: checkManifest(manifest, name) };
 }
 
 async function checkFolder(root: string, folder: string): Promise<Checked<PackageCheckResult>> {
@@ -340,7 +338,6 @@ async function checkFolder(root: string, folder: string): Promise<Checked<Packag
 function joined(results: readonly PackageCheckResult[]): PackageCheckResult {
   return {
     checked: results.flatMap((result) => result.checked),
-    skipped: results.flatMap((result) => result.skipped),
     findings: results.flatMap((result) => result.findings),
   };
 }

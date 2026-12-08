@@ -226,7 +226,7 @@ describe('package-check', () => {
     });
   }
 
-  it('[PKC-06] the folder scan reads published packages and skips private ones (PC-113)', async () => {
+  it('[PKC-06] the folder scan reads every package, private ones too (PC-113)', async () => {
     await inTempRoot(async (root) => {
       const broken = { './extra': ENTRY_WITHOUT_TYPES };
       writePackage(root, 'a', manifest('@demo/a', broken));
@@ -239,12 +239,10 @@ describe('package-check', () => {
       writePackage(root, 'c', manifest('@demo/c'));
       mkdirSync(path.join(root, 'notes'));
       expect(valueOf(await checkPackages(root))).toStrictEqual({
-        checked: ['@demo/a', '@demo/c'],
-        skipped: ['@demo/b'],
-        findings: inBothMaps(NO_TYPES, ADD_TYPES).map((found) => ({
-          ...found,
-          packageName: '@demo/a',
-        })),
+        checked: ['@demo/a', '@demo/b', '@demo/c'],
+        findings: ['@demo/a', '@demo/b'].flatMap((packageName) =>
+          inBothMaps(NO_TYPES, ADD_TYPES).map((found) => ({ ...found, packageName })),
+        ),
       });
     });
   });
@@ -263,8 +261,9 @@ describe('package-check', () => {
       (entry) =>
         entry.isDirectory() && readdirSync(path.join(root, entry.name)).includes('package.json'),
     ).length;
-    expect(result.checked.length + result.skipped.length).toBe(manifestFolders);
+    expect(result.checked).toHaveLength(manifestFolders);
     expect(result.checked).toContain('@better-effect/core');
+    expect(result.checked).toContain('@better-effect/kernel');
     expect(result.findings.map(formatFinding)).toStrictEqual([]);
   });
 
@@ -275,7 +274,6 @@ describe('package-check', () => {
       writePackage(root, 'arr', []);
       expect(valueOf(await checkPackages(root))).toStrictEqual({
         checked: ['@demo/c'],
-        skipped: [],
         findings: ['arr', 'nul'].map((packageName) => ({
           packageName,
           field: 'package.json',
@@ -309,7 +307,6 @@ describe('package-check', () => {
       await inTempRoot(async (root) => {
         expect(valueOf(await checkPackages(rootIn(root)))).toStrictEqual({
           checked: [],
-          skipped: [],
           findings: [],
         });
       });
