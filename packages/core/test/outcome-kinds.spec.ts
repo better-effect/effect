@@ -32,8 +32,8 @@ function abortFromHere(controller: AbortController): Error {
 describe('core/outcome', () => {
   it('[B-Cause-coreconc01-01] a returned value is the ok outcome', async () => {
     const outcome = await settledPlain(returning(42));
-    expect(outcome).toEqual({ kind: 'ok', value: 42 });
-    expect(Object.keys(outcome)).toEqual(['kind', 'value']);
+    expect(outcome).toStrictEqual({ kind: 'ok', value: 42 });
+    expect(Object.keys(outcome)).toStrictEqual(['kind', 'value']);
   });
 
   const failures: [string, unknown][] = [
@@ -49,7 +49,7 @@ describe('core/outcome', () => {
       const outcome = await settledPlain(failing(failure));
       expect(outcome.kind).toBe('failure');
       expect(failureOf(outcome)).toBe(failure);
-      expect(Object.keys(outcome)).toEqual(['kind', 'error']);
+      expect(Object.keys(outcome)).toStrictEqual(['kind', 'error']);
     });
   }
 
@@ -67,7 +67,7 @@ describe('core/outcome', () => {
       const outcome = await settledPlain(throwing(thrown));
       expect(outcome.kind).toBe('defect');
       expect(defectOf(outcome)).toBe(thrown);
-      expect(Object.keys(outcome)).toEqual(['kind', 'defect']);
+      expect(Object.keys(outcome)).toStrictEqual(['kind', 'defect']);
       if (thrown instanceof Error) {
         expect(stackOf(thrown)).toBe(stackBefore);
         expect(thrown instanceof AggregateError).toBe(false);
@@ -99,7 +99,7 @@ describe('core/outcome', () => {
     const outcome = await settleAborted(target, reason, { clock });
     expect(outcome.kind).toBe('aborted');
     expect(reasonOf(outcome)).toBe(reason);
-    expect(Object.keys(outcome)).toEqual(['kind', 'reason']);
+    expect(Object.keys(outcome)).toStrictEqual(['kind', 'reason']);
   });
 
   const falsyReasons: [string, unknown][] = [
@@ -172,13 +172,13 @@ describe('core/outcome', () => {
       }
       expect(typeof o).toBe('object');
       expect(o).not.toBeNull();
-      expect(log).toEqual([branch]);
+      expect(log).toStrictEqual([branch]);
       if (branch === 'defect') {
         expect(seen[0]).toBeInstanceOf(Error);
         const first = seen[0];
         expect(first instanceof Error ? first.message : undefined).toBe('E');
       } else {
-        expect(seen).toEqual([data]);
+        expect(seen).toStrictEqual([data]);
       }
     });
   }
@@ -207,7 +207,7 @@ describe('core/outcome', () => {
     expect(reads.calls).toHaveLength(0);
     const pending = early(run(composed, {}, { clock: counting }));
     await clock.advance(10);
-    expect(await pending).toEqual({ kind: 'ok', value: 184 });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 184 });
     expect(followUp.calls).toHaveLength(1);
   });
 
@@ -215,7 +215,7 @@ describe('core/outcome', () => {
     const thrown = new Error('E');
     const first = settle(throwing(thrown))({}, {});
     expect(first).toBeInstanceOf(Promise);
-    expect(await first).toEqual({
+    expect(await first).toStrictEqual({
       kind: 'ok',
       value: { kind: 'defect', defect: thrown },
     });
@@ -227,7 +227,7 @@ describe('core/outcome', () => {
     controller.abort('stop');
     const result = await second;
     expect(result.kind === 'ok').toBe(true);
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       kind: 'ok',
       value: { kind: 'aborted', reason: 'stop' },
     });

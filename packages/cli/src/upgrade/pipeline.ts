@@ -62,6 +62,12 @@ function nodeOf(refusal: Preflighted): Run['node'] {
   };
 }
 
+async function initStage(run: Run): Promise<void> {
+  run.ran.push('init');
+  const { lines } = await run.stages.init(run.cwd, run.ports);
+  run.notes.push(...lines);
+}
+
 async function codemodStage(run: Run, files: readonly string[]): Promise<CodemodResult> {
   run.ran.push('codemod');
   const { only } = run.options;
@@ -271,6 +277,7 @@ export async function runPipeline(run: Run): Promise<ExitCode> {
   const { cwd, ports } = run;
   const preflighted = await preflightStage(run);
   if ('stop' in preflighted) return preflighted.stop;
+  await initStage(run);
   if (run.options.bench) {
     run.before = await addBeforeWorktree(cwd, ports);
     run.ran.push('worktree');
