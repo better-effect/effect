@@ -35,7 +35,7 @@ describe('codemod clock import', () => {
     '[T-1320] a clock read with no import of Clock becomes now() and Clock is never imported',
     async () => {
       const { errors, text } = await convert(UNBOUND);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).toContain('now()');
       expect(text).not.toContain('Clock');
       expect(text).not.toContain('Effect');
@@ -48,7 +48,7 @@ describe('codemod clock import', () => {
     '[T-1320] the same read with Clock and Effect imported from effect leaves no import of Clock',
     async () => {
       const { errors, text } = await convert(BOUND);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).toContain('now()');
       expect(text).not.toContain('Clock');
       expect(text).not.toContain("from 'effect'");
@@ -60,7 +60,7 @@ describe('codemod clock import', () => {
     '[T-1320] a file that uses Clock as a type keeps a Clock type import (exceptional)',
     async () => {
       const { errors, text } = await convert(TYPE_USE);
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(text).toContain("import type { Clock } from '@better-effect/core';");
     },
     PIPELINE_TEST_TIMEOUT_MS,
