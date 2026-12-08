@@ -1,9 +1,11 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { betterEffectNamespaces, betterEffectNames } from '../../src/kit/better-effect-imports.ts';
 import { FAILURE_TAG_KEYS, isTagRead, taggedClasses } from '../../src/kit/failure-tag.ts';
 import type { TaggedClass } from '../../src/kit/failure-tag.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { findAll, parse } from '../support/parse.ts';
+import { asRecord } from '../../src/kit/ast.ts';
 
 function classesOf(code: string): readonly TaggedClass[] {
   const { program } = parse(code);
@@ -14,12 +16,9 @@ const IMPORT = `import { NamedError } from '@better-effect/core';\n`;
 
 function memberOf(code: string): NodeRecord {
   const { program } = parse(code);
-  const [member] = findAll(
-    program,
-    (node) => (node as unknown as NodeRecord)['type'] === 'MemberExpression',
-  );
-  if (member === undefined) throw new Error('no member');
-  return member as unknown as NodeRecord;
+  const [member] = findAll(program, (node) => asRecord(node)['type'] === 'MemberExpression');
+  assert(member !== undefined, 'no member');
+  return asRecord(member);
 }
 
 describe('FAILURE_TAG_KEYS', () => {
@@ -170,7 +169,7 @@ describe('isTagRead', () => {
 
   it('[DL-58] is false for a node that is not a member expression', () => {
     const { program } = parse('e.name;');
-    expect(isTagRead(program as unknown as NodeRecord)).toBe(false);
+    expect(isTagRead(asRecord(program))).toBe(false);
   });
 
   it('[D-H7-04] only judges the member key, leaving the receiver to the rule', () => {

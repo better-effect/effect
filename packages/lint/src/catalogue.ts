@@ -15,7 +15,7 @@ export interface CatalogueMessage {
   readonly fix: string;
 }
 
-export type LintHost = 'eslint' | 'rslint' | 'oxlint';
+export type LintHost = 'eslint' | 'oxlint';
 
 export type CompilerFlag = 'isolatedDeclarations' | 'strictNullChecks';
 

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -57,7 +58,7 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
 
 async function load(name: string): Promise<Readonly<Record<string, unknown>>> {
   const loaded: unknown = await import(pathToFileURL(modulePath(name)).href);
-  if (!isObject(loaded)) throw new Error(`${name} did not load as a module`);
+  assert(isObject(loaded), `${name} did not load as a module`);
   return loaded;
 }
 
@@ -79,7 +80,7 @@ function reachable(start: string, targetsOf: Targets): ReadonlySet<string> {
 describe('lint/migrate-gen-body-modules', () => {
   it('[GB-01] [regression] the entry keeps its seven runtime exports (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[GB-02] each module exports its own names and the entry passes them on (valid)', async () => {
@@ -87,7 +88,7 @@ describe('lint/migrate-gen-body-modules', () => {
     const entry = await load(ENTRY_NAME);
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
       const loaded = await load(name);
-      expect(Object.keys(loaded).sort(), name).toEqual([...exported].sort());
+      expect(Object.keys(loaded).toSorted(), name).toEqual([...exported].toSorted());
     }
     for (const [name, passed] of Object.entries(PASSED_ON)) {
       const loaded = await load(name);

@@ -6,6 +6,7 @@
   "tags": ["scope:tooling"],
   "targets": {
     "test": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "inputs": [
         "default",
         "^production",
@@ -16,8 +17,6 @@
         "{workspaceRoot}/pnpm-lock.yaml",
         "{workspaceRoot}/.husky/*",
         "{workspaceRoot}/.changeset/**/*",
-        "{workspaceRoot}/.github/workflows/ci.yml",
-        "{workspaceRoot}/.github/workflows/merge-queue.yml",
         "{workspaceRoot}/.github/workflows/**/*",
         "{workspaceRoot}/**/tsconfig*.json",
         "{workspaceRoot}/eslint.config.ts"
@@ -40,9 +39,7 @@
       "options": {
         "commands": [
           "oxlint --deny-warnings tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "node --conditions=@better-effect/source tools/scripts/check-unused-disables.ts"
+          "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts"
         ],
         "parallel": false
       }
@@ -166,6 +163,20 @@
         "command": "node tools/scripts/pr-size.ts"
       }
     },
+    "generated-paths": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/generated-paths.ts"
+      }
+    },
+    "generated-paths-write": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/generated-paths.ts --write"
+      }
+    },
     "queue-verdict": {
       "cache": false,
       "executor": "nx:run-commands",
@@ -174,6 +185,7 @@
       }
     },
     "vocabulary": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
@@ -192,6 +204,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/changed-lint.ts --base origin/main"
+      }
+    },
+    "lint-rule-rows": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts"
       }
     },
     "built-globals": {

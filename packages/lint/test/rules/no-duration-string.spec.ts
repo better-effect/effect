@@ -182,8 +182,8 @@ runRuleCases(
 
 describe('no-duration-string options', () => {
   it('[no-duration-string] the exported defaults are the documented ones', () => {
-    expect(DEFAULT_TIME_KEYS).toEqual(['delay', 'ttl', 'abandonAfter', 'max']);
-    expect(EFFECT_DURATION_CALLS).toEqual([
+    expect(DEFAULT_TIME_KEYS).toStrictEqual(['delay', 'ttl', 'abandonAfter', 'max']);
+    expect(EFFECT_DURATION_CALLS).toStrictEqual([
       'Effect.sleep',
       'Effect.timeout',
       'Effect.timeoutFail',

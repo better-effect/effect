@@ -136,7 +136,7 @@ export async function loadMigration(root: string): Promise<Result<Migration, Api
   if (docs.kind !== 'ok') return docs;
   return ok({
     upgrade: upgrade.value,
-    adopt: { rules: [...rules.value].sort(byName) },
+    adopt: { rules: [...rules.value].toSorted(byName) },
     docs: docs.value,
     links: new Map(),
   });

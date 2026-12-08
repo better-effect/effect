@@ -139,7 +139,7 @@ export function computeCoverage(input: CoverageInput): readonly PackageCoverage[
   for (const [name, rows] of input.rowsByPackage) {
     result.push(coverageOf(name, rows, input));
   }
-  return result.sort((a, b) => a.name.localeCompare(b.name));
+  return result.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Defaults, relative to the working directory. */
@@ -281,7 +281,7 @@ function discoverSpecFiles(packagesRoot: string): readonly string[] {
       findSpecFiles(path.join(packagesRoot, entry.name, TEST_FOLDER), files);
     }
   }
-  return files.sort();
+  return files.toSorted();
 }
 
 function formatPackage(item: PackageCoverage): string[] {
@@ -334,7 +334,7 @@ function loadRowsByPackage(options: Options, paths: Paths): Map<string, readonly
     console.warn(`warning: rows not found at ${options.rows}; coverage skipped`);
     return rowsByPackage;
   }
-  for (const name of readdirSync(rowsDir).sort().filter(isRowsFile)) {
+  for (const name of readdirSync(rowsDir).toSorted().filter(isRowsFile)) {
     const file = path.join(rowsDir, name);
     rowsByPackage.set(
       packageOfRows(name),

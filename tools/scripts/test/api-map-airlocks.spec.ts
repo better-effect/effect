@@ -48,7 +48,7 @@ describe('api-map airlocks', () => {
     const { readBytes } = await loadIo();
     const file = path.join(root, 'page.md');
     writeFileSync(file, Uint8Array.from(NOT_UTF8));
-    expect([...valueOf(await readBytes(file, PAGE_LABEL))]).toEqual([...NOT_UTF8]);
+    expect([...valueOf(await readBytes(file, PAGE_LABEL))]).toStrictEqual([...NOT_UTF8]);
   });
 
   it('[AMA-02] readBytes of a missing file fails with the label and the ENOENT code (invalid)', async () => {
@@ -69,7 +69,7 @@ describe('api-map airlocks', () => {
 
   it('[AMA-04] parseJson returns the value of valid text (valid)', async () => {
     const { parseJson } = await loadIo();
-    expect(valueOf(await parseJson('{"core":{"run":{"issues":[1]}}}'))).toEqual({
+    expect(valueOf(await parseJson('{"core":{"run":{"issues":[1]}}}'))).toStrictEqual({
       core: { run: { issues: [1] } },
     });
   });
@@ -86,7 +86,7 @@ describe('api-map airlocks', () => {
     rs.useFakeTimers();
     const missing = await readBytes(path.join(root, 'absent.md'), PAGE_LABEL);
     const invalid = await parseJson('[');
-    expect([missing.kind, invalid.kind]).toEqual(['failure', 'failure']);
+    expect([missing.kind, invalid.kind]).toStrictEqual(['failure', 'failure']);
     expect(rs.getTimerCount()).toBe(0);
   });
 

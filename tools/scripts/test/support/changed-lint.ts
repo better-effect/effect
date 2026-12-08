@@ -93,7 +93,13 @@ export const SYNC_CONTRACT = 'packages/kernel/src/fake-clock.ts';
 
 export const CHECKED_NEIGHBOUR = 'packages/kernel/src/other-clock.ts';
 
-export const THROWING_CONFIG = "throw new Error('config boom');\n";
+export const CONFIG_MARKER = 'config boom';
+
+export const THROWING_CONFIG = `throw new Error('${CONFIG_MARKER}');\n`;
+
+export const STARTUP_WARNING = '--import=data:text/javascript,process.emitWarning(%22startup%22)';
+
+export const WARNING_LINE = /Warning: startup/;
 
 export const CONFIG = `import tseslint from 'typescript-eslint';
 
@@ -144,11 +150,11 @@ export function expectFindings(result: Run, files: number): readonly string[] {
   const lines = linesOf(result.stdout);
   const findings = lines.slice(0, -1);
   const summary = SUMMARY.exec(lines.at(-1) ?? '');
-  expect(summary?.slice(1), `${result.stdout}\n${result.stderr}`).toEqual([
+  expect(summary?.slice(1), `${result.stdout}\n${result.stderr}`).toStrictEqual([
     String(files),
     String(findings.length),
   ]);
-  expect(findings.filter((line) => !FINDING_LINE.test(line))).toEqual([]);
+  expect(findings.filter((line) => !FINDING_LINE.test(line))).toStrictEqual([]);
   expect(result.status, result.stderr).toBe(1);
   return findings;
 }
@@ -163,13 +169,14 @@ export function pathsOf(findings: readonly string[]): readonly string[] {
 }
 
 export function expectPass(result: Run, line: string): void {
-  expect(linesOf(result.stdout), result.stderr).toEqual([line]);
+  expect(linesOf(result.stdout), result.stderr).toStrictEqual([line]);
   expect(result.status, result.stderr).toBe(0);
 }
 
 export function expectNotEnforced(result: Run): void {
   expectPass(result, NOT_ENFORCED);
-  expect(result.stderr).toBe('');
+  expect(result.stderr).not.toMatch(DID_NOT_LOAD);
+  expect(result.stderr).not.toContain(CONFIG_MARKER);
 }
 
 export function expectRefusal(result: Run, message: RegExp): void {

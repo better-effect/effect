@@ -7,11 +7,13 @@
     { "path": "./packages/cli" },
     { "path": "./packages/core" },
     { "path": "./packages/kernel" },
+    { "path": "./packages/kit" },
     { "path": "./packages/lint" },
     { "path": "./packages/schedule" },
     { "path": "./packages/schema" },
     { "path": "./packages/sync" },
     { "path": "./packages/test" },
+    { "path": "./packages/tools/release-version" },
     { "path": "./packages/wire" },
     { "path": "./tools" }
   ]

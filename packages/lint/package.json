@@ -47,6 +47,7 @@
     "gen:repo-config": "node src/repo/gen-oxlintrc.ts"
   },
   "dependencies": {
+    "@better-effect/kernel": "workspace:^",
     "@oxlint/plugins": "catalog:"
   },
   "devDependencies": {
