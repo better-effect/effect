@@ -801,12 +801,12 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 - Run the ops through the core combinator instead of the `Promise` one
   - Fix: Replace the call with `use(<combinator>([...]))` of the matching core combinator
 
-## no-raw-throwing-call
+## no-raw-library-call
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
-- A third-party call inside an op does not go through an airlock, so its errors arrive untyped
-  - Fix: Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`
+- Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed
+  - Fix: Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`
 
 ## no-renamed-api
 
