@@ -1,8 +1,6 @@
-import type { Result } from '../result.ts';
-import type { RunContext } from '../types.ts';
+import type { RunContext, Work } from '../types.ts';
 import { NEVER_ABORTED_SIGNAL, REAL_CLOCK } from './context.ts';
 
-export type Work = Promise<Result<unknown, unknown>>;
 export const DEFAULT_DETACH_GRACE_MS = 30_000;
 
 export const JOIN_LIST: unique symbol = Symbol.for('@better-effect/core/join');
@@ -15,8 +13,25 @@ interface Join {
 }
 
 type JoinContext = RunContext & { readonly [JOIN_LIST]?: Join };
+
+function isJoin(value: unknown): value is Join {
+  if (typeof value !== 'object' || value === null) return false;
+  return (
+    Reflect.get(value, 'work') instanceof Set &&
+    typeof Reflect.get(value, 'signal') === 'function' &&
+    typeof Reflect.get(value, 'stop') === 'function' &&
+    typeof Reflect.get(value, 'users') === 'number'
+  );
+}
+
+function joinOf(ctx: RunContext | undefined): Join | undefined {
+  if (ctx === undefined) return undefined;
+  const held: unknown = Reflect.get(ctx, JOIN_LIST);
+  return isJoin(held) ? held : undefined;
+}
+
 export function sinkOf(ctx: RunContext): (work: Work) => void {
-  const join = (ctx as JoinContext)[JOIN_LIST];
+  const join = joinOf(ctx);
   return (
     ctx.waitUntil ??
     ((work) => {
@@ -32,7 +47,7 @@ export function detachedSignalOf(ctx: RunContext): AbortSignal {
   if (ctx.waitUntil !== undefined) {
     return ctx.shutdown ?? NEVER_ABORTED_SIGNAL;
   }
-  return (ctx as JoinContext)[JOIN_LIST]?.signal() ?? NEVER_ABORTED_SIGNAL;
+  return joinOf(ctx)?.signal() ?? NEVER_ABORTED_SIGNAL;
 }
 
 function checkedGrace(ctx: RunContext | undefined): number {
@@ -86,9 +101,9 @@ export function joinable(ctx: RunContext | undefined): {
   readonly drain: () => Promise<void>;
 } {
   if (ctx?.waitUntil !== undefined) {
-    return { ctx, drain: () => drainWork(new Set<Work>(), () => undefined) };
+    return { ctx, drain: async () => drainWork(new Set<Work>(), () => undefined) };
   }
-  const existing = (ctx as JoinContext | undefined)?.[JOIN_LIST];
+  const existing = joinOf(ctx);
   let target = ctx;
   let join: Join;
   if (existing !== undefined) {
@@ -115,7 +130,8 @@ export function joinable(ctx: RunContext | undefined): {
     if (ctx !== undefined && Object.isExtensible(ctx)) {
       Object.defineProperty(ctx, JOIN_LIST, { value: join, configurable: true, enumerable: true });
     } else {
-      target = { ...ctx, [JOIN_LIST]: join } as JoinContext;
+      const copy: JoinContext = { ...ctx, [JOIN_LIST]: join };
+      target = copy;
     }
   }
   const mine = join;
@@ -129,6 +145,6 @@ export function joinable(ctx: RunContext | undefined): {
   const { work } = join;
   return {
     ctx: target,
-    drain: () => drainWork(work, release),
+    drain: async () => drainWork(work, release),
   };
 }

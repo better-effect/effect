@@ -8,6 +8,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -129,43 +130,59 @@ async function migrate(a: string[], check: string[]): Promise<Migrated> {
   return { first, second, errors: one.errors, tsc: checked.stdout + checked.stderr };
 }
 
-const allSites = (): Promise<Migrated> =>
+const allSites = async (): Promise<Migrated> =>
   migrate([...PRELUDE, ...Object.entries(SITES).flatMap(([name, use]) => site(name, use))], CHECK);
 
 describe('codemod over acquireUseRelease returning a generic core combinator call', () => {
-  it('[T-1340] every site is converted with its exact spec and the consumer type-checks', async () => {
-    const { first, errors, tsc } = await allSites();
-    expect(errors).toEqual([]);
-    expect(tsc).toBe('');
-    expect(first).not.toContain('Effect.acquireUseRelease');
-    expect(first).not.toContain('typeof settle');
-    expect(first).not.toContain('typeof timeout');
-    expect(first).not.toContain('typeof provide');
-  });
+  it(
+    '[T-1340] every site is converted with its exact spec and the consumer type-checks',
+    async () => {
+      const { first, errors, tsc } = await allSites();
+      expect(errors).toStrictEqual([]);
+      expect(tsc).toBe('');
+      expect(first).not.toContain('Effect.acquireUseRelease');
+      expect(first).not.toContain('typeof settle');
+      expect(first).not.toContain('typeof timeout');
+      expect(first).not.toContain('typeof provide');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1340] a second run changes nothing', async () => {
-    const { first, second } = await allSites();
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1340] a second run changes nothing',
+    async () => {
+      const { first, second } = await allSites();
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1340] a combinator whose result spec the syntax cannot state keeps its text (invalid)', async () => {
-    const { first, errors } = await migrate(
-      [
-        ...PRELUDE,
-        ...site('recovered', "recover(inner(d + v), { Boom: () => 'x' })"),
-        ...site('limited', 'timeout(inner(d + v), 5, { onTimeout: () => 1 })'),
-      ],
-      [],
-    );
-    expect(errors).toEqual([]);
-    expect(first.split('Effect.acquireUseRelease').length - 1).toBe(2);
-  });
+  it(
+    '[T-1340] [regression] a combinator whose result spec the syntax cannot state keeps its text (invalid)',
+    async () => {
+      const { first, errors } = await migrate(
+        [
+          ...PRELUDE,
+          ...site('recovered', "recover(inner(d + v), { ['Boom']: () => 'x' })"),
+          ...site('limited', 'timeout(inner(d + v), 5, { onTimeout: () => 1 })'),
+        ],
+        [],
+      );
+      expect(errors).toStrictEqual([]);
+      expect(first.split('Effect.acquireUseRelease').length - 1).toBe(2);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1340] a user function named map is an ordinary call (exceptional)', async () => {
-    const { first, errors, tsc } = await migrate(OWN_MAP, OWN_CHECK);
-    expect(errors).toEqual([]);
-    expect(first).not.toContain('Effect.acquireUseRelease');
-    expect(first).toContain('ErrorOf<ReturnType<typeof map>>');
-    expect(tsc).toBe('');
-  });
+  it(
+    '[T-1340] a user function named map is an ordinary call (exceptional)',
+    async () => {
+      const { first, errors, tsc } = await migrate(OWN_MAP, OWN_CHECK);
+      expect(errors).toStrictEqual([]);
+      expect(first).not.toContain('Effect.acquireUseRelease');
+      expect(first).toContain('ErrorOf<ReturnType<typeof map>>');
+      expect(tsc).toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

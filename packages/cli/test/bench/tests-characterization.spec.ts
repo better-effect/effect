@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { rejectionOf } from '../../../kernel/test/support/thrown-by.ts';
 import { assertionsUnchanged, compareTests, runTests } from '../../src/bench/tests.ts';
 import type { TestRun } from '../../src/bench/tests.ts';
 import { BenchError } from '../../src/bench/types.ts';
@@ -10,16 +11,16 @@ const SIDE: Worktree = { path: '/work/side', gitSha: 'aaa111' };
 
 function portsFor(manifest: string, stdout: string): Ports {
   const fs: Fs = {
-    readText: (path) =>
+    readText: async (path) =>
       path.endsWith('package.json') ? Promise.resolve(manifest) : Promise.reject(new Error('no')),
-    writeText: () => Promise.resolve(),
-    exists: () => Promise.resolve(true),
-    list: () => Promise.resolve([]),
-    rename: () => Promise.resolve(),
-    remove: () => Promise.resolve(),
+    writeText: async () => Promise.resolve(),
+    exists: async () => Promise.resolve(true),
+    list: async () => Promise.resolve([]),
+    rename: async () => Promise.resolve(),
+    remove: async () => Promise.resolve(),
   };
   const exec: Exec = {
-    run: (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout, stderr: '' }),
+    run: async (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout, stderr: '' }),
   };
   return { ...realPorts, fs, exec };
 }
@@ -34,15 +35,12 @@ const summary = (run: TestRun): readonly (readonly [string, string, number])[] =
   run.cases.map((c) => [c.id, c.status, c.durationMs]);
 
 async function exitCodeOf(promise: Promise<unknown>): Promise<number | undefined> {
-  const error = await promise.then(
-    () => undefined,
-    (caught: unknown) => caught,
-  );
+  const error = await rejectionOf(promise);
   return error instanceof BenchError ? error.exitCode : undefined;
 }
 
 function sorted<T extends readonly unknown[]>(rows: readonly T[]): readonly T[] {
-  return [...rows].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  return [...rows].toSorted((a, b) => String(a[0]).localeCompare(String(b[0])));
 }
 
 describe('bench tests characterization', () => {
@@ -131,7 +129,6 @@ describe('bench tests characterization', () => {
       '',
     ].join('\r\n');
     const run = await read('node --test', tap);
-    // Subtests print before their parent, so their ids start with an empty parent.
     expect(summary(run)).toEqual([
       [' > broken', 'failed', 0],
       [' > inner', 'passed', 12.5],

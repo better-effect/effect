@@ -13,6 +13,7 @@ import {
 import type { ApiFinding } from '../lint-api.ts';
 import { callbackSignalLast } from '../lint-api/callback-signal-last.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -22,10 +23,10 @@ const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: `${rows.join('\n')}\n` });
 
 const findingsOf = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [callbackSignalLast]).findings;
+  checkRepository(root, [callbackSignalLast], SOURCES).findings;
 
 const sitesOf = (root: string): readonly SignatureSite[] =>
-  publicSignatureSites(readPublicApi(root, publicEntries(root)));
+  publicSignatureSites(readPublicApi(root, publicEntries(root), SOURCES));
 
 const brief = (findings: readonly ApiFinding[]) =>
   findings.map(({ rule, file, line, name }) => ({ rule, file, line, name }));
@@ -53,7 +54,7 @@ describe('lint-api/callback-signal-last', () => {
       const findings = findingsOf(
         demoRoot('export type Body<T> = (signal: AbortSignal, value: T) => void;'),
       );
-      expect(brief(findings)).toEqual([expected(1, 'Body')]);
+      expect(brief(findings)).toStrictEqual([expected(1, 'Body')]);
       for (const fragment of ['"signal"', 'last', 'context object', 'PC-102']) {
         expect(only(findings).message).toContain(fragment);
       }
@@ -69,7 +70,7 @@ describe('lint-api/callback-signal-last', () => {
         'export type Deps<R> = R | ((signal: AbortSignal, context: number) => R);',
         'export interface Loader { readonly load: (keys: readonly string[], signal: AbortSignal, context: number) => void }',
       );
-      expect(brief(findingsOf(root))).toEqual([
+      expect(brief(findingsOf(root))).toStrictEqual([
         expected(1, 'run(task)'),
         expected(2, 'Deps'),
         expected(3, 'Loader.load'),
@@ -87,11 +88,11 @@ describe('lint-api/callback-signal-last', () => {
         'export type Context = (context: { readonly signal: AbortSignal }) => void;',
         'export interface Source { (signal: AbortSignal): number; readonly keyOf?: (path: string) => string }',
       );
-      expect(brief(findingsOf(root))).toEqual([]);
+      expect(brief(findingsOf(root))).toStrictEqual([]);
       const carrying = sitesOf(root).filter(
         (site) => site.shape === 'callback' && site.signals.length > 0,
       );
-      expect(carrying.map((site) => site.name)).toEqual(['Env', 'Only', 'Source']);
+      expect(carrying.map((site) => site.name)).toStrictEqual(['Env', 'Only', 'Source']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -102,7 +103,7 @@ describe('lint-api/callback-signal-last', () => {
       const root = demoRoot(
         'export type Spread = (signal: AbortSignal, ...rest: number[]) => void;',
       );
-      expect(brief(findingsOf(root))).toEqual([expected(1, 'Spread')]);
+      expect(brief(findingsOf(root))).toStrictEqual([expected(1, 'Spread')]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -113,7 +114,7 @@ describe('lint-api/callback-signal-last', () => {
       const root = demoRoot(
         'export interface Port { read(signal: AbortSignal, path: string): void }',
       );
-      expect(brief(findingsOf(root))).toEqual([]);
+      expect(brief(findingsOf(root))).toStrictEqual([]);
       const read = only(sitesOf(root).filter((site) => site.name === 'Port.read'));
       expect(read.shape).toBe('callable');
       expect(only(read.signals).last).toBe(false);
@@ -138,7 +139,7 @@ describe('lint-api/callback-signal-last', () => {
   it(
     '[CS-07] every callback of the repository passes (valid)',
     () => {
-      expect(findingsOf(REPO_ROOT).map(formatFinding)).toEqual([]);
+      expect(findingsOf(REPO_ROOT).map(formatFinding)).toStrictEqual([]);
       const calls = sitesOf(REPO_ROOT).filter(
         (site) => site.name === 'Airlock(call)' && site.shape === 'callback',
       );

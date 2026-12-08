@@ -26,7 +26,8 @@
     "../packages/schedule/src/**/*.ts",
     "../packages/cache/src/**/*.ts",
     "../packages/wire/src/**/*.ts",
-    "../packages/test/src/**/*.ts"
+    "../packages/test/src/**/*.ts",
+    "../packages/tools/release-version/src/**/*.ts"
   ],
   "references": [{ "path": "./tsconfig.lib.json" }]
 }

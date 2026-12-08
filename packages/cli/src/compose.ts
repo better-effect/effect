@@ -102,7 +102,7 @@ export function findEntries(project: ProjectInfo): readonly EntryPoint[] {
       origins.set(file, set);
     }
   }
-  return [...origins.keys()].sort().map((file) => ({
+  return [...origins.keys()].toSorted().map((file) => ({
     file,
     origins: ORIGIN_ORDER.filter((origin) => origins.get(file)?.has(origin) === true),
   }));
