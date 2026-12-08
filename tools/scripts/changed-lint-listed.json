@@ -29,6 +29,7 @@
   "packages/cli/src/check/lockfile-reader-yarn.ts",
   "packages/cli/src/check/lockfile-reader.ts",
   "packages/cli/src/check/lockfile.ts",
+  "packages/cli/src/check/output.ts",
   "packages/cli/src/check/package-json.ts",
   "packages/cli/src/codemod-rules.ts",
   "packages/cli/src/codemod.ts",

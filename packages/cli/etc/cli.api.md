@@ -482,7 +482,7 @@ export interface FileRecord {
 // @public
 export function findEntries(project: ProjectInfo): readonly EntryPoint[];
 
-// @public
+// @public (undocumented)
 export function formatFinding(finding: CheckFinding): string;
 
 // @public (undocumented)
