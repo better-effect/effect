@@ -1,6 +1,11 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
-import { findBorder, isInBorder } from '../kit/airlock-border.ts';
+import {
+  AIRLOCK_DIRS_DESCRIPTION,
+  borderReport,
+  findBorder,
+  isInBorder,
+} from '../kit/airlock-border.ts';
 import type { Border } from '../kit/airlock-border.ts';
 import { asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -148,8 +153,7 @@ function unwrapAtEdges(): YagniRule {
             anywhere: { type: 'boolean' },
             airlockDirs: {
               ...STRING_ITEMS,
-              description:
-                'folders that are a border besides airlocks/ under the source root, relative to the lint working folder',
+              description: AIRLOCK_DIRS_DESCRIPTION,
             },
             allowDirs: STRING_ITEMS,
             unwrapModules: STRING_ITEMS,
@@ -288,15 +292,7 @@ function unwrapAtEdges(): YagniRule {
             return;
           }
           if (border === undefined) return;
-          context.report(
-            border.unreadable === undefined
-              ? {
-                  node,
-                  messageId: 'unwrapOutsideEdge',
-                  data: { borders: border.borders.join(', ') },
-                }
-              : { node, messageId: 'borderConfigUnreadable', data: { ...border.unreadable } },
-          );
+          context.report({ node, ...borderReport(border, 'unwrapOutsideEdge') });
         },
       };
     },

@@ -11,6 +11,9 @@ export const PROJECT_CONFIG = 'tsconfig.json';
 
 export const PACKAGE_MANIFEST = 'package.json';
 
+export const AIRLOCK_DIRS_DESCRIPTION =
+  'folders that are a border besides airlocks/ under the source root, relative to the lint working folder';
+
 const WILDCARD = Object.freeze(/[*?[{]/);
 
 export interface Border {
@@ -98,6 +101,15 @@ export function findBorder(filename: string, cwd: string, airlockDirs: readonly 
   }
   const detected = posix.join(sourceRoot(project, settings.value), BORDER_FOLDER);
   return { borders: [posix.relative(root, detected), ...airlockDirs] };
+}
+
+export function borderReport(
+  border: Border,
+  outsideId: string,
+): { readonly messageId: string; readonly data: Record<string, string> } {
+  return border.unreadable === undefined
+    ? { messageId: outsideId, data: { borders: border.borders.join(', ') } }
+    : { messageId: 'borderConfigUnreadable', data: { ...border.unreadable } };
 }
 
 export function isInBorder(filename: string, cwd: string, border: Border): boolean {

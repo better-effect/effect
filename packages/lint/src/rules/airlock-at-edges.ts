@@ -1,5 +1,10 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
-import { findBorder, isInBorder } from '../kit/airlock-border.ts';
+import {
+  AIRLOCK_DIRS_DESCRIPTION,
+  borderReport,
+  findBorder,
+  isInBorder,
+} from '../kit/airlock-border.ts';
 import type { Border } from '../kit/airlock-border.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -46,8 +51,7 @@ function airlockAtEdges(): YagniRule {
             airlockDirs: {
               type: 'array',
               items: { type: 'string', minLength: 1 },
-              description:
-                'folders that are a border besides airlocks/ under the source root, relative to the lint working folder',
+              description: AIRLOCK_DIRS_DESCRIPTION,
             },
             allowDirs: { type: 'array', items: { type: 'string', minLength: 1 } },
             airlockModules: { type: 'array', items: { type: 'string', minLength: 1 } },
@@ -83,15 +87,7 @@ function airlockAtEdges(): YagniRule {
           if (exempt || !doors.some((isDoor) => isDoor(node.callee))) return;
           border ??= findBorder(context.filename, context.cwd, options.airlockDirs);
           if (isInBorder(context.filename, context.cwd, border)) return;
-          context.report(
-            border.unreadable === undefined
-              ? {
-                  node,
-                  messageId: 'airlockOutsideEdge',
-                  data: { borders: border.borders.join(', ') },
-                }
-              : { node, messageId: 'borderConfigUnreadable', data: { ...border.unreadable } },
-          );
+          context.report({ node, ...borderReport(border, 'airlockOutsideEdge') });
         },
       };
     },
