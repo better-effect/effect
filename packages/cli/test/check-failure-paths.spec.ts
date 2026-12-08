@@ -5,7 +5,7 @@ import { check, runCheckCommand } from '../src/check.ts';
 import { PROBE_SUFFIX } from '../src/check/airlocks.ts';
 import type { FileEdit, FixContext, FixGenerator } from '../src/check/fix.ts';
 import { checkDuplicates } from '../src/check/jscpd.ts';
-import { nodeFs } from '../src/node-ports.ts';
+import { nodeFs } from '../src/airlocks/node.ts';
 import type { Exec, ExecResult, Fs, Ports } from '../src/ports.ts';
 import {
   cleanupProjects,
