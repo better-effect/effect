@@ -1,7 +1,7 @@
 import { MAPPING } from '@better-effect/lint';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
-import { nodeFs } from '../src/node-ports.ts';
+import { nodeFs } from '../src/airlocks/node.ts';
 import type { Ports } from '../src/ports.ts';
 import { REPORT_DIR } from '../src/report.ts';
 import type { FileRecord, SiteRecord } from '../src/report.ts';

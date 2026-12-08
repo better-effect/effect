@@ -57,7 +57,9 @@ function abortReason(signal) {
 }
 var HOST_TIMER_LIMIT = 2147483647;
 function restOfWait(ms, elapsed) {
-  return BigInt(Math.ceil(ms)) - BigInt(Math.floor(elapsed));
+  const wholeMs = BigInt(Math.ceil(ms));
+  const wholeElapsed = BigInt(Math.floor(elapsed));
+  return wholeMs - wholeElapsed;
 }
 function monotonicReading() {
   return performance.now();
@@ -632,7 +634,7 @@ async function readDiffEndpoints(cwd, revisions) {
 function groupByKey(endpoints) {
   const groups = /* @__PURE__ */ new Map();
   for (const { path: file, key } of endpoints) {
-    groups.set(key, [...groups.get(key) ?? [], file].sort());
+    groups.set(key, [...groups.get(key) ?? [], file].toSorted());
   }
   return groups;
 }
@@ -657,7 +659,7 @@ function filterEndpoints(endpoints, keep) {
 function frozenChanges(endpoints) {
   const listed = endpoints.listed.filter(isFrozenPath);
   const unpaired = unpairedPaths(endpoints.removed, endpoints.added);
-  return [.../* @__PURE__ */ new Set([...listed, ...unpaired])].sort();
+  return [.../* @__PURE__ */ new Set([...listed, ...unpaired])].toSorted();
 }
 function frozenFiles(endpoints) {
   const files = [
@@ -813,7 +815,7 @@ function readBaseline(body) {
 }
 function report(heading, files) {
   console.log(heading);
-  for (const file of [...files].sort()) {
+  for (const file of [...files].toSorted()) {
     console.log(file);
   }
   return EXIT_VIOLATION;

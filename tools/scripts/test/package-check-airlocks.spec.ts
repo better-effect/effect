@@ -44,6 +44,13 @@ function failureOf<A>(result: Result<A, PackageCheckFailure>): PackageCheckFailu
     : unreachable(`expected a failure, got ${result.kind}`);
 }
 
+async function expectFailureCode(
+  listing: ReturnType<PackageCheckDoor['listDirectory']>,
+  code: string,
+): Promise<void> {
+  expect(failureOf(await listing).code).toBe(code);
+}
+
 const tempRoots: string[] = [];
 
 const tempRoot = (): string => tempRoots.at(-1) ?? unreachable('there is no temp root');
@@ -134,7 +141,7 @@ describe('the package-check door', () => {
       mkdirSync(path.join(locked, 'packages'), { recursive: true });
       chmodSync(locked, LOCKED_MODE);
       try {
-        expect(failureOf(await listDirectory(path.join(locked, 'packages'))).code).toBe('EACCES');
+        await expectFailureCode(listDirectory(path.join(locked, 'packages')), 'EACCES');
       } finally {
         chmodSync(locked, OPEN_MODE);
       }

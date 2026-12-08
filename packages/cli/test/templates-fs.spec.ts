@@ -295,6 +295,16 @@ const pageProse = async (): Promise<string> => {
   return page.replaceAll(/```[\s\S]*?```/gu, '').replaceAll(/\s+/gu, ' ');
 };
 
+async function expectSeen(key: string, expected: unknown): Promise<void> {
+  expect(await seen(key)).toEqual(expected);
+}
+
+async function expectWildcardSkipsDenied(): Promise<void> {
+  const matched = field(await seen('throughWildcard'), 'value');
+  expect(matched).toContain('sub/a.ts');
+  expect(matched).not.toContain('denied/c.ts');
+}
+
 afterAll(cleanupProjects);
 
 describe('the file-system recipe airlocks/fs.ts', () => {
@@ -319,7 +329,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
 
   it('[FS-15] the kit import style takes core names from the kit and keeps the Node imports', () => {
     const kit = fsTemplate().text({ importStyle: 'kit', extension: '.ts' });
-    const imported = [...kit.matchAll(/from '([^']+)'/gu)].map((match) => match[1]).sort();
+    const imported = [...kit.matchAll(/from '([^']+)'/gu)].map((match) => match[1]).toSorted();
     expect([...new Set(imported)]).toEqual(['@better-effect/kit', 'node:fs/promises', 'node:path']);
   });
 
@@ -351,7 +361,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
   );
 
   modeIt('[FS-04] a file without read permission is permission denied', TIMEOUT, async () => {
-    expect(await seen('textDenied')).toEqual(failure('FsPermissionDenied', 'readFile', 'EACCES'));
+    await expectSeen('textDenied', failure('FsPermissionDenied', 'readFile', 'EACCES'));
   });
 
   it(
@@ -428,7 +438,7 @@ describe('the file-system recipe airlocks/fs.ts', () => {
         name: 'FsPermissionDenied',
         code: 'EACCES',
       });
-      expect(await seen('unreadable')).toEqual([denied, denied, denied, denied]);
+      await expectSeen('unreadable', [denied, denied, denied, denied]);
     },
   );
 
@@ -436,10 +446,8 @@ describe('the file-system recipe airlocks/fs.ts', () => {
     '[B-FileSystem-coreother02-02] a folder under an unlisted parent is listed and an unreadable folder met by a wildcard is skipped',
     TIMEOUT,
     async () => {
-      expect(await seen('underUnlisted')).toEqual(found('unlisted/open/e.ts'));
-      const matched = field(await seen('throughWildcard'), 'value');
-      expect(matched).toContain('sub/a.ts');
-      expect(matched).not.toContain('denied/c.ts');
+      await expectSeen('underUnlisted', found('unlisted/open/e.ts'));
+      await expectWildcardSkipsDenied();
     },
   );
 

@@ -122,7 +122,7 @@ describe('check agent mode', () => {
   });
 
   it('[DL-49] 137 findings show the first 10 and the number left', () => {
-    const batch = agentBatch(manyFindings(137).reverse(), 10);
+    const batch = agentBatch(manyFindings(137).toReversed(), 10);
     expect(batch.shown).toHaveLength(10);
     expect(batch.shown.map((f) => f.file)).toEqual(manyFindings(10).map((f) => f.file));
     expect(batch.total).toBe(137);

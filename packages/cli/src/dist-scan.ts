@@ -115,7 +115,7 @@ export function scanBuiltText(file: string, text: string): readonly DistFinding[
   return [
     ...awaits.map((node) => findingAt(source, node, AWAIT_MESSAGE)),
     ...usings.map((node) => findingAt(source, node, USING_MESSAGE)),
-  ].sort((left, right) => left.line - right.line);
+  ].toSorted((left, right) => left.line - right.line);
 }
 
 function sideEffectsFinding(file: string, message: string): DistFinding {

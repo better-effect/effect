@@ -9,6 +9,24 @@ const ROWS: readonly HostRow[] = [
     title: 'global isNaN call is reported by rslint',
     rules: { rslint: 'unicorn/prefer-number-properties' },
   },
+  {
+    id: 'LH-1790',
+    file: 'array-sort.ts',
+    title: 'an in-place sort is reported by oxlint',
+    rules: { oxlint: 'unicorn(no-array-sort)' },
+  },
+  {
+    id: 'LH-1790-statement',
+    file: 'array-sort-statement.ts',
+    title: 'a sort used as a statement is reported too',
+    rules: { oxlint: 'unicorn(no-array-sort)' },
+  },
+  {
+    id: 'LH-1790-reverse',
+    file: 'array-reverse.ts',
+    title: 'an in-place reverse is reported by oxlint',
+    rules: { oxlint: 'unicorn(no-array-reverse)' },
+  },
 ];
 
 describe('lint hosts', () => {

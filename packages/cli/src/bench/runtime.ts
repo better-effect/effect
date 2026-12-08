@@ -139,7 +139,7 @@ async function measureLive(
         { total: options.invocations, warmup: options.warmup, concurrency: options.concurrency },
         preciseClock,
       );
-      const sorted = [...io.latenciesMs].sort((a, b) => a - b);
+      const sorted = [...io.latenciesMs].toSorted((a, b) => a - b);
       throughput.push(io.elapsedMs === 0 ? 0 : (io.completed / io.elapsedMs) * 1000);
       p50.push(percentile(sorted, 0.5));
       p99.push(percentile(sorted, 0.99));

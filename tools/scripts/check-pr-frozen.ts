@@ -50,7 +50,7 @@ function readBaseline(body: string): Result<string | undefined, GateFailure> {
 
 function report(heading: string, files: readonly string[]): number {
   console.log(heading);
-  for (const file of [...files].sort()) {
+  for (const file of [...files].toSorted()) {
     console.log(file);
   }
   return EXIT_VIOLATION;

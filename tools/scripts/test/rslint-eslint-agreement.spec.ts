@@ -143,7 +143,7 @@ const typedTriples = (run: HostRun, keep: (finding: Finding) => boolean): readon
         .filter((finding) => finding.rule.startsWith(TYPESCRIPT_ESLINT_PREFIX) && keep(finding))
         .map((finding) => `${finding.file}:${String(finding.line)}:${finding.rule}`),
     ),
-  ].sort();
+  ].toSorted();
 
 const inViolations = (finding: Finding): boolean => finding.file.startsWith(VIOLATIONS_FOLDER);
 const outsideViolations = (finding: Finding): boolean => !inViolations(finding);

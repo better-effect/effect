@@ -64,7 +64,7 @@ describe('cli/templates-sql', () => {
     '[SQ-15] isTransient is true for ConnectionFailed and DatabaseTimeout and false for the other six (valid)',
     async () => {
       const { transient } = (await fixture()).probe;
-      expect(Object.keys(transient).sort()).toEqual(Object.keys(CLASS_ROWS).sort());
+      expect(Object.keys(transient).toSorted()).toEqual(Object.keys(CLASS_ROWS).toSorted());
       for (const [name, flagged] of Object.entries(transient)) {
         expect(flagged, name).toBe(FLAGGED_CLASSES.includes(name));
       }
