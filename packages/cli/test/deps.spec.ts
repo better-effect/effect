@@ -13,15 +13,15 @@ import {
 } from './support/project.ts';
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
-const EXPECTED_RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
-  '@better-effect/core': '0.1.0-alpha.0',
-  '@better-effect/wire': '0.1.0-alpha.0',
-  '@better-effect/cache': '0.1.0-alpha.0',
-  '@better-effect/schedule': '0.1.0-alpha.0',
-  '@better-effect/test': '0.1.0-alpha.0',
-  '@better-effect/kit': '0.1.0-alpha.0',
-  '@better-effect/schema': '0.1.0-alpha.0',
-});
+const RELEASE_PACKAGE_NAMES = [
+  '@better-effect/core',
+  '@better-effect/wire',
+  '@better-effect/cache',
+  '@better-effect/schedule',
+  '@better-effect/test',
+  '@better-effect/kit',
+  '@better-effect/schema',
+] as const;
 const REGISTRY: DepSource = { kind: 'registry' };
 
 const ORIGINAL = `{
@@ -248,9 +248,15 @@ describe('deps', () => {
     expect(failure?.name).toBe('ManifestShapeError');
   });
 
-  it('[deps] the release versions cannot be changed at run time', () => {
+  it('[deps] the release versions cannot be changed at run time', async () => {
+    const manifest = await parsed(join(import.meta.dirname, '..'));
+    const version = manifest['version'];
+    expect(typeof version).toBe('string');
+    const expected = Object.fromEntries(
+      RELEASE_PACKAGE_NAMES.map((name) => [name, typeof version === 'string' ? version : '']),
+    );
     expect(Object.isFrozen(RELEASE_VERSIONS)).toBe(true);
-    expect(RELEASE_VERSIONS).toEqual(EXPECTED_RELEASE_VERSIONS);
+    expect(RELEASE_VERSIONS).toEqual(expected);
   });
 
   it('[deps] kit style adds only the kit package', async () => {
