@@ -74,20 +74,16 @@ function isAllowedProperty(
 }
 
 function isAllowed(node: EsNode, sourceCode: SourceCode): boolean {
-  switch (node.type) {
-    case 'Literal':
-      return !('regex' in node);
-    case 'TemplateLiteral':
-      return node.expressions.length === 0;
-    case 'Identifier':
-      return isAllowedIdentifier(node.name, node, sourceCode);
-    case 'ArrayExpression':
-      return node.elements.every((element) => element !== null && isAllowed(element, sourceCode));
-    case 'ObjectExpression':
-      return node.properties.every((property) => isAllowedProperty(property, sourceCode));
-    default:
-      return false;
+  if (node.type === 'Literal') return !('regex' in node);
+  if (node.type === 'TemplateLiteral') return node.expressions.length === 0;
+  if (node.type === 'Identifier') return isAllowedIdentifier(node.name, node, sourceCode);
+  if (node.type === 'ArrayExpression') {
+    return node.elements.every((element) => element !== null && isAllowed(element, sourceCode));
   }
+  if (node.type === 'ObjectExpression') {
+    return node.properties.every((property) => isAllowedProperty(property, sourceCode));
+  }
+  return false;
 }
 
 function returnedValue(node: ArrowNode): { readonly value: EsNode | undefined } | undefined {
