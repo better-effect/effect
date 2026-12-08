@@ -214,6 +214,19 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
     expect(valueOf(await reportProblems(root))).toStrictEqual([]);
   });
 
+  it('[AR-19] [regression] the kernel and kit packages stay private (valid)', () => {
+    const privacy = ['kernel', 'kit'].map((folder) => {
+      const manifest: unknown = JSON.parse(
+        read(REPOSITORY_ROOT, `packages/${folder}/package.json`),
+      );
+      return [folder, field(manifest, 'private')];
+    });
+    expect(privacy).toStrictEqual([
+      ['kernel', true],
+      ['kit', true],
+    ]);
+  });
+
   it('[AR-14] the report cache key covers every file the script loads and the core and kernel sources', () => {
     const nx: unknown = JSON.parse(read(REPOSITORY_ROOT, 'nx.json'));
     const inputs = field(field(field(nx, 'targetDefaults'), 'api-report'), 'inputs');
