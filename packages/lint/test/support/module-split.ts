@@ -1,5 +1,6 @@
 import { dirname, resolve } from 'node:path';
 import ts from 'typescript';
+import { sourceFileOf } from './airlocks/source-file.ts';
 
 const PACKAGE_DIR = resolve(import.meta.dirname, '../..');
 const TSCONFIG_PATH = resolve(PACKAGE_DIR, 'tsconfig.lib.json');
@@ -44,7 +45,7 @@ function treeSpecifiers(file: string, text: string): readonly string[] {
     if (named !== undefined && ts.isStringLiteralLike(named)) found.push(named.text);
     ts.forEachChild(node, visit);
   };
-  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest));
+  visit(sourceFileOf(file, text));
   return found;
 }
 

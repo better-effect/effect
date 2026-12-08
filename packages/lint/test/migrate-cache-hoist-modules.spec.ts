@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,7 +32,7 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
 
 async function load(path: string): Promise<Readonly<Record<string, unknown>>> {
   const loaded: unknown = await import(pathToFileURL(path).href);
-  if (!isObject(loaded)) throw new Error(`${path} did not load as a module`);
+  assert(isObject(loaded), `${path} did not load as a module`);
   return loaded;
 }
 
