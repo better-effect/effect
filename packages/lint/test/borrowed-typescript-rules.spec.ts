@@ -25,8 +25,8 @@ const VALUE = ['error', OPTIONS];
 const TYPESCRIPT_FILES = ['**/*.ts'];
 const USER_PRESETS = ['recommended', 'strict', 'migrate-from-effect'] as const;
 const OXLINT_PRESETS = [
-  ['recommended', 54],
-  ['migrate-from-effect', 68],
+  ['recommended', 55],
+  ['migrate-from-effect', 69],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;

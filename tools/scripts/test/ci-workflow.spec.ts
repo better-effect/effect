@@ -22,7 +22,7 @@ const CHANGED_LINT_COMMAND = 'node tools/scripts/changed-lint.ts --base origin/m
 const CHECK_TARGETS = /\bnx run-many -t ([\w,:-]+)/;
 
 function targetsIn(text: string): readonly string[] {
-  return [...new Set(stepsOf(text).flatMap(targetsOfStep))].sort();
+  return [...new Set(stepsOf(text).flatMap(targetsOfStep))].toSorted();
 }
 
 function toolTarget(name: string): unknown {
@@ -48,7 +48,7 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
 
   it('[CI-02] the workflow runs the same gate targets as pnpm check', () => {
     const text = workflow();
-    expect(targetsIn(text)).toEqual([...checkTargets()].sort());
+    expect(targetsIn(text)).toEqual([...checkTargets()].toSorted());
     const steps = stepsOf(text);
     const owners = GATE_COMMANDS.map((command) =>
       steps.findIndex((step) => gateScript(step) === command),

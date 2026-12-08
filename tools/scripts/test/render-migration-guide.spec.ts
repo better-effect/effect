@@ -202,7 +202,7 @@ describe('render-migration-guide', () => {
 
   it('[RMG-07] empty data still renders every block', () => {
     const out = valueOf(renderGuide({ mapping: [], catalogue: [], deviations: [] }));
-    expect(Object.keys(out.markdownBlocks).sort()).toEqual([...GENERATED_BLOCKS].sort());
+    expect(Object.keys(out.markdownBlocks).toSorted()).toEqual([...GENERATED_BLOCKS].toSorted());
     for (const name of ['naming', 'rules', 'deviations']) {
       expect(rows(out.markdownBlocks[name])).toHaveLength(0);
     }
@@ -210,8 +210,8 @@ describe('render-migration-guide', () => {
 
   it('[RMG-08] output is deterministic', () => {
     const reversed: GuideInput = {
-      mapping: [...ENTRIES].reverse(),
-      catalogue: [...RULES].reverse(),
+      mapping: [...ENTRIES].toReversed(),
+      catalogue: [...RULES].toReversed(),
       deviations: [DV07, DV06, DV05],
     };
     const first = valueOf(renderGuide(INPUT));

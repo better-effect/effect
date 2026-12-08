@@ -157,7 +157,7 @@ describe('hintRuleOptions', () => {
         ],
       ];
       const forward = hintRuleOptions(new Map(entries));
-      const backward = hintRuleOptions(new Map([...entries].reverse()));
+      const backward = hintRuleOptions(new Map([...entries].toReversed()));
       expect([...forward.entries()]).toEqual([...backward.entries()]);
       expect([...forward.keys()]).toEqual([STORE, USE]);
     },

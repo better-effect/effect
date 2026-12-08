@@ -1,9 +1,12 @@
-import type { Context, Node } from '@oxlint/plugins';
+import assert from 'node:assert/strict';
+import type { Node } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
-import { asNode, asRecord } from '../../src/kit/ast.ts';
+import { asNode, asRecord, isRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { nodeOf, parse } from '../support/parse.ts';
 import type { Parsed } from '../support/parse.ts';
+import { contextOf } from '../support/fakes.ts';
+import { createCoreImports } from '../../src/kit/core-ops.ts';
 
 interface Tracker {
   read(program: Node): void;
@@ -13,38 +16,21 @@ interface Tracker {
   isLocalAirlock(callee: NodeRecord, constants: ReadonlySet<string>): boolean;
 }
 
-type Factory = (context: Context) => Tracker;
-
-const isFactory = (value: unknown): value is Factory => typeof value === 'function';
-
-async function load(): Promise<Factory> {
-  const found: unknown = Reflect.get(
-    await import('../../src/kit/core-ops.ts'),
-    'createCoreImports',
-  );
-  if (!isFactory(found)) throw new Error('src/kit/core-ops.ts exports no createCoreImports');
-  return found;
-}
-
 const programOf = (parsed: Parsed): Node => parsed.program;
 
-const calleeOf = (parsed: Parsed, call: string): NodeRecord =>
-  asRecord(nodeOf(parsed, 'CallExpression', call))['callee'] as NodeRecord;
-
-/** A tracker for the file `code`, which it has not read yet. */
-async function trackerFor(
-  code: string,
-): Promise<{ readonly core: Tracker; readonly parsed: Parsed }> {
-  const create = await load();
-  const parsed = parse(code);
-  const context = { sourceCode: parsed.sourceCode } as unknown as Context;
-  return { core: create(context), parsed };
+function calleeOf(parsed: Parsed, call: string): NodeRecord {
+  const callee = asRecord(nodeOf(parsed, 'CallExpression', call))['callee'];
+  assert(isRecord(callee), `the call ${call} has no callee`);
+  return callee;
 }
 
-async function readerOf(
-  code: string,
-): Promise<{ readonly core: Tracker; readonly parsed: Parsed }> {
-  const found = await trackerFor(code);
+function trackerFor(code: string): { readonly core: Tracker; readonly parsed: Parsed } {
+  const parsed = parse(code);
+  return { core: createCoreImports(contextOf(parsed.sourceCode)), parsed };
+}
+
+function readerOf(code: string): { readonly core: Tracker; readonly parsed: Parsed } {
+  const found = trackerFor(code);
   found.core.read(programOf(found.parsed));
   return found;
 }
@@ -77,8 +63,8 @@ const NONE: ReadonlySet<string> = new Set();
 const WRAP: ReadonlySet<string> = new Set(['wrap']);
 
 describe('createCoreImports', () => {
-  it('[CI-01] a bare alias and a namespace member are named and resolve to their import', async () => {
-    const { core, parsed } = await readerOf(ALIASED);
+  it('[CI-01] a bare alias and a namespace member are named and resolve to their import', () => {
+    const { core, parsed } = readerOf(ALIASED);
     const bare = calleeOf(parsed, 'go(first)');
     const member = calleeOf(parsed, 'core.scope(second)');
     expect([...core.names()]).toEqual([['go', 'run']]);
@@ -86,8 +72,8 @@ describe('createCoreImports', () => {
     expect([core.isImported(bare, 'run'), core.isImported(member, 'scope')]).toEqual([true, true]);
   });
 
-  it('[CI-02] another library, a shadowed name and another member are told apart (invalid)', async () => {
-    const { core, parsed } = await readerOf(OTHERS);
+  it('[CI-02] another library, a shadowed name and another member are told apart (invalid)', () => {
+    const { core, parsed } = readerOf(OTHERS);
     const foreign = calleeOf(parsed, 'run(first)');
     const shadowed = calleeOf(parsed, 'race(second)');
     const shadowedMember = calleeOf(parsed, 'core.scope(third)');
@@ -103,8 +89,8 @@ describe('createCoreImports', () => {
     ]);
   });
 
-  it('[CI-03] nothing is known before a file is read or after an empty one (exceptional)', async () => {
-    const { core, parsed } = await trackerFor(ALIASED);
+  it('[CI-03] nothing is known before a file is read or after an empty one (exceptional)', () => {
+    const { core, parsed } = trackerFor(ALIASED);
     const bare = calleeOf(parsed, 'go(first)');
     const answers = (callee: unknown): readonly unknown[] => [
       core.names().size,
@@ -121,21 +107,21 @@ describe('createCoreImports', () => {
     expect(answers(bare)).toEqual(unknown);
   });
 
-  it('[CI-04] an airlock applied directly or named in the constants is a local airlock', async () => {
-    const { core, parsed } = await readerOf(AIRLOCKS);
+  it('[CI-04] an airlock applied directly or named in the constants is a local airlock', () => {
+    const { core, parsed } = readerOf(AIRLOCKS);
     expect(core.isLocalAirlock(calleeOf(parsed, 'airlock({ times: 0 })(first)'), NONE)).toBe(true);
     expect(core.isLocalAirlock(calleeOf(parsed, 'wrap(third)'), WRAP)).toBe(true);
   });
 
-  it('[CI-05] other callees are no local airlock (invalid)', async () => {
-    const { core, parsed } = await readerOf(AIRLOCKS);
+  it('[CI-05] other callees are no local airlock (invalid)', () => {
+    const { core, parsed } = readerOf(AIRLOCKS);
     expect(core.isLocalAirlock(calleeOf(parsed, 'other({})(second)'), WRAP)).toBe(false);
     expect(core.isLocalAirlock(calleeOf(parsed, 'wrap(third)'), NONE)).toBe(false);
     expect(core.isLocalAirlock(calleeOf(parsed, 'tools.wrap(fourth)'), WRAP)).toBe(false);
   });
 
-  it('[CI-06] a malformed callee is no local airlock (exceptional)', async () => {
-    const { core } = await readerOf(AIRLOCKS);
+  it('[CI-06] a malformed callee is no local airlock (exceptional)', () => {
+    const { core } = readerOf(AIRLOCKS);
     expect(core.isLocalAirlock({}, WRAP)).toBe(false);
     expect(core.isLocalAirlock({ type: 'Identifier', name: 5 }, WRAP)).toBe(false);
   });
