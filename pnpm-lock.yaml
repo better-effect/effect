@@ -430,6 +430,12 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/tools/check-boundaries:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+
   packages/tools/release-version:
     devDependencies:
       '@better-effect/kernel':
