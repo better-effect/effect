@@ -488,6 +488,8 @@ export function formatFinding(finding: CheckFinding): string;
 // @public (undocumented)
 export interface Fs {
     // (undocumented)
+    readonly createDir?: ((path: string) => Promise<boolean>) | undefined;
+    // (undocumented)
     readonly createText?: ((path: string, content: string) => Promise<void>) | undefined;
     // (undocumented)
     readonly entryExists?: ((path: string) => Promise<boolean>) | undefined;
