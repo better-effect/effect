@@ -150,8 +150,8 @@ describe('github-io', () => {
           const outcome = await getJson(first.origin, path, TOKEN);
           expect(outcome.kind).toBe('failure');
         }
-        expect(first.received.length).toBe(0);
-        expect(second.received.length).toBe(0);
+        expect(first.received).toHaveLength(0);
+        expect(second.received).toHaveLength(0);
       });
     });
   });
@@ -166,8 +166,8 @@ describe('github-io', () => {
       await withServer(redirecting, async (first) => {
         const outcome = await getJson(first.origin, PULL_PATH, TOKEN);
         expect(outcome.kind).toBe('failure');
-        expect(second.received.length).toBe(0);
-        expect(first.received.length).toBe(1);
+        expect(second.received).toHaveLength(0);
+        expect(first.received).toHaveLength(1);
       });
     });
   });

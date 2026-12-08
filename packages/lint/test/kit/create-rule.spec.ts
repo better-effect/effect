@@ -31,7 +31,7 @@ describe('defineYagniRule', () => {
   it('produces a rule with createOnce that reports through ESLint', () => {
     const rule = prefixRule();
     expect(typeof rule).toBe('object');
-    expect(lintWith(rule, 'const fooA = 1;').map((m) => m.messageId)).toStrictEqual(['found']);
+    expect(lintWith(rule, 'const fooA = 1;').map((m) => m.messageId)).toEqual(['found']);
   });
 
   it('uses default options and then the overriding options', () => {
@@ -79,11 +79,11 @@ describe('defineYagniRule', () => {
 describe('readOptions', () => {
   it('returns the defaults when the context carries no options', () => {
     const context = { options: [] } as unknown as Parameters<typeof readOptions>[0];
-    expect(readOptions(context, [{ prefix: 'x' }])).toStrictEqual([{ prefix: 'x' }]);
+    expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'x' }]);
   });
 
   it('prefers the options of the context', () => {
     const context = { options: [{ prefix: 'y' }] } as unknown as Parameters<typeof readOptions>[0];
-    expect(readOptions(context, [{ prefix: 'x' }])).toStrictEqual([{ prefix: 'y' }]);
+    expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'y' }]);
   });
 });

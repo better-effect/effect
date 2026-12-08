@@ -1,6 +1,6 @@
+import assert from 'node:assert/strict';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
-import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
@@ -9,26 +9,20 @@ import { MESSAGE_KEYS, MESSAGE_KEY_WINS } from '../src/mapping/site-keys.ts';
 import { plugin } from '../src/presets.ts';
 import { SITE_CASES } from './support/site-cases.ts';
 import type { SiteCase } from './support/site-cases.ts';
+import { isRuleModule } from './harness.ts';
 
-/** A report site known to resolve to no MAPPING row, with the task that closes it. */
 interface KnownGap {
   readonly site: `${string}/${string}`;
   readonly since: string;
   readonly fixedBy: string;
 }
 
-/**
- * Sites whose fixable reports resolve to no mapping row today. Keep it short: an entry is removed in the pull request
- * that fixes it (the stale-entry test below fails until it is).
- */
 const KNOWN_GAPS: readonly KnownGap[] = [];
 
 const ROW_KEYS: ReadonlySet<string> = new Set(MAPPING.map((entry) => entry.key));
 
-/** Matches the `Module.member` an expression starts with (same pattern as the CLI codemod). */
 const LEADING_MEMBER = /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)/;
 
-/** A report as the key lookup sees it. */
 interface Site {
   readonly rule: string;
   readonly messageId: string;
@@ -44,7 +38,6 @@ function offsetOf(text: string, line: number, column: number): number {
     .reduce((sum, row) => sum + row.length + 1, column - 1);
 }
 
-/** The `Module.member` at the report location when it is the key of a MAPPING row. */
 function keyFromSource(text: string, site: Site): string | undefined {
   const start = offsetOf(text, site.line, site.column);
   const match = LEADING_MEMBER.exec(text.slice(start, start + 120));
@@ -52,7 +45,6 @@ function keyFromSource(text: string, site: Site): string | undefined {
   return key !== undefined && ROW_KEYS.has(key) ? key : undefined;
 }
 
-/** Mapping key of a site: the key of its message where the message wins, else the member at its location, else the key of its message; `undefined` when no row is behind it. */
 function resolveKey(
   text: string,
   site: Site,
@@ -67,12 +59,13 @@ function resolveKey(
 
 function sitesOf(entry: SiteCase): readonly Site[] {
   const rule = plugin.rules[entry.rule];
-  if (rule === undefined) throw new Error(`no rule ${entry.rule}`);
+  assert(rule !== undefined, `no rule ${entry.rule}`);
   const compat = eslintCompatPlugin({
     meta: { name: 'better-effect-lint-site-keys' },
     rules: { [entry.rule]: rule },
   });
-  const eslintRule = compat.rules[entry.rule] as unknown as Rule.RuleModule;
+  const eslintRule = compat.rules[entry.rule];
+  assert(isRuleModule(eslintRule), `${entry.rule} has no create function`);
   const messages = new Linter().verify(
     entry.code,
     [
@@ -100,7 +93,6 @@ function sitesOf(entry: SiteCase): readonly Site[] {
   );
 }
 
-/** Fixable sites without a key, as `<rule>/<messageId>` (all corpus entries, de-duplicated). */
 function unresolvedSites(
   messageKeys: Readonly<Record<string, string>>,
   corpus: readonly SiteCase[],
@@ -113,7 +105,7 @@ function unresolvedSites(
       }
     }
   }
-  return [...found].sort();
+  return [...found].toSorted();
 }
 
 const GAP_SITES: ReadonlySet<string> = new Set(KNOWN_GAPS.map((gap) => gap.site));
@@ -121,13 +113,13 @@ const unresolved = unresolvedSites(MESSAGE_KEYS, SITE_CASES);
 
 describe('site-key guard (T-1293)', () => {
   it('[site-key-guard] every fixable migrate report resolves to a MAPPING row, known gaps aside', () => {
-    expect(unresolved.filter((site) => !GAP_SITES.has(site))).toStrictEqual([]);
+    expect(unresolved.filter((site) => !GAP_SITES.has(site))).toEqual([]);
   });
 
   it('[site-key-guard] a known gap that now resolves is removed from the list', () => {
-    expect(
-      KNOWN_GAPS.map((gap) => gap.site).filter((site) => !unresolved.includes(site)),
-    ).toStrictEqual([]);
+    expect(KNOWN_GAPS.map((gap) => gap.site).filter((site) => !unresolved.includes(site))).toEqual(
+      [],
+    );
   });
 
   it('[site-key-guard] every known gap names a task, a date and a catalogue message', () => {
@@ -148,8 +140,8 @@ describe('site-key guard (T-1293)', () => {
     const corpus = new Set(SITE_CASES.map((entry) => `${entry.rule}/${entry.messageId}`));
     expect(
       messages.filter((id) => id.split('/')[1]?.startsWith('auto') === true && !corpus.has(id)),
-    ).toStrictEqual([]);
-    expect([...corpus].filter((id) => !messages.includes(id))).toStrictEqual([]);
+    ).toEqual([]);
+    expect([...corpus].filter((id) => !messages.includes(id))).toEqual([]);
   });
 
   it('[site-key-guard] the guard sees a gap when a message key is missing', () => {
@@ -158,8 +150,8 @@ describe('site-key guard (T-1293)', () => {
     );
     const memo = SITE_CASES.filter((entry) => entry.messageId === 'autoPipe');
     expect(memo.length).toBeGreaterThan(0);
-    expect(unresolvedSites(MESSAGE_KEYS, memo)).toStrictEqual([]);
-    expect(unresolvedSites(without, memo)).toStrictEqual(['migrate-pipe/autoPipe']);
+    expect(unresolvedSites(MESSAGE_KEYS, memo)).toEqual([]);
+    expect(unresolvedSites(without, memo)).toEqual(['migrate-pipe/autoPipe']);
   });
 
   it('[site-key-guard] a message key that names no MAPPING row gives no key', () => {
@@ -170,11 +162,11 @@ describe('site-key guard (T-1293)', () => {
       column: 1,
       hasFix: true,
     };
-    expect(resolveKey('c.clear();', site, { 'migrate-cache/autoCacheMember': 'Cache.nope' })).toBe(
-      undefined,
-    );
+    expect(
+      resolveKey('c.clear();', site, { 'migrate-cache/autoCacheMember': 'Cache.nope' }),
+    ).toBeUndefined();
     expect(resolveKey('Cache.get(c, k);', site, {})).toBe('Cache.get');
-    expect(resolveKey('', site, {})).toBe(undefined);
+    expect(resolveKey('', site, {})).toBeUndefined();
   });
 
   it('[site-key-guard] a message that wins over its source text is keyed by the message (T-1415)', () => {
@@ -195,6 +187,6 @@ describe('site-key guard (T-1293)', () => {
   it('[site-key-guard] a report without a fix is not looked at', () => {
     const fallbacks = SITE_CASES.filter((entry) => entry.messageId === 'fallbackTtl');
     expect(fallbacks.length).toBeGreaterThan(0);
-    expect(unresolvedSites({}, fallbacks)).toStrictEqual([]);
+    expect(unresolvedSites({}, fallbacks)).toEqual([]);
   });
 });

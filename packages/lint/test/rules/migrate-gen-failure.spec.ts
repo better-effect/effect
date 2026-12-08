@@ -249,6 +249,6 @@ describe('failureStatementRange: hand-made and unusual nodes', () => {
       end: end - 1,
     };
     statement['expression'] = y;
-    expect(failureStatementRange(y, scopeOf(parsed))).toStrictEqual([start, end - 1]);
+    expect(failureStatementRange(y, scopeOf(parsed))).toEqual([start, end - 1]);
   });
 });

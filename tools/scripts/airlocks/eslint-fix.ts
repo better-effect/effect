@@ -5,6 +5,7 @@ import type { Result } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { oxfmtBin } from '../pr-size.ts';
+import { createOxlintReplay, isOxlintEntry, ruleOfEntry } from './oxlint-fix.ts';
 
 export interface SweepError {
   readonly name: 'SweepError';
@@ -91,14 +92,17 @@ export function createSweeper(config: readonly Linter.Config[], root: string): S
     fixers.set(rule, created);
     return created;
   };
+  const oxlint = createOxlintReplay(root, (file, text) => formatted(root, file, text));
   return {
     hasAutofix: async (file, rule) => {
+      if (isOxlintEntry(rule)) return await oxlint.hasReplay(ruleOfEntry(rule));
       const calculated = await attempt(
         async (): Promise<unknown> => await reader.calculateConfigForFile(path.join(root, file)),
       );
       return calculated.kind === 'ok' ? settledOk(isFixable(calculated.value, rule)) : calculated;
     },
     sweptText: async (file, rule, text) => {
+      if (isOxlintEntry(rule)) return await oxlint.replayedText(file, ruleOfEntry(rule), text);
       const linted = await attempt(
         async () => await fixerOf(rule).lintText(text, { filePath: path.join(root, file) }),
       );

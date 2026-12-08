@@ -43,7 +43,7 @@ const ROUTER_INDEX = [
   'const layer = { ...configFactories, ...awsFactories };',
   'const rt = wire(layer);',
   'export const handler = async (event: AlbEvent): Promise<string> => {',
-  '  return unwrap(await run(op()(async ({ use }) => use(provide(routeWebhook(event), await use(rt.deps)))), {}));',
+  '  return unwrap(await run(op()(async ({ use }) => use(provide(routeWebhook(event), await use(rt)))), {}));',
   '};',
   '',
 ].join('\n');
@@ -185,7 +185,7 @@ describe('compose', () => {
       const dir = await makeProject(TWO_ENTRY_FILES);
       const project = await projectInfo(dir);
       const result = await compose(project, realPorts);
-      expect(result.changedFiles.slice().sort()).toEqual(['src/a.ts', 'src/b.ts']);
+      expect(result.changedFiles.slice().toSorted()).toEqual(['src/a.ts', 'src/b.ts']);
       expect(result.entries).toEqual([
         { entry: 'src/a.ts', kind: 'main', factories: 1 },
         { entry: 'src/b.ts', kind: 'main', factories: 2 },

@@ -29,9 +29,11 @@ Why each file may use raw primitives (reason letters of #855):
 | `src/internal/join.ts`        | detached-work draining            | a, b, c    |
 | `src/op.ts`                   | `op`                              | a          |
 | `src/outcome.ts`              | settle                            | a          |
+| `src/settle-sync.ts`          | `settleSync`                      | a, e       |
 | `src/run.ts`                  | `run`                             | a          |
 | `src/run-main.ts`             | `runMain`                         | a, b, c, e |
 | `src/airlock.ts`              | `airlock`                         | a, e       |
+| `src/airlock-sync.ts`         | `airlockSync`                     | e          |
 | `src/scope.ts`                | `scope`                           | a, b, c, f |
 | `src/internal/returned.ts`    | returned-op runner                | a          |
 | `src/unreachable.ts`          | `unreachable`                     | a          |
@@ -120,6 +122,7 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/scope.ts`            | `runScope`             | `Promise.resolve`       | 1     | b      | the task of a child spawned after the scope has ended is already aborted                                  |
 | `src/scope.ts`            | `runScope`             | `try`                   | 2     | a      | catches throws of the scope body and ends the scope in every case                                         |
 | `src/scope.ts`            | `scope`                | `throw`                 | 2     | a      | refuses an invalid exit or abandon option with a RangeError                                               |
+| `src/settle-sync.ts`      | `settleSync`           | `try`                   | 1     | e      | catches whatever a synchronous foreign call throws and returns it as a defect result                      |
 | `src/unreachable.ts`      | `unreachable`          | `new Error`             | 1     | a      | builds the error of a branch that cannot happen                                                           |
 | `src/unreachable.ts`      | `unreachable`          | `throw`                 | 1     | a      | ends a branch that cannot happen with a defect                                                            |
 

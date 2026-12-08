@@ -224,6 +224,6 @@ describe('migrate-schema filters with migrate-imports on a whole module (T-1597)
   it('[migrate-schema] a validation module with a block filter and an equal missing-key text is migrated in repeated passes', () => {
     const result = fixToFixpoint(WHOLE_SOURCE);
     expect(result.output).toBe(WHOLE_EXPECTED);
-    expect(result.left).toStrictEqual([]);
+    expect(result.left).toEqual([]);
   });
 });

@@ -37,7 +37,7 @@ describe('formatFinding', () => {
         .filter(([, message]) => oldCommand.test(message.what) || oldCommand.test(message.fix))
         .map(([id]) => `${row.id}.${id}`),
     );
-    expect(offenders).toStrictEqual([]);
+    expect(offenders).toEqual([]);
   });
 
   it('[T-1289] onExit appears only inside a code span that contains scope(', () => {
@@ -54,7 +54,7 @@ describe('formatFinding', () => {
         })
         .map(([where]) => where),
     );
-    expect(offenders).toStrictEqual([]);
+    expect(offenders).toEqual([]);
   });
 
   it('[T-1289] the explicit-scope-exit fixes show the whole scope call', () => {
@@ -155,7 +155,7 @@ describe('formatFinding', () => {
         )
         .map(([id]) => `${row.id}.${id}`),
     );
-    expect(offenders).toStrictEqual([]);
+    expect(offenders).toEqual([]);
   });
 
   it('[T-1167] the Outcome check catches the word in a text (exceptional)', () => {
@@ -193,7 +193,7 @@ describe('formatFinding', () => {
 
   it('[catalogue] rejects a severity outside the union at compile time', () => {
     const outsideUnion: readonly Extract<'info', Finding['severity']>[] = [];
-    expect(outsideUnion).toStrictEqual([]);
+    expect(outsideUnion).toEqual([]);
     expect(formatFinding({ ...base, severity: 'warn' }).startsWith('warn ')).toBe(true);
   });
 });

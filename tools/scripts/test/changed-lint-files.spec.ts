@@ -89,6 +89,22 @@ describe('[changed-lint-files] the files a change touches', () => {
     expect(files.filter(inScope)).toEqual([]);
   });
 
+  it('[CLF-10] sources, tests and test helpers of a tool package are in scope, its config and fixtures are not', () => {
+    const inside = [
+      'packages/tools/a/src/x.ts',
+      'packages/tools/a/src/airlocks/b.ts',
+      'packages/tools/a/test/x.spec.ts',
+      'packages/tools/a/test/support/y.ts',
+    ];
+    const outside = [
+      'packages/tools/a/rslib.config.ts',
+      'packages/tools/a/README.md',
+      'packages/tools/a/src/fixtures/x.ts',
+    ];
+    expect(inside.filter(inScope)).toEqual(inside);
+    expect(outside.filter(inScope)).toEqual([]);
+  });
+
   it(
     '[CLF-3] committed, uncommitted and untracked changes are listed once and sorted',
     () => {

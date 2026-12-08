@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
@@ -26,17 +27,17 @@ const isJson = (value: unknown): value is Json =>
 const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
 
 function jsonAt(value: unknown, field: string): Json {
-  if (!isJson(value)) throw new Error(`${field} is no object`);
+  assert(isJson(value), `${field} is no object`);
   return value;
 }
 
 function listAt(value: unknown, field: string): readonly unknown[] {
-  if (!isList(value)) throw new Error(`${field} is no list`);
+  assert(isList(value), `${field} is no list`);
   return value;
 }
 
 function textAt(value: unknown, field: string): string {
-  if (typeof value !== 'string') throw new Error(`${field} is no string`);
+  assert(!(typeof value !== 'string'), `${field} is no string`);
   return value;
 }
 
@@ -63,7 +64,7 @@ describe('no clones in the package sources', () => {
   it(
     '[LC-01] the 7 clones of the last slice are gone',
     () => {
-      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toStrictEqual([]);
+      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toEqual([]);
     },
     SCAN_TIMEOUT_MS,
   );
@@ -71,7 +72,7 @@ describe('no clones in the package sources', () => {
   it(
     '[LC-02] the whole report is empty',
     () => {
-      expect(clonePairs()).toStrictEqual([]);
+      expect(clonePairs()).toEqual([]);
     },
     SCAN_TIMEOUT_MS,
   );

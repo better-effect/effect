@@ -18,7 +18,7 @@ import {
   fixture,
   expectKeptFields,
   rowOf,
-  check,
+  expectDescribed,
 } from './support/templates-sql-fixture.ts';
 
 afterAll(cleanupProjects);
@@ -79,7 +79,11 @@ describe('cli/templates-sql', () => {
     '[SQ-12] a DrizzleQueryError is unwrapped once and the cause is the pg error (valid)',
     async () => {
       const found = await described('fields:drizzle');
-      check(found, { name: 'UniqueViolation', code: '23505', constraint: 'users_email_key' });
+      expectDescribed(found, {
+        name: 'UniqueViolation',
+        code: '23505',
+        constraint: 'users_email_key',
+      });
       expect(found.causeInner).toBe(true);
       expect(found.causeSame).toBe(false);
     },
@@ -138,7 +142,7 @@ describe('cli/templates-sql', () => {
     '[SQ-14] a pg 23503 failure serialises to exactly name, message, code and constraint and keeps kind on the instance (valid)',
     async () => {
       const found = await described('fields:wire');
-      expect(Object.keys(found.json).sort()).toEqual(['code', 'constraint', 'message', 'name']);
+      expect(Object.keys(found.json).toSorted()).toEqual(['code', 'constraint', 'message', 'name']);
       expect(found.json).toEqual({
         name: 'ConstraintViolation',
         message: 'fk',

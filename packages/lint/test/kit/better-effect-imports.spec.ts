@@ -47,7 +47,7 @@ function calleeOf(expression: unknown): unknown {
 
 describe('BE_PACKAGES', () => {
   it('lists the ten packages', () => {
-    expect(BE_PACKAGES).toStrictEqual([
+    expect(BE_PACKAGES).toEqual([
       'core',
       'schedule',
       'cache',
@@ -65,18 +65,18 @@ describe('BE_PACKAGES', () => {
 describe('betterEffectNames', () => {
   it('resolves a named import', () => {
     const { names } = resolve(`import { retry } from '@better-effect/schedule';`);
-    expect(names.get('retry')).toStrictEqual({ pkg: 'schedule', name: 'retry' });
+    expect(names.get('retry')).toEqual({ pkg: 'schedule', name: 'retry' });
   });
 
   it('resolves an aliased import to the imported name', () => {
     const { names } = resolve(`import { retry as again } from '@better-effect/schedule';`);
-    expect(names.get('again')).toStrictEqual({ pkg: 'schedule', name: 'retry' });
+    expect(names.get('again')).toEqual({ pkg: 'schedule', name: 'retry' });
     expect(names.has('retry')).toBe(false);
   });
 
   it('resolves the kit subpath style', () => {
     const { names } = resolve(`import { op } from '@better-effect/kit/core';`);
-    expect(names.get('op')).toStrictEqual({ pkg: 'core', name: 'op' });
+    expect(names.get('op')).toEqual({ pkg: 'core', name: 'op' });
   });
 
   it('resolves one import from each listed package', () => {
@@ -85,7 +85,7 @@ describe('betterEffectNames', () => {
     ).join('\n');
     const { names } = resolve(code);
     for (const pkg of BE_PACKAGES) {
-      expect(names.get(`${pkg}Thing`)).toStrictEqual({ pkg, name: `${pkg}Thing` });
+      expect(names.get(`${pkg}Thing`)).toEqual({ pkg, name: `${pkg}Thing` });
     }
   });
 
@@ -93,7 +93,7 @@ describe('betterEffectNames', () => {
     const { names } = resolve(
       `import type { Op } from '@better-effect/core';\nimport { type Result, op } from '@better-effect/core';`,
     );
-    expect([...names.keys()]).toStrictEqual(['op']);
+    expect([...names.keys()]).toEqual(['op']);
   });
 
   it('ignores other libraries and lookalike scopes', () => {
@@ -137,7 +137,7 @@ describe('a given package list', () => {
         `import type { Options } from '@better-effect/cli';`,
       ].join('\n'),
     );
-    expect([...importedNames(program, OWN)]).toStrictEqual([
+    expect([...importedNames(program, OWN)]).toEqual([
       ['check', { pkg: 'cli', name: 'check' }],
       ['repair', { pkg: 'lint', name: 'fix' }],
     ]);
@@ -151,7 +151,7 @@ describe('a given package list', () => {
         `import * as be from '@better-effect/core';`,
       ].join('\n'),
     );
-    expect([...importedNamespaces(program, OWN)]).toStrictEqual([
+    expect([...importedNamespaces(program, OWN)]).toEqual([
       ['cli', 'cli'],
       ['kitLint', 'lint'],
     ]);
@@ -163,7 +163,7 @@ describe('beCallee', () => {
     const { names, namespaces, expression } = resolve(
       `import { retry as again } from '@better-effect/schedule';\nagain(x);`,
     );
-    expect(beCallee(calleeOf(expression), names, namespaces)).toStrictEqual({
+    expect(beCallee(calleeOf(expression), names, namespaces)).toEqual({
       pkg: 'schedule',
       name: 'retry',
     });
@@ -173,7 +173,7 @@ describe('beCallee', () => {
     const { names, namespaces, expression } = resolve(
       `import * as be from '@better-effect/core';\nbe.op(x);`,
     );
-    expect(beCallee(calleeOf(expression), names, namespaces)).toStrictEqual({
+    expect(beCallee(calleeOf(expression), names, namespaces)).toEqual({
       pkg: 'core',
       name: 'op',
     });

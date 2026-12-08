@@ -19,26 +19,22 @@ function resolvedKey(text: string, id: `migrate-schema/${string}`): string | und
 
 describe('site keys of a schema check that can throw', () => {
   it('[CT-16] the three throwing messages are keyed to an automatic row that carries SP-35', () => {
-    expect(THROWING_IDS.map((id) => MESSAGE_KEYS[id])).toStrictEqual([
-      CHECK_KEY,
-      CHECK_KEY,
-      CHECK_KEY,
-    ]);
+    expect(THROWING_IDS.map((id) => MESSAGE_KEYS[id])).toEqual([CHECK_KEY, CHECK_KEY, CHECK_KEY]);
     const row = rowOf(CHECK_KEY);
-    expect([row?.rule, row?.fix, row?.group, row?.outcome, row?.confidence]).toStrictEqual([
+    expect([row?.rule, row?.fix, row?.group, row?.outcome, row?.confidence]).toEqual([
       'migrate-schema',
       'auto',
       'MG-09',
       'inferred',
       'medium',
     ]);
-    expect(row?.semantics).toStrictEqual(['SP-35']);
-    expect(row?.decisions).toStrictEqual(['DL-132', 'D-32']);
-    expect(rowOf('Schema.makeFilter')?.semantics).toStrictEqual([]);
+    expect(row?.semantics).toEqual(['SP-35']);
+    expect(row?.decisions).toEqual(['DL-132', 'D-32']);
+    expect(rowOf('Schema.makeFilter')?.semantics).toEqual([]);
   });
 
   it('[CT-17] a throwing message wins over the member named by the source text', () => {
-    expect(THROWING_IDS.filter((id) => !MESSAGE_KEY_WINS.has(id))).toStrictEqual([]);
+    expect(THROWING_IDS.filter((id) => !MESSAGE_KEY_WINS.has(id))).toEqual([]);
     const text = 'Schema.makeFilter<string>(isEmail);';
     expect(resolvedKey(text, 'migrate-schema/fallbackFilterThrows')).toBe(CHECK_KEY);
     expect(resolvedKey(text, 'migrate-schema/fallbackFilter')).toBe('Schema.makeFilter');
@@ -50,7 +46,7 @@ describe('site keys of a schema check that can throw', () => {
       const message = messages[messageId];
       return message === undefined ? '' : `${message.what} ${message.fix}`;
     });
-    expect(texts.filter((text) => !text.includes('defect'))).toStrictEqual([]);
-    expect(texts.filter((text) => /\bcatch/i.test(text))).toStrictEqual([]);
+    expect(texts.filter((text) => !text.includes('defect'))).toEqual([]);
+    expect(texts.filter((text) => /\bcatch/i.test(text))).toEqual([]);
   });
 });

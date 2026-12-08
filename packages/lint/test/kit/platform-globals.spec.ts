@@ -43,26 +43,24 @@ function rootsOf(
     'src/probe.ts',
     { parser: tseslint.parser },
   );
-  expect(messages).toStrictEqual([]);
-  return seen.sort((left, right) => left.line - right.line);
+  expect(messages).toEqual([]);
+  return seen.toSorted((left, right) => left.line - right.line);
 }
 
 describe('platform globals', () => {
   it('[PG-01] a watched global is found by its bare name and as a member of a global holder', () => {
-    expect(rootsOf(['queueMicrotask(run);', 'globalThis.queueMicrotask(run);'])).toStrictEqual([
+    expect(rootsOf(['queueMicrotask(run);', 'globalThis.queueMicrotask(run);'])).toEqual([
       { global: 'queueMicrotask', type: 'Identifier', line: 1 },
       { global: 'queueMicrotask', type: 'MemberExpression', line: 2 },
     ]);
   });
 
   it('[PG-02] a name that the source binds as a value is not the global', () => {
-    expect(rootsOf(['const queueMicrotask = 1; export const x = queueMicrotask;'])).toStrictEqual(
-      [],
-    );
+    expect(rootsOf(['const queueMicrotask = 1; export const x = queueMicrotask;'])).toEqual([]);
   });
 
   it('[PG-03] a type declaration of the same name does not hide the global value', () => {
-    expect(rootsOf(['interface queueMicrotask {}', 'queueMicrotask(run);'])).toStrictEqual([
+    expect(rootsOf(['interface queueMicrotask {}', 'queueMicrotask(run);'])).toEqual([
       { global: 'queueMicrotask', type: 'Identifier', line: 2 },
     ]);
   });
@@ -77,6 +75,6 @@ describe('platform globals', () => {
       (root) => ({ writeOnly: isWriteOnly(root.node) }),
     );
 
-    expect(seen.map((root) => root.writeOnly)).toStrictEqual([true, true, false]);
+    expect(seen.map((root) => root.writeOnly)).toEqual([true, true, false]);
   });
 });

@@ -103,7 +103,7 @@ function summaryOfPlace(found: CheckFinding): string {
 }
 
 function asSet(findings: readonly CheckFinding[]): readonly string[] {
-  return findings.map(summaryOfPlace).sort();
+  return findings.map(summaryOfPlace).toSorted();
 }
 
 const isFinding = (value: unknown): value is CheckFinding =>
@@ -251,7 +251,7 @@ describe('check sorted output and summary', () => {
       ],
       NO_ROWS,
     );
-    expect(missing.map((found) => `${found.rule} ${found.file}`).sort()).toEqual([
+    expect(missing.map((found) => `${found.rule} ${found.file}`).toSorted()).toEqual([
       `${MISSING_RULE} @better-effect/made-up`,
       `${MISSING_RULE} @better-effect/made-up-too`,
     ]);
@@ -319,7 +319,7 @@ describe('check sorted output and summary', () => {
       const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
       const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), realPorts);
       expect(outcome.lines).toEqual([
-        ...result.findings.map(formatFinding).sort(),
+        ...result.findings.map(formatFinding).toSorted(),
         'This batch holds the last 2 findings; fix them, commit, then run `better-effect check --format=agent` again to confirm that none remain.',
       ]);
     },

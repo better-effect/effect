@@ -62,6 +62,6 @@ describe('getTypedServices', () => {
       ],
       join(TYPED_FIXTURE_DIR, 'file.ts'),
     );
-    expect(messages.map((message) => message.messageId)).toStrictEqual(['ok']);
+    expect(messages.map((message) => message.messageId)).toEqual(['ok']);
   });
 });

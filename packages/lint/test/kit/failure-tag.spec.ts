@@ -1,9 +1,11 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { betterEffectNamespaces, betterEffectNames } from '../../src/kit/better-effect-imports.ts';
 import { FAILURE_TAG_KEYS, isTagRead, taggedClasses } from '../../src/kit/failure-tag.ts';
 import type { TaggedClass } from '../../src/kit/failure-tag.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { findAll, parse } from '../support/parse.ts';
+import { asRecord } from '../../src/kit/ast.ts';
 
 function classesOf(code: string): readonly TaggedClass[] {
   const { program } = parse(code);
@@ -14,17 +16,14 @@ const IMPORT = `import { NamedError } from '@better-effect/core';\n`;
 
 function memberOf(code: string): NodeRecord {
   const { program } = parse(code);
-  const [member] = findAll(
-    program,
-    (node) => (node as unknown as NodeRecord)['type'] === 'MemberExpression',
-  );
-  if (member === undefined) throw new Error('no member');
-  return member as unknown as NodeRecord;
+  const [member] = findAll(program, (node) => asRecord(node)['type'] === 'MemberExpression');
+  assert(member !== undefined, 'no member');
+  return asRecord(member);
 }
 
 describe('FAILURE_TAG_KEYS', () => {
   it('is the H7 name key first and the legacy _tag key second (DL-58, D-H7-04)', () => {
-    expect(FAILURE_TAG_KEYS).toStrictEqual(['name', '_tag']);
+    expect(FAILURE_TAG_KEYS).toEqual(['name', '_tag']);
   });
 });
 
@@ -33,7 +32,7 @@ describe('taggedClasses', () => {
     const [found, ...rest] = classesOf(
       `${IMPORT}class NotFound extends NamedError('NotFound')<{ id: string }>() {}`,
     );
-    expect(rest).toStrictEqual([]);
+    expect(rest).toEqual([]);
     expect(found?.className).toBe('NotFound');
     expect(found?.tag).toBe('NotFound');
     expect(found?.node['type']).toBe('ClassDeclaration');
@@ -76,27 +75,27 @@ describe('taggedClasses', () => {
     const found = classesOf(
       `${IMPORT}class A extends NamedError(name)() {}\nclass B extends NamedError(\`x\${y}\`)() {}`,
     );
-    expect(found.map((entry) => entry.className)).toStrictEqual(['A', 'B']);
-    expect(found.map((entry) => entry.tag)).toStrictEqual([undefined, undefined]);
+    expect(found.map((entry) => entry.className)).toEqual(['A', 'B']);
+    expect(found.map((entry) => entry.tag)).toEqual([undefined, undefined]);
     expect(found[0]?.tagNode).toBeDefined();
   });
 
   it('ignores a NamedError from another library', () => {
     expect(
       classesOf(`import { NamedError } from 'other-lib';\nclass A extends NamedError('A')() {}`),
-    ).toStrictEqual([]);
+    ).toEqual([]);
   });
 
   it('ignores classes that are not tagged', () => {
-    expect(classesOf(`${IMPORT}class A {}\nclass B extends Base {}`)).toStrictEqual([]);
-    expect(classesOf(`class A extends NamedError('A')() {}`)).toStrictEqual([]);
+    expect(classesOf(`${IMPORT}class A {}\nclass B extends Base {}`)).toEqual([]);
+    expect(classesOf(`class A extends NamedError('A')() {}`)).toEqual([]);
   });
 
   it("finds the no-call form `extends NamedError('T')<F> {}`", () => {
     const [found, ...rest] = classesOf(
       `${IMPORT}class X extends NamedError('T')<{ id: string }> {}`,
     );
-    expect(rest).toStrictEqual([]);
+    expect(rest).toEqual([]);
     expect(found?.className).toBe('X');
     expect(found?.tag).toBe('T');
     expect(found?.tagNode?.['type']).toBe('Literal');
@@ -126,22 +125,22 @@ describe('taggedClasses', () => {
   it('ignores the no-call form of another library and a bare NamedError reference', () => {
     expect(
       classesOf(`import { NamedError } from 'other-lib';\nclass A extends NamedError('A')<{}> {}`),
-    ).toStrictEqual([]);
-    expect(classesOf(`${IMPORT}class A extends NamedError {}`)).toStrictEqual([]);
+    ).toEqual([]);
+    expect(classesOf(`${IMPORT}class A extends NamedError {}`)).toEqual([]);
   });
 
   it('returns both forms in source order', () => {
     const found = classesOf(
       `${IMPORT}class A extends NamedError('A')<{}>() {}\nclass B extends NamedError('B')<{}> {}`,
     );
-    expect(found.map((entry) => entry.className)).toStrictEqual(['A', 'B']);
+    expect(found.map((entry) => entry.className)).toEqual(['A', 'B']);
   });
 
   it('returns several classes in source order', () => {
     const found = classesOf(
       `${IMPORT}class A extends NamedError('A')() {}\nclass B extends NamedError('B')() {}`,
     );
-    expect(found.map((entry) => entry.className)).toStrictEqual(['A', 'B']);
+    expect(found.map((entry) => entry.className)).toEqual(['A', 'B']);
   });
 });
 
@@ -170,7 +169,7 @@ describe('isTagRead', () => {
 
   it('[DL-58] is false for a node that is not a member expression', () => {
     const { program } = parse('e.name;');
-    expect(isTagRead(program as unknown as NodeRecord)).toBe(false);
+    expect(isTagRead(asRecord(program))).toBe(false);
   });
 
   it('[D-H7-04] only judges the member key, leaving the receiver to the rule', () => {

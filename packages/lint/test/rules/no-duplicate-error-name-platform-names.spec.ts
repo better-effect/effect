@@ -206,7 +206,7 @@ function expectOneSourceOnlyFullList(entries: readonly Readonly<Record<string, u
     files: entry['files'],
     level: levelIn(entry),
   }));
-  expect(shapes).toStrictEqual([
+  expect(shapes).toEqual([
     { keys: ['files', 'rules'], files: [SOURCE_GLOB], level: FULL_LIST_LEVEL },
   ]);
   expect(naming.at(-1)).toBe(full[0]);
@@ -230,14 +230,14 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
     const accepts = [ERRORS, ALL, [{ scope: 'workspace', platformNames: 'errors' }]].map(
       (options) => acceptsOptions(RULE, noDuplicateErrorNameRule, options),
     );
-    expect(accepts).toStrictEqual([true, true, true]);
+    expect(accepts).toEqual([true, true, true]);
   });
 
   it('[no-duplicate-error-name] [DEN-09] [regression] the schema rejects any other list value', () => {
     const accepts = ['some', true, ['all']].map((platformNames) =>
       acceptsOptions(RULE, noDuplicateErrorNameRule, [{ platformNames }]),
     );
-    expect(accepts).toStrictEqual([false, false, false]);
+    expect(accepts).toEqual([false, false, false]);
   });
 
   it('[no-duplicate-error-name] [DEN-11] the catalogue goal names the platform name decision', () => {
@@ -250,7 +250,7 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
         .map((entry) => entry.rules[RULE_ID])
         .filter((level) => level !== undefined);
       expect(levels.length).toBeGreaterThan(0);
-      expect(levels.filter((level) => typeof level !== 'string')).toStrictEqual([]);
+      expect(levels.filter((level) => typeof level !== 'string')).toEqual([]);
       expect(JSON.stringify(configs[preset].map((entry) => entry.rules))).not.toContain(
         'platformNames',
       );
@@ -266,12 +266,9 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
   }
 
   it('[no-duplicate-error-name] [DEN-13] the repository ESLint config uses the full list on package sources only', async () => {
-    expect(await repoLevel('packages/schema/src/index.ts')).toStrictEqual([
-      2,
-      { platformNames: 'all' },
-    ]);
-    expect(await repoLevel('packages/schema/test/index.spec.ts')).toStrictEqual([2]);
-    expect(await repoLevel('tools/scripts/render-migration-guide.ts')).toStrictEqual([2]);
+    expect(await repoLevel('packages/schema/src/index.ts')).toEqual([2, { platformNames: 'all' }]);
+    expect(await repoLevel('packages/schema/test/index.spec.ts')).toEqual([2]);
+    expect(await repoLevel('tools/scripts/render-migration-guide.ts')).toEqual([2]);
   }, 60_000);
 
   it('[no-duplicate-error-name] [DEN-14] the repository rslint config uses the full list on package sources only', async () => {

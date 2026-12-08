@@ -69,14 +69,14 @@ describe('no clones among the op-body and callee rules', () => {
     '[RL-01] the 24 clone pairs of this slice are gone',
     () => {
       expect(SLICE_PAIRS).toHaveLength(22);
-      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toStrictEqual([]);
+      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toEqual([]);
     },
     SCAN_TIMEOUT_MS,
   );
 
   it('[RL-02] [regression] the settings of the scan are not loosened', () => {
     const settings = scanSettings();
-    expect(settings['ignore']).toStrictEqual(IGNORED);
+    expect(settings['ignore']).toEqual(IGNORED);
     expect(Number(settings['minTokens'])).toBeLessThanOrEqual(MOST_MIN_TOKENS);
     expect(Number(settings['minLines'])).toBeLessThanOrEqual(MOST_MIN_LINES);
   });

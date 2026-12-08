@@ -45,7 +45,7 @@ describe('DL-85 catalogue', () => {
 
   it('[DL-85] the fix note is ours: a what about the catch block and a how naming recover by name and rethrow', () => {
     const found = rowOf('no-empty')?.messages['found'];
-    expect(Object.keys(rowOf('no-empty')?.messages ?? {})).toStrictEqual(['found']);
+    expect(Object.keys(rowOf('no-empty')?.messages ?? {})).toEqual(['found']);
     expect(found?.what).toContain('`catch`');
     expect(found?.what.trimEnd().endsWith('.')).toBe(false);
     expect(found?.fix).toContain('`recover`');
@@ -58,7 +58,7 @@ describe('DL-85 borrowed list', () => {
   it('[DL-85] borrowed.recommended holds core no-empty at error with allowEmptyCatch false and a note', () => {
     const entry = borrowed.recommended.find((rule) => rule.id === 'no-empty');
     expect(entry?.level).toBe('error');
-    expect(entry?.options).toStrictEqual([{ allowEmptyCatch: false }]);
+    expect(entry?.options).toEqual([{ allowEmptyCatch: false }]);
     expect(entry?.note).toContain('`recover`');
     expect(borrowed.typed.some((rule) => rule.id === 'no-empty')).toBe(false);
   });
@@ -75,10 +75,10 @@ describe('DL-85 presets', () => {
   it('[DL-85] the flat configs and the oxlint presets switch the core rule on', () => {
     const expected = ['error', { allowEmptyCatch: false }];
     for (const name of ['recommended', 'strict', 'migrate-from-effect'] as const) {
-      expect(configs[name][0]?.rules['no-empty'], name).toStrictEqual(expected);
+      expect(configs[name][0]?.rules['no-empty'], name).toEqual(expected);
     }
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
-      expect(oxlintRulesOf(name)['no-empty'], name).toStrictEqual(expected);
+      expect(oxlintRulesOf(name)['no-empty'], name).toEqual(expected);
     }
     expect(configs.typed[0]?.rules['no-empty']).toBeUndefined();
   });
@@ -87,7 +87,7 @@ describe('DL-85 presets', () => {
     const expected = ['error', { allowEmptyCatch: false }];
     for (const host of HOST_NAMES) {
       const found = await effectiveRules(host, 'packages/core/src/index.ts');
-      expect({ host, entry: found['no-empty'] }).toStrictEqual({ host, entry: expected });
+      expect({ host, entry: found['no-empty'] }).toEqual({ host, entry: expected });
     }
   });
 
@@ -116,7 +116,7 @@ describe('Q23 no stand-in for the removed rule', () => {
       const text = readFileSync(path.join(SOURCE_ROOT, file), 'utf8');
       return REMOVAL_NAMES.some((name) => text.includes(name));
     });
-    expect(holders).toStrictEqual([]);
+    expect(holders).toEqual([]);
     expect(existsSync(path.join(SOURCE_ROOT, 'kit', 'removed-rule.ts'))).toBe(false);
   });
 

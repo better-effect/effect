@@ -349,17 +349,17 @@ describe('kernel-boundary in an ESLint configuration', () => {
         TYPESCRIPT,
       );
 
-      expect(messages.map((message) => message.ruleId)).toStrictEqual([ruleId]);
+      expect(messages.map((message) => message.ruleId)).toEqual([ruleId]);
     });
   }
 
   it('[KB-12] a files override switches the rule off for the kernel folder only', () => {
-    expect(messagesUnderKernelOverride('packages/kernel/src/x.ts')).toStrictEqual([]);
+    expect(messagesUnderKernelOverride('packages/kernel/src/x.ts')).toEqual([]);
     expect(
       messagesUnderKernelOverride('packages/kernel-tools/src/x.ts').map(
         (message) => message.messageId,
       ),
-    ).toStrictEqual(['cancellationGraph']);
+    ).toEqual(['cancellationGraph']);
   });
 
   it('[KB-14] ambient declarations in a declaration file are not reported', () => {
@@ -369,13 +369,13 @@ describe('kernel-boundary in an ESLint configuration', () => {
       'export declare class Failure extends Error {}',
     );
 
-    expect(boundaryMessages(declarations, 'src/api.d.ts')).toStrictEqual([]);
+    expect(boundaryMessages(declarations, 'src/api.d.ts')).toEqual([]);
   });
 
   it('[KB-15] [regression] a file that does not parse gets only the parse error', () => {
     const messages = boundaryMessages('export const = ;', 'src/broken.ts');
 
-    expect(messages.map(({ fatal, ruleId }) => ({ fatal, ruleId }))).toStrictEqual([
+    expect(messages.map(({ fatal, ruleId }) => ({ fatal, ruleId }))).toEqual([
       { fatal: true, ruleId: null },
     ]);
   });

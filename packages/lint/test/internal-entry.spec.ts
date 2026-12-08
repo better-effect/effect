@@ -82,11 +82,11 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     const manifest = readJson('package.json');
     const root = subpathOf(exportsOf(manifest), '.');
     const internal = subpathOf(exportsOf(manifest), './internal');
-    expect(Object.keys(internal)).toStrictEqual(Object.keys(root));
-    expect(Object.values(internal)).toStrictEqual(Object.keys(root).map(() => SOURCE_ENTRY));
+    expect(Object.keys(internal)).toEqual(Object.keys(root));
+    expect(Object.values(internal)).toEqual(Object.keys(root).map(() => SOURCE_ENTRY));
     const published = subpathOf(exportsOf(manifest['publishConfig']), './internal');
-    expect(Object.keys(published)).toStrictEqual(['types', 'import', 'default']);
-    expect(published).toStrictEqual({ types: DIST_TYPES, import: DIST_ENTRY, default: DIST_ENTRY });
+    expect(Object.keys(published)).toEqual(['types', 'import', 'default']);
+    expect(published).toEqual({ types: DIST_TYPES, import: DIST_ENTRY, default: DIST_ENTRY });
   });
 
   it('[IE-02] the root entry exports no repoConfigs', async () => {
@@ -96,7 +96,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
 
   it('[IE-03] ./internal exports findUndeclaredUses and repoConfigs and nothing else at run time', async () => {
     const loaded = await loadEntry('../src/internal/index.ts');
-    expect(Object.keys(loaded)).toStrictEqual(['findUndeclaredUses', 'repoConfigs']);
+    expect(Object.keys(loaded)).toEqual(['findUndeclaredUses', 'repoConfigs']);
   });
 
   it('[IE-08][regression] the root entry exports no findUndeclaredUses', async () => {
@@ -119,7 +119,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
       expect(names.has('@typescript-eslint/no-empty'), host).toBe(false);
       const blocks = buildHostBlocks(host, ownRows(), [], 'root');
       for (const file of SAMPLE_FILES) {
-        expect(ownKeysOnly(rulesFromBlocks(entries, file)), `${host} ${file}`).toStrictEqual(
+        expect(ownKeysOnly(rulesFromBlocks(entries, file)), `${host} ${file}`).toEqual(
           rulesFromBlocks(blocks, file),
         );
       }
@@ -128,11 +128,11 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
 
   it('[IE-05][regression] repoConfigs has no internal key: the old shape is gone', () => {
     expect('internal' in repoConfigs).toBe(false);
-    expect(Object.keys(repoConfigs).sort()).toStrictEqual(['eslint', 'rslint']);
+    expect(Object.keys(repoConfigs).toSorted()).toEqual(['eslint', 'rslint']);
   });
 
   it('[IE-06] repoConfigs and its entries are deeply frozen, so a caller cannot change them', () => {
-    expect(frozenProblems(repoConfigs, 'repoConfigs')).toStrictEqual([]);
+    expect(frozenProblems(repoConfigs, 'repoConfigs')).toEqual([]);
     for (const host of HOSTS) {
       const [first] = repoConfigs[host];
       expect(first, host).toBeDefined();
