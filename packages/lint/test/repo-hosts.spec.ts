@@ -33,6 +33,7 @@ const OXLINT_BORROWED = new Set([
   'import/default',
   'import/namespace',
   'unicorn/no-thenable',
+  'local/no-export-all',
 ]);
 const REMOVED_BORROWED = [
   'import/no-namespace',
@@ -108,6 +109,11 @@ describe('repository lint rule hosts', () => {
         (row) => row.id,
       ),
     ).toEqual([]);
+    const silent = BORROWED_ROWS.filter(
+      (row) =>
+        row.enabledBy?.startsWith('typescript-eslint/') !== true && row.internal.length === 0,
+    );
+    expect(silent.map((row) => row.id)).toEqual([]);
   });
 
   it('[RH-04] no root rule runs in both tools', () => {
@@ -136,11 +142,7 @@ describe('repository lint rule hosts', () => {
 
   it('[RH-06] [regression] the changed ESLint gate keeps every rule with a changed setting', () => {
     const changed = entries
-      .filter(
-        (row) =>
-          hostNames(row.host).includes('eslint') &&
-          row.internal.some((setting) => setting.gate === 'changed'),
-      )
+      .filter((row) => row.internal.some((setting) => setting.gate === 'changed'))
       .map((row) => {
         if (!('kind' in row)) return borrowedRuleId('eslint', row);
         if (row.kind === 'borrowed') {
