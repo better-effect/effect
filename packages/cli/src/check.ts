@@ -407,7 +407,7 @@ async function confirmed(
   interaction: CheckInteraction | undefined,
   yes: boolean,
 ): Promise<boolean> {
-  if (yes || interaction === undefined || !interaction.interactive) return true;
+  if (yes || interaction?.interactive !== true) return true;
   const files = [...fixes.texts.keys()].toSorted();
   const listing = files.map(
     (file) => `  ${file} (${(fixes.producers.get(file) ?? []).join(', ')})`,
@@ -504,18 +504,18 @@ async function countedResult(
   ports: Ports,
   hooks: CheckAgentHooks | undefined,
 ): Promise<CheckResult> {
-  if (steps === undefined || !steps.agent) return result;
+  if (steps?.agent !== true) return result;
   const sites = await siteFindings(project, ports, hooks, steps.scope);
   return { ...result, findings: [...result.findings, ...sites] };
 }
 
 function fixReport(steps: FixSteps | undefined, result: CheckResult): readonly string[] {
-  if (steps === undefined || !steps.agent) return [];
+  if (steps?.agent !== true) return [];
   return [dogfoodLine(steps, scopedCount(result, steps.scope))];
 }
 
 function exitCodeOf(steps: FixSteps | undefined, result: CheckResult): 0 | 1 {
-  if (steps === undefined || !steps.agent) return result.exitCode;
+  if (steps?.agent !== true) return result.exitCode;
   return scopedCount(result, steps.scope) === 0 ? 0 : 1;
 }
 

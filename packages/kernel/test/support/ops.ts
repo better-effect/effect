@@ -5,7 +5,7 @@ import type { Result } from '../../src/result.ts';
 import type { Op, RunContext } from '../../src/types.ts';
 import { deferred } from './deferred.ts';
 
-export function flush(): Promise<void> {
+export async function flush(): Promise<void> {
   return new Promise((resolve) => {
     setImmediate(resolve);
   });
@@ -21,7 +21,7 @@ export function throwNow(thrown: unknown): never {
   throw thrown;
 }
 
-export function early<T>(pending: Promise<T>): Promise<T> {
+export function early<P extends Promise<unknown>>(pending: P): P {
   void pending.catch(() => undefined);
   return pending;
 }
@@ -38,7 +38,7 @@ export async function settledPlain<A, E>(
 }
 
 export function returning<A>(value: A): Op<A> {
-  return op('ops-48')(() => Promise.resolve(value));
+  return op('ops-48')(async () => Promise.resolve(value));
 }
 
 export function failing<E>(error: E): Op<never, E> {
@@ -51,7 +51,7 @@ export function throwing(thrown: unknown): Op<never> {
   });
 }
 
-export function untilAborted(signal: AbortSignal): Promise<never> {
+export async function untilAborted(signal: AbortSignal): Promise<never> {
   const waiting = deferred<never>();
   if (signal.aborted) {
     waiting.reject(signal.reason);
@@ -68,7 +68,7 @@ export function untilAborted(signal: AbortSignal): Promise<never> {
 }
 
 export function abortAware(): Op<never> {
-  return op('ops-80')<never>((ctx) => untilAborted(ctx.signal));
+  return op('ops-80')<never>(async (ctx) => untilAborted(ctx.signal));
 }
 
 export interface Spy<Args extends unknown[], Out> {
@@ -93,7 +93,14 @@ export function suppressedOf(outcome: Result<unknown, unknown>): readonly unknow
   return 'errors' in outcome ? outcome.errors : undefined;
 }
 
-export function failureOf(outcome: Result<unknown, unknown>): unknown {
+export function valueOf<A, E>(outcome: Result<A, E>): A {
+  if (outcome.kind !== 'ok') {
+    throw new Error(`expected an ok outcome, got ${outcome.kind}`);
+  }
+  return outcome.value;
+}
+
+export function failureOf<A, E>(outcome: Result<A, E>): E {
   if (outcome.kind !== 'failure') {
     throw new Error(`expected a failure outcome, got ${outcome.kind}`);
   }
