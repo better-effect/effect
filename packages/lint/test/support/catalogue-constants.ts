@@ -16,7 +16,7 @@ export const STATUSES: readonly string[] = ['built', 'backlog'];
 
 export const PRESETS: readonly string[] = ['recommended', 'strict', 'migrate-from-effect', 'typed'];
 
-export const HOSTS: readonly string[] = ['eslint', 'rslint', 'oxlint'];
+export const HOSTS: readonly string[] = ['eslint', 'oxlint'];
 
 export const GATES: readonly string[] = ['root', 'changed'];
 

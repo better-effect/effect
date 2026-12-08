@@ -142,11 +142,7 @@ function project(options: PackageOptions): string {
     lint: {
       executor: 'nx:run-commands',
       options: {
-        commands: [
-          'oxlint --deny-warnings {projectRoot}',
-          'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}',
-          'eslint --max-warnings 0 {projectRoot}',
-        ],
+        commands: ['oxlint --deny-warnings {projectRoot}', 'eslint --max-warnings 0 {projectRoot}'],
         parallel: false,
       },
     },

@@ -45,7 +45,7 @@ interface Draft {
   readonly rules: Record<string, RuleEntry>;
 }
 
-const KNOWN_HOSTS: readonly string[] = Object.freeze(['eslint', 'rslint', 'oxlint']);
+const KNOWN_HOSTS: readonly string[] = Object.freeze(['eslint', 'oxlint']);
 const KNOWN_GATES: readonly string[] = Object.freeze(['root', 'changed']);
 const EVERY_FILE = -1;
 

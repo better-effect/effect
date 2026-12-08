@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { afterAll, describe, expect, it } from '@rstest/core';
 import { main } from '../staged-checks.ts';
 import type { TextRun, ToolRun, Tools } from '../staged-checks.ts';
 import { isFormattable, isLintTarget, partition, splitNul } from '../staged-files.ts';
@@ -20,6 +20,7 @@ import {
   writeTree,
 } from './support/isolated-git.ts';
 import type { GitEnvironment } from './support/isolated-git.ts';
+import { useConsoleCapture } from './support/console.ts';
 
 const GIT_TIMEOUT_MS = 240_000;
 const EXIT_CLEAN = 0;
@@ -31,11 +32,11 @@ const NEAT = 'export const value = 1;\n';
 const SOURCE = 'packages/a/src/a.ts';
 const temporary: string[] = [];
 
-type MissingTool = 'format' | 'formatText' | 'oxlint' | 'rslint';
+type MissingTool = 'format' | 'formatText' | 'oxlint' | 'eslint';
 
 interface Behaviour {
   readonly oxlint?: number;
-  readonly rslint?: number;
+  readonly eslint?: number;
   readonly missing?: MissingTool;
 }
 
@@ -43,6 +44,7 @@ interface Calls {
   readonly format: string[][];
   readonly formatText: { readonly file: string; readonly text: string }[];
   readonly oxlint: string[][];
+  readonly eslint: string[][];
   readonly rslint: string[][];
   readonly linted: string[];
 }
@@ -59,19 +61,7 @@ interface Outcome {
   readonly stderr: string;
 }
 
-let stderr: string[] = [];
-
-beforeEach(() => {
-  stderr = [];
-  rs.spyOn(console, 'log').mockImplementation(() => undefined);
-  rs.spyOn(console, 'error').mockImplementation((...parts: readonly unknown[]) => {
-    stderr.push(parts.join(' '));
-  });
-});
-
-afterEach(() => {
-  rs.restoreAllMocks();
-});
+const capture = useConsoleCapture();
 
 afterAll(() => {
   for (const folder of temporary) rmSync(folder, { recursive: true, force: true });
@@ -85,8 +75,24 @@ function done(status: number): ToolRun {
   return { kind: 'done', status };
 }
 
-function fakeTools(root: string, behaviour: Behaviour = {}): { tools: Tools; calls: Calls } {
-  const calls: Calls = { format: [], formatText: [], oxlint: [], rslint: [], linted: [] };
+function fakeTools(
+  root: string,
+  behaviour: Behaviour = {},
+): {
+  readonly tools: Tools & {
+    readonly eslint: (files: readonly string[]) => Promise<ToolRun>;
+    readonly rslint: (files: readonly string[]) => Promise<ToolRun>;
+  };
+  readonly calls: Calls;
+} {
+  const calls: Calls = {
+    format: [],
+    formatText: [],
+    oxlint: [],
+    eslint: [],
+    rslint: [],
+    linted: [],
+  };
   const read = (files: readonly string[]): void => {
     for (const file of files) {
       const target = path.join(root, file);
@@ -94,7 +100,10 @@ function fakeTools(root: string, behaviour: Behaviour = {}): { tools: Tools; cal
     }
   };
   const absent = { kind: 'missing', detail: 'spawn ENOENT' } as const;
-  const tools: Tools = {
+  const tools: Tools & {
+    readonly eslint: (files: readonly string[]) => Promise<ToolRun>;
+    readonly rslint: (files: readonly string[]) => Promise<ToolRun>;
+  } = {
     format: async (files) => {
       calls.format.push([...files]);
       for (const file of files) {
@@ -113,10 +122,15 @@ function fakeTools(root: string, behaviour: Behaviour = {}): { tools: Tools; cal
       read(files);
       return Promise.resolve(behaviour.missing === 'oxlint' ? absent : done(behaviour.oxlint ?? 0));
     },
+    eslint: async (files) => {
+      calls.eslint.push([...files]);
+      read(files);
+      return Promise.resolve(behaviour.missing === 'eslint' ? absent : done(behaviour.eslint ?? 0));
+    },
     rslint: async (files) => {
       calls.rslint.push([...files]);
       read(files);
-      return Promise.resolve(behaviour.missing === 'rslint' ? absent : done(behaviour.rslint ?? 0));
+      return Promise.resolve(behaviour.missing === 'eslint' ? absent : done(behaviour.eslint ?? 0));
     },
   };
   return { tools, calls };
@@ -157,7 +171,7 @@ async function hook(
 ): Promise<Outcome> {
   const { tools, calls } = fakeTools(fixture.root, behaviour);
   const status = await main([], fixture.root, tools, environment);
-  return { status, calls, stderr: stderr.join('\n') };
+  return { status, calls, stderr: capture.errors.join('\n') };
 }
 
 function everyTool(calls: Calls): readonly (readonly string[])[] {
@@ -165,6 +179,7 @@ function everyTool(calls: Calls): readonly (readonly string[])[] {
     ...calls.format,
     ...calls.formatText.map((call) => [call.file]),
     ...calls.oxlint,
+    ...calls.eslint,
     ...calls.rslint,
   ];
 }
@@ -185,7 +200,8 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(worktreeText(fixture, SOURCE)).toBe(NEAT);
       expect(indexText(fixture, SOURCE)).toBe(NEAT);
       expect(calls.oxlint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([[SOURCE]]);
+      expect(calls.eslint).toEqual([[SOURCE]]);
+      expect(calls.rslint).toEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -244,13 +260,14 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
   it(
     '[SC-05] a lint finding in a staged file ends the hook with status 1 and both linters still run',
     async () => {
-      for (const behaviour of [{ oxlint: 1 }, { rslint: 1 }]) {
+      for (const behaviour of [{ oxlint: 1 }, { eslint: 1 }]) {
         const fixture = repository();
         stage(fixture, { [SOURCE]: NEAT });
         const { status, calls } = await hook(fixture, behaviour);
         expect(status).toBe(EXIT_FINDINGS);
         expect(calls.oxlint).toEqual([[SOURCE]]);
-        expect(calls.rslint).toEqual([[SOURCE]]);
+        expect(calls.eslint).toEqual([[SOURCE]]);
+        expect(calls.rslint).toEqual([]);
       }
     },
     GIT_TIMEOUT_MS,
@@ -273,7 +290,8 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(status).toBe(EXIT_CLEAN);
       expect(sorted(calls.format)).toEqual([notes, manifest, SOURCE, violation].toSorted());
       expect(calls.oxlint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([[SOURCE]]);
+      expect(calls.eslint).toEqual([[SOURCE]]);
+      expect(calls.rslint).toEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -315,7 +333,8 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(sorted(calls.format)).toEqual([SOURCE]);
       expect(calls.formatText).toEqual([]);
       expect(calls.oxlint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([[SOURCE]]);
+      expect(calls.eslint).toEqual([[SOURCE]]);
+      expect(calls.rslint).toEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -335,7 +354,8 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(status).toBe(EXIT_CLEAN);
       expect(sorted(calls.format)).toEqual([...lintable, dashed].toSorted());
       expect(sorted(calls.oxlint)).toEqual([...lintable].toSorted());
-      expect(sorted(calls.rslint)).toEqual([...lintable].toSorted());
+      expect(sorted(calls.eslint)).toEqual([...lintable].toSorted());
+      expect(calls.rslint).toEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -343,9 +363,9 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
   it(
     '[SC-11] a tool that cannot start ends with status 2 and the message names pnpm install',
     async () => {
-      const tools: readonly MissingTool[] = ['format', 'formatText', 'oxlint', 'rslint'];
+      const tools: readonly MissingTool[] = ['format', 'formatText', 'oxlint', 'eslint'];
       for (const missing of tools) {
-        stderr = [];
+        capture.errors.splice(0);
         const fixture = repository();
         const partial = 'packages/a/src/partial.ts';
         stage(fixture, { [SOURCE]: NEAT, [partial]: NEAT });
@@ -367,7 +387,8 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       writeTree(fixture.root, { [SOURCE]: unstaged });
       const { calls } = await hook(fixture);
       expect(calls.oxlint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([[SOURCE]]);
+      expect(calls.eslint).toEqual([[SOURCE]]);
+      expect(calls.rslint).toEqual([]);
       expect(calls.linted).toEqual([unstaged, unstaged]);
       expect(indexText(fixture, SOURCE)).toBe(NEAT);
     },
