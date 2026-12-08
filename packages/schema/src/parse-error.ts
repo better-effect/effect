@@ -19,10 +19,10 @@ function shorten(text: string): string {
 
 function show(value: unknown): string {
   if (typeof value === 'string') return `'${shorten(value)}'`;
-  const text = readable(() =>
+  const text = readable<unknown>(() =>
     typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value),
   );
-  return text === undefined ? UNREADABLE : shorten(text.value);
+  return typeof text?.value === 'string' ? shorten(text.value) : UNREADABLE;
 }
 
 function found(
