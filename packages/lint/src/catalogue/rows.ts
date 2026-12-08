@@ -18,7 +18,11 @@ import { RUNNING_ROWS } from './rows/migrate/running.ts';
 import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 
-const BORDER: readonly string[] = Object.freeze(['packages/kernel', 'tools/scripts/airlocks']);
+const BORDER: readonly string[] = Object.freeze([
+  'packages/kernel',
+  'packages/tools/*/src/airlocks',
+  'tools/scripts/airlocks',
+]);
 const TYPE_IMPORT_OPTIONS = Object.freeze({
   prefer: 'type-imports',
   fixStyle: 'separate-type-imports',

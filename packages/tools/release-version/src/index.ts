@@ -1,31 +1,38 @@
-export interface VersionConstant {
-  readonly file: string;
-  readonly name: string;
-  readonly version: string;
-}
+import { valueOrThrow } from './airlocks/unwrap-edge.ts';
+import { majorChangesets as majorChangesetsStep } from './changesets.ts';
+import type { VersionConstant, VersionRunner } from './constants.ts';
+import {
+  readVersionConstants as readVersionConstantsStep,
+  syncVersionConstants as syncVersionConstantsStep,
+} from './literals.ts';
+import { readGroupVersion as readGroupVersionStep } from './manifests.ts';
+import {
+  bootstrapAlpha as bootstrapAlphaStep,
+  releaseVersion as releaseVersionStep,
+} from './release.ts';
 
-export type VersionRunner = (root: string) => void;
+export type { VersionConstant, VersionRunner };
 
 export function readGroupVersion(root: string): string {
-  throw notImplemented(root);
+  return valueOrThrow(readGroupVersionStep(root));
 }
 
 export function readVersionConstants(root: string): readonly VersionConstant[] {
-  throw notImplemented(root);
+  return valueOrThrow(readVersionConstantsStep(root));
 }
 
 export function syncVersionConstants(root: string, version: string): readonly string[] {
-  throw notImplemented(root, version);
+  return valueOrThrow(syncVersionConstantsStep(root, version));
 }
 
 export function majorChangesets(root: string): readonly string[] {
-  throw notImplemented(root);
+  return valueOrThrow(majorChangesetsStep(root));
 }
 
 export function releaseVersion(root: string, run?: VersionRunner): string {
-  throw notImplemented(root, run);
+  return valueOrThrow(releaseVersionStep(root, run));
 }
 
 export function bootstrapAlpha(root: string): readonly string[] {
-  throw notImplemented(root);
+  return valueOrThrow(bootstrapAlphaStep(root));
 }

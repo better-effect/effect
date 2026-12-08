@@ -1,6 +1,8 @@
 export const TS: readonly string[] = Object.freeze(['**/*.ts']);
 export const CODE: readonly string[] = Object.freeze(['packages/**/*.ts', 'tools/**/*.ts']);
 export const SRC: readonly string[] = Object.freeze(['packages/*/src/**/*.ts']);
+export const TOOL_PACKAGE_SRC: readonly string[] = Object.freeze(['packages/tools/*/src/**/*.ts']);
+export const CHANGED_SOURCES: readonly string[] = Object.freeze([...SRC, ...TOOL_PACKAGE_SRC]);
 export const DEPENDENCY_SCOPE: readonly string[] = Object.freeze([
   ...SRC,
   'tools/lint-fixtures/violations/published-package/src/**/*.ts',
@@ -12,6 +14,7 @@ export const CONSOLE_SCOPE: readonly string[] = Object.freeze([
 export const TOOLING_PACKAGES: readonly string[] = Object.freeze([
   'packages/cli/**',
   'packages/lint/**',
+  'packages/tools/**',
 ]);
 export const LIB: readonly string[] = Object.freeze([
   'packages/core/src/**/*.ts',
@@ -54,15 +57,18 @@ export const GENERIC_ERROR_DEBT: readonly string[] = Object.freeze([
   'tools/scripts/behaviour-coverage.ts',
   'tools/scripts/check-boundaries.ts',
   'tools/scripts/lint-parity.ts',
-  'tools/scripts/release-version.ts',
 ]);
 export const TOOL_SCRIPTS: readonly string[] = Object.freeze(['tools/scripts/**/*.ts']);
 export const TOOL_SCRIPT_TESTS: readonly string[] = Object.freeze(['tools/scripts/test/**']);
-export const STRICT_BOOLEAN_SCOPE: readonly string[] = Object.freeze([...SRC, ...TOOL_SCRIPTS]);
+export const STRICT_BOOLEAN_SCOPE: readonly string[] = Object.freeze([
+  ...CHANGED_SOURCES,
+  ...TOOL_SCRIPTS,
+]);
 export const GLOB_ORDER: readonly (readonly string[])[] = Object.freeze([
   TS,
   CODE,
   SRC,
+  CHANGED_SOURCES,
   DEPENDENCY_SCOPE,
   CONSOLE_SCOPE,
   TOOLING_PACKAGES,

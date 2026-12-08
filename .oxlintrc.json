@@ -137,8 +137,7 @@
         "packages/wire/src/wire.ts",
         "tools/scripts/behaviour-coverage.ts",
         "tools/scripts/check-boundaries.ts",
-        "tools/scripts/lint-parity.ts",
-        "tools/scripts/release-version.ts"
+        "tools/scripts/lint-parity.ts"
       ],
       "rules": {
         "@better-effect/no-generic-error": "off"
