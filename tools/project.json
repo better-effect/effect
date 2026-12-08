@@ -67,8 +67,10 @@
     },
     "boundaries": {
       "executor": "nx:run-commands",
+      "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
       "options": {
-        "command": "nx run tools-check-boundaries:run"
+        "command": "nx run tools-check-boundaries:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "pack": {
