@@ -1,29 +1,17 @@
 import { NamedError } from '@better-effect/core';
-import type { NamedErrorConstructor } from '@better-effect/core';
 import type { HarnessName } from '../polish.ts';
 
-const PolishGitErrorBase: NamedErrorConstructor<'PolishGitError'> = Object.freeze(
-  NamedError('PolishGitError'),
-);
-
-export class PolishGitError extends PolishGitErrorBase<{
+export class PolishGitError extends NamedError('PolishGitError')<{
   readonly message: string;
 }> {}
 
-const PolishLaunchErrorBase: NamedErrorConstructor<'PolishLaunchError'> = Object.freeze(
-  NamedError('PolishLaunchError'),
-);
-
-export class PolishLaunchError extends PolishLaunchErrorBase<{
+export class PolishLaunchError extends NamedError('PolishLaunchError')<{
   readonly program: string;
   readonly status: number;
   readonly message: string;
 }> {}
 
-const PolishHarnessVersionErrorBase: NamedErrorConstructor<'PolishHarnessVersionError'> =
-  Object.freeze(NamedError('PolishHarnessVersionError'));
-
-export class PolishHarnessVersionError extends PolishHarnessVersionErrorBase<{
+export class PolishHarnessVersionError extends NamedError('PolishHarnessVersionError')<{
   readonly harness: HarnessName;
   readonly message: string;
 }> {}
