@@ -2,7 +2,7 @@ import { relative } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCheckCommand } from '../src/check.ts';
 import type { CheckAgentHooks } from '../src/check/fix-agent.ts';
-import { nodeFs } from '../src/node-ports.ts';
+import { nodeFs } from '../src/airlocks/node.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {
   PIPELINE_TEST_TIMEOUT_MS,
