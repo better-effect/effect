@@ -125,7 +125,7 @@ async function expectNoCheckRan(args: readonly string[]): Promise<void> {
   };
   const outcome = await runAgent(dir, args, {}, { ...realPorts, fs });
   expect(outcome.exitCode).toBe(2);
-  expect(calls).toEqual([]);
+  expect(calls).toStrictEqual([]);
 }
 
 function answering(answer: string): CheckInteraction {
@@ -145,7 +145,7 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
   }
 
   it('[AG-01] [regression] without --agent the options name no agent', () => {
-    expect(parseCheckArgs(['--fix'])).toEqual({
+    expect(parseCheckArgs(['--fix'])).toStrictEqual({
       ok: true,
       options: { strict: false, json: false, fix: true },
     });
@@ -202,7 +202,7 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
       const dir = await makeProject({ 'src/a.ts': DURATION_SOURCE });
       const outcome = await runAgent(dir, ['--fix', '--yes', 'src/a.ts', path], {});
       const text = outcome.lines.join('\n');
-      expect([outcome.exitCode, text.includes(path)]).toEqual([2, true]);
+      expect([outcome.exitCode, text.includes(path)]).toStrictEqual([2, true]);
       expect(text).not.toContain('Unknown option');
       await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
     });
@@ -218,7 +218,7 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
       await symlink(join(outside, targetFile), join(dir, link));
       const outcome = await runAgent(dir, ['--fix', '--yes', argument], {});
       const text = outcome.lines.join('\n');
-      expect([outcome.exitCode, text.includes(argument)]).toEqual([2, true]);
+      expect([outcome.exitCode, text.includes(argument)]).toStrictEqual([2, true]);
       expect(text).not.toContain('Unknown option');
       await expectBytes(outside, { 'out.ts': DURATION_SOURCE });
       await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
@@ -251,7 +251,7 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
       const hooks = { harness, env: await pathWith(['claude']), interaction: answering('claude') };
       const outcome = await runAgent(dir, args, hooks, withoutMember(member));
       expect(outcome.lines.join('\n')).toContain(line);
-      expect([outcome.exitCode, head(dir)]).toEqual([2, base]);
+      expect([outcome.exitCode, head(dir)]).toStrictEqual([2, base]);
       expect(fix).not.toHaveBeenCalled();
       await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
       expect(git(dir, 'worktree', 'list', '--porcelain').match(/^worktree /gm)).toHaveLength(1);
@@ -261,7 +261,7 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
   it('[AG-26] [regression] without an agent step 1 runs on a port without link', async () => {
     const dir = await gitProject({ 'src/a.ts': DURATION_SOURCE });
     const outcome = await runAgent(dir, ['--fix', '--yes'], {}, withoutMember('link'));
-    expect([outcome.exitCode, git(dir, 'log', '--format=%s').trim()]).toEqual([0, 'base']);
+    expect([outcome.exitCode, git(dir, 'log', '--format=%s').trim()]).toStrictEqual([0, 'base']);
     await expectBytes(dir, { 'src/a.ts': NAPPED_SOURCE });
   });
 
@@ -272,7 +272,7 @@ describe('check --fix --agent arguments', { timeout: PIPELINE_TEST_TIMEOUT_MS },
     const env = await pathWith(['claude', 'codex']);
     const outcome = await runAgent(dir, ['--fix', '--yes'], { harness, env });
     expect(outcome.lines.join('\n')).not.toContain('DOGFOOD');
-    expect([outcome.exitCode, head(dir)]).toEqual([1, base]);
+    expect([outcome.exitCode, head(dir)]).toStrictEqual([1, base]);
     expect(fix).not.toHaveBeenCalled();
     await expectBytes(dir, { 'src/a.ts': NAPPED_SOURCE });
   });

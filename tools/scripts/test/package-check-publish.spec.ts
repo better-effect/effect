@@ -106,13 +106,15 @@ const ONE_BROKEN_ROWS = [
 describe('package-check publishConfig.exports', () => {
   for (const { label, exports, findings } of MISSING_ROWS) {
     it(`[PKC-11] a subpath that publishConfig.exports lacks is reported (invalid): ${label}`, () => {
-      expect(checkManifest(manifest(PACKAGE_NAME, exports, {}), PACKAGE_NAME)).toEqual(findings);
+      expect(checkManifest(manifest(PACKAGE_NAME, exports, {}), PACKAGE_NAME)).toStrictEqual(
+        findings,
+      );
     });
   }
 
   it('[PKC-12] a subpath that only publishConfig.exports has is reported (invalid)', () => {
     const only = manifest(PACKAGE_NAME, {}, { './extra': VALID_ENTRY });
-    expect(checkManifest(only, PACKAGE_NAME)).toEqual([
+    expect(checkManifest(only, PACKAGE_NAME)).toStrictEqual([
       publishedAt('./extra', NOT_IN_EXPORTS, ADD_OR_REMOVE),
     ]);
   });
@@ -120,7 +122,9 @@ describe('package-check publishConfig.exports', () => {
   for (const { label, subpath, exports, published, problem, fix } of DIFFERENT_ROWS) {
     it(`[PKC-13] a subpath whose condition keys differ is reported (invalid): ${label}`, () => {
       const differing = manifest(PACKAGE_NAME, { [subpath]: exports }, { [subpath]: published });
-      expect(checkManifest(differing, PACKAGE_NAME)).toEqual([publishedAt(subpath, problem, fix)]);
+      expect(checkManifest(differing, PACKAGE_NAME)).toStrictEqual([
+        publishedAt(subpath, problem, fix),
+      ]);
     });
   }
 
@@ -132,7 +136,7 @@ describe('package-check publishConfig.exports', () => {
       import: source,
       default: source,
     };
-    expect(checkManifest(manifestWith(intoSource, VALID_ENTRY), PACKAGE_NAME)).toEqual([]);
+    expect(checkManifest(manifestWith(intoSource, VALID_ENTRY), PACKAGE_NAME)).toStrictEqual([]);
   });
 
   it('[PKC-15] published subpaths in another order are reported (invalid)', () => {
@@ -141,7 +145,7 @@ describe('package-check publishConfig.exports', () => {
       { './a': VALID_ENTRY, './b': VALID_ENTRY },
       { './b': VALID_ENTRY, './a': VALID_ENTRY },
     );
-    expect(checkManifest(turned, PACKAGE_NAME)).toEqual([
+    expect(checkManifest(turned, PACKAGE_NAME)).toStrictEqual([
       publishedAt('./b', SUBPATH_ORDER, listInOrder('.', './package.json', './a', './b')),
     ]);
   });
@@ -152,7 +156,7 @@ describe('package-check publishConfig.exports', () => {
       { './a': VALID_ENTRY, './b': VALID_ENTRY, './c': VALID_ENTRY },
       { './c': VALID_ENTRY, './a': VALID_ENTRY, './d': VALID_ENTRY },
     );
-    expect(checkManifest(apart, PACKAGE_NAME)).toEqual([
+    expect(checkManifest(apart, PACKAGE_NAME)).toStrictEqual([
       publishedAt('./b', MISSING, ADD_CONDITIONS),
       publishedAt('./d', NOT_IN_EXPORTS, ADD_OR_REMOVE),
       publishedAt('./c', SUBPATH_ORDER, listInOrder('.', './package.json', './a', './c')),
@@ -161,7 +165,7 @@ describe('package-check publishConfig.exports', () => {
 
   for (const { label, exports, published, findings } of ONE_BROKEN_ROWS) {
     it(`[PKC-17] [regression] an entry that breaks its own rule gives no second finding (invalid): ${label}`, () => {
-      expect(checkManifest(manifestWith(exports, published), PACKAGE_NAME)).toEqual(findings);
+      expect(checkManifest(manifestWith(exports, published), PACKAGE_NAME)).toStrictEqual(findings);
     });
   }
 });

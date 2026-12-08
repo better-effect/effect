@@ -157,9 +157,9 @@ async function migrate(): Promise<{
     for (const path of PATHS) texts[path] = await readFileText(dir, path);
     return texts;
   };
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   const first = await read();
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   return { first, second: await read() };
 }
 
@@ -168,7 +168,7 @@ describe('codemod output against no-shadow and no-unused-vars', () => {
     '[T-1391] the migrated files have no no-shadow and no unused binding outside the imports',
     async () => {
       const { first } = await migrate();
-      expect(PATHS.flatMap((path) => bindingFindings(path, first[path] ?? ''))).toEqual([]);
+      expect(PATHS.flatMap((path) => bindingFindings(path, first[path] ?? ''))).toStrictEqual([]);
       expect(first['src/delivery.ts']).toContain('use2(');
       expect(first['src/delivery.ts']).not.toContain('Effect.gen');
     },
@@ -179,12 +179,12 @@ describe('codemod output against no-shadow and no-unused-vars', () => {
     '[T-1391] a second run changes nothing',
     async () => {
       const { first, second } = await migrate();
-      expect(second).toEqual(first);
+      expect(second).toStrictEqual(first);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
   it('[T-1391] the unmigrated files are clean under the same lint (exceptional)', () => {
-    expect(PATHS.flatMap((path) => bindingFindings(path, FILES[path] ?? ''))).toEqual([]);
+    expect(PATHS.flatMap((path) => bindingFindings(path, FILES[path] ?? ''))).toStrictEqual([]);
   });
 });
