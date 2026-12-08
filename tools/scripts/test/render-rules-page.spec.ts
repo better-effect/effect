@@ -154,7 +154,7 @@ describe('render-rules-page text', () => {
   it('[RP-03] sections are sorted by id in code unit order whatever the row order', () => {
     const rows = ['ab-rule', 'a-z', 'Zed', 'a-b'].map((id) => row(id));
     const first = textOf(renderRulesPage(rows));
-    const second = textOf(renderRulesPage([...rows].reverse()));
+    const second = textOf(renderRulesPage([...rows].toReversed()));
     expect(idsOf(first)).toEqual(['Zed', 'a-b', 'a-z', 'ab-rule']);
     expect(second).toBe(first);
   });
