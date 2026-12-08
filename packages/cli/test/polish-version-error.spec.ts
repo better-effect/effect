@@ -75,7 +75,7 @@ describe('polish failures have their own names', () => {
     expect(fieldOf(failure, 'name')).toBe('PolishHarnessVersionError');
     expect(fieldOf(failure, 'harness')).toBe('claude-code');
     expect(String(failure)).toContain('claude: not logged in');
-    expect(calls).toEqual({ versions: 1, batches: 0, fixes: 0 });
+    expect(calls).toStrictEqual({ versions: 1, batches: 0, fixes: 0 });
   });
 
   it('[PL-02] the version error shows no cause when it is written as JSON', async () => {
@@ -113,7 +113,7 @@ describe('polish failures have their own names', () => {
   it('[PL-03] [regression] with the loop off runPolish resolves with nothing and probes nothing', async () => {
     const { deps, calls } = probe(async () => Promise.resolve('2.1.0'));
     expect(await runPolish({ cwd: CWD, harness: 'off' }, deps)).toBeUndefined();
-    expect(calls).toEqual({ versions: 0, batches: 0, fixes: 0 });
+    expect(calls).toStrictEqual({ versions: 0, batches: 0, fixes: 0 });
   });
 
   it('[PL-04] a fix call that exits 2 rejects with PolishLaunchError that holds the program, the status and the stderr text', async () => {

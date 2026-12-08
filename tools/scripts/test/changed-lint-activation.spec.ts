@@ -42,7 +42,7 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       const fixture = changed({ [MEMO]: FINDING });
       fixtureGit(fixture.root, ['update-ref', 'refs/heads/reviewed', 'HEAD'], fixture.environment);
       expectPass(run(fixture, '--base', 'reviewed'), 'changed-lint: 0 files');
-      expect(pathsOf(expectFindings(run(fixture), 1))).toEqual([MEMO]);
+      expect(pathsOf(expectFindings(run(fixture), 1))).toStrictEqual([MEMO]);
     },
     PROCESS_TIMEOUT_MS,
   );

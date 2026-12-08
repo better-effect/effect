@@ -124,11 +124,13 @@ describe('the upgrade report of a schema check that can throw', () => {
         "export const email = Schema.makeFilter<string>((value) => isEmail(value) || 'Invalid email');",
         "export const nonEmpty = Schema.makeFilter<string>((value) => value.length > 0 || 'empty');",
       ]);
-      expect(sitesAt(report, 3, 'Checks.canThrow').map((site) => site.semantics)).toEqual([
+      expect(sitesAt(report, 3, 'Checks.canThrow').map((site) => site.semantics)).toStrictEqual([
         ['SP-35'],
       ]);
-      expect(sitesAt(report, 4, 'Schema.makeFilter').map((site) => site.semantics)).toEqual([[]]);
-      expect(report.json.summary.semantics).toEqual({ 'SP-35': 1 });
+      expect(sitesAt(report, 4, 'Schema.makeFilter').map((site) => site.semantics)).toStrictEqual([
+        [],
+      ]);
+      expect(report.json.summary.semantics).toStrictEqual({ 'SP-35': 1 });
       expect(report.markdown).toMatch(/^\| *3 *\|.*\| SP-35 \|$/mu);
       expect(report.markdown).toMatch(/^Semantic rules applied SP-35 ×1$/mu);
     },
@@ -144,7 +146,7 @@ describe('the upgrade report of a schema check that can throw', () => {
       ]);
       expect(
         sitesAt(report, 2, 'Checks.canThrow').map((site) => [site.fallback?.kind, site.semantics]),
-      ).toEqual([['F3', ['SP-35']]]);
+      ).toStrictEqual([['F3', ['SP-35']]]);
       expect(sectionOf(report.markdown, 'Fallbacks')).toMatch(/^- src\/validation\.ts:2:\d+ F3 /mu);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -158,7 +160,7 @@ describe('the upgrade report of a schema check that can throw', () => {
         "const Schema = { isNonEmpty: (value: string) => value !== '' };",
         'export const nonEmpty = EffectSchema.makeFilter<string>(Schema.isNonEmpty);',
       ]);
-      expect(sitesAt(report, 3, 'Checks.canThrow').map((site) => site.semantics)).toEqual([
+      expect(sitesAt(report, 3, 'Checks.canThrow').map((site) => site.semantics)).toStrictEqual([
         ['SP-35'],
       ]);
       expect(report.sites.map((site) => site.from.module)).not.toContain('Schema.isNonEmpty');
