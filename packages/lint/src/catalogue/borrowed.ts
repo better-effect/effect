@@ -1,5 +1,6 @@
 import type { InternalSetting, LintHost } from '../catalogue.ts';
 import {
+  CHANGED_SOURCES,
   CODE,
   CONFIG_FILES,
   CONSOLE_SCOPE,
@@ -7,7 +8,6 @@ import {
   KERNEL,
   LIB,
   SPEC_FILES,
-  SRC,
   STRICT_BOOLEAN_SCOPE,
   TOOL_SCRIPT_TESTS,
   TS,
@@ -116,6 +116,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('@typescript-eslint/no-explicit-any', ALL),
     plain('@typescript-eslint/no-non-null-assertion', ALL),
     plain('@typescript-eslint/prefer-nullish-coalescing', TYPED),
+    {
+      id: '@typescript-eslint/promise-function-async',
+      host: ESLINT,
+      internal: [on(['packages/kernel/src/internal/context.ts'])],
+    },
     { ...plain('@typescript-eslint/no-implied-eval', ALL), ids: { oxlint: 'no-implied-eval' } },
     {
       id: 'import/consistent-type-specifier-style',
@@ -155,7 +160,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       id: 'local/no-module-state',
       host: ESLINT,
       internal: [
-        { ...CHANGED_ON, files: SRC },
+        { ...CHANGED_ON, files: CHANGED_SOURCES },
         { gate: 'changed', level: 'off', files: KERNEL },
       ],
     },
@@ -219,6 +224,12 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     specRule('jest/no-identical-title'),
     specRule('jest/no-standalone-expect'),
     specRule('jest/valid-expect-in-promise'),
+    specRule('jest/consistent-test-it', [{ fn: 'it', withinDescribe: 'it' }]),
+    specRule('jest/no-alias-methods'),
+    specRule('jest/no-duplicate-hooks'),
+    specRule('jest/prefer-to-be'),
+    specRule('jest/prefer-to-have-length'),
+    specRule('jest/valid-title', [{ ignoreTypeOfDescribeName: true, ignoreTypeOfTestName: true }]),
     ...PRESET_ROWS,
   ]),
 );

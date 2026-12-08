@@ -18,16 +18,14 @@ import type { FileHandle } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { airlock, NamedError, run } from '@better-effect/core';
-import type { NamedErrorConstructor, Op, Result } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
 import { incompleteFileError } from '../atomic-write.ts';
 import type { DistFs, EntryKind } from '../dist-scan.ts';
 import type { Clock, Exec, ExecResult, Fs, Git, Io } from '../ports.ts';
 import { attempt } from './attempt.ts';
 import { rethrow } from './refuse.ts';
 
-const FsBase: NamedErrorConstructor<'NodeFsError'> = Object.freeze(NamedError('NodeFsError'));
-
-export class NodeFsError extends FsBase<{
+export class NodeFsError extends NamedError('NodeFsError')<{
   readonly message: string;
   readonly operation: string;
   readonly path: string;
@@ -35,11 +33,7 @@ export class NodeFsError extends FsBase<{
   readonly cause: unknown;
 }> {}
 
-const ProcessBase: NamedErrorConstructor<'NodeProcessError'> = Object.freeze(
-  NamedError('NodeProcessError'),
-);
-
-export class NodeProcessError extends ProcessBase<{
+export class NodeProcessError extends NamedError('NodeProcessError')<{
   readonly message: string;
   readonly command: string;
   readonly cause: unknown;

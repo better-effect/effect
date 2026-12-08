@@ -61,6 +61,12 @@ describe('dogfood/config-pins', () => {
     });
   }
 
+  for (const source of REPAIR_EXEMPTION_SOURCES) {
+    it(`[rv-move-1] ${source} no longer exempts the moved release script from no-generic-error`, () => {
+      expect(textOf(source)).not.toContain('tools/scripts/release-version.ts');
+    });
+  }
+
   for (const file of TYPES_ONLY_FILES) {
     it(`[cli-repair-2] ${file} takes only types from typescript`, () => {
       expect(textOf(file)).not.toMatch(COMPILER_VALUE_IMPORT);

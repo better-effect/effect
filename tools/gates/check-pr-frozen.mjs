@@ -57,7 +57,9 @@ function abortReason(signal) {
 }
 var HOST_TIMER_LIMIT = 2147483647;
 function restOfWait(ms, elapsed) {
-  return BigInt(Math.ceil(ms)) - BigInt(Math.floor(elapsed));
+  const wholeMs = BigInt(Math.ceil(ms));
+  const wholeElapsed = BigInt(Math.floor(elapsed));
+  return wholeMs - wholeElapsed;
 }
 function monotonicReading() {
   return performance.now();

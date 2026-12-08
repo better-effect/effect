@@ -3,6 +3,7 @@ import path from 'node:path';
 import { err, NamedError } from '@better-effect/core';
 import type { Err } from '@better-effect/core';
 import type ts from 'typescript';
+import { bytesAreUint8Array } from './lint-api/bytes-are-uint8array.ts';
 import { callbackSignalLast } from './lint-api/callback-signal-last.ts';
 import { casing } from './lint-api/casing.ts';
 import { factoryNaming } from './lint-api/factory-naming.ts';
@@ -85,6 +86,7 @@ export const API_RULES: readonly ApiRule[] = [
   callbackSignalLast,
   syncTwinNaming,
   factoryNaming,
+  bytesAreUint8Array,
   noNegativeOption,
 ];
 
