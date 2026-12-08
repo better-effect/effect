@@ -3,26 +3,23 @@ import { op } from '../../kernel/src/op.ts';
 import { recover } from '../src/recover.ts';
 import { run } from '../../kernel/src/run.ts';
 import { settle } from '../../kernel/src/outcome.ts';
+import { unreachable } from '../../kernel/src/unreachable.ts';
 import { timeout } from '../src/timeout.ts';
 import type { Op, RunContext } from '../../kernel/src/types.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
-import { delayed, early, flushAll } from '../../kernel/test/support/ops.ts';
+import { delayed, early, flushAll, throwNow } from '../../kernel/test/support/ops.ts';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 
 const SPEC_TIMEOUT_MS = 3000;
 
-/**
- * The class is read through a dynamic import so that this file compiles before the rename. Until DL-114 is built
- * the export is missing and every test fails on the missing name, which is the reason this spec exists.
- */
-async function loadClass(): Promise<
-  new (fields: { readonly ms: number; readonly message?: string }) => Error
-> {
+type TimeoutClass = new (fields: { readonly ms: number; readonly message?: string }) => Error;
+
+const isTimeoutClass = (value: unknown): value is TimeoutClass => typeof value === 'function';
+
+async function loadClass(): Promise<TimeoutClass> {
   const loaded: Record<string, unknown> = await import('../src/index.ts');
   const found = loaded['TimeoutLimitError'];
-  if (typeof found !== 'function') {
-    throw new Error('core does not export TimeoutLimitError');
-  }
-  return found as new (fields: { readonly ms: number; readonly message?: string }) => Error;
+  return isTimeoutClass(found) ? found : unreachable('core does not export TimeoutLimitError');
 }
 
 async function started<A, E>(target: Op<A, E>, ctx?: RunContext) {
@@ -68,7 +65,7 @@ describe('core/timeout-error', () => {
     const error = new TimeoutLimitError({ ms: 1500 });
     const toJSON: unknown = Reflect.get(error, 'toJSON');
     expect(typeof toJSON).toBe('function');
-    expect(JSON.parse(JSON.stringify(error))).toEqual({
+    expect(JSON.parse(JSON.stringify(error))).toStrictEqual({
       name: 'TimeoutLimitError',
       ms: 1500,
     });
@@ -100,12 +97,9 @@ describe('core/timeout-error', () => {
       const clock = manualClock();
       const reasons: unknown[] = [];
       const watching = op('timeout-error-watch')(async (ctx) => {
-        try {
-          await ctx.sleep(60_000);
-        } catch (thrown) {
-          reasons.push(thrown);
-          throw thrown;
-        }
+        const reason = await rejectionOf(ctx.sleep(60_000));
+        reasons.push(reason);
+        return throwNow(reason);
       });
       const { pending } = await started(settle(timeout(watching, 50)), { clock });
       await clock.advance(50);
@@ -126,7 +120,7 @@ describe('core/timeout-error', () => {
       });
       const { pending } = await started(recovered, { clock });
       await clock.advance(20);
-      expect(await pending).toEqual({ kind: 'ok', value: 20 });
+      expect(await pending).toStrictEqual({ kind: 'ok', value: 20 });
     },
     SPEC_TIMEOUT_MS,
   );

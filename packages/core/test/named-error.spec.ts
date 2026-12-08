@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 
 import { NamedError, TimeoutLimitError } from '../../kernel/src/named-error.ts';
+import { unreachable } from '../../kernel/src/unreachable.ts';
 
 type Resource = { readonly resource: string };
 type Loose = { x?: unknown };
@@ -19,7 +20,7 @@ function findDescriptor(target: object, key: string): PropertyDescriptor | undef
   while (current !== null) {
     const found = Object.getOwnPropertyDescriptor(current, key);
     if (found !== undefined) return found;
-    current = Object.getPrototypeOf(current) as object | null;
+    current = Reflect.getPrototypeOf(current);
   }
   return undefined;
 }
@@ -67,7 +68,8 @@ describe('core/named-error', () => {
     const { stack } = new NotFound({ resource: '/a' });
     expect(typeof stack).toBe('string');
     expect(stack?.length).toBeGreaterThan(0);
-    expect(stack?.split('\n')[0]?.startsWith('NotFound')).toBe(true);
+    const [firstLine] = stack?.split('\n') ?? [];
+    expect(firstLine?.startsWith('NotFound')).toBe(true);
     expect(stack).toContain('named-error.spec');
   });
 
@@ -77,7 +79,7 @@ describe('core/named-error', () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('Boom');
     expect(error.message).toBe('Boom');
-    expect(Object.keys(error)).toEqual([]);
+    expect(Object.keys(error)).toStrictEqual([]);
   });
 
   it('[B-Data-coreother02-04] two tag factories make distinct base classes', () => {
@@ -131,17 +133,17 @@ describe('core/named-error', () => {
     expect(Reflect.get(error, 'extra')).toBe(3);
     expect(Reflect.get(error, marker)).toBe('m');
     expect(Object.hasOwn(error, 'hidden')).toBe(false);
-    expect(Object.keys(error)).toEqual(['resource', 'extra']);
+    expect(Object.keys(error)).toStrictEqual(['resource', 'extra']);
     expect(Reflect.ownKeys(error)).toContain(marker);
   });
 
   it('[B-Data-coreother02-06] an own __proto__ key is data', () => {
     class NotFound extends NamedError('NotFound')<Resource> {}
     const parsed = parseWire('{"resource":"r","__proto__":{"polluted":true}}');
-    if (!isResourceFields(parsed)) throw new Error('fixture is not a fields object');
+    if (!isResourceFields(parsed)) unreachable('fixture is not a fields object');
     const error = new NotFound(parsed);
     expect(Object.getPrototypeOf(error)).toBe(NotFound.prototype);
-    expect(Object.getOwnPropertyDescriptor(error, '__proto__')?.value).toEqual({
+    expect(Object.getOwnPropertyDescriptor(error, '__proto__')?.value).toStrictEqual({
       polluted: true,
     });
     expect(Reflect.get(error, 'polluted')).toBeUndefined();
@@ -159,7 +161,7 @@ describe('core/named-error', () => {
     });
     const error = new Loosely(fields);
     expect(Object.getPrototypeOf(error)).toBe(Loosely.prototype);
-    expect(Object.getOwnPropertyDescriptor(error, '__proto__')?.value).toEqual({
+    expect(Object.getOwnPropertyDescriptor(error, '__proto__')?.value).toStrictEqual({
       x: 1,
     });
   });
@@ -179,14 +181,13 @@ describe('core/named-error', () => {
     const error = new NotFound(f);
     f.resource = 'changed';
     expect(error.resource).toBe('r');
-    expect(Object.keys(f)).toEqual(['resource']);
+    expect(Object.keys(f)).toStrictEqual(['resource']);
     expect(Object.isFrozen(f)).toBe(false);
   });
 
   it('[B-Data-coreother02-01] fields are read-only at run time', () => {
     class NotFound extends NamedError('NotFound')<Resource> {}
     const error = new NotFound({ resource: 'r' });
-    // Object.assign assigns with strict semantics: a refused write throws a TypeError.
     expect(() => Object.assign(error, { resource: 'z' })).toThrow(TypeError);
     expect(error.resource).toBe('r');
     expect(() => Object.assign(error, { name: 'other' })).toThrow(TypeError);
@@ -195,7 +196,7 @@ describe('core/named-error', () => {
   it('[B-Data-coreother02-01] name is non-enumerable prototype data', () => {
     class NotFound extends NamedError('NotFound')<Resource> {}
     const error = new NotFound({ resource: 'r' });
-    expect(Object.keys(error)).toEqual(['resource']);
+    expect(Object.keys(error)).toStrictEqual(['resource']);
     expect(Object.hasOwn(error, 'name')).toBe(false);
     expect(Object.hasOwn(error, '_tag')).toBe(false);
     const descriptor = findDescriptor(NotFound.prototype, 'name');
@@ -207,7 +208,7 @@ describe('core/named-error', () => {
   it('[B-Data-coreother02-05] wire form is tag plus fields', () => {
     class NotFound extends NamedError('NotFound')<Resource> {}
     const text = JSON.stringify(new NotFound({ resource: '/users' }));
-    expect(parseWire(text)).toEqual({ name: 'NotFound', resource: '/users' });
+    expect(parseWire(text)).toStrictEqual({ name: 'NotFound', resource: '/users' });
     expect(text).not.toContain('stack');
     expect(text).not.toContain('message');
   });
@@ -219,7 +220,7 @@ describe('core/named-error', () => {
     }> {}
     class Boom extends NamedError('Boom') {}
     const described = new Described({ message: 'gone', code: 404 });
-    expect(parseWire(JSON.stringify(described))).toEqual({
+    expect(parseWire(JSON.stringify(described))).toStrictEqual({
       name: 'Described',
       message: 'gone',
       code: 404,
@@ -233,17 +234,17 @@ describe('core/named-error', () => {
   it('[B-Data-coreother02-05] cause appears on the wire only when it is a declared field', () => {
     class Wrapped extends NamedError('Wrapped')<{ cause: string }> {}
     class Boom extends NamedError('Boom') {}
-    expect(parseWire(JSON.stringify(new Wrapped({ cause: 'c' })))).toEqual({
+    expect(parseWire(JSON.stringify(new Wrapped({ cause: 'c' })))).toStrictEqual({
       name: 'Wrapped',
       cause: 'c',
     });
-    expect(parseWire(JSON.stringify(new Boom()))).toEqual({ name: 'Boom' });
+    expect(parseWire(JSON.stringify(new Boom()))).toStrictEqual({ name: 'Boom' });
   });
 
   it('[B-Data-coreother02-05] toJSON returns the same object that JSON.stringify prints', () => {
     class NotFound extends NamedError('NotFound')<Resource> {}
     const error = new NotFound({ resource: 'x' });
-    expect(error.toJSON()).toEqual({ name: 'NotFound', resource: 'x' });
+    expect(error.toJSON()).toStrictEqual({ name: 'NotFound', resource: 'x' });
     expect(Object.hasOwn(error, 'toJSON')).toBe(false);
     expect(typeof error.toJSON).toBe('function');
   });
@@ -252,8 +253,7 @@ describe('core/named-error', () => {
     class NotFound extends NamedError('NotFound')<Resource> {}
     const original = new NotFound({ resource: '/users' });
     const wire = parseWire(JSON.stringify(original));
-    if (!isResourceFields(wire)) throw new Error('wire form lost its fields');
-    // The hand-written validator drops the name and passes the remaining fields on.
+    if (!isResourceFields(wire)) unreachable('wire form lost its fields');
     const rebuilt = new NotFound({ resource: wire.resource });
     expect(rebuilt.name).toBe(original.name);
     expect(rebuilt.resource).toBe(original.resource);
@@ -264,7 +264,7 @@ describe('core/named-error', () => {
     const marker = Symbol('marker');
     const fields = { resource: 'r', [marker]: 'm' };
     const error = new NotFound(fields);
-    expect(parseWire(JSON.stringify(error))).toEqual({
+    expect(parseWire(JSON.stringify(error))).toStrictEqual({
       name: 'NotFound',
       resource: 'r',
     });
@@ -280,7 +280,7 @@ describe('core/named-error', () => {
 
   it('[B-Effect-coreconc01-52] TimeoutLimitError wire form', () => {
     const timeout = new TimeoutLimitError({ ms: 1500 });
-    expect(timeout.toJSON()).toEqual({ name: 'TimeoutLimitError', ms: 1500 });
+    expect(timeout.toJSON()).toStrictEqual({ name: 'TimeoutLimitError', ms: 1500 });
     expect(JSON.stringify(timeout)).toBe('{"name":"TimeoutLimitError","ms":1500}');
   });
 
@@ -321,9 +321,9 @@ describe('core/named-error', () => {
   it('[DL-58] a fields object that declares name cannot construct', () => {
     class Bad extends NamedError('Bad')<{ readonly name: string }> {}
     class MaybeBad extends NamedError('MaybeBad')<{ readonly name?: string }> {}
-    // @ts-expect-error the constructor argument has the type never
+    // @ts-expect-error -- the constructor argument has the type never
     const attempt = () => new Bad({ name: 'x' });
-    // @ts-expect-error an optional name is rejected as well
+    // @ts-expect-error -- an optional name is rejected as well
     const maybe = () => new MaybeBad({});
     expect(typeof attempt).toBe('function');
     expect(typeof maybe).toBe('function');
@@ -334,8 +334,8 @@ describe('core/named-error', () => {
     const forged: Resource = Object.assign({ resource: 'r' }, { name: 'forged' });
     const error = new NotFound(forged);
     expect(error.name).toBe('NotFound');
-    expect(Object.keys(error)).toEqual(['resource']);
-    expect(parseWire(JSON.stringify(error))).toEqual({
+    expect(Object.keys(error)).toStrictEqual(['resource']);
+    expect(parseWire(JSON.stringify(error))).toStrictEqual({
       name: 'NotFound',
       resource: 'r',
     });
@@ -365,7 +365,7 @@ describe('core/named-error', () => {
     const error = new Gone({ id: '7' });
     expect(error.name).toBe('Gone');
     expect(error.id).toBe('7');
-    expect(error.toJSON()).toEqual({ name: 'Gone', id: '7' });
+    expect(error.toJSON()).toStrictEqual({ name: 'Gone', id: '7' });
   });
 
   it('[DL-123] the instance type is NamedError of the tag', () => {

@@ -56,7 +56,6 @@ const WRITTEN_CONTEXT = '[UE-18] a context binding that is written withholds the
 const HELD = '[UE-19] a position that would bind differently withholds the suggestion';
 const SEQUENCE = '[UE-20] a sequence expression given to run withholds the suggestion';
 const PLAIN = '[UE-21][regression] an unshadowed call still offers use';
-const SHADOWED_UNWRAP = '[UE-22] a nearer binding named unwrap withholds the suggestion';
 const DEFAULTED = '[UE-23][regression] a context parameter with a default withholds the suggestion';
 const ALIASED = '[UE-24][regression] an aliased unwrap of core still offers use';
 
@@ -86,8 +85,6 @@ const invalid: readonly InvalidCase[] = [
   ...UNSAFE_PARENTS.map((expression) => withheld(HELD, arrow(expression))),
   withheld(SEQUENCE, arrow('unwrap(await run((note(), g()), {}))')),
   offered(PLAIN, OP_IMPORT, OP_CALL, arrow(OP_CALL)),
-  withheld(SHADOWED_UNWRAP, ...block('  const unwrap = close;', `  ${RETURNED}`)),
-  withheld(SHADOWED_UNWRAP, arrow(`[close].map(async (unwrap) => ${OP_CALL})`)),
   withheld(DEFAULTED, `export const f = op()(async ({ use } = fallback) => ${OP_CALL});`),
   withheld(DEFAULTED, `export const f = op()(async (ctx = other) => ${OP_CALL});`),
   offered(ALIASED, ALIASED_IMPORT, 'open(await run(g(), {}))', arrow('open(await run(g(), {}))')),

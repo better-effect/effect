@@ -31,7 +31,12 @@
       "{workspaceRoot}/tools/scripts/run-rslint.ts",
       "{workspaceRoot}/tools/scripts/rslint-report.ts",
       "{workspaceRoot}/tools/scripts/rslint-error.ts",
-      "{workspaceRoot}/tools/scripts/airlocks/rslint-io.ts"
+      "{workspaceRoot}/tools/scripts/airlocks/rslint-io.ts",
+      "{workspaceRoot}/tools/scripts/check-unused-disables.ts",
+      "{workspaceRoot}/tools/scripts/unused-disables.ts",
+      "{workspaceRoot}/tools/scripts/unused-disables-report.ts",
+      "{workspaceRoot}/tools/scripts/unused-disables-error.ts",
+      "{workspaceRoot}/tools/scripts/airlocks/unused-disables-io.ts"
     ]
   },
   "plugins": [
@@ -95,7 +100,14 @@
       "inputs": [
         "production",
         "^production",
+        "{workspaceRoot}/packages/core/package.json",
+        "{workspaceRoot}/packages/core/src/**/*",
+        "{workspaceRoot}/packages/kernel/package.json",
+        "{workspaceRoot}/packages/kernel/src/**/*",
         "{workspaceRoot}/tools/scripts/api-report.ts",
+        "{workspaceRoot}/tools/scripts/api-report-error.ts",
+        "{workspaceRoot}/tools/scripts/api-report-settings.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
     },

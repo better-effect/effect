@@ -1,76 +1,30 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import ts from 'typescript';
-import { checkRepository } from '../lint-api.ts';
-import type { ApiCheckReport, PublicSignature } from '../lint-api.ts';
+import { checkRepository, formatFinding, publicEntries } from '../lint-api.ts';
+import type { PublicApi } from '../lint-api.ts';
+import { signalInOptions } from '../lint-api/signal-in-options.ts';
+import {
+  CHECK_TIMEOUT_MS,
+  INDEX_FILE,
+  ONE,
+  REPO_ROOT,
+  at,
+  brief,
+  byEntry,
+  emittedFunctions,
+  entryNames,
+  lines,
+  parameterView,
+  privatePackage,
+  rawPackage,
+  recorder,
+  reporting,
+  required,
+  shippedEntries,
+  sourceShape,
+  thrownBy,
+} from './support/lint-api-spec-helpers.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
-
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const CHECK_TIMEOUT_MS = 60_000;
-const INDEX_FILE = 'packages/demo/src/index.ts';
-
-const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
-
-function brief(signature: PublicSignature) {
-  const { packageName, name, kind, file, line, parameters } = signature;
-  return {
-    packageName,
-    name,
-    kind,
-    file,
-    line,
-    parameters: parameters.map(({ name: parameter, typeText, optional, rest }) => ({
-      name: parameter,
-      typeText,
-      optional,
-      rest,
-    })),
-  };
-}
-
-const required = (name: string, typeText: string) => ({
-  name,
-  typeText,
-  optional: false,
-  rest: false,
-});
-
-function parameterView(signature: PublicSignature): unknown {
-  return {
-    name: signature.name,
-    parameters: signature.parameters.map(({ name, typeText, optional }) => ({
-      name,
-      typeText,
-      optional,
-    })),
-  };
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readRecord(file: string): Readonly<Record<string, unknown>> {
-  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  if (!isRecord(parsed)) return unreachable(`${file} is not an object`);
-  return parsed;
-}
-
-function emittedFunctions(source: string): readonly string[] {
-  const config: unknown = readRecord(path.join(REPO_ROOT, 'tsconfig.base.json'))['compilerOptions'];
-  const { options } = ts.convertCompilerOptionsFromJson(config, REPO_ROOT);
-  const emitted = ts.transpileDeclaration(source, { compilerOptions: options, fileName: 'a.ts' });
-  return emitted.outputText
-    .split('\n')
-    .filter((line) => line.startsWith('export declare function'));
-}
-
-const entryNames = (
-  report: ApiCheckReport,
-): ReadonlyArray<{ readonly packageName: string; readonly subpath: string }> =>
-  report.entries.map(({ packageName, subpath }) => ({ packageName, subpath }));
 
 describe('lint-api', () => {
   afterEach(removeFixtureRoots);
@@ -235,24 +189,185 @@ describe('lint-api', () => {
   );
 
   it(
-    '[LA-13] [regression] a leading default with a function type is written as the declaration emit writes it (valid)',
+    '[LA-06] the shipped export map decides what is public (valid)',
     () => {
-      const source = lines(
-        'export function after(callback: () => void = () => {}, label: string): void {}',
+      const root = createFixtureRoot({
+        demo: {
+          files: {
+            'src/index.ts': ONE,
+            'src/extra.ts': 'export function two(): void {}\n',
+            'src/internal.ts': 'export function inner(): void {}\n',
+          },
+          exports: {
+            '.': './src/index.ts',
+            './extra': './src/extra.ts',
+            './internal': './src/internal.ts',
+            './package.json': './package.json',
+          },
+          publishExports: ['.', './extra', './package.json'],
+        },
+        other: rawPackage(
+          'other',
+          { exports: { '.': sourceShape('index'), './package.json': './package.json' } },
+          'export function three(): void {}\n',
+        ),
+        hidden: privatePackage,
+      });
+      const report = checkRepository(root, []);
+      const entry = (name: string, subpath: string, file: string): unknown => ({
+        packageName: `@better-effect/${name}`,
+        subpath,
+        file: path.join(root, 'packages', name, 'src', file),
+      });
+      expect(
+        report.entries.map(({ packageName, subpath, file }) => ({ packageName, subpath, file })),
+      ).toEqual([
+        entry('demo', '.', 'index.ts'),
+        entry('demo', './extra', 'extra.ts'),
+        entry('hidden', '.', 'index.ts'),
+        entry('other', '.', 'index.ts'),
+      ]);
+      expect(report.signatures.map(({ packageName, name }) => ({ packageName, name }))).toEqual([
+        { packageName: '@better-effect/demo', name: 'two' },
+        { packageName: '@better-effect/demo', name: 'one' },
+        { packageName: '@better-effect/hidden', name: 'four' },
+        { packageName: '@better-effect/other', name: 'three' },
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-07] every rule sees the same view and the findings are sorted and formatted (valid)',
+    () => {
+      const root = createFixtureRoot({
+        demo: lines('export function good(): void {}', 'export function bad(): void {}'),
+      });
+      const seen: PublicApi[] = [];
+      const report = checkRepository(root, [
+        reporting('flag', 'bad', 'rename it to good'),
+        reporting('early', 'good', 'first'),
+        recorder(seen),
+      ]);
+      expect(report.findings.map(({ rule, line, name }) => ({ rule, line, name }))).toEqual([
+        { rule: 'early', line: 1, name: 'good' },
+        { rule: 'flag', line: 2, name: 'bad' },
+      ]);
+      expect(formatFinding(at(report.findings, 1))).toBe(
+        'packages/demo/src/index.ts:2: lint:api/flag bad: rename it to good',
       );
-      const report = checkRepository(createFixtureRoot({ demo: source }), []);
-      expect(report.signatures.map(parameterView)).toEqual([
+      expect(seen).toHaveLength(1);
+      const api = at(seen, 0);
+      expect(api.root).toBe(root);
+      expect(api.entries).toEqual(report.entries);
+      expect(api.signatures).toEqual(report.signatures);
+      expect(api.program.getSourceFile(at(report.entries, 0).file)).toBeDefined();
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-16] a private package is checked like a published one',
+    () => {
+      const hidden = rawPackage(
+        'hidden',
+        { private: true, exports: { '.': sourceShape('index') } },
+        'export function abortWhen(cancelCall: AbortSignal): void {}\n',
+      );
+      const report = checkRepository(createFixtureRoot({ hidden }), [signalInOptions]);
+      expect(entryNames(report)).toStrictEqual([
+        { packageName: '@better-effect/hidden', subpath: '.' },
+      ]);
+      expect(
+        report.findings.map(({ rule, file, line, name }) => ({ rule, file, line, name })),
+      ).toStrictEqual([
         {
-          name: 'after',
-          parameters: [
-            { name: 'callback', typeText: '(() => void) | undefined', optional: false },
-            { name: 'label', typeText: 'string', optional: false },
-          ],
+          rule: 'signal-in-options',
+          file: 'packages/hidden/src/index.ts',
+          line: 1,
+          name: 'abortWhen',
         },
       ]);
-      expect(emittedFunctions(source)).toEqual([
-        'export declare function after(callback: (() => void) | undefined, label: string): void;',
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-17] the subpath ./internal of a package is not read as public API',
+    () => {
+      const root = createFixtureRoot({
+        demo: {
+          files: {
+            'src/index.ts': ONE,
+            'src/internal.ts':
+              'export function isAborted(signal: AbortSignal): boolean { return signal.aborted; }\n',
+          },
+          exports: { '.': './src/index.ts', './internal': './src/internal.ts' },
+        },
+      });
+      const report = checkRepository(root, [signalInOptions]);
+      expect(report.findings).toStrictEqual([]);
+      expect(entryNames(report)).toStrictEqual([
+        { packageName: '@better-effect/demo', subpath: '.' },
       ]);
+      expect(report.signatures.map(({ name }) => name)).toStrictEqual(['one']);
+      expect(publicEntries(root).map(({ subpath }) => subpath)).toStrictEqual(['.']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-18] [regression] publicEntries lists published packages only',
+    () => {
+      const mixed = createFixtureRoot({ demo: ONE, hidden: privatePackage });
+      expect(
+        publicEntries(mixed).map(({ packageName, subpath }) => ({ packageName, subpath })),
+      ).toStrictEqual([{ packageName: '@better-effect/demo', subpath: '.' }]);
+      const allPrivate = createFixtureRoot({ hidden: privatePackage });
+      const error = thrownBy(() => publicEntries(allPrivate));
+      expect(error.name).toBe('ApiCheckError');
+      expect(error.message).toContain('no published package');
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-19] [regression] only the exact subpath ./internal is skipped, a longer name is read',
+    () => {
+      const root = createFixtureRoot({
+        demo: {
+          files: {
+            'src/index.ts': ONE,
+            'src/internals.ts': 'export function abortWhen(cancelCall: AbortSignal): void {}\n',
+          },
+          exports: { '.': './src/index.ts', './internals': './src/internals.ts' },
+        },
+      });
+      const report = checkRepository(root, [signalInOptions]);
+      expect(entryNames(report).map(({ subpath }) => subpath)).toStrictEqual(['.', './internals']);
+      expect(report.findings.map(({ file, name }) => ({ file, name }))).toStrictEqual([
+        { file: 'packages/demo/src/internals.ts', name: 'abortWhen' },
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-09] the repository passes the check with the default rules (valid)',
+    () => {
+      const expected = shippedEntries();
+      expect(expected.length).toBeGreaterThan(0);
+      const report = checkRepository(REPO_ROOT);
+      expect([...entryNames(report)].toSorted(byEntry)).toEqual([...expected].toSorted(byEntry));
+      expect(report.findings.map(formatFinding)).toEqual([]);
+      const seen: PublicApi[] = [];
+      const read = checkRepository(REPO_ROOT, [recorder(seen)]);
+      expect(read.signatures.length).toBeGreaterThan(0);
+      const { program } = at(seen, 0);
+      const unread = read.entries.filter(
+        (entry) => program.getSourceFile(entry.file) === undefined,
+      );
+      expect(unread).toEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
