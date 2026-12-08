@@ -1,0 +1,146 @@
+import { join } from 'node:path';
+import { ESLint } from 'eslint';
+import type { Linter, Scope, SourceCode } from 'eslint';
+import { parser } from 'typescript-eslint';
+import { listSourceFiles } from '../project.ts';
+import type { CheckFinding } from '../types.ts';
+import type { FixContext, FixSite } from './fix.ts';
+import { isInScope } from './fix-agent-scope.ts';
+
+export const REQUIRE_AWAIT_RULE = '@typescript-eslint/require-await';
+
+export const AIRLOCK_RULE = '@better-effect/airlock-at-edges';
+
+export const TEST_FILE_PATTERNS: readonly string[] = Object.freeze([
+  '**/{test,tests,__tests__}/**/*.{ts,tsx,mts,cts}',
+  '**/*.{spec,test}.{ts,tsx,mts,cts}',
+]);
+
+export const MECHANICAL_LABEL = 'mechanical (allow-list)';
+
+export const LEFT_LABEL = 'left for the agent';
+
+export const LEFT_NOT_A_SINGLE_RETURN =
+  'the body does more than return one value: keep `async` and put the work behind an `await`';
+
+export const LEFT_NOT_ALLOW_LISTED =
+  'the returned value is not on the allow-list: use `async () => Promise.resolve(<value>)` only when evaluating the value cannot throw';
+
+export const LEFT_NOT_AN_ARROW =
+  'only arrow functions are rewritten: change the function or method the same way by hand';
+
+export const LEFT_CLASSIFY_OPTIONS =
+  'the call passes options besides `classify`: keep the inline `airlock`, or pick the helper by hand';
+
+export const LEFT_CLASSIFY_SHAPE =
+  'the argument is not an object literal with one `classify` property';
+
+export const LEFT_HELPER_UNREACHABLE =
+  '`classifyingAirlock` is not reachable from this package: add `{ "path": "../kernel/tsconfig.spec.json" }` to `references` of `tsconfig.spec.json`';
+
+const TEST_DIRECTORIES: readonly string[] = Object.freeze(['test', 'tests', '__tests__']);
+
+const TEST_SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/u);
+
+const TEST_NAMED_FILE = Object.freeze(/\.(?:spec|test)\.(?:ts|tsx|mts|cts)$/u);
+
+export const SITE_IGNORES: readonly string[] = Object.freeze([
+  '**/node_modules/**',
+  '**/dist/**',
+  '**/out-tsc/**',
+  '**/coverage/**',
+]);
+
+export interface TextEdit {
+  readonly start: number;
+  readonly end: number;
+  readonly text: string;
+}
+
+export interface SiteLinter {
+  readonly plugins: NonNullable<Linter.Config['plugins']>;
+  readonly rules: Linter.RulesRecord;
+  readonly typed: boolean;
+}
+
+export function resolveVariable(scope: Scope.Scope, name: string): Scope.Variable | undefined {
+  for (let current: Scope.Scope | null = scope; current !== null; current = current.upper) {
+    const variable = current.set.get(name);
+    if (variable !== undefined) return variable;
+  }
+  return undefined;
+}
+
+function outcomeText(site: FixSite): string {
+  if (site.outcome === 'mechanical') return MECHANICAL_LABEL;
+  return site.suggestion === undefined ? LEFT_LABEL : `${LEFT_LABEL}: ${site.suggestion}`;
+}
+
+export function siteLine(site: FixSite): string {
+  return `check --fix: ${site.file}:${String(site.line)} ${site.rule}: ${outcomeText(site)}`;
+}
+
+export function siteFinding(site: FixSite): CheckFinding {
+  return { rule: site.rule, file: site.file, line: site.line, message: outcomeText(site) };
+}
+
+export function isTestFile(path: string): boolean {
+  const segments = path.split('/');
+  const name = segments.at(-1) ?? '';
+  if (!TEST_SOURCE_FILE.test(name)) return false;
+  if (TEST_NAMED_FILE.test(name)) return true;
+  return segments.slice(0, -1).some((segment) => TEST_DIRECTORIES.includes(segment));
+}
+
+export async function testFilesOf(context: FixContext): Promise<readonly string[]> {
+  const files = await listSourceFiles(context.cwd, context.ports);
+  return files.filter((file) => isTestFile(file) && isInScope(file, context.scope));
+}
+
+export function applyEdits(text: string, edits: readonly TextEdit[]): string {
+  const ordered = [...edits].toSorted((a, b) =>
+    a.start === b.start ? b.end - a.end : b.start - a.start,
+  );
+  return ordered.reduce(
+    (current, edit) => `${current.slice(0, edit.start)}${edit.text}${current.slice(edit.end)}`,
+    text,
+  );
+}
+
+export function siteLinter(cwd: string, setup: SiteLinter): ESLint {
+  const parserOptions = setup.typed ? { projectService: true, tsconfigRootDir: cwd } : {};
+  return new ESLint({
+    cwd,
+    overrideConfigFile: true,
+    errorOnUnmatchedPattern: false,
+    overrideConfig: [
+      { ignores: [...SITE_IGNORES] },
+      { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'off' } },
+      {
+        files: [...TEST_FILE_PATTERNS],
+        plugins: setup.plugins,
+        rules: setup.rules,
+        languageOptions: { parser, parserOptions },
+      },
+    ],
+  });
+}
+
+export async function lintSiteFile(
+  eslint: ESLint,
+  cwd: string,
+  file: string,
+  text: string,
+): Promise<readonly Linter.LintMessage[]> {
+  const [result] = await eslint.lintText(text, { filePath: join(cwd, file) });
+  return result === undefined || result.messages.some((message) => message.fatal === true)
+    ? []
+    : result.messages;
+}
+
+export function hasCommentIn(sourceCode: SourceCode, start: number, end: number): boolean {
+  return sourceCode.getAllComments().some((comment) => {
+    const [from, to] = comment.range ?? [-1, -1];
+    return from >= start && to <= end;
+  });
+}

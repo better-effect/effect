@@ -116,7 +116,7 @@ async function packageDirOf(
 }
 
 function conflictFinding(name: string, places: readonly Declared[]): CheckFinding | undefined {
-  const sorted = [...places].sort((a, b) =>
+  const sorted = [...places].toSorted((a, b) =>
     a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1,
   );
   const first = sorted[0];

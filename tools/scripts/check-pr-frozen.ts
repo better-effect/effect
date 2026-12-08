@@ -15,10 +15,10 @@ import {
 } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
 
-export const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
-export const ENV_BODY = 'PR_BODY';
-export const ENV_DRAFT = 'PR_DRAFT';
-export const ENV_BASE = 'BASE_SHA';
+const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
+const ENV_BODY = 'PR_BODY';
+const ENV_DRAFT = 'PR_DRAFT';
+const ENV_BASE = 'BASE_SHA';
 
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
@@ -50,7 +50,7 @@ function readBaseline(body: string): Result<string | undefined, GateFailure> {
 
 function report(heading: string, files: readonly string[]): number {
   console.log(heading);
-  for (const file of [...files].sort()) {
+  for (const file of [...files].toSorted()) {
     console.log(file);
   }
   return EXIT_VIOLATION;
@@ -109,7 +109,7 @@ async function checkAgainstBaseline(
   if (history.kind !== 'ok') return history;
   const endpoints = await readDiffEndpoints(cwd, [redSha, 'HEAD']);
   if (endpoints.kind !== 'ok') return endpoints;
-  const violations = await ownFrozenChanges(endpoints.value, (file) =>
+  const violations = await ownFrozenChanges(endpoints.value, async (file) =>
     isInheritedFromBase(cwd, file, history.value),
   );
   if (violations.kind !== 'ok') return violations;
@@ -140,7 +140,7 @@ export async function main(env: Environment, cwd: string): Promise<number> {
   return EXIT_ERROR;
 }
 
-const code = await runAsEntry(argv[1], import.meta.filename, () =>
+const code = await runAsEntry(argv[1], import.meta.filename, async () =>
   main(process.env, process.cwd()),
 );
 if (code !== undefined) process.exitCode = code;

@@ -1,10 +1,10 @@
 import { parseYarnBlocks, yarnDepTarget, yarnDescriptors, yarnToken } from './lockfile.ts';
 import { firstProblem, OPTIONAL_DEPENDENCIES, onContent } from './lockfile-checks.ts';
 
-const YARN_METADATA_VERSIONS: readonly string[] = ['4', '5', '6', '7', '8'];
+const YARN_METADATA_VERSIONS: readonly string[] = Object.freeze(['4', '5', '6', '7', '8']);
 const YARN_CLASSIC_HEADER = '# yarn lockfile v1';
 const YARN_METADATA = '__metadata';
-const YARN_INDENTS: readonly number[] = [0, 2, 4, 6];
+const YARN_INDENTS: readonly number[] = Object.freeze([0, 2, 4, 6]);
 
 interface YarnScope {
   readonly classic: boolean;

@@ -9,7 +9,7 @@ import type {
   OpContext,
   Result,
   RunContext,
-  TagOf,
+  NameOf,
   ValueOf,
 } from '@better-effect/core';
 
@@ -25,8 +25,8 @@ export interface PolicyInfo<E = unknown, A = unknown> {
 export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
 
 export type RetryOnError<E> =
-  | TagOf<E>
-  | readonly TagOf<E>[]
+  | NameOf<E>
+  | readonly NameOf<E>[]
   | ((error: E) => boolean | Promise<boolean>);
 
 interface RetryBase<A, E> {
@@ -56,9 +56,9 @@ export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
       ? []
       : [markTheOpIdempotent: never];
 
-const environment = Object.freeze(
-  op('environment')(function environment(c) {
-    return Promise.resolve(c);
+const readEnvironment = Object.freeze(
+  op('environment')(async function environment(c) {
+    return await Promise.resolve(c);
   }),
 );
 
@@ -66,32 +66,37 @@ function wholeNumber(n: number | undefined): boolean {
   return n === undefined || (Number.isInteger(n) && n >= 0);
 }
 
+function safeCount(n: number | undefined): boolean {
+  return n === undefined || (Number.isSafeInteger(n) && n >= 0);
+}
+
 function usableWait(ms: number): boolean {
   return Number.isFinite(ms) && ms >= 0;
 }
 
-function tagOf(error: unknown): unknown {
-  return typeof error === 'object' && error !== null
-    ? (error as { name?: unknown }).name
-    : undefined;
+function nameOf(error: unknown): unknown {
+  return typeof error === 'object' && error !== null ? Reflect.get(error, 'name') : undefined;
 }
 
 function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | Promise<boolean> {
   if (on === undefined) return true;
   if (typeof on === 'function') return on(error);
-  return (typeof on === 'string' ? [on] : on).includes(tagOf(error) as TagOf<E>);
+  const seen = nameOf(error);
+  return (typeof on === 'string' ? [on] : on).some((tag) => tag === seen);
 }
 
 function hint(error: unknown): number | undefined {
-  const ms =
-    typeof error === 'object' && error !== null
-      ? (error as { retryAfter?: unknown }).retryAfter
-      : undefined;
+  const ms: unknown =
+    typeof error === 'object' && error !== null ? Reflect.get(error, 'retryAfter') : undefined;
   return typeof ms === 'number' && ms >= 0 && Number.isFinite(ms) ? Math.ceil(ms) : undefined;
 }
 
 type Rc = OpContext<never, object>;
 type Retriable<A, E> = Extract<Result<A, E>, { readonly kind: 'ok' | 'failure' }>;
+
+function isRetriable<A, E>(result: Result<A, E>): result is Retriable<A, E> {
+  return result.kind === 'ok' || result.kind === 'failure';
+}
 
 function infoOf<A, E>(
   result: Retriable<A, E>,
@@ -132,15 +137,16 @@ export function retry<O extends AnyOp>(
 ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>): Op<A, E, R> {
   const { times, delay, onAttempt } = options;
-  if (!wholeNumber(times)) return refuseTimes();
+  if (!safeCount(times)) return refuseTimes();
   if (!wholeNumber(delay)) return refuseDelay();
   return async (deps: R, ctx?: RunContext) => {
-    const seen = await environment({}, ctx);
-    const rc = (seen as { value: Rc }).value;
+    const seen = await readEnvironment({}, ctx);
+    if (seen.kind !== 'ok') return seen;
+    const rc = seen.value;
     const start = rc.now();
     for (let attempt = 1; ; attempt += 1) {
       const result = await target(deps, { ...ctx, attempt });
-      if (result.kind === 'defect' || result.kind === 'aborted') return result;
+      if (!isRetriable(result)) return result;
       if (!(await wantsAgain(result, options))) return result;
       if (times !== undefined && attempt > times) return result;
       const info = infoOf(result, attempt, start, rc);

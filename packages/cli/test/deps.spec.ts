@@ -100,7 +100,7 @@ describe('deps', () => {
       install: false,
     });
     const added = plan.changes.filter((c) => c.action === 'added');
-    expect(added.map((c) => c.name).sort()).toEqual([
+    expect(added.map((c) => c.name).toSorted()).toEqual([
       '@better-effect/cache',
       '@better-effect/core',
       '@better-effect/schedule',
@@ -152,7 +152,7 @@ describe('deps', () => {
       inside.changes
         .filter((c) => c.action === 'added')
         .map((c) => c.spec)
-        .sort(),
+        .toSorted(),
     ).toEqual([
       'file:vendor/better-effect-core-0.0.0.tgz',
       'file:vendor/better-effect-wire-0.0.0.tgz',

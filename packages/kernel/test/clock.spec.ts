@@ -46,7 +46,7 @@ describe('core/clock', () => {
     });
     const outcome = await settledPlain(target, { clock, signal: controller.signal });
     expect(outcome).toEqual({ kind: 'ok', value: undefined });
-    expect(clock.calls.length).toBe(1);
+    expect(clock.calls).toHaveLength(1);
     const call = clock.calls[0];
     expect(call?.args.length).toBe(2);
     expect(call?.args[0]).toBe(250);
@@ -64,7 +64,7 @@ describe('core/clock', () => {
     });
     const outcome = await settledPlain(target, { clock });
     expect(outcome).toEqual({ kind: 'ok', value: undefined });
-    expect(clock.calls.length).toBe(1);
+    expect(clock.calls).toHaveLength(1);
     expect(clock.calls[0]?.args[0]).toBe(10);
     expect(bodySignal?.aborted).toBe(false);
   });
@@ -77,7 +77,7 @@ describe('core/clock', () => {
     });
     const outcome = await settledPlain(target, { clock, signal: controller.signal });
     expect(outcome).toEqual({ kind: 'ok', value: undefined });
-    expect(clock.calls.length).toBe(1);
+    expect(clock.calls).toHaveLength(1);
     const call = clock.calls[0];
     expect(call?.args[0]).toBe(40);
     const options = optionsOf(call);
@@ -95,7 +95,7 @@ describe('core/clock', () => {
     });
     const outcome = await settledPlain(target, { clock, signal: runController.signal });
     expect(outcome).toEqual({ kind: 'ok', value: undefined });
-    expect(clock.calls.length).toBe(1);
+    expect(clock.calls).toHaveLength(1);
     const options = optionsOf(clock.calls[0]);
     expect(Object.is(options?.signal, otherController.signal)).toBe(true);
     expect(Object.is(options?.signal, runController.signal)).toBe(false);
@@ -106,7 +106,7 @@ describe('core/clock', () => {
     const target = op('target')((ctx) => Promise.resolve([ctx.now(), ctx.random()]));
     const outcome = await settledPlain(target, { clock, random: () => 0.5 });
     expect(outcome).toEqual({ kind: 'ok', value: [1234, 0.5] });
-    expect(clock.calls.length).toBe(0);
+    expect(clock.calls).toHaveLength(0);
   });
 
   it('[B-TestClock-coreconc05-06] cleanup can still wait on the clock after the abort with sleep(ms, { signal: null })', async () => {
@@ -306,7 +306,7 @@ describe('core/clock', () => {
     await clock.sleep(10, { signal });
     await clock.sleep(10, { signal: null });
     await clock.sleep(10);
-    expect(clock.calls.length).toBe(3);
+    expect(clock.calls).toHaveLength(3);
     expect(Object.is(optionsOf(clock.calls[0])?.signal, signal)).toBe(true);
     expect(optionsOf(clock.calls[1])?.signal).toBeNull();
     expect(clock.calls[2]?.args.length).toBe(1);
