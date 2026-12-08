@@ -232,9 +232,9 @@ describe('generate', () => {
   it('[AM-12] a spec with no exports has no kind tables (edge)', async () => {
     workspace();
     write(`${SPECS}/beta.d.ts`, 'export {};\n');
-    const betaPage = valueOf(await generate(root, map)).get('beta.md') ?? '';
-    expect(betaPage).toContain('Built 0, missing 0, extra 0.');
-    expect(betaPage).not.toContain('## ');
+    const beta = valueOf(await generate(root, map)).get('beta.md') ?? '';
+    expect(beta).toContain('Built 0, missing 0, extra 0.');
+    expect(beta).not.toContain('## ');
   });
 
   it('[AM-09] a spec without a package is "no package yet"; adapters are recipe drafts', async () => {

@@ -547,15 +547,15 @@ describe('test/fake-clock', () => {
       [0, -5, Number.NaN].map((ms) => observe(clock.sleep(ms))),
     );
     await microtasks();
-    expect(sleeps.map((pending) => pending.isDone())).toEqual(
+    expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual(
       Array.from({ length: 6 }, () => false),
     );
     expect(clocks.map((clock) => clock.pending)).toEqual([[], []]);
     await hostTimerTurn();
-    expect(sleeps.map((pending) => pending.isDone())).toEqual(
+    expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual(
       Array.from({ length: 6 }, () => true),
     );
-    const outcomes = await Promise.all(sleeps.map((pending) => pending.outcome));
+    const outcomes = await Promise.all(sleeps.map((sleeping) => sleeping.outcome));
     expect(outcomes).toEqual(Array.from({ length: 6 }, () => RESOLVED));
   });
 

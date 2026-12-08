@@ -50,9 +50,9 @@ interface WorkflowStep {
   readonly env: readonly string[];
 }
 
-function ownEntry(entryLines: readonly string[], key: string): readonly string[] | undefined {
-  const depth = indentOf(entryLines[0] ?? '') + 2;
-  const own = entryLines.map((line, index) => (index === 0 ? line.replace('- ', '  ') : line));
+function ownEntry(block: readonly string[], key: string): readonly string[] | undefined {
+  const depth = indentOf(block[0] ?? '') + 2;
+  const own = block.map((line, index) => (index === 0 ? line.replace('- ', '  ') : line));
   const start = own.findIndex(
     (line) => indentOf(line) === depth && line.trim().startsWith(`${key}:`),
   );
@@ -80,8 +80,8 @@ function stepOf(workflow: string, name: string): WorkflowStep {
   const depth = indentOf(all[start] ?? '');
   const rest = all.slice(start + 1);
   const end = rest.findIndex((line) => line.trim() !== '' && indentOf(line) <= depth);
-  const stepBlock = [all[start] ?? '', ...(end === -1 ? rest : rest.slice(0, end))];
-  return { run: runOf(ownEntry(stepBlock, 'run')), env: directLines(ownEntry(stepBlock, 'env')) };
+  const block = [all[start] ?? '', ...(end === -1 ? rest : rest.slice(0, end))];
+  return { run: runOf(ownEntry(block, 'run')), env: directLines(ownEntry(block, 'env')) };
 }
 
 const WORKFLOW_STEP_THAT_HIDES_VARIABLES = [

@@ -10,7 +10,7 @@ import type {
   Resource,
   ResourceOptions,
   Result,
-  RunContext as MergedRunContext,
+  RunContext,
   Scope,
   SleepOptions,
   SpawnOptions,
@@ -32,23 +32,23 @@ type Denied = NamedError<'Denied'>;
 describe('core/types', () => {
   it('[types:Clock] every context field is optional', () => {
     const clock: Clock = { now: () => 0, sleep: async () => {} };
-    const ctx: MergedRunContext = {
+    const ctx: RunContext = {
       signal: abortController().signal,
       clock,
       random: () => 0.5,
     };
     typeOnly(() => {
-      const empty: MergedRunContext = {};
+      const empty: RunContext = {};
       void empty;
       expectEqual<{} extends Pick<Clock, 'monotonic'> ? true : false, true>();
       expectEqual<{} extends Pick<Clock, 'now'> ? true : false, false>();
       expectEqual<{} extends Pick<Clock, 'sleep'> ? true : false, false>();
       expectEqual<
-        {} extends Pick<MergedRunContext, 'signal' | 'clock' | 'random'> ? true : false,
+        {} extends Pick<RunContext, 'signal' | 'clock' | 'random'> ? true : false,
         true
       >();
       // @ts-expect-error -- random must be a function
-      const bad: MergedRunContext = { random: 4 };
+      const bad: RunContext = { random: 4 };
       void bad;
     });
     expect(Object.keys(ctx)).toStrictEqual(['signal', 'clock', 'random']);
@@ -56,14 +56,14 @@ describe('core/types', () => {
 
   it('[types:RunContext] RunContext is open to declaration merging', () => {
     typeOnly(() => {
-      const spanned: MergedRunContext = { span: 1 };
-      const still: MergedRunContext = {};
+      const spanned: RunContext = { span: 1 };
+      const still: RunContext = {};
       void spanned;
       void still;
-      expectEqual<MergedRunContext['span'], number | undefined>();
-      expectEqual<MergedRunContext['signal'], AbortSignal | undefined>();
+      expectEqual<RunContext['span'], number | undefined>();
+      expectEqual<RunContext['signal'], AbortSignal | undefined>();
       // @ts-expect-error -- span is a number
-      const bad: MergedRunContext = { span: 'x' };
+      const bad: RunContext = { span: 'x' };
       void bad;
     });
     expect(true).toBe(true);

@@ -83,8 +83,8 @@ const SCOPED_ROW: RepoRow = {
 };
 type RuleModule = NonNullable<ESLint.Plugin['rules']>[string];
 
-function rule(...names: readonly string[]): RuleModule {
-  const properties = Object.fromEntries(names.map((name) => [name, {}]));
+function rule(...options: readonly string[]): RuleModule {
+  const properties = Object.fromEntries(options.map((name) => [name, {}]));
   return {
     meta: { schema: [{ type: 'object', properties, additionalProperties: false }] },
     create: () => ({}),
