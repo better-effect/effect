@@ -251,6 +251,9 @@ const SKIPPED: readonly Probe[] = [
   typedAs('a union of a bigint, undefined and null', 'bigint | undefined | null'),
   typedAs('an alias of a string', 'Name', ['type Name = string;']),
   typedAs('a number that declares then as never', 'number & { then: never }'),
+  typedAs('an optional then that is never', '{ then?: never }'),
+  loose('a string with an optional then that is never', 'hollow()'),
+  typedAs('an optional never through an alias', '{ then?: Never }', ['type Never = never;']),
 ];
 
 const REPORTED: readonly Probe[] = [
@@ -260,8 +263,9 @@ const REPORTED: readonly Probe[] = [
   loose('never', 'never()'),
   typedAs('any', 'any'),
   loose('an optional then method', 'later()'),
-  typedAs('an optional then that is never', '{ then?: never }'),
   typedAs('a then that is a string', '{ then: string }'),
+  typedAs('an optional then that is undefined', '{ then?: undefined }'),
+  typedAs('an optional then from a mapped type', "Partial<Record<'then', never>>"),
   loose('object', 'build()'),
   loose('an empty object type', 'empty()'),
   loose('the global Object', 'global()'),
@@ -278,7 +282,6 @@ const REPORTED: readonly Probe[] = [
   typedAs('a template-literal string type', '`id-${string}`'),
   loose('a string that shows a then', 'trapped()'),
   loose('a number that is also a promise', 'promised()'),
-  loose('a string that may add a then', 'hollow()'),
   loose('two objects of which one has a then method', 'crossed()'),
   loose('a string with a callable record', 'indexed()'),
   inside(loose('a type parameter and a string', 'tagged<T>()'), 'T'),

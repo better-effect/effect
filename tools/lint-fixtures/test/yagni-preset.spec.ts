@@ -27,6 +27,7 @@ const PROBES: readonly { readonly id: string; readonly file: string; readonly ru
   { id: 'YP-05', file: 'fail-without-return.ts', rule: 'no-fail-without-return' },
   { id: 'YP-06', file: 'duration-string.ts', rule: 'no-duration-string' },
   { id: 'YP-07', file: 'generic-error.ts', rule: 'no-generic-error' },
+  { id: 'YP-08', file: 'raw-library-call.ts', rule: 'no-raw-library-call' },
 ];
 
 const OFF_RULE = '@better-effect/no-generic-error';
