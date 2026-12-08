@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { parsedSource } from './erased-op-spellings.ts';
 
 export interface CommentSite {
   readonly file: string;
@@ -67,7 +68,7 @@ const isAllowed = (comment: string): boolean =>
   isDirective(bodyOf(comment)) || WORKAROUND_LINK.test(bodyOf(comment)) || isLinkedDoc(comment);
 
 export function commentSitesOf(file: string, text: string): readonly CommentSite[] {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const source = parsedSource(file, text);
   return commentRangesOf(source)
     .filter((range) => !isAllowed(text.slice(range.pos, range.end)))
     .map((range) => ({ file, line: source.getLineAndCharacterOfPosition(range.pos).line + 1 }));
