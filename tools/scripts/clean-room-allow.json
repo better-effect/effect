@@ -279,6 +279,10 @@
     {
       "text": "if (declaration === undefined) return undefined",
       "reason": "generic JS idiom; Q137 rule; #625"
+    },
+    {
+      "text": "for (const [index, text] of lines.entries()) {",
+      "reason": "generic JS idiom; Q137 rule; #1039"
     }
   ]
 }
