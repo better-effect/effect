@@ -1,39 +1,44 @@
-import { notImplemented } from '@better-effect/kernel';
-import type ts from 'typescript';
+import ts from 'typescript';
 
 export function isStringLiteral(node: ts.Node): node is ts.StringLiteral {
-  return notImplemented.call(node);
+  return ts.isStringLiteral(node);
 }
 
 export function isClassDeclaration(node: ts.Node): node is ts.ClassDeclaration {
-  return notImplemented.call(node);
+  return ts.isClassDeclaration(node);
 }
 
 export function isVariableDeclaration(node: ts.Node): node is ts.VariableDeclaration {
-  return notImplemented.call(node);
+  return ts.isVariableDeclaration(node);
 }
 
 export function isTypeAliasDeclaration(node: ts.Node): node is ts.TypeAliasDeclaration {
-  return notImplemented.call(node);
+  return ts.isTypeAliasDeclaration(node);
 }
 
 export function isObjectLiteralExpression(node: ts.Node): node is ts.ObjectLiteralExpression {
-  return notImplemented.call(node);
+  return ts.isObjectLiteralExpression(node);
 }
 
 export function isInterfaceDeclaration(node: ts.Node): node is ts.InterfaceDeclaration {
-  return notImplemented.call(node);
+  return ts.isInterfaceDeclaration(node);
 }
 
 export function isIdentifier(node: ts.Node): node is ts.Identifier {
-  return notImplemented.call(node);
+  return ts.isIdentifier(node);
 }
 
 export function isFunctionDeclaration(node: ts.Node): node is ts.FunctionDeclaration {
-  return notImplemented.call(node);
+  return ts.isFunctionDeclaration(node);
 }
 
-export const forEachChild: <T>(
+export function forEachChild<T>(
   node: ts.Node,
   visit: (child: ts.Node) => T | undefined,
-) => T | undefined = notImplemented;
+): T | undefined {
+  return ts.forEachChild(node, visit);
+}
+
+export function parseTsxSource(fileName: string, code: string): ts.SourceFile {
+  return ts.createSourceFile(fileName, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+}

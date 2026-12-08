@@ -1,10 +1,21 @@
+import { airlockSync } from '@better-effect/core';
 import type { SyncResult } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
-import type { VocabularyError } from '../vocabulary-check.ts';
+import { VocabularyError } from '../vocabulary-model.ts';
 
-export const readJson: (text: string) => SyncResult<unknown, SyntaxError> = notImplemented;
+export function readJson(text: string): SyncResult<unknown, SyntaxError> {
+  return airlockSync(
+    (): unknown => JSON.parse(text),
+    (thrown) => (thrown instanceof SyntaxError ? thrown : undefined),
+  );
+}
 
-export const compileRegExp: (source: string) => SyncResult<RegExp, SyntaxError> = notImplemented;
+export function compileRegExp(source: string): SyncResult<RegExp, SyntaxError> {
+  return airlockSync(
+    () => new RegExp(source, 'u'),
+    (thrown) => (thrown instanceof SyntaxError ? thrown : undefined),
+  );
+}
 
-export const guardedRun: (execute: () => number) => SyncResult<number, VocabularyError> =
-  notImplemented;
+export function guardedRun(execute: () => number): SyncResult<number, VocabularyError> {
+  return airlockSync(execute, (thrown) => (thrown instanceof VocabularyError ? thrown : undefined));
+}
