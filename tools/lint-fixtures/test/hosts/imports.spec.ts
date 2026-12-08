@@ -6,8 +6,7 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-01',
     file: 'export-all.ts',
-    title: 'export-star re-export is reported by its owning tool',
-    owner: 'oxlint',
+    title: '[regression] export-star re-export is reported by oxlint and eslint',
     rules: {
       oxlint: 'local(no-export-all)',
       eslint: 'no-restricted-syntax',

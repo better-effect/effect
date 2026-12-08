@@ -40,7 +40,7 @@ describe('[changed-lint] oxlint directive comments', () => {
   );
 
   it(
-    '[CO-03] a repository rule is reported when no directive is present',
+    '[CO-03] [regression] a repository rule is reported when no directive is present',
     () => {
       const findings = expectFindings(run(changed({ [MEMO]: FLOATING })), 1);
       expect(findings.some((line) => line.includes('@better-effect/no-floating-op'))).toBe(true);
@@ -49,7 +49,7 @@ describe('[changed-lint] oxlint directive comments', () => {
   );
 
   it(
-    '[CO-04] an oxlint directive for a borrowed rule does not silence ESLint',
+    '[CO-04] [regression] an oxlint directive for a borrowed rule does not silence ESLint',
     () => {
       const source = [
         'export function drop(flag: boolean): void {',

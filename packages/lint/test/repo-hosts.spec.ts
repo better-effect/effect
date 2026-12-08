@@ -3,8 +3,10 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { BORROWED_ROWS } from '../src/catalogue/borrowed.ts';
 import { CATALOGUE } from '../src/catalogue.ts';
+import { borrowedRuleId } from '../src/repo/host-ids.ts';
 import { rootBlocks, gateBlocks } from '../src/repo/repo-configs.ts';
 import { renderOxlintrc } from '../src/repo/oxlint-config.ts';
+import { PLUGIN_PREFIX } from '../src/presets.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const KNOWN_HOSTS = ['eslint', 'oxlint'] as const;
@@ -38,6 +40,12 @@ const REMOVED_BORROWED = [
   'no-unused-expressions',
   'no-dupe-class-members',
 ] as const;
+const RENAMED_ESLINT_IDS = new Set([
+  'consistent-type-imports',
+  'no-namespace',
+  'no-floating-promises',
+  'no-misused-promises',
+]);
 
 const entries = [...CATALOGUE, ...BORROWED_ROWS];
 
@@ -112,11 +120,11 @@ describe('repository lint rule hosts', () => {
     const config: unknown = JSON.parse(renderOxlintrc());
     const record = isRecord(config) ? config : {};
     const rules = isRecord(record['rules']) ? record['rules'] : {};
-    const plugins = Array.isArray(record['plugins']) ? record['plugins'] : [];
+    const jsPlugins = Array.isArray(record['jsPlugins']) ? record['jsPlugins'] : [];
     expect({
       correctness: isRecord(record['categories']) ? record['categories']['correctness'] : undefined,
       extends: record['extends'],
-      plugin: plugins.some(
+      plugin: jsPlugins.some(
         (plugin) =>
           isRecord(plugin) &&
           plugin['name'] === '@better-effect' &&
@@ -126,10 +134,22 @@ describe('repository lint rule hosts', () => {
     expect(Object.keys(rules).length).toBeGreaterThan(0);
   });
 
-  it('[RH-06] the changed ESLint gate keeps every rule with a changed setting', () => {
+  it('[RH-06] [regression] the changed ESLint gate keeps every rule with a changed setting', () => {
     const changed = entries
-      .filter((row) => row.internal.some((setting) => setting.gate === 'changed'))
-      .map((row) => row.id);
+      .filter(
+        (row) =>
+          hostNames(row.host).includes('eslint') &&
+          row.internal.some((setting) => setting.gate === 'changed'),
+      )
+      .map((row) => {
+        if (!('kind' in row)) return borrowedRuleId('eslint', row);
+        if (row.kind === 'borrowed') {
+          return RENAMED_ESLINT_IDS.has(row.id)
+            ? `@typescript-eslint/${row.id}`
+            : borrowedRuleId('eslint', row);
+        }
+        return row.id.startsWith('@') ? row.id : `${PLUGIN_PREFIX}/${row.id}`;
+      });
     const configured = ruleNames(gateBlocks('eslint', 'changed', []));
     expect(changed.filter((id) => !configured.has(id))).toEqual([]);
   });
