@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -48,6 +49,16 @@ const TYPED = "import type { Foo } from './b.ts';\nexport const x: Foo = 1;\n";
 const VALUE_USE = "import { Foo } from './b.ts';\nexport const x = new Foo();\n";
 const JS_EVAL = 'export const run = (source) => eval(source);\n';
 const SOURCES = { 'a.ts': TYPE_ONLY, 'b.ts': 'export type Foo = number;\n', 'c.ts': TYPED };
+const TSCONFIG = {
+  compilerOptions: {
+    strict: true,
+    module: 'nodenext',
+    allowImportingTsExtensions: true,
+    noEmit: true,
+  },
+  include: ['*.ts'],
+};
+
 const isLinterConfig = (value: unknown): value is Linter.Config => isRecord(value);
 
 function eslintConfig(withPlugin: boolean): Linter.Config[] {
@@ -77,7 +88,7 @@ function inScratch<T>(files: Readonly<Record<string, string>>, use: (folder: str
 }
 
 function runLinter(
-  binary: 'oxlint',
+  binary: 'oxlint' | 'rslint',
   args: readonly string[],
   folder: string,
 ): { readonly status: number | null; readonly stdout: string } {
@@ -96,6 +107,15 @@ function oxlintCodes(stdout: string): readonly unknown[] {
   expect(Array.isArray(found), stdout).toBe(true);
   const diagnostics: readonly unknown[] = Array.isArray(found) ? found : [];
   return diagnostics.map((entry) => (isRecord(entry) ? entry['code'] : undefined));
+}
+
+function rslintFiles(stdout: string): readonly unknown[] {
+  return stdout
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map((line): unknown => JSON.parse(line))
+    .flatMap((entry) => (isRecord(entry) && entry['ruleName'] === FLAT_ID ? [entry] : []))
+    .map((entry) => entry['filePath']);
 }
 
 function oxlintRulesOf(text: string): Readonly<Record<string, unknown>> {
@@ -211,6 +231,24 @@ describe('DL-166 hosts', () => {
       expect(invalid.status).not.toBe(0);
       const valid = runLinter('oxlint', [...args, 'c.ts'], folder);
       expect(oxlintCodes(valid.stdout)).not.toContain(OXLINT_CODE);
+    });
+  });
+
+  it('[DL-166] rslint reports the same import with the exported preset array', () => {
+    const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/index.ts')).href;
+    const files = {
+      ...SOURCES,
+      'tsconfig.json': `${JSON.stringify(TSCONFIG)}\n`,
+      'rslint.config.mjs': [
+        `import plugin from '${entry}';`,
+        "export default [{ files: ['**/*.ts'], plugins: ['@typescript-eslint'] }, ...plugin.configs.recommended];",
+        '',
+      ].join('\n'),
+    };
+    inScratch(files, (folder) => {
+      const run = runLinter('rslint', ['--format', 'jsonline', 'a.ts', 'c.ts'], folder);
+      expect(rslintFiles(run.stdout), run.stdout).toStrictEqual(['a.ts']);
+      expect(run.status).toBe(1);
     });
   });
 

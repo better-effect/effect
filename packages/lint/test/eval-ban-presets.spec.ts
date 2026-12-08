@@ -8,6 +8,7 @@ import { isRecord } from '../src/kit/ast.ts';
 import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry } from '../src/presets.ts';
 import { HOST_NAMES, effectiveRules } from './support/effective-rules.ts';
+import type { HostName } from './support/effective-rules.ts';
 
 const EVAL_RULES = ['no-eval', 'no-new-func'] as const;
 const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed'] as const;
@@ -134,13 +135,17 @@ describe('borrowed no-eval and no-new-func', () => {
     }
   });
 
-  it('[EV-06] [regression] the root config of every host reports string evaluation at error for source files', async () => {
+  it('[EV-06] the ESLint root config only reports string evaluation at error for source files', async () => {
+    const levels: Readonly<Record<HostName, string | undefined>> = {
+      eslint: 'error',
+      oxlint: undefined,
+    };
     for (const host of HOST_NAMES) {
       const found = await effectiveRules(host, 'packages/core/src/index.ts');
       for (const id of EVAL_RULES) {
         const entry: unknown = found[id];
         const level: unknown = Array.isArray(entry) ? entry.at(0) : entry;
-        expect({ host, id, level }).toStrictEqual({ host, id, level: 'error' });
+        expect({ host, id, level }).toStrictEqual({ host, id, level: levels[host] });
       }
     }
   });

@@ -37,6 +37,7 @@ const OXLINT_BORROWED = new Set([
 ]);
 const REMOVED_BORROWED = [
   'import/no-namespace',
+  'import/consistent-type-specifier-style',
   'no-unused-vars',
   'no-unused-expressions',
   'no-dupe-class-members',
