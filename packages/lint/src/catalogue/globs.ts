@@ -45,7 +45,6 @@ export const GENERIC_ERROR_DEBT: readonly string[] = Object.freeze([
   'packages/cli/src/deps.ts',
   'packages/cli/src/polish.ts',
   'packages/cli/src/polish/launchers.ts',
-  'packages/cli/src/repair.ts',
   'packages/cli/src/worktree.ts',
   'packages/core/src/resource.ts',
   'packages/kernel/src/result.ts',

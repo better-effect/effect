@@ -411,7 +411,11 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
-  packages/sync: {}
+  packages/sync:
+    devDependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/test:
     dependencies:
