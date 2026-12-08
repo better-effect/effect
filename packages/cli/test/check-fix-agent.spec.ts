@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import type { CheckAgentHooks } from '../src/check/fix-agent.ts';
 import type { CheckInteraction } from '../src/check/fix.ts';
-import { nodeExec } from '../src/node-ports.ts';
+import { nodeExec } from '../src/airlocks/node.ts';
 import type { HarnessName, PolishHarness, PolishRequest } from '../src/polish.ts';
 import { launcherFor } from '../src/polish/launchers.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCheckCommand } from '../src/check.ts';
 import { LEFT_NOT_ALLOW_LISTED } from '../src/check/fix-sites.ts';
-import { nodeExec } from '../src/node-ports.ts';
+import { nodeExec } from '../src/airlocks/node.ts';
 import type { PolishHarness, PolishRequest } from '../src/polish.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { attempt } from '../src/airlocks/attempt.ts';
 import { scanDist } from '../src/dist-scan.ts';
 import type { DistFinding } from '../src/dist-scan.ts';
-import { nodeDistFs } from '../src/node-ports.ts';
+import { nodeDistFs } from '../src/airlocks/node.ts';
 
 const PACKAGES_DIR = 'packages';
 const MANIFEST_FILE = 'package.json';

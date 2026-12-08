@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { parseCheckArgs, runCheckCommand } from '../src/check.ts';
 import type { CheckFixHooks, FileEdit, FixContext, FixGenerator } from '../src/check/fix.ts';
-import { nodeFs } from '../src/node-ports.ts';
+import { nodeFs } from '../src/airlocks/node.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {
   FIXTURE_TSCONFIG,
