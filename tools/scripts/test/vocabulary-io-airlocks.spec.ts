@@ -13,6 +13,7 @@ import {
   isStringLiteral,
   isTypeAliasDeclaration,
   isVariableDeclaration,
+  parseTsxSource,
 } from '../airlocks/vocabulary-ts.ts';
 import { parseVocabulary, VocabularyError } from '../vocabulary-check.ts';
 
@@ -28,6 +29,8 @@ const SNIPPET =
 const NOT_JSON = '{ not json';
 const NOT_PATTERN = '(';
 const UNICODE_PATTERN = '^\\p{L}+$';
+const JSX_SNIPPET = 'const view = <br />;';
+const BROKEN_SNIPPET = 'const =';
 
 const GUARDS: readonly GuardCase[] = [
   {
@@ -181,22 +184,22 @@ describe('vocabulary typescript guards', () => {
     });
   }
 
-  it('[V-32] forEachChild hands each child to the visitor in order and returns what the visitor returns (valid)', () => {
+  it('[V-32] [regression] forEachChild hands each child to the visitor in order and returns what the visitor returns (valid)', () => {
     const seen: ts.SyntaxKind[] = [];
     const result = forEachChild<string>(source, (child) => {
       seen.push(child.kind);
       return undefined;
     });
     expect(result).toBeUndefined();
-    expect(seen.map((kind) => ts.SyntaxKind[kind])).toEqual([
-      'ExpressionStatement',
-      'ClassDeclaration',
-      'VariableStatement',
-      'TypeAliasDeclaration',
-      'VariableStatement',
-      'InterfaceDeclaration',
-      'FunctionDeclaration',
-      'EndOfFileToken',
+    expect(seen).toEqual([
+      ts.SyntaxKind.ExpressionStatement,
+      ts.SyntaxKind.ClassDeclaration,
+      ts.SyntaxKind.VariableStatement,
+      ts.SyntaxKind.TypeAliasDeclaration,
+      ts.SyntaxKind.VariableStatement,
+      ts.SyntaxKind.InterfaceDeclaration,
+      ts.SyntaxKind.FunctionDeclaration,
+      ts.SyntaxKind.EndOfFileToken,
     ]);
   });
 
@@ -208,5 +211,12 @@ describe('vocabulary typescript guards', () => {
     });
     expect(result).toBe('Box');
     expect(visited.at(-1)).toBe(ts.SyntaxKind.Identifier);
+  });
+
+  it('[V-41] [regression] parseTsxSource parses TSX with parent links (valid and invalid)', () => {
+    const parsed = parseTsxSource('view.ts', JSX_SNIPPET);
+    const element = nodeOfKind(parsed, ts.SyntaxKind.JsxSelfClosingElement);
+    expect(element.parent.kind).toBe(ts.SyntaxKind.VariableDeclaration);
+    expect(parseTsxSource('broken.tsx', BROKEN_SNIPPET).kind).toBe(ts.SyntaxKind.SourceFile);
   });
 });

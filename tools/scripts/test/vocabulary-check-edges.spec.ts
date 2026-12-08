@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { readJson } from '../airlocks/vocabulary-io.ts';
 import { main, parseVocabulary, VocabularyError } from '../vocabulary-check.ts';
 import { useConsoleCapture } from './support/console.ts';
 import { useIsolatedGit } from './support/git-environment.ts';
@@ -11,6 +12,8 @@ const TODAY = '2026-12-05';
 const EXIT_FAILED_INPUT = 2;
 const NOT_JSON = '{ not json';
 const NOT_PATTERN = '(';
+const PROJECT_FILE = path.join(import.meta.dirname, '..', '..', 'project.json');
+const CORE_BUILD = [{ projects: ['core'], target: 'build' }];
 
 const ENTRY: Readonly<Record<string, unknown>> = {
   meaning: 'the meaning of a case',
@@ -105,5 +108,13 @@ describe('vocabulary check edges', () => {
     await expect(async () => main([], root, TODAY)).rejects.toThrow(/EISDIR/u);
     expect(output.errors).toEqual([]);
     expect(output.logs).toEqual([]);
+  });
+
+  it('[V-40] tools:test and tools:vocabulary build core before they run (valid)', () => {
+    const read = readJson(readFileSync(PROJECT_FILE, 'utf8'));
+    expect(read.kind).toBe('ok');
+    const project = read.kind === 'ok' ? read.value : undefined;
+    expect(project).toHaveProperty('targets.test.dependsOn', CORE_BUILD);
+    expect(project).toHaveProperty('targets.vocabulary.dependsOn', CORE_BUILD);
   });
 });
