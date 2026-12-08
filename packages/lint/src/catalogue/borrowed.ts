@@ -7,6 +7,7 @@ import {
   DEPENDENCY_SCOPE,
   KERNEL,
   LIB,
+  SPEC_FILES,
   STRICT_BOOLEAN_SCOPE,
   TOOL_SCRIPT_TESTS,
   TS,
@@ -83,6 +84,10 @@ function on(files: readonly string[], options?: readonly unknown[]): InternalSet
 
 function plain(id: string, host: readonly LintHost[]): BorrowedRow {
   return { id, host, internal: [on(TS)] };
+}
+
+function specRule(id: string, options?: readonly unknown[]): BorrowedRow {
+  return { id, host: ESLINT, internal: [on(SPEC_FILES, options)] };
 }
 
 function limit(id: string, everywhere: number, library?: number): BorrowedRow {
@@ -203,6 +208,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       ],
     },
     { id: 'no-console', host: RSLINT, internal: [on(CONSOLE_SCOPE)] },
+    specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),
+    specRule('jest/valid-expect', [{ maxArgs: 2 }]),
+    specRule('jest/no-commented-out-tests'),
+    specRule('jest/no-disabled-tests'),
+    specRule('jest/no-focused-tests'),
+    specRule('jest/no-identical-title'),
+    specRule('jest/no-standalone-expect'),
+    specRule('jest/valid-expect-in-promise'),
     ...PRESET_ROWS,
   ]),
 );

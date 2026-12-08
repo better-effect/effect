@@ -33,6 +33,7 @@
     "@types/pako": "catalog:",
     "esbuild": "catalog:",
     "eslint": "catalog:",
+    "eslint-plugin-jest": "catalog:",
     "husky": "catalog:",
     "jiti": "catalog:",
     "jscpd": "catalog:",

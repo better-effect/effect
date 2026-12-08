@@ -1,22 +1,35 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  identifierName,
+  isRecord,
+  nodesOf,
+  rangeOf,
+  stringTextOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
-import type { BeName } from '../kit/better-effect-imports.ts';
 import { taggedHeritage } from '../kit/failure-tag.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { superTypeArgs } from '../kit/text.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
+import { constBaseOf } from './no-name-class-mismatch/const-base.ts';
+import type { BetterEffectImports } from './no-name-class-mismatch/const-base.ts';
 
-/** Default of the `allowedBases` option: base classes that are already tagged or deliberately plain. */
-export const DEFAULT_ALLOWED_BASES: readonly string[] = ['TimeoutLimitError', 'OpFailure'];
+const RULE_NAME = 'no-name-class-mismatch';
 
-/** Native error constructors, judged like any identifier ending in `Error`. */
-const NATIVE_ERRORS: ReadonlySet<string> = new Set([
+export const DEFAULT_ALLOWED_BASES: readonly string[] = Object.freeze([
+  'TimeoutLimitError',
+  'OpFailure',
+]);
+
+const NATIVE_ERRORS: readonly string[] = Object.freeze([
   'Error',
   'TypeError',
   'RangeError',
@@ -29,142 +42,179 @@ const NATIVE_ERRORS: ReadonlySet<string> = new Set([
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-function isErrorLike(name: string): boolean {
-  return NATIVE_ERRORS.has(name) || name.endsWith('Error');
+interface Mismatch {
+  readonly name: string;
+  readonly tag: NodeRecord;
 }
 
-/** Quote character a replacement of `tag` keeps: the literal's own quote, or a backtick for a template literal. */
+interface HeldBase {
+  readonly at: NodeRecord;
+  readonly shared: boolean;
+}
+
+function isErrorLike(name: string): boolean {
+  return NATIVE_ERRORS.includes(name) || name.endsWith('Error');
+}
+
+function isProgram(node: Node): node is ESTree.Program {
+  return asRecord(node)['type'] === 'Program';
+}
+
 function quoteOf(tag: NodeRecord): string {
   return tag['type'] === 'TemplateLiteral' ? '`' : String(tag['raw']).charAt(0);
 }
 
-/** Requires failure classes to extend `NamedError(name)` with a string equal to the class name (H7: that string is `name`); the rename is only ever a suggestion (decision #63), it can break `recover(op, { OldName })` elsewhere. */
-export const noNameClassMismatchRule: YagniRule = defineYagniRule({
-  name: 'no-name-class-mismatch',
-  meta: {
-    type: 'problem',
-    hasSuggestions: true,
-    schema: [
-      {
-        type: 'object',
-        properties: { allowedBases: { type: 'array', items: { type: 'string' } } },
-        additionalProperties: false,
+function tagArgumentOf(call: NodeRecord): NodeRecord | undefined {
+  const first = nodesOf(call['arguments']).at(0);
+  return stringTextOf(first) === undefined ? undefined : first;
+}
+
+function mismatchOf(node: NodeRecord, call: NodeRecord): Mismatch | undefined {
+  const name = identifierName(node['id']);
+  const tag = tagArgumentOf(call);
+  if (name === undefined || tag === undefined || stringTextOf(tag) === name) return undefined;
+  return { name, tag };
+}
+
+function renameTag({ name, tag }: Mismatch) {
+  const quote = quoteOf(tag);
+  const [start, end] = rangeOf(tag);
+  return {
+    messageId: 'renameTag',
+    fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], `${quote}${name}${quote}`),
+  };
+}
+
+function baseExpression(base: NodeRecord): NodeRecord {
+  const inner = base['expression'];
+  return base['type'] === 'TSInstantiationExpression' && isRecord(inner) ? inner : base;
+}
+
+function innerCallee(base: NodeRecord): NodeRecord | undefined {
+  let current: unknown = base['callee'];
+  while (
+    isRecord(current) &&
+    (current['type'] === 'CallExpression' || current['type'] === 'TSInstantiationExpression')
+  ) {
+    current = current['type'] === 'CallExpression' ? current['callee'] : current['expression'];
+  }
+  return isRecord(current) ? current : undefined;
+}
+
+function isEffectTaggedError(base: NodeRecord, bindings: Bindings): boolean {
+  const callee = innerCallee(base);
+  if (base['type'] !== 'CallExpression' || callee === undefined) return false;
+  if (callee['type'] !== 'MemberExpression') return false;
+  const use = resolveEffectMember(asNode(callee), bindings);
+  return (use?.module === 'Data' || use?.module === 'Schema') && use.member === 'TaggedError';
+}
+
+const createNoNameClassMismatchRule = (): YagniRule =>
+  defineYagniRule({
+    name: RULE_NAME,
+    meta: {
+      type: 'problem',
+      hasSuggestions: true,
+      schema: [
+        {
+          type: 'object',
+          properties: { allowedBases: { type: 'array', items: { type: 'string' } } },
+          additionalProperties: false,
+        },
+      ],
+      docs: {
+        description:
+          'Require failure classes to extend NamedError with a tag equal to the class name.',
       },
-    ],
-    docs: {
-      description:
-        'Require failure classes to extend NamedError with a tag equal to the class name.',
+      messages: messagesOf(RULE_NAME),
     },
-    messages: messagesOf('no-name-class-mismatch'),
-  },
-  defaultOptions: [{ allowedBases: DEFAULT_ALLOWED_BASES }],
-  createOnce: (context) => {
-    let allowed: ReadonlySet<string> = new Set(DEFAULT_ALLOWED_BASES);
-    let bindings: Bindings = new Map();
-    let beNames: ReadonlyMap<string, BeName> = new Map();
-    let beNamespaces: ReadonlyMap<string, string> = new Map();
+    defaultOptions: [{ allowedBases: DEFAULT_ALLOWED_BASES }],
+    createOnce: (context) => {
+      let allowed: ReadonlySet<string> = new Set(DEFAULT_ALLOWED_BASES);
+      let bindings: Bindings = new Map();
+      let imports: BetterEffectImports = { names: new Map(), namespaces: new Map() };
 
-    /** `NamedError('X')<...>` reads as an instantiation expression in some parsers; the call inside is what matters. */
-    const baseExpression = (base: NodeRecord): NodeRecord => {
-      const inner = base['expression'];
-      return base['type'] === 'TSInstantiationExpression' && isRecord(inner) ? inner : base;
-    };
+      const checkTagged = (node: NodeRecord, call: NodeRecord, held?: HeldBase): void => {
+        const mismatch = mismatchOf(node, call);
+        if (mismatch === undefined) return;
+        context.report({
+          node: asNode(held?.at ?? mismatch.tag),
+          messageId: 'tagMismatch',
+          ...(held?.shared === true ? {} : { suggest: [renameTag(mismatch)] }),
+        });
+      };
 
-    /** Innermost callee of a curried call such as `Schema.TaggedError<Y>()('Y', {})`. */
-    const innerCallee = (base: NodeRecord): NodeRecord | undefined => {
-      let current: unknown = base['callee'];
-      while (
-        isRecord(current) &&
-        (current['type'] === 'CallExpression' || current['type'] === 'TSInstantiationExpression')
-      ) {
-        current = current['type'] === 'CallExpression' ? current['callee'] : current['expression'];
-      }
-      return isRecord(current) ? current : undefined;
-    };
+      const checkError = (node: NodeRecord, base: NodeRecord): void => {
+        const baseName = String(base['name']);
+        if (!isErrorLike(baseName) || allowed.has(baseName)) return;
+        const name = identifierName(node['id']);
+        const [start, end] = rangeOf(base);
+        const suggestible = name !== undefined && superTypeArgs(asNode(node)).length === 0;
+        context.report({
+          node: asNode(base),
+          messageId: 'extendsError',
+          ...(suggestible
+            ? {
+                suggest: [
+                  {
+                    messageId: 'extendTagged',
+                    fix: (fixer: Fixer) =>
+                      fixer.replaceTextRange([start, end], `NamedError('${name}')<{}>`),
+                  },
+                ],
+              }
+            : {}),
+        });
+      };
 
-    const isEffectTaggedError = (base: NodeRecord): boolean => {
-      const callee = innerCallee(base);
-      if (base['type'] !== 'CallExpression' || callee === undefined) return false;
-      if (callee['type'] !== 'MemberExpression') return false;
-      const use = resolveEffectMember(asNode(callee), bindings);
-      return (use?.module === 'Data' || use?.module === 'Schema') && use.member === 'TaggedError';
-    };
+      const checkIdentifier = (node: NodeRecord, base: NodeRecord): void => {
+        const found = constBaseOf(context, base, imports);
+        if (found === undefined || tagArgumentOf(found.call) === undefined) {
+          checkError(node, base);
+          return;
+        }
+        checkTagged(node, found.call, { at: base, shared: found.shared });
+      };
 
-    const checkTagged = (node: NodeRecord, call: NodeRecord): void => {
-      const name = isRecord(node['id']) ? node['id']['name'] : undefined;
-      const args = call['arguments'];
-      const first: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
-      const tag = stringTextOf(first);
-      if (typeof name !== 'string' || !isRecord(first) || tag === undefined || tag === name) return;
-      const quote = quoteOf(first);
-      const [start, end] = rangeOf(first);
-      context.report({
-        node: asNode(first),
-        messageId: 'tagMismatch',
-        suggest: [
-          {
-            messageId: 'renameTag',
-            fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], `${quote}${name}${quote}`),
-          },
-        ],
-      });
-    };
+      const checkClass = (node: Node): void => {
+        const record = asRecord(node);
+        const superClass = record['superClass'];
+        if (!isRecord(superClass)) return;
+        const base = baseExpression(superClass);
+        const cls = { ...record, superClass: base };
+        const tagged = taggedHeritage(cls, imports.names, imports.namespaces);
+        if (tagged !== undefined) {
+          checkTagged(record, tagged);
+        } else if (isEffectTaggedError(base, bindings)) {
+          context.report({ node: asNode(superClass), messageId: 'notTagged' });
+        } else if (base['type'] === 'Identifier') {
+          checkIdentifier(record, base);
+        }
+      };
 
-    const checkError = (node: NodeRecord, base: NodeRecord, baseName: string): void => {
-      if (!isErrorLike(baseName) || allowed.has(baseName)) return;
-      const name = isRecord(node['id']) ? node['id']['name'] : undefined;
-      const [start, end] = rangeOf(base);
-      const suggestible = typeof name === 'string' && superTypeArgs(asNode(node)).length === 0;
-      context.report({
-        node: asNode(base),
-        messageId: 'extendsError',
-        ...(suggestible
-          ? {
-              suggest: [
-                {
-                  messageId: 'extendTagged',
-                  fix: (fixer: Fixer) =>
-                    fixer.replaceTextRange([start, end], `NamedError('${name}')<{}>`),
-                },
-              ],
-            }
-          : {}),
-      });
-    };
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [{ readonly allowedBases: readonly string[] }]>(
+            context,
+            [{ allowedBases: DEFAULT_ALLOWED_BASES }],
+          );
+          allowed = new Set(options.allowedBases);
+        },
+        Program(program: Node): void {
+          imports = {
+            names: betterEffectNames(program),
+            namespaces: betterEffectNamespaces(program),
+          };
+          bindings = isProgram(program)
+            ? collectBindingsWithGlobals(context.sourceCode, program)
+            : new Map();
+        },
+        ClassDeclaration: checkClass,
+        ClassExpression: checkClass,
+      };
+    },
+  });
 
-    const checkClass = (node: Node): void => {
-      const record = asRecord(node);
-      const superClass = record['superClass'];
-      if (!isRecord(superClass)) return;
-      const base = baseExpression(superClass);
-      const tagged = taggedHeritage({ ...record, superClass: base }, beNames, beNamespaces);
-      if (tagged !== undefined) {
-        checkTagged(record, tagged);
-      } else if (isEffectTaggedError(base)) {
-        context.report({ node: asNode(superClass), messageId: 'notTagged' });
-      } else if (base['type'] === 'Identifier') {
-        checkError(record, base, String(base['name']));
-      }
-    };
-
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [{ readonly allowedBases: readonly string[] }]>(
-          context,
-          [{ allowedBases: DEFAULT_ALLOWED_BASES }],
-        );
-        allowed = new Set(options.allowedBases);
-      },
-      Program(program: Node): void {
-        beNames = betterEffectNames(program);
-        beNamespaces = betterEffectNamespaces(program);
-        bindings = collectBindingsWithGlobals(
-          context.sourceCode,
-          program as unknown as ESTree.Program,
-        );
-      },
-      ClassDeclaration: checkClass,
-      ClassExpression: checkClass,
-    };
-  },
-});
+export const noNameClassMismatchRule: YagniRule = Object.freeze(
+  withEslintCreate(RULE_NAME, createNoNameClassMismatchRule()),
+);
