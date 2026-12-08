@@ -291,11 +291,12 @@ describe('plan workspace containment', () => {
       const ends = { from: join(workspace.root, ...from), to: join(workspace.root, ...to) };
       const before = await namesIn(top);
       const copied = await namesIn(workspace.root);
+      const acquired = [...mutated];
 
       await expect(workspace.ports.fs.rename(ends.from, ends.to)).rejects.toThrow(
         `plan: refused to write outside the copy: ${ends[refused]}`,
       );
-      expect(mutated).not.toContain(ends.from);
+      expect(mutated).toStrictEqual(acquired);
       await expect(namesIn(top)).resolves.toStrictEqual(before);
       await expect(namesIn(workspace.root)).resolves.toStrictEqual(copied);
     });
