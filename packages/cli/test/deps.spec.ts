@@ -255,8 +255,8 @@ describe('deps', () => {
     const expected = Object.fromEntries(
       RELEASE_PACKAGE_NAMES.map((name) => [name, typeof version === 'string' ? version : '']),
     );
-    expect(Object.isFrozen(RELEASE_VERSIONS)).toBe(true);
     expect(RELEASE_VERSIONS).toEqual(expected);
+    expect(Object.isFrozen(RELEASE_VERSIONS)).toBe(true);
   });
 
   it('[deps] kit style adds only the kit package', async () => {
