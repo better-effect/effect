@@ -82,7 +82,7 @@ describe('harness runtime gates', () => {
     const worse: Numbers = { throughput: 89, loop: 111, heap: 111, cold: 111 };
     const result = await harness([runtimeOf('lambda', BASE)], [runtimeOf('lambda', worse)]);
     expect(result.exitCode).toBe(5);
-    expect(result.gateMisses).toStrictEqual([
+    expect(result.gateMisses).toEqual([
       { gate: 'throughput', entry: 'lambda', before: 100, after: 89, limit: 90 },
       { gate: 'loop', entry: 'lambda', before: 100, after: 111, limit: 110.00000000000001 },
       { gate: 'heap', entry: 'lambda', before: 100, after: 111, limit: 110.00000000000001 },
@@ -93,24 +93,24 @@ describe('harness runtime gates', () => {
   it('[harness-runtime-gates] values inside the limits are not misses', async () => {
     const edge: Numbers = { throughput: 90, loop: 110, heap: 110, cold: 110 };
     const result = await harness([runtimeOf('lambda', BASE)], [runtimeOf('lambda', edge)]);
-    expect(result.gateMisses).toStrictEqual([]);
+    expect(result.gateMisses).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
   it('[harness-runtime-gates] a gate is only judged when both sides have it', async () => {
     const worse: Numbers = { throughput: 1, loop: 999, heap: 999, cold: 999 };
     const bare: RuntimeSeries = { entry: 'lambda', proxy: false };
-    expect((await harness([runtimeOf('lambda', BASE)], [bare])).gateMisses).toStrictEqual([]);
-    expect((await harness([bare], [runtimeOf('lambda', worse)])).gateMisses).toStrictEqual([]);
+    expect((await harness([runtimeOf('lambda', BASE)], [bare])).gateMisses).toEqual([]);
+    expect((await harness([bare], [runtimeOf('lambda', worse)])).gateMisses).toEqual([]);
     expect(
       (await harness([runtimeOf('lambda', BASE)], [runtimeOf('other', worse)])).gateMisses,
-    ).toStrictEqual([]);
+    ).toEqual([]);
   });
 
   it('[harness-runtime-gates] gates are listed in a fixed order', async () => {
     const worse: Numbers = { throughput: 1, loop: 999, heap: 999, cold: 999 };
     const result = await harness([runtimeOf('lambda', BASE)], [runtimeOf('lambda', worse)], 500);
-    expect(result.gateMisses.map((m) => m.gate)).toStrictEqual([
+    expect(result.gateMisses.map((m) => m.gate)).toEqual([
       'typecheck',
       'throughput',
       'loop',

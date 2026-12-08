@@ -53,7 +53,9 @@ function toolScripts(root: string): readonly string[] {
 }
 
 export function listScannedFiles(root: string): readonly string[] {
-  return [...packageSources(root), ...toolScripts(root)].map((file) => toPosix(root, file)).sort();
+  return [...packageSources(root), ...toolScripts(root)]
+    .map((file) => toPosix(root, file))
+    .toSorted();
 }
 
 function isHelperReexport(file: string, node: ts.Node): boolean {
@@ -75,7 +77,7 @@ export function findStubsInSource(file: string, text: string): readonly StubFind
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return [...lines].sort((a, b) => a - b).map((line) => ({ file, line }));
+  return [...lines].toSorted((a, b) => a - b).map((line) => ({ file, line }));
 }
 
 export function findStubs(root: string): readonly StubFinding[] {

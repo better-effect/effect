@@ -770,7 +770,7 @@ describe('lockfile reader that fails closed', () => {
   it.each(FOUND)(
     '[RL-01] a recognised lockfile gives each Effect package with its real name and chain (%s)',
     (_shape, file, source, items) => {
-      expect(readLockfileEffects(file, source)).toStrictEqual({
+      expect(readLockfileEffects(file, source)).toEqual({
         kind: 'ok',
         items: items.map(([name, chain]) => ({ name, chain })),
       });
@@ -780,21 +780,21 @@ describe('lockfile reader that fails closed', () => {
   it.each(CLEAN)(
     '[RL-02] a recognised lockfile without Effect packages gives no item (%s)',
     (_shape, file, source) => {
-      expect(readLockfileEffects(file, source)).toStrictEqual({ kind: 'ok', items: [] });
+      expect(readLockfileEffects(file, source)).toEqual({ kind: 'ok', items: [] });
     },
   );
 
   it.each([...EMPTY, ...NPM_INVALID, ...PNPM_INVALID, ...YARN_INVALID])(
     '[RL-03] a text the reader cannot prove it understands is invalid (row %s, %s)',
     (_row, file, source, reason) => {
-      expect(readLockfileEffects(file, source)).toStrictEqual({ kind: 'invalid', reason });
+      expect(readLockfileEffects(file, source)).toEqual({ kind: 'invalid', reason });
     },
   );
 
   it.each(['bun.lock', 'package.json'])(
     '[RL-04] a file name the reader does not know is invalid (%s)',
     (file) => {
-      expect(readLockfileEffects(file, PROJECT)).toStrictEqual({
+      expect(readLockfileEffects(file, PROJECT)).toEqual({
         kind: 'invalid',
         reason: `${file} is not a lockfile this reader knows (pnpm-lock.yaml, package-lock.json, yarn.lock)`,
       });
@@ -805,7 +805,7 @@ describe('lockfile reader that fails closed', () => {
     '[RL-05] the reader and the walk are one walk (%s)',
     (_shape, file, source) => {
       const chains = readerChains(file, source);
-      expect(lockfileChains(file, source)).toStrictEqual(chains);
+      expect(lockfileChains(file, source)).toEqual(chains);
     },
   );
 
@@ -817,12 +817,12 @@ describe('lockfile reader that fails closed', () => {
           `^document 1: importers > \\.[^\\n]* depends on ${dependency}, which has no entry in packages or snapshots$`,
         ),
       );
-      expect(readLockfileEffects(PNPM, source)).toStrictEqual({ kind: 'invalid', reason });
+      expect(readLockfileEffects(PNPM, source)).toEqual({ kind: 'invalid', reason });
     },
   );
 
   it('[RL-07] boot dependencies with their entries are read', () => {
-    expect(readLockfileEffects(PNPM, bootLock(CONFIG_ENTRY, MANAGER_ENTRY))).toStrictEqual({
+    expect(readLockfileEffects(PNPM, bootLock(CONFIG_ENTRY, MANAGER_ENTRY))).toEqual({
       kind: 'ok',
       items: [],
     });

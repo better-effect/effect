@@ -1,6 +1,7 @@
 import type { CatalogueRow } from '../catalogue.ts';
 import { GENERIC_ERROR_DEBT, KERNEL, NAME_CLASS_EXEMPT, SRC, TS } from './globs.ts';
 import {
+  CHANGED_ON,
   GENERIC_ERROR_REASON,
   OLD_TAG_REASON,
   RUNTIME_SOURCES_ONLY,
@@ -17,15 +18,32 @@ import { RUNNING_ROWS } from './rows/migrate/running.ts';
 import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 
-const BORDER: readonly string[] = Object.freeze(['packages/kernel', 'tools/scripts/airlocks']);
+const BORDER: readonly string[] = Object.freeze(['packages/kernel']);
+
+const TOOLS_BORDER: readonly string[] = Object.freeze(['tools/scripts/airlocks']);
 const TYPE_IMPORT_OPTIONS = Object.freeze({
   prefer: 'type-imports',
   fixStyle: 'separate-type-imports',
 });
 
 const CODE_AS_STRING_BAN = Object.freeze({
-  internal: Object.freeze([Object.freeze({ gate: 'root', level: 'error', files: TS } as const)]),
+  internal: Object.freeze([
+    Object.freeze({ gate: 'root', level: 'error', files: TS } as const),
+    CHANGED_ON,
+  ]),
   goal: 'Borrowed: no string is run as code (QG-02)',
+  severity: 'error',
+  needs: 'syntax',
+  fix: 'none',
+  letter: 'RS',
+  kind: 'borrowed',
+  status: 'built',
+  docRow: 'lint-and-tooling-plan §4.2',
+} as const);
+
+const OUTCOME_LOSS_BAN = Object.freeze({
+  internal: Object.freeze([CHANGED_ON]),
+  goal: 'Borrowed: no outcome is lost to a statement in finally or an async executor (G1)',
   severity: 'error',
   needs: 'syntax',
   fix: 'none',
@@ -39,7 +57,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'explicit-return-type',
-      internal: [{ gate: 'root', level: 'off', reason: 'PT-15' }],
+      internal: [rootOff(TS, 'DL-379'), { gate: 'root', level: 'error', files: SRC }],
       requires: [{ flag: 'isolatedDeclarations', value: false }],
       goal: 'Exported functions declare their return type, so op types stay visible',
       severity: 'warn',
@@ -139,6 +157,24 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
       },
       status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-foreign-fail',
+      goal: "Only an op's own fail ends that op as a failure (DL-333)",
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      docRow: 'D1 DL-333',
+      status: 'built',
+      messages: {
+        foreignFail: [
+          "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
+          "use this op's own `fail` and declare the error in this op's spec",
+        ],
+      },
     }),
   ),
   Object.freeze(
@@ -1315,7 +1351,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         rawCatch: [
           'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
-          'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+          'read the outcome with `settle`, or with `settleSync` for a synchronous call, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
         ],
         promiseCatch: [
           '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
@@ -1359,7 +1395,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'airlock-at-edges',
-      internal: [changedError({ allowDirs: BORDER })],
+      internal: [changedError({ allowDirs: BORDER, airlockDirs: TOOLS_BORDER })],
       goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
       severity: 'error',
       needs: 'syntax',
@@ -1370,6 +1406,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         airlockOutsideEdge: [
           '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
           'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+        ],
+        borderConfigUnreadable: [
+          '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+          'make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule',
         ],
       },
       status: 'built',
@@ -1396,7 +1436,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'unwrap-at-edges',
-      internal: [changedError({ allowDirs: BORDER, anywhere: true })],
+      internal: [changedError({ allowDirs: BORDER, airlockDirs: TOOLS_BORDER, anywhere: true })],
       goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62); with `anywhere`, only a border folder or the kernel calls it (DL-196)',
       severity: 'error',
       needs: 'syntax-subset',
@@ -1411,6 +1451,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         unwrapOutsideEdge: [
           '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
           'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
+        ],
+        borderConfigUnreadable: [
+          '`unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+          'make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule',
         ],
         useUse: [
           'This `unwrap` wraps `await run(...)` inside an op',
@@ -1494,6 +1538,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-floating-promises',
+      internal: [changedError({ ignoreVoid: false, ignoreIIFE: false })],
       goal: 'Borrowed: promises are awaited or handled',
       severity: 'error',
       needs: 'types',
@@ -1510,6 +1555,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-misused-promises',
+      internal: [CHANGED_ON],
       goal: 'Borrowed: promises are not used where a value is expected',
       severity: 'error',
       needs: 'types',
@@ -1526,6 +1572,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-namespace',
+      internal: [CHANGED_ON],
       goal: 'Borrowed: namespaces are not erasable syntax',
       severity: 'warn',
       needs: 'syntax',
@@ -1541,7 +1588,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'consistent-type-imports',
-      internal: [{ gate: 'root', level: 'error', files: TS, options: [TYPE_IMPORT_OPTIONS] }],
+      internal: [
+        { gate: 'root', level: 'error', files: TS, options: [TYPE_IMPORT_OPTIONS] },
+        changedError(TYPE_IMPORT_OPTIONS),
+      ],
       goal: 'Borrowed: a type-only name comes from import type (DL-166)',
       severity: 'error',
       needs: 'syntax',
@@ -1559,6 +1609,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       id: 'no-empty',
       internal: [
         { gate: 'root', level: 'error', files: TS, options: [{ allowEmptyCatch: false }] },
+        changedError({ allowEmptyCatch: false }),
       ],
       goal: 'Borrowed: errors are handled, not dropped (G6)',
       severity: 'error',
@@ -1587,6 +1638,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       ...CODE_AS_STRING_BAN,
       what: '`new Function` builds a function from a string of code, which the type checker cannot see',
       how: 'Write the function in the source and pass it; pick one from a map when the choice is dynamic',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-unsafe-finally',
+      ...OUTCOME_LOSS_BAN,
+      what: 'A `return`, `throw`, `break` or `continue` in `finally` replaces the outcome of the `try`, so a failure or an abort is lost',
+      how: 'Move the statement out of `finally`, and keep `finally` for cleanup that must always run',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-async-promise-executor',
+      ...OUTCOME_LOSS_BAN,
+      what: 'The executor of `new Promise` is `async`, so a throw inside it is not a rejection and the promise stays pending',
+      how: 'Remove `async` from the executor, or write an `async` function and return its promise',
     }),
   ),
 ]);

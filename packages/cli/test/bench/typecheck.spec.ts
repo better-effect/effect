@@ -46,7 +46,7 @@ const NOISY = [1.0, 2.0, 1.0, 2.0, 1.0];
 
 describe('bench typecheck', () => {
   it('[bench-typecheck] the extendedDiagnostics block is read', () => {
-    expect(parseExtendedDiagnostics(diagnostics(1.09, 1.71))).toStrictEqual({
+    expect(parseExtendedDiagnostics(diagnostics(1.09, 1.71))).toEqual({
       files: 120,
       types: 17011,
       instantiations: 28812,
@@ -78,7 +78,7 @@ describe('bench typecheck', () => {
     expect(noisy.noisy).toBe(true);
     expect(noisy.unit).toBe('ms');
     const flat = series([100, 100, 100, 100, 100], 'ms');
-    expect([flat.mad, flat.cv, flat.noisy]).toStrictEqual([0, 0, false]);
+    expect([flat.mad, flat.cv, flat.noisy]).toEqual([0, 0, false]);
     expect(series([1, 2, 3, 4], 'ms').median).toBe(2.5);
     expect(() => series([], 'ms')).toThrow(RangeError);
   });

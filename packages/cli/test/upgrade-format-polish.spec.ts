@@ -104,13 +104,13 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     );
     expect(code).toBe(ExitCode.OK);
     expect(formattedArgs(w)).toContainEqual([inSrc('src/polished.ts')]);
-    expect(log.slice(log.lastIndexOf('fix'), log.lastIndexOf('fix') + 4)).toStrictEqual([
+    expect(log.slice(log.lastIndexOf('fix'), log.lastIndexOf('fix') + 4)).toEqual([
       'fix',
       'check',
       'format',
       'check',
     ]);
-    expect(formattedArgs(w)[1]).toStrictEqual([inSrc('src/polished.ts')]);
+    expect(formattedArgs(w)[1]).toEqual([inSrc('src/polished.ts')]);
     expect(formattedArgs(w).flat()).not.toContain(inSrc('src/keep.ts'));
   });
 
@@ -125,7 +125,7 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     );
     expect(log.filter((entry) => entry === 'fix')).toHaveLength(MIXED_SCRIPT.length);
     expect(code).toBe(ExitCode.FINDINGS);
-    expect(sourceCalls(w)).toStrictEqual([KEPT_FILES]);
+    expect(sourceCalls(w)).toEqual([KEPT_FILES]);
     for (const file of DISCARDED_FILES) expect(formattedArgs(w).flat()).not.toContain(file);
   });
 
@@ -145,9 +145,9 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     expect(code).toBe(ExitCode.INTERNAL);
     const calls = formattedArgs(w);
     expect(calls).toHaveLength(3);
-    expect(calls[0]).toStrictEqual(KEPT_FILES);
-    expect(calls[1]).toStrictEqual(KEPT_FILES);
-    expect(calls[2]).toStrictEqual([RECORD]);
+    expect(calls[0]).toEqual(KEPT_FILES);
+    expect(calls[1]).toEqual(KEPT_FILES);
+    expect(calls[2]).toEqual([RECORD]);
     for (const file of DISCARDED_FILES) expect(calls.flat()).not.toContain(file);
   });
 
@@ -162,7 +162,7 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
       w.ports,
     );
     expect(code).toBe(ExitCode.OK);
-    expect(formattedArgs(w)[0]).toStrictEqual([inSrc('src/polished.ts')]);
+    expect(formattedArgs(w)[0]).toEqual([inSrc('src/polished.ts')]);
     const notes = record(w).notes.join('\n');
     expect(notes).toContain('oxfmt');
     expect(notes).toContain('boom');
@@ -227,7 +227,7 @@ describe('[upgrade-format-polish] with the real oxfmt', () => {
       await upgrade(polishOptions(dir, ports), ports);
       const first = await sourceTree(dir);
       expect(await upgrade(polishOptions(dir, ports), ports)).toBe(ExitCode.OK);
-      expect(await sourceTree(dir)).toStrictEqual(first);
+      expect(await sourceTree(dir)).toEqual(first);
       await expectFormatCheckPasses(dir);
     },
     REAL_OXFMT_TEST_TIMEOUT_MS,

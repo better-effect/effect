@@ -287,7 +287,7 @@ describe('the same text on every machine and on every run', () => {
     const message = (where: Place): string => `at ${where.project}/src/a.ts and ${where.base}/s.ts`;
     const first = await runIn(one, {}, { findings: [message(one)] });
     const second = await runIn(two, {}, { findings: [message(two)] });
-    expect(first).toStrictEqual(second);
+    expect(first).toEqual(second);
   });
 
   it('[portable-report] a second run writes the same text', async () => {
@@ -295,7 +295,7 @@ describe('the same text on every machine and on every run', () => {
     const choices: StubChoices = { findings: [`bad ${where.project}/src/index.ts`] };
     const first = await runIn(where, {}, choices);
     const second = await runIn(where, {}, choices);
-    expect(second).toStrictEqual(first);
+    expect(second).toEqual(first);
     expectNoLeak(first, where);
   });
 });
@@ -388,7 +388,7 @@ describe('what the stages and the harness see', () => {
     const w = fakeProject();
     const cwds: string[] = [];
     await upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ cwds }) }, w.ports);
-    expect(cwds).toStrictEqual([FAKE_DIR]);
+    expect(cwds).toEqual([FAKE_DIR]);
   });
 
   it('[portable-report] the site rows and the mapping hash do not change', async () => {

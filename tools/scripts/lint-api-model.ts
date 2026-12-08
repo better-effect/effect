@@ -3,8 +3,10 @@ import path from 'node:path';
 import { err, NamedError } from '@better-effect/core';
 import type { Err } from '@better-effect/core';
 import type ts from 'typescript';
+import { bytesAreUint8Array } from './lint-api/bytes-are-uint8array.ts';
 import { callbackSignalLast } from './lint-api/callback-signal-last.ts';
 import { casing } from './lint-api/casing.ts';
+import { factoryNaming } from './lint-api/factory-naming.ts';
 import { mirrorsTag } from './lint-api/mirrors-tag.ts';
 import { signalInOptions } from './lint-api/signal-in-options.ts';
 import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
@@ -82,6 +84,8 @@ export const API_RULES: readonly ApiRule[] = [
   signalInOptions,
   callbackSignalLast,
   syncTwinNaming,
+  factoryNaming,
+  bytesAreUint8Array,
 ];
 
 export class ApiCheckError extends NamedError('ApiCheckError')<{ readonly message: string }> {}

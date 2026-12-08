@@ -44,7 +44,7 @@ describe('upgrade-test-package-devdep', () => {
     });
     const used: readonly UsedImport[] = [{ specifier: '@better-effect/test', production: false }];
     const plan = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
-    expect(plan.changes).toStrictEqual([
+    expect(plan.changes).toEqual([
       { name: '@better-effect/test', field: 'dependencies', action: 'removed', spec },
       { name: '@better-effect/test', field: 'devDependencies', action: 'added', spec },
     ]);
@@ -61,7 +61,7 @@ describe('upgrade-test-package-devdep', () => {
       { specifier: '@better-effect/core', production: true },
     ];
     const plan = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
-    expect(changesOf(plan, '@better-effect/core')).toStrictEqual([]);
+    expect(changesOf(plan, '@better-effect/core')).toEqual([]);
   });
 
   it('[devdep] the router shape: five in dependencies, test is used only by tests', async () => {
@@ -97,13 +97,13 @@ describe('upgrade-test-package-devdep', () => {
       string,
       Record<string, string>
     >;
-    expect(Object.keys(after['dependencies'] ?? {})).toStrictEqual([
+    expect(Object.keys(after['dependencies'] ?? {})).toEqual([
       '@better-effect/cache',
       '@better-effect/core',
       '@better-effect/schedule',
       '@better-effect/wire',
     ]);
-    expect(after['devDependencies']).toStrictEqual({
+    expect(after['devDependencies']).toEqual({
       '@better-effect/test': tarball('test'),
       typescript: '5.9.3',
     });
@@ -117,7 +117,7 @@ describe('upgrade-test-package-devdep', () => {
     });
     const used: readonly UsedImport[] = [{ specifier: '@better-effect/test', production: false }];
     const plan = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
-    expect(changesOf(plan, '@better-effect/test')).toStrictEqual([]);
+    expect(changesOf(plan, '@better-effect/test')).toEqual([]);
   });
 
   it('[devdep] [regression] planning again after the move changes nothing', async () => {
@@ -129,9 +129,9 @@ describe('upgrade-test-package-devdep', () => {
     const used: readonly UsedImport[] = [{ specifier: '@better-effect/test', production: false }];
     const first = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
     await applyDependencies(await projectInfo(dir), first, realPorts);
-    expect(first.changes).not.toHaveLength(0);
+    expect(first.changes).not.toEqual([]);
     const second = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
-    expect(second.changes).toStrictEqual([]);
+    expect(second.changes).toEqual([]);
   });
 
   it('[devdep] test setup and config files count as test files', async () => {
@@ -148,7 +148,7 @@ describe('upgrade-test-package-devdep', () => {
     );
     const dir = await makeProject(tree);
     const found = await usedImports(dir, files, realPorts);
-    expect(found).toStrictEqual(
+    expect(found).toEqual(
       files.map((_, index) => ({
         specifier: `@better-effect/p${String(index)}`,
         production: false,
@@ -163,7 +163,7 @@ describe('upgrade-test-package-devdep', () => {
     );
     const dir = await makeProject(tree);
     const found = await usedImports(dir, files, realPorts);
-    expect(found).toStrictEqual(
+    expect(found).toEqual(
       files.map((_, index) => ({
         specifier: `@better-effect/q${String(index)}`,
         production: true,

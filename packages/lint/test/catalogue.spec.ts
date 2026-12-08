@@ -157,16 +157,24 @@ describe('catalogue and the registered rules', () => {
     const builtBorrowed = CATALOGUE.filter(
       (row) => row.kind === 'borrowed' && row.status === 'built',
     );
-    expect(builtBorrowed.map((row) => row.id).sort()).toEqual([
+    expect(builtBorrowed.map((row) => row.id).toSorted()).toEqual([
       'consistent-type-imports',
+      'no-async-promise-executor',
       'no-empty',
       'no-eval',
       'no-floating-promises',
       'no-misused-promises',
       'no-namespace',
       'no-new-func',
+      'no-unsafe-finally',
     ]);
-    const CORE_IDS: ReadonlySet<string> = new Set(['no-empty', 'no-eval', 'no-new-func']);
+    const CORE_IDS: ReadonlySet<string> = new Set([
+      'no-async-promise-executor',
+      'no-empty',
+      'no-eval',
+      'no-new-func',
+      'no-unsafe-finally',
+    ]);
     const thirdPartyId = (id: string): string =>
       CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
     for (const row of builtBorrowed) expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
@@ -204,7 +212,7 @@ describe('catalogue messages', () => {
     expect(CATALOGUE.length).toBeGreaterThan(0);
     for (const row of CATALOGUE) {
       const texts = messagesOf(row.id);
-      expect(Object.keys(texts).sort()).toEqual(Object.keys(row.messages).sort());
+      expect(Object.keys(texts).toSorted()).toEqual(Object.keys(row.messages).toSorted());
       for (const [messageId, message] of Object.entries(row.messages)) {
         expect(texts[messageId]).toBe(`${message.what}. Fix: ${message.fix}`);
       }

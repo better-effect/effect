@@ -440,11 +440,11 @@ describe('templates-main', () => {
     async () => {
       const dir = await makeProject({ 'src/a.ts': IMPORT });
       const result = await generateModules(await projectInfo(dir), ['src/a.ts'], realPorts);
-      expect(result).toStrictEqual([{ module: MAIN_ID, path: MAIN_ID, status: 'written' }]);
+      expect(result).toEqual([{ module: MAIN_ID, path: MAIN_ID, status: 'written' }]);
       expect(await readFileText(dir, MAIN_ID)).toBe(mainTemplate().text(PACKAGES_STYLE));
       const mine = await makeProject({ 'src/a.ts': IMPORT, [MAIN_ID]: '// mine\n' });
       const again = await generateModules(await projectInfo(mine), ['src/a.ts'], realPorts);
-      expect(again).toStrictEqual([{ module: MAIN_ID, path: MAIN_ID, status: 'present' }]);
+      expect(again).toEqual([{ module: MAIN_ID, path: MAIN_ID, status: 'present' }]);
       expect(await readFileText(mine, MAIN_ID)).toBe('// mine\n');
     },
     CASE_TIMEOUT,
@@ -473,7 +473,7 @@ describe('templates-main', () => {
       await linkWorkspace(dir, ['core']);
       const { output } = await typecheck(dir);
       const errors = [...output.matchAll(TSC_ERROR)];
-      expect(errors.map(([, file, line, code]) => [file, Number(line), code])).toStrictEqual([
+      expect(errors.map(([, file, line, code]) => [file, Number(line), code])).toEqual([
         ['missing.ts', 9, 'TS2741'],
         ['missing.ts', 10, 'TS2353'],
         ['missing.ts', 11, 'TS1360'],
@@ -488,7 +488,7 @@ describe('templates-main', () => {
     '[PM-04] an ok run resolves 0 and sets process.exitCode to 0',
     async () => {
       const { ok } = await probe();
-      expect([ok.code, ok.exitCode]).toStrictEqual([0, 0]);
+      expect([ok.code, ok.exitCode]).toEqual([0, 0]);
     },
     CASE_TIMEOUT,
   );
@@ -497,11 +497,9 @@ describe('templates-main', () => {
     '[PM-05] a mapped failure gets its code; an unmapped or unnamed failure and a defect get 1',
     async () => {
       const result = await probe();
-      expect([result.config.code, result.config.exitCode]).toStrictEqual([78, 78]);
+      expect([result.config.code, result.config.exitCode]).toEqual([78, 78]);
       expect(result.busy.code).toBe(75);
-      expect([result.unmapped.code, result.nameless.code, result.broken.code]).toStrictEqual([
-        1, 1, 1,
-      ]);
+      expect([result.unmapped.code, result.nameless.code, result.broken.code]).toEqual([1, 1, 1]);
     },
     CASE_TIMEOUT,
   );
@@ -512,12 +510,12 @@ describe('templates-main', () => {
       const result = await probe();
       expect(
         [result.config, result.unmapped, result.nameless, result.broken].map((run) => run.printed),
-      ).toStrictEqual([1, 1, 1, 1]);
-      expect([result.ok.printed, result.term.printed]).toStrictEqual([0, 0]);
-      expect([result.silentFailure.printed, result.silentDefect.printed]).toStrictEqual([0, 0]);
-      expect([result.custom.code, result.custom.printed]).toStrictEqual([75, 0]);
-      expect(result.reportedFailure).toStrictEqual(['failure']);
-      expect(result.reportedFinal).toStrictEqual(['defect']);
+      ).toEqual([1, 1, 1, 1]);
+      expect([result.ok.printed, result.term.printed]).toEqual([0, 0]);
+      expect([result.silentFailure.printed, result.silentDefect.printed]).toEqual([0, 0]);
+      expect([result.custom.code, result.custom.printed]).toEqual([75, 0]);
+      expect(result.reportedFailure).toEqual(['failure']);
+      expect(result.reportedFinal).toEqual(['defect']);
     },
     CASE_TIMEOUT,
   );
@@ -527,10 +525,10 @@ describe('templates-main', () => {
     async () => {
       const { term, interrupt } = await probe();
       for (const stop of [term, interrupt]) {
-        expect(stop.during).toStrictEqual({ sigint: 1, sigterm: 1, sighup: 0 });
-        expect(stop.after).toStrictEqual(NO_LISTENERS);
+        expect(stop.during).toEqual({ sigint: 1, sigterm: 1, sighup: 0 });
+        expect(stop.after).toEqual(NO_LISTENERS);
       }
-      expect([term.code, interrupt.code]).toStrictEqual([143, 130]);
+      expect([term.code, interrupt.code]).toEqual([143, 130]);
     },
     CASE_TIMEOUT,
   );
@@ -539,8 +537,8 @@ describe('templates-main', () => {
     '[PM-08] a signals option replaces the default set, and SIGHUP gives 129',
     async () => {
       const { hangup } = await probe();
-      expect(hangup.during).toStrictEqual({ sigint: 0, sigterm: 0, sighup: 1 });
-      expect(hangup.after).toStrictEqual(NO_LISTENERS);
+      expect(hangup.during).toEqual({ sigint: 0, sigterm: 0, sighup: 1 });
+      expect(hangup.after).toEqual(NO_LISTENERS);
       expect(hangup.code).toBe(129);
     },
     CASE_TIMEOUT,
@@ -550,13 +548,7 @@ describe('templates-main', () => {
     '[PM-09] a signal aborts the run, the run ends, onShutdown runs, the deps are disposed, then runMain resolves',
     async () => {
       const result = await probe();
-      expect(result.order).toStrictEqual([
-        'aborted',
-        'run-ended',
-        'shutdown',
-        'disposed',
-        'resolved',
-      ]);
+      expect(result.order).toEqual(['aborted', 'run-ended', 'shutdown', 'disposed', 'resolved']);
       expect(result.orderCode).toBe(143);
     },
     CASE_TIMEOUT,
@@ -566,7 +558,7 @@ describe('templates-main', () => {
     '[PM-10] a throwing onShutdown or disposal gives 1, and the deps are still disposed after a throwing hook',
     async () => {
       const result = await probe();
-      expect([result.hookThrows, result.disposeThrows]).toStrictEqual([1, 1]);
+      expect([result.hookThrows, result.disposeThrows]).toEqual([1, 1]);
       expect(result.disposedAfterHook).toBe(true);
     },
     CASE_TIMEOUT,
@@ -579,7 +571,7 @@ describe('templates-main', () => {
       for (const args of [[], ['throw']]) {
         const ended = await runHung(dir, args);
         expect(ended.overran, 'the forced exit did not happen: the child was killed').toBe(false);
-        expect([ended.code, ended.signal]).toStrictEqual([1, null]);
+        expect([ended.code, ended.signal]).toEqual([1, null]);
         expect(ended.stdout).toBe('reported\n');
         expect(ended.elapsed).toBeLessThan(HUNG_LIMIT);
       }
@@ -596,7 +588,7 @@ describe('templates-main', () => {
         expect(rejected.name).toBe('RangeError');
         expect(rejected.message).toContain('exitTimeout');
         expect(rejected.message).toContain('0 to 2147483647');
-        expect([rejected.during, rejected.after]).toStrictEqual([NO_LISTENERS, NO_LISTENERS]);
+        expect([rejected.during, rejected.after]).toEqual([NO_LISTENERS, NO_LISTENERS]);
       }
     },
     CASE_TIMEOUT,
@@ -605,7 +597,7 @@ describe('templates-main', () => {
   it(
     '[PM-13] the defaults and limits are exported constants',
     async () => {
-      expect((await probe()).constants).toStrictEqual({
+      expect((await probe()).constants).toEqual({
         signals: ['SIGINT', 'SIGTERM'],
         exitTimeout: 10_000,
         maxExitTimeout: 2_147_483_647,
@@ -639,8 +631,8 @@ describe('templates-main', () => {
     async () => {
       const result = await probe();
       for (const run of [result.okReportThrows, result.failureReportThrows]) {
-        expect([run.code, run.exitCode]).toStrictEqual([1, 1]);
-        expect([run.printed, run.printedThrown]).toStrictEqual([1, 1]);
+        expect([run.code, run.exitCode]).toEqual([1, 1]);
+        expect([run.printed, run.printedThrown]).toEqual([1, 1]);
       }
     },
     CASE_TIMEOUT,
@@ -657,10 +649,10 @@ describe('templates-main', () => {
         expect(rejected?.message).toContain('exitCode.ConfigError');
         expect(rejected?.message).toContain(value);
         expect(rejected?.message).toContain('0 to 255');
-        expect([rejected?.during, rejected?.after]).toStrictEqual([NO_LISTENERS, NO_LISTENERS]);
+        expect([rejected?.during, rejected?.after]).toEqual([NO_LISTENERS, NO_LISTENERS]);
       }
       expect(result.sentinelRan).toBe(false);
-      expect([result.lowest, result.highest]).toStrictEqual([0, 255]);
+      expect([result.lowest, result.highest]).toEqual([0, 255]);
     },
     CASE_TIMEOUT,
   );

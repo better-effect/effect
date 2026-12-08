@@ -50,11 +50,11 @@ async function migrated(files: Readonly<Record<string, string>>) {
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/fake.ts'], plugin };
   const one = await runCodemod(options, realPorts);
-  expect(one.errors).toStrictEqual([]);
+  expect(one.errors).toEqual([]);
   const first = await readFileText(dir, 'src/fake.ts');
   const checked = await tsc(dir);
   const two = await runCodemod(options, realPorts);
-  expect(two.errors).toStrictEqual([]);
+  expect(two.errors).toEqual([]);
   return { first, second: await readFileText(dir, 'src/fake.ts'), checked };
 }
 

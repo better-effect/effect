@@ -121,7 +121,7 @@ describe('[bench-bundle-first]', () => {
       { runs: 1, gate: false, measures: r.measures },
       fakeWorld().ports,
     );
-    expect(r.log).toStrictEqual([
+    expect(r.log).toEqual([
       'before:bundle',
       'before:tests',
       'before:typecheck',

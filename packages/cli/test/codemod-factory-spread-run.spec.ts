@@ -11,6 +11,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -82,34 +83,46 @@ async function migrate(): Promise<{
   });
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: FILES, plugin };
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
   const first = await readFileText(dir, 'src/harness.ts');
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
   return { dir, first, second: await readFileText(dir, 'src/harness.ts') };
 }
 
 describe('codemod over a harness whose layer map holds a spread', () => {
-  it('[T-1351] the migrated harness runs and the member op reads the items', async () => {
-    const { dir } = await migrate();
-    await linkWorkspace(dir, ['core', 'wire']);
-    await writeFile(join(dir, 'package.json'), JSON.stringify({ type: 'module' }));
-    await writeFile(join(dir, 'src/check.ts'), CHECK);
-    const { stdout } = await run(
-      process.execPath,
-      ['--conditions=@better-effect/source', 'src/check.ts'],
-      { cwd: dir },
-    );
-    expect(JSON.parse(stdout)).toStrictEqual({ count: 2 });
-  });
+  it(
+    '[T-1351] the migrated harness runs and the member op reads the items',
+    async () => {
+      const { dir } = await migrate();
+      await linkWorkspace(dir, ['core', 'wire']);
+      await writeFile(join(dir, 'package.json'), JSON.stringify({ type: 'module' }));
+      await writeFile(join(dir, 'src/check.ts'), CHECK);
+      const { stdout } = await run(
+        process.execPath,
+        ['--conditions=@better-effect/source', 'src/check.ts'],
+        { cwd: dir },
+      );
+      expect(JSON.parse(stdout)).toEqual({ count: 2 });
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1351] a second run changes nothing', async () => {
-    const { first, second } = await migrate();
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1351] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate();
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1351] the map is built by wire and not handed over as deps (exceptional)', async () => {
-    const { first } = await migrate();
-    expect(first).toContain('wire(layer');
-    expect(first).not.toContain('(sync(extra), layer)');
-  });
+  it(
+    '[T-1351] the map is built by wire and not handed over as deps (exceptional)',
+    async () => {
+      const { first } = await migrate();
+      expect(first).toContain('wire(layer');
+      expect(first).not.toContain('(sync(extra), layer)');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

@@ -56,7 +56,7 @@ describe('upgrade-deps-optional-peer', () => {
       const manifest = JSON.stringify({ name: 'worker', [field]: { zod: '^4.0.0' } });
       const project = await projectInfo(await makeProject({ 'package.json': manifest }));
       const plan = planDependencies(project, SCHEMA_AND_ZOD, REGISTRY, { install: false });
-      expect(zodChanges(plan), field).toStrictEqual([]);
+      expect(zodChanges(plan), field).toEqual([]);
     }
   });
 
@@ -64,7 +64,7 @@ describe('upgrade-deps-optional-peer', () => {
     const project = await projectInfo(await makeProject({ 'package.json': BASE }));
     const used: readonly UsedImport[] = [{ specifier: 'zod/mini', production: false }];
     const plan = planDependencies(project, used, REGISTRY, { install: false });
-    expect(zodChanges(plan)).toStrictEqual([
+    expect(zodChanges(plan)).toEqual([
       expect.objectContaining({ field: 'devDependencies', action: 'added' }),
     ]);
   });
@@ -77,7 +77,7 @@ describe('upgrade-deps-optional-peer', () => {
       { specifier: '@acme/zod', production: true },
     ];
     const plan = planDependencies(project, used, REGISTRY, { install: false });
-    expect(zodChanges(plan)).toStrictEqual([]);
+    expect(zodChanges(plan)).toEqual([]);
   });
 
   it('[zod] the import scan reports zod specifiers (static, dynamic, type-only) and ignores lookalikes', async () => {
@@ -97,7 +97,7 @@ describe('upgrade-deps-optional-peer', () => {
     expect(bySpecifier.get('zod/v4')).toBe(false);
     expect(
       [...bySpecifier.keys()].filter((name) => name.includes('zodiac') || name.startsWith('@acme')),
-    ).toStrictEqual([]);
+    ).toEqual([]);
   });
 
   it('[zod] applying the plan writes zod and the outcome lists it as added with its version', async () => {

@@ -156,7 +156,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
-        "export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(route(e), await use(rt.deps)))), {}).then(unwrap);",
+        "export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(route(e), await use(rt)))), {}).then(unwrap);",
       ),
     ),
   },
@@ -310,7 +310,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
         'export async function check(ids: string[]) {',
-        "  const out = unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}));",
+        "  const out = unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}));",
         '  await rt[Symbol.asyncDispose]();',
         '  return out;',
         '}',

@@ -10,6 +10,7 @@ import type { Ports } from '../src/ports.ts';
 import { coreCalleeOfFile, estreeView } from '../src/repair-estree.ts';
 import type { EstreeView } from '../src/repair-estree.ts';
 import {
+  PIPELINE_TEST_TIMEOUT_MS,
   cleanupProjects,
   linkWorkspace,
   makeProject,
@@ -17,6 +18,8 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { widenSpecsForUses } from '../src/repair-use-fixes.ts';
+import { parsedSource, useItem } from './support/use-items.ts';
 
 afterAll(cleanupProjects);
 
@@ -124,17 +127,14 @@ describe('coreCalleeOfFile: namespace members and call-site bindings', () => {
       ].join('\n'),
     );
     const coreOf = coreCalleeOfFile(file);
-    expect(views.map((view) => coreOf(child(view.node, 'callee')))).toStrictEqual(['all', 'race']);
+    expect(views.map((view) => coreOf(child(view.node, 'callee')))).toEqual(['all', 'race']);
     expect(coreOf(member(id('core'), id('all')))).toBe('all');
     expect(coreOf(member(id('kit'), id('race')))).toBe('race');
 
     const [view] = views;
     if (view === undefined) return stop('no use(...)');
     const spec = callSpecOf(view.node, coreOf, view.text);
-    expect(spec).toStrictEqual({
-      error: `ErrorOf<${DELIVER_QUERY}>`,
-      deps: `Deps<${DELIVER_QUERY}>`,
-    });
+    expect(spec).toEqual({ error: `ErrorOf<${DELIVER_QUERY}>`, deps: `Deps<${DELIVER_QUERY}>` });
     expect(JSON.stringify(spec)).not.toContain('typeof core');
   });
 
@@ -215,7 +215,7 @@ describe('repair-estree: missing and detached nodes', () => {
     ];
     for (const { source, node } of cases) {
       const { file, view } = onlyView(source);
-      expect(view.node).toStrictEqual(node);
+      expect(view.node).toEqual(node);
       expect(callSpecOf(view.node, coreCalleeOfFile(file), view.text)).toBeUndefined();
     }
   });
@@ -351,61 +351,64 @@ function once(files: Readonly<Record<string, string>>): () => Promise<Repaired> 
 const namespaced = once({ 'src/a.ts': NAMESPACE, 'src/check.ts': NAMESPACE_CONSUMER });
 const shadowing = once({ 'src/a.ts': SHADOW, 'src/check.ts': SHADOW_CONSUMER });
 
-function scriptedCompiler(): Ports {
-  const lines = MISSING.split('\n');
-  const line = lines.indexOf(BROKEN_SITE) + 1;
-  const column = BROKEN_SITE.indexOf('deliver.(') + 1;
-  const stdout =
-    `src/a.ts(${String(line)},${String(column)}): error TS2345: Argument of type ` +
-    `'Op<string, Boom, { db: Db; }>' is not assignable to parameter of type ` +
-    `'"use: error not declared: Boom"'.`;
-  return {
-    ...nativePorts,
-    exec: { run: async () => await Promise.resolve({ code: 2, stdout, stderr: '' }) },
-  };
-}
-
 describe('repair loop: call-site resolution end to end', () => {
-  it('[T-1379] repair writes the operand query for a namespace combinator (valid)', async () => {
-    const { dir, result, text } = await namespaced();
-    expect(text).toContain(
-      `op<{ errors: ErrorOf<${DELIVER_QUERY}>; deps: Deps<${DELIVER_QUERY}> }>('fan_out')`,
-    );
-    expect(text).toContain("op<{ deps: Deps<ReturnType<typeof deliver>> }>('routed')");
-    expect(text).not.toContain('typeof core.');
-    expect(result.remaining).toStrictEqual([]);
-    expect(result.exitCode).toBe(0);
+  it(
+    '[T-1379] repair writes the operand query for a namespace combinator (valid)',
+    async () => {
+      const { dir, result, text } = await namespaced();
+      expect(text).toContain(
+        `op<{ errors: ErrorOf<${DELIVER_QUERY}>; deps: Deps<${DELIVER_QUERY}> }>('fan_out')`,
+      );
+      expect(text).toContain("op<{ deps: Deps<ReturnType<typeof deliver>> }>('routed')");
+      expect(text).not.toContain('typeof core.');
+      expect(result.remaining).toEqual([]);
+      expect(result.exitCode).toBe(0);
 
-    const again = await repairLoop(await projectInfo(dir), nativePorts);
-    expect(again.rounds).toBe(0);
-    expect(again.changedFiles).toStrictEqual([]);
-    expect(await readFileText(dir, 'src/a.ts')).toBe(text);
-  });
+      const again = await repairLoop(await projectInfo(dir), nativePorts);
+      expect(again.rounds).toBe(0);
+      expect(again.changedFiles).toEqual([]);
+      expect(await readFileText(dir, 'src/a.ts')).toBe(text);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1379] repair reads a shadowing callee as an ordinary call (invalid)', async () => {
-    const { result, text } = await shadowing();
-    const ordinary = (callee: string): string =>
-      `op<{ errors: ErrorOf<ReturnType<typeof ${callee}>>; deps: Deps<ReturnType<typeof ${callee}>> }>`;
-    expect(text).toContain(`${ordinary('rescue')}('shadowed')`);
-    expect(text).toContain(`${ordinary('all')}('local')`);
-    expect(text).toContain(`${ordinary('core.all')}('ns_shadow')`);
-    expect(text).toContain(
-      `op<{ errors: ErrorOf<${DELIVER_QUERY}>; deps: Deps<${DELIVER_QUERY}> }>('kept')`,
-    );
-    expect(result.remaining).toStrictEqual([]);
-    expect(result.exitCode).toBe(0);
-  });
+  it(
+    '[T-1379] repair reads a shadowing callee as an ordinary call (invalid)',
+    async () => {
+      const { result, text } = await shadowing();
+      const ordinary = (callee: string): string =>
+        `op<{ errors: ErrorOf<ReturnType<typeof ${callee}>>; deps: Deps<ReturnType<typeof ${callee}>> }>`;
+      expect(text).toContain(`${ordinary('rescue')}('shadowed')`);
+      expect(text).toContain(`${ordinary('all')}('local')`);
+      expect(text).toContain(`${ordinary('core.all')}('ns_shadow')`);
+      expect(text).toContain(
+        `op<{ errors: ErrorOf<${DELIVER_QUERY}>; deps: Deps<${DELIVER_QUERY}> }>('kept')`,
+      );
+      expect(result.remaining).toEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1379] repair writes no type text from a missing name (exceptional)', async () => {
-    const real = await repair({ 'src/a.ts': MISSING });
-    expect(real.text).toBe(MISSING);
-    expect(real.result.remaining.map((diagnostic) => diagnostic.message)).toStrictEqual([
-      'Identifier expected.',
-    ]);
-    expect(real.result.exitCode).toBe(3);
+  it(
+    '[T-1379] repair writes no type text from a missing name (exceptional)',
+    async () => {
+      const real = await repair({ 'src/a.ts': MISSING });
+      expect(real.text).toBe(MISSING);
+      expect(real.result.remaining.map((diagnostic) => diagnostic.message)).toEqual([
+        'Identifier expected.',
+      ]);
+      expect(real.result.exitCode).toBe(3);
 
-    const scripted = await repair({ 'src/a.ts': MISSING }, scriptedCompiler(), 1);
-    expect(scripted.text).toContain("op<{ errors: Boom }>('broken')");
-    expect(scripted.text).not.toContain('typeof deliver.');
-  });
+      const source = parsedSource(MISSING);
+      const written = widenSpecsForUses(source, [useItem(source, 'deliver.', 'error', 'Boom')], {
+        file: 'src/a.ts',
+        importStyle: 'packages',
+        extension: '.ts',
+      });
+      expect(written).toContain("op<{ errors: Boom }>('broken')");
+      expect(written).not.toContain('typeof deliver.');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

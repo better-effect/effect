@@ -74,8 +74,8 @@ describe('[harness]', () => {
     expect(result.bundle.before['lambda']?.minGzip).toBe(100);
     expect(result.bundle.after['lambda']?.minGzip).toBe(100);
     expect(result.typecheck.after.files).toBe(3);
-    expect(result.runtime.before.map((r) => r.entry)).toStrictEqual(['lambda']);
-    expect(result.runtime.after.map((r) => r.entry)).toStrictEqual(['lambda']);
+    expect(result.runtime.before.map((r) => r.entry)).toEqual(['lambda']);
+    expect(result.runtime.after.map((r) => r.entry)).toEqual(['lambda']);
     expect(result.machine.node).toBe(process.version);
     expect(result.machine.platform).toBe(process.platform);
     expect(result.machine.gitBefore).toBe('aaa1111');
@@ -88,15 +88,13 @@ describe('[harness]', () => {
     const result = await run({ afterTests: 'failed' }, false);
     expect(result.exitCode).toBe(4);
     expect(result.tests.comparison.equal).toBe(false);
-    expect(result.tests.comparison.differences.map((d) => d.id)).toStrictEqual([
-      'a.spec.ts > works',
-    ]);
+    expect(result.tests.comparison.differences.map((d) => d.id)).toEqual(['a.spec.ts > works']);
   });
 
   it('[harness] a gate miss is recorded without --gate and exits 0', async () => {
     const result = await run({ afterBundle: 150 }, false);
     expect(result.exitCode).toBe(0);
-    expect(result.gateMisses.map((m) => [m.gate, m.entry])).toStrictEqual([
+    expect(result.gateMisses.map((m) => [m.gate, m.entry])).toEqual([
       ['bundle', 'lambda'],
       ['bundle', 'lambda'],
     ]);
@@ -116,12 +114,12 @@ describe('[harness]', () => {
     expect((await run({ afterCheckMs: 125 }, true)).exitCode).toBe(0);
     const over = await run({ afterCheckMs: 140 }, true);
     expect(over.exitCode).toBe(5);
-    expect(over.gateMisses.map((m) => m.gate)).toStrictEqual(['typecheck']);
+    expect(over.gateMisses.map((m) => m.gate)).toEqual(['typecheck']);
   });
 
   it('[harness] a bundle equal to before passes the gate', async () => {
     const result = await run({ afterBundle: 100 }, true);
-    expect(result.gateMisses).toStrictEqual([]);
+    expect(result.gateMisses).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
 

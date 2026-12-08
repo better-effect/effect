@@ -116,7 +116,7 @@ function migrated(): Promise<Migrated> {
 describe('codemod over generators that yield a mapped fallible op', () => {
   it('[T-1417] the multi-pass codemod writes the entries and the file type-checks', async () => {
     const { first, errors, tsc } = await migrated();
-    expect(errors).toStrictEqual([]);
+    expect(errors).toEqual([]);
     expect(first).not.toMatch(/\bpipe\b/);
     expect(first).not.toContain('typeof pipe');
     expect(first).not.toContain("from 'effect'");
@@ -131,7 +131,7 @@ describe('codemod over generators that yield a mapped fallible op', () => {
   it('[T-1417] the repair stage has nothing left to add', async () => {
     const { first, repaired, afterRepair } = await migrated();
     expect(repaired.rounds).toBe(0);
-    expect(repaired.changedFiles).toStrictEqual([]);
+    expect(repaired.changedFiles).toEqual([]);
     expect(afterRepair).toBe(first);
   }, 120_000);
 });

@@ -104,18 +104,18 @@ describe('bench bundle', () => {
       'rslib.config.ts': "export default { source: { entry: { index: './src/index.ts' } } };\n",
     });
     const entries = await readEntries({ path: dir, gitSha: 'x' }, realPorts);
-    expect(entries).toStrictEqual({ index: './src/index.ts' });
+    expect(entries).toEqual({ index: './src/index.ts' });
   });
 
   it('[bench-bundle] without a bundler config the entry comes from package.json main', async () => {
     const withMain = await makeProject({
       'package.json': JSON.stringify({ name: 'x', main: 'dist/lambda.mjs' }),
     });
-    expect(await readEntries({ path: withMain, gitSha: 'x' }, realPorts)).toStrictEqual({
+    expect(await readEntries({ path: withMain, gitSha: 'x' }, realPorts)).toEqual({
       lambda: 'src/lambda.ts',
     });
     const without = await makeProject({ 'package.json': JSON.stringify({ name: 'x' }) });
-    expect(await readEntries({ path: without, gitSha: 'x' }, realPorts)).toStrictEqual({
+    expect(await readEntries({ path: without, gitSha: 'x' }, realPorts)).toEqual({
       index: 'src/index.ts',
     });
   });

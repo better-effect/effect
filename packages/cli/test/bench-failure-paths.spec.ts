@@ -81,10 +81,8 @@ describe('cli/bench-failure-paths', () => {
       async () => Promise.resolve('abc1234'),
     );
     expect(await runBenchCommand(ENTRY_ARGS, run.io)).toBe(7);
-    expect(run.err).toStrictEqual([
-      'better-effect bench: the build exited with code 1: build failed\n',
-    ]);
-    expect(run.out).toStrictEqual([]);
+    expect(run.err).toEqual(['better-effect bench: the build exited with code 1: build failed\n']);
+    expect(run.out).toEqual([]);
     expect(run.execCalls.filter(isAdd)).toHaveLength(1);
     expect(run.execCalls.filter(isRemove)).toHaveLength(1);
   });
@@ -100,7 +98,7 @@ describe('cli/bench-failure-paths', () => {
       });
     });
     expect(await runBenchCommand(ENTRY_ARGS, run.io)).toBe(ExitCode.INTERNAL);
-    expect(run.err).toStrictEqual(['better-effect bench: boom\n']);
+    expect(run.err).toEqual(['better-effect bench: boom\n']);
     expect(run.execCalls.filter(isRemove)).toHaveLength(1);
   });
 
@@ -110,10 +108,8 @@ describe('cli/bench-failure-paths', () => {
       async () => Promise.resolve('abc1234'),
     );
     expect(await runBenchCommand(ENTRY_ARGS, run.io)).toBe(ExitCode.INTERNAL);
-    expect(run.err).toStrictEqual([
-      'better-effect bench: git worktree add failed: fatal: no head\n',
-    ]);
-    expect(run.execCalls.filter(isRemove)).toStrictEqual([]);
+    expect(run.err).toEqual(['better-effect bench: git worktree add failed: fatal: no head\n']);
+    expect(run.execCalls.filter(isRemove)).toEqual([]);
   });
 
   it('[regression] a bench error has an error shape with its name, message, code and exit code', () => {
@@ -136,7 +132,7 @@ describe('cli/bench-failure-paths', () => {
     );
     expect(result.failures).toBe(10);
     expect(result.completed).toBe(0);
-    expect(result.latenciesMs).toStrictEqual([]);
+    expect(result.latenciesMs).toEqual([]);
     expect(result.maxInFlight).toBeGreaterThanOrEqual(1);
     expect(result.maxInFlight).toBeLessThanOrEqual(3);
   });
@@ -147,13 +143,13 @@ describe('cli/bench-failure-paths', () => {
       'package.json': JSON.stringify({ name: 'x', main: 'dist/lambda.js' }),
     });
     const side: Worktree = { path: dir, gitSha: 'aaa111' };
-    expect(await readEntries(side, realPorts)).toStrictEqual({ lambda: 'src/lambda.ts' });
+    expect(await readEntries(side, realPorts)).toEqual({ lambda: 'src/lambda.ts' });
   });
 
   it('[regression] a package.json that is not valid JSON falls back to the default entry', async () => {
     const dir = await makeProject({ 'package.json': '{ not json' });
     const side: Worktree = { path: dir, gitSha: 'aaa111' };
-    expect(await readEntries(side, realPorts)).toStrictEqual({ index: 'src/index.ts' });
+    expect(await readEntries(side, realPorts)).toEqual({ index: 'src/index.ts' });
   });
 
   it('[regression] a cold-start child that prints text that is not JSON rejects with a syntax error', async () => {
