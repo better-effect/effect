@@ -83,7 +83,7 @@ describe('Q23 no aliases for renamed rules', () => {
       const text = readFileSync(path.join(SOURCE_ROOT, file), 'utf8');
       return ALIAS_KIT_NAMES.some((name) => text.includes(name));
     });
-    expect(holders).toEqual([]);
+    expect(holders).toStrictEqual([]);
     expect(existsSync(path.join(SOURCE_ROOT, 'kit', 'alias-rule.ts'))).toBe(false);
     expect(existsSync(path.join(SOURCE_ROOT, 'kit', 'rule-aliases.ts'))).toBe(false);
   });

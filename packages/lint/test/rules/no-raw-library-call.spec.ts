@@ -377,8 +377,8 @@ function registered(): YagniRule {
 
 describe('no-raw-library-call options', () => {
   it('[no-raw-library-call] the exported defaults are the documented ones', () => {
-    expect(DEFAULT_ALLOW).toEqual([]);
-    expect(DEFAULT_AIRLOCK_DIRS).toEqual(['airlocks']);
+    expect(DEFAULT_ALLOW).toStrictEqual([]);
+    expect(DEFAULT_AIRLOCK_DIRS).toStrictEqual(['airlocks']);
   });
 
   it('[no-raw-library-call] valid option values are accepted', () => {
