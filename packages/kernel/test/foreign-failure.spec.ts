@@ -28,8 +28,8 @@ async function caughtPromise(pending: Promise<unknown>): Promise<unknown> {
   }
 }
 
-function foreignFailureMessage(donor: string, taker: string): string {
-  return `${taker} received a failure signal from ${donor}; call fail() with the context of the running op`;
+function foreignFailureMessage(donorName: string, takerName: string): string {
+  return `${takerName} received a failure signal from ${donorName}; call fail() with the context of the running op`;
 }
 
 function donor(leak: Leak, name = 'donor') {
