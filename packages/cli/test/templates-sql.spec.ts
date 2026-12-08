@@ -24,7 +24,7 @@ describe('cli/templates-sql', () => {
   it('[SQ-01] an import of one driver airlock writes sql-failures.ts and that driver, in registry order (valid)', async () => {
     for (const module of DRIVER_MODULES) {
       const { dir, result } = await generated({ 'src/a.ts': importOf(module) });
-      expect(result).toEqual([written(FAILURES_ID), written(moduleId(module))]);
+      expect(result).toStrictEqual([written(FAILURES_ID), written(moduleId(module))]);
       for (const id of [FAILURES_ID, moduleId(module)]) {
         const template = sqlTemplate(id === FAILURES_ID ? 'sql-failures' : module);
         expect(await readFileText(dir, id)).toBe(template.text(PACKAGES_STYLE));
@@ -35,7 +35,7 @@ describe('cli/templates-sql', () => {
   it('[SQ-02] an import of all three driver airlocks writes airlocks/sql-failures.ts once and airlocks/pg.ts, airlocks/mysql.ts and airlocks/sqlite.ts, four entries in all (valid)', async () => {
     const source = DRIVER_MODULES.map(importOf).join('');
     const { result } = await generated({ 'src/a.ts': source });
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       written(FAILURES_ID),
       ...DRIVER_MODULES.map((module) => written(moduleId(module))),
     ]);
@@ -46,10 +46,10 @@ describe('cli/templates-sql', () => {
       'src/a.ts': importOf('pg'),
       [FAILURES_ID]: '// mine\n',
     });
-    expect(mineFailures.result).toEqual([present(FAILURES_ID), written(moduleId('pg'))]);
+    expect(mineFailures.result).toStrictEqual([present(FAILURES_ID), written(moduleId('pg'))]);
     expect(await readFileText(mineFailures.dir, FAILURES_ID)).toBe('// mine\n');
     const minePg = await generated({ 'src/a.ts': importOf('pg'), [moduleId('pg')]: '// mine\n' });
-    expect(minePg.result).toEqual([written(FAILURES_ID), present(moduleId('pg'))]);
+    expect(minePg.result).toStrictEqual([written(FAILURES_ID), present(moduleId('pg'))]);
     expect(await readFileText(minePg.dir, moduleId('pg'))).toBe('// mine\n');
   });
 
@@ -81,13 +81,13 @@ describe('cli/templates-sql', () => {
     const existing = Object.values(TEMPLATES)
       .map((template) => template.path)
       .filter((id) => EXISTING_IDS.includes(id));
-    expect(existing).toEqual(EXISTING_IDS);
+    expect(existing).toStrictEqual(EXISTING_IDS);
     const imports = EXISTING_IDS.map(
       (id, index) =>
         `import { v${String(index)} } from '../${id}';\nexport { v${String(index)} };\n`,
     ).join('');
     const { dir, result } = await generated({ 'src/a.ts': imports });
-    expect(result.map((entry) => entry.module)).toEqual(EXISTING_IDS);
+    expect(result.map((entry) => entry.module)).toStrictEqual(EXISTING_IDS);
     expect(result.every((entry) => entry.status === 'written')).toBe(true);
     for (const template of Object.values(TEMPLATES)) {
       if (!EXISTING_IDS.includes(template.path)) continue;

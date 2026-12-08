@@ -73,7 +73,7 @@ describe('airlocks/node: valid Node calls', () => {
   it('[AN-01] readTextOp returns the file text as an ok value', async () => {
     const { file } = await scratchFile('hello');
 
-    await expect(run(readTextOp(file))).resolves.toEqual(okWith('hello'));
+    await expect(run(readTextOp(file))).resolves.toStrictEqual(okWith('hello'));
   });
 
   it('[AN-02] writeTextOp and createTextOp create the missing parent folders', async () => {
@@ -81,8 +81,8 @@ describe('airlocks/node: valid Node calls', () => {
     const written = join(folder, 'deep', 'er', 'written.txt');
     const created = join(folder, 'other', 'er', 'created.txt');
 
-    await expect(run(writeTextOp(written, 'one'))).resolves.toEqual(done);
-    await expect(run(createTextOp(created, 'two'))).resolves.toEqual(done);
+    await expect(run(writeTextOp(written, 'one'))).resolves.toStrictEqual(done);
+    await expect(run(createTextOp(created, 'two'))).resolves.toStrictEqual(done);
 
     await expect(readFile(written, 'utf8')).resolves.toBe('one');
     await expect(readFile(created, 'utf8')).resolves.toBe('two');
@@ -92,20 +92,22 @@ describe('airlocks/node: valid Node calls', () => {
     const { folder, file } = await scratchFile();
     await symlink('nowhere', join(folder, 'dangling'));
 
-    await expect(run(entryExistsOp(file))).resolves.toEqual(okWith(true));
-    await expect(run(entryExistsOp(join(folder, 'dangling')))).resolves.toEqual(okWith(true));
-    await expect(run(entryExistsOp(join(folder, 'absent')))).resolves.toEqual(okWith(false));
-    await expect(run(entryExistsOp(join(file, 'below')))).resolves.toEqual(okWith(false));
+    await expect(run(entryExistsOp(file))).resolves.toStrictEqual(okWith(true));
+    await expect(run(entryExistsOp(join(folder, 'dangling')))).resolves.toStrictEqual(okWith(true));
+    await expect(run(entryExistsOp(join(folder, 'absent')))).resolves.toStrictEqual(okWith(false));
+    await expect(run(entryExistsOp(join(file, 'below')))).resolves.toStrictEqual(okWith(false));
   });
 
   it('[AN-04] entryKindOp tells a file, a directory, another kind and a missing path apart', async () => {
     const { folder, file } = await scratchFile();
 
-    await expect(run(entryKindOp(file))).resolves.toEqual(okWith('file'));
-    await expect(run(entryKindOp(folder))).resolves.toEqual(okWith('directory'));
-    await expect(run(entryKindOp('/dev/null'))).resolves.toEqual(okWith('other'));
-    await expect(run(entryKindOp(join(folder, 'absent')))).resolves.toEqual(okWith('missing'));
-    await expect(run(entryKindOp(join(file, 'below')))).resolves.toEqual(okWith('missing'));
+    await expect(run(entryKindOp(file))).resolves.toStrictEqual(okWith('file'));
+    await expect(run(entryKindOp(folder))).resolves.toStrictEqual(okWith('directory'));
+    await expect(run(entryKindOp('/dev/null'))).resolves.toStrictEqual(okWith('other'));
+    await expect(run(entryKindOp(join(folder, 'absent')))).resolves.toStrictEqual(
+      okWith('missing'),
+    );
+    await expect(run(entryKindOp(join(file, 'below')))).resolves.toStrictEqual(okWith('missing'));
   });
 
   it('[AN-05] listOp, linkOp, realpathOp, renameOp and removeOp do their one file call', async () => {
@@ -116,16 +118,18 @@ describe('airlocks/node: valid Node calls', () => {
     await writeFile(join(real, 'a.txt'), 'inside');
     await writeFile(join(real, 'b.txt'), 'second');
 
-    await expect(run(listOp(real))).resolves.toEqual(okWith(['a.txt', 'b.txt']));
-    await expect(run(linkOp(real, alias))).resolves.toEqual(done);
+    await expect(run(listOp(real))).resolves.toStrictEqual(okWith(['a.txt', 'b.txt']));
+    await expect(run(linkOp(real, alias))).resolves.toStrictEqual(done);
     expect((await lstat(alias)).isSymbolicLink()).toBe(true);
     await expect(readFile(join(alias, 'a.txt'), 'utf8')).resolves.toBe('inside');
     const resolved = await run(realpathOp(real));
-    await expect(run(realpathOp(alias))).resolves.toEqual(resolved);
-    await expect(run(renameOp(join(real, 'b.txt'), join(real, 'c.txt')))).resolves.toEqual(done);
-    await expect(run(removeOp(join(real, 'a.txt')))).resolves.toEqual(done);
-    await expect(run(removeOp(join(folder, 'absent')))).resolves.toEqual(done);
-    await expect(run(listOp(real))).resolves.toEqual(okWith(['c.txt']));
+    await expect(run(realpathOp(alias))).resolves.toStrictEqual(resolved);
+    await expect(run(renameOp(join(real, 'b.txt'), join(real, 'c.txt')))).resolves.toStrictEqual(
+      done,
+    );
+    await expect(run(removeOp(join(real, 'a.txt')))).resolves.toStrictEqual(done);
+    await expect(run(removeOp(join(folder, 'absent')))).resolves.toStrictEqual(done);
+    await expect(run(listOp(real))).resolves.toStrictEqual(okWith(['c.txt']));
   });
 
   it(
@@ -134,7 +138,7 @@ describe('airlocks/node: valid Node calls', () => {
       const folder = await scratch();
       const script = "process.stderr.write('boom'); process.exit(3);";
 
-      await expect(run(execOp(process.execPath, ['-e', script], folder))).resolves.toEqual(
+      await expect(run(execOp(process.execPath, ['-e', script], folder))).resolves.toStrictEqual(
         okWith({ code: 3, stdout: '', stderr: 'boom' }),
       );
     },

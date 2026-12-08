@@ -65,8 +65,8 @@ describe('cli/repair-timeout-error-import', () => {
       expect(text).toContain('op<{ errors:');
       expect(text).toContain('TimeoutLimitError');
       expect(text).not.toMatch(/\bTimeout\b/);
-      expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'Op', 'TimeoutLimitError']);
-      expect(result.remaining).toEqual([]);
+      expect(typeImports(text)).toStrictEqual(['Deps', 'ErrorOf', 'Op', 'TimeoutLimitError']);
+      expect(result.remaining).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -78,7 +78,7 @@ describe('cli/repair-timeout-error-import', () => {
       const { dir, text } = await repaired();
       const again = await repairLoop(await projectInfo(dir), realPorts);
       expect(again.rounds).toBe(0);
-      expect(again.changedFiles).toEqual([]);
+      expect(again.changedFiles).toStrictEqual([]);
       expect(await readFileText(dir, 'src/a.ts')).toBe(text);
     },
     PIPELINE_TEST_TIMEOUT_MS,

@@ -288,12 +288,12 @@ describe('check-tests-frozen', () => {
     track(dir, MOVED_TEST, EDITED_TEXT);
     const staged = await run([redSha], dir);
     expect(staged.code, staged.text).toBe(1);
-    expect(listedPaths(staged)).toEqual([MOVED_TEST, RED_TEST]);
+    expect(listedPaths(staged)).toStrictEqual([MOVED_TEST, RED_TEST]);
 
     commitStaged(dir, 'move and edit the spec');
     const committed = await run([redSha, '--committed'], dir);
     expect(committed.code, committed.text).toBe(1);
-    expect(listedPaths(committed)).toEqual([MOVED_TEST, RED_TEST]);
+    expect(listedPaths(committed)).toStrictEqual([MOVED_TEST, RED_TEST]);
   });
 
   it('[FT-33] identical frozen files pair one to one and an unrelated move of the same bytes does not split a move', async () => {
@@ -328,14 +328,14 @@ describe('check-tests-frozen', () => {
     commitStaged(inward.dir, 'move a source file into a test folder');
     const intoTest = await run([inward.redSha, '--committed'], inward.dir);
     expect(intoTest.code, intoTest.text).toBe(1);
-    expect(listedPaths(intoTest)).toEqual([FREE_SOURCE_INTO_TEST]);
+    expect(listedPaths(intoTest)).toStrictEqual([FREE_SOURCE_INTO_TEST]);
 
     const outward = makeRepo();
     moveFile(outward.dir, RED_TEST, TEST_INTO_SOURCE);
     commitStaged(outward.dir, 'move a spec into the source folder');
     const outOfTest = await run([outward.redSha, '--committed'], outward.dir);
     expect(outOfTest.code, outOfTest.text).toBe(1);
-    expect(listedPaths(outOfTest)).toEqual([RED_TEST]);
+    expect(listedPaths(outOfTest)).toStrictEqual([RED_TEST]);
   });
 
   it('[FT-35] [regression] a move that also makes the spec executable reports both paths', async () => {
@@ -346,7 +346,7 @@ describe('check-tests-frozen', () => {
     expect(git(dir, ['ls-tree', 'HEAD', '--', MOVED_TEST])).toContain('100755 blob');
     const result = await run([redSha, '--committed'], dir);
     expect(result.code, result.text).toBe(1);
-    expect(listedPaths(result)).toEqual([MOVED_TEST, RED_TEST]);
+    expect(listedPaths(result)).toStrictEqual([MOVED_TEST, RED_TEST]);
   });
 
   it('[FT-36] a spec with a non-ASCII name and a space moved with the same bytes counts as unchanged', async () => {
@@ -382,13 +382,13 @@ describe('check-tests-frozen', () => {
     renameSync(path.join(dir, RED_TEST), path.join(dir, MOVED_TEST));
     const result = await run([redSha], dir);
     expect(result.code, result.text).toBe(1);
-    expect(listedPaths(result)).toEqual([MOVED_TEST, RED_TEST]);
+    expect(listedPaths(result)).toStrictEqual([MOVED_TEST, RED_TEST]);
   });
 
   it('[FT-38] the raw diff reader reads every record by position and refuses a broken one', () => {
-    expect(parseRawDiff('')).toEqual(ok([]));
+    expect(parseRawDiff('')).toStrictEqual(ok([]));
     const output = [RAW_MODIFY, COLON_PATH, RAW_RENAME, RED_TEST, MOVED_TEST, ''].join('\0');
-    expect(parseRawDiff(output)).toEqual(
+    expect(parseRawDiff(output)).toStrictEqual(
       ok([
         {
           status: 'M',
