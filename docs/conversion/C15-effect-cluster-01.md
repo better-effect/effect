@@ -832,7 +832,7 @@ Package fate: see package summary (`cluster/index`)
 |---|---|---|---|---|
 | `K8sHttpClient` | class | `out-of-scope` | `const kc = new KubeConfig(); kc.loadFromCluster(); const core = kc.makeApiClient(CoreV1Api)`; then `deps: { core: CoreV1Api }` | A dep in the deps object (CC-03); the client reads the in-cluster token and CA itself |
 | `layer` | const | `not-needed` | `wire({ core: () => { const kc = new KubeConfig(); kc.loadFromCluster(); return kc.makeApiClient(CoreV1Api); } })` | No layers (CC-08) |
-| `makeGetPods` | const | `out-of-scope` | `const getPods = memo(airlock({ classify: toK8sError })(() => core.listNamespacedPod({ namespace, fieldSelector: 'status.phase=Running' })), { ttl: () => 10_000, shareInFlight: true })` | `@better-effect/cache` `memo` gives the short TTL and shared in-flight request |
+| `makeGetPods` | const | `out-of-scope` | `const getPods = memo(airlock({ classify: toK8sError })(() => core.listNamespacedPod({ namespace, fieldSelector: 'status.phase=Running' })), { ttl: () => 10_000, inFlight: 'share' })` | `@better-effect/cache` `memo` gives the short TTL and shared in-flight request |
 | `makeCreatePod` | const | `out-of-scope` | `resource(() => core.createNamespacedPod({ namespace, body: spec }), (pod) => core.deleteNamespacedPod({ name: pod.metadata!.name!, namespace }))`, then `retry(readPod(name), { retryIf: (p) => !isReady(p), delay: 3_000, times: 100 })` | `await using` deletes the pod on success, failure and abort (CC-05) |
 | `PodStatus` | class | `out-of-scope` | `import type { V1PodStatus } from '@kubernetes/client-node'` | Typed by the client; validate only if you distrust your own API server |
 | `Pod` | class | `out-of-scope` | `import type { V1Pod } from '@kubernetes/client-node'`; `const isReady = (p: V1Pod) => p.status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'True') ?? false` |  |
@@ -848,7 +848,7 @@ A Kubernetes client inside a standard library. Kubernetes publishes one too, and
 **Not ours to ship; write or use this instead** (`out-of-scope`, 5)
 
 - `K8sHttpClient.K8sHttpClient` → `const kc = new KubeConfig(); kc.loadFromCluster(); const core = kc.makeApiClient(CoreV1Api)`; then `deps: { core: CoreV1Api }`
-- `K8sHttpClient.makeGetPods` → `const getPods = memo(airlock({ classify: toK8sError })(() => core.listNamespacedPod({ namespace, fieldSelector: 'status.phase=Running' })), { ttl: () => 10_000, shareInFlight: true })`
+- `K8sHttpClient.makeGetPods` → `const getPods = memo(airlock({ classify: toK8sError })(() => core.listNamespacedPod({ namespace, fieldSelector: 'status.phase=Running' })), { ttl: () => 10_000, inFlight: 'share' })`
 - `K8sHttpClient.makeCreatePod` → `resource(() => core.createNamespacedPod({ namespace, body: spec }), (pod) => core.deleteNamespacedPod({ name: pod.metadata!.name!, namespace }))`, then `retry(readPod(name), { retryIf: (p) => !isReady(p), delay: 3_000, times: 100 })`
 - `K8sHttpClient.PodStatus` → `import type { V1PodStatus } from '@kubernetes/client-node'`
 - `K8sHttpClient.Pod` → `import type { V1Pod } from '@kubernetes/client-node'`; `const isReady = (p: V1Pod) => p.status?.conditions?.some((c) => c.type === 'Ready' && c.status === 'True') ?? false`

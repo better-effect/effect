@@ -1539,7 +1539,15 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-floating-promises',
-      internal: [changedError({ ignoreVoid: false, ignoreIIFE: false })],
+      internal: [
+        {
+          gate: 'root',
+          level: 'error',
+          files: TS,
+          options: [{ ignoreVoid: false, ignoreIIFE: false }],
+        },
+        changedError({ ignoreVoid: false, ignoreIIFE: false }),
+      ],
       goal: 'Borrowed: promises are awaited or handled',
       severity: 'error',
       needs: 'types',
