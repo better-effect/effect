@@ -316,6 +316,9 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@better-effect/test':
         specifier: workspace:*
         version: link:../test
