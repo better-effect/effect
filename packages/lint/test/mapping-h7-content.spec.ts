@@ -113,6 +113,20 @@ describe('mapping H7 content', () => {
     }
   });
 
+  it('[V-16] memo texts name inFlight, not shareInFlight', () => {
+    const offenders = [
+      ...MAPPING.filter((entry) => entry.replacement.includes('shareInFlight')).map(
+        (entry) => entry.key,
+      ),
+      ...MODULE_FATES.filter((fate) => fate.target.includes('shareInFlight')).map(
+        (fate) => fate.module,
+      ),
+    ];
+    expect(offenders).toStrictEqual([]);
+    expect(entryOf('Effect', 'cachedWithTTL').replacement).toContain("inFlight: 'share'");
+    expect(MODULE_FATES.find((fate) => fate.module === 'Cache')?.target).toContain('inFlight');
+  });
+
   it('[h7-content] entry points and detached work live in recipes', () => {
     const runtime = MODULE_FATES.find((fate) => fate.module === 'Runtime');
     expect(runtime?.target).toContain('process-main recipe');
