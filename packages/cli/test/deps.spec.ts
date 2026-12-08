@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
@@ -9,9 +10,19 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  writeTree,
 } from './support/project.ts';
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
+const RELEASE_PACKAGE_NAMES = [
+  '@better-effect/core',
+  '@better-effect/wire',
+  '@better-effect/cache',
+  '@better-effect/schedule',
+  '@better-effect/test',
+  '@better-effect/kit',
+  '@better-effect/schema',
+] as const;
 const REGISTRY: DepSource = { kind: 'registry' };
 
 const ORIGINAL = `{
@@ -44,9 +55,9 @@ function recordingExec(code: number, stderr: string): { exec: Exec; calls: strin
   return {
     calls,
     exec: {
-      run: (command, args) => {
+      run: async (command, args) => {
         calls.push([command, ...args]);
-        return Promise.resolve({ code, stdout: '', stderr });
+        return await Promise.resolve({ code, stdout: '', stderr });
       },
     },
   };
@@ -56,11 +67,67 @@ function portsWith(exec: Exec): Ports {
   return { ...realPorts, exec };
 }
 
-async function parsed(dir: string): Promise<Record<string, Record<string, string> | undefined>> {
-  return JSON.parse(await readFileText(dir, 'package.json')) as Record<
-    string,
-    Record<string, string> | undefined
-  >;
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function objectOf(value: unknown): Readonly<Record<string, unknown>> {
+  return isRecord(value) ? value : {};
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+async function parsed(dir: string): Promise<Readonly<Record<string, unknown>>> {
+  return objectOf(JSON.parse(await readFileText(dir, 'package.json')));
+}
+
+function changeWith(fields: Readonly<Record<string, string>>): unknown {
+  return expect.objectContaining(fields);
+}
+
+async function rejectionOf(run: Promise<unknown>): Promise<Error | undefined> {
+  const [settled] = await Promise.allSettled([run]);
+  const reason: unknown = settled.status === 'rejected' ? settled.reason : undefined;
+  return reason instanceof Error ? reason : undefined;
+}
+
+async function thrownBy(run: () => unknown): Promise<Error | undefined> {
+  return await rejectionOf(Promise.resolve().then(run));
+}
+
+async function planUnknownPackage(): Promise<() => unknown> {
+  const dir = await makeProject({ 'package.json': ORIGINAL });
+  const project = await projectInfo(dir);
+  return () =>
+    planDependencies(project, [{ specifier: '@better-effect/nope', production: true }], REGISTRY);
+}
+
+async function planMissingTarball(): Promise<() => unknown> {
+  const dir = await makeProject({ 'package.json': ORIGINAL });
+  const source: DepSource = {
+    kind: 'tarballs',
+    dir: join(dir, 'vendor'),
+    files: ['better-effect-core-0.0.0.tgz'],
+  };
+  const project = await projectInfo(dir);
+  return () =>
+    planDependencies(project, [{ specifier: '@better-effect/cache', production: true }], source);
+}
+
+async function applyToArrayManifest(): Promise<{
+  readonly failure: Error | undefined;
+  readonly calls: readonly string[][];
+  readonly text: string;
+}> {
+  const dir = await makeProject({ 'package.json': ORIGINAL });
+  const project = await projectInfo(dir);
+  await writeTree(dir, { 'package.json': '[]' });
+  const { exec, calls } = recordingExec(0, '');
+  const plan = { packageJsonPath: 'package.json', changes: [], install: true };
+  const failure = await rejectionOf(applyDependencies(project, plan, portsWith(exec)));
+  return { failure, calls, text: await readFileText(dir, 'package.json') };
 }
 
 afterAll(cleanupProjects);
@@ -72,18 +139,10 @@ describe('deps', () => {
     const plan = planDependencies(project, ROUTER_IMPORTS, REGISTRY, { install: false });
     expect(plan.changes).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ name: 'effect', field: 'dependencies', action: 'removed' }),
-        expect.objectContaining({
-          name: '@effect/platform',
-          field: 'devDependencies',
-          action: 'removed',
-        }),
-        expect.objectContaining({
-          name: '@effect/vitest',
-          field: 'devDependencies',
-          action: 'removed',
-        }),
-        expect.objectContaining({ name: 'effect', field: 'pnpm.overrides', action: 'removed' }),
+        changeWith({ name: 'effect', field: 'dependencies', action: 'removed' }),
+        changeWith({ name: '@effect/platform', field: 'devDependencies', action: 'removed' }),
+        changeWith({ name: '@effect/vitest', field: 'devDependencies', action: 'removed' }),
+        changeWith({ name: 'effect', field: 'pnpm.overrides', action: 'removed' }),
       ]),
     );
     await applyDependencies(project, plan, portsWith(recordingExec(0, '').exec));
@@ -118,11 +177,7 @@ describe('deps', () => {
     const used = [...ROUTER_IMPORTS, { specifier: '@better-effect/test', production: false }];
     const plan = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
     expect(plan.changes).toContainEqual(
-      expect.objectContaining({
-        name: '@better-effect/test',
-        field: 'devDependencies',
-        action: 'added',
-      }),
+      changeWith({ name: '@better-effect/test', field: 'devDependencies', action: 'added' }),
     );
   });
 
@@ -134,7 +189,7 @@ describe('deps', () => {
     ];
     const plan = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
     const core = plan.changes.filter((c) => c.name === '@better-effect/core');
-    expect(core).toEqual([expect.objectContaining({ field: 'dependencies', action: 'added' })]);
+    expect(core).toEqual([changeWith({ field: 'dependencies', action: 'added' })]);
   });
 
   it('[deps] tarball mode writes file: specifiers relative to package.json', async () => {
@@ -169,16 +224,65 @@ describe('deps', () => {
   });
 
   it('[deps] a missing tarball throws an error that names the package', async () => {
-    const dir = await makeProject({ 'package.json': ORIGINAL });
-    const source: DepSource = {
-      kind: 'tarballs',
-      dir: join(dir, 'vendor'),
-      files: ['better-effect-core-0.0.0.tgz'],
-    };
-    const project = await projectInfo(dir);
-    expect(() =>
-      planDependencies(project, [{ specifier: '@better-effect/cache', production: true }], source),
-    ).toThrow(/@better-effect\/cache/);
+    expect(await planMissingTarball()).toThrow(/@better-effect\/cache/);
+  });
+
+  it('[deps] a missing tarball is refused with a MissingTarballError', async () => {
+    expect((await thrownBy(await planMissingTarball()))?.name).toBe('MissingTarballError');
+  });
+
+  it('[deps] [regression] planning for a package without a release version throws at once with that message', async () => {
+    expect(await planUnknownPackage()).toThrow(
+      /^unknown better-effect package @better-effect\/nope: no release version$/,
+    );
+  });
+
+  it('[deps] a package without a release version is refused with an UnknownPackageError', async () => {
+    expect((await thrownBy(await planUnknownPackage()))?.name).toBe('UnknownPackageError');
+  });
+
+  it('[deps] [regression] a manifest that is an array rejects with "package.json is not a JSON object", writes nothing and runs no install', async () => {
+    const { failure, calls, text } = await applyToArrayManifest();
+    expect(failure?.message).toBe('package.json is not a JSON object');
+    expect(calls).toEqual([]);
+    expect(text).toBe('[]');
+  });
+
+  it('[deps] a manifest that is an array is refused with a ManifestShapeError', async () => {
+    const { failure } = await applyToArrayManifest();
+    expect(failure?.name).toBe('ManifestShapeError');
+  });
+
+  it('[deps] the release versions cannot be changed at run time', async () => {
+    const manifest = await parsed(join(import.meta.dirname, '..'));
+    const version = manifest['version'];
+    expect(typeof version).toBe('string');
+    const expected = Object.fromEntries(
+      RELEASE_PACKAGE_NAMES.map((name) => [name, typeof version === 'string' ? version : '']),
+    );
+    expect(RELEASE_VERSIONS).toEqual(expected);
+    expect(Object.isFrozen(RELEASE_VERSIONS)).toBe(true);
+  });
+
+  it('[deps] the source file stays covered by changed-lint', async () => {
+    const root = join(import.meta.dirname, '..', '..', '..');
+    const listedValue: unknown = JSON.parse(
+      await readFile(join(root, 'tools/scripts/changed-lint-listed.json'), 'utf8'),
+    );
+    const listed = isStringArray(listedValue) ? listedValue : [];
+    expect(listed).toContain('packages/cli/src/deps.ts');
+  });
+
+  it('[deps] [regression] the source file has no rule exceptions', async () => {
+    const root = join(import.meta.dirname, '..', '..', '..');
+    const configPaths = [
+      '.oxlintrc.json',
+      'packages/lint/src/catalogue/globs.ts',
+      'eslint.config.ts',
+    ];
+    for (const path of configPaths) {
+      expect(await readFile(join(root, path), 'utf8')).not.toContain('packages/cli/src/deps.ts');
+    }
   });
 
   it('[deps] kit style adds only the kit package', async () => {
@@ -212,7 +316,7 @@ describe('deps', () => {
     const text = await readFileText(dir, 'package.json');
     expect(text.startsWith('{\n\t"name"')).toBe(true);
     expect(text.endsWith('\n')).toBe(false);
-    const after = JSON.parse(text) as Record<string, unknown>;
+    const after = objectOf(JSON.parse(text));
     expect(Object.keys(after)).toEqual([
       'name',
       'version',
@@ -220,7 +324,7 @@ describe('deps', () => {
       'devDependencies',
       'engines',
     ]);
-    expect(Object.keys(after['dependencies'] as Record<string, string>)).toEqual([
+    expect(Object.keys(objectOf(after['dependencies']))).toEqual([
       '@aws-sdk/client-sqs',
       '@better-effect/cache',
       '@better-effect/core',

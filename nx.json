@@ -9,7 +9,6 @@
   "namedInputs": {
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
-      "{workspaceRoot}/tools/scripts/not-implemented.d.ts",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/tools/rslib/lowered-using.json"

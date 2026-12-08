@@ -510,21 +510,4 @@ describe('wire/wire-inputs', () => {
     },
     COMPILE_TIMEOUT_MS,
   );
-
-  it(
-    '[wire-inputs:21] a scratch consumer that imports a notImplemented() stub compiles clean',
-    () => {
-      expectClean(
-        compileScratch(
-          'probe.ts',
-          "import { greet } from './stubbed.ts'; export const greeting: string = greet('x');\n",
-          {
-            'stubbed.ts':
-              'export function greet(name: string): string { throw notImplemented(name); }\n',
-          },
-        ),
-      );
-    },
-    COMPILE_TIMEOUT_MS,
-  );
 });

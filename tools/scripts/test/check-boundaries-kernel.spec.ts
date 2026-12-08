@@ -160,11 +160,26 @@ describe('check-boundaries with the shipped rules and every project of the repos
     );
   });
 
-  it('[BK-08] cli lists the kernel as a development dependency', () => {
-    expect(kernelEntries('packages/cli/package.json')).toStrictEqual(KERNEL_AS_DEV_DEPENDENCY);
+  it('[BK-08] cache and cli list the kernel only as a workspace development dependency', () => {
+    const files = ['packages/cache/package.json', 'packages/cli/package.json'];
+    expect(Object.fromEntries(files.map((file) => [file, kernelEntries(file)]))).toStrictEqual(
+      Object.fromEntries(files.map((file) => [file, KERNEL_AS_DEV_DEPENDENCY])),
+    );
   });
 
   it('[BK-09] the plugin may not depend on a project that has another scope tag', () => {
     expect(acceptedOf([['lint', 'elsewhere']])).toStrictEqual([]);
+  });
+
+  it('[BK-10] [regression] cache, cli and lint reference the kernel library config', () => {
+    const packages = ['cache', 'cli', 'lint'];
+    const referenced = packages.map((name) => {
+      const references = field(readJson(`packages/${name}/tsconfig.lib.json`), 'references');
+      const paths = Array.isArray(references)
+        ? references.map((reference: unknown) => field(reference, 'path'))
+        : [];
+      return [name, paths.includes('../kernel/tsconfig.lib.json')];
+    });
+    expect(Object.fromEntries(referenced)).toStrictEqual({ cache: true, cli: true, lint: true });
   });
 });

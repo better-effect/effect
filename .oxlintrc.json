@@ -123,7 +123,6 @@
       "files": [
         "packages/cli/src/bench/runtime.ts",
         "packages/cli/src/bench/tests-read.ts",
-        "packages/cli/src/deps.ts",
         "packages/cli/src/polish.ts",
         "packages/cli/src/polish/launchers.ts",
         "packages/cli/src/worktree.ts",
