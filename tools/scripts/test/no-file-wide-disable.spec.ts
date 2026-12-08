@@ -2,7 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { ESLint, Linter } from 'eslint';
+import { Linter } from 'eslint';
+import type { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
 import plugin from '../../lint-local/plugin.ts';
 
@@ -10,11 +11,8 @@ const RULE_NAME = 'no-file-wide-disable';
 const RULE_ID = `local/${RULE_NAME}`;
 const MESSAGE_ID = 'fileWide';
 const ROOT = path.resolve(import.meta.dirname, '../../..');
-const ERROR = 2;
-const OFF = 0;
 const SKIPPED_FOLDERS: ReadonlySet<string> = new Set(['node_modules', 'dist', 'out-tsc']);
 const DIRECTIVE_LINE = /^\s*(?:\/\*|\/\/)\s*(?:eslint|oxlint|rslint)-disable(?:\s|\*\/|$)/;
-const KERNEL = 'packages/kernel/src';
 const REASON = '-- fixture reason';
 
 type Report = readonly [id: string, line: number, column: number];
@@ -74,21 +72,6 @@ function directiveFiles(): readonly string[] {
         .some((line) => DIRECTIVE_LINE.test(line)),
     )
     .map((file) => file.split(path.sep).join('/'));
-}
-
-function severityOf(entry: unknown): unknown {
-  if (!Array.isArray(entry)) {
-    return entry;
-  }
-  const values: readonly unknown[] = entry;
-  return values[0];
-}
-
-async function severities(file: string, ruleIds: readonly string[]): Promise<readonly unknown[]> {
-  const eslint = new ESLint({ cwd: ROOT });
-  const config: unknown = await eslint.calculateConfigForFile(path.join(ROOT, file));
-  const rules: unknown = Reflect.get(Object(config), 'rules');
-  return ruleIds.map((id): unknown => severityOf(Reflect.get(Object(rules), id)));
 }
 
 describe('no-file-wide-disable', () => {
@@ -160,35 +143,14 @@ describe('no-file-wide-disable', () => {
     expect(reportsOf(code)).toEqual([reportAt(2)]);
   });
 
-  it('[FW-10] the message names both ways out', () => {
+  it('[FW-10] the message names the next-line way out and no config override', () => {
     const [message] = lint('/* eslint-disable no-console */\nexport const a = 1;\n');
     expect(message?.ruleId).toBe(RULE_ID);
-    expect(message?.message).toContain('files override');
+    expect(message?.message).not.toContain('files override');
     expect(message?.message).toContain('-next-line');
   });
 
   it('[FW-11] no source file under packages/*/src or tools/scripts holds a file-wide directive', () => {
     expect(directiveFiles()).toEqual([]);
-  });
-
-  it('[FW-12] the root ESLint config switches the three kernel rules off for exactly the planned files', async () => {
-    const emptyObject = '@typescript-eslint/no-empty-object-type';
-    const onlyThrow = '@typescript-eslint/only-throw-error';
-    const rejectErrors = '@typescript-eslint/prefer-promise-reject-errors';
-    const ids = [emptyObject, onlyThrow, rejectErrors];
-    const expected: readonly (readonly [string, readonly number[]])[] = [
-      [`${KERNEL}/op.ts`, [OFF, OFF, OFF]],
-      [`${KERNEL}/scope.ts`, [OFF, ERROR, ERROR]],
-      [`${KERNEL}/types.ts`, [OFF, ERROR, ERROR]],
-      [`${KERNEL}/named-error.ts`, [OFF, ERROR, ERROR]],
-      [`${KERNEL}/internal/invoke.ts`, [ERROR, ERROR, OFF]],
-      [`${KERNEL}/internal/context.ts`, [ERROR, ERROR, OFF]],
-      [`${KERNEL}/result.ts`, [ERROR, ERROR, ERROR]],
-      ['packages/core/src/resource.ts', [ERROR, ERROR, ERROR]],
-    ];
-    const found = await Promise.all(
-      expected.map(async ([file]) => [file, await severities(file, ids)]),
-    );
-    expect(found).toEqual(expected);
   });
 });
