@@ -19,8 +19,7 @@ import {
 } from './vocabulary-surface.ts';
 import type { Declared, Published } from './vocabulary-surface.ts';
 
-function importedNames(statement: ts.Statement): readonly Declared[] {
-  if (!ts.isImportDeclaration(statement)) return [];
+function importedNames(statement: ts.ImportDeclaration): readonly Declared[] {
   const bindings = statement.importClause?.namedBindings;
   if (bindings === undefined || !ts.isNamedImports(bindings)) return [];
   return bindings.elements.map((element) => ({
@@ -31,10 +30,8 @@ function importedNames(statement: ts.Statement): readonly Declared[] {
   }));
 }
 
-function importedFrom(statement: ts.Statement): string | undefined {
-  if (!ts.isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) {
-    return undefined;
-  }
+function importedFrom(statement: ts.ImportDeclaration): string | undefined {
+  if (!isStringLiteral(statement.moduleSpecifier)) return undefined;
   const specifier = statement.moduleSpecifier.text;
   if (!specifier.startsWith(PACKAGE_PREFIX)) return undefined;
   return specifier.slice(PACKAGE_PREFIX.length).split('/')[0];
@@ -48,6 +45,7 @@ function snippetOccurrences(file: string, block: Block): readonly Occurrence[] {
   };
   for (const statement of source.statements) {
     for (const declared of statementNames(statement)) add(declared, []);
+    if (!ts.isImportDeclaration(statement)) continue;
     const from = importedFrom(statement);
     if (from !== undefined) for (const declared of importedNames(statement)) add(declared, [from]);
   }
