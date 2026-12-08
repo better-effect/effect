@@ -16,7 +16,7 @@ describe('core/transform', () => {
     const g = spy((e: never) => e);
     const result = await run(mapError(returns(5), g.fn), {});
     expect(result).toEqual({ kind: 'ok', value: 5 });
-    expect(g.calls.length).toBe(0);
+    expect(g.calls).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc02-04] mapError rewrites a typed failure', async () => {
@@ -61,8 +61,8 @@ describe('core/transform', () => {
       const g = spy((e: string) => e.toUpperCase());
       const source: Op<number, string> = row.gCalls === 1 ? failsWith('bad') : returns(3);
       const result = await run(map(mapError(source, g.fn), f.fn), {});
-      expect(f.calls.length).toBe(row.fCalls);
-      expect(g.calls.length).toBe(row.gCalls);
+      expect(f.calls).toHaveLength(row.fCalls);
+      expect(g.calls).toHaveLength(row.gCalls);
       expect(result).toEqual(row.expected);
     });
   }
@@ -114,7 +114,7 @@ describe('core/transform', () => {
   it('[B-Result-coreother04-06] tap is not called for a typed failure', async () => {
     const f = spy<[never], number>(() => 1);
     const result = await run(tap(failsWith('nope'), f.fn), {});
-    expect(f.calls.length).toBe(0);
+    expect(f.calls).toHaveLength(0);
     expect(result).toEqual({ kind: 'failure', error: 'nope' });
   });
 });

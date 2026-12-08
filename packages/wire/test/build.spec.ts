@@ -203,7 +203,7 @@ describe('wire/build', () => {
     const message = defect instanceof Error ? defect.message : '';
     expect(message).toContain('a');
     expect(message).toContain('b');
-    expect(log.filter((line) => line.startsWith('acquire')).length).toBe(
+    expect(log.filter((line) => line.startsWith('acquire'))).toHaveLength(
       log.filter((line) => line.startsWith('release')).length,
     );
   });

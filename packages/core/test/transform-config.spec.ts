@@ -134,13 +134,13 @@ describe('core/transform', () => {
         return 'default for ' + error.message;
       });
     const missing = await run(recovered({}), {});
-    expect(seen.length).toBe(1);
+    expect(seen).toHaveLength(1);
     expect(seen[0]).toBeInstanceOf(ConfigProblem);
     expect(seen[0]?.reason).toBe('missing');
     expect(missing.kind).toBe('ok');
     expect(missing.kind === 'ok' ? missing.value : '').toContain('PORT');
     const invalid = await run(recovered({ PORT: 'abc' }), {});
-    expect(seen.length).toBe(2);
+    expect(seen).toHaveLength(2);
     expect(seen[1]?.reason).toBe('invalid');
     expect(invalid.kind === 'ok' ? invalid.value : '').toContain('PORT');
   });
@@ -151,10 +151,10 @@ describe('core/transform', () => {
     );
     const present = await run(orElse(readKey('PORT', { PORT: '80' }), handler.fn), {});
     expect(present).toEqual({ kind: 'ok', value: '80' });
-    expect(handler.calls.length).toBe(0);
+    expect(handler.calls).toHaveLength(0);
     const absent = await run(orElse(readKey('PORT', {}), handler.fn), {});
     expect(absent).toEqual({ kind: 'ok', value: '81' });
-    expect(handler.calls.length).toBe(1);
+    expect(handler.calls).toHaveLength(1);
   });
 
   it('[B-Config-coreother01-08] sequential reads fail with their own path', async () => {

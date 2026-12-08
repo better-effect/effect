@@ -307,7 +307,7 @@ describe('no-module-state autofix', () => {
     }
     for (const [label, source, messageId, base] of NO_FIX_MESSAGES) {
       const messages = lint(source);
-      expect(messages.length, label).toBe(1);
+      expect(messages, label).toHaveLength(1);
       expect(messages[0]?.messageId, label).toBe(messageId);
       expect(messages[0]?.fix, label).toBeUndefined();
       expect(messages[0]?.message, label).toBe(`${base}${HAND_REPAIR}`);
