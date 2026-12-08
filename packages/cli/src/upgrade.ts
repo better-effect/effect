@@ -8,6 +8,7 @@ import { MAPPINGS_HASH_UNAVAILABLE } from './mapping-table.ts';
 import { generateModules } from './generate.ts';
 import { runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
+import { runInit } from './init/stage.ts';
 import { runPolish } from './polish.ts';
 import type { PolishGit, PolishHarness, PolishOutcome } from './polish.ts';
 import type { Ports } from './ports.ts';
@@ -25,6 +26,7 @@ export type TimeoutSemantics = 'wait-for-cleanup' | 'deadline';
 
 export interface UpgradeStages {
   readonly preflight: typeof preflight;
+  readonly init: typeof runInit;
   readonly codemod: typeof runCodemod;
   readonly compose: typeof compose;
   readonly generate: typeof generateModules;
@@ -40,6 +42,7 @@ export interface UpgradeStages {
 
 export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
   preflight,
+  init: runInit,
   codemod: runCodemod,
   compose,
   generate: generateModules,
