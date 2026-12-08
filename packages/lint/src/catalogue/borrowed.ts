@@ -1,12 +1,13 @@
 import type { InternalSetting, LintHost } from '../catalogue.ts';
 import {
+  CHANGED_SOURCES,
   CODE,
   CONFIG_FILES,
   CONSOLE_SCOPE,
   DEPENDENCY_SCOPE,
   KERNEL,
   LIB,
-  SRC,
+  SPEC_FILES,
   STRICT_BOOLEAN_SCOPE,
   TOOL_SCRIPT_TESTS,
   TS,
@@ -52,6 +53,7 @@ const STRICT_BOOLEAN_OPTIONS = Object.freeze({
   allowNullableEnum: false,
   allowAny: false,
 });
+const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
@@ -85,6 +87,10 @@ function plain(id: string, host: readonly LintHost[]): BorrowedRow {
   return { id, host, internal: [on(TS)] };
 }
 
+function specRule(id: string, options?: readonly unknown[]): BorrowedRow {
+  return { id, host: ESLINT, internal: [on(SPEC_FILES, options)] };
+}
+
 function limit(id: string, everywhere: number, library?: number): BorrowedRow {
   const forOthers = (files: readonly string[], max: number): InternalSetting => ({
     ...on(files, [max]),
@@ -110,6 +116,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('@typescript-eslint/no-explicit-any', ALL),
     plain('@typescript-eslint/no-non-null-assertion', ALL),
     plain('@typescript-eslint/prefer-nullish-coalescing', TYPED),
+    {
+      id: '@typescript-eslint/promise-function-async',
+      host: ESLINT,
+      internal: [on(['packages/kernel/src/internal/context.ts'])],
+    },
     { ...plain('@typescript-eslint/no-implied-eval', ALL), ids: { oxlint: 'no-implied-eval' } },
     {
       id: 'import/consistent-type-specifier-style',
@@ -149,7 +160,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       id: 'local/no-module-state',
       host: ESLINT,
       internal: [
-        { ...CHANGED_ON, files: SRC },
+        { ...CHANGED_ON, files: CHANGED_SOURCES },
         { gate: 'changed', level: 'off', files: KERNEL },
       ],
     },
@@ -179,6 +190,8 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [on(TS), testOff(TEMPLATE_TEXT_REASON)],
     },
     plain('oxc/no-accumulating-spread', OXLINT),
+    { id: 'unicorn/no-array-sort', host: OXLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
+    { id: 'unicorn/no-array-reverse', host: OXLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     {
       id: 'import/no-default-export',
       host: RSLINT,
@@ -203,6 +216,20 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       ],
     },
     { id: 'no-console', host: RSLINT, internal: [on(CONSOLE_SCOPE)] },
+    specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),
+    specRule('jest/valid-expect', [{ maxArgs: 2 }]),
+    specRule('jest/no-commented-out-tests'),
+    specRule('jest/no-disabled-tests'),
+    specRule('jest/no-focused-tests'),
+    specRule('jest/no-identical-title'),
+    specRule('jest/no-standalone-expect'),
+    specRule('jest/valid-expect-in-promise'),
+    specRule('jest/consistent-test-it', [{ fn: 'it', withinDescribe: 'it' }]),
+    specRule('jest/no-alias-methods'),
+    specRule('jest/no-duplicate-hooks'),
+    specRule('jest/prefer-to-be'),
+    specRule('jest/prefer-to-have-length'),
+    specRule('jest/valid-title', [{ ignoreTypeOfDescribeName: true, ignoreTypeOfTestName: true }]),
     ...PRESET_ROWS,
   ]),
 );

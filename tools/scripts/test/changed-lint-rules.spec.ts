@@ -26,6 +26,8 @@ const CORE_FILE = 'packages/core/src/a.ts';
 const KERNEL_FILE = 'packages/kernel/src/a.ts';
 const SPEC_FILE = 'packages/core/test/a.spec.ts';
 const TOOL_FILE = 'tools/scripts/a.ts';
+const TOOL_PACKAGE_FILE = 'packages/tools/a/src/a.ts';
+const TOOL_PACKAGE_SPEC_FILE = 'packages/tools/a/test/a.spec.ts';
 const PROMISE_ASYNC = `${TYPESCRIPT}/promise-function-async`;
 const ASYNC_CHECKED: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
 const SYNC_CONTRACTS: readonly string[] = [
@@ -58,6 +60,12 @@ const MODULE_STATE = 'local/no-module-state';
 const EXPORT_ALL = 'local/no-export-all';
 const ROOT_ONLY: readonly string[] = [`${TYPESCRIPT}/no-explicit-any`, 'complexity', 'max-depth'];
 const SCOPED_RULE = 'x/scoped';
+const AIRLOCK_AT_EDGES = `${OURS}/airlock-at-edges`;
+const UNWRAP_AT_EDGES = `${OURS}/unwrap-at-edges`;
+const BORDER_OPTIONS = {
+  allowDirs: ['packages/kernel'],
+  airlockDirs: ['tools/scripts/airlocks'],
+};
 const SCOPED_OPTIONS = { depth: 2 };
 const SCOPED_ROW: RepoRow = {
   id: SCOPED_RULE,
@@ -310,6 +318,14 @@ describe('[changed-lint-rules] the full rule set', () => {
     await expect(refused()).rejects.toThrow(/x\/bad.*unknown gate/u);
   });
 
+  it('[CLR-13] both border rules get the kernel exemption and the tools airlock folder', async () => {
+    const blocks = await realBlocks([], [AIRLOCK_AT_EDGES, UNWRAP_AT_EDGES]);
+    const entries = (id: string): readonly unknown[] =>
+      blocks.flatMap((block) => (id in block.rules ? [block.rules[id]] : []));
+    expect(entries(AIRLOCK_AT_EDGES)).toEqual([['error', BORDER_OPTIONS]]);
+    expect(entries(UNWRAP_AT_EDGES)).toEqual([['error', { anywhere: true, ...BORDER_OPTIONS }]]);
+  });
+
   it('[SB-5] strict-boolean-expressions is an error with its options on source and tool scripts only', async () => {
     const blocks = await realBlocks(repoRows(), [STRICT_BOOLEAN]);
     const sources: ChangedSources = { ...SOURCES, blocks };
@@ -321,5 +337,18 @@ describe('[changed-lint-rules] the full rule set', () => {
     for (const file of [SPEC_FILE, TOOL_SPEC_FILE]) {
       expect(severity((await rulesAt(file, sources))[STRICT_BOOLEAN]) ?? OFF).toBe(OFF);
     }
+  });
+
+  it('[CLR-13] strict-boolean-expressions is an error with its options on the source of a tool package and off in its tests', async () => {
+    const blocks = await realBlocks(repoRows(), [STRICT_BOOLEAN]);
+    const sources: ChangedSources = { ...SOURCES, blocks };
+    for (const file of [TOOL_PACKAGE_FILE, TOOL_FILE]) {
+      const entry = (await rulesAt(file, sources))[STRICT_BOOLEAN];
+      expect(severity(entry)).toBe(ERROR);
+      expect(options(entry)).toEqual([STRICT_BOOLEAN_OPTIONS]);
+    }
+    expect(severity((await rulesAt(TOOL_PACKAGE_SPEC_FILE, sources))[STRICT_BOOLEAN]) ?? OFF).toBe(
+      OFF,
+    );
   });
 });

@@ -141,7 +141,7 @@ export async function lintFixes(
   const candidates = results
     .filter((result) => result.output !== undefined)
     .map((result) => result.filePath)
-    .sort();
+    .toSorted();
   const fixes = new Map<string, LintFix>();
   for (const filePath of candidates) {
     if (!(await ports.fs.exists(filePath))) continue;

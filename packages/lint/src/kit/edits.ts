@@ -15,7 +15,7 @@ export function applyEdits(
   outer: readonly [number, number],
   edits: readonly Edit[],
 ): string {
-  const ordered = [...edits].sort((left, right) => right.range[0] - left.range[0]);
+  const ordered = [...edits].toSorted((left, right) => right.range[0] - left.range[0]);
   let text = sourceCode.text.slice(outer[0], outer[1]);
   for (const edit of ordered) {
     text = `${text.slice(0, edit.range[0] - outer[0])}${edit.text}${text.slice(edit.range[1] - outer[0])}`;

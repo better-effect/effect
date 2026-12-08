@@ -135,7 +135,7 @@ function expectOnlyTipGate(result: ProcessResult, status: number): void {
   expect(result.output).not.toContain('head gate');
 }
 
-function noGateOnBranch(files: Files): void {
+function expectNoGateOnBranch(files: Files): void {
   const clone = makeClone();
   const base = pushMain(clone, { 'README.md': 'base\n' });
   branchOff(clone, base, files);
@@ -208,8 +208,8 @@ describe('frozen-tests gate step', () => {
   });
 
   it('[WF-04c] a base branch without the gate fails, also for a pull request that adds it (invalid)', () => {
-    noGateOnBranch({ [SOURCE]: 'export const a = 1;\n' });
-    noGateOnBranch({
+    expectNoGateOnBranch({ [SOURCE]: 'export const a = 1;\n' });
+    expectNoGateOnBranch({
       [BUNDLE_PATH]: fakeGate('head gate', 0),
       [WORKFLOW_PATH]: 'name: frozen-tests\n',
     });

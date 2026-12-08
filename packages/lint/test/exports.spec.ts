@@ -202,11 +202,11 @@ describe('lint public entry', () => {
   });
 
   it('[surface] the public types add no runtime export', async () => {
-    expect(Object.keys(await loadEntry()).sort()).toEqual([...RUNTIME_EXPORTS].sort());
+    expect(Object.keys(await loadEntry()).toSorted()).toEqual([...RUNTIME_EXPORTS].toSorted());
   });
 
   it('[names] RuleName is the union of the registered rule names', () => {
-    expect(Object.keys(plugin.rules).sort()).toEqual(Object.keys(REGISTERED).sort());
+    expect(Object.keys(plugin.rules).toSorted()).toEqual(Object.keys(REGISTERED).toSorted());
   });
 
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {

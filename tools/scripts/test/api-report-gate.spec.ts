@@ -113,7 +113,7 @@ function publishedFolders(): readonly string[] {
   return readdirSync(packages)
     .filter((folder) => existsSync(path.join(packages, folder, 'package.json')))
     .filter((folder) => !/"private":\s*true/.test(read(packages, `${folder}/package.json`)))
-    .sort();
+    .toSorted();
 }
 
 useApiReportSandbox();
