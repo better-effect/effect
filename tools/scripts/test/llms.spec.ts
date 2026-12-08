@@ -96,9 +96,8 @@ function mainRoot(declarations: readonly string[] = MAIN_DECLARATIONS): string {
 }
 
 function expectManifestFailure(run: () => unknown, message: string): void {
-  const failure = expect(run);
-  failure.toThrow(ManifestError);
-  failure.toThrow(expect.objectContaining({ name: 'ManifestError', message }));
+  expect(run).toThrow(ManifestError);
+  expect(run).toThrow(expect.objectContaining({ name: 'ManifestError', message }));
 }
 
 describe('llms manifest', () => {
