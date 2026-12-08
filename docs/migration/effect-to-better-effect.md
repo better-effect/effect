@@ -425,7 +425,7 @@ The built rules of the preset migrate-from-effect.
 | `no-pipe-chains` | A `pipe(...)` or `flow(...)` chain is used to build an op | Write the steps as named `const`s and plain `await` calls | error | recommended, strict, migrate-from-effect |
 | `no-platform-duplicate` | `{{name}}` from `{{module}}` duplicates a function the platform already has | use `{{platform}}` | error | recommended, strict, migrate-from-effect |
 | `no-promise-all-in-op` | `Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures<br>Run the ops through the core combinator instead of the `Promise` one | Use `await use(all([...]))` (or `allSettled`, `race`, `any`)<br>Replace the call with `use(<combinator>([...]))` of the matching core combinator | warn | recommended, strict, migrate-from-effect |
-| `no-raw-throwing-call` | A third-party call inside an op does not go through an airlock, so its errors arrive untyped | Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))` | warn | recommended, strict, migrate-from-effect |
+| `no-raw-library-call` | Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed | Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))` | warn | recommended, strict, migrate-from-effect |
 | `no-renamed-api` | `{{from}}` is the old name of `{{to}}` | Write `{{to}}` | error | recommended, strict, migrate-from-effect |
 | `no-result-in-factory` | A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself<br>A `wire` factory returns an op, which would be stored as the dependency and never run | Return the value, or raise a typed failure through the factory context `fail`<br>Run it with `await use(op)` of the factory context and return its value | error | recommended, strict, migrate-from-effect |
 | `no-retry-if` | `retryIf` decides on the returned value, but the types show this predicate takes the error<br>`retryIf` decides on the returned value, but the types show this predicate takes the error, and as written it does not fit `retryOnError`<br>`retryIf` decides on the returned value, but the types show this predicate takes the error, and `retryOnError` is already set | Rename the key to `retryOnError`<br>Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a boolean or a promise of one<br>Move this check into `retryOnError` and remove `retryIf` | error | recommended, strict, migrate-from-effect, typed |
@@ -1320,9 +1320,13 @@ Platform functions are used where they exist (QG-11, QG-14). Severity: error. Fi
 
 Concurrency inside ops uses typed combinators (G5). Severity: warn. Fix: Use `await use(all([...]))` (or `allSettled`, `race`, `any`).
 
-### rule-no-raw-throwing-call
+### rule-no-raw-library-call
 
-Third-party calls go through an airlock (G1). Severity: warn. Fix: Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`.
+Library promises inside ops go through an airlock (G1, G2). Severity: warn. Fix: Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`.
+
+The old id `no-raw-throwing-call` no longer exists. Change a config that names it to `no-raw-library-call`.
+
+With type information, the rule skips a call only when its result type rules out `then`. A synchronous helper with an open object result is still reported. Wrap it in an airlock, or add its package to the `allow` option of the rule.
 
 ### rule-no-renamed-api
 
