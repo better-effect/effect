@@ -228,6 +228,25 @@ function literalSites(version: string, decoy: string): Readonly<Record<string, s
   };
 }
 
+function depsRecord(version: string, open: string, close: string): string {
+  return [
+    `export const RELEASE_VERSIONS: Readonly<Record<string, string>> = ${open}{`,
+    `  '@better-effect/core': '${version}',`,
+    `}${close};`,
+    '',
+    'export type DepSource = {',
+    "  readonly kind: 'registry';",
+    '};',
+    '',
+  ].join('\n');
+}
+
+function syncedRecord(open: string, close: string): string {
+  const root = makeTree({ ...literalSites(OLD, OLD), [DEPS]: depsRecord(OLD, open, close) });
+  syncVersionConstants(root, NEXT);
+  return read(root, DEPS);
+}
+
 function packageManifest(name: string, version: string): string {
   return json({ name: `@better-effect/${name}`, version });
 }
@@ -504,6 +523,14 @@ describe('release-versions: the literal sync', () => {
       expect(snapshot(root)).toEqual(before);
     });
   }
+
+  it('[RV-24] a version record written with Object.freeze ends at its own closing brace', () => {
+    expect(syncedRecord('Object.freeze(', ')')).toBe(depsRecord(NEXT, 'Object.freeze(', ')'));
+  });
+
+  it('[RV-25] [regression] a plain object record still ends at its closing brace', () => {
+    expect(syncedRecord('', '')).toBe(depsRecord(NEXT, '', ''));
+  });
 });
 
 interface Refusal {
