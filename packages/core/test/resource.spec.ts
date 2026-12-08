@@ -30,8 +30,8 @@ describe('core/resource', () => {
       log.push('release');
     });
     const block = usingBlock(res, (value) => (value.id === 'db' ? 42 : 0));
-    expect(await run(block)).toEqual({ kind: 'ok', value: 42 });
-    expect(log).toEqual(['release']);
+    expect(await run(block)).toStrictEqual({ kind: 'ok', value: 42 });
+    expect(log).toStrictEqual(['release']);
   });
 
   it('[B-Effect-coreconc01-08] release gets exactly the acquired value and nothing else, also when the using code throws', async () => {
@@ -59,7 +59,7 @@ describe('core/resource', () => {
       const { pending } = await started(block, { signal: controller.signal });
       controller.abort('halt');
       const outcome = await pending;
-      expect(calls).toEqual([[123]]);
+      expect(calls).toStrictEqual([[123]]);
       expect(outcome.kind).toBe('aborted');
       expect(reasonOf(outcome)).toBe('halt');
     },
@@ -124,7 +124,7 @@ describe('core/resource', () => {
         if (row.abort) controller.abort('a');
         const outcome = await pending;
         expect(release.calls).toHaveLength(1);
-        expect(outcome).toEqual(row.expected(thrown));
+        expect(outcome).toStrictEqual(row.expected(thrown));
         if (outcome.kind === 'defect') {
           expect(defectOf(outcome)).toBe(thrown);
         }
@@ -156,11 +156,11 @@ describe('core/resource', () => {
       log.push('using');
       return 1;
     });
-    expect(await run(block)).toEqual({
+    expect(await run(block)).toStrictEqual({
       kind: 'failure',
       error: 'no-connection',
     });
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
   });
 
   it('[B-Effect-coreconc01-77] acquire that throws is a defect and release does not run', async () => {

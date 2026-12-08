@@ -60,7 +60,7 @@ describe('core/timeout-options', () => {
       const { pending } = await started(timeout(delayed(1_000_000, 1), Infinity), { clock });
       expect(clock.pending()).toBe(1);
       await clock.advance(1_000_000);
-      expect(await pending).toEqual({ kind: 'ok', value: 1 });
+      expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
       expect(clock.pending()).toBe(0);
     },
     SPEC_TIMEOUT_MS,
@@ -81,7 +81,7 @@ describe('core/timeout-options', () => {
       const outcome = await pending;
       expect(outcome.kind).toBe('aborted');
       expect(reasonOf(outcome)).toBe('halt');
-      expect(reasons).toEqual(['halt']);
+      expect(reasons).toStrictEqual(['halt']);
       expect(clock.pending()).toBe(0);
       expect(abortListenerCount(controller.signal)).toBe(before);
     },
@@ -133,7 +133,7 @@ describe('core/timeout-options', () => {
       await clock.advance(250);
       const outcome = await pending;
       expectTimeout(outcome, 250);
-      expect(outcome.kind === 'failure' ? outcome.error : undefined).toEqual(made);
+      expect(outcome.kind === 'failure' ? outcome.error : undefined).toStrictEqual(made);
     },
     SPEC_TIMEOUT_MS,
   );
@@ -175,7 +175,7 @@ describe('core/timeout-options', () => {
         clock,
       });
       await clock.advance(100);
-      expect(await pending).toEqual({ kind: 'ok', value: 'fallback' });
+      expect(await pending).toStrictEqual({ kind: 'ok', value: 'fallback' });
       expectNotAssignable<(target: Op<number>, ms: '100ms') => unknown, typeof timeout>();
       expectNotAssignable<
         (target: Op<number> & Idempotent, ms: '100ms') => unknown,

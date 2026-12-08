@@ -56,7 +56,7 @@ describe('core/all', () => {
   ];
   for (const row of iterableRows) {
     it(`[B-Effect-coreconc01-19] any iterable of ops is accepted: ${row.name}`, async () => {
-      expect(await run(all(row.make()))).toEqual({ kind: 'ok', value: [1, 2] });
+      expect(await run(all(row.make()))).toStrictEqual({ kind: 'ok', value: [1, 2] });
     });
   }
 
@@ -69,11 +69,11 @@ describe('core/all', () => {
       }
     };
     const started = await start(all(generator(), { concurrency: 2 }));
-    expect(log).toEqual(['pull 1', 'pull 2']);
+    expect(log).toStrictEqual(['pull 1', 'pull 2']);
     await started.clock.advance(100);
-    expect(log).toEqual(['pull 1', 'pull 2', 'pull 3', 'pull 4']);
+    expect(log).toStrictEqual(['pull 1', 'pull 2', 'pull 3', 'pull 4']);
     await started.clock.advance(1000);
-    expect(await started.pending).toEqual({
+    expect(await started.pending).toStrictEqual({
       kind: 'ok',
       value: [1, 2, 3, 4, 5],
     });
@@ -91,16 +91,16 @@ describe('core/all', () => {
     const plainLog: string[] = [];
     const plain = await start(all(make(undefined, plainLog), { concurrency: 2 }));
     const plainOutcome = await plain.pending;
-    expect(plainLog).toEqual(['abort long', 'clean long']);
+    expect(plainLog).toStrictEqual(['abort long', 'clean long']);
     expect(plainOutcome.kind).toBe('defect');
     expect(defectOf(plainOutcome)).toBe(producerError);
 
     const throwingLog: string[] = [];
     const withCleanup = await start(all(make({ cleanupError }, throwingLog), { concurrency: 2 }));
     const cleanupOutcome = await withCleanup.pending;
-    expect(throwingLog).toEqual(['abort long']);
+    expect(throwingLog).toStrictEqual(['abort long']);
     expect(defectOf(cleanupOutcome)).toBe(cleanupError);
-    expect(suppressedOf(cleanupOutcome)).toEqual([producerError]);
+    expect(suppressedOf(cleanupOutcome)).toStrictEqual([producerError]);
   });
 
   it('[B-Effect-coreconc01-19] a single-use generator is consumed per run', async () => {
@@ -109,8 +109,8 @@ describe('core/all', () => {
       yield returning(2);
     })();
     const o = all(source);
-    expect(await run(o)).toEqual({ kind: 'ok', value: [1, 2] });
-    expect(await run(o)).toEqual({ kind: 'ok', value: [] });
+    expect(await run(o)).toStrictEqual({ kind: 'ok', value: [1, 2] });
+    expect(await run(o)).toStrictEqual({ kind: 'ok', value: [] });
   });
 
   it('[B-Effect-coreconc01-19] a bounded run does not pull the iterable once the run has failed', async () => {
@@ -122,8 +122,8 @@ describe('core/all', () => {
       }
     };
     const result = await run(all(generator(), { concurrency: 1 }));
-    expect(result).toEqual({ kind: 'failure', error: 'boom' });
-    expect(log).toEqual(['pull 1']);
+    expect(result).toStrictEqual({ kind: 'failure', error: 'boom' });
+    expect(log).toStrictEqual(['pull 1']);
   });
 
   it('[B-Effect-coreconc01-23] allSettled runs every op even after a failure', async () => {
@@ -141,15 +141,15 @@ describe('core/all', () => {
       return Promise.resolve(3);
     });
     const result = await run(allSettled([a, b, c], { concurrency: 1 }));
-    expect(log).toEqual(['one', 'two', 'three']);
-    expect(result).toEqual({ kind: 'ok', value: [ok(1), err('boom'), ok(3)] });
+    expect(log).toStrictEqual(['one', 'two', 'three']);
+    expect(result).toStrictEqual({ kind: 'ok', value: [ok(1), err('boom'), ok(3)] });
   });
 
   it('[B-Effect-coreconc01-23] allSettled on a record gives one Result per key in key order', async () => {
     const result = await run(
       allSettled({ a: returning(1), b: failing('boom'), c: returning(true) }),
     );
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       kind: 'ok',
       value: { a: ok(1), b: err('boom'), c: ok(true) },
     });
@@ -159,7 +159,7 @@ describe('core/all', () => {
         b: Result<never, string>;
         c: Result<boolean, never>;
       }>()(result.value);
-      expect(Object.keys(result.value)).toEqual(['a', 'b', 'c']);
+      expect(Object.keys(result.value)).toStrictEqual(['a', 'b', 'c']);
     }
   });
 
@@ -182,24 +182,24 @@ describe('core/all', () => {
           failures.push(r.error);
         }
       }
-      expect(values).toEqual([1, 3, 5]);
-      expect(failures).toEqual([0, 2, 4]);
+      expect(values).toStrictEqual([1, 3, 5]);
+      expect(failures).toStrictEqual([0, 2, 4]);
     });
   }
 
   it('[B-Effect-coreconc01-23] all-success and all-failure partitions', async () => {
     const good = valueOf(await run(allSettled([1, 3, 5].map(numberOp))));
-    expect(good).toEqual([ok(1), ok(3), ok(5)]);
+    expect(good).toStrictEqual([ok(1), ok(3), ok(5)]);
     expect(good.filter((r) => r.kind !== 'ok')).toHaveLength(0);
     const bad = valueOf(await run(allSettled([0, 2, 4].map(numberOp))));
-    expect(bad).toEqual([err(0), err(2), err(4)]);
+    expect(bad).toStrictEqual([err(0), err(2), err(4)]);
     expect(bad.filter((r) => r.kind === 'ok')).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc01-23] allSettled with an empty input and with every shape', async () => {
-    expect(await run(allSettled([]))).toEqual({ kind: 'ok', value: [] });
-    expect(await run(allSettled({}))).toEqual({ kind: 'ok', value: {} });
-    expect(await run(allSettled(new Set([returning(1)])))).toEqual({
+    expect(await run(allSettled([]))).toStrictEqual({ kind: 'ok', value: [] });
+    expect(await run(allSettled({}))).toStrictEqual({ kind: 'ok', value: {} });
+    expect(await run(allSettled(new Set([returning(1)])))).toStrictEqual({
       kind: 'ok',
       value: [ok(1)],
     });
@@ -226,8 +226,8 @@ describe('core/all', () => {
     );
     started.controller.abort('halt');
     const outcome = await started.pending;
-    expect(reasons).toEqual(['halt', 'halt', 'halt']);
+    expect(reasons).toStrictEqual(['halt', 'halt', 'halt']);
     expect(log.filter((entry) => entry.startsWith('clean '))).toHaveLength(3);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 });
