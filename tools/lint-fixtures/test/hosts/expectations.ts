@@ -5,7 +5,7 @@ import { parseJson } from '../../../scripts/airlocks/script-io.ts';
 import { hostRunProblems, runLintHost } from '../../../scripts/lint-host-run.ts';
 import type { HostExpectation, HostRunResult } from '../../../scripts/lint-host-run.ts';
 
-export type HostName = 'oxlint' | 'rslint' | 'eslint';
+export type HostName = 'oxlint' | 'eslint';
 export type Folder = 'violations' | 'clean';
 
 interface Finding {
@@ -26,10 +26,16 @@ export interface HostRow {
   readonly rules: Partial<Record<HostName, string>>;
 }
 
+export interface HostVerdict {
+  readonly host: HostName;
+  readonly problems: readonly string[];
+  readonly reported: boolean;
+}
+
 export const repoRoot = path.resolve(import.meta.dirname, '../../../..');
 export const fixturesRoot = 'tools/lint-fixtures';
-export const HOSTS: readonly HostName[] = ['oxlint', 'rslint', 'eslint'];
-export const TYPED_HOSTS: readonly HostName[] = ['rslint', 'eslint'];
+export const HOSTS: readonly HostName[] = ['oxlint', 'eslint'];
+export const TYPED_HOSTS: readonly HostName[] = ['eslint'];
 export const FOLDERS: readonly Folder[] = ['violations', 'clean'];
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -59,21 +65,6 @@ const parseOxlint = async (stdout: string): Promise<Finding[]> => {
   );
 };
 
-const parseRslint = async (stdout: string): Promise<Finding[]> => {
-  const lines = stdout
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  const findings: Finding[] = [];
-  for (const line of lines) {
-    const entry = await parsePayload(line);
-    if (isRecord(entry)) {
-      findings.push(...toFinding(readString(entry, 'filePath'), readString(entry, 'ruleName')));
-    }
-  }
-  return findings;
-};
-
 const parseEslint = async (stdout: string): Promise<Finding[]> => {
   const parsed = await parsePayload(stdout);
   if (!Array.isArray(parsed)) {
@@ -96,8 +87,6 @@ const argsFor = (host: HostName, target: string, extra: readonly string[]): stri
   switch (host) {
     case 'oxlint':
       return ['-f', 'json', ...extra, target];
-    case 'rslint':
-      return ['--format', 'jsonline', ...extra, target];
     case 'eslint':
       return ['-f', 'json', ...extra, target];
   }
@@ -107,8 +96,6 @@ const parseFor = (host: HostName, stdout: string): Promise<Finding[]> => {
   switch (host) {
     case 'oxlint':
       return parseOxlint(stdout);
-    case 'rslint':
-      return parseRslint(stdout);
     case 'eslint':
       return parseEslint(stdout);
   }
@@ -159,17 +146,25 @@ export const syntheticRun = (fields: Partial<HostRunResult>): HostRunResult => (
   ...fields,
 });
 
-export const violationVerdict = (host: HostName, run: HostRun, file: string, rule: string) => ({
+export const violationVerdict = (
+  host: HostName,
+  run: HostRun,
+  file: string,
+  rule: string,
+): HostVerdict => ({
   host,
   problems: hostRunProblems(run.result, VIOLATION_RUN),
   reported: run.findings.some((finding) => finding.file === file && finding.rule === rule),
 });
 
-export const completedViolation = (host: HostName) => ({ host, problems: [], reported: true });
+export const completedViolation = (host: HostName): HostVerdict => ({
+  host,
+  problems: [],
+  reported: true,
+});
 
 export const CONFIG_REJECTION: Readonly<Record<HostName, HostExpectation>> = {
   oxlint: { status: 1, attempts: 1, diagnostic: /Failed to parse config .*does-not-exist\.json/ },
-  rslint: { status: 1, attempts: 1, diagnostic: /config file not found: .*does-not-exist\.ts/ },
   eslint: {
     status: 2,
     attempts: 1,

@@ -1,158 +1,33 @@
 import { spawnSync } from 'node:child_process';
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { afterAll, afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { RUNTIMES, STAGE_PREFIX, smokeEntries, smokeRuntime } from '../runtime-smoke.ts';
-import type { Runtime, SmokeOptions, SmokeReport } from '../runtime-smoke.ts';
+import { describe, expect, it } from '@rstest/core';
+import { RUNTIMES, STAGE_PREFIX, smokeEntries } from '../runtime-smoke.ts';
+import type { Runtime } from '../runtime-smoke.ts';
+import {
+  NODE,
+  coreWith,
+  exportsOf,
+  goodPackage,
+  installSmokeHarness,
+  lineNaming,
+  logged,
+  manifestOf,
+  outputOf,
+  packageOf,
+  readLog,
+  smoke,
+} from './support/runtime-smoke-fixtures.ts';
+import type { PackageFixture } from './support/runtime-smoke-fixtures.ts';
 
 const SCRIPT = path.resolve(import.meta.dirname, '../runtime-smoke.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
-const LOG_VARIABLE = 'SMOKE_FIXTURE_LOG';
-const NODE: Runtime = { command: process.execPath, args: [], blocking: true };
 const NODE_TOLERATED: Runtime = { command: process.execPath, args: [], blocking: false };
 const SPEC_TIMEOUT_MS = 60_000;
 const HANG_LIMIT_MS = 6000;
 const BUILD_COMMAND = /-t build/;
 
-interface PackageFixture {
-  readonly dir: string;
-  readonly manifest: Readonly<Record<string, unknown>>;
-  readonly files: Readonly<Record<string, string>>;
-}
-
-interface LogLine {
-  readonly label: string;
-  readonly pid: string;
-  readonly file: string;
-}
-
-const fixtureFolders: string[] = [];
-
-const scratch = (): string => {
-  const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'runtime-smoke-spec-')));
-  fixtureFolders.push(folder);
-  return folder;
-};
-
-const writeTree = (base: string, files: Readonly<Record<string, string>>): void => {
-  for (const [relative, text] of Object.entries(files)) {
-    const target = path.join(base, relative);
-    mkdirSync(path.dirname(target), { recursive: true });
-    writeFileSync(target, text);
-  }
-};
-
-const makeRoot = (
-  packages: readonly PackageFixture[],
-  rootFiles: Readonly<Record<string, string>> = {},
-): string => {
-  const root = scratch();
-  writeTree(root, rootFiles);
-  for (const pkg of packages) {
-    const base = path.join(root, 'packages', pkg.dir);
-    writeTree(base, pkg.files);
-    writeFileSync(path.join(base, 'package.json'), JSON.stringify(pkg.manifest));
-  }
-  return root;
-};
-
-const logged = (label: string, body = ''): string =>
-  [
-    "import { appendFileSync } from 'node:fs';",
-    `appendFileSync(process.env.${LOG_VARIABLE}, '${label} ' + process.pid + ' ' + import.meta.url + '\\n');`,
-    body,
-  ].join('\n');
-
-const exportsOf = (target: string): Readonly<Record<string, unknown>> => ({
-  '.': { import: target, default: target },
-});
-
-const manifestOf = (
-  name: string,
-  extra: Readonly<Record<string, unknown>> = {},
-): Readonly<Record<string, unknown>> => ({
-  name,
-  version: '0.0.0',
-  type: 'module',
-  files: ['dist'],
-  exports: exportsOf('./dist/index.js'),
-  ...extra,
-});
-
-const FAKE_CORE = [
-  'export const op = (...args) => (typeof args[0] === "function" ? args[0] : (body) => body);',
-  'export const run = async (target) => ({ kind: "ok", value: await target({}) });',
-].join('\n');
-
-const coreWith = (source: string = FAKE_CORE): PackageFixture => ({
-  dir: 'core',
-  manifest: manifestOf('@better-effect/core'),
-  files: { 'dist/index.js': logged('core', source) },
-});
-
-const packageOf = (
-  dir: string,
-  source: string,
-  extra: Readonly<Record<string, unknown>> = {},
-  files: Readonly<Record<string, string>> = {},
-): PackageFixture => ({
-  dir,
-  manifest: manifestOf(`@fixture/${dir}`, extra),
-  files: { 'dist/index.js': source, ...files },
-});
-
-const goodPackage = (dir: string): PackageFixture => packageOf(dir, logged(dir));
-
-const outputOf = (report: SmokeReport): string => report.lines.join('\n');
-
-const lineNaming = (report: SmokeReport, text: string): readonly string[] =>
-  report.lines.filter((line) => line.includes(text));
-
-const readLog = (): readonly LogLine[] => {
-  const file = process.env[LOG_VARIABLE] ?? '';
-  const text = readFileSync(file, 'utf8');
-  return text
-    .split('\n')
-    .filter((line) => line !== '')
-    .map((line) => {
-      const [label = '', pid = '', url = ''] = line.split(' ');
-      return { label, pid, file: fileURLToPath(url) };
-    });
-};
-
-const smoke = (
-  root: string,
-  runtime: Runtime = NODE,
-  options: SmokeOptions = {},
-  name = 'bun',
-): SmokeReport => smokeRuntime(name, runtime, root, { timeoutMs: 20_000, ...options });
-
-beforeEach(() => {
-  const file = path.join(scratch(), 'import.log');
-  writeFileSync(file, '');
-  process.env[LOG_VARIABLE] = file;
-});
-
-afterEach(() => {
-  Reflect.deleteProperty(process.env, LOG_VARIABLE);
-});
-
-afterAll(() => {
-  for (const folder of fixtureFolders) {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+const { scratch, makeRoot } = installSmokeHarness();
 
 describe('tools/runtime-smoke', () => {
   it('[RS-01] each entry is imported from the staged copy in its own process and one op runs', () => {
@@ -168,7 +43,7 @@ describe('tools/runtime-smoke', () => {
     expect(report.exitCode).toBe(0);
     expect(outputOf(report)).toMatch(/runtime-smoke: bun: .*passed 3 of 3/);
     const lines = readLog();
-    const labels = [...new Set(lines.map((line) => line.label))].sort();
+    const labels = [...new Set(lines.map((line) => line.label))].toSorted();
     expect(labels).toEqual(['a', 'a-util', 'core']);
     for (const line of lines) {
       expect(line.file.startsWith(path.join(stageRoot, STAGE_PREFIX))).toBe(true);
@@ -277,7 +152,7 @@ describe('tools/runtime-smoke', () => {
     const entries = smokeEntries(root)
       .filter((entry) => entry.name === '@fixture/multi')
       .map((entry) => `${entry.subpath} ${path.basename(entry.file)}`)
-      .sort();
+      .toSorted();
     expect(entries).toEqual(['. dev.js', '. index.js']);
     expect(smokeEntries(root).map((entry) => entry.name)).not.toContain('@fixture/hidden');
   });
@@ -486,126 +361,5 @@ describe('tools/runtime-smoke', () => {
     expect(RUNTIMES.deno.args.filter((arg) => /^(-A|--allow-all|--allow-net)/.test(arg))).toEqual(
       [],
     );
-  });
-
-  it('[RS-13] the built file of a sibling is loaded, not the source its exports name', () => {
-    const sibling = packageOf(
-      'sibling',
-      logged('sibling', 'export const kind = "built";'),
-      {
-        exports: { '.': { import: './src/index.ts', default: './src/index.ts' } },
-        publishConfig: { exports: exportsOf('./dist/index.js') },
-      },
-      { 'src/index.ts': 'throw new Error("source loaded");\n' },
-    );
-    const declares = packageOf(
-      'declares',
-      logged(
-        'declares',
-        [
-          "import { kind } from '@fixture/sibling';",
-          "if (kind !== 'built') throw new Error('not the built file');",
-        ].join('\n'),
-      ),
-      { dependencies: { '@fixture/sibling': 'workspace:*' } },
-    );
-    const report = smoke(makeRoot([coreWith(), sibling, declares]));
-    expect(report.exitCode).toBe(0);
-    const siblingLog = readLog().filter((line) => line.label === 'sibling');
-    expect(siblingLog.length).toBeGreaterThan(0);
-    for (const line of siblingLog) {
-      expect(line.file).toContain(`${path.sep}dist${path.sep}index.js`);
-    }
-  });
-
-  it('[RS-14] an undeclared module installed at the repository root is not found', () => {
-    const ghost = {
-      'node_modules/ghost-pkg/package.json':
-        '{"name":"ghost-pkg","type":"module","main":"index.js"}',
-      'node_modules/ghost-pkg/index.js': 'export const ghost = 1;\n',
-    };
-    const ghostly = packageOf('ghostly', "import 'ghost-pkg';\n");
-    const report = smoke(makeRoot([coreWith(), ghostly, goodPackage('good')], ghost));
-    expect(report.exitCode).toBe(1);
-    expect(lineNaming(report, '@fixture/ghostly').join('\n')).toMatch(
-      /Cannot find package 'ghost-pkg'/,
-    );
-    expect(readLog().map((line) => line.label)).toContain('good');
-  });
-
-  it('[RS-14] a published sibling the importer does not declare is not found, while a declared one is', () => {
-    const sibling = packageOf('sibling', logged('sibling', 'export const kind = "built";'));
-    const declares = packageOf('declares', logged('declares', "import '@fixture/sibling';"), {
-      dependencies: { '@fixture/sibling': 'workspace:*' },
-    });
-    const uses = packageOf('uses', logged('uses', "import '@fixture/sibling';"));
-    const report = smoke(makeRoot([coreWith(), sibling, declares, uses]));
-    expect(report.exitCode).toBe(1);
-    expect(lineNaming(report, '@fixture/uses').join('\n')).toMatch(
-      /Cannot find package '@fixture\/sibling'/,
-    );
-    expect(lineNaming(report, '@fixture/declares')).toEqual([]);
-  });
-
-  it('[RS-15] a declared dependency that is not installed ends with exit code 2 naming both', () => {
-    const needs = packageOf('needs', logged('needs'), {
-      dependencies: { 'missing-dep': '^1.0.0' },
-    });
-    const report = smoke(makeRoot([coreWith(), needs]));
-    expect(report.exitCode).toBe(2);
-    expect(outputOf(report)).toContain('@fixture/needs');
-    expect(outputOf(report)).toContain('missing-dep');
-    expect(readLog()).toEqual([]);
-  });
-
-  it('[RS-15] a missing optional dependency or optional peer dependency is left out', () => {
-    const optional = packageOf('optional', logged('optional'), {
-      optionalDependencies: { 'absent-optional': '^1.0.0' },
-      peerDependencies: { 'absent-peer': '^1.0.0' },
-      peerDependenciesMeta: { 'absent-peer': { optional: true } },
-    });
-    const report = smoke(makeRoot([coreWith(), optional]));
-    expect(report.exitCode).toBe(0);
-    expect(readLog().map((line) => line.label)).toContain('optional');
-  });
-
-  it('[RS-15] an installed declared dependency is resolved from the package folder', () => {
-    const leafFiles = {
-      'node_modules/leaf-dep/package.json':
-        '{"name":"leaf-dep","type":"module","exports":"./index.js"}',
-      'node_modules/leaf-dep/index.js': 'export const leaf = 7;\n',
-    };
-    const uses = packageOf(
-      'uses',
-      logged(
-        'uses',
-        "import { leaf } from 'leaf-dep';\nif (leaf !== 7) throw new Error('wrong leaf');",
-      ),
-      { dependencies: { 'leaf-dep': '^1.0.0' } },
-      leafFiles,
-    );
-    const report = smoke(makeRoot([coreWith(), uses]));
-    expect(report.exitCode).toBe(0);
-  });
-
-  it('[RS-16] the staged folder is gone after a passing run', () => {
-    const stageRoot = scratch();
-    const report = smoke(makeRoot([coreWith(), goodPackage('good')]), NODE, { stageRoot });
-    expect(report.exitCode).toBe(0);
-    expect(readLog().length).toBeGreaterThan(0);
-    expect(readdirSync(stageRoot)).toEqual([]);
-  });
-
-  it('[RS-16] the staged folder is gone after a failing run and after a setup failure', () => {
-    const stageRoot = scratch();
-    const failing = makeRoot([
-      coreWith(),
-      packageOf('bad', logged('bad', "throw new Error('boom from bad');")),
-    ]);
-    expect(smoke(failing, NODE, { stageRoot }).exitCode).toBe(1);
-    expect(readdirSync(stageRoot)).toEqual([]);
-    const needs = packageOf('needs', logged('needs'), { dependencies: { 'missing-dep': '1' } });
-    expect(smoke(makeRoot([coreWith(), needs]), NODE, { stageRoot }).exitCode).toBe(2);
-    expect(readdirSync(stageRoot)).toEqual([]);
   });
 });

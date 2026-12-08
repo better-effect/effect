@@ -156,7 +156,7 @@ function specFiles(folder: string): readonly string[] {
     .filter((entry) => entry.isFile() && entry.name.endsWith(SPEC_SUFFIX))
     .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)))
     .map((relative) => relative.split(path.sep).join('/'))
-    .sort();
+    .toSorted();
 }
 
 function mentionsOf(cwd: string, folder: string, relative: string): readonly TestIdMention[] {

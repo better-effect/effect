@@ -55,7 +55,7 @@ export function propertyOf(
   const object = resolveLocal(node, names);
   if (!ts.isObjectLiteralExpression(object) || seen.has(object)) return UNKNOWN;
   const inside = new Set([...seen, object]);
-  for (const member of [...object.properties].reverse()) {
+  for (const member of [...object.properties].toReversed()) {
     const value = memberValue(member, key, names, inside);
     if (value !== undefined) return value;
   }

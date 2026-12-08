@@ -10,7 +10,6 @@ const ROWS: readonly HostRow[] = [
     owner: 'rslint',
     rules: {
       oxlint: 'local(no-export-all)',
-      rslint: 'no-restricted-syntax',
       eslint: 'no-restricted-syntax',
     },
   },
@@ -21,7 +20,6 @@ const ROWS: readonly HostRow[] = [
     owner: 'rslint',
     rules: {
       oxlint: 'import(no-namespace)',
-      rslint: 'import/no-namespace',
       eslint: 'no-restricted-syntax',
     },
   },
@@ -32,39 +30,38 @@ const ROWS: readonly HostRow[] = [
     owner: 'rslint',
     rules: {
       oxlint: 'import(consistent-type-specifier-style)',
-      rslint: 'import/consistent-type-specifier-style',
       eslint: 'no-restricted-syntax',
     },
   },
   {
     id: 'LH-1791',
     file: 'extraneous-dependency.ts',
-    title: 'an import of a devDependency from package source is reported by rslint',
-    rules: { rslint: 'import/no-extraneous-dependencies' },
+    title: 'an import of a devDependency from package source is reported by eslint',
+    rules: { eslint: 'import/no-extraneous-dependencies' },
   },
   {
     id: 'LH-1909',
     file: 'extraneous-type-dependency.ts',
-    title: 'a type-only import of an undeclared package from package source is reported by rslint',
-    rules: { rslint: 'import/no-extraneous-dependencies' },
+    title: 'a type-only import of an undeclared package from package source is reported by eslint',
+    rules: { eslint: 'import/no-extraneous-dependencies' },
   },
   {
     id: 'LH-1791-unpublished',
     file: 'extraneous-dependency.ts',
-    title: 'an import of an unpublished package from package source is reported by rslint',
-    rules: { rslint: 'node/no-unpublished-import' },
+    title: 'an import of an unpublished package from package source is reported by eslint',
+    rules: { eslint: 'node/no-unpublished-import' },
   },
   {
     id: 'LH-1798-01',
     file: 'default-export.ts',
-    title: 'default export is reported by rslint',
-    rules: { rslint: 'import/no-default-export' },
+    title: 'default export is reported by eslint',
+    rules: { eslint: 'import/no-default-export' },
   },
   {
     id: 'LH-1798-04',
     file: 'mutable-export.ts',
-    title: 'exported let is reported by rslint',
-    rules: { rslint: 'import/no-mutable-exports' },
+    title: 'exported let is reported by eslint',
+    rules: { eslint: 'import/no-mutable-exports' },
   },
 ];
 

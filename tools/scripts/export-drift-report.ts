@@ -1,11 +1,14 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { ok, op, run, unreachable } from '@better-effect/core';
+import { ok, op, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
+import { treeFailures } from './airlocks/export-drift-io.ts';
+import { valueOrThrow } from './airlocks/unwrap-edge.ts';
+import { TreeError } from './export-drift-error.ts';
 import type { ExportMigrationError } from './export-migration-error.ts';
 import { releaseExports } from './export-drift-release.ts';
 import type { ModuleExports } from './export-drift-release.ts';
-import { readPinnedTree, TreeError } from './export-drift-tree.ts';
+import { readPinnedTree } from './export-drift-tree.ts';
 import { parseBundle, readBundles } from './render-export-migration.ts';
 
 export const EFFECT_PIN = '713030eef4e7151d84fde7cdd122917988b2bae9';
@@ -29,6 +32,7 @@ interface Table {
 
 type Release = ReadonlyMap<string, ModuleExports>;
 type Tables = ReadonlyMap<string, Table>;
+type Failure = ExportMigrationError | TreeError;
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -116,15 +120,17 @@ function unknown(release: Release, tables: Tables): readonly string[] {
 }
 
 function section(title: string, entries: readonly string[]): readonly string[] {
-  const sorted = [...entries].sort(byText);
+  const sorted = [...entries].toSorted(byText);
   return [`${title}: ${String(sorted.length)}`, ...sorted.map((entry) => `  ${entry}`)];
 }
 
-function report({ root, upstream, pin }: Options): Result<string, ExportMigrationError> {
+async function report({ root, upstream, pin }: Options): Promise<Result<string, Failure>> {
   const found = tablesOf(root);
   if (found.kind !== 'ok') return found;
   const tables = found.value;
-  const release = releaseExports(readPinnedTree(upstream, pin));
+  const read = await treeFailures(() => releaseExports(readPinnedTree(upstream, pin)));
+  if (read.kind !== 'ok') return read;
+  const release = read.value;
   const lacking = [...tables.keys()].filter((id) => !release.has(id));
   const outside = [...release].flatMap(([id, module]) => (module.outside ? [id] : []));
   const grouped = [...tables.values()].filter((table) => table.grouped).length;
@@ -151,14 +157,13 @@ function problem(error: unknown, args: readonly string[], cwd: string): string {
   return `${message}\ngit clone --filter=blob:none ${UPSTREAM_URL} ${folder} && git -C ${folder} checkout ${shellWord(pin)}`;
 }
 
-const program = (args: readonly string[], cwd: string): Op<string, ExportMigrationError> =>
-  op<{ errors: ExportMigrationError }>('export-drift')((ctx) => {
-    const result = report(options(args, cwd));
-    if (result.kind === 'ok') return Promise.resolve(result.value);
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+const program = (args: readonly string[], cwd: string): Op<string, Failure> =>
+  op<{ errors: Failure }>('export-drift')(async (ctx) => {
+    const result = await report(options(args, cwd));
+    return result.kind === 'failure' ? ctx.fail(result.error) : valueOrThrow(result);
   });
 
-function causeOf(outcome: Result<string, ExportMigrationError>): unknown {
+function causeOf(outcome: Result<string, Failure>): unknown {
   switch (outcome.kind) {
     case 'ok':
       return undefined;

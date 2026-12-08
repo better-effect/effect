@@ -1,4 +1,4 @@
-Feature: one version for every package, moved by changesets (tools/scripts/release-version.ts, .changeset; #398, DL-173, DL-180)
+Feature: one version for every package, moved by changesets (packages/tools/release-version, .changeset; #398, DL-173, DL-180)
   As a maintainer of the workspace
   I want one command to move every @better-effect package, and every place that repeats its version, to the next alpha version
   So that no published package and no installed version literal drifts apart, and nothing leaves the 0.1 alpha line by accident
@@ -111,7 +111,7 @@ Feature: one version for every package, moved by changesets (tools/scripts/relea
   Scenario: [RV-11] the root manifest wires changesets (valid)
     Given the root package.json
     When it is read
-    Then the script changeset is "changeset", the script release:version is "node tools/scripts/release-version.ts"
+    Then the script changeset is "changeset", the script release:version is "nx run tools-release-version:run"
     And @changesets/cli is a dev dependency and the installed version is 3.1.0
 
   @RV-12 @D-Q102
