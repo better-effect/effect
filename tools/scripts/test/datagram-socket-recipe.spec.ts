@@ -365,7 +365,7 @@ describe('the rendered DatagramSocket page', () => {
   }
 
   it('[DS-05] no replaced recipe identifier is left on the page', () => {
-    expect(readPage().match(OLD_IDENTIFIERS) ?? []).toEqual([]);
+    expect(readPage().match(OLD_IDENTIFIERS) ?? []).toStrictEqual([]);
   });
 
   it('[DS-05] [regression] a close caused by the caller abort stays aborted', () => {

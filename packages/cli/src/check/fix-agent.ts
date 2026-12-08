@@ -126,7 +126,7 @@ async function answerOf(
   hooks: CheckAgentHooks | undefined,
 ): Promise<FixAgentName | undefined> {
   const interaction = hooks?.interaction;
-  if (interaction === undefined || !interaction.interactive) return undefined;
+  if (interaction?.interactive !== true) return undefined;
   const installed: FixAgentName[] = [];
   for (const name of FIX_AGENT_NAMES) {
     if ((await harnessOf(name, ports, hooks)) !== undefined) installed.push(name);

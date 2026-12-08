@@ -107,8 +107,8 @@ describe('[pr-size] formatter-only commits', () => {
   it('[PS-15] a credit is capped by the whitespace-only part of its own path', () => {
     expect(
       reconcile(new Map([['a.ts', 10]]), new Map([['a.ts', 4]]), new Map([['a.ts', 100]])),
-    ).toEqual({ total: 4, applied: 6 });
-    expect(reconcile(new Map([['a.ts', 300]]), new Map(), new Map([['a.ts', 300]]))).toEqual({
+    ).toStrictEqual({ total: 4, applied: 6 });
+    expect(reconcile(new Map([['a.ts', 300]]), new Map(), new Map([['a.ts', 300]]))).toStrictEqual({
       total: 0,
       applied: 300,
     });
@@ -117,7 +117,7 @@ describe('[pr-size] formatter-only commits', () => {
   it('[PS-15] a credit on a path that the final diff does not have is dropped', () => {
     expect(
       reconcile(new Map([['b.ts', 5]]), new Map([['b.ts', 5]]), new Map([['a.ts', 300]])),
-    ).toEqual({ total: 5, applied: 0 });
+    ).toStrictEqual({ total: 5, applied: 0 });
   });
 
   const refusedKinds: readonly (readonly [string, RegExp, number])[] = [
@@ -166,13 +166,11 @@ describe('[pr-size] formatter-only commits', () => {
     expectPass(outcome, BODY_LINES + 3);
   });
 
-  it('[PS-17] a formatter that cannot run exits 2', async () => {
+  it('[PS-17] a formatter that cannot run exits 2', () => {
     const { repo } = wrappedThenFormatted();
     const missing = path.join(repo.cwd, 'no-formatter');
 
-    await expect(main({ ...repo.env, PR_SIZE_BASE: 'main' }, repo.cwd, [], missing)).resolves.toBe(
-      2,
-    );
+    expect(main({ ...repo.env, PR_SIZE_BASE: 'main' }, repo.cwd, [], missing)).toBe(2);
   });
 
   it('[PS-18] a credit never reaches lines written later in another file', () => {
@@ -214,14 +212,14 @@ describe('[pr-size] merge queue', () => {
     expectPass(outcome, BODY_LINES + 3);
   });
 
-  it('[PS-20] an exception of the queued pull request applies', async () => {
+  it('[PS-20] an exception of the queued pull request applies', () => {
     const { clone, base } = queued((source) => {
       commit(source, { 'src/new.ts': lines(2001, 'queued') });
     });
     const env = { ...clone.env, ...queueVariables(base), GITHUB_REPOSITORY: 'owner/repo' };
 
-    await expect(main(env, clone.cwd, [SAMPLE_EXCEPTION])).resolves.toBe(0);
-    await expect(main(env, clone.cwd, [])).resolves.toBe(1);
+    expect(main(env, clone.cwd, [SAMPLE_EXCEPTION])).toBe(0);
+    expect(main(env, clone.cwd, [])).toBe(1);
   });
 
   it('[PS-20] a malformed queue ref gives the ordinary limit and a raw count', () => {

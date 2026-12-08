@@ -1,8 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, run, timeout } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { throwNow } from '../../kernel/test/support/ops.ts';
 import { fakeClock } from '../src/index.ts';
-import type { FakeClockOptions } from '../src/index.ts';
+import type { FakeClock, FakeClockOptions } from '../src/index.ts';
 import { early, flush, flushAll, untilAborted, watch } from './support/async.ts';
 import { RESOLVED, hostTimerTurn, microtasks, observe } from './support/clock-contract.ts';
 
@@ -14,6 +16,19 @@ function sleeping(ms: number, after: () => void = () => {}) {
     after();
     return 'done';
   });
+}
+
+function isFakeClock(value: unknown): value is FakeClock {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'now' in value &&
+    typeof value.now === 'function' &&
+    'advance' in value &&
+    typeof value.advance === 'function' &&
+    'set' in value &&
+    typeof value.set === 'function'
+  );
 }
 
 describe('test/fake-clock', () => {
@@ -139,7 +154,10 @@ describe('test/fake-clock', () => {
     // eslint-disable-next-line @typescript-eslint/unbound-method -- the scenario is about detached use
     const { advance } = clock;
     const copy = { ...clock };
-    const child: typeof clock = Object.create(clock) as typeof clock;
+    const inherited: unknown = Object.create(clock);
+    const child = isFakeClock(inherited)
+      ? inherited
+      : throwNow(new Error('the object made from the clock is not a clock'));
     await advance(1000);
     await copy.advance(1000);
     await child.advance(1000);
@@ -173,18 +191,16 @@ describe('test/fake-clock', () => {
           counter.n += 1;
         }
       });
-    const controller = new AbortController();
-    const pending: Promise<unknown>[] = [];
     const first = fakeClock();
     const byAdvance = { n: 0 };
-    pending.push(early(run(loop(byAdvance), {}, { clock: first, signal: controller.signal })));
+    watch(run(loop(byAdvance), {}, { clock: first }));
     await flush();
     await first.advance(5000);
     expect(byAdvance.n).toBe(5);
 
     const second = fakeClock();
     const bySet = { n: 0 };
-    pending.push(early(run(loop(bySet), {}, { clock: second, signal: controller.signal })));
+    watch(run(loop(bySet), {}, { clock: second }));
     await flush();
     await second.set(5000);
     expect(bySet.n).toBe(5);
@@ -200,29 +216,22 @@ describe('test/fake-clock', () => {
         await ctx.use(child);
       }
     });
-    pending.push(early(run(parent, {}, { clock: third, signal: controller.signal })));
+    watch(run(parent, {}, { clock: third }));
     await flush();
     await third.advance(5000);
     expect(nested.n).toBe(5);
-    controller.abort();
-    await Promise.allSettled(pending);
   });
 
-  it('[B-TestClock-coreconc05-01] pending lists absolute deadlines', async () => {
+  it('[B-TestClock-coreconc05-01] pending lists absolute deadlines', () => {
     const clock = fakeClock();
-    const controller = new AbortController();
-    const pending = [
-      early(clock.sleep(2 * 60_000, { signal: controller.signal })),
-      early(clock.sleep(60_000, { signal: controller.signal })),
-    ];
+    watch(clock.sleep(2 * 60_000));
+    watch(clock.sleep(60_000));
     expect(clock.pending).toEqual([60_000, 120_000]);
-    controller.abort();
-    await Promise.allSettled(pending);
   });
 
   it('[B-TestClock-coreconc05-03] an aborted sleep disappears', async () => {
     const clock = fakeClock();
-    const controller = new AbortController();
+    const controller = abortController();
     const reason = new Error('stop');
     const seen: number[] = [];
     const sleeper = early(clock.sleep(60_000, { signal: controller.signal }));
@@ -268,7 +277,7 @@ describe('test/fake-clock', () => {
         log.push('cleanup finished');
       }
     });
-    const controller = new AbortController();
+    const controller = abortController();
     const reason = new Error('abort reason');
     const pending: Promise<Result<never, never>> = early(
       run(target, {}, { clock, signal: controller.signal }),
@@ -357,12 +366,9 @@ describe('test/fake-clock', () => {
     };
     try {
       const clock = fakeClock();
-      const controller = new AbortController();
-      const sleeping = early(clock.sleep(1000, { signal: controller.signal }));
+      watch(clock.sleep(1000));
       await flushAll(10);
       expect(written).toEqual([]);
-      controller.abort();
-      await Promise.allSettled([sleeping]);
     } finally {
       console.warn = original;
     }
@@ -377,7 +383,7 @@ describe('test/fake-clock', () => {
     expect(performance.now() - began).toBeGreaterThanOrEqual(45);
     expect(clock.now()).toBe(NOW);
     expect(clock.monotonic() - mono0).toBeGreaterThanOrEqual(45);
-    const controller = new AbortController();
+    const controller = abortController();
     const reason = new Error('stop');
     const aborted = early(clock.sleep(10_000, { signal: controller.signal }));
     controller.abort(reason);
@@ -462,9 +468,11 @@ describe('test/fake-clock', () => {
   });
 
   it('[new] a Date that gets past the types is rejected like any non-finite time', () => {
-    const smuggled = new Date(0) as unknown as number;
+    const smuggled = new Date(0);
+    // @ts-expect-error -- the case hands a Date past the types to the start time
     expect(() => fakeClock({ now: smuggled })).toThrow(RangeError);
     const clock = fakeClock({ now: 7 });
+    // @ts-expect-error -- the case hands a Date past the types to set
     expect(() => clock.set(smuggled)).toThrow(RangeError);
     expect(clock.now()).toBe(7);
   });
@@ -478,7 +486,7 @@ describe('test/fake-clock', () => {
 
   it('[new] an aborted sleep removes its timer and rejects with the reason', async () => {
     const clock = fakeClock();
-    const controller = new AbortController();
+    const controller = abortController();
     const reason = new Error('R');
     let ran = false;
     const sleeper = early(

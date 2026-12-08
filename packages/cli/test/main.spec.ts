@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { EXIT_PRIORITY, ExitCode } from '../src/exit-codes.ts';
 import { main, USAGE } from '../src/main.ts';
-import { nodeIo } from '../src/node-ports.ts';
+import { nodeIo } from '../src/airlocks/node.ts';
 import {
   cleanupProjects,
   linkWorkspace,
@@ -118,7 +118,7 @@ describe('better-effect router', () => {
   );
 
   it('exit codes match the doc', () => {
-    expect(Object.values(ExitCode)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-    expect(EXIT_PRIORITY).toEqual([7, 2, 6, 3, 1, 4, 5, 0]);
+    expect(Object.values(ExitCode)).toStrictEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(EXIT_PRIORITY).toStrictEqual([7, 2, 6, 3, 1, 4, 5, 0]);
   });
 });

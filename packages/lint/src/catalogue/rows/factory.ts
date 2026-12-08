@@ -16,8 +16,8 @@ type Pair = readonly [what: string, fix: string];
 
 type Letter = 'R' | 'RS' | 'S' | 'M' | 'flag' | 'none';
 
-const ALL_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'rslint', 'oxlint']);
-const TYPED_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'rslint']);
+const ALL_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'oxlint']);
+const TYPED_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 
 const PRESETS_OF: Readonly<Record<Letter, readonly PresetName[]>> = Object.freeze({
   R: Object.freeze<PresetName[]>(['recommended', 'strict', 'migrate-from-effect']),
