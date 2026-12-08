@@ -1,6 +1,7 @@
 import { fail } from 'node:assert/strict';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { notImplemented } from '@better-effect/kernel';
 import type { ESLint, Linter } from 'eslint';
 import type { PublicExports } from './changed-lint-public.ts';
 
@@ -61,11 +62,11 @@ export function promiseAsyncSet(): readonly Linter.Config[] {
 }
 
 export function listedSkipSet(): readonly Linter.Config[] {
-  throw notImplemented();
+  return notImplemented();
 }
 
-export function changedHints(): Promise<Readonly<Record<string, string>>> {
-  throw notImplemented();
+export async function changedHints(): Promise<Readonly<Record<string, string>>> {
+  return Promise.resolve(notImplemented());
 }
 
 type PluginRule = NonNullable<ESLint.Plugin['rules']>[string];

@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import { CATALOGUE } from '../catalogue.ts';
 import type { InternalGate, LintHost } from '../catalogue.ts';
 import { BORROWED_ROWS } from '../catalogue/borrowed.ts';
@@ -38,7 +39,7 @@ export function gateBlocks(
 }
 
 export function changedHints(): Readonly<Record<string, string>> {
-  throw notImplemented();
+  return notImplemented();
 }
 
 export function rootBlocks(host: LintHost): readonly HostBlock[] {
