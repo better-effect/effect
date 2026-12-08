@@ -126,7 +126,7 @@ function typeImports(text: string): readonly string[] {
   for (const match of text.matchAll(/import type \{ ([^}]*) \} from '[^']+';/g)) {
     names.push(...(match[1] ?? '').split(',').map((name) => name.trim()));
   }
-  return names.sort();
+  return names.toSorted();
 }
 
 describe('repair imports the core type names a written op spec uses', () => {

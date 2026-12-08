@@ -139,7 +139,7 @@ export function firstInsertPosition(text: string, firstStatementStart: number): 
 }
 
 export function groupText(group: ImportGroup): string {
-  const names = [...group.names].sort();
+  const names = [...group.names].toSorted();
   const keyword = group.kind === 'type' ? 'import type' : 'import';
   return `${keyword} { ${names.join(', ')} } from '${group.source}';`;
 }

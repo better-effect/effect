@@ -43,7 +43,7 @@ export interface TestComparison {
 }
 
 function median(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = [...values].toSorted((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1
     ? (sorted[middle] ?? 0)
@@ -117,7 +117,7 @@ function mergeRuns(
   const everyId = new Set(observations.flatMap((observed) => [...observed.keys()]));
   const cases: TestCase[] = [];
   const flaky: string[] = [];
-  for (const id of [...everyId].sort(compare)) {
+  for (const id of [...everyId].toSorted(compare)) {
     const seen = observations.map((observed) => observed.get(id));
     const first = seen[0];
     if (first === undefined || !seen.every((entry) => entry?.status === first.status)) {
@@ -166,12 +166,12 @@ function differenceOf(
 }
 
 export function compareTests(before: TestRun, after: TestRun): TestComparison {
-  const flaky = [...new Set([...before.flaky, ...after.flaky])].sort(compare);
+  const flaky = [...new Set([...before.flaky, ...after.flaky])].toSorted(compare);
   const skip = new Set(flaky);
   const beforeById = new Map(before.cases.map((entry) => [entry.id, entry] as const));
   const afterById = new Map(after.cases.map((entry) => [entry.id, entry] as const));
   const differences: TestDifference[] = [];
-  for (const id of [...new Set([...beforeById.keys(), ...afterById.keys()])].sort(compare)) {
+  for (const id of [...new Set([...beforeById.keys(), ...afterById.keys()])].toSorted(compare)) {
     if (skip.has(id)) continue;
     const difference = differenceOf(id, beforeById.get(id), afterById.get(id));
     if (difference !== undefined) differences.push(difference);

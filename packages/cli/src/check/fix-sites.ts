@@ -98,7 +98,7 @@ export async function testFilesOf(context: FixContext): Promise<readonly string[
 }
 
 export function applyEdits(text: string, edits: readonly TextEdit[]): string {
-  const ordered = [...edits].sort((a, b) =>
+  const ordered = [...edits].toSorted((a, b) =>
     a.start === b.start ? b.end - a.end : b.start - a.start,
   );
   return ordered.reduce(

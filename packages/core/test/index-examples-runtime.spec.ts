@@ -85,7 +85,7 @@ describe('core/index', () => {
         kind: 'failure',
         error: new NotFound({ id: 'b-fails' }),
       });
-      expect(log.aborted.sort()).toEqual(['a', 'c']);
+      expect(log.aborted.toSorted()).toEqual(['a', 'c']);
     });
 
     it('[PS-03] ex4 the dashboard loads run as children of a scope from the entry', async () => {
