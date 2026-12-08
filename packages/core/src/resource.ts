@@ -1,26 +1,22 @@
+import { NamedError, err, op, ok, scope, settle } from '@better-effect/kernel';
 import {
   NEVER_ABORTED_SIGNAL,
-  NamedError,
   checkMs,
-  err,
+  invoke,
   isAborted,
-  op,
-  ok,
   reportEnding,
   resolveContext,
-  scope,
-  settle,
-} from '@better-effect/kernel';
-import { invoke } from '@better-effect/kernel/internal';
+} from '@better-effect/kernel/internal';
+import { okValue } from './ok-value.ts';
 import type {
   Clock,
-  Ok,
   Op,
   OpResult,
   Resource,
   ResourceOptions,
   Result,
   RunContext,
+  RunnableOp,
 } from '@better-effect/kernel';
 
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
@@ -55,16 +51,15 @@ function releasing(release: Release, value: unknown): Op<undefined, never, unkno
 }
 
 async function endingOf(
-  target: Op<unknown, unknown, unknown>,
+  target: RunnableOp,
   deps: unknown,
   ctx: RunContext | undefined,
 ): Promise<Ending> {
-  const settled = await invoke(settle(target), deps, ctx);
-  return (settled as Ok<Ending>).value;
+  return okValue(await invoke(settle(target), deps, ctx));
 }
 
-function raise(ending: Ending): Promise<OpResult<unknown, unknown>> {
-  return invoke(() => Promise.resolve(ending), undefined, undefined);
+async function raise(ending: Ending): Promise<OpResult<unknown, unknown>> {
+  return invoke(async () => Promise.resolve(ending), undefined, undefined);
 }
 
 function valueOf(ending: Exclude<Ending, { readonly kind: 'ok' }>): unknown {
@@ -117,7 +112,7 @@ async function boundedEnding(
 }
 
 async function runResource(
-  acquire: Op<unknown, unknown, unknown>,
+  acquire: RunnableOp,
   release: Release,
   deadline: number,
   deps: unknown,
@@ -145,7 +140,7 @@ async function runResource(
     signal.throwIfAborted();
   }
   let disposal: Promise<void> | undefined;
-  const dispose = (): Promise<void> => {
+  const dispose = async (): Promise<void> => {
     disposal ??= (async () => {
       const abortedBefore = isAborted(signal);
       await raise(await boundedEnding(release, value, deadline, resolved.clock));
@@ -164,11 +159,11 @@ export function resource<T, E, R>(
   options?: ResourceOptions,
 ): Op<Resource<T>, E, R>;
 export function resource(
-  acquire: Op<unknown, unknown, unknown>,
+  acquire: RunnableOp,
   release: Release,
   options?: ResourceOptions,
-): Op<unknown, unknown, unknown> {
-  return (deps: unknown, ctx?: RunContext) =>
+): RunnableOp {
+  return async (deps: unknown, ctx?: RunContext) =>
     runResource(
       acquire,
       release,

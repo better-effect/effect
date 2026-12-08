@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "nx sync:check && nx run-many -t format-check,lint,typecheck,test,build,size,dist-scan,api-report,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,vocabulary,pr-size,built-globals,no-stubs --output-style=static",
+    "prepare": "husky",
+    "gen:kit-reexports": "node --conditions=@better-effect/source tools/scripts/kit-reexports.ts --write",
+    "check": "nx sync:check && nx run-many -t format-check,lint,typecheck,test,build,size,dist-scan,api-report,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,vocabulary,pr-size,generated-paths,built-globals,lint-rule-rows,no-stubs --output-style=static",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "lint": "nx run-many -t lint",
@@ -18,6 +20,7 @@
   },
   "devDependencies": {
     "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
     "@better-effect/lint": "workspace:*",
     "@changesets/cli": "catalog:",
     "@microsoft/api-extractor": "catalog:",
@@ -30,6 +33,8 @@
     "@types/pako": "catalog:",
     "esbuild": "catalog:",
     "eslint": "catalog:",
+    "eslint-plugin-jest": "catalog:",
+    "husky": "catalog:",
     "jiti": "catalog:",
     "jscpd": "catalog:",
     "nx": "catalog:",
