@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { NamedError } from '@better-effect/core';
-
-export const GIT_OUTPUT_LIMIT: number = 256 * 1024 * 1024;
+import { err, ok } from '@better-effect/core';
+import type { SyncResult } from '@better-effect/core';
+import { gitBytes, realFolder } from './airlocks/export-drift-io.ts';
+import { valueOrThrow } from './airlocks/unwrap-edge.ts';
+import { TreeError } from './export-drift-error.ts';
 
 const PACKAGES = 'packages/';
 const MANIFEST = '/package.json';
@@ -13,11 +13,6 @@ const LINE_END: RegExp = /\n$/u;
 const VENDOR = 'node_modules';
 const PRIVATE = 'internal';
 const CONDITIONS = ['types', 'import', 'default'] as const;
-
-export class TreeError extends NamedError('TreeError')<{
-  readonly message: string;
-  readonly checkout: boolean;
-}> {}
 
 export interface ModuleFile {
   readonly path: string;
@@ -44,51 +39,45 @@ interface Package {
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function childEnvironment(): NodeJS.ProcessEnv {
-  const bound = execFileSync('git', ['rev-parse', '--local-env-vars'], {
-    encoding: 'utf8',
-    stdio: 'pipe',
-  }).split('\n');
-  const inherited = Object.entries(process.env).filter(([name]) => !bound.includes(name));
-  return { ...Object.fromEntries(inherited), GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1' };
+function refused(message: string, checkout: boolean): never {
+  return valueOrThrow<never, TreeError>(err(new TreeError({ message, checkout })));
 }
 
-function git(dir: string, args: readonly string[], input = ''): Buffer {
-  return execFileSync('git', ['-C', dir, ...args], {
-    input,
-    maxBuffer: GIT_OUTPUT_LIMIT,
-    stdio: 'pipe',
-    env: childEnvironment(),
+function childEnvironment(): SyncResult<NodeJS.ProcessEnv, never> {
+  const listing = gitBytes({ args: ['rev-parse', '--local-env-vars'] });
+  if (listing.kind !== 'ok') return listing;
+  const bound = listing.value.toString('utf8').split('\n');
+  const inherited = Object.entries(process.env).filter(([name]) => !bound.includes(name));
+  return ok({
+    ...Object.fromEntries(inherited),
+    GIT_NO_LAZY_FETCH: '1',
+    GIT_NO_REPLACE_OBJECTS: '1',
   });
 }
 
+function git(dir: string, args: readonly string[], input = ''): SyncResult<Buffer, never> {
+  const env = childEnvironment();
+  if (env.kind !== 'ok') return env;
+  return gitBytes({ args: ['-C', dir, ...args], input, env: env.value });
+}
+
 function revision(dir: string, what: string): string {
-  try {
-    return git(dir, ['rev-parse', what]).toString('utf8').replace(LINE_END, '');
-  } catch {
-    throw new TreeError({ message: `${dir} is not a Git checkout`, checkout: true });
-  }
+  const found = git(dir, ['rev-parse', what]);
+  if (found.kind !== 'ok') return refused(`${dir} is not a Git checkout`, true);
+  return found.value.toString('utf8').replace(LINE_END, '');
 }
 
 function checkCheckout(dir: string, pin: string): void {
   const top = revision(dir, '--show-toplevel');
-  if (realpathSync(top) !== realpathSync(dir)) {
-    throw new TreeError({
-      message: `${dir} is not the top folder of its checkout ${top}`,
-      checkout: true,
-    });
+  if (valueOrThrow(realFolder(top)) !== valueOrThrow(realFolder(dir))) {
+    refused(`${dir} is not the top folder of its checkout ${top}`, true);
   }
   const head = revision(dir, 'HEAD');
-  if (head !== pin) {
-    throw new TreeError({
-      message: `${dir} is at ${head}, not at the pin ${pin}`,
-      checkout: true,
-    });
-  }
+  if (head !== pin) refused(`${dir} is at ${head}, not at the pin ${pin}`, true);
 }
 
 function listed(dir: string, pin: string): readonly Entry[] {
-  const out = git(dir, ['ls-tree', '-r', '-z', '--full-tree', pin, '--', 'packages']);
+  const out = valueOrThrow(git(dir, ['ls-tree', '-r', '-z', '--full-tree', pin, '--', 'packages']));
   return out
     .toString('utf8')
     .split('\0')
@@ -103,18 +92,13 @@ function listed(dir: string, pin: string): readonly Entry[] {
 
 function blobs(dir: string, entries: readonly Entry[]): ReadonlyMap<string, string> {
   const input = entries.map((entry) => `${entry.object}\n`).join('');
-  const out = git(dir, ['cat-file', '--batch'], input);
+  const out = valueOrThrow(git(dir, ['cat-file', '--batch'], input));
   const texts = new Map<string, string>();
   let at = 0;
   for (const entry of entries) {
     const end = out.indexOf('\n', at);
     const [, type, size] = out.toString('utf8', at, end).split(' ');
-    if (type !== 'blob') {
-      throw new TreeError({
-        message: `the object of ${entry.path} is missing from ${dir}`,
-        checkout: true,
-      });
-    }
+    if (type !== 'blob') refused(`the object of ${entry.path} is missing from ${dir}`, true);
     const start = end + 1;
     texts.set(entry.path, out.toString('utf8', start, start + Number(size)));
     at = start + Number(size) + 1;
@@ -169,8 +153,10 @@ function matched(key: string, subpath: string): string | undefined {
   return fits ? subpath.slice(head.length, subpath.length - tail.length) : undefined;
 }
 
-const byPrecedence = (a: string, b: string): number =>
-  b.indexOf('*') - a.indexOf('*') || b.length - a.length;
+const byPrecedence = (a: string, b: string): number => {
+  const stars = b.indexOf('*') - a.indexOf('*');
+  return stars === 0 ? b.length - a.length : stars;
+};
 
 function targetString(target: unknown): string | undefined {
   if (typeof target === 'string') return target;
@@ -210,10 +196,7 @@ function resolver(
 ): PinnedTree['resolveSpecifier'] {
   const found = (from: string, specifier: string, file: string | undefined): string => {
     if (file !== undefined) return file;
-    throw new TreeError({
-      message: `${idOf(from, folders)}: no source for '${specifier}'`,
-      checkout: false,
-    });
+    return refused(`${idOf(from, folders)}: no source for '${specifier}'`, false);
   };
   return (from, specifier) => {
     if (isRelative(specifier)) {
