@@ -4,10 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
-export const DECLARATION_PATH = 'tools/scripts/not-implemented.d.ts';
-export const DECLARATION = path.join(REPO_ROOT, DECLARATION_PATH);
-
-export const DECLARED = 'declare function notImplemented(...unused: readonly unknown[]): Error;';
 
 const roots: string[] = [];
 

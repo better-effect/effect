@@ -3,13 +3,7 @@ import { copyFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import {
-  cleanRoots,
-  DECLARATION,
-  DECLARATION_PATH,
-  DECLARED,
-  makeTree,
-} from './support/no-stubs-fixtures.ts';
+import { cleanRoots, makeTree } from './support/no-stubs-fixtures.ts';
 
 const CHECK = fileURLToPath(new URL('../check-no-stubs.ts', import.meta.url));
 const HEADLINE =
@@ -18,6 +12,9 @@ const PASS_LINE = 'no notImplemented() stub in packages/*/src or tools/scripts/*
 const USAGE = 'usage: [STUBS=warn|error] node tools/scripts/check-no-stubs.ts';
 const BAD_MODE = 'STUBS must be unset, "warn" or "error"; got "eror"';
 const STUB = 'export function later(): string {\n  throw notImplemented();\n}\n';
+const KERNEL_STUB =
+  "import { notImplemented } from '@better-effect/kernel';\nexport function later(): string {\n  return notImplemented();\n}\n";
+const DECLARED = 'declare function notImplemented(...unused: readonly unknown[]): Error;';
 const ROOT_REEXPORT = "export { notImplemented } from './not-implemented.ts';\n";
 
 afterEach(cleanRoots);
@@ -103,11 +100,10 @@ describe('tools/check-no-stubs scan', () => {
     expect(runCheck(root, 'error')).toEqual({ status: 0, stdout: `${PASS_LINE}\n`, stderr: '' });
   });
 
-  it('[SC-06] the check and its declaration never trip the check itself', () => {
+  it('[SC-06] the check never trips the check itself', () => {
     expect(existsSync(CHECK)).toBe(true);
     const root = makeTree({ 'tools/scripts/keep.ts': 'export const one = 1;\n' });
     copyFileSync(CHECK, path.join(root, 'tools/scripts/check-no-stubs.ts'));
-    copyFileSync(DECLARATION, path.join(root, DECLARATION_PATH));
     expect(runCheck(root, 'error')).toEqual({ status: 0, stdout: `${PASS_LINE}\n`, stderr: '' });
   });
 
@@ -188,6 +184,29 @@ describe('tools/check-no-stubs scan', () => {
         'packages/demo/src/index.ts:1',
         'packages/kernel/src/index.ts:1',
         'packages/kernel/src/op.ts:2',
+      ]),
+    });
+  });
+
+  it('[SC-12] [regression] a kernel-import stub in cache, cli, lint and tools/scripts is listed with its import line and use line', () => {
+    const root = makeTree({
+      'packages/cache/src/a.ts': KERNEL_STUB,
+      'packages/cli/src/a.ts': KERNEL_STUB,
+      'packages/lint/src/a.ts': KERNEL_STUB,
+      'tools/scripts/a.ts': KERNEL_STUB,
+    });
+    expect(runCheck(root, 'error')).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: report('error', [
+        'packages/cache/src/a.ts:1',
+        'packages/cache/src/a.ts:3',
+        'packages/cli/src/a.ts:1',
+        'packages/cli/src/a.ts:3',
+        'packages/lint/src/a.ts:1',
+        'packages/lint/src/a.ts:3',
+        'tools/scripts/a.ts:1',
+        'tools/scripts/a.ts:3',
       ]),
     });
   });

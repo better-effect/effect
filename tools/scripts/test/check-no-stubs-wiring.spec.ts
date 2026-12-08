@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
-import { DECLARATION_PATH, jsonAt, readRepo, readRepoJson } from './support/no-stubs-fixtures.ts';
+import { jsonAt, readRepo, readRepoJson } from './support/no-stubs-fixtures.ts';
 
 function listAt(value: unknown, field: string): readonly unknown[] {
   if (!Array.isArray(value)) assert.fail(`${field} is no list`);
@@ -67,7 +67,9 @@ describe('tools/check-no-stubs wiring', () => {
       workflowStep('No notImplemented() stub remains (pnpm nx run-many -t no-stubs -p tools)'),
     ).toEqual(['run: pnpm nx run-many -t no-stubs -p tools --output-style=static']);
     const shared = jsonAt(readRepoJson('nx.json')['namedInputs'], 'namedInputs')['sharedGlobals'];
-    expect(listAt(shared, 'sharedGlobals')).toContain(`{workspaceRoot}/${DECLARATION_PATH}`);
+    expect(listAt(shared, 'sharedGlobals')).not.toContain(
+      '{workspaceRoot}/tools/scripts/not-implemented.d.ts',
+    );
     const inputs = listAt(jsonAt(tools['test'], 'targets.test')['inputs'], 'targets.test.inputs');
     expect(inputs).toEqual(
       expect.arrayContaining([
