@@ -15,11 +15,13 @@ const STUBBORN_ABANDON_MS = 100;
 describe('core/index', () => {
   describe('ex4 concurrency', () => {
     function ex4(delays: Record<string, number>, firstDelay = 0) {
+      const stopped: string[] = [];
+      const aborted: string[] = [];
       const log = {
         inFlight: 0,
         peak: 0,
-        stopped: [] as string[],
-        aborted: [] as string[],
+        stopped,
+        aborted,
       };
       const loadUser = (id: string, ms: number | undefined = delays[id]) =>
         op<{ errors: NotFound | DbError }>('index-930')(async (ctx) => {
@@ -125,7 +127,7 @@ describe('core/index', () => {
         return 'late';
       });
       const target = scope(
-        (group) => {
+        async (group) => {
           group.spawn(stuck);
           return Promise.resolve(1);
         },
@@ -159,7 +161,7 @@ describe('core/index', () => {
       const countUsers = op<{ errors: InstanceType<typeof ConnectFailed> }>('countUsers')(async (
         ctx,
       ) => {
-        await using lease = await ctx.use(resource(connect, (conn) => conn.close()));
+        await using lease = await ctx.use(resource(connect, async (conn) => conn.close()));
         return await lease.value.query(ctx.signal);
       });
       return { ConnectFailed, countUsers };
@@ -168,7 +170,7 @@ describe('core/index', () => {
       const closed = { count: 0 };
       const value: Conn = {
         query,
-        close: () => {
+        close: async () => {
           closed.count += 1;
           return Promise.resolve();
         },
@@ -177,23 +179,23 @@ describe('core/index', () => {
     }
 
     it('[new] ex5 connect releases the connection once after countUsers', async () => {
-      const c = conn(() => Promise.resolve(3));
-      const { countUsers } = ex5(() => Promise.resolve(c.value));
+      const c = conn(async () => Promise.resolve(3));
+      const { countUsers } = ex5(async () => Promise.resolve(c.value));
       expect(await run(countUsers)).toStrictEqual({ kind: 'ok', value: 3 });
       expect(c.closed.count).toBe(1);
     });
 
     it('[new] ex5 close runs when the query rejects (defect)', async () => {
       const boom = new Error('q');
-      const c = conn(() => Promise.reject(boom));
-      const { countUsers } = ex5(() => Promise.resolve(c.value));
+      const c = conn(async () => Promise.reject(boom));
+      const { countUsers } = ex5(async () => Promise.resolve(c.value));
       expect(await run(countUsers)).toStrictEqual({ kind: 'defect', defect: boom });
       expect(c.closed.count).toBe(1);
     });
 
     it('[new] ex5 close runs when the run is aborted', async () => {
-      const c = conn((signal) => untilAborted(signal));
-      const { countUsers } = ex5(() => Promise.resolve(c.value));
+      const c = conn(async (signal) => untilAborted(signal));
+      const { countUsers } = ex5(async () => Promise.resolve(c.value));
       const controller = abortController();
       const pending = run(countUsers, {}, { signal: controller.signal });
       await flush();
@@ -203,9 +205,9 @@ describe('core/index', () => {
     });
 
     it('[new] ex5 a failed dial is a typed ConnectFailed and nothing is closed', async () => {
-      const c = conn(() => Promise.resolve(1));
+      const c = conn(async () => Promise.resolve(1));
       const refused = new Error('refused');
-      const { ConnectFailed, countUsers } = ex5(() => Promise.reject(refused));
+      const { ConnectFailed, countUsers } = ex5(async () => Promise.reject(refused));
       const outcome = await run(countUsers);
       expect(outcome.kind).toBe('failure');
       if (outcome.kind === 'failure') {
@@ -220,7 +222,7 @@ describe('core/index', () => {
     const time = { now: 0 };
     const clock: Clock = {
       now: () => time.now,
-      sleep: (ms) => {
+      sleep: async (ms) => {
         time.now += ms;
         return Promise.resolve();
       },

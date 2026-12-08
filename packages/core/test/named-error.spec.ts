@@ -20,7 +20,7 @@ function findDescriptor(target: object, key: string): PropertyDescriptor | undef
   while (current !== null) {
     const found = Object.getOwnPropertyDescriptor(current, key);
     if (found !== undefined) return found;
-    current = Object.getPrototypeOf(current) as object | null;
+    current = Reflect.getPrototypeOf(current);
   }
   return undefined;
 }

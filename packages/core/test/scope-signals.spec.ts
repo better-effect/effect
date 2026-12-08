@@ -53,7 +53,7 @@ describe('core/scope', () => {
     const log: string[] = [];
     const controller = abortController();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(watcher('a', log));
         s.spawn(watcher('b', log));
         return Promise.resolve(1);
@@ -77,7 +77,7 @@ describe('core/scope', () => {
     onAbort(controller.signal, () => {
       parentCalls += 1;
     });
-    const child = op('child')<never>((ctx) => {
+    const child = op('child')<never>(async (ctx) => {
       onAbort(ctx.signal, () => {
         childCalls += 1;
         childReason = ctx.signal.reason;
@@ -85,7 +85,7 @@ describe('core/scope', () => {
       return untilAborted(ctx.signal);
     });
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(child);
         return Promise.resolve(1);
       },
@@ -148,7 +148,7 @@ describe('core/scope', () => {
     const controller = abortController();
     controller.abort('gone');
     let called = false;
-    const target = scope(() => {
+    const target = scope(async () => {
       called = true;
       return Promise.resolve(1);
     });
@@ -162,7 +162,7 @@ describe('core/scope', () => {
   it("[DL-28] listeners on the caller's signal are removed when the scope ends", async () => {
     const controller = abortController();
     const start = abortListenerCount(controller.signal);
-    const plain = scope((s) => {
+    const plain = scope(async (s) => {
       s.spawn(returning(1));
       return Promise.resolve(1);
     });
@@ -184,7 +184,7 @@ describe('core/scope', () => {
     const controller = abortController();
     const target = shield(
       scope(
-        (s) => {
+        async (s) => {
           s.spawn(sleeper('work', 100, log, 'work done'));
           return Promise.resolve(1);
         },

@@ -55,7 +55,7 @@ interface Waiting {
 
 function waitingForAbort(): Waiting {
   let seen: AbortSignal | undefined;
-  const target = op('long-wait-abort')<never>((ctx) => {
+  const target = op('long-wait-abort')<never>(async (ctx) => {
     seen = ctx.signal;
     return untilAborted(ctx.signal);
   });
@@ -167,7 +167,7 @@ describe('core/clock-long-wait', () => {
     const host = useHost();
     const controller = abortController();
     controller.abort('halt');
-    const refused = op('long-wait-refused')((ctx) =>
+    const refused = op('long-wait-refused')(async (ctx) =>
       rejectionOf(ctx.sleep(LIMIT + 1, { signal: controller.signal })),
     );
     const sleep = await started(refused);

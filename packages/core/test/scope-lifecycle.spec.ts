@@ -21,7 +21,7 @@ describe('core/scope', () => {
       return 'child';
     });
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(child);
         return Promise.resolve(1);
       },
@@ -38,7 +38,7 @@ describe('core/scope', () => {
     const log: string[] = [];
     const cleanup = deferred<undefined>();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(watcher('w', log, cleanup.promise));
         return Promise.resolve(1);
       },
@@ -61,7 +61,7 @@ describe('core/scope', () => {
   for (const [form, build] of defaultForms) {
     it(`[DL-28] without onExit the default is abort (${form})`, async () => {
       const log: string[] = [];
-      const target = build((s) => {
+      const target = build(async (s) => {
         s.spawn(watcher('w', log));
         return Promise.resolve(1);
       });
@@ -72,7 +72,7 @@ describe('core/scope', () => {
 
   it("[DL-28] a scope with no children ends at once with the body's value", async () => {
     const clock = manualClock();
-    const target = scope(() => Promise.resolve('done'), { onExit: 'join' });
+    const target = scope(async () => Promise.resolve('done'), { onExit: 'join' });
     expect(await settledPlain(target, { clock })).toStrictEqual({
       kind: 'ok',
       value: 'done',
@@ -84,7 +84,7 @@ describe('core/scope', () => {
     const log: string[] = [];
     const clock = manualClock();
     const target = scope(
-      (s) => {
+      async (s) => {
         for (let i = 0; i < 4; i += 1) {
           s.spawn(sleeper(`sleeper${String(i)}`, 1000, log, 'done'));
         }
@@ -108,7 +108,7 @@ describe('core/scope', () => {
     const outer = scope(
       async (s) => {
         s.spawn(watcher('outer-child', log));
-        innerResult = await run(scope(() => Promise.resolve(1), { onExit: 'join' }));
+        innerResult = await run(scope(async () => Promise.resolve(1), { onExit: 'join' }));
         sizeAtInner = s.size;
         return 'outer';
       },
@@ -126,7 +126,7 @@ describe('core/scope', () => {
       async (s) => {
         await using guard = {
           label: 'resource',
-          [Symbol.asyncDispose]: (): Promise<void> => {
+          [Symbol.asyncDispose]: async (): Promise<void> => {
             log.push('resource disposed');
             return Promise.resolve();
           },
@@ -148,14 +148,14 @@ describe('core/scope', () => {
     const host = op('host')(async (ctx) => {
       await using guard = {
         label: 'resource',
-        [Symbol.asyncDispose]: (): Promise<void> => {
+        [Symbol.asyncDispose]: async (): Promise<void> => {
           log.push('resource disposed');
           return Promise.resolve();
         },
       };
       const value = await ctx.use(
         scope(
-          (s) => {
+          async (s) => {
             s.spawn(watcher('child', log));
             return Promise.resolve(1);
           },
@@ -171,11 +171,11 @@ describe('core/scope', () => {
 
   it("[DL-28] deps and clock of the scope's run reach every child", async () => {
     const clock = manualClock(500);
-    const child = op<{ deps: { tag: string } }>('reader')((ctx) =>
+    const child = op<{ deps: { tag: string } }>('reader')(async (ctx) =>
       Promise.resolve([ctx.deps.tag, ctx.now()] as const),
     );
     const target = scope<Result<readonly [string, number], never>, never, { tag: string }>(
-      (s) => s.spawn(child).done,
+      async (s) => s.spawn(child).done,
     );
     const outcome = await run(settle(target), { tag: 'T' }, { clock });
     expect(outcome).toStrictEqual({

@@ -23,10 +23,10 @@ const failureIn = <A, E>(outcome: Result<A, E>): E =>
 
 const legacyTagged = (tag: string): { readonly _tag: string } => ({ _tag: tag });
 
-const returns = <A>(value: A): Op<A> => op('returns')(() => Promise.resolve(value));
+const returns = <A>(value: A): Op<A> => op('returns')(async () => Promise.resolve(value));
 const failsWith = <E>(error: E): Op<never, E> =>
   op<{ errors: E }>('failsWith')(({ fail }) => fail(error));
-const throws = (thrown: Error): Op<never> => op('throws')(() => Promise.reject(thrown));
+const throws = (thrown: Error): Op<never> => op('throws')(async () => Promise.reject(thrown));
 
 class FailA extends NamedError('FailA')<{ n: number }> {}
 class FailB extends NamedError('FailB')<{ n: number }> {}
@@ -44,7 +44,7 @@ const decodeLike = (
   log: string[],
   options: DecodeOptions = {},
 ): Op<string, ParseError> =>
-  op<{ errors: ParseError }>('recover-352')(({ fail }) => {
+  op<{ errors: ParseError }>('recover-352')(async ({ fail }) => {
     log.push('transform');
     if (input === 'bad') {
       return fail(new ParseError({ input }));
@@ -61,7 +61,9 @@ type Fallbacks = { fallback: string };
 type Defaults = { defaults: Fallbacks };
 
 const lookupDefault = (): Op<string, never, { defaults: Fallbacks }> =>
-  op<{ deps: Defaults }>('lookupDefault')(({ deps }) => Promise.resolve(deps.defaults.fallback));
+  op<{ deps: Defaults }>('lookupDefault')(async ({ deps }) =>
+    Promise.resolve(deps.defaults.fallback),
+  );
 
 type InheritedTag = { name: string };
 
@@ -138,7 +140,7 @@ describe('core/recover', () => {
   it('[B-SchemaTransformation-schema03-02] a handler may return an op and its deps join the result', async () => {
     const log: string[] = [];
     const seen: { signal?: AbortSignal; at?: number } = {};
-    const lookup = op<{ deps: Defaults }>('lookup')(({ deps, signal, now }) => {
+    const lookup = op<{ deps: Defaults }>('lookup')(async ({ deps, signal, now }) => {
       seen.signal = signal;
       seen.at = now();
       return Promise.resolve(deps.defaults.fallback);
@@ -224,7 +226,7 @@ describe('core/recover', () => {
   it('[B-SchemaTransformation-schema03-01] a promise returned by a handler is awaited', async () => {
     const gate = deferred<string>();
     const recovered = recover(decodeLike('bad', []), {
-      ParseError: () => gate.promise,
+      ParseError: async () => gate.promise,
     });
     const pending = run(recovered, {});
     const probe = settledProbe(pending);
@@ -445,7 +447,7 @@ describe('core/recover', () => {
     const handler = spy<[FailA], string>(() => 'handled');
     const source = op<{ errors: FailA }>('source')(async ({ signal }) => {
       await using res = {
-        [Symbol.asyncDispose]: (): Promise<void> => {
+        [Symbol.asyncDispose]: async (): Promise<void> => {
           log.push('disposed');
           return Promise.resolve();
         },
@@ -489,7 +491,7 @@ describe('core/recover', () => {
   it('[B-Effect-coreconc01-81] a rejection inside an asynchronous handler is a defect', async () => {
     const h = new Error('H');
     const source: Op<never, FailA> = failsWith(new FailA({ n: 1 }));
-    const outcome = await settledPlain(recover(source, { FailA: () => Promise.reject(h) }));
+    const outcome = await settledPlain(recover(source, { FailA: async () => Promise.reject(h) }));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, h)).toBe(true);
   });

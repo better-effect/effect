@@ -87,7 +87,7 @@ describe('race and any endings', () => {
       await ctx.use(settle(abortAware()));
       return gate.promise;
     });
-    const winner = op('winner')(() => Promise.resolve(WON));
+    const winner = op('winner')(async () => Promise.resolve(WON));
     const started = await start(race([slowEnder, winner]));
     started.controller.abort(HALT);
     await flushAll();
