@@ -1,4 +1,6 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
+import { findBorder, isInBorder } from '../kit/airlock-border.ts';
+import type { Border } from '../kit/airlock-border.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isUnderRootDir } from '../kit/edges.ts';
@@ -14,21 +16,18 @@ export const DEFAULT_AIRLOCK_MODULES: readonly string[] = Object.freeze([
   'packages/core/src/index',
 ]);
 
-export const DEFAULT_BORDER_DIRS: readonly string[] = Object.freeze([
-  'src/airlocks',
-  'packages/*/src/airlocks',
-]);
+export const DEFAULT_AIRLOCK_DIRS: readonly string[] = Object.freeze([]);
 
 export const DEFAULT_AIRLOCK_ALLOW_DIRS: readonly string[] = Object.freeze([]);
 
 export interface AirlockAtEdgesOptions {
-  readonly borderDirs: readonly string[];
+  readonly airlockDirs: readonly string[];
   readonly allowDirs: readonly string[];
   readonly airlockModules: readonly string[];
 }
 
 export const DEFAULT_AIRLOCK_AT_EDGES_OPTIONS: AirlockAtEdgesOptions = Object.freeze({
-  borderDirs: DEFAULT_BORDER_DIRS,
+  airlockDirs: DEFAULT_AIRLOCK_DIRS,
   allowDirs: DEFAULT_AIRLOCK_ALLOW_DIRS,
   airlockModules: DEFAULT_AIRLOCK_MODULES,
 });
@@ -44,7 +43,12 @@ function airlockAtEdges(): YagniRule {
         {
           type: 'object',
           properties: {
-            borderDirs: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
+            airlockDirs: {
+              type: 'array',
+              items: { type: 'string', minLength: 1 },
+              description:
+                'folders that are a border besides airlocks/ under the source root, relative to the lint working folder',
+            },
             allowDirs: { type: 'array', items: { type: 'string', minLength: 1 } },
             airlockModules: { type: 'array', items: { type: 'string', minLength: 1 } },
           },
@@ -60,14 +64,15 @@ function airlockAtEdges(): YagniRule {
     createOnce: (context) => {
       let options = DEFAULT_AIRLOCK_AT_EDGES_OPTIONS;
       let exempt = false;
+      let border: Border | undefined;
       let doors: readonly ((callee: unknown) => boolean)[] = [];
       return {
         before(): void {
           [options] = readOptions<readonly [AirlockAtEdgesOptions]>(context, [
             DEFAULT_AIRLOCK_AT_EDGES_OPTIONS,
           ]);
-          const dirs = [...options.borderDirs, ...options.allowDirs];
-          exempt = isUnderRootDir(context.filename, context.cwd, dirs);
+          exempt = isUnderRootDir(context.filename, context.cwd, options.allowDirs);
+          border = undefined;
         },
         Program(node): void {
           doors = DOOR_NAMES.map((name) =>
@@ -76,11 +81,17 @@ function airlockAtEdges(): YagniRule {
         },
         CallExpression(node): void {
           if (exempt || !doors.some((isDoor) => isDoor(node.callee))) return;
-          context.report({
-            node,
-            messageId: 'airlockOutsideEdge',
-            data: { borders: options.borderDirs.join(', ') },
-          });
+          border ??= findBorder(context.filename, context.cwd, options.airlockDirs);
+          if (isInBorder(context.filename, context.cwd, border)) return;
+          context.report(
+            border.unreadable === undefined
+              ? {
+                  node,
+                  messageId: 'airlockOutsideEdge',
+                  data: { borders: border.borders.join(', ') },
+                }
+              : { node, messageId: 'borderConfigUnreadable', data: { ...border.unreadable } },
+          );
         },
       };
     },
