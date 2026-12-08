@@ -120,7 +120,7 @@ describe('cli/templates-sql', () => {
         const found = await described(id);
         expect(found.name, id).toBe(name);
         expect(found.isError, id).toBe(true);
-        expect(found.json, id).toEqual(wireOf(caseById(id)));
+        expect(found.json, id).toStrictEqual(wireOf(caseById(id)));
       }
     },
     FIXTURE_TIMEOUT_MS,
@@ -132,7 +132,7 @@ describe('cli/templates-sql', () => {
       const { rows } = (await fixture()).probe;
       for (const entry of ALL_CASES) {
         if (entry.row.id === 'fields:drizzle' || entry.expected.codeIn !== undefined) continue;
-        expect(rowOf(rows, entry.row.id).json, entry.row.id).toEqual(wireOf(entry));
+        expect(rowOf(rows, entry.row.id).json, entry.row.id).toStrictEqual(wireOf(entry));
       }
     },
     FIXTURE_TIMEOUT_MS,
@@ -142,8 +142,13 @@ describe('cli/templates-sql', () => {
     '[SQ-14] a pg 23503 failure serialises to exactly name, message, code and constraint and keeps kind on the instance (valid)',
     async () => {
       const found = await described('fields:wire');
-      expect(Object.keys(found.json).toSorted()).toEqual(['code', 'constraint', 'message', 'name']);
-      expect(found.json).toEqual({
+      expect(Object.keys(found.json).toSorted()).toStrictEqual([
+        'code',
+        'constraint',
+        'message',
+        'name',
+      ]);
+      expect(found.json).toStrictEqual({
         name: 'ConstraintViolation',
         message: 'fk',
         code: '23503',

@@ -47,7 +47,7 @@ afterEach(() => {
 describe('[mapping-table] fallbacks', () => {
   it('[MT-05] [regression] a lint package with no table gives every empty value', async () => {
     const loaders = await loadersWith(() => ({}));
-    expect(await everyValueOf(loaders)).toEqual(NOTHING);
+    expect(await everyValueOf(loaders)).toStrictEqual(NOTHING);
   });
 
   it('[MT-06] [regression] a malformed entry is skipped and a mixed list keeps its strings', async () => {
@@ -89,7 +89,7 @@ describe('[mapping-table] fallbacks', () => {
 
   it('[MT-07] [regression] a lint package that fails on import gives every empty value', async () => {
     const loaders = await loadersWith(() => fail(new LintGone({ message: 'not installed' })));
-    expect(await everyValueOf(loaders)).toEqual(NOTHING);
+    expect(await everyValueOf(loaders)).toStrictEqual(NOTHING);
   });
 
   it('[MT-08] [regression] a hash or type-only flag of the wrong type falls back', async () => {
@@ -101,7 +101,7 @@ describe('[mapping-table] fallbacks', () => {
       ],
     }));
     expect((await loaders.loadMappingTable()).hash).toBe('unavailable');
-    expect(await loaders.loadGeneratedNames()).toEqual([
+    expect(await loaders.loadGeneratedNames()).toStrictEqual([
       { name: 'a', module: 'm', typeOnly: false },
       { name: 'b', module: 'm', typeOnly: true },
     ]);
