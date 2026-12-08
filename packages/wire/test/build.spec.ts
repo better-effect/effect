@@ -82,7 +82,7 @@ describe('wire/build', () => {
     const built1 = valueOf(r1);
     const built2 = valueOf(r2);
     const built3 = valueOf(await run(three));
-    expect([built1.id, built2.id, built3.id].sort()).toEqual([1, 2, 3]);
+    expect([built1.id, built2.id, built3.id].toSorted()).toEqual([1, 2, 3]);
     for (const built of [built1, built2, built3]) {
       expect(built.list).toEqual([]);
       expect(built.user.migrated).toBe(true);
@@ -157,7 +157,7 @@ describe('wire/build', () => {
     expect(deps.jobs.db).toBe(deps.db);
     const doubled = wire({ ...map, ...map });
     const again = valueOf(await run(doubled));
-    expect(Object.keys(again).sort()).toEqual(Object.keys(deps).sort());
+    expect(Object.keys(again).toSorted()).toEqual(Object.keys(deps).toSorted());
   });
 
   it('[Q-RP-05] reading an unbuilt key parks the factory until that key is built', async () => {

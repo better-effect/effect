@@ -127,7 +127,7 @@ describe('wire/build', () => {
     const rejection: unknown = disposal.status === 'rejected' ? disposal.reason : undefined;
     expect(order).toEqual(['release d3', 'release d2', 'release d1']);
     expect(rejection).toBeInstanceOf(SuppressedError);
-    expect(chainOf(rejection).sort()).toEqual(['d1', 'd2', 'd3']);
+    expect(chainOf(rejection).toSorted()).toEqual(['d1', 'd2', 'd3']);
   });
 
   it('[B-Layer-coreconc02-09] launch pattern', async () => {
