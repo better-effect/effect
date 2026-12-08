@@ -29,7 +29,7 @@ async function caughtPromise(pending: Promise<unknown>): Promise<unknown> {
 }
 
 function foreignFailureMessage(donorName: string, takerName: string): string {
-  return `${takerName} received a failure signal from ${donorName}; call fail() with the context of the running op`;
+  return `a fail() from op '${donorName}' was thrown inside op '${takerName}'. Fix: use this op's own fail, and declare the error in this op's spec`;
 }
 
 function donor(leak: Leak, name = 'donor') {
@@ -153,12 +153,10 @@ describe('foreign failures', () => {
 
   it('[regression] an outer op that swallows the defect of its inner op still ends with its own failure', async () => {
     const own = new Gone({ id: 'own' });
-    const innerDefect = new Error('inner defect');
-    const inner = op('inner')(async () => Promise.reject(innerDefect));
     const outer = op<{ errors: Gone }>('outer')(async (ctx) => {
-      caught(() => ctx.fail(own));
+      const inner = op<{ errors: Gone }>('inner')(() => ctx.fail(own));
       await caughtPromise(ctx.use(inner));
-      return Promise.resolve('returned');
+      return 'returned';
     });
     expect(await run(outer)).toEqual({ kind: 'failure', error: own });
   });
