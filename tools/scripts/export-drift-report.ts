@@ -116,7 +116,7 @@ function unknown(release: Release, tables: Tables): readonly string[] {
 }
 
 function section(title: string, entries: readonly string[]): readonly string[] {
-  const sorted = [...entries].sort(byText);
+  const sorted = [...entries].toSorted(byText);
   return [`${title}: ${String(sorted.length)}`, ...sorted.map((entry) => `  ${entry}`)];
 }
 

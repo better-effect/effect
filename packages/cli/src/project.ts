@@ -65,7 +65,7 @@ async function walk(
 ): Promise<void> {
   const listed = await attempt(async () => ports.fs.list(dir));
   if (!listed.ok) return;
-  for (const name of [...listed.value].sort()) {
+  for (const name of [...listed.value].toSorted()) {
     if (name.startsWith('.') || SKIPPED_DIRECTORIES.has(name)) continue;
     const path = relative === '' ? name : posix.join(relative, name);
     if (accepts(name)) {
@@ -112,5 +112,5 @@ export async function effectStillImported(
       found.add(specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier));
     }
   }
-  return [...found].sort();
+  return [...found].toSorted();
 }

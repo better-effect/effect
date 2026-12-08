@@ -38,13 +38,13 @@ export function buildReport(
       .map((info) => row(info.name, 'extra', undefined, info)),
   ];
   const order: Readonly<Record<RowStatus, number>> = { missing: 0, extra: 1, built: 2 };
-  rows.sort(
+  rows.toSorted(
     (left, right) => order[left.status] - order[right.status] || byName(left.name, right.name),
   );
   const known = new Set(rows.map((listed) => listed.name));
   const unknownTracking = Object.keys(tracked)
     .filter((name) => !known.has(name))
-    .sort(byName);
+    .toSorted(byName);
   return { entry: spec, ...(absent === undefined ? {} : { absent }), rows, unknownTracking };
 }
 
@@ -77,7 +77,7 @@ export function unlistedIntroduces(
         .filter((introduced) => !listed.has(`${introduced.target}\u0000${introduced.name}`))
         .map((introduced) => `${introduced.target}: ${introduced.name}`),
     ),
-  ].sort(byName);
+  ].toSorted(byName);
 }
 
 export function exportListsOf(

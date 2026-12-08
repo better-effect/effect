@@ -80,7 +80,7 @@ export function hintRuleOptions(
   }
   return new Map(
     [...options.keys()]
-      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+      .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
       .map((file) => [file, options.get(file) ?? {}]),
   );
 }

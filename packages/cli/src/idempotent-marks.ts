@@ -92,7 +92,7 @@ export function idempotentCalls(text: string): readonly IdempotentCall[] {
   }
   const found: IdempotentCall[] = [];
   collect(program, [], found);
-  return found.sort((a, b) => a.line - b.line);
+  return found.toSorted((a, b) => a.line - b.line);
 }
 
 /** A two-argument `retry(...)` or `<name>.retry(...)` call of a source text. */
