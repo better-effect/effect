@@ -475,6 +475,15 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
+  packages/tools/clean-room:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      jscpd:
+        specifier: 'catalog:'
+        version: 5.4.3
+
   packages/tools/release-version:
     devDependencies:
       '@better-effect/kernel':
