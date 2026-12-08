@@ -21,6 +21,12 @@ export const LIB: readonly string[] = Object.freeze([
   'packages/kernel/src/**/*.ts',
 ]);
 export const KERNEL: readonly string[] = Object.freeze(['packages/kernel/**']);
+export const KERNEL_SRC: readonly string[] = Object.freeze(['packages/kernel/src/**/*.ts']);
+export const THROW_DEBT: readonly string[] = Object.freeze([
+  'packages/kernel/src/internal/ending.ts',
+  'packages/kernel/src/op.ts',
+  'packages/kernel/src/result.ts',
+]);
 export const TOOLS: readonly string[] = Object.freeze(['tools/**/*.ts']);
 export const TEST: readonly string[] = Object.freeze(['**/test/**', '**/*.spec.ts']);
 export const SPEC_FILES: readonly string[] = Object.freeze([
