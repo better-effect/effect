@@ -5,7 +5,7 @@ export const DEFAULT_BASE = 'origin/main';
 export const EXIT_FINDINGS = 1;
 export const EXIT_SETUP = 2;
 export const IN_SCOPE: Readonly<RegExp> = Object.freeze(
-  /^(?:packages\/[^/]+\/(?:src|test)|tools\/scripts)\/.+\.ts$/,
+  /^(?:packages\/(?:tools\/)?[^/]+\/(?:src|test)|tools\/scripts)\/.+\.ts$/,
 );
 export const DATA_FOLDER: Readonly<RegExp> = Object.freeze(/(?:^|\/)fixtures\//);
 export const MAX_GIT_OUTPUT_BYTES = 67_108_864;

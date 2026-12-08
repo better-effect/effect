@@ -1,5 +1,6 @@
 import type { InternalSetting, LintHost } from '../catalogue.ts';
 import {
+  CHANGED_SOURCES,
   CODE,
   CONFIG_FILES,
   CONSOLE_SCOPE,
@@ -7,7 +8,6 @@ import {
   KERNEL,
   LIB,
   SPEC_FILES,
-  SRC,
   STRICT_BOOLEAN_SCOPE,
   TOOL_SCRIPT_TESTS,
   TS,
@@ -155,7 +155,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       id: 'local/no-module-state',
       host: ESLINT,
       internal: [
-        { ...CHANGED_ON, files: SRC },
+        { ...CHANGED_ON, files: CHANGED_SOURCES },
         { gate: 'changed', level: 'off', files: KERNEL },
       ],
     },
