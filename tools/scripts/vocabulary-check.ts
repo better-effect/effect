@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from 'node:path';
 import { argv } from 'node:process';
 import ts from 'typescript';
+import { NamedError } from '@better-effect/core';
 
 export type ScopeKind = 'export' | 'class' | 'member' | 'param' | 'literal' | 'subpath';
 
@@ -132,14 +133,14 @@ const DOC_FILE: RegExp = /^docs\/.*\.md$/u;
 const GLOB_CHARACTERS: RegExp = /[*?[{]/u;
 const QUOTED: RegExp = /^(['"])(.*)\1$/u;
 
-export class VocabularyError extends Error {
-  override readonly name = 'VocabularyError';
-}
+export class VocabularyError extends NamedError('VocabularyError')<{
+  readonly message: string;
+}> {}
 
 type Json = Readonly<Record<string, unknown>>;
 
 function fail(message: string): never {
-  throw new VocabularyError(message);
+  throw new VocabularyError({ message });
 }
 
 function isRecord(value: unknown): value is Json {
@@ -1333,7 +1334,7 @@ export function main(
   try {
     return Promise.resolve(execute(args, cwd, today));
   } catch (error) {
-    if (error instanceof VocabularyError) {
+    if (error instanceof Error && error.name === 'VocabularyError') {
       console.error(error.message);
       return Promise.resolve(2);
     }
