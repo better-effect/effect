@@ -36,7 +36,7 @@ import {
   scopedCount,
 } from './check/fix-agent.ts';
 import type { CheckAgentHooks, FixSteps, StepOne } from './check/fix-agent.ts';
-import { resolveScope } from './check/fix-agent-scope.ts';
+import { leftOutLines, resolveScope } from './check/fix-agent-scope.ts';
 import { siteFinding, siteLine } from './check/fix-sites.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
@@ -458,17 +458,24 @@ async function applyFixes(
   );
   const fixes = scopeFixes(collected, scope);
   const siteLines = (collected.sites ?? []).map(siteLine);
-  if (fixes.texts.size === 0) return { lines: [NO_FIXES_LINE, ...siteLines], written: [] };
+  const leftOut = leftOutLines(collected, scope);
+  if (fixes.texts.size === 0) {
+    return { lines: [NO_FIXES_LINE, ...leftOut, ...siteLines], written: [] };
+  }
   if (!(await confirmed(fixes, hooks?.interaction, yes))) {
-    return { lines: ['check --fix: no files changed'], written: [] };
+    return { lines: ['check --fix: no files changed', ...leftOut], written: [] };
   }
   const applied = await applyMechanicalFixes(project.cwd, ports, fixes);
   if (applied.written) {
-    return { lines: [...applied.lines, ...siteLines], written: [...fixes.texts.keys()] };
+    return {
+      lines: [...applied.lines, ...leftOut, ...siteLines],
+      written: [...fixes.texts.keys()],
+    };
   }
   return {
     lines: [
       `check --fix: ${applied.changed.join(', ')} changed after the fixes were computed; no files changed. Run better-effect check --fix again.`,
+      ...leftOut,
     ],
     written: [],
   };

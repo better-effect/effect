@@ -26,7 +26,14 @@ const GIT_TIMEOUT_MS = 240_000;
 const EXIT_CLEAN = 0;
 const EXIT_FINDINGS = 1;
 const EXIT_SETUP = 2;
-const FAST_MS = 2000;
+const TRACED_GIT = 'trace: built-in: git ';
+const SELECTIONS: readonly string[] = Object.freeze(
+  [
+    'diff --name-only -z --no-renames',
+    'diff --name-only -z --no-renames --cached --diff-filter=ACMR',
+    'diff --name-only -z --no-renames --diff-filter=D',
+  ].toSorted(),
+);
 const MESSY = 'export const value = 1;   \n\n\n';
 const NEAT = 'export const value = 1;\n';
 const SOURCE = 'packages/a/src/a.ts';
@@ -184,6 +191,14 @@ function everyTool(calls: Calls): readonly (readonly string[])[] {
   ];
 }
 
+function gitCommands(trace: string): readonly string[] {
+  return trace
+    .split('\n')
+    .filter((line) => line.includes(TRACED_GIT))
+    .map((line) => line.slice(line.indexOf(TRACED_GIT) + TRACED_GIT.length))
+    .toSorted();
+}
+
 function sorted(lists: readonly (readonly string[])[]): readonly string[] {
   return lists.flat().toSorted();
 }
@@ -297,15 +312,19 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
   );
 
   it(
-    '[SC-07] only non-formattable non-lintable files start no tool and end in under 2000 ms',
+    '[SC-07] [regression] only non-formattable non-lintable files start no tool and no git work beyond the three file selections',
     async () => {
       const fixture = repository();
       stage(fixture, { 'assets/logo.png': 'binary\0bytes', 'assets/notes.txt': 'plain\n' });
-      const started = performance.now();
-      const { status, calls } = await hook(fixture);
-      expect(performance.now() - started).toBeLessThan(FAST_MS);
+      const traceFile = path.join(fixture.folder, 'git-trace.log');
+      const { status, calls } = await hook(
+        fixture,
+        {},
+        { ...fixture.environment, GIT_TRACE: traceFile },
+      );
       expect(status).toBe(EXIT_CLEAN);
       expect(everyTool(calls)).toEqual([]);
+      expect(gitCommands(readFileSync(traceFile, 'utf8'))).toEqual(SELECTIONS);
     },
     GIT_TIMEOUT_MS,
   );
