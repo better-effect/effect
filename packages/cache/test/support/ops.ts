@@ -1,6 +1,5 @@
 // Shared fixtures for the memo spec: loaders that count their runs, gates and turn flushing.
 // Test code only; frozen once committed.
-/* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons are arbitrary values by design */
 import { op, run } from '@better-effect/core';
 import type { Op, OpContext, Result, RunContext } from '@better-effect/core';
 
@@ -74,7 +73,7 @@ export function loader<K, A, E>(plan: (key: K, load: number) => Step<A, E>): Loa
     op<{ errors: E }>('factory')(async (ctx: OpContext<E, object>): Promise<A> => {
       loads.push(key);
       const step = plan(key, loads.length);
-      if (step.wait !== undefined && step.wait > 0) await ctx.sleep(step.wait);
+      if (step.wait !== undefined && step.wait > 0) await ctx.sleep(step.wait, { signal: ctx.signal });
       if (step.kind === 'throw') return throwNow(step.thrown);
       if (step.kind === 'fail') return ctx.fail(step.error);
       return step.value;

@@ -1,7 +1,6 @@
 // Compile-time assertion helpers for type-only specs. Everything here is a no-op at run time;
 // a failed assertion shows up as a typecheck error on the calling line.
 // Only `import type` from src/ is allowed in test support files.
-/* eslint-disable @typescript-eslint/no-unused-vars, @typescript-eslint/no-unnecessary-type-parameters -- type parameters and arguments exist only for the compile-time check */
 
 /** True only when X and Y are the identical type (readonly, optionality and unions all count). */
 export type Equal<X, Y> =
