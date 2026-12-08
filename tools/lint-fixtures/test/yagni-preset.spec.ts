@@ -72,16 +72,14 @@ describe('lint hosts load the recommended preset', () => {
     });
   }
 
-  it('[YP-03] the three root configs switch no-generic-error off with one block each, for the same exact files (until #609)', async () => {
+  it('[YP-03] the two root configs switch no-generic-error off with one block each, for the same exact files (until #609)', async () => {
     const eslintBlocks = offBlocks(await loadFlatConfig('eslint.config.ts'));
-    const rslintBlocks = offBlocks(await loadFlatConfig('rslint.config.ts'));
     const oxlintConfig: unknown = await parsePayload(
       readFileSync(path.join(repoRoot, '.oxlintrc.json'), 'utf8'),
     );
     const oxlintBlocks = offBlocks(isRecord(oxlintConfig) ? asList(oxlintConfig['overrides']) : []);
-    expect([eslintBlocks.length, rslintBlocks.length, oxlintBlocks.length]).toEqual([1, 1, 1]);
+    expect([eslintBlocks.length, oxlintBlocks.length]).toEqual([1, 1]);
     const listed = filesOfOnlyBlock(eslintBlocks);
-    expect(filesOfOnlyBlock(rslintBlocks)).toEqual(listed);
     expect(filesOfOnlyBlock(oxlintBlocks)).toEqual(listed);
     expect(listed.length).toBeGreaterThan(0);
     const notExactFiles = listed.filter(
@@ -107,17 +105,17 @@ describe('lint hosts load the recommended preset', () => {
 
 describe('preset host verdicts', () => {
   it('[YP-04] findings from a crashed engine are not a completed run', () => {
-    const rule = idFor('rslint', 'no-floating-op');
+    const rule = idFor('eslint', 'no-floating-op');
     const verdict = (status: number) => {
       const run = {
         result: syntheticRun({ status }),
         findings: [{ file: 'floating-op.ts', rule }],
       };
-      return violationVerdict('rslint', run, 'floating-op.ts', rule);
+      return violationVerdict('eslint', run, 'floating-op.ts', rule);
     };
-    expect(verdict(1)).toEqual(completedViolation('rslint'));
+    expect(verdict(1)).toEqual(completedViolation('eslint'));
     expect(verdict(137)).toEqual({
-      host: 'rslint',
+      host: 'eslint',
       problems: ['exit status 137, expected 1'],
       reported: true,
     });

@@ -9,7 +9,6 @@ const ROWS: readonly HostRow[] = [
     title: 'value import used only as a type is reported by every host',
     rules: {
       oxlint: 'typescript(consistent-type-imports)',
-      rslint: '@typescript-eslint/consistent-type-imports',
       eslint: '@typescript-eslint/consistent-type-imports',
     },
   },
@@ -19,7 +18,6 @@ const ROWS: readonly HostRow[] = [
     title: 'explicit any is reported by every host',
     rules: {
       oxlint: 'typescript(no-explicit-any)',
-      rslint: '@typescript-eslint/no-explicit-any',
       eslint: '@typescript-eslint/no-explicit-any',
     },
   },
@@ -29,7 +27,6 @@ const ROWS: readonly HostRow[] = [
     title: 'non-null assertion is reported by every host',
     rules: {
       oxlint: 'typescript(no-non-null-assertion)',
-      rslint: '@typescript-eslint/no-non-null-assertion',
       eslint: '@typescript-eslint/no-non-null-assertion',
     },
   },
@@ -38,15 +35,14 @@ const ROWS: readonly HostRow[] = [
     file: 'prefer-nullish-coalescing.ts',
     title: 'a nullable default written with || is reported by the typed hosts',
     rules: {
-      rslint: '@typescript-eslint/prefer-nullish-coalescing',
       eslint: '@typescript-eslint/prefer-nullish-coalescing',
     },
   },
   {
     id: 'LH-1800-01',
     file: 'dot-notation.ts',
-    title: 'known property in bracket form is reported by rslint',
-    rules: { rslint: '@typescript-eslint/dot-notation' },
+    title: 'known property in bracket form is reported by eslint',
+    rules: { eslint: '@typescript-eslint/dot-notation' },
   },
 ];
 

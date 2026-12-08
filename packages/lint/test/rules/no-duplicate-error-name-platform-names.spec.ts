@@ -271,8 +271,8 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
     expect(await repoLevel('tools/scripts/render-migration-guide.ts')).toEqual([2]);
   }, 60_000);
 
-  it('[no-duplicate-error-name] [DEN-14] the repository rslint config uses the full list on package sources only', async () => {
-    const loaded: unknown = await import(new URL('rslint.config.ts', REPO_ROOT).href);
+  it('[no-duplicate-error-name] [DEN-14] the repository eslint config uses the full list on package sources only', async () => {
+    const loaded: unknown = await import(new URL('eslint.config.ts', REPO_ROOT).href);
     expectOneSourceOnlyFullList(entriesOf(isRecord(loaded) ? loaded['default'] : undefined));
   });
 

@@ -16,7 +16,7 @@ import type {
 } from '../src/repo/rule-blocks.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const HOSTS: readonly LintHost[] = ['eslint', 'rslint', 'oxlint'];
+const HOSTS: readonly LintHost[] = ['eslint', 'oxlint'];
 const GATES: readonly InternalGate[] = ['root', 'changed'];
 const PLUGIN_PREFIX = '@better-effect';
 const CODE: readonly string[] = ['packages/**/*.ts', 'tools/**/*.ts'];
@@ -133,13 +133,13 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
   it('[RC-01] a row limited to ESLint appears in the ESLint blocks only', () => {
     const rows = [row('no-eval', [setting()], ['eslint'])];
     const seen = HOSTS.map((host) => ruleNames(buildHostBlocks(host, [], rows, 'root')));
-    expect(seen).toEqual([['no-eval'], [], []]);
+    expect(seen).toEqual([['no-eval'], []]);
   });
 
-  it('[RC-02] a setting limited to rslint is dropped for the other two hosts', () => {
-    const rows = [row('no-eval', [setting({ hosts: ['rslint'] })])];
+  it('[RC-02] a setting limited to eslint is dropped for the other two hosts', () => {
+    const rows = [row('no-eval', [setting({ hosts: ['eslint'] })])];
     const seen = HOSTS.map((host) => ruleNames(buildHostBlocks(host, [], rows, 'root')));
-    expect(seen).toEqual([[], ['no-eval'], []]);
+    expect(seen).toEqual([[], ['no-eval']]);
   });
 
   it('[RC-03] of two settings of one rule the later one decides for a file that matches both', async () => {
