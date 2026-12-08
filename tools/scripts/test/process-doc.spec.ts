@@ -27,7 +27,7 @@ const LINT_EXCEPTION = [
 ];
 const REPOSITORY_GATES = ['format-check', 'boundaries', 'clean-room', 'changed-lint', 'pr-size'];
 const STUB_CALL = 'return notImplemented();';
-const AMBIENT_LIMIT = 'does not import the kernel yet';
+const KERNEL_IMPORT = "import { notImplemented } from '@better-effect/kernel'";
 const VERIFIED_LINE = 'VERIFIED sha=<main sha> files=<n> command="<cmd>" findings=0';
 
 const textOf = (file: string): string => readFileSync(path.join(REPOSITORY, file), 'utf8');
@@ -137,9 +137,12 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-06] the three RED scope texts say a stub calls the kernel notImplemented', () => {
-    expectStates(AGENTS, '- **RED scope', STUB_CALL, 1698, AMBIENT_LIMIT, '#1722');
-    expectStates(PROCESS, '**RED scope', STUB_CALL, 1698, AMBIENT_LIMIT, '#1722');
-    expectStates(RED, '3. **Failing spec**', STUB_CALL);
+    expectStates(AGENTS, '- **RED scope', STUB_CALL, 1698, KERNEL_IMPORT);
+    expectStates(PROCESS, '**RED scope', STUB_CALL, 1698, KERNEL_IMPORT);
+    expectStates(RED, '3. **Failing spec**', STUB_CALL, KERNEL_IMPORT);
+    absent(AGENTS, 'does not import the kernel yet');
+    absent(PROCESS, 'does not import the kernel yet', 'tools/scripts/not-implemented.d.ts');
+    absent(RED, 'ambient');
   });
 
   it('[PD-07] the GREEN scope bullet lets the file list grow by a conversion file', () => {
