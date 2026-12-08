@@ -17,7 +17,7 @@ describe('[mapping T-1191] generated helpers are introduced by their rows', () =
       expect(introduces, member).toContain('consoleLogger');
       expect(introduces, member).toContain('MigratedLogger');
     }
-    expect(entryOf('Effect', 'flip').introduces).toEqual(['asResult', 'flip']);
+    expect(entryOf('Effect', 'flip').introduces).toStrictEqual(['asResult', 'flip']);
     for (const member of ['tryPromise', 'try']) {
       const { introduces } = entryOf('Effect', member);
       expect(introduces, member).toContain('UnknownFailure');
@@ -37,7 +37,7 @@ describe('[mapping T-1191] generated helpers are introduced by their rows', () =
       ['Duration', 'zero'],
     ] as const) {
       const hits = entryOf(module, member).introduces.filter((name) => generated.has(name));
-      expect(hits, `${module}.${member}`).toEqual([]);
+      expect(hits, `${module}.${member}`).toStrictEqual([]);
     }
   });
 

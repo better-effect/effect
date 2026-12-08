@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { thrownBy } from '../../../kernel/test/support/thrown-by.ts';
 import { series } from '../../src/bench/stats.ts';
 import { measureTypecheck, parseExtendedDiagnostics } from '../../src/bench/typecheck.ts';
 import { BenchError } from '../../src/bench/types.ts';
@@ -25,14 +26,13 @@ function diagnostics(checkSeconds: number, totalSeconds = checkSeconds + 0.62): 
   ].join('\n');
 }
 
-/** Ports whose Exec plays one scripted check time per call (the last repeats). */
 function scripted(
   checkTimes: readonly number[],
   code = 0,
 ): { ports: Ports; calls: { args: readonly string[]; cwd: string }[] } {
   const calls: { args: readonly string[]; cwd: string }[] = [];
   const exec: Exec = {
-    run: (_command, args, cwd): Promise<ExecResult> => {
+    run: async (_command, args, cwd): Promise<ExecResult> => {
       calls.push({ args, cwd });
       const seconds = checkTimes[Math.min(calls.length - 1, checkTimes.length - 1)] ?? 0;
       return Promise.resolve({ code, stdout: diagnostics(seconds), stderr: '' });
@@ -56,13 +56,8 @@ describe('bench typecheck', () => {
     });
   });
 
-  it('[bench-typecheck] text without the block is an internal error', () => {
-    let caught: unknown;
-    try {
-      parseExtendedDiagnostics('error TS2322: nothing to see\n');
-    } catch (error) {
-      caught = error;
-    }
+  it('[bench-typecheck] text without the block is an internal error', async () => {
+    const caught = await thrownBy(() => parseExtendedDiagnostics('error TS2322: nothing to see\n'));
     expect(caught).toBeInstanceOf(BenchError);
     expect(caught instanceof BenchError && caught.code).toBe('typecheck/no-diagnostics');
     expect(caught instanceof BenchError && caught.exitCode).toBe(7);

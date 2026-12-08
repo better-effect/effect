@@ -152,7 +152,7 @@ describe('frozen airlocks git', () => {
       theirs: { 'a.txt': withLine(8, LAST_THEIRS) },
     });
     const merged = valueOf(await mergeTree(scene.dir, scene));
-    expect(merged.conflicted).toEqual([]);
+    expect(merged.conflicted).toStrictEqual([]);
     const file = valueOf(await git(scene.dir, ['cat-file', '-p', `${merged.tree}:a.txt`]));
     expect(file).toBe(textOf([FIRST_OURS, ...NINE_LINES.slice(1, 8), LAST_THEIRS]));
   });
@@ -164,7 +164,7 @@ describe('frozen airlocks git', () => {
       theirs: { 'a.txt': withLine(0, FIRST_THEIRS) },
     });
     const merged = valueOf(await mergeTree(scene.dir, scene));
-    expect(merged.conflicted).toEqual(['a.txt']);
+    expect(merged.conflicted).toStrictEqual(['a.txt']);
   });
 
   it('[FA-10] only the file that conflicts is listed and the other file in the tree holds the clean merge (valid)', async () => {
@@ -174,7 +174,7 @@ describe('frozen airlocks git', () => {
       theirs: { 'a.txt': withLine(8, LAST_THEIRS), 'b.txt': withLine(0, FIRST_THEIRS) },
     });
     const merged = valueOf(await mergeTree(scene.dir, scene));
-    expect(merged.conflicted).toEqual(['b.txt']);
+    expect(merged.conflicted).toStrictEqual(['b.txt']);
     const clean = valueOf(await git(scene.dir, ['cat-file', '-p', `${merged.tree}:a.txt`]));
     expect(clean).toBe(textOf([FIRST_OURS, ...NINE_LINES.slice(1, 8), LAST_THEIRS]));
   });
@@ -201,8 +201,8 @@ describe('frozen airlocks git', () => {
     stubEnvironment({ TMPDIR: temporary });
     const before = snapshot(scene.dir);
     valueOf(await mergeTree(scene.dir, scene));
-    expect(snapshot(scene.dir)).toEqual(before);
+    expect(snapshot(scene.dir)).toStrictEqual(before);
     expect(before.status).toBe('');
-    expect(readdirSync(temporary)).toEqual([]);
+    expect(readdirSync(temporary)).toStrictEqual([]);
   });
 });

@@ -35,10 +35,10 @@ async function migrate(
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/handler.ts'], plugin };
   const one = await runCodemod(options, realPorts);
-  expect(one.errors).toEqual([]);
+  expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/handler.ts');
   const two = await runCodemod(options, realPorts);
-  expect(two.errors).toEqual([]);
+  expect(two.errors).toStrictEqual([]);
   return { first, second: await readFileText(dir, 'src/handler.ts') };
 }
 

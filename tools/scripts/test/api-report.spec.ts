@@ -2,6 +2,7 @@ import { existsSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { checkApiReport } from '../api-report.ts';
+import { messageOf } from './support/api-map-results.ts';
 import {
   CHECK_TIMEOUT_MS,
   DECLARATIONS,
@@ -11,6 +12,7 @@ import {
   command,
   fixture,
   read,
+  reportOf,
   reported,
   staleByAnExport,
   useApiReportSandbox,
@@ -33,16 +35,16 @@ const UNTYPED_MANIFEST = JSON.stringify({
 useApiReportSandbox();
 
 describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
-  it('[AR-01] an up-to-date report passes (valid)', () => {
-    const root = reported();
-    expect(checkApiReport(root, 'demo', 'check').status).toBe('unchanged');
+  it('[AR-01] an up-to-date report passes (valid)', async () => {
+    const root = await reported();
+    expect((await reportOf(root, 'demo', 'check')).status).toBe('unchanged');
     expect(command(root).status).toBe(0);
   });
 
-  it('[AR-02] a new export without a new report fails with the diff (invalid)', () => {
-    const root = staleByAnExport();
+  it('[AR-02] a new export without a new report fails with the diff (invalid)', async () => {
+    const root = await staleByAnExport();
     const before = read(root, REPORT);
-    const result = checkApiReport(root, 'demo', 'check');
+    const result = await reportOf(root, 'demo', 'check');
     expect(result.status).toBe('changed');
     expect(result.diff).toContain('+export const added: string;');
     const run = command(root);
@@ -52,19 +54,19 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
     expect(read(root, REPORT)).toBe(before);
   });
 
-  it('[AR-03] a missing report fails, naming the package (invalid)', () => {
+  it('[AR-03] a missing report fails, naming the package (invalid)', async () => {
     const root = fixture();
-    expect(checkApiReport(root, 'demo', 'check').status).toBe('missing');
+    expect((await reportOf(root, 'demo', 'check')).status).toBe('missing');
     const run = command(root);
     expect(run.output).toContain(NO_REPORT);
     expect(run.status).toBe(1);
     expect(existsSync(path.join(root, 'packages/demo/etc'))).toBe(false);
   });
 
-  it('[AR-04] write mode creates a report that is stable and machine-free (valid)', () => {
+  it('[AR-04] write mode creates a report that is stable and machine-free (valid)', async () => {
     const root = fixture();
-    expect(checkApiReport(root, 'demo', 'write').status).toBe('written');
-    expect(checkApiReport(root, 'demo', 'write').status).toBe('unchanged');
+    expect((await reportOf(root, 'demo', 'write')).status).toBe('written');
+    expect((await reportOf(root, 'demo', 'write')).status).toBe('unchanged');
     const report = read(root, REPORT);
     expect(report.startsWith('## API Report File for "@better-effect/demo"')).toBe(true);
     expect(report).toContain('export function one(): number;');
@@ -73,17 +75,34 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
     expect(report).not.toContain(realpathSync(root));
   });
 
-  it('[AR-04] write mode replaces a stale report and creates a missing folder (valid)', () => {
-    const root = staleByAnExport();
-    expect(checkApiReport(root, 'demo', 'write').status).toBe('written');
+  it('[AR-04] write mode replaces a stale report and creates a missing folder (valid)', async () => {
+    const root = await staleByAnExport();
+    expect((await reportOf(root, 'demo', 'write')).status).toBe('written');
     expect(read(root, REPORT)).toContain('export const added: string;');
     write(root, { [DECLARATIONS]: ONE });
     expect(command(root, ['demo', '--write']).status).toBe(0);
     expect(read(root, REPORT)).not.toContain('export const added: string;');
-    expect(checkApiReport(root, 'demo', 'check').status).toBe('unchanged');
+    expect((await reportOf(root, 'demo', 'check')).status).toBe('unchanged');
     const fresh = fixture();
     expect(command(fresh, ['demo', '--write']).status).toBe(0);
     expect(existsSync(path.join(fresh, REPORT))).toBe(true);
+  });
+
+  it('[AR-15] an unexpected crash prints one line without a stack and exits 1 (exceptional)', () => {
+    const root = fixture();
+    write(root, { 'packages/demo/etc': 'a file where the report folder should be\n' });
+    const run = command(root, ['demo', '--write']);
+    expect(run.output).toContain('EEXIST');
+    expect(run.output).not.toMatch(/^\s+at /m);
+    expect(run.status).toBe(1);
+  });
+
+  it('[AR-16] an unknown project is a failure result that names its manifest (invalid)', async () => {
+    const root = fixture();
+    const result = await checkApiReport(root, 'nope', 'check');
+    expect(result.kind).toBe('failure');
+    expect(result.kind === 'failure' ? result.error.name : '').toBe('ApiReportUsageError');
+    expect(messageOf(result)).toContain('packages/nope/package.json');
   });
 
   const unusable: readonly (readonly [

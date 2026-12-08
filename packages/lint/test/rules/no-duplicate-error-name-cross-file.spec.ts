@@ -113,7 +113,7 @@ describe('no-duplicate-error-name cross-file (eslint)', () => {
       ],
       [],
     );
-    expect(results).toEqual([[], ['duplicateTag@2:39']]);
+    expect(results).toStrictEqual([[], ['duplicateTag@2:39']]);
   });
 
   it('[no-duplicate-error-name] valid, linting the same file again does not collide with its own earlier entry (ESLint 10 only)', () => {
@@ -124,7 +124,7 @@ describe('no-duplicate-error-name cross-file (eslint)', () => {
       ],
       [],
     );
-    expect(results).toEqual([[], []]);
+    expect(results).toStrictEqual([[], []]);
   });
 
   it('[no-duplicate-error-name] exceptional, a tag renamed in an earlier file frees the old tag (ESLint 10 only)', () => {
@@ -136,7 +136,7 @@ describe('no-duplicate-error-name cross-file (eslint)', () => {
       ],
       [],
     );
-    expect(results).toEqual([[], [], []]);
+    expect(results).toStrictEqual([[], [], []]);
   });
 
   it('[no-duplicate-error-name] scope `package`, the same tag in two different packages is not reported (ESLint 10 only)', () => {
@@ -149,7 +149,7 @@ describe('no-duplicate-error-name cross-file (eslint)', () => {
       [],
       root,
     );
-    expect(results).toEqual([[], []]);
+    expect(results).toStrictEqual([[], []]);
   });
 
   it('[no-duplicate-error-name] scope `workspace`, the same two files collide (ESLint 10 only)', () => {
@@ -162,7 +162,7 @@ describe('no-duplicate-error-name cross-file (eslint)', () => {
       [{ scope: 'workspace' }],
       root,
     );
-    expect(results).toEqual([[], ['duplicateTag@2:39']]);
+    expect(results).toStrictEqual([[], ['duplicateTag@2:39']]);
   });
 
   it('[MS-06] two rule objects never share a name', () => {
@@ -175,6 +175,6 @@ describe('no-duplicate-error-name cross-file (eslint)', () => {
       undefined,
       () => duplicateErrorNameRule(),
     );
-    expect(results).toEqual([[], []]);
+    expect(results).toStrictEqual([[], []]);
   });
 });

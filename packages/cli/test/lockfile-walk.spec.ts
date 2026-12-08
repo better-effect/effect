@@ -5,7 +5,6 @@ const text = (...rows: readonly string[]): string => rows.join('\n');
 
 const json = (lock: Readonly<Record<string, unknown>>): string => JSON.stringify(lock, null, 2);
 
-/** Document 1 of LW-01: the lockfile pnpm writes for its own install. */
 const PNPM_SELF_ROWS: readonly string[] = [
   "lockfileVersion: '9.0'",
   'importers:',
@@ -21,7 +20,6 @@ const PNPM_SELF_ROWS: readonly string[] = [
   '  pnpm@12.6.0: {}',
 ];
 
-/** Document 2 of LW-01: the project, where `foo` pulls in `effect`. */
 const PNPM_PROJECT_ROWS: readonly string[] = [
   "lockfileVersion: '9.0'",
   'importers:',
@@ -42,7 +40,6 @@ const PNPM_PROJECT_ROWS: readonly string[] = [
   '  effect@3.10.0: {}',
 ];
 
-/** One pnpm document whose importer depends directly on each of the given `[name, version]` packages. */
 function directDocument(packages: readonly (readonly [string, string])[]): readonly string[] {
   return [
     "lockfileVersion: '9.0'",
@@ -212,12 +209,11 @@ describe('lockfile walk', () => {
     ]);
   });
 
-  it.each(ALIASES_AWAY_FROM_EFFECT)(
-    '[LW-07] an alias named like Effect that points to another package is not reported (%s)',
-    (_lockfile, file, lock) => {
+  for (const [lockfile, file, lock] of ALIASES_AWAY_FROM_EFFECT) {
+    it(`[LW-07] an alias named like Effect that points to another package is not reported (${lockfile})`, () => {
       expect(lockfileChains(file, lock)).toEqual([]);
-    },
-  );
+    });
+  }
 
   it('[LW-08] [regression] inputs without a second document, an alias or a quoted group are read as before', () => {
     const npmLock = json({

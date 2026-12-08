@@ -395,6 +395,6 @@ describe(`${NAME} and the oxlint config`, () => {
     expect(plugins).toContain('typescript');
     expect(plugins).not.toContain('jsdoc');
     expect(ruleNames.length).toBeGreaterThan(0);
-    expect(ruleNames.filter((rule) => rule.startsWith('jsdoc/'))).toEqual([]);
+    expect(ruleNames.filter((rule) => rule.startsWith('jsdoc/'))).toStrictEqual([]);
   });
 });

@@ -1,9 +1,11 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import type { Edit } from '../../src/kit/edits.ts';
 import { importRewriteEdits, nameUseOf, replacedImportEdits } from '../../src/kit/import-kind.ts';
 import type { SpecifierFate } from '../../src/kit/import-kind.ts';
 import { parse } from '../support/parse.ts';
+import { asRecord, isRecord, nodesOf } from '../../src/kit/ast.ts';
 
 interface Fixture {
   readonly text: string;
@@ -13,22 +15,21 @@ interface Fixture {
 }
 
 function walk(node: unknown, out: NodeRecord[]): void {
-  if (typeof node !== 'object' || node === null) return;
-  const record = node as NodeRecord;
+  if (!isRecord(node)) return;
+  const record = node;
   if (typeof record['type'] === 'string') out.push(record);
   for (const [key, value] of Object.entries(record)) {
     if (['parent', 'loc', 'range', 'tokens', 'comments'].includes(key)) continue;
-    for (const child of Array.isArray(value) ? (value as unknown[]) : [value]) walk(child, out);
+    for (const child of Array.isArray(value) ? value : [value]) walk(child, out);
   }
 }
 
-/** Parses `text`; the declaration is the import at `index` of the program body. */
 function fixture(text: string, index = 0): Fixture {
   const parsed = parse(text);
-  const program = parsed.program as unknown as NodeRecord;
-  const body = program['body'] as readonly NodeRecord[];
+  const program = asRecord(parsed.program);
+  const body = nodesOf(program['body']);
   const declaration = body[index];
-  if (declaration === undefined) throw new Error(`no statement ${String(index)}`);
+  assert(declaration !== undefined, `no statement ${String(index)}`);
   const nodes: NodeRecord[] = [];
   walk(program, nodes);
   return { text, program, nodes: nodes.filter((node) => node !== program), declaration };
@@ -36,7 +37,7 @@ function fixture(text: string, index = 0): Fixture {
 
 function apply(text: string, edits: readonly Edit[]): string {
   return [...edits]
-    .sort((a, b) => b.range[0] - a.range[0])
+    .toSorted((a, b) => b.range[0] - a.range[0])
     .reduce(
       (out, edit) => out.slice(0, edit.range[0]) + edit.text + out.slice(edit.range[1]),
       text,
@@ -44,15 +45,14 @@ function apply(text: string, edits: readonly Edit[]): string {
 }
 
 function specifierNamed(declaration: NodeRecord, name: string): NodeRecord {
-  const found = (declaration['specifiers'] as readonly NodeRecord[]).find((specifier) => {
-    const local = specifier['local'] as NodeRecord;
-    return local['name'] === name;
+  const found = nodesOf(declaration['specifiers']).find((specifier) => {
+    const local = specifier['local'];
+    return isRecord(local) && local['name'] === name;
   });
-  if (found === undefined) throw new Error(`no specifier ${name}`);
+  assert(found !== undefined, `no specifier ${name}`);
   return found;
 }
 
-/** Text after the rewrite of the first declaration with `fates` by local name. */
 function rewrite(
   text: string,
   fates: Readonly<Record<string, SpecifierFate>>,

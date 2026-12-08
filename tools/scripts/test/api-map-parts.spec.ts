@@ -96,8 +96,8 @@ describe('part of another spec', () => {
     readme.split('\n').find((line) => line.startsWith('| **total**')) ?? 'no total row';
 
   it('[AM-16] SPEC_MAP maps core-types to the core root as part of core, and no entry uses ./types (valid)', () => {
-    expect(SPEC_MAP.filter((e) => e.subpath === './types')).toEqual([]);
-    expect(SPEC_MAP.find((e) => e.key === 'core-types')).toEqual({
+    expect(SPEC_MAP.filter((e) => e.subpath === './types')).toStrictEqual([]);
+    expect(SPEC_MAP.find((e) => e.key === 'core-types')).toStrictEqual({
       key: 'core-types',
       spec: 'core-types.d.ts',
       pkg: '@better-effect/core',
@@ -113,7 +113,7 @@ describe('part of another spec', () => {
       [info('z'), info('c'), info('a'), info('d')],
       {},
     );
-    expect(report.rows.map((r) => `${r.status}:${r.name}`)).toEqual([
+    expect(report.rows.map((r) => `${r.status}:${r.name}`)).toStrictEqual([
       'missing:b',
       'built:a',
       'built:c',
@@ -156,9 +156,9 @@ describe('part of another spec', () => {
         'Main: `@better-effect/core` `.` (part of [core](core.md), which counts the names this spec does not list).\n',
       );
       expect(page).toMatch(/^Built [1-9]\d*, missing \d+, extra 0\.$/m);
-      expect([...out].filter(([, text]) => text.includes('./types')).map(([name]) => name)).toEqual(
-        [],
-      );
+      expect(
+        [...out].filter(([, text]) => text.includes('./types')).map(([name]) => name),
+      ).toStrictEqual([]);
       expect(page).not.toContain('subpath planned');
     },
     REPOSITORY_TIMEOUT_MS,
@@ -175,7 +175,7 @@ describe('part of another spec', () => {
         .filter(([, value]) => value.issues?.includes(469) === true)
         .map(([name]) => `${key}: ${name}`),
     );
-    expect(linked).toEqual([]);
+    expect(linked).toStrictEqual([]);
   });
 
   it('[AM-17] a part of itself is an error (invalid)', async () => {
@@ -252,7 +252,7 @@ describe('part of another spec', () => {
     }
     write(`${SPECS}/core-types.d.ts`, 'export declare const onlyTypes: number;\n');
     expect(await main([], root)).toBe(2);
-    expect(capture.errors).toEqual([
+    expect(capture.errors).toStrictEqual([
       'spec "core-types" lists onlyTypes, which spec "core" does not list; add it to core.d.ts or remove partOf',
     ]);
     expect(existsSync(path.join(root, 'docs/api-map'))).toBe(false);

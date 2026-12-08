@@ -8,7 +8,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
     ],
     rawCatch: [
       'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
-      'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+      'read the outcome with `settle`, or with `settleSync` for a synchronous call, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
     ],
     promiseCatch: [
       '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
