@@ -50,6 +50,11 @@ messageHooks.set(
   (fields) => `timed out after ${String(Reflect.get(fields, "ms"))} ms`
 );
 
+// packages/kernel/src/panic.ts
+function panic(thrown) {
+  throw thrown;
+}
+
 // packages/kernel/src/internal/context.ts
 var NEVER_ABORTED_SIGNAL = new AbortController().signal;
 function abortReason(signal) {
@@ -104,7 +109,7 @@ var DEFAULT_RANDOM = () => Math.random();
 function wholeAttempt(ctx) {
   const attempt = ctx?.attempt ?? 1;
   if (!Number.isInteger(attempt) || attempt < 1) {
-    throw new RangeError("attempt must be a whole number of 1 or more");
+    return panic(new RangeError("attempt must be a whole number of 1 or more"));
   }
   return attempt;
 }
@@ -198,7 +203,7 @@ function invoke(op, deps, ctx) {
 }
 function direct(result) {
   if (result.kind === "ok" || result.kind === "failure") return result;
-  throw result.kind === "defect" ? result.defect : result.reason;
+  return panic(result.kind === "defect" ? result.defect : result.reason);
 }
 function rejectWith(reason) {
   return new Promise((_resolve, reject) => {
@@ -221,7 +226,7 @@ function joinOf(ctx) {
 function checkedGrace(ctx) {
   const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE_MS;
   if (!(grace >= 0)) {
-    throw new RangeError("detachGraceMs must be 0 or more (Infinity waits)");
+    return panic(new RangeError("detachGraceMs must be 0 or more (Infinity waits)"));
   }
   return grace;
 }
@@ -376,16 +381,16 @@ function isAbortEcho(thrown, signal) {
 }
 function checkTimes(times) {
   if (!Number.isSafeInteger(times) || times < 0) {
-    throw new RangeError(TIMES_MESSAGE);
+    return panic(new RangeError(TIMES_MESSAGE));
   }
 }
 function checkSpacing(delay, policy) {
   if (delay === void 0) return;
   if (policy !== void 0) {
-    throw new RangeError(SPACING_MESSAGE);
+    return panic(new RangeError(SPACING_MESSAGE));
   }
   if (!Number.isInteger(delay) || delay < 0) {
-    throw new RangeError(DELAY_MESSAGE);
+    return panic(new RangeError(DELAY_MESSAGE));
   }
 }
 function selects(choice, error) {
@@ -405,7 +410,7 @@ function plannedWait(rules, info) {
   if (rules.policy === void 0) return rules.delay ?? backoffWait(info.attempt, info.random);
   const asked = rules.policy(info);
   if (asked !== void 0 && !(Number.isFinite(asked) && asked >= 0)) {
-    throw new RangeError(POLICY_MESSAGE);
+    return panic(new RangeError(POLICY_MESSAGE));
   }
   return asked;
 }
@@ -462,7 +467,7 @@ function airlock(options) {
         value = await call(signal);
       } catch (thrown) {
         if (isAbortEcho(thrown, signal)) {
-          throw signal.reason;
+          return panic(signal.reason);
         }
         const error = classify(thrown);
         if (await waitedForRetry(rules, current, attempt, error)) continue;
