@@ -13,6 +13,7 @@ import {
 import type { ApiFinding } from '../lint-api.ts';
 import { signalInOptions } from '../lint-api/signal-in-options.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -25,10 +26,10 @@ const SUBJECT_LINE =
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
 
 const findingsOf = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [signalInOptions]).findings;
+  checkRepository(root, [signalInOptions], SOURCES).findings;
 
 const sitesOf = (root: string): readonly SignatureSite[] =>
-  publicSignatureSites(readPublicApi(root, publicEntries(root)));
+  publicSignatureSites(readPublicApi(root, publicEntries(root), SOURCES));
 
 const brief = (findings: readonly ApiFinding[]) =>
   findings.map(({ rule, file, line, name }) => ({ rule, file, line, name }));
@@ -41,7 +42,7 @@ const expected = (line: number, name: string, file: string = DEMO_FILE) => ({
 });
 
 const byName = <T extends { readonly name: string }>(list: readonly T[]): readonly T[] =>
-  [...list].sort((left, right) => left.name.localeCompare(right.name, 'en'));
+  [...list].toSorted((left, right) => left.name.localeCompare(right.name, 'en'));
 
 function only<T>(list: readonly T[]): T {
   const [first] = list;
@@ -233,7 +234,9 @@ describe('lint-api/signal-in-options', () => {
         expected(4, 'Remote.go'),
       ]);
       const carrying = sitesOf(root).filter((site) => site.signals.length > 0);
-      expect(carrying.map(({ name, exportName }) => `${name} via ${exportName}`).sort()).toEqual([
+      expect(
+        carrying.map(({ name, exportName }) => `${name} via ${exportName}`).toSorted(),
+      ).toEqual([
         'Hidden.stop via Holder',
         'Hidden.stop via use',
         'Port.read via Port',
@@ -320,7 +323,7 @@ describe('lint-api/signal-in-options', () => {
           },
         },
       });
-      const { program } = readPublicApi(library, publicEntries(library));
+      const { program } = readPublicApi(library, publicEntries(library), SOURCES);
       expect(
         program.getSourceFiles().some((file) => file.fileName.endsWith('fake-host/index.d.ts')),
       ).toBe(true);

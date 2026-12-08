@@ -94,7 +94,7 @@ describe('core/result', () => {
     ).toEqual([]);
     expect(ok(0).value).toBe(0);
     expect(ok('').value).toBe('');
-    expect(ok(null).value).toBe(null);
+    expect(ok(null).value).toBeNull();
     expect(ok(false).value).toBe(false);
   });
 

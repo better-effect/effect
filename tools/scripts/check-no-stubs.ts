@@ -6,6 +6,9 @@ import ts from 'typescript';
 export const STUB_NAME = 'notImplemented';
 export const ENV_MODE = 'STUBS';
 export const DEFAULT_MODE = 'warn';
+export const HELPER_FILE = 'packages/kernel/src/not-implemented.ts';
+export const HELPER_ENTRY = 'packages/kernel/src/index.ts';
+export const HELPER_SPECIFIER = './not-implemented.ts';
 
 export type StubMode = 'warn' | 'error';
 
@@ -50,20 +53,31 @@ function toolScripts(root: string): readonly string[] {
 }
 
 export function listScannedFiles(root: string): readonly string[] {
-  return [...packageSources(root), ...toolScripts(root)].map((file) => toPosix(root, file)).sort();
+  return [...packageSources(root), ...toolScripts(root)]
+    .map((file) => toPosix(root, file))
+    .toSorted();
+}
+
+function isHelperReexport(file: string, node: ts.Node): boolean {
+  const specifier = node.parent;
+  if (file !== HELPER_ENTRY || !ts.isExportSpecifier(specifier)) return false;
+  if (specifier.propertyName !== undefined) return false;
+  const from = specifier.parent.parent.moduleSpecifier;
+  return from !== undefined && ts.isStringLiteral(from) && from.text === HELPER_SPECIFIER;
 }
 
 export function findStubsInSource(file: string, text: string): readonly StubFinding[] {
+  if (file === HELPER_FILE) return [];
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const lines = new Set<number>();
   const visit = (node: ts.Node): void => {
-    if (ts.isIdentifier(node) && node.text === STUB_NAME) {
+    if (ts.isIdentifier(node) && node.text === STUB_NAME && !isHelperReexport(file, node)) {
       lines.add(source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1);
     }
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return [...lines].sort((a, b) => a - b).map((line) => ({ file, line }));
+  return [...lines].toSorted((a, b) => a - b).map((line) => ({ file, line }));
 }
 
 export function findStubs(root: string): readonly StubFinding[] {

@@ -9,10 +9,6 @@ import {
   noRawThrowingCallRule,
 } from '../../src/rules/no-raw-throwing-call.ts';
 
-// The rule is syntax-subset and has no fix and no suggestion (`output: null`, no `suggestions` key). The feature
-// shows each source without its import lines (stated in the Background and in the Given steps); every case
-// prepends them (`head`) and the positions below are the feature's positions shifted by the head length.
-// No typed table. The schema scenario runs through the ESLint `Linter` (`support/options.ts`).
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const OP = "import { airlock, op } from '@better-effect/core';";

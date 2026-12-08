@@ -229,7 +229,7 @@ function upgradeRowsOf(report: PackageReport, migration: Migration): readonly Up
   const { pkg, subpath = '.', partOf } = report.entry;
   return pkg === undefined || subpath !== '.' || partOf !== undefined
     ? []
-    : migration.upgrade.filter((row) => row.target === pkg).sort(byKey);
+    : migration.upgrade.filter((row) => row.target === pkg).toSorted(byKey);
 }
 
 function upgradeSection(upgrade: readonly UpgradeRow[]): string[] {

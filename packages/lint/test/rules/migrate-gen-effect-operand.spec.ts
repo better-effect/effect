@@ -9,7 +9,6 @@ const q = (name: string): string => `ReturnType<typeof ${name}>`;
 const opOf = (name: string): string => `Op<unknown, ErrorOf<${q(name)}>, Deps<${q(name)}>>`;
 const mappedSpec = `<{ errors: ErrorOf<${opOf('deliver')}>; deps: Deps<${opOf('deliver')}> }>`;
 
-/** One generator returning `yield* <operand>`, rewritten to `op<spec>('<name>')` returning `await use(<operand>)`. */
 function genCase(title: string, name: string, operand: string, spec: string): InvalidCase {
   return {
     name: `[migrate-gen] ${title}`,

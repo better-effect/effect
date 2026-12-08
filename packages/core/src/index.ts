@@ -1,4 +1,3 @@
-// Public entry of @better-effect/core. Named re-exports only (no wildcard re-exports).
 export { ok, err, unwrap } from '@better-effect/kernel';
 export type { Ok, Err, Result } from '@better-effect/kernel';
 export {
@@ -7,6 +6,7 @@ export {
   AIRLOCK_RETRY_MAX_DELAY,
   AIRLOCK_RETRY_TIMES,
   airlock,
+  airlockSync,
   isTransient,
 } from '@better-effect/kernel';
 export type {
@@ -14,17 +14,19 @@ export type {
   AirlockBaseOptions,
   AirlockOptions,
   FailureClass,
+  SyncResult,
 } from '@better-effect/kernel';
 export { all, allSettled } from './all.ts';
 export { race, any } from './race-any.ts';
 export { op } from '@better-effect/kernel';
 export { idempotent } from './idempotent.ts';
 export type { Idempotent } from './idempotent.ts';
-export { settle, asResult } from '@better-effect/kernel';
+export { settle, settleSync, asResult } from '@better-effect/kernel';
 export { provide } from './provide.ts';
 export { recover } from './recover.ts';
 export { DEFAULT_RELEASE_DEADLINE_MS, resource } from './resource.ts';
-export { run } from '@better-effect/kernel';
+export { DEFAULT_EXIT_TIMEOUT, DEFAULT_SIGNALS, run, runMain } from '@better-effect/kernel';
+export type { MainArgs, MainOptions, MainSignal } from '@better-effect/kernel';
 export {
   AbandonedWork,
   DEFAULT_ABANDON_AFTER,
@@ -50,6 +52,7 @@ export type {
   Handlers,
   Intersect,
   MemberOf,
+  NameOf,
   Op,
   OpCollection,
   OpContext,
@@ -69,7 +72,6 @@ export type {
   SpawnOptions,
   SpecDeps,
   SpecErrors,
-  TagOf,
   Task,
   TimeoutOptions,
   UnknownTags,

@@ -1,7 +1,6 @@
 import type { ImportStyle } from '../types.ts';
 import type { AirlockTransientSemantics, ParsedUpgradeArgs, TimeoutSemantics } from '../upgrade.ts';
 
-/** The options while the arguments are read; each flag handler writes its field. */
 interface ArgState {
   only?: string;
   depsFrom?: string;
@@ -15,7 +14,6 @@ interface ArgState {
   allowNodeMismatch: boolean;
 }
 
-/** Reads a flag's value into the state; resolves with a usage error message, or undefined when the value is fine. */
 type ValueReader = (state: ArgState, value: string) => string | undefined;
 
 const BOOLEAN_FLAGS: ReadonlyMap<string, (state: ArgState) => void> = new Map([
@@ -115,7 +113,6 @@ const VALUE_FLAGS: ReadonlyMap<string, ValueReader> = new Map<string, ValueReade
   ['--import-style', readImportStyle],
 ]);
 
-/** Reads one flag (with the argument after it, which a value flag takes): the usage error if any, and whether the next argument was used. */
 function readFlag(
   state: ArgState,
   arg: string,
@@ -140,7 +137,6 @@ function readFlag(
   return error === undefined ? { takesValue: true } : { takesValue: true, error };
 }
 
-/** Reads `--only`, `--deps-from`, `--no-install`, `--no-bench`, `--gate`, `--report-dir`, `--semantics`, `--import-style`, `--allow-node-mismatch`; an unknown flag, a missing value or a bad enum is a usage error. */
 export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs {
   const state: ArgState = {
     install: true,

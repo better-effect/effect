@@ -3,12 +3,8 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
 import { migrateLoggingRule } from '../../src/rules/migrate-logging.ts';
 
-// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
-// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
-// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Effect, Logger } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
-// T-1271 scenarios also import `Layer` from effect.
 const LAYER_HEADER = "import { Effect, Layer, Logger } from 'effect';\n";
 const withLayer = (code: string): string => `${LAYER_HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
