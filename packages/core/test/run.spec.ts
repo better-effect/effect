@@ -53,7 +53,7 @@ function throwing(thrown: unknown): Op<never, never, object> {
 }
 
 function keysOf(value: unknown): string[] {
-  return typeof value === 'object' && value !== null ? Object.keys(value).sort() : [];
+  return typeof value === 'object' && value !== null ? Object.keys(value).toSorted() : [];
 }
 
 function expectDefect(outcome: Result<unknown, unknown>, error: unknown): void {

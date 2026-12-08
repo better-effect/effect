@@ -64,7 +64,7 @@ export function fakeWorld(options: FakeWorldOptions = {}): FakeWorld {
       for (const key of files.keys()) {
         if (key.startsWith(prefix)) names.add(key.slice(prefix.length).split('/')[0] ?? '');
       }
-      return Promise.resolve([...names].sort());
+      return Promise.resolve([...names].toSorted());
     },
     rename: (from, to) => {
       const text = files.get(from);

@@ -113,7 +113,7 @@ function unresolvedSites(
       }
     }
   }
-  return [...found].sort();
+  return [...found].toSorted();
 }
 
 const GAP_SITES: ReadonlySet<string> = new Set(KNOWN_GAPS.map((gap) => gap.site));

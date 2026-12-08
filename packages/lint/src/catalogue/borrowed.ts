@@ -53,6 +53,7 @@ const STRICT_BOOLEAN_OPTIONS = Object.freeze({
   allowNullableEnum: false,
   allowAny: false,
 });
+const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
@@ -184,6 +185,8 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [on(TS), testOff(TEMPLATE_TEXT_REASON)],
     },
     plain('oxc/no-accumulating-spread', OXLINT),
+    { id: 'unicorn/no-array-sort', host: OXLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
+    { id: 'unicorn/no-array-reverse', host: OXLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     {
       id: 'import/no-default-export',
       host: RSLINT,

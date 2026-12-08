@@ -64,7 +64,7 @@ export async function readFileText(dir: string, path: string): Promise<string> {
 }
 
 export async function listDir(dir: string, path: string): Promise<readonly string[]> {
-  return (await readdir(join(dir, path))).sort();
+  return (await readdir(join(dir, path))).toSorted();
 }
 
 export async function cleanupProjects(): Promise<void> {
