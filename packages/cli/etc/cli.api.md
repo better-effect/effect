@@ -12,7 +12,7 @@ import type { Program } from 'typescript';
 // @public (undocumented)
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
-// @public
+// @public (undocumented)
 export function applyDependencies(project: ProjectInfo, plan: DependencyPlan, ports: Ports): Promise<DependencyOutcome>;
 
 // @public (undocumented)
@@ -276,29 +276,41 @@ export interface DependencyChange {
     readonly spec: string;
 }
 
-// @public
+// @public (undocumented)
 export interface DependencyOutcome {
     // (undocumented)
     readonly changes: readonly DependencyChange[];
+    // (undocumented)
     readonly exitCode: 0 | 7;
+    // (undocumented)
     readonly installCode: number | undefined;
+    // (undocumented)
     readonly installOutput: string;
     // Warning: (ae-forgotten-export) The symbol "ToolingChange" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly tooling?: readonly ToolingChange[];
 }
 
-// @public
+// @public (undocumented)
 export interface DependencyPlan {
     // (undocumented)
     readonly changes: readonly DependencyChange[];
     // (undocumented)
     readonly install: boolean;
+    // (undocumented)
     readonly kept?: readonly string[];
+    // (undocumented)
     readonly notes?: readonly string[];
+    // (undocumented)
     readonly packageJsonPath: string;
+    // (undocumented)
     readonly removedTooling?: readonly string[];
     // Warning: (ae-forgotten-export) The symbol "ScriptEdit" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly scriptEdits?: readonly ScriptEdit[];
+    // (undocumented)
     readonly tooling?: readonly ToolingChange[];
 }
 
@@ -324,7 +336,7 @@ export interface DependencyRecord {
     readonly version: string;
 }
 
-// @public
+// @public (undocumented)
 export type DepSource = {
     readonly kind: 'registry';
 } | {
@@ -893,7 +905,7 @@ export function parseTscOutput(text: string): readonly TsDiagnostic[];
 // @public (undocumented)
 export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs;
 
-// @public
+// @public (undocumented)
 export function planDependencies(project: ProjectInfo, usedImports: readonly UsedImport[], source: DepSource, options?: {
     readonly install?: boolean;
     readonly stillImported?: readonly string[];
@@ -1065,7 +1077,7 @@ export interface ProjectInfo {
 // @public (undocumented)
 export function readEntries(side: Worktree, ports: Ports): Promise<EntryMap>;
 
-// @public
+// @public (undocumented)
 export const RELEASE_VERSIONS: Readonly<Record<string, string>>;
 
 // @public
@@ -1584,10 +1596,11 @@ export const UPSTREAM_LATENCY_MS = 5;
 // @public (undocumented)
 export const USAGE = "Usage: better-effect <command> [options]\n\nCommands:\n  upgrade   migrate Effect code to better-effect\n  check     verify a migrated tree\n  bench     run the benchmark harness\n  report    print the migration report\n\nOptions:\n  --help    show this text\n";
 
-// @public
+// @public (undocumented)
 export interface UsedImport {
     // (undocumented)
     readonly production: boolean;
+    // (undocumented)
     readonly specifier: string;
 }
 

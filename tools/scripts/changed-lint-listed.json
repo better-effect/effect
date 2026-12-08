@@ -41,6 +41,7 @@
   "packages/cli/src/check/package-json.ts",
   "packages/cli/src/codemod-rules.ts",
   "packages/cli/src/codemod.ts",
+  "packages/cli/src/deps.ts",
   "packages/cli/src/dist-scan.ts",
   "packages/cli/src/exit-codes.ts",
   "packages/cli/src/harness.ts",
