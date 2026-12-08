@@ -1,4 +1,4 @@
-const fetchCount = (): Promise<number> => Promise.resolve(1);
+const fetchCount = async (): Promise<number> => Promise.resolve(1);
 
 export async function sumCounts(): Promise<number> {
   const first = await fetchCount();
@@ -6,4 +6,4 @@ export async function sumCounts(): Promise<number> {
   return first + second;
 }
 
-export const nextCount = (): Promise<number> => fetchCount();
+export const nextCount = async (): Promise<number> => fetchCount();
