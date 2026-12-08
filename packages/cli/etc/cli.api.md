@@ -4,7 +4,7 @@
 
 ```ts
 
-import { ESLint } from 'eslint';
+import type { ESLint } from 'eslint';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { NamedErrorConstructor } from '@better-effect/core';
 import type { Program } from 'typescript';
@@ -166,7 +166,7 @@ export interface Clock {
     nowMs(): number;
 }
 
-// @public
+// @public (undocumented)
 export interface CodemodOptions {
     // (undocumented)
     readonly cwd: string;
@@ -174,31 +174,41 @@ export interface CodemodOptions {
     readonly files: readonly string[];
     // (undocumented)
     readonly maxPasses?: number;
+    // (undocumented)
     readonly only?: string;
+    // (undocumented)
     readonly plugin?: ESLint.Plugin;
+    // (undocumented)
     readonly ruleOptions?: Readonly<Record<string, unknown>>;
 }
 
-// @public
+// @public (undocumented)
 export interface CodemodResult {
+    // (undocumented)
     readonly applied?: readonly SiteDraft[];
     // (undocumented)
     readonly changedFiles: readonly string[];
     // (undocumented)
     readonly errors: readonly CodemodWriteError[];
+    // (undocumented)
     readonly formatError?: string;
     // Warning: (ae-forgotten-export) The symbol "FormatterName" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly formatter?: FormatterName;
     // Warning: (ae-forgotten-export) The symbol "IdempotentMark" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly idempotentMarks?: readonly IdempotentMark[];
     // (undocumented)
     readonly maxPassesReached: boolean;
+    // (undocumented)
     readonly passes: number;
     // (undocumented)
     readonly residual: readonly SiteDraft[];
 }
 
-// @public
+// @public (undocumented)
 export interface CodemodWriteError {
     // (undocumented)
     readonly file: string;
@@ -248,7 +258,7 @@ export type Confidence = 'high' | 'medium' | 'low';
 // @public
 export const DEFAULT_HARNESS_RUNS = 3;
 
-// @public
+// @public (undocumented)
 export const DEFAULT_MAX_PASSES = 10;
 
 // @public (undocumented)
@@ -1144,7 +1154,7 @@ export function runBenchCommand(args: readonly string[], io: Io): Promise<ExitCo
 // @public (undocumented)
 export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckAgentHooks): Promise<CheckCommandOutcome>;
 
-// @public
+// @public (undocumented)
 export function runCodemod(options: CodemodOptions, ports: Ports): Promise<CodemodResult>;
 
 // @public
