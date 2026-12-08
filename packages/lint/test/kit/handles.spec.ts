@@ -70,17 +70,17 @@ describe('createHandleMatcher', () => {
   });
 
   it('rejects lookalikes (exceptional)', () => {
-    expect(kindOf(`import { resource } from 'other';\nconst h = await use(resource(a, r));`)).toBe(
-      undefined,
-    );
-    expect(kindOf(`import { pool } from 'other';\nconst h = await pool.lease('db');`)).toBe(
-      undefined,
-    );
-    expect(kindOf(`${IMPORTS}const h = await use(unknown);`)).toBe(undefined);
-    expect(kindOf(`${IMPORTS}const h = await pool.borrow('db');`)).toBe(undefined);
-    expect(kindOf(`${IMPORTS}const h = 1;`)).toBe(undefined);
-    expect(kindOf(`${IMPORTS}let h;`)).toBe(undefined);
-    expect(kindOf(`${IMPORTS}const h = await (async () => 1)();`)).toBe(undefined);
+    expect(
+      kindOf(`import { resource } from 'other';\nconst h = await use(resource(a, r));`),
+    ).toBeUndefined();
+    expect(
+      kindOf(`import { pool } from 'other';\nconst h = await pool.lease('db');`),
+    ).toBeUndefined();
+    expect(kindOf(`${IMPORTS}const h = await use(unknown);`)).toBeUndefined();
+    expect(kindOf(`${IMPORTS}const h = await pool.borrow('db');`)).toBeUndefined();
+    expect(kindOf(`${IMPORTS}const h = 1;`)).toBeUndefined();
+    expect(kindOf(`${IMPORTS}let h;`)).toBeUndefined();
+    expect(kindOf(`${IMPORTS}const h = await (async () => 1)();`)).toBeUndefined();
   });
 
   it('does not treat a shadowing parameter as a better-effect receiver', () => {
@@ -88,6 +88,6 @@ describe('createHandleMatcher', () => {
       kindOf(
         `${IMPORTS}function f(pool: { lease(n: string): number }) { const h = pool.lease('db'); }`,
       ),
-    ).toBe(undefined);
+    ).toBeUndefined();
   });
 });

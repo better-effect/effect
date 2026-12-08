@@ -252,7 +252,7 @@ describe('drift and main', () => {
     rmSync(path.join(root, 'docs/migration/exports/effect/Option.md'));
     write('docs/migration/exports/effect/Effect.md', 'edited');
     write('docs/migration/exports/effect/Old.md', 'stale');
-    expect([...drift(root, out)].sort()).toEqual([
+    expect([...drift(root, out)].toSorted()).toEqual([
       'changed effect/Effect.md',
       'missing effect/Option.md',
       'stale effect/Old.md',

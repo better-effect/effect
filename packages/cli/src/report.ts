@@ -225,7 +225,7 @@ function countBy<K extends string>(keys: readonly K[], values: readonly K[]): Re
 function tally(values: readonly string[]): Record<string, number> {
   const counts = new Map<string, number>();
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return Object.fromEntries([...counts].sort(([a], [b]) => compare(a, b)));
+  return Object.fromEntries([...counts].toSorted(([a], [b]) => compare(a, b)));
 }
 
 const siteId = (site: SiteInput): string =>
@@ -278,7 +278,7 @@ function fileRecords(
   const listed = scanned.map((entry) => entry.file);
   const unlisted = [...byFile.keys()].filter((file) => !known.has(file));
   const hashes = new Map(scanned.map((entry) => [entry.file, entry] as const));
-  return [...listed, ...unlisted].sort(compare).map((file) => ({
+  return [...listed, ...unlisted].toSorted(compare).map((file) => ({
     file,
     changed: (hashes.get(file)?.sha256Before ?? '') !== (hashes.get(file)?.sha256After ?? ''),
     sha256Before: hashes.get(file)?.sha256Before ?? '',
@@ -330,7 +330,7 @@ function optionalSections(parts: ReportParts): Partial<MigrationReport> {
 /** Builds the report: sites joined with their mapping rows, sorted by file, line, column; counts filled. */
 export function buildReport(parts: ReportParts): MigrationReport {
   const problems: string[] = [];
-  const sorted = [...parts.sites].sort(
+  const sorted = [...parts.sites].toSorted(
     (a, b) => compare(a.file, b.file) || a.line - b.line || a.column - b.column,
   );
   const known = new Set(parts.files.map((entry) => entry.file));
@@ -356,7 +356,7 @@ export function buildReport(parts: ReportParts): MigrationReport {
     files,
     check: parts.check,
     ...optionalSections(parts),
-    idempotentMarks: [...(parts.idempotentMarks ?? [])].sort(
+    idempotentMarks: [...(parts.idempotentMarks ?? [])].toSorted(
       (a, b) => compare(a.file, b.file) || a.line - b.line,
     ),
     problems,
@@ -533,7 +533,7 @@ function markLines({ idempotentMarks }: MigrationReport): string[] {
 }
 
 function decisionLines(sites: readonly SiteEntry[]): string[] {
-  const decisions = [...new Set(sites.flatMap(({ site }) => site.decisions))].sort(compare);
+  const decisions = [...new Set(sites.flatMap(({ site }) => site.decisions))].toSorted(compare);
   if (decisions.length === 0) return [];
   return ['## Decisions used (recommended, not decided)', decisions.join(', '), ''];
 }

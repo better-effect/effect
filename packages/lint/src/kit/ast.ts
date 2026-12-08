@@ -122,12 +122,12 @@ export function descendantNodes(root: NodeRecord): readonly NodeRecord[] {
 
 export function descendantsInOrder(root: NodeRecord): readonly NodeRecord[] {
   const found: NodeRecord[] = [];
-  const stack: NodeRecord[] = [...childNodes(root)].reverse();
+  const stack: NodeRecord[] = [...childNodes(root)].toReversed();
   while (stack.length > 0) {
     const current = stack.pop();
     if (current === undefined) break;
     found.push(current);
-    for (const child of [...childNodes(current)].reverse()) stack.push(child);
+    for (const child of [...childNodes(current)].toReversed()) stack.push(child);
   }
   return found;
 }

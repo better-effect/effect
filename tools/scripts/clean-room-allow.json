@@ -263,6 +263,22 @@
     {
       "text": "readonly authorization: string | undefined",
       "reason": "generic TS idiom; DL-287; #1972"
+    },
+    {
+      "text": "if (parsed === undefined) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #1876"
+    },
+    {
+      "text": "if (typeof value !== 'object' || value === null) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #437"
+    },
+    {
+      "text": "const declaration = target.valueDeclaration ?? target.declarations?.[0]",
+      "reason": "generic TS-API idiom; Q137 rule; #625"
+    },
+    {
+      "text": "if (declaration === undefined) return undefined",
+      "reason": "generic JS idiom; Q137 rule; #625"
     }
   ]
 }

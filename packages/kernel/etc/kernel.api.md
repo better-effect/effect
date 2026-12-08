@@ -51,6 +51,9 @@ export type AirlockOptions<E> = AirlockBaseOptions<E> & {
 } & AirlockSpacing<NoInfer<E>>;
 
 // @public (undocumented)
+export function airlockSync<A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined): SyncResult<A, E>;
+
+// @public (undocumented)
 export interface AllOptions {
     // (undocumented)
     readonly concurrency?: number | 'unbounded';
@@ -332,12 +335,17 @@ export interface RunContext {
     readonly shutdown?: AbortSignal;
     // (undocumented)
     readonly signal?: AbortSignal;
+    // Warning: (ae-forgotten-export) The symbol "Work" needs to be exported by the entry point index.d.ts
+    //
     // (undocumented)
-    readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+    readonly waitUntil?: (work: Work) => void;
 }
 
 // @public (undocumented)
 export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
+
+// @public (undocumented)
+export type RunnableOp = Op<unknown, unknown, unknown>;
 
 // @public (undocumented)
 export interface Scope<E, R> {
@@ -366,6 +374,9 @@ export interface ScopeOptions {
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
+export function settleSync<A>(call: () => A): Result<A, never>;
+
+// @public (undocumented)
 export interface SleepOptions {
     // (undocumented)
     readonly signal?: AbortSignal | null | undefined;
@@ -388,6 +399,11 @@ export type SpecDeps<S> = S extends {
 export type SpecErrors<S> = S extends {
     readonly errors: infer E;
 } ? E : never;
+
+// @public (undocumented)
+export type SyncResult<A, E> = Exclude<Result<A, E>, {
+    readonly kind: 'aborted';
+}>;
 
 // @public (undocumented)
 export interface Task<A, E> {

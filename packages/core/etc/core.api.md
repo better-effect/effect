@@ -13,6 +13,7 @@ import { AIRLOCK_RETRY_MAX_DELAY } from '@better-effect/kernel';
 import { AIRLOCK_RETRY_TIMES } from '@better-effect/kernel';
 import { AirlockBaseOptions } from '@better-effect/kernel';
 import { AirlockOptions } from '@better-effect/kernel';
+import { airlockSync } from '@better-effect/kernel';
 import { AllOptions } from '@better-effect/kernel';
 import { AnyOp } from '@better-effect/kernel';
 import { asResult } from '@better-effect/kernel';
@@ -61,10 +62,12 @@ import { Scope } from '@better-effect/kernel';
 import { scope } from '@better-effect/kernel';
 import { ScopeOptions } from '@better-effect/kernel';
 import { settle } from '@better-effect/kernel';
+import { settleSync } from '@better-effect/kernel';
 import { SleepOptions } from '@better-effect/kernel';
 import { SpawnOptions } from '@better-effect/kernel';
 import { SpecDeps } from '@better-effect/kernel';
 import { SpecErrors } from '@better-effect/kernel';
+import { SyncResult } from '@better-effect/kernel';
 import { Task } from '@better-effect/kernel';
 import { TimeoutLimitError } from '@better-effect/kernel';
 import { TimeoutOptions } from '@better-effect/kernel';
@@ -93,6 +96,8 @@ export { AIRLOCK_RETRY_TIMES }
 export { AirlockBaseOptions }
 
 export { AirlockOptions }
+
+export { airlockSync }
 
 // @public (undocumented)
 export function all<const T extends OpCollection>(ops: T, options?: AllOptions): NoInfer<Op<ValuesOf<T>, ErrorOf<MemberOf<T>>, DepsOfAll<T>>>;
@@ -244,6 +249,8 @@ export { ScopeOptions }
 
 export { settle }
 
+export { settleSync }
+
 // @public (undocumented)
 export function shield<A, E, R>(target: Op<A, E, R>): NoInfer<Op<A, E, R>>;
 
@@ -254,6 +261,8 @@ export { SpawnOptions }
 export { SpecDeps }
 
 export { SpecErrors }
+
+export { SyncResult }
 
 // @public (undocumented)
 export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): NoInfer<Op<A, E, R>>;

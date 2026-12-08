@@ -51,6 +51,13 @@ describe('lint hosts', () => {
     }).toEqual({ problems: [], findings: [] });
   });
 
+  it('[LH-1800-02] [regression] a key that an index signature covers is not reported', async () => {
+    const { findings } = await runHost('rslint', `${fixturesRoot}/clean/index-signature-access.ts`);
+    expect(
+      findings.filter((finding) => finding.rule === '@typescript-eslint/dot-notation'),
+    ).toEqual([]);
+  });
+
   it('[LH-13] string-typed handler of setTimeout is reported by the typed hosts', () => {
     for (const host of TYPED_HOSTS) {
       const run = runFor(key(host, 'violations'));
@@ -60,6 +67,15 @@ describe('lint hosts', () => {
         'implied-eval-variable.ts',
         '@typescript-eslint/no-implied-eval',
       );
+      expect(verdict).toEqual(completedViolation(host));
+    }
+  });
+
+  it('[LH-1782-04] [regression] a switch on a kind without a default is an error in the typed hosts', async () => {
+    for (const host of TYPED_HOSTS) {
+      const file = 'nonexhaustive-kind-switch.ts';
+      const run = await runHost(host, `${fixturesRoot}/violations/${file}`);
+      const verdict = violationVerdict(host, run, file, '@better-effect/no-nonexhaustive-switch');
       expect(verdict).toEqual(completedViolation(host));
     }
   });
