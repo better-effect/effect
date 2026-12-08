@@ -13,7 +13,7 @@ interface LibraryPart {
 
 const LIBRARY_PARTS: Readonly<Record<TransactionLibrary, LibraryPart>> = Object.freeze({
   kysely: Object.freeze<LibraryPart>({
-    types: String.raw`/** The one member of a Kysely database that transaction calls. */
+    types: `/** The one member of a Kysely database that transaction calls. */
 export interface KyselyDatabase<Handle> {
   transaction(): { execute<T>(work: (handle: Handle) => Promise<T>): Promise<T> };
 }`,
@@ -22,7 +22,7 @@ export interface KyselyDatabase<Handle> {
     open: 'ctx.deps.db.transaction().execute',
   }),
   drizzle: Object.freeze<LibraryPart>({
-    types: String.raw`/** The one member of a Drizzle database that transaction calls. */
+    types: `/** The one member of a Drizzle database that transaction calls. */
 export interface DrizzleDatabase<Handle> {
   transaction<T>(work: (handle: Handle) => Promise<T>): Promise<T>;
 }
