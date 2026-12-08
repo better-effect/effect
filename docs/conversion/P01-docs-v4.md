@@ -25,7 +25,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 - Using the batched Op with `all(items.map(...), { concurrency })`
 - Batch options: max size, collection window, grouping key
 - Loaders that need deps (declared `deps` on the loader Op)
-- De-duplication and caching: `memo(op, { key, ttl, shareInFlight })`
+- De-duplication and caching: `memo(op, { key, ttl, inFlight })`
 - Typed failures per key with `NamedError` errors
 
 ## Upstream APIs mentioned → better-effect
@@ -232,7 +232,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 
 ## better-effect page outline
 
-- `memo(op, { key, ttl(result), shareInFlight, capacity })`
+- `memo(op, { key, ttl(result), inFlight, capacity })`
 - In-flight sharing under concurrency
 - Capacity and eviction
 - TTL by result: do not cache failures or empty values
@@ -243,7 +243,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 
 | Upstream API | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
-| `Cache.make` | package | `@better-effect/cache` `memo(op, { key, ttl, capacity, shareInFlight })` |  |
+| `Cache.make` | package | `@better-effect/cache` `memo(op, { key, ttl, capacity, inFlight })` |  |
 | `Cache.get` | package | call the memoised Op: `await use(cached(key))` |  |
 | `Cache.refresh` | new-in-be | N-C08-01: `memoised.refresh(key)` → `Op` that reloads and replaces the entry | N-C08-01; aligned to API ledger packages/effect/Cache#refresh (R-B) |
 | `Cache.invalidate` | new-in-be | N-C08-01: `memoised.invalidate(key)` | N-C08-01; aligned to API ledger packages/effect/Cache#invalidate (R-B) |
