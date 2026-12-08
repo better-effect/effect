@@ -100,9 +100,9 @@ describe('vocabulary check edges', () => {
     ]);
   });
 
-  it('[V-39] [regression] an error that is not a VocabularyError is thrown from main and not turned into an exit code (exceptional)', () => {
+  it('[V-39] [regression] an error that is not a VocabularyError is thrown from main and not turned into an exit code (exceptional)', async () => {
     mkdirSync(path.join(root, VOCABULARY), { recursive: true });
-    expect(() => main([], root, TODAY)).toThrow(/EISDIR/u);
+    await expect(async () => main([], root, TODAY)).rejects.toThrow(/EISDIR/u);
     expect(output.errors).toEqual([]);
     expect(output.logs).toEqual([]);
   });

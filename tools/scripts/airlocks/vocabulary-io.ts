@@ -1,16 +1,10 @@
-import type { Result } from '@better-effect/core';
+import type { SyncResult } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import type { VocabularyError } from '../vocabulary-check.ts';
 
-export type SyncResult<A, E> = Exclude<Result<A, E>, { readonly kind: 'aborted' }>;
+export const readJson: (text: string) => SyncResult<unknown, SyntaxError> = notImplemented;
 
-export function readJson(text: string): SyncResult<unknown, SyntaxError> {
-  throw notImplemented(text);
-}
+export const compileRegExp: (source: string) => SyncResult<RegExp, SyntaxError> = notImplemented;
 
-export function compileRegExp(source: string): SyncResult<RegExp, SyntaxError> {
-  throw notImplemented(source);
-}
-
-export function guardedRun(execute: () => number): SyncResult<number, VocabularyError> {
-  throw notImplemented(execute);
-}
+export const guardedRun: (execute: () => number) => SyncResult<number, VocabularyError> =
+  notImplemented;
