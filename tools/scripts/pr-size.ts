@@ -79,7 +79,7 @@ export const reconcile = (
   const applied = [...raw].map(([changed, count]) =>
     Math.min(credit.get(changed) ?? 0, Math.max(0, count - (w.get(changed) ?? 0))),
   );
-  const credited = applied.reduce((total, part) => total + part, 0);
+  const credited = applied.reduce((running, part) => running + part, 0);
   return { total: sum(raw) - credited, applied: credited };
 };
 

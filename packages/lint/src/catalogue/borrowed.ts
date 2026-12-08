@@ -55,6 +55,10 @@ const STRICT_BOOLEAN_OPTIONS = Object.freeze({
   allowAny: false,
 });
 const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
+const SHADOW_OPTIONS = Object.freeze({
+  ignoreTypeValueShadow: true,
+  ignoreFunctionTypeParameterNameValueShadow: true,
+});
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
@@ -117,6 +121,13 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('@typescript-eslint/no-explicit-any', ALL),
     plain('@typescript-eslint/no-non-null-assertion', ALL),
     plain('@typescript-eslint/prefer-nullish-coalescing', TYPED),
+    plain('@typescript-eslint/prefer-readonly', ESLINT),
+    {
+      id: '@typescript-eslint/no-shadow',
+      host: ESLINT,
+      internal: [changedError(SHADOW_OPTIONS)],
+    },
+    { id: '@typescript-eslint/prefer-optional-chain', host: ESLINT, internal: [CHANGED_ON] },
     {
       id: '@typescript-eslint/switch-exhaustiveness-check',
       host: TYPED,
