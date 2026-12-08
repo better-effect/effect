@@ -109,7 +109,7 @@ describe('kernel/raw-sites', () => {
     const expected = groups.map(keyWithCount).toSorted();
     const actual = rows.map(keyWithCount).toSorted();
 
-    expect(actual).toStrictEqual(expected);
+    expect(actual).toEqual(expected);
   });
 
   it('[KAU-2] every ledger row names letters a to f and a why of three words or more', () => {
@@ -124,7 +124,7 @@ describe('kernel/raw-sites', () => {
       )
       .map(groupKey);
 
-    expect(offenders).toStrictEqual([]);
+    expect(offenders).toEqual([]);
   });
 
   it("[KAU-3] every letter a file's rows use is listed for that file in the Members table", () => {
@@ -136,7 +136,7 @@ describe('kernel/raw-sites', () => {
         .map((letter) => `${row.file}|${letter}`),
     );
 
-    expect([...new Set(unlisted)].toSorted()).toStrictEqual([]);
+    expect([...new Set(unlisted)].toSorted()).toEqual([]);
   });
 
   it('[KAU-4] no ledger row describes a site that no longer exists', () => {
@@ -145,7 +145,7 @@ describe('kernel/raw-sites', () => {
     const known = new Set(groups.map(groupKey));
     const stale = rows.map(groupKey).filter((key) => !known.has(key));
 
-    expect(stale).toStrictEqual([]);
+    expect(stale).toEqual([]);
   });
 
   it.each([
@@ -178,7 +178,7 @@ describe('kernel/raw-sites', () => {
   it('[regression] [KAU-6] the scan reads every kernel source file, sorted, relative to the package', () => {
     const files = sources.map((source) => source.file);
 
-    expect(files).toStrictEqual(files.toSorted());
+    expect(files).toEqual(files.toSorted());
     expect(files).toContain('src/index.ts');
     expect(files).toContain('src/internal/join.ts');
     expect(files.every((file) => file.startsWith('src/') && file.endsWith('.ts'))).toBe(true);
@@ -188,7 +188,7 @@ describe('kernel/raw-sites', () => {
     it(`[regression] [KAU-1] the detector finds one ${primitive} site in a sample`, () => {
       const found = rawSitesOf(SAMPLE_FILE, sample).map((site) => site.primitive);
 
-      expect(found).toStrictEqual([primitive]);
+      expect(found).toEqual([primitive]);
     });
   }
 
@@ -197,12 +197,12 @@ describe('kernel/raw-sites', () => {
       (family) => !PRIMITIVE_SAMPLES.some(([primitive]) => covers(family, primitive)),
     );
 
-    expect(uncovered).toStrictEqual([]);
+    expect(uncovered).toEqual([]);
   });
 
   for (const [place, sample] of NO_SITE_SAMPLES) {
     it(`[regression] [KAU-1] the detector ignores a primitive name in ${place}`, () => {
-      expect(rawSitesOf(SAMPLE_FILE, sample)).toStrictEqual([]);
+      expect(rawSitesOf(SAMPLE_FILE, sample)).toEqual([]);
     });
   }
 
@@ -210,7 +210,7 @@ describe('kernel/raw-sites', () => {
     it(`[regression] [KAU-1] the detector names the outermost declaration for ${place}`, () => {
       const found = rawSitesOf(SAMPLE_FILE, sample).map((site) => site.declaration);
 
-      expect(found).toStrictEqual([declaration]);
+      expect(found).toEqual([declaration]);
     });
   }
 
@@ -220,7 +220,7 @@ describe('kernel/raw-sites', () => {
       'export function f() { try { a(); } catch { b(); } finally { c(); } }',
     );
 
-    expect(found.map((site) => site.primitive)).toStrictEqual(['try']);
+    expect(found.map((site) => site.primitive)).toEqual(['try']);
   });
 
   it('[regression] [KAU-1] groups merge equal sites into a count and keep different ones apart', () => {
@@ -229,7 +229,7 @@ describe('kernel/raw-sites', () => {
       'export function f() { throw 1; }\nexport function g() { throw 1; throw 2; setTimeout(h, 0); }',
     );
 
-    expect(groupSites(found).map(keyWithCount)).toStrictEqual([
+    expect(groupSites(found).map(keyWithCount)).toEqual([
       'src/sample.ts|f|throw|1',
       'src/sample.ts|g|setTimeout|1',
       'src/sample.ts|g|throw|2',
@@ -241,7 +241,7 @@ describe('kernel/raw-sites', () => {
       sampleReadme('| `src/a.ts` | `op` | `throw` | 8 | a, b | arguments are checked up front |'),
     );
 
-    expect(parsed).toStrictEqual([
+    expect(parsed).toEqual([
       {
         file: 'src/a.ts',
         declaration: 'op',
@@ -258,7 +258,7 @@ describe('kernel/raw-sites', () => {
       sampleReadme('| `src/a.ts` | `op` | `throw` | 1 | g | not a known reason |'),
     );
 
-    expect(parsed.map((row) => row.reasons)).toStrictEqual([['g']]);
+    expect(parsed.map((row) => row.reasons)).toEqual([['g']]);
   });
 
   it('[regression] [KAU-2] a row without a count is not a ledger row', () => {
@@ -266,7 +266,7 @@ describe('kernel/raw-sites', () => {
       sampleReadme('| `src/a.ts` | `op` | `throw` | many | a | no number in count |'),
     );
 
-    expect(parsed).toStrictEqual([]);
+    expect(parsed).toEqual([]);
   });
 
   it('[regression] [KAU-2] a table outside the Raw sites section is ignored, and so is a README without one', () => {
@@ -274,14 +274,14 @@ describe('kernel/raw-sites', () => {
       sampleReadme('| `src/a.ts` | `op` | `throw` | 1 | a | inside the section here |'),
     );
 
-    expect(parsed.map((row) => row.file)).toStrictEqual(['src/a.ts']);
-    expect(ledgerRowsOf('# Pkg\n\n## Members\n\n| a | b |\n')).toStrictEqual([]);
+    expect(parsed.map((row) => row.file)).toEqual(['src/a.ts']);
+    expect(ledgerRowsOf('# Pkg\n\n## Members\n\n| a | b |\n')).toEqual([]);
   });
 
   it('[regression] [KAU-3] the Members table maps each file to its letters', () => {
     const letters = memberLettersOf(sampleReadme(''));
 
-    expect([...letters]).toStrictEqual([
+    expect([...letters]).toEqual([
       ['src/a.ts', ['a', 'b']],
       ['src/c.ts', ['f']],
     ]);

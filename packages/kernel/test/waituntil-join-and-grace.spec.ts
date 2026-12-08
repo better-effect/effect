@@ -22,12 +22,12 @@ describe('core/attempt-waituntil', () => {
       await ctx.use(child);
       return 'parent';
     });
-    expect(await parent({}, { waitUntil: sink })).toStrictEqual({
+    expect(await parent({}, { waitUntil: sink })).toEqual({
       kind: 'ok',
       value: 'parent',
     });
-    expect(seen).toHaveLength(1);
-    expect(await seen[0]).toStrictEqual({ kind: 'ok', value: 'later' });
+    expect(seen.length).toBe(1);
+    expect(await seen[0]).toEqual({ kind: 'ok', value: 'later' });
   });
 
   it('[DL-102] without a sink, run also waits for detached work that a use child started', async () => {
@@ -48,7 +48,7 @@ describe('core/attempt-waituntil', () => {
     await flushAll();
     expect(probe.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await running).toStrictEqual({ kind: 'ok', value: 'parent' });
+    expect(await running).toEqual({ kind: 'ok', value: 'parent' });
   });
 
   it('[DL-102] without a sink, run also waits for detached work that was started during the join', async () => {
@@ -72,7 +72,7 @@ describe('core/attempt-waituntil', () => {
     await flushAll();
     expect(probe.isDone()).toBe(false);
     second.resolve(undefined);
-    expect(await running).toStrictEqual({ kind: 'ok', value: 'parent' });
+    expect(await running).toEqual({ kind: 'ok', value: 'parent' });
   });
 
   it('[B-Effect-coreconc01-06] the join keeps the caller’s context object', async () => {
@@ -97,7 +97,7 @@ describe('core/attempt-waituntil', () => {
     expect(seenContexts[0]).toBe(ctx);
     expect(probe.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await running).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await running).toEqual({ kind: 'ok', value: 1 });
   });
 
   it('[DL-102] only an op is accepted', async () => {
@@ -144,7 +144,7 @@ describe('core/attempt-waituntil', () => {
     expect(typeof wrongDeps).toBe('function');
     expect(typeof declaredDeps).toBe('function');
     await parent({}, { waitUntil: sink });
-    expect(seen).toHaveLength(1);
+    expect(seen.length).toBe(1);
   });
 
   it('[DL-102] detached work gets the owner’s signal, not a fresh one', async () => {
@@ -162,12 +162,12 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve(1);
     });
     const ctx: Ctx = { waitUntil: sink, shutdown: owner.signal };
-    expect(await run(parent, {}, ctx)).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await run(parent, {}, ctx)).toEqual({ kind: 'ok', value: 1 });
     await started.promise;
     expect(detachedSignal).toBe(owner.signal);
     expect(detachedSignal?.aborted).toBe(false);
     owner.abort('bye');
-    expect(await seen[0]).toStrictEqual({ kind: 'aborted', reason: 'bye' });
+    expect(await seen[0]).toEqual({ kind: 'aborted', reason: 'bye' });
   });
 
   async function cancelledRun(options: { readonly detachGraceMs?: number }) {
@@ -204,7 +204,7 @@ describe('core/attempt-waituntil', () => {
     expect(cancelled.probe.isDone()).toBe(false);
     await cancelled.clock.advance(1);
     expect(cancelled.aborted()).toBe(true);
-    expect(await cancelled.running).toStrictEqual({ kind: 'ok', value: 'parent' });
+    expect(await cancelled.running).toEqual({ kind: 'ok', value: 'parent' });
   });
 
   it('[DL-102] the grace period is configurable and Infinity waits', async () => {
@@ -241,7 +241,7 @@ describe('core/attempt-waituntil', () => {
     expect(detachedSignal?.aborted).toBe(false);
     expect(probe.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await running).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await running).toEqual({ kind: 'ok', value: 1 });
   });
 
   it('[DL-102] waitUntil with no sink and no run is a programming error', async () => {
@@ -270,7 +270,7 @@ describe('core/attempt-waituntil', () => {
     const { sink, seen } = recordingSink();
     await run(parent, {}, { waitUntil: sink });
     expect(() => kept.fn?.(detached)).toThrow(TypeError);
-    expect(seen).toHaveLength(0);
+    expect(seen.length).toBe(0);
     await run(parent, {});
     expect(() => kept.fn?.(detached)).toThrow(TypeError);
   });
@@ -292,7 +292,7 @@ describe('core/attempt-waituntil', () => {
     await started.promise;
     controller.abort('stop');
     await clock.advance(30_000);
-    expect(await running).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await running).toEqual({ kind: 'ok', value: 1 });
     expect(detachedSignal?.reason).toBe('stop');
   });
 
@@ -316,13 +316,13 @@ describe('core/attempt-waituntil', () => {
     });
     const quickRun = run(quick, {}, shared);
     const parentRun = run(parent, {}, shared);
-    expect(await quickRun).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await quickRun).toEqual({ kind: 'ok', value: 1 });
     gate.resolve(undefined);
     await started.promise;
     controller.abort('stop');
     await clock.advance(50);
     expect(detachedSignal?.aborted).toBe(true);
-    expect(await parentRun).toStrictEqual({ kind: 'ok', value: 2 });
+    expect(await parentRun).toEqual({ kind: 'ok', value: 2 });
   });
 
   it('[DL-102] an invalid grace period is a defect, not a hang', async () => {

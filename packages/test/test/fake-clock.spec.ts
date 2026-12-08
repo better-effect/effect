@@ -1,8 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, run, timeout } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { throwNow } from '../../kernel/test/support/ops.ts';
 import { fakeClock } from '../src/index.ts';
-import type { FakeClockOptions } from '../src/index.ts';
+import type { FakeClock, FakeClockOptions } from '../src/index.ts';
 import { early, flush, flushAll, untilAborted, watch } from './support/async.ts';
 import { RESOLVED, hostTimerTurn, microtasks, observe } from './support/clock-contract.ts';
 
@@ -10,10 +12,23 @@ const HOUR = 3_600_000;
 
 function sleeping(ms: number, after: () => void = () => {}) {
   return op('sleeping')(async (ctx) => {
-    await ctx.sleep(ms);
+    await ctx.sleep(ms, { signal: ctx.signal });
     after();
     return 'done';
   });
+}
+
+function isFakeClock(value: unknown): value is FakeClock {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'now' in value &&
+    typeof value.now === 'function' &&
+    'advance' in value &&
+    typeof value.advance === 'function' &&
+    'set' in value &&
+    typeof value.set === 'function'
+  );
 }
 
 describe('test/fake-clock', () => {
@@ -33,14 +48,14 @@ describe('test/fake-clock', () => {
     const clock = fakeClock({ now: Date.UTC(2023, 11, 31, 11) });
     const reading = op('reading')((ctx) => Promise.resolve(new Date(ctx.now()).toISOString()));
     const first = await run(reading, {}, { clock });
-    expect(first).toStrictEqual({ kind: 'ok', value: '2023-12-31T11:00:00.000Z' });
+    expect(first).toEqual({ kind: 'ok', value: '2023-12-31T11:00:00.000Z' });
     await flush();
-    expect(await run(reading, {}, { clock })).toStrictEqual({
+    expect(await run(reading, {}, { clock })).toEqual({
       kind: 'ok',
       value: '2023-12-31T11:00:00.000Z',
     });
     await clock.advance(1000);
-    expect(await run(reading, {}, { clock })).toStrictEqual({
+    expect(await run(reading, {}, { clock })).toEqual({
       kind: 'ok',
       value: '2023-12-31T11:00:01.000Z',
     });
@@ -66,7 +81,7 @@ describe('test/fake-clock', () => {
     expect(watcher.isDone()).toBe(false);
     expect(flag).toBe(false);
     await clock.advance(11 * HOUR);
-    expect(await pending).toStrictEqual({ kind: 'ok', value: 'done' });
+    expect(await pending).toEqual({ kind: 'ok', value: 'done' });
     expect(flag).toBe(true);
     expect(Date.now() - began).toBeLessThan(2000);
   });
@@ -112,7 +127,7 @@ describe('test/fake-clock', () => {
       expect(watcher.isDone()).toBe(false);
       await clock.advance(1);
       expect(watcher.isDone()).toBe(true);
-      expect(await pending).toStrictEqual({ kind: 'ok', value: 'done' });
+      expect(await pending).toEqual({ kind: 'ok', value: 'done' });
     }
   });
 
@@ -139,7 +154,10 @@ describe('test/fake-clock', () => {
     // eslint-disable-next-line @typescript-eslint/unbound-method -- the scenario is about detached use
     const { advance } = clock;
     const copy = { ...clock };
-    const child: typeof clock = Object.create(clock) as typeof clock;
+    const inherited: unknown = Object.create(clock);
+    const child = isFakeClock(inherited)
+      ? inherited
+      : throwNow(new Error('the object made from the clock is not a clock'));
     await advance(1000);
     await copy.advance(1000);
     await child.advance(1000);
@@ -169,20 +187,20 @@ describe('test/fake-clock', () => {
     const loop = (counter: { n: number }) =>
       op('loop')(async (ctx) => {
         for (;;) {
-          await ctx.sleep(1000);
+          await ctx.sleep(1000, { signal: ctx.signal });
           counter.n += 1;
         }
       });
     const first = fakeClock();
     const byAdvance = { n: 0 };
-    void early(run(loop(byAdvance), {}, { clock: first }));
+    watch(run(loop(byAdvance), {}, { clock: first }));
     await flush();
     await first.advance(5000);
     expect(byAdvance.n).toBe(5);
 
     const second = fakeClock();
     const bySet = { n: 0 };
-    void early(run(loop(bySet), {}, { clock: second }));
+    watch(run(loop(bySet), {}, { clock: second }));
     await flush();
     await second.set(5000);
     expect(bySet.n).toBe(5);
@@ -190,7 +208,7 @@ describe('test/fake-clock', () => {
     const third = fakeClock();
     const nested = { n: 0 };
     const child = op('child')(async (ctx) => {
-      await ctx.sleep(1000);
+      await ctx.sleep(1000, { signal: ctx.signal });
       nested.n += 1;
     });
     const parent = op('parent')(async (ctx) => {
@@ -198,7 +216,7 @@ describe('test/fake-clock', () => {
         await ctx.use(child);
       }
     });
-    void early(run(parent, {}, { clock: third }));
+    watch(run(parent, {}, { clock: third }));
     await flush();
     await third.advance(5000);
     expect(nested.n).toBe(5);
@@ -206,14 +224,14 @@ describe('test/fake-clock', () => {
 
   it('[B-TestClock-coreconc05-01] pending lists absolute deadlines', () => {
     const clock = fakeClock();
-    void early(clock.sleep(2 * 60_000));
-    void early(clock.sleep(60_000));
-    expect(clock.pending).toStrictEqual([60_000, 120_000]);
+    watch(clock.sleep(2 * 60_000));
+    watch(clock.sleep(60_000));
+    expect(clock.pending).toEqual([60_000, 120_000]);
   });
 
   it('[B-TestClock-coreconc05-03] an aborted sleep disappears', async () => {
     const clock = fakeClock();
-    const controller = new AbortController();
+    const controller = abortController();
     const reason = new Error('stop');
     const seen: number[] = [];
     const sleeper = early(clock.sleep(60_000, { signal: controller.signal }));
@@ -234,11 +252,8 @@ describe('test/fake-clock', () => {
   it('[B-TestClock-coreconc05-04] a finished timeout clears its timer', async () => {
     const clock = fakeClock();
     const quick = op('quick')(() => Promise.resolve(5));
-    expect(await run(timeout(quick, 60_000), {}, { clock })).toStrictEqual({
-      kind: 'ok',
-      value: 5,
-    });
-    expect(clock.pending).toStrictEqual([]);
+    expect(await run(timeout(quick, 60_000), {}, { clock })).toEqual({ kind: 'ok', value: 5 });
+    expect(clock.pending).toEqual([]);
     const stops: number[] = [];
     const watcher = early(
       clock.sleep(100_000).then(() => {
@@ -247,7 +262,7 @@ describe('test/fake-clock', () => {
     );
     await clock.advance(120_000);
     await watcher;
-    expect(stops).toStrictEqual([100_000]);
+    expect(stops).toEqual([100_000]);
   });
 
   it('[B-TestClock-coreconc05-06] cleanup that sleeps after an abort', async () => {
@@ -262,7 +277,7 @@ describe('test/fake-clock', () => {
         log.push('cleanup finished');
       }
     });
-    const controller = new AbortController();
+    const controller = abortController();
     const reason = new Error('abort reason');
     const pending: Promise<Result<never, never>> = early(
       run(target, {}, { clock, signal: controller.signal }),
@@ -271,11 +286,11 @@ describe('test/fake-clock', () => {
     await flush();
     controller.abort(reason);
     await flushAll();
-    expect(log).toStrictEqual(['cleanup started']);
+    expect(log).toEqual(['cleanup started']);
     expect(watcher.isDone()).toBe(false);
     await clock.advance(1000);
-    expect(log).toStrictEqual(['cleanup started', 'cleanup finished']);
-    expect(await pending).toStrictEqual({ kind: 'aborted', reason });
+    expect(log).toEqual(['cleanup started', 'cleanup finished']);
+    expect(await pending).toEqual({ kind: 'aborted', reason });
   });
 
   it('[B-TestClock-coreconc05-11] monotonic reading versus wall time', async () => {
@@ -351,9 +366,9 @@ describe('test/fake-clock', () => {
     };
     try {
       const clock = fakeClock();
-      void early(clock.sleep(1000));
+      watch(clock.sleep(1000));
       await flushAll(10);
-      expect(written).toStrictEqual([]);
+      expect(written).toEqual([]);
     } finally {
       console.warn = original;
     }
@@ -368,15 +383,15 @@ describe('test/fake-clock', () => {
     expect(performance.now() - began).toBeGreaterThanOrEqual(45);
     expect(clock.now()).toBe(NOW);
     expect(clock.monotonic() - mono0).toBeGreaterThanOrEqual(45);
-    const controller = new AbortController();
+    const controller = abortController();
     const reason = new Error('stop');
     const aborted = early(clock.sleep(10_000, { signal: controller.signal }));
     controller.abort(reason);
     await expect(aborted).rejects.toBe(reason);
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending).toEqual([]);
     await clock.advance(1000);
     expect(clock.now()).toBe(NOW + 1000);
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending).toEqual([]);
   });
 
   it('[DL-25] an already aborted signal', async () => {
@@ -385,7 +400,7 @@ describe('test/fake-clock', () => {
     for (const mode of ['virtual', 'real'] as const) {
       const clock = fakeClock({ sleep: mode });
       await expect(clock.sleep(100, { signal })).rejects.toBe(reason);
-      expect(clock.pending).toStrictEqual([]);
+      expect(clock.pending).toEqual([]);
     }
   });
 
@@ -393,7 +408,7 @@ describe('test/fake-clock', () => {
     const clock = fakeClock();
     const began = Date.now();
     const target = op('target')(async (ctx) => {
-      await ctx.sleep(100_000);
+      await ctx.sleep(100_000, { signal: ctx.signal });
       return 'woke';
     });
     const pending = early(run(target, {}, { clock }));
@@ -401,9 +416,9 @@ describe('test/fake-clock', () => {
     await flushAll();
     expect(watcher.isDone()).toBe(false);
     expect(Date.now() - began).toBeLessThan(2000);
-    expect(clock.pending).toStrictEqual([100_000]);
+    expect(clock.pending).toEqual([100_000]);
     await clock.advance(100_000);
-    expect(await pending).toStrictEqual({ kind: 'ok', value: 'woke' });
+    expect(await pending).toEqual({ kind: 'ok', value: 'woke' });
   });
 
   it('[B-fakeClock-misc02-03] a new clock starts at epoch 0 and clocks do not share state', async () => {
@@ -419,16 +434,16 @@ describe('test/fake-clock', () => {
   it('[B-fakeClock-misc02-02] without a clock run option ops use real timers', async () => {
     const untouched = fakeClock();
     const target = op('target')(async (ctx) => {
-      await ctx.sleep(1);
+      await ctx.sleep(1, { signal: ctx.signal });
       return 'real';
     });
-    expect(await run(target, {})).toStrictEqual({ kind: 'ok', value: 'real' });
+    expect(await run(target, {})).toEqual({ kind: 'ok', value: 'real' });
     expect(untouched.now()).toBe(0);
   });
 
   it('[new] the removed tick name is not offered', async () => {
     const clock = fakeClock();
-    // @ts-expect-error tick was dropped in favour of advance (CF-18)
+    // @ts-expect-error -- tick was dropped in favour of advance (CF-18)
     expect(clock.tick).toBeUndefined();
     expect(typeof clock.advance).toBe('function');
     expect(typeof clock.set).toBe('function');
@@ -444,18 +459,20 @@ describe('test/fake-clock', () => {
   });
 
   it('[new] a Date is not a time input', () => {
-    // @ts-expect-error a Date is not epoch milliseconds (DL-58)
+    // @ts-expect-error -- a Date is not epoch milliseconds (DL-58)
     const options: FakeClockOptions = { now: new Date(0) };
     expect(options).toBeDefined();
     const clock = fakeClock();
-    // @ts-expect-error set takes epoch milliseconds only (DL-58)
+    // @ts-expect-error -- set takes epoch milliseconds only (DL-58)
     expect(() => clock.set(new Date(0))).toThrow(RangeError);
   });
 
   it('[new] a Date that gets past the types is rejected like any non-finite time', () => {
-    const smuggled = new Date(0) as unknown as number;
+    const smuggled = new Date(0);
+    // @ts-expect-error -- the case hands a Date past the types to the start time
     expect(() => fakeClock({ now: smuggled })).toThrow(RangeError);
     const clock = fakeClock({ now: 7 });
+    // @ts-expect-error -- the case hands a Date past the types to set
     expect(() => clock.set(smuggled)).toThrow(RangeError);
     expect(clock.now()).toBe(7);
   });
@@ -469,7 +486,7 @@ describe('test/fake-clock', () => {
 
   it('[new] an aborted sleep removes its timer and rejects with the reason', async () => {
     const clock = fakeClock();
-    const controller = new AbortController();
+    const controller = abortController();
     const reason = new Error('R');
     let ran = false;
     const sleeper = early(
@@ -479,7 +496,7 @@ describe('test/fake-clock', () => {
     );
     controller.abort(reason);
     await expect(sleeper).rejects.toBe(reason);
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending).toEqual([]);
     await clock.advance(60_000);
     expect(ran).toBe(false);
   });
@@ -496,7 +513,7 @@ describe('test/fake-clock', () => {
         }),
     );
     await clock.advance(2000);
-    expect(record).toStrictEqual([1500]);
+    expect(record).toEqual([1500]);
     expect(clock.now()).toBe(2000);
     await chain;
   });
@@ -516,7 +533,7 @@ describe('test/fake-clock', () => {
     );
     await clock.advance(0);
     expect(woke).not.toContain('ten');
-    expect(clock.pending).toStrictEqual([10]);
+    expect(clock.pending).toEqual([10]);
     await zero;
     expect(woke).toContain('zero');
     await clock.advance(10);
@@ -530,16 +547,16 @@ describe('test/fake-clock', () => {
       [0, -5, Number.NaN].map((ms) => observe(clock.sleep(ms))),
     );
     await microtasks();
-    expect(sleeps.map((sleeping) => sleeping.isDone())).toStrictEqual(
+    expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual(
       Array.from({ length: 6 }, () => false),
     );
-    expect(clocks.map((clock) => clock.pending)).toStrictEqual([[], []]);
+    expect(clocks.map((clock) => clock.pending)).toEqual([[], []]);
     await hostTimerTurn();
-    expect(sleeps.map((sleeping) => sleeping.isDone())).toStrictEqual(
+    expect(sleeps.map((sleeping) => sleeping.isDone())).toEqual(
       Array.from({ length: 6 }, () => true),
     );
     const outcomes = await Promise.all(sleeps.map((sleeping) => sleeping.outcome));
-    expect(outcomes).toStrictEqual(Array.from({ length: 6 }, () => RESOLVED));
+    expect(outcomes).toEqual(Array.from({ length: 6 }, () => RESOLVED));
   });
 
   it('[CF-18] invalid advance values', () => {

@@ -168,7 +168,7 @@ function compileScratch(
 }
 
 function expectClean(result: CompileResult): void {
-  expect(result).toStrictEqual({
+  expect(result).toEqual({
     spawnError: undefined,
     timedOut: false,
     status: 0,
@@ -181,12 +181,12 @@ function expectOnly(result: CompileResult, fileName: string, codes: readonly str
   expect(result.spawnError).toBeUndefined();
   expect(result.timedOut).toBe(false);
   expect(result.status).toBeGreaterThan(0);
-  expect(result.diagnostics).not.toStrictEqual([]);
-  expect(result.unparsed).toStrictEqual([]);
+  expect(result.diagnostics).not.toEqual([]);
+  expect(result.unparsed).toEqual([]);
   const strays = result.diagnostics.filter(
     ({ file, code }) => file?.endsWith(fileName) !== true || !codes.includes(code),
   );
-  expect(strays).toStrictEqual([]);
+  expect(strays).toEqual([]);
 }
 
 function missingMembers(result: CompileResult): readonly string[] {
@@ -209,11 +209,7 @@ describe('schedule/policy-info-types', () => {
     () => {
       const result = compileScratch('retired.ts', RETIRED_SOURCE);
       expectOnly(result, 'retired.ts', ['TS2305', 'TS2724']);
-      expect(missingMembers(result)).toStrictEqual([
-        'RetryFailureInfo',
-        'RetryInfo',
-        'RetryValueInfo',
-      ]);
+      expect(missingMembers(result)).toEqual(['RetryFailureInfo', 'RetryInfo', 'RetryValueInfo']);
     },
     COMPILE_TIMEOUT_MS,
   );

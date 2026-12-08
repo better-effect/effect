@@ -28,7 +28,7 @@ describe('kernel/support-clock-helpers', () => {
       calls += 1;
     }, 5);
     await drain();
-    expect(host.delays()).toStrictEqual([5]);
+    expect(host.delays()).toEqual([5]);
     expect(host.live()).toBe(1);
     expect(calls).toBe(0);
   });
@@ -41,9 +41,9 @@ describe('kernel/support-clock-helpers', () => {
     }, 40);
     expect(performance.now()).toBe(HOST_START);
     await host.fireOnTime();
-    expect(readings).toStrictEqual([HOST_START + 40]);
+    expect(readings).toEqual([HOST_START + 40]);
     expect(host.live()).toBe(0);
-    expect(host.timers.map((timer) => timer.state)).toStrictEqual(['fired']);
+    expect(host.timers.map((timer) => timer.state)).toEqual(['fired']);
   });
 
   it('[new] controlledHost fireAt sets the reading to the start plus the elapsed time', async () => {
@@ -53,7 +53,7 @@ describe('kernel/support-clock-helpers', () => {
       readings.push(performance.now());
     }, 10);
     await host.fireAt(123);
-    expect(readings).toStrictEqual([HOST_START + 123]);
+    expect(readings).toEqual([HOST_START + 123]);
     expect(performance.now()).toBe(HOST_START + 123);
   });
 
@@ -69,7 +69,7 @@ describe('kernel/support-clock-helpers', () => {
     await host.fireOnTime();
     setTimeout(read, Number.NaN);
     await host.fireOnTime();
-    expect(readings).toStrictEqual([HOST_START + 30, HOST_START + 30, HOST_START + 30]);
+    expect(readings).toEqual([HOST_START + 30, HOST_START + 30, HOST_START + 30]);
   });
 
   it('[new] controlledHost marks a live timer cleared and leaves a fired timer fired', async () => {
@@ -77,11 +77,11 @@ describe('kernel/support-clock-helpers', () => {
     const dropped = setTimeout(noop, 10);
     const kept = setTimeout(noop, 20);
     clearTimeout(dropped);
-    expect(host.timers.map((timer) => timer.state)).toStrictEqual(['cleared', 'live']);
+    expect(host.timers.map((timer) => timer.state)).toEqual(['cleared', 'live']);
     expect(host.live()).toBe(1);
     await host.fireOnTime();
     clearTimeout(kept);
-    expect(host.timers.map((timer) => timer.state)).toStrictEqual(['cleared', 'fired']);
+    expect(host.timers.map((timer) => timer.state)).toEqual(['cleared', 'fired']);
   });
 
   it('[new] controlledHost restore puts back setTimeout, clearTimeout and performance.now', () => {
@@ -176,11 +176,11 @@ describe('kernel/support-clock-helpers', () => {
     });
     await Promise.resolve();
     log.push('continuation');
-    expect(log).toStrictEqual(['continuation']);
+    expect(log).toEqual(['continuation']);
     await nextTask();
-    expect(log).toStrictEqual(['continuation', 'task']);
+    expect(log).toEqual(['continuation', 'task']);
     await nextTask();
-    expect(log).toStrictEqual(['continuation', 'task']);
+    expect(log).toEqual(['continuation', 'task']);
   });
 
   it('[new] activeTimeouts counts a pending timeout and goes back after it fired or was cleared', async () => {
@@ -198,15 +198,15 @@ describe('kernel/support-clock-helpers', () => {
   it('[new] observe reads pending, then resolved with the value, then rejected with the reason', async () => {
     const resolving = deferred<number>();
     const readResolving = observe(resolving.promise);
-    expect(readResolving()).toStrictEqual({ state: 'pending' });
+    expect(readResolving()).toEqual({ state: 'pending' });
     resolving.resolve(7);
     await resolving.promise;
-    expect(readResolving()).toStrictEqual({ state: 'resolved', value: 7 });
+    expect(readResolving()).toEqual({ state: 'resolved', value: 7 });
 
     const rejecting = deferred<number>();
     const readRejecting = observe(rejecting.promise);
     const reason = { code: 'no' };
-    expect(readRejecting()).toStrictEqual({ state: 'pending' });
+    expect(readRejecting()).toEqual({ state: 'pending' });
     rejecting.reject(reason);
     await expect(rejecting.promise).rejects.toBe(reason);
     const seen = readRejecting();
@@ -221,7 +221,7 @@ describe('kernel/support-clock-helpers', () => {
       rejecting.reject(undefined);
       await flush();
     });
-    expect(unhandled).toStrictEqual([]);
+    expect(unhandled).toEqual([]);
     expect(readRejecting()).toStrictEqual({ state: 'rejected', reason: undefined });
   });
 

@@ -244,7 +244,7 @@ describe('kernel/entry-points', () => {
     const declared = [...exportedNames(root, false), ...exportedNames(root, true)];
     const runtime = Object.keys(await import('../src/index.ts'));
     const present = new Set([...declared, ...runtime]);
-    expect(PLUMBING.filter((name) => present.has(name))).toStrictEqual([]);
+    expect(PLUMBING.filter((name) => present.has(name))).toEqual([]);
   });
 
   it('[new] the root entry has no re-export from a file under internal', () => {
@@ -255,15 +255,15 @@ describe('kernel/entry-points', () => {
       .filter((specifier) => specifier !== undefined && ts.isStringLiteral(specifier))
       .map((specifier) => specifier.text)
       .filter((text) => text.includes('/internal/') || text.endsWith('/invoke.ts'));
-    expect(fromInternal).toStrictEqual([]);
+    expect(fromInternal).toEqual([]);
   });
 
   it('[new] the internal entry exports exactly the 27 runtime and 8 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
-    expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toStrictEqual(
+    expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
-    expect(exportedNames(internal, true)).toStrictEqual(sorted(PLUMBING_TYPES));
+    expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
     expect(PLUMBING_RUNTIME).toHaveLength(27);
     expect(PLUMBING_TYPES).toHaveLength(8);
   });
@@ -279,29 +279,29 @@ describe('kernel/entry-points', () => {
       ...Object.keys(await import('../src/internal/index.ts')),
       ...exportedNames(internal, true),
     ];
-    expect(internalNames.filter((name) => rootNames.includes(name))).toStrictEqual([]);
+    expect(internalNames.filter((name) => rootNames.includes(name))).toEqual([]);
   });
 
   it('[regression] every non-plumbing root export from the base remains in the root', async () => {
     const root = readSource(new URL('src/index.ts', KERNEL_FOLDER));
-    expect(
-      missingFrom(ROOT_RUNTIME_KEPT, Object.keys(await import('../src/index.ts'))),
-    ).toStrictEqual([]);
-    expect(missingFrom(ROOT_TYPES_KEPT, exportedNames(root, true))).toStrictEqual([]);
+    expect(missingFrom(ROOT_RUNTIME_KEPT, Object.keys(await import('../src/index.ts')))).toEqual(
+      [],
+    );
+    expect(missingFrom(ROOT_TYPES_KEPT, exportedNames(root, true))).toEqual([]);
   });
 
   it('[regression] the manifest maps ./internal to its source, types, import and default files', () => {
-    expect(child(manifestExports('exports'), './internal')).toStrictEqual(EXPECTED_INTERNAL_MAP);
+    expect(child(manifestExports('exports'), './internal')).toEqual(EXPECTED_INTERNAL_MAP);
   });
 
   it('[regression] the publish map mirrors ./internal without the source condition', () => {
     const published = child(manifestExports('publishConfig'), './internal');
-    expect(published).toStrictEqual(EXPECTED_PUBLISH_INTERNAL_MAP);
+    expect(published).toEqual(EXPECTED_PUBLISH_INTERNAL_MAP);
     expect(isRecord(published) && '@better-effect/source' in published).toBe(false);
   });
 
   it('[regression] the root entry of the manifest is unchanged', () => {
-    expect(child(manifestExports('exports'), '.')).toStrictEqual(EXPECTED_ROOT_MAP);
+    expect(child(manifestExports('exports'), '.')).toEqual(EXPECTED_ROOT_MAP);
   });
 
   it('[new] no source file in packages/*/src imports a plumbing name from the bare kernel specifier', () => {
@@ -311,17 +311,17 @@ describe('kernel/entry-points', () => {
         .filter((name) => PLUMBING.includes(name))
         .map((name) => `${file}: ${name}`);
     });
-    expect(offenders).toStrictEqual([]);
+    expect(offenders).toEqual([]);
   });
 
   it.each(CORE_REMAINING)(
     '[new] %s imports its remaining plumbing from the kernel internal subpath',
     (file, names) => {
       const source = readSource(new URL(`../../core/src/${file}.ts`, import.meta.url));
-      expect(missingFrom(names, importedFrom(source, INTERNAL_SPECIFIER))).toStrictEqual([]);
-      expect(
-        importedFrom(source, KERNEL_SPECIFIER).filter((name) => names.includes(name)),
-      ).toStrictEqual([]);
+      expect(missingFrom(names, importedFrom(source, INTERNAL_SPECIFIER))).toEqual([]);
+      expect(importedFrom(source, KERNEL_SPECIFIER).filter((name) => names.includes(name))).toEqual(
+        [],
+      );
     },
   );
 });

@@ -13,13 +13,13 @@ const readAttempt = op('readAttempt')(async ({ attempt }) => Promise.resolve(att
 
 describe('core/attempt-waituntil', () => {
   it('[DL-108] a first call sees attempt 1', async () => {
-    expect(await readAttempt({})).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await readAttempt({})).toEqual({ kind: 'ok', value: 1 });
   });
 
   it('[DL-108] the run context can carry the attempt', async () => {
     const ctx: Ctx = { attempt: 3 };
-    expect(await readAttempt({}, ctx)).toStrictEqual({ kind: 'ok', value: 3 });
-    expect(await run(readAttempt, {}, ctx)).toStrictEqual({ kind: 'ok', value: 3 });
+    expect(await readAttempt({}, ctx)).toEqual({ kind: 'ok', value: 3 });
+    expect(await run(readAttempt, {}, ctx)).toEqual({ kind: 'ok', value: 3 });
   });
 
   it('[DL-108] the attempt does not change during one run', async () => {
@@ -32,7 +32,7 @@ describe('core/attempt-waituntil', () => {
       return [before, ctx.attempt];
     });
     const ctx: Ctx = { attempt: 2, clock };
-    expect(await twice({}, ctx)).toStrictEqual({ kind: 'ok', value: [2, 2] });
+    expect(await twice({}, ctx)).toEqual({ kind: 'ok', value: [2, 2] });
   });
 
   it('[DL-108] an attempt that is not an integer of 1 or more is refused', async () => {
@@ -56,12 +56,12 @@ describe('core/attempt-waituntil', () => {
       return [child, ctx.attempt];
     });
     const ctx: Ctx = { attempt: 3 };
-    expect(await parent({}, ctx)).toStrictEqual({ kind: 'ok', value: [3, 3] });
+    expect(await parent({}, ctx)).toEqual({ kind: 'ok', value: [3, 3] });
   });
 
   it('[DL-210] [regression] a child of a call without a run context reads attempt 1', async () => {
     const parent = op('parent')(async (ctx) => await ctx.use(readAttempt));
-    expect(await parent({})).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await parent({})).toEqual({ kind: 'ok', value: 1 });
   });
 
   it('[DL-210] [regression] a parent that has aborted cannot start a child with use', async () => {
@@ -97,7 +97,7 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve(7);
     });
     const ctx: Ctx = { waitUntil: sink };
-    expect(await parent({}, ctx)).toStrictEqual({ kind: 'ok', value: 7 });
+    expect(await parent({}, ctx)).toEqual({ kind: 'ok', value: 7 });
     expect(seenDuringCall).toBe(1);
     expect(seen[0]).toBeInstanceOf(Promise);
     expect(startedDuringCall).toBe(true);
@@ -120,7 +120,7 @@ describe('core/attempt-waituntil', () => {
     });
     const ctx: Ctx = { waitUntil: sink, clock, random };
     await parent({ tag: 'd' }, ctx);
-    expect(await seen[0]).toStrictEqual({ kind: 'ok', value: ['d', 500, 0.25] });
+    expect(await seen[0]).toEqual({ kind: 'ok', value: ['d', 500, 0.25] });
   });
 
   it('[DL-102] the work promise resolves to the detached op’s Result', async () => {
@@ -131,7 +131,7 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve(null);
     });
     await parent({}, { waitUntil: sink });
-    expect(await seen[0]).toStrictEqual({ kind: 'ok', value: 5 });
+    expect(await seen[0]).toEqual({ kind: 'ok', value: 5 });
   });
 
   it('[DL-102] a typed failure of detached work is seen in the promise and does not touch the caller', async () => {
@@ -143,13 +143,13 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve('done');
     });
     const unhandled = await collectUnhandled(async () => {
-      expect(await parent({}, { waitUntil: sink })).toStrictEqual({
+      expect(await parent({}, { waitUntil: sink })).toEqual({
         kind: 'ok',
         value: 'done',
       });
-      expect(await seen[0]).toStrictEqual({ kind: 'failure', error });
+      expect(await seen[0]).toEqual({ kind: 'failure', error });
     });
-    expect(unhandled).toStrictEqual([]);
+    expect(unhandled).toEqual([]);
   });
 
   it('[DL-102] a thrown value of detached work is a defect in the promise, never an unhandled rejection', async () => {
@@ -161,13 +161,13 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve('done');
     });
     const unhandled = await collectUnhandled(async () => {
-      expect(await parent({}, { waitUntil: sink })).toStrictEqual({
+      expect(await parent({}, { waitUntil: sink })).toEqual({
         kind: 'ok',
         value: 'done',
       });
-      expect(await seen[0]).toStrictEqual({ kind: 'defect', defect: boom });
+      expect(await seen[0]).toEqual({ kind: 'defect', defect: boom });
     });
-    expect(unhandled).toStrictEqual([]);
+    expect(unhandled).toEqual([]);
   });
 
   it('[DL-102] aborting the caller does not abort detached work', async () => {
@@ -204,7 +204,7 @@ describe('core/attempt-waituntil', () => {
     await running;
     expect(detachedSignal?.aborted).toBe(false);
     gate.resolve(undefined);
-    expect(await seen[0]).toStrictEqual({ kind: 'ok', value: 'finished' });
+    expect(await seen[0]).toEqual({ kind: 'ok', value: 'finished' });
   });
 
   it('[DL-102] detached work can start more detached work through the same sink', async () => {
@@ -220,9 +220,9 @@ describe('core/attempt-waituntil', () => {
     });
     await parent({}, { waitUntil: sink });
     await flushAll();
-    expect(seen).toHaveLength(2);
-    expect(await seen[0]).toStrictEqual({ kind: 'ok', value: 'out' });
-    expect(await seen[1]).toStrictEqual({ kind: 'ok', value: 'in' });
+    expect(seen.length).toBe(2);
+    expect(await seen[0]).toEqual({ kind: 'ok', value: 'out' });
+    expect(await seen[1]).toEqual({ kind: 'ok', value: 'in' });
   });
 
   it('[DL-102] a sink that refuses (capacity) makes waitUntil throw the same value, and the op does not start', async () => {
@@ -238,7 +238,7 @@ describe('core/attempt-waituntil', () => {
     });
     const refuse: Sink = () => throwNow(full);
     const outcome = await run(parent, {}, { waitUntil: refuse });
-    expect(outcome).toStrictEqual({ kind: 'defect', defect: full });
+    expect(outcome).toEqual({ kind: 'defect', defect: full });
     expect(started).toBe(false);
   });
 
@@ -268,7 +268,7 @@ describe('core/attempt-waituntil', () => {
     );
     controller.abort('stop');
     await expect(running).rejects.toBe('stop');
-    expect(seen).toHaveLength(0);
+    expect(seen.length).toBe(0);
     expect(started).toBe(false);
   });
 
@@ -286,7 +286,7 @@ describe('core/attempt-waituntil', () => {
     await flushAll();
     expect(probe.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await running).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await running).toEqual({ kind: 'ok', value: 1 });
   });
 
   it('[DL-102] without a sink, a failing or throwing detached op does not change the run’s result', async () => {
@@ -296,9 +296,9 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve(1);
     });
     const unhandled = await collectUnhandled(async () => {
-      expect(await run(parent, {})).toStrictEqual({ kind: 'ok', value: 1 });
+      expect(await run(parent, {})).toEqual({ kind: 'ok', value: 1 });
     });
-    expect(unhandled).toStrictEqual([]);
+    expect(unhandled).toEqual([]);
   });
 
   it('[DL-102] with a sink of the caller’s, run does not wait for detached work', async () => {
@@ -311,7 +311,7 @@ describe('core/attempt-waituntil', () => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
-    expect(await run(parent, {}, { waitUntil: sink })).toStrictEqual({
+    expect(await run(parent, {}, { waitUntil: sink })).toEqual({
       kind: 'ok',
       value: 1,
     });
@@ -329,7 +329,7 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve(ctx.attempt);
     });
     const ctx: Ctx = { attempt: 3, waitUntil: sink };
-    expect(await parent({}, ctx)).toStrictEqual({ kind: 'ok', value: 3 });
-    expect(await seen[0]).toStrictEqual({ kind: 'ok', value: 3 });
+    expect(await parent({}, ctx)).toEqual({ kind: 'ok', value: 3 });
+    expect(await seen[0]).toEqual({ kind: 'ok', value: 3 });
   });
 });

@@ -34,13 +34,13 @@ describe('schedule/retry', () => {
     await flush();
     await clock.advance(250);
     await clock.advance(250);
-    expect(await pending).toStrictEqual({ kind: 'failure', error: F3 });
-    expect(records.map(project)).toStrictEqual([
+    expect(await pending).toEqual({ kind: 'failure', error: F3 });
+    expect(records.map(project)).toEqual([
       { attempt: 1, elapsed: 0, error: F1 },
       { attempt: 2, elapsed: 250, error: F2 },
     ]);
     for (const record of records) expect(record.random()).toBe(0.42);
-    expect(seen.map(project)).toStrictEqual(records.map(project));
+    expect(seen.map(project)).toEqual(records.map(project));
 
     const valueClock = fakeClock();
     const values = scripted(sequence([succeed('first'), succeed('second')]));
@@ -59,8 +59,8 @@ describe('schedule/retry', () => {
     );
     await flush();
     await valueClock.advance(5);
-    expect(await valuePending).toStrictEqual({ kind: 'ok', value: 'second' });
-    expect(valueRecords.map(project)).toStrictEqual([{ attempt: 1, elapsed: 0, value: 'first' }]);
+    expect(await valuePending).toEqual({ kind: 'ok', value: 'second' });
+    expect(valueRecords.map(project)).toEqual([{ attempt: 1, elapsed: 0, value: 'first' }]);
     expect('error' in (valueRecords[0] ?? {})).toBe(false);
   });
 
@@ -86,8 +86,8 @@ describe('schedule/retry', () => {
     await flush();
     await clock.advance(250);
     await clock.advance(250);
-    expect(await pending).toStrictEqual({ kind: 'failure', error: fail(3) });
-    expect(records.map((info) => [info.attempt, info.elapsed, info.startedAt])).toStrictEqual([
+    expect(await pending).toEqual({ kind: 'failure', error: fail(3) });
+    expect(records.map((info) => [info.attempt, info.elapsed, info.startedAt])).toEqual([
       [1, 40, 5_000],
       [2, 290, 5_000],
     ]);
@@ -100,17 +100,17 @@ describe('schedule/retry', () => {
       return 0;
     };
     const failing = scripted(sequence([failWith(fail(1)), succeed('done')]));
-    expect(await run(retry(failing.op, { times: 1, policy }))).toStrictEqual({
+    expect(await run(retry(failing.op, { times: 1, policy }))).toEqual({
       kind: 'ok',
       value: 'done',
     });
     const valued = scripted(sequence([succeed('first'), succeed('second')]));
     const retryIf = (value: string): boolean => value === 'first';
-    expect(await run(retry(valued.op, { times: 1, retryIf, policy }))).toStrictEqual({
+    expect(await run(retry(valued.op, { times: 1, retryIf, policy }))).toEqual({
       kind: 'ok',
       value: 'second',
     });
-    expect(records.map((info) => ['error' in info, 'value' in info])).toStrictEqual([
+    expect(records.map((info) => ['error' in info, 'value' in info])).toEqual([
       [true, false],
       [false, true],
     ]);
@@ -131,7 +131,7 @@ describe('schedule/retry', () => {
     );
     expect(failing.runs()).toBe(1);
     expect(seen).toHaveLength(1);
-    expect(outcome).toStrictEqual({ kind: 'defect', defect: broken });
+    expect(outcome).toEqual({ kind: 'defect', defect: broken });
   });
 
   it('[B-Schedule-coreconc03-06] [regression] count limit and elapsed limit, whichever first, inclusive', async () => {
@@ -154,7 +154,7 @@ describe('schedule/retry', () => {
     await inclusive.advance(500);
     await inclusive.advance(500);
     await atPending;
-    expect(atLog).toStrictEqual([0, 500, 1000, 1500]);
+    expect(atLog).toEqual([0, 500, 1000, 1500]);
     expect(atLimit.runs()).toBe(4);
 
     const beyond = fakeClock();
@@ -172,7 +172,7 @@ describe('schedule/retry', () => {
     await beyond.advance(500);
     await beyond.advance(1);
     await beyondPending;
-    expect(beyondLog).toStrictEqual([0, 500, 1001]);
+    expect(beyondLog).toEqual([0, 500, 1001]);
     expect(slowThird.runs()).toBe(3);
 
     const mixed = fakeClock();

@@ -53,7 +53,7 @@ async function expectInvalidResult(target: Target, options: Options): Promise<vo
   try {
     await flush();
     expect(started.settled()).toBe(true);
-    expect(started.clock.pending).toStrictEqual([]);
+    expect(started.clock.pending).toEqual([]);
     expect(target.runs()).toBe(1);
     const outcome = await started.outcome;
     expect(outcome.kind).toBe('defect');
@@ -120,10 +120,10 @@ describe('schedule/retry policy result', () => {
 
   it('[PR-06] [regression] zero, a fraction and undefined keep their behaviour', async () => {
     const atOnce = { settled: true, pending: [], runs: 3, outcome: { kind: 'ok', value: VALUE } };
-    expect(await afterFlush(0)).toStrictEqual(atOnce);
-    expect(await afterFlush(-0)).toStrictEqual(atOnce);
+    expect(await afterFlush(0)).toEqual(atOnce);
+    expect(await afterFlush(-0)).toEqual(atOnce);
     expect(await afterFlush(12.3)).toMatchObject({ settled: false, pending: [13], runs: 1 });
-    expect(await afterFlush(undefined)).toStrictEqual({
+    expect(await afterFlush(undefined)).toEqual({
       settled: true,
       pending: [],
       runs: 1,

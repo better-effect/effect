@@ -4,12 +4,12 @@
 
 ```ts
 
-import { ESLint } from 'eslint';
+import type { ESLint } from 'eslint';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { NamedErrorConstructor } from '@better-effect/core';
 import type { Program } from 'typescript';
 
-// @public
+// @public (undocumented)
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
 // @public
@@ -38,7 +38,7 @@ export interface AssertionDiff {
 // @public (undocumented)
 export function assertionsUnchanged(beforeFiles: Readonly<Record<string, string>>, afterFiles: Readonly<Record<string, string>>): AssertionDiff;
 
-// @public
+// @public (undocumented)
 export function batchOf(result: CheckResult, size?: number): PolishBatch;
 
 // Warning: (ae-forgotten-export) The symbol "BenchBase" needs to be exported by the entry point index.d.ts
@@ -157,7 +157,7 @@ export interface CheckResult {
     readonly warnings: readonly CheckFinding[];
 }
 
-// @public
+// @public (undocumented)
 export const CLI_VERSION = "0.1.0-alpha.0";
 
 // @public (undocumented)
@@ -166,7 +166,7 @@ export interface Clock {
     nowMs(): number;
 }
 
-// @public
+// @public (undocumented)
 export interface CodemodOptions {
     // (undocumented)
     readonly cwd: string;
@@ -174,31 +174,41 @@ export interface CodemodOptions {
     readonly files: readonly string[];
     // (undocumented)
     readonly maxPasses?: number;
+    // (undocumented)
     readonly only?: string;
+    // (undocumented)
     readonly plugin?: ESLint.Plugin;
+    // (undocumented)
     readonly ruleOptions?: Readonly<Record<string, unknown>>;
 }
 
-// @public
+// @public (undocumented)
 export interface CodemodResult {
+    // (undocumented)
     readonly applied?: readonly SiteDraft[];
     // (undocumented)
     readonly changedFiles: readonly string[];
     // (undocumented)
     readonly errors: readonly CodemodWriteError[];
+    // (undocumented)
     readonly formatError?: string;
     // Warning: (ae-forgotten-export) The symbol "FormatterName" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly formatter?: FormatterName;
     // Warning: (ae-forgotten-export) The symbol "IdempotentMark" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly idempotentMarks?: readonly IdempotentMark[];
     // (undocumented)
     readonly maxPassesReached: boolean;
+    // (undocumented)
     readonly passes: number;
     // (undocumented)
     readonly residual: readonly SiteDraft[];
 }
 
-// @public
+// @public (undocumented)
 export interface CodemodWriteError {
     // (undocumented)
     readonly file: string;
@@ -248,10 +258,10 @@ export type Confidence = 'high' | 'medium' | 'low';
 // @public
 export const DEFAULT_HARNESS_RUNS = 3;
 
-// @public
+// @public (undocumented)
 export const DEFAULT_MAX_PASSES = 10;
 
-// @public
+// @public (undocumented)
 export const DEFAULT_STAGES: UpgradeStages;
 
 // @public (undocumented)
@@ -323,10 +333,10 @@ export type DepSource = {
     readonly files: readonly string[];
 };
 
-// @public
+// @public (undocumented)
 export type DetectEnv = Readonly<Record<string, string | undefined>>;
 
-// @public
+// @public (undocumented)
 export function detectHarness(ports: Ports, env: DetectEnv): Promise<HarnessName | undefined>;
 
 // @public
@@ -374,7 +384,7 @@ export interface Exec {
     run(command: string, args: readonly string[], cwd: string): Promise<ExecResult>;
 }
 
-// @public
+// @public (undocumented)
 export function execPolishGit(ports: Ports): PolishGit;
 
 // @public (undocumented)
@@ -405,7 +415,7 @@ export const ExitCode: {
 // @public (undocumented)
 export type ExitCode = (typeof ExitCode)[keyof typeof ExitCode];
 
-// @public
+// @public (undocumented)
 export function exitCodeOf(results: readonly ExitCode[]): ExitCode;
 
 // @public
@@ -432,10 +442,10 @@ export type FakeUpstreams = AsyncDisposable & {
     readonly url: string;
 };
 
-// @public
+// @public (undocumented)
 export function fenceCheck(changes: readonly FileChange[], marked: ReadonlySet<string>, reportDir: string): FenceReport;
 
-// @public
+// @public (undocumented)
 export interface FenceReport {
     // (undocumented)
     readonly assertionsRemoved: boolean;
@@ -445,7 +455,7 @@ export interface FenceReport {
     readonly violations: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export interface FileChange {
     // (undocumented)
     readonly after?: string | undefined;
@@ -533,7 +543,7 @@ export interface GeneratedFile {
 }
 
 // @public (undocumented)
-export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts';
+export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/fs.ts';
 
 // @public
 export interface GeneratedNameRow {
@@ -562,13 +572,13 @@ export const GZIP_LEVEL = 9;
 // @public (undocumented)
 export function gzipSize(bytes: Uint8Array): number;
 
-// @public
+// @public (undocumented)
 export const HARNESS_ORDER: readonly HarnessName[];
 
-// @public
+// @public (undocumented)
 export const HARNESS_PROGRAM: Readonly<Record<HarnessName, string>>;
 
-// @public
+// @public (undocumented)
 export interface HarnessChoice {
     // (undocumented)
     readonly harness?: PolishHarness;
@@ -590,7 +600,7 @@ export interface HarnessMeasures {
     readonly runTests: typeof runTests;
 }
 
-// @public
+// @public (undocumented)
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
 
 // @public
@@ -667,7 +677,7 @@ export interface Io {
     readonly out: (text: string) => void;
 }
 
-// @public
+// @public (undocumented)
 export function launcherFor(name: HarnessName, ports: Ports): PolishHarness;
 
 // @public
@@ -721,7 +731,7 @@ export interface MappingRow {
 // @public
 export const MAPPINGS_HASH_UNAVAILABLE = "unavailable";
 
-// @public
+// @public (undocumented)
 export const MAX_REPAIR_ROUNDS = 5;
 
 // @public (undocumented)
@@ -738,7 +748,7 @@ export function measureRuntime(side: Worktree, entry: RuntimeEntry, fixtures: re
 // @public (undocumented)
 export function measureTypecheck(side: Worktree, runs: number, ports: Ports): Promise<TypecheckSeries>;
 
-// @public
+// @public (undocumented)
 export const MIGRATION_DEFAULTS: Readonly<{
     readonly polishStallLimit: number;
 }>;
@@ -858,7 +868,7 @@ export type ParsedCheckArgs = {
     readonly message: string;
 };
 
-// @public
+// @public (undocumented)
 export type ParsedUpgradeArgs = {
     readonly ok: true;
     readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion'>;
@@ -870,10 +880,10 @@ export type ParsedUpgradeArgs = {
 // @public (undocumented)
 export function parseExtendedDiagnostics(text: string): TypecheckStats;
 
-// @public
+// @public (undocumented)
 export function parseTscOutput(text: string): readonly TsDiagnostic[];
 
-// @public
+// @public (undocumented)
 export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs;
 
 // @public
@@ -883,7 +893,7 @@ export function planDependencies(project: ProjectInfo, usedImports: readonly Use
     readonly projectImports?: readonly UsedImport[];
 }): DependencyPlan;
 
-// @public
+// @public (undocumented)
 export interface PolishBatch {
     // (undocumented)
     readonly text: string;
@@ -891,7 +901,7 @@ export interface PolishBatch {
     readonly total: number;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishDeps {
     // (undocumented)
     batch(): Promise<PolishBatch>;
@@ -899,10 +909,11 @@ export interface PolishDeps {
     readonly git: PolishGit;
     // (undocumented)
     readonly harness: PolishHarness;
+    // (undocumented)
     readonly markedTests?: ReadonlySet<string>;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishGit {
     // (undocumented)
     changes(cwd: string): Promise<readonly FileChange[]>;
@@ -914,8 +925,9 @@ export interface PolishGit {
     head(cwd: string): Promise<string>;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishHarness {
+    // (undocumented)
     fix(request: PolishRequest): Promise<void>;
     // (undocumented)
     readonly name: HarnessName;
@@ -927,7 +939,7 @@ export interface PolishHarness {
     version(): Promise<string>;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishOptions {
     // (undocumented)
     readonly cwd: string;
@@ -937,7 +949,7 @@ export interface PolishOptions {
     readonly reportDir?: string;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishOutcome {
     // (undocumented)
     readonly exitCode: 0 | 1 | 3 | 4;
@@ -949,7 +961,7 @@ export interface PolishOutcome {
     readonly violations: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export interface PolishRequest {
     // (undocumented)
     readonly batch: string;
@@ -959,7 +971,7 @@ export interface PolishRequest {
     readonly round: number;
 }
 
-// @public
+// @public (undocumented)
 export interface PolishResult {
     // (undocumented)
     readonly assertionsUnchanged: boolean;
@@ -979,7 +991,7 @@ export interface PolishResult {
     readonly stoppedBecause: 'zero-findings' | 'no-progress' | 'harness-failed' | 'fence-violated';
 }
 
-// @public
+// @public (undocumented)
 export interface PolishRound {
     // (undocumented)
     readonly filesChanged: readonly string[];
@@ -1047,17 +1059,22 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>>;
 // @public
 export function renderMarkdown(report: MigrationReport): string;
 
-// @public
+// @public (undocumented)
 export function repairLoop(project: ProjectInfo, ports: Ports, options?: {
     readonly maxRounds?: number;
 }): Promise<RepairResult>;
 
-// @public
+// @public (undocumented)
 export interface RepairResult {
+    // (undocumented)
     readonly changedFiles: readonly string[];
+    // (undocumented)
     readonly exitCode: 0 | 3;
+    // (undocumented)
     readonly remaining: readonly TsDiagnostic[];
+    // (undocumented)
     readonly rounds: number;
+    // (undocumented)
     readonly unknownFailureSites: readonly {
         readonly file: string;
         readonly line: number;
@@ -1121,7 +1138,7 @@ export interface ResolvedSite {
     readonly site: SiteInput;
 }
 
-// @public
+// @public (undocumented)
 export function resolveHarness(choice: 'off' | 'auto' | HarnessName, ports: Ports, env: DetectEnv): Promise<HarnessChoice>;
 
 // Warning: (ae-forgotten-export) The symbol "MappingTable" needs to be exported by the entry point index.d.ts
@@ -1137,7 +1154,7 @@ export function runBenchCommand(args: readonly string[], io: Io): Promise<ExitCo
 // @public (undocumented)
 export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckAgentHooks): Promise<CheckCommandOutcome>;
 
-// @public
+// @public (undocumented)
 export function runCodemod(options: CodemodOptions, ports: Ports): Promise<CodemodResult>;
 
 // @public
@@ -1149,7 +1166,7 @@ export function runInvocations(invoke: Invoke, event: unknown, plan: DrivePlan, 
 // @public (undocumented)
 export type RunnerName = 'rstest' | 'vitest' | 'jest' | 'node-test' | 'mocha';
 
-// @public
+// @public (undocumented)
 export function runPolish(options: PolishOptions, deps: PolishDeps): Promise<PolishOutcome | undefined>;
 
 // @public (undocumented)
@@ -1369,7 +1386,7 @@ export interface TestDifference {
     readonly kind: 'status' | 'missing' | 'added';
 }
 
-// @public
+// @public (undocumented)
 export interface TestRewrite {
     // (undocumented)
     readonly file: string;
@@ -1400,7 +1417,7 @@ export interface TestRun {
 // @public (undocumented)
 export type TestStatus = 'passed' | 'failed' | 'skipped';
 
-// @public
+// @public (undocumented)
 export type TimeoutSemantics = 'wait-for-cleanup' | 'deadline';
 
 // @public (undocumented)
@@ -1457,33 +1474,50 @@ export const UNKNOWN_GROUP = "unknown";
 // @public
 export const UNMAPPED_GROUP = "unmapped";
 
-// @public
+// @public (undocumented)
 export function upgrade(options: UpgradeOptions, ports: Ports): Promise<ExitCode>;
 
-// @public
+// @public (undocumented)
 export interface UpgradeOptions {
+    // (undocumented)
     readonly airlockTransient?: AirlockTransientSemantics;
+    // (undocumented)
     readonly allowNodeMismatch: boolean;
+    // (undocumented)
     readonly bench: boolean;
+    // (undocumented)
     readonly cwd: string;
+    // (undocumented)
     readonly depsFrom?: string;
+    // (undocumented)
     readonly gate: boolean;
+    // (undocumented)
     readonly importStyle: ImportStyle;
+    // (undocumented)
     readonly install: boolean;
+    // (undocumented)
     readonly nodeVersion?: string;
+    // (undocumented)
     readonly only?: string;
     // Warning: (ae-forgotten-export) The symbol "UpgradePolish" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
     readonly polish?: UpgradePolish;
+    // (undocumented)
     readonly reportDir: string;
+    // (undocumented)
     readonly stages?: Partial<UpgradeStages>;
+    // (undocumented)
     readonly timeout: TimeoutSemantics;
 }
 
-// @public
+// @public (undocumented)
 export interface UpgradeRecord {
     // (undocumented)
     readonly exitCode: number;
+    // (undocumented)
     readonly filesRewritten: boolean;
+    // (undocumented)
     readonly harness?: HarnessResult;
     // (undocumented)
     readonly node: {
@@ -1492,12 +1526,15 @@ export interface UpgradeRecord {
         readonly mismatch: boolean;
         readonly allowed: boolean;
     };
+    // (undocumented)
     readonly notes: readonly string[];
+    // (undocumented)
     readonly polish?: PolishOutcome['result'];
+    // (undocumented)
     readonly stages: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export interface UpgradeStages {
     // (undocumented)
     readonly applyDependencies: typeof applyDependencies;

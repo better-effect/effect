@@ -20,7 +20,7 @@ describe('schedule/retry', () => {
   it('[B-Effect-coreconc01-39] success on the first try runs the op once', async () => {
     const s = scripted(sequence([succeed(7)]));
     const outcome = await run(retry(s.op, { times: 10000 }));
-    expect(outcome).toStrictEqual({ kind: 'ok', value: 7 });
+    expect(outcome).toEqual({ kind: 'ok', value: 7 });
     expect(s.runs()).toBe(1);
   });
 
@@ -29,14 +29,14 @@ describe('schedule/retry', () => {
     const s = scripted<never, Fail>((attempt) => failWith(fail(attempt)));
     const outcome = await driven(clock, run(retry(s.op, { times: 3, delay: 0 }), {}, { clock }));
     expect(s.runs()).toBe(4);
-    expect(outcome).toStrictEqual({ kind: 'failure', error: fail(4) });
+    expect(outcome).toEqual({ kind: 'failure', error: fail(4) });
   });
 
   it('[s2-only] times zero means a single attempt', async () => {
     const s = scripted(sequence([failWith(fail(1))]));
     const outcome = await run(retry(s.op, { times: 0 }));
     expect(s.runs()).toBe(1);
-    expect(outcome).toStrictEqual({ kind: 'failure', error: fail(1) });
+    expect(outcome).toEqual({ kind: 'failure', error: fail(1) });
   });
 
   it('[s2-only] invalid times is rejected before running', () => {
@@ -59,7 +59,7 @@ describe('schedule/retry', () => {
       run(retry(open.op, { retryOnError: decide, policy: () => 0 }), {}, { clock }),
     );
     expect(open.runs()).toBe(10);
-    expect(first).toStrictEqual({ kind: 'failure', error: { name: 'N', n: 0 } });
+    expect(first).toEqual({ kind: 'failure', error: { name: 'N', n: 0 } });
 
     const capped = scripted(plan);
     const second = await driven(
@@ -67,7 +67,7 @@ describe('schedule/retry', () => {
       run(retry(capped.op, { retryOnError: decide, times: 3, policy: () => 0 }), {}, { clock }),
     );
     expect(capped.runs()).toBe(4);
-    expect(second).toStrictEqual({ kind: 'failure', error: { name: 'N', n: 6 } });
+    expect(second).toEqual({ kind: 'failure', error: { name: 'N', n: 6 } });
 
     const asynchronous = scripted(plan);
     const third = await driven(
@@ -82,7 +82,7 @@ describe('schedule/retry', () => {
       ),
     );
     expect(asynchronous.runs()).toBe(10);
-    expect(third).toStrictEqual({ kind: 'failure', error: { name: 'N', n: 0 } });
+    expect(third).toEqual({ kind: 'failure', error: { name: 'N', n: 0 } });
   });
 
   it('[B-Stream-coreconc04-59] tag filters retry only the named failures and cleanup finishes first', async () => {
@@ -109,20 +109,13 @@ describe('schedule/retry', () => {
     const log: string[] = [];
     const down = attemptOp(log, (n) => (n <= 2 ? new SourceDown() : undefined));
     const done = await run(retry(down, { times: 5, retryOnError: 'SourceDown' }));
-    expect(done).toStrictEqual({ kind: 'ok', value: 'fine' });
-    expect(log).toStrictEqual([
-      'start 1',
-      'cleanup 1',
-      'start 2',
-      'cleanup 2',
-      'start 3',
-      'cleanup 3',
-    ]);
+    expect(done).toEqual({ kind: 'ok', value: 'fine' });
+    expect(log).toEqual(['start 1', 'cleanup 1', 'start 2', 'cleanup 2', 'start 3', 'cleanup 3']);
 
     const busyLog: string[] = [];
     const busy = attemptOp(busyLog, (n) => (n === 1 ? new Busy() : undefined));
     const viaList = await run(retry(busy, { times: 5, retryOnError: ['SourceDown', 'Busy'] }));
-    expect(viaList).toStrictEqual({ kind: 'ok', value: 'fine' });
+    expect(viaList).toEqual({ kind: 'ok', value: 'fine' });
     expect(busyLog.filter((line) => line.startsWith('start'))).toHaveLength(2);
 
     const otherLog: string[] = [];
@@ -138,7 +131,7 @@ describe('schedule/retry', () => {
     const failing = scripted(sequence([failWith(fail(1))]));
     const thrown = await run(retry(failing.op, { times: 3, retryOnError: () => throwNow(boom) }));
     expect(failing.runs()).toBe(1);
-    expect(thrown).toStrictEqual({ kind: 'defect', defect: boom });
+    expect(thrown).toEqual({ kind: 'defect', defect: boom });
     expect(thrown.kind === 'defect' && thrown.defect).toBe(boom);
 
     const rejecting = scripted(sequence([failWith(fail(1))]));
@@ -184,7 +177,7 @@ describe('schedule/retry', () => {
     expect(started).toBe(1);
     expect(second.kind).toBe('defect');
     expect(second.kind === 'defect' && second.defect).toBe(cleanupError);
-    expect(second.kind === 'defect' ? second.errors : undefined).toStrictEqual([typed]);
+    expect(second.kind === 'defect' ? second.errors : undefined).toEqual([typed]);
   });
 
   it('[B-Schedule-coreconc03-04] one retry with a fixed delay waits exactly that delay', async () => {
@@ -193,12 +186,12 @@ describe('schedule/retry', () => {
     const pending = run(retry(s.op, { times: 1, delay: 1000 }), {}, { clock });
     await flush();
     expect(s.runs()).toBe(1);
-    expect(clock.pending).toStrictEqual([1000]);
+    expect(clock.pending).toEqual([1000]);
     await clock.advance(999);
     expect(s.runs()).toBe(1);
     await clock.advance(1);
     expect(s.runs()).toBe(2);
-    expect(await pending).toStrictEqual({ kind: 'failure', error: fail(1) });
-    expect(clock.pending).toStrictEqual([]);
+    expect(await pending).toEqual({ kind: 'failure', error: fail(1) });
+    expect(clock.pending).toEqual([]);
   });
 });

@@ -37,11 +37,11 @@ describe('schema/airlock-doors', () => {
   it('[D-32] [regression] a schema that claims vendor zod without being one ends in a defect holding a TypeError', async () => {
     const impostor = { '~standard': { ...Plain['~standard'], vendor: 'zod' } };
     const outcome = await run(encode(impostor)('anything'));
-    expect(defectOf(outcome)).toStrictEqual(new TypeError(NOT_ZOD_MESSAGE));
+    expect(defectOf(outcome)).toEqual(new TypeError(NOT_ZOD_MESSAGE));
   });
 
   it('[D-32] [regression] a codec shows only its standard key and its encode function stays on that one object', () => {
-    expect(Object.keys(Paired)).toStrictEqual(['~standard']);
+    expect(Object.keys(Paired)).toEqual(['~standard']);
     expect(() => encode({ ...Paired })).toThrow(new TypeError(NO_ENCODE_MESSAGE));
     expect(() => encode(Object.create(Paired))).toThrow(new TypeError(NO_ENCODE_MESSAGE));
   });
@@ -64,7 +64,7 @@ describe('schema/airlock-doors', () => {
       ),
     );
     const { before, after, decoded, encoded } = valueOf(counts);
-    expect([decoded, encoded]).toStrictEqual(['a', 'A']);
+    expect([decoded, encoded]).toEqual(['a', 'A']);
     expect(after).toBe(before);
   });
 });

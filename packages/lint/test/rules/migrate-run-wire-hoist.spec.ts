@@ -60,9 +60,9 @@ describe('planWiring', () => {
   });
 
   it('[T-1334] gives no plan when the wiring name is taken', () => {
-    expect(
-      plan(`${MAP}const flakyWiring = 1;\nconst r = await run(p, flaky);`, 'flaky'),
-    ).toBeUndefined();
+    expect(plan(`${MAP}const flakyWiring = 1;\nconst r = await run(p, flaky);`, 'flaky')).toBe(
+      undefined,
+    );
   });
 });
 

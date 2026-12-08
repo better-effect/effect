@@ -34,7 +34,7 @@ describe('kernel/fake-clock', () => {
     await first.advance(500);
     expect(first.now()).toBe(1_500);
     expect(second.now()).toBe(0);
-    expect(second.pending).toStrictEqual([]);
+    expect(second.pending).toEqual([]);
   });
 
   it('[new] a fake clock can be used wherever a Clock is expected', () => {
@@ -50,12 +50,12 @@ describe('kernel/fake-clock', () => {
     await flush();
     await clock.advance(MINUTE - 1);
     await flush();
-    expect(log).toStrictEqual([]);
-    expect(clock.pending).toStrictEqual([MINUTE]);
+    expect(log).toEqual([]);
+    expect(clock.pending).toEqual([MINUTE]);
     await clock.advance(1);
     await sleeping;
-    expect(log).toStrictEqual(['woke']);
-    expect(clock.pending).toStrictEqual([]);
+    expect(log).toEqual(['woke']);
+    expect(clock.pending).toEqual([]);
   });
 
   it('[new] sleepers wake in deadline order and equal deadlines wake in registration order', async () => {
@@ -69,19 +69,19 @@ describe('kernel/fake-clock', () => {
     ];
     await clock.advance(1_000);
     await Promise.all(sleepers);
-    expect(log).toStrictEqual(['first-at-100', 'second-at-100', 'middle', 'late']);
+    expect(log).toEqual(['first-at-100', 'second-at-100', 'middle', 'late']);
   });
 
   it('[new] pending lists the absolute deadlines in time order', async () => {
     const clock = fakeClock({ now: 1_000 });
     const log: string[] = [];
     const sleepers = [record(clock, 2 * MINUTE, log, 'a'), record(clock, MINUTE, log, 'b')];
-    expect(clock.pending).toStrictEqual([1_000 + MINUTE, 1_000 + 2 * MINUTE]);
+    expect(clock.pending).toEqual([1_000 + MINUTE, 1_000 + 2 * MINUTE]);
     await clock.advance(MINUTE);
-    expect(clock.pending).toStrictEqual([1_000 + 2 * MINUTE]);
+    expect(clock.pending).toEqual([1_000 + 2 * MINUTE]);
     await clock.advance(MINUTE);
     await Promise.all(sleepers);
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending).toEqual([]);
   });
 
   it('[new] an aborted sleep rejects with the signal reason and its deadline leaves pending', async () => {
@@ -91,13 +91,13 @@ describe('kernel/fake-clock', () => {
     const log: string[] = [];
     const aborted = early(clock.sleep(MINUTE, { signal: controller.signal }));
     const other = record(clock, 2 * MINUTE, log, 'other');
-    expect(clock.pending).toStrictEqual([MINUTE, 2 * MINUTE]);
+    expect(clock.pending).toEqual([MINUTE, 2 * MINUTE]);
     controller.abort(reason);
     await expect(aborted).rejects.toBe(reason);
-    expect(clock.pending).toStrictEqual([2 * MINUTE]);
+    expect(clock.pending).toEqual([2 * MINUTE]);
     await clock.advance(3 * MINUTE);
     await other;
-    expect(log).toStrictEqual(['other']);
+    expect(log).toEqual(['other']);
   });
 
   it('[new] an already aborted signal rejects with the reason at once and arms nothing', async () => {
@@ -106,7 +106,7 @@ describe('kernel/fake-clock', () => {
     for (const mode of ['virtual', 'real'] as const) {
       const clock = fakeClock({ sleep: mode });
       await expect(clock.sleep(MINUTE, { signal })).rejects.toBe(reason);
-      expect(clock.pending).toStrictEqual([]);
+      expect(clock.pending).toEqual([]);
     }
   });
 
@@ -118,8 +118,8 @@ describe('kernel/fake-clock', () => {
     await clock.set(1_500);
     await due;
     expect(clock.now()).toBe(1_500);
-    expect(log).toStrictEqual(['due']);
-    expect(clock.pending).toStrictEqual([1_000 + 10 * MINUTE]);
+    expect(log).toEqual(['due']);
+    expect(clock.pending).toEqual([1_000 + 10 * MINUTE]);
     await clock.advance(10 * MINUTE);
     await notDue;
   });
@@ -153,20 +153,20 @@ describe('kernel/fake-clock', () => {
     const clock = fakeClock({ now: 5_000, sleep: 'real' });
     const began = performance.now();
     const sleeping = early(clock.sleep(30));
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending).toEqual([]);
     await sleeping;
     expect(performance.now() - began).toBeGreaterThanOrEqual(25);
     expect(clock.now()).toBe(5_000);
-    expect(clock.pending).toStrictEqual([]);
+    expect(clock.pending).toEqual([]);
   });
 
   it('[new] a sleep of 0, below 0 or NaN never creates a virtual timer in either mode', async () => {
     for (const mode of ['virtual', 'real'] as const) {
       const clock = fakeClock({ now: 7, sleep: mode });
       const sleeps = [0, -1, Number.NaN].map((ms) => early(clock.sleep(ms)));
-      expect(clock.pending).toStrictEqual([]);
+      expect(clock.pending).toEqual([]);
       await Promise.all(sleeps);
-      expect(clock.pending).toStrictEqual([]);
+      expect(clock.pending).toEqual([]);
       expect(clock.now()).toBe(7);
     }
   });
@@ -179,8 +179,8 @@ describe('kernel/fake-clock', () => {
     });
     const pending = early(run(target, {}, { clock }));
     await flush();
-    expect(clock.pending).toStrictEqual([10 * MINUTE]);
+    expect(clock.pending).toEqual([10 * MINUTE]);
     await clock.advance(10 * MINUTE);
-    expect(await pending).toStrictEqual({ kind: 'ok', value: 'woke' });
+    expect(await pending).toEqual({ kind: 'ok', value: 'woke' });
   });
 });

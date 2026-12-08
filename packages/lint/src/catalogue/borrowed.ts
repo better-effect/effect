@@ -4,17 +4,36 @@ import {
   CONFIG_FILES,
   CONSOLE_SCOPE,
   DEPENDENCY_SCOPE,
+  KERNEL,
   LIB,
+  SPEC_FILES,
+  SRC,
+  STRICT_BOOLEAN_SCOPE,
+  TOOL_SCRIPT_TESTS,
   TS,
   UNREACHABLE_SPEC,
 } from './globs.ts';
-import { UNREACHABLE_REASON, deepFreeze, rootOff, testOff } from './internal-settings.ts';
+import { PRESET_ROWS } from './borrowed-presets.ts';
+import {
+  CHANGED_ON,
+  UNREACHABLE_REASON,
+  changedError,
+  deepFreeze,
+  rootOff,
+  testOff,
+} from './internal-settings.ts';
+
+export type PresetSource =
+  | 'typescript-eslint/strict-type-checked'
+  | 'typescript-eslint/eslint-recommended'
+  | 'oxlint/correctness';
 
 export interface BorrowedRow {
   readonly id: string;
   readonly host: readonly LintHost[];
   readonly internal: readonly InternalSetting[];
   readonly ids?: Readonly<Partial<Record<LintHost, string>>>;
+  readonly enabledBy?: PresetSource;
 }
 
 const ALL: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'rslint', 'oxlint']);
@@ -23,6 +42,17 @@ const NATIVE: readonly LintHost[] = Object.freeze<LintHost[]>(['rslint', 'oxlint
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const RSLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['rslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
+const ESLINT_AND_OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'oxlint']);
+const STRICT_BOOLEAN_OPTIONS = Object.freeze({
+  allowString: false,
+  allowNumber: false,
+  allowNullableObject: true,
+  allowNullableBoolean: false,
+  allowNullableString: false,
+  allowNullableNumber: false,
+  allowNullableEnum: false,
+  allowAny: false,
+});
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
@@ -54,6 +84,10 @@ function on(files: readonly string[], options?: readonly unknown[]): InternalSet
 
 function plain(id: string, host: readonly LintHost[]): BorrowedRow {
   return { id, host, internal: [on(TS)] };
+}
+
+function specRule(id: string, options?: readonly unknown[]): BorrowedRow {
+  return { id, host: ESLINT, internal: [on(SPEC_FILES, options)] };
 }
 
 function limit(id: string, everywhere: number, library?: number): BorrowedRow {
@@ -108,7 +142,30 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     },
     limit('complexity', COMPLEXITY_LIMIT, LIBRARY_COMPLEXITY_LIMIT),
     limit('max-depth', DEPTH_LIMIT),
-    plain('local/no-export-all', OXLINT),
+    {
+      id: 'local/no-export-all',
+      host: ESLINT_AND_OXLINT,
+      internal: [
+        { ...on(TS), hosts: OXLINT },
+        { ...CHANGED_ON, hosts: ESLINT },
+      ],
+    },
+    {
+      id: 'local/no-module-state',
+      host: ESLINT,
+      internal: [
+        { ...CHANGED_ON, files: SRC },
+        { gate: 'changed', level: 'off', files: KERNEL },
+      ],
+    },
+    {
+      id: '@typescript-eslint/strict-boolean-expressions',
+      host: ESLINT,
+      internal: [
+        { ...changedError(STRICT_BOOLEAN_OPTIONS), files: STRICT_BOOLEAN_SCOPE },
+        { gate: 'changed', level: 'off', files: TOOL_SCRIPT_TESTS },
+      ],
+    },
     plain('prefer-const', RSLINT),
     plain('import/no-mutable-exports', RSLINT),
     plain('unicorn/prefer-number-properties', RSLINT),
@@ -119,6 +176,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('node/no-unsupported-features/es-builtins', RSLINT),
     plain('node/no-unsupported-features/es-syntax', RSLINT),
     plain('no-param-reassign', RSLINT),
+    plain('@typescript-eslint/dot-notation', RSLINT),
     { id: 'eqeqeq', host: RSLINT, internal: [on(TS, ['always', { null: 'ignore' }])] },
     {
       id: 'no-template-curly-in-string',
@@ -150,5 +208,14 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       ],
     },
     { id: 'no-console', host: RSLINT, internal: [on(CONSOLE_SCOPE)] },
+    specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),
+    specRule('jest/valid-expect', [{ maxArgs: 2 }]),
+    specRule('jest/no-commented-out-tests'),
+    specRule('jest/no-disabled-tests'),
+    specRule('jest/no-focused-tests'),
+    specRule('jest/no-identical-title'),
+    specRule('jest/no-standalone-expect'),
+    specRule('jest/valid-expect-in-promise'),
+    ...PRESET_ROWS,
   ]),
 );

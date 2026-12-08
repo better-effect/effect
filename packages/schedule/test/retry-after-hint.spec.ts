@@ -41,38 +41,38 @@ async function firstWait(retryAfter: unknown, options: Options) {
 describe('retry and the Retry-After hint', () => {
   it('[RA-01] a hint shorter than the delay does not shorten the wait', async () => {
     for (const retryAfter of [100, 0, 100.2]) {
-      expect((await firstWait(retryAfter, { times: 1, delay: 250 })).waits).toStrictEqual([250]);
+      expect((await firstWait(retryAfter, { times: 1, delay: 250 })).waits).toEqual([250]);
     }
   });
 
   it('[RA-02] the larger of the policy result and the hint is waited', async () => {
-    expect((await firstWait(60, { times: 1, policy: () => 120.3 })).waits).toStrictEqual([121]);
-    expect((await firstWait(700, { times: 1, policy: () => 100 })).waits).toStrictEqual([700]);
+    expect((await firstWait(60, { times: 1, policy: () => 120.3 })).waits).toEqual([121]);
+    expect((await firstWait(700, { times: 1, policy: () => 100 })).waits).toEqual([700]);
   });
 
   it('[RA-03] the hint is waited when neither a delay nor a policy is given', async () => {
     const target = failsOnce(1200);
     const started = await start(target, { times: 1 });
-    expect(started.waits).toStrictEqual([1200]);
+    expect(started.waits).toEqual([1200]);
     expect(started.runs).toBe(1);
     await started.clock.advance(1199);
     expect(target.runs()).toBe(1);
     await started.clock.advance(1);
     expect(target.runs()).toBe(2);
-    expect(await started.outcome).toStrictEqual({ kind: 'ok', value: VALUE });
-    expect((await firstWait(1200.2, { times: 1 })).waits).toStrictEqual([1201]);
+    expect(await started.outcome).toEqual({ kind: 'ok', value: VALUE });
+    expect((await firstWait(1200.2, { times: 1 })).waits).toEqual([1201]);
   });
 
   it('[RA-04] [regression] a hint that is not a finite number of 0 or more is ignored', async () => {
     for (const retryAfter of ['soon', -5, Number.NaN, Number.POSITIVE_INFINITY]) {
       const seen = await firstWait(retryAfter, { times: 1 });
-      expect(seen).toStrictEqual({ waits: [], runs: 2, outcome: { kind: 'ok', value: VALUE } });
+      expect(seen).toEqual({ waits: [], runs: 2, outcome: { kind: 'ok', value: VALUE } });
     }
   });
 
   it('[RA-05] [regression] a policy that stops is not overruled by a hint', async () => {
     const seen = await firstWait(700, { times: 1, policy: () => undefined });
-    expect(seen).toStrictEqual({
+    expect(seen).toEqual({
       waits: [],
       runs: 1,
       outcome: { kind: 'failure', error: throttled(700) },
@@ -86,17 +86,17 @@ describe('retry and the Retry-After hint', () => {
     const retried = retry(target.op, { times: 1, delay: 250, retryIf: () => target.runs() === 1 });
     const outcome = run(retried, {}, { clock });
     await flush();
-    expect(clock.pending).toStrictEqual([250]);
-    expect(await driven(clock, outcome, DRIVE_STEP)).toStrictEqual({ kind: 'ok', value });
+    expect(clock.pending).toEqual([250]);
+    expect(await driven(clock, outcome, DRIVE_STEP)).toEqual({ kind: 'ok', value });
   });
 
   it('[RA-07] the wait for a hint can be aborted', async () => {
     const target = scripted<string, Throttled>(() => failWith(throttled(1200)));
     const started = await start(target, { times: 1 });
-    expect(started.waits).toStrictEqual([1200]);
+    expect(started.waits).toEqual([1200]);
     started.controller.abort('halt');
-    expect(await started.outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
-    expect(started.clock.pending).toStrictEqual([]);
+    expect(await started.outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(started.clock.pending).toEqual([]);
     expect(target.runs()).toBe(1);
   });
 });

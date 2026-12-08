@@ -128,7 +128,7 @@ describe('core/types', () => {
       const bad: SleepOptions = { signal: 'x' };
       void bad;
     });
-    expect([a, b, c, d]).toHaveLength(4);
+    expect([a, b, c, d].length).toBe(4);
   });
 
   it('[types:Scope] scope handle and task shapes', () => {

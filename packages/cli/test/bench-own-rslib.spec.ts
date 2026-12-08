@@ -146,7 +146,7 @@ describe('bench bundling with the CLI rslib', () => {
   it('[T-1282] a project without its own rslib is built with the CLI rslib', async () => {
     const world = fakeWorld({ files: { [`${ROOT}/dist/app.mjs`]: OUTPUT } });
     await measureBundles(SIDE, entries, world.ports, { rslibScript: OWN });
-    expect(world.execCalls).toHaveLength(2);
+    expect(world.execCalls.length).toBe(2);
     for (const call of world.execCalls) {
       expect(call.command).toBe('node');
       expect(call.args.slice(0, 2)).toEqual([OWN, 'build']);

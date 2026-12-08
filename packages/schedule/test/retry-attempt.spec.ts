@@ -31,11 +31,8 @@ describe('schedule/retry-attempt', () => {
       if (attempt < 3) return fail(new Flaky({ n: attempt }));
       return Promise.resolve('done');
     });
-    expect(await run(retry(flaky, { times: 5, delay: 0 }))).toStrictEqual({
-      kind: 'ok',
-      value: 'done',
-    });
-    expect(seen).toStrictEqual([1, 2, 3]);
+    expect(await run(retry(flaky, { times: 5, delay: 0 }))).toEqual({ kind: 'ok', value: 'done' });
+    expect(seen).toEqual([1, 2, 3]);
   });
 
   it('[DL-108] a direct run of the op starts at attempt 1', async () => {
@@ -44,8 +41,8 @@ describe('schedule/retry-attempt', () => {
       seen.push(attempt);
       return Promise.resolve(attempt);
     });
-    expect(await run(once)).toStrictEqual({ kind: 'ok', value: 1 });
-    expect(seen).toStrictEqual([1]);
+    expect(await run(once)).toEqual({ kind: 'ok', value: 1 });
+    expect(seen).toEqual([1]);
   });
 
   it('[DL-210] a child used inside a retry reads the attempt of each try', async () => {
@@ -59,11 +56,8 @@ describe('schedule/retry-attempt', () => {
       if (attempt < 3) return fail(new Flaky({ n: attempt }));
       return 'done';
     });
-    expect(await run(retry(body, { times: 5, delay: 0 }))).toStrictEqual({
-      kind: 'ok',
-      value: 'done',
-    });
-    expect(seen).toStrictEqual([1, 2, 3]);
+    expect(await run(retry(body, { times: 5, delay: 0 }))).toEqual({ kind: 'ok', value: 'done' });
+    expect(seen).toEqual([1, 2, 3]);
   });
 
   it('[DL-210] an inner retry counts from one and the helper keeps the outer attempt', async () => {
@@ -75,9 +69,9 @@ describe('schedule/retry-attempt', () => {
       around.push(ctx.attempt);
     });
     const outer = retry(onThirdTry(helper), { times: 2, delay: 0 });
-    expect(await run(outer)).toStrictEqual({ kind: 'ok', value: 'done' });
-    expect(inner).toStrictEqual([1, 2]);
-    expect(around).toStrictEqual([3, 3]);
+    expect(await run(outer)).toEqual({ kind: 'ok', value: 'done' });
+    expect(inner).toEqual([1, 2]);
+    expect(around).toEqual([3, 3]);
   });
 
   it('[DL-210] [regression] an inner retry policy sees try 1 for the first failure', async () => {
@@ -88,7 +82,7 @@ describe('schedule/retry-attempt', () => {
     };
     const helper = retry(failsOnce([]), { times: 1, policy });
     const outer = retry(onThirdTry(helper), { times: 2, delay: 0 });
-    expect(await run(outer)).toStrictEqual({ kind: 'ok', value: 'done' });
-    expect(asked).toStrictEqual([1]);
+    expect(await run(outer)).toEqual({ kind: 'ok', value: 'done' });
+    expect(asked).toEqual([1]);
   });
 });

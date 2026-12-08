@@ -43,7 +43,7 @@ const ROUTER_INDEX = [
   'const layer = { ...configFactories, ...awsFactories };',
   'const rt = wire(layer);',
   'export const handler = async (event: AlbEvent): Promise<string> => {',
-  '  return unwrap(await run(op()(async ({ use }) => use(provide(routeWebhook(event), await use(rt.deps)))), {}));',
+  '  return unwrap(await run(op()(async ({ use }) => use(provide(routeWebhook(event), await use(rt)))), {}));',
   '};',
   '',
 ].join('\n');

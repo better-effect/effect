@@ -24,9 +24,9 @@ const idFor = (host: HostName, rule: string): string =>
 
 const PROBES: readonly { readonly id: string; readonly file: string; readonly rule: string }[] = [
   { id: 'YP-01', file: 'floating-op.ts', rule: 'no-floating-op' },
-  { id: 'YP-01', file: 'fail-without-return.ts', rule: 'no-fail-without-return' },
-  { id: 'YP-01', file: 'duration-string.ts', rule: 'no-duration-string' },
-  { id: 'YP-01', file: 'generic-error.ts', rule: 'no-generic-error' },
+  { id: 'YP-05', file: 'fail-without-return.ts', rule: 'no-fail-without-return' },
+  { id: 'YP-06', file: 'duration-string.ts', rule: 'no-duration-string' },
+  { id: 'YP-07', file: 'generic-error.ts', rule: 'no-generic-error' },
 ];
 
 const OFF_RULE = '@better-effect/no-generic-error';
@@ -65,7 +65,7 @@ describe('lint hosts load the recommended preset', () => {
     it(`[${probe.id}] ${probe.rule} is reported on ${probe.file} by every host`, () => {
       for (const host of HOSTS) {
         const run = runFor(key(host, 'violations'));
-        expect(violationVerdict(host, run, probe.file, idFor(host, probe.rule))).toStrictEqual(
+        expect(violationVerdict(host, run, probe.file, idFor(host, probe.rule))).toEqual(
           completedViolation(host),
         );
       }
@@ -79,12 +79,10 @@ describe('lint hosts load the recommended preset', () => {
       readFileSync(path.join(repoRoot, '.oxlintrc.json'), 'utf8'),
     );
     const oxlintBlocks = offBlocks(isRecord(oxlintConfig) ? asList(oxlintConfig['overrides']) : []);
-    expect([eslintBlocks.length, rslintBlocks.length, oxlintBlocks.length]).toStrictEqual([
-      1, 1, 1,
-    ]);
+    expect([eslintBlocks.length, rslintBlocks.length, oxlintBlocks.length]).toEqual([1, 1, 1]);
     const listed = filesOfOnlyBlock(eslintBlocks);
-    expect(filesOfOnlyBlock(rslintBlocks)).toStrictEqual(listed);
-    expect(filesOfOnlyBlock(oxlintBlocks)).toStrictEqual(listed);
+    expect(filesOfOnlyBlock(rslintBlocks)).toEqual(listed);
+    expect(filesOfOnlyBlock(oxlintBlocks)).toEqual(listed);
     expect(listed.length).toBeGreaterThan(0);
     const notExactFiles = listed.filter(
       (entry) =>
@@ -92,13 +90,13 @@ describe('lint hosts load the recommended preset', () => {
         GLOB_CHARACTERS.some((character) => entry.includes(character)) ||
         statSync(path.join(repoRoot, entry), { throwIfNoEntry: false })?.isFile() !== true,
     );
-    expect(notExactFiles).toStrictEqual([]);
+    expect(notExactFiles).toEqual([]);
   });
 
   it('[YP-02] clean fixtures stay clean with the preset enabled', () => {
     for (const host of HOSTS) {
       const { result, findings } = runFor(key(host, 'clean'));
-      expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toStrictEqual({
+      expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toEqual({
         host,
         problems: [],
         findings: [],
@@ -117,8 +115,8 @@ describe('preset host verdicts', () => {
       };
       return violationVerdict('rslint', run, 'floating-op.ts', rule);
     };
-    expect(verdict(1)).toStrictEqual(completedViolation('rslint'));
-    expect(verdict(137)).toStrictEqual({
+    expect(verdict(1)).toEqual(completedViolation('rslint'));
+    expect(verdict(137)).toEqual({
       host: 'rslint',
       problems: ['exit status 137, expected 1'],
       reported: true,

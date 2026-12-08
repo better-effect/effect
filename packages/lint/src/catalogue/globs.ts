@@ -20,6 +20,11 @@ export const LIB: readonly string[] = Object.freeze([
 export const KERNEL: readonly string[] = Object.freeze(['packages/kernel/**']);
 export const TOOLS: readonly string[] = Object.freeze(['tools/**/*.ts']);
 export const TEST: readonly string[] = Object.freeze(['**/test/**', '**/*.spec.ts']);
+export const SPEC_FILES: readonly string[] = Object.freeze([
+  'packages/*/test/**',
+  'tools/**/test/**',
+  '**/*.spec.ts',
+]);
 export const UNREACHABLE_SPEC: readonly string[] = Object.freeze([
   'packages/core/test/unreachable.spec.ts',
 ]);
@@ -36,11 +41,9 @@ export const CONFIG_FILES: readonly string[] = Object.freeze([
 export const GENERIC_ERROR_DEBT: readonly string[] = Object.freeze([
   'packages/cli/src/bench/runtime.ts',
   'packages/cli/src/bench/tests-read.ts',
-  'packages/cli/src/codemod.ts',
   'packages/cli/src/deps.ts',
   'packages/cli/src/polish.ts',
   'packages/cli/src/polish/launchers.ts',
-  'packages/cli/src/repair.ts',
   'packages/cli/src/worktree.ts',
   'packages/core/src/resource.ts',
   'packages/kernel/src/result.ts',
@@ -57,6 +60,9 @@ export const GENERIC_ERROR_DEBT: readonly string[] = Object.freeze([
   'tools/scripts/lint-parity.ts',
   'tools/scripts/release-version.ts',
 ]);
+export const TOOL_SCRIPTS: readonly string[] = Object.freeze(['tools/scripts/**/*.ts']);
+export const TOOL_SCRIPT_TESTS: readonly string[] = Object.freeze(['tools/scripts/test/**']);
+export const STRICT_BOOLEAN_SCOPE: readonly string[] = Object.freeze([...SRC, ...TOOL_SCRIPTS]);
 export const GLOB_ORDER: readonly (readonly string[])[] = Object.freeze([
   TS,
   CODE,
@@ -68,4 +74,5 @@ export const GLOB_ORDER: readonly (readonly string[])[] = Object.freeze([
   KERNEL,
   TOOLS,
   TEST,
+  SPEC_FILES,
 ]);

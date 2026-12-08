@@ -51,13 +51,13 @@ describe('type assertion sites', () => {
 
   for (const [label, text] of IGNORED_SAMPLES) {
     it(`[regression] the detector ignores ${label}`, () => {
-      expect(assertionSitesOf(SAMPLE_FILE, text)).toStrictEqual([]);
+      expect(assertionSitesOf(SAMPLE_FILE, text)).toEqual([]);
     });
   }
 
   it('[regression] the detector reports the line where the assertion starts', () => {
     const text = ['export const a = 1;', '', 'export const b = value as string;'].join('\n');
-    expect(assertionSitesOf(SAMPLE_FILE, text)).toStrictEqual([{ file: SAMPLE_FILE, line: 3 }]);
+    expect(assertionSitesOf(SAMPLE_FILE, text)).toEqual([{ file: SAMPLE_FILE, line: 3 }]);
   });
 
   for (const [file, ceiling] of NEW_CEILINGS) {

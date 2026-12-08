@@ -112,9 +112,9 @@ describe('core/outcome', () => {
     const validator = spy((): string | null => throwNow(new Error('V')));
     const decode = decodeLike(validator.fn);
     const built = decode('input');
-    expect(validator.calls).toHaveLength(0);
+    expect(validator.calls.length).toBe(0);
     const outcome = await settledPlain(built);
-    expect(validator.calls).toHaveLength(1);
+    expect(validator.calls.length).toBe(1);
     expect(outcome.kind).toBe('defect');
   });
 
@@ -126,7 +126,7 @@ describe('core/outcome', () => {
     const outcome = await settledPlain(target);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(thrown);
-    expect(memberB.calls).toHaveLength(0);
+    expect(memberB.calls.length).toBe(0);
   });
 
   it('[B-SchemaParser-schema05-03] a throw inside a nested element is a defect, a rejection inside it is a failure', async () => {

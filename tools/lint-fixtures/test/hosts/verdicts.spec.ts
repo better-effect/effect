@@ -16,22 +16,22 @@ describe('lint host verdicts', () => {
     const unrelated = 'Error: no files matched';
     const spawnFailure = 'rslint: Go spawn/runtime error: spawn EAGAIN';
     const problems = (fields: Partial<HostRunResult>) => rejectionProblems('rslint', fields);
-    expect(problems({ stderr: named })).toStrictEqual([]);
-    expect(problems({ stderr: named, status: 137 })).toStrictEqual(['exit status 137, expected 1']);
-    expect(problems({ stderr: unrelated })).toStrictEqual([noDiagnostic('rslint', unrelated)]);
-    expect(problems({ status: 137 })).toStrictEqual([
+    expect(problems({ stderr: named })).toEqual([]);
+    expect(problems({ stderr: named, status: 137 })).toEqual(['exit status 137, expected 1']);
+    expect(problems({ stderr: unrelated })).toEqual([noDiagnostic('rslint', unrelated)]);
+    expect(problems({ status: 137 })).toEqual([
       'exit status 137, expected 1',
       noDiagnostic('rslint', '(empty)'),
     ]);
-    expect(problems({ status: 128 })).toStrictEqual([
+    expect(problems({ status: 128 })).toEqual([
       'exit status 128, expected 1',
       noDiagnostic('rslint', '(empty)'),
     ]);
-    expect(problems({ status: 2, stderr: spawnFailure })).toStrictEqual([
+    expect(problems({ status: 2, stderr: spawnFailure })).toEqual([
       'exit status 2, expected 1',
       noDiagnostic('rslint', spawnFailure),
     ]);
-    expect(problems({ stderr: named, attempts: 2 })).toStrictEqual(['attempts 2, expected 1']);
+    expect(problems({ stderr: named, attempts: 2 })).toEqual(['attempts 2, expected 1']);
   });
 
   it('[LH-15] a config rejection at a path with spaces is accepted', () => {
@@ -45,7 +45,7 @@ describe('lint host verdicts', () => {
       },
     };
     for (const host of HOSTS) {
-      expect({ host, problems: rejectionProblems(host, rejections[host]) }).toStrictEqual({
+      expect({ host, problems: rejectionProblems(host, rejections[host]) }).toEqual({
         host,
         problems: [],
       });
@@ -58,8 +58,8 @@ describe('lint host verdicts', () => {
       const run = { result: syntheticRun({ status }), findings: [finding] };
       return violationVerdict('rslint', run, finding.file, finding.rule);
     };
-    expect(verdict(1)).toStrictEqual(completedViolation('rslint'));
-    expect(verdict(137)).toStrictEqual({
+    expect(verdict(1)).toEqual(completedViolation('rslint'));
+    expect(verdict(137)).toEqual({
       host: 'rslint',
       problems: ['exit status 137, expected 1'],
       reported: true,

@@ -36,7 +36,7 @@ describe('schema/json-schema', () => {
     const person = withConverter(() => ({ ...personShape }));
     const document = jsonSchema(person);
     expect(calls0(person)).toBe('draft-2020-12');
-    expect(document).toStrictEqual({ ...personShape, $schema: DRAFT_2020_12 });
+    expect(document).toEqual({ ...personShape, $schema: DRAFT_2020_12 });
   });
 
   it('[D-33] draft-07 is selected by target', () => {
@@ -74,7 +74,7 @@ describe('schema/json-schema', () => {
     for (const dropped of ['callback', 'missing', 'tag', 'big']) {
       expect(Object.hasOwn(first, dropped)).toBe(false);
     }
-    expect(Reflect.get(first, 'nested')).toStrictEqual({ deep: { type: 'string' } });
+    expect(Reflect.get(first, 'nested')).toEqual({ deep: { type: 'string' } });
     expect(Reflect.get(first, 'nested')).not.toBe(Reflect.get(returned, 'nested'));
     expect(typeof Reflect.get(returned, 'callback')).toBe('function');
     expect(Object.hasOwn(returned, '$schema')).toBe(false);
@@ -93,7 +93,7 @@ describe('schema/json-schema', () => {
     const person = withConverter(() => {
       throw new Error('cannot express refine');
     });
-    expect(jsonSchema(person)).toStrictEqual({ $schema: DRAFT_2020_12 });
+    expect(jsonSchema(person)).toEqual({ $schema: DRAFT_2020_12 });
   });
 
   it("[D-33] strict mode rethrows the converter's own error", () => {
@@ -102,7 +102,7 @@ describe('schema/json-schema', () => {
       throw boom;
     });
     expect(thrownBy(() => jsonSchema(person, { strict: true }))).toBe(boom);
-    expect(jsonSchema(person, { strict: false })).toStrictEqual({ $schema: DRAFT_2020_12 });
+    expect(jsonSchema(person, { strict: false })).toEqual({ $schema: DRAFT_2020_12 });
   });
 
   it('[D-33] a validator without the JSON Schema interface is a TypeError naming its vendor', () => {

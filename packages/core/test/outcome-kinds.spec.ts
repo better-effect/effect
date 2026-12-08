@@ -203,12 +203,12 @@ describe('core/outcome', () => {
     const followUp = spy((o: Result<number, never>) => (o.kind === 'ok' ? o.value * 2 + 100 : 0));
     const settledOp = settle(target);
     const composed = map(settledOp, followUp.fn);
-    expect(followUp.calls).toHaveLength(0);
-    expect(reads.calls).toHaveLength(0);
+    expect(followUp.calls.length).toBe(0);
+    expect(reads.calls.length).toBe(0);
     const pending = early(run(composed, {}, { clock: counting }));
     await clock.advance(10);
     expect(await pending).toEqual({ kind: 'ok', value: 184 });
-    expect(followUp.calls).toHaveLength(1);
+    expect(followUp.calls.length).toBe(1);
   });
 
   it('[B-Effect-coreconc02-07] settle is always asynchronous and never rejects for defects or aborts', async () => {
