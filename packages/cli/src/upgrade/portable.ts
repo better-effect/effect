@@ -68,7 +68,7 @@ function swapsOf(
   const unique = new Map<string, Swap>();
   for (const swap of swaps)
     if (swap.from.length > 1 && !unique.has(swap.from)) unique.set(swap.from, swap);
-  return [...unique.values()].sort((a, b) => b.from.length - a.from.length);
+  return [...unique.values()].toSorted((a, b) => b.from.length - a.from.length);
 }
 
 function textOf(swaps: readonly Swap[]): (value: string) => string {

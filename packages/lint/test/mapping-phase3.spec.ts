@@ -177,7 +177,7 @@ describe('mapping table [phase3]', () => {
 
   it('[mapping-phase3] every generated name maps to exactly one generated module', () => {
     const names = GENERATED_NAMES.map((entry) => entry.name);
-    expect([...names].sort()).toEqual(Object.keys(EXPECTED_GENERATED).sort());
+    expect([...names].toSorted()).toEqual(Object.keys(EXPECTED_GENERATED).toSorted());
     expect(duplicates(names)).toEqual([]);
     for (const [name, module] of Object.entries(EXPECTED_GENERATED)) {
       expect(generatedModuleOf(name), name).toBe(module);

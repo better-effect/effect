@@ -212,7 +212,7 @@ function emptyCollected(): Collected {
 }
 
 function sortedSites(sites: readonly FixSite[]): readonly FixSite[] {
-  return [...sites].sort((a, b) => {
+  return [...sites].toSorted((a, b) => {
     if (a.file !== b.file) return a.file < b.file ? -1 : 1;
     return a.line - b.line;
   });
@@ -225,7 +225,7 @@ async function targetsOf(
 ): Promise<Map<string, string>> {
   const root = await realpath(cwd);
   const targets = new Map<string, string>();
-  for (const key of [...producers.keys()].sort()) {
+  for (const key of [...producers.keys()].toSorted()) {
     const producer = producers.get(key)?.[0] ?? LINT_PRODUCER;
     if (!isInside(key)) {
       return refuse(

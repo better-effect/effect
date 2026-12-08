@@ -293,7 +293,7 @@ describe('size-check', () => {
     const result = await run(workspace, ['demo', '--json']);
     expect(result.code).toBe(0);
     const parsed = parseObject(result.text);
-    expect(Object.keys(parsed).sort()).toEqual(['entry', 'gzip', 'minified', 'project', 'raw']);
+    expect(Object.keys(parsed).toSorted()).toEqual(['entry', 'gzip', 'minified', 'project', 'raw']);
     expect(parsed).toMatchObject({ project: 'demo', entry: 'dist/index.js' });
     expect(typeof parsed['gzip']).toBe('number');
   });
@@ -468,7 +468,7 @@ describe('size-check', () => {
     const rows = result.text.split('\n').map(parseObject);
     expect(rows.map((row) => row['project'])).toEqual(['kit/solid', 'kit/plain']);
     for (const row of rows) {
-      expect(Object.keys(row).sort()).toEqual(['entry', 'gzip', 'minified', 'project', 'raw']);
+      expect(Object.keys(row).toSorted()).toEqual(['entry', 'gzip', 'minified', 'project', 'raw']);
       expect(row['entry']).toBe('dist/index.js');
     }
   });

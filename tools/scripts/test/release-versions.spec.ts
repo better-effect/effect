@@ -136,7 +136,7 @@ function snapshot(root: string, dir = ''): Readonly<Record<string, string>> {
 }
 
 function relativeSorted(root: string, files: readonly string[]): readonly string[] {
-  return files.map((file) => path.relative(root, path.resolve(root, file))).sort();
+  return files.map((file) => path.relative(root, path.resolve(root, file))).toSorted();
 }
 
 function manifestFiles(root: string): readonly string[] {
@@ -316,7 +316,7 @@ describe('release-versions: the repository', () => {
     const version = readGroupVersion(REPO_ROOT);
     const constants = readVersionConstants(REPO_ROOT);
     expect(relativeSorted(REPO_ROOT, [...new Set(constants.map((entry) => entry.file))])).toEqual(
-      [...SITES].sort(),
+      [...SITES].toSorted(),
     );
     expect(constants.map((entry) => entry.name)).toEqual(
       expect.arrayContaining(['CLI_VERSION', 'PLUGIN_VERSION', 'SCAFFOLD_VERSION']),
@@ -387,12 +387,12 @@ describe('release-versions: the real changeset version', () => {
     const before = snapshot(root);
     const changed = bootstrapAlpha(root);
     const after = snapshot(root);
-    const expected = [...members, ...SITES].sort();
+    const expected = [...members, ...SITES].toSorted();
     expect(relativeSorted(root, changed)).toEqual(expected);
     expect(
       Object.keys({ ...before, ...after })
         .filter((file) => before[file] !== after[file])
-        .sort(),
+        .toSorted(),
     ).toEqual(expected);
     expect(publicVersions(root)).toEqual(['0.1.0-alpha.0']);
     expect([...new Set(spelledLiterals(root))]).toEqual(['0.1.0-alpha.0']);
@@ -446,7 +446,7 @@ describe('release-versions: the literal sync', () => {
   it('[RV-07] rewrites every literal and nothing else', () => {
     const root = makeTree(literalSites(OLD, OLD));
     const changed = syncVersionConstants(root, NEXT);
-    expect(relativeSorted(root, changed)).toEqual([...SITES].sort());
+    expect(relativeSorted(root, changed)).toEqual([...SITES].toSorted());
     for (const [file, content] of Object.entries(literalSites(NEXT, OLD))) {
       expect(read(root, file)).toBe(content);
     }

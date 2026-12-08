@@ -132,7 +132,7 @@ function coreTypeImports(text: string): readonly string[] {
   for (const match of text.matchAll(/import type \{ ([^}]*) \} from '@better-effect\/core';/g)) {
     names.push(...(match[1] ?? '').split(',').map((name) => name.trim()));
   }
-  return names.sort();
+  return names.toSorted();
 }
 
 describe('repair of a generic core combinator in use(...)', () => {

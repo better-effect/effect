@@ -128,7 +128,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
 
   it('[IE-05][regression] repoConfigs has no internal key: the old shape is gone', () => {
     expect('internal' in repoConfigs).toBe(false);
-    expect(Object.keys(repoConfigs).sort()).toEqual(['eslint', 'rslint']);
+    expect(Object.keys(repoConfigs).toSorted()).toEqual(['eslint', 'rslint']);
   });
 
   it('[IE-06] repoConfigs and its entries are deeply frozen, so a caller cannot change them', () => {

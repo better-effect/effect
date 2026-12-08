@@ -118,7 +118,7 @@ function snapshot(dir: string): readonly string[] {
       const full = path.join(entry.parentPath, entry.name);
       return `${path.relative(dir, full)}:${readFileSync(full, 'utf8')}`;
     })
-    .sort();
+    .toSorted();
 }
 
 async function run(
@@ -150,7 +150,7 @@ describe('new-package', () => {
       'src/index.ts',
       'README.md',
     ].map((file) => `packages/core/${file}`);
-    expect(rendered.map((file) => file.path).sort()).toEqual([...expected].sort());
+    expect(rendered.map((file) => file.path).toSorted()).toEqual([...expected].toSorted());
   });
 
   it('[NP-02] library manifests are ESM, side-effect free and scoped', () => {
@@ -364,9 +364,9 @@ describe('new-package', () => {
     const manifest = json(files, 'package.json');
     const exported = child(manifest, 'exports');
     const published = child(child(manifest, 'publishConfig'), 'exports');
-    const expectedKeys = [...KIT_PEERS.map((peer) => `./${peer}`), './package.json'].sort();
-    expect(Object.keys(exported).sort()).toEqual(expectedKeys);
-    expect(Object.keys(published).sort()).toEqual(expectedKeys);
+    const expectedKeys = [...KIT_PEERS.map((peer) => `./${peer}`), './package.json'].toSorted();
+    expect(Object.keys(exported).toSorted()).toEqual(expectedKeys);
+    expect(Object.keys(published).toSorted()).toEqual(expectedKeys);
     expect(child(exported, './core')).toEqual({
       '@better-effect/source': './src/core.ts',
       types: './dist/core.d.ts',
@@ -441,7 +441,7 @@ describe('new-package', () => {
       'export {};',
     );
     const manifest = parseObject(readFileSync(path.join(tmp, 'packages/kit/package.json'), 'utf8'));
-    expect(Object.keys(child(manifest, 'exports')).sort()).toEqual([
+    expect(Object.keys(child(manifest, 'exports')).toSorted()).toEqual([
       './core',
       './package.json',
       './schedule',
