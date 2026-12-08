@@ -39,6 +39,7 @@ export interface RuleCases {
 export interface RunOptions {
   readonly hosts: ReadonlyArray<'eslint' | 'oxlint'>;
   readonly typed?: boolean;
+  readonly cwd?: string;
 }
 
 function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: InvalidCase[] } {
@@ -159,6 +160,7 @@ export function runRuleCases(
     const tester = new OxlintRuleTester({
       eslintCompat: true,
       languageOptions: { parserOptions: { lang: 'ts' } },
+      ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     });
     const suite: unknown = { valid, invalid: invalid.map(forHost) };
     assert(isOxlintSuite(suite), 'the oxlint suite has no valid and invalid lists');
