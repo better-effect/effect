@@ -1,12 +1,12 @@
-import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord } from '../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { DEFAULT_EDGE_DIRS, isEdgeFile } from '../kit/edges.ts';
-import { registryFor } from '../kit/program-registry.ts';
+import { createRegistry } from '../kit/program-registry.ts';
 import { importSources } from '../kit/imports.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { collectOccurrences } from './suggest-extract/collect.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -14,7 +14,7 @@ export const DEFAULT_MIN_REPEATS = 3;
 
 export const DEFAULT_POLICY_FILES: readonly string[] = Object.freeze(['policies']);
 
-const REGISTRY_ID = 'suggest-extract';
+const RULE_NAME = 'suggest-extract';
 
 export const SUGGEST_EXTRACT_REGISTRY_KEY = '*';
 const REGISTRY_KEY = SUGGEST_EXTRACT_REGISTRY_KEY;
@@ -31,7 +31,7 @@ export const DEFAULT_SUGGEST_EXTRACT_OPTIONS: SuggestExtractOptions = Object.fre
 
 export const createSuggestExtractRule = (): YagniRule =>
   defineYagniRule({
-    name: 'suggest-extract',
+    name: RULE_NAME,
     meta: {
       type: 'suggestion',
       schema: [
@@ -45,10 +45,11 @@ export const createSuggestExtractRule = (): YagniRule =>
         },
       ],
       docs: { description: 'Report a repeated wrapper combination or raw library call.' },
-      messages: messagesOf('suggest-extract'),
+      messages: messagesOf(RULE_NAME),
     },
     defaultOptions: [DEFAULT_SUGGEST_EXTRACT_OPTIONS],
     createOnce: (context) => {
+      const registry = createRegistry<string>();
       let options: SuggestExtractOptions = DEFAULT_SUGGEST_EXTRACT_OPTIONS;
       const isPolicyFile = (filename: string): boolean => {
         const segments = filename.replaceAll('\\', '/').split('/');
@@ -64,7 +65,6 @@ export const createSuggestExtractRule = (): YagniRule =>
         },
         Program(program: Node): void {
           const file = context.filename;
-          const registry = registryFor<string>(REGISTRY_ID);
           if (isPolicyFile(file)) {
             registry.replaceFile(REGISTRY_KEY, file, []);
             return;
@@ -110,11 +110,6 @@ export const createSuggestExtractRule = (): YagniRule =>
     },
   });
 
-const withEslintCreate = (rule: YagniRule): YagniRule => {
-  eslintCompatPlugin({ rules: { [REGISTRY_ID]: rule } });
-  return rule;
-};
-
 export const suggestExtractRule: YagniRule = Object.freeze(
-  withEslintCreate(createSuggestExtractRule()),
+  withEslintCreate(RULE_NAME, createSuggestExtractRule()),
 );

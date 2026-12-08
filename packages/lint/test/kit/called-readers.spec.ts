@@ -14,7 +14,6 @@ const textOf = (parsed: Parsed, found: NodeRecord | undefined): string | undefin
   return parsed.text.slice(...rangeOf(found));
 };
 
-/** What calledEffectMember answers for the node of `type` and `text` in the file `code`. */
 function calledIn(code: string, type: string, text: string): string | undefined {
   const parsed = parse(code);
   const bindings = collectBindingsWithGlobals(parsed.sourceCode, parsed.program);

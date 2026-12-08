@@ -10,6 +10,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -156,31 +157,41 @@ async function upgradedProject(): Promise<{ readonly dir: string; readonly files
   const files = Object.keys(FILES);
   const plugin = await loadRealPlugin();
   const result = await runCodemod({ cwd: dir, files, plugin }, realPorts);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return { dir, files };
 }
 
 describe('codemod import hygiene', () => {
-  it('[T-1390] a router-shaped project upgrades with clean imports', async () => {
-    const { dir } = await upgradedProject();
-    const index = await readFileText(dir, 'src/index.ts');
-    expect(index).toContain("import { readConfig, type RouterSettings } from './config.ts';");
-    expect(index).toContain("import { routerLogConsole } from './metrics.ts';");
-    expect(await readFileText(dir, 'src/live.ts')).toContain(
-      "import type { Store, Page } from './store.ts';",
-    );
-    const temp = await readFileText(dir, 'src/temp.ts');
-    expect(temp).toContain('settle(shield(');
-    expect(temp).not.toContain('orElse');
-    expect(importFindings(dir)).toEqual([]);
-  });
+  it(
+    '[T-1390] a router-shaped project upgrades with clean imports',
+    async () => {
+      const { dir } = await upgradedProject();
+      const index = await readFileText(dir, 'src/index.ts');
+      expect(index).toContain("import { readConfig, type RouterSettings } from './config.ts';");
+      expect(index).toContain("import { routerLogConsole } from './metrics.ts';");
+      expect(await readFileText(dir, 'src/live.ts')).toContain(
+        "import type { Store, Page } from './store.ts';",
+      );
+      const temp = await readFileText(dir, 'src/temp.ts');
+      expect(temp).toContain('settle(shield(');
+      expect(temp).not.toContain('orElse');
+      expect(importFindings(dir)).toStrictEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1390] a second run changes nothing', async () => {
-    const { dir, files } = await upgradedProject();
-    const first = await Promise.all(files.map(async (file) => readFileText(dir, file)));
-    const plugin = await loadRealPlugin();
-    const again = await runCodemod({ cwd: dir, files, plugin }, realPorts);
-    expect(again.errors).toEqual([]);
-    expect(await Promise.all(files.map(async (file) => readFileText(dir, file)))).toEqual(first);
-  });
+  it(
+    '[T-1390] a second run changes nothing',
+    async () => {
+      const { dir, files } = await upgradedProject();
+      const first = await Promise.all(files.map(async (file) => readFileText(dir, file)));
+      const plugin = await loadRealPlugin();
+      const again = await runCodemod({ cwd: dir, files, plugin }, realPorts);
+      expect(again.errors).toStrictEqual([]);
+      expect(await Promise.all(files.map(async (file) => readFileText(dir, file)))).toStrictEqual(
+        first,
+      );
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

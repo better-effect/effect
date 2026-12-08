@@ -130,7 +130,7 @@ describe('queryOf (characterization)', () => {
 function readsOf(fn: string): readonly string[] | 'whole' {
   const node = asRecord(nodeOf(parse(`const f = ${fn};`), 'ArrowFunctionExpression'));
   const reads: DepReads = depReadsOf(node);
-  return reads === 'whole' ? reads : [...reads].sort();
+  return reads === 'whole' ? reads : [...reads].toSorted();
 }
 
 describe('depReadsOf (characterization)', () => {

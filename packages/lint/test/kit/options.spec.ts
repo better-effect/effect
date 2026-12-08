@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { asRecord, isRecord, nodesOf } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
@@ -17,7 +18,7 @@ function expressionOf(code: string): NodeRecord {
   const body = nodesOf(asRecord(parse(code).program)['body']);
   const statement = body[0];
   const expression = statement?.['expression'];
-  if (!isRecord(expression)) throw new Error('no expression');
+  assert(isRecord(expression), 'no expression');
   return expression;
 }
 

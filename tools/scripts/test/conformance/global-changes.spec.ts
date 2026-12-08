@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { settleSync, unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import {
+  GlobalProbeError,
   diffSnapshots,
   globalChanges,
   packageEntries,
@@ -13,7 +16,6 @@ const fixtures = path.join(root, 'tools/fixtures/global-changes');
 const packages = path.join(root, 'packages');
 const SOURCE_PACKAGES = ['cache', 'cli', 'core', 'lint', 'schedule', 'schema', 'test', 'wire'];
 const HANG_TIMEOUT_MS = 2_000;
-// Above the requested bound plus process start on a loaded runner, below the 30 s default of the probe.
 const HANG_RETURN_BOUND_MS = 15_000;
 
 const fixture = (name: string): string => pathToFileURL(path.join(fixtures, name)).href;
@@ -21,14 +23,11 @@ const fixture = (name: string): string => pathToFileURL(path.join(fixtures, name
 const relativeTo = (dir: string, url: string): string =>
   path.relative(dir, fileURLToPath(url)).split(path.sep).join('/');
 
-/** What the call threw; the case fails when it returns instead. */
 function thrownBy(call: () => unknown): unknown {
-  try {
-    call();
-  } catch (error) {
-    return error;
-  }
-  throw new Error('expected a throw, but the call returned');
+  const outcome = settleSync(call);
+  return outcome.kind === 'defect'
+    ? outcome.defect
+    : unreachable('expected a throw, but the call returned');
 }
 
 function field(value: unknown, key: string): unknown {
@@ -37,7 +36,7 @@ function field(value: unknown, key: string): unknown {
 
 function expectProbeError(call: () => unknown, message: RegExp): void {
   const error = thrownBy(call);
-  expect(error).toBeInstanceOf(Error);
+  expect(error).toBeInstanceOf(GlobalProbeError);
   expect(field(error, 'name')).toBe('GlobalProbeError');
   expect(String(field(error, 'message'))).toMatch(message);
 }
@@ -103,11 +102,44 @@ describe('PC-056 importing an entry changes no global', () => {
     );
   });
 
+  it('[PGC-04] a folder of packages without a manifest is skipped and the packages beside it are listed', () => {
+    const dir = path.join(fixtures, 'packages-nested');
+    expect(packageEntries(dir).map((url) => relativeTo(dir, url))).toEqual(['plain/src/index.ts']);
+  });
+
+  it('[PGC-05] a manifest that is not JSON is refused with the folder named and the cause kept', () => {
+    const dir = path.join(fixtures, 'packages-bad-manifest');
+    expectProbeError(() => packageEntries(dir), /broken/);
+    expect(
+      field(
+        thrownBy(() => packageEntries(dir)),
+        'cause',
+      ),
+    ).toBeInstanceOf(Error);
+  });
+
+  it('[PGC-06] the probe file imports only node: modules, so the child loads no package before its snapshot', () => {
+    const text = readFileSync(path.join(root, 'tools/scripts/global-changes-probe.ts'), 'utf8');
+    const specifiers = [...text.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)].map((match) =>
+      String(match[1]),
+    );
+    expect(specifiers.filter((specifier) => !specifier.startsWith('node:'))).toEqual([]);
+  });
+
+  it('[PGC-07] [regression] the source scan finds the tool package entries and the published scan skips them', () => {
+    const source = packageEntries(packages).map((url) => relativeTo(root, url));
+    expect(source).toContain('packages/tools/release-version/src/index.ts');
+    const published = packageEntries(packages, { published: true }).map((url) =>
+      relativeTo(root, url),
+    );
+    expect(published.length).toBeGreaterThan(0);
+    expect(published.filter((entry) => entry.startsWith('packages/tools/'))).toEqual([]);
+  });
+
   it('[PC-056:10] every JavaScript entry of every package is found from the manifests', () => {
     const found = packageEntries(packages).map((url) => relativeTo(root, url));
-    expect(found).toEqual(
-      expect.arrayContaining(SOURCE_PACKAGES.map((name) => `packages/${name}/src/index.ts`)),
-    );
+    const expected = SOURCE_PACKAGES.map((name) => `packages/${name}/src/index.ts`);
+    expect(expected.filter((entry) => !found.includes(entry))).toEqual([]);
     expect(found.filter((entry) => entry.endsWith('.json'))).toEqual([]);
   });
 

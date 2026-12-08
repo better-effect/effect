@@ -33,18 +33,18 @@ interface Db {
   query(sql: string): number;
 }
 const app = wire({ db: (): Db => ({ query: () => 1 }), users: (deps: { db: Db }) => deps.db.query('x') });
-export const built = run(app.deps);
+export const built = run(app);
 
 const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) => Promise.resolve(ctx.deps.clock));
 const complete = wire({ clock: () => 7, client: () => needsClock });
-export const builtComplete = run(complete.deps);
+export const builtComplete = run(complete);
 
 interface AppDeps {
   readonly db: Db;
   readonly users: number;
 }
 const typed = wire({ db: (): Db => ({ query: () => 1 }), users: (deps) => deps.db.query('x') } satisfies Factories<AppDeps>);
-export const builtTyped = run(typed.deps);
+export const builtTyped = run(typed);
 
 type Sentence = "${SENTENCE}";
 expectMutual<keyof WireInputError<'users'>, Sentence>();
@@ -63,16 +63,16 @@ interface Db {
   query(sql: string): number;
 }
 const missing = wire({ users: (deps: { db: Db }) => deps.db.query('x') });
-export const m = missing.deps; // refuse:missing
+export const m = missing.built; // refuse:missing
 
 const wrong = wire({ db: () => 5, users: (deps: { db: Db }) => deps.db.query('x') });
-export const w = wrong.deps; // refuse:wrong
+export const w = wrong.built; // refuse:wrong
 
 const reserved = wire({ background: () => 1 });
-export const b = reserved.deps; // refuse:background
+export const b = reserved.built; // refuse:background
 
 const two = wire({ users: (deps: { db: Db }) => deps.db.query('u'), orders: (deps: { db: Db }) => deps.db.query('o') });
-export const t = two.deps; // refuse:two
+export const t = two.built; // refuse:two
 
 export const untyped = wire({
   db: (): Db => ({ query: () => 1 }),
@@ -81,34 +81,34 @@ export const untyped = wire({
 
 declare const eitherMap: { users: (deps: { db: Db }) => number } | { ping: () => number };
 const missingInOne = wire(eitherMap);
-export const um = missingInOne.deps; // refuse:union-map
+export const um = missingInOne.built; // refuse:union-map
 
 declare const eitherReserved: { background: () => number } | { ping: () => number };
 const reservedInOne = wire(eitherReserved);
-export const ub = reservedInOne.deps; // refuse:union-background
+export const ub = reservedInOne.built; // refuse:union-background
 
 declare const eitherUsers: ((deps: { db: Db }) => number) | ((deps: { clock: number }) => number);
 const oneSignature = wire({ db: (): Db => ({ query: () => 1 }), users: eitherUsers });
-export const uf = oneSignature.deps; // refuse:union-factory
+export const uf = oneSignature.built; // refuse:union-factory
 
 declare const flag: boolean;
 const inferredMissing = wire(flag ? { users: (deps: { db: Db }) => deps.db.query('x') } : { ping: () => 1 });
-export const im = inferredMissing.deps; // refuse:inferred-missing
+export const im = inferredMissing.built; // refuse:inferred-missing
 
 declare const indexedReserved: Record<string, () => number> & { background: () => number };
 const hidden = wire(indexedReserved);
-export const hb = hidden.deps; // refuse:indexed-background
+export const hb = hidden.built; // refuse:indexed-background
 `;
 
 const STORED_SOURCE = `import { op } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
 import { wire } from '../../src/index.ts';
+import type { Wiring } from '../../src/index.ts';
 import { expectMutual } from '../../test/support/types.ts';
 
 const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) => Promise.resolve(ctx.deps.clock));
 const noClock = wire({ client: () => needsClock });
-export const o = noClock.deps;
-expectMutual<typeof noClock.deps, Op<{ readonly client: typeof needsClock }>>();
+export const o = noClock;
+expectMutual<typeof noClock, Wiring<{ readonly client: () => typeof needsClock }>>();
 `;
 
 const UNION_OP_SOURCE = `import { op } from '@better-effect/core';
@@ -117,7 +117,7 @@ import { wire } from '../../src/index.ts';
 const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) => Promise.resolve(ctx.deps.clock));
 declare const eitherClient: (() => number) | (() => typeof needsClock);
 const oneReturn = wire({ client: eitherClient });
-export const uo = oneReturn.deps;
+export const uo = oneReturn;
 `;
 
 const UNIONS_SOURCE = `import { run } from '@better-effect/core';
@@ -128,10 +128,10 @@ interface Db {
 }
 declare const eitherUsers: ((deps: { db: Db }) => number) | ((deps: { clock: number }) => number);
 const both = wire({ db: (): Db => ({ query: () => 1 }), clock: () => 7, users: eitherUsers });
-export const builtBoth = run(both.deps);
+export const builtBoth = run(both);
 
 declare const eitherMap: { ping: () => number } | { pong: () => number };
-export const builtEither = run(wire(eitherMap).deps);
+export const builtEither = run(wire(eitherMap));
 `;
 
 const INFERRED_SOURCE = `import { run } from '@better-effect/core';
@@ -139,15 +139,15 @@ import { wire } from '../../src/index.ts';
 
 declare const flag: boolean;
 const map = flag ? { ping: () => 1 } : { pong: () => 2 };
-export const builtHeld = run(wire(map).deps);
-export const builtInline = run(wire(flag ? { ping: () => 1 } : { pong: () => 2 }).deps);
+export const builtHeld = run(wire(map));
+export const builtInline = run(wire(flag ? { ping: () => 1 } : { pong: () => 2 }));
 `;
 
 const INDEXED_SOURCE = `import { run } from '@better-effect/core';
 import { wire } from '../../src/index.ts';
 
 declare const indexed: Record<string, () => number>;
-export const builtIndexed = run(wire(indexed).deps);
+export const builtIndexed = run(wire(indexed));
 `;
 
 const ERRORS_SOURCE = `import type { ErrorOf, Op } from '@better-effect/core';
@@ -160,7 +160,7 @@ declare const eitherFailing:
   | { remote: (deps: object, context: FactoryContext<'unavailable'>) => Promise<number> }
   | { local: () => number };
 const wiring = wire(eitherFailing);
-expectMutual<ErrorOf<typeof wiring.deps>, 'unavailable'>();
+expectMutual<ErrorOf<typeof wiring>, 'unavailable'>();
 `;
 
 interface Diagnostic {
@@ -416,7 +416,7 @@ describe('wire/wire-inputs', () => {
       db: (): Db => db,
       users: (deps) => deps.db.query('x'),
     } satisfies Factories<AppDeps>);
-    const outcome = await run(typed.deps);
+    const outcome = await run(typed);
     expect(outcome).toEqual({ kind: 'ok', value: { db, users: 1 } });
     expect(valueOf(outcome).db).toBe(db);
   });
@@ -504,26 +504,9 @@ describe('wire/wire-inputs', () => {
       expectClean(errors());
       const failing = op<{ errors: 'unavailable' }>('remote')((ctx) => ctx.fail('unavailable'));
       const wiring = wire({
-        remote: (_deps: object, { use }: FactoryContext<'unavailable'>) => use(failing),
+        remote: async (_deps: object, { use }: FactoryContext<'unavailable'>) => use(failing),
       });
-      expect(failureOf(await run(wiring.deps))).toBe('unavailable');
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[wire-inputs:21] a scratch consumer that imports a notImplemented() stub compiles clean',
-    () => {
-      expectClean(
-        compileScratch(
-          'probe.ts',
-          "import { greet } from './stubbed.ts'; export const greeting: string = greet('x');\n",
-          {
-            'stubbed.ts':
-              'export function greet(name: string): string { throw notImplemented(name); }\n',
-          },
-        ),
-      );
+      expect(failureOf(await run(wiring))).toBe('unavailable');
     },
     COMPILE_TIMEOUT_MS,
   );

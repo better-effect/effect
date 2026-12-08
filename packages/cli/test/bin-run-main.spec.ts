@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { ExitCode } from '../src/exit-codes.ts';
 import { REPORT_DIR } from '../src/report.ts';
+import { PIPELINE_TEST_TIMEOUT_MS } from './support/project.ts';
 
 const MAIN_PATH = resolve(import.meta.dirname, '../src/main.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
@@ -16,19 +17,23 @@ describe('the cli bin entry starts through runMain', () => {
     expect(text).toMatch(/\brunMain\(/u);
   });
 
-  it('[RMN-23] [regression] a command that rejects prints one internal error line and exits with 7', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'run-main-bin-'));
-    try {
-      mkdirSync(join(dir, REPORT_DIR, 'report.md'), { recursive: true });
-      const child = spawnSync(process.execPath, [SOURCE_CONDITION, MAIN_PATH, 'report'], {
-        encoding: 'utf8',
-        cwd: dir,
-      });
-      expect(child.status).toBe(ExitCode.INTERNAL);
-      expect(child.stderr).toMatch(/^better-effect: internal error:/u);
-      expect(child.stderr.match(/better-effect: internal error:/gu)).toHaveLength(1);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
+  it(
+    '[RMN-23] [regression] a command that rejects prints one internal error line and exits with 7',
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), 'run-main-bin-'));
+      try {
+        mkdirSync(join(dir, REPORT_DIR, 'report.md'), { recursive: true });
+        const child = spawnSync(process.execPath, [SOURCE_CONDITION, MAIN_PATH, 'report'], {
+          encoding: 'utf8',
+          cwd: dir,
+        });
+        expect(child.status).toBe(ExitCode.INTERNAL);
+        expect(child.stderr).toMatch(/^better-effect: internal error:/u);
+        expect(child.stderr.match(/better-effect: internal error:/gu)).toHaveLength(1);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

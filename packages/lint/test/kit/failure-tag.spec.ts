@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { betterEffectNamespaces, betterEffectNames } from '../../src/kit/better-effect-imports.ts';
 import { FAILURE_TAG_KEYS, isTagRead, taggedClasses } from '../../src/kit/failure-tag.ts';
@@ -16,7 +17,7 @@ const IMPORT = `import { NamedError } from '@better-effect/core';\n`;
 function memberOf(code: string): NodeRecord {
   const { program } = parse(code);
   const [member] = findAll(program, (node) => asRecord(node)['type'] === 'MemberExpression');
-  if (member === undefined) throw new Error('no member');
+  assert(member !== undefined, 'no member');
   return asRecord(member);
 }
 

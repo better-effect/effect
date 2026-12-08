@@ -16,7 +16,7 @@ const valid: ValidCase[] = [
       lines(
         'const flaky = { store: () => impl };',
         'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
-        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});",
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
       ),
     ),
     filename: 'src/sample.ts',
@@ -245,7 +245,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const flaky = { store: () => impl };',
         'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
-        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});",
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
       ),
     ),
   },
@@ -265,7 +265,7 @@ const invalid: InvalidCase[] = [
         'function makeStoreLayer(): { store: () => Store } { return { store: () => impl }; }',
         'const flaky = makeStoreLayer();',
         'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
-        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});",
+        "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
       ),
     ),
   },
@@ -280,7 +280,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const flaky = { store: () => impl };',
         'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
-        "const pending = run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring.deps)))), {});",
+        "const pending = run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
       ),
     ),
   },
@@ -295,7 +295,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const flaky = { store: () => impl };',
         'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
-        "const r = await run(op<{ errors: ErrorOf<typeof sample_L3> | WireErrors<typeof flaky> }>('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(flakyWiring.deps)))), {});",
+        "const r = await run(op<{ errors: ErrorOf<typeof sample_L3> | WireErrors<typeof flaky> }>('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(flakyWiring)))), {});",
       ),
     ),
   },
@@ -310,7 +310,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const flaky = { store: () => impl };',
         'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
-        "const r = await run(op('sample_L3')(async ({ use }) => use(provide(this.build(), await use(flakyWiring.deps)))), {});",
+        "const r = await run(op('sample_L3')(async ({ use }) => use(provide(this.build(), await use(flakyWiring)))), {});",
       ),
     ),
   },

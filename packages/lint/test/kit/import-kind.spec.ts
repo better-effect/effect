@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import type { Edit } from '../../src/kit/edits.ts';
@@ -23,13 +24,12 @@ function walk(node: unknown, out: NodeRecord[]): void {
   }
 }
 
-/** Parses `text`; the declaration is the import at `index` of the program body. */
 function fixture(text: string, index = 0): Fixture {
   const parsed = parse(text);
   const program = asRecord(parsed.program);
   const body = nodesOf(program['body']);
   const declaration = body[index];
-  if (declaration === undefined) throw new Error(`no statement ${String(index)}`);
+  assert(declaration !== undefined, `no statement ${String(index)}`);
   const nodes: NodeRecord[] = [];
   walk(program, nodes);
   return { text, program, nodes: nodes.filter((node) => node !== program), declaration };
@@ -37,7 +37,7 @@ function fixture(text: string, index = 0): Fixture {
 
 function apply(text: string, edits: readonly Edit[]): string {
   return [...edits]
-    .sort((a, b) => b.range[0] - a.range[0])
+    .toSorted((a, b) => b.range[0] - a.range[0])
     .reduce(
       (out, edit) => out.slice(0, edit.range[0]) + edit.text + out.slice(edit.range[1]),
       text,
@@ -49,11 +49,10 @@ function specifierNamed(declaration: NodeRecord, name: string): NodeRecord {
     const local = specifier['local'];
     return isRecord(local) && local['name'] === name;
   });
-  if (found === undefined) throw new Error(`no specifier ${name}`);
+  assert(found !== undefined, `no specifier ${name}`);
   return found;
 }
 
-/** Text after the rewrite of the first declaration with `fates` by local name. */
 function rewrite(
   text: string,
   fates: Readonly<Record<string, SpecifierFate>>,

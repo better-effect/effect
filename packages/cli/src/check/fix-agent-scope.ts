@@ -26,6 +26,16 @@ export function scopeFixes(fixes: MechanicalFixes, scope: readonly string[]): Me
   };
 }
 
+export function leftOutLines(fixes: MechanicalFixes, scope: readonly string[]): readonly string[] {
+  return [...fixes.producers]
+    .filter(([file]) => !isInScope(file, scope))
+    .toSorted(([left], [right]) => (left < right ? -1 : 1))
+    .map(
+      ([file, producers]) =>
+        `check --fix: ${file} (${producers.join(', ')}): not selected, so this edit was not applied. Add the file to the file arguments to apply it.`,
+    );
+}
+
 export function escapes(relativePath: string): boolean {
   return relativePath === '..' || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath);
 }

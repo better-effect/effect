@@ -158,7 +158,7 @@ describe('check-pr-frozen paths and baselines', () => {
     commit(repo.cwd, 'move and edit a spec', { [MOVED_BASE_SPEC]: EDITED_TEXT });
     const result = runGate(repo.cwd, ready(PLAIN_BODY, repo.baseSha));
     expectEnding(result, 1, NEEDS_BASELINE);
-    expect(listedAfter(result, NEEDS_BASELINE)).toEqual([BASE_SPEC, MOVED_BASE_SPEC]);
+    expect(listedAfter(result, NEEDS_BASELINE)).toStrictEqual([BASE_SPEC, MOVED_BASE_SPEC]);
   });
 
   it('[PF-28] a RED spec moved with the same bytes after the RED commit counts as unchanged (valid)', () => {
@@ -174,7 +174,10 @@ describe('check-pr-frozen paths and baselines', () => {
     commit(repo.cwd, 'move and edit the RED spec', { [MOVED_RED_SPEC]: EDITED_TEXT });
     const result = runGate(repo.cwd, ready(baseline(repo.redSha), repo.baseSha));
     expectEnding(result, 1, changedSince(repo.redSha));
-    expect(listedAfter(result, changedSince(repo.redSha))).toEqual([RED_SPEC, MOVED_RED_SPEC]);
+    expect(listedAfter(result, changedSince(repo.redSha))).toStrictEqual([
+      RED_SPEC,
+      MOVED_RED_SPEC,
+    ]);
   });
 
   it('[PF-29] [regression] a move across the frozen boundary or with a mode change is reported (invalid)', () => {
@@ -182,13 +185,13 @@ describe('check-pr-frozen paths and baselines', () => {
     move(inward.cwd, 'move a source file into a test folder', [[SOURCE, SOURCE_INTO_TEST]]);
     const intoTest = runGate(inward.cwd, ready(baseline(inward.redSha), inward.baseSha));
     expectEnding(intoTest, 1, changedSince(inward.redSha));
-    expect(listedAfter(intoTest, changedSince(inward.redSha))).toEqual([SOURCE_INTO_TEST]);
+    expect(listedAfter(intoTest, changedSince(inward.redSha))).toStrictEqual([SOURCE_INTO_TEST]);
 
     const outward = makeRepo();
     move(outward.cwd, 'move the RED spec into the source folder', [[RED_SPEC, SPEC_INTO_SOURCE]]);
     const outOfTest = runGate(outward.cwd, ready(baseline(outward.redSha), outward.baseSha));
     expectEnding(outOfTest, 1, changedSince(outward.redSha));
-    expect(listedAfter(outOfTest, changedSince(outward.redSha))).toEqual([RED_SPEC]);
+    expect(listedAfter(outOfTest, changedSince(outward.redSha))).toStrictEqual([RED_SPEC]);
 
     const executable = makeRepo();
     stageMove(executable.cwd, RED_SPEC, MOVED_RED_SPEC);
@@ -197,7 +200,7 @@ describe('check-pr-frozen paths and baselines', () => {
     expect(git(executable.cwd, ['ls-tree', 'HEAD', '--', MOVED_RED_SPEC])).toContain('100755 blob');
     const result = runGate(executable.cwd, ready(baseline(executable.redSha), executable.baseSha));
     expectEnding(result, 1, changedSince(executable.redSha));
-    expect(listedAfter(result, changedSince(executable.redSha))).toEqual([
+    expect(listedAfter(result, changedSince(executable.redSha))).toStrictEqual([
       RED_SPEC,
       MOVED_RED_SPEC,
     ]);
@@ -264,14 +267,14 @@ describe('check-pr-frozen paths and baselines', () => {
     commit(deleted.cwd, 'own copy of the spec main deleted', { [OWN_COPY]: BASE_TEXT });
     const ownAddition = runGate(deleted.cwd, ready(baseline(deleted.redSha), deletedTip));
     expectEnding(ownAddition, 1, changedSince(deleted.redSha));
-    expect(listedAfter(ownAddition, changedSince(deleted.redSha))).toEqual([OWN_COPY]);
+    expect(listedAfter(ownAddition, changedSince(deleted.redSha))).toStrictEqual([OWN_COPY]);
 
     const added = makeRepo();
     const addedTip = mergeMain(added, { [MERGE_SPEC]: RED_TEXT });
     remove(added.cwd, 'own RED spec deleted', [RED_SPEC]);
     const ownDeletion = runGate(added.cwd, ready(baseline(added.redSha), addedTip));
     expectEnding(ownDeletion, 1, changedSince(added.redSha));
-    expect(listedAfter(ownDeletion, changedSince(added.redSha))).toEqual([RED_SPEC]);
+    expect(listedAfter(ownDeletion, changedSince(added.redSha))).toStrictEqual([RED_SPEC]);
 
     const moved = makeRepo();
     const movedTip = mergeMainWith(moved, () =>

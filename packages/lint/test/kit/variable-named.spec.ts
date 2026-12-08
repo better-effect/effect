@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import type { Scope } from '@oxlint/plugins';
 import { variableNamed } from '../../src/kit/imports.ts';
@@ -26,12 +27,13 @@ describe('variableNamed', () => {
     const failure = new Error('lookup failed');
     const broken = scopeOf(
       Object.assign(new Map(), {
-        get: (): never => {
-          throw failure;
-        },
+        get: (): never => assert.fail(failure),
       }),
       null,
     );
-    expect(() => variableNamed(broken, 'a')).toThrow(failure);
+    assert.throws(
+      () => variableNamed(broken, 'a'),
+      (error) => error === failure,
+    );
   });
 });

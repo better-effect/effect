@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Result } from '@better-effect/core';
 import type { SweepError, Sweeper } from './airlocks/eslint-fix.ts';
+import { isOxlintEntry } from './airlocks/oxlint-fix.ts';
 import { git } from './changed-lint-files.ts';
 import type { Environment, SweepRange } from './changed-lint-files.ts';
 
 export const SWEEP_TRAILER = 'Mechanical-sweep';
 export const NO_AUTOFIX = 'changed-lint has no autofix for this rule';
+export const NO_REPLAY = 'changed-lint has no replay for this rule';
 export const SHORT_SHA_LENGTH = 7;
 export const COMMIT_START = '\u0001';
 export const FIELD_SEPARATOR = '\u001f';
@@ -105,6 +107,9 @@ function leftAlone(
   return commit.files.filter((file) => !later.some((hand) => hand.files.includes(file)));
 }
 
+export const missingFixOf = (rule: string): string =>
+  isOxlintEntry(rule) ? NO_REPLAY : NO_AUTOFIX;
+
 export function unfixableOf(commits: readonly SweepCommit[], fixable: Fixable): readonly string[] {
   return commits.flatMap((commit, index) => {
     const left = leftAlone(commits, commit, index);
@@ -115,7 +120,7 @@ export function unfixableOf(commits: readonly SweepCommit[], fixable: Fixable): 
           .filter((rule) => fixable.get(rule) === false)
           .map(
             (rule) =>
-              `changed-lint: ${SWEEP_TRAILER} ${rule} in ${sha}: ${NO_AUTOFIX}; change ${left.join(', ')} in a hand-edit commit without the trailer`,
+              `changed-lint: ${SWEEP_TRAILER} ${rule} in ${sha}: ${missingFixOf(rule)}; change ${left.join(', ')} in a hand-edit commit without the trailer`,
           );
   });
 }

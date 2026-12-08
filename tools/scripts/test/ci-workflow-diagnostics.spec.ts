@@ -35,25 +35,25 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     const jobs = jobsOf(workflow());
     const ids = ownKeys(jobs);
     expect(ids).toHaveLength(1);
-    expect(ids.map((id) => valueOf(under(jobs, id), 'name'))).toEqual(['CI']);
+    expect(ids.map((id) => valueOf(under(jobs, id), 'name'))).toStrictEqual(['CI']);
   });
 
   it('[CI-09] the name of a failing step says how to reproduce it', () => {
     const text = workflow();
     expect(stepsOf(text).filter((step) => step.run !== '').length).toBeGreaterThan(0);
-    expect(unreproducible(text)).toEqual([]);
+    expect(unreproducible(text)).toStrictEqual([]);
 
     const install = 'pnpm install --frozen-lockfile';
     const named = sampleJob([
       sampleStep(`Sync (${SYNC_COMMAND})`, [`${SYNC_COMMAND} --output-style=static`]),
       sampleStep(`Install (${install})`, [install]),
     ]);
-    expect(unreproducible(named)).toEqual([]);
+    expect(unreproducible(named)).toStrictEqual([]);
     const vague = sampleJob([
       sampleStep('pnpm checks', [SYNC_COMMAND]),
       sampleStep('pnpm', [install]),
     ]);
-    expect(unreproducible(vague)).toEqual(['pnpm checks', 'pnpm']);
+    expect(unreproducible(vague)).toStrictEqual(['pnpm checks', 'pnpm']);
   });
 
   it('[CI-11] the release check is a root script outside pnpm check', () => {

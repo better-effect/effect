@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { betterEffectNamespaces, betterEffectNames } from '../../src/kit/better-effect-imports.ts';
 import { asRecord, isRecord, nodesOf } from '../../src/kit/ast.ts';
@@ -21,7 +22,7 @@ function chainOf(code: string, imports = IMPORTS): { chain: readonly WrapperLink
   const body = nodesOf(asRecord(parsed.program)['body']);
   const statement = body[body.length - 1];
   const call = statement?.['expression'];
-  if (!isRecord(call)) throw new Error('no call');
+  assert(isRecord(call), 'no call');
   return {
     chain: wrapperChain(
       call,

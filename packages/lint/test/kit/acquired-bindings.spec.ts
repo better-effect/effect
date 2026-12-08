@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { asRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
@@ -38,10 +39,10 @@ describe('acquiredBindings', () => {
 
   it('[AB-03] an error of the matcher reaches the caller', () => {
     const failure = new Error('matcher failed');
-    const refuse = (): never => {
-      throw failure;
-    };
+    const refuse = (): never => assert.fail(failure);
     const broken: HandleMatcher = { acquisitionKind: refuse, isAcquisition: refuse };
-    expect(() => acquiredBindings(declarationOf('const first = open();'), broken)).toThrow(failure);
+    const read = (): unknown => acquiredBindings(declarationOf('const first = open();'), broken);
+    expect(read).toThrow(failure);
+    assert.throws(read, (error) => error === failure);
   });
 });

@@ -20,18 +20,18 @@ function droppedTexts(source: string): readonly string[] {
 
 describe('droppedValues', () => {
   it('[droppedValues] the value parts of a compound expression, in source order (valid)', () => {
-    expect(droppedTexts('ready && use(sub);')).toEqual(['use(sub)']);
-    expect(droppedTexts('ready ? one() : two();')).toEqual(['one()', 'two()']);
-    expect(droppedTexts('(one(), two(), three());')).toEqual(['one()', 'two()', 'three()']);
-    expect(droppedTexts('ready && (other ? one() : two());')).toEqual(['one()', 'two()']);
-    expect(droppedTexts('(ready && use(sub));')).toEqual(['use(sub)']);
+    expect(droppedTexts('ready && use(sub);')).toStrictEqual(['use(sub)']);
+    expect(droppedTexts('ready ? one() : two();')).toStrictEqual(['one()', 'two()']);
+    expect(droppedTexts('(one(), two(), three());')).toStrictEqual(['one()', 'two()', 'three()']);
+    expect(droppedTexts('ready && (other ? one() : two());')).toStrictEqual(['one()', 'two()']);
+    expect(droppedTexts('(ready && use(sub));')).toStrictEqual(['use(sub)']);
   });
 
   it('[droppedValues] a plain expression gives itself, and a test position is never a value (invalid)', () => {
-    expect(droppedTexts('use(sub);')).toEqual(['use(sub)']);
-    expect(droppedTexts('ready;')).toEqual(['ready']);
-    expect(droppedTexts('use(sub) && ready;')).toEqual(['ready']);
-    expect(droppedTexts('use(sub) ? one() : two();')).toEqual(['one()', 'two()']);
+    expect(droppedTexts('use(sub);')).toStrictEqual(['use(sub)']);
+    expect(droppedTexts('ready;')).toStrictEqual(['ready']);
+    expect(droppedTexts('use(sub) && ready;')).toStrictEqual(['ready']);
+    expect(droppedTexts('use(sub) ? one() : two();')).toStrictEqual(['one()', 'two()']);
   });
 
   it('[droppedValues] a malformed node gives no value (exceptional)', () => {
@@ -40,7 +40,7 @@ describe('droppedValues', () => {
       operator: '&&',
       left: { type: 'Identifier', name: 'ready' },
     };
-    expect(droppedValues(broken)).toEqual([]);
+    expect(droppedValues(broken)).toStrictEqual([]);
   });
 });
 
@@ -76,6 +76,6 @@ describe('isHostNode and the total casts', () => {
     expect(Reflect.has(standIn, 'type')).toBe(false);
     expect(Reflect.get(standIn, 'start')).toBe(0);
     expect(Reflect.get(standIn, 'end')).toBe(0);
-    expect(Reflect.get(standIn, 'range')).toEqual([0, 0]);
+    expect(Reflect.get(standIn, 'range')).toStrictEqual([0, 0]);
   });
 });

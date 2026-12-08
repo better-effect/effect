@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import type { ESTree, Node, Scope, SourceCode } from '@oxlint/plugins';
 import { Linter, SourceCode as EslintSourceCode } from 'eslint';
+import type { ESLint } from 'eslint';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import tseslint from 'typescript-eslint';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
 import { isRecord } from '../../src/kit/ast.ts';
-import { eslintPluginOf } from '../harness.ts';
 
 type Program = ESTree.Program;
 
@@ -44,6 +44,10 @@ function isNodeValue(value: unknown): value is Node {
   return isRecord(value) && typeof value['type'] === 'string';
 }
 
+function isEslintPlugin(value: unknown): value is ESLint.Plugin {
+  return isRecord(value) && isRecord(value['rules']);
+}
+
 function link(node: object, parent: unknown): void {
   Reflect.set(node, 'parent', parent);
   for (const [key, value] of Object.entries(node)) {
@@ -79,7 +83,6 @@ export function parse(text: string): Parsed {
 
 const SKIPPED_KEYS: ReadonlySet<string> = new Set(['parent', 'tokens', 'comments', 'loc']);
 
-/** All nodes under `root` (inclusive, depth-first) that satisfy `test`. */
 export function findAll(root: Node, test: (node: Node) => boolean): Node[] {
   const found: Node[] = [];
   function collectFrom(value: unknown): void {
@@ -97,7 +100,6 @@ export function findAll(root: Node, test: (node: Node) => boolean): Node[] {
   return found;
 }
 
-/** First node of the given ESTree type whose source text equals `text` (or the first of that type). */
 export function nodeOf(parsed: Parsed, type: string, text?: string): Node {
   const match = findAll(
     parsed.program,
@@ -105,12 +107,10 @@ export function nodeOf(parsed: Parsed, type: string, text?: string): Node {
       Reflect.get(node, 'type') === type &&
       (text === undefined || parsed.sourceCode.getText(node) === text),
   )[0];
-  if (match === undefined)
-    throw new Error(`no ${type} node${text === undefined ? '' : ` with text ${text}`}`);
+  assert(match !== undefined, `no ${type} node${text === undefined ? '' : ` with text ${text}`}`);
   return match;
 }
 
-/** Lints `code` with one rule through the ESLint `Linter` (create derived by eslintCompatPlugin). */
 export function lintWith(
   rule: YagniRule,
   code: string,
@@ -118,13 +118,14 @@ export function lintWith(
   filename = 'file.ts',
 ): Linter.LintMessage[] {
   const plugin = eslintCompatPlugin({ meta: { name: 'kit' }, rules: { subject: rule } });
+  assert(isEslintPlugin(plugin), 'the plugin is not an object of rules');
   return new Linter().verify(
     code,
     [
       {
         files: ['**/*.ts'],
         languageOptions: { parser: tseslint.parser },
-        plugins: { kit: eslintPluginOf(plugin) },
+        plugins: { kit: plugin },
         rules: { 'kit/subject': ['error', ...options] },
       },
     ],

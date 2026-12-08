@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import type { Context } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { asNode, asRecord, isRecord } from '../../src/kit/ast.ts';
@@ -16,7 +17,6 @@ function contextOf(parsed: Parsed): Context {
   return fakeContextOf(parsed.sourceCode);
 }
 
-/** The callee of the nth call whose callee text is `text`. */
 function calleeOf(parsed: Parsed, text: string, nth = 0): NodeRecord {
   const calls = findAll(parsed.program, (node) => {
     const callee = asRecord(node)['callee'];
@@ -28,7 +28,7 @@ function calleeOf(parsed: Parsed, text: string, nth = 0): NodeRecord {
   });
   const found = calls[nth];
   const callee = found === undefined ? undefined : asRecord(found)['callee'];
-  if (!isRecord(callee)) throw new Error(`no call of ${text}`);
+  assert(isRecord(callee), `no call of ${text}`);
   return callee;
 }
 

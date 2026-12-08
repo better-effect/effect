@@ -10,6 +10,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -78,38 +79,54 @@ async function execute(dir: string): Promise<{ stdout: string }> {
 }
 
 describe('codemod emitted name aliases', () => {
-  it('[T-1339] the migrated file imports map, op and wire under aliases and calls them', async () => {
-    const { errors, text } = await migrate(WITH_LOCALS);
-    expect(errors).toEqual([]);
-    expect(text).toContain('map as mapOp');
-    expect(text).toContain('op as opOp');
-    expect(text).toContain('wire as wireOp');
-    expect(text).toContain('mapOp(');
-    expect(text).toContain('opOp');
-    expect(text).toContain('wireOp(');
-    expect(text).toContain('const map = ');
-    expect(text).toContain('const op = ');
-    expect(text).toContain('const wire = ');
-  });
+  it(
+    '[T-1339] the migrated file imports map, op and wire under aliases and calls them',
+    async () => {
+      const { errors, text } = await migrate(WITH_LOCALS);
+      expect(errors).toStrictEqual([]);
+      expect(text).toContain('map as mapOp');
+      expect(text).toContain('op as opOp');
+      expect(text).toContain('wire as wireOp');
+      expect(text).toContain('mapOp(');
+      expect(text).toContain('opOp');
+      expect(text).toContain('wireOp(');
+      expect(text).toContain('const map = ');
+      expect(text).toContain('const op = ');
+      expect(text).toContain('const wire = ');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1339] the migrated file runs and keeps the meaning of the local bindings', async () => {
-    const { dir } = await migrate(WITH_LOCALS);
-    const { stdout } = await execute(dir);
-    expect(stdout).toBe('result=42 map=3 op=local-op wire=wired:x\n');
-  });
+  it(
+    '[T-1339] the migrated file runs and keeps the meaning of the local bindings',
+    async () => {
+      const { dir } = await migrate(WITH_LOCALS);
+      const { stdout } = await execute(dir);
+      expect(stdout).toBe('result=42 map=3 op=local-op wire=wired:x\n');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1339] a second codemod run leaves the migrated file as it is (idempotent)', async () => {
-    const { text, second } = await migrate(WITH_LOCALS);
-    expect(second).toBe(text);
-  });
+  it(
+    '[T-1339] a second codemod run leaves the migrated file as it is (idempotent)',
+    async () => {
+      const { text, second } = await migrate(WITH_LOCALS);
+      expect(second).toBe(text);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1339] a file without the clash keeps the plain names and runs', async () => {
-    const { errors, text, dir } = await migrate(WITHOUT_LOCALS);
-    expect(errors).toEqual([]);
-    expect(text).not.toContain(' as mapOp');
-    expect(text).not.toContain('Op(');
-    expect(text).toContain('wire(');
-    const { stdout } = await execute(dir);
-    expect(stdout).toBe('result=42\n');
-  });
+  it(
+    '[T-1339] a file without the clash keeps the plain names and runs',
+    async () => {
+      const { errors, text, dir } = await migrate(WITHOUT_LOCALS);
+      expect(errors).toStrictEqual([]);
+      expect(text).not.toContain(' as mapOp');
+      expect(text).not.toContain('Op(');
+      expect(text).toContain('wire(');
+      const { stdout } = await execute(dir);
+      expect(stdout).toBe('result=42\n');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

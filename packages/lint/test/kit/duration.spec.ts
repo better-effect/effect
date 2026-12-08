@@ -10,7 +10,7 @@ function convert(expression: string): string | undefined {
   const declaration = parsed.program.body[1];
   assert(declaration?.type === 'VariableDeclaration', 'the second statement is no declaration');
   const init = declaration.declarations[0]?.init;
-  if (init === undefined || init === null) throw new Error('no initializer');
+  assert(init !== undefined && init !== null, 'no initializer');
   return durationToMs(init, bindings, parsed.sourceCode);
 }
 

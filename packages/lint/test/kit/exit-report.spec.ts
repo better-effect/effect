@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import type { Context, Fix, Fixer, Node } from '@oxlint/plugins';
 import { asRecord } from '../../src/kit/ast.ts';
@@ -20,7 +21,6 @@ const REWRITE: Rewrite = {
   fix: () => [],
 };
 
-/** A context that records what is reported, and then does `then`. */
 function recording(reports: unknown[], then: () => void = () => undefined): Context {
   return reporterOf((descriptor: unknown): void => {
     reports.push(descriptor);
@@ -48,16 +48,13 @@ describe('reportExitRewrite', () => {
   it('[XR-03] an error of report reaches the caller', () => {
     const reports: unknown[] = [];
     const failure = new Error('report failed');
-    const context = recording(reports, () => {
-      throw failure;
-    });
-    let caught: unknown;
-    try {
-      reportExitRewrite(context, REWRITE, [FIRST, SECOND]);
-    } catch (error) {
-      caught = error;
-    }
-    expect(caught).toBe(failure);
+    const context = recording(reports, () => assert.fail(failure));
+    assert.throws(
+      () => {
+        reportExitRewrite(context, REWRITE, [FIRST, SECOND]);
+      },
+      (error) => error === failure,
+    );
     expect(reports).toHaveLength(1);
   });
 });
