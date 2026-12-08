@@ -1,6 +1,6 @@
 # Feature: every better-effect name a fixer writes is aliased when the file declares it (T-1339)
 
-Specs: `packages/lint/test/rules/migrate-emitted-name-aliases.spec.ts`, `packages/lint/test/kit/is-emitted.spec.ts`, `packages/cli/test/codemod-emitted-name-aliases.spec.ts`. Type names (`Result`, `Clock`, `Op`, `Deps`, `ErrorOf`) are not aliased (see the task file). Unit tests are generated from this description.
+Specs: `packages/lint/test/rules/migrate-emitted-name-aliases.spec.ts`, `packages/lint/test/rules/migrate-emitted-name-aliases-resources-and-timing.spec.ts`, `packages/lint/test/rules/migrate-emitted-name-aliases-services-and-gen.spec.ts`, `packages/lint/test/kit/is-emitted.spec.ts`, `packages/cli/test/codemod-emitted-name-aliases.spec.ts`. Type names (`Result`, `Clock`, `Op`, `Deps`, `ErrorOf`) are not aliased (see the task file). Unit tests are generated from this description.
 
 ```gherkin
 Feature: every better-effect name a fixer writes is aliased when the file declares it (T-1339, follow-up of T-1337)

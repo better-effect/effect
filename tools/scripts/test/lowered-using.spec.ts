@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,
@@ -20,6 +21,9 @@ const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES_DIR = path.join(ROOT, 'packages');
 const CONFIG_NAME = 'rslib.config.ts';
 const DEFINITION = 'tools/rslib/lowered-using.json';
+const JSON_IMPORT = `import loweredUsing from '../../${DEFINITION}' with { type: 'json' };`;
+const READ_PATTERNS = [/readFileSync/, /JSON\.parse/, / as /];
+const STUB_DECLARATION = 'tools/scripts/not-implemented.d.ts';
 const RSLIB_BIN = path.join(ROOT, 'node_modules/@rslib/core/bin/rslib.js');
 const PROBE_DIR = 'packages/probe';
 const LIB_CONFIG = 'tsconfig.lib.json';
@@ -84,13 +88,11 @@ type ProbeName =
   | 'bodyAndDisposal'
   | 'oneDisposal'
   | 'bodyOnly';
-/** The invocation threw, or it returned a promise that rejected. */
 type Delivery = 'thrown' | 'rejected';
 type HostClass = 'kept' | 'deleted';
 
 const HIDDEN = { writable: true, configurable: true, enumerable: false };
 
-/** What the host class reports for the failures of two resources or of a body and a resource. */
 const combinedByHost = (
   delivery: Delivery,
   error: string,
@@ -103,7 +105,6 @@ const combinedByHost = (
   suppressed,
 });
 
-/** What the stand-in reports in a runtime without the host class. */
 const COMBINED_WITHOUT_HOST = {
   hostClass: false,
   constructedBy: 'Error',
@@ -117,7 +118,6 @@ const COMBINED_WITHOUT_HOST = {
 
 const tempDirs: string[] = [];
 
-/** The standard output of a Node child that must succeed. */
 function node(args: readonly string[], cwd: string): string {
   const run = spawnSync(process.execPath, args, {
     cwd,
@@ -128,7 +128,7 @@ function node(args: readonly string[], cwd: string): string {
   });
   if (run.status !== 0) {
     const reason = run.error?.message ?? `exit ${String(run.status)}`;
-    throw new Error([reason, run.stdout, run.stderr].join('\n'));
+    assert.fail([reason, run.stdout, run.stderr].join('\n'));
   }
   return run.stdout;
 }
@@ -143,14 +143,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 function parseRecord(config: string): Record<string, unknown> {
   let parsed: unknown;
-  try {
+  assert.doesNotThrow(() => {
     parsed = JSON.parse(config);
-  } catch (error) {
-    throw new Error(`${LIB_CONFIG} is not valid JSON`, { cause: error });
-  }
-  if (!isRecord(parsed)) {
-    throw new Error(`${LIB_CONFIG} is not a JSON object`);
-  }
+  }, `${LIB_CONFIG} is not valid JSON`);
+  assert(isRecord(parsed), `${LIB_CONFIG} is not a JSON object`);
   return parsed;
 }
 
@@ -165,7 +161,6 @@ function probeLibConfig(config: string): string {
   return JSON.stringify(Object.fromEntries(fields), null, 2);
 }
 
-/** Builds the probe with the given config text in a new workspace and returns the built file. */
 function buildProbe(config: string, libConfig: string = coreLibConfig()): string {
   const workspace = mkdtempSync(path.join(tmpdir(), 'lowered-using-'));
   tempDirs.push(workspace);
@@ -178,6 +173,8 @@ function buildProbe(config: string, libConfig: string = coreLibConfig()): string
     mkdirSync(path.dirname(path.join(workspace, DEFINITION)), { recursive: true });
     copyFileSync(path.join(ROOT, DEFINITION), path.join(workspace, DEFINITION));
   }
+  mkdirSync(path.dirname(path.join(workspace, STUB_DECLARATION)), { recursive: true });
+  copyFileSync(path.join(ROOT, STUB_DECLARATION), path.join(workspace, STUB_DECLARATION));
   writeFileSync(path.join(probe, 'package.json'), JSON.stringify({ type: 'module' }));
   writeFileSync(path.join(probe, CONFIG_NAME), config);
   writeFileSync(path.join(probe, 'src/index.ts'), PROBE);
@@ -185,7 +182,6 @@ function buildProbe(config: string, libConfig: string = coreLibConfig()): string
   return path.join(probe, 'dist/index.js');
 }
 
-/** Calls one function of the built probe in a child process and describes what it threw. */
 function call(built: string, name: ProbeName, host: HostClass = 'kept'): unknown {
   const script = [
     host === 'deleted' ? 'delete globalThis.SuppressedError;' : '',
@@ -229,7 +225,7 @@ function renderedConfig(): string {
   const files = renderPackage({ name: 'probe', kind: 'package', peers: [], description: '' });
   const config = files.find((file) => file.path === `${PROBE_DIR}/${CONFIG_NAME}`);
   if (config === undefined) {
-    throw new Error(`the generator renders no ${CONFIG_NAME}`);
+    assert.fail(`the generator renders no ${CONFIG_NAME}`);
   }
   return config.content;
 }
@@ -312,6 +308,30 @@ describe('the one definition of the lowered helper name', () => {
   it('[LU-08] is a shared input of every cached target', () => {
     const sharedGlobals: unknown = expect.arrayContaining([`{workspaceRoot}/${DEFINITION}`]);
     expect(readJson('nx.json')).toMatchObject({ namedInputs: { sharedGlobals } });
+  });
+
+  it('[LU-13] is read by the generated config through a JSON import and nothing else', () => {
+    const config = renderedConfig();
+    expect(config).toContain(JSON_IMPORT);
+    expect(config).toContain('define: loweredUsing');
+    for (const pattern of READ_PATTERNS) {
+      expect(config).not.toMatch(pattern);
+    }
+  });
+
+  it('[LU-14] is imported by every package config next to the opt-out in its project', () => {
+    const folders = readdirSync(PACKAGES_DIR).filter((folder) => existsSync(configOf(folder)));
+    expect(folders).toContain('core');
+    for (const folder of folders) {
+      const config = readFileSync(configOf(folder), 'utf8');
+      expect(config, folder).toContain(JSON_IMPORT);
+      for (const pattern of READ_PATTERNS) {
+        expect(config, folder).not.toMatch(pattern);
+      }
+      expect(readJson(`packages/${folder}/project.json`), folder).toMatchObject({
+        implicitDependencies: ['!tools'],
+      });
+    }
   });
 });
 

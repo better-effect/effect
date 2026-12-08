@@ -273,7 +273,7 @@ describe('behaviour-coverage', () => {
   });
 
   it('[BC-13] default ledger is the 2,152-row ledger', () => {
-    expect(DEFAULT_LEDGER).toBe('docs/architecture/specs/behaviour-ledger-all.jsonl');
+    expect(DEFAULT_LEDGER).toBe('docs/specs/behaviour-ledger-all.jsonl');
     const repoRoot = path.resolve(import.meta.dirname, '../../..');
     const lines = readFileSync(path.join(repoRoot, DEFAULT_LEDGER), 'utf8')
       .split('\n')
@@ -286,10 +286,10 @@ describe('behaviour-coverage', () => {
       rows: { core: specRows('B-a-01') },
       specs: { 'core/test/a.spec.ts': "it('[B-scope-misc02-01] spawn', () => {});\n" },
     });
-    write(tree.tmp, 'docs/architecture/specs/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
+    write(tree.tmp, 'docs/specs/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
     write(
       tree.tmp,
-      'docs/architecture/specs/behaviour-ledger-all.jsonl',
+      'docs/specs/behaviour-ledger-all.jsonl',
       jsonl(specRows('B-a-01', 'B-scope-misc02-01')),
     );
     const result = await runWithDefaultLedger(tree);
@@ -302,10 +302,10 @@ describe('behaviour-coverage', () => {
       rows: { core: specRows('B-a-01') },
       specs: { 'core/test/a.spec.ts': "it('[B-does-not-exist] ghost', () => {});\n" },
     });
-    write(tree.tmp, 'docs/architecture/specs/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
+    write(tree.tmp, 'docs/specs/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
     write(
       tree.tmp,
-      'docs/architecture/specs/behaviour-ledger-all.jsonl',
+      'docs/specs/behaviour-ledger-all.jsonl',
       jsonl(specRows('B-a-01', 'B-scope-misc02-01')),
     );
     const result = await runWithDefaultLedger(tree);

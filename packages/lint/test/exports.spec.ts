@@ -4,6 +4,8 @@ import type { RuleName } from '../src/index.ts';
 import plugin from '../src/index.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
+import { noForeignFailRule } from '../src/rules/no-foreign-fail.ts';
+import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
 
 const ENTRY = '../src/index.ts';
@@ -16,16 +18,18 @@ async function loadEntry(): Promise<Readonly<Record<string, unknown>>> {
     : {};
 }
 
+const isLookup = (value: unknown): value is (id: string) => unknown => typeof value === 'function';
+
 function asEntries(value: unknown): readonly Record<string, unknown>[] {
   if (!Array.isArray(value)) return [];
   const rows: Record<string, unknown>[] = [];
-  for (const item of value as unknown[]) {
+  const items: readonly unknown[] = value;
+  for (const item of items) {
     if (typeof item === 'object' && item !== null) rows.push({ ...item });
   }
   return rows;
 }
 
-/** The runtime export names before the public types were added; the types must not change this list. */
 const RUNTIME_EXPORTS: readonly string[] = [
   'BORROWED_TYPESCRIPT_FILES',
   'CHECK_DEFAULTS',
@@ -48,10 +52,9 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'presetRowIds',
   'presets',
   'renderOxlintPreset',
-  'repoConfigs',
+  'rowOf',
 ];
 
-/** Every registered rule name; the exhaustive record type makes a missing or extra name a compile error. */
 const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-unsafe-transient': true,
   'core-mcwa-only': true,
@@ -89,6 +92,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-escaping-lease-value': true,
   'no-fail-without-return': true,
   'no-floating-op': true,
+  'no-foreign-fail': true,
   'no-floating-spawn': true,
   'no-generator-ops': true,
   'no-generic-error': true,
@@ -112,6 +116,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-retry-if': true,
   'no-runtime-sniffing': true,
   'kernel-boundary': true,
+  'no-weakmap-side-table': true,
   'airlock-at-edges': true,
   'no-shared-op-state': true,
   'no-signal-swallow': true,
@@ -127,6 +132,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-underscore-tag': true,
   'no-unfiltered-retry': true,
   'no-unlisted-secret': true,
+  'no-undeclared-use': true,
   'no-unmapped-failure': true,
   'no-unused-deps': true,
   'no-use-in-stream-callback': true,
@@ -182,6 +188,14 @@ describe('lint public entry', () => {
     });
   });
 
+  it('[CS-11c] rowOf finds a row and answers undefined for an unknown id', async () => {
+    const found = (await loadEntry())['rowOf'];
+    const rowOf = isLookup(found) ? found : undefined;
+    expect(typeof rowOf).toBe('function');
+    expect(rowOf?.('no-effect-import')).toMatchObject({ id: 'no-effect-import' });
+    expect(rowOf?.('made-up')).toBeUndefined();
+  });
+
   it('[exports] no wildcard re-exports', async () => {
     const source = await readFile(ENTRY_PATH, 'utf8');
     expect(source).not.toMatch(/export\s*\*/);
@@ -197,5 +211,13 @@ describe('lint public entry', () => {
 
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {
     expect(registry['kernel-boundary']).toBe(kernelBoundaryRule);
+  });
+
+  it('[registry] no-foreign-fail is registered as the no-foreign-fail rule module', () => {
+    expect(registry['no-foreign-fail']).toBe(noForeignFailRule);
+  });
+
+  it('[registry] no-weakmap-side-table is registered as the no-weakmap-side-table rule module', () => {
+    expect(registry['no-weakmap-side-table']).toBe(noWeakmapSideTableRule);
   });
 });

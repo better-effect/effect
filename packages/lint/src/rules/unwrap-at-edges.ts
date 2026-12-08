@@ -1,4 +1,12 @@
+import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
+import {
+  AIRLOCK_DIRS_DESCRIPTION,
+  borderReport,
+  findBorder,
+  isInBorder,
+} from '../kit/airlock-border.ts';
+import type { Border } from '../kit/airlock-border.ts';
 import { asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { coreCalleeOf, visibleVariable } from '../kit/core-callee.ts';
@@ -20,65 +28,67 @@ import { exportCallees } from '../kit/export-calls.ts';
 import { scopeOf } from '../kit/imports.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { messagesOf } from '../catalogue.ts';
-import { DEFAULT_BORDER_DIRS } from './airlock-at-edges.ts';
+import { DEFAULT_AIRLOCK_DIRS } from './airlock-at-edges.ts';
 
-/** Options of `unwrap-at-edges`. */
 export interface UnwrapAtEdgesOptions {
-  /** Directory names whose files are edge modules. */
   readonly edgeDirs: readonly string[];
-  /** Report every call of core's `unwrap` outside a border folder, not only one inside an op. */
   readonly anywhere: boolean;
-  /** Project-relative folders where a call is allowed under `anywhere`. */
-  readonly borderDirs: readonly string[];
-  /** Further project-relative folders where a call is allowed under `anywhere`. */
+  readonly airlockDirs: readonly string[];
   readonly allowDirs: readonly string[];
-  /** Project-relative modules that a relative import may name as core's `unwrap`. */
   readonly unwrapModules: readonly string[];
 }
 
-/** Without `anywhere` only a call inside an op body or an airlock callback is reported. */
 export const DEFAULT_UNWRAP_ANYWHERE = false;
 
-/** No folder beyond the border folders may call `unwrap`. */
-export const DEFAULT_UNWRAP_ALLOW_DIRS: readonly string[] = [];
+export const DEFAULT_UNWRAP_ALLOW_DIRS: readonly string[] = Object.freeze([]);
 
-/** The modules of core that declare `unwrap`. */
-export const DEFAULT_UNWRAP_MODULES: readonly string[] = [
+export const DEFAULT_UNWRAP_MODULES: readonly string[] = Object.freeze([
   'packages/core/src/result',
   'packages/core/src/index',
-];
+]);
 
-/** Default options. */
-export const DEFAULT_UNWRAP_AT_EDGES_OPTIONS: UnwrapAtEdgesOptions = {
+export const DEFAULT_UNWRAP_AT_EDGES_OPTIONS: UnwrapAtEdgesOptions = Object.freeze({
   edgeDirs: DEFAULT_EDGE_DIRS,
   anywhere: DEFAULT_UNWRAP_ANYWHERE,
-  borderDirs: DEFAULT_BORDER_DIRS,
+  airlockDirs: DEFAULT_AIRLOCK_DIRS,
   allowDirs: DEFAULT_UNWRAP_ALLOW_DIRS,
   unwrapModules: DEFAULT_UNWRAP_MODULES,
-};
+});
 
-const STRING_ITEMS = { type: 'array', items: { type: 'string', minLength: 1 } } as const;
+const STRING_ITEMS = Object.freeze({
+  type: 'array',
+  items: Object.freeze({ type: 'string', minLength: 1 }),
+} as const);
 
-const HOLDING_SLOTS: Readonly<Record<string, readonly string[]>> = {
-  MemberExpression: ['object'],
-  CallExpression: ['callee'],
-  NewExpression: ['callee'],
-  TaggedTemplateExpression: ['tag'],
-  TSNonNullExpression: ['expression'],
-  ClassDeclaration: ['superClass'],
-  ClassExpression: ['superClass'],
-  TSInstantiationExpression: ['expression'],
-  Decorator: ['expression'],
-};
+const HOLDING_SLOTS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  MemberExpression: Object.freeze(['object']),
+  CallExpression: Object.freeze(['callee']),
+  NewExpression: Object.freeze(['callee']),
+  TaggedTemplateExpression: Object.freeze(['tag']),
+  TSNonNullExpression: Object.freeze(['expression']),
+  ClassDeclaration: Object.freeze(['superClass']),
+  ClassExpression: Object.freeze(['superClass']),
+  TSInstantiationExpression: Object.freeze(['expression']),
+  Decorator: Object.freeze(['expression']),
+});
 
 function sameNode(left: unknown, right: unknown): boolean {
   if (!isRecord(left) || !isRecord(right) || left['type'] !== right['type']) return false;
   return rangeOf(left).join('-') === rangeOf(right).join('-');
 }
 
+interface DefinitionView {
+  readonly type: unknown;
+  readonly node: unknown;
+}
+
+function definitionOf(raw: unknown): DefinitionView | undefined {
+  return isRecord(raw) ? { type: raw['type'], node: raw['node'] } : undefined;
+}
+
 function argumentsOf(call: NodeRecord): readonly unknown[] {
   const args = call['arguments'];
-  return Array.isArray(args) ? (args as readonly unknown[]) : [];
+  return Array.isArray(args) ? args : [];
 }
 
 function hasTypeArguments(call: NodeRecord): boolean {
@@ -129,155 +139,166 @@ function readsMemberOnly(identifier: unknown): boolean {
   );
 }
 
-/** Reports `unwrap` inside an op body or airlock callback outside an edge module. */
-export const unwrapAtEdgesRule: YagniRule = defineYagniRule({
-  name: 'unwrap-at-edges',
-  meta: {
-    type: 'problem',
-    hasSuggestions: true,
-    schema: [
-      {
-        type: 'object',
-        properties: {
-          edgeDirs: { type: 'array', items: { type: 'string', minLength: 1 } },
-          anywhere: { type: 'boolean' },
-          borderDirs: { ...STRING_ITEMS, minItems: 1 },
-          allowDirs: STRING_ITEMS,
-          unwrapModules: STRING_ITEMS,
-        },
-        additionalProperties: false,
-      },
-    ],
-    docs: { description: 'Report unwrap inside an op body instead of at an edge.' },
-    messages: messagesOf('unwrap-at-edges'),
-  },
-  defaultOptions: [DEFAULT_UNWRAP_AT_EDGES_OPTIONS],
-  createOnce: (context) => {
-    let options = DEFAULT_UNWRAP_AT_EDGES_OPTIONS;
-    let names: CoreNames = new Map();
-    let wrappers: ReadonlySet<string> = new Set();
-    let exempt = false;
-    let isUnwrap: (callee: unknown) => boolean = () => false;
-
-    const insideOpOrAirlock = (call: NodeRecord): boolean => {
-      let current = call['parent'];
-      while (isRecord(current)) {
-        if (
-          isFunctionNode(current) &&
-          (isOpBody(current, names) || isAirlockCallback(current, names, wrappers))
-        ) {
-          return true;
-        }
-        current = current['parent'];
-      }
-      return false;
-    };
-
-    const awaitedRun = (call: NodeRecord): NodeRecord | undefined => {
-      const arg = argumentsOf(call)[0];
-      if (!isRecord(arg) || arg['type'] !== 'AwaitExpression') return undefined;
-      const inner = arg['argument'];
-      if (!isRecord(inner) || inner['type'] !== 'CallExpression') return undefined;
-      return coreExportOf(inner['callee'], names) === 'run' ? inner : undefined;
-    };
-
-    const targetOf = (inner: NodeRecord | undefined): NodeRecord | undefined => {
-      const target = inner === undefined ? undefined : argumentsOf(inner)[0];
-      return isRecord(target) && target['type'] !== 'SpreadElement' ? target : undefined;
-    };
-
-    const namesStayBound = (
-      call: NodeRecord,
-      inner: NodeRecord,
-      access: OpContextAccess,
-    ): boolean => {
-      if (coreCalleeOf(context.sourceCode)(inner['callee']) !== 'run') return false;
-      const variable = visibleVariable(scopeOf(context, call), access.name);
-      const body = opBodyAt(call, names);
-      const definition = variable?.defs[0] as { type?: unknown; node?: unknown } | undefined;
-      if (variable === undefined || body === undefined || definition?.type !== 'Parameter') {
-        return false;
-      }
-      if (!sameNode(definition.node, body)) return false;
-      if (variable.references.some((reference) => reference.isWrite())) return false;
-      return (
-        access.kind === 'destructured' ||
-        variable.references.every((reference) => readsMemberOnly(reference.identifier))
-      );
-    };
-
-    const rewriteIsSafe = (
-      call: NodeRecord,
-      inner: NodeRecord,
-      target: NodeRecord,
-      access: OpContextAccess,
-    ): boolean =>
-      namesStayBound(call, inner, access) &&
-      dropsNothing(call, inner) &&
-      bindsAsBefore(call, target);
-
-    const report = (node: Node, call: NodeRecord): void => {
-      const inner = awaitedRun(call);
-      const target = targetOf(inner);
-      const access = opContextAt(call, names);
-      const offer =
-        inner !== undefined &&
-        target !== undefined &&
-        access !== undefined &&
-        (!options.anywhere || rewriteIsSafe(call, inner, target, access));
-      if (!offer) {
-        context.report({ node, messageId: 'unwrapInOp' });
-        return;
-      }
-      const [start, end] = rangeOf(target);
-      const sub = context.sourceCode.text.slice(start, end);
-      const [callStart, callEnd] = rangeOf(call);
-      context.report({
-        node,
-        messageId: 'unwrapInOp',
-        suggest: [
-          {
-            messageId: 'useUse',
-            fix: (fixer) =>
-              fixer.replaceTextRange([callStart, callEnd], `await ${access.text}(${sub})`),
+function unwrapAtEdges(): YagniRule {
+  const rule = defineYagniRule({
+    name: 'unwrap-at-edges',
+    meta: {
+      type: 'problem',
+      hasSuggestions: true,
+      schema: [
+        {
+          type: 'object',
+          properties: {
+            edgeDirs: { type: 'array', items: { type: 'string', minLength: 1 } },
+            anywhere: { type: 'boolean' },
+            airlockDirs: {
+              ...STRING_ITEMS,
+              description: AIRLOCK_DIRS_DESCRIPTION,
+            },
+            allowDirs: STRING_ITEMS,
+            unwrapModules: STRING_ITEMS,
           },
-        ],
-      });
-    };
+          additionalProperties: false,
+        },
+      ],
+      docs: { description: 'Report unwrap inside an op body instead of at an edge.' },
+      messages: messagesOf('unwrap-at-edges'),
+    },
+    defaultOptions: [DEFAULT_UNWRAP_AT_EDGES_OPTIONS],
+    createOnce: (context) => {
+      let options = DEFAULT_UNWRAP_AT_EDGES_OPTIONS;
+      let names: CoreNames = new Map();
+      let wrappers: ReadonlySet<string> = new Set();
+      let exempt = false;
+      let isUnwrap: (callee: unknown) => boolean = () => false;
+      let border: Border | undefined;
 
-    return {
-      before(): void {
-        [options] = readOptions<readonly [UnwrapAtEdgesOptions]>(context, [
-          DEFAULT_UNWRAP_AT_EDGES_OPTIONS,
-        ]);
-        const { filename, cwd } = context;
-        exempt = options.anywhere
-          ? isUnderRootDir(filename, cwd, [...options.borderDirs, ...options.allowDirs])
-          : isTestFile(filename) || isEdgeFile(filename, cwd, options.edgeDirs);
-      },
-      Program(program: Node): void {
-        names = coreNames(program);
-        wrappers = airlockWrappers(program, names);
-        isUnwrap = options.anywhere
-          ? exportCallees(context, program, { name: 'unwrap', modules: options.unwrapModules })
-          : (callee) => coreExportOf(callee, names) === 'unwrap';
-      },
-      CallExpression(node: Node): void {
-        if (exempt) return;
-        const call = asRecord(node);
-        if (!isUnwrap(call['callee'])) return;
-        if (insideOpOrAirlock(call)) {
-          report(node, call);
+      const insideOpOrAirlock = (call: NodeRecord): boolean => {
+        let current = call['parent'];
+        while (isRecord(current)) {
+          if (
+            isFunctionNode(current) &&
+            (isOpBody(current, names) || isAirlockCallback(current, names, wrappers))
+          ) {
+            return true;
+          }
+          current = current['parent'];
+        }
+        return false;
+      };
+
+      const awaitedRun = (call: NodeRecord): NodeRecord | undefined => {
+        const arg = argumentsOf(call)[0];
+        if (!isRecord(arg) || arg['type'] !== 'AwaitExpression') return undefined;
+        const inner = arg['argument'];
+        if (!isRecord(inner) || inner['type'] !== 'CallExpression') return undefined;
+        return coreExportOf(inner['callee'], names) === 'run' ? inner : undefined;
+      };
+
+      const targetOf = (inner: NodeRecord | undefined): NodeRecord | undefined => {
+        const target = inner === undefined ? undefined : argumentsOf(inner)[0];
+        return isRecord(target) && target['type'] !== 'SpreadElement' ? target : undefined;
+      };
+
+      const namesStayBound = (
+        call: NodeRecord,
+        inner: NodeRecord,
+        access: OpContextAccess,
+      ): boolean => {
+        if (coreCalleeOf(context.sourceCode)(inner['callee']) !== 'run') return false;
+        const variable = visibleVariable(scopeOf(context, call), access.name);
+        const body = opBodyAt(call, names);
+        const definition = definitionOf(variable?.defs[0]);
+        if (variable === undefined || body === undefined || definition?.type !== 'Parameter') {
+          return false;
+        }
+        if (!sameNode(definition.node, body)) return false;
+        if (variable.references.some((reference) => reference.isWrite())) return false;
+        return (
+          access.kind === 'destructured' ||
+          variable.references.every((reference) => readsMemberOnly(reference.identifier))
+        );
+      };
+
+      const rewriteIsSafe = (
+        call: NodeRecord,
+        inner: NodeRecord,
+        target: NodeRecord,
+        access: OpContextAccess,
+      ): boolean =>
+        namesStayBound(call, inner, access) &&
+        (!options.anywhere || dropsNothing(call, inner)) &&
+        bindsAsBefore(call, target);
+
+      const report = (node: Node, call: NodeRecord): void => {
+        const inner = awaitedRun(call);
+        const target = targetOf(inner);
+        const access = opContextAt(call, names);
+        const offer =
+          inner !== undefined &&
+          target !== undefined &&
+          access !== undefined &&
+          rewriteIsSafe(call, inner, target, access);
+        if (!offer) {
+          context.report({ node, messageId: 'unwrapInOp' });
           return;
         }
-        if (options.anywhere) {
-          context.report({
-            node,
-            messageId: 'unwrapOutsideEdge',
-            data: { borders: options.borderDirs.join(', ') },
-          });
-        }
-      },
-    };
-  },
-});
+        const [start, end] = rangeOf(target);
+        const sub = context.sourceCode.text.slice(start, end);
+        const [callStart, callEnd] = rangeOf(call);
+        context.report({
+          node,
+          messageId: 'unwrapInOp',
+          suggest: [
+            {
+              messageId: 'useUse',
+              fix: (fixer) =>
+                fixer.replaceTextRange([callStart, callEnd], `await ${access.text}(${sub})`),
+            },
+          ],
+        });
+      };
+
+      return {
+        before(): void {
+          [options] = readOptions<readonly [UnwrapAtEdgesOptions]>(context, [
+            DEFAULT_UNWRAP_AT_EDGES_OPTIONS,
+          ]);
+          const { filename, cwd } = context;
+          exempt = options.anywhere
+            ? isUnderRootDir(filename, cwd, options.allowDirs)
+            : isTestFile(filename) || isEdgeFile(filename, cwd, options.edgeDirs);
+          border = undefined;
+        },
+        Program(program: Node): void {
+          names = coreNames(program);
+          wrappers = airlockWrappers(program, names);
+          isUnwrap = options.anywhere
+            ? exportCallees(context, program, { name: 'unwrap', modules: options.unwrapModules })
+            : (callee) =>
+                coreExportOf(callee, names) === 'unwrap' &&
+                coreCalleeOf(context.sourceCode)(callee) === 'unwrap';
+        },
+        CallExpression(node: Node): void {
+          if (exempt) return;
+          const call = asRecord(node);
+          if (!isUnwrap(call['callee'])) return;
+          if (options.anywhere) {
+            border ??= findBorder(context.filename, context.cwd, options.airlockDirs);
+            if (isInBorder(context.filename, context.cwd, border)) return;
+          }
+          if (border?.unreadable === undefined && insideOpOrAirlock(call)) {
+            report(node, call);
+            return;
+          }
+          if (border === undefined) return;
+          context.report({ node, ...borderReport(border, 'unwrapOutsideEdge') });
+        },
+      };
+    },
+  });
+  eslintCompatPlugin({ meta: { name: 'unwrap-at-edges' }, rules: { 'unwrap-at-edges': rule } });
+  return rule;
+}
+
+export const unwrapAtEdgesRule: YagniRule = Object.freeze(unwrapAtEdges());

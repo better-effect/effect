@@ -6,46 +6,36 @@ import { loadDefaultPlugin } from '../codemod.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding } from '../types.ts';
 
-/** Namespace under which the plugin runs inside the check. */
 const NAMESPACE = 'be';
 
-/** Prefix of the rule ids printed in findings. */
 export const FINDING_PREFIX = '@better-effect/';
 
-/** Name of the preset that defines what "migrated" means. */
 export const MIGRATE_PRESET = 'migrate-from-effect';
 
-/** CK-01 and CK-05 rules, used while the preset of the lint package is empty. */
-export const CK_SOURCE_RULES: readonly string[] = [
+export const CK_SOURCE_RULES: readonly string[] = Object.freeze([
   'no-effect-import',
   'no-generator-ops',
   'no-pipe-chains',
   'no-effect-data-shape',
   'no-duration-string',
-];
+]);
 
-/** The `migrate-*` rules are the codemod's fixers; a leftover import is already reported by `no-effect-import`, so the check does not repeat it per call site. */
 const CODEMOD_PREFIX = 'migrate-';
 
-/** Source files the check reads. */
 const SOURCE_GLOB = '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 
-/** Output folders, declaration files and CK-06 probes are not source. */
-const IGNORED: readonly string[] = [
+const IGNORED: readonly string[] = Object.freeze([
   '**/dist/**',
   '**/out-tsc/**',
   '**/coverage/**',
   '**/*.d.ts',
   '**/*.be-probe.ts',
-];
+]);
 
-/** What linting the sources found. */
 export interface LintOutcome {
   readonly findings: readonly CheckFinding[];
   readonly warnings: readonly CheckFinding[];
-  /** Source files read. */
   readonly files: number;
-  /** Source files with at least one finding. */
   readonly filesWithEffect: number;
 }
 
@@ -53,13 +43,16 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
 }
 
-/** Rule names (without prefix) that the preset switches on; empty when the preset has no rules yet. */
+function isList(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
+}
+
 function presetRuleNames(plugin: Readonly<Record<string, unknown>>): readonly string[] {
   const configs = plugin['configs'];
   const entries = isRecord(configs) ? configs[MIGRATE_PRESET] : undefined;
-  if (!Array.isArray(entries)) return [];
+  if (!isList(entries)) return [];
   const names: string[] = [];
-  for (const entry of entries as readonly unknown[]) {
+  for (const entry of entries) {
     const rules = isRecord(entry) ? entry['rules'] : undefined;
     if (!isRecord(rules)) continue;
     for (const [id, level] of Object.entries(rules)) {
@@ -86,7 +79,6 @@ function sourceRules(plugin: ESLint.Plugin): Linter.RulesRecord {
   return rules;
 }
 
-/** A parse or project-service failure: a warning when the file is outside the tsconfig, else a finding. */
 function fatalEntry(
   file: string,
   message: Linter.LintMessage,
@@ -110,13 +102,14 @@ function ruleFinding(file: string, message: Linter.LintMessage, ruleId: string):
   return { rule: `${FINDING_PREFIX}${name}`, file, line: message.line, message: message.message };
 }
 
-async function sourceLinter(cwd: string, fix: boolean): Promise<ESLint> {
+async function sourceLinter(cwd: string, fix: boolean, scoped: boolean): Promise<ESLint> {
   const plugin = await loadDefaultPlugin();
   const rules = sourceRules(plugin);
   return new ESLint({
     cwd,
     overrideConfigFile: true,
     fix,
+    errorOnUnmatchedPattern: !scoped,
     overrideConfig: [
       { ignores: [...IGNORED] },
       {
@@ -137,9 +130,14 @@ export interface LintFix {
   readonly text: string;
 }
 
-export async function lintFixes(cwd: string, ports: Ports): Promise<ReadonlyMap<string, LintFix>> {
-  const eslint = await sourceLinter(cwd, true);
-  const results = await eslint.lintFiles([resolve(cwd)]);
+export async function lintFixes(
+  cwd: string,
+  ports: Ports,
+  scope: readonly string[],
+): Promise<ReadonlyMap<string, LintFix>> {
+  const eslint = await sourceLinter(cwd, true, scope.length > 0);
+  const inputs = scope.length === 0 ? [resolve(cwd)] : scope.map((entry) => resolve(cwd, entry));
+  const results = await eslint.lintFiles(inputs);
   const candidates = results
     .filter((result) => result.output !== undefined)
     .map((result) => result.filePath)
@@ -156,7 +154,7 @@ export async function lintFixes(cwd: string, ports: Ports): Promise<ReadonlyMap<
 }
 
 export async function lintSources(cwd: string): Promise<LintOutcome> {
-  const eslint = await sourceLinter(cwd, false);
+  const eslint = await sourceLinter(cwd, false, false);
   const results = await eslint.lintFiles([resolve(cwd)]);
   const findings: CheckFinding[] = [];
   const warnings: CheckFinding[] = [];

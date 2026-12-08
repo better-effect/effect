@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 import { join, posix } from 'node:path';
 import { argv } from 'node:process';
+import { NamedError, op, runMain } from '@better-effect/core';
+import { attempt } from './airlocks/attempt.ts';
+import { nodeIo } from './airlocks/node.ts';
 import { runBenchCommand } from './bench-command.ts';
 import { runCheckCommand, parseCheckArgs } from './check.ts';
 import { ExitCode } from './exit-codes.ts';
-import { nodeIo } from './node-ports.ts';
 import type { Io } from './ports.ts';
 import { loadProject } from './project.ts';
 import { REPORT_DIR } from './report.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
 
-export const COMMANDS: readonly string[] = ['upgrade', 'check', 'bench', 'report'];
+export const COMMANDS: readonly string[] = Object.freeze(['upgrade', 'check', 'bench', 'report']);
 
 export const USAGE = `Usage: better-effect <command> [options]
 
@@ -52,26 +54,40 @@ async function runUpgrade(args: readonly string[], io: Io): Promise<ExitCode> {
   return code;
 }
 
-interface SummaryCounts {
-  readonly summary?: { readonly byOutcome?: Readonly<Record<string, number>> };
+const NO_REPORT_LINE = 'sites: no report was written';
+const SITE_OUTCOMES: readonly string[] = Object.freeze([
+  'exact',
+  'inferred',
+  'defaulted',
+  'fallback',
+]);
+
+function propertyOf(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 }
 
-/** Five lines at most: the exit code, the site counts by outcome and where the report is. */
-async function summaryOf(code: ExitCode, reportDir: string, io: Io): Promise<string> {
-  const lines = [`better-effect upgrade: exit code ${String(code)}`];
-  try {
-    const parsed: unknown = JSON.parse(
-      await io.fs.readText(join(io.cwd, reportDir, 'report.json')),
-    );
-    const counts = (parsed as SummaryCounts).summary?.byOutcome ?? {};
-    const text = ['exact', 'inferred', 'defaulted', 'fallback']
-      .map((name) => `${name} ${String(counts[name] ?? 0)}`)
-      .join(' · ');
-    lines.push(`sites: ${text}`);
-  } catch {
-    lines.push('sites: no report was written');
+function sitesLine(report: string): string {
+  const parsed: unknown = JSON.parse(report);
+  if (parsed === null) {
+    return NO_REPORT_LINE;
   }
-  lines.push(`report: ${posix.join(reportDir, 'report.md')}`);
+  const byOutcome = propertyOf(propertyOf(parsed, 'summary'), 'byOutcome');
+  const text = SITE_OUTCOMES.map((name) => {
+    const count = propertyOf(byOutcome, name);
+    return `${name} ${String(typeof count === 'number' ? count : 0)}`;
+  }).join(' · ');
+  return `sites: ${text}`;
+}
+
+async function summaryOf(code: ExitCode, reportDir: string, io: Io): Promise<string> {
+  const read = await attempt(async () =>
+    sitesLine(await io.fs.readText(join(io.cwd, reportDir, 'report.json'))),
+  );
+  const lines = [
+    `better-effect upgrade: exit code ${String(code)}`,
+    read.ok ? read.value : NO_REPORT_LINE,
+    `report: ${posix.join(reportDir, 'report.md')}`,
+  ];
   return `${lines.join('\n')}\n`;
 }
 
@@ -85,15 +101,15 @@ async function runReport(io: Io): Promise<ExitCode> {
   return ExitCode.OK;
 }
 
-export function main(args: readonly string[], io: Io): Promise<ExitCode> {
+export async function main(args: readonly string[], io: Io): Promise<ExitCode> {
   const [command, ...rest] = args;
   if (command === '--help' || command === '-h') {
     io.out(USAGE);
-    return Promise.resolve(ExitCode.OK);
+    return ExitCode.OK;
   }
   if (command === undefined || !COMMANDS.includes(command)) {
     io.err(command === undefined ? USAGE : `Unknown command: ${command}\n\n${USAGE}`);
-    return Promise.resolve(ExitCode.USAGE);
+    return ExitCode.USAGE;
   }
   switch (command) {
     case 'upgrade':
@@ -110,43 +126,45 @@ export function main(args: readonly string[], io: Io): Promise<ExitCode> {
 const INTERNAL_ERROR_PREFIX = 'better-effect: internal error: ';
 const UNSHOWABLE_REJECTION = 'the rejection value cannot be turned into text';
 
-/** The report line of a rejection. A value that cannot be turned into text still gets a line. */
-function internalErrorLine(error: unknown): string {
-  try {
-    const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
-    return `${INTERNAL_ERROR_PREFIX}${detail}\n`;
-  } catch {
-    return `${INTERNAL_ERROR_PREFIX}${UNSHOWABLE_REJECTION}\n`;
-  }
+class CommandFailed extends NamedError('CommandFailed')<{ readonly code: number }> {}
+
+async function internalErrorLine(error: unknown): Promise<string> {
+  const detail = await attempt(() =>
+    error instanceof Error ? (error.stack ?? error.message) : String(error),
+  );
+  return `${INTERNAL_ERROR_PREFIX}${detail.ok ? detail.value : UNSHOWABLE_REJECTION}\n`;
 }
 
-/** A sink that throws changes nothing: the exit code already says that the run failed. */
-function reportRejection(error: unknown, report: (text: string) => void): void {
-  try {
-    report(internalErrorLine(error));
-  } catch {
-    // There is no second place to report to, and the caller still has to set the exit code.
-  }
-}
-
-/** The exit code of a run; an unexpected rejection is reported and becomes the internal-error code. */
-export const exitCodeOf: (
+export async function exitCodeOf(
   pending: Promise<number>,
   report: (text: string) => void,
-) => Promise<number> = async (pending, report) => {
-  try {
-    return await pending;
-  } catch (error) {
-    reportRejection(error, report);
-    return ExitCode.INTERNAL;
+): Promise<number> {
+  const settled = await attempt(async () => await pending);
+  if (settled.ok) {
+    return settled.value;
   }
-};
-
-// A promise chain, because the published build has no top-level await.
-if (argv[1] === import.meta.filename) {
-  void exitCodeOf(main(argv.slice(2), nodeIo(process.cwd())), (text) => {
-    process.stderr.write(text);
-  }).then((code) => {
-    process.exitCode = code;
+  await attempt(async () => {
+    report(await internalErrorLine(settled.error));
   });
+  return ExitCode.INTERNAL;
+}
+
+async function runCli(): Promise<number> {
+  return main(argv.slice(2), nodeIo(process.cwd()));
+}
+
+async function startCli(): Promise<number> {
+  return exitCodeOf(runCli(), (text) => {
+    process.stderr.write(text);
+  });
+}
+
+if (argv[1] === import.meta.filename) {
+  runMain(
+    op<{ errors: CommandFailed }>('better-effect')(async (context) => {
+      const code = await startCli();
+      return code === ExitCode.OK ? undefined : context.fail(new CommandFailed({ code }));
+    }),
+    { exitCode: ({ code }) => code, report: false, signals: [] },
+  );
 }
