@@ -93,3 +93,25 @@ export function isValueExport(
 ): boolean {
   return givesValue(checker, moduleSymbol, name, new Set());
 }
+
+export interface EntryExport {
+  readonly name: string;
+  readonly target: ts.Symbol;
+  readonly value: boolean;
+}
+
+export function entryExports(
+  program: ts.Program,
+  entry: { readonly file: string },
+): readonly EntryExport[] {
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(entry.file);
+  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
+  if (moduleSymbol === undefined) return [];
+  return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
+    name: exported.name,
+    target:
+      (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
+    value: isValueExport(checker, moduleSymbol, exported.name),
+  }));
+}
