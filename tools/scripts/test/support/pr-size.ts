@@ -32,6 +32,10 @@ export const FAILURE = 'added lines is above the limit of';
 
 export const TRAILER = 'Formatter-only: true';
 
+export const RENAME_TRAILER = 'Rename-only:';
+
+export const NO_RENAME_CLAIM = 'Rename-only claim does not hold for';
+
 export const BODY_LINES = 300;
 
 export const SHORT_SHA = 7;
@@ -98,6 +102,15 @@ export function commit(repo: Repo, files: Files = {}, message = 'change'): strin
 
 export function claim(repo: Repo, files: Files = {}): string {
   return commit(repo, files, `style: format\n\n${TRAILER}`);
+}
+
+export function usage(count: number, name: string): string {
+  return Array.from({ length: count }, (_, index) => `step(${name}, ${String(index)});\n`).join('');
+}
+
+export function renameCommit(repo: Repo, files: Files, names: readonly string[]): string {
+  const trailers = names.map((name) => `${RENAME_TRAILER} ${name}`).join('\n');
+  return commit(repo, files, `refactor: rename\n\n${trailers}`);
 }
 
 export function repository(base: Files = {}): Repo {

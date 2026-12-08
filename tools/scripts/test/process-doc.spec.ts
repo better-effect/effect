@@ -347,4 +347,11 @@ describe('process documents state the queued decisions', () => {
     expectStates(AGENTS, '- **No comments in code', ...LINT_EXCEPTION);
     expectStates(CODE_REVIEW, '4. **Standards.**', ...LINT_EXCEPTION);
   });
+
+  it('[PD-23] a proven rename-only commit is not counted against the size limit', () => {
+    expectStates(AGENTS, '- One issue is one concern', 'Rename-only', 'pr-size', 2426);
+    blockStates(PROCESS, '**Rename repair', 'pr-size', 'not counted', 2426);
+    expectStates(PROCESS, '| I07 ', 'Rename-only', 'pr-size');
+    expectStates(PROCESS, '| P09 ', 'Rename-only', 'pr-size');
+  });
 });
