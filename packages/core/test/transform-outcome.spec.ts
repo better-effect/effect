@@ -49,7 +49,7 @@ describe('core/transform', () => {
   it('[B-Cause-coreconc01-04] mapError leaves an ok outcome untouched', async () => {
     const f = spy((e: never) => e);
     const outcome = await settledPlain(mapError(returns('v'), f.fn));
-    expect(outcome).toEqual({ kind: 'ok', value: 'v' });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: 'v' });
     expect(f.calls).toHaveLength(0);
   });
 
@@ -117,7 +117,7 @@ describe('core/transform', () => {
     });
     expect(f1.calls).toHaveLength(1);
     expect(f2.calls).toHaveLength(0);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'stop' });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'stop' });
   });
 
   const guardRows = ['tap', 'map', 'orElse'] as const;
@@ -141,7 +141,7 @@ describe('core/transform', () => {
       }
       const outcome = await settledPlain(wrapped, { signal: controller.signal });
       expect(spyFn.calls).toHaveLength(0);
-      expect(outcome).toEqual({ kind: 'aborted', reason: 'stop' });
+      expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'stop' });
     });
   }
 
