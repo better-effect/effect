@@ -12,6 +12,9 @@
   "references": [
     {
       "path": "../packages/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/release-version/tsconfig.lib.json"
     }
   ]
 }

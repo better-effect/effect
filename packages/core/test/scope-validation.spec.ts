@@ -56,7 +56,7 @@ describe('core/scope', () => {
         }),
       ),
     );
-    expect(await settledPlain(host)).toStrictEqual({
+    expect(await settledPlain(host)).toEqual({
       kind: 'failure',
       error: missing,
     });

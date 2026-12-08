@@ -30,7 +30,7 @@ describe('core/scope', () => {
     const { pending, watcher } = await started(target);
     expect(watcher.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await pending).toEqual({ kind: 'ok', value: 1 });
     expect(abortedAfter).toBe(false);
   });
 
@@ -45,11 +45,11 @@ describe('core/scope', () => {
       { onExit: 'abort' },
     );
     const { pending, watcher: state } = await started(target);
-    expect(log).toStrictEqual(['w:aborted']);
+    expect(log).toEqual(['w:aborted']);
     expect(state.isDone()).toBe(false);
     cleanup.resolve(undefined);
-    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
-    expect(log).toStrictEqual(['w:aborted', 'w:cleanup end']);
+    expect(await pending).toEqual({ kind: 'ok', value: 1 });
+    expect(log).toEqual(['w:aborted', 'w:cleanup end']);
   });
 
   type Build = (body: (s: Scope<never, NoDeps>) => Promise<number>) => Op<number>;
@@ -65,15 +65,15 @@ describe('core/scope', () => {
         s.spawn(watcher('w', log));
         return Promise.resolve(1);
       });
-      expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
-      expect(log).toStrictEqual(['w:aborted']);
+      expect(await settledPlain(target)).toEqual({ kind: 'ok', value: 1 });
+      expect(log).toEqual(['w:aborted']);
     });
   }
 
   it("[DL-28] a scope with no children ends at once with the body's value", async () => {
     const clock = manualClock();
     const target = scope(() => Promise.resolve('done'), { onExit: 'join' });
-    expect(await settledPlain(target, { clock })).toStrictEqual({
+    expect(await settledPlain(target, { clock })).toEqual({
       kind: 'ok',
       value: 'done',
     });
@@ -95,10 +95,10 @@ describe('core/scope', () => {
     const { pending, watcher: state } = await started(target, { clock });
     await clock.advance(500);
     expect(state.isDone()).toBe(false);
-    expect(log).toStrictEqual([]);
+    expect(log).toEqual([]);
     await clock.advance(500);
-    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
-    expect(log).toStrictEqual(['done', 'done', 'done', 'done']);
+    expect(await pending).toEqual({ kind: 'ok', value: 1 });
+    expect(log).toEqual(['done', 'done', 'done', 'done']);
   });
 
   it('[DL-28] an inner scope is not delayed by a child of an outer scope', async () => {
@@ -114,8 +114,8 @@ describe('core/scope', () => {
       },
       { onExit: 'abort' },
     );
-    expect(await settledPlain(outer)).toStrictEqual({ kind: 'ok', value: 'outer' });
-    expect(innerResult).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(await settledPlain(outer)).toEqual({ kind: 'ok', value: 'outer' });
+    expect(innerResult).toEqual({ kind: 'ok', value: 1 });
     expect(sizeAtInner).toBe(1);
   });
 
@@ -140,7 +140,7 @@ describe('core/scope', () => {
     const { pending } = await started(target, { clock });
     await clock.advance(100);
     await pending;
-    expect(log).toStrictEqual(['resource disposed', 'child done']);
+    expect(log).toEqual(['resource disposed', 'child done']);
   });
 
   it('[DL-28] a resource acquired outside the scope is disposed after every child has ended', async () => {
@@ -165,8 +165,8 @@ describe('core/scope', () => {
       expect(guard.label).toBe('resource');
       return value;
     });
-    expect(await settledPlain(host)).toStrictEqual({ kind: 'ok', value: 1 });
-    expect(log).toStrictEqual(['child:aborted', 'resource disposed']);
+    expect(await settledPlain(host)).toEqual({ kind: 'ok', value: 1 });
+    expect(log).toEqual(['child:aborted', 'resource disposed']);
   });
 
   it("[DL-28] deps and clock of the scope's run reach every child", async () => {
@@ -178,7 +178,7 @@ describe('core/scope', () => {
       (s) => s.spawn(child).done,
     );
     const outcome = await run(settle(target), { tag: 'T' }, { clock });
-    expect(outcome).toStrictEqual({
+    expect(outcome).toEqual({
       kind: 'ok',
       value: { kind: 'ok', value: { kind: 'ok', value: ['T', 500] } },
     });

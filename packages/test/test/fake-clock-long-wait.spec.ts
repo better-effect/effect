@@ -2,22 +2,19 @@ import { getEventListeners } from 'node:events';
 import { op, run, timeout, TimeoutLimitError } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { fakeClock } from '../src/fake-clock.ts';
 import type { FakeClock } from '../src/fake-clock.ts';
 import { early, untilAborted, watch } from './support/async.ts';
 import { controlledHost, drain } from './support/host-timers.ts';
 import type { ControlledHost } from './support/host-timers.ts';
 
-/** The longest delay one host timer holds. */
 const LIMIT = 2_147_483_647;
-/** The fixed `now()` of every clock of these cases. */
 const NOW = 7;
-/** How late the late timer of FW-08 fires. */
 const LATE = 60_000;
 
 let installed: ControlledHost | undefined;
 
-/** Installs the controlled host; call it before the clock is made. */
 function useHost(): ControlledHost {
   installed = controlledHost();
   return installed;
@@ -42,7 +39,6 @@ function sleeping(clock: FakeClock, ms: number, signal?: AbortSignal): Sleeping 
   return { pending, isDone: watch(pending).isDone };
 }
 
-/** The sleep has ended by now, and it resolved: `isDone` alone is also true after a rejection. */
 async function expectResolved(sleep: Sleeping): Promise<void> {
   expect(sleep.isDone()).toBe(true);
   await expect(sleep.pending).resolves.toBeUndefined();
@@ -54,14 +50,12 @@ function abortListeners(signal: AbortSignal): number {
 
 interface Waiting {
   readonly target: Op<never>;
-  /** True once the signal of the op has aborted. */
   isAborted(): boolean;
 }
 
-/** An op that waits until its own signal aborts. */
 function waitingForAbort(): Waiting {
   let seen: AbortSignal | undefined;
-  const target = op('fake-long-wait-abort')<never>((ctx) => {
+  const target = op('fake-long-wait-abort')<never>(async (ctx) => {
     seen = ctx.signal;
     return untilAborted(ctx.signal);
   });
@@ -136,7 +130,7 @@ describe('test/fake-clock-long-wait', () => {
     '[FW-05] a wait without a reachable end lasts until its signal aborts: %s',
     async (ms) => {
       const host = useHost();
-      const controller = new AbortController();
+      const controller = abortController();
       const reason = new Error('stop');
       const sleep = sleeping(realClock(), ms, controller.signal);
       const listening = abortListeners(controller.signal);
@@ -156,13 +150,13 @@ describe('test/fake-clock-long-wait', () => {
 
   it('[FW-06] an abort during a later part ends the wait', async () => {
     const host = useHost();
-    const controller = new AbortController();
+    const controller = abortController();
     const reason = new Error('stop');
     const sleep = sleeping(realClock(), 2 * LIMIT + 5, controller.signal);
     await host.fireOnTime();
     controller.abort(reason);
     await drain();
-    expect(host.states()).toEqual(['fired', 'cleared']);
+    expect(host.timers.map((timer) => timer.state)).toEqual(['fired', 'cleared']);
     await expect(sleep.pending).rejects.toBe(reason);
     expect(host.delays()).toEqual([LIMIT, LIMIT]);
     expect(abortListeners(controller.signal)).toBe(0);

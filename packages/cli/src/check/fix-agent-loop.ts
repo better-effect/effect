@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import type { CheckOptions, check } from '../check.ts';
 import { attempt } from '../airlocks/attempt.ts';
@@ -191,7 +192,7 @@ async function oneBatch(run: AgentRun, live: ScopedCheck, batch: number): Promis
   const { ports, project } = run;
   if (!(await ports.git.isClean(project.cwd))) return stopped(BETWEEN_LINE);
   const start = await ports.git.headSha(project.cwd);
-  const name = `${CHECKOUT_PREFIX}${ports.clock.nowMs().toString(36)}-${String(batch)}`;
+  const name = `${CHECKOUT_PREFIX}${randomUUID()}-${String(batch)}`;
   const dir = join(dirname(project.cwd), name);
   const added = await addCheckout(ports, project.cwd, dir, start);
   if (!added.ok) {

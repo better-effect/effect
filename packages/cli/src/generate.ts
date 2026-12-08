@@ -1,6 +1,7 @@
 import { join, posix } from 'node:path';
 import { durationTemplate } from './templates/duration.ts';
 import { flipTemplate } from './templates/flip.ts';
+import { fsTemplate } from './templates/fs.ts';
 import { lambdaTemplate } from './templates/lambda.ts';
 import { logTemplate } from './templates/log.ts';
 import { mainTemplate } from './templates/main.ts';
@@ -31,6 +32,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'airlocks/pg.ts': Object.freeze(sqlTemplate('pg')),
   'airlocks/mysql.ts': Object.freeze(sqlTemplate('mysql')),
   'airlocks/sqlite.ts': Object.freeze(sqlTemplate('sqlite')),
+  'airlocks/fs.ts': fsTemplate,
 });
 
 const SOURCE_EXTENSION = Object.freeze(/\.(?:ts|mts|js|mjs)$/);

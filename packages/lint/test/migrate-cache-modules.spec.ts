@@ -88,16 +88,16 @@ function declaredVariables(file: string, text: string): readonly string[] {
 describe('lint/migrate-cache-modules', () => {
   it('[MC-01] [regression] the entry keeps its two runtime exports (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
     expect(entry[KEY_NAME]).toBe(KEY_VALUE);
   });
 
   it('[MC-02] each module exports its own names and the entry passes the key name on (valid)', async () => {
     expect(missingModules()).toEqual([]);
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
-      expect(Object.keys(await load(name)).sort(), name).toEqual([...exported].sort());
+      expect(Object.keys(await load(name)).toSorted(), name).toEqual([...exported].toSorted());
     }
     const keyModule = await load(KEY_MODULE);
     expect(entry[KEY_NAME]).toBe(keyModule[KEY_NAME]);

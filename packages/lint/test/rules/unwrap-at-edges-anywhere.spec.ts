@@ -1,9 +1,11 @@
-import { describe, expect, it } from '@rstest/core';
+import { cwd } from 'node:process';
+import { afterAll, describe, expect, it } from '@rstest/core';
 import { rowOf } from '../../src/catalogue.ts';
 import { unwrapAtEdgesRule } from '../../src/rules/unwrap-at-edges.ts';
 import type { RuleOptions } from '../../src/types.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
+import { makeProjects, removeProjects } from '../support/airlock-projects.ts';
 import { reportAt, reportWithSuggestions } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { optionsError } from '../support/options.ts';
@@ -11,12 +13,19 @@ import { optionsError } from '../support/options.ts';
 const NAME = 'unwrap-at-edges';
 const OUTSIDE = 'unwrapOutsideEdge';
 const IN_OP = 'unwrapInOp';
-const DEFAULT_BORDERS = 'src/airlocks, packages/*/src/airlocks';
+const UNREADABLE = 'borderConfigUnreadable';
+const DEFAULT_BORDERS = 'src/airlocks';
 const FILE = 'src/policy.ts';
 const OP_FILE = 'src/f.ts';
 const ANY: unknown[] = [{ anywhere: true }];
 const KERNEL: unknown[] = [{ anywhere: true, allowDirs: ['packages/kernel'] }];
-const GATEWAYS: unknown[] = [{ anywhere: true, borderDirs: ['src/gateways'] }];
+const GATEWAYS: unknown[] = [{ anywhere: true, airlockDirs: ['src/gateways'] }];
+
+const projects = makeProjects();
+
+afterAll(() => {
+  removeProjects(projects);
+});
 
 const lines = (...rows: readonly string[]): string => rows.join('\n');
 const CORE = "import { unwrap } from '@better-effect/core';";
@@ -35,7 +44,7 @@ const BEHAVIOURS = {
   'UE-01': 'a top-level call outside a border folder is reported',
   'UE-02': 'a spec, a path that leaves a border and the kernel without allowDirs are reported',
   'UE-03': 'a call in a border folder or an allowed folder is fine',
-  'UE-04': 'the border folders are an option',
+  'UE-04': 'airlockDirs adds border folders to the detected one',
   'UE-05': 'a renamed import, a namespace member and a const alias are followed',
   'UE-06': 'the unwrap of core imported by a relative path is judged',
   'UE-07': 'what is not a call of the unwrap of core is not judged',
@@ -44,12 +53,17 @@ const BEHAVIOURS = {
   'UE-13': 'use is offered only while the names it writes still mean the op context',
   'UE-14': 'use is offered only when the rewrite drops nothing the call says',
   'UE-15': 'use is offered only where the new text binds the same way',
+  'UE-16': 'a project whose configuration cannot be read is reported with the reason',
+  'UE-17': 'without anywhere an unreadable configuration changes nothing',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
 
+const shown = (filename: string): string =>
+  filename.startsWith(projects.root) ? projects.labelOf(filename) : filename;
+
 const title = (id: Behaviour, validity: string, filename: string, code: string): string =>
-  `[${id}] ${BEHAVIOURS[id]} (${validity}), ${filename}: ${code.split('\n').slice(1).join(' ')}`;
+  `[${id}] ${BEHAVIOURS[id]} (${validity}), ${shown(filename)}: ${code.split('\n').slice(1).join(' ')}`;
 
 const allowed = (
   id: Behaviour,
@@ -112,9 +126,10 @@ const ALIAS = 'const close = unwrap;';
 
 const valid: readonly ValidCase[] = [
   allowed('UE-03', 'src/airlocks/arguments.ts', TOP),
-  allowed('UE-03', 'packages/cache/src/airlocks/a/b.ts', TOP),
+  allowed('UE-03', projects.at('nx', 'src/airlocks/a/b.ts'), TOP),
   allowed('UE-03', 'packages/kernel/src/a.ts', topFrom('@better-effect/kernel'), KERNEL),
   allowed('UE-04', 'src/gateways/a.ts', TOP, GATEWAYS),
+  allowed('UE-04', 'src/airlocks/a.ts', TOP, GATEWAYS),
   allowed(
     'UE-07',
     FILE,
@@ -143,6 +158,11 @@ const valid: readonly ValidCase[] = [
     code: TOP,
   },
   allowed('UE-09', FILE, TOP, [{ anywhere: false }]),
+  {
+    name: `[UE-17][regression] ${BEHAVIOURS['UE-17']} (valid), a broken project with no options`,
+    filename: projects.at('broken', 'src/x.ts'),
+    code: TOP,
+  },
 ];
 
 const OFFERED_AT: ExpectedReport = {
@@ -164,7 +184,15 @@ const places: readonly InvalidCase[] = [
   reported('UE-02', 'test/airlocks/policy.spec.ts', TOP, [outside(2, 22)]),
   reported('UE-02', 'src/airlocks/../policy.ts', TOP, [outside(2, 22)]),
   reported('UE-02', 'packages/kernel/src/a.ts', TOP, [outside(2, 22)]),
-  reported('UE-04', 'src/airlocks/a.ts', TOP, [outside(2, 22, 'src/gateways')], GATEWAYS),
+  reported(
+    'UE-04',
+    'src/other/a.ts',
+    TOP,
+    [outside(2, 22, 'src/airlocks, src/gateways')],
+    GATEWAYS,
+  ),
+  reported('UE-16', projects.at('broken', 'src/x.ts'), TOP, [reportAt(UNREADABLE, 2, 22)]),
+  reported('UE-16', projects.at('unreadable', 'src/x.ts'), TOP, [reportAt(UNREADABLE, 2, 22)]),
   reported(
     'UE-05',
     FILE,
@@ -295,7 +323,7 @@ runRuleCases(
   NAME,
   unwrapAtEdgesRule,
   { valid, invalid: [...places, ...names, ...dropping, ...positions] },
-  { hosts: ['eslint', 'oxlint'] },
+  { hosts: ['eslint', 'oxlint'], cwd: cwd() },
 );
 
 describe(`${NAME} anywhere catalogue and options`, () => {
@@ -309,13 +337,15 @@ describe(`${NAME} anywhere catalogue and options`, () => {
     expect(
       errorOf({
         anywhere: true,
-        borderDirs: ['x'],
+        airlockDirs: ['x'],
         allowDirs: ['packages/kernel'],
         unwrapModules: ['a'],
       }),
     ).toBeUndefined();
     expect(errorOf({ anywhere: 'yes' })).toContain('should be boolean');
-    expect(errorOf({ borderDirs: [] })).toContain('should NOT have fewer than 1 items');
+    expect(errorOf({ airlockDirs: [] })).toBeUndefined();
+    expect(errorOf({ airlockDirs: [''] })).toContain('should NOT be shorter than 1 characters');
+    expect(errorOf({ borderDirs: ['x'] })).toContain('should NOT have additional properties');
     expect(errorOf({ allowDirs: [''] })).toContain('should NOT be shorter than 1 characters');
     expect(errorOf({ unwrapModules: 'a' })).toContain('should be array');
   });

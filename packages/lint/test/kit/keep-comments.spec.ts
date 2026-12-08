@@ -1,5 +1,6 @@
 import assert from 'node:assert';
 import { describe, expect, it } from '@rstest/core';
+import { defineRule, eslintCompatPlugin } from '@oxlint/plugins';
 import type { Rule } from '@oxlint/plugins';
 import type { Linter } from 'eslint';
 import { RuleTester as OxlintRuleTester } from 'oxlint/plugins-dev';
@@ -184,6 +185,25 @@ describe('keepingComments', () => {
     const code = `missing(); ${SAME_LINE_BLOCK} old(1 // why\n);`;
     expect(outcome(replacingProbe('next(1)'), code, { directivesChecked: true })).toEqual(
       untouched(code),
+    );
+  });
+
+  it('[KM-40] keeps a comment for a rule object that already carries create', () => {
+    const loaded = defineRule({
+      meta: { type: 'suggestion', fixable: 'code', schema: [], messages: { site: 'site' } },
+      createOnce(context) {
+        return {
+          CallExpression(call) {
+            if (call.callee.type !== 'Identifier' || call.callee.name !== 'old') return;
+            context.report({ node: call, messageId: 'site', fix: replacing('next(a)')(call, '') });
+          },
+        };
+      },
+    });
+    eslintCompatPlugin({ meta: { name: 'loaded' }, rules: { site: loaded } });
+    expect(loaded).toHaveProperty('create');
+    expect(fixed(keepingComments(loaded), 'export const value = old(a /* why */);').output).toBe(
+      '/* why */ export const value = next(a);',
     );
   });
 });

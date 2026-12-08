@@ -113,7 +113,7 @@ function unresolvedSites(
       }
     }
   }
-  return [...found].sort();
+  return [...found].toSorted();
 }
 
 const GAP_SITES: ReadonlySet<string> = new Set(KNOWN_GAPS.map((gap) => gap.site));
@@ -170,11 +170,11 @@ describe('site-key guard (T-1293)', () => {
       column: 1,
       hasFix: true,
     };
-    expect(resolveKey('c.clear();', site, { 'migrate-cache/autoCacheMember': 'Cache.nope' })).toBe(
-      undefined,
-    );
+    expect(
+      resolveKey('c.clear();', site, { 'migrate-cache/autoCacheMember': 'Cache.nope' }),
+    ).toBeUndefined();
     expect(resolveKey('Cache.get(c, k);', site, {})).toBe('Cache.get');
-    expect(resolveKey('', site, {})).toBe(undefined);
+    expect(resolveKey('', site, {})).toBeUndefined();
   });
 
   it('[site-key-guard] a message that wins over its source text is keyed by the message (T-1415)', () => {

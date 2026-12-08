@@ -135,7 +135,7 @@ describe('check-pr-frozen with a baseline', () => {
     commit(repo.cwd, 'edit one feature file', { [first]: 'Feature: op changed\n' });
     remove(repo.cwd, 'delete the other', [second]);
     const changed = git(repo.cwd, ['diff', '--name-only', repo.baseSha, 'HEAD']).split('\n');
-    expect(changed.sort()).toEqual([first, second]);
+    expect(changed.toSorted()).toEqual([first, second]);
     const result = runGate(repo.cwd, ready(PLAIN_BODY, repo.baseSha));
     expectEnding(result, 0, NOT_NEEDED_NOTICE);
   });

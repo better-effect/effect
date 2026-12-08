@@ -42,7 +42,7 @@ const expected = (line: number, name: string, file: string = DEMO_FILE) => ({
 });
 
 const byName = <T extends { readonly name: string }>(list: readonly T[]): readonly T[] =>
-  [...list].sort((left, right) => left.name.localeCompare(right.name, 'en'));
+  [...list].toSorted((left, right) => left.name.localeCompare(right.name, 'en'));
 
 function only<T>(list: readonly T[]): T {
   const [first] = list;
@@ -234,7 +234,9 @@ describe('lint-api/signal-in-options', () => {
         expected(4, 'Remote.go'),
       ]);
       const carrying = sitesOf(root).filter((site) => site.signals.length > 0);
-      expect(carrying.map(({ name, exportName }) => `${name} via ${exportName}`).sort()).toEqual([
+      expect(
+        carrying.map(({ name, exportName }) => `${name} via ${exportName}`).toSorted(),
+      ).toEqual([
         'Hidden.stop via Holder',
         'Hidden.stop via use',
         'Port.read via Port',

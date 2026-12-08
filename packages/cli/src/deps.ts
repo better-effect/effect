@@ -128,7 +128,7 @@ function tarballSpec(
   const prefix = `better-effect-${short}-`;
   const candidates = source.files
     .filter((file) => file.startsWith(prefix) && /^\d.*\.tgz$/.test(file.slice(prefix.length)))
-    .sort();
+    .toSorted();
   const exact = version === undefined ? undefined : `${prefix}${version}.tgz`;
   const file =
     candidates.find((candidate) => candidate === exact) ?? candidates[candidates.length - 1];
@@ -267,7 +267,7 @@ function packageAdditions(
     dependencies: new Map(entriesOf(project.packageJson, 'dependencies')),
     devDependencies: new Map(entriesOf(project.packageJson, 'devDependencies')),
   };
-  return [...production.keys()].sort().flatMap((name) => {
+  return [...production.keys()].toSorted().flatMap((name) => {
     const field = production.get(name) === true ? 'dependencies' : 'devDependencies';
     return additionChanges(name, field, specFor(project, source, name), current);
   });
@@ -295,7 +295,7 @@ export function planDependencies(
     packageJsonPath: PACKAGE_JSON,
     changes,
     install: options?.install ?? true,
-    ...(kept.size === 0 ? {} : { kept: [...kept].sort() }),
+    ...(kept.size === 0 ? {} : { kept: [...kept].toSorted() }),
     ...cleanup,
     ...(zod.notes.length === 0 ? {} : { notes: zod.notes }),
   };
@@ -314,7 +314,7 @@ function planToolingCleanup(
         )
         .map((change) => change.name),
     ),
-  ].sort();
+  ].toSorted();
   if (removedTooling.length === 0) return {};
   const binaries = removedTooling.flatMap((name) => TOOLING_BINARIES[name] ?? []);
   const scripts = project.packageJson['scripts'];
@@ -356,11 +356,11 @@ function sortedIfSorted(
   added: Readonly<Record<string, string>>,
 ): Record<string, unknown> {
   const merged: Record<string, unknown> = { ...existing };
-  const addedNames = Object.keys(added).sort();
+  const addedNames = Object.keys(added).toSorted();
   for (const name of addedNames) merged[name] = added[name];
   if (!isSorted(Object.keys(existing))) return merged;
   return Object.fromEntries(
-    Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    Object.entries(merged).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   );
 }
 
@@ -482,7 +482,7 @@ async function cleanTsconfigs(
   if (removedTooling.length === 0) return [];
   const names = new Set(removedTooling);
   const changes: ToolingChange[] = [];
-  for (const file of [...(await ports.fs.list(project.cwd))].sort()) {
+  for (const file of [...(await ports.fs.list(project.cwd))].toSorted()) {
     if (!TSCONFIG_NAME.test(file)) continue;
     const path = join(project.cwd, file);
     const text = await ports.fs.readText(path);

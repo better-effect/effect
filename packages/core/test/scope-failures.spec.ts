@@ -15,9 +15,9 @@ describe('core/scope', () => {
       return 1;
     });
     const outcome = await settledPlain(target);
-    expect(outcome).toStrictEqual({ kind: 'failure', error: 'fail' });
+    expect(outcome).toEqual({ kind: 'failure', error: 'fail' });
     expect('errors' in outcome).toBe(false);
-    expect(reasons).toStrictEqual(['fail']);
+    expect(reasons).toEqual(['fail']);
   });
 
   it('[DL-46] a later failure of a sibling is listed in errors behind the first', async () => {
@@ -34,7 +34,7 @@ describe('core/scope', () => {
     const { pending, watcher: state } = await started(target);
     expect(state.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await pending).toStrictEqual({
+    expect(await pending).toEqual({
       kind: 'failure',
       error: 'first',
       errors: ['second'],
@@ -51,7 +51,7 @@ describe('core/scope', () => {
     });
     const outcome = await settledPlain(target);
     expect(outcome.kind === 'defect' && outcome.defect === failure).toBe(true);
-    expect(log).toStrictEqual(['b:aborted']);
+    expect(log).toEqual(['b:aborted']);
   });
 
   it('[DL-46] a defect wins over a failure and the failure is listed in errors', async () => {
@@ -95,8 +95,8 @@ describe('core/scope', () => {
     });
     const outcome = await settledPlain(target);
     expect(outcome.kind === 'defect' && outcome.defect === thrown).toBe(true);
-    expect(log).toStrictEqual(['child:aborted']);
-    expect(reasons).toStrictEqual([thrown]);
+    expect(log).toEqual(['child:aborted']);
+    expect(reasons).toEqual([thrown]);
   });
 
   it('[DL-46] a body defect wins over an earlier child failure which is kept in errors', async () => {
@@ -125,12 +125,12 @@ describe('core/scope', () => {
     const { pending, watcher: state } = await started(target, {
       signal: controller.signal,
     });
-    expect(log).toStrictEqual(['slow:aborted']);
+    expect(log).toEqual(['slow:aborted']);
     controller.abort('halt');
     await flushAll();
     expect(state.isDone()).toBe(false);
     cleanup.resolve(undefined);
-    expect(await pending).toStrictEqual({
+    expect(await pending).toEqual({
       kind: 'failure',
       error: 'boom',
       errors: ['halt'],

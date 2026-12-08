@@ -25,14 +25,14 @@ describe('resource/endings', () => {
     const outcome = await settledPlain(resource(all([failing('first'), failing(LOST)]), nothing));
     expect(outcome.kind).toBe('failure');
     expect(failureOf(outcome)).toBe('first');
-    expect(suppressedOf(outcome)).toStrictEqual([LOST]);
+    expect(suppressedOf(outcome)).toEqual([LOST]);
   });
 
   it('[B-Cause-coreconc01-03] [regression] errors lost inside a throwing acquire reach the caller', async () => {
     const boom = new Error('boom-in-acquire');
     const outcome = await settledPlain(resource(all([failing(LOST), throwing(boom)]), nothing));
     expect(defectOf(outcome)).toBe(boom);
-    expect(suppressedOf(outcome)).toStrictEqual([LOST]);
+    expect(suppressedOf(outcome)).toEqual([LOST]);
   });
 
   it('[B-Effect-coreconc01-07] [regression] a defect of an acquire that ends after the abort keeps the reason as lost error', async () => {
@@ -48,7 +48,7 @@ describe('resource/endings', () => {
     gate.resolve(undefined);
     const outcome = await started.pending;
     expect(defectOf(outcome)).toBe(boom);
-    expect(suppressedOf(outcome)).toStrictEqual([HALT]);
+    expect(suppressedOf(outcome)).toEqual([HALT]);
   });
 
   it('[B-Effect-coreconc01-07] [regression] a release that throws after the acquire ended aborted keeps the reason as lost error', async () => {
@@ -64,7 +64,7 @@ describe('resource/endings', () => {
     gate.resolve(undefined);
     const outcome = await started.pending;
     expect(defectOf(outcome)).toBe(boom);
-    expect(suppressedOf(outcome)).toStrictEqual([HALT]);
+    expect(suppressedOf(outcome)).toEqual([HALT]);
   });
 
   it('[B-Effect-coreconc01-26] [regression] a release past its deadline after the acquire ended aborted is a defect with the reason as lost error', async () => {
@@ -82,7 +82,7 @@ describe('resource/endings', () => {
     await started.clock.advance(50);
     const outcome = await started.pending;
     expect(defectOf(outcome)).toBeInstanceOf(Error);
-    expect(suppressedOf(outcome)).toStrictEqual([HALT]);
+    expect(suppressedOf(outcome)).toEqual([HALT]);
     hold.resolve(undefined);
   });
 

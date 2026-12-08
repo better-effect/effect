@@ -101,5 +101,5 @@ export function topYields(node: NodeRecord): NodeRecord[] {
   };
   if (isYield(node)) out.push(node);
   else walk(node);
-  return out.sort((leftNode, rightNode) => rangeOf(leftNode)[0] - rangeOf(rightNode)[0]);
+  return out.toSorted((leftNode, rightNode) => rangeOf(leftNode)[0] - rangeOf(rightNode)[0]);
 }

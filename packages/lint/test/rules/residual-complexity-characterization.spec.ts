@@ -131,7 +131,7 @@ function readsOf(fn: string): readonly string[] | 'whole' {
     'ArrowFunctionExpression',
   ) as unknown as NodeRecord;
   const reads: DepReads = depReadsOf(node);
-  return reads === 'whole' ? reads : [...reads].sort();
+  return reads === 'whole' ? reads : [...reads].toSorted();
 }
 
 describe('depReadsOf (characterization)', () => {

@@ -1,19 +1,25 @@
+import { mkdir, symlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
-import type { GeneratedModuleId } from '../src/types.ts';
 import {
   cleanupProjects,
+  FIXTURE_TSCONFIG,
   linkWorkspace,
   makeProject,
   projectInfo,
   readFileText,
   realPorts,
+  writeTree,
 } from './support/project.ts';
 
-const IDS = Object.keys(TEMPLATES) as GeneratedModuleId[];
+const IDS = Object.values(TEMPLATES).map((template) => template.path);
 const PACKAGES_STYLE = { importStyle: 'packages', extension: '.ts' } as const;
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
+const nodeTypes = dirname(createRequire(import.meta.url).resolve('@types/node/package.json'));
+const NODE_TSCONFIG = FIXTURE_TSCONFIG.replace('"types":[]', '"types":["node"]');
 
 const PROBE = String.raw`
 import { op, run } from '@better-effect/core';
@@ -113,8 +119,11 @@ interface Fixture {
 
 let fixturePromise: Promise<Fixture> | undefined;
 
-/** Writes every template and the probe into one project, links the workspace packages, runs tsc once. */
-function fixture(): Promise<Fixture> {
+function isProbe(value: unknown): value is Probe {
+  return typeof value === 'object' && value !== null && 'lambda' in value && 'calls' in value;
+}
+
+async function fixture(): Promise<Fixture> {
   fixturePromise ??= (async (): Promise<Fixture> => {
     const files: Record<string, string> = {
       'probe.ts': PROBE,
@@ -123,6 +132,9 @@ function fixture(): Promise<Fixture> {
     for (const id of IDS) files[id] = TEMPLATES[id].text(PACKAGES_STYLE);
     const dir = await makeProject(files);
     await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
+    await writeTree(dir, { 'tsconfig.json': NODE_TSCONFIG });
+    await mkdir(join(dir, 'node_modules', '@types'), { recursive: true });
+    await symlink(nodeTypes, join(dir, 'node_modules', '@types', 'node'));
     const checked = await realPorts.exec.run(
       process.execPath,
       [tscPath, '--noEmit', '-p', 'tsconfig.json'],
@@ -132,18 +144,19 @@ function fixture(): Promise<Fixture> {
     return {
       dir,
       tsc: { code: checked.code, output: checked.stdout + checked.stderr },
-      probe: () => {
+      probe: async () => {
         probed ??= realPorts.exec
           .run(process.execPath, ['--conditions=@better-effect/source', 'probe.ts'], dir)
           .then((r) => {
-            if (r.code !== 0) throw new Error(`probe failed (${String(r.code)}): ${r.stderr}`);
-            return JSON.parse(r.stdout) as Probe;
+            if (r.code !== 0) unreachable(`probe failed (${String(r.code)}): ${r.stderr}`);
+            const parsed: unknown = JSON.parse(r.stdout);
+            return isProbe(parsed) ? parsed : unreachable(`probe printed ${r.stdout}`);
           });
-        return probed;
+        return await probed;
       },
     };
   })();
-  return fixturePromise;
+  return await fixturePromise;
 }
 
 afterAll(cleanupProjects);
@@ -176,7 +189,7 @@ describe('generate', () => {
     });
     const project = await projectInfo(dir);
     const result = await generateModules(project, ['src/sub/b.ts', 'src/a.ts'], realPorts);
-    expect(result.map((f) => f.module).sort()).toEqual([
+    expect(result.map((f) => f.module).toSorted()).toEqual([
       'airlocks/unknown.ts',
       'src/migrated/duration.ts',
     ]);

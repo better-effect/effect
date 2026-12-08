@@ -52,7 +52,7 @@ The words that `docs/process.md`, `AGENTS.md` and the runbooks use for the team'
 - **Runbook:** the step-by-step instructions for one role, in `docs/agent-guide/runbooks/`.
 - **Slot:** one continuous session on one model that a team member offers to the team. The provisioner decides which roles run in it.
 - **Session:** one running model conversation in a slot. It holds one role or several, and has one worker id.
-- **Model tier:** the top tier is the strongest reasoning models available: Opus and Sol. The recommended tier is strong coding models at a lower cost, and the default for most roles: Sonnet, DeepSeek and Luna. Luna is a GPT model, from the same vendor as Sol, and is good for tests and code review.
+- **Model tier:** the top tier is the strongest reasoning models available: Opus, and `gpt-6-luna` at reasoning effort `high` for review (the only GPT model, #1843). The recommended tier is strong coding models at a lower cost, and the default for most roles: Sonnet and DeepSeek. Luna is a GPT model and is good for tests and code review.
 - **Vendor:** the company that makes a model. A reviewer and the author of the work it reviews never share one.
 - **Bottleneck:** the stage with the most pickable work per worker. The provisioner moves idle capacity there.
 - **FLEX:** while planning is the bottleneck, an idle test writer or implementer plans until its own stage has work again.
