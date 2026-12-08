@@ -105,7 +105,7 @@ export function renderModule(doc: ModuleDoc, guide: ReadonlyMap<string, GuideLin
 }
 
 function countDifferences(docs: readonly ModuleDoc[]): string {
-  const off = docs.filter((d) => d.declared !== d.listed).sort((a, b) => byText(a.id, b.id));
+  const off = docs.filter((d) => d.declared !== d.listed).toSorted((a, b) => byText(a.id, b.id));
   return off.length === 0
     ? 'none'
     : [
@@ -123,7 +123,7 @@ export function renderIndex(
   threeOnly: readonly GuideLink[],
   recipes = 0,
 ): string {
-  const packages = [...new Set(docs.map((d) => packageOf(d.id)))].sort(byText);
+  const packages = [...new Set(docs.map((d) => packageOf(d.id)))].toSorted(byText);
   const all = docs.flatMap((d) => d.rows);
   const counts = (rows: readonly ExportRow[]): string[] =>
     GROUPS.map((g) => String(count(rows, g.dispositions)));
@@ -164,7 +164,7 @@ export function renderIndex(
       '| --- | --- | --- | --- | --- | --- | --- | --- |',
       ...docs
         .filter((d) => packageOf(d.id) === p)
-        .sort((a, b) => byText(a.id, b.id))
+        .toSorted((a, b) => byText(a.id, b.id))
         .map(
           (d) =>
             `| [${moduleOf(d.id)}](${d.id}.md) | ${String(d.rows.length)} | ${counts(d.rows).join(' | ')} | ${cell(d.moduleDisposition)} |`,
@@ -209,7 +209,7 @@ export function threeOnlyOf(
   const modules = new Set(docs.filter((d) => packageOf(d.id) === 'effect').map((d) => stem(d.id)));
   return [...guide.values()]
     .filter((g) => !known.has(g.key) && modules.has(g.key.split('.')[0] ?? ''))
-    .sort((a, b) => byText(a.key, b.key));
+    .toSorted((a, b) => byText(a.key, b.key));
 }
 
 export function generate(
@@ -263,7 +263,7 @@ export function readBundles(
   if (!existsSync(dir)) return failure(`${BUNDLES_DIR} not found`);
   const names = readdirSync(dir)
     .filter((n) => /^C\d\d-.*\.md$/.test(n))
-    .sort(byText);
+    .toSorted(byText);
   return ok(new Map(names.map((n) => [n, readFileSync(path.join(dir, n), 'utf8')])));
 }
 

@@ -274,7 +274,7 @@ describe('export-drift', () => {
     for (const title of [UNTABLED, LACKING, MISSING, UNKNOWN]) {
       const entries = section(report, title);
       expect(entries.length).toBeGreaterThanOrEqual(2);
-      expect(entries).toEqual([...entries].sort());
+      expect(entries).toEqual([...entries].toSorted());
     }
     expect(section(report, LACKING)).toEqual(['fix/Missing', 'fix/lost']);
     expect(section(report, MISSING)).toEqual(['fix/Both.Yankee', 'fix/Both.zulu']);

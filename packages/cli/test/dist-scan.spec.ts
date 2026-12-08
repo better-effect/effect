@@ -2,9 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { attempt } from '../src/airlocks/attempt.ts';
+import { nodeDistFs } from '../src/airlocks/node.ts';
+import { refuse } from '../src/airlocks/refuse.ts';
 import { checkSideEffects, scanBuiltText, scanDist } from '../src/dist-scan.ts';
 import type { DistFinding, DistFs, EntryKind } from '../src/dist-scan.ts';
-import { nodeDistFs } from '../src/node-ports.ts';
 
 const AWAIT_ID = 'be/no-top-level-await';
 const SIDE_ID = 'be/side-effects';
@@ -15,7 +17,6 @@ const CLEAN = 'export const answer = 42;';
 const AWAITS = 'await x;';
 const PKG = '/pkg';
 
-/** A finding as a case expects it: a field may hold a matcher instead of its value. */
 type ExpectedFinding = Readonly<Record<keyof DistFinding, unknown>>;
 
 function awaitAt(
@@ -42,19 +43,16 @@ function manifest(sideEffects: unknown): string {
   return JSON.stringify({ name: 'pkg', sideEffects });
 }
 
-/** The paths of the fake package, below `PKG`. */
 function inPackage(files: Readonly<Record<string, string>>): Record<string, string> {
   return Object.fromEntries(
     Object.entries(files).map(([path, text]) => [`${PKG}/${path}`, text] as const),
   );
 }
 
-/** A package with `sideEffects: false`, a clean `dist/index.js` and the given extra files. */
 function builtPackage(files: Readonly<Record<string, string>> = {}): Record<string, string> {
   return inPackage({ 'package.json': manifest(false), 'dist/index.js': CLEAN, ...files });
 }
 
-/** A package whose manifest names `entry`, with a clean `dist/index.js` and the given extra files. */
 function namingPackage(
   entry: string,
   files: Readonly<Record<string, string>> = {},
@@ -83,7 +81,6 @@ interface MemoryFs extends DistFs {
 
 const FAULT = new Error('injected fault');
 
-/** A `DistFs` over a map of absolute paths to texts; folders are the prefixes of the paths. */
 function memoryFs(files: Readonly<Record<string, string>>, options: MemoryOptions = {}): MemoryFs {
   const { kinds = {}, realpaths = {}, faults = {} } = options;
   const paths = [...Object.keys(files), ...Object.keys(kinds)];
@@ -104,7 +101,7 @@ function memoryFs(files: Readonly<Record<string, string>>, options: MemoryOption
   return {
     reads,
     lists,
-    list: (dir) => {
+    list: async (dir) => {
       lists.push(dir);
       if (faults.unlistable === dir) {
         return Promise.reject(FAULT);
@@ -113,7 +110,7 @@ function memoryFs(files: Readonly<Record<string, string>>, options: MemoryOption
       const names = below.map((path) => path.slice(dir.length + 1).replace(/\/.*$/u, ''));
       return Promise.resolve([...new Set(names)]);
     },
-    readText: (path) => {
+    readText: async (path) => {
       reads.push(path);
       const text = files[path];
       if (faults.unreadable === path || text === undefined) {
@@ -121,33 +118,29 @@ function memoryFs(files: Readonly<Record<string, string>>, options: MemoryOption
       }
       return Promise.resolve(text);
     },
-    realpath: (path) =>
+    realpath: async (path) =>
       faults.unresolvable === path
         ? Promise.reject(FAULT)
         : Promise.resolve(realpaths[path] ?? path),
-    entryKind: (path) =>
+    entryKind: async (path) =>
       faults.uninspectable === path ? Promise.reject(FAULT) : Promise.resolve(kindOf(path)),
   };
 }
 
 async function rejectionOf(pending: Promise<unknown>): Promise<Error> {
-  try {
-    await pending;
-  } catch (error) {
-    if (error instanceof Error) {
-      return error;
-    }
-    throw new Error('rejected with a value that is not an Error', { cause: error });
+  const caught = await attempt(async () => pending);
+  if (caught.ok) {
+    return refuse(new Error('expected a rejection'));
   }
-  throw new Error('expected a rejection');
+  return caught.error instanceof Error
+    ? caught.error
+    : refuse(new Error('rejected with a value that is not an Error', { cause: caught.error }));
 }
 
-/** Every path read or listed that ends in `name`: the linked entry itself or its target. */
 function touched(fs: MemoryFs, name: string): readonly string[] {
   return [...fs.reads, ...fs.lists].filter((path) => path.endsWith(`/${name}`));
 }
 
-/** The scan of the fake package rejects with this message and keeps the injected fault as its cause. */
 async function expectFault(fs: DistFs, message: string): Promise<void> {
   const error = await rejectionOf(scanDist(PKG, fs));
   expect(error.message).toBe(message);
@@ -162,7 +155,6 @@ afterEach(() => {
   }
 });
 
-/** A real temporary folder holding the given files. */
 function realFolder(files: Readonly<Record<string, string>> = {}): string {
   const root = mkdtempSync(join(tmpdir(), 'dist-scan-'));
   temporary.push(root);

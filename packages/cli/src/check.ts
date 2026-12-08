@@ -179,7 +179,7 @@ function byPlace(a: CheckFinding, b: CheckFinding): number {
 }
 
 export function sortFindings(findings: readonly CheckFinding[]): readonly CheckFinding[] {
-  return [...findings].sort(byPlace);
+  return [...findings].toSorted(byPlace);
 }
 
 export const SUMMARY_NEXT_STEP = ' Next: better-effect check --fix';
@@ -220,7 +220,7 @@ export function textReport(
 }
 
 export function agentBatch(findings: readonly CheckFinding[], size: number): AgentBatch {
-  const shown = [...findings].sort(byPlace).slice(0, size);
+  const shown = [...findings].toSorted(byPlace).slice(0, size);
   const total = findings.length;
   const left = total - shown.length;
   return {
@@ -437,7 +437,7 @@ async function confirmed(
   yes: boolean,
 ): Promise<boolean> {
   if (yes || interaction === undefined || !interaction.interactive) return true;
-  const files = [...fixes.texts.keys()].sort();
+  const files = [...fixes.texts.keys()].toSorted();
   const listing = files.map(
     (file) => `  ${file} (${(fixes.producers.get(file) ?? []).join(', ')})`,
   );

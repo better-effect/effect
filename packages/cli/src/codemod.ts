@@ -108,7 +108,7 @@ async function readMarks(
   ports: Ports,
 ): Promise<readonly IdempotentMark[]> {
   const marks: IdempotentMark[] = [];
-  for (const file of [...changed].sort()) {
+  for (const file of [...changed].toSorted()) {
     const text = await textOrEmpty(resolve(cwd, file), ports);
     const calls = idempotentCalls(text);
     if (calls.length === 0) continue;

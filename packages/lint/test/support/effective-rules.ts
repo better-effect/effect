@@ -68,7 +68,7 @@ export function normalizeRules(rules: Readonly<Record<string, unknown>>): Effect
       kept.push([name, normalized]);
     }
   }
-  return Object.fromEntries(kept.sort(([left], [right]) => left.localeCompare(right)));
+  return Object.fromEntries(kept.toSorted(([left], [right]) => left.localeCompare(right)));
 }
 
 export function fingerprint(rules: EffectiveRules): Fingerprint {
