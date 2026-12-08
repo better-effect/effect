@@ -9,7 +9,10 @@ type Finding = readonly [string, number];
 type Row = readonly [id: string, subject: string, rule: string, line: string];
 
 const TEST_FILE = 'packages/core/test/rstest-rules-sample.spec.ts';
+const LOOSE_FILE = 'packages/wire/test/rstest-rules-sample.spec.ts';
 const LIBRARY_FILE = 'packages/test/src/index.ts';
+const STRICT_EQUAL = 'jest/prefer-strict-equal';
+const STRICT_FILES: readonly string[] = [TEST_FILE];
 const RULES_PAGE = 'docs/rules/lint-rules.md';
 const PREFIX = 'jest/';
 const LINT_TIMEOUT_MS = 240_000;
@@ -105,6 +108,30 @@ const HELPER_CASE: readonly string[] = [
   '});',
 ];
 
+const SETTLED_TO_EQUAL = '    await expect(Promise.resolve([1])).resolves.toEqual([1]);';
+
+const STRICT_CASE: readonly string[] = [
+  "import { describe, expect, it } from '@rstest/core';",
+  '',
+  "describe('strict equality', () => {",
+  "  it('compares with toStrictEqual', () => {",
+  '    expect([1]).toStrictEqual([1]);',
+  '  });',
+  "  it('compares a settled value with toEqual', async () => {",
+  SETTLED_TO_EQUAL,
+  '  });',
+  '});',
+];
+
+const STRICT_ROWS: readonly Row[] = [
+  [
+    'LH-1852-1',
+    'a toEqual call after resolves in a swept test file',
+    STRICT_EQUAL,
+    SETTLED_TO_EQUAL,
+  ],
+];
+
 const ROWS: readonly Row[] = [
   ['LH-1796-1', 'a focused test', 'jest/no-focused-tests', "  it.only('is focused', () => {"],
   ['LH-1796-2', 'a skipped test', 'jest/no-disabled-tests', "  it.skip('is disabled', () => {"],
@@ -153,11 +180,18 @@ const ONE_WAY_ROWS: readonly Row[] = [
     '    expect([1].length).toBe(1);',
   ],
   ['LH-1808-6', 'an alias matcher', 'jest/no-alias-methods', '    expect(String).toBeCalled();'],
+  [
+    'LH-1852-2',
+    'a toEqual call in a swept test file',
+    STRICT_EQUAL,
+    '    expect(1).toEqual(true);',
+  ],
 ];
 
 const TABLES: readonly (readonly [source: readonly string[], rows: readonly Row[]])[] = [
   [VIOLATIONS, ROWS],
   [ONE_WAY, ONE_WAY_ROWS],
+  [STRICT_CASE, STRICT_ROWS],
 ];
 
 const FIXED_FORMS: readonly string[] = [
@@ -240,7 +274,9 @@ describe('lint hosts', () => {
   it(
     '[LH-1796-12] a test file has exactly the listed rules and library code has none (valid)',
     async () => {
-      expect(await specRulesOf(TEST_FILE)).toEqual(SPEC_RULES);
+      const strict = [...SPEC_RULES, STRICT_EQUAL].toSorted();
+      for (const file of STRICT_FILES) expect(await specRulesOf(file)).toEqual(strict);
+      expect(await specRulesOf(LOOSE_FILE)).toEqual(SPEC_RULES);
       expect(await specRulesOf(LIBRARY_FILE)).toEqual([]);
     },
     LINT_TIMEOUT_MS,
