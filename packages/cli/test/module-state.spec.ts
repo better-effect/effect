@@ -78,7 +78,7 @@ describe('[module state]', () => {
     expect(loose).toEqual([]);
   });
 
-  it('[CMS-02] a write to an exported constant changes nothing (invalid)', () => {
+  it('[CMS-02] [regression] a write to an exported constant changes nothing (invalid)', () => {
     const [code, first] = [ExitCode.OK, EXIT_PRIORITY[0]];
     const wroteCode = Reflect.set(ExitCode, 'OK', STRAY_VALUE);
     const wroteFirst = Reflect.set(EXIT_PRIORITY, 0, STRAY_VALUE);
