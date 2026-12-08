@@ -53,9 +53,13 @@ function codeOf(thrown: unknown): string | undefined {
 
 const MISSING_PATH_CODES: readonly string[] = Object.freeze(['ENOENT', 'ENOTDIR']);
 
-function isMissingPath(thrown: unknown): boolean {
+export function isMissingPath(thrown: unknown): boolean {
   const code = codeOf(thrown);
   return code !== undefined && MISSING_PATH_CODES.includes(code);
+}
+
+export function isNotDirectory(thrown: unknown): boolean {
+  return codeOf(thrown) === 'ENOTDIR';
 }
 
 function fsOp<Value>(
@@ -125,6 +129,13 @@ export const linkOp = (target: string, path: string): Op<void, NodeFsError> =>
     await symlink(target, path, 'dir');
   });
 
+export const createDirOp = (path: string): Op<boolean, NodeFsError> =>
+  fsOp('createDir', path, async () => {
+    const made = await attempt(async () => mkdir(path));
+    if (made.ok) return true;
+    return codeOf(made.error) === 'EEXIST' ? false : rethrow(made.error);
+  });
+
 export const entryKindOp = (path: string): Op<EntryKind, NodeFsError> =>
   fsOp('entryKind', path, async () => {
     const found = await attempt(async () => stat(path));
@@ -190,6 +201,7 @@ export const nodeFs: Fs = Object.freeze<Fs>({
   entryExists: async (path) => settled(entryExistsOp(path)),
   createText: async (path, content) => settled(createTextOp(path, content)),
   link: async (target, path) => settled(linkOp(target, path)),
+  createDir: async (path) => settled(createDirOp(path)),
 });
 
 export interface ExclusiveWriteSteps {
