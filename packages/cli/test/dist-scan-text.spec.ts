@@ -7,17 +7,17 @@ const SHAPE_MESSAGE =
 
 describe('scanBuiltText', () => {
   it('[DS-01] a module-level await is reported at its line', () => {
-    expect(scanBuiltText('dist/a.js', 'const x = await load();')).toEqual([
+    expect(scanBuiltText('dist/a.js', 'const x = await load();')).toStrictEqual([
       awaitAt('dist/a.js', 1, expect.stringContaining('top-level await')),
     ]);
   });
 
   it('[DS-02] for await and await using at module level are each one finding', () => {
-    expect(scanBuiltText('dist/a.js', 'for await (const item of source) {}')).toEqual([
+    expect(scanBuiltText('dist/a.js', 'for await (const item of source) {}')).toStrictEqual([
       awaitAt('dist/a.js', 1),
     ]);
     const using = 'const a = 1;\nconst b = 2;\nawait using handle = open();';
-    expect(scanBuiltText('dist/b.js', using)).toEqual([awaitAt('dist/b.js', 3)]);
+    expect(scanBuiltText('dist/b.js', using)).toStrictEqual([awaitAt('dist/b.js', 3)]);
   });
 
   it('[DS-03] await inside a module-level block, if or try is reported', () => {
@@ -32,7 +32,7 @@ describe('scanBuiltText', () => {
       '  await c();',
       '} catch {}',
     ].join('\n');
-    expect(scanBuiltText('dist/a.js', text)).toEqual([
+    expect(scanBuiltText('dist/a.js', text)).toStrictEqual([
       awaitAt('dist/a.js', 2),
       awaitAt('dist/a.js', 5),
       awaitAt('dist/a.js', 8),
@@ -40,7 +40,7 @@ describe('scanBuiltText', () => {
   });
 
   it('[DS-04] a using declaration inside a function is left in the output', () => {
-    expect(scanBuiltText('dist/a.js', 'function f() { using handle = open(); }')).toEqual([
+    expect(scanBuiltText('dist/a.js', 'function f() { using handle = open(); }')).toStrictEqual([
       awaitAt('dist/a.js', 1, expect.stringContaining('`using` declaration left in the output')),
     ]);
   });
@@ -52,7 +52,7 @@ describe('scanBuiltText', () => {
       'class C { async m() { await c(); } }',
       'const o = { async n() { await d(); } };',
     ].join('\n');
-    expect(scanBuiltText('dist/a.js', text)).toEqual([]);
+    expect(scanBuiltText('dist/a.js', text)).toStrictEqual([]);
   });
 
   it('[DS-06] await in a part that runs when a class or object is defined is reported', () => {
@@ -63,7 +63,7 @@ describe('scanBuiltText', () => {
       '@(await deco()) class E {}',
     ];
     for (const text of reported) {
-      expect(scanBuiltText('dist/a.js', text)).toEqual([awaitAt('dist/a.js', 1)]);
+      expect(scanBuiltText('dist/a.js', text)).toStrictEqual([awaitAt('dist/a.js', 1)]);
     }
     const quiet = [
       'class C { async [key()]() { await body(); } }',
@@ -72,7 +72,7 @@ describe('scanBuiltText', () => {
       '@(deco()) class E { async m() { await body(); } }',
     ];
     for (const text of quiet) {
-      expect(scanBuiltText('dist/a.js', text)).toEqual([]);
+      expect(scanBuiltText('dist/a.js', text)).toStrictEqual([]);
     }
   });
 
@@ -84,12 +84,12 @@ describe('scanBuiltText', () => {
       '/* await g();',
       '   using x = h(); */',
     ].join('\n');
-    expect(scanBuiltText('dist/a.js', text)).toEqual([]);
+    expect(scanBuiltText('dist/a.js', text)).toStrictEqual([]);
   });
 
   it('[DS-19] [regression] a file without import or export is still read as a module', () => {
     const texts = ['await (value);', 'await [first, second];', 'await (async () => {})();'];
-    expect(texts.map((text) => scanBuiltText('dist/a.js', text))).toEqual(
+    expect(texts.map((text) => scanBuiltText('dist/a.js', text))).toStrictEqual(
       texts.map(() => [awaitAt('dist/a.js', 1)]),
     );
   });
@@ -103,7 +103,7 @@ describe('checkSideEffects', () => {
       { sideEffects: ['./..setup.js'] },
     ];
     for (const value of allowed) {
-      expect(checkSideEffects('package.json', value)).toEqual([]);
+      expect(checkSideEffects('package.json', value)).toStrictEqual([]);
     }
     const patterns = ['*', '?', '[', ']', '{', '}', '!'].map((char) => ({
       sideEffects: [`./dist/a${char}.js`],
@@ -122,7 +122,7 @@ describe('checkSideEffects', () => {
       { sideEffects: ['./dist//setup.js'] },
       { sideEffects: ['./dist\\setup.js'] },
     ];
-    expect(refused.map((value) => checkSideEffects('package.json', value))).toEqual(
+    expect(refused.map((value) => checkSideEffects('package.json', value))).toStrictEqual(
       refused.map(() => [sideFinding(SHAPE_MESSAGE)]),
     );
   });
