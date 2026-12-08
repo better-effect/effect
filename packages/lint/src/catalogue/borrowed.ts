@@ -185,6 +185,8 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('prefer-const', ESLINT),
     plain('import/no-mutable-exports', ESLINT),
     plain('unicorn/prefer-number-properties', ESLINT),
+    plain('unicorn/prefer-global-this', ESLINT),
+    plain('unicorn/prefer-add-event-listener', ESLINT),
     plain('promise/no-multiple-resolved', ESLINT),
     plain('node/no-process-exit', ESLINT),
     plain('node/no-deprecated-api', ESLINT),
