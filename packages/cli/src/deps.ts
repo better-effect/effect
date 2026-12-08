@@ -1,4 +1,5 @@
 import { join, posix, relative, sep } from 'node:path';
+import { NamedError } from '@better-effect/core';
 import { writeAtomic } from './atomic-write.ts';
 import type { Ports } from './ports.ts';
 import { isNote, planScript, removeTsconfigPlugins, TOOLING_BINARIES } from './tooling-cleanup.ts';
@@ -80,6 +81,8 @@ const KIT_PACKAGE = '@better-effect/kit';
 
 type DependencyField = DependencyChange['field'];
 
+class DependencyError extends NamedError('DependencyError')<{ readonly message: string }> {}
+
 /** Fields that hold `name -> version` maps at the top level of package.json. */
 const TOP_LEVEL_FIELDS = [
   'dependencies',
@@ -133,7 +136,9 @@ function tarballSpec(
   const file =
     candidates.find((candidate) => candidate === exact) ?? candidates[candidates.length - 1];
   if (file === undefined) {
-    throw new Error(`no tarball for ${name} in ${source.dir} (expected ${prefix}<version>.tgz)`);
+    throw new DependencyError({
+      message: `no tarball for ${name} in ${source.dir} (expected ${prefix}<version>.tgz)`,
+    });
   }
   const directory = relative(project.cwd, source.dir).split(sep).join('/');
   return `file:${directory === '' ? file : posix.join(directory, file)}`;
@@ -189,8 +194,11 @@ function productionFlags(
 function specFor(project: ProjectInfo, source: DepSource, name: string): string {
   const version = RELEASE_VERSIONS[name];
   if (source.kind !== 'registry') return tarballSpec(project, source, name, version);
-  if (version === undefined)
-    throw new Error(`unknown better-effect package ${name}: no release version`);
+  if (version === undefined) {
+    throw new DependencyError({
+      message: `unknown better-effect package ${name}: no release version`,
+    });
+  }
   return version;
 }
 
@@ -525,7 +533,8 @@ export async function applyDependencies(
   const path = join(project.cwd, plan.packageJsonPath);
   const text = await ports.fs.readText(path);
   const parsed: unknown = JSON.parse(text);
-  if (!isRecord(parsed)) throw new Error(`${plan.packageJsonPath} is not a JSON object`);
+  if (!isRecord(parsed))
+    throw new DependencyError({ message: `${plan.packageJsonPath} is not a JSON object` });
   await writeManifest(path, text, parsed, plan, ports);
   const tooling = [
     ...(plan.tooling ?? []),
