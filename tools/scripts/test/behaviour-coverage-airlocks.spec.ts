@@ -1,14 +1,17 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { Result } from '@better-effect/core';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import {
   kindOf,
   listEntries,
   parseJsonText,
   readTextFile,
+  realPathOf,
   runGit,
 } from '../../../packages/tools/behaviour-coverage/src/airlocks/behaviour-coverage-io.ts';
+import { BehaviourCoverageError } from '../../../packages/tools/behaviour-coverage/src/errors.ts';
 import { messageOf, valueOf } from './support/api-map-results.ts';
 import { fixtureGit, isolatedGitEnvironment } from './support/isolated-git.ts';
 
@@ -33,6 +36,12 @@ async function topOf(root: string): Promise<string> {
   return shown.toString('utf8').trim();
 }
 
+function expectDoorFailure<A>(result: Result<A, BehaviourCoverageError>, raw: string): void {
+  const error = result.kind === 'failure' ? result.error : undefined;
+  expect(error).toBeInstanceOf(BehaviourCoverageError);
+  expect(messageOf(result)).toContain(raw);
+}
+
 afterEach(() => {
   rs.unstubAllEnvs();
   for (const root of roots.splice(0)) {
@@ -48,8 +57,8 @@ describe('behaviour-coverage door', () => {
 
   it('[BCIO-02] a missing file and a folder are failures with the system code (invalid)', async () => {
     const root = treeWith({});
-    expect(messageOf(await readTextFile(path.join(root, 'absent')))).toContain('ENOENT');
-    expect(messageOf(await readTextFile(root))).toContain('EISDIR');
+    expectDoorFailure(await readTextFile(path.join(root, 'absent')), 'ENOENT');
+    expectDoorFailure(await readTextFile(root), 'EISDIR');
   });
 
   it('[BCIO-03] valid JSON text is parsed (valid)', async () => {
@@ -59,10 +68,10 @@ describe('behaviour-coverage door', () => {
   });
 
   it('[BCIO-04] broken JSON text is a failure that mentions JSON (invalid)', async () => {
-    expect(messageOf(await parseJsonText('{ not json'))).toContain('JSON');
+    expectDoorFailure(await parseJsonText('{ not json'), 'JSON');
   });
 
-  it('[BCIO-05] a folder lists names with kinds and a missing folder lists nothing (exceptional)', async () => {
+  it('[BCIO-05] a folder lists names with kinds, a missing folder lists nothing and a file fails (exceptional)', async () => {
     const root = treeWith({ 'a.txt': '', 'inner/b.txt': '' });
     const listed = valueOf(await listEntries(root));
     expect(listed.toSorted((left, right) => left.name.localeCompare(right.name))).toStrictEqual([
@@ -70,6 +79,7 @@ describe('behaviour-coverage door', () => {
       { name: 'inner', kind: 'directory' },
     ]);
     expect(valueOf(await listEntries(path.join(root, 'absent')))).toStrictEqual([]);
+    expectDoorFailure(await listEntries(path.join(root, 'a.txt')), 'ENOTDIR');
   });
 
   it('[BCIO-06] a link is not followed and a path below a file is missing (exceptional)', async () => {
@@ -81,6 +91,7 @@ describe('behaviour-coverage door', () => {
       ),
     );
     expect(kinds).toStrictEqual(['file', 'link', 'missing', 'missing']);
+    expectDoorFailure(await kindOf(path.join(root, 'x'.repeat(300))), 'ENAMETOOLONG');
   });
 
   it('[BCIO-07] git output comes back as bytes (valid)', async () => {
@@ -94,8 +105,13 @@ describe('behaviour-coverage door', () => {
     initRepo(root);
     rs.stubEnv('GIT_DIR', path.join(root, 'elsewhere'));
     expect(await topOf(root)).toBe(root);
-    expect(messageOf(await runGit(root, ['rev-parse', '--verify', 'no-such-ref']))).toContain(
-      'fatal:',
-    );
+    expectDoorFailure(await runGit(root, ['rev-parse', '--verify', 'no-such-ref']), 'fatal:');
+  });
+
+  it('[BCIO-09] a link resolves to its target and a missing path is a failure (exceptional)', async () => {
+    const root = treeWith({ 'a.txt': '' });
+    symlinkSync(path.join(root, 'a.txt'), path.join(root, 'to-a'));
+    expect(valueOf(await realPathOf(path.join(root, 'to-a')))).toBe(path.join(root, 'a.txt'));
+    expectDoorFailure(await realPathOf(path.join(root, 'absent')), 'ENOENT');
   });
 });
