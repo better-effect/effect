@@ -9,3 +9,7 @@ export function sourceFileOf(
 ): SourceFile {
   return ts.createSourceFile(file, text, target, setParentNodes);
 }
+
+export function isExportDeclaration(node: ts.Node): node is ts.ExportDeclaration {
+  return ts.isExportDeclaration(node);
+}

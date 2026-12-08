@@ -1,6 +1,6 @@
 import { dirname, resolve } from 'node:path';
 import ts from 'typescript';
-import { sourceFileOf } from './airlocks/source-file.ts';
+import { isExportDeclaration, sourceFileOf } from './airlocks/source-file.ts';
 
 const PACKAGE_DIR = resolve(import.meta.dirname, '../..');
 const TSCONFIG_PATH = resolve(PACKAGE_DIR, 'tsconfig.lib.json');
@@ -30,7 +30,7 @@ function unwrapped(expression: ts.Expression): ts.Expression {
 }
 
 function namedModule(node: ts.Node): ts.Expression | undefined {
-  if (ts.isExportDeclaration(node)) return node.moduleSpecifier;
+  if (isExportDeclaration(node)) return node.moduleSpecifier;
   if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword) {
     return undefined;
   }
