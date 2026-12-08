@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { parse } from '../support/parse.ts';
 import { importDeclarations } from '../../src/kit/imports.ts';
-import { asNode } from '../../src/kit/ast.ts';
 
 function sourceOf(declaration: unknown): unknown {
   const source: unknown = Reflect.get(Object(declaration), 'source');
@@ -29,10 +28,10 @@ describe('importDeclarations', () => {
 
   it('[ID-03] a malformed program record gives no throw and no invented entry (exceptional)', () => {
     const declaration = { type: 'ImportDeclaration' };
-    expect(importDeclarations(asNode({}))).toEqual([]);
-    expect(importDeclarations(asNode({ body: 'import' }))).toEqual([]);
-    expect(importDeclarations(asNode({ body: [null, 7, declaration, null] }))).toEqual([
-      declaration,
-    ]);
+    const listed = (program: object): unknown =>
+      Reflect.apply(importDeclarations, undefined, [program]);
+    expect(listed({})).toEqual([]);
+    expect(listed({ body: 'import' })).toEqual([]);
+    expect(listed({ body: [null, 7, declaration, null] })).toEqual([declaration]);
   });
 });
