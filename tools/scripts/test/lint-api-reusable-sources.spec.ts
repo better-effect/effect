@@ -74,9 +74,9 @@ describe('lint-api reusable sources', () => {
       const plain = checkRepository(root, [syncTwinNaming]);
       const reused = checkRepository(root, [syncTwinNaming], createReusableSources());
       expect(plain.findings.length).toBeGreaterThan(0);
-      expect(reused.signatures).toEqual(plain.signatures);
-      expect(reused.findings.map(formatFinding)).toEqual(plain.findings.map(formatFinding));
-      expect(apiOf(root, createReusableSources()).signatures).toEqual(apiOf(root).signatures);
+      expect(reused.signatures).toStrictEqual(plain.signatures);
+      expect(reused.findings.map(formatFinding)).toStrictEqual(plain.findings.map(formatFinding));
+      expect(apiOf(root, createReusableSources()).signatures).toStrictEqual(apiOf(root).signatures);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -86,9 +86,9 @@ describe('lint-api reusable sources', () => {
     () => {
       const reusable = createReusableSources();
       const root = demoRoot(FIRST_SOURCE);
-      expect(namesOf(root, reusable)).toEqual(['readSync']);
+      expect(namesOf(root, reusable)).toStrictEqual(['readSync']);
       writeFileSync(path.join(root, INDEX_FILE), SECOND_SOURCE);
-      expect(namesOf(root, reusable)).toEqual(['scanSync']);
+      expect(namesOf(root, reusable)).toStrictEqual(['scanSync']);
     },
     CHECK_TIMEOUT_MS,
   );

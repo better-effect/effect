@@ -21,9 +21,9 @@ describe('lint:api/casing classes', () => {
       const findings = findingsOf(
         rootOf('export function toJsonSchema(value: string): string { return value; }'),
       );
-      expect(findings.map(({ rule, file, line, name }) => ({ rule, file, line, name }))).toEqual([
-        { rule: 'casing', file: ENTRY, line: 1, name: 'toJsonSchema' },
-      ]);
+      expect(
+        findings.map(({ rule, file, line, name }) => ({ rule, file, line, name })),
+      ).toStrictEqual([{ rule: 'casing', file: ENTRY, line: 1, name: 'toJsonSchema' }]);
       expect(findings[0]?.message).toContain('write toJSONSchema');
       expect(findings[0]?.message).toContain('PC-063');
     },
@@ -38,7 +38,7 @@ describe('lint:api/casing classes', () => {
         'export interface RpcUnavailable { readonly at: number }',
         'export declare class McpFailure {}',
       );
-      expect(fixesOf(findingsOf(root))).toEqual(
+      expect(fixesOf(findingsOf(root))).toStrictEqual(
         byRow([
           'AiFailure -> AIFailure',
           'RpcUnavailable -> RPCUnavailable',
@@ -60,7 +60,7 @@ describe('lint:api/casing classes', () => {
         'export const DEFAULT_RELEASE_DEADLINE_MS = 5;',
         'export interface Keys { id: string; ids: string[]; idleTtl: number; identity: string; userIDs: string[]; baseURLs: string[]; base64URL: string; sha256ID: string; jsonURL: string; isHttps: boolean; utf8x: string }',
       );
-      expect(findingsOf(root)).toEqual([]);
+      expect(findingsOf(root)).toStrictEqual([]);
       expect(namesOf(root)).toHaveLength(17);
     },
     CHECK_TIMEOUT_MS,
@@ -70,7 +70,7 @@ describe('lint:api/casing classes', () => {
     '[CA-04] a camelCase type and snake_case members are reported (invalid)',
     () => {
       const root = rootOf('export interface retryPolicy { max_attempts: number; _tag: string }');
-      expect(fixesOf(findingsOf(root))).toEqual(
+      expect(fixesOf(findingsOf(root))).toStrictEqual(
         byRow([
           'retryPolicy -> RetryPolicy',
           'retryPolicy.max_attempts -> maxAttempts',
@@ -91,7 +91,7 @@ describe('lint:api/casing classes', () => {
         'export const Defaults = { size: 1 };',
         'export const READ_ALL = (): number => 1;',
       );
-      expect(fixesOf(findingsOf(root))).toEqual(
+      expect(fixesOf(findingsOf(root))).toStrictEqual(
         byRow([
           'ParseThing -> parseThing',
           'MAX_SIZE -> maxSize',
@@ -115,8 +115,8 @@ describe('lint:api/casing classes', () => {
         'export interface Host { Pool: new () => object }',
         'export declare const codes: { readonly NOT_FOUND: 4 };',
       );
-      expect(findingsOf(root)).toEqual([]);
-      expect(namesOf(root)).toEqual(
+      expect(findingsOf(root)).toStrictEqual([]);
+      expect(namesOf(root)).toStrictEqual(
         byRow([
           'ExitCode',
           'ExitCode.OK',
@@ -141,7 +141,7 @@ describe('lint:api/casing classes', () => {
         'export interface Box { MAX: number; readonly RUN: () => void; Label: string; readonly BASE_URL: string }',
         'export declare class Vault { readonly MAX_SIZE: number }',
       );
-      expect(fixesOf(findingsOf(root))).toEqual(
+      expect(fixesOf(findingsOf(root))).toStrictEqual(
         byRow([
           'Box.MAX -> max',
           'Box.RUN -> run',
@@ -160,7 +160,7 @@ describe('lint:api/casing classes', () => {
       const root = rootOf(
         'export interface Keys { userIds: string[]; baseUrls: string[]; testId: string; packageJsonPath: string; httpUrl: string; Id: string }',
       );
-      expect(fixesOf(findingsOf(root))).toEqual(
+      expect(fixesOf(findingsOf(root))).toStrictEqual(
         byRow([
           'Keys.userIds -> userIDs',
           'Keys.baseUrls -> baseURLs',

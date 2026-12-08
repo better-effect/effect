@@ -28,10 +28,10 @@ const sorted = (...rows: readonly string[]): readonly string[] => rows.toSorted(
 
 function check(root: string): readonly ApiFinding[] {
   const { findings } = checkRepository(root, [bytesAreUint8Array], SOURCES);
-  expect(findings.map(({ rule }) => rule)).toEqual(findings.map(() => RULE_ID));
+  expect(findings.map(({ rule }) => rule)).toStrictEqual(findings.map(() => RULE_ID));
   expect(
     findings.filter(({ message }) => MESSAGE_PARTS.some((part) => !message.includes(part))),
-  ).toEqual([]);
+  ).toStrictEqual([]);
   return findings;
 }
 
@@ -44,7 +44,7 @@ function inIndex(
   findings: readonly ApiFinding[],
   describeFinding: (finding: ApiFinding) => string,
 ): readonly string[] {
-  expect(findings.map(({ file }) => file)).toEqual(findings.map(() => INDEX_FILE));
+  expect(findings.map(({ file }) => file)).toStrictEqual(findings.map(() => INDEX_FILE));
   return findings.map((finding) => describeFinding(finding)).toSorted();
 }
 
@@ -76,7 +76,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'export declare function load(): Buffer;',
         'export declare function view(): DataView;',
       );
-      expect(headlinesOf(root)).toEqual(
+      expect(headlinesOf(root)).toStrictEqual(
         sorted(
           'read@1 gives out ArrayBuffer (return)',
           'share@2 gives out SharedArrayBuffer (return)',
@@ -88,7 +88,7 @@ describe('lint:api/bytes-are-uint8array', () => {
       const formatted = check(root)
         .filter(({ name }) => name === 'read')
         .map((finding) => formatFinding(finding).slice(0, prefix.length));
-      expect(formatted).toEqual([prefix]);
+      expect(formatted).toStrictEqual([prefix]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -102,9 +102,9 @@ describe('lint:api/bytes-are-uint8array', () => {
           'export declare function raw(): ArrayBufferLike;',
         ),
       );
-      expect(inIndex(findings, placeOf)).toEqual(sorted('load@1', 'raw@2'));
-      expect(binariesOf(findings, 'load')).toEqual(['Buffer']);
-      expect(binariesOf(findings, 'raw')).toEqual(['ArrayBuffer', 'SharedArrayBuffer']);
+      expect(inIndex(findings, placeOf)).toStrictEqual(sorted('load@1', 'raw@2'));
+      expect(binariesOf(findings, 'load')).toStrictEqual(['Buffer']);
+      expect(binariesOf(findings, 'raw')).toStrictEqual(['ArrayBuffer', 'SharedArrayBuffer']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -118,7 +118,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'export declare function floats(): Float64Array;',
         'export declare function many(): readonly Uint8Array[];',
       );
-      expect(placesOf(root)).toEqual([]);
+      expect(placesOf(root)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -134,7 +134,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'export interface Source { read(): ArrayBuffer }',
         'export declare function attach(source: Source): void;',
       );
-      expect(placesOf(root)).toEqual([]);
+      expect(placesOf(root)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -147,7 +147,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'export interface Sink { write(chunk: Buffer): void }',
         'export declare function drain(sink: Sink): void;',
       );
-      expect(headlinesOf(root)).toEqual(
+      expect(headlinesOf(root)).toStrictEqual(
         sorted(
           'stream@1 gives out ArrayBuffer (callback parameter)',
           'Sink.write@2 gives out Buffer (callback parameter)',
@@ -167,7 +167,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'export declare class Store { read(): ArrayBuffer; write(data: ArrayBuffer): void; readonly raw: SharedArrayBuffer; private hidden: ArrayBuffer; static empty(): Buffer }',
         'export const EMPTY: ArrayBuffer = new ArrayBuffer(0);',
       );
-      expect(placesOf(root)).toEqual(
+      expect(placesOf(root)).toStrictEqual(
         sorted('EMPTY@5', 'Reply.body@1', 'Store.empty@4', 'Store.raw@4', 'Store.read@4'),
       );
     },
@@ -187,7 +187,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'export interface Box<T> { wrap(): Box<T[]> }',
         'export declare function box(): Box<ArrayBuffer>;',
       );
-      expect(placesOf(root)).toEqual(
+      expect(placesOf(root)).toStrictEqual(
         sorted('open@1', 'each@2', 'table@3', 'Tree.leaf@4', 'node.raw@6', 'Box.wrap@7'),
       );
     },
@@ -200,7 +200,7 @@ describe('lint:api/bytes-are-uint8array', () => {
       const root = demoRoot(
         'export interface Packet { readonly bytes: Buffer; readonly id: string }',
       );
-      expect(headlinesOf(root)).toEqual(['Packet.bytes@1 gives out Buffer (property)']);
+      expect(headlinesOf(root)).toStrictEqual(['Packet.bytes@1 gives out Buffer (property)']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -212,7 +212,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'interface Buffer { readonly text: string }',
         'export declare function read(): Buffer;',
       );
-      expect(placesOf(local)).toEqual([]);
+      expect(placesOf(local)).toStrictEqual([]);
 
       const installed = createFixtureRoot({
         demo: {
@@ -228,7 +228,7 @@ describe('lint:api/bytes-are-uint8array', () => {
           },
         },
       });
-      expect(placesOf(installed)).toEqual([]);
+      expect(placesOf(installed)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -236,10 +236,10 @@ describe('lint:api/bytes-are-uint8array', () => {
   it(
     '[BA-10] the repository passes and the rule has walked it (valid)',
     () => {
-      expect(checkRepository(REPO_ROOT, [bytesAreUint8Array], SOURCES).findings).toEqual([]);
+      expect(checkRepository(REPO_ROOT, [bytesAreUint8Array], SOURCES).findings).toStrictEqual([]);
       const roots = outputRoots(readPublicApi(REPO_ROOT, publicEntries(REPO_ROOT), SOURCES));
       expect(roots.length).toBeGreaterThanOrEqual(REPOSITORY_FLOOR);
-      expect(missingFrom(roots, ['run', 'retry', 'wire', 'airlock'])).toEqual([]);
+      expect(missingFrom(roots, ['run', 'retry', 'wire', 'airlock'])).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -258,7 +258,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'export declare function recode(): TransformStream<ArrayBuffer, Uint8Array>;',
         'export declare function ticks(): AsyncGenerator<Uint8Array, void, ArrayBuffer>;',
       );
-      expect(placesOf(root)).toEqual([]);
+      expect(placesOf(root)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -271,7 +271,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'export declare function decode(): TransformStream<Uint8Array, ArrayBuffer>;',
         'export declare function chunks(): Generator<ArrayBuffer>;',
       );
-      expect(headlinesOf(root)).toEqual(
+      expect(headlinesOf(root)).toStrictEqual(
         sorted(
           'pipe@1 gives out ArrayBuffer (consumer type argument)',
           'decode@2 gives out ArrayBuffer (return)',
@@ -305,7 +305,7 @@ describe('lint:api/bytes-are-uint8array', () => {
       const reported = check(root)
         .map((finding) => `${finding.file} ${placeOf(finding)}`)
         .toSorted();
-      expect(reported).toEqual(
+      expect(reported).toStrictEqual(
         sorted(
           'packages/demo/src/a.ts Reply.all@1',
           'packages/demo/src/a.ts Reply.body@1',
@@ -329,7 +329,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'export declare function write<T extends InputBuffer>(data: T): void;',
         'export type Raw = SharedArrayBuffer;',
       );
-      expect(headlinesOf(root)).toEqual(['Raw@7 gives out SharedArrayBuffer (value)']);
+      expect(headlinesOf(root)).toStrictEqual(['Raw@7 gives out SharedArrayBuffer (value)']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -348,7 +348,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'export declare function plant<T = Seed>(data: T): void;',
         'export declare function later<A = DataView, B = A>(): B;',
       );
-      expect(headlinesOf(root)).toEqual(
+      expect(headlinesOf(root)).toStrictEqual(
         sorted(
           'read@1 gives out ArrayBuffer (return)',
           'chain.raw@3 gives out SharedArrayBuffer (property)',
@@ -375,7 +375,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'export type Fill<T, V> = { [K in keyof T]: V };',
         'export declare function fill<T>(data: T): Fill<T, ArrayBuffer>;',
       );
-      expect(headlinesOf(root)).toEqual(
+      expect(headlinesOf(root)).toStrictEqual(
         sorted(
           'pick@1 gives out SharedArrayBuffer (return)',
           'late@2 gives out ArrayBuffer (return)',
@@ -428,7 +428,7 @@ describe('lint:api/bytes-are-uint8array', () => {
         'type Shape = { [name: string]: never } & { [name: `prefix-${string}`]: ArrayBuffer };',
         'export declare function shape<T extends Shape, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
       );
-      expect(headlinesOf(root)).toEqual(
+      expect(headlinesOf(root)).toStrictEqual(
         sorted(
           'read@1 gives out ArrayBuffer (return)',
           'field@2 gives out SharedArrayBuffer (return)',

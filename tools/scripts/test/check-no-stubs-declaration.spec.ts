@@ -98,7 +98,7 @@ describe('tools/check-no-stubs declaration', () => {
     const text = existsSync(DECLARATION) ? readFileSync(DECLARATION, 'utf8') : '';
     expect(text).toContain(DECLARED);
     expect(text).not.toMatch(/^\s*(?:import|export)\b/m);
-    expect(readRepoJson('tsconfig.base.json')['files']).toEqual([`./${DECLARATION_PATH}`]);
+    expect(readRepoJson('tsconfig.base.json')['files']).toStrictEqual([`./${DECLARATION_PATH}`]);
   });
 
   it('[NS-02] every tracked config that extends the base and compiles source has the declaration', () => {
@@ -107,7 +107,7 @@ describe('tools/check-no-stubs declaration', () => {
       .filter(({ parsed }) => extendsBase(parsed) && verdictOf(parsed) !== 'exempt');
     expect(compiling.length).toBeGreaterThan(0);
     const without = compiling.filter(({ parsed }) => verdictOf(parsed) === 'reported');
-    expect(without.map(({ file }) => file)).toEqual([]);
+    expect(without.map(({ file }) => file)).toStrictEqual([]);
   });
 
   it('[NS-02] a config has the declaration unless its files setting replaces the one of the base', () => {
@@ -129,7 +129,7 @@ describe('tools/check-no-stubs declaration', () => {
     const verdicts = Object.keys(configs)
       .filter((name) => name !== 'files-only.json')
       .map((name) => [name, verdictOf(effectiveConfig(path.join(root, name)))]);
-    expect(Object.fromEntries(verdicts)).toEqual({
+    expect(Object.fromEntries(verdicts)).toStrictEqual({
       'include.json': 'has the declaration',
       'two-levels.json': 'has the declaration',
       'own-files.json': 'reported',
@@ -159,8 +159,8 @@ describe('tools/check-no-stubs declaration', () => {
           '',
         ].join('\n'),
       );
-      expect(configOptionCodes(compiled.codes)).toEqual([]);
-      expect(compiled).toEqual({ status: 0, codes: [] });
+      expect(configOptionCodes(compiled.codes)).toStrictEqual([]);
+      expect(compiled).toStrictEqual({ status: 0, codes: [] });
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -171,8 +171,8 @@ describe('tools/check-no-stubs declaration', () => {
       const compiled = compileStubFile(
         'export function wrong(): string {\n  return notImplemented();\n}\n',
       );
-      expect(configOptionCodes(compiled.codes)).toEqual([]);
-      expect(compiled).toEqual({ status: 2, codes: ['TS2322'] });
+      expect(configOptionCodes(compiled.codes)).toStrictEqual([]);
+      expect(compiled).toStrictEqual({ status: 2, codes: ['TS2322'] });
     },
     COMPILE_TIMEOUT_MS,
   );
