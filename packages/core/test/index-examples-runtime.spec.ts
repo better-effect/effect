@@ -161,7 +161,9 @@ describe('core/index', () => {
       const countUsers = op<{ errors: InstanceType<typeof ConnectFailed> }>('countUsers')(async (
         ctx,
       ) => {
-        await using lease = await ctx.use(resource(connect, async (conn) => conn.close()));
+        await using lease = await ctx.use(
+          resource(connect, async (connection) => connection.close()),
+        );
         return await lease.value.query(ctx.signal);
       });
       return { ConnectFailed, countUsers };
@@ -199,6 +201,7 @@ describe('core/index', () => {
       const controller = abortController();
       const pending = run(countUsers, {}, { signal: controller.signal });
       await flush();
+      expect(c.closed.count).toBe(0);
       controller.abort('stop');
       expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'stop' });
       expect(c.closed.count).toBe(1);
