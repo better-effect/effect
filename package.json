@@ -15,7 +15,7 @@
     "format:check": "nx run tools:format-check",
     "pack:offline": "nx run tools:pack",
     "changeset": "changeset",
-    "release:version": "node tools/scripts/release-version.ts",
+    "release:version": "nx run tools-release-version:run",
     "release:check": "nx run tools:tested-reuse"
   },
   "devDependencies": {
