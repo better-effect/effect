@@ -28,6 +28,9 @@ const SEMANTICS_NOTE =
 const RESTORE_NOTE =
   'Source files were rewritten and kept. To return to the original tree run `git restore .` and `git clean -fd` (or `git checkout .`).';
 const THROUGH_DEPS = ['preflight', 'codemod', 'compose', 'generate', 'deps'];
+const QUIET_STAGE = 'init';
+
+const quietInit = async () => Promise.resolve({ detections: [], lines: [] });
 
 function codemodWithError(): CodemodResult {
   return {
@@ -50,7 +53,7 @@ function repairWithTypeError(): Awaited<ReturnType<UpgradeStages['repair']>> {
 }
 
 function stagesWith(overrides: Partial<UpgradeStages>, choices: StageChoices = CHOICES) {
-  return { ...fakeStages([], { findings: 0 }, choices), ...overrides };
+  return { ...fakeStages([], { findings: 0 }, choices), init: quietInit, ...overrides };
 }
 
 function storedStages(w: FakeWorld): readonly unknown[] {
@@ -58,7 +61,9 @@ function storedStages(w: FakeWorld): readonly unknown[] {
   if (typeof parsed !== 'object' || parsed === null || !('stages' in parsed)) {
     return ['upgrade.json has no stages'];
   }
-  return Array.isArray(parsed.stages) ? parsed.stages : ['upgrade.json has no stages list'];
+  return Array.isArray(parsed.stages)
+    ? parsed.stages.filter((stage) => stage !== QUIET_STAGE)
+    : ['upgrade.json has no stages list'];
 }
 
 describe('upgrade failure record', () => {
