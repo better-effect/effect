@@ -25,7 +25,7 @@ describe('mapping H7 content', () => {
         (fate) => fate.module,
       ),
     ];
-    expect(offenders).toEqual([]);
+    expect(offenders).toStrictEqual([]);
   });
 
   it('[h7-content] the stale-token check flags stale text and accepts current text', () => {
@@ -35,9 +35,9 @@ describe('mapping H7 content', () => {
     expect(staleTokens('Q-C08-03: open')).toHaveLength(1);
     expect(staleTokens('`keyed((key) => open(key))`')).toHaveLength(1);
     expect(staleTokens('`leaseMap(open)`')).toHaveLength(1);
-    expect(staleTokens('a keyed lookup')).toEqual([]);
-    expect(staleTokens('')).toEqual([]);
-    expect(staleTokens("if (r.kind === 'ok') return")).toEqual([]);
+    expect(staleTokens('a keyed lookup')).toStrictEqual([]);
+    expect(staleTokens('')).toStrictEqual([]);
+    expect(staleTokens("if (r.kind === 'ok') return")).toStrictEqual([]);
   });
 
   it('[h7-content] LayerMap, RcMap and ScopedCache become resourceMap from the wire package (DL-241)', () => {
@@ -111,6 +111,20 @@ describe('mapping H7 content', () => {
     for (const member of ['tryPromise', 'try', 'promise', 'callback']) {
       expect(entryOf('Effect', member).replacement, member).toContain('retryOnError: false');
     }
+  });
+
+  it('[V-16] memo texts name inFlight, not shareInFlight', () => {
+    const offenders = [
+      ...MAPPING.filter((entry) => entry.replacement.includes('shareInFlight')).map(
+        (entry) => entry.key,
+      ),
+      ...MODULE_FATES.filter((fate) => fate.target.includes('shareInFlight')).map(
+        (fate) => fate.module,
+      ),
+    ];
+    expect(offenders).toStrictEqual([]);
+    expect(entryOf('Effect', 'cachedWithTTL').replacement).toContain("inFlight: 'share'");
+    expect(MODULE_FATES.find((fate) => fate.module === 'Cache')?.target).toContain('inFlight');
   });
 
   it('[h7-content] entry points and detached work live in recipes', () => {

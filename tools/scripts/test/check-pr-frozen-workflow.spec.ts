@@ -126,7 +126,7 @@ describe('frozen-tests workflow', () => {
   it('[WF-01] the check runs on every event that can change its answer (valid)', () => {
     const events = entryOf(linesOf(workflowText()), /^on:\s*$/u);
     const pullRequest = entryOf(events, /^\s+pull_request:\s*$/u);
-    expect(listOf(pullRequest, 'branches')).toEqual(['main']);
+    expect(listOf(pullRequest, 'branches')).toStrictEqual(['main']);
     containsAll(listOf(pullRequest, 'types'), EVENT_TYPES);
   });
 
@@ -137,9 +137,9 @@ describe('frozen-tests workflow', () => {
       const assignment = `${variable}: \${{ ${expression} }}`;
       const using = lines.filter((line) => line.includes(expression)).map((line) => line.trim());
       expect(environment).toContain(assignment);
-      expect(using).toEqual([assignment]);
+      expect(using).toStrictEqual([assignment]);
     }
-    expect(lines.filter((line) => line.includes(EVENT_BASE_SHA))).toEqual([]);
+    expect(lines.filter((line) => line.includes(EVENT_BASE_SHA))).toStrictEqual([]);
     expect(gateStepScript()).not.toContain('${' + '{');
   });
 
@@ -178,10 +178,10 @@ describe('frozen-tests workflow', () => {
 
   it('[WF-07] [regression] the gate cannot be skipped and its failure fails the required check (valid, invalid)', () => {
     const text = workflowText();
-    expect(gateWeaknesses(text)).toEqual([]);
+    expect(gateWeaknesses(text)).toStrictEqual([]);
     for (const [weakened, report] of weakenedWorkflows(text)) {
       expect(weakened).not.toBe(text);
-      expect(gateWeaknesses(weakened)).toEqual([report]);
+      expect(gateWeaknesses(weakened)).toStrictEqual([report]);
     }
   });
 });

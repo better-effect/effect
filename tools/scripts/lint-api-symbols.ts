@@ -1,12 +1,13 @@
 import path from 'node:path';
 import ts from 'typescript';
+import { isImportSpecifier, modifierFlagsOf } from './airlocks/ts-nodes.ts';
 
 export function relativeFile(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/');
 }
 
 export function isHidden(declaration: ts.Declaration | ts.JSDocSignature): boolean {
-  const flags = ts.getCombinedModifierFlags(declaration);
+  const flags = modifierFlagsOf(declaration);
   return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
@@ -30,8 +31,8 @@ function originOf(declaration: ts.Declaration): Origin | undefined {
   if (ts.isImportClause(declaration)) {
     return { specifier: declaration.parent.moduleSpecifier, name: 'default' };
   }
-  if (!ts.isImportSpecifier(declaration) && !ts.isExportSpecifier(declaration)) return undefined;
-  const statement = ts.isImportSpecifier(declaration)
+  if (!isImportSpecifier(declaration) && !ts.isExportSpecifier(declaration)) return undefined;
+  const statement = isImportSpecifier(declaration)
     ? declaration.parent.parent.parent
     : declaration.parent.parent;
   const specifier = statement.moduleSpecifier;
@@ -92,4 +93,26 @@ export function isValueExport(
   name: string,
 ): boolean {
   return givesValue(checker, moduleSymbol, name, new Set());
+}
+
+export interface EntryExport {
+  readonly name: string;
+  readonly target: ts.Symbol;
+  readonly value: boolean;
+}
+
+export function entryExports(
+  program: ts.Program,
+  entry: { readonly file: string },
+): readonly EntryExport[] {
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(entry.file);
+  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
+  if (moduleSymbol === undefined) return [];
+  return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
+    name: exported.name,
+    target:
+      (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
+    value: isValueExport(checker, moduleSymbol, exported.name),
+  }));
 }

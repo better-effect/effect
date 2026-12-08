@@ -76,7 +76,7 @@ async function migrate(file: string, source: string): Promise<Migrated> {
   const dir = await makeProject({ [file]: source, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const result = await codemod(dir, file);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return { dir, text: await readFileText(dir, file), result };
 }
 
@@ -91,7 +91,7 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
 
 async function expectStable(dir: string, file: string, text: string): Promise<void> {
   const again = await codemod(dir, file);
-  expect(again.changedFiles).toEqual([]);
+  expect(again.changedFiles).toStrictEqual([]);
   expect(await readFileText(dir, file)).toBe(text);
 }
 
@@ -120,7 +120,7 @@ describe('codemod over a ManagedRuntime run around a cache construction (T-1398)
   it('[T-1398] a module-level rt.runSync over Cache.make with a lookup that reads a service becomes memo and type-checks', async () => {
     const { dir, text } = await migrate('src/sync.ts', MODULE_SYNC);
     expectMemoWithoutRunner(text, 'export const c = memo(');
-    expect(text).toContain("provide(c('a'), await use(rt.deps))");
+    expect(text).toContain("provide(c('a'), await use(rt))");
     await expectValidAndStable(dir, 'src/sync.ts', text);
   }, 120_000);
 

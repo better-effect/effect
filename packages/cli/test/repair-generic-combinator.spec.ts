@@ -10,6 +10,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { lineOf, remainingSites, siteAt } from './support/use-diagnostics.ts';
 
 afterAll(cleanupProjects);
 
@@ -93,6 +94,9 @@ const EXCEPTIONAL = [
   '',
 ].join('\n');
 
+const FILE = 'src/a.ts';
+const siteOf = (source: string, needle: string): string => siteAt(FILE, lineOf(source, needle));
+
 const DELIVER_QUERY =
   'Op<unknown, ErrorOf<ReturnType<typeof deliver>>, Deps<ReturnType<typeof deliver>>>';
 const PROVIDE_QUERY =
@@ -128,13 +132,7 @@ function coreTypeImports(text: string): readonly string[] {
   for (const match of text.matchAll(/import type \{ ([^}]*) \} from '@better-effect\/core';/g)) {
     names.push(...(match[1] ?? '').split(',').map((name) => name.trim()));
   }
-  return names.sort();
-}
-
-function remainingUses(result: RepairResult): readonly string[] {
-  return result.remaining
-    .map((diagnostic) => /"(use: [^"]+)"/.exec(diagnostic.message)?.[1] ?? diagnostic.message)
-    .sort();
+  return names.toSorted();
 }
 
 describe('repair of a generic core combinator in use(...)', () => {
@@ -163,12 +161,12 @@ describe('repair of a generic core combinator in use(...)', () => {
 
   it('[T-1371] the valid project ends clean with the needed type imports', async () => {
     const { result, text } = await valid();
-    expect(result.remaining).toEqual([]);
+    expect(result.remaining).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
     expect(text).not.toContain('typeof all');
     expect(text).not.toContain('typeof recover');
     expect(text).not.toContain('typeof provide');
-    expect(coreTypeImports(text)).toEqual(['Deps', 'ErrorOf', 'Op']);
+    expect(coreTypeImports(text)).toStrictEqual(['Deps', 'ErrorOf', 'Op']);
   });
 
   it(
@@ -177,7 +175,7 @@ describe('repair of a generic core combinator in use(...)', () => {
       const { dir, text } = await valid();
       const again = await repairLoop(await projectInfo(dir), realPorts);
       expect(again.rounds).toBe(0);
-      expect(again.changedFiles).toEqual([]);
+      expect(again.changedFiles).toStrictEqual([]);
       expect(again.exitCode).toBe(0);
       expect(await readFileText(dir, 'src/a.ts')).toBe(text);
     },
@@ -190,7 +188,7 @@ describe('repair of a generic core combinator in use(...)', () => {
       const { result, text } = await invalid();
       expect(text).toContain("op<{ errors: Boom }>('unknown_keys')");
       expect(text).not.toContain('typeof provide');
-      expect(remainingUses(result)).toContain('use: dep not declared: log');
+      expect(remainingSites(result)).toContain(siteOf(INVALID, "op('unknown_keys')"));
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -199,10 +197,10 @@ describe('repair of a generic core combinator in use(...)', () => {
     const { result, text } = await invalid();
     expect(text).toContain("op<{ errors: Bang }>('renamed')");
     expect(text).not.toContain('typeof mapError');
-    expect(remainingUses(result)).toEqual([
-      'use: dep not declared: db',
-      'use: dep not declared: db',
-      'use: dep not declared: log',
+    expect(remainingSites(result)).toStrictEqual([
+      siteOf(INVALID, "op('unknown_keys')"),
+      siteOf(INVALID, "op('renamed')"),
+      siteOf(INVALID, "op('via_clients')"),
     ]);
     expect(result.exitCode).toBe(3);
   });
@@ -221,7 +219,7 @@ describe('repair of a generic core combinator in use(...)', () => {
       expect(text).toContain(
         "op<{ errors: ErrorOf<ReturnType<typeof all>>; deps: Deps<ReturnType<typeof all>> }>('joined')",
       );
-      expect(result.remaining).toEqual([]);
+      expect(result.remaining).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,

@@ -2,4 +2,5 @@ tools/fixtures/lint-parity/
 tools/lint-fixtures/violations/floating-op.ts
 tools/lint-fixtures/violations/fail-without-return.ts
 tools/lint-fixtures/violations/duration-string.ts
+tools/lint-fixtures/violations/raw-library-call.ts
 packages/lint/test/fixtures/

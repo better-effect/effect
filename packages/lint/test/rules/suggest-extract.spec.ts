@@ -239,7 +239,7 @@ describe('suggest-extract across files', () => {
       [],
       'src/a.ts',
     );
-    expect(first.map((message) => message.messageId)).toEqual([]);
+    expect(first.map((message) => message.messageId)).toStrictEqual([]);
     const second = lintWith(
       rule,
       lines(
@@ -250,9 +250,9 @@ describe('suggest-extract across files', () => {
       [],
       'src/b.ts',
     );
-    expect(second.map((message) => [message.messageId, message.line, message.column])).toEqual([
-      ['repeatedPolicy', 3, 22],
-    ]);
+    expect(
+      second.map((message) => [message.messageId, message.line, message.column]),
+    ).toStrictEqual([['repeatedPolicy', 3, 22]]);
     expect(second[0]?.message).toContain('timeout(·,9200)');
     expect(second[0]?.message).toContain('3 times');
   });
@@ -263,8 +263,12 @@ describe('suggest-extract across files', () => {
       'export const only = timeout(op3, 9_500);',
     );
     const rule = createSuggestExtractRule();
-    expect(lintWith(rule, code, [], 'src/a.ts').map((message) => message.messageId)).toEqual([]);
-    expect(lintWith(rule, code, [], 'src/a.ts').map((message) => message.messageId)).toEqual([]);
+    expect(lintWith(rule, code, [], 'src/a.ts').map((message) => message.messageId)).toStrictEqual(
+      [],
+    );
+    expect(lintWith(rule, code, [], 'src/a.ts').map((message) => message.messageId)).toStrictEqual(
+      [],
+    );
   });
 });
 
@@ -286,14 +290,14 @@ describe('suggest-extract rule objects', () => {
     const rule = createSuggestExtractRule();
     lintWith(rule, FIRST_FILE_COPIES, [], 'src/left.ts');
     const second = lintWith(rule, SECOND_FILE_COPY, [], 'src/right.ts');
-    expect(second.map((message) => message.messageId)).toEqual(['repeatedPolicy']);
+    expect(second.map((message) => message.messageId)).toStrictEqual(['repeatedPolicy']);
     expect(second[0]?.message).toContain('timeout(·,9100)');
   });
 
   it('[MS-07] two rule objects never share a count', () => {
     lintWith(createSuggestExtractRule(), FIRST_FILE_COPIES, [], 'src/left.ts');
     const second = lintWith(createSuggestExtractRule(), SECOND_FILE_COPY, [], 'src/right.ts');
-    expect(second.map((message) => message.messageId)).toEqual([]);
+    expect(second.map((message) => message.messageId)).toStrictEqual([]);
   });
 });
 
@@ -344,14 +348,14 @@ describe('suggest-extract rule factory', () => {
     expect(first).not.toBe(second);
     expect(first).not.toBe(suggestExtractRule);
     expect(second).not.toBe(suggestExtractRule);
-    expect(first.meta).toEqual(suggestExtractRule.meta);
-    expect(second.meta).toEqual(suggestExtractRule.meta);
+    expect(first.meta).toStrictEqual(suggestExtractRule.meta);
+    expect(second.meta).toStrictEqual(suggestExtractRule.meta);
   });
 
   it('[suggest-extract] a rule from the factory reports the third copy under ESLint', () => {
     const messages = lintWith(createSuggestExtractRule(), THREE_COPIES, [], FACTORY_FILE);
 
-    expect(messages.map(({ messageId, line, column }) => [messageId, line, column])).toEqual([
+    expect(messages.map(({ messageId, line, column }) => [messageId, line, column])).toStrictEqual([
       ['repeatedPolicy', THIRD_COPY_LINE, THIRD_COPY_COLUMN],
     ]);
     expect(messages[0]?.message).toContain(COMBINATION);
@@ -369,25 +373,26 @@ describe('suggest-extract rule factory', () => {
       eslintCompat: true,
       languageOptions: { parserOptions: { lang: 'ts' } },
     });
-
-    tester.run('suggest-extract factory', createSuggestExtractRule(), {
-      valid: [],
-      invalid: [
-        {
-          code: THREE_COPIES,
-          filename: FACTORY_FILE,
-          output: null,
-          errors: [
-            {
-              messageId: 'repeatedPolicy',
-              line: THIRD_COPY_LINE,
-              column: THIRD_COPY_COLUMN,
-              data: { combination: COMBINATION, count: COPY_COUNT },
-            },
-          ],
-        },
-      ],
-    });
+    expect(() => {
+      tester.run('suggest-extract factory', createSuggestExtractRule(), {
+        valid: [],
+        invalid: [
+          {
+            code: THREE_COPIES,
+            filename: FACTORY_FILE,
+            output: null,
+            errors: [
+              {
+                messageId: 'repeatedPolicy',
+                line: THIRD_COPY_LINE,
+                column: THIRD_COPY_COLUMN,
+                data: { combination: COMBINATION, count: COPY_COUNT },
+              },
+            ],
+          },
+        ],
+      });
+    }).not.toThrow();
   });
 
   it('[suggest-extract] a rule from the factory accepts the defaults and rejects one repeat', () => {

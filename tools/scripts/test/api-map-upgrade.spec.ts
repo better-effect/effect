@@ -149,13 +149,13 @@ describe('loadMigration', () => {
       ])};\n`,
     );
     const loaded = valueOf(await loadMigration(root));
-    expect(loaded.upgrade.map((u) => u.key)).toEqual(['Effect.run']);
-    expect(loaded.upgrade[0]?.introduces).toEqual(['run']);
-    expect(loaded.adopt.rules).toEqual(['a-rule', 'b-rule']);
+    expect(loaded.upgrade.map((u) => u.key)).toStrictEqual(['Effect.run']);
+    expect(loaded.upgrade[0]?.introduces).toStrictEqual(['run']);
+    expect(loaded.adopt.rules).toStrictEqual(['a-rule', 'b-rule']);
   });
 
   it('[AM-14] absent files give no data', async () => {
-    expect(valueOf(await loadMigration(root))).toEqual({
+    expect(valueOf(await loadMigration(root))).toStrictEqual({
       upgrade: [],
       adopt: { rules: [] },
       docs: [],
@@ -248,8 +248,10 @@ describe('From Effect from the conversion bundles', () => {
       links,
       upgrade: [row('Effect.succeedLegacy', '@better-effect/core', ['ok'])],
     });
-    expect(refs.map((r) => r.label)).toEqual(['Effect.succeed', 'Effect.succeedLegacy']);
-    expect(refsOf('nothing', '@better-effect/core', { ...migration, docs, links })).toEqual([]);
-    expect(refsOf('ok', undefined, { ...migration, docs, links })).toEqual([]);
+    expect(refs.map((r) => r.label)).toStrictEqual(['Effect.succeed', 'Effect.succeedLegacy']);
+    expect(refsOf('nothing', '@better-effect/core', { ...migration, docs, links })).toStrictEqual(
+      [],
+    );
+    expect(refsOf('ok', undefined, { ...migration, docs, links })).toStrictEqual([]);
   });
 });

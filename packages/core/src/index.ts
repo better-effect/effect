@@ -6,6 +6,7 @@ export {
   AIRLOCK_RETRY_MAX_DELAY,
   AIRLOCK_RETRY_TIMES,
   airlock,
+  airlockSync,
   isTransient,
 } from '@better-effect/kernel';
 export type {
@@ -13,13 +14,14 @@ export type {
   AirlockBaseOptions,
   AirlockOptions,
   FailureClass,
+  SyncResult,
 } from '@better-effect/kernel';
 export { all, allSettled } from './all.ts';
 export { race, any } from './race-any.ts';
 export { op } from '@better-effect/kernel';
 export { idempotent } from './idempotent.ts';
 export type { Idempotent } from './idempotent.ts';
-export { settle, asResult } from '@better-effect/kernel';
+export { settle, settleSync, asResult } from '@better-effect/kernel';
 export { provide } from './provide.ts';
 export { recover } from './recover.ts';
 export { DEFAULT_RELEASE_DEADLINE_MS, resource } from './resource.ts';

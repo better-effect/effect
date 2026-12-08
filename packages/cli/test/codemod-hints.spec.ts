@@ -42,7 +42,7 @@ describe('hintRuleOptions', () => {
         [APP]:
           "import { makeStoreLayer } from './store.ts';\nexport const r = provide(program, makeStoreLayer(f));\n",
       });
-      expect(result.get(STORE)).toEqual({
+      expect(result.get(STORE)).toStrictEqual({
         'migrate-services': { providedDepsExports: ['makeStoreLayer'] },
       });
       expect(result.has(APP)).toBe(false);
@@ -57,7 +57,7 @@ describe('hintRuleOptions', () => {
         "import { makeItemCache } from './lookup.ts';\n" +
         gen('  const cache = yield* makeItemCache;'),
     });
-    expect(result.get(USE)).toEqual({
+    expect(result.get(USE)).toStrictEqual({
       'migrate-cache': { memoExports: ['makeItemCache'] },
       'migrate-gen': { memoExports: ['makeItemCache'] },
     });
@@ -72,7 +72,7 @@ describe('hintRuleOptions', () => {
         "import { makeItemCache as items } from './lookup.ts';\n" +
         gen('  const cache = yield* items;'),
     });
-    expect(result.get(USE)).toEqual({
+    expect(result.get(USE)).toStrictEqual({
       'migrate-cache': { memoExports: ['items'] },
       'migrate-gen': { memoExports: ['items'] },
     });
@@ -85,7 +85,7 @@ describe('hintRuleOptions', () => {
       [USE]:
         "import { makeItemCache } from './lookup.ts';\nexport const program = op()(async ({ use }) => { const cache = await use(makeItemCache); return cache; });\n",
     });
-    expect(result.get(USE)).toEqual({
+    expect(result.get(USE)).toStrictEqual({
       'migrate-cache': { memoExports: ['makeItemCache'] },
       'migrate-gen': { memoExports: ['makeItemCache'] },
     });
@@ -122,7 +122,7 @@ describe('hintRuleOptions', () => {
       [APP]:
         "import { makeStoreLayer } from './store.ts';\nexport const r = run(program, makeStoreLayer(f));\n",
     });
-    expect(result.get(STORE)).toEqual({
+    expect(result.get(STORE)).toStrictEqual({
       'migrate-services': { providedDepsExports: ['makeStoreLayer'] },
       'migrate-cache': { memoExports: ['makeItemCache', 'otherCache'] },
       'migrate-gen': { memoExports: ['makeItemCache', 'otherCache'] },
@@ -157,9 +157,9 @@ describe('hintRuleOptions', () => {
         ],
       ];
       const forward = hintRuleOptions(new Map(entries));
-      const backward = hintRuleOptions(new Map([...entries].reverse()));
-      expect([...forward.entries()]).toEqual([...backward.entries()]);
-      expect([...forward.keys()]).toEqual([STORE, USE]);
+      const backward = hintRuleOptions(new Map([...entries].toReversed()));
+      expect([...forward.entries()]).toStrictEqual([...backward.entries()]);
+      expect([...forward.keys()]).toStrictEqual([STORE, USE]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -211,7 +211,7 @@ describe('codemod with cross-file hints', () => {
       const store = await readFileText(dir, 'src/store.ts');
       expect(store).toContain(PLAIN_SIGNATURE);
       expect(store).not.toContain('store: () =>');
-      expect(result.errors).toEqual([]);
+      expect(result.errors).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -227,7 +227,7 @@ describe('codemod with cross-file hints', () => {
       );
       expect(await readFileText(dir, 'src/store.ts')).toContain(PLAIN_SIGNATURE);
       expect(await readFileText(dir, 'src/app.ts')).toBe(REAL_APP);
-      expect(result.changedFiles).toEqual(['src/store.ts']);
+      expect(result.changedFiles).toStrictEqual(['src/store.ts']);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -252,7 +252,7 @@ describe('codemod with cross-file hints', () => {
         { cwd: dir, files: ['src/store.ts', 'src/app.ts', 'src/gone.ts'], plugin },
         realPorts,
       );
-      expect(result.errors.map((error) => error.file)).toEqual(['src/gone.ts']);
+      expect(result.errors.map((error) => error.file)).toStrictEqual(['src/gone.ts']);
       expect(await readFileText(dir, 'src/store.ts')).toContain(PLAIN_SIGNATURE);
     },
     PIPELINE_TEST_TIMEOUT_MS,

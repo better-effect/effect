@@ -56,7 +56,7 @@ export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
       ? []
       : [markTheOpIdempotent: never];
 
-const environment = Object.freeze(
+const readEnvironment = Object.freeze(
   op('environment')(async function environment(c) {
     return await Promise.resolve(c);
   }),
@@ -140,7 +140,7 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
   if (!safeCount(times)) return refuseTimes();
   if (!wholeNumber(delay)) return refuseDelay();
   return async (deps: R, ctx?: RunContext) => {
-    const seen = await environment({}, ctx);
+    const seen = await readEnvironment({}, ctx);
     if (seen.kind !== 'ok') return seen;
     const rc = seen.value;
     const start = rc.now();
