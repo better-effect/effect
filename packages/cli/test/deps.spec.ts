@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
@@ -72,6 +73,10 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 
 function objectOf(value: unknown): Readonly<Record<string, unknown>> {
   return isRecord(value) ? value : {};
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
 async function parsed(dir: string): Promise<Readonly<Record<string, unknown>>> {
@@ -257,6 +262,27 @@ describe('deps', () => {
     );
     expect(RELEASE_VERSIONS).toEqual(expected);
     expect(Object.isFrozen(RELEASE_VERSIONS)).toBe(true);
+  });
+
+  it('[deps] the source file stays covered by changed-lint', async () => {
+    const root = join(import.meta.dirname, '..', '..', '..');
+    const listedValue: unknown = JSON.parse(
+      await readFile(join(root, 'tools/scripts/changed-lint-listed.json'), 'utf8'),
+    );
+    const listed = isStringArray(listedValue) ? listedValue : [];
+    expect(listed).toContain('packages/cli/src/deps.ts');
+  });
+
+  it('[deps] [regression] the source file has no rule exceptions', async () => {
+    const root = join(import.meta.dirname, '..', '..', '..');
+    const configPaths = [
+      '.oxlintrc.json',
+      'packages/lint/src/catalogue/globs.ts',
+      'eslint.config.ts',
+    ];
+    for (const path of configPaths) {
+      expect(await readFile(join(root, path), 'utf8')).not.toContain('packages/cli/src/deps.ts');
+    }
   });
 
   it('[deps] kit style adds only the kit package', async () => {
