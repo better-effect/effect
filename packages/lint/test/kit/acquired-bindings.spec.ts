@@ -41,9 +41,8 @@ describe('acquiredBindings', () => {
     const failure = new Error('matcher failed');
     const refuse = (): never => assert.fail(failure);
     const broken: HandleMatcher = { acquisitionKind: refuse, isAcquisition: refuse };
-    assert.throws(
-      () => acquiredBindings(declarationOf('const first = open();'), broken),
-      (error) => error === failure,
-    );
+    const read = (): unknown => acquiredBindings(declarationOf('const first = open();'), broken);
+    expect(read).toThrow(failure);
+    assert.throws(read, (error) => error === failure);
   });
 });
