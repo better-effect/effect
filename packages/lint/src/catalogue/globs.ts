@@ -58,7 +58,6 @@ export const GENERIC_ERROR_DEBT: readonly string[] = Object.freeze([
   'packages/lint/src/presets.ts',
   'packages/lint/src/rules/migrate-gen/sync.ts',
   'packages/wire/src/wire.ts',
-  'tools/scripts/behaviour-coverage.ts',
   'tools/scripts/check-boundaries.ts',
   'tools/scripts/lint-parity.ts',
 ]);
