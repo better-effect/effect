@@ -13,7 +13,6 @@ const OLD_SCRIPT = 'tools/scripts/behaviour-coverage.ts';
 const PROCESS_TIMEOUT_MS = 60_000;
 const LINT_LISTS: readonly string[] = Object.freeze([
   'eslint.config.ts',
-  'rslint.config.ts',
   '.oxlintrc.json',
   'packages/lint/src/catalogue/globs.ts',
 ]);
