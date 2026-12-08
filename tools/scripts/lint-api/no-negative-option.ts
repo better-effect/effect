@@ -155,14 +155,20 @@ function record(walk: Walk, declaration: ts.Declaration, name: string, option: s
   walk.members.set(`${name} ${file} ${String(line)}`, { name, file, line, option });
 }
 
+function isNestedOptions(type: ts.Type): boolean {
+  return (type.flags & NESTED_FLAGS) !== 0 && type.getCallSignatures().length === 0;
+}
+
 function walkMember(walk: Walk, member: ts.Symbol, ownerName: string): void {
   const declaration = countedDeclaration(walk.api.program, member);
   if (declaration === undefined) return;
   const name = `${ownerName}.${member.name}`;
   record(walk, declaration, name, member.name);
   const type = typeOfMember(walk, member);
-  if ((type.flags & NESTED_FLAGS) === 0 || type.getCallSignatures().length > 0) return;
-  walkType(walk, { type, name });
+  const branches = type.isUnion() ? type.types : [type];
+  for (const branch of branches.filter(isNestedOptions)) {
+    walkType(walk, { type: branch, name });
+  }
 }
 
 function walkType(walk: Walk, { type, name }: OptionsType): void {
