@@ -35,7 +35,7 @@ const BASE_ROW: CatalogueRow = {
   messages: {},
   status: 'built',
   docRow: 'test',
-  host: ['eslint', 'oxlint', 'rslint'],
+  host: ['eslint', 'oxlint'],
   internal: [],
 };
 
@@ -87,14 +87,14 @@ describe('[presets] generated presets', () => {
     const typedRows = CATALOGUE.filter(
       (r) => r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed',
     );
-    expect(Object.keys(presets.typed).toSorted()).toEqual(
+    expect(Object.keys(presets.typed).toSorted()).toStrictEqual(
       typedRows.map((r) => fullId(r.id)).toSorted(),
     );
     expect(typedRows).toHaveLength(6);
   });
 
   it('[presets] borrowed holds the recommended and typed lists only: the repository rules live in the catalogue rows', () => {
-    expect(Object.keys(borrowed).toSorted()).toEqual(['recommended', 'typed']);
+    expect(Object.keys(borrowed).toSorted()).toStrictEqual(['recommended', 'typed']);
   });
 
   it('[presets] presets are generated from the rows given to buildPresets', () => {
@@ -107,7 +107,7 @@ describe('[presets] generated presets', () => {
     };
     const backlog: CatalogueRow = { ...BASE_ROW, id: 'future-rule', status: 'backlog' };
     const result = buildPresets([built, migrate, backlog]);
-    expect(Object.keys(result.recommended)).toEqual([fullId('no-pipe-chains')]);
+    expect(Object.keys(result.recommended)).toStrictEqual([fullId('no-pipe-chains')]);
     expect(result.recommended[fullId('no-pipe-chains')]).toBe(built.severity);
     expect(result['migrate-from-effect'][fullId('migrate-gen')]).toBe('error');
     expect(JSON.stringify(result)).not.toContain('future-rule');
@@ -116,14 +116,14 @@ describe('[presets] generated presets', () => {
   it('[presets] the plugin object carries meta, rules, flat configs and the borrowed lists', () => {
     expect(plugin.meta.name.length).toBeGreaterThan(0);
     expect(plugin.meta.version).toMatch(/^\d+\.\d+\.\d+/);
-    expect(Object.keys(plugin.rules).toSorted()).toEqual(Object.keys(rules).toSorted());
+    expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(rules).toSorted());
     expect(plugin.borrowed).toBe(borrowed);
     for (const name of PRESET_NAMES) {
       const entries = configs[name];
       expect(plugin.configs[name]).toBe(entries);
       if (name === 'typed') continue;
       expect(entries, name).toHaveLength(2);
-      expect(entries[1]?.files, name).toEqual(['**/*.ts']);
+      expect(entries[1]?.files, name).toStrictEqual(['**/*.ts']);
       for (const entry of entries) {
         expect(entry.plugins[PLUGIN_PREFIX], name).toBe(plugin);
         for (const id of Object.keys(entry.rules)) {
@@ -155,9 +155,9 @@ type NamedPresets = Readonly<Record<string, PresetRules | undefined>>;
 describe('[presets] strict, borrowed and flagged rows', () => {
   it('[presets] a letter-S row is in strict only', () => {
     const result: NamedPresets = buildPresets([syntheticRow('s-only', ['strict'])]);
-    expect(Object.keys(result['strict'] ?? {})).toEqual([fullId('s-only')]);
-    expect(result['recommended']).toEqual({});
-    expect(result['migrate-from-effect']).toEqual({});
+    expect(Object.keys(result['strict'] ?? {})).toStrictEqual([fullId('s-only')]);
+    expect(result['recommended']).toStrictEqual({});
+    expect(result['migrate-from-effect']).toStrictEqual({});
   });
 
   it('[presets] a row naming a preset the catalogue does not know is left out of every preset', () => {
@@ -166,7 +166,7 @@ describe('[presets] strict, borrowed and flagged rows', () => {
       syntheticRow('nope-only', ['nope']),
       syntheticRow('s-only', ['strict']),
     ]);
-    expect(Object.keys(result).toSorted()).toEqual([
+    expect(Object.keys(result).toSorted()).toStrictEqual([
       'migrate-from-effect',
       'recommended',
       'strict',
@@ -177,7 +177,7 @@ describe('[presets] strict, borrowed and flagged rows', () => {
       expect(ids, name).not.toContain(fullId('i-only'));
       expect(ids, name).not.toContain(fullId('nope-only'));
     }
-    expect(Object.keys(result['strict'] ?? {})).toEqual([fullId('s-only')]);
+    expect(Object.keys(result['strict'] ?? {})).toStrictEqual([fullId('s-only')]);
   });
 
   it('[presets] a borrowed row produces no @better-effect key in any preset (exceptional)', () => {
@@ -185,14 +185,14 @@ describe('[presets] strict, borrowed and flagged rows', () => {
       syntheticRow('third-party-rule', ['recommended', 'strict', 'typed'], 'borrowed'),
     ]);
     for (const [name, rulesOfPreset] of Object.entries(result)) {
-      expect(Object.keys(rulesOfPreset ?? {}), name).toEqual([]);
+      expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }
   });
 
   it('[presets] a flagged row (no presets) is in no preset', () => {
     const result: NamedPresets = buildPresets([syntheticRow('flagged-rule', [])]);
     for (const [name, rulesOfPreset] of Object.entries(result)) {
-      expect(Object.keys(rulesOfPreset ?? {}), name).toEqual([]);
+      expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }
   });
 
@@ -214,7 +214,7 @@ describe('[presets] borrowed lists', () => {
   it('[presets] borrowed.typed holds the two typescript-eslint promise rules with their options', () => {
     const typed = lists['typed'] ?? [];
     const floating = typed.find((rule) => rule.id === '@typescript-eslint/no-floating-promises');
-    expect(floating?.options).toEqual([{ ignoreVoid: false, ignoreIIFE: false }]);
+    expect(floating?.options).toStrictEqual([{ ignoreVoid: false, ignoreIIFE: false }]);
     expect(typed.map((rule) => rule.id)).toContain('@typescript-eslint/no-misused-promises');
   });
 

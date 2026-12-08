@@ -21,7 +21,7 @@ afterEach(() => {
 
 describe('[airlocks/process]', () => {
   it('[PS-01] the arguments are the ones after the script path', () => {
-    expect(commandLineArgs()).toEqual(process.argv.slice(2));
+    expect(commandLineArgs()).toStrictEqual(process.argv.slice(2));
   });
 
   it('[PS-02] the entry path is the started script, or nothing without one', () => {
@@ -35,13 +35,13 @@ describe('[airlocks/process]', () => {
   });
 
   it('[PS-04] the runtime versions are those of the running Node and V8', () => {
-    expect(runtimeVersions()).toEqual({ node: process.version, v8: process.versions.v8 });
+    expect(runtimeVersions()).toStrictEqual({ node: process.version, v8: process.versions.v8 });
   });
 
   it('[PS-05] error text goes to the error stream once, unchanged', () => {
     const write = rs.spyOn(process.stderr, 'write').mockImplementation(() => true);
     writeStderr('text');
-    expect(write.mock.calls).toEqual([['text']]);
+    expect(write.mock.calls).toStrictEqual([['text']]);
   });
 
   it('[PS-06] a host that cannot name its folder throws its own error', () => {

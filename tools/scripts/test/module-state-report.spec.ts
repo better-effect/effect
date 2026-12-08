@@ -9,7 +9,7 @@ const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
 const FIXTURES = path.join(WORKSPACE, 'tools/fixtures/module-state');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const GLOB = 'packages/*/src/**/*.ts';
-const ROOT_CONFIGS = ['.oxlintrc.json', 'eslint.config.ts', 'rslint.config.ts'];
+const ROOT_CONFIGS = ['.oxlintrc.json', 'eslint.config.ts'];
 const ALPHA = 'packages/alpha/src/state.ts';
 const BETA = 'packages/beta/src/tables.ts';
 const LITERAL_MESSAGE =
@@ -106,16 +106,16 @@ describe('module-state-report', () => {
       expect(result.status, result.stderr).toBe(0);
       const lines = linesOf(result.stdout);
       const findings = lines.slice(0, -3);
-      expect(findings.map((line) => line.split(' ').slice(0, 2).join(' '))).toEqual(EXPECTED);
+      expect(findings.map((line) => line.split(' ').slice(0, 2).join(' '))).toStrictEqual(EXPECTED);
       for (const finding of findings) expect(finding).toContain('Fix:');
-      expect(lines.slice(-3)).toEqual(['alpha: 3', 'beta: 2', 'total: 5']);
+      expect(lines.slice(-3)).toStrictEqual(['alpha: 3', 'beta: 2', 'total: 5']);
     }
   });
 
   it('[MR-02] a clean tree, with the root taken from the current folder', () => {
     const result = runScript([], path.join(FIXTURES, 'clean'));
     expect(result.status, result.stderr).toBe(0);
-    expect(linesOf(result.stdout)).toEqual(['total: 0']);
+    expect(linesOf(result.stdout)).toStrictEqual(['total: 0']);
   });
 
   it('[MR-03] a tree where nothing matches is not a clean run (exceptional)', () => {
@@ -144,7 +144,7 @@ describe('module-state-report', () => {
 
   it('[MR-06] [regression] the rule is on report only', () => {
     const check = jsonValue('package.json', 'scripts', 'check');
-    expect(check).toEqual(expect.any(String));
+    expect(check).toStrictEqual(expect.any(String));
     expect(check).not.toContain('module-state');
     for (const config of ROOT_CONFIGS)
       expect(read(config), config).not.toContain('no-module-state');
@@ -176,11 +176,11 @@ describe('module-state-report', () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toBe('');
     const lines = linesOf(result.stdout);
-    expect(lines.slice(0, 2)).toEqual([`fixed: ${FIRST}`, `fixed: ${SECOND}`]);
+    expect(lines.slice(0, 2)).toStrictEqual([`fixed: ${FIRST}`, `fixed: ${SECOND}`]);
     expect(lines.slice(2, -2)).toHaveLength(1);
     expect(lines[2]).toMatch(new RegExp(`^${FIRST}:5:25 statefulRegex .*Fix: `, 'u'));
-    expect(lines.slice(-2)).toEqual(['alpha: 1', 'total: 1']);
-    expect(bytesOf(root, files)).toEqual({
+    expect(lines.slice(-2)).toStrictEqual(['alpha: 1', 'total: 1']);
+    expect(bytesOf(root, files)).toStrictEqual({
       ...files,
       [FIRST]:
         "export const NAMES = Object.freeze(['a', 'b']);\n// eslint-disable-next-line no-console -- reason\nconsole.log(NAMES);\nexport const WORD = Object.freeze(/a+/u);\nexport const STATEFUL = /a+/g;\n",
@@ -197,15 +197,19 @@ describe('module-state-report', () => {
     const root = temporaryTree(files);
     const first = runScript(['--root', root, '--fix'], WORKSPACE);
     expect(first.status, first.stderr).toBe(0);
-    expect(linesOf(first.stdout)).toEqual([`fixed: ${FIRST}`, `fixed: ${SECOND}`, 'total: 0']);
-    expect(bytesOf(root, files)).toEqual({
+    expect(linesOf(first.stdout)).toStrictEqual([
+      `fixed: ${FIRST}`,
+      `fixed: ${SECOND}`,
+      'total: 0',
+    ]);
+    expect(bytesOf(root, files)).toStrictEqual({
       [FIRST]: "export const NAMES = Object.freeze(['a', 'b']);\n",
       [SECOND]: 'export const LIMITS = Object.freeze({ max: 3 });\n',
       [SPEC]: files[SPEC],
     });
     const second = runScript(['--root', root, '--fix'], WORKSPACE);
     expect(second.status, second.stderr).toBe(0);
-    expect(linesOf(second.stdout)).toEqual(['total: 0']);
+    expect(linesOf(second.stdout)).toStrictEqual(['total: 0']);
   });
 
   it('[MR-11] --fix with a file the report does not read, or files without --fix, exits 2 and writes nothing (invalid)', () => {
@@ -234,14 +238,14 @@ describe('module-state-report', () => {
         argument.includes('broken') ? 'broken.ts' : argument,
       );
       expect(result.stdout, argument).not.toMatch(/^(fixed:|total:)/mu);
-      expect(bytesOf(root, files), argument).toEqual(files);
+      expect(bytesOf(root, files), argument).toStrictEqual(files);
     }
     const root = temporaryTree(files);
     const withoutFix = runScript(['--root', root, FIRST], WORKSPACE);
     expect(withoutFix.status, withoutFix.stderr).toBe(2);
     expect(withoutFix.stderr).toContain('files are taken only with --fix');
     expect(withoutFix.stdout).not.toMatch(/^(fixed:|total:)/mu);
-    expect(bytesOf(root, files)).toEqual(files);
+    expect(bytesOf(root, files)).toStrictEqual(files);
   });
 
   it('[MR-11] a file whose name looks like a pattern is taken as the name it spells', () => {
@@ -254,8 +258,8 @@ describe('module-state-report', () => {
     const root = temporaryTree(files);
     const result = runScript(['--root', root, '--fix', bracketed], WORKSPACE);
     expect(result.status, result.stderr).toBe(0);
-    expect(linesOf(result.stdout).slice(0, 1)).toEqual([`fixed: ${bracketed}`]);
-    expect(bytesOf(root, files)).toEqual({
+    expect(linesOf(result.stdout).slice(0, 1)).toStrictEqual([`fixed: ${bracketed}`]);
+    expect(bytesOf(root, files)).toStrictEqual({
       ...files,
       [bracketed]: "export const NAMES = Object.freeze(['a']);\n",
     });
@@ -270,14 +274,14 @@ describe('module-state-report', () => {
     const result = report(root);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toBe('');
-    expect(linesOf(result.stdout)).toEqual([
+    expect(linesOf(result.stdout)).toStrictEqual([
       `${FIRST}:1:22 unfrozenLiteral ${LITERAL_MESSAGE}`,
       `${FIRST}:2:21 unfrozenRegex ${REGEX_MESSAGE}`,
       `${FIRST}:3:12 moduleLet ${LET_MESSAGE}`,
       'alpha: 3',
       'total: 3',
     ]);
-    expect(bytesOf(root, files)).toEqual(files);
+    expect(bytesOf(root, files)).toStrictEqual(files);
   });
 
   it('[MR-13] a finding with no fix shows the hand repair, and --fix writes nothing', () => {
@@ -286,13 +290,13 @@ describe('module-state-report', () => {
     for (const result of [report(root), runScript(['--root', root, '--fix'], WORKSPACE)]) {
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr).toBe('');
-      expect(linesOf(result.stdout)).toEqual([
+      expect(linesOf(result.stdout)).toStrictEqual([
         `${FIRST}:1:22 unfrozenLiteral ${LITERAL_BASE}${HAND_REPAIR}`,
         'alpha: 1',
         'total: 1',
       ]);
       expect(result.stdout).not.toContain('fixed:');
-      expect(bytesOf(root, files)).toEqual(files);
+      expect(bytesOf(root, files)).toStrictEqual(files);
     }
   });
 });

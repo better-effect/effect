@@ -463,7 +463,7 @@ describe('DL-299 rslint typed-services probe', () => {
               (diagnostic) =>
                 diagnostic.ruleName === CONTROL_RULE && diagnostic.filePath === GOOD_FILE,
             ),
-          ).toEqual([]);
+          ).toStrictEqual([]);
 
           expect(rslintObservation(diagnostics, entry)).toBe(entry.rslint);
         },

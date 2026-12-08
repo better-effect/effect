@@ -16,7 +16,7 @@ export const STATUSES: readonly string[] = ['built', 'backlog'];
 
 export const PRESETS: readonly string[] = ['recommended', 'strict', 'migrate-from-effect', 'typed'];
 
-export const HOSTS: readonly string[] = ['eslint', 'rslint', 'oxlint'];
+export const HOSTS: readonly string[] = ['eslint', 'oxlint'];
 
 export const GATES: readonly string[] = ['root', 'changed'];
 
@@ -114,7 +114,7 @@ export const PLAN_IDS: readonly string[] = [
   'suggest-extract',
   'no-platform-duplicate',
   'no-unsafe-transient',
-  'no-raw-throwing-call',
+  'no-raw-library-call',
   'no-effect-import',
   'explicit-scope-exit',
   'no-instant-network-retry',
@@ -164,7 +164,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-comments': 'D1 DL-216 and DL-217',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
-  'no-raw-throwing-call': 'lint-and-tooling-plan §3.2 #49',
+  'no-raw-library-call': 'lint-and-tooling-plan §3.2e #64',
   'no-unsafe-transient': 'lint-and-tooling-plan §3.2 #48',
   'unwrap-at-edges': 'lint-and-tooling-plan §3.2c #57',
   'no-underscore-tag': 'lint-and-tooling-plan §3.2c #58',

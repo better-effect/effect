@@ -6,8 +6,20 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-1798-05',
     file: 'number-global.ts',
-    title: 'global isNaN call is reported by rslint',
-    rules: { rslint: 'unicorn/prefer-number-properties' },
+    title: 'global isNaN call is reported by eslint',
+    rules: { eslint: 'unicorn/prefer-number-properties' },
+  },
+  {
+    id: 'LH-1794-1',
+    file: 'prefer-global-this.ts',
+    title: 'window instead of globalThis is reported by ESLint',
+    rules: { eslint: 'unicorn/prefer-global-this' },
+  },
+  {
+    id: 'LH-1794-2',
+    file: 'prefer-add-event-listener.ts',
+    title: 'an on-property handler is reported by ESLint',
+    rules: { eslint: 'unicorn/prefer-add-event-listener' },
   },
   {
     id: 'LH-1790',

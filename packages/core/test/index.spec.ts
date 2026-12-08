@@ -232,7 +232,6 @@ describe('core/index', () => {
     for (const name of [
       'Op',
       'Result',
-      'Result',
       'Scope',
       'Task',
       'Clock',

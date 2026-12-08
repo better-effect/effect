@@ -142,10 +142,10 @@ function snapshotReader(
   read: Set<string>,
 ): FixContext['read'] {
   const firstRead = async (key: string, file: string): Promise<string | undefined> => {
-    const read = await attempt(async () => readIfPresent(ports, resolve(cwd, file)));
-    if (read.ok) return read.value;
+    const outcome = await attempt(async () => readIfPresent(ports, resolve(cwd, file)));
+    if (outcome.ok) return outcome.value;
     collected.snapshot.delete(key);
-    return rethrow(read.error);
+    return rethrow(outcome.error);
   };
   return async (file) => {
     const key = keyOf(cwd, file);

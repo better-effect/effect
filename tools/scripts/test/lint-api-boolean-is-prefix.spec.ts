@@ -41,7 +41,7 @@ describe('lint:api/boolean-is-prefix', () => {
     (name, fix) => {
       const findings = check(demoRoot(`export interface Gate { readonly ${name}: boolean }`));
       const [message] = findings.map((finding) => finding.message);
-      expect(findings).toEqual([
+      expect(findings).toStrictEqual([
         {
           rule: 'boolean-is-prefix',
           packageName: '@better-effect/demo',
@@ -54,7 +54,9 @@ describe('lint:api/boolean-is-prefix', () => {
         },
       ]);
       const prefix = `${INDEX_FILE}:1: lint:api/boolean-is-prefix Gate.${name}:`;
-      expect(findings.map((finding) => formatFinding(finding).startsWith(prefix))).toEqual([true]);
+      expect(findings.map((finding) => formatFinding(finding).startsWith(prefix))).toStrictEqual([
+        true,
+      ]);
       expect(message).toContain(`write ${fix} instead`);
       expect(message).toContain('PC-062');
     },
@@ -79,7 +81,7 @@ describe('lint:api/boolean-is-prefix', () => {
           'export type Reply = { isOk: boolean } | { error: string };',
         ),
       );
-      expect(places(findings)).toEqual([
+      expect(places(findings)).toStrictEqual([
         ['Options.isEnabled', 2],
         ['Options.retry.isLimited', 3],
         ['Options.isFixed', 4],
@@ -103,7 +105,7 @@ describe('lint:api/boolean-is-prefix', () => {
           'export const isReady = true;',
         ),
       );
-      expect(findings).toEqual([]);
+      expect(findings).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -124,7 +126,7 @@ describe('lint:api/boolean-is-prefix', () => {
           },
         },
       });
-      expect(check(root)).toEqual([]);
+      expect(check(root)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -146,7 +148,7 @@ describe('lint:api/boolean-is-prefix', () => {
           },
         },
       });
-      expect(bindingsOf(check(root))).toEqual([
+      expect(bindingsOf(check(root))).toStrictEqual([
         'First.isOpen 1 .',
         'Gate.isShut 4 .',
         'Gate.isShut 4 ./extra',
@@ -165,7 +167,7 @@ describe('lint:api/boolean-is-prefix', () => {
           'export interface Node { isLast: boolean; parent?: Node }',
         ),
       );
-      expect(places(findings)).toEqual([
+      expect(places(findings)).toStrictEqual([
         ['Tree.isLeaf', 1],
         ['Node.isLast', 2],
       ]);
@@ -177,16 +179,12 @@ describe('lint:api/boolean-is-prefix', () => {
     '[BI-07] the repository has no finding and the walk reads its boolean properties (valid)',
     () => {
       const { findings } = checkRepository(REPO_ROOT, [booleanIsPrefix], SOURCES);
-      expect(findings.map(formatFinding)).toEqual([]);
+      expect(findings.map(formatFinding)).toStrictEqual([]);
       const api = readPublicApi(REPO_ROOT, publicEntries(REPO_ROOT), SOURCES);
       const names = booleanProperties(api).map(({ name }) => name);
       expect(names.length).toBeGreaterThanOrEqual(REPOSITORY_FLOOR);
-      expect(names).toEqual(
-        expect.arrayContaining([
-          'MemoOptions.shareInFlight',
-          'WireOptions.retryFailedBuild',
-          'CheckOptions.strict',
-        ]),
+      expect(names).toStrictEqual(
+        expect.arrayContaining(['WireOptions.retryFailedBuild', 'CheckOptions.strict']),
       );
     },
     CHECK_TIMEOUT_MS,
@@ -206,7 +204,7 @@ describe('lint:api/boolean-is-prefix', () => {
           'export interface Options { nested: Local }',
         ),
       );
-      expect(places(nested)).toEqual([['Options.nested.isOpen', 1]]);
+      expect(places(nested)).toStrictEqual([['Options.nested.isOpen', 1]]);
 
       const root = createFixtureRoot({
         demo: {
@@ -225,7 +223,7 @@ describe('lint:api/boolean-is-prefix', () => {
           },
         },
       });
-      expect(bindingsOf(check(root))).toEqual(['Flags.isEnabled 1 ./extra']);
+      expect(bindingsOf(check(root))).toStrictEqual(['Flags.isEnabled 1 ./extra']);
     },
     CHECK_TIMEOUT_MS,
   );
