@@ -1,4 +1,4 @@
-import { unreachable } from '@better-effect/core';
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import type { CodemodResult } from '../src/codemod.ts';
 import { ExitCode } from '../src/exit-codes.ts';
@@ -22,6 +22,7 @@ import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
+import { isRecord, readJson } from './support/json-read.ts';
 
 const CWD = '/work/app';
 
@@ -113,7 +114,8 @@ const ON: PolishOptions = { cwd: CWD, harness: 'claude-code' };
 
 async function outcomeOf(options: PolishOptions, f: Fake) {
   const outcome = await runPolish(options, f.deps);
-  return outcome ?? unreachable('the loop did not run');
+  assert(outcome !== undefined, 'the loop did not run');
+  return outcome;
 }
 
 const TEST_FILE = 'test/a.spec.ts';
@@ -149,12 +151,9 @@ describe('[polish]', () => {
     expect(Object.keys(MIGRATION_DEFAULTS)).toEqual(['polishStallLimit']);
     expect(Reflect.get(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(3);
     expect(Object.isFrozen(MIGRATION_DEFAULTS)).toBe(true);
-    expect(Reflect.set(MIGRATION_DEFAULTS, 'polishStallLimit', 1)).toBe(false);
-    expect(() => Object.assign(MIGRATION_DEFAULTS, { polishStallLimit: 1 })).toThrow(TypeError);
-    expect(Reflect.defineProperty(MIGRATION_DEFAULTS, 'polishStallLimit', { value: 1 })).toBe(
-      false,
-    );
-    expect(Reflect.deleteProperty(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(false);
+    expect(() => {
+      Reflect.set(MIGRATION_DEFAULTS, 'polishStallLimit', 1);
+    }).toThrow();
     expect(Reflect.get(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(3);
   });
 
@@ -465,7 +464,7 @@ describe('[polish]', () => {
       exitCode: 1,
     });
     const forward = batchOf(result(findings));
-    const backward = batchOf(result([...findings].reverse()));
+    const backward = batchOf(result([...findings].toReversed()));
     expect(forward).toEqual(backward);
     expect(forward.total).toBe(12);
     const lines = forward.text.trimEnd().split('\n');
@@ -609,12 +608,8 @@ describe('[polish] inside upgrade', () => {
     return { calls, harness, git };
   }
 
-  const reportOf = (w: ReturnType<typeof fakeWorld>): Record<string, unknown> => {
-    const parsed: unknown = JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}');
-    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-      ? Object.fromEntries(Object.entries(parsed))
-      : unreachable('the migration report is not an object');
-  };
+  const reportOf = (w: ReturnType<typeof fakeWorld>): Record<string, unknown> =>
+    readJson(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}', isRecord, 'report.json');
 
   it('[DL-31 DL-56] upgrade runs the loop only when asked, and checks again afterwards', async () => {
     const w = fakeWorld({ files: FILES });

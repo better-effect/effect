@@ -87,7 +87,7 @@ const RUNTIME_MAKE = 'make';
 const CONTEXT_NAMESPACE = 'Context';
 const SERVICE_BASES: ReadonlySet<string> = new Set(['Service', 'Tag', 'Reference']);
 
-const EXTENSIONS = Object.freeze(['.ts', '.tsx', '.mts', '.cts'] as const);
+const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts'] as const;
 
 interface Target {
   readonly file: string;
@@ -514,12 +514,12 @@ export function scanImporters(
 ): ReadonlyMap<string, RuleHints> {
   const { sets } = collect(sources);
   const result = new Map<string, RuleHints>();
-  for (const file of [...sets.keys()].sort(byText)) {
+  for (const file of [...sets.keys()].toSorted(byText)) {
     const found = sets.get(file);
     if (found === undefined) continue;
     result.set(file, {
-      providedDepsExports: [...found.provided].sort(byText),
-      memoExports: [...found.memos].sort(byText),
+      providedDepsExports: [...found.provided].toSorted(byText),
+      memoExports: [...found.memos].toSorted(byText),
     });
   }
   return result;
@@ -535,8 +535,8 @@ export function scanMemoReads(
 ): ReadonlyMap<string, readonly string[]> {
   const { reads } = collect(sources);
   const result = new Map<string, readonly string[]>();
-  for (const file of [...reads.keys()].sort(byText)) {
-    result.set(file, [...(reads.get(file) ?? [])].sort(byText));
+  for (const file of [...reads.keys()].toSorted(byText)) {
+    result.set(file, [...(reads.get(file) ?? [])].toSorted(byText));
   }
   return result;
 }
@@ -544,7 +544,7 @@ export function scanMemoReads(
 function collect(
   sources: ReadonlyMap<string, string>,
 ): Collected & { readonly modules: ReadonlyMap<string, ModuleInfo> } {
-  const files = [...sources.keys()].sort(byText);
+  const files = [...sources.keys()].toSorted(byText);
   const modules = new Map<string, ModuleInfo>();
   for (const file of files) {
     const text = sources.get(file);
@@ -660,9 +660,9 @@ export function scanPlainDepsImports(
       forEachChild(node, visit);
     };
     visit(importer.source);
-    if (found.size > 0) result.set(importer.file, [...found].sort(byText));
+    if (found.size > 0) result.set(importer.file, [...found].toSorted(byText));
   }
-  return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
+  return new Map([...result.entries()].toSorted(([a], [b]) => byText(a, b)));
 }
 
 /** Hints one file gets about the service classes it imports (T-1310), both lists sorted. */
@@ -707,11 +707,11 @@ export function scanServiceImports(
     };
     visit(importer.source);
     result.set(importer.file, {
-      staticLayerImports: [...found].sort(byText),
-      serviceImports: [...services.keys()].sort(byText),
+      staticLayerImports: [...found].toSorted(byText),
+      serviceImports: [...services.keys()].toSorted(byText),
     });
   }
-  return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
+  return new Map([...result.entries()].toSorted(([a], [b]) => byText(a, b)));
 }
 
 function definingTargetOfImport(
@@ -805,13 +805,13 @@ function sortedByFile(
 ): ReadonlyMap<string, readonly string[]> {
   return new Map(
     [...found.entries()]
-      .sort(([a], [b]) => byText(a, b))
-      .map(([file, names]) => [file, [...names].sort(byText)]),
+      .toSorted(([a], [b]) => byText(a, b))
+      .map(([file, names]) => [file, [...names].toSorted(byText)]),
   );
 }
 
 /** Text that marks a module as pinning a clock: a clock layer or a fake clock. */
-const CLOCK_MARK = Object.freeze(/\b(?:Clock\.Clock|TestClock|fakeClock)\b/u);
+const CLOCK_MARK = /\b(?:Clock\.Clock|TestClock|fakeClock)\b/u;
 
 /**
  * Reads the runtime factories (an exported function that builds `ManagedRuntime.make` over its own parameter) that a
@@ -914,9 +914,9 @@ function namesByImporter(
   const result = new Map<string, readonly string[]>();
   for (const importer of modules.values()) {
     const names = namesOf(modules, importer);
-    if (names.length > 0) result.set(importer.file, [...names].sort(byText));
+    if (names.length > 0) result.set(importer.file, [...names].toSorted(byText));
   }
-  return new Map([...result.entries()].sort(([a], [b]) => byText(a, b)));
+  return new Map([...result.entries()].toSorted(([a], [b]) => byText(a, b)));
 }
 
 /**

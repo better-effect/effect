@@ -32,7 +32,7 @@ function isUserRow(row: unknown): row is User {
 
 function fakeDb(rows: Record<string, readonly unknown[] | Error>): Db {
   return {
-    query(_sql, args) {
+    async query(_sql, args) {
       const key = String(args[0]);
       const found = rows[key];
       if (found instanceof Error) return Promise.reject(found);
@@ -44,14 +44,16 @@ function fakeDb(rows: Record<string, readonly unknown[] | Error>): Db {
 function userFixtures() {
   const dbCall = classifyingAirlock((cause) => new DbError({ cause }));
   const decodeUser = (row: unknown) =>
-    op('decodeUser')(() =>
+    op('decodeUser')(async () =>
       isUserRow(row)
         ? Promise.resolve(row)
         : throwNow(new Error('users row has an unexpected shape')),
     );
   const loadUser = (id: string) =>
     op<{ errors: NotFound | DbError; deps: { db: Db } }>('loadUser')(async (ctx) => {
-      const rows = await ctx.use(dbCall((signal) => ctx.deps.db.query('select', [id], { signal })));
+      const rows = await ctx.use(
+        dbCall(async (signal) => ctx.deps.db.query('select', [id], { signal })),
+      );
       if (rows.length === 0) return ctx.fail(new NotFound({ id }));
       return ctx.use(decodeUser(rows[0]));
     });
@@ -65,7 +67,7 @@ function userFixtures() {
       return { user, at: ctx.now() };
     });
   const page = (id: string) => recover(adminPage(id), { Forbidden: () => '/login' as const });
-  return { loadUser, adminPage, page };
+  return { adminPage, page };
 }
 
 describe('core/index', () => {
@@ -76,12 +78,12 @@ describe('core/index', () => {
       none: [],
       boom: new Error('down'),
     });
-    expect(await run(page('42'), { db })).toEqual({
+    expect(await run(page('42'), { db })).toStrictEqual({
       kind: 'ok',
       value: '/login',
     });
     const missing = await run(page('none'), { db });
-    expect(missing).toEqual({
+    expect(missing).toStrictEqual({
       kind: 'failure',
       error: new NotFound({ id: 'none' }),
     });
@@ -108,13 +110,13 @@ describe('core/index', () => {
 
   it('[new] ex1 an admin user passes through', async () => {
     const { adminPage } = userFixtures();
-    const clock: Clock = { now: () => 1000, sleep: () => Promise.resolve() };
+    const clock: Clock = { now: () => 1000, sleep: async () => Promise.resolve() };
     const outcome = await run(
       adminPage('1'),
       { db: fakeDb({ '1': [{ id: '1', admin: true }] }) },
       { clock },
     );
-    expect(outcome).toEqual({
+    expect(outcome).toStrictEqual({
       kind: 'ok',
       value: { user: { id: '1', admin: true }, at: 1000 },
     });
@@ -148,7 +150,7 @@ describe('core/index', () => {
 
     const bug = new Error('bug');
     const endings: readonly (readonly [string, () => Op<unknown, { readonly name: string }>])[] = [
-      ['with a value', () => op('index-706')(() => Promise.resolve('v'))],
+      ['with a value', () => op('index-706')(async () => Promise.resolve('v'))],
       [
         'with NotFound',
         () => op<{ errors: NotFound }>('index-711')((ctx) => ctx.fail(new NotFound({ id: 'x' }))),
@@ -159,7 +161,7 @@ describe('core/index', () => {
       ],
       [
         'because the request signal is aborted',
-        () => op('index-727')((ctx) => untilAborted(ctx.signal)),
+        () => op('index-727')(async (ctx) => untilAborted(ctx.signal)),
       ],
       ['with a defect Error("bug")', () => throwing(bug)],
     ];
@@ -178,9 +180,9 @@ describe('core/index', () => {
         if (label.startsWith('because')) controller.abort('stop');
         const reported: unknown[] = [];
         const result = await handler(build(), controller.signal, (e) => reported.push(e));
-        expect(result).toEqual(reply);
+        expect(result).toStrictEqual(reply);
         if (reply?.status === 500) expect(reported[0]).toBe(bug);
-        else expect(reported).toEqual([]);
+        else expect(reported).toStrictEqual([]);
       });
     }
 
@@ -191,16 +193,16 @@ describe('core/index', () => {
         ctx.fail(new NotFound({ id: 'x' })),
       );
       const outcomes = [
-        await run(op('index-767')(() => Promise.resolve(1))),
+        await run(op('index-767')(async () => Promise.resolve(1))),
         await run(failing),
         await run(throwing(new Error('bug'))),
         await run(
-          op('index-775')(() => Promise.resolve(1)),
+          op('index-775')(async () => Promise.resolve(1)),
           {},
           { signal: controller.signal },
         ),
       ];
-      expect(outcomes.map((o) => o.kind)).toEqual(['ok', 'failure', 'defect', 'aborted']);
+      expect(outcomes.map((o) => o.kind)).toStrictEqual(['ok', 'failure', 'defect', 'aborted']);
     });
   });
 
@@ -221,12 +223,12 @@ describe('core/index', () => {
       const refunds: string[] = [];
       const chargeCall = classifyingAirlock((cause) => new ChargeFailed({ cause }));
       const charge = (orderId: string) =>
-        op<{ errors: ChargeFailure; deps: { pay: Payments } }>('charge')((ctx) =>
-          ctx.use(chargeCall((signal) => ctx.deps.pay.charge(orderId, { signal }))),
+        op<{ errors: ChargeFailure; deps: { pay: Payments } }>('charge')(async (ctx) =>
+          ctx.use(chargeCall(async (signal) => ctx.deps.pay.charge(orderId, { signal }))),
         );
       const pay: Payments = {
-        charge: () => Promise.resolve('ch-1'),
-        refund: (chargeId) => {
+        charge: async () => Promise.resolve('ch-1'),
+        refund: async (chargeId) => {
           refunds.push(chargeId);
           return Promise.resolve();
         },
@@ -257,13 +259,11 @@ describe('core/index', () => {
           return { paid: true as const, chargeId: r.value };
         });
       return {
-        ChargeFailed,
         OutOfStock,
         refunds,
         pay,
         placeOrder,
         tryCharge,
-        charge,
       };
     }
 
@@ -277,11 +277,11 @@ describe('core/index', () => {
         ),
         { pay },
       );
-      expect(outcome).toEqual({
+      expect(outcome).toStrictEqual({
         kind: 'failure',
         error: new OutOfStock({ sku: 's1' }),
       });
-      expect(refunds).toEqual(['ch-1']);
+      expect(refunds).toStrictEqual(['ch-1']);
     });
 
     it('[new] ex3 refund also happens for a defect of reserve', async () => {
@@ -291,8 +291,8 @@ describe('core/index', () => {
         placeOrder('o1', () => throwing(crash)),
         { pay },
       );
-      expect(refunds).toEqual(['ch-1']);
-      expect(outcome).toEqual({ kind: 'defect', defect: crash });
+      expect(refunds).toStrictEqual(['ch-1']);
+      expect(outcome).toStrictEqual({ kind: 'defect', defect: crash });
       if (outcome.kind === 'defect') expect(outcome.defect).toBe(crash);
     });
 
@@ -300,34 +300,34 @@ describe('core/index', () => {
       const { refunds, pay, placeOrder } = ex3();
       const controller = abortController();
       const pending = run(
-        placeOrder('o1', () => op('index-871')((ctx) => untilAborted(ctx.signal))),
+        placeOrder('o1', () => op('index-871')(async (ctx) => untilAborted(ctx.signal))),
         { pay },
         { signal: controller.signal },
       );
       await flush();
       controller.abort('stop');
-      expect(await pending).toEqual({ kind: 'aborted', reason: 'stop' });
-      expect(refunds).toEqual(['ch-1']);
+      expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'stop' });
+      expect(refunds).toStrictEqual(['ch-1']);
     });
 
     it('[new] ex3 refund is not called when reserve succeeds', async () => {
       const { refunds, pay, placeOrder } = ex3();
       const outcome = await run(
-        placeOrder('o1', () => op('index-884')(() => Promise.resolve(undefined))),
+        placeOrder('o1', () => op('index-884')(async () => Promise.resolve(undefined))),
         { pay },
       );
-      expect(outcome).toEqual({
+      expect(outcome).toStrictEqual({
         kind: 'ok',
         value: { orderId: 'o1', chargeId: 'ch-1' },
       });
-      expect(refunds).toEqual([]);
+      expect(refunds).toStrictEqual([]);
     });
 
     const chargeBehaviours = [
-      ['resolves "ch-9"', () => Promise.resolve('ch-9'), { paid: true, chargeId: 'ch-9' }],
+      ['resolves "ch-9"', async () => Promise.resolve('ch-9'), { paid: true, chargeId: 'ch-9' }],
       [
         'rejects with Error("x")',
-        () => Promise.reject(new Error('x')),
+        async () => Promise.reject(new Error('x')),
         { paid: false, why: 'ChargeFailed' },
       ],
     ] as const;
@@ -336,9 +336,9 @@ describe('core/index', () => {
         const { tryCharge } = ex3();
         const pay: Payments = {
           charge: behave,
-          refund: () => Promise.resolve(),
+          refund: async () => Promise.resolve(),
         };
-        expect(await run(tryCharge('o1'), { pay })).toEqual({
+        expect(await run(tryCharge('o1'), { pay })).toStrictEqual({
           kind: 'ok',
           value,
         });
@@ -348,8 +348,8 @@ describe('core/index', () => {
     it('[new] ex3 tryCharge still reports a defect as a defect', async () => {
       const m = { code: 1 };
       const classifier = classifyingAirlock((): never => throwNow(m));
-      const target = op('target')((ctx) =>
-        ctx.use(asResult(classifier(() => Promise.reject(new Error('x'))))),
+      const target = op('target')(async (ctx) =>
+        ctx.use(asResult(classifier(async () => Promise.reject(new Error('x'))))),
       );
       const outcome = await run(target);
       expect(outcome.kind).toBe('defect');

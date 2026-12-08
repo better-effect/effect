@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import { batchOf } from '../src/polish.ts';
 import type { Ports } from '../src/ports.ts';
 import { REPORT_DIR } from '../src/report.ts';
-import type { MigrationReport } from '../src/report.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeStages } from '../src/upgrade.ts';
@@ -16,6 +16,16 @@ import {
   projectInfo,
   realPorts,
 } from './support/project.ts';
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const isFinding = (value: unknown): value is CheckFinding =>
+  isRecord(value) &&
+  typeof value['rule'] === 'string' &&
+  typeof value['file'] === 'string' &&
+  typeof value['message'] === 'string' &&
+  (value['line'] === undefined || typeof value['line'] === 'number');
 
 const OPTIONS = { strict: false, json: false, duplicates: false } as const;
 
@@ -79,8 +89,8 @@ async function checked(files: Readonly<Record<string, string>>): Promise<CheckRe
   return check(await projectInfo(dir), OPTIONS, realPorts);
 }
 
-function removed(result: CheckResult): readonly CheckFinding[] {
-  return result.findings
+function removed(findings: readonly CheckFinding[]): readonly CheckFinding[] {
+  return findings
     .filter((finding) => finding.rule === 'CK-12')
     .toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0));
 }
@@ -90,7 +100,7 @@ function placesOf(findings: readonly CheckFinding[]): readonly string[] {
 }
 
 const QUIET_STAGES: Partial<UpgradeStages> = {
-  preflight: () =>
+  preflight: async () =>
     Promise.resolve({
       ok: true,
       problems: [],
@@ -98,7 +108,7 @@ const QUIET_STAGES: Partial<UpgradeStages> = {
       node: { version: 'v24.0.0', engines: undefined, mismatch: false, allowed: false },
       exitCode: 0,
     }),
-  codemod: () =>
+  codemod: async () =>
     Promise.resolve({
       passes: 1,
       changedFiles: [],
@@ -106,12 +116,12 @@ const QUIET_STAGES: Partial<UpgradeStages> = {
       maxPassesReached: false,
       errors: [],
     }),
-  compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-  generate: () => Promise.resolve([]),
+  compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+  generate: async () => Promise.resolve([]),
   planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-  applyDependencies: () =>
+  applyDependencies: async () =>
     Promise.resolve({ changes: [], installCode: undefined, installOutput: '', exitCode: 0 }),
-  repair: () =>
+  repair: async () =>
     Promise.resolve({
       rounds: 0,
       changedFiles: [],
@@ -123,25 +133,32 @@ const QUIET_STAGES: Partial<UpgradeStages> = {
 
 const QUIET_GIT: Ports = {
   ...realPorts,
-  git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+  git: {
+    isClean: async () => Promise.resolve(true),
+    headSha: async () => Promise.resolve('abc1234'),
+  },
 };
 
 afterAll(cleanupProjects);
 
 describe('check removed exports', () => {
-  it('[CN-06] each import of a removed export is one CK-12 finding with its replacement', async () => {
-    const result = await checked({ 'src/old.ts': REMOVED_IMPORTS });
-    const found = removed(result);
-    expect(placesOf(found)).toEqual(['src/old.ts:1', 'src/old.ts:2', 'src/old.ts:3']);
-    expect(found[0]?.message).toContain('runOrThrow');
-    expect(found[0]?.message).toContain('unwrap(await run(');
-    expect(found[1]?.message).toContain('deferred');
-    expect(found[1]?.message).toMatch(/promise/i);
-    expect(found[2]?.message).toContain('fromPromise');
-    expect(found[2]?.message).toContain('airlock');
-    expect(result.clean).toBe(false);
-    expect(result.exitCode).toBe(1);
-  });
+  it(
+    '[CN-06] each import of a removed export is one CK-12 finding with its replacement',
+    async () => {
+      const result = await checked({ 'src/old.ts': REMOVED_IMPORTS });
+      const found = removed(result.findings);
+      expect(placesOf(found)).toStrictEqual(['src/old.ts:1', 'src/old.ts:2', 'src/old.ts:3']);
+      expect(found[0]?.message).toContain('runOrThrow');
+      expect(found[0]?.message).toContain('unwrap(await run(');
+      expect(found[1]?.message).toContain('deferred');
+      expect(found[1]?.message).toMatch(/promise/i);
+      expect(found[2]?.message).toContain('fromPromise');
+      expect(found[2]?.message).toContain('airlock');
+      expect(result.clean).toBe(false);
+      expect(result.exitCode).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[CN-06] the command exits 1 and prints the finding in the check format',
@@ -161,33 +178,50 @@ describe('check removed exports', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CN-07] a removed export used through a namespace import is found at the use', async () => {
-    const result = await checked({ 'src/space.ts': NAMESPACE_CALL });
-    const found = removed(result);
-    expect(placesOf(found)).toEqual(['src/space.ts:3']);
-    expect(found[0]?.message).toContain('runOrThrow');
-  });
+  it(
+    '[CN-07] a removed export used through a namespace import is found at the use',
+    async () => {
+      const result = await checked({ 'src/space.ts': NAMESPACE_CALL });
+      const found = removed(result.findings);
+      expect(placesOf(found)).toStrictEqual(['src/space.ts:3']);
+      expect(found[0]?.message).toContain('runOrThrow');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CN-08] an import of a removed package is one finding and a lookalike name is none', async () => {
-    const result = await checked({ 'src/gone.ts': REMOVED_PACKAGES });
-    const found = removed(result);
-    expect(placesOf(found)).toEqual(['src/gone.ts:1', 'src/gone.ts:2']);
-    expect(found[0]?.message).toContain('@better-effect/codemod');
-    expect(found[1]?.message).toContain('@better-effect/adapter-hono');
-  });
+  it(
+    '[CN-08] an import of a removed package is one finding and a lookalike name is none',
+    async () => {
+      const result = await checked({ 'src/gone.ts': REMOVED_PACKAGES });
+      const found = removed(result.findings);
+      expect(placesOf(found)).toStrictEqual(['src/gone.ts:1', 'src/gone.ts:2']);
+      expect(found[0]?.message).toContain('@better-effect/codemod');
+      expect(found[1]?.message).toContain('@better-effect/adapter-hono');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CN-09] [regression] own names, platform imports and plain text are not findings', async () => {
-    const result = await checked(OWN_NAMES);
-    expect(removed(result)).toEqual([]);
-  });
+  it(
+    '[CN-09] [regression] own names, platform imports and plain text are not findings',
+    async () => {
+      const result = await checked(OWN_NAMES);
+      expect(removed(result.findings)).toStrictEqual([]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CN-09] a file that does not parse is passed over and the others are still read', async () => {
-    const result = await checked({
-      'src/broken.ts': "import { deferred } from '@better-effect/core';\nexport const = ;\n",
-      'src/old.ts': "import { deferred } from '@better-effect/core';\nexport const d = deferred;\n",
-    });
-    expect(placesOf(removed(result))).toEqual(['src/old.ts:1']);
-  });
+  it(
+    '[CN-09] a file that does not parse is passed over and the others are still read',
+    async () => {
+      const result = await checked({
+        'src/broken.ts': "import { deferred } from '@better-effect/core';\nexport const = ;\n",
+        'src/old.ts':
+          "import { deferred } from '@better-effect/core';\nexport const d = deferred;\n",
+      });
+      expect(placesOf(removed(result.findings))).toStrictEqual(['src/old.ts:1']);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it(
     '[CN-15] upgrade fails on a removed export and records the finding in its report',
@@ -211,18 +245,27 @@ describe('check removed exports', () => {
         QUIET_GIT,
       );
       expect(code).toBe(1);
-      const report = JSON.parse(
+      const written: unknown = JSON.parse(
         await readFile(join(dir, REPORT_DIR, 'report.json'), 'utf8'),
-      ) as MigrationReport;
-      expect(removed(report.check)).toHaveLength(3);
+      );
+      const findings =
+        isRecord(written) && isRecord(written['check']) ? written['check']['findings'] : undefined;
+      if (!Array.isArray(findings) || !findings.every(isFinding)) {
+        return unreachable('report.json has no list of findings under "check"');
+      }
+      expect(removed(findings)).toHaveLength(3);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CN-15] the polish batch holds the removed export like any finding', async () => {
-    const result = await checked({ 'src/old.ts': NAMESPACE_CALL });
-    const batch = batchOf(result);
-    expect(batch.total).toBe(1);
-    expect(batch.text).toContain('src/old.ts:3: CK-12: ');
-  });
+  it(
+    '[CN-15] the polish batch holds the removed export like any finding',
+    async () => {
+      const result = await checked({ 'src/old.ts': NAMESPACE_CALL });
+      const batch = batchOf(result);
+      expect(batch.total).toBe(1);
+      expect(batch.text).toContain('src/old.ts:3: CK-12: ');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

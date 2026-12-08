@@ -2,7 +2,7 @@ import type { Template } from '../generate.ts';
 import { importLines } from './imports.ts';
 
 /** `airlocks/unknown.ts`: the failure an untyped site widens to, plus its explicit union (CK-06). */
-export const unknownTemplate: Template = Object.freeze<Template>({
+export const unknownTemplate: Template = {
   path: 'airlocks/unknown.ts',
   text: ({ importStyle }) =>
     [
@@ -15,4 +15,4 @@ export const unknownTemplate: Template = Object.freeze<Template>({
       'export type UnknownAirlockError = UnknownFailure;',
       '',
     ].join('\n'),
-});
+};

@@ -1,7 +1,7 @@
 import type { Template } from '../generate.ts';
 
 /** `src/migrated/log.ts`: the logger interface migrated code logs through, and a console implementation. */
-export const logTemplate: Template = Object.freeze<Template>({
+export const logTemplate: Template = {
   path: 'src/migrated/log.ts',
   text: () =>
     [
@@ -33,4 +33,4 @@ export const logTemplate: Template = Object.freeze<Template>({
       '}',
       '',
     ].join('\n'),
-});
+};

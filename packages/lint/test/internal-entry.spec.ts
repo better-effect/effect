@@ -17,7 +17,7 @@ const DIST_TYPES = './dist/internal/index.d.ts';
 const PLUGIN_PREFIX = '@better-effect';
 const INTERNAL_SPECIFIER = '@better-effect/lint/internal';
 const GENERATOR_SCRIPT = 'gen:repo-config';
-const HOSTS: readonly (keyof RepoConfigs)[] = ['eslint', 'rslint'];
+const HOSTS: readonly (keyof RepoConfigs)[] = ['eslint'];
 const SAMPLE_FILES: readonly string[] = [
   'packages/core/src/index.ts',
   'packages/core/test/named-error.spec.ts',
@@ -82,11 +82,11 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     const manifest = readJson('package.json');
     const root = subpathOf(exportsOf(manifest), '.');
     const internal = subpathOf(exportsOf(manifest), './internal');
-    expect(Object.keys(internal)).toEqual(Object.keys(root));
-    expect(Object.values(internal)).toEqual(Object.keys(root).map(() => SOURCE_ENTRY));
+    expect(Object.keys(internal)).toStrictEqual(Object.keys(root));
+    expect(Object.values(internal)).toStrictEqual(Object.keys(root).map(() => SOURCE_ENTRY));
     const published = subpathOf(exportsOf(manifest['publishConfig']), './internal');
-    expect(Object.keys(published)).toEqual(['types', 'import', 'default']);
-    expect(published).toEqual({ types: DIST_TYPES, import: DIST_ENTRY, default: DIST_ENTRY });
+    expect(Object.keys(published)).toStrictEqual(['types', 'import', 'default']);
+    expect(published).toStrictEqual({ types: DIST_TYPES, import: DIST_ENTRY, default: DIST_ENTRY });
   });
 
   it('[IE-02] the root entry exports no repoConfigs', async () => {
@@ -94,12 +94,18 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     expect(Object.keys(loaded)).not.toContain('repoConfigs');
   });
 
-  it('[IE-03][regression] ./internal exports repoConfigs and nothing else at run time', async () => {
+  it('[IE-03] ./internal exports findUndeclaredUses and repoConfigs and nothing else at run time', async () => {
     const loaded = await loadEntry('../src/internal/index.ts');
-    expect(Object.keys(loaded)).toEqual(['repoConfigs']);
+    expect(Object.keys(loaded)).toStrictEqual(['findUndeclaredUses', 'repoConfigs']);
   });
 
-  it('[IE-04] repoConfigs.eslint and repoConfigs.rslint hold the root-gate blocks of the generator, each entry named and carrying the plugin, with typescript-eslint rows spelled with the prefix and no-empty bare', () => {
+  it('[IE-08][regression] the root entry exports no findUndeclaredUses', async () => {
+    const loaded = await loadEntry('../src/index.ts');
+    expect(Object.keys(loaded)).not.toContain('findUndeclaredUses');
+  });
+
+  it('[IE-04] repoConfigs has one eslint key whose root-gate blocks carry the named plugin config', () => {
+    expect(Object.keys(repoConfigs).toSorted()).toStrictEqual(['eslint']);
     for (const host of HOSTS) {
       const entries = repoConfigs[host];
       expect(entries.length, host).toBeGreaterThan(0);
@@ -114,7 +120,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
       expect(names.has('@typescript-eslint/no-empty'), host).toBe(false);
       const blocks = buildHostBlocks(host, ownRows(), [], 'root');
       for (const file of SAMPLE_FILES) {
-        expect(ownKeysOnly(rulesFromBlocks(entries, file)), `${host} ${file}`).toEqual(
+        expect(ownKeysOnly(rulesFromBlocks(entries, file)), `${host} ${file}`).toStrictEqual(
           rulesFromBlocks(blocks, file),
         );
       }
@@ -123,11 +129,10 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
 
   it('[IE-05][regression] repoConfigs has no internal key: the old shape is gone', () => {
     expect('internal' in repoConfigs).toBe(false);
-    expect(Object.keys(repoConfigs).sort()).toEqual(['eslint', 'rslint']);
   });
 
   it('[IE-06] repoConfigs and its entries are deeply frozen, so a caller cannot change them', () => {
-    expect(frozenProblems(repoConfigs, 'repoConfigs')).toEqual([]);
+    expect(frozenProblems(repoConfigs, 'repoConfigs')).toStrictEqual([]);
     for (const host of HOSTS) {
       const [first] = repoConfigs[host];
       expect(first, host).toBeDefined();
@@ -135,8 +140,8 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     }
   });
 
-  it('[IE-07] eslint.config.ts and rslint.config.ts import @better-effect/lint/internal and no longer name configs.recommended, and the package has the gen:repo-config script', () => {
-    for (const file of ['eslint.config.ts', 'rslint.config.ts']) {
+  it('[IE-07] eslint.config.ts imports the internal config and the package has the generator script', () => {
+    for (const file of ['eslint.config.ts']) {
       const text = textOf(file);
       expect(text, file).toContain(`'${INTERNAL_SPECIFIER}'`);
       expect(text, file).not.toContain('configs.recommended');

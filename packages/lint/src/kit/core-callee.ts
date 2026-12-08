@@ -1,5 +1,5 @@
 import type { Scope, SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord, literalOf, parentOf, rangeOf } from './ast.ts';
+import { asRecord, isRecord, literalOf, parentOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { aliasBase } from './emitted-names.ts';
 import {
@@ -12,22 +12,25 @@ import {
 } from './core-ops.ts';
 import type { CoreNames, OpContextAccess } from './core-ops.ts';
 
-/** The `@better-effect/core` export a callee stands for (`map`, `settle`, ...), or undefined when it is not one. */
 export type CoreCallee = (callee: unknown) => string | undefined;
 
 type DefinitionOf = { readonly type?: unknown; readonly node?: unknown };
 
 export type ScopeVariable = Scope['variables'][number];
 
+type ScopeNode = Parameters<SourceCode['getScope']>[0];
+
+const isScopeNode = (node: NodeRecord): node is NodeRecord & ScopeNode =>
+  typeof node['type'] === 'string';
+
 const scopeOf = (sourceCode: SourceCode, node: NodeRecord): Scope | null =>
-  sourceCode.getScope(asNode(node) as Parameters<SourceCode['getScope']>[0]);
+  isScopeNode(node) ? sourceCode.getScope(node) : null;
 
 const firstDefinition = (variable: ScopeVariable): DefinitionOf | undefined => variable.defs[0];
 
 const isImport = (variable: ScopeVariable): boolean =>
   firstDefinition(variable)?.type === 'ImportBinding';
 
-/** The nearest variable of that name visible from `scope`, if the file declares one. */
 export function visibleVariable(scope: Scope | null, name: string): ScopeVariable | undefined {
   let current = scope;
   while (current !== null) {
@@ -38,24 +41,7 @@ export function visibleVariable(scope: Scope | null, name: string): ScopeVariabl
   return undefined;
 }
 
-const resolvers = new WeakMap<SourceCode, CoreCallee>();
-
-/**
- * Resolves callees to core exports by their BINDING, not their spelling. A bare name is the core export when it is
- * bound to a value import of `@better-effect/core` (alias aware); a name bound to anything else (an own function, an
- * import from another module, a parameter) is not. A name bound to nothing stays the export of that name: the import
- * may be added by a later pass of the codemod. `ns.member` is the export `member` when `ns` is a namespace import of
- * core.
- */
 export function coreCalleeOf(sourceCode: SourceCode): CoreCallee {
-  const cached = resolvers.get(sourceCode);
-  if (cached !== undefined) return cached;
-  const resolver = build(sourceCode);
-  resolvers.set(sourceCode, resolver);
-  return resolver;
-}
-
-function build(sourceCode: SourceCode): CoreCallee {
   const names = coreNames(sourceCode.ast);
   const namespaces = coreNamespaces(sourceCode.ast);
   const scopeAt = (node: NodeRecord): Scope | null => scopeOf(sourceCode, node);
@@ -77,7 +63,6 @@ function build(sourceCode: SourceCode): CoreCallee {
   };
 }
 
-/** `ns.member` of a known namespace, with a plain (non-computed) property. */
 function namespaceMember(
   callee: NodeRecord,
   namespaces: ReadonlySet<string>,
@@ -200,7 +185,7 @@ function mayBeUse(member: NodeRecord): boolean {
 
 function replacesUse(variable: ScopeVariable): boolean {
   return variable.references.some((reference) => {
-    const object = outermostWrapper(reference.identifier as unknown as NodeRecord);
+    const object = outermostWrapper(asRecord(reference.identifier));
     const member = parentOf(object);
     return (
       member?.['type'] === 'MemberExpression' &&

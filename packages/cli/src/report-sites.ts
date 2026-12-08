@@ -59,7 +59,7 @@ function targetFor(known: MappingRow | undefined, fate: DraftFate): SiteInput['t
 }
 
 /** Target of a leftover site no mapping row describes: the code stays as written and its owner supplies the replacement. */
-const LEFT_IN_PLACE: SiteInput['to'] = Object.freeze({ kind: 'byo-package' });
+const LEFT_IN_PLACE: SiteInput['to'] = { kind: 'byo-package' };
 
 /** Reason recorded for a leftover site whose diagnostic had no text. */
 const NO_REASON = 'no message';

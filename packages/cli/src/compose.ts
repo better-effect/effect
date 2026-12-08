@@ -52,14 +52,14 @@ export interface ComposeResult {
   readonly fallbacks: readonly ComposeFallback[];
 }
 
-const SOURCE_ENTRY = Object.freeze(/\.(?:ts|mts|cts|tsx)$/);
-const COMPILED_DIRS: ReadonlySet<string> = new Set(['dist', 'build', 'out']);
-const ORIGIN_ORDER: readonly EntryPoint['origins'][number][] = Object.freeze([
+const SOURCE_ENTRY = /\.(?:ts|mts|cts|tsx)$/;
+const COMPILED_DIRS = new Set(['dist', 'build', 'out']);
+const ORIGIN_ORDER: readonly EntryPoint['origins'][number][] = [
   'main',
   'bin',
   'exports',
   'bundler',
-]);
+];
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -102,7 +102,7 @@ export function findEntries(project: ProjectInfo): readonly EntryPoint[] {
       origins.set(file, set);
     }
   }
-  return [...origins.keys()].sort().map((file) => ({
+  return [...origins.keys()].toSorted().map((file) => ({
     file,
     origins: ORIGIN_ORDER.filter((origin) => origins.get(file)?.has(origin) === true),
   }));

@@ -20,8 +20,7 @@ export const ExitCode: {
 
 export type ExitCode = (typeof ExitCode)[keyof typeof ExitCode];
 
-/** When several outcomes apply, the first one in this list is the exit code. */
-export const EXIT_PRIORITY: readonly ExitCode[] = Object.freeze<readonly ExitCode[]>([
+export const EXIT_PRIORITY: readonly ExitCode[] = Object.freeze([
   ExitCode.INTERNAL,
   ExitCode.USAGE,
   ExitCode.NOT_REPRODUCIBLE,
