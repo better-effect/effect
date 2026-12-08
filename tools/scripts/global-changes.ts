@@ -244,11 +244,14 @@ function entriesOf(
   options?: PackageEntriesOptions,
 ): Probed<readonly string[]> {
   const published = options?.published ?? false;
-  const directories = readdirSync(packagesDir, { withFileTypes: true })
-    .filter(
-      (entry) => entry.isDirectory() && existsSync(join(packagesDir, entry.name, MANIFEST_FILE)),
+  const directories = ['.', ...(published ? [] : ['tools'])]
+    .filter((group) => existsSync(join(packagesDir, group)))
+    .flatMap((group) =>
+      readdirSync(join(packagesDir, group), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => join(group, entry.name)),
     )
-    .map((entry) => entry.name);
+    .filter((directory) => existsSync(join(packagesDir, directory, MANIFEST_FILE)));
   const urls: string[] = [];
   for (const directory of directories) {
     const found = entriesOfPackage(packagesDir, directory, published);
