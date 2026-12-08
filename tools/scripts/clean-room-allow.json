@@ -287,6 +287,10 @@
     {
       "text": "signal.addEventListener('abort', onAbort)",
       "reason": "generic JS idiom; Q137 rule; #1794"
+    },
+    {
+      "text": "for (const [index, text] of lines.entries()) {",
+      "reason": "generic JS idiom; Q137 rule; #1039"
     }
   ]
 }
