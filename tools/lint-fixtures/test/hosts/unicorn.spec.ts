@@ -6,8 +6,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-1798-05',
     file: 'number-global.ts',
-    title: 'global isNaN call is reported by rslint',
-    rules: { rslint: 'unicorn/prefer-number-properties' },
+    title: 'global isNaN call is reported by eslint',
+    rules: { eslint: 'unicorn/prefer-number-properties' },
   },
   {
     id: 'LH-1790',

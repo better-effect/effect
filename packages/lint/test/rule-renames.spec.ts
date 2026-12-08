@@ -107,7 +107,7 @@ describe('Q23 no aliases for renamed rules', () => {
 });
 
 describe('DL-95 repository configs and severities', () => {
-  for (const file of ['eslint.config.ts', 'rslint.config.ts', '.oxlintrc.json']) {
+  for (const file of ['eslint.config.ts', '.oxlintrc.json']) {
     it(`[RN-06] ${file} names none of the old ids`, () => {
       const text = readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8');
       for (const [oldId] of ALL_RENAMES) expect(text).not.toContain(oldId);
