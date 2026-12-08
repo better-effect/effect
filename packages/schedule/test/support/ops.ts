@@ -44,7 +44,7 @@ export function scripted<A, E>(plan: (attempt: number) => Step<A, E>): Scripted<
     started += 1;
     const step = plan(started);
     if (step.kind === 'throw') return throwNow(step.thrown);
-    if (step.wait !== undefined) await ctx.sleep(step.wait);
+    if (step.wait !== undefined) await ctx.sleep(step.wait, { signal: ctx.signal });
     if (step.kind === 'fail') return ctx.fail(step.error);
     return step.value;
   });
