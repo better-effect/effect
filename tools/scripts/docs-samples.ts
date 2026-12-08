@@ -1,3 +1,5 @@
+import { notImplemented } from '@better-effect/kernel';
+
 export type SampleRule = 'copied-result-switch' | 'placeholder-op-name';
 
 export interface SampleFinding {
@@ -50,6 +52,4 @@ export const RULE_MESSAGES: Readonly<Record<SampleRule, string>> = {
   'placeholder-op-name': `"${PLACEHOLDER_OP_NAME}" is a placeholder: give the op a descriptive name, such as 'loadUser'`,
 };
 
-export const checkDocSamples = (root: string): SampleReport => {
-  throw notImplemented(root);
-};
+export const checkDocSamples: (root: string) => SampleReport = notImplemented;
