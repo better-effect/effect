@@ -25,14 +25,14 @@ describe('resource/endings', () => {
     const outcome = await settledPlain(resource(all([failing('first'), failing(LOST)]), nothing));
     expect(outcome.kind).toBe('failure');
     expect(failureOf(outcome)).toBe('first');
-    expect(suppressedOf(outcome)).toEqual([LOST]);
+    expect(suppressedOf(outcome)).toStrictEqual([LOST]);
   });
 
   it('[B-Cause-coreconc01-03] [regression] errors lost inside a throwing acquire reach the caller', async () => {
     const boom = new Error('boom-in-acquire');
     const outcome = await settledPlain(resource(all([failing(LOST), throwing(boom)]), nothing));
     expect(defectOf(outcome)).toBe(boom);
-    expect(suppressedOf(outcome)).toEqual([LOST]);
+    expect(suppressedOf(outcome)).toStrictEqual([LOST]);
   });
 
   it('[B-Effect-coreconc01-07] [regression] a defect of an acquire that ends after the abort keeps the reason as lost error', async () => {
@@ -48,7 +48,7 @@ describe('resource/endings', () => {
     gate.resolve(undefined);
     const outcome = await started.pending;
     expect(defectOf(outcome)).toBe(boom);
-    expect(suppressedOf(outcome)).toEqual([HALT]);
+    expect(suppressedOf(outcome)).toStrictEqual([HALT]);
   });
 
   it('[B-Effect-coreconc01-07] [regression] a release that throws after the acquire ended aborted keeps the reason as lost error', async () => {
@@ -64,7 +64,7 @@ describe('resource/endings', () => {
     gate.resolve(undefined);
     const outcome = await started.pending;
     expect(defectOf(outcome)).toBe(boom);
-    expect(suppressedOf(outcome)).toEqual([HALT]);
+    expect(suppressedOf(outcome)).toStrictEqual([HALT]);
   });
 
   it('[B-Effect-coreconc01-26] [regression] a release past its deadline after the acquire ended aborted is a defect with the reason as lost error', async () => {
@@ -74,7 +74,9 @@ describe('resource/endings', () => {
       await gate.promise;
       return 1;
     });
-    const started = await start(resource(acquiring, () => hold.promise, { releaseDeadline: 50 }));
+    const started = await start(
+      resource(acquiring, async () => hold.promise, { releaseDeadline: 50 }),
+    );
     started.controller.abort(HALT);
     await flushAll();
     gate.resolve(undefined);
@@ -82,7 +84,7 @@ describe('resource/endings', () => {
     await started.clock.advance(50);
     const outcome = await started.pending;
     expect(defectOf(outcome)).toBeInstanceOf(Error);
-    expect(suppressedOf(outcome)).toEqual([HALT]);
+    expect(suppressedOf(outcome)).toStrictEqual([HALT]);
     hold.resolve(undefined);
   });
 
@@ -90,7 +92,7 @@ describe('resource/endings', () => {
     const hold = deferred<undefined>();
     const disposing = op('disposing')(async (ctx) => {
       const held = await ctx.use(
-        resource(returning(1), () => hold.promise, { releaseDeadline: 50 }),
+        resource(returning(1), async () => hold.promise, { releaseDeadline: 50 }),
       );
       return held[Symbol.asyncDispose]();
     });
@@ -108,7 +110,7 @@ describe('resource/endings', () => {
   });
 
   it('[B-Effect-coreconc01-77] [regression] acquire sees the attempt of the caller', async () => {
-    const reading = op('reading')((ctx) => Promise.resolve(ctx.attempt));
+    const reading = op('reading')(async (ctx) => Promise.resolve(ctx.attempt));
     const result = await resource(reading, nothing)({}, { attempt: 3 });
     expect(result.kind === 'ok' ? result.value.value : undefined).toBe(3);
   });

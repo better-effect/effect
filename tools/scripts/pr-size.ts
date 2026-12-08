@@ -79,7 +79,7 @@ export const reconcile = (
   const applied = [...raw].map(([changed, count]) =>
     Math.min(credit.get(changed) ?? 0, Math.max(0, count - (w.get(changed) ?? 0))),
   );
-  const credited = applied.reduce((total, part) => total + part, 0);
+  const credited = applied.reduce((running, part) => running + part, 0);
   return { total: sum(raw) - credited, applied: credited };
 };
 
@@ -298,13 +298,15 @@ function gate(context: Context, exceptions: readonly SizeException[], formatter:
   return measured.ok ? report(context, exceptions, measured.value) : stop(measured.message);
 }
 
-export const main = (
+export function main(
   env: PrSizeEnvironment,
   cwd: string,
   exceptions: readonly SizeException[] = SIZE_EXCEPTIONS,
   formatter: string = oxfmtBin(),
-): Promise<number> => Promise.resolve(gate({ env, cwd }, exceptions, formatter));
+): number {
+  return gate({ env, cwd }, exceptions, formatter);
+}
 
 if (argv[1] !== undefined && realpathSync(argv[1]) === import.meta.filename) {
-  process.exitCode = await main(process.env, process.cwd());
+  process.exitCode = main(process.env, process.cwd());
 }

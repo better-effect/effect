@@ -6,15 +6,12 @@ import { migrateResourcesRule } from '../../src/rules/migrate-resources.ts';
 const lines = (...rows: string[]): string => rows.join('\n');
 const EFFECT = "import { Effect } from 'effect';";
 
-/** An op type with the given errors and deps, the way the query of a combinator call spells it. */
 const opOf = (errors: string, deps: string): string => `Op<unknown, ${errors}, ${deps}>`;
 
-/** `Effect.ensuring(<expr>, cleanup)` under the given import lines. */
 function source(expr: string, imports: readonly string[] = [EFFECT]): string {
   return lines(...imports, `Effect.ensuring(${expr}, cleanup);`);
 }
 
-/** The block the rule writes for `source(expr, imports)` when the operand has the op type `query`. */
 function converted(expr: string, query: string, imports: readonly string[] = [EFFECT]): string {
   return lines(
     ...imports,

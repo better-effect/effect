@@ -124,7 +124,7 @@ async function run(args: readonly string[], cwd: string = folder): Promise<Run> 
 
 async function reportOf(made: Fixture): Promise<string> {
   const result = await run(argumentsOf(made));
-  expect({ code: result.code, err: result.err }).toEqual({ code: 0, err: '' });
+  expect({ code: result.code, err: result.err }).toStrictEqual({ code: 0, err: '' });
   expect(result.out.split('\n')[0]).toBe(`export drift against ${made.pin}`);
   return result.out;
 }
@@ -215,7 +215,7 @@ describe('export-drift', () => {
       expect({
         file,
         named: readFileSync(path.join(REPO_ROOT, file), 'utf8').includes('export-drift'),
-      }).toEqual({ file, named: false });
+      }).toStrictEqual({ file, named: false });
     }
   });
 
@@ -240,5 +240,19 @@ describe('export-drift', () => {
     expect(holds(made.checkout, blob)).toBe(false);
     expect(git(made.checkout, ['cat-file', 'blob', blob])).toBe('export const three = 3;');
     expect(holds(made.checkout, blob)).toBe(true);
+  });
+
+  it('[ED-23] [regression] a manifest that is not JSON ends the run without a clone command', async () => {
+    const made = fixture({ ...SMALL, 'packages/fix/package.json': '{' }, SMALL_TABLES);
+    const result = await run(argumentsOf(made));
+    expectToolError(result, 'JSON');
+    expect(result.err).not.toContain('git clone');
+  });
+
+  it('[ED-24] [regression] a missing source ends the run without a clone command', async () => {
+    const made = fixture(pack('fix', { 'Alpha.ts': "export * from './gone.ts';" }), SMALL_TABLES);
+    const result = await run(argumentsOf(made));
+    expectToolError(result, 'fix/Alpha', './gone.ts');
+    expect(result.err).not.toContain('git clone');
   });
 });

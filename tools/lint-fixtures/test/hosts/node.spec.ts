@@ -6,20 +6,20 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-1807-01',
     file: 'process-exit.ts',
-    title: 'process.exit is reported by rslint',
-    rules: { rslint: 'node/no-process-exit' },
+    title: 'process.exit is reported by eslint',
+    rules: { eslint: 'node/no-process-exit' },
   },
   {
     id: 'LH-1807-02',
     file: 'deprecated-api.ts',
-    title: 'a deprecated Node API is reported by rslint',
-    rules: { rslint: 'node/no-deprecated-api' },
+    title: 'a deprecated Node API is reported by eslint',
+    rules: { eslint: 'node/no-deprecated-api' },
   },
   {
     id: 'LH-1807-03',
     file: 'unsupported-node-builtin.ts',
-    title: 'a Node builtin newer than the package floor is reported by rslint',
-    rules: { rslint: 'node/no-unsupported-features/node-builtins' },
+    title: 'a Node builtin newer than the package floor is reported by eslint',
+    rules: { eslint: 'node/no-unsupported-features/node-builtins' },
   },
 ];
 

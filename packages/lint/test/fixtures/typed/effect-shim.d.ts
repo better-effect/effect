@@ -1,4 +1,3 @@
-// Minimal typings of effect for typed rule fixtures, written for this repository.
 declare module 'effect' {
   export interface Effect<out A, out E = never, out R = never> {
     readonly _A: A;
