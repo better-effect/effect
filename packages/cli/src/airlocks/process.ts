@@ -1,24 +1,26 @@
+import process from 'node:process';
+
 export interface RuntimeVersions {
   readonly node: string;
   readonly v8: string;
 }
 
 export function commandLineArgs(): readonly string[] {
-  throw notImplemented();
+  return process.argv.slice(2);
 }
 
 export function entryPath(): string | undefined {
-  throw notImplemented();
+  return process.argv[1];
 }
 
 export function workingDirectory(): string {
-  throw notImplemented();
+  return process.cwd();
 }
 
 export function writeStderr(text: string): void {
-  throw notImplemented(text);
+  process.stderr.write(text);
 }
 
 export function runtimeVersions(): RuntimeVersions {
-  throw notImplemented();
+  return { node: process.version, v8: process.versions.v8 };
 }
