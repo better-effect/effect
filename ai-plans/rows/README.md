@@ -1,6 +1,6 @@
 # Behaviour rows per package
 
-One `<package>.jsonl` per package, one line per row: `{"id":"B-…","kind":"spec|open|na"}`. The `behaviour-coverage` gate (`tools/scripts/behaviour-coverage.ts`) reads only these two fields: it counts the rows in scope for the package and reports which `spec` rows have no test named `[B-<id>]`; for packages listed in `tools/scripts/coverage-enforced.json` an uncovered row fails the gate.
+One `<package>.jsonl` per package, one line per row: `{"id":"B-…","kind":"spec|open|na"}`. The `behaviour-coverage` gate (`packages/tools/behaviour-coverage/src/behaviour-coverage.ts`) reads only these two fields: it counts the rows in scope for the package and reports which `spec` rows have no test named `[B-<id>]`; for packages listed in `tools/scripts/coverage-enforced.json` an uncovered row fails the gate.
 
 The text of a row (target, upstream reference, statement) lives once, in `docs/specs/behaviour-ledger-all.jsonl`, keyed by the same id. Do not copy it here.
 
