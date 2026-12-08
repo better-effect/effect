@@ -1,16 +1,17 @@
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../src/op.ts';
+import { op } from '../../kernel/src/op.ts';
 import { recover } from '../src/recover.ts';
-import { run } from '../src/run.ts';
+import { run } from '../../kernel/src/run.ts';
 import { shield } from '../src/shield.ts';
-import { NamedError } from '../src/named-error.ts';
+import { NamedError } from '../../kernel/src/named-error.ts';
 import { orElse } from '../src/transform.ts';
-import type { Result } from '../src/result.ts';
-import type { Op } from '../src/types.ts';
-import { deferred } from './support/deferred.ts';
-import type { Deferred } from './support/deferred.ts';
-import { abortListenerCount } from './support/listeners.ts';
-import { manualClock } from './support/manual-clock.ts';
+import type { Result } from '../../kernel/src/result.ts';
+import type { Op } from '../../kernel/src/types.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
+import type { Deferred } from '../../kernel/test/support/deferred.ts';
+import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import {
   defectOf,
   early,
@@ -24,13 +25,11 @@ import {
   suppressedOf,
   throwNow,
   throwing,
-} from './support/ops.ts';
-
-// ---------------------------------------------------------------- fixtures
+} from '../../kernel/test/support/ops.ts';
+import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 
 class Rejected extends NamedError('Rejected')<{ why: string }> {}
 
-/** Logs 'critical start', waits at the gate, logs 'critical end', returns 'done'. */
 function critical(gate: Deferred<undefined>, log: string[]): Op<string> {
   return op('shield-196')(async () => {
     log.push('critical start');
@@ -40,7 +39,6 @@ function critical(gate: Deferred<undefined>, log: string[]): Op<string> {
   });
 }
 
-/** Waits at the gate, then fails with the given error. */
 function failingAfterGate<E>(gate: Deferred<undefined>, error: E): Op<never, E> {
   return op<{ errors: E }>('shield-206')(async (ctx) => {
     await gate.promise;
@@ -48,48 +46,33 @@ function failingAfterGate<E>(gate: Deferred<undefined>, error: E): Op<never, E> 
   });
 }
 
-/** Watches whether a promise has settled yet, without changing how it settles. */
-function watch<T>(pending: Promise<T>): { readonly isDone: () => boolean } {
-  let done = false;
-  void pending.then(
-    () => {
-      done = true;
-    },
-    () => {
-      done = true;
-    },
-  );
-  return { isDone: () => done };
-}
-
-/** The outer body of the main scenario: shielded step, then an abort-aware step, logging the abort. */
 function outerBody(gate: Deferred<undefined>, log: string[], afterShield: boolean): Op<string> {
   return op('shield-228')(async (ctx) => {
+    let completed = false;
     try {
       const value = await ctx.use(shield(critical(gate, log)));
       await ctx.sleep(10);
       if (afterShield) {
         log.push('after shield');
       }
+      completed = true;
       return value;
-    } catch (thrown) {
-      log.push('aborted');
-      throw thrown;
+    } finally {
+      if (!completed) {
+        log.push('aborted');
+      }
     }
   });
 }
 
-/** Starts the settle of an op under a controller and clock, and waits until it has started. */
 async function startSettled<A, E>(target: Op<A, E>, controller: AbortController) {
   const clock = manualClock();
   const pending = early(settledPlain(target, { signal: controller.signal, clock }));
   await flushAll();
-  return { pending, clock, watcher: watch(pending) };
+  return { pending, clock, watcher: settledProbe(pending) };
 }
 
 describe('core/shield', () => {
-  // ------------------------------------------------------------------ valid: transparent without abort
-
   const failureX = new Error('x-source');
   const transparentRows: ReadonlyArray<{
     readonly name: string;
@@ -116,12 +99,12 @@ describe('core/shield', () => {
     it(`[B-Effect-coreconc01-55] with no abort a shielded op behaves like the op itself: ${row.name}`, async () => {
       const shielded = await settledPlain(shield(row.source()));
       const plain = await settledPlain(row.source());
-      expect(shielded).toEqual(row.expected);
-      expect(shielded).toEqual(plain);
+      expect(shielded).toStrictEqual(row.expected);
+      expect(shielded).toStrictEqual(plain);
       if (row.expected.kind === 'defect') {
         expect(defectOf(shielded)).toBe(failureX);
       }
-      expect(keysOf(shielded)).toEqual(keysOf(row.expected));
+      expect(keysOf(shielded)).toStrictEqual(keysOf(row.expected));
     });
   }
 
@@ -135,13 +118,13 @@ describe('core/shield', () => {
       seen.after = signal.aborted;
       return 1;
     });
-    const controller = new AbortController();
+    const controller = abortController();
     const { pending } = await startSettled(shield(inner), controller);
     controller.abort(123);
     await flushAll();
     gate.resolve(undefined);
     const outcome = await pending;
-    expect(outcome).toEqual({ kind: 'aborted', reason: 123 });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 123 });
     expect(seen.before).toBe(false);
     expect(seen.after).toBe(false);
     expect(seen.signal).toBeInstanceOf(AbortSignal);
@@ -150,37 +133,35 @@ describe('core/shield', () => {
 
   it('[B-Effect-coreconc01-55] deps and clock pass through the shield', async () => {
     const clock = manualClock(500);
-    const reader = op<{ deps: { tag: string } }>('reader')((ctx) =>
+    const reader = op<{ deps: { tag: string } }>('reader')(async (ctx) =>
       Promise.resolve([ctx.deps.tag, ctx.now()] as const),
     );
     const result = await run(shield(reader), { tag: 'T' }, { clock });
-    expect(result).toEqual({ kind: 'ok', value: ['T', 500] });
+    expect(result).toStrictEqual({ kind: 'ok', value: ['T', 500] });
   });
-
-  // ------------------------------------------------------------------ abort while running
 
   it('[B-Effect-coreconc02-12] the shielded op runs to completion, the caller then ends aborted with the reason', async () => {
     const gate = deferred<undefined>();
     const log: string[] = [];
-    const controller = new AbortController();
+    const controller = abortController();
     const { pending, watcher } = await startSettled(outerBody(gate, log, false), controller);
-    expect(log).toEqual(['critical start']);
+    expect(log).toStrictEqual(['critical start']);
     log.push('abort requested');
     controller.abort(123);
     await flushAll();
     expect(watcher.isDone()).toBe(false);
     gate.resolve(undefined);
     const outcome = await pending;
-    expect(outcome).toEqual({ kind: 'aborted', reason: 123 });
-    expect(log).toEqual(['critical start', 'abort requested', 'critical end', 'aborted']);
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 123 });
+    expect(log).toStrictEqual(['critical start', 'abort requested', 'critical end', 'aborted']);
   });
 
   it('[B-Effect-coreconc02-12] the step after the shield never runs', async () => {
     const gate = deferred<undefined>();
     const log: string[] = [];
-    const controller = new AbortController();
+    const controller = abortController();
     const { pending } = await startSettled(outerBody(gate, log, true), controller);
-    expect(log).toEqual(['critical start']);
+    expect(log).toStrictEqual(['critical start']);
     controller.abort(123);
     gate.resolve(undefined);
     const outcome = await pending;
@@ -192,50 +173,50 @@ describe('core/shield', () => {
   it('[B-Effect-coreconc02-12] the shielded value is dropped', async () => {
     const gate = deferred<undefined>();
     const log: string[] = [];
-    const controller = new AbortController();
+    const controller = abortController();
     const clock = manualClock();
     const pending = early(
       run(shield(critical(gate, log)), {}, { signal: controller.signal, clock }),
     );
     await flushAll();
-    expect(log).toEqual(['critical start']);
+    expect(log).toStrictEqual(['critical start']);
     controller.abort(123);
     await flushAll();
     gate.resolve(undefined);
     const outcome = await pending;
     expect(outcome.kind).toBe('aborted');
     expect(outcome.kind === 'aborted' ? outcome.reason : undefined).toBe(123);
-    expect(log).toEqual(['critical start', 'critical end']);
+    expect(log).toStrictEqual(['critical start', 'critical end']);
   });
 
   it('[B-Effect-coreconc01-55] a typed failure of the shielded op is dropped as well', async () => {
     const gate = deferred<undefined>();
-    const controller = new AbortController();
+    const controller = abortController();
     const { pending } = await startSettled(shield(failingAfterGate(gate, 'bad')), controller);
     controller.abort(123);
     await flushAll();
     gate.resolve(undefined);
     const outcome = await pending;
-    expect(outcome).toEqual({ kind: 'aborted', reason: 123 });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 123 });
     expect(outcome.kind).not.toBe('failure');
   });
 
   it('[B-Effect-coreconc01-55] recovery placed outside the shield does not run', async () => {
     const gate = deferred<undefined>();
     const handler = spy((e: string) => `recovered ${typeof e}`);
-    const controller = new AbortController();
+    const controller = abortController();
     const outerOrElse = orElse(shield(failingAfterGate(gate, 'bad')), handler.fn);
     const first = await startSettled(outerOrElse, controller);
     controller.abort(123);
     await flushAll();
     gate.resolve(undefined);
     const outcome = await first.pending;
-    expect(outcome).toEqual({ kind: 'aborted', reason: 123 });
-    expect(handler.calls).toEqual([]);
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 123 });
+    expect(handler.calls).toStrictEqual([]);
 
     const tagGate = deferred<undefined>();
     const tagHandler = spy((e: Rejected) => `recovered ${typeof e}`);
-    const tagController = new AbortController();
+    const tagController = abortController();
     const shieldedTagged: Op<never, Rejected> = shield(
       failingAfterGate(tagGate, new Rejected({ why: 'no' })),
     );
@@ -246,8 +227,8 @@ describe('core/shield', () => {
     tagController.abort(123);
     await flushAll();
     tagGate.resolve(undefined);
-    expect(await second.pending).toEqual({ kind: 'aborted', reason: 123 });
-    expect(tagHandler.calls).toEqual([]);
+    expect(await second.pending).toStrictEqual({ kind: 'aborted', reason: 123 });
+    expect(tagHandler.calls).toStrictEqual([]);
   });
 
   it('[B-Effect-coreconc01-55] recovery inside the shield still runs while the abort is pending', async () => {
@@ -257,14 +238,14 @@ describe('core/shield', () => {
       log.push(`recovered ${e}`);
       return 'ok-value';
     });
-    const controller = new AbortController();
+    const controller = abortController();
     const { pending } = await startSettled(shield(inner), controller);
     controller.abort(123);
     await flushAll();
     gate.resolve(undefined);
     const outcome = await pending;
-    expect(log).toEqual(['recovered bad']);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 123 });
+    expect(log).toStrictEqual(['recovered bad']);
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 123 });
   });
 
   it('[B-Effect-coreconc01-55] later steps inside the shield run, including awaiting the clock', async () => {
@@ -275,30 +256,28 @@ describe('core/shield', () => {
       log.push('two');
       return 'v';
     });
-    const controller = new AbortController();
+    const controller = abortController();
     const { pending, clock } = await startSettled(shield(inner), controller);
-    expect(log).toEqual(['one']);
+    expect(log).toStrictEqual(['one']);
     controller.abort('halt');
     await clock.advance(50);
     const outcome = await pending;
-    expect(log).toEqual(['one', 'two']);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(log).toStrictEqual(['one', 'two']);
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   it('[B-Effect-coreconc01-55] BP-06 no time bound in 1.0', async () => {
     const gate = deferred<undefined>();
     const log: string[] = [];
-    const controller = new AbortController();
+    const controller = abortController();
     const { pending, clock, watcher } = await startSettled(shield(critical(gate, log)), controller);
-    expect(log).toEqual(['critical start']);
+    expect(log).toStrictEqual(['critical start']);
     controller.abort(123);
     await clock.advance(10 * 60 * 1000);
     expect(watcher.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'aborted', reason: 123 });
+    expect(await pending).toStrictEqual({ kind: 'aborted', reason: 123 });
   });
-
-  // ------------------------------------------------------------------ exceptional
 
   it('[B-Effect-coreconc01-55] a defect inside the shield wins over the abort', async () => {
     const gate = deferred<undefined>();
@@ -307,7 +286,7 @@ describe('core/shield', () => {
       await gate.promise;
       return throwNow(boom);
     });
-    const controller = new AbortController();
+    const controller = abortController();
     const { pending } = await startSettled(shield(inner), controller);
     controller.abort(123);
     await flushAll();
@@ -315,7 +294,7 @@ describe('core/shield', () => {
     const outcome = await pending;
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(boom);
-    expect(suppressedOf(outcome)).toEqual([123]);
+    expect(suppressedOf(outcome)).toStrictEqual([123]);
   });
 
   it('[B-Effect-coreconc01-55] a throwing cleanup inside the shield is a defect even without a pending abort', async () => {
@@ -335,13 +314,13 @@ describe('core/shield', () => {
   it('[B-Effect-coreconc01-55] the caller is already aborted on entry', async () => {
     const gate = deferred<undefined>();
     const log: string[] = [];
-    const controller = new AbortController();
+    const controller = abortController();
     controller.abort('early');
     const outcome = await settledPlain(shield(critical(gate, log)), {
       signal: controller.signal,
     });
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'early' });
-    expect(log).toEqual([]);
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'early' });
+    expect(log).toStrictEqual([]);
   });
 
   it('[B-Effect-coreconc02-12] abort after the shielded op finished is handled by the next abort-aware step, not by the shield', async () => {
@@ -354,14 +333,14 @@ describe('core/shield', () => {
       log.push('step done');
       return value;
     });
-    const controller = new AbortController();
+    const controller = abortController();
     const { pending } = await startSettled(body, controller);
     gate.resolve(undefined);
     await flushAll();
-    expect(log).toEqual(['critical start', 'critical end', 'value done']);
+    expect(log).toStrictEqual(['critical start', 'critical end', 'value done']);
     controller.abort(123);
     const outcome = await pending;
-    expect(outcome).toEqual({ kind: 'aborted', reason: 123 });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 123 });
     expect(log).not.toContain('step done');
   });
 
@@ -372,34 +351,34 @@ describe('core/shield', () => {
     };
     process.on('warning', onWarning);
     try {
-      const longLived = new AbortController();
+      const longLived = abortController();
       const before = abortListenerCount(longLived.signal);
       const gate = deferred<undefined>();
       gate.resolve(undefined);
       const first = await settledPlain(shield(critical(gate, [])), {
         signal: longLived.signal,
       });
-      expect(first).toEqual({ kind: 'ok', value: 'done' });
+      expect(first).toStrictEqual({ kind: 'ok', value: 'done' });
       expect(abortListenerCount(longLived.signal)).toBe(before);
 
-      const abortedRun = new AbortController();
+      const abortedRun = abortController();
       const gate2 = deferred<undefined>();
       const log: string[] = [];
       const { pending } = await startSettled(shield(critical(gate2, log)), abortedRun);
       abortedRun.abort(5);
       gate2.resolve(undefined);
-      expect(await pending).toEqual({ kind: 'aborted', reason: 5 });
+      expect(await pending).toStrictEqual({ kind: 'aborted', reason: 5 });
       expect(abortListenerCount(abortedRun.signal)).toBe(0);
 
       for (let i = 0; i < 1000; i += 1) {
         const outcome = await settledPlain(shield(returning(i)), {
           signal: longLived.signal,
         });
-        expect(outcome).toEqual({ kind: 'ok', value: i });
+        expect(outcome).toStrictEqual({ kind: 'ok', value: i });
       }
       expect(abortListenerCount(longLived.signal)).toBe(before);
       await flushAll();
-      expect(warnings.filter((name) => name === 'MaxListenersExceededWarning')).toEqual([]);
+      expect(warnings.filter((name) => name === 'MaxListenersExceededWarning')).toStrictEqual([]);
     } finally {
       process.off('warning', onWarning);
     }
@@ -418,18 +397,18 @@ describe('core/shield', () => {
       return 'done';
     });
     const shielded = shield(source);
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
 
-    const controller = new AbortController();
+    const controller = abortController();
     const first = await startSettled(shielded, controller);
     controller.abort(9);
     gates[0]?.resolve(undefined);
-    expect(await first.pending).toEqual({ kind: 'aborted', reason: 9 });
-    expect(log).toEqual(['critical start', 'critical end']);
+    expect(await first.pending).toStrictEqual({ kind: 'aborted', reason: 9 });
+    expect(log).toStrictEqual(['critical start', 'critical end']);
 
     const secondRun = early(settledPlain(shielded));
     gates[1]?.resolve(undefined);
-    expect(await secondRun).toEqual({ kind: 'ok', value: 'done' });
-    expect(log).toEqual(['critical start', 'critical end', 'critical start', 'critical end']);
+    expect(await secondRun).toStrictEqual({ kind: 'ok', value: 'done' });
+    expect(log).toStrictEqual(['critical start', 'critical end', 'critical start', 'critical end']);
   });
 });

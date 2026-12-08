@@ -10,15 +10,13 @@ const MAKE = 'Cache.make({ lookup: (k: string) => fetchItem(k), capacity: 10 })'
 const MEMO = 'memo((k: string) => fetchItem(k), { key: (k) => k, capacity: 10 })';
 const WIRED = 'const rt = wire(layer, { retryFailedBuild: false });';
 
-/** A module over the runtime `rt` with the given rows. */
 const moduleOf = (...rows: string[]): string =>
   lines(IMPORTS, 'const rt = ManagedRuntime.make(layer);', ...rows);
 
-/** The same module after the rewrite of the runtime and of the run wrapper rows. */
 const wiredOf = (...rows: string[]): string => lines(IMPORTS, WIRED, ...rows);
 
 const wrapper = (memo: string, line: number, spec = ''): string =>
-  `run(op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(${memo}, await use(rt.deps)))), {})`;
+  `run(op${spec}('sample_L${String(line)}')(async ({ use }) => use(provide(${memo}, await use(rt)))), {})`;
 const errorsOf = (name: string): string => `<{ errors: ErrorOf<ReturnType<typeof ${name}>> }>`;
 
 const invalid: InvalidCase[] = [

@@ -1,5 +1,8 @@
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { NamedError } from '@better-effect/core';
+import { attempt } from '../airlocks/attempt.ts';
+import { refuse } from '../airlocks/refuse.ts';
 import type { Clock, Ports } from '../ports.ts';
 import { runInvocations } from './driver.ts';
 import { startFakeUpstreams } from './fakes-http.ts';
@@ -8,38 +11,28 @@ import type { Series } from './stats.ts';
 import { runTests } from './tests.ts';
 import type { Worktree } from './types.ts';
 
-/** A built entry of a worktree: its name and the module file (absolute, or relative to the worktree) that exports `handler(event, context)`. */
 export interface RuntimeEntry {
   readonly name: string;
   readonly file: string;
 }
 
-/** An input event found in the project's tests (for example a Lambda ALB event). */
 export interface RuntimeFixture {
   readonly name: string;
   readonly event: unknown;
 }
 
-/** Sizes of the runtime measurements (migration-automatic section 7.1). */
 export interface RuntimeOptions {
-  /** Rounds per measurement (HM-03, HM-04). */
   readonly rounds: number;
-  /** Measured invocations per I/O round (HM-03). */
   readonly invocations: number;
   readonly warmup: number;
   readonly concurrency: number;
-  /** Sequential invocations per tight-loop round (HM-04). */
   readonly loopIterations: number;
-  /** Fresh-process runs for the cold start (HM-07); 0 skips it. */
   readonly coldStartRuns: number;
-  /** Measure memory under `--expose-gc` (HM-05). */
   readonly memory: boolean;
-  /** Latency of the fake upstreams. */
   readonly latencyMs: number;
 }
 
-/** The harness defaults: 5 rounds, 1,000 invocations after 100 warm-up at concurrency 32, 10,000 loop iterations, 30 cold starts, 5 ms. */
-export const RUNTIME_DEFAULTS: RuntimeOptions = {
+export const RUNTIME_DEFAULTS: RuntimeOptions = Object.freeze({
   rounds: 5,
   invocations: 1000,
   warmup: 100,
@@ -48,14 +41,11 @@ export const RUNTIME_DEFAULTS: RuntimeOptions = {
   coldStartRuns: 30,
   memory: true,
   latencyMs: 5,
-};
+});
 
-/** What was measured for one entry. */
 export interface RuntimeSeries {
   readonly entry: string;
-  /** True when no fixture was found and per-test durations stand in as the workload. */
   readonly proxy: boolean;
-  /** Set when the entry threw; the other fields are then absent. */
   readonly failure?: string;
   readonly io?: { readonly throughput: Series; readonly p50: Series; readonly p99: Series };
   readonly loop?: Series;
@@ -63,11 +53,15 @@ export interface RuntimeSeries {
   readonly memory?: { readonly heapAfterGc: Series; readonly peakRss: number };
 }
 
-/** Environment variable that tells an entry where the fake upstreams listen. */
 export const UPSTREAM_ENV = 'BE_BENCH_UPSTREAM_URL';
 
-/** Sub-millisecond clock for latencies (the `Clock` port has millisecond resolution). */
-const preciseClock: Clock = { nowMs: () => performance.now() };
+const preciseClock: Clock = Object.freeze({ nowMs: () => performance.now() });
+
+class HandlerMissingError extends NamedError('HandlerMissingError')<{
+  readonly message: string;
+}> {}
+
+class ColdStartError extends NamedError('ColdStartError')<{ readonly message: string }> {}
 
 type Handler = (event: unknown, context: unknown) => Promise<unknown>;
 
@@ -78,7 +72,6 @@ function messageOf(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
-/** Nearest-rank percentile of an ascending list. */
 function percentile(sorted: readonly number[], fraction: number): number {
   const rank = Math.max(1, Math.ceil(fraction * sorted.length));
   return sorted[rank - 1] ?? 0;
@@ -90,7 +83,11 @@ async function loadHandler(entry: RuntimeEntry, side: Worktree): Promise<Handler
   const handler: unknown =
     typeof loaded === 'object' && loaded !== null ? Reflect.get(loaded, 'handler') : undefined;
   if (!isFunction(handler)) {
-    throw new Error(`entry \`${entry.name}\` exports no \`handler\` function`);
+    return refuse(
+      new HandlerMissingError({
+        message: `entry \`${entry.name}\` exports no \`handler\` function`,
+      }),
+    );
   }
   return async (event, context) => await handler(event, context);
 }
@@ -103,7 +100,6 @@ function contextFor(entry: RuntimeEntry): unknown {
   };
 }
 
-/** Heap in use, after a forced collection when the process runs with `--expose-gc`. */
 function heapAfterGc(): number {
   const gc: unknown = Reflect.get(globalThis, 'gc');
   if (isFunction(gc)) gc();
@@ -143,7 +139,7 @@ async function measureLive(
         { total: options.invocations, warmup: options.warmup, concurrency: options.concurrency },
         preciseClock,
       );
-      const sorted = [...io.latenciesMs].sort((a, b) => a - b);
+      const sorted = [...io.latenciesMs].toSorted((a, b) => a - b);
       throughput.push(io.elapsedMs === 0 ? 0 : (io.completed / io.elapsedMs) * 1000);
       p50.push(percentile(sorted, 0.5));
       p99.push(percentile(sorted, 0.99));
@@ -191,7 +187,6 @@ async function measureLive(
   }
 }
 
-/** Measures one entry: I/O throughput and latency, tight loop, memory and cold start; with no fixtures the test suite is the (proxy) workload; an entry that throws gives a `failure` instead of rejecting. */
 export async function measureRuntime(
   side: Worktree,
   entry: RuntimeEntry,
@@ -199,27 +194,24 @@ export async function measureRuntime(
   ports: Ports,
   options: RuntimeOptions = RUNTIME_DEFAULTS,
 ): Promise<RuntimeSeries> {
-  try {
+  const measured = await attempt(async (): Promise<RuntimeSeries> => {
     if (fixtures.length === 0) {
       await runTests(side, options.rounds, ports);
       return { entry: entry.name, proxy: true };
     }
     return await measureLive(side, entry, fixtures, ports, options);
-  } catch (cause) {
-    return { entry: entry.name, proxy: fixtures.length === 0, failure: messageOf(cause) };
-  }
+  });
+  return measured.ok
+    ? measured.value
+    : { entry: entry.name, proxy: fixtures.length === 0, failure: messageOf(measured.error) };
 }
 
-/** Child program of a cold start: import the entry, call it once, print the time since the process began. */
-const COLD_START_PROGRAM = [
-  "const { pathToFileURL } = await import('node:url');",
-  'const [file, json] = process.argv.slice(1);',
-  'const loaded = await import(pathToFileURL(file).href);',
-  'await loaded.handler(JSON.parse(json), {});',
-  'console.log(JSON.stringify({ coldStartMs: performance.now() }));',
-].join('\n');
+const COLD_START_PROGRAM = `const { pathToFileURL } = await import('node:url');
+const [file, json] = process.argv.slice(1);
+const loaded = await import(pathToFileURL(file).href);
+await loaded.handler(JSON.parse(json), {});
+console.log(JSON.stringify({ coldStartMs: performance.now() }));`;
 
-/** Starts a fresh process per run that imports the entry and calls it once with `event`; the child prints `{"coldStartMs": <number>}`; a failing child rejects with its stderr. */
 export async function coldStart(
   entry: RuntimeEntry,
   event: unknown,
@@ -234,8 +226,10 @@ export async function coldStart(
       process.cwd(),
     );
     if (result.code !== 0) {
-      throw new Error(
-        `cold start of \`${entry.name}\` failed (exit ${String(result.code)}): ${result.stderr.trim()}`,
+      refuse(
+        new ColdStartError({
+          message: `cold start of \`${entry.name}\` failed (exit ${String(result.code)}): ${result.stderr.trim()}`,
+        }),
       );
     }
     const last = result.stdout.trim().split('\n').pop() ?? '';
@@ -245,7 +239,11 @@ export async function coldStart(
         ? Reflect.get(parsed, 'coldStartMs')
         : undefined;
     if (typeof value !== 'number') {
-      throw new Error(`cold start of \`${entry.name}\` printed no coldStartMs: ${last}`);
+      refuse(
+        new ColdStartError({
+          message: `cold start of \`${entry.name}\` printed no coldStartMs: ${last}`,
+        }),
+      );
     }
     times.push(value);
   }

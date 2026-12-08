@@ -54,7 +54,7 @@ async function migrate(file: string, source: string): Promise<{ dir: string; tex
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const plugin = await loadRealPlugin();
   const result = await runCodemod({ cwd: dir, files: [file], plugin }, realPorts);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return { dir, text: await readFileText(dir, file) };
 }
 
@@ -80,7 +80,7 @@ describe('codemod over a key-less cache lookup', () => {
       { cwd: dir, files: ['src/d.ts'], plugin: await loadRealPlugin() },
       realPorts,
     );
-    expect(again.changedFiles).toEqual([]);
+    expect(again.changedFiles).toStrictEqual([]);
     expect(await readFileText(dir, 'src/d.ts')).toBe(text);
   }, 60_000);
 

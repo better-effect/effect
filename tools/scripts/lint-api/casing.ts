@@ -1,3 +1,4 @@
+import { valueOrThrow } from '../airlocks/unwrap-edge.ts';
 import { CASING_ALLOW_FILE, readExceptions } from '../lint-api-casing-allow.ts';
 import type { CasingException } from '../lint-api-casing-allow.ts';
 import { publicNames } from '../lint-api-casing-names.ts';
@@ -10,6 +11,7 @@ export const CASING_RULE = 'casing';
 const WARNING_PREFIX = 'lint:api/casing warning:';
 const ADVICE = '(initialisms in capitals, except at the start of a camelCase name; PC-063)';
 const LIST_LINE = 1;
+const NO_BINDING = Object.freeze({ packageName: '', subpath: '', exportName: '' });
 const DAY_LENGTH = 'YYYY-MM-DD'.length;
 
 interface Broken {
@@ -33,9 +35,10 @@ function judge(
   entry: CasingException | undefined,
   today: string,
 ): readonly ApiFinding[] {
-  const { file, line, name } = found;
+  const { packageName, subpath, exportName, file, line, name } = found;
   const message = `breaks platform casing: write ${fix} ${ADVICE}`;
-  const finding: ApiFinding = { rule: CASING_RULE, file, line, name, message };
+  const binding = { packageName, subpath, exportName };
+  const finding: ApiFinding = { rule: CASING_RULE, ...binding, file, line, name, message };
   if (entry === undefined) return [finding];
   if (today <= entry.expires) {
     console.warn(
@@ -49,6 +52,7 @@ function judge(
 function unused(entry: CasingException): ApiFinding {
   return {
     rule: CASING_RULE,
+    ...NO_BINDING,
     file: CASING_ALLOW_FILE,
     line: LIST_LINE,
     name: entry.name,
@@ -57,7 +61,7 @@ function unused(entry: CasingException): ApiFinding {
 }
 
 export function checkCasing(api: PublicApi, today: string): readonly ApiFinding[] {
-  const exceptions = readExceptions(api.root);
+  const exceptions = valueOrThrow(readExceptions(api.root));
   const broken = brokenNames(api);
   const findings = broken.flatMap((one) =>
     judge(

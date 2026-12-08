@@ -2,14 +2,26 @@
 title: Lint rules
 ---
 
-This page lists the 88 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 95 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+
+Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
+
+The test files of this repository also run eight `jest/*` rules on `@rstest/core` tests: `jest/` is the name of the lint plugin, not of the test runner.
+
+```sh
+eslint --max-warnings 0 .
+oxlint --max-warnings 0 .
+rslint --max-warnings 0 .
+```
 
 ## airlock-at-edges
 
-Severity: error. Autofix: none. Presets: internal.
+Severity: error. Autofix: none. Presets: none.
 
 - `airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place
   - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used
+- `airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
+  - Fix: make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule
 
 ## consistent-type-imports
 
@@ -20,7 +32,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 ## core-mcwa-only
 
-Severity: error. Autofix: none. Presets: internal.
+Severity: error. Autofix: none. Presets: none.
 
 - `{{name}}` is a global that is not in the WinterTC Minimum Common Web API, so core would fail on runtimes that lack it
   - Fix: use the listed web API, or move the code out of core
@@ -58,12 +70,12 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 ## kernel-boundary
 
-Severity: error. Autofix: none. Presets: internal.
+Severity: error. Autofix: none. Presets: none.
 
 - a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
   - Fix: return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`
 - a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
-  - Fix: read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`
+  - Fix: read the outcome with `settle`, or with `settleSync` for a synchronous call, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`
 - `.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)
   - Fix: remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option
 - `{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)
@@ -212,6 +224,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Remove the specifier
 - `{{api}}` has no automatic migration
   - Fix: Rewrite it by hand; see the guide section `#{{anchor}}`
+- `{{api}}` has no automatic migration
+  - Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see the guide section `#runtime-lazy`
 - The effect module `{{module}}` has no automatic path ({{fate}})
   - Fix: Rewrite it by hand; see `#not-yet-covered`
 - A default import of effect cannot be migrated automatically
@@ -490,6 +504,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 - An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency
   - Fix: add it to the app's `deps.ts` and to the op's declared deps and read it from `deps`
 
+## no-async-promise-executor
+
+Severity: error. Autofix: none. Presets: recommended, strict. A configured third-party rule.
+
+- The executor of `new Promise` is `async`, so a throw inside it is not a rejection and the promise stays pending
+  - Fix: Remove `async` from the executor, or write an `async` function and return its promise
+
 ## no-catch-all-in-op
 
 Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
@@ -498,6 +519,21 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: use `recover` and list the error names you handle; let defects pass through
 - This catch handles every error
   - Fix: add a check on `name` and rethrow the rest
+
+## no-comments
+
+Severity: error. Autofix: none. Presets: none.
+
+- This comment is not a workaround link or a tool directive, and our code carries no other comments
+  - Fix: Delete it and say the same in a name, a type or a test title; keep only a "// workaround: \<https URL or #issue>" line for a known bug
+- This workaround comment is not exactly "workaround: \<https URL or #issue>"
+  - Fix: Write "// workaround: \<https URL or #issue>" and nothing else on the line
+- This tool directive gives no reason
+  - Fix: Add " -- \<why the rule or the type error does not apply here>" after it, or remove the directive
+- This doc comment is not on an exported declaration of the public entry
+  - Fix: Delete it; internal code, members and bodies carry no doc comments (DL-217)
+- This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}
+  - Fix: Write one summary sentence and "@see \<https link to the doc page>"; move examples and other prose to the doc page
 
 ## no-detached-work
 
@@ -585,7 +621,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed. A configured third-party rule.
 
 - A promise is created and neither awaited nor handled
-  - Fix: Await it, return it, or hand it to a scope
+  - Fix: Await it, return it, or hand it to a scope; start a program with runMain from @better-effect/core
 
 ## no-floating-spawn
 
@@ -593,6 +629,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 - `s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it
   - Fix: Spawn only inside the `scope` callback and keep `s` local
+
+## no-foreign-fail
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect
+  - Fix: use this op's own `fail` and declare the error in this op's spec
 
 ## no-generator-ops
 
@@ -605,7 +648,7 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 ## no-generic-error
 
-Severity: error. Autofix: none. Presets: none.
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
 - A bare `new Error(...)` in app code has no name to recover by and no typed fields
   - Fix: Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt
@@ -614,7 +657,7 @@ Severity: error. Autofix: none. Presets: none.
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
-- `memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache
+- `memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache
   - Fix: Create it once in a `wire` factory or at module level
 
 ## no-ignored-outcome
@@ -655,6 +698,15 @@ Severity: warn. Autofix: none. Presets: strict, typed.
 
 - A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`
   - Fix: write a mapper that picks the public fields
+
+## no-magic-option-values
+
+Severity: warn. Autofix: none. Presets: none.
+
+- The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place
+  - Fix: move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline
+- The deadline of `timeout` is an inline number, so nobody can find or tune it in one place
+  - Fix: move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline
 
 ## no-manual-release
 
@@ -714,7 +766,7 @@ Severity: error. Autofix: none. Presets: recommended, strict. A configured third
 
 ## no-nonexhaustive-switch
 
-Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
+Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
 
 - A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently
   - Fix: add `default: return x satisfies never;`
@@ -749,12 +801,12 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 - Run the ops through the core combinator instead of the `Promise` one
   - Fix: Replace the call with `use(<combinator>([...]))` of the matching core combinator
 
-## no-raw-throwing-call
+## no-raw-library-call
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
-- A third-party call inside an op does not go through an airlock, so its errors arrive untyped
-  - Fix: Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`
+- Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed
+  - Fix: Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`
 
 ## no-renamed-api
 
@@ -785,7 +837,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 ## no-runtime-sniffing
 
-Severity: error. Autofix: none. Presets: internal.
+Severity: error. Autofix: none. Presets: none.
 
 - `{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do
   - Fix: check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it
@@ -848,7 +900,7 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 
 ## no-top-level-await
 
-Severity: error. Autofix: none. Presets: internal.
+Severity: error. Autofix: none. Presets: none.
 
 - `await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later
   - Fix: move the work into a function that the caller awaits
@@ -875,6 +927,15 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 - `repeat` has no `times` and no `until`, so only the signal can end it
   - Fix: Add a bound, or run it with a signal
+
+## no-undeclared-use
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed.
+
+- use: error not declared: {{name}}
+  - Fix: declare it in the op's spec
+- use: dep not declared: {{name}}
+  - Fix: declare it in the op's spec
 
 ## no-underscore-tag
 
@@ -908,6 +969,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 - `failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check
   - Fix: remove the cast and add the missing tag entry
 
+## no-unsafe-finally
+
+Severity: error. Autofix: none. Presets: recommended, strict. A configured third-party rule.
+
+- A `return`, `throw`, `break` or `continue` in `finally` replaces the outcome of the `try`, so a failure or an abort is lost
+  - Fix: Move the statement out of `finally`, and keep `finally` for cleanup that must always run
+
 ## no-unsafe-transient
 
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -930,6 +998,15 @@ Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migra
 
 - `use(...)` inside a stream element callback ties the element to the body and loses the per-element signal
   - Fix: return the op instead of calling `use`
+
+## no-weakmap-side-table
+
+Severity: error. Autofix: none. Presets: none.
+
+- a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)
+  - Fix: put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first
+- this directive turns `no-weakmap-side-table` off without an owner decision id
+  - Fix: add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property
 
 ## race-semantics
 
@@ -969,5 +1046,9 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 - `unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost
   - Fix: write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test
+- `unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border
+  - Fix: return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there
+- `unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
+  - Fix: make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule
 - This `unwrap` wraps `await run(...)` inside an op
   - Fix: write `await use(sub)` instead

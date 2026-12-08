@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import type { CodemodResult } from '../src/codemod.ts';
-import { nodeFs } from '../src/node-ports.ts';
+import { nodeFs } from '../src/airlocks/node.ts';
 import type { Exec, Fs, Ports } from '../src/ports.ts';
 import { bundlerEntriesOf } from '../src/project.ts';
 import { runPlan } from '../src/upgrade/plan.ts';
@@ -140,7 +140,8 @@ async function planWith(
   return runPlan(optionsFor(sample.dir, await stagesWith(extra)), ports, 'text');
 }
 
-const entriesOf = async (dir: string): Promise<readonly string[]> => (await readdir(dir)).sort();
+const entriesOf = async (dir: string): Promise<readonly string[]> =>
+  (await readdir(dir)).toSorted();
 
 const exists = (path: string): Promise<boolean> =>
   stat(path).then(

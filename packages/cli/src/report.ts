@@ -159,6 +159,7 @@ export interface MigrationReport {
   readonly polish?: PolishResult;
   /** Why repair ran no widening round while problems remain; present only then (T-1599). */
   readonly repairNote?: string;
+  readonly spansNote?: string;
   /** Tests the polish loop rewrote because they were tied to old internals; present with `polish`. */
   readonly testsRewritten?: readonly TestRewrite[];
   /** Every `idempotent(...)` the codemod wrote, ordered by file then line (SP-17). */
@@ -193,6 +194,7 @@ export interface ReportParts {
   readonly harness?: Readonly<Record<string, unknown>>;
   readonly polish?: PolishResult;
   readonly repairNote?: string;
+  readonly spansNote?: string;
   readonly testsRewritten?: readonly TestRewrite[];
   /** Marks the codemod wrote; absent means none. */
   readonly idempotentMarks?: readonly IdempotentMark[];
@@ -223,7 +225,7 @@ function countBy<K extends string>(keys: readonly K[], values: readonly K[]): Re
 function tally(values: readonly string[]): Record<string, number> {
   const counts = new Map<string, number>();
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return Object.fromEntries([...counts].sort(([a], [b]) => compare(a, b)));
+  return Object.fromEntries([...counts].toSorted(([a], [b]) => compare(a, b)));
 }
 
 const siteId = (site: SiteInput): string =>
@@ -276,7 +278,7 @@ function fileRecords(
   const listed = scanned.map((entry) => entry.file);
   const unlisted = [...byFile.keys()].filter((file) => !known.has(file));
   const hashes = new Map(scanned.map((entry) => [entry.file, entry] as const));
-  return [...listed, ...unlisted].sort(compare).map((file) => ({
+  return [...listed, ...unlisted].toSorted(compare).map((file) => ({
     file,
     changed: (hashes.get(file)?.sha256Before ?? '') !== (hashes.get(file)?.sha256After ?? ''),
     sha256Before: hashes.get(file)?.sha256Before ?? '',
@@ -317,6 +319,7 @@ function summaryOf(
 function optionalSections(parts: ReportParts): Partial<MigrationReport> {
   return {
     ...(parts.harness === undefined ? {} : { harness: parts.harness }),
+    ...(parts.spansNote === undefined ? {} : { spansNote: parts.spansNote }),
     ...(parts.repairNote === undefined ? {} : { repairNote: parts.repairNote }),
     ...(parts.polish === undefined
       ? {}
@@ -327,7 +330,7 @@ function optionalSections(parts: ReportParts): Partial<MigrationReport> {
 /** Builds the report: sites joined with their mapping rows, sorted by file, line, column; counts filled. */
 export function buildReport(parts: ReportParts): MigrationReport {
   const problems: string[] = [];
-  const sorted = [...parts.sites].sort(
+  const sorted = [...parts.sites].toSorted(
     (a, b) => compare(a.file, b.file) || a.line - b.line || a.column - b.column,
   );
   const known = new Set(parts.files.map((entry) => entry.file));
@@ -353,7 +356,7 @@ export function buildReport(parts: ReportParts): MigrationReport {
     files,
     check: parts.check,
     ...optionalSections(parts),
-    idempotentMarks: [...(parts.idempotentMarks ?? [])].sort(
+    idempotentMarks: [...(parts.idempotentMarks ?? [])].toSorted(
       (a, b) => compare(a.file, b.file) || a.line - b.line,
     ),
     problems,
@@ -439,6 +442,7 @@ function summaryLines(report: MigrationReport): string[] {
     countsLine('Target', summary.byTarget, TARGETS),
     `Semantic rules applied ${listOrDash(semantics)}`,
     `Check ${report.check.clean ? 'clean' : 'not clean'} (${plural(report.check.findings.length, 'finding', 'findings')}) · repair rounds ${String(summary.repairRounds)}`,
+    ...(report.spansNote === undefined ? [] : [report.spansNote]),
     ...(report.repairNote === undefined ? [] : [report.repairNote]),
     ...polishLines(report),
     '',
@@ -529,7 +533,7 @@ function markLines({ idempotentMarks }: MigrationReport): string[] {
 }
 
 function decisionLines(sites: readonly SiteEntry[]): string[] {
-  const decisions = [...new Set(sites.flatMap(({ site }) => site.decisions))].sort(compare);
+  const decisions = [...new Set(sites.flatMap(({ site }) => site.decisions))].toSorted(compare);
   if (decisions.length === 0) return [];
   return ['## Decisions used (recommended, not decided)', decisions.join(', '), ''];
 }

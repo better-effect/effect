@@ -8,7 +8,7 @@ import { compose } from '../src/compose.ts';
 import { buildReport } from '../src/report.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { main } from '../src/main.ts';
-import { nodeFs } from '../src/node-ports.ts';
+import { nodeFs } from '../src/airlocks/node.ts';
 import type { Fs, Io, Ports } from '../src/ports.ts';
 import { planFailureLine, runPlan } from '../src/upgrade/plan.ts';
 import { upgrade } from '../src/upgrade.ts';
@@ -145,7 +145,7 @@ async function tree(root: string, relative = ''): Promise<Readonly<Record<string
 }
 
 async function snapshot({ top, dir }: Project): Promise<unknown> {
-  return { files: await tree(dir), parent: (await readdir(top)).sort() };
+  return { files: await tree(dir), parent: (await readdir(top)).toSorted() };
 }
 
 function changesBetween(
@@ -157,7 +157,7 @@ function changesBetween(
       (file) =>
         !file.endsWith('/') && !file.startsWith('be-migration/') && before[file] !== after[file],
     )
-    .sort((a, b) => a.localeCompare(b))
+    .toSorted((a, b) => a.localeCompare(b))
     .map((file) => ({
       file,
       change:
@@ -179,7 +179,7 @@ const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? v
 const parse = (text: string): unknown => JSON.parse(text) as unknown;
 
 const filesOf = (plan: unknown): readonly unknown[] =>
-  [...listOf(field(plan, 'files'))].sort((a, b) =>
+  [...listOf(field(plan, 'files'))].toSorted((a, b) =>
     String(field(a, 'file')).localeCompare(String(field(b, 'file'))),
   );
 
@@ -705,7 +705,7 @@ describe('upgrade --plan copy and ports', () => {
       });
       await writeFile(join(sample.top, '.be-plan-1'), 'a file\n');
       const planted = await tree(sample.top);
-      const parentNames = (await readdir(sample.top)).sort();
+      const parentNames = (await readdir(sample.top)).toSorted();
       const occupied = join(sample.top, '.be-plan-1000');
       const kept = join(sample.top, '.be-plan-keep');
       const keptFile = join(sample.top, '.be-plan-1');
@@ -727,7 +727,7 @@ describe('upgrade --plan copy and ports', () => {
         arrived += 1;
         if (arrived === 2) releaseBoth();
         await bothAtCompose;
-        overlap.push((await readdir(sample.top)).sort());
+        overlap.push((await readdir(sample.top)).toSorted());
         recorded += 1;
         if (recorded === 2) releaseRecords();
         await bothRecorded;
@@ -773,7 +773,7 @@ describe('upgrade --plan copy and ports', () => {
       expect(await readFile(join(kept, 'note.txt'), 'utf8')).toBe('keep\n');
       expect(await readFile(join(occupied, 'mine.txt'), 'utf8')).toBe('another run\n');
       expect(await readFile(keptFile, 'utf8')).toBe('a file\n');
-      expect((await readdir(sample.top)).sort()).toEqual(parentNames);
+      expect((await readdir(sample.top)).toSorted()).toEqual(parentNames);
       expect(await tree(sample.top)).toEqual(planted);
     },
     PIPELINE_TEST_TIMEOUT_MS,

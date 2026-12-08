@@ -37,6 +37,7 @@ import { noEffectImportRule } from './no-effect-import.ts';
 import { noEscapingLeaseValueRule } from './no-escaping-lease-value.ts';
 import { noFailWithoutReturnRule } from './no-fail-without-return.ts';
 import { noFloatingOpRule } from './no-floating-op.ts';
+import { noForeignFailRule } from './no-foreign-fail.ts';
 import { noFloatingSpawnRule } from './no-floating-spawn.ts';
 import { noGeneratorOpsRule } from './no-generator-ops.ts';
 import { noGenericErrorRule } from './no-generic-error.ts';
@@ -46,6 +47,7 @@ import { noInstanceofFailureRule } from './no-instanceof-failure.ts';
 import { noInstantNetworkRetryRule } from './no-instant-network-retry.ts';
 import { noLeakedSecretRule } from './no-leaked-secret.ts';
 import { noLeakyFailureBodyRule } from './no-leaky-failure-body.ts';
+import { noMagicOptionValuesRule } from './no-magic-option-values.ts';
 import { noManualReleaseRule } from './no-manual-release.ts';
 import { noNestedRunRule } from './no-nested-run.ts';
 import { noNonexhaustiveSwitchRule } from './no-nonexhaustive-switch.ts';
@@ -53,7 +55,7 @@ import { noOrphanPromiseRule } from './no-orphan-promise.ts';
 import { noPipeChainsRule } from './no-pipe-chains.ts';
 import { noPlatformDuplicateRule } from './no-platform-duplicate.ts';
 import { noPromiseAllInOpRule } from './no-promise-all-in-op.ts';
-import { noRawThrowingCallRule } from './no-raw-throwing-call.ts';
+import { noRawLibraryCallRule } from './no-raw-library-call.ts';
 import { noRenamedApiRule } from './no-renamed-api.ts';
 import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noRetryIfRule } from './no-retry-if.ts';
@@ -72,10 +74,12 @@ import { noUnboundedCapacityRule } from './no-unbounded-capacity.ts';
 import { noUnboundedRepeatRule } from './no-unbounded-repeat.ts';
 import { noUnderscoreTagRule } from './no-underscore-tag.ts';
 import { noUnfilteredRetryRule } from './no-unfiltered-retry.ts';
+import { noUndeclaredUseRule } from './no-undeclared-use.ts';
 import { noUnlistedSecretRule } from './no-unlisted-secret.ts';
 import { noUnmappedFailureRule } from './no-unmapped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
 import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
+import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
 import { requireAbandonAfterRule } from './require-abandon-after.ts';
 import { requireUsingRule } from './require-using.ts';
@@ -121,6 +125,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-escaping-lease-value': noEscapingLeaseValueRule,
   'no-fail-without-return': noFailWithoutReturnRule,
   'no-floating-op': noFloatingOpRule,
+  'no-foreign-fail': noForeignFailRule,
   'no-floating-spawn': noFloatingSpawnRule,
   'no-generator-ops': noGeneratorOpsRule,
   'no-generic-error': noGenericErrorRule,
@@ -130,6 +135,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-instant-network-retry': noInstantNetworkRetryRule,
   'no-leaked-secret': noLeakedSecretRule,
   'no-leaky-failure-body': noLeakyFailureBodyRule,
+  'no-magic-option-values': noMagicOptionValuesRule,
   'no-manual-release': noManualReleaseRule,
   'no-nested-run': noNestedRunRule,
   'no-nonexhaustive-switch': noNonexhaustiveSwitchRule,
@@ -137,7 +143,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-pipe-chains': noPipeChainsRule,
   'no-platform-duplicate': noPlatformDuplicateRule,
   'no-promise-all-in-op': noPromiseAllInOpRule,
-  'no-raw-throwing-call': noRawThrowingCallRule,
+  'no-raw-library-call': noRawLibraryCallRule,
   'no-renamed-api': noRenamedApiRule,
   'no-result-in-factory': noResultInFactoryRule,
   'no-retry-if': noRetryIfRule,
@@ -156,10 +162,12 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unbounded-repeat': noUnboundedRepeatRule,
   'no-underscore-tag': noUnderscoreTagRule,
   'no-unfiltered-retry': noUnfilteredRetryRule,
+  'no-undeclared-use': noUndeclaredUseRule,
   'no-unlisted-secret': noUnlistedSecretRule,
   'no-unmapped-failure': noUnmappedFailureRule,
   'no-unused-deps': noUnusedDepsRule,
   'no-use-in-stream-callback': noUseInStreamCallbackRule,
+  'no-weakmap-side-table': noWeakmapSideTableRule,
   'race-semantics': raceSemanticsRule,
   'require-abandon-after': requireAbandonAfterRule,
   'require-using': requireUsingRule,
@@ -168,7 +176,6 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'unwrap-at-edges': unwrapAtEdgesRule,
 });
 
-/** All rules of the plugin by name, alphabetical; each rule RED-SPEC adds one entry. */
 export const rules: Readonly<Record<string, YagniRule>> = Object.freeze(
   Object.fromEntries(
     Object.entries(written).map(([name, rule]) => [

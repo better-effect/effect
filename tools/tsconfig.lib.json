@@ -8,5 +8,16 @@
     "isolatedDeclarations": false
   },
   "include": ["scripts/**/*.ts", "lint-local/**/*.ts"],
-  "exclude": ["scripts/test/**", "out-tsc/**"]
+  "exclude": ["scripts/test/**", "out-tsc/**"],
+  "references": [
+    {
+      "path": "../packages/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/banned-words/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/release-version/tsconfig.lib.json"
+    }
+  ]
 }

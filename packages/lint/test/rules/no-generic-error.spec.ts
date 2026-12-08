@@ -1,7 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
+import { presets, renderOxlintPreset } from '../../src/presets.ts';
+import { rowOf } from '../../src/catalogue.ts';
 import { rules } from '../../src/rules/index.ts';
 import { noGenericErrorRule } from '../../src/rules/no-generic-error.ts';
 import { noThrowInOpRule } from '../../src/rules/no-throw-in-op.ts';
@@ -10,9 +14,10 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions, eslintMessages, optionsError } from '../support/options.ts';
 
+const PRESET_DIR = path.resolve(import.meta.dirname, '../../presets/oxlint');
+
 const lines = (...rows: string[]): string => rows.join('\n');
 
-/** The file under lint when a scenario names no other. */
 const SAMPLE_FILE = 'src/sample.ts';
 
 const OP = "import { op } from '@better-effect/core';";
@@ -24,16 +29,12 @@ const OP_BODY_THROW = lines(
   "export const check = op()(async () => { throw new Error('x'); });",
 );
 
-/** The `declare` line of the decorator factory that the decorator scenarios use. */
 const DEC = 'declare const dec: (value: unknown) => (...args: unknown[]) => void;';
 
-/** The probe of the options scenario. Spread before any host adds `create` to the real rule. */
 const schemaProbe: YagniRule = { ...noGenericErrorRule, createOnce: () => ({}) };
 
-/** ESLint reading a file as a script, where top-level declarations join the global scope. */
 const SCRIPT: Linter.LanguageOptions = { parser: tseslint.parser, sourceType: 'script' };
 
-/** What ESLint says about `code` read as a script, one entry per message. */
 function scriptMessages(code: string): readonly Partial<Linter.LintMessage>[] {
   return eslintMessages({ 'no-generic-error': noGenericErrorRule }, code, SAMPLE_FILE, SCRIPT).map(
     ({ messageId, line, column, fatal }) => ({ messageId, line, column, fatal }),
@@ -254,10 +255,10 @@ describe('no-generic-error beyond the case table', () => {
       OP_BODY_THROW,
       'src/check.ts',
     );
-    expect(messages.filter((message) => message.fatal === true)).toEqual([]);
+    expect(messages.filter((message) => message.fatal === true)).toStrictEqual([]);
     expect(
       messages.map(({ ruleId, messageId, line, column }) => ({ ruleId, messageId, line, column })),
-    ).toEqual([
+    ).toStrictEqual([
       { ruleId: 'h/no-throw-in-op', messageId: 'throwInOp', line: 2, column: 41 },
       { ruleId: 'h/no-generic-error', messageId: 'genericError', line: 2, column: 47 },
     ]);
@@ -266,13 +267,13 @@ describe('no-generic-error beyond the case table', () => {
   it('[no-generic-error] an interface named Error in a script does not hide the global', () => {
     expect(
       scriptMessages(lines('interface Error { code: string }', "const failure = Error('x');")),
-    ).toEqual([{ messageId: 'genericError', line: 2, column: 17, fatal: undefined }]);
+    ).toStrictEqual([{ messageId: 'genericError', line: 2, column: 17, fatal: undefined }]);
   });
 
   it('[no-generic-error] [regression] valid, a variable named Error in a script', () => {
     expect(
       scriptMessages(lines('var Error = function () {};', "const made = new Error('x');")),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[no-generic-error] [regression] the options schema rejects any option', () => {
@@ -286,7 +287,23 @@ describe('no-generic-error beyond the case table', () => {
     expect(acceptsOptions('no-generic-error', noGenericErrorRule, [])).toBe(true);
   });
 
-  it('[no-generic-error] registered in the plugin and in no preset', () => {
+  it('[no-generic-error] is registered, at error in recommended, strict and migrate-from-effect, in both oxlint JSON presets, and not in typed', () => {
     expect(rules['no-generic-error']).toBe(noGenericErrorRule);
+    expect(rowOf('no-generic-error')?.presets).toStrictEqual([
+      'recommended',
+      'strict',
+      'migrate-from-effect',
+    ]);
+    for (const name of ['recommended', 'strict', 'migrate-from-effect'] as const)
+      expect(presets[name]['@better-effect/no-generic-error'], name).toBe('error');
+    expect(Object.keys(presets.typed)).not.toContain('@better-effect/no-generic-error');
+    for (const name of ['recommended', 'migrate-from-effect'] as const) {
+      expect(renderOxlintPreset(name), name).toContain(
+        '"@better-effect/no-generic-error": "error"',
+      );
+      expect(readFileSync(path.join(PRESET_DIR, `${name}.json`), 'utf8'), name).toContain(
+        '"@better-effect/no-generic-error": "error"',
+      );
+    }
   });
 });

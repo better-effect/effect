@@ -1,9 +1,23 @@
 import ts from 'typescript';
+import {
+  isClassDeclaration,
+  isClassLike,
+  isComputedPropertyName,
+  isFunctionDeclaration,
+  isFunctionLike,
+  isIdentifier,
+  isInterfaceDeclaration,
+  isTypeAliasDeclaration,
+  isTypeReferenceNode,
+  isVariableDeclaration,
+} from './airlocks/ts-nodes.ts';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
-import type { PublicApi } from './lint-api.ts';
+import type { ApiEntry, ApiFinding, PublicApi } from './lint-api.ts';
 import type { Casing } from './lint-api-casing-spelling.ts';
 
-export interface PublicName {
+type Binding = Pick<ApiFinding, 'packageName' | 'subpath' | 'exportName'>;
+
+export interface PublicName extends Binding {
   readonly name: string;
   readonly written: string;
   readonly casing: Casing;
@@ -43,7 +57,7 @@ function listedAt(
   reader: Reader,
   declaration: ts.Declaration,
   identity: ts.Declaration,
-  named: Pick<PublicName, 'name' | 'written' | 'casing'>,
+  named: Omit<PublicName, 'file' | 'line'>,
 ): Listed {
   const source = declaration.getSourceFile();
   const start = (ts.getNameOfDeclaration(declaration) ?? declaration).getStart(source);
@@ -64,7 +78,7 @@ function typeOf(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Type {
 
 function isConstant(declaration: ts.Declaration | undefined): boolean {
   if (declaration === undefined) return false;
-  if (!ts.isVariableDeclaration(declaration) && !ts.isBindingElement(declaration)) return false;
+  if (!isVariableDeclaration(declaration) && !ts.isBindingElement(declaration)) return false;
   return (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
 }
 
@@ -104,7 +118,12 @@ function introducingAlias(
   return undefined;
 }
 
-function exportName(reader: Reader, exported: ts.Symbol, target: ts.Symbol): readonly Listed[] {
+function exportName(
+  reader: Reader,
+  exported: ts.Symbol,
+  target: ts.Symbol,
+  binding: Binding,
+): readonly Listed[] {
   if (exported.name === DEFAULT_EXPORT) return [];
   const own = target.declarations?.find((node) => isOurs(reader.root, node));
   const renamed = exported.name !== target.name;
@@ -113,17 +132,18 @@ function exportName(reader: Reader, exported: ts.Symbol, target: ts.Symbol): rea
   const alias = renamed ? introducingAlias(reader.checker, exported) : undefined;
   const { name } = exported;
   const casing = exportCasing(reader.checker, target);
-  return [listedAt(reader, declaration, alias ?? declaration, { name, written: name, casing })];
+  const named = { ...binding, name, written: name, casing };
+  return [listedAt(reader, declaration, alias ?? declaration, named)];
 }
 
 function isNamedOwner(node: ts.Node): node is NamedOwner {
   const owns =
-    ts.isInterfaceDeclaration(node) ||
-    ts.isTypeAliasDeclaration(node) ||
-    ts.isClassDeclaration(node) ||
-    ts.isVariableDeclaration(node) ||
-    ts.isFunctionDeclaration(node);
-  return owns && node.name !== undefined && ts.isIdentifier(node.name);
+    isInterfaceDeclaration(node) ||
+    isTypeAliasDeclaration(node) ||
+    isClassDeclaration(node) ||
+    isVariableDeclaration(node) ||
+    isFunctionDeclaration(node);
+  return owns && node.name !== undefined && isIdentifier(node.name);
 }
 
 function isValueData(declaration: ts.Declaration): boolean {
@@ -132,20 +152,20 @@ function isValueData(declaration: ts.Declaration): boolean {
   const holder = ts.findAncestor(
     declaration.parent,
     (node) =>
-      ts.isVariableDeclaration(node) ||
-      ts.isInterfaceDeclaration(node) ||
-      ts.isTypeAliasDeclaration(node) ||
-      ts.isClassLike(node) ||
-      ts.isFunctionLike(node),
+      isVariableDeclaration(node) ||
+      isInterfaceDeclaration(node) ||
+      isTypeAliasDeclaration(node) ||
+      isClassLike(node) ||
+      isFunctionLike(node),
   );
-  return holder !== undefined && ts.isVariableDeclaration(holder);
+  return holder !== undefined && isVariableDeclaration(holder);
 }
 
 function isConstAsserted(declaration: ts.Declaration): boolean {
   const literal = declaration.parent;
   if (!ts.isObjectLiteralExpression(literal) || !ts.isAsExpression(literal.parent)) return false;
   const { type } = literal.parent;
-  if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) return false;
+  if (!isTypeReferenceNode(type) || !isIdentifier(type.typeName)) return false;
   return type.typeName.text === CONST_ASSERTION;
 }
 
@@ -166,10 +186,10 @@ function memberCasing(declaration: ts.Declaration, type: ts.Type): Casing {
 function isJudged(root: string, declaration: ts.Declaration): boolean {
   if (!isOurs(root, declaration) || isHidden(declaration)) return false;
   const name = ts.getNameOfDeclaration(declaration);
-  return name === undefined || !(ts.isPrivateIdentifier(name) || ts.isComputedPropertyName(name));
+  return name === undefined || !(ts.isPrivateIdentifier(name) || isComputedPropertyName(name));
 }
 
-function memberNames(reader: Reader, member: ts.Symbol): readonly Listed[] {
+function memberNames(reader: Reader, member: ts.Symbol, binding: Binding): readonly Listed[] {
   const written = member.name;
   if (!IDENTIFIER.test(written)) return [];
   const declarations = (member.declarations ?? []).filter((node) => isJudged(reader.root, node));
@@ -177,7 +197,7 @@ function memberNames(reader: Reader, member: ts.Symbol): readonly Listed[] {
     const owner = ts.findAncestor(declaration.parent, isNamedOwner);
     const name = owner === undefined ? written : `${owner.name.text}.${written}`;
     const casing = memberCasing(declaration, typeOf(reader.checker, member));
-    return listedAt(reader, declaration, declaration, { name, written, casing });
+    return listedAt(reader, declaration, declaration, { ...binding, name, written, casing });
   });
 }
 
@@ -188,30 +208,36 @@ function memberTypes(checker: ts.TypeChecker, target: ts.Symbol): readonly ts.Ty
   return [...declared, ...value].flatMap((type) => (type.isUnion() ? type.types : [type]));
 }
 
-function namesOfExport(reader: Reader, exported: ts.Symbol): readonly Listed[] {
+function namesOfExport(reader: Reader, entry: ApiEntry, exported: ts.Symbol): readonly Listed[] {
   const { checker } = reader;
+  const { packageName, subpath } = entry;
+  const binding = { packageName, subpath, exportName: exported.name };
   const target =
     (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported);
   const members = memberTypes(checker, target)
     .flatMap((type) => checker.getPropertiesOfType(type))
-    .flatMap((member) => memberNames(reader, member));
-  return [...exportName(reader, exported, target), ...members];
+    .flatMap((member) => memberNames(reader, member, binding));
+  return [...exportName(reader, exported, target, binding), ...members];
 }
 
-function namesOfEntry(reader: Reader, source: ts.SourceFile | undefined): readonly Listed[] {
+function namesOfEntry(
+  reader: Reader,
+  entry: ApiEntry,
+  source: ts.SourceFile | undefined,
+): readonly Listed[] {
   const moduleSymbol =
     source === undefined ? undefined : reader.checker.getSymbolAtLocation(source);
   if (moduleSymbol === undefined) return [];
   return reader.checker
     .getExportsOfModule(moduleSymbol)
-    .flatMap((exported) => namesOfExport(reader, exported));
+    .flatMap((exported) => namesOfExport(reader, entry, exported));
 }
 
 export function publicNames(api: PublicApi): readonly PublicName[] {
   const reader: Reader = { root: api.root, checker: api.program.getTypeChecker() };
   const once = new Map<string, PublicName>();
   const listed = api.entries.flatMap((entry) =>
-    namesOfEntry(reader, api.program.getSourceFile(entry.file)),
+    namesOfEntry(reader, entry, api.program.getSourceFile(entry.file)),
   );
   for (const { key, found } of listed) {
     if (!once.has(key)) once.set(key, found);

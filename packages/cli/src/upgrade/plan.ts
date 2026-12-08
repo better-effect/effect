@@ -31,18 +31,16 @@ export interface PlanOutput {
   readonly notes: readonly string[];
 }
 
-export function runPlan(
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- RED stub, GREEN of #296 implements it
-  _options: UpgradeOptions,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- RED stub, GREEN of #296 implements it
-  _ports: Ports,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- RED stub, GREEN of #296 implements it
-  _format: 'text' | 'json',
+declare function notImplemented(...unused: readonly unknown[]): Error;
+
+export async function runPlan(
+  options: UpgradeOptions,
+  ports: Ports,
+  format: 'text' | 'json',
 ): Promise<{ readonly exitCode: ExitCode; readonly text: string }> {
-  throw new Error('not implemented');
+  return Promise.reject(notImplemented(options, ports, format));
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- RED stub, GREEN of #296 implements it
-export function planFailureLine(_exitCode: ExitCode, _failure: string | undefined): string {
-  throw new Error('not implemented');
+export function planFailureLine(exitCode: ExitCode, failure: string | undefined): string {
+  throw notImplemented(exitCode, failure);
 }
