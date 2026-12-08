@@ -61,8 +61,10 @@
     },
     "behaviour-coverage": {
       "executor": "nx:run-commands",
+      "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
       "options": {
-        "command": "node tools/scripts/behaviour-coverage.ts --base origin/main"
+        "command": "nx run tools-behaviour-coverage:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "boundaries": {
