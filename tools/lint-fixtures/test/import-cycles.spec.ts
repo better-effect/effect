@@ -42,7 +42,7 @@ const findingsOf = (report: Record<string, unknown>): readonly Finding[] =>
     note: textOf(diagnostic['note']),
   }));
 
-const readRootConfig = (): Promise<Record<string, unknown>> =>
+const readRootConfig = async (): Promise<Record<string, unknown>> =>
   parsedRecord(readFileSync(path.join(repoRoot, '.oxlintrc.json'), 'utf8'), '.oxlintrc.json');
 
 describe('import cycles', () => {
