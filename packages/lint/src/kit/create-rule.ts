@@ -1,6 +1,6 @@
-import { panic } from '@better-effect/kernel';
-import { defineRule } from '@oxlint/plugins';
+import { defineRule, eslintCompatPlugin } from '@oxlint/plugins';
 import type { Context, Rule, RuleMeta, VisitorWithHooks } from '@oxlint/plugins';
+import { requireRuleName } from '../airlocks/rule-spec.ts';
 import { guideUrl } from '../mapping.ts';
 import { isRecord } from './ast.ts';
 
@@ -20,12 +20,17 @@ export type YagniRule = Rule;
 export function defineYagniRule<O extends readonly unknown[], M extends string>(
   spec: YagniRuleSpec<O, M>,
 ): YagniRule {
-  if (spec.name === '') return panic(new RangeError('defineYagniRule: a rule needs a name'));
-  const docs = { ...spec.meta.docs, url: spec.meta.docs?.url ?? guideUrl(`rule-${spec.name}`) };
-  return defineRule({
-    meta: { ...spec.meta, docs },
+  requireRuleName(spec.name);
+  const docs = Object.freeze({
+    ...spec.meta.docs,
+    url: spec.meta.docs?.url ?? guideUrl(`rule-${spec.name}`),
+  });
+  const rule = defineRule({
+    meta: Object.freeze({ ...spec.meta, docs }),
     createOnce: (context) => spec.createOnce(context),
   });
+  eslintCompatPlugin({ meta: { name: spec.name }, rules: { [spec.name]: rule } });
+  return Object.freeze(rule);
 }
 
 function coversDefaults<O extends readonly unknown[]>(

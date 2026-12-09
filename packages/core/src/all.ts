@@ -1,4 +1,5 @@
 import { err, ok, op, panic, scope, settle } from '@better-effect/kernel';
+import { isPositiveSafeInteger } from '@better-effect/kernel/guards';
 import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
 import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
@@ -56,7 +57,7 @@ function limitOf(options: AllOptions | undefined): number {
   if (wanted === undefined || wanted === UNBOUNDED_CONCURRENCY) {
     return Number.POSITIVE_INFINITY;
   }
-  if (typeof wanted === 'number' && Number.isSafeInteger(wanted) && wanted > 0) {
+  if (isPositiveSafeInteger(wanted)) {
     return wanted;
   }
   return panic(new RangeError(INVALID_CONCURRENCY_MESSAGE));
