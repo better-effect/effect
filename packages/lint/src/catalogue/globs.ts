@@ -59,7 +59,6 @@ export const GENERIC_ERROR_DEBT: readonly string[] = Object.freeze([
   'packages/lint/src/presets.ts',
   'packages/lint/src/rules/migrate-gen/sync.ts',
   'packages/wire/src/wire.ts',
-  'tools/scripts/lint-parity.ts',
 ]);
 export const TOOL_SCRIPTS: readonly string[] = Object.freeze(['tools/scripts/**/*.ts']);
 export const TOOL_SCRIPT_TESTS: readonly string[] = Object.freeze(['tools/scripts/test/**']);
