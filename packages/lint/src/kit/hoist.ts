@@ -33,7 +33,7 @@ function isStatement(type: string): boolean {
   return type.endsWith('Statement') || type.endsWith('Declaration');
 }
 
-function isFunctionType(type: string): boolean {
+function isFunction(type: string): boolean {
   return (
     type === 'FunctionDeclaration' ||
     type === 'FunctionExpression' ||
@@ -46,7 +46,7 @@ function blocksHoist(parent: NodeRecord, child: NodeRecord): boolean {
   const childType = String(child['type']);
   if (NO_SPLIT_PARENTS.has(parentType)) return true;
   if (parentType === 'ForStatement' && parent['init'] !== child) return true;
-  if (isFunctionType(parentType)) return parent['body'] !== child || !isStatement(childType);
+  if (isFunction(parentType)) return parent['body'] !== child || !isStatement(childType);
   return isUnbracedBranch(parent, child);
 }
 

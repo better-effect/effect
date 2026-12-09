@@ -15,7 +15,7 @@ function nameOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
 }
 
-function isFunctionNode(node: NodeRecord): boolean {
+function isFunction(node: NodeRecord): boolean {
   return (
     node['type'] === 'ArrowFunctionExpression' ||
     node['type'] === 'FunctionExpression' ||
@@ -26,7 +26,7 @@ function isFunctionNode(node: NodeRecord): boolean {
 /** Nearest enclosing function of a node. */
 export function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
   let current = parentOf(from);
-  while (current !== undefined && !isFunctionNode(current)) current = parentOf(current);
+  while (current !== undefined && !isFunction(current)) current = parentOf(current);
   return current;
 }
 

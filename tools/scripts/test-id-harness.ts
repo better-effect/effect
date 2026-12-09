@@ -36,7 +36,7 @@ export function memberValue(
   names: Names,
   seen: ReadonlySet<ts.Node>,
 ): PropertyValue {
-  if (ts.isSpreadAssignment(member)) return literalPropertyOf(member.expression, key, names, seen);
+  if (ts.isSpreadAssignment(member)) return propertyOf(member.expression, key, names, seen);
   const { name } = member;
   const text = ts.isComputedPropertyName(name) ? undefined : name.text;
   if (text !== undefined && text !== key) return undefined;
@@ -45,7 +45,7 @@ export function memberValue(
 }
 
 /** The value `key` ends up with in the object literal that the node resolves to: the last one wins. */
-export function literalPropertyOf(
+export function propertyOf(
   node: ts.Expression | undefined,
   key: string,
   names: Names,
@@ -69,11 +69,11 @@ export function isUntyped(typed: PropertyValue, names: Names): boolean {
 }
 
 export function hasActiveHost(options: ts.Expression | undefined, names: Names): boolean {
-  const hosts = literalPropertyOf(options, 'hosts', names);
+  const hosts = propertyOf(options, 'hosts', names);
   if (hosts === undefined || hosts === UNKNOWN) return false;
   const list = resolveLocal(hosts, names);
   if (!ts.isArrayLiteralExpression(list)) return false;
-  const untyped = isUntyped(literalPropertyOf(options, 'typed', names), names);
+  const untyped = isUntyped(propertyOf(options, 'typed', names), names);
   return list.elements.some(
     (host) =>
       ts.isStringLiteral(host) &&
@@ -93,7 +93,7 @@ export function harnessProves(call: ts.CallExpression, names: Names): boolean {
   const [, , cases, options] = call.arguments;
   if (harnessId(call) === undefined || !hasActiveHost(options, names)) return false;
   return CASE_KEYS.some((key) => {
-    const entries = literalPropertyOf(cases, key, names);
+    const entries = propertyOf(cases, key, names);
     if (entries === undefined || entries === UNKNOWN) return false;
     return isNonEmptyArray(entries, names, new Set());
   });
