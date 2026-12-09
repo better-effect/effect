@@ -196,10 +196,11 @@ describe('user preset tiers', () => {
       const entries = configMap[name] ?? [];
       const own = entries.filter((entry) => entry.files !== undefined);
       expect(own.length, name).toBeGreaterThan(0);
+      const typedEntry = own.find((entry) => borrowed.typed.some((rule) => rule.id in entry.rules));
       for (const rule of borrowed.typed) {
         const expected: RuleEntry =
           rule.options.length === 0 ? 'error' : ['error', ...rule.options];
-        expect(own[0]?.rules[rule.id], `${name}: ${rule.id}`).toStrictEqual(expected);
+        expect(typedEntry?.rules[rule.id], `${name}: ${rule.id}`).toStrictEqual(expected);
       }
     }
   });
