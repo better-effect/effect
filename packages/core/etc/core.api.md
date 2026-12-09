@@ -75,7 +75,6 @@ import { TimeoutOptions } from '@better-effect/kernel';
 import { UnknownTags } from '@better-effect/kernel';
 import { unreachable } from '@better-effect/kernel';
 import { unwrap } from '@better-effect/kernel';
-import { UseArg } from '@better-effect/kernel';
 import { ValueOf } from '@better-effect/kernel';
 import { ValuesOf } from '@better-effect/kernel';
 import { yieldNow } from '@better-effect/kernel';
@@ -290,8 +289,6 @@ export { UnknownTags }
 export { unreachable }
 
 export { unwrap }
-
-export { UseArg }
 
 export { ValueOf }
 
