@@ -1,3 +1,4 @@
+import { readTypeScript } from '../../airlocks/typescript-api.ts';
 import { asNode, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { TypedServices } from '../../kit/typed.ts';
@@ -19,27 +20,26 @@ function typeArgumentsOf(services: TypedServices, operand: NodeRecord): readonly
   return [];
 }
 
-/** Prints the error and deps types of an operand, or undefined when they cannot be printed faithfully. */
+function printedRef(services: TypedServices, operand: NodeRecord): ResolvedRef | undefined {
+  const args = typeArgumentsOf(services, operand);
+  const print = (index: number): string | undefined => {
+    const arg = args[index];
+    if (arg === undefined) return undefined;
+    const text = services.checker.typeToString(
+      arg as Parameters<typeof services.checker.typeToString>[0],
+    );
+    return text === 'never' ? undefined : text;
+  };
+  const error = print(1);
+  const deps = print(2);
+  if ((error !== undefined && !printable(error)) || (deps !== undefined && !printable(deps))) {
+    return undefined;
+  }
+  return { error, deps };
+}
+
 export function printRef(services: TypedServices, ref: SpecRef): ResolvedRef | undefined {
   const operand = ref.operand;
   if (operand === undefined) return { error: ref.error, deps: ref.deps };
-  try {
-    const args = typeArgumentsOf(services, operand);
-    const print = (index: number): string | undefined => {
-      const arg = args[index];
-      if (arg === undefined) return undefined;
-      const text = services.checker.typeToString(
-        arg as Parameters<typeof services.checker.typeToString>[0],
-      );
-      return text === 'never' ? undefined : text;
-    };
-    const error = print(1);
-    const deps = print(2);
-    if ((error !== undefined && !printable(error)) || (deps !== undefined && !printable(deps))) {
-      return undefined;
-    }
-    return { error, deps };
-  } catch {
-    return undefined;
-  }
+  return readTypeScript(() => printedRef(services, operand));
 }
