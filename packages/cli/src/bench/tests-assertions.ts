@@ -155,7 +155,7 @@ function differsOnlyInMasks(before: Assertion, after: Assertion): boolean {
   segments.push(squash(before.text.slice(cursor)));
   const target = squash(after.text);
   const first = segments[0] ?? '';
-  const last = segments[segments.length - 1] ?? '';
+  const last = segments.at(-1) ?? '';
   if (!target.startsWith(first)) return false;
   let position = first.length;
   for (const middle of segments.slice(1, -1)) {

@@ -87,7 +87,7 @@ export const requireAbandonAfterRule: YagniRule = defineYagniRule({
       const text = context.sourceCode.text;
       const [start, end] = rangeOf(object) as [number, number];
       const properties = object['properties'] as readonly NodeRecord[];
-      const last = properties[properties.length - 1];
+      const last = properties.at(-1);
       const entry = `abandonAfter: ${value}`;
       if (last === undefined)
         return (fixer) => fixer.replaceTextRange([start, end], `{ ${entry} }`);
