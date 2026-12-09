@@ -134,4 +134,14 @@ describe('check-red-scope on a list entry appended to a JSON file (DL-288)', () 
     expectEnding(result, 1, headerLine(repo.redSha));
     expect(listedFiles(result)).toEqual([PLAIN_LIST_FILE]);
   });
+
+  it('[RL-12] [regression] an object property appended in a JSON file, where the line before gains only a comma, is listed (invalid)', () => {
+    const repo = makeRepo({
+      base: { [LIST_FILE]: '{\n  "name": "x"\n}\n' },
+      red: { [LIST_FILE]: '{\n  "name": "x",\n  "version": "0.1.0"\n}\n' },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([LIST_FILE]);
+  });
 });
