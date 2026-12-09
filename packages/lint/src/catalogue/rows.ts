@@ -1714,6 +1714,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       how: 'Pass the caught error as `{ cause: error }` to the new error',
     }),
   ),
+  Object.freeze(
+    plan({
+      id: 'consistent-type-assertions',
+      internal: [changedError({ assertionStyle: 'never' })],
+      goal: 'Borrowed: no type assertion hides the real shape of a value (DL-301)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'none',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'D1 DL-219 and #1748',
+      what: 'A type assertion overrides what the compiler knows about a value, so a wrong shape is not caught',
+      how: 'Check the shape at run time with a type guard, or write satisfies or a type annotation; as const stays allowed.',
+    }),
+  ),
 ]);
 
 export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([

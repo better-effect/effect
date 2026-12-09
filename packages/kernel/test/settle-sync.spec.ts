@@ -7,7 +7,9 @@ import { expectEqual } from './support/expect-type.ts';
 import { thrownBy } from './support/thrown-by.ts';
 
 function keysOf(value: unknown): readonly PropertyKey[] {
-  return typeof value === 'object' && value !== null ? Reflect.ownKeys(value).toSorted() : [];
+  return typeof value === 'object' && value !== null
+    ? Reflect.ownKeys(value).map(String).toSorted()
+    : [];
 }
 
 function valueOfOk(result: Result<unknown, never>): unknown {
