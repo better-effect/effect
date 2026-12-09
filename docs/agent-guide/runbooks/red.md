@@ -10,7 +10,7 @@ A pickable `stage:red` issue: new, sent back by RED review, or disputed by GREEN
 
 ## Pick and claim
 
-Each pass, collect these candidates and take the first in the DL-254 order of the runbooks README (open PR first, then priority, then `Depends on`, then age. Nothing else sorts):
+Each pass, collect these candidates and take the first in the DL-254 order of the runbooks README (`priority:hotfix` first, then open PR, then `priority:P0` → `P3`, then `Depends on`, then age. Nothing else sorts):
 
 1. **Your open PRs with findings.** Issues back in `stage:red` with an open PR whose RED you wrote: a RED-review verdict, a `DISPUTE`, a test repair (Q75), red CI or a merge conflict on the RED side.
 2. **Other open PRs that need RED work ([owner decision DL-272](https://github.com/better-effect/effect/issues/1566)).** Any open PR in `stage:red` with findings, red CI, a conflict or a queue ejection and no live RED claim.
