@@ -57,7 +57,6 @@ export type {
   Op,
   OpCollection,
   OpContext,
-  UseArg,
   OpSpec,
   Recovered,
   Resource,
