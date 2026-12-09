@@ -70,10 +70,10 @@ export const BROTLI_QUALITY = 11;
 // @public (undocumented)
 export function brotliSize(bytes: Uint8Array): number;
 
-// @public
+// @public (undocumented)
 export function buildGraph(program: Program, entry: string): FactoryGraph;
 
-// @public
+// @public (undocumented)
 export function buildReport(parts: ReportParts): MigrationReport;
 
 // @public (undocumented)
@@ -232,10 +232,10 @@ export const COMMANDS: readonly string[];
 // @public (undocumented)
 export function compareTests(before: TestRun, after: TestRun): TestComparison;
 
-// @public
+// @public (undocumented)
 export function compose(project: ProjectInfo, ports: Ports): Promise<ComposeResult>;
 
-// @public
+// @public (undocumented)
 export interface ComposeFallback {
     // (undocumented)
     readonly detail: string;
@@ -245,7 +245,7 @@ export interface ComposeFallback {
     readonly reason: 'cycle' | 'unrecognised';
 }
 
-// @public
+// @public (undocumented)
 export interface ComposeResult {
     // (undocumented)
     readonly changedFiles: readonly string[];
@@ -259,7 +259,7 @@ export interface ComposeResult {
     readonly fallbacks: readonly ComposeFallback[];
 }
 
-// @public
+// @public (undocumented)
 export type Confidence = 'high' | 'medium' | 'low';
 
 // @public (undocumented)
@@ -321,7 +321,7 @@ export interface DependencyPlan {
     readonly tooling?: readonly ToolingChange[];
 }
 
-// @public
+// @public (undocumented)
 export interface DependencyRecord {
     // (undocumented)
     readonly area: string;
@@ -358,7 +358,7 @@ export type DetectEnv = Readonly<Record<string, string | undefined>>;
 // @public (undocumented)
 export function detectHarness(ports: Ports, env: DetectEnv): Promise<HarnessName | undefined>;
 
-// @public
+// @public (undocumented)
 export type DraftFate = 'applied' | 'residual';
 
 // @public (undocumented)
@@ -385,15 +385,17 @@ export interface DriveResult {
     readonly maxInFlight: number;
 }
 
-// @public
+// @public (undocumented)
 export type EntryKind = 'lambda' | 'main' | 'library';
 
 // @public (undocumented)
 export type EntryMap = Readonly<Record<string, string>>;
 
-// @public
+// @public (undocumented)
 export interface EntryPoint {
+    // (undocumented)
     readonly file: string;
+    // (undocumented)
     readonly origins: readonly ('main' | 'bin' | 'exports' | 'bundler')[];
 }
 
@@ -437,8 +439,9 @@ export type ExitCode = (typeof ExitCode)[keyof typeof ExitCode];
 // @public (undocumented)
 export function exitCodeOf(results: readonly ExitCode[]): ExitCode;
 
-// @public
+// @public (undocumented)
 export interface FactoryGraph {
+    // (undocumented)
     readonly cycle: readonly string[];
     // (undocumented)
     readonly entry: string;
@@ -446,7 +449,7 @@ export interface FactoryGraph {
     readonly factories: readonly FactoryNode[];
 }
 
-// @public
+// @public (undocumented)
 export interface FactoryNode {
     // (undocumented)
     readonly file: string;
@@ -484,7 +487,7 @@ export interface FileChange {
     readonly file: string;
 }
 
-// @public
+// @public (undocumented)
 export interface FileRecord {
     // (undocumented)
     readonly changed: boolean;
@@ -498,7 +501,7 @@ export interface FileRecord {
     readonly sites: readonly SiteRecord[];
 }
 
-// @public
+// @public (undocumented)
 export function findEntries(project: ProjectInfo): readonly EntryPoint[];
 
 // @public (undocumented)
@@ -569,7 +572,7 @@ export interface GeneratedFile {
 // @public (undocumented)
 export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/fs.ts';
 
-// @public
+// @public (undocumented)
 export interface GeneratedNameRow {
     // (undocumented)
     readonly module: string;
@@ -736,7 +739,7 @@ export interface MachineInfo {
 // @public (undocumented)
 export function main(args: readonly string[], io: Io): Promise<ExitCode>;
 
-// @public
+// @public (undocumented)
 export interface MappingRow {
     // (undocumented)
     readonly confidence: Confidence;
@@ -744,15 +747,18 @@ export interface MappingRow {
     readonly decisions: readonly string[];
     // (undocumented)
     readonly group: string;
+    // (undocumented)
     readonly introduces?: readonly string[];
     // (undocumented)
     readonly outcome: SiteOutcome;
+    // (undocumented)
     readonly row: {
         readonly id: string;
         readonly ref: string;
     };
     // (undocumented)
     readonly semantics: readonly string[];
+    // (undocumented)
     readonly target?: string;
 }
 
@@ -781,7 +787,7 @@ export const MIGRATION_DEFAULTS: Readonly<{
     readonly polishStallLimit: number;
 }>;
 
-// @public
+// @public (undocumented)
 export interface MigrationReport {
     // (undocumented)
     readonly check: CheckResult;
@@ -802,6 +808,7 @@ export interface MigrationReport {
         readonly kept?: readonly string[];
         readonly tooling?: readonly ToolingChange[];
     };
+    // (undocumented)
     readonly exitCode: number;
     // (undocumented)
     readonly files: readonly FileRecord[];
@@ -813,11 +820,15 @@ export interface MigrationReport {
         readonly helpers: readonly string[];
         readonly policies?: string;
     };
+    // (undocumented)
     readonly harness?: Readonly<Record<string, unknown>>;
+    // (undocumented)
     readonly idempotentMarks: readonly IdempotentMark[];
     // (undocumented)
     readonly mode: 'default' | 'byo';
+    // (undocumented)
     readonly polish?: PolishResult;
+    // (undocumented)
     readonly problems: readonly string[];
     // (undocumented)
     readonly project: {
@@ -826,6 +837,7 @@ export interface MigrationReport {
         readonly gitBefore: string;
         readonly gitAfter?: string;
     };
+    // (undocumented)
     readonly repairNote?: string;
     // (undocumented)
     readonly schemaVersion: 1;
@@ -845,6 +857,7 @@ export interface MigrationReport {
         readonly semantics: Readonly<Record<string, number>>;
         readonly repairRounds: number;
     };
+    // (undocumented)
     readonly testsRewritten?: readonly TestRewrite[];
     // (undocumented)
     readonly tool: {
@@ -1089,7 +1102,7 @@ export function readEntries(side: Worktree, ports: Ports): Promise<EntryMap>;
 // @public (undocumented)
 export const RELEASE_VERSIONS: Readonly<Record<string, string>>;
 
-// @public
+// @public (undocumented)
 export function renderMarkdown(report: MigrationReport): string;
 
 // @public (undocumented)
@@ -1114,10 +1127,10 @@ export interface RepairResult {
     }[];
 }
 
-// @public
+// @public (undocumented)
 export const REPORT_DIR = "be-migration";
 
-// @public
+// @public (undocumented)
 export interface ReportParts {
     // (undocumented)
     readonly check: CheckResult;
@@ -1125,6 +1138,7 @@ export interface ReportParts {
     readonly configHash: string;
     // (undocumented)
     readonly dependencies: MigrationReport['dependencies'];
+    // (undocumented)
     readonly files: readonly {
         readonly file: string;
         readonly sha256Before: string;
@@ -1136,7 +1150,9 @@ export interface ReportParts {
     readonly generated: MigrationReport['generated'];
     // (undocumented)
     readonly harness?: Readonly<Record<string, unknown>>;
+    // (undocumented)
     readonly idempotentMarks?: readonly IdempotentMark[];
+    // (undocumented)
     readonly mapping: Readonly<Record<string, MappingRow>>;
     // (undocumented)
     readonly mode: 'default' | 'byo';
@@ -1163,7 +1179,7 @@ export interface ReportParts {
     };
 }
 
-// @public
+// @public (undocumented)
 export interface ResolvedSite {
     // (undocumented)
     readonly row: MappingRow;
@@ -1176,7 +1192,7 @@ export function resolveHarness(choice: 'off' | 'auto' | HarnessName, ports: Port
 
 // Warning: (ae-forgotten-export) The symbol "MappingTable" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public (undocumented)
 export function resolveSite(draft: SiteDraft, fate: DraftFate, table: MappingTable, generated: readonly GeneratedNameRow[]): ResolvedSite;
 
 // @public (undocumented)
@@ -1311,10 +1327,11 @@ export interface SiteDraft {
     readonly rule: string;
 }
 
-// @public
+// @public (undocumented)
 export interface SiteInput {
     // (undocumented)
     readonly column: number;
+    // (undocumented)
     readonly fallback?: {
         readonly kind: 'F1' | 'F2' | 'F3';
         readonly reason: string;
@@ -1326,6 +1343,7 @@ export interface SiteInput {
         readonly module: string;
         readonly name: string;
     };
+    // (undocumented)
     readonly key: string;
     // (undocumented)
     readonly line: number;
@@ -1337,10 +1355,10 @@ export interface SiteInput {
     };
 }
 
-// @public
+// @public (undocumented)
 export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
 
-// @public
+// @public (undocumented)
 export interface SiteRecord extends Pick<SiteInput, 'line' | 'column' | 'from' | 'to'> {
     // (undocumented)
     readonly confidence: Confidence;
@@ -1353,6 +1371,7 @@ export interface SiteRecord extends Pick<SiteInput, 'line' | 'column' | 'from' |
     };
     // (undocumented)
     readonly group: string;
+    // (undocumented)
     readonly id: string;
     // (undocumented)
     readonly outcome: SiteOutcome;
@@ -1368,7 +1387,7 @@ export interface SiteRecord extends Pick<SiteInput, 'line' | 'column' | 'from' |
 // @public (undocumented)
 export function startFakeUpstreams(latencyMs: number): Promise<FakeUpstreams>;
 
-// @public
+// @public (undocumented)
 export type TargetKind = 'native' | 'better-effect' | 'added-package' | 'byo-package' | 'airlock' | 'generated' | 'deleted';
 
 // @public (undocumented)
@@ -1501,10 +1520,10 @@ export interface TypecheckStats {
     readonly types: number;
 }
 
-// @public
+// @public (undocumented)
 export const UNKNOWN_GROUP = "unknown";
 
-// @public
+// @public (undocumented)
 export const UNMAPPED_GROUP = "unmapped";
 
 // @public (undocumented)
@@ -1613,7 +1632,7 @@ export interface UsedImport {
     readonly specifier: string;
 }
 
-// @public
+// @public (undocumented)
 export function validateReport(report: MigrationReport): readonly string[];
 
 // @public (undocumented)
@@ -1624,7 +1643,7 @@ export interface Worktree {
     readonly path: string;
 }
 
-// @public
+// @public (undocumented)
 export function writeReport(dir: string, report: MigrationReport, ports: Ports): Promise<{
     readonly json: string;
     readonly markdown: string;
