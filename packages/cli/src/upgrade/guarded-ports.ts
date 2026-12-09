@@ -1,8 +1,7 @@
 import { dirname, resolve, sep } from 'node:path';
-import { NamedError } from '@better-effect/core';
+import { NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { isMissingPath } from '../airlocks/node.ts';
-import { refuse } from '../airlocks/refuse.ts';
 import type { Exec, Fs, Git, Ports } from '../ports.ts';
 
 export const PLAN_HEAD_SHA = '0000000000000000000000000000000000000000';
@@ -18,13 +17,13 @@ export interface Containment {
 }
 
 export function unconfirmed(target: string): never {
-  return refuse(
+  return panic(
     new PlanRefusalError({ message: `plan: cannot confirm containment: ${target}`, target }),
   );
 }
 
 function lacking(member: string): never {
-  return refuse(
+  return panic(
     new PlanRefusalError({
       message: `plan: cannot confirm containment: the file system has no ${member}`,
       target: member,
@@ -65,7 +64,7 @@ async function containedPath(
   if (real === undefined) return unconfirmed(target);
   return isInside(real, realRoot)
     ? target
-    : refuse(
+    : panic(
         new PlanRefusalError({
           message: `plan: refused to write outside the copy: ${target}`,
           target,

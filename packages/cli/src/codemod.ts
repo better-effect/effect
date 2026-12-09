@@ -1,8 +1,7 @@
 import { matchesGlob, resolve } from 'node:path';
-import { NamedError } from '@better-effect/core';
+import { NamedError, panic } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
 import { attempt } from './airlocks/attempt.ts';
-import { refuse } from './airlocks/refuse.ts';
 import { writeAtomic } from './atomic-write.ts';
 import {
   DEFAULT_MAX_PASSES,
@@ -70,7 +69,7 @@ export async function loadDefaultPlugin(): Promise<ESLint.Plugin> {
       if (isPlugin(candidate)) return candidate;
     }
   }
-  return refuse(
+  return panic(
     new LintPluginMissingError({
       message: '@better-effect/lint exports no plugin with rules; pass `plugin` explicitly',
     }),

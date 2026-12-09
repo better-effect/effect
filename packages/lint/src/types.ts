@@ -59,6 +59,7 @@ export type RuleName =
   | 'no-platform-duplicate'
   | 'no-promise-all-in-op'
   | 'no-raw-library-call'
+  | 'no-raw-throw'
   | 'no-renamed-api'
   | 'no-result-in-factory'
   | 'no-retry-if'

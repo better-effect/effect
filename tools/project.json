@@ -60,8 +60,10 @@
     },
     "behaviour-coverage": {
       "executor": "nx:run-commands",
+      "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
       "options": {
-        "command": "node tools/scripts/behaviour-coverage.ts --base origin/main"
+        "command": "nx run tools-behaviour-coverage:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "boundaries": {
@@ -94,7 +96,7 @@
     "clean-room": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/clean-room-check.ts"
+        "command": "nx run tools-clean-room:run"
       }
     },
     "jscpd": {
@@ -151,6 +153,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/check-no-stubs.ts"
+      }
+    },
+    "red-scope": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/check-red-scope.ts"
       }
     },
     "pr-size": {
