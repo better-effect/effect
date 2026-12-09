@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { callbackify } from 'node:util';
 
 export type PropertyState = PropertyDescriptor & { readonly current?: unknown };
 
@@ -62,6 +63,7 @@ const symbolDescription: (symbol: symbol) => unknown = Object.freeze(
 );
 const writeOut = Object.freeze(process.stdout.write.bind(process.stdout));
 const exit = Object.freeze(process.exit.bind(process));
+const writeErr = Object.freeze(process.stderr.write.bind(process.stderr));
 
 function lookup<K, V>(map: ReadonlyMap<K, V>, key: K): V | undefined {
   return mapGet(map, key);
@@ -252,10 +254,11 @@ async function probe(moduleUrl: string): Promise<void> {
   report(diffSnapshots(before, snapshotObjects(owners), labels));
 }
 
-function leaveToProcess(task: Promise<void>): void {
-  Object.freeze(task);
+function fail(error: Error | null): void {
+  if (error === null) return;
+  writeErr(`${error.stack ?? error.message}\n`, () => exit(1));
 }
 
 if (process.argv[1] === import.meta.filename && process.argv[2] !== undefined) {
-  leaveToProcess(probe(process.argv[2]));
+  callbackify(probe)(process.argv[2], fail);
 }
