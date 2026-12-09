@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ok } from '@better-effect/core';
+import { ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
 import {
@@ -11,7 +11,6 @@ import {
   modifierFlagsOf,
   nameOfDeclaration,
 } from './airlocks/ts-nodes.ts';
-import { valueOrThrow } from './airlocks/unwrap-edge.ts';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
 import {
   AMBIENT_TYPE_ROOT,
@@ -162,7 +161,11 @@ function codeEntries(
   folder: string,
   scope: EntryScope,
 ): Result<readonly ApiEntry[], ApiCheckError> {
-  const manifest: unknown = JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8'));
+  const read = settleSync((): unknown =>
+    JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8')),
+  );
+  if (read.kind !== 'ok') return read;
+  const manifest = read.value;
   if (!isRecord(manifest) || (scope === 'published' && manifest['private'] === true)) return ok([]);
   const entries: ApiEntry[] = [];
   const subpaths = Object.entries(shippedMap(manifest))
@@ -193,12 +196,12 @@ function collectEntries(
   return ok(entries);
 }
 
-export function publicEntries(root: string): readonly ApiEntry[] {
-  return valueOrThrow(collectEntries(root, 'published'));
+export function publicEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
+  return collectEntries(root, 'published');
 }
 
-export function checkedEntries(root: string): readonly ApiEntry[] {
-  return valueOrThrow(collectEntries(root, 'all'));
+export function checkedEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
+  return collectEntries(root, 'all');
 }
 
 function compilerOptions(root: string): Result<ts.CompilerOptions, ApiCheckError> {
@@ -420,7 +423,7 @@ function entrySignatures(
   );
 }
 
-function collectApi(
+export function readPublicApi(
   root: string,
   entries: readonly ApiEntry[],
   reusable?: ReusableSources,
@@ -445,20 +448,16 @@ function collectApi(
   return ok({ root, program, entries, signatures });
 }
 
-export function readPublicApi(
-  root: string,
-  entries: readonly ApiEntry[],
-  reusable?: ReusableSources,
-): PublicApi {
-  return valueOrThrow(collectApi(root, entries, reusable));
-}
-
 export function checkRepository(
   root: string,
   rules: readonly ApiRule[] = API_RULES,
   reusable?: ReusableSources,
-): ApiCheckReport {
-  const api = readPublicApi(root, checkedEntries(root), reusable);
+): Result<ApiCheckReport, ApiCheckError> {
+  const entries = checkedEntries(root);
+  if (entries.kind !== 'ok') return entries;
+  const read = readPublicApi(root, entries.value, reusable);
+  if (read.kind !== 'ok') return read;
+  const api = read.value;
   const mirrored = mirroredDeclarations(api);
   const findings = rules
     .flatMap((rule) => rule.check(api))
@@ -466,7 +465,7 @@ export function checkRepository(
     .toSorted((left, right) =>
       thenBy(byPosition(left, right), () => compareText(left.rule, right.rule)),
     );
-  return { entries: api.entries, signatures: api.signatures, findings };
+  return ok({ entries: api.entries, signatures: api.signatures, findings });
 }
 
 export function formatFinding(finding: ApiFinding): string {

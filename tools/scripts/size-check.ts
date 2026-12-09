@@ -1,12 +1,11 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
 import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
-import { build } from 'esbuild';
 import { gzip } from 'pako';
 import { parseJson } from './airlocks/script-io.ts';
-import { attemptMeasure, readBudgetsFile } from './airlocks/size-check-io.ts';
+import { bundleSize, readBudgetsFile } from './airlocks/size-check-io.ts';
 import { MeasureError, SizeCheckError } from './size-check-error.ts';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
@@ -76,23 +75,12 @@ export async function measure(
   entryPath: string,
   standalone = false,
 ): Promise<Result<SizeMeasure, MeasureError>> {
-  const built = await attemptMeasure(async () => ({
-    result: await build({
-      entryPoints: [entryPath],
-      bundle: true,
-      minify: true,
-      format: 'esm',
-      platform: 'neutral',
-      target: SIZE_BUILD_TARGET,
-      write: false,
-      legalComments: 'none',
-      external: standalone ? [...STANDALONE_EXTERNAL_IMPORTS] : [...EXTERNAL_IMPORTS],
-      logLevel: 'silent',
-    }),
-    raw: statSync(entryPath).size,
-  }));
+  const built = await bundleSize(entryPath, {
+    external: standalone ? STANDALONE_EXTERNAL_IMPORTS : EXTERNAL_IMPORTS,
+    target: SIZE_BUILD_TARGET,
+  });
   if (built.kind !== 'ok') return built;
-  const code = built.value.result.outputFiles[0]?.text;
+  const code = built.value.code;
   if (code === undefined) {
     return err(new MeasureError({ message: `esbuild produced no output for ${entryPath}` }));
   }

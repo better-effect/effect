@@ -1,5 +1,5 @@
-import { airlockSync, unwrap } from '@better-effect/kernel';
-import type { Result, SyncResult } from '@better-effect/kernel';
+import { airlockSync, settleSync } from '@better-effect/kernel';
+import type { SyncResult } from '@better-effect/kernel';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import ts from 'typescript';
 import { AllowListError } from '../errors.ts';
@@ -11,10 +11,6 @@ export interface DirectoryEntry {
 
 export type PathKind = 'missing' | 'file' | 'folder';
 
-function keepAsDefect(): undefined {
-  return undefined;
-}
-
 function kindOf(target: string): PathKind {
   if (!existsSync(target)) {
     return 'missing';
@@ -23,22 +19,20 @@ function kindOf(target: string): PathKind {
 }
 
 export function pathKind(target: string): SyncResult<PathKind, never> {
-  return airlockSync<PathKind, never>(() => kindOf(target), keepAsDefect);
+  return settleSync(() => kindOf(target));
 }
 
 export function listEntries(directory: string): SyncResult<readonly DirectoryEntry[], never> {
-  return airlockSync<readonly DirectoryEntry[], never>(
-    () =>
-      readdirSync(directory, { withFileTypes: true }).map((entry) => ({
-        name: entry.name,
-        folder: entry.isDirectory(),
-      })),
-    keepAsDefect,
+  return settleSync(() =>
+    readdirSync(directory, { withFileTypes: true }).map((entry) => ({
+      name: entry.name,
+      folder: entry.isDirectory(),
+    })),
   );
 }
 
 export function readText(file: string): SyncResult<string, never> {
-  return airlockSync<string, never>(() => readFileSync(file, 'utf8'), keepAsDefect);
+  return settleSync(() => readFileSync(file, 'utf8'));
 }
 
 export function parseJson(text: string, message: string): SyncResult<unknown, AllowListError> {
@@ -46,10 +40,6 @@ export function parseJson(text: string, message: string): SyncResult<unknown, Al
     (): unknown => JSON.parse(text),
     () => new AllowListError({ message }),
   );
-}
-
-export function valueOrThrow<A, E>(result: Result<A, E>): A {
-  return unwrap(result);
 }
 
 export function parseSource(file: string, text: string): ts.SourceFile {

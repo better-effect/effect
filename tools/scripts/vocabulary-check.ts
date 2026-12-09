@@ -2,8 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { valueOrThrow } from './airlocks/unwrap-edge.ts';
-import { guardedRun } from './airlocks/vocabulary-io.ts';
+import { panic } from '@better-effect/core';
+import { checkVocabulary } from './airlocks/vocabulary-io.ts';
 import { docOccurrences, subpathOccurrences } from './vocabulary-docs.ts';
 import { applyAllow, findBanned, formatFinding, isLive, matchesGlob } from './vocabulary-match.ts';
 import {
@@ -195,12 +195,13 @@ export async function main(
     console.error(`unknown option: ${unknown.join(' ')}`);
     return Promise.resolve(2);
   }
-  const done = guardedRun(() => execute(args, cwd, today));
+  const done = checkVocabulary(() => execute(args, cwd, today));
   if (done.kind === 'failure') {
     console.error(done.error.message);
     return Promise.resolve(2);
   }
-  return Promise.resolve(valueOrThrow(done));
+  if (done.kind === 'defect') return panic(done.defect);
+  return Promise.resolve(done.value);
 }
 
 if (argv[1] === import.meta.filename) {

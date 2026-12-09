@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
-import { causeOf } from '@better-effect/core';
+import { causeOf, panic } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import type { ApiFinding, ApiRule, PublicParameter, PublicSignature } from './lint-api.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
@@ -67,8 +67,9 @@ export async function parameterNameReport(root: string): Promise<Result<readonly
   const { checkRepository, formatFinding } = await import('./lint-api.ts');
   return run(
     op('api-parameter-names')(async () => {
-      const { findings } = checkRepository(root, [parameterNames]);
-      return await Promise.resolve([...new Set(findings.map(formatFinding))]);
+      const checked = checkRepository(root, [parameterNames]);
+      if (checked.kind !== 'ok') return panic(causeOf(checked));
+      return await Promise.resolve([...new Set(checked.value.findings.map(formatFinding))]);
     }),
   );
 }

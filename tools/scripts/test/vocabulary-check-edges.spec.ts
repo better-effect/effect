@@ -74,6 +74,15 @@ describe('vocabulary check edges', () => {
     expect(output.logs).toStrictEqual([]);
   });
 
+  it('[ACL-50] [regression] a vocabulary error from the parse ends the run with exit 2 and its message (invalid)', async () => {
+    writeUnder(root, VOCABULARY, vocabularyText({ bannedPattern: NOT_PATTERN }));
+    expect(await main([], root, TODAY)).toBe(EXIT_FAILED_INPUT);
+    expect(output.errors).toHaveLength(1);
+    expect(output.errors[0]).toMatch(
+      /^entry 0: "bannedPattern" is not a valid regular expression/u,
+    );
+  });
+
   it('[V-36] [regression] a bannedPattern that is not a regular expression is rejected with the pattern message (invalid)', async () => {
     const text = vocabularyText({ bannedPattern: NOT_PATTERN });
     expect(() => parseVocabulary(text)).toThrow(VocabularyError);

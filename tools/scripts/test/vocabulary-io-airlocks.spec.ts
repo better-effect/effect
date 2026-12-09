@@ -1,8 +1,8 @@
-import { unreachable } from '@better-effect/core';
+import { panic, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
-import { compileRegExp, guardedRun, readJson } from '../airlocks/vocabulary-io.ts';
+import { compileRegExp, checkVocabulary, readJson } from '../airlocks/vocabulary-io.ts';
 import {
   forEachChild,
   isClassDeclaration,
@@ -138,13 +138,13 @@ describe('vocabulary io airlocks', () => {
     expect(error?.message).toMatch(/regular expression/iu);
   });
 
-  it('[V-29] guardedRun gives ok with the exit code the run returns (valid)', () => {
-    expect(guardedRun(() => 0)).toStrictEqual({ kind: 'ok', value: 0 });
-    expect(guardedRun(() => 1)).toStrictEqual({ kind: 'ok', value: 1 });
+  it('[V-29] checkVocabulary gives ok with the exit code the run returns (valid)', () => {
+    expect(checkVocabulary(() => 0)).toStrictEqual({ kind: 'ok', value: 0 });
+    expect(checkVocabulary(() => 1)).toStrictEqual({ kind: 'ok', value: 1 });
   });
 
-  it('[V-30] guardedRun gives a failure holding a VocabularyError the run throws (invalid)', () => {
-    const result = guardedRun(() => parseVocabulary(NOT_JSON).entries.length);
+  it('[V-30] checkVocabulary gives a failure holding a VocabularyError the run throws (invalid)', () => {
+    const result = checkVocabulary(() => parseVocabulary(NOT_JSON).entries.length);
     const error = failureOf(result);
     expect(result.kind).toBe('failure');
     expect(error).toBeInstanceOf(VocabularyError);
@@ -152,13 +152,20 @@ describe('vocabulary io airlocks', () => {
     expect(error?.message).toMatch(/is not valid JSON/u);
   });
 
-  it('[V-31] guardedRun gives a defect holding any other error the run throws, and never a failure (exceptional)', () => {
-    const result = guardedRun(() => unreachable('boom'));
+  it('[V-31] checkVocabulary gives a defect holding any other error the run throws, and never a failure (exceptional)', () => {
+    const result = checkVocabulary(() => unreachable('boom'));
     expect(result.kind).toBe('defect');
     const defect = result.kind === 'defect' ? result.defect : undefined;
     expect(defect).toBeInstanceOf(Error);
     expect(defect instanceof Error ? defect.message : '').toBe('unreachable: boom');
     expect(defect).not.toBeInstanceOf(VocabularyError);
+  });
+
+  it('[ACL-51] checkVocabulary rethrows nothing: a defect is the same object the run threw (exceptional)', () => {
+    const thrown = new RangeError('same object');
+    const result = checkVocabulary(() => panic(thrown));
+    expect(result.kind).toBe('defect');
+    expect(result.kind === 'defect' ? result.defect : undefined).toBe(thrown);
   });
 });
 
