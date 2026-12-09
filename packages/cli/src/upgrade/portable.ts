@@ -1,7 +1,6 @@
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
-import { notImplementedText } from '../airlocks/not-implemented.ts';
 import type { Ports } from '../ports.ts';
 
 interface Swap {
@@ -18,7 +17,6 @@ export interface BeforeRoots {
 export interface Portable {
   readonly root: string;
   readonly text: (value: string) => string;
-  readonly scrub: <T>(value: T) => T;
   readonly scrubJson: (json: string) => string;
 }
 
@@ -73,34 +71,29 @@ function swapsOf(
   return [...unique.values()].toSorted((a, b) => b.from.length - a.from.length);
 }
 
-function textOf(swaps: readonly Swap[]): (value: string) => string {
+type Spelling = 'plain' | 'json';
+
+const PLAIN_LOOK_BEHIND = '(?<![\\w.-])';
+const JSON_LOOK_BEHIND = '(?:(?<![\\w.-])|(?<=\\\\[nrt]))';
+const PLAIN_SEPARATOR = '([\\\\/])?';
+const JSON_SEPARATOR = '(/|\\\\\\\\)?';
+
+const spell = (path: string, spelling: Spelling): string =>
+  spelling === 'json' ? JSON.stringify(path).slice(1, -1) : path;
+
+function filterOf(swaps: readonly Swap[], spelling: Spelling): (value: string) => string {
   if (swaps.length === 0) return (value) => value;
-  const alternatives = swaps.map((swap) => escapeRegExp(swap.from)).join('|');
-  const pattern = new RegExp(`(?<![\\w.-])(${alternatives})(?![\\w-]|\\.\\w)([\\\\/])?`, 'g');
-  const byPath = new Map(swaps.map((swap) => [swap.from, swap]));
+  const [lookBehind, separator] =
+    spelling === 'json' ? [JSON_LOOK_BEHIND, JSON_SEPARATOR] : [PLAIN_LOOK_BEHIND, PLAIN_SEPARATOR];
+  const alternatives = swaps.map((swap) => escapeRegExp(spell(swap.from, spelling))).join('|');
+  const pattern = new RegExp(`${lookBehind}(${alternatives})(?![\\w-]|\\.\\w)${separator}`, 'g');
+  const byPath = new Map(swaps.map((swap) => [spell(swap.from, spelling), swap]));
   return (value) =>
-    value.replace(pattern, (match, from: string, separator: string | undefined) => {
+    value.replace(pattern, (match, from: string, separatorText: string | undefined) => {
       const swap = byPath.get(from);
       if (swap === undefined) return match;
-      return separator === undefined ? swap.bare : swap.prefix;
+      return separatorText === undefined ? swap.bare : swap.prefix;
     });
-}
-
-function walkValue(value: unknown, text: (value: string) => string): unknown {
-  if (typeof value === 'string') return text(value);
-  if (Array.isArray(value)) return value.map((item): unknown => walkValue(item, text));
-  if (typeof value !== 'object' || value === null) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]): [string, unknown] => [
-      text(key),
-      walkValue(item, text),
-    ]),
-  );
-}
-
-function walk<T>(value: T, text: (value: string) => string): T;
-function walk(value: unknown, text: (value: string) => string): unknown {
-  return walkValue(value, text);
 }
 
 export async function portableOf(
@@ -110,13 +103,10 @@ export async function portableOf(
 ): Promise<Portable> {
   const gitRoot = await gitRootOf(cwd, ports);
   const root = gitRoot === undefined ? '' : posixOf(relative(gitRoot, cwd));
-  const text = textOf(
-    swapsOf(cwd, await realOf(cwd, ports), await realOf(tmpdir(), ports), before),
-  );
+  const swaps = swapsOf(cwd, await realOf(cwd, ports), await realOf(tmpdir(), ports), before);
   return {
     root: root === '' ? '.' : root,
-    text,
-    scrub: <T>(value: T): T => walk(value, text),
-    scrubJson: notImplementedText,
+    text: filterOf(swaps, 'plain'),
+    scrubJson: filterOf(swaps, 'json'),
   };
 }
