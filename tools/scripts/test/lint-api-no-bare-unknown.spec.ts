@@ -14,7 +14,7 @@ import {
   bareUnknownReturnMessage,
   noBareUnknown,
   UNKNOWN_ROLE_NAMES,
-} from '../lint-api/no-bare-unknown.ts';
+} from '../lint-api-no-bare-unknown.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -247,8 +247,42 @@ describe('lint-api/no-bare-unknown', () => {
     CHECK_TIMEOUT_MS,
   );
 
-  it('[NB-14] the rule is registered in API_RULES (valid)', () => {
-    expect(API_RULES).toContain(noBareUnknown);
-    expect(noBareUnknown.id).toBe('no-bare-unknown');
-  });
+  it(
+    '[NB-14] the rule runs in the default rules (invalid)',
+    () => {
+      expect(API_RULES).toContain(noBareUnknown);
+      const root = demoRoot('export function f(x: unknown): void {}');
+      const own = checkRepository(root).findings.filter(
+        (finding) => finding.rule === 'no-bare-unknown',
+      );
+      expect(brief(own)).toEqual([expected(1, 'f')]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[NB-15] an unknown return passes when a role-named unknown parameter exists (valid)',
+    () => {
+      const root = demoRoot(
+        'export function readValue(value: unknown): unknown { return value; }',
+        'export function readThrown(thrown: unknown): unknown { return thrown; }',
+      );
+      expect(brief(findingsOf(root))).toEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[NB-16] an unknown return with a parameter outside the roles reports the parameter and the return (invalid)',
+    () => {
+      const findings = findingsOf(
+        demoRoot('export function read(input: unknown): unknown { return input; }'),
+      );
+      expect(brief(findings)).toEqual([expected(1, 'read'), expected(1, 'read')]);
+      expect(findings.map((finding) => finding.message).toSorted()).toEqual(
+        [bareUnknownParameterMessage('input'), bareUnknownReturnMessage].toSorted(),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
 });

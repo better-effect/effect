@@ -3,6 +3,7 @@ import path from 'node:path';
 import { err, NamedError } from '@better-effect/core';
 import type { Err } from '@better-effect/core';
 import type ts from 'typescript';
+import { noBareUnknown } from './lint-api-no-bare-unknown.ts';
 import { booleanIsPrefix } from './lint-api/boolean-is-prefix.ts';
 import { bytesAreUint8Array } from './lint-api/bytes-are-uint8array.ts';
 import { callbackSignalLast } from './lint-api/callback-signal-last.ts';
@@ -93,6 +94,7 @@ export const API_RULES: readonly ApiRule[] = [
   bytesAreUint8Array,
   booleanIsPrefix,
   noNegativeOption,
+  noBareUnknown,
 ];
 
 export class ApiCheckError extends NamedError('ApiCheckError')<{ readonly message: string }> {}
