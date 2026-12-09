@@ -50,20 +50,20 @@ interface Scenario {
 function measures(scenario: Scenario = {}): Partial<HarnessMeasures> {
   const isAfter = (side: Worktree): boolean => side.path === AFTER.path;
   return {
-    runTests: (side) =>
+    runTests: async (side) =>
       Promise.resolve(testRun(isAfter(side) ? (scenario.afterTests ?? 'passed') : 'passed')),
-    readEntries: () => Promise.resolve({ lambda: 'src/index.ts' }),
-    measureBundles: (side) =>
+    readEntries: async () => Promise.resolve({ lambda: 'src/index.ts' }),
+    measureBundles: async (side) =>
       isAfter(side) && scenario.bundleError !== undefined
         ? Promise.reject(scenario.bundleError)
         : Promise.resolve({ lambda: size(isAfter(side) ? (scenario.afterBundle ?? 100) : 100) }),
-    measureTypecheck: (side) =>
+    measureTypecheck: async (side) =>
       Promise.resolve(typecheck(isAfter(side) ? (scenario.afterCheckMs ?? 100) : 100)),
-    measureRuntime: (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+    measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
   };
 }
 
-const run = (scenario: Scenario, gate: boolean) =>
+const run = async (scenario: Scenario, gate: boolean) =>
   runHarness(BEFORE, AFTER, { runs: 1, gate, measures: measures(scenario) }, fakeWorld().ports);
 
 describe('[harness]', () => {

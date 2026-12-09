@@ -15,6 +15,10 @@
     "shared-node-browser": true
   },
   "ignorePatterns": ["**/dist/**", "**/.work-*/**", "**/out-tsc/**", "ai-plans/**", "artifacts/**"],
+  "options": {
+    "reportUnusedDisableDirectives": "error",
+    "respectEslintDisableDirectives": false
+  },
   "rules": {
     "@better-effect/no-nonexhaustive-switch": "error",
     "@better-effect/no-duplicate-error-name": "error",

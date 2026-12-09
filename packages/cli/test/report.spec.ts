@@ -57,20 +57,20 @@ function memoryFs(failWrites = false): { fs: Fs; files: Map<string, string> } {
   const files = new Map<string, string>();
   const missing = (path: string): Error => new Error(`missing: ${path}`);
   const fs: Fs = {
-    readText: (path) => {
+    readText: async (path) => {
       const text = files.get(path);
       return text === undefined ? Promise.reject(missing(path)) : Promise.resolve(text);
     },
-    writeText: (path, content) => {
+    writeText: async (path, content) => {
       if (failWrites) {
         return Promise.reject(new Error('disk full'));
       }
       files.set(path, content);
       return Promise.resolve();
     },
-    exists: (path) => Promise.resolve(files.has(path)),
-    list: () => Promise.resolve([]),
-    rename: (from, to) => {
+    exists: async (path) => Promise.resolve(files.has(path)),
+    list: async () => Promise.resolve([]),
+    rename: async (from, to) => {
       const text = files.get(from);
       if (text === undefined) {
         return Promise.reject(missing(from));
@@ -79,7 +79,7 @@ function memoryFs(failWrites = false): { fs: Fs; files: Map<string, string> } {
       files.set(to, text);
       return Promise.resolve();
     },
-    remove: (path) => {
+    remove: async (path) => {
       files.delete(path);
       return Promise.resolve();
     },
@@ -226,6 +226,21 @@ describe('report', () => {
     });
     expect(JSON.parse(files.get(written.json) ?? 'null')).toEqual(report);
     expect(files.get(written.markdown)).toBe(renderMarkdown(report));
+  });
+
+  it('[report] writing the report applies each text filter to its own file', async () => {
+    const report = buildReport(parts());
+    const { fs, files } = memoryFs();
+    const written = await writeReport('/p', report, portsWith(fs), {
+      json: (text) => text.replaceAll('src/a.ts', 'JSON'),
+      markdown: (text) => text.replaceAll('src/a.ts', 'MD'),
+    });
+    const jsonText = files.get(written.json) ?? '';
+    const markdownText = files.get(written.markdown) ?? '';
+    expect(jsonText).toContain('JSON');
+    expect(jsonText).not.toContain('src/a.ts');
+    expect(markdownText).toContain('MD');
+    expect(markdownText).not.toContain('src/a.ts');
   });
 
   it('[report] a write failure rejects with the cause', async () => {

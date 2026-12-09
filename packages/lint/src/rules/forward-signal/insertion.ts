@@ -1,18 +1,15 @@
 import type { Fix, Fixer } from '@oxlint/plugins';
-import { isRecord, span } from '../../kit/ast.ts';
+import { isRecord, span, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { SignalTarget } from './matching.ts';
 
-/** Outcome of planning where the signal goes in a call. */
 export type Insertion =
-  /** The call needs no report: the signal is passed, or the options cannot be judged. */
   | { readonly kind: 'valid' }
-  /** Report, but there is no safe insertion. */
   | { readonly kind: 'none' }
   | { readonly kind: 'fix'; readonly edit: (fixer: Fixer) => readonly Fix[] };
 
-const VALID: Insertion = { kind: 'valid' };
-const NONE: Insertion = { kind: 'none' };
+const VALID: Insertion = Object.freeze({ kind: 'valid' });
+const NONE: Insertion = Object.freeze({ kind: 'none' });
 
 function keyName(property: NodeRecord): string | undefined {
   const key = property['key'];
@@ -31,7 +28,6 @@ function leadingWhitespace(text: string, offset: number): string {
   return match === null ? '' : match[0];
 }
 
-/** Appends the property to an object literal, keeping its layout, trailing comma and line comments. */
 function appendProperty(
   literal: NodeRecord,
   properties: readonly NodeRecord[],
@@ -62,7 +58,6 @@ function appendProperty(
   ];
 }
 
-/** Insertion when the options argument is already present at its index. */
 function planExisting(
   existing: NodeRecord,
   requestStyle: boolean,
@@ -79,9 +74,7 @@ function planExisting(
       ],
     };
   }
-  const properties = Array.isArray(existing['properties'])
-    ? (existing['properties'] as readonly NodeRecord[])
-    : [];
+  const properties = nodesOf(existing['properties']);
   if (properties.some((property) => property['type'] !== 'Property')) return VALID;
   if (properties.some((property) => keyName(property) === option)) return VALID;
   return {
@@ -90,7 +83,6 @@ function planExisting(
   };
 }
 
-/** Insertion that appends a fresh options argument after the last argument, padding gaps. */
 function planAppended(
   args: readonly NodeRecord[],
   first: NodeRecord,
@@ -112,17 +104,13 @@ function planAppended(
   };
 }
 
-/**
- * Plans how the run signal enters a call of a signal-taking function. `valueText` is how the signal is written
- * (`signal`, `sig`, `ctx.signal`), `text` the source of the file.
- */
 export function planInsertion(
   call: NodeRecord,
   target: SignalTarget,
   valueText: string,
   text: string,
 ): Insertion {
-  const args = Array.isArray(call['arguments']) ? (call['arguments'] as readonly NodeRecord[]) : [];
+  const args = nodesOf(call['arguments']);
   if (args.some((argument) => argument['type'] === 'SpreadElement')) return VALID;
   const first = args[0];
   if (first === undefined) return NONE;
