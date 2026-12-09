@@ -71,7 +71,7 @@ function restOfWait(ms, elapsed) {
 function monotonicReading() {
   return performance.now();
 }
-function sleepOnce(ms, signal) {
+async function sleepOnce(ms, signal) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted === true) {
       reject(abortReason(signal));
@@ -98,7 +98,7 @@ async function sleepLong(ms, signal) {
     await sleepOnce(rest > limit ? HOST_TIMER_LIMIT : Number(rest), signal);
   }
 }
-function sleepOn(ms, options) {
+async function sleepOn(ms, options) {
   const signal = options?.signal ?? void 0;
   return ms > HOST_TIMER_LIMIT ? sleepLong(ms, signal) : sleepOnce(ms, signal);
 }
