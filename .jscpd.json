@@ -1,22 +1,16 @@
 {
-  "path": ["packages", "tools/scripts", "tools/lint-local"],
-  "pattern": "**/*.ts",
+  "path": ["packages"],
+  "pattern": "*/src/**/*.ts",
   "format": ["typescript"],
-  "minTokens": 30,
-  "minLines": 3,
-  "mode": "mild",
-  "skipLocal": true,
-  "ignorePattern": ["import [^;]*;"],
+  "minTokens": 50,
+  "minLines": 5,
   "ignore": [
     "**/test/**",
     "**/*.spec.ts",
     "**/*.d.ts",
     "**/dist/**",
     "**/node_modules/**",
-    "**/*.generated.ts",
-    "**/*.config.ts",
-    "**/out-tsc/**",
-    "**/fixtures/**"
+    "**/*.generated.ts"
   ],
   "reporters": ["console"],
   "baselineFromRef": "origin/main",

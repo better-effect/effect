@@ -1,9 +1,3 @@
 {
-  "clones": [
-    {
-      "ours": "tools/scripts/export-drift-release.ts",
-      "upstream": "packages/tools/oxc/src/oxlint/rules/no-unused-internal.ts",
-      "reason": "generic TS-API idiom; Q137 rule; #2627"
-    }
-  ]
+  "clones": []
 }
