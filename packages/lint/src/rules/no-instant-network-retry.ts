@@ -1,4 +1,3 @@
-import { isArray } from '@better-effect/kernel/guards';
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, nodesOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -7,14 +6,15 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
+import { childOf, listOf } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
 export const DEFAULT_NETWORK_CALLS: readonly string[] = Object.freeze(['fetch', 'send', 'request']);
 
 export const AIRLOCK_DIR = 'airlocks';
 
-function noInstantNetworkRetry(): YagniRule {
-  return defineYagniRule({
+export const noInstantNetworkRetryRule: YagniRule = Object.freeze(
+  defineYagniRule({
     name: 'no-instant-network-retry',
     meta: {
       type: 'suggestion',
@@ -54,12 +54,9 @@ function noInstantNetworkRetry(): YagniRule {
         if (node['type'] === 'CallExpression') {
           const callee = node['callee'];
           if (isRecord(callee)) {
-            const property = callee['property'];
             const member =
-              callee['type'] === 'MemberExpression' &&
-              callee['computed'] !== true &&
-              isRecord(property)
-                ? property['name']
+              callee['type'] === 'MemberExpression' && callee['computed'] !== true
+                ? childOf(callee, 'property')?.['name']
                 : undefined;
             const name = callee['type'] === 'Identifier' ? callee['name'] : member;
             if (typeof name === 'string' && networkCalls.includes(name)) return true;
@@ -150,15 +147,12 @@ function noInstantNetworkRetry(): YagniRule {
         CallExpression(node: Node): void {
           const call = asRecord(node);
           if (core.memberOf(call['callee']) !== 'retry') return;
-          const listed = call['arguments'];
-          const args: readonly unknown[] = isArray(listed) ? listed : [];
+          const args = listOf(call['arguments']);
           const target = args[0];
           if (!isRecord(target) || !lacksWait(args[1]) || !isNetworkTarget(target)) return;
           context.report({ node: asNode(call), messageId: 'instantNetworkRetry' });
         },
       };
     },
-  });
-}
-
-export const noInstantNetworkRetryRule: YagniRule = Object.freeze(noInstantNetworkRetry());
+  }),
+);
