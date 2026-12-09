@@ -88,8 +88,8 @@ function rangePartsOf(token: string): RangeParts | undefined {
 function partialOf(major: number, minor: number | undefined, patch: number | undefined): Partial3 {
   const nextMajor: Triple = [major + 1, 0, 0];
   const nextMinor: Triple = [major, (minor ?? 0) + 1, 0];
-  const after: Triple =
-    minor === undefined ? nextMajor : patch === undefined ? nextMinor : [major, minor, patch + 1];
+  const nextPatch: Triple = patch === undefined ? nextMinor : [major, minor ?? 0, patch + 1];
+  const after: Triple = minor === undefined ? nextMajor : nextPatch;
   return { major, minor, patch, low: [major, minor ?? 0, patch ?? 0], after, nextMajor, nextMinor };
 }
 

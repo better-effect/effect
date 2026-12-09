@@ -54,12 +54,11 @@ export const noInstantNetworkRetryRule: YagniRule = Object.freeze(
         if (node['type'] === 'CallExpression') {
           const callee = node['callee'];
           if (isRecord(callee)) {
-            const name =
-              callee['type'] === 'Identifier'
-                ? callee['name']
-                : callee['type'] === 'MemberExpression' && callee['computed'] !== true
-                  ? childOf(callee, 'property')?.['name']
-                  : undefined;
+            const member =
+              callee['type'] === 'MemberExpression' && callee['computed'] !== true
+                ? childOf(callee, 'property')?.['name']
+                : undefined;
+            const name = callee['type'] === 'Identifier' ? callee['name'] : member;
             if (typeof name === 'string' && networkCalls.includes(name)) return true;
           }
         }
