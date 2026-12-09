@@ -134,8 +134,7 @@
         "packages/lint/src/presets.ts",
         "packages/lint/src/rules/migrate-gen/sync.ts",
         "packages/wire/src/wire.ts",
-        "tools/scripts/check-boundaries.ts",
-        "tools/scripts/lint-parity.ts"
+        "tools/scripts/check-boundaries.ts"
       ],
       "rules": {
         "@better-effect/no-generic-error": "off"
