@@ -1,13 +1,9 @@
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asNode, isRecord, parentOf, stringTextOf } from '../../kit/ast.ts';
+import { asNode, isRecord, parentOf, programOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreNames, enclosingFunction, localNameOf } from '../../kit/core-ops.ts';
 
-export function programOf(node: NodeRecord): NodeRecord | undefined {
-  let current: NodeRecord | undefined = node;
-  while (current !== undefined && current['type'] !== 'Program') current = parentOf(current);
-  return current;
-}
+export { programOf };
 
 function calledName(callee: NodeRecord): unknown {
   if (callee['type'] === 'Identifier') return callee['name'];

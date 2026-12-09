@@ -1,6 +1,7 @@
+import { enclosingFunction } from '../../kit/core-ops.ts';
 import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { descendantsOf, enclosingFunction } from '../migrate-services/edits.ts';
+import { descendantsOf } from '../migrate-services/edits.ts';
 import { isClockFixture } from './clock-fixture.ts';
 import type { ClockContext } from './clock.ts';
 import type { Plan } from './plan.ts';

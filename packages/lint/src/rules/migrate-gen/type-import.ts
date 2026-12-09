@@ -1,16 +1,10 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { identifierName, parentOf, rangeOf } from '../../kit/ast.ts';
+import { identifierName, parentOf, programOf, rangeOf } from '../../kit/ast.ts';
 import { importRewriteEdits, nameUseOf } from '../../kit/import-kind.ts';
 import type { SpecifierFate } from '../../kit/import-kind.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { descendantsOf } from '../migrate-services/edits.ts';
 import type { Edit } from '../migrate-services/edits.ts';
-
-function rootOf(node: NodeRecord): NodeRecord | undefined {
-  let current: NodeRecord | undefined = node;
-  while (current !== undefined && current['type'] !== 'Program') current = parentOf(current);
-  return current;
-}
 
 /** Whether `node` is a `yield* name` operand inside `site`, which the generator rewrite replaces. */
 function isReplacedYield(node: NodeRecord, site: readonly [number, number]): boolean {
@@ -45,7 +39,7 @@ export function typeOnlyImportAfterGen(
   site: NodeRecord,
   names: readonly string[],
 ): readonly Edit[] {
-  const program = rootOf(site);
+  const program = programOf(site);
   if (program === undefined) return [];
   const siteRange = rangeOf(site);
   const nodes = descendantsOf(program);

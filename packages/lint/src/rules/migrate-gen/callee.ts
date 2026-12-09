@@ -1,4 +1,4 @@
-import { isRecord, parentOf } from '../../kit/ast.ts';
+import { identifierName, isRecord, parentOf, programOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { declaredBy } from '../../kit/effect-bindings.ts';
 import { returnedExpressions } from '../../kit/scan.ts';
@@ -40,18 +40,6 @@ const FUNCTIONS: ReadonlySet<string> = new Set([
   'ArrowFunctionExpression',
 ]);
 
-function nameOf(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' && typeof node['name'] === 'string'
-    ? node['name']
-    : undefined;
-}
-
-function programOf(from: NodeRecord): NodeRecord | undefined {
-  let at: NodeRecord | undefined = from;
-  while (at !== undefined && at['type'] !== 'Program') at = parentOf(at);
-  return at;
-}
-
 /** What the nearest enclosing scope that binds `name` makes of it. */
 type Binding = 'untyped-parameter' | 'typed-parameter' | 'local' | 'none';
 
@@ -64,7 +52,7 @@ function plainParameter(fn: NodeRecord, name: string): NodeRecord | undefined {
         : param['type'] === 'RestElement' && isRecord(param['argument'])
           ? param['argument']
           : param;
-    if (nameOf(target) === name) return target;
+    if (identifierName(target) === name) return target;
   }
   return undefined;
 }
@@ -93,12 +81,15 @@ function topLevelDeclaration(program: NodeRecord, name: string): NodeRecord | un
       statement['type'] === 'ExportNamedDeclaration' && isRecord(statement['declaration'])
         ? statement['declaration']
         : statement;
-    if (declaration['type'] === 'FunctionDeclaration' && nameOf(declaration['id']) === name) {
+    if (
+      declaration['type'] === 'FunctionDeclaration' &&
+      identifierName(declaration['id']) === name
+    ) {
       return declaration;
     }
     if (declaration['type'] !== 'VariableDeclaration') continue;
     for (const declarator of declaration['declarations'] as readonly NodeRecord[]) {
-      if (nameOf(declarator['id']) === name) return declarator;
+      if (identifierName(declarator['id']) === name) return declarator;
     }
   }
   return undefined;
@@ -109,7 +100,7 @@ function importOf(program: NodeRecord, name: string): { readonly relative: boole
   for (const statement of program['body'] as readonly NodeRecord[]) {
     if (statement['type'] !== 'ImportDeclaration') continue;
     const bound = (statement['specifiers'] as readonly NodeRecord[]).some(
-      (specifier) => nameOf(specifier['local']) === name,
+      (specifier) => identifierName(specifier['local']) === name,
     );
     if (!bound) continue;
     const source = isRecord(statement['source']) ? statement['source']['value'] : undefined;
@@ -123,7 +114,9 @@ function isOpDefinition(init: unknown, scope: CalleeScope): boolean {
   if (!isRecord(init) || init['type'] !== 'CallExpression') return false;
   const inner = init['callee'];
   return (
-    isRecord(inner) && inner['type'] === 'CallExpression' && scope.isOpName(nameOf(inner['callee']))
+    isRecord(inner) &&
+    inner['type'] === 'CallExpression' &&
+    scope.isOpName(identifierName(inner['callee']))
   );
 }
 
@@ -139,13 +132,13 @@ function isEffectTypeName(typeName: unknown, scope: CalleeScope): boolean {
   return (
     isRecord(typeName) &&
     typeName['type'] === 'TSQualifiedName' &&
-    nameOf(typeName['right']) === 'Effect' &&
+    identifierName(typeName['right']) === 'Effect' &&
     scope.isEffectModule(qualifierOf(typeName))
   );
 }
 
 function qualifierOf(typeName: NodeRecord): string {
-  return nameOf(typeName['left']) ?? '';
+  return identifierName(typeName['left']) ?? '';
 }
 
 /** Members of a union type as separate nodes; any other type is its own single member. */

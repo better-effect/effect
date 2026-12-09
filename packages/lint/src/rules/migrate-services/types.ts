@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, identifierName, isRecord, parentOf, programOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -71,12 +71,6 @@ function topLevelTypeNames(program: NodeRecord): ReadonlySet<string> {
   return names;
 }
 
-function rootOf(node: NodeRecord): NodeRecord | undefined {
-  let current: NodeRecord | undefined = node;
-  while (current !== undefined && current['type'] !== 'Program') current = parentOf(current);
-  return current;
-}
-
 /**
  * Edits that make the import of `name` type-only because every use left is a type position: an inline `type`
  * specifier, or `import type { ... }` when no value specifier is left (T-1390). None when it is still read as a value.
@@ -112,7 +106,7 @@ export function serviceDepsFix(
   if (!isEffectTypeReference(ref, bindings)) return undefined;
   const requirement = typeArgsOf(ref)[2];
   const name = bareTypeName(requirement);
-  const program = rootOf(ref);
+  const program = programOf(ref);
   if (requirement === undefined || name === undefined || program === undefined) return undefined;
   if (isTypeParameterName(ref, name) || !topLevelTypeNames(program).has(name)) return undefined;
   const edits: Edit[] = [{ range: rangeOf(requirement), text: `{ ${depKey(name)}: ${name} }` }];

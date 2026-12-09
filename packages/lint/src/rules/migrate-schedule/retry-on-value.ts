@@ -8,6 +8,7 @@ import {
   isPlainPropertyKey,
   isRecord,
   parentOf,
+  programOf,
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -92,12 +93,6 @@ export function recoverOverRetry(node: NodeRecord): RecoverOverRetry | undefined
   const sole = soleHandler(handlers);
   if (operand === undefined || options === undefined || sole === undefined) return undefined;
   return { retryCall: inner, operand, tag: sole.tag, options, handler: sole.handler };
-}
-
-function programOf(node: NodeRecord): NodeRecord | undefined {
-  let current: NodeRecord | undefined = node;
-  while (current !== undefined && current['type'] !== 'Program') current = parentOf(current);
-  return current;
 }
 
 function unwrapExport(statement: NodeRecord): NodeRecord {

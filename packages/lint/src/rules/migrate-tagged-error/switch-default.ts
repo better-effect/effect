@@ -2,6 +2,7 @@ import type { Node } from '@oxlint/plugins';
 import { asRecord, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isFunctionNode } from '../../kit/core-ops.ts';
+import { listOf } from '../../kit/node-guards.ts';
 import { endsInExit, isSideEffectFree, newClauseText } from '../no-nonexhaustive-switch/clauses.ts';
 
 /** What the exhaustive default needs to know about the file: which tag each failure class carries and what each alias stands for. */
@@ -14,10 +15,6 @@ export interface TagUniverse {
 
 /** The empty universe, before a file is read. */
 export const EMPTY_UNIVERSE: TagUniverse = { tags: new Map(), aliases: new Map() };
-
-function listOf(value: unknown): readonly unknown[] {
-  return Array.isArray(value) ? (value as readonly unknown[]) : [];
-}
 
 function stringLiteral(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Literal' && typeof node['value'] === 'string'

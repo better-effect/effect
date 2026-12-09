@@ -1,6 +1,6 @@
 import type { Scope, SourceCode } from '@oxlint/plugins';
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asNode, childNodes, isRecord, parentOf } from '../../kit/ast.ts';
+import { asNode, childNodes, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 type ScopeArgument = Parameters<SourceCode['getScope']>[0];
@@ -68,21 +68,4 @@ export function callsSyncPlainFunction(sourceCode: SourceCode, call: NodeRecord)
     (init['type'] === 'ArrowFunctionExpression' || init['type'] === 'FunctionExpression') &&
     isPlainFunction(init)
   );
-}
-
-/** Nearest enclosing function of a node, or undefined at the top level. */
-export function enclosingFunction(node: NodeRecord): NodeRecord | undefined {
-  let current = parentOf(node);
-  while (current !== undefined) {
-    const type = current['type'];
-    if (
-      type === 'FunctionDeclaration' ||
-      type === 'FunctionExpression' ||
-      type === 'ArrowFunctionExpression'
-    ) {
-      return current;
-    }
-    current = parentOf(current);
-  }
-  return undefined;
 }

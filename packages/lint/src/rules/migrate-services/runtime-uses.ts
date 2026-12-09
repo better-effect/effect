@@ -1,6 +1,6 @@
 import { emittedName } from '../../kit/emitted-names.ts';
 import type { ESTree, SourceCode } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, identifierName, isRecord, parentOf, programOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { collectEffectBindings, resolveEffectMember } from '../../kit/effect-bindings.ts';
 import { siteNameOf, withOpName } from '../../kit/op-naming.ts';
@@ -26,11 +26,7 @@ function isNonReference(node: NodeRecord, parent: NodeRecord): boolean {
   );
 }
 
-export function programOf(node: NodeRecord): NodeRecord | undefined {
-  let program: NodeRecord | undefined = node;
-  while (program !== undefined && program['type'] !== 'Program') program = parentOf(program);
-  return program;
-}
+export { programOf };
 
 function isProgram(value: unknown): value is ESTree.Program {
   return isRecord(value) && value['type'] === 'Program';

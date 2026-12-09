@@ -1,6 +1,6 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, nodesOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -29,10 +29,6 @@ function isFunctionWithBody(node: unknown): node is NodeRecord {
 function functionCandidate(declaration: NodeRecord): readonly Candidate[] {
   if (!isFunctionWithBody(declaration)) return [];
   return [{ fn: declaration, at: isRecord(declaration['id']) ? declaration['id'] : declaration }];
-}
-
-function nodesOf(value: unknown): readonly NodeRecord[] {
-  return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
 function isUntypedName(id: unknown): id is NodeRecord {
