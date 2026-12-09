@@ -102,12 +102,14 @@ export function failingWritePorts(shouldFail: (path: string) => boolean): Ports 
       shouldFail(path)
         ? Promise.reject(new FixtureError({ message: `disk full: ${path}` }))
         : nodeFs.writeText(path, content),
-    createText: async (path, content) =>
-      shouldFail(path)
-        ? Promise.reject(new FixtureError({ message: `disk full: ${path}` }))
-        : nodeFs.createText === undefined
-          ? nodeFs.writeText(path, content)
-          : nodeFs.createText(path, content),
+    createText: async (path, content) => {
+      if (shouldFail(path)) {
+        return Promise.reject(new FixtureError({ message: `disk full: ${path}` }));
+      }
+      return nodeFs.createText === undefined
+        ? nodeFs.writeText(path, content)
+        : nodeFs.createText(path, content);
+    },
     rename: async (from, to) =>
       shouldFail(to)
         ? Promise.reject(new FixtureError({ message: `rename failed: ${to}` }))

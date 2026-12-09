@@ -111,16 +111,14 @@ export function clockEntryRemoval(
   const calls = factoryCallsAround(entry, factories);
   if (calls.length !== 1 || calls[0] === undefined || !hasClockOption(calls[0])) return undefined;
   const object = parentOf(entry);
-  const siblings = Array.isArray(object?.['properties']) ? nodesOf(object['properties']) : [];
+  const siblings = nodesOf(object?.['properties']);
   const index = siblings.indexOf(entry);
   const [start, end] = rangeOf(entry);
   const next = siblings[index + 1];
   const previous = siblings[index - 1];
+  const trailing: readonly [number, number] =
+    previous !== undefined ? [rangeOf(previous)[1], end] : [start, end];
   const range: readonly [number, number] =
-    next !== undefined
-      ? [start, rangeOf(next)[0]]
-      : previous !== undefined
-        ? [rangeOf(previous)[1], end]
-        : [start, end];
+    next !== undefined ? [start, rangeOf(next)[0]] : trailing;
   return { messageId: 'autoFakeClock', auto: true, fix: { range, text: '' } };
 }

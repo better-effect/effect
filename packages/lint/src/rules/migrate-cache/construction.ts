@@ -21,12 +21,8 @@ const PATTERNS: ReadonlySet<string> = new Set(['ObjectPattern', 'ArrayPattern'])
 
 function isDestructured(value: NodeRecord): boolean {
   const parent = parentOf(value);
-  const target =
-    parent?.['init'] === value
-      ? parent['id']
-      : parent?.['right'] === value
-        ? parent['left']
-        : undefined;
+  const assigned = parent?.['right'] === value ? parent['left'] : undefined;
+  const target = parent?.['init'] === value ? parent['id'] : assigned;
   return isRecord(target) && PATTERNS.has(String(target['type']));
 }
 

@@ -3,11 +3,11 @@ import { asNode, asRecord, childNodes, isRecord, nodesOf, rangeOf } from '../kit
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { collectEffectBindings, resolveEffectMember } from '../kit/effect-bindings.ts';
+import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
+import { scopeAt } from '../kit/node-guards.ts';
 import { guideUrl } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
-import { childOf, isProgramNode, scopeAt } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -41,22 +41,22 @@ function isOperator(node: NodeRecord, bindings: Bindings): boolean {
   return isNamespaceMember(node, bindings);
 }
 
+function chainParent(node: NodeRecord): unknown {
+  if (node['type'] === 'CallExpression') return node['callee'];
+  return node['type'] === 'MemberExpression' ? node['object'] : undefined;
+}
+
 function isOptionalChain(node: NodeRecord): boolean {
   let current: unknown = node;
   while (isRecord(current)) {
     if (current['optional'] === true) return true;
-    current =
-      current['type'] === 'CallExpression'
-        ? current['callee']
-        : current['type'] === 'MemberExpression'
-          ? current['object']
-          : undefined;
+    current = chainParent(current);
   }
   return false;
 }
 
 function isImported(context: Context, node: NodeRecord, name: string): boolean {
-  let scope: ReturnType<SourceCode['getScope']> | null = scopeAt(context.sourceCode, node);
+  let scope = scopeAt(context.sourceCode, node);
   while (scope !== null) {
     const variable = scope.set.get(name);
     if (variable !== undefined) return variable.defs.some((def) => def.type === 'ImportBinding');
@@ -78,8 +78,7 @@ function isEffectPipeIdentifier(context: Context, callee: NodeRecord, bindings: 
 
 function isEffectPipeMember(callee: NodeRecord, bindings: Bindings): boolean {
   const resolved = resolveEffectMember(asNode(callee), bindings);
-  const moduleName = resolved?.module;
-  return resolved?.member === 'pipe' && (moduleName === 'Function' || moduleName === '*');
+  return resolved?.member === 'pipe' && ['Function', '*'].includes(resolved.module);
 }
 
 function isEffectPipeFunction(context: Context, callee: NodeRecord, bindings: Bindings): boolean {
@@ -207,14 +206,10 @@ function nest(
       continue;
     }
     const args = nodesOf(operator['arguments']);
-    const callee = childOf(operator, 'callee');
+    const callee = operator['callee'];
+    if (!isRecord(callee)) continue;
     const typeArgs = operator['typeArguments'] ?? operator['typeParameters'];
-    const headNode = isRecord(typeArgs) ? typeArgs : callee;
-    if (headNode === undefined) {
-      accumulated = `${sourceCode.getText(asNode(operator))}(${accumulated})`;
-      continue;
-    }
-    const headEnd = rangeOf(headNode)[1];
+    const headEnd = isRecord(typeArgs) ? rangeOf(typeArgs)[1] : rangeOf(callee)[1];
     const head = text.slice(rangeOf(operator)[0], headEnd);
     const first = args[0];
     const last = args[args.length - 1];
@@ -227,8 +222,8 @@ function nest(
   return accumulated;
 }
 
-export const migratePipeRule: YagniRule = Object.freeze(
-  defineYagniRule({
+function migratePipe(): YagniRule {
+  return defineYagniRule({
     name: 'migrate-pipe',
     meta: {
       type: 'problem',
@@ -245,8 +240,7 @@ export const migratePipeRule: YagniRule = Object.freeze(
       let bindings: Bindings = new Map();
       return {
         Program(program: Node): void {
-          if (!isProgramNode(program)) return;
-          bindings = collectEffectBindings(program);
+          bindings = effectBindingsOf(program);
         },
         CallExpression(node: Node): void {
           const call = asRecord(node);
@@ -273,5 +267,7 @@ export const migratePipeRule: YagniRule = Object.freeze(
         },
       };
     },
-  }),
-);
+  });
+}
+
+export const migratePipeRule: YagniRule = Object.freeze(migratePipe());

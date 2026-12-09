@@ -1,6 +1,13 @@
 import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
-import { identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  declaratorsOf,
+  identifierName,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
 import { clockRuntimePlan } from './clock-runtime.ts';
@@ -11,7 +18,6 @@ import { NO_PLAIN_DEPS, WIRE_NAME } from './layers.ts';
 import type { Bindings, PlainDeps } from './layers.ts';
 import { layerValueText } from './layer-maps.ts';
 import { programOf, runtimeUseEdits } from './runtime-uses.ts';
-import { listOf } from '../../kit/node-guards.ts';
 
 type RuntimeFix = { readonly range: readonly [number, number]; readonly text: string };
 
@@ -66,7 +72,7 @@ function declaredRuntimeFix(
   const name = identifierName(declarator['id']);
   if (
     declaration?.['type'] !== 'VariableDeclaration' ||
-    listOf(declaration['declarations']).length !== 1 ||
+    declaratorsOf(declaration).length !== 1 ||
     name === undefined
   ) {
     return undefined;
@@ -128,7 +134,7 @@ function declaredRuntime(
     declarator?.['type'] !== 'VariableDeclarator' ||
     declarator['init'] !== init ||
     declaration?.['type'] !== 'VariableDeclaration' ||
-    listOf(declaration['declarations']).length !== 1 ||
+    declaratorsOf(declaration).length !== 1 ||
     name === undefined
   ) {
     return undefined;
@@ -199,12 +205,11 @@ function factoryConsumers(program: NodeRecord, make: NodeRecord): readonly NodeR
   const returned = fn['body'] === make || isSoleReturn(fn, make);
   if (!returned) return [];
   const holder = parentOf(fn);
-  const fnName =
-    fn['type'] === 'FunctionDeclaration'
-      ? identifierName(fn['id'])
-      : holder?.['type'] === 'VariableDeclarator' && holder['init'] === fn
-        ? identifierName(holder['id'])
-        : undefined;
+  const held =
+    holder?.['type'] === 'VariableDeclarator' && holder['init'] === fn
+      ? identifierName(holder['id'])
+      : undefined;
+  const fnName = fn['type'] === 'FunctionDeclaration' ? identifierName(fn['id']) : held;
   if (fnName === undefined) return [];
   return descendantsOf(program).filter((node) => {
     const init = node['init'];
@@ -216,7 +221,7 @@ function factoryConsumers(program: NodeRecord, make: NodeRecord): readonly NodeR
       identifierName(callee) === fnName &&
       identifierName(node['id']) !== undefined &&
       parent?.['type'] === 'VariableDeclaration' &&
-      listOf(parent['declarations']).length === 1
+      declaratorsOf(parent).length === 1
     );
   });
 }

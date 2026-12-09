@@ -107,16 +107,16 @@ describe('core/transform', () => {
       orElse(
         mapError(source, (e) => {
           counters.g += 1;
-          return e + 'g';
+          return `${e}g`;
         }),
         (e) => {
           counters.h += 1;
-          return e + 'h';
+          return `${e}h`;
         },
       ),
       (v) => {
         counters.f += 1;
-        return v + 'f';
+        return `${v}f`;
       },
     );
     const first = await run(wrapped, {});
@@ -131,7 +131,7 @@ describe('core/transform', () => {
     const recovered = (env: Env): Op<string> =>
       orElse(readKey('PORT', env), (error) => {
         seen.push(error);
-        return 'default for ' + error.message;
+        return `default for ${error.message}`;
       });
     const missing = await run(recovered({}), {});
     expect(seen).toHaveLength(1);
@@ -162,7 +162,7 @@ describe('core/transform', () => {
     const body = op<{ errors: ConfigProblem }>('body')(async ({ use }) => {
       const host = await use(readKey('HOST', env));
       const port = await use(readKey('PORT', env));
-      return host + ':' + port;
+      return `${host}:${port}`;
     });
     const failed = await run(body, {});
     expect(failed.kind).toBe('failure');

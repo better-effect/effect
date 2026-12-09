@@ -151,7 +151,8 @@ export const execOp = (
     async () =>
       new Promise<ExecResult>((resolve) => {
         execFile(command, [...args], { cwd, ...options }, (error, stdout, stderr) => {
-          const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 1;
+          const failure = typeof error?.code === 'number' ? error.code : 1;
+          const code = error === null ? 0 : failure;
           resolve({ code, stdout, stderr });
         });
       }),

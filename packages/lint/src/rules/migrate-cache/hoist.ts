@@ -4,6 +4,7 @@ import {
   asNode,
   asRecord,
   childNodes,
+  declaratorsOf,
   isRecord,
   nodesOf,
   parentOf,
@@ -14,7 +15,6 @@ import { coreNames, isFunctionNode } from '../../kit/core-ops.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
 import { anchorStart } from '../../kit/comment-anchor.ts';
 import { programOf } from './memo-reach.ts';
-import { listOf } from '../../kit/node-guards.ts';
 
 export { isProvidedOp, programOf, reachesRunner, useWrapperOf } from './memo-reach.ts';
 
@@ -60,14 +60,14 @@ function patternNames(pattern: unknown, out: Set<string>): void {
       }
       return;
     case 'ArrayPattern':
-      for (const element of listOf(pattern['elements'])) patternNames(element, out);
+      for (const element of nodesOf(pattern['elements'])) patternNames(element, out);
       return;
     case 'AssignmentPattern':
       patternNames(pattern['left'], out);
       return;
     case 'RestElement':
       patternNames(pattern['argument'], out);
-      return;
+      break;
     default:
   }
 }
@@ -104,7 +104,7 @@ function declaredNames(root: NodeRecord, skip: NodeRecord | undefined): Readonly
     if (type === 'ImportNamespaceSpecifier') patternNames(node['local'], names);
     if (DECLARING_IDS.has(type)) patternNames(node['id'], names);
     if (isFunctionNode(node)) {
-      for (const param of listOf(node['params'])) patternNames(param, names);
+      for (const param of nodesOf(node['params'])) patternNames(param, names);
     }
   });
   return names;
@@ -164,7 +164,7 @@ function isSingleConst(declaration: NodeRecord | undefined): declaration is Node
   return (
     declaration?.['type'] === 'VariableDeclaration' &&
     declaration['kind'] === 'const' &&
-    listOf(declaration['declarations']).length === 1
+    declaratorsOf(declaration).length === 1
   );
 }
 
@@ -221,10 +221,8 @@ export function hoistsFromGenerator(call: NodeRecord, wrapper: NodeRecord): bool
 }
 
 function laterNames(host: NodeRecord): ReadonlySet<string> {
-  const body = parentOf(host)?.['body'];
   const names = new Set<string>();
-  if (!Array.isArray(body)) return names;
-  const siblings = nodesOf(body);
+  const siblings = nodesOf(parentOf(host)?.['body']);
   for (const sibling of siblings.slice(siblings.indexOf(host) + 1)) {
     const statement =
       sibling['type'] === 'ExportNamedDeclaration' && isRecord(sibling['declaration'])
