@@ -1,4 +1,4 @@
-import { panic } from '@better-effect/kernel';
+import { unreachable } from '@better-effect/kernel';
 import {
   asNode,
   childNodes,
@@ -197,7 +197,7 @@ function provenSet(all: readonly Candidate[], env: BodyEnv): ReadonlySet<number>
 
 function findByRef(all: readonly Candidate[], ref: NodeRecord): Candidate {
   const found = all.find((candidate) => candidate.refs.includes(ref));
-  return found ?? panic(new RangeError('reference of an unknown candidate'));
+  return found ?? unreachable('reference of an unknown candidate');
 }
 
 function wrapValue(node: NodeRecord, text: string): string {
