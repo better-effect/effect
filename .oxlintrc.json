@@ -62,6 +62,7 @@
     "@better-effect/no-unused-deps": "warn",
     "complexity": ["error", { "max": 10 }],
     "max-depth": ["error", { "max": 3 }],
+    "@better-effect/no-raw-throw": "error",
     "typescript/consistent-type-imports": [
       "error",
       {
@@ -127,21 +128,22 @@
         "packages/cli/src/polish/launchers.ts",
         "packages/cli/src/worktree.ts",
         "packages/core/src/resource.ts",
-        "packages/kernel/src/result.ts",
-        "packages/kernel/src/unreachable.ts",
         "packages/lint/src/catalogue.ts",
         "packages/lint/src/catalogue/rows.ts",
-        "packages/lint/src/kit/create-rule.ts",
-        "packages/lint/src/kit/typed.ts",
         "packages/lint/src/presets.ts",
         "packages/lint/src/rules/migrate-gen/sync.ts",
         "packages/wire/src/wire.ts",
-        "tools/scripts/behaviour-coverage.ts",
         "tools/scripts/check-boundaries.ts",
         "tools/scripts/lint-parity.ts"
       ],
       "rules": {
         "@better-effect/no-generic-error": "off"
+      }
+    },
+    {
+      "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
+      "rules": {
+        "@better-effect/no-raw-throw": "off"
       }
     },
     {

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, it } from '@rstest/core';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { RuleTester as EslintRuleTester } from 'eslint';
-import type { ESLint, Linter, Rule } from 'eslint';
+import type { ESLint, Rule } from 'eslint';
 import { RuleTester as OxlintRuleTester } from 'oxlint/plugins-dev';
 import tseslint from 'typescript-eslint';
 import { isRecord } from '../src/kit/ast.ts';
@@ -79,16 +79,6 @@ export function ruleOf(plugin: unknown, name: string): Rule.RuleModule {
 export function eslintPluginOf(plugin: unknown): ESLint.Plugin {
   assert(isEslintPlugin(plugin), 'the plugin is not an object of rule objects');
   return plugin;
-}
-
-function isLinterConfig(value: unknown): value is Linter.Config {
-  return isRecord(value) && (value['rules'] === undefined || isRecord(value['rules']));
-}
-
-export function linterConfigsOf(list: readonly unknown[]): Linter.Config[] {
-  const configs = list.filter(isLinterConfig);
-  assert.equal(configs.length, list.length, 'a config entry is not an object with a rules record');
-  return configs;
 }
 
 function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: InvalidCase[] } {

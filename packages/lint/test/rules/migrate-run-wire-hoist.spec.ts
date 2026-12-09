@@ -1,5 +1,6 @@
+import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { asRecord, isRecord } from '../../src/kit/ast.ts';
+import { asRecord, identifierName } from '../../src/kit/ast.ts';
 import { countRunMaps, planWiring } from '../../src/rules/migrate-run/wire-hoist.ts';
 import { findAll, parse } from '../support/parse.ts';
 
@@ -8,15 +9,13 @@ function plan(source: string, map: string): { name: string; anchor: number } | u
   const program = asRecord(parsed.program);
   const [run] = findAll(parsed.program, (node) => {
     const record = asRecord(node);
-    const callee = record['callee'];
-    return record['type'] === 'CallExpression' && isRecord(callee) && callee['name'] === 'run';
+    return record['type'] === 'CallExpression' && identifierName(record['callee']) === 'run';
   });
   const [declarator] = findAll(parsed.program, (node) => {
     const record = asRecord(node);
-    const id = record['id'];
-    return record['type'] === 'VariableDeclarator' && isRecord(id) && id['name'] === map;
+    return record['type'] === 'VariableDeclarator' && identifierName(record['id']) === map;
   });
-  if (run === undefined) throw new Error('no run call in the source');
+  if (run === undefined) return panic(new Error('no run call in the source'));
   return planWiring(
     parsed.sourceCode,
     asRecord(run),
