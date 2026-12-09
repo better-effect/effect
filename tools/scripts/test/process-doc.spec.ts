@@ -77,7 +77,6 @@ function gatesSection(): readonly string[] {
 const bare = (line: string): string =>
   line
     .replace(/\s+#\s.*$/, '')
-    .replace(/\s--skip-nx-cache/, '')
     .replace(/\s--output-style=\S+/, '')
     .trim();
 
@@ -388,5 +387,26 @@ describe('process documents state the queued decisions', () => {
     blockStates(PROCESS, '**Rename repair', 'pr-size', 'not counted', 2426);
     expectStates(PROCESS, '| I07 ', 'Rename-only', 'pr-size');
     expectStates(PROCESS, '| P09 ', 'Rename-only', 'pr-size');
+  });
+
+  it('[PD-26] no document or runbook tells a worker to skip the Nx cache, and the shared cache is set up', () => {
+    const files = [AGENTS, PROCESS, RED, CODE_REVIEW];
+    const offending = files.flatMap((file) =>
+      linesOf(file).filter(
+        (line) => line.includes('--skip-nx-cache') && !line.includes('Never add'),
+      ),
+    );
+
+    expect(offending).toStrictEqual([]);
+    expect(textOf(PROCESS)).toContain('NX_CACHE_DIRECTORY');
+    expect(textOf('.claude/settings.json')).toContain('NX_CACHE_DIRECTORY');
+  });
+
+  it('[PD-27] every worktree is inside the main clone and a second copy of the repository is forbidden', () => {
+    const agents = textOf(AGENTS);
+
+    expect(agents).toContain('git worktree add .claude/worktrees/<name> <branch>');
+    expect(agents).toContain('Never make a second clone, a copy of the repository');
+    expect(agents).toContain('outside the main clone');
   });
 });
