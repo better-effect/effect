@@ -1,3 +1,4 @@
+import { isNonNegativeFinite } from './guards.ts';
 import { REAL_CLOCK } from './internal/context.ts';
 import type { Clock, SleepOptions } from './types.ts';
 
@@ -101,7 +102,7 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
   }
 
   function advance(ms: number): Promise<void> {
-    if (!Number.isFinite(ms) || ms < 0) {
+    if (!isNonNegativeFinite(ms)) {
       throw new RangeError(`advance: invalid duration ${String(ms)}`);
     }
     return moveTo(time + ms);

@@ -1,5 +1,12 @@
+import {
+  isNonNegativeFinite,
+  isNonNegativeInteger,
+  isNonNegativeSafeInteger,
+  propertyOf,
+} from './guards.ts';
 import { isAborted, monotonicNow, resolveContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
+import { retryAfterOf } from './internal/retry-after.ts';
 import { err, ok } from './result.ts';
 import type { OpResult } from './result.ts';
 import type { Clock, Op, RunContext, NameOf } from './types.ts';
@@ -53,10 +60,6 @@ interface RetryRules<E> {
   readonly policy: ((info: AirlockPolicyInfo<E>) => number | undefined) | undefined;
 }
 
-function propertyOf(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
-}
-
 export const isTransient = (failure: unknown): boolean => propertyOf(failure, 'transient') === true;
 
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
@@ -69,7 +72,7 @@ function isAbortEcho(thrown: unknown, signal: AbortSignal): boolean {
 }
 
 function checkTimes(times: number): void {
-  if (!Number.isSafeInteger(times) || times < 0) {
+  if (!isNonNegativeSafeInteger(times)) {
     throw new RangeError(TIMES_MESSAGE);
   }
 }
@@ -79,7 +82,7 @@ function checkSpacing(delay: number | undefined, policy: unknown): void {
   if (policy !== undefined) {
     throw new RangeError(SPACING_MESSAGE);
   }
-  if (!Number.isInteger(delay) || delay < 0) {
+  if (!isNonNegativeInteger(delay)) {
     throw new RangeError(DELAY_MESSAGE);
   }
 }
@@ -102,20 +105,15 @@ function backoffWait(attempt: number, random: () => number): number {
 function plannedWait<E>(rules: RetryRules<E>, info: AirlockPolicyInfo<E>): number | undefined {
   if (rules.policy === undefined) return rules.delay ?? backoffWait(info.attempt, info.random);
   const asked = rules.policy(info);
-  if (asked !== undefined && !(Number.isFinite(asked) && asked >= 0)) {
+  if (asked !== undefined && !isNonNegativeFinite(asked)) {
     throw new RangeError(POLICY_MESSAGE);
   }
   return asked;
 }
 
-function hintedWait(error: unknown): number {
-  const hint = propertyOf(error, 'retryAfter');
-  return typeof hint === 'number' && Number.isFinite(hint) && hint > 0 ? hint : 0;
-}
-
 function waitOf<E>(rules: RetryRules<E>, info: AirlockPolicyInfo<E>): number | undefined {
   const planned = plannedWait(rules, info);
-  return planned === undefined ? undefined : Math.ceil(Math.max(planned, hintedWait(info.error)));
+  return planned === undefined ? undefined : Math.ceil(Math.max(planned, retryAfterOf(info.error)));
 }
 
 interface AirlockRun {
