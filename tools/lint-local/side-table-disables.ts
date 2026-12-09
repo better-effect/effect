@@ -1,3 +1,4 @@
+import { panic } from '@better-effect/kernel';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 
@@ -23,10 +24,11 @@ interface CommentView {
   readonly startColumn: number;
 }
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 const record = (value: unknown): Readonly<Record<string, unknown>> | undefined =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Readonly<Record<string, unknown>>)
-    : undefined;
+  isRecord(value) ? value : undefined;
 
 interface CommentText {
   readonly kind: string;
@@ -69,12 +71,10 @@ function commentOf(value: unknown): CommentView | undefined {
 
 function commentsOf(text: string): readonly CommentView[] {
   const parsed: unknown = tseslint.parser.parseForESLint(text);
-  const ast =
-    record(parsed) === undefined
-      ? undefined
-      : record((parsed as Readonly<Record<string, unknown>>)['ast']);
+  const root = record(parsed);
+  const ast = root === undefined ? undefined : record(root['ast']);
   const comments = ast === undefined ? undefined : ast['comments'];
-  if (!Array.isArray(comments)) throw new TypeError('the parser returned no comment list');
+  if (!Array.isArray(comments)) return panic(new TypeError('the parser returned no comment list'));
   return comments.flatMap((comment) => {
     const view = commentOf(comment);
     return view === undefined ? [] : [view];
@@ -139,7 +139,6 @@ function covered(messages: readonly Linter.LintMessage[], comment: CommentView):
   );
 }
 
-/** Reports every disable of `no-weakmap-side-table` that carries no decision id. */
 export function sideTableDisables(): Linter.Processor {
   const texts = new Map<string, string>();
   return {
