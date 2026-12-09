@@ -1,6 +1,6 @@
 import { err, ok, op, run, unreachable } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
-import { git } from './airlocks/git.ts';
+import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import type { GitError } from './airlocks/git.ts';
 import { getJson } from './airlocks/github-io.ts';
 import { ScriptIoError } from './script-io-error.ts';
@@ -15,7 +15,6 @@ export const REPOSITORY_PATTERN = /^[\w.-]+\/[\w.-]+$/u;
 export const SHA_PATTERN = /^[0-9a-f]{40,64}$/u;
 export const SUFFIX_NUMBER_PATTERN = /\(#(\d+)\)\s*$/u;
 export const MERGE_NUMBER_PATTERN = /^Merge pull request #(\d+)(?:\s|$)/u;
-export const SHORT_SHA_LENGTH = 7;
 export const STATUS_PAGE_SIZE = 100;
 export const STATE_SUCCESS = 'success';
 export const STATE_NONE = 'none';

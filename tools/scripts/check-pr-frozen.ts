@@ -1,6 +1,7 @@
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import { frozenChanges, readDiffEndpoints } from './frozen-diff.ts';
 import {
   describeOutcome,
@@ -24,7 +25,6 @@ const ENV_BASE = 'BASE_SHA';
 
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
-const SHORT_SHA_LENGTH = 7;
 const DRAFT_NOTICE = 'draft pull request without RED-SHA: frozen paths are not locked yet';
 const NOT_NEEDED_NOTICE = 'no frozen path changed; no RED-SHA needed';
 const NEEDS_BASELINE =

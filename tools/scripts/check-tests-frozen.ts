@@ -1,7 +1,7 @@
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { git } from './airlocks/git.ts';
+import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import { listDiffEndpoints, outstandingPaths, frozenChanges } from './frozen-diff.ts';
 import {
   describeOutcome,
@@ -25,7 +25,6 @@ export const DEFAULT_BASE_REF = 'origin/main';
 
 const USAGE = 'usage: check-tests-frozen <red-sha> [--committed]';
 const COMMITTED_FLAG = '--committed';
-const SHORT_SHA_LENGTH = 7;
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
 
