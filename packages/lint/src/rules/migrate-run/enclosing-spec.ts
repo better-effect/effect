@@ -1,11 +1,10 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { localNameOf } from '../../kit/core-ops.ts';
+import { enclosingFunction, localNameOf } from '../../kit/core-ops.ts';
 import { isEmitted } from '../../kit/emitted-names.ts';
 import { specMemberEdits, typeArgsOf } from '../../kit/op-spec.ts';
 import { declarationOf } from './factory-deps.ts';
-import { enclosingFunction } from './run-sync.ts';
 import type { WrapperSpec } from './wrapper-spec.ts';
 
 /** One text replacement of a fix. */

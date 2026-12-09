@@ -1,6 +1,14 @@
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
-import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  identifierName,
+  isRecord,
+  parentOf,
+  rangeOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -9,7 +17,7 @@ import type { EffectBinding, EffectMember } from '../kit/effect-bindings.ts';
 import { applyEdits } from '../kit/edits.ts';
 import type { Edit } from '../kit/edits.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
-import { localNameOf } from '../kit/core-ops.ts';
+import { enclosingFunction, localNameOf } from '../kit/core-ops.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
@@ -19,22 +27,18 @@ import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
 import { loggerFactory, standaloneLoggerBlock } from './migrate-logging/logger.ts';
 import { LEVEL_OF, loggerArguments } from './migrate-logging/message.ts';
 import { LAYER_MERGE_MEMBERS, layerCallMember } from './migrate-services/layers.ts';
-import { enclosingFunction, logBodyEdits, LOGGER_TYPE } from './migrate-logging/op-body.ts';
+import { logBodyEdits, LOGGER_TYPE } from './migrate-logging/op-body.ts';
 import type { LogStatement } from './migrate-logging/op-body.ts';
 import { messagesOf } from '../catalogue.ts';
 import { lineIndent } from '../kit/text.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-function nameOf(node: unknown): string | undefined {
-  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
-}
-
 /** The statement `await use(<call>);` that holds `call` (`use` under the local name the body binds it to), when it has that shape. */
 function awaitedStatement(call: NodeRecord): NodeRecord | undefined {
   const wrapper = parentOf(call);
   const useName = localNameOf(enclosingFunction(call), 'use');
-  if (wrapper?.['type'] !== 'CallExpression' || nameOf(wrapper['callee']) !== useName) {
+  if (wrapper?.['type'] !== 'CallExpression' || identifierName(wrapper['callee']) !== useName) {
     return undefined;
   }
   const awaited = parentOf(wrapper);

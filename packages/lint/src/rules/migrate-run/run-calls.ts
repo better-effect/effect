@@ -1,3 +1,4 @@
+import { enclosingFunction } from '../../kit/core-ops.ts';
 import type { Fixer } from '@oxlint/plugins';
 import { asNode, identifierName, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -9,7 +10,7 @@ import { flippedFailureTag, flippedTagEdits } from './flip-tag.ts';
 import { matchEdgeRewrite } from './match-edge.ts';
 import { argumentsOf } from './run-env.ts';
 import type { RunEnv } from './run-env.ts';
-import { callsSyncPlainFunction, enclosingFunction } from './run-sync.ts';
+import { callsSyncPlainFunction } from './run-sync.ts';
 import { hintedRunSyncEdits, isHintedOpCall } from './run-sync-op.ts';
 
 function awaitedOf(call: NodeRecord): NodeRecord | undefined {

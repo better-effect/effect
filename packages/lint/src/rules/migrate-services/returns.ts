@@ -1,6 +1,7 @@
+import { enclosingFunction } from '../../kit/core-ops.ts';
 import { isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { descendantsOf, enclosingFunction } from './edits.ts';
+import { descendantsOf } from './edits.ts';
 
 export function asFunction(node: NodeRecord | undefined): NodeRecord | undefined {
   const type = node?.['type'];

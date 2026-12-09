@@ -1,12 +1,9 @@
 import type { Node } from '@oxlint/plugins';
 import { asRecord, childNodes, declaratorsOf, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 const CORE_SOURCE = '@better-effect/core';
-
-function arrayOf(value: unknown): readonly unknown[] {
-  return Array.isArray(value) ? (value as readonly unknown[]) : [];
-}
 
 function valueSpecifierNames(statement: NodeRecord): readonly string[] {
   const source = statement['source'];
@@ -14,7 +11,7 @@ function valueSpecifierNames(statement: NodeRecord): readonly string[] {
   if (!isRecord(source) || source['value'] !== CORE_SOURCE) return [];
   if (statement['importKind'] === 'type') return [];
   const found: string[] = [];
-  for (const specifier of arrayOf(statement['specifiers'])) {
+  for (const specifier of listOf(statement['specifiers'])) {
     if (!isRecord(specifier) || specifier['importKind'] === 'type') continue;
     const local = specifier['local'];
     if (isRecord(local) && typeof local['name'] === 'string') found.push(local['name']);

@@ -1,3 +1,4 @@
+import { listOf } from '../../kit/node-guards.ts';
 import { childNodes, isRecord, rangeOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
@@ -139,7 +140,7 @@ function typedFunction(text: string, fn: NodeRecord, type: string | undefined): 
 function typeArgumentText(text: string, call: NodeRecord): string | undefined {
   const holder = call['typeArguments'] ?? call['typeParameters'];
   const params = isRecord(holder) ? holder['params'] : undefined;
-  const [only] = Array.isArray(params) ? (params as readonly unknown[]) : [];
+  const [only] = listOf(params);
   if (!Array.isArray(params) || params.length !== 1 || !isRecord(only)) return undefined;
   return text.slice(...rangeOf(only));
 }

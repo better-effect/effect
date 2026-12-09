@@ -1,3 +1,4 @@
+import { enclosingFunction } from '../kit/core-ops.ts';
 import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import { isEmitted, emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
@@ -16,7 +17,7 @@ import { opNameAt } from '../kit/op-naming.ts';
 import { coreCalleeOf } from '../kit/core-callee.ts';
 import type { CoreCallee } from '../kit/core-callee.ts';
 import { opBlock, queryOf } from './migrate-combinators/suggest.ts';
-import { enclosingFunction, planBody, spanFix } from './migrate-resources/body.ts';
+import { planBody, spanFix } from './migrate-resources/body.ts';
 import type { BodyPlan } from './migrate-resources/body.ts';
 import { migratedOpThunk, releaseText } from './migrate-resources/release.ts';
 import type { ReleaseContext } from './migrate-resources/release.ts';

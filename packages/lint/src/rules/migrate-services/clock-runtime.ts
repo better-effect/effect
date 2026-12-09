@@ -1,8 +1,8 @@
+import { enclosingFunction } from '../../kit/core-ops.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { boundNameOf, identifierName, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
-import { enclosingFunction } from './edits.ts';
 import type { Edit } from './edits.ts';
 
 /** Name of the parameter that carries the run options of a runtime factory (T-1360). */

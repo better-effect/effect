@@ -1,7 +1,7 @@
+import { enclosingFunction } from '../../kit/core-ops.ts';
 import { identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { Rewrite } from './enclosing-spec.ts';
-import { enclosingFunction } from './run-sync.ts';
 
 /** Callees whose last argument is a test or hook callback (`it`, `test`, `beforeEach`, ... and their `.only` / `.skip`). */
 const TEST_CALLBACK_CALLEES: ReadonlySet<string> = new Set([
