@@ -357,14 +357,14 @@ Package fate: see package summary (`persistence/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `PersistedCache` | interface | `open` | Q-C11-03. Today: the handle returned by `memo(readThrough, { key, ttl, capacity, shareInFlight: true })`; `await use(loadUser(id))` | Q-C11-03: does `memo` accept a `store` port (`get` / `set` with TTL / `delete`, in the style of a KV binding or Keyv), or is persistence always written by hand in the op? Upstream surface to cover: get, invalidate in both tiers, access to the in-memory tier |
+| `PersistedCache` | interface | `open` | Q-C11-03. Today: the handle returned by `memo(readThrough, { key, ttl, capacity, inFlight: 'share' })`; `await use(loadUser(id))` | Q-C11-03: does `memo` accept a `store` port (`get` / `set` with TTL / `delete`, in the style of a KV binding or Keyv), or is persistence always written by hand in the op? Upstream surface to cover: get, invalidate in both tiers, access to the in-memory tier |
 | `make` | const | `open` | Q-C11-03. Today: the read-through recipe below; invalidate both tiers with `await deps.kv.delete(key(id)); loadUser.invalidate(id)` (handle from N-C08-01) | Upstream options: store id, persistent TTL from the outcome, in-memory capacity (1024) and TTL (ten seconds). Sub-points for Q-C11-03: separate TTLs per tier; whether typed failures are persisted (needs Q-C11-09); who validates stored values (a Standard Schema validator option) |
 
 ## You already have this
 
 **Still open; what you write today** (`open`, 2)
 
-- `PersistedCache.PersistedCache` → Q-C11-03. Today: the handle returned by `memo(readThrough, { key, ttl, capacity, shareInFlight: true })`; `await use(loadUser(id))`
+- `PersistedCache.PersistedCache` → Q-C11-03. Today: the handle returned by `memo(readThrough, { key, ttl, capacity, inFlight: 'share' })`; `await use(loadUser(id))`
 - `PersistedCache.make` → Q-C11-03. Today: the read-through recipe below; invalidate both tiers with `await deps.kv.delete(key(id)); loadUser.invalidate(id)` (handle from N-C08-01)
 
 ## Use these instead
@@ -397,7 +397,7 @@ export const loadUser = memo(readThrough, {
   key: (id: string) => id,
   ttl: (r) => (r.kind === 'ok' ? 10_000 : 0),
   capacity: 1024,
-  shareInFlight: true,
+  inFlight: 'share',
 });
 ```
 
@@ -407,7 +407,7 @@ If Q-C11-03 is answered yes, the body collapses to `memo(fetchUser, { key, ttl, 
 
 - This is the overlap with `@better-effect/cache` the batch brief asks about. `memo` (C10 `Cache`) covers the in-memory tier completely: key, result-dependent TTL, shared in-flight lookups, capacity, and the handle of N-C08-01 (`invalidate`, `clear`, `refresh`, `peek`, `set`). The persistent tier is the single gap, already recorded as Q-C11-03; this module adds weight and three sub-points to it rather than a new question.
 - Difference in the recipe: upstream persists typed failures as well as successes; the recipe persists successes only and caches failures in memory through `ttl(result)` if wanted. Persisting failures needs a serialisable failure (Q-C11-09).
-- Concurrency across processes: neither upstream nor the recipe locks the store, so two processes missing at the same time both run the lookup. `shareInFlight` de-duplicates within one process only. If one-lookup-per-fleet matters, that is a distributed lock and out of scope.
+- Concurrency across processes: neither upstream nor the recipe locks the store, so two processes missing at the same time both run the lookup. `inFlight` de-duplicates within one process only. If one-lookup-per-fleet matters, that is a distributed lock and out of scope.
 - Target docs page: "Batching and caching", section "Persistent caches (upstream `PersistedCache`)", showing the upstream constructor next to the recipe.
 - Open (`PersistedCache`): Q-C11-03: does `memo` accept a `store` port (`get` / `set` with TTL / `delete`, in the style of a KV binding or Keyv), or is persistence always written by hand in the op? Upstream surface to cover: get, invalidate in both tiers, access to the in-memory tier
 - Open (`make`): Upstream options: store id, persistent TTL from the outcome, in-memory capacity (1024) and TTL (ten seconds). Sub-points for Q-C11-03: separate TTLs per tier; whether typed failures are persisted (needs Q-C11-09); who validates stored values (a Standard Schema validator option)

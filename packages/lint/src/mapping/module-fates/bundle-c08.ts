@@ -66,7 +66,7 @@ export const BUNDLE_C08_FATES: readonly ModuleFate[] = Object.freeze([
   Object.freeze({
     module: 'Cache',
     disposition: 'package',
-    target: '`@better-effect/cache` `memo(op, { key, ttl(result), shareInFlight, capacity })`',
+    target: '`@better-effect/cache` `memo(op, { key, ttl(result), inFlight, capacity })`',
     anchor: 'cache-memo',
     source: 'C08:859',
   }),

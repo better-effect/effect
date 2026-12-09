@@ -143,7 +143,7 @@ async function wiring() {
     users: usersRepo,
     mailer: async (_: unknown, { signal }) => ({ send: async (to: string, s: AbortSignal) => void [to, s, signal] }) as Mailer,
   });
-  expectType<boolean>()(app.isBuilt);
+  expectType<boolean>()(app.built);
   // the wiring is an op: the first run builds, later runs share the built deps
   const built = await run(app, {}, { signal });
   if (built.kind !== "ok") return;

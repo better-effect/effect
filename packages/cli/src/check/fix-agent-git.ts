@@ -27,11 +27,14 @@ const DELETED_MODE = '000000';
 const LINK_MODE = '120000';
 const GITLINK_MODE = '160000';
 const NODE_MODULES = 'node_modules';
+const REASON_PREFIXES: readonly string[] = Object.freeze(['fatal:', 'error:']);
 
 export const UNREADABLE_MODES: readonly string[] = Object.freeze([LINK_MODE, GITLINK_MODE]);
 
-function firstLine(text: string): string {
-  return text.split('\n')[0]?.trim() ?? '';
+function reasonLine(stderr: string): string {
+  const lines = stderr.split('\n').map((line) => line.trim());
+  const reason = lines.find((line) => REASON_PREFIXES.some((prefix) => line.startsWith(prefix)));
+  return reason ?? lines[0] ?? '';
 }
 
 export async function gitRun(
@@ -40,7 +43,7 @@ export async function gitRun(
   args: readonly string[],
 ): Promise<GitOutcome> {
   const result = await ports.exec.run('git', args, cwd);
-  const stderrLine = firstLine(result.stderr);
+  const stderrLine = reasonLine(result.stderr);
   const cause =
     stderrLine === '' ? `git ${args[0] ?? ''} exited with code ${String(result.code)}` : stderrLine;
   return { ok: result.code === 0, out: result.stdout, cause };

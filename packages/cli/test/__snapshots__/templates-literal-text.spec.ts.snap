@@ -41,7 +41,6 @@ export function parseDurationMs(text: string): number {
 exports[`generated template text stays the same > [TL-1793-2] [regression] the lambda template generates the same text 1`] = `
 "import { run } from '@better-effect/core';
 import type { Op, Result, RunContext } from '@better-effect/core';
-import type { Wired } from '@better-effect/wire';
 
 /** What the platform hands the handler: the time left of the invocation. */
 export interface LambdaContext {
@@ -56,7 +55,7 @@ export interface LambdaResponse {
 
 export interface LambdaOptions<Ev, A, F, D, E> {
   /** The lazy wired app; built on first use and reused while the container is warm. */
-  readonly app: Wired<D, E>;
+  readonly app: Op<D, E, {}>;
   /** The op for one event. */
   readonly handle: (event: Ev) => Op<A, F, NoInfer<D>>;
   /** Milliseconds to wait, after the remaining time ran out, for an op that ignores the abort before giving up. */
@@ -83,7 +82,7 @@ export function lambdaHandler<Ev, A, F, D, E>(
 ): (event: Ev, context: LambdaContext) => Promise<LambdaResponse> {
   return async (event, context) => {
     const program = async (_deps: object, ctx?: RunContext): Promise<Result<A, E | F>> => {
-      const built = await options.app.deps({}, ctx);
+      const built = await options.app({}, ctx);
       if (built.kind !== 'ok') return built;
       return options.handle(event)(built.value, ctx);
     };

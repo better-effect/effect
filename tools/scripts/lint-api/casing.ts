@@ -1,3 +1,4 @@
+import { valueOrThrow } from '../airlocks/unwrap-edge.ts';
 import { CASING_ALLOW_FILE, readExceptions } from '../lint-api-casing-allow.ts';
 import type { CasingException } from '../lint-api-casing-allow.ts';
 import { publicNames } from '../lint-api-casing-names.ts';
@@ -60,7 +61,7 @@ function unused(entry: CasingException): ApiFinding {
 }
 
 export function checkCasing(api: PublicApi, today: string): readonly ApiFinding[] {
-  const exceptions = readExceptions(api.root);
+  const exceptions = valueOrThrow(readExceptions(api.root));
   const broken = brokenNames(api);
   const findings = broken.flatMap((one) =>
     judge(

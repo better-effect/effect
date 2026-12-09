@@ -1,23 +1,6 @@
-import { execFileSync, spawnSync } from 'node:child_process';
-import {
-  chmodSync,
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  statSync,
-  symlinkSync,
-  utimesSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { renderPackage } from '../new-package.ts';
 import {
@@ -25,267 +8,51 @@ import {
   majorChangesets,
   readGroupVersion,
   readVersionConstants,
-  releaseVersion,
   syncVersionConstants,
-} from '../release-version.ts';
-import type { VersionRunner } from '../release-version.ts';
+} from '../../../packages/tools/release-version/src/index.ts';
+import {
+  REPO_ROOT,
+  ALPHA_LINE,
+  DEPS,
+  RUN,
+  PRESETS,
+  SCAFFOLD,
+  SITES,
+  CONFIG,
+  PRE,
+  PENDING,
+  OLD,
+  NEXT,
+  VALID_CONFIG,
+  json,
+  changeset,
+  PATCH,
+  write,
+  read,
+  isRecord,
+  readObject,
+  makeTree,
+  snapshot,
+  publicManifests,
+  publicVersions,
+  singleVersion,
+  nextAlpha,
+  spelledLiterals,
+  literalSites,
+  packageManifest,
+  nestedTool,
+  releaseTree,
+  errorOf,
+  copyWorkspace,
+  removeTempDirs,
+} from './support/release-versions-tree.ts';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHANGESET_BIN = path.join(REPO_ROOT, 'node_modules/@changesets/cli/bin.js');
-const ALPHA_LINE = /^0\.1\.0-alpha\.(\d+)$/;
-const SCRIPT = 'tools/scripts/release-version.ts';
-const USAGE = 'usage: node tools/scripts/release-version.ts';
-const MAJOR_FILE = '.changeset/big-owl.md';
-const PAST = new Date('2000-01-02T03:04:05Z');
-const READ_ONLY = 0o444;
-const COMMAND_TIMEOUT_MS = 30_000;
-/** Node 24.0 to 24.2 warn on standard error when they strip types; that is not the script's output. */
-const QUIET_LOADER = '--disable-warning=ExperimentalWarning';
 
-const DEPS = 'packages/cli/src/deps.ts';
-const RUN = 'packages/cli/src/upgrade/run.ts';
-const PRESETS = 'packages/lint/src/presets.ts';
-const SCAFFOLD = 'tools/scripts/new-package.ts';
-const SITES: readonly string[] = [DEPS, RUN, PRESETS, SCAFFOLD];
-
-const CONFIG = '.changeset/config.json';
-const PRE = '.changeset/pre.json';
-const PENDING = '.changeset/quiet-dogs.md';
-const CONSUMED = '.changeset/pre/quiet-dogs.md';
-
-const OLD = '0.1.0-alpha.3';
-const NEXT = '0.1.0-alpha.4';
-
-const VALID_CONFIG = {
-  changelog: '@changesets/cli/changelog',
-  commit: false,
-  fixed: [['@better-effect/*']],
-  access: 'public',
-  baseBranch: 'main',
-  format: 'oxfmt',
-};
-
-type Files = Readonly<Record<string, string | null>>;
-
-interface Manifest {
-  readonly file: string;
-  readonly name: string;
-  readonly version: string;
-}
-
-const tempDirs: string[] = [];
-
-afterAll(() => {
-  for (const dir of tempDirs) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-function json(value: unknown): string {
-  return `${JSON.stringify(value, null, 2)}\n`;
-}
-
-function changeset(bumps: string, summary: string): string {
-  return `---\n${bumps}\n---\n\n${summary}\n`;
-}
-
-const PATCH = changeset("'@better-effect/core': patch", 'A fix.');
-
-function tempDir(): string {
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'release-version-')));
-  tempDirs.push(dir);
-  return dir;
-}
-
-function write(root: string, file: string, content: string): void {
-  mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-  writeFileSync(path.join(root, file), content);
-}
-
-function read(root: string, file: string): string {
-  return readFileSync(path.join(root, file), 'utf8');
-}
-
-function readObject(root: string, file: string): Readonly<Record<string, unknown>> {
-  return JSON.parse(read(root, file)) as Readonly<Record<string, unknown>>;
-}
-
-function makeTree(files: Files): string {
-  const root = tempDir();
-  for (const [file, content] of Object.entries(files)) {
-    if (content !== null) {
-      write(root, file, content);
-    }
-  }
-  return root;
-}
-
-/** Every folder and file under `root`, files with their bytes. */
-function snapshot(root: string, dir = ''): Readonly<Record<string, string>> {
-  const out: Record<string, string> = {};
-  for (const entry of readdirSync(path.join(root, dir), { withFileTypes: true })) {
-    const file = dir === '' ? entry.name : `${dir}/${entry.name}`;
-    if (entry.isDirectory()) {
-      out[`${file}/`] = '';
-      Object.assign(out, snapshot(root, file));
-    } else {
-      out[file] = readFileSync(path.join(root, file), 'base64');
-    }
-  }
-  return out;
-}
+afterAll(removeTempDirs);
 
 function relativeSorted(root: string, files: readonly string[]): readonly string[] {
-  return files.map((file) => path.relative(root, path.resolve(root, file))).sort();
-}
-
-function manifestFiles(root: string): readonly string[] {
-  return readdirSync(path.join(root, 'packages'))
-    .map((name) => `packages/${name}/package.json`)
-    .filter((file) => existsSync(path.join(root, file)));
-}
-
-function publicManifests(root: string): readonly Manifest[] {
-  return manifestFiles(root).flatMap((file) => {
-    const manifest = readObject(root, file);
-    return manifest['private'] === true
-      ? []
-      : [{ file, name: String(manifest['name']), version: String(manifest['version']) }];
-  });
-}
-
-function publicVersions(root: string): readonly string[] {
-  return [...new Set(publicManifests(root).map((manifest) => manifest.version))];
-}
-
-function singleVersion(root: string): string {
-  const versions = publicVersions(root);
-  expect(versions).toHaveLength(1);
-  return String(versions[0]);
-}
-
-function nextAlpha(version: string): string {
-  expect(version).toMatch(ALPHA_LINE);
-  return `0.1.0-alpha.${String(Number(ALPHA_LINE.exec(version)?.[1]) + 1)}`;
-}
-
-/** The literal values as they are spelled in the four sources, read without the script under test. */
-function spelledLiterals(root: string): readonly string[] {
-  const deps = read(root, DEPS);
-  const start = deps.indexOf('const RELEASE_VERSIONS');
-  expect(start).toBeGreaterThanOrEqual(0);
-  const block = deps.slice(start, deps.indexOf('};', start));
-  const releases = [...block.matchAll(/': '([^']+)'/g)].map((match) => String(match[1]));
-  expect(releases.length).toBeGreaterThan(0);
-  const single = (file: string, name: string): string =>
-    String(new RegExp(`const ${name} = '([^']+)'`).exec(read(root, file))?.[1]);
-  return [
-    ...releases,
-    single(RUN, 'CLI_VERSION'),
-    single(PRESETS, 'PLUGIN_VERSION'),
-    single(SCAFFOLD, 'SCAFFOLD_VERSION'),
-  ];
-}
-
-/** Small copies of the four literal sites; `decoy` is spelled in places the sync must not touch. */
-function literalSites(version: string, decoy: string): Readonly<Record<string, string>> {
-  return {
-    [DEPS]: [
-      `// Added in ${decoy}; this comment is not a literal.`,
-      'export const RELEASE_VERSIONS: Readonly<Record<string, string>> = {',
-      `  '@better-effect/core': '${version}',`,
-      `  '@better-effect/wire': '${version}',`,
-      `  '@better-effect/kit': '${version}',`,
-      '};',
-      '',
-      `export const OLDEST_SUPPORTED = '${decoy}';`,
-      '',
-    ].join('\n'),
-    [RUN]: [
-      '/** Version of this CLI as written into reports. */',
-      `export const CLI_VERSION = '${version}';`,
-      '',
-      `export const REPORT_FORMAT = '${decoy}';`,
-      '',
-    ].join('\n'),
-    [PRESETS]: [
-      "export const PLUGIN_PREFIX = '@better-effect';",
-      '',
-      `const PLUGIN_VERSION = '${version}';`,
-      `export const meta = { name: PLUGIN_PREFIX, version: PLUGIN_VERSION, since: '${decoy}' };`,
-      '',
-    ].join('\n'),
-    [SCAFFOLD]: [
-      `const SCAFFOLD_VERSION = '${version}';`,
-      '',
-      `export const manifest = { version: SCAFFOLD_VERSION, schema: '${decoy}' };`,
-      '',
-    ].join('\n'),
-  };
-}
-
-function packageManifest(name: string, version: string): string {
-  return json({ name: `@better-effect/${name}`, version });
-}
-
-/** A small workspace that meets every precondition of a release run at `version`. */
-function releaseTree(version: string, overrides: Files = {}): Files {
-  return {
-    'package.json': json({ name: 'better-effect', version: '0.1.0', private: true }),
-    'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
-    [CONFIG]: json(VALID_CONFIG),
-    [PRE]: json({ mode: 'pre', tag: 'alpha' }),
-    [PENDING]: PATCH,
-    'packages/core/package.json': packageManifest('core', version),
-    'packages/core/CHANGELOG.md': '# @better-effect/core\n',
-    'packages/wire/package.json': packageManifest('wire', version),
-    'packages/internal/package.json': json({
-      name: '@better-effect/internal',
-      private: true,
-      version: '9.9.9',
-    }),
-    ...literalSites(version, OLD),
-    ...overrides,
-  };
-}
-
-function setGroup(root: string, version: string): void {
-  write(root, 'packages/core/package.json', packageManifest('core', version));
-  write(root, 'packages/wire/package.json', packageManifest('wire', version));
-}
-
-/** What a real run does to the tree: new versions, changelogs and the consumed changeset. */
-function consume(root: string, version: string): void {
-  setGroup(root, version);
-  write(root, 'packages/core/CHANGELOG.md', `# @better-effect/core\n\n## ${version}\n`);
-  write(root, 'packages/wire/CHANGELOG.md', `# @better-effect/wire\n\n## ${version}\n`);
-  mkdirSync(path.dirname(path.join(root, CONSUMED)), { recursive: true });
-  renameSync(path.join(root, PENDING), path.join(root, CONSUMED));
-}
-
-function errorOf(action: () => unknown): string {
-  try {
-    action();
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-  throw new Error('expected the call to throw');
-}
-
-function copyFromRepo(root: string, file: string): void {
-  expect(existsSync(path.join(REPO_ROOT, file))).toBe(true);
-  write(root, file, read(REPO_ROOT, file));
-}
-
-/** The workspace manifests and the changeset configuration; no pending or consumed changeset. */
-function copyWorkspace(): string {
-  const root = tempDir();
-  for (const file of ['pnpm-workspace.yaml', 'package.json', PRE, ...manifestFiles(REPO_ROOT)]) {
-    copyFromRepo(root, file);
-  }
-  copyFromRepo(root, CONFIG);
-  write(root, CONFIG, json({ ...readObject(root, CONFIG), format: false }));
-  return root;
+  return files.map((file) => path.relative(root, path.resolve(root, file))).toSorted();
 }
 
 function runRealChangesetVersion(root: string): void {
@@ -309,20 +76,21 @@ describe('release-versions: the repository', () => {
   });
 
   it('[RV-05] has no pending major changeset', () => {
-    expect(majorChangesets(REPO_ROOT)).toEqual([]);
+    expect(majorChangesets(REPO_ROOT)).toStrictEqual([]);
   });
 
   it('[RV-08] spells the group version in every literal', () => {
     const version = readGroupVersion(REPO_ROOT);
     const constants = readVersionConstants(REPO_ROOT);
-    expect(relativeSorted(REPO_ROOT, [...new Set(constants.map((entry) => entry.file))])).toEqual(
-      [...SITES].sort(),
-    );
-    expect(constants.map((entry) => entry.name)).toEqual(
-      expect.arrayContaining(['CLI_VERSION', 'PLUGIN_VERSION', 'SCAFFOLD_VERSION']),
-    );
-    expect([...new Set(constants.map((entry) => entry.version))]).toEqual([version]);
-    expect([...new Set(spelledLiterals(REPO_ROOT))]).toEqual([version]);
+    expect(
+      relativeSorted(REPO_ROOT, [...new Set(constants.map((entry) => entry.file))]),
+    ).toStrictEqual([...SITES].toSorted());
+    const names = constants.map((entry) => entry.name);
+    expect(
+      ['CLI_VERSION', 'PLUGIN_VERSION', 'SCAFFOLD_VERSION'].filter((name) => !names.includes(name)),
+    ).toStrictEqual([]);
+    expect([...new Set(constants.map((entry) => entry.version))]).toStrictEqual([version]);
+    expect([...new Set(spelledLiterals(REPO_ROOT))]).toStrictEqual([version]);
     const scaffolded = renderPackage({
       name: 'probe',
       kind: 'package',
@@ -336,11 +104,10 @@ describe('release-versions: the repository', () => {
     const root = readObject(REPO_ROOT, 'package.json');
     expect(root['scripts']).toMatchObject({
       changeset: 'changeset',
-      'release:version': 'node tools/scripts/release-version.ts',
+      'release:version': 'nx run tools-release-version:run',
     });
-    expect(Object.keys(root['devDependencies'] as Readonly<Record<string, string>>)).toContain(
-      '@changesets/cli',
-    );
+    const developed = root['devDependencies'];
+    expect(isRecord(developed) ? Object.keys(developed) : []).toContain('@changesets/cli');
     expect(readObject(REPO_ROOT, 'node_modules/@changesets/cli/package.json')['version']).toBe(
       '3.1.0',
     );
@@ -387,17 +154,17 @@ describe('release-versions: the real changeset version', () => {
     const before = snapshot(root);
     const changed = bootstrapAlpha(root);
     const after = snapshot(root);
-    const expected = [...members, ...SITES].sort();
-    expect(relativeSorted(root, changed)).toEqual(expected);
+    const expected = [...members, ...SITES].toSorted();
+    expect(relativeSorted(root, changed)).toStrictEqual(expected);
     expect(
       Object.keys({ ...before, ...after })
         .filter((file) => before[file] !== after[file])
-        .sort(),
-    ).toEqual(expected);
-    expect(publicVersions(root)).toEqual(['0.1.0-alpha.0']);
-    expect([...new Set(spelledLiterals(root))]).toEqual(['0.1.0-alpha.0']);
+        .toSorted(),
+    ).toStrictEqual(expected);
+    expect(publicVersions(root)).toStrictEqual(['0.1.0-alpha.0']);
+    expect([...new Set(spelledLiterals(root))]).toStrictEqual(['0.1.0-alpha.0']);
     runRealChangesetVersion(root);
-    expect(publicVersions(root)).toEqual(['0.1.0-alpha.1']);
+    expect(publicVersions(root)).toStrictEqual(['0.1.0-alpha.1']);
   });
 });
 
@@ -440,13 +207,18 @@ describe('release-versions: reading', () => {
   it('[RV-06] ignores a private package', () => {
     expect(readGroupVersion(makeTree(releaseTree(OLD)))).toBe(OLD);
   });
+
+  it('[RV-23] [regression] ignores a private tool package under packages/tools', () => {
+    const root = makeTree(releaseTree(OLD, nestedTool('0.1.0-alpha.0')));
+    expect(readGroupVersion(root)).toBe(OLD);
+  });
 });
 
 describe('release-versions: the literal sync', () => {
   it('[RV-07] rewrites every literal and nothing else', () => {
     const root = makeTree(literalSites(OLD, OLD));
     const changed = syncVersionConstants(root, NEXT);
-    expect(relativeSorted(root, changed)).toEqual([...SITES].sort());
+    expect(relativeSorted(root, changed)).toStrictEqual([...SITES].toSorted());
     for (const [file, content] of Object.entries(literalSites(NEXT, OLD))) {
       expect(read(root, file)).toBe(content);
     }
@@ -464,400 +236,34 @@ describe('release-versions: the literal sync', () => {
       const root = makeTree({ ...sites, [file]: String(sites[file]).replaceAll(name, 'MOVED') });
       const before = snapshot(root);
       expect(errorOf(() => syncVersionConstants(root, NEXT))).toContain(path.basename(file));
-      expect(snapshot(root)).toEqual(before);
+      expect(snapshot(root)).toStrictEqual(before);
     });
 
     it(`[RV-09] writes nothing when the file of ${name} is missing`, () => {
       const root = makeTree({ ...literalSites(OLD, OLD), [file]: null });
       const before = snapshot(root);
       expect(errorOf(() => syncVersionConstants(root, NEXT))).toContain(path.basename(file));
-      expect(snapshot(root)).toEqual(before);
+      expect(snapshot(root)).toStrictEqual(before);
     });
   }
-});
 
-interface Refusal {
-  readonly label: string;
-  readonly files: Files;
-  readonly reason: RegExp;
-}
-
-function withoutCommit(): string {
-  const entries = Object.entries(VALID_CONFIG).filter(([key]) => key !== 'commit');
-  return json(Object.fromEntries(entries));
-}
-
-function siteWithout(version: string, file: string, name: string): Files {
-  return { [file]: String(literalSites(version, OLD)[file]).replaceAll(name, 'MOVED') };
-}
-
-describe('release-versions: a release run', () => {
-  it('[RV-10] calls the runner once and then moves the literals', () => {
-    const root = makeTree(releaseTree(OLD));
-    const calls: string[] = [];
-    const result = releaseVersion(root, (cwd) => {
-      calls.push(path.resolve(cwd));
-      consume(cwd, NEXT);
-    });
-    expect(calls).toEqual([root]);
-    expect(result).toBe(NEXT);
-    for (const [file, content] of Object.entries(literalSites(NEXT, OLD))) {
-      expect(read(root, file)).toBe(content);
-    }
-    expect(existsSync(path.join(root, CONSUMED))).toBe(true);
+  it('[RV-24] a version record written with Object.freeze ends at its own closing brace', () => {
+    const frozenRecord = [
+      'export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({',
+      `  '@better-effect/core': '${OLD}',`,
+      '});',
+      '',
+      "export const DepSource = { kind: 'registry', mode: 'tarballs' };",
+      '',
+    ].join('\n');
+    const root = makeTree({ ...literalSites(OLD, OLD), [DEPS]: frozenRecord });
+    syncVersionConstants(root, NEXT);
+    expect(read(root, DEPS)).toBe(frozenRecord.replaceAll(`'${OLD}'`, `'${NEXT}'`));
   });
 
-  it('[RV-10] runs the real changeset version when no runner is given', () => {
-    const root = copyWorkspace();
-    for (const file of SITES) {
-      copyFromRepo(root, file);
-    }
-    symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
-    write(root, PENDING, PATCH);
-    const expected = nextAlpha(singleVersion(root));
-    expect(releaseVersion(root)).toBe(expected);
-    expect(publicVersions(root)).toEqual([expected]);
-    expect([...new Set(spelledLiterals(root))]).toEqual([expected]);
-    expect(existsSync(path.join(root, CONSUMED))).toBe(true);
-  });
-
-  const refusals: readonly Refusal[] = [
-    {
-      label: 'no config.json',
-      files: releaseTree(OLD, { [CONFIG]: null }),
-      reason: /config\.json/,
-    },
-    {
-      label: 'a config.json that is not JSON',
-      files: releaseTree(OLD, { [CONFIG]: '{ "commit": false,' }),
-      reason: /config\.json/,
-    },
-    {
-      label: 'commit true',
-      files: releaseTree(OLD, { [CONFIG]: json({ ...VALID_CONFIG, commit: true }) }),
-      reason:
-        /\.changeset\/config\.json: commit must be false, got true; release:version never commits/,
-    },
-    {
-      label: 'commit absent',
-      files: releaseTree(OLD, { [CONFIG]: withoutCommit() }),
-      reason:
-        /\.changeset\/config\.json: commit must be false, got .+; release:version never commits/,
-    },
-    { label: 'no pre.json', files: releaseTree(OLD, { [PRE]: null }), reason: /pre/i },
-    {
-      label: 'another prerelease mode',
-      files: releaseTree(OLD, { [PRE]: json({ mode: 'exit', tag: 'alpha' }) }),
-      reason: /pre/i,
-    },
-    {
-      label: 'another tag',
-      files: releaseTree(OLD, { [PRE]: json({ mode: 'pre', tag: 'beta' }) }),
-      reason: /alpha|beta/,
-    },
-    {
-      label: 'a pending major',
-      files: releaseTree(OLD, {
-        '.changeset/big-owl.md': changeset("'@better-effect/core': major", 'Large.'),
-      }),
-      reason: /big-owl/,
-    },
-    {
-      label: 'a pending major written as a quoted value',
-      files: releaseTree(OLD, {
-        '.changeset/big-elk.md': changeset(`'@better-effect/core': "major"`, 'Large.'),
-      }),
-      reason: /big-elk/,
-    },
-    {
-      label: 'differing group versions',
-      files: releaseTree(OLD, { 'packages/wire/package.json': packageManifest('wire', NEXT) }),
-      reason: /@better-effect\/wire/,
-    },
-    { label: 'everything at 0.1.0', files: releaseTree('0.1.0'), reason: /--bootstrap-alpha/ },
-    {
-      label: 'a group at 0.1.1-alpha.0',
-      files: releaseTree('0.1.1-alpha.0'),
-      reason: /0\.1\.1-alpha\.0/,
-    },
-    { label: 'a group at 0.2.0', files: releaseTree('0.2.0'), reason: /0\.2\.0/ },
-    {
-      label: 'a missing literal',
-      files: releaseTree(OLD, siteWithout(OLD, RUN, 'CLI_VERSION')),
-      reason: /run\.ts|CLI_VERSION/,
-    },
-    {
-      label: 'a literal that differs',
-      files: releaseTree(OLD, { [PRESETS]: String(literalSites(NEXT, OLD)[PRESETS]) }),
-      reason: /presets\.ts|PLUGIN_VERSION/,
-    },
-    {
-      label: 'one RELEASE_VERSIONS entry that differs',
-      files: releaseTree(OLD, {
-        [DEPS]: String(literalSites(OLD, OLD)[DEPS]).replace(
-          `'@better-effect/kit': '${OLD}'`,
-          `'@better-effect/kit': '${NEXT}'`,
-        ),
-      }),
-      reason: /deps\.ts|RELEASE_VERSIONS/,
-    },
-  ];
-  for (const refusal of refusals) {
-    it(`[RV-10] refuses ${refusal.label} before the runner`, () => {
-      const root = makeTree(refusal.files);
-      const before = snapshot(root);
-      let calls = 0;
-      const message = errorOf(() =>
-        releaseVersion(root, () => {
-          calls += 1;
-        }),
-      );
-      expect(message).toMatch(refusal.reason);
-      expect(calls).toBe(0);
-      expect(snapshot(root)).toEqual(before);
-    });
-  }
-
-  const failures: readonly (readonly [string, VersionRunner, RegExp])[] = [
-    [
-      'the runner throws midway',
-      (root) => {
-        consume(root, NEXT);
-        throw new Error('runner exploded');
-      },
-      /runner exploded/,
-    ],
-    [
-      'the literal sync fails afterwards',
-      (root) => {
-        consume(root, NEXT);
-        write(root, RUN, 'export const MOVED = 1;\n');
-      },
-      /run\.ts|CLI_VERSION/,
-    ],
-    [
-      'the runner moves only some packages',
-      (root) => {
-        consume(root, NEXT);
-        write(root, 'packages/wire/package.json', packageManifest('wire', OLD));
-      },
-      /@better-effect\/wire/,
-    ],
-    [
-      'the runner leaves the alpha line',
-      (root) => {
-        consume(root, '0.1.1-alpha.0');
-      },
-      /changeset version produced 0\.1\.1-alpha\.0, which is off the 0\.1\.0-alpha\.N line; the tree is restored/,
-    ],
-  ];
-  for (const [label, runner, reason] of failures) {
-    it(`[RV-14] restores the tree byte for byte when ${label}`, () => {
-      const edited = `// uncommitted edit\n${String(literalSites(OLD, OLD)[DEPS])}`;
-      const root = makeTree(releaseTree(OLD, { [DEPS]: edited }));
-      const before = snapshot(root);
-      expect(errorOf(() => releaseVersion(root, runner))).toMatch(reason);
-      expect(snapshot(root)).toEqual(before);
-    });
-  }
-});
-
-describe('release-versions: the bootstrap', () => {
-  const base = (overrides: Files = {}): Files => releaseTree('0.1.0', overrides);
-  const refusals: readonly Refusal[] = [
-    { label: 'no pre.json', files: base({ [PRE]: null }), reason: /pre/i },
-    {
-      label: 'another prerelease mode',
-      files: base({ [PRE]: json({ mode: 'exit', tag: 'alpha' }) }),
-      reason: /pre/i,
-    },
-    {
-      label: 'another tag',
-      files: base({ [PRE]: json({ mode: 'pre', tag: 'beta' }) }),
-      reason: /alpha|beta/,
-    },
-    {
-      label: 'one manifest at another version',
-      files: base({ 'packages/wire/package.json': packageManifest('wire', '0.1.1') }),
-      reason: /wire/,
-    },
-    {
-      label: 'a consumed changeset',
-      files: base({ '.changeset/pre/old-fox.md': PATCH }),
-      reason: /old-fox|\.changeset\/pre|consumed/,
-    },
-    {
-      label: 'a missing literal',
-      files: base(siteWithout('0.1.0', RUN, 'CLI_VERSION')),
-      reason: /run\.ts|CLI_VERSION/,
-    },
-    {
-      label: 'a literal that is not 0.1.0',
-      files: base({ [PRESETS]: String(literalSites('0.0.9', OLD)[PRESETS]) }),
-      reason: /presets\.ts|PLUGIN_VERSION/,
-    },
-  ];
-  for (const refusal of refusals) {
-    it(`[RV-13] refuses ${refusal.label} and writes nothing`, () => {
-      const root = makeTree(refusal.files);
-      const before = snapshot(root);
-      expect(errorOf(() => bootstrapAlpha(root))).toMatch(refusal.reason);
-      expect(snapshot(root)).toEqual(before);
-    });
-  }
-
-  it('[RV-13] refuses a second run and writes nothing', () => {
-    const root = makeTree(base());
-    bootstrapAlpha(root);
-    const before = snapshot(root);
-    expect(errorOf(() => bootstrapAlpha(root))).toMatch(/0\.1\.0/);
-    expect(snapshot(root)).toEqual(before);
-  });
-});
-
-/** The value `action` throws, whatever it is. */
-function caughtFrom(action: () => unknown): unknown {
-  try {
-    action();
-  } catch (error) {
-    return error;
-  }
-  throw new Error('expected the call to throw');
-}
-
-/** A temp tree that holds nothing but a copy of the script, so a broken guard releases nothing. */
-function scriptCopy(): string {
-  const root = makeTree({ 'package.json': json({ type: 'module' }) });
-  mkdirSync(path.join(root, path.dirname(SCRIPT)), { recursive: true });
-  copyFileSync(path.join(REPO_ROOT, SCRIPT), path.join(root, SCRIPT));
-  return root;
-}
-
-function runNode(root: string, args: readonly string[], input = '') {
-  return spawnSync(process.execPath, args, {
-    cwd: root,
-    input,
-    encoding: 'utf8',
-    timeout: COMMAND_TIMEOUT_MS,
-  });
-}
-
-describe('release-versions: bump forms', () => {
-  const indented: readonly (readonly [string, string])[] = [
-    ['bare', '  major'],
-    ['in double quotes', '  "major"'],
-    ['in single quotes', "  'major'"],
-    ['after a comment line', '  # why\n  major'],
-  ];
-  for (const [label, bump] of indented) {
-    it(`[RV-15] [regression] names a major written ${label} on an indented line`, () => {
-      const bumps = `'@better-effect/wire':\n${bump}`;
-      const root = makeTree({ [MAJOR_FILE]: changeset(bumps, 'Large.') });
-      expect(majorChangesets(root)).toEqual([MAJOR_FILE]);
-    });
-  }
-
-  const major = (bumps: string): string => changeset(bumps, 'Large.');
-  const unjudged: readonly (readonly [string, string])[] = [
-    ['a flow map', major("{'@better-effect/core': major}")],
-    ['a block scalar', major("'@better-effect/core': |-\n  major")],
-    [
-      'an anchor with an alias',
-      major("'@better-effect/core': &bump major\n'@better-effect/wire': *bump"),
-    ],
-    ['a tag', major("'@better-effect/core': !!str major")],
-    ['an escape', major(String.raw`'@better-effect/core': "maj\x6Fr"`)],
-    ['a question mark key', major("? '@better-effect/core'\n: major")],
-    ['an indented map', major("  '@better-effect/core': major\n  '@better-effect/wire': major")],
-    ['text before the first fence', `A note.\n${major("'@better-effect/core': major")}`],
-  ];
-  for (const [label, content] of unjudged) {
-    it(`[RV-16] [regression] stops on ${label} and names the file`, () => {
-      const root = makeTree({ [MAJOR_FILE]: content });
-      expect(errorOf(() => majorChangesets(root))).toContain(MAJOR_FILE);
-    });
-  }
-
-  it('[RV-17] [regression] reads an empty front matter as no release', () => {
-    const root = makeTree({ [MAJOR_FILE]: '---\n---\n\nNothing to release.\n' });
-    expect(majorChangesets(root)).toEqual([]);
-  });
-});
-
-describe('release-versions: the restore', () => {
-  it('[RV-18] [regression] does not write a path whose bytes did not change', () => {
-    const root = makeTree(releaseTree(OLD));
-    const unchanged = path.join(root, DEPS);
-    chmodSync(unchanged, READ_ONLY);
-    utimesSync(unchanged, PAST, PAST);
-    const before = snapshot(root);
-    const failure = new Error('runner exploded');
-    const caught = caughtFrom(() =>
-      releaseVersion(root, () => {
-        consume(root, NEXT);
-        throw failure;
-      }),
-    );
-    expect(caught).toBe(failure);
-    expect(snapshot(root)).toEqual(before);
-    expect(statSync(unchanged).mtimeMs).toBe(PAST.getTime());
-  });
-
-  it('[RV-19] [regression] names a path it cannot restore and still restores the later ones', () => {
-    const root = makeTree(releaseTree(OLD));
-    const failure = new Error('runner exploded');
-    const caught = caughtFrom(() =>
-      releaseVersion(root, () => {
-        rmSync(path.join(root, RUN));
-        write(root, `${RUN}/occupied.txt`, 'a folder now\n');
-        write(root, PRESETS, 'export const overwritten = 1;\n');
-        write(root, SCAFFOLD, 'export const overwritten = 2;\n');
-        throw failure;
-      }),
-    );
-    expect(caught).toBeInstanceOf(AggregateError);
-    expect(caught instanceof Error ? caught.message : '').toContain(RUN);
-    expect(caught instanceof Error ? caught.cause : undefined).toBe(failure);
-    const sites = literalSites(OLD, OLD);
-    expect(read(root, PRESETS)).toBe(sites[PRESETS]);
-    expect(read(root, SCAFFOLD)).toBe(sites[SCAFFOLD]);
-  });
-});
-
-describe('release-versions: how the script starts', () => {
-  const imports = (root: string): string =>
-    `await import(${JSON.stringify(pathToFileURL(path.join(root, SCRIPT)).href)});`;
-  const starts: readonly (readonly [string, (root: string) => ReturnType<typeof runNode>])[] = [
-    [
-      'standard input',
-      (root) => runNode(root, [QUIET_LOADER, '--input-type=module', '-'], imports(root)),
-    ],
-    [
-      'eval mode with a missing path',
-      (root) => {
-        const missing = path.join(root, 'missing');
-        return runNode(root, [QUIET_LOADER, '--input-type=module', '-e', imports(root), missing]);
-      },
-    ],
-  ];
-  for (const [label, start] of starts) {
-    it(`[RV-20] [regression] runs nothing when imported from ${label}`, () => {
-      const result = start(scriptCopy());
-      expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual({
-        status: 0,
-        stdout: '',
-        stderr: '',
-      });
-    });
-  }
-
-  it('[RV-21] [regression] reports an unknown argument by its own path and through a link', () => {
-    const root = scriptCopy();
-    symlinkSync(path.join(root, path.dirname(SCRIPT)), path.join(root, 'linked'), 'dir');
-    for (const script of [SCRIPT, path.join('linked', path.basename(SCRIPT))]) {
-      const result = runNode(root, [path.join(root, script), '--nope']);
-      expect({ script, status: result.status }).toEqual({ script, status: 2 });
-      expect(result.stderr).toContain(USAGE);
-    }
+  it('[RV-25] [regression] a plain object record still ends at its closing brace', () => {
+    const root = makeTree(literalSites(OLD, OLD));
+    syncVersionConstants(root, NEXT);
+    expect(read(root, DEPS)).toBe(literalSites(NEXT, OLD)[DEPS]);
   });
 });

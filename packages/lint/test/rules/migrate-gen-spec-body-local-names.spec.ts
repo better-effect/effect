@@ -51,8 +51,8 @@ function genCase(
 }
 
 const recoveredMissing = [
-  `<{ errors: Exclude<ErrorOf<${q('fanOut')}>, { readonly name: 'Missing' }> | ErrorOf<${q('onMissing')}>;`,
-  `deps: Deps<${q('fanOut')}> & ReturnedDeps<${q('onMissing')}> }>`,
+  `<{ errors: Exclude<ErrorOf<${q('fanOut')}>, { readonly name: 'Missing' }>;`,
+  `deps: Deps<${q('fanOut')}> }>`,
 ].join(' ');
 
 const genInvalid: InvalidCase[] = [
@@ -101,7 +101,7 @@ const genInvalid: InvalidCase[] = [
     ),
   },
   genCase(
-    'a recover by an imported named handler keeps the recovered entries',
+    'a recover by an imported named handler states the recovered errors only',
     'charlie',
     [returns('recover(fanOut(e), { Missing: onMissing })')],
     recoveredMissing,
@@ -119,13 +119,13 @@ const genInvalid: InvalidCase[] = [
     '',
   ),
   genCase(
-    'a recover by a body-local named handler keeps the operand deps only (invalid)',
+    'a recover by a body-local named handler states the recovered errors only',
     'foxtrot',
     [
       kept("  const onMissing = () => lookup('k');"),
       returns('recover(fanOut(e), { Missing: onMissing })'),
     ],
-    operandOnly,
+    recoveredMissing,
   ),
   genCase(
     'an Effect.catchTag with a body-local handler keeps the operand deps only (invalid)',

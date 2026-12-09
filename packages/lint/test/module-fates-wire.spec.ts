@@ -38,7 +38,7 @@ function importMessages(source: string): readonly string[] {
 
 describe('the ManagedRuntime module fate', () => {
   it('[MF-01] the ManagedRuntime fate names a module-level wire that does not retry a failed build', () => {
-    expect(MODULE_FATES.find((fate) => fate.module === 'ManagedRuntime')).toEqual({
+    expect(MODULE_FATES.find((fate) => fate.module === 'ManagedRuntime')).toStrictEqual({
       module: 'ManagedRuntime',
       disposition: 'package',
       target: TARGET,
@@ -54,7 +54,7 @@ describe('the ManagedRuntime module fate', () => {
     const entries = MAPPING.filter(
       (entry) => entry.replacement.includes(RETIRED_IDIOM) || entry.target.includes(RETIRED_IDIOM),
     ).map((entry) => entry.key);
-    expect([...fates, ...entries]).toEqual([]);
+    expect([...fates, ...entries]).toStrictEqual([]);
   });
 
   it('[MF-03] moduleFate gives the package disposition and the new target for ManagedRuntime', () => {
@@ -62,14 +62,14 @@ describe('the ManagedRuntime module fate', () => {
   });
 
   it('[MF-04] a ManagedRuntime member without a migration is told the wire and run rewrite', () => {
-    expect(importMessages(UNMAPPED_RUNTIME_MEMBER)).toEqual([RUNTIME_REWRITE]);
+    expect(importMessages(UNMAPPED_RUNTIME_MEMBER)).toStrictEqual([RUNTIME_REWRITE]);
   });
 
   it('[MF-05] [regression] ManagedRuntime.make keeps its automatic migration, so no hand rewrite is reported', () => {
-    expect(importMessages(MAPPED_RUNTIME_MEMBER)).toEqual([]);
+    expect(importMessages(MAPPED_RUNTIME_MEMBER)).toStrictEqual([]);
   });
 
   it('[MF-06] [regression] an unmapped member of another module keeps the general hand rewrite', () => {
-    expect(importMessages(UNMAPPED_EFFECT_MEMBER)).toEqual([GENERAL_REWRITE]);
+    expect(importMessages(UNMAPPED_EFFECT_MEMBER)).toStrictEqual([GENERAL_REWRITE]);
   });
 });

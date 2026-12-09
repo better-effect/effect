@@ -16,7 +16,7 @@ export const STATUSES: readonly string[] = ['built', 'backlog'];
 
 export const PRESETS: readonly string[] = ['recommended', 'strict', 'migrate-from-effect', 'typed'];
 
-export const HOSTS: readonly string[] = ['eslint', 'rslint', 'oxlint'];
+export const HOSTS: readonly string[] = ['eslint', 'oxlint'];
 
 export const GATES: readonly string[] = ['root', 'changed'];
 
@@ -114,7 +114,7 @@ export const PLAN_IDS: readonly string[] = [
   'suggest-extract',
   'no-platform-duplicate',
   'no-unsafe-transient',
-  'no-raw-throwing-call',
+  'no-raw-library-call',
   'no-effect-import',
   'explicit-scope-exit',
   'no-instant-network-retry',
@@ -164,14 +164,16 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-comments': 'D1 DL-216 and DL-217',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
   'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
-  'no-raw-throwing-call': 'lint-and-tooling-plan §3.2 #49',
+  'no-raw-library-call': 'lint-and-tooling-plan §3.2e #64',
   'no-unsafe-transient': 'lint-and-tooling-plan §3.2 #48',
   'unwrap-at-edges': 'lint-and-tooling-plan §3.2c #57',
   'no-underscore-tag': 'lint-and-tooling-plan §3.2c #58',
   'no-unused-deps': 'lint-and-tooling-plan §3.2c #59',
   'no-runtime-sniffing': 'G8-platform-conventions PC-011',
   'kernel-boundary': 'D1 DL-191',
+  'no-raw-throw': '#2593',
   'airlock-at-edges': 'D1 DL-196',
+  'no-foreign-fail': 'D1 DL-333',
   'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
   'no-weakmap-side-table': 'D1 DL-226',
 };
@@ -193,6 +195,7 @@ export const REPO_ONLY_IDS: readonly string[] = [
   'no-top-level-await',
   'no-runtime-sniffing',
   'kernel-boundary',
+  'no-raw-throw',
   'airlock-at-edges',
   'no-magic-option-values',
   'no-weakmap-side-table',

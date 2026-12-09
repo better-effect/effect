@@ -18,5 +18,6 @@ export type { EndingContext, EndingKind, EndingRecord, EndingSink } from './endi
 export { NO_ENDINGS_MESSAGE, combineEndings, endWith } from './combine.ts';
 export type { CombinedEnding, ObservedEnding } from './combine.ts';
 export { DEFAULT_DETACH_GRACE_MS, JOIN_LIST, detachedSignalOf, joinable, sinkOf } from './join.ts';
-export type { Work } from './join.ts';
+export type { Work } from '../types.ts';
 export { runReturned } from './returned.ts';
+export { retryAfterOf } from './retry-after.ts';

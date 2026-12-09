@@ -1,8 +1,8 @@
-import type { Result } from '../result.ts';
-import type { RunContext } from '../types.ts';
+import { isFunction, propertyOf } from '../guards.ts';
+import { panic } from '../panic.ts';
+import type { RunContext, Work } from '../types.ts';
 import { NEVER_ABORTED_SIGNAL, REAL_CLOCK } from './context.ts';
 
-export type Work = Promise<Result<unknown, unknown>>;
 export const DEFAULT_DETACH_GRACE_MS = 30_000;
 
 export const JOIN_LIST: unique symbol = Symbol.for('@better-effect/core/join');
@@ -17,12 +17,11 @@ interface Join {
 type JoinContext = RunContext & { readonly [JOIN_LIST]?: Join };
 
 function isJoin(value: unknown): value is Join {
-  if (typeof value !== 'object' || value === null) return false;
   return (
-    Reflect.get(value, 'work') instanceof Set &&
-    typeof Reflect.get(value, 'signal') === 'function' &&
-    typeof Reflect.get(value, 'stop') === 'function' &&
-    typeof Reflect.get(value, 'users') === 'number'
+    propertyOf(value, 'work') instanceof Set &&
+    isFunction(propertyOf(value, 'signal')) &&
+    isFunction(propertyOf(value, 'stop')) &&
+    typeof propertyOf(value, 'users') === 'number'
   );
 }
 
@@ -38,7 +37,7 @@ export function sinkOf(ctx: RunContext): (work: Work) => void {
     ctx.waitUntil ??
     ((work) => {
       if (join === undefined) {
-        throw new TypeError('waitUntil needs a host sink or a run()');
+        return panic(new TypeError('waitUntil needs a host sink or a run()'));
       }
       join.work.add(work);
     })
@@ -55,7 +54,7 @@ export function detachedSignalOf(ctx: RunContext): AbortSignal {
 function checkedGrace(ctx: RunContext | undefined): number {
   const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE_MS;
   if (!(grace >= 0)) {
-    throw new RangeError('detachGraceMs must be 0 or more (Infinity waits)');
+    return panic(new RangeError('detachGraceMs must be 0 or more (Infinity waits)'));
   }
   return grace;
 }

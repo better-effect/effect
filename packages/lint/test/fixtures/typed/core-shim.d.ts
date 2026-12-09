@@ -53,7 +53,6 @@ declare module '@better-effect/core' {
     spawn<A, E>(op: Op<A, E>): Promise<A>;
   }
   export function scope<A, E = never>(body: (scope: Scope) => Promise<A>): Op<A, E>;
-  export function airlock<E>(options: {
-    readonly classify: (error: unknown) => E;
-  }): <A>(call: (signal: AbortSignal) => Promise<A>) => Op<A, E>;
+  export type Airlock<E> = <A>(call: (signal: AbortSignal) => Promise<A>) => Op<A, E>;
+  export function airlock<E>(options: { readonly classify: (error: unknown) => E }): Airlock<E>;
 }

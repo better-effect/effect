@@ -1,15 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noResultInFactoryRule } from '../../src/rules/no-result-in-factory.ts';
 
-// No fix and no suggestion (`output: null`, no `suggestions` key). The feature shows each source without imports
-// (stated in the Background): every case prepends a head and the positions below are the feature's positions
-// shifted by the head length. The valid form of the typed build failure is `(_, { fail }) => fail(...)`, the
-// factory context being the second parameter (BDD Findings of T-954). Each expected report names the text it
-// covers; `invalid1` checks that text at the position, so a wrong column fails at load. Syntax only.
 const lines = (...rows: string[]): string => rows.join('\n');
 const NAME = 'no-result-in-factory';
 
@@ -33,7 +29,6 @@ const DECLS = [
 const WIRE = "import { wire } from '@better-effect/wire';";
 const HEAD = [WIRE, "import { ok, err } from '@better-effect/core';", ...DECLS];
 
-/** One expected report: position in the feature source and covered text. */
 type Hit = readonly [line: number, column: number, covering: string];
 
 function reports(
@@ -44,7 +39,7 @@ function reports(
   return hits.map(([line, column, covering]) => {
     const row = body[line - 1] ?? '';
     if (!row.startsWith(covering, column - 1)) {
-      throw new Error(`bad position ${String(line)}:${String(column)} "${covering}"`);
+      panic(new Error(`bad position ${String(line)}:${String(column)} "${covering}"`));
     }
     return { messageId: 'resultInFactory', line: head.length + line, column };
   });
