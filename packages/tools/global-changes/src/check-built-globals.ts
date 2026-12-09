@@ -2,6 +2,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { err, ok } from '@better-effect/kernel';
+import { errorMessage } from '@better-effect/kernel/guards';
 import type { SyncResult } from '@better-effect/kernel';
 import { pathExists } from './airlocks/global-changes-io.ts';
 import { GlobalProbeError } from './errors.ts';
@@ -89,10 +90,6 @@ function runGate(cwd: string): SyncResult<number, GlobalProbeError> {
   return ok(report(entries.value.length, findings.value));
 }
 
-function textOf(thrown: unknown): string {
-  return thrown instanceof Error ? thrown.message : String(thrown);
-}
-
 export function main(args: readonly string[], cwd: string): number {
   if (args.length > 0) {
     console.error(USAGE);
@@ -100,6 +97,6 @@ export function main(args: readonly string[], cwd: string): number {
   }
   const settled = runGate(cwd);
   if (settled.kind === 'ok') return settled.value;
-  console.error(settled.kind === 'failure' ? settled.error.message : textOf(settled.defect));
+  console.error(settled.kind === 'failure' ? settled.error.message : errorMessage(settled.defect));
   return EXIT_ERROR;
 }

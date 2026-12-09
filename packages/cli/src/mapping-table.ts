@@ -2,6 +2,7 @@ import { attempt } from './airlocks/attempt.ts';
 import { isRecord } from './codemod-rules.ts';
 import type { MappingRow } from './report.ts';
 import type { GeneratedNameRow } from './report-sites.ts';
+import { isArray } from '@better-effect/kernel/guards';
 
 export const MAPPINGS_HASH_UNAVAILABLE = 'unavailable';
 
@@ -18,10 +19,6 @@ const OUTCOMES: readonly MappingRow['outcome'][] = Object.freeze([
 ]);
 const CONFIDENCES: readonly MappingRow['confidence'][] = Object.freeze(['high', 'medium', 'low']);
 
-function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
-}
-
 function isSet(value: unknown): value is ReadonlySet<unknown> {
   return value instanceof Set;
 }
@@ -35,7 +32,7 @@ function isConfidence(value: unknown): value is MappingRow['confidence'] {
 }
 
 function strings(value: unknown): readonly string[] {
-  return isList(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  return isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
 function rowOf(entry: unknown): readonly [string, MappingRow] | undefined {
@@ -79,7 +76,7 @@ function tableOf(exported: unknown): MappingTable {
   const table = exportOf(exported, 'MAPPING');
   const hash = exportOf(exported, 'MAPPING_HASH');
   const rows = new Map<string, MappingRow>();
-  for (const entry of isList(table) ? table : []) {
+  for (const entry of isArray(table) ? table : []) {
     const row = rowOf(entry);
     if (row !== undefined) rows.set(row[0], row[1]);
   }
@@ -95,7 +92,7 @@ function winsOf(exported: unknown): ReadonlySet<string> {
 function generatedNamesOf(exported: unknown): readonly GeneratedNameRow[] {
   const names = exportOf(exported, 'GENERATED_NAMES');
   const rows: GeneratedNameRow[] = [];
-  for (const entry of isList(names) ? names : []) {
+  for (const entry of isArray(names) ? names : []) {
     if (!isRecord(entry)) continue;
     const { name, module, typeOnly } = entry;
     if (typeof name === 'string' && typeof module === 'string') {
