@@ -55,7 +55,7 @@ const OUTCOME_LOSS_BAN = Object.freeze({
 } as const);
 
 const DROPPED_VALUE_BAN = Object.freeze({
-  internal: Object.freeze([CHANGED_ON]),
+  internal: CODE_AS_STRING_BAN.internal,
   goal: 'Borrowed: no value or cause is dropped in a promise executor or a rethrow (G1)',
   needs: 'syntax',
   fix: 'none',

@@ -56,6 +56,27 @@ const ROWS: readonly HostRow[] = [
     rules: { eslint: 'prefer-const' },
   },
   {
+    id: 'LH-1792-1',
+    file: 'preserve-caught-error.ts',
+    title: 'a rethrow in catch without the cause is reported by eslint',
+    owner: 'eslint',
+    rules: { oxlint: 'eslint(preserve-caught-error)', eslint: 'preserve-caught-error' },
+  },
+  {
+    id: 'LH-1792-2',
+    file: 'promise-executor-return.ts',
+    title: 'a promise executor that returns a value is reported by eslint',
+    owner: 'eslint',
+    rules: { oxlint: 'eslint(no-promise-executor-return)', eslint: 'no-promise-executor-return' },
+  },
+  {
+    id: 'LH-1792-3',
+    file: 'unsafe-finally.ts',
+    title: '[regression] a return inside finally is reported by eslint',
+    owner: 'eslint',
+    rules: { oxlint: 'eslint(no-unsafe-finally)', eslint: 'no-unsafe-finally' },
+  },
+  {
     id: 'LH-1793-1',
     file: 'param-reassign.ts',
     title: 'assignment to a parameter is reported by eslint',
