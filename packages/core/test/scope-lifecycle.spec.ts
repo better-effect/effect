@@ -21,7 +21,7 @@ describe('core/scope', () => {
       return 'child';
     });
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(child);
         return Promise.resolve(1);
       },
@@ -30,7 +30,7 @@ describe('core/scope', () => {
     const { pending, watcher } = await started(target);
     expect(watcher.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'ok', value: 1 });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
     expect(abortedAfter).toBe(false);
   });
 
@@ -38,18 +38,18 @@ describe('core/scope', () => {
     const log: string[] = [];
     const cleanup = deferred<undefined>();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(watcher('w', log, cleanup.promise));
         return Promise.resolve(1);
       },
       { onExit: 'abort' },
     );
     const { pending, watcher: state } = await started(target);
-    expect(log).toEqual(['w:aborted']);
+    expect(log).toStrictEqual(['w:aborted']);
     expect(state.isDone()).toBe(false);
     cleanup.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'ok', value: 1 });
-    expect(log).toEqual(['w:aborted', 'w:cleanup end']);
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(log).toStrictEqual(['w:aborted', 'w:cleanup end']);
   });
 
   type Build = (body: (s: Scope<never, NoDeps>) => Promise<number>) => Op<number>;
@@ -61,19 +61,19 @@ describe('core/scope', () => {
   for (const [form, build] of defaultForms) {
     it(`[DL-28] without onExit the default is abort (${form})`, async () => {
       const log: string[] = [];
-      const target = build((s) => {
+      const target = build(async (s) => {
         s.spawn(watcher('w', log));
         return Promise.resolve(1);
       });
-      expect(await settledPlain(target)).toEqual({ kind: 'ok', value: 1 });
-      expect(log).toEqual(['w:aborted']);
+      expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
+      expect(log).toStrictEqual(['w:aborted']);
     });
   }
 
   it("[DL-28] a scope with no children ends at once with the body's value", async () => {
     const clock = manualClock();
-    const target = scope(() => Promise.resolve('done'), { onExit: 'join' });
-    expect(await settledPlain(target, { clock })).toEqual({
+    const target = scope(async () => Promise.resolve('done'), { onExit: 'join' });
+    expect(await settledPlain(target, { clock })).toStrictEqual({
       kind: 'ok',
       value: 'done',
     });
@@ -84,7 +84,7 @@ describe('core/scope', () => {
     const log: string[] = [];
     const clock = manualClock();
     const target = scope(
-      (s) => {
+      async (s) => {
         for (let i = 0; i < 4; i += 1) {
           s.spawn(sleeper(`sleeper${String(i)}`, 1000, log, 'done'));
         }
@@ -95,10 +95,10 @@ describe('core/scope', () => {
     const { pending, watcher: state } = await started(target, { clock });
     await clock.advance(500);
     expect(state.isDone()).toBe(false);
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
     await clock.advance(500);
-    expect(await pending).toEqual({ kind: 'ok', value: 1 });
-    expect(log).toEqual(['done', 'done', 'done', 'done']);
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(log).toStrictEqual(['done', 'done', 'done', 'done']);
   });
 
   it('[DL-28] an inner scope is not delayed by a child of an outer scope', async () => {
@@ -108,14 +108,14 @@ describe('core/scope', () => {
     const outer = scope(
       async (s) => {
         s.spawn(watcher('outer-child', log));
-        innerResult = await run(scope(() => Promise.resolve(1), { onExit: 'join' }));
+        innerResult = await run(scope(async () => Promise.resolve(1), { onExit: 'join' }));
         sizeAtInner = s.size;
         return 'outer';
       },
       { onExit: 'abort' },
     );
-    expect(await settledPlain(outer)).toEqual({ kind: 'ok', value: 'outer' });
-    expect(innerResult).toEqual({ kind: 'ok', value: 1 });
+    expect(await settledPlain(outer)).toStrictEqual({ kind: 'ok', value: 'outer' });
+    expect(innerResult).toStrictEqual({ kind: 'ok', value: 1 });
     expect(sizeAtInner).toBe(1);
   });
 
@@ -126,7 +126,7 @@ describe('core/scope', () => {
       async (s) => {
         await using guard = {
           label: 'resource',
-          [Symbol.asyncDispose]: (): Promise<void> => {
+          [Symbol.asyncDispose]: async (): Promise<void> => {
             log.push('resource disposed');
             return Promise.resolve();
           },
@@ -140,7 +140,7 @@ describe('core/scope', () => {
     const { pending } = await started(target, { clock });
     await clock.advance(100);
     await pending;
-    expect(log).toEqual(['resource disposed', 'child done']);
+    expect(log).toStrictEqual(['resource disposed', 'child done']);
   });
 
   it('[DL-28] a resource acquired outside the scope is disposed after every child has ended', async () => {
@@ -148,14 +148,14 @@ describe('core/scope', () => {
     const host = op('host')(async (ctx) => {
       await using guard = {
         label: 'resource',
-        [Symbol.asyncDispose]: (): Promise<void> => {
+        [Symbol.asyncDispose]: async (): Promise<void> => {
           log.push('resource disposed');
           return Promise.resolve();
         },
       };
       const value = await ctx.use(
         scope(
-          (s) => {
+          async (s) => {
             s.spawn(watcher('child', log));
             return Promise.resolve(1);
           },
@@ -165,20 +165,20 @@ describe('core/scope', () => {
       expect(guard.label).toBe('resource');
       return value;
     });
-    expect(await settledPlain(host)).toEqual({ kind: 'ok', value: 1 });
-    expect(log).toEqual(['child:aborted', 'resource disposed']);
+    expect(await settledPlain(host)).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(log).toStrictEqual(['child:aborted', 'resource disposed']);
   });
 
   it("[DL-28] deps and clock of the scope's run reach every child", async () => {
     const clock = manualClock(500);
-    const child = op<{ deps: { tag: string } }>('reader')((ctx) =>
+    const child = op<{ deps: { tag: string } }>('reader')(async (ctx) =>
       Promise.resolve([ctx.deps.tag, ctx.now()] as const),
     );
     const target = scope<Result<readonly [string, number], never>, never, { tag: string }>(
-      (s) => s.spawn(child).done,
+      async (s) => s.spawn(child).done,
     );
     const outcome = await run(settle(target), { tag: 'T' }, { clock });
-    expect(outcome).toEqual({
+    expect(outcome).toStrictEqual({
       kind: 'ok',
       value: { kind: 'ok', value: { kind: 'ok', value: ['T', 500] } },
     });

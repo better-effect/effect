@@ -36,7 +36,7 @@ export async function staleMessages(
 ): Promise<Result<readonly string[], ApiMapError>> {
   const dir = path.join(root, folder);
   const committed = new Set(committedPages(dir));
-  const names = [...new Set([...pages.keys(), ...committed])].sort();
+  const names = [...new Set([...pages.keys(), ...committed])].toSorted();
   const messages: string[] = [];
   for (const name of names) {
     const found = await staleMessage(

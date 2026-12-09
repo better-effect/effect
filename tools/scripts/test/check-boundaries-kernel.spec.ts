@@ -98,12 +98,19 @@ const KERNEL_AS_DEV_DEPENDENCY = {
   optionalDependencies: undefined,
 };
 
+const KERNEL_AS_RUNTIME_DEPENDENCY = {
+  dependencies: WORKSPACE_RANGE,
+  devDependencies: undefined,
+  peerDependencies: undefined,
+  optionalDependencies: undefined,
+};
+
 describe('check-boundaries with the shipped rules and every project of the repository', () => {
   it('[BK-01] every project except the kernel may depend on the kernel', () => {
     const edges = [...PROJECTS.keys()]
       .filter((name) => name !== 'kernel' && name !== 'elsewhere')
       .map((name): Edge => [name, 'kernel']);
-    expect(refusedOf(edges)).toEqual([]);
+    expect(refusedOf(edges)).toStrictEqual([]);
   });
 
   it('[BK-02] [regression] the plugin may still depend on the tooling projects', () => {
@@ -112,7 +119,7 @@ describe('check-boundaries with the shipped rules and every project of the repos
         ['lint', 'cli'],
         ['lint', 'tools'],
       ]),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[BK-03] [regression] a package or the plugin may not depend on another library', () => {
@@ -124,7 +131,7 @@ describe('check-boundaries with the shipped rules and every project of the repos
       ['lint', 'test'],
       ['lint', 'cache'],
     ];
-    expect(acceptedOf(edges)).toEqual([]);
+    expect(acceptedOf(edges)).toStrictEqual([]);
   });
 
   it('[BK-04] [regression] a package may still depend on core and on the test project', () => {
@@ -133,15 +140,15 @@ describe('check-boundaries with the shipped rules and every project of the repos
         ['wire', 'core'],
         ['wire', 'test'],
       ]),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[BK-05] [regression] the kernel and core keep their limits', () => {
-    expect(violationsOf([['kernel', 'core']])).toEqual([
+    expect(violationsOf([['kernel', 'core']])).toStrictEqual([
       'kernel -> core violates rule type:kernel',
     ]);
-    expect(acceptedOf([['core', 'wire']])).toEqual([]);
-    expect(refusedOf([['core', 'kernel']])).toEqual([]);
+    expect(acceptedOf([['core', 'wire']])).toStrictEqual([]);
+    expect(refusedOf([['core', 'kernel']])).toStrictEqual([]);
   });
 
   it('[BK-06] [regression] a library may not depend on a tooling project', () => {
@@ -150,21 +157,36 @@ describe('check-boundaries with the shipped rules and every project of the repos
       ['schema', 'lint'],
       ['wire', 'tools'],
     ];
-    expect(acceptedOf(edges)).toEqual([]);
+    expect(acceptedOf(edges)).toStrictEqual([]);
   });
 
   it('[BK-07] wire, schema and the root manifest list the kernel only as a workspace development dependency', () => {
     const files = ['package.json', 'packages/wire/package.json', 'packages/schema/package.json'];
-    expect(Object.fromEntries(files.map((file) => [file, kernelEntries(file)]))).toEqual(
+    expect(Object.fromEntries(files.map((file) => [file, kernelEntries(file)]))).toStrictEqual(
       Object.fromEntries(files.map((file) => [file, KERNEL_AS_DEV_DEPENDENCY])),
     );
   });
 
-  it('[BK-08] cli lists the kernel as a development dependency', () => {
-    expect(kernelEntries('packages/cli/package.json')).toEqual(KERNEL_AS_DEV_DEPENDENCY);
+  it('[BK-08] cache lists the kernel only as a workspace development dependency, and cli, whose src imports it, as a runtime dependency', () => {
+    expect({
+      cache: kernelEntries('packages/cache/package.json'),
+      cli: kernelEntries('packages/cli/package.json'),
+    }).toStrictEqual({ cache: KERNEL_AS_DEV_DEPENDENCY, cli: KERNEL_AS_RUNTIME_DEPENDENCY });
   });
 
   it('[BK-09] the plugin may not depend on a project that has another scope tag', () => {
-    expect(acceptedOf([['lint', 'elsewhere']])).toEqual([]);
+    expect(acceptedOf([['lint', 'elsewhere']])).toStrictEqual([]);
+  });
+
+  it('[BK-10] [regression] cache, cli and lint reference the kernel library config', () => {
+    const packages = ['cache', 'cli', 'lint'];
+    const referenced = packages.map((name) => {
+      const references = field(readJson(`packages/${name}/tsconfig.lib.json`), 'references');
+      const paths = Array.isArray(references)
+        ? references.map((reference: unknown) => field(reference, 'path'))
+        : [];
+      return [name, paths.includes('../kernel/tsconfig.lib.json')];
+    });
+    expect(Object.fromEntries(referenced)).toStrictEqual({ cache: true, cli: true, lint: true });
   });
 });

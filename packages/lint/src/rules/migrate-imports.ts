@@ -58,7 +58,7 @@ function collectFindings(
 
   findings.push(...removalFindings(deadDeclarations, declarationEdits));
   findings.push(...additionFindings(plan, placeEdit, mergeEdits));
-  return findings.sort((a, b) => a.position - b.position);
+  return findings.toSorted((a, b) => a.position - b.position);
 }
 
 /** Owner of import declarations: adds imports for introduced better-effect names, drops dead effect specifiers, reports the rest. */

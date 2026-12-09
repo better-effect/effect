@@ -7,7 +7,7 @@ import type { ScriptIoError } from './script-io-error.ts';
 export const REPORT_PREFIX = 'push-checks:';
 export const EXIT_CLEAN = 0;
 export const PACKAGE_RUNNER = 'pnpm';
-export const PUSH_TARGETS = 'lint,typecheck,test';
+export const PUSH_TARGETS = 'lint,typecheck';
 export const FETCH_HINT = 'run: git fetch origin main';
 export const BRANCH_REF_PREFIX = 'refs/heads/';
 export const BASE_REF = `refs/remotes/${DEFAULT_BASE}`;

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "prepare": "husky",
-    "check": "nx sync:check && nx run-many -t format-check,lint,typecheck,test,build,size,dist-scan,api-report,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,vocabulary,pr-size,built-globals,no-stubs --output-style=static",
+    "gen:kit-reexports": "node --conditions=@better-effect/source tools/scripts/kit-reexports.ts --write",
+    "check": "nx sync:check && nx run-many -t format-check,lint,typecheck,test,build,size,dist-scan,api-report,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,vocabulary,pr-size,generated-paths,built-globals,lint-rule-rows,no-stubs,red-scope --output-style=static",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",
     "lint": "nx run-many -t lint",
@@ -14,7 +15,7 @@
     "format:check": "nx run tools:format-check",
     "pack:offline": "nx run tools:pack",
     "changeset": "changeset",
-    "release:version": "node tools/scripts/release-version.ts",
+    "release:version": "nx run tools-release-version:run",
     "release:check": "nx run tools:tested-reuse"
   },
   "devDependencies": {
@@ -32,6 +33,11 @@
     "@types/pako": "catalog:",
     "esbuild": "catalog:",
     "eslint": "catalog:",
+    "eslint-plugin-import-x": "catalog:",
+    "eslint-plugin-jest": "catalog:",
+    "eslint-plugin-n": "catalog:",
+    "eslint-plugin-promise": "catalog:",
+    "eslint-plugin-unicorn": "catalog:",
     "husky": "catalog:",
     "jiti": "catalog:",
     "jscpd": "catalog:",

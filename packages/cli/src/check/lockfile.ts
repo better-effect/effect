@@ -1,6 +1,7 @@
 import { child, parseYaml, unquote } from './lockfile-yaml.ts';
 import type { YamlNode } from './lockfile-yaml.ts';
 import { isEffectPackage } from './package-json.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const LOCKFILES: readonly string[] = Object.freeze([
   'pnpm-lock.yaml',
@@ -37,7 +38,7 @@ function parentMap(graph: Graph): ReadonlyMap<string, string | undefined> {
   for (const root of graph.roots) reach(root, undefined);
   for (let index = 0; index < queue.length; index += 1) {
     const id = queue[index] ?? '';
-    for (const child of graph.nodes.get(id)?.children ?? []) reach(child, id);
+    for (const dependency of graph.nodes.get(id)?.children ?? []) reach(dependency, id);
   }
   return parent;
 }
@@ -59,7 +60,7 @@ function chainTo(
 
 function uniqueByChain(items: readonly EffectChain[]): readonly EffectChain[] {
   const found = new Map(items.map((item) => [item.chain, item]));
-  return [...found.keys()].sort().flatMap((chain) => found.get(chain) ?? []);
+  return [...found.keys()].toSorted().flatMap((chain) => found.get(chain) ?? []);
 }
 
 function effectChains(graph: Graph): readonly EffectChain[] {
@@ -140,10 +141,6 @@ export function pnpmGraph(text: string): Graph {
   const roots: string[] = [...pnpmDeps({ key: '', value: '', children: [...tree] })];
   for (const importer of top('importers')?.children ?? []) roots.push(...pnpmDeps(importer));
   return { nodes, roots };
-}
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export const MODULES = 'node_modules/';

@@ -10,12 +10,12 @@ afterAll(cleanupProjects);
 function reporting(report: unknown): Ports {
   const stdout = JSON.stringify(report);
   const exec: Exec = {
-    run: (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout, stderr: '' }),
+    run: async (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout, stderr: '' }),
   };
   return { ...realPorts, exec };
 }
 
-function packageRoot(script: string): Promise<string> {
+async function packageRoot(script: string): Promise<string> {
   return makeProject({ 'package.json': JSON.stringify({ scripts: { test: script } }) });
 }
 

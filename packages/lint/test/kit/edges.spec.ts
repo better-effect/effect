@@ -9,8 +9,8 @@ import {
 
 describe('defaults', () => {
   it('names the edge directory and the hard-deadline edges', () => {
-    expect(DEFAULT_EDGE_DIRS).toEqual(['airlocks']);
-    expect(DEFAULT_HARD_DEADLINE_EDGES).toEqual([
+    expect(DEFAULT_EDGE_DIRS).toStrictEqual(['airlocks']);
+    expect(DEFAULT_HARD_DEADLINE_EDGES).toStrictEqual([
       'airlocks/lambda',
       'airlocks/workers',
       'airlocks/main',

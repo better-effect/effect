@@ -12,7 +12,7 @@ export interface RunContext {
   readonly clock?: Clock;
   readonly random?: () => number;
   readonly attempt?: number;
-  readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+  readonly waitUntil?: (work: Work) => void;
   readonly shutdown?: AbortSignal;
   readonly detachGraceMs?: number;
 }
@@ -22,6 +22,8 @@ export interface Op<A, E = never, R = {}> {
 }
 
 export type AnyOp = Op<unknown, unknown, never>;
+export type RunnableOp = Op<unknown, unknown, unknown>;
+export type Work = Promise<Result<unknown, unknown>>;
 export type ValueOf<O> = O extends Op<infer A, unknown, never> ? A : never;
 export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
 export type Deps<O> = O extends Op<unknown, unknown, infer R> ? R : never;
@@ -40,7 +42,7 @@ export interface SleepOptions {
 export interface OpContext<E, R> {
   readonly deps: R;
   readonly signal: AbortSignal;
-  use<A, E2, R2>(sub: UseArg<A, E2, R2, E, R>): Promise<A>;
+  use<A>(sub: Op<A, E, R>): Promise<A>;
   fail(error: E): never;
   now(): number;
   sleep(ms: number, options?: SleepOptions): Promise<void>;
@@ -48,12 +50,6 @@ export interface OpContext<E, R> {
   readonly attempt: number;
   waitUntil(sub: Op<unknown, unknown, R>): void;
 }
-
-export type UseArg<A, E2, R2, E, R> = [Exclude<E2, E>] extends [never]
-  ? [R] extends [R2]
-    ? Op<A, E2, R2>
-    : `use: dep not declared: ${Exclude<keyof R2, keyof R> & string}`
-  : `use: error not declared: ${NameOf<Exclude<E2, E>>}`;
 
 export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R, ctx?: RunContext];
 

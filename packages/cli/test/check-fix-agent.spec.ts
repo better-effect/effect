@@ -4,9 +4,10 @@ import { rm, symlink } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
+import { childCheck } from '../src/check/child-check.ts';
 import type { CheckAgentHooks } from '../src/check/fix-agent.ts';
 import type { CheckInteraction } from '../src/check/fix.ts';
-import { nodeExec } from '../src/node-ports.ts';
+import { nodeExec } from '../src/airlocks/node.ts';
 import type { HarnessName, PolishHarness, PolishRequest } from '../src/polish.ts';
 import { launcherFor } from '../src/polish/launchers.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
@@ -159,7 +160,7 @@ const isCheckout = (cwd: string): boolean => basename(cwd).startsWith('.be-agent
 function expectNoCheckout(dir: string, requests: readonly PolishRequest[] = []): void {
   const listed = git(dir, 'worktree', 'list', '--porcelain').match(/^worktree /gm);
   expect(listed).toHaveLength(1);
-  expect(requests.filter((request) => existsSync(request.repo))).toEqual([]);
+  expect(requests.filter((request) => existsSync(request.repo))).toStrictEqual([]);
 }
 
 interface Process {
@@ -321,7 +322,7 @@ describe('check --fix: when the agent step runs', { timeout: AGENT_TEST_TIMEOUT_
         `check --fix: agent ${agent} (${agent}) not found in PATH; only step 1 ran`,
       );
       expect(outcome.lines.join('\n')).not.toContain(CONFINEMENT);
-      expect([outcome.exitCode, requests, head(dir)]).toEqual([exitCode, [], base]);
+      expect([outcome.exitCode, requests, head(dir)]).toStrictEqual([exitCode, [], base]);
     });
   }
 
@@ -333,7 +334,7 @@ describe('check --fix: when the agent step runs', { timeout: AGENT_TEST_TIMEOUT_
     const outcome = await runAgent(dir, ['--fix'], { env, interaction }, ports);
     expect(questions).toHaveLength(1);
     for (const choice of ['claude', 'codex', 'none']) expect(questions[0]).toContain(choice);
-    expect(calls.map((call) => call.command)).toEqual(['codex']);
+    expect(calls.map((call) => call.command)).toStrictEqual(['codex']);
     expect(outcome.exitCode).toBe(0);
   });
 
@@ -346,7 +347,7 @@ describe('check --fix: when the agent step runs', { timeout: AGENT_TEST_TIMEOUT_
       const hooks = await agentHooks(harness, { interaction });
       const outcome = await runAgent(dir, ['--fix', '--yes'], hooks);
       expect(questions).toHaveLength(1);
-      expect([outcome.exitCode, requests, head(dir)]).toEqual([1, [], base]);
+      expect([outcome.exitCode, requests, head(dir)]).toStrictEqual([1, [], base]);
       await expectBytes(dir, { 'src/a.ts': NAPPED_SOURCE });
     });
   }
@@ -363,7 +364,7 @@ describe('check --fix: when the agent step runs', { timeout: AGENT_TEST_TIMEOUT_
       const { harness, requests } = scriptedHarness();
       const env = await pathWith(installed);
       const outcome = await runAgent(dir, ['--fix'], { harness, interaction, env });
-      expect([outcome.exitCode, questions, requests]).toEqual([1, [], []]);
+      expect([outcome.exitCode, questions, requests]).toStrictEqual([1, [], []]);
     });
   }
 
@@ -386,7 +387,12 @@ describe('check --fix: when the agent step runs', { timeout: AGENT_TEST_TIMEOUT_
       });
       expect(text).toContain('commit or stash');
       expect(text).toContain('rolls back with git');
-      expect([outcome.exitCode, requests, head(dir), status(dir)]).toEqual([2, [], base, before]);
+      expect([outcome.exitCode, requests, head(dir), status(dir)]).toStrictEqual([
+        2,
+        [],
+        base,
+        before,
+      ]);
       await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
     });
   }
@@ -397,7 +403,7 @@ describe('check --fix: when the agent step runs', { timeout: AGENT_TEST_TIMEOUT_
       prepare: async (root) => writeTree(root, { 'be-check.jsonl': '{}\n' }),
     });
     for (const part of ['be-check.jsonl', '.gitignore', 'remove']) expect(text).toContain(part);
-    expect([outcome.exitCode, requests]).toEqual([2, []]);
+    expect([outcome.exitCode, requests]).toStrictEqual([2, []]);
     await expectBytes(dir, { 'be-check.jsonl': '{}\n' });
   });
 
@@ -407,16 +413,16 @@ describe('check --fix: when the agent step runs', { timeout: AGENT_TEST_TIMEOUT_
     const [questions, interaction] = asking('none');
     const hooks = await agentHooks(scriptedHarness().harness, { interaction });
     const outcome = await runAgent(dir, ['--fix', '--yes'], hooks);
-    expect([outcome.exitCode, questions.length]).toEqual([1, 1]);
+    expect([outcome.exitCode, questions.length]).toStrictEqual([1, 1]);
     await expectBytes(dir, { 'src/a.ts': NAPPED_SOURCE, 'src/new.ts': USER_SOURCE });
   });
 
   it('[AG-09] when step 1 leaves nothing it is committed and the agent is not called', async () => {
     const files = { 'src/a.ts': DURATION_SOURCE };
     const { dir, base, requests, outcome, text } = await drive({ files });
-    expect([outcome.exitCode, requests, status(dir)]).toEqual([0, [], '']);
+    expect([outcome.exitCode, requests, status(dir)]).toStrictEqual([0, [], '']);
     expect(git(dir, 'rev-parse', 'HEAD~1').trim()).toBe(base);
-    expect(committedFiles(dir)).toEqual(['src/a.ts']);
+    expect(committedFiles(dir)).toStrictEqual(['src/a.ts']);
     expect(text).not.toContain(CONFINEMENT);
     expect(outcome.lines.at(-1)).toBe(dogfoodLine([1, 1, 0, 0]));
   });
@@ -439,36 +445,77 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
         ],
       }),
     });
-    expect([outcome.exitCode, status(dir)]).toEqual([0, 'A  src/user.ts\n']);
-    expect(committedFiles(dir)).toEqual(['src/a.ts']);
+    expect([outcome.exitCode, status(dir)]).toStrictEqual([0, 'A  src/user.ts\n']);
+    expect(committedFiles(dir)).toStrictEqual(['src/a.ts']);
   });
 
   it('[AG-10] a rolled-back batch leaves the step-1 commit in place', async () => {
     const { dir, outcome } = await drive({ files: MIXED, act: idle });
     expect(outcome.lines).toContain(noProgressLine(1));
-    expect([subjects(dir).length, status(dir)]).toEqual([2, '']);
-    expect(committedFiles(dir)).toEqual(['src/a.ts']);
+    expect([subjects(dir).length, status(dir)]).toStrictEqual([2, '']);
+    expect(committedFiles(dir)).toStrictEqual(['src/a.ts']);
     await expectBytes(dir, { 'src/a.ts': NAPPED_SOURCE });
   });
 
   it('[AG-11] 25 findings take three batches with one commit each', async () => {
     const { dir, requests, outcome } = await drive({ files: lateFiles(25) });
-    expect(requests.map((request) => request.batch.split('\n').at(-1))).toEqual(
+    expect(requests.map((request) => request.batch.split('\n').at(-1))).toStrictEqual(
       ['10 of 25 findings shown, 15', '10 of 15 findings shown, 5', '5 of 5 findings shown, 0'].map(
         (start) => `${start} left. Fix these, commit, run again.`,
       ),
     );
-    expect(requests.map((request) => filesOfBatch(request.batch).length)).toEqual([10, 10, 5]);
-    expect(requests.map((request) => request.round)).toEqual([1, 2, 3]);
-    expect(requests.map((request) => isCheckout(request.repo))).toEqual([true, true, true]);
-    expect(subjects(dir)).toEqual([
+    expect(requests.map((request) => filesOfBatch(request.batch).length)).toStrictEqual([
+      10, 10, 5,
+    ]);
+    expect(requests.map((request) => request.round)).toStrictEqual([1, 2, 3]);
+    expect(requests.map((request) => isCheckout(request.repo))).toStrictEqual([true, true, true]);
+    expect(subjects(dir)).toStrictEqual([
       'base',
       batchSubject(1, 25, 15),
       batchSubject(2, 15, 5),
       batchSubject(3, 5, 0),
     ]);
-    expect([outcome.exitCode, status(dir)]).toEqual([0, '']);
+    expect([outcome.exitCode, status(dir)]).toStrictEqual([0, '']);
     expectNoCheckout(dir, requests);
+  });
+
+  it('[CC-02] the loop commits a batch when every check runs as a child process', async () => {
+    const children: Process[] = [];
+    const { dir, outcome } = await drive({
+      hooks: () => ({ check: childCheck }),
+      ports: () =>
+        interceptingPorts(async (call) => {
+          if (!call.args.includes('--format=json')) return undefined;
+          children.push(call);
+          const result = await check(
+            await projectInfo(call.cwd),
+            { strict: call.args.includes('--strict'), json: true },
+            quickPorts,
+          );
+          return { code: result.exitCode, stdout: JSON.stringify(result.findings), stderr: '' };
+        }),
+    });
+    expect([outcome.exitCode, status(dir)]).toStrictEqual([0, '']);
+    expect(subjects(dir)).toStrictEqual(['base', batchSubject(1, 1, 0)]);
+    expect(children.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(children.map((call) => call.command))).toStrictEqual(
+      new Set([process.execPath]),
+    );
+  });
+
+  it('[CC-03] the loop stops without a commit when the child check fails', async () => {
+    const { dir, base, requests, outcome } = await drive({
+      hooks: () => ({ check: childCheck }),
+      ports: () =>
+        interceptingPorts(async (call) =>
+          call.args.includes('--format=json')
+            ? Promise.resolve({ code: 2, stdout: '', stderr: 'child exploded' })
+            : undefined,
+        ),
+    });
+    expect(outcome.exitCode).toBe(7);
+    expect(outcome.lines.join('\n')).toContain('child exploded');
+    expect([requests, head(dir), status(dir)]).toStrictEqual([[], base, '']);
   });
 
   const ag12Cases: readonly [string, (request: PolishRequest) => Promise<void>][] = [
@@ -480,7 +527,12 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
     it(`[AG-12] a batch that ${title} never reaches the tree and stops the loop`, async () => {
       const { dir, base, requests, outcome } = await drive({ act });
       expect(outcome.lines).toContain(noProgressLine(1));
-      expect([outcome.exitCode, requests.length, head(dir), status(dir)]).toEqual([1, 1, base, '']);
+      expect([outcome.exitCode, requests.length, head(dir), status(dir)]).toStrictEqual([
+        1,
+        1,
+        base,
+        '',
+      ]);
       expect(existsSync(join(dir, 'src/extra.ts'))).toBe(false);
       expectNoCheckout(dir, requests);
     });
@@ -525,7 +577,12 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
         },
       });
       expect(text).toContain(reason);
-      expect([outcome.exitCode, requests.length, head(dir), status(dir)]).toEqual([1, 1, base, '']);
+      expect([outcome.exitCode, requests.length, head(dir), status(dir)]).toStrictEqual([
+        1,
+        1,
+        base,
+        '',
+      ]);
       await expectBytes(dir, FENCED);
       expectNoCheckout(dir, requests);
     });
@@ -539,14 +596,14 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
       },
     });
     expect(text).toContain('agent failed: boom');
-    expect([outcome.exitCode, head(dir), status(dir)]).toEqual([1, base, '']);
+    expect([outcome.exitCode, head(dir), status(dir)]).toStrictEqual([1, base, '']);
     expectNoCheckout(dir, requests);
   });
 
   it('[AG-15] the last line gives the counts of both steps', async () => {
     const files = { 'src/a.ts': DURATION_SOURCE, ...lateFiles(2) };
     const { outcome } = await drive({ files });
-    expect([outcome.exitCode, outcome.lines.at(-1)]).toEqual([0, dogfoodLine([3, 1, 2, 0])]);
+    expect([outcome.exitCode, outcome.lines.at(-1)]).toStrictEqual([0, dogfoodLine([3, 1, 2, 0])]);
   });
 
   it('[AG-15] a run that stops early counts what is left', async () => {
@@ -558,7 +615,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
     });
     expect(outcome.lines).toContain(noProgressLine(2));
     expect(outcome.lines.at(-1)).toBe(dogfoodLine([2, 0, 1, 1]));
-    expect([outcome.exitCode, requests.length]).toEqual([1, 2]);
+    expect([outcome.exitCode, requests.length]).toStrictEqual([1, 2]);
   });
 
   const ag16Cases: readonly [string, boolean, string, number][] = [
@@ -582,7 +639,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
         },
       });
       expect(text).toContain(`better-effect check: internal error: ${boom}`);
-      expect([outcome.exitCode, subjects(dir).length, status(dir)]).toEqual([7, commits, '']);
+      expect([outcome.exitCode, subjects(dir).length, status(dir)]).toStrictEqual([7, commits, '']);
       expectNoCheckout(dir, requests);
     });
   }
@@ -592,7 +649,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
       files: { 'src/clean.ts': OTHER_SOURCE, ...lateFiles(1) },
       scope: ['src/clean.ts'],
     });
-    expect([outcome.exitCode, requests, head(dir)]).toEqual([0, [], base]);
+    expect([outcome.exitCode, requests, head(dir)]).toStrictEqual([0, [], base]);
     expect(text).not.toContain(CONFINEMENT);
     expect(outcome.lines.at(-1)).toBe(dogfoodLine([0, 0, 0, 0]));
   });
@@ -602,7 +659,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
     const { harness, requests } = scriptedHarness();
     const outcome = await runAgent(dir, AGENT_ARGS, await agentHooks(harness));
     expect(outcome.lines.join('\n')).toContain('git is needed');
-    expect([outcome.exitCode, requests]).toEqual([2, []]);
+    expect([outcome.exitCode, requests]).toStrictEqual([2, []]);
     await expectBytes(dir, { 'src/a.ts': DURATION_SOURCE });
   });
 
@@ -610,7 +667,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
     const { ports, execCalls } = fakeWorld();
     await launcherFor('codex', ports).fix({ batch: 'b', repo: '/repo', round: 1 });
     await launcherFor('claude-code', ports).fix({ batch: 'b', repo: '/repo', round: 1 });
-    expect(execCalls.map((call) => call.args.slice(0, -1))).toEqual([
+    expect(execCalls.map((call) => call.args.slice(0, -1))).toStrictEqual([
       ['exec', '--full-auto'],
       ['-p', '--permission-mode', 'acceptEdits'],
     ]);
@@ -640,7 +697,7 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
         },
       });
       expect(text).toContain(reason);
-      expect([head(dir), status(dir)]).toEqual([base, '']);
+      expect([head(dir), status(dir)]).toStrictEqual([base, '']);
     });
   }
 
@@ -651,7 +708,7 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
         commitInCheckout(request);
       },
     });
-    expect([outcome.exitCode, subjects(dir)]).toEqual([0, ['base', batchSubject(1, 1, 0)]]);
+    expect([outcome.exitCode, subjects(dir)]).toStrictEqual([0, ['base', batchSubject(1, 1, 0)]]);
     expect(git(dir, 'rev-parse', 'HEAD^@').trim()).toBe(base);
     await expectBytes(dir, { [lateName(1)]: FIXED_SOURCE });
   });
@@ -672,13 +729,18 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
     );
     expect(refusedLink, text).toBe(true);
     expect(text).not.toContain(noProgressLine(1));
-    expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toEqual([1, base, '', '']);
+    expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toStrictEqual([
+      1,
+      base,
+      '',
+      '',
+    ]);
     await expectBytes(dir, { [lateName(1)]: LATE_SOURCE });
     await expectBytes(outside, { 'out.ts': FIXED_SOURCE });
 
     const control = await drive();
     expect(control.outcome.exitCode).toBe(0);
-    expect(subjects(control.dir)).toEqual(['base', batchSubject(1, 1, 0)]);
+    expect(subjects(control.dir)).toStrictEqual(['base', batchSubject(1, 1, 0)]);
     await expectBytes(control.dir, { [lateName(1)]: FIXED_SOURCE });
   });
 });
@@ -687,7 +749,7 @@ async function commitUserNotes(root: string): Promise<string> {
   await writeTree(root, { 'src/notes.ts': USER_SOURCE });
   git(root, 'add', '--', 'src/notes.ts');
   git(root, 'commit', '-q', '-m', 'user notes');
-  expect([status(root), staged(root)]).toEqual(['', '']);
+  expect([status(root), staged(root)]).toStrictEqual(['', '']);
   return head(root);
 }
 
@@ -723,8 +785,8 @@ describe(
         },
       });
       expect(outcome.lines).toContain(BETWEEN_LINE);
-      expect([requests.length, status(dir)]).toEqual([1, '?? src/notes.ts\n']);
-      expect(subjects(dir)).toEqual(['base', batchSubject(1, 11, 1)]);
+      expect([requests.length, status(dir)]).toStrictEqual([1, '?? src/notes.ts\n']);
+      expect(subjects(dir)).toStrictEqual(['base', batchSubject(1, 11, 1)]);
       await expectBytes(dir, { 'src/notes.ts': USER_SOURCE });
     });
 
@@ -733,7 +795,7 @@ describe(
         act: async (_request, root) => writeTree(root, { 'be-sentinel.txt': 'sentinel\n' }),
       });
       expect(outcome.lines).toContain(duringLine(1));
-      expect([outcome.exitCode, head(dir), staged(dir)]).toEqual([1, base, '']);
+      expect([outcome.exitCode, head(dir), staged(dir)]).toStrictEqual([1, base, '']);
       expect(status(dir)).toBe('?? be-sentinel.txt\n');
       await expectBytes(dir, { 'be-sentinel.txt': 'sentinel\n', [lateName(1)]: LATE_SOURCE });
       expectNoCheckout(dir, requests);
@@ -753,7 +815,7 @@ describe(
           },
         });
         expect(outcome.lines).toContain(duringLine(1));
-        expect([head(dir), status(dir)]).toEqual([base, '?? src/user.ts\n']);
+        expect([head(dir), status(dir)]).toStrictEqual([base, '?? src/user.ts\n']);
         await expectBytes(dir, { 'src/user.ts': USER_SOURCE, [lateName(1)]: LATE_SOURCE });
       });
     }
@@ -767,7 +829,7 @@ describe(
         },
       });
       expect(outcome.lines).toContain(duringLine(2));
-      expect(subjects(dir)).toEqual(['base', batchSubject(1, 11, 1)]);
+      expect(subjects(dir)).toStrictEqual(['base', batchSubject(1, 11, 1)]);
       await expectBytes(dir, { 'src/user.ts': USER_SOURCE, [lateName(11)]: LATE_SOURCE });
     });
 
@@ -784,7 +846,7 @@ describe(
       expect(outcome.lines).toContain(duringLine(1));
       expect(head(dir)).toBe(userHead);
       expect(git(dir, 'rev-parse', 'HEAD^').trim()).toBe(base);
-      expect([outcome.exitCode, status(dir), staged(dir), publishingCommands]).toEqual([
+      expect([outcome.exitCode, status(dir), staged(dir), publishingCommands]).toStrictEqual([
         1,
         '',
         '',
@@ -807,7 +869,7 @@ describe(
           }),
         }),
       });
-      expect([status(run.dir), staged(run.dir)]).toEqual(seen);
+      expect([status(run.dir), staged(run.dir)]).toStrictEqual(seen);
       expect(head(run.dir)).toBe(run.base);
       await expectBytes(run.dir, { [file]: userTextFor(file) });
       expectNoCheckout(run.dir, run.requests);
@@ -850,7 +912,7 @@ describe(
       expect(outcome.lines).toContain(CHECKED_LINE);
       expect(head(dir)).toBe(userHead);
       expect(git(dir, 'rev-parse', 'HEAD^').trim()).toBe(base);
-      expect([outcome.exitCode, status(dir), staged(dir), publishingCommands]).toEqual([
+      expect([outcome.exitCode, status(dir), staged(dir), publishingCommands]).toStrictEqual([
         1,
         '',
         '',
@@ -870,7 +932,7 @@ describe('check --fix: the agent and the output', { timeout: AGENT_TEST_TIMEOUT_
     expect(at(CONFINEMENT)).toBeGreaterThanOrEqual(0);
     expect(outside).toBeGreaterThan(at(CONFINEMENT));
     expect(summary).toBeGreaterThan(outside);
-    expect(outcome.lines.slice(summary + 1)).toEqual([dogfoodLine([1, 0, 1, 0])]);
+    expect(outcome.lines.slice(summary + 1)).toStrictEqual([dogfoodLine([1, 0, 1, 0])]);
     expect(outcome.exitCode).toBe(0);
     await expectBytes(dir, { [lateName(2)]: LATE_SOURCE });
   });
@@ -885,9 +947,9 @@ describe('check --fix: the agent and the output', { timeout: AGENT_TEST_TIMEOUT_
       const env = await pathWith(['claude', 'codex']);
       const outcome = await runAgent(dir, ['--fix', '--yes', `--agent=${agent}`], { env }, ports);
       const started = calls.map((call) => [call.command, ...call.args.slice(0, -1)]);
-      expect(started).toEqual([[agent, ...flags]]);
+      expect(started).toStrictEqual([[agent, ...flags]]);
       expect(calls[0]?.args.at(-1)).toContain(lateName(1));
-      expect(calls.map((call) => isCheckout(call.cwd) && call.cwd !== dir)).toEqual([true]);
+      expect(calls.map((call) => isCheckout(call.cwd) && call.cwd !== dir)).toStrictEqual([true]);
       expect(outcome.exitCode).toBe(0);
     });
   }
@@ -900,7 +962,7 @@ describe('check --fix: the agent and the output', { timeout: AGENT_TEST_TIMEOUT_
       const dir = await gitProject(lateFiles(11));
       const hooks = await agentHooks(scriptedHarness(fixBatch, name).harness);
       const outcome = await runAgent(dir, ['--fix', '--yes', `--agent=${agent}`], hooks);
-      expect(outcome.lines.filter((line) => line.includes(CONFINEMENT))).toEqual([
+      expect(outcome.lines.filter((line) => line.includes(CONFINEMENT))).toStrictEqual([
         `check --fix: ${agent} ${CONFINEMENT} under its own sandbox (${flags}); better-effect commits only a verified change`,
       ]);
     });
@@ -919,7 +981,7 @@ describe('check --fix: the agent and the output', { timeout: AGENT_TEST_TIMEOUT_
     expect(outcome.lines.join('\n')).toMatch(
       /check --fix: the agent step runs from the root of the git repository, not from pkg\/?; run it there and name the files/,
     );
-    expect([outcome.exitCode, requests, head(root), status(root)]).toEqual([2, [], base, '']);
+    expect([outcome.exitCode, requests, head(root), status(root)]).toStrictEqual([2, [], base, '']);
     await expectBytes(root, { 'pkg/src/a.ts': DURATION_SOURCE });
     expectNoCheckout(root);
   });

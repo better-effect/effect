@@ -17,7 +17,9 @@ import type { WrapperSpec } from './wrapper-spec.ts';
 
 function isEmptyObject(node: NodeRecord | undefined): boolean {
   return (
-    node?.['type'] === 'ObjectExpression' && (node['properties'] as readonly unknown[]).length === 0
+    node?.['type'] === 'ObjectExpression' &&
+    Array.isArray(node['properties']) &&
+    node['properties'].length === 0
   );
 }
 
@@ -85,7 +87,7 @@ export function provideCheck(env: RunEnv): (record: NodeRecord) => boolean {
   ): string => {
     const line = context.sourceCode.getLocFromIndex(rangeOf(record)[0]).line;
     return withOpName(
-      `${emitted('op')}${spec}()(async ({ use }) => use(${emitted('provide')}(${textOf(operand)}, await use(${wiring}.deps))))`,
+      `${emitted('op')}${spec}()(async ({ use }) => use(${emitted('provide')}(${textOf(operand)}, await use(${wiring}))))`,
       siteNameOf(context.filename, line),
     );
   };

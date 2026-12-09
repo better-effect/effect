@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,7 +9,6 @@ const PACKAGE_DIR = resolve(import.meta.dirname, '..');
 const MODULE_DIR = join(PACKAGE_DIR, 'src/rules/migrate-time');
 const ENTRY_NAME = 'clock.ts';
 const ENTRY_PATH = join(MODULE_DIR, ENTRY_NAME);
-/** The entry and every module beside it that belongs to the clock. */
 const FILE_PREFIX = 'clock';
 const MODULE_LINE_LIMIT = 400;
 
@@ -26,17 +26,14 @@ const LAYER_EXPORTS: readonly string[] = [
 const USE_EXPORTS: readonly string[] = ['isMoverCall', 'planMovers', 'provideClockPlan'];
 const ENTRY_EXPORTS: readonly string[] = [...LAYER_EXPORTS, ...USE_EXPORTS];
 
-/** The modules behind the entry and their runtime exports. */
 const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   'clock-context.ts': ['argumentsOf', 'textOf'],
   'clock-layer.ts': LAYER_EXPORTS,
   'clock-use.ts': USE_EXPORTS,
 };
 const MODULE_NAMES = Object.keys(MODULE_EXPORTS);
-/** The modules whose names the entry passes on. */
 const PASSED_ON: readonly string[] = ['clock-layer.ts', 'clock-use.ts'];
 
-/** Modules that depend on the entry and on nothing else, one spelling each. */
 const ENTRY_SPELLINGS: ReadonlyArray<readonly [string, string]> = [
   ['a type import of ./clock.js', "import type { ClockContext } from './clock.js';"],
   ['a type import of ./clock.ts', "import type { ClockContext } from './clock.ts';"],
@@ -72,17 +69,16 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
 }
 
-/** Loads one module by a computed path, so the spec compiles before the module exists. */
 async function load(name: string): Promise<Readonly<Record<string, unknown>>> {
   const loaded: unknown = await import(pathToFileURL(modulePath(name)).href);
-  if (!isObject(loaded)) throw new Error(`${name} did not load as a module`);
+  assert(isObject(loaded), `${name} did not load as a module`);
   return loaded;
 }
 
 describe('lint/migrate-time-clock-modules', () => {
   it('[CK-01] [regression] the entry keeps its twelve runtime exports (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[CK-02] each module exports its own names and the entry passes them on (valid)', async () => {
@@ -90,7 +86,7 @@ describe('lint/migrate-time-clock-modules', () => {
     const entry = await load(ENTRY_NAME);
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
       const loaded = await load(name);
-      expect(Object.keys(loaded).sort(), name).toEqual([...exported].sort());
+      expect(Object.keys(loaded).toSorted(), name).toEqual([...exported].toSorted());
       if (!PASSED_ON.includes(name)) continue;
       for (const passed of exported) {
         expect(entry[passed], passed).toBeDefined();

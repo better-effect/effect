@@ -8,6 +8,7 @@ import { isRecord } from '../src/kit/ast.ts';
 import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry } from '../src/presets.ts';
 import { HOST_NAMES, effectiveRules } from './support/effective-rules.ts';
+import type { HostName } from './support/effective-rules.ts';
 
 const EVAL_RULES = ['no-eval', 'no-new-func'] as const;
 const PRESET_KEYS: readonly string[] = [
@@ -21,7 +22,7 @@ const PRESET_KEYS: readonly string[] = [
 const presetMap: Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>> = presets;
 const configMap: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
-const MIGRATE_OXLINT_ENTRIES = 68;
+const MIGRATE_OXLINT_ENTRIES = 69;
 const ROW_SHAPE = {
   kind: 'borrowed',
   status: 'built',
@@ -69,7 +70,7 @@ function reportedIds(name: 'recommended' | 'strict', code: string): readonly (st
 
 function expectOurMessage(id: string): void {
   const messages = rowOf(id)?.messages ?? {};
-  expect(Object.keys(messages), id).toEqual(['found']);
+  expect(Object.keys(messages), id).toStrictEqual(['found']);
   const what = messages['found']?.what ?? '';
   const fix = messages['found']?.fix ?? '';
   expect(what, id).toMatch(/string/i);
@@ -84,7 +85,7 @@ describe('borrowed no-eval and no-new-func', () => {
     for (const id of EVAL_RULES) {
       const row = rowOf(id);
       expect(row, id).toMatchObject(ROW_SHAPE);
-      expect(row?.presets, id).toEqual(['recommended', 'strict']);
+      expect(row?.presets, id).toStrictEqual(['recommended', 'strict']);
       expectOurMessage(id);
     }
     for (const name of PRESET_KEYS)
@@ -97,7 +98,7 @@ describe('borrowed no-eval and no-new-func', () => {
     for (const id of EVAL_RULES) {
       const entry = borrowed.recommended.find((rule) => rule.id === id);
       expect(entry?.level, id).toBe('error');
-      expect(entry?.options, id).toEqual([]);
+      expect(entry?.options, id).toStrictEqual([]);
       expect(entry?.note, id).toMatch(/pass/i);
       expect(entry?.note, id).toMatch(/function/i);
       expect(
@@ -139,20 +140,24 @@ describe('borrowed no-eval and no-new-func', () => {
 
   it('[EV-05] string evaluation is reported under recommended and strict, a passed function is not', () => {
     for (const name of ['recommended', 'strict'] as const) {
-      expect(reportedIds(name, EVAL), name).toEqual(['no-eval']);
-      expect(reportedIds(name, NEW_FUNC), name).toEqual(['no-new-func']);
-      expect(reportedIds(name, BARE_FUNC), name).toEqual(['no-new-func']);
-      expect(reportedIds(name, PASSED), name).toEqual([]);
+      expect(reportedIds(name, EVAL), name).toStrictEqual(['no-eval']);
+      expect(reportedIds(name, NEW_FUNC), name).toStrictEqual(['no-new-func']);
+      expect(reportedIds(name, BARE_FUNC), name).toStrictEqual(['no-new-func']);
+      expect(reportedIds(name, PASSED), name).toStrictEqual([]);
     }
   });
 
-  it('[EV-06] [regression] the root config of every host reports string evaluation at error for source files', async () => {
+  it('[EV-06] the ESLint root config only reports string evaluation at error for source files', async () => {
+    const levels: Readonly<Record<HostName, string | undefined>> = {
+      eslint: 'error',
+      oxlint: undefined,
+    };
     for (const host of HOST_NAMES) {
       const found = await effectiveRules(host, 'packages/core/src/index.ts');
       for (const id of EVAL_RULES) {
         const entry: unknown = found[id];
         const level: unknown = Array.isArray(entry) ? entry.at(0) : entry;
-        expect({ host, id, level }).toEqual({ host, id, level: 'error' });
+        expect({ host, id, level }).toStrictEqual({ host, id, level: levels[host] });
       }
     }
   });

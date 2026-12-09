@@ -1,11 +1,11 @@
 import { relative } from 'node:path';
-import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
 import { asNode, rangeOf } from '../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { createRegistry, packageKeyOf } from '../kit/program-registry.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import {
   ALL_RESERVED_FAILURE_NAMES,
   RESERVED_FAILURE_NAMES,
@@ -117,11 +117,6 @@ export function duplicateErrorNameRule(): YagniRule {
   });
 }
 
-const withEslintCreate = (rule: YagniRule): YagniRule => {
-  eslintCompatPlugin({ rules: { [RULE_NAME]: rule } });
-  return rule;
-};
-
 export const noDuplicateErrorNameRule: YagniRule = Object.freeze(
-  withEslintCreate(duplicateErrorNameRule()),
+  withEslintCreate(RULE_NAME, duplicateErrorNameRule()),
 );

@@ -158,7 +158,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`",
+      "`orElse(sub, (e) => e.name === 'AiError' && e.reason.name === 'RateLimit' ? retryLater() : op()(async ({ fail }) => fail(e)))`",
     line: 2535,
   }),
   Object.freeze({
@@ -166,7 +166,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`",
+      "`orElse(sub, (e) => e.name === 'AiError' && e.reason.name === 'RateLimit' ? retryLater() : op()(async ({ fail }) => fail(e)))`",
     line: 2536,
   }),
   Object.freeze({
@@ -181,7 +181,7 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: false,
     replacement:
-      "`recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })`",
+      "`orElse(sub, (e) => e.name === 'AiError' && e.reason.name === 'RateLimit' ? retryLater() : op()(async ({ fail }) => fail(e)))`",
     line: 2538,
   }),
   Object.freeze({
@@ -254,7 +254,8 @@ export const TRANSFORM_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'orDie',
     type: false,
     core: true,
-    replacement: "`orElse(sub, (e) => { throw new Error('unexpected', { cause: e }) })`",
+    replacement:
+      "`orElse(sub, (e) => op()(async () => { throw new Error('unexpected', { cause: e }) }))`",
     line: 2548,
   }),
   Object.freeze({

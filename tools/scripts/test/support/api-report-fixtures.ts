@@ -12,6 +12,8 @@ import path from 'node:path';
 import { env, execPath } from 'node:process';
 import { afterEach, beforeEach, rs } from '@rstest/core';
 import { checkApiReport } from '../../api-report.ts';
+import type { ReportResult } from '../../api-report.ts';
+import { valueOf } from './api-map-results.ts';
 import { stubEnvironment } from './git-environment.ts';
 
 type Files = Readonly<Record<string, string>>;
@@ -26,6 +28,8 @@ export const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const SCRIPT = path.join(REPOSITORY_ROOT, 'tools/scripts/api-report.ts');
 
 export const CHECK_TIMEOUT_MS = 60_000;
+
+export const SOURCE_CONDITION = '--conditions=@better-effect/source';
 
 export const MANIFEST = 'packages/demo/package.json';
 
@@ -70,20 +74,28 @@ export function fixture(declarations: string = ONE, files: Files = {}): string {
   return root;
 }
 
-export function reported(declarations: string = ONE): string {
+export async function reportOf(
+  root: string,
+  project: string,
+  mode: 'check' | 'write',
+): Promise<ReportResult> {
+  return valueOf(await checkApiReport(root, project, mode));
+}
+
+export async function reported(declarations: string = ONE): Promise<string> {
   const root = fixture(declarations);
-  checkApiReport(root, 'demo', 'write');
+  await reportOf(root, 'demo', 'write');
   return root;
 }
 
-export function staleByAnExport(): string {
-  const root = reported();
+export async function staleByAnExport(): Promise<string> {
+  const root = await reported();
   appendFileSync(path.join(root, DECLARATIONS), ADDED);
   return root;
 }
 
 export function command(root: string, args: readonly string[] = ['demo'], extra: Files = {}): Run {
-  const result = spawnSync(execPath, [SCRIPT, ...args], {
+  const result = spawnSync(execPath, [SOURCE_CONDITION, SCRIPT, ...args], {
     cwd: root,
     env: { PATH: env['PATH'] ?? '', ...extra },
     encoding: 'utf8',

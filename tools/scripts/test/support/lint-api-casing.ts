@@ -30,7 +30,7 @@ export const fixOf = (finding: ApiFinding): string =>
 export const byRow = (rows: readonly string[]): readonly string[] => rows.toSorted();
 
 export function fixesOf(findings: readonly ApiFinding[]): readonly string[] {
-  expect(findings.filter((finding) => finding.rule !== 'casing')).toEqual([]);
+  expect(findings.filter((finding) => finding.rule !== 'casing')).toStrictEqual([]);
   return byRow(findings.map((finding) => `${finding.name} -> ${fixOf(finding)}`));
 }
 

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type -- {} is the empty deps default */
+import { panic } from './panic.ts';
 import { endWith } from './internal/combine.ts';
 import type { ObservedEnding } from './internal/combine.ts';
 import { isAborted, linkAbort, resolveContext } from './internal/context.ts';
@@ -20,7 +21,7 @@ export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 export const INVALID_ABANDON_AFTER_MESSAGE =
   'abandonAfter must be a positive number of milliseconds, or Infinity';
 
-// eslint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
+// oxlint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
 export class AbandonedWork extends Error {
   override readonly name = 'AbandonedWork' as const;
   readonly names: readonly string[];
@@ -198,10 +199,10 @@ export function scope<A, E = never, R = {}>(
   const exit: unknown = options?.onExit ?? DEFAULT_ON_EXIT;
   const after: unknown = options?.abandonAfter ?? DEFAULT_ABANDON_AFTER;
   if (exit !== 'abort' && exit !== 'join') {
-    throw new RangeError(INVALID_ON_EXIT_MESSAGE);
+    return panic(new RangeError(INVALID_ON_EXIT_MESSAGE));
   }
   if (!isAbandonAfter(after)) {
-    throw new RangeError(INVALID_ABANDON_AFTER_MESSAGE);
+    return panic(new RangeError(INVALID_ABANDON_AFTER_MESSAGE));
   }
   return async (deps: R, ctx?: RunContext) => runScope(body, exit === 'join', after, deps, ctx);
 }

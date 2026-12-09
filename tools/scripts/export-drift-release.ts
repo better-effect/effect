@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { isIdentifier, isStringLiteral } from './airlocks/ts-nodes.ts';
 import type { ModuleFile, PinnedTree } from './export-drift-tree.ts';
 
 export interface ModuleExports {
@@ -39,7 +40,7 @@ const hasModifier = (node: ts.Node, kind: ts.SyntaxKind): boolean =>
   ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((mod) => mod.kind === kind);
 
 function boundNames(name: ts.BindingName): readonly string[] {
-  if (ts.isIdentifier(name)) return [name.text];
+  if (isIdentifier(name)) return [name.text];
   return name.elements.flatMap((element) =>
     ts.isBindingElement(element) ? boundNames(element.name) : [],
   );
@@ -70,7 +71,7 @@ function declaredNames(statement: ts.Statement): readonly string[] {
   if (!isNamed(statement)) return [];
   const { name } = statement;
   if (name === undefined) return [DEFAULT];
-  return ts.isIdentifier(name) ? [name.text] : [];
+  return isIdentifier(name) ? [name.text] : [];
 }
 
 function own(file: string, local: string, internal: boolean): Source {
@@ -89,7 +90,7 @@ function declarations(file: string, statements: readonly ts.Statement[]): Locals
 }
 
 function imported(statement: ts.Statement): readonly (readonly [string, Source])[] {
-  if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+  if (!ts.isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) {
     return [];
   }
   const specifier = statement.moduleSpecifier.text;
@@ -117,7 +118,7 @@ function reexported(
 ): readonly (readonly [string, Source])[] {
   const { exportClause, moduleSpecifier } = statement;
   const specifier =
-    moduleSpecifier !== undefined && ts.isStringLiteral(moduleSpecifier)
+    moduleSpecifier !== undefined && isStringLiteral(moduleSpecifier)
       ? moduleSpecifier.text
       : undefined;
   if (exportClause === undefined) return [];
@@ -155,7 +156,7 @@ const isStar = (statement: ts.ExportDeclaration): boolean => statement.exportCla
 function starOf(statement: ts.Statement): readonly string[] {
   if (!ts.isExportDeclaration(statement) || !isStar(statement)) return [];
   const { moduleSpecifier } = statement;
-  return moduleSpecifier !== undefined && ts.isStringLiteral(moduleSpecifier)
+  return moduleSpecifier !== undefined && isStringLiteral(moduleSpecifier)
     ? [moduleSpecifier.text]
     : [];
 }

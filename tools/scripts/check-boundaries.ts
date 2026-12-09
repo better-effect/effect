@@ -3,6 +3,12 @@ import { readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
+import { NamedError, panic, settleSync } from '@better-effect/kernel';
+
+export class BoundaryShapeError extends NamedError('BoundaryShapeError')<{
+  readonly message: string;
+}> {}
 
 export interface ProjectNode {
   readonly name: string;
@@ -27,23 +33,16 @@ export interface BoundaryRule {
   readonly denyTags?: readonly string[];
 }
 
-/** Rules file, relative to the working directory. */
 export const DEFAULT_RULES_FILE = 'tools/scripts/boundaries.json';
 
-/** Prefix of external (npm) graph targets. */
 export const EXTERNAL_PREFIX = 'npm:';
 
-/** Prefix every allowed runtime dependency of a library must have. */
 export const WORKSPACE_SCOPE_PREFIX = '@better-effect/';
 
 type Json = Readonly<Record<string, unknown>>;
 
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isStringArray(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && (value as readonly unknown[]).every((v) => typeof v === 'string');
+  return isArray(value) && value.every((v) => typeof v === 'string');
 }
 
 function readString(value: unknown, key: string): string | undefined {
@@ -58,7 +57,7 @@ function parseNodes(nodes: Json): Map<string, ProjectNode> {
     const root = isRecord(data) ? data['root'] : undefined;
     const tags = isRecord(data) ? (data['tags'] ?? []) : undefined;
     if (typeof root !== 'string' || !isStringArray(tags)) {
-      throw new Error(`unexpected graph node shape: ${name}`);
+      return panic(new BoundaryShapeError({ message: `unexpected graph node shape: ${name}` }));
     }
     projects.set(name, { name, root, tags });
   }
@@ -69,7 +68,7 @@ function parseEdge(edge: unknown, name: string): DependencyEdge | undefined {
   const source = readString(edge, 'source');
   const target = readString(edge, 'target');
   if (source === undefined || target === undefined) {
-    throw new Error(`unexpected dependency edge in ${name}`);
+    return panic(new BoundaryShapeError({ message: `unexpected dependency edge in ${name}` }));
   }
   return !target.startsWith(EXTERNAL_PREFIX) && source !== target ? { source, target } : undefined;
 }
@@ -78,9 +77,10 @@ function parseEdges(dependencies: Json): DependencyEdge[] {
   const edges: DependencyEdge[] = [];
   for (const [name, list] of Object.entries(dependencies)) {
     if (!Array.isArray(list)) {
-      throw new Error(`unexpected dependency list: ${name}`);
+      return panic(new BoundaryShapeError({ message: `unexpected dependency list: ${name}` }));
     }
-    for (const entry of list as readonly unknown[]) {
+    const entries: readonly unknown[] = list;
+    for (const entry of entries) {
       const edge = parseEdge(entry, name);
       if (edge !== undefined) {
         edges.push(edge);
@@ -90,13 +90,16 @@ function parseEdges(dependencies: Json): DependencyEdge[] {
   return edges;
 }
 
-/** Throws on a bad shape; drops `npm:*` targets and self edges. */
 export function parseGraph(json: unknown): WorkspaceGraph {
   const graph = isRecord(json) ? json['graph'] : undefined;
   const nodes = isRecord(graph) ? graph['nodes'] : undefined;
   const dependencies = isRecord(graph) ? graph['dependencies'] : undefined;
   if (!isRecord(nodes) || !isRecord(dependencies)) {
-    throw new Error('unexpected graph shape: need graph.nodes and graph.dependencies');
+    return panic(
+      new BoundaryShapeError({
+        message: 'unexpected graph shape: need graph.nodes and graph.dependencies',
+      }),
+    );
   }
   return { projects: parseNodes(nodes), edges: parseEdges(dependencies) };
 }
@@ -104,12 +107,17 @@ export function parseGraph(json: unknown): WorkspaceGraph {
 export function parseRules(json: unknown): readonly BoundaryRule[] {
   const list = isRecord(json) ? json['rules'] : undefined;
   if (!Array.isArray(list)) {
-    throw new Error('invalid rules: expected a "rules" array');
+    return panic(new BoundaryShapeError({ message: 'invalid rules: expected a "rules" array' }));
   }
-  return (list as readonly unknown[]).map((entry, index): BoundaryRule => {
+  const entries: readonly unknown[] = list;
+  return entries.map((entry, index): BoundaryRule => {
     const sourceTag = isRecord(entry) ? entry['sourceTag'] : undefined;
     if (!isRecord(entry) || typeof sourceTag !== 'string') {
-      throw new Error(`invalid rules: rule ${String(index)} needs a string "sourceTag"`);
+      return panic(
+        new BoundaryShapeError({
+          message: `invalid rules: rule ${String(index)} needs a string "sourceTag"`,
+        }),
+      );
     }
     const optional = (key: string): readonly string[] | undefined => {
       const value = entry[key];
@@ -117,7 +125,11 @@ export function parseRules(json: unknown): readonly BoundaryRule[] {
         return undefined;
       }
       if (!isStringArray(value)) {
-        throw new Error(`invalid rules: rule ${String(index)} "${key}" must be a string array`);
+        return panic(
+          new BoundaryShapeError({
+            message: `invalid rules: rule ${String(index)} "${key}" must be a string array`,
+          }),
+        );
       }
       return value;
     };
@@ -180,7 +192,6 @@ export function checkTags(graph: WorkspaceGraph): readonly string[] {
   return problems;
 }
 
-// An optional peer (peerDependenciesMeta.<name>.optional) is only loaded when the consumer already has it: not a runtime dependency.
 function isOptionalPeer(manifest: unknown, name: string): boolean {
   const meta = isRecord(manifest) ? manifest['peerDependenciesMeta'] : undefined;
   const entry = isRecord(meta) ? meta[name] : undefined;
@@ -259,25 +270,26 @@ function loadGraphJson(graphFile: string | undefined, cwd: string): unknown {
   }
 }
 
-export function main(args: readonly string[], cwd: string): Promise<number> {
+export async function main(args: readonly string[], cwd: string): Promise<number> {
   const options = parseArgs(args);
   if (typeof options === 'string') {
     console.error(options);
     return Promise.resolve(2);
   }
-  let graph: WorkspaceGraph;
-  let rules: readonly BoundaryRule[];
-  let problems: readonly string[];
-  try {
-    graph = parseGraph(loadGraphJson(options.graph, cwd));
-    rules = parseRules(readJsonFile(path.resolve(cwd, options.rules)));
-    problems = checkRuntimeDependencies(graph, (root) =>
+  const loaded = settleSync(() => {
+    const graph = parseGraph(loadGraphJson(options.graph, cwd));
+    const rules = parseRules(readJsonFile(path.resolve(cwd, options.rules)));
+    const problems = checkRuntimeDependencies(graph, (root) =>
       readJsonFile(path.resolve(cwd, root, 'package.json')),
     );
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    return { graph, rules, problems };
+  });
+  if (loaded.kind !== 'ok') {
+    const thrown = loaded.kind === 'defect' ? loaded.defect : loaded;
+    console.error(errorMessage(thrown));
     return Promise.resolve(2);
   }
+  const { graph, rules, problems } = loaded.value;
   const violations = [...checkTags(graph), ...checkEdges(graph, rules), ...problems];
   for (const violation of violations) {
     console.error(violation);

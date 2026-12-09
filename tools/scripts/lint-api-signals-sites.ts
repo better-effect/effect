@@ -1,6 +1,7 @@
 import ts from 'typescript';
 import {
   isConstructorDeclaration,
+  isFunctionDeclaration,
   isMethodDeclaration,
   modifierFlagsOf,
   nameOfDeclaration,
@@ -91,7 +92,7 @@ const hasBody = (node: ts.Node): boolean => 'body' in node && node.body !== unde
 
 function overloadKey(node: ts.Node): string | undefined {
   const overloadable =
-    ts.isFunctionDeclaration(node) || isMethodDeclaration(node) || isConstructorDeclaration(node);
+    isFunctionDeclaration(node) || isMethodDeclaration(node) || isConstructorDeclaration(node);
   if (!overloadable) return undefined;
   const isStatic = (modifierFlagsOf(node) & ts.ModifierFlags.Static) !== 0;
   return `${String(node.kind)} ${String(isStatic)} ${nameOfDeclaration(node)?.getText() ?? ''}`;
@@ -182,7 +183,7 @@ export function addSite(
 
 export function shapeOf(node: ts.SignatureDeclaration): SiteShape | undefined {
   const callable =
-    ts.isFunctionDeclaration(node) ||
+    isFunctionDeclaration(node) ||
     isMethodDeclaration(node) ||
     ts.isMethodSignature(node) ||
     isConstructorDeclaration(node);

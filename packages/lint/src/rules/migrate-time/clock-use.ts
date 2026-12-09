@@ -1,5 +1,13 @@
 import { emittedName } from '../../kit/emitted-names.ts';
-import { asNode, childNodes, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  childNodes,
+  identifierName,
+  isRecord,
+  parentOf,
+  rangeOf,
+  nodesOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isInsideEffectGenerator } from '../../kit/effect-bindings.ts';
 import { enclosingFunction, localNameOf } from '../../kit/core-ops.ts';
@@ -11,21 +19,20 @@ import { durationArgument, memberOf } from './duration.ts';
 import { argumentsOf, textOf } from './clock-context.ts';
 import type { ClockContext } from './clock-context.ts';
 
-/** Name of the migrated run function. */
 const RUN_NAME = 'run';
 
-/** Name of the op context member that runs a nested op (the body may bind it to another local name). */
 const USE_MEMBER = 'use';
 
-/** Mover of the fake clock for each `TestClock` member. */
-const MOVER_OF: Readonly<Record<string, string>> = { adjust: 'advance', setTime: 'set' };
+const MOVER_OF: Readonly<Record<string, string>> = Object.freeze({
+  adjust: 'advance',
+  setTime: 'set',
+});
 
 function isEffectRunner(node: NodeRecord, context: ClockContext): boolean {
   const use = memberOf(node['callee'], context.bindings);
   return use?.module === 'Effect' && use.member.startsWith('run');
 }
 
-/** Edit that adds the clock option to the run options argument `options` of `run`; undefined when it already has one. */
 function runOptionEntryEdit(
   context: ClockContext,
   options: NodeRecord,
@@ -34,9 +41,7 @@ function runOptionEntryEdit(
   if (options['type'] !== 'ObjectExpression') {
     return { range: rangeOf(options), text: `{ ...${textOf(context, options)}, ${option} }` };
   }
-  const members = Array.isArray(options['properties'])
-    ? (options['properties'] as NodeRecord[])
-    : [];
+  const members = nodesOf(options['properties']);
   if (members.some((member) => identifierName(member['key']) === 'clock')) return undefined;
   const last = members[members.length - 1];
   if (last === undefined) return { range: rangeOf(options), text: `{ ${option} }` };
@@ -71,19 +76,11 @@ function runOptionsEdit(
   return entry === undefined ? undefined : [head, entry];
 }
 
-/**
- * Plan of `Effect.provide(program, clock)` where `clock` is the file's fake clock: a run option when it is the
- * program of a migrated `run`, a pending report when a not yet migrated runner holds it, a fallback elsewhere.
- */
 export function provideClockPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
   const clockName = context.clockName;
   if (clockName === undefined || !isProvideOf(call, clockName, context)) return undefined;
   const parent = parentOf(call);
-  if (
-    parent === undefined ||
-    parent['type'] !== 'CallExpression' ||
-    argumentsOf(parent)[0] !== call
-  ) {
+  if (parent?.['type'] !== 'CallExpression' || argumentsOf(parent)[0] !== call) {
     return fallbackClock();
   }
   if (isEffectRunner(parent, context)) return { messageId: 'pendingInner', auto: false };
@@ -97,7 +94,6 @@ export function provideClockPlan(call: NodeRecord, context: ClockContext): Plan 
   return { messageId: 'autoFakeClock', auto: true, fix: { range: outer, text } };
 }
 
-/** True for `Effect.provide(program, <clockName>)`. */
 function isProvideOf(call: NodeRecord, clockName: string, context: ClockContext): boolean {
   if (call['type'] !== 'CallExpression') return false;
   const use = memberOf(call['callee'], context.bindings);
@@ -110,7 +106,6 @@ function isProvideOf(call: NodeRecord, clockName: string, context: ClockContext)
   );
 }
 
-/** One `use(TestClock.adjust(d))` or `use(TestClock.setTime(t))` call that becomes a mover call. */
 interface MoverSite {
   readonly call: NodeRecord;
   readonly wrapper: NodeRecord;
@@ -125,19 +120,17 @@ function moverMember(call: NodeRecord, context: ClockContext): string | undefine
   return MOVER_OF[use.member] === undefined ? undefined : use.member;
 }
 
-/** True for a `TestClock.adjust` or `TestClock.setTime` call (the callee member of such a call belongs to the call). */
 export function isMoverCall(call: NodeRecord, context: ClockContext): boolean {
   return moverMember(call, context) !== undefined;
 }
 
-/** Epoch milliseconds a `set` takes for the argument of `TestClock.setTime`: a `new Date(...)` becomes a number, other shapes stay. */
 function epochMillisText(argument: NodeRecord, context: ClockContext): string {
   if (argument['type'] !== 'NewExpression' || identifierName(argument['callee']) !== 'Date') {
     return textOf(context, argument);
   }
   const only = argumentsOf(argument);
   const first = only.length === 1 ? only[0] : undefined;
-  if (first !== undefined && first['type'] === 'Literal') {
+  if (first?.['type'] === 'Literal') {
     const raw = first['value'];
     const millis =
       typeof raw === 'string' ? Date.parse(raw) : typeof raw === 'number' ? raw : Number.NaN;
@@ -146,22 +139,19 @@ function epochMillisText(argument: NodeRecord, context: ClockContext): string {
   return `${textOf(context, argument)}.getTime()`;
 }
 
-/** The `use(<call>)` wrapper of a mover call; undefined unless the call is the only argument of `use`. */
 function useWrapperOf(call: NodeRecord): NodeRecord | undefined {
   const wrapper = parentOf(call);
-  if (wrapper === undefined || wrapper['type'] !== 'CallExpression') return undefined;
+  if (wrapper?.['type'] !== 'CallExpression') return undefined;
   const useName = localNameOf(enclosingFunction(call), USE_MEMBER);
   const isUse = identifierName(wrapper['callee']) === useName && argumentsOf(wrapper).length === 1;
   return isUse ? wrapper : undefined;
 }
 
-/** The only argument of a call; undefined for any other argument count. */
 function onlyArgumentOf(call: NodeRecord): NodeRecord | undefined {
   const args = argumentsOf(call);
   return args.length === 1 ? args[0] : undefined;
 }
 
-/** The value text a mover takes: milliseconds for `adjust`, epoch milliseconds for `setTime`. */
 function moverValueText(
   member: string,
   argument: NodeRecord,
@@ -200,7 +190,6 @@ function siteOf(
   };
 }
 
-/** True for an identifier that names a member or an object key (not a reference). */
 function isPropertyName(node: NodeRecord): boolean {
   const parent = parentOf(node);
   if (parent === undefined || parent['computed'] === true) return false;
@@ -208,7 +197,6 @@ function isPropertyName(node: NodeRecord): boolean {
   return parent['type'] === 'Property' && parent['key'] === node && parent['shorthand'] !== true;
 }
 
-/** True for a reference to the local name `useName` of `use` that is not in `ignored`. */
 function isUseReference(
   node: NodeRecord,
   useName: string,
@@ -234,24 +222,20 @@ function countUses(root: NodeRecord, useName: string, ignored: ReadonlySet<NodeR
   return count;
 }
 
-/** Properties of an untyped object pattern; undefined for other patterns or when any is a rest or computed entry. */
 function plainPatternProperties(
   pattern: NodeRecord | undefined,
 ): readonly NodeRecord[] | undefined {
-  if (pattern === undefined || pattern['type'] !== 'ObjectPattern') return undefined;
+  if (pattern?.['type'] !== 'ObjectPattern') return undefined;
   if (pattern['typeAnnotation'] !== undefined && pattern['typeAnnotation'] !== null) {
     return undefined;
   }
-  const properties = Array.isArray(pattern['properties'])
-    ? (pattern['properties'] as NodeRecord[])
-    : [];
+  const properties = nodesOf(pattern['properties']);
   const plain = properties.every(
     (property) => property['type'] === 'Property' && property['computed'] !== true,
   );
   return plain ? properties : undefined;
 }
 
-/** Text of the pattern once `use` is gone: the remaining entries, `{}`, or nothing when it was the only parameter. */
 function remainingPatternText(
   context: ClockContext,
   rest: readonly NodeRecord[],
@@ -261,9 +245,8 @@ function remainingPatternText(
   return parameterCount === 1 ? '' : '{}';
 }
 
-/** Edit that drops `use` from the destructured context parameter of `fn`, when that parameter has the simple shape. */
 function contextParameterEdit(context: ClockContext, fn: NodeRecord): Edit | undefined {
-  const params = Array.isArray(fn['params']) ? (fn['params'] as readonly NodeRecord[]) : [];
+  const params = nodesOf(fn['params']);
   const pattern = params[0];
   const properties = plainPatternProperties(pattern);
   if (pattern === undefined || properties === undefined) return undefined;
@@ -272,7 +255,6 @@ function contextParameterEdit(context: ClockContext, fn: NodeRecord): Edit | und
   return { range: rangeOf(pattern), text: remainingPatternText(context, rest, params.length) };
 }
 
-/** The `use` callees of the rewritten wrappers, which disappear with the rewrite. */
 function wrapperCallees(sites: readonly MoverSite[]): ReadonlySet<NodeRecord> {
   const callees = new Set<NodeRecord>();
   for (const site of sites) {
@@ -282,7 +264,6 @@ function wrapperCallees(sites: readonly MoverSite[]): ReadonlySet<NodeRecord> {
   return callees;
 }
 
-/** One fix spanning every rewritable site of `fn` that also drops `use`; undefined when `use` stays referenced. */
 function sharedMoverFix(
   context: ClockContext,
   fn: NodeRecord,
@@ -302,7 +283,6 @@ function sharedMoverFix(
   return { range: outer, text: applyEdits(context.sourceCode, outer, edits) };
 }
 
-/** Fixes of the mover sites of one function: each site carries its own, or the first carries one span that also drops `use`. */
 function groupFixes(
   context: ClockContext,
   fn: NodeRecord | undefined,
@@ -311,7 +291,7 @@ function groupFixes(
   const result = new Map<NodeRecord, Fix | undefined>();
   const rewritable = sites
     .filter((site) => site.rewritable)
-    .sort((left, right) => rangeOf(left.wrapper)[0] - rangeOf(right.wrapper)[0]);
+    .toSorted((left, right) => rangeOf(left.wrapper)[0] - rangeOf(right.wrapper)[0]);
   for (const site of sites) result.set(site.call, undefined);
   const first = rewritable[0];
   const shared = fn === undefined ? undefined : sharedMoverFix(context, fn, rewritable);
@@ -325,7 +305,6 @@ function groupFixes(
   return result;
 }
 
-/** Computes the plans of every mover call of a program once. */
 export function planMovers(
   program: NodeRecord,
   context: ClockContext,

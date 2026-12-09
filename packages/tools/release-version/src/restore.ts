@@ -1,0 +1,128 @@
+import { err, ok } from '@better-effect/kernel';
+import { errorMessage } from '@better-effect/kernel/guards';
+import path from 'node:path';
+import {
+  listDirectory,
+  makeDirectory,
+  pathExists,
+  readFileBytes,
+  readFileBytesIfPresent,
+  removePath,
+  writeFileBytes,
+} from './airlocks/file-system.ts';
+import { CHANGELOG, CHANGESET_DIR, LITERAL_SITES, MANIFEST } from './constants.ts';
+import { ReleaseVersionError, thrownOf } from './errors.ts';
+import type { Step } from './errors.ts';
+import { packageFolders } from './manifests.ts';
+
+export interface Snapshot {
+  readonly directories: readonly string[];
+  readonly files: ReadonlyMap<string, Buffer | undefined>;
+}
+
+interface Tree {
+  readonly directories: readonly string[];
+  readonly files: readonly string[];
+}
+
+function listTree(root: string, folder: string): Step<Tree> {
+  if (!pathExists(path.join(root, folder))) return ok({ directories: [], files: [] });
+  const entries = listDirectory(path.join(root, folder));
+  if (entries.kind !== 'ok') return entries;
+  const directories = [folder];
+  const files: string[] = [];
+  for (const entry of entries.value) {
+    const child = `${folder}/${entry.name}`;
+    if (!entry.isDirectory()) {
+      files.push(child);
+      continue;
+    }
+    const inner = listTree(root, child);
+    if (inner.kind !== 'ok') return inner;
+    directories.push(...inner.value.directories);
+    files.push(...inner.value.files);
+  }
+  return ok({ directories, files });
+}
+
+export function takeSnapshot(root: string): Step<Snapshot> {
+  const changesets = listTree(root, CHANGESET_DIR);
+  if (changesets.kind !== 'ok') return changesets;
+  const folders = packageFolders(root);
+  if (folders.kind !== 'ok') return folders;
+  const packageFiles = folders.value.flatMap((folder) => [
+    `${folder}/${MANIFEST}`,
+    `${folder}/${CHANGELOG}`,
+  ]);
+  const paths = [
+    ...changesets.value.files,
+    ...packageFiles,
+    ...LITERAL_SITES.map((site) => site.file),
+  ];
+  const files = new Map<string, Buffer | undefined>();
+  for (const file of paths) {
+    const bytes = readFileBytesIfPresent(path.join(root, file));
+    if (bytes.kind !== 'ok') return bytes;
+    files.set(file, bytes.value);
+  }
+  return ok({ directories: changesets.value.directories, files });
+}
+
+function restoreFile(full: string, bytes: Buffer | undefined): Step<void> {
+  if (bytes === undefined) return removePath(full, false);
+  if (pathExists(full)) {
+    const current = readFileBytes(full);
+    if (current.kind !== 'ok') return current;
+    if (current.value.equals(bytes)) return ok(undefined);
+  }
+  return writeFileBytes(full, bytes);
+}
+
+export function restore(root: string, snapshot: Snapshot): readonly Error[] {
+  const failures: Error[] = [];
+  const attempt = (target: string, step: () => Step<unknown>): void => {
+    const outcome = step();
+    if (outcome.kind === 'ok') return;
+    const thrown = thrownOf(outcome);
+    failures.push(
+      new ReleaseVersionError({ message: `${target}: ${errorMessage(thrown)}`, cause: thrown }),
+    );
+  };
+  attempt(CHANGESET_DIR, () => {
+    const now = listTree(root, CHANGESET_DIR);
+    if (now.kind !== 'ok') return now;
+    const created = [
+      ...now.value.files.filter((file) => !snapshot.files.has(file)),
+      ...now.value.directories
+        .filter((folder) => !snapshot.directories.includes(folder))
+        .toReversed(),
+    ];
+    for (const entry of created) attempt(entry, () => removePath(path.join(root, entry), true));
+    return ok(undefined);
+  });
+  for (const folder of snapshot.directories) {
+    attempt(folder, () => makeDirectory(path.join(root, folder)));
+  }
+  for (const [file, bytes] of snapshot.files) {
+    attempt(file, () => restoreFile(path.join(root, file), bytes));
+  }
+  return failures;
+}
+
+export function restoringOnFailure<A>(root: string, write: () => Step<A>): Step<A> {
+  const snapshot = takeSnapshot(root);
+  if (snapshot.kind !== 'ok') return snapshot;
+  const done = write();
+  if (done.kind === 'ok') return done;
+  const failures = restore(root, snapshot.value);
+  if (failures.length === 0) return done;
+  const thrown = thrownOf(done);
+  const failed = failures.map((failure) => failure.message).join('; ');
+  return err(
+    new AggregateError(
+      [thrown, ...failures],
+      `the tree is NOT fully restored, check ${failed}. The run failed with: ${errorMessage(thrown)}`,
+      { cause: thrown },
+    ),
+  );
+}

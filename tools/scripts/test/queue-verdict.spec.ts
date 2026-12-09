@@ -118,7 +118,7 @@ describe('queue-verdict', () => {
     );
     const outcome = await run(sources);
     expect(outcome.code).toBe(EXIT_PASS);
-    expect(outcome.lines.length).toBe(1);
+    expect(outcome.lines).toHaveLength(1);
     const [line = ''] = outcome.lines;
     expect(line).toContain(`#${String(PULL_A)}`);
     expect(line).toContain(HEAD_A.slice(0, SHORT_LENGTH));
@@ -142,7 +142,7 @@ describe('queue-verdict', () => {
       );
       const outcome = await run(sources);
       expect(outcome.code).toBe(EXIT_MISSING);
-      expect(outcome.lines.length).toBe(1);
+      expect(outcome.lines).toHaveLength(1);
       const [line = ''] = outcome.lines;
       expect(line).toContain(`#${String(PULL_A)}`);
       expect(line).toContain(HEAD_A.slice(0, SHORT_LENGTH));
@@ -182,7 +182,7 @@ describe('queue-verdict', () => {
     );
     const outcome = await run(sources);
     expect(outcome.code).toBe(EXIT_MISSING);
-    expect(outcome.lines.length).toBe(1);
+    expect(outcome.lines).toHaveLength(1);
     expect(outcome.lines[0]).toContain('none');
   });
 
@@ -194,7 +194,7 @@ describe('queue-verdict', () => {
     ]);
     const outcome = await run(tableSources(subjects, secondFails));
     expect(outcome.code).toBe(EXIT_MISSING);
-    expect(outcome.lines.length).toBe(1);
+    expect(outcome.lines).toHaveLength(1);
     expect(outcome.lines[0]).toContain(`#${String(PULL_B)}`);
     expect(outcome.lines[0]).not.toContain(`#${String(PULL_A)}`);
     const bothFail = new Map([
@@ -203,7 +203,7 @@ describe('queue-verdict', () => {
     ]);
     const both = await run(tableSources(subjects, bothFail));
     expect(both.code).toBe(EXIT_MISSING);
-    expect(both.lines.length).toBe(2);
+    expect(both.lines).toHaveLength(2);
   });
 
   it('[QV-09] a status request that rejects, answers an error or returns a non-array is unreadable', async () => {
@@ -284,7 +284,7 @@ describe('queue-verdict', () => {
       seen,
     );
     await run(sources);
-    expect(seen.length).toBe(2);
+    expect(seen).toHaveLength(2);
     for (const request of seen) {
       expect(request.origin).toBe(GITHUB_API_ORIGIN);
       expect(request.path.startsWith(`/repos/${REPOSITORY}/`)).toBe(true);
@@ -303,7 +303,7 @@ describe('queue-verdict', () => {
     ]);
     const outcome = await run(tableSources(subjects, firstFails));
     expect(outcome.code).toBe(EXIT_MISSING);
-    expect(outcome.lines.length).toBe(1);
+    expect(outcome.lines).toHaveLength(1);
     expect(outcome.lines[0]).toContain(`#${String(PULL_A)}`);
   });
 
