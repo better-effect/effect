@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
+import { parseSource } from '../typescript-source.ts';
 
 const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES = 'packages';
@@ -64,8 +65,7 @@ function nodesOf(node: ts.Node): readonly ts.Node[] {
   return nodes;
 }
 
-const treeOf = (file: string): readonly ts.Node[] =>
-  nodesOf(ts.createSourceFile(file, textOf(file), ts.ScriptTarget.Latest, true));
+const treeOf = (file: string): readonly ts.Node[] => nodesOf(parseSource(file, textOf(file)));
 
 function suppliedSyntaxes(files: readonly string[]): readonly (readonly [string, unknown])[] {
   const urls = files.map((file) => pathToFileURL(path.join(WORKSPACE, file)).href);
