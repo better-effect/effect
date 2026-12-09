@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import { CATALOGUE } from '../catalogue.ts';
 import type { InternalGate, LintHost } from '../catalogue.ts';
 import { BORROWED_ROWS } from '../catalogue/borrowed.ts';
@@ -18,6 +17,7 @@ const TYPESCRIPT_ESLINT_ROW_IDS: readonly string[] = Object.freeze([
   'no-namespace',
   'no-floating-promises',
   'no-misused-promises',
+  'consistent-type-assertions',
 ]);
 
 const PLUGINS = Object.freeze({ [PLUGIN_PREFIX]: plugin });
@@ -39,7 +39,14 @@ export function gateBlocks(
 }
 
 export function changedHints(): Readonly<Record<string, string>> {
-  return notImplemented();
+  const hints: Record<string, string> = {};
+  for (const row of CATALOGUE) {
+    const found = row.messages['found'];
+    if (row.kind === 'borrowed' && row.presets.length === 0 && found !== undefined) {
+      hints[fullIdOf(row.id)] = found.fix;
+    }
+  }
+  return Object.freeze(hints);
 }
 
 export function rootBlocks(host: LintHost): readonly HostBlock[] {
