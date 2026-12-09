@@ -50,6 +50,7 @@ const STRICT_BOOLEAN_OPTIONS = Object.freeze({
   allowAny: false,
 });
 const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
+const SORT_COMPARE_OPTIONS = Object.freeze({ ignoreStringArrays: true });
 const SHADOW_OPTIONS = Object.freeze({
   ignoreTypeValueShadow: true,
   ignoreFunctionTypeParameterNameValueShadow: true,
@@ -110,6 +111,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [changedError(SHADOW_OPTIONS)],
     },
     { id: '@typescript-eslint/prefer-optional-chain', host: ESLINT, internal: [CHANGED_ON] },
+    {
+      id: '@typescript-eslint/require-array-sort-compare',
+      host: ESLINT,
+      internal: [on(TS, [SORT_COMPARE_OPTIONS])],
+    },
     {
       id: '@typescript-eslint/switch-exhaustiveness-check',
       host: ESLINT,
@@ -202,7 +208,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('node/no-unsupported-features/es-builtins', ESLINT),
     plain('node/no-unsupported-features/es-syntax', ESLINT),
     plain('no-param-reassign', ESLINT),
-    plain('@typescript-eslint/dot-notation', ESLINT),
+    {
+      id: '@typescript-eslint/dot-notation',
+      host: ESLINT,
+      internal: [on(TS), CHANGED_ON],
+    },
     { id: 'eqeqeq', host: ESLINT, internal: [on(TS, ['always', { null: 'ignore' }])] },
     {
       id: 'no-template-curly-in-string',

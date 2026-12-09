@@ -82,6 +82,14 @@ const ROWS: readonly HostRow[] = [
       eslint: '@typescript-eslint/method-signature-style',
     },
   },
+  {
+    id: 'LH-1789',
+    file: 'require-array-sort-compare.ts',
+    title: 'sorting numbers without a compare function is reported by eslint',
+    rules: {
+      eslint: '@typescript-eslint/require-array-sort-compare',
+    },
+  },
 ];
 
 describe('lint hosts', () => {
