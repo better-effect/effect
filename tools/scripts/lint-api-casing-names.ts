@@ -11,7 +11,7 @@ import {
   isTypeReferenceNode,
   isVariableDeclaration,
 } from './airlocks/ts-nodes.ts';
-import { isHidden, relativeFile } from './lint-api-symbols.ts';
+import { aliasChain, isHidden, relativeFile } from './lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, PublicApi } from './lint-api.ts';
 import type { Casing } from './lint-api-casing-spelling.ts';
 
@@ -107,15 +107,9 @@ function introducingAlias(
   checker: ts.TypeChecker,
   exported: ts.Symbol,
 ): ts.Declaration | undefined {
-  const seen = new Set<ts.Symbol>();
-  let step: ts.Symbol | undefined = exported;
-  while (step !== undefined && (step.flags & ts.SymbolFlags.Alias) !== 0 && !seen.has(step)) {
-    seen.add(step);
-    const declaration: ts.Declaration | undefined = step.declarations?.[0];
-    if (declaration !== undefined && !passesOn(declaration)) return declaration;
-    step = checker.getImmediateAliasedSymbol(step);
-  }
-  return undefined;
+  return aliasChain(checker, exported)
+    .map((step) => step.declarations?.[0])
+    .find((declaration) => declaration !== undefined && !passesOn(declaration));
 }
 
 function exportName(

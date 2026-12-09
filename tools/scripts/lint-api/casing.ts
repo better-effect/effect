@@ -1,3 +1,4 @@
+import { todayUtc } from '../airlocks/today-utc.ts';
 import { valueOrThrow } from '../airlocks/unwrap-edge.ts';
 import { CASING_ALLOW_FILE, readExceptions } from '../lint-api-casing-allow.ts';
 import type { CasingException } from '../lint-api-casing-allow.ts';
@@ -12,7 +13,6 @@ const WARNING_PREFIX = 'lint:api/casing warning:';
 const ADVICE = '(initialisms in capitals, except at the start of a camelCase name; PC-063)';
 const LIST_LINE = 1;
 const NO_BINDING = Object.freeze({ packageName: '', subpath: '', exportName: '' });
-const DAY_LENGTH = 'YYYY-MM-DD'.length;
 
 interface Broken {
   readonly found: PublicName;
@@ -76,5 +76,5 @@ export function checkCasing(api: PublicApi, today: string): readonly ApiFinding[
 
 export const casing: ApiRule = {
   id: CASING_RULE,
-  check: (api) => checkCasing(api, new Date().toISOString().slice(0, DAY_LENGTH)),
+  check: (api) => checkCasing(api, todayUtc()),
 };
