@@ -16,6 +16,7 @@ import {
 } from './changed-lint-files.ts';
 import type { SweepRange } from './changed-lint-files.ts';
 import { directiveFindings, readListed } from './changed-lint-listed.ts';
+import { oxlintDirectiveSet } from './changed-lint-oxlint-directives.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
 import {
   RULE_HINTS,
@@ -26,6 +27,7 @@ import {
 } from './changed-lint-rules.ts';
 import { SWEEP_TRAILER, missingFixOf, settled, verifySweeps } from './changed-lint-sweep.ts';
 import type { Outcome } from './changed-lint-sweep.ts';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 
 const NAME = 'changed-lint';
 const NOT_ENFORCED = `${NAME}: not enforced until packages/kernel is on the base (DL-224)`;
@@ -79,30 +81,26 @@ function baseOf(args: readonly string[]): string | undefined {
 }
 
 async function load(file: string): Promise<unknown> {
-  const report = (status: number): void => {
+  const onExit = (status: number): void => {
     writeSync(process.stderr.fd, `${NAME}: ${file} did not load; nothing was linted\n`);
     if (status === 0) process.exitCode = EXIT_SETUP;
   };
-  process.once('exit', report);
+  process.once('exit', onExit);
   const loaded: unknown = await import(pathToFileURL(file).href);
-  process.off('exit', report);
+  process.off('exit', onExit);
   return loaded;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 function isConfigList(value: unknown): value is readonly Linter.Config[] {
-  return Array.isArray(value) && value.every(isRecord);
+  return Array.isArray(value) && value.every(isRecordOrArray);
 }
 
 function isPlugin(value: unknown): value is ESLint.Plugin {
-  return isRecord(value) && isRecord(value['rules']);
+  return isRecordOrArray(value) && isRecordOrArray(value['rules']);
 }
 
 function isLintEntry(value: unknown): value is LintEntry {
-  return isRecord(value) && isPlugin(value['plugin']);
+  return isRecordOrArray(value) && isPlugin(value['plugin']);
 }
 
 function position({ line = 0, column = 0 }: Partial<Linter.LintMessage>): string {
@@ -138,10 +136,11 @@ async function configOf(root: string): Promise<Configured> {
   const sources = { ours: entry.plugin, local, publicExports: publicExportsOf(root) };
   const changed = changedSet({ ...sources, blocks: await changedBlocks(repoRows()) });
   const listed = changedSet({ ...sources, blocks: await changedBlocks([]) });
+  const directives = oxlintDirectiveSet();
   return {
     ok: true,
-    config: [...base, ...changed, ...promiseAsyncSet()],
-    listedConfig: [...base, ...listed],
+    config: [...base, ...changed, ...promiseAsyncSet(), ...directives],
+    listedConfig: [...base, ...listed, ...directives],
   };
 }
 

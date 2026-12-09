@@ -1,8 +1,7 @@
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { NamedError } from '@better-effect/core';
+import { NamedError, panic } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
-import { refuse } from './airlocks/refuse.ts';
 import { writeAtomic } from './atomic-write.ts';
 import type { ExecResult, Ports } from './ports.ts';
 import { undeclaredUsesByFile } from './repair-analysis.ts';
@@ -81,7 +80,7 @@ async function typeCheck(project: ProjectInfo, ports: Ports): Promise<readonly T
   const { result, diagnostics } = await runTsc(project, ports);
   if (result.code !== 0 && diagnostics.length === 0) {
     const output = `${result.stdout}${result.stderr}`.trim();
-    return refuse(
+    return panic(
       new TscFailedError({
         message: `tsc failed with exit code ${String(result.code)}: ${output}`,
       }),

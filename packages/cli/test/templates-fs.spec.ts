@@ -329,7 +329,9 @@ describe('the file-system recipe airlocks/fs.ts', () => {
 
   it('[FS-15] the kit import style takes core names from the kit and keeps the Node imports', () => {
     const kit = fsTemplate().text({ importStyle: 'kit', extension: '.ts' });
-    const imported = [...kit.matchAll(/from '([^']+)'/gu)].map((match) => match[1]).toSorted();
+    const imported = [...kit.matchAll(/from '([^']+)'/gu)]
+      .map((match) => match[1] ?? '')
+      .toSorted();
     expect([...new Set(imported)]).toEqual(['@better-effect/kit', 'node:fs/promises', 'node:path']);
   });
 

@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no deps" type, as in types.ts: `{} extends R` detects optional deps */
+import { isFunction, isNonNegativeInteger, propertyOf } from './guards.ts';
+import { panic } from './panic.ts';
 import { REAL_CLOCK, checkMs } from './internal/context.ts';
 import { TimeoutLimitError } from './named-error.ts';
 import type { Result } from './result.ts';
@@ -64,18 +66,16 @@ interface Listening {
 
 function isHostProcess(value: unknown): value is HostProcess {
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof Reflect.get(value, 'on') === 'function' &&
-    typeof Reflect.get(value, 'off') === 'function' &&
-    typeof Reflect.get(value, 'exit') === 'function'
+    isFunction(propertyOf(value, 'on')) &&
+    isFunction(propertyOf(value, 'off')) &&
+    isFunction(propertyOf(value, 'exit'))
   );
 }
 
 function currentHost(): HostProcess {
   const candidate: unknown = Reflect.get(globalThis, 'process');
   if (!isHostProcess(candidate)) {
-    throw new TypeError(NO_PROCESS_MESSAGE);
+    return panic(new TypeError(NO_PROCESS_MESSAGE));
   }
   return candidate;
 }
@@ -186,7 +186,7 @@ function listen(host: HostProcess, names: readonly MainSignal[]): Listening {
     }
   } catch (thrown) {
     release();
-    throw thrown;
+    return panic(thrown);
   }
   return { signal: controller.signal, received, arrival: arrival.promise, release };
 }
@@ -201,7 +201,7 @@ function mappedCode<E>(error: E, exitCode: ((failure: E) => number) | undefined)
     return FAILURE_EXIT_CODE;
   }
   const code = mapped.value;
-  if (Number.isInteger(code) && code >= 0 && code <= LARGEST_EXIT_CODE) {
+  if (isNonNegativeInteger(code) && code <= LARGEST_EXIT_CODE) {
     return code;
   }
   print(new RangeError(`${EXIT_CODE_MESSAGE}, got ${String(code)}`));

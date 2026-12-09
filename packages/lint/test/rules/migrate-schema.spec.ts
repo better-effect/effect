@@ -3,7 +3,7 @@ import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from '@rstest/core';
-import { runRuleCases } from '../harness.ts';
+import { ruleOf, runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
 import { migrateImportsRule } from '../../src/rules/migrate-imports.ts';
@@ -249,7 +249,7 @@ function fixToFixpoint(code: string): {
       meta: { name: 'better-effect-lint-migrate-schema' },
       rules: { [name]: rule },
     });
-    ruleSet[name] = compat.rules[name] as unknown as Rule.RuleModule;
+    ruleSet[name] = ruleOf(compat, name);
   }
   const result = new Linter().verifyAndFix(
     code,

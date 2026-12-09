@@ -1,3 +1,4 @@
+import { panic } from '@better-effect/core';
 import { access, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -5,7 +6,6 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
 import { nodeFs, writeExclusive } from '../src/airlocks/node.ts';
-import { refuse, rethrow } from '../src/airlocks/refuse.ts';
 import { writeAtomic } from '../src/atomic-write.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
@@ -76,7 +76,7 @@ const leftover = (cause: string, path: string, removal: string): string =>
   `${cause}; the incomplete file ${path} could not be removed: ${removal}; delete it by hand`;
 
 function createTextOf(fs: Fs): (path: string, content: string) => Promise<void> {
-  return fs.createText ?? refuse(new Error('the port has no createText'));
+  return fs.createText ?? panic(new Error('the port has no createText'));
 }
 
 const diskFull = new Error('disk full');
@@ -84,7 +84,7 @@ const busy = new Error('busy');
 
 async function failAfterFirstChunk(handle: FileHandle): Promise<void> {
   await handle.writeFile('abc', 'utf8');
-  return rethrow(diskFull);
+  return panic(diskFull);
 }
 
 async function expectUntouched(failure: Error): Promise<void> {
@@ -202,7 +202,7 @@ describe('writeAtomic', () => {
 
   it('[AW-08] [regression] a create rejection that is not an Error reaches the caller as it is', async () => {
     const { ports, calls } = recording({
-      createText: async () => rethrow(await Promise.resolve('quota exceeded')),
+      createText: async () => panic(await Promise.resolve('quota exceeded')),
     });
 
     await expect(writeAtomic(ports, TARGET, 'text')).rejects.toBe('quota exceeded');

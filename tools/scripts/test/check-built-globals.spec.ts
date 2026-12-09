@@ -4,12 +4,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { main } from '../check-built-globals.ts';
+import { main } from '../../../packages/tools/global-changes/src/index.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import type { FixturePackage } from './support/lint-api-root.ts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
-const GATE_SCRIPT = path.join(REPOSITORY, 'tools/scripts/check-built-globals.ts');
+const GATE_SCRIPT = path.join(REPOSITORY, 'packages/tools/global-changes/src/main.ts');
 const SOURCE = '@better-effect/source';
 const CLOSING = 'built-globals: importing a built entry must change no global (G8 PC-056)';
 const CLEAN = 'export const clean = 1;\n';
@@ -124,8 +124,8 @@ function publishing(map: ExportMap, files: Readonly<Record<string, string>>): Fi
   return { files, packageJson: { type: 'module', publishConfig: { exports: map } } };
 }
 
-function built(built: string, source = CLEAN): FixturePackage {
-  return { files: { 'src/index.ts': source, 'dist/index.js': built } };
+function built(output: string, source = CLEAN): FixturePackage {
+  return { files: { 'src/index.ts': source, 'dist/index.js': output } };
 }
 
 const finding = (file: string): string => `packages/alpha/${file}: added globalThis.leakedByBuild`;
@@ -335,7 +335,6 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     expect(target).toMatchObject({
       cache: false,
       dependsOn: [{ projects: ['packages/*'], target: 'build' }],
-      options: { command: 'node tools/scripts/check-built-globals.ts' },
     });
     expect(targetList(check)).toContain('built-globals');
     expect(targetList(gates ?? '')).toContain('built-globals');

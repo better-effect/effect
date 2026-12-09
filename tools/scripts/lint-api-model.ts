@@ -12,6 +12,7 @@ import { mirrorsTag } from './lint-api/mirrors-tag.ts';
 import { noNegativeOption } from './lint-api/no-negative-option.ts';
 import { signalInOptions } from './lint-api/signal-in-options.ts';
 import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
+export { isRecord } from '@better-effect/kernel/guards';
 
 export const SOURCE_CONDITION = '@better-effect/source';
 
@@ -111,8 +112,4 @@ export interface Reader {
 export interface Label {
   readonly exportName: string;
   readonly name: string;
-}
-
-export function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

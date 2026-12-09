@@ -1,10 +1,19 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { NamedError, panic, settleSync } from '@better-effect/kernel';
 import ts from 'typescript';
 import { publicEntries, readPublicApi } from './lint-api.ts';
 import type { ApiEntry } from './lint-api.ts';
 import { isTypeOnly } from './lint-api-symbols.ts';
+import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
+import { isIdentifier, isStringLiteral } from './airlocks/ts-nodes.ts';
+import {
+  isCallExpression,
+  isNumericLiteral,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+} from './airlocks/ts-syntax.ts';
 
 export const MANIFEST_FORMAT = 1;
 export const MANIFEST_FILE = 'api-manifest.json';
@@ -50,9 +59,7 @@ export interface ApiManifest {
   readonly packages: readonly ManifestPackage[];
 }
 
-export class ManifestError extends Error {
-  override readonly name = 'ManifestError';
-}
+export class ManifestError extends NamedError('ManifestError')<{ readonly message: string }> {}
 
 type JsonValue =
   | null
@@ -76,16 +83,13 @@ function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
+// oxlint-disable-next-line local/no-guard-copy -- narrows a JsonValue to a JSON object type
 function isJsonObject(value: JsonValue): value is { readonly [key: string]: JsonValue } {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-  return Array.isArray(value);
+  return isArray(value);
 }
 
 function stripWrappers(node: ts.Expression): ts.Expression {
@@ -112,7 +116,7 @@ function resolvedSymbol(context: Context, node: ts.Node): ts.Symbol | undefined 
 }
 
 function isBuiltIn(context: Context, node: ts.Expression, name: string): boolean {
-  if (!ts.isIdentifier(node) || node.text !== name) return false;
+  if (!isIdentifier(node) || node.text !== name) return false;
   const declarations = context.checker.getSymbolAtLocation(node)?.declarations ?? [];
   return (
     declarations.length > 0 &&
@@ -130,15 +134,15 @@ function constInitializer(symbol: ts.Symbol | undefined): ts.VariableDeclaration
 }
 
 function readLiteral(node: ts.Expression): Static {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
-  if (ts.isNumericLiteral(node)) return Number(node.text);
+  if (isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (isNumericLiteral(node)) return Number(node.text);
   if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
   if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
   if (node.kind === ts.SyntaxKind.NullKeyword) return null;
   if (
     ts.isPrefixUnaryExpression(node) &&
     node.operator === ts.SyntaxKind.MinusToken &&
-    ts.isNumericLiteral(node.operand)
+    isNumericLiteral(node.operand)
   ) {
     return -Number(node.operand.text);
   }
@@ -159,14 +163,14 @@ function readElements(context: Context, elements: readonly ts.Expression[]): Sta
 }
 
 function propertyName(name: ts.PropertyName): string | undefined {
-  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) {
+  if (isIdentifier(name) || isStringLiteral(name) || isNumericLiteral(name)) {
     return name.text === '__proto__' ? undefined : name.text;
   }
   return undefined;
 }
 
 function readMember(context: Context, member: ts.ObjectLiteralElementLike): Static {
-  if (ts.isPropertyAssignment(member)) return readStatic(context, member.initializer);
+  if (isPropertyAssignment(member)) return readStatic(context, member.initializer);
   if (!ts.isShorthandPropertyAssignment(member)) return NOT_STATIC;
   return readDeclaration(
     context,
@@ -207,7 +211,7 @@ function readProperty(context: Context, node: ts.PropertyAccessExpression): Stat
 
 function writesOnly(context: Context, handler: ts.Expression): boolean {
   const target = stripWrappers(handler);
-  const resolved = ts.isIdentifier(target)
+  const resolved = isIdentifier(target)
     ? constInitializer(resolvedSymbol(context, target))?.initializer
     : target;
   const literal = resolved === undefined ? undefined : stripWrappers(resolved);
@@ -223,7 +227,7 @@ function readCall(context: Context, node: ts.CallExpression): Static {
   const callee = node.expression;
   const [argument, ...rest] = node.arguments;
   const frozen =
-    ts.isPropertyAccessExpression(callee) &&
+    isPropertyAccessExpression(callee) &&
     callee.name.text === 'freeze' &&
     isBuiltIn(context, callee.expression, 'Object');
   return frozen && argument !== undefined && rest.length === 0
@@ -246,9 +250,9 @@ function readStatic(context: Context, expression: ts.Expression): Static {
   const node = stripWrappers(expression);
   if (ts.isArrayLiteralExpression(node)) return readElements(context, node.elements);
   if (ts.isObjectLiteralExpression(node)) return readObject(context, node);
-  if (ts.isIdentifier(node)) return readDeclaration(context, resolvedSymbol(context, node));
-  if (ts.isPropertyAccessExpression(node)) return readProperty(context, node);
-  if (ts.isCallExpression(node)) return readCall(context, node);
+  if (isIdentifier(node)) return readDeclaration(context, resolvedSymbol(context, node));
+  if (isPropertyAccessExpression(node)) return readProperty(context, node);
+  if (isCallExpression(node)) return readCall(context, node);
   if (ts.isNewExpression(node)) return readNew(context, node);
   return readLiteral(node);
 }
@@ -313,8 +317,10 @@ function versionOf(name: string, manifest: Readonly<Record<string, unknown>>): s
   const version = manifest['version'];
   if (typeof version === 'string' && RELEASE_VERSION.test(version)) return version;
   const found = version === undefined ? 'none' : JSON.stringify(version);
-  throw new ManifestError(
-    `${name}: package.json has no valid release version (found ${found}); write MAJOR.MINOR.PATCH with an optional -prerelease, for example 0.1.0-alpha.3`,
+  return panic(
+    new ManifestError({
+      message: `${name}: package.json has no valid release version (found ${found}); write MAJOR.MINOR.PATCH with an optional -prerelease, for example 0.1.0-alpha.3`,
+    }),
   );
 }
 
@@ -323,8 +329,10 @@ function releaseOf(packages: readonly ManifestPackage[]): string {
   const versions = new Set(packages.map((found) => found.version));
   if (first === undefined || versions.size === 1) return first?.version ?? '';
   const listed = packages.map((found) => `${found.name} ${found.version}`).join(', ');
-  throw new ManifestError(
-    `published packages have different versions: ${listed}; one release has one version (Q93.2)`,
+  return panic(
+    new ManifestError({
+      message: `published packages have different versions: ${listed}; one release has one version (Q93.2)`,
+    }),
   );
 }
 
@@ -392,10 +400,12 @@ function parseOut(args: readonly string[]): string | undefined {
   const [flag, value, ...rest] = args;
   if (flag === undefined) return undefined;
   if (flag !== '--out') {
-    throw new ManifestError(`llms: unknown argument ${flag}; usage: ${USAGE}`);
+    return panic(new ManifestError({ message: `llms: unknown argument ${flag}; usage: ${USAGE}` }));
   }
   if (value === undefined || rest.length > 0) {
-    throw new ManifestError(`llms: --out takes one directory; usage: ${USAGE}`);
+    return panic(
+      new ManifestError({ message: `llms: --out takes one directory; usage: ${USAGE}` }),
+    );
   }
   return value;
 }
@@ -414,11 +424,10 @@ function defaultNotes(manifest: ApiManifest): readonly string[] {
 }
 
 function readGuide(root: string): Buffer {
-  try {
-    return readFileSync(path.join(root, MIGRATION_GUIDE));
-  } catch {
-    throw new ManifestError(`${MIGRATION_GUIDE} not found: llms.txt links to it`);
-  }
+  const read = settleSync(() => readFileSync(path.join(root, MIGRATION_GUIDE)));
+  return read.kind === 'ok'
+    ? read.value
+    : panic(new ManifestError({ message: `${MIGRATION_GUIDE} not found: llms.txt links to it` }));
 }
 
 function generate(args: readonly string[], root: string): void {
@@ -443,13 +452,13 @@ function generate(args: readonly string[], root: string): void {
 }
 
 export function main(args: readonly string[], options?: { readonly root?: string }): number {
-  try {
+  const settled = settleSync(() => {
     generate(args, options?.root ?? process.cwd());
-    return EXIT_OK;
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    return EXIT_ERROR;
-  }
+  });
+  if (settled.kind === 'ok') return EXIT_OK;
+  const thrown = settled.kind === 'defect' ? settled.defect : settled;
+  console.error(errorMessage(thrown));
+  return EXIT_ERROR;
 }
 
 if (argv[1] === import.meta.filename) {

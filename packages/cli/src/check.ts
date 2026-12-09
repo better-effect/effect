@@ -36,7 +36,7 @@ import {
   scopedCount,
 } from './check/fix-agent.ts';
 import type { CheckAgentHooks, FixSteps, StepOne } from './check/fix-agent.ts';
-import { resolveScope } from './check/fix-agent-scope.ts';
+import { leftOutLines, resolveScope } from './check/fix-agent-scope.ts';
 import { siteFinding, siteLine } from './check/fix-sites.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
@@ -50,6 +50,7 @@ import type { HarnessName } from './polish.ts';
 import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export { PROBE_SUFFIX, agentBatch, formatFinding, sortFindings };
 export type { AgentBatch };
@@ -458,17 +459,24 @@ async function applyFixes(
   );
   const fixes = scopeFixes(collected, scope);
   const siteLines = (collected.sites ?? []).map(siteLine);
-  if (fixes.texts.size === 0) return { lines: [NO_FIXES_LINE, ...siteLines], written: [] };
+  const leftOut = leftOutLines(collected, scope);
+  if (fixes.texts.size === 0) {
+    return { lines: [NO_FIXES_LINE, ...leftOut, ...siteLines], written: [] };
+  }
   if (!(await confirmed(fixes, hooks?.interaction, yes))) {
-    return { lines: ['check --fix: no files changed'], written: [] };
+    return { lines: ['check --fix: no files changed', ...leftOut], written: [] };
   }
   const applied = await applyMechanicalFixes(project.cwd, ports, fixes);
   if (applied.written) {
-    return { lines: [...applied.lines, ...siteLines], written: [...fixes.texts.keys()] };
+    return {
+      lines: [...applied.lines, ...leftOut, ...siteLines],
+      written: [...fixes.texts.keys()],
+    };
   }
   return {
     lines: [
       `check --fix: ${applied.changed.join(', ')} changed after the fixes were computed; no files changed. Run better-effect check --fix again.`,
+      ...leftOut,
     ],
     written: [],
   };
@@ -555,6 +563,6 @@ export async function runCheckCommand(
   if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };
   const outcome = await attempt(async () => runParsed(parsed.options, project, ports, hooks));
   if (outcome.ok) return outcome.value;
-  const message = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
+  const message = errorMessage(outcome.error);
   return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };
 }

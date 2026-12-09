@@ -1,6 +1,6 @@
+import { panic } from '@better-effect/core';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { refuse } from '../src/airlocks/refuse.ts';
 import { readEntries } from '../src/bench/bundle.ts';
 import { runInvocations } from '../src/bench/driver.ts';
 import type { Invoke } from '../src/bench/driver.ts';
@@ -127,7 +127,7 @@ describe('cli/bench-failure-paths', () => {
   });
 
   it('[regression] an invocation that throws before it returns a promise is counted as a failure and frees its slot', async () => {
-    const invoke: Invoke = () => refuse(new Error('sync'));
+    const invoke: Invoke = () => panic(new Error('sync'));
     const result = await runInvocations(
       invoke,
       {},

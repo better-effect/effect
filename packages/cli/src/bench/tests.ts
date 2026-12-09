@@ -1,10 +1,11 @@
+import { errorMessage, isRecord } from '@better-effect/kernel/guards';
+import { panic } from '@better-effect/core';
 import { join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
-import { refuse } from '../airlocks/refuse.ts';
 import type { Ports } from '../ports.ts';
 import { assertionsUnchanged } from './tests-assertions.ts';
 import type { AssertionChange, AssertionDiff } from './tests-assertions.ts';
-import { compare, detectRunner, isRecord, readOutput, rootsOf } from './tests-read.ts';
+import { compare, detectRunner, readOutput, rootsOf } from './tests-read.ts';
 import type { Observed, RunnerName, RunnerSpec, TestStatus } from './tests-read.ts';
 import { BenchError } from './types.ts';
 import type { Worktree } from './types.ts';
@@ -50,22 +51,19 @@ function median(values: readonly number[]): number {
     : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
 }
 
-const reasonOf = (cause: unknown): string =>
-  cause instanceof Error ? cause.message : String(cause);
-
 async function readTestScript(side: Worktree, ports: Ports): Promise<string> {
   const manifestPath = join(side.path, 'package.json');
   const manifest = await attempt(async (): Promise<unknown> =>
     JSON.parse(await ports.fs.readText(manifestPath)),
   );
   if (!manifest.ok) {
-    const message = `cannot read ${manifestPath}: ${reasonOf(manifest.error)}`;
-    return refuse(new BenchError('package/unreadable', 2, message));
+    const message = `cannot read ${manifestPath}: ${errorMessage(manifest.error)}`;
+    return panic(new BenchError('package/unreadable', 2, message));
   }
   const scripts = isRecord(manifest.value) ? manifest.value['scripts'] : undefined;
   const script = isRecord(scripts) ? scripts['test'] : undefined;
   if (typeof script !== 'string') {
-    return refuse(new BenchError('script/missing', 2, `${manifestPath} has no \`test\` script`));
+    return panic(new BenchError('script/missing', 2, `${manifestPath} has no \`test\` script`));
   }
   return script;
 }
@@ -73,7 +71,7 @@ async function readTestScript(side: Worktree, ports: Ports): Promise<string> {
 function runnerOf(script: string): { spec: RunnerSpec; args: readonly string[] } {
   const detected = detectRunner(script);
   if (detected === undefined) {
-    return refuse(
+    return panic(
       new BenchError(
         'runner/unknown',
         2,
@@ -96,13 +94,13 @@ async function runOnce(
     [...spec.prefix, ...args, ...spec.flags],
     side.path,
   );
-  const observed = await attempt(() => readOutput(spec.name, result.stdout, roots));
+  const observed = await attempt(async () => await readOutput(spec.name, result.stdout, roots));
   if (!observed.ok) {
-    return refuse(
+    return panic(
       new BenchError(
         'output/unreadable',
         7,
-        `cannot read the ${spec.name} result (exit ${String(result.code)}): ${reasonOf(observed.error)}; ${result.stderr.trim().slice(0, 300)}`,
+        `cannot read the ${spec.name} result (exit ${String(result.code)}): ${errorMessage(observed.error)}; ${result.stderr.trim().slice(0, 300)}`,
       ),
     );
   }

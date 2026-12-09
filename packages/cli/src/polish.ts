@@ -1,21 +1,17 @@
+import { panic } from '@better-effect/core';
 import { join } from 'node:path';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { attempt } from './airlocks/attempt.ts';
-import { refuse } from './airlocks/refuse.ts';
 import { agentBatch } from './check/finding-order.ts';
 import { formatFinding } from './check/output.ts';
 import { PolishGitError, PolishHarnessVersionError } from './polish/errors.ts';
 import type { Ports } from './ports.ts';
 import type { CheckResult } from './types.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
-const READ_ONLY_MESSAGE = 'MIGRATION_DEFAULTS is read-only';
-
-export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze(
-  new Proxy<{ readonly polishStallLimit: number }>(Object.freeze({ polishStallLimit: 3 }), {
-    set: (): never => refuse(new TypeError(READ_ONLY_MESSAGE)),
-    deleteProperty: (): never => refuse(new TypeError(READ_ONLY_MESSAGE)),
-  }),
-);
+export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze({
+  polishStallLimit: 3,
+});
 
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
 
@@ -113,10 +109,6 @@ const weakMatchers = (): RegExp =>
   /\.(?:toBeTruthy|toBeFalsy|toBeDefined)\(|\bexpect\.(?:anything|any)\(/g;
 
 const countOf = (text: string, pattern: RegExp): number => text.match(pattern)?.length ?? 0;
-
-function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
 
 function assertionLines(text: string): Map<string, number> {
   const lines = new Map<string, number>();
@@ -219,7 +211,7 @@ export function execPolishGit(ports: Ports): PolishGit {
     const result = await ports.exec.run('git', args, cwd);
     return result.code === 0
       ? result.stdout
-      : refuse(new PolishGitError({ message: `git ${args.join(' ')} failed: ${result.stderr}` }));
+      : panic(new PolishGitError({ message: `git ${args.join(' ')} failed: ${result.stderr}` }));
   };
   return {
     head: async (cwd) => (await git(cwd, 'rev-parse', 'HEAD')).trim(),
@@ -350,8 +342,8 @@ export async function runPolish(
   const gitBeforePolish = await git.head(options.cwd);
   const probed = await attempt(async () => harness.version());
   if (!probed.ok) {
-    return refuse(
-      new PolishHarnessVersionError({ harness: harness.name, message: messageOf(probed.error) }),
+    return panic(
+      new PolishHarnessVersionError({ harness: harness.name, message: errorMessage(probed.error) }),
     );
   }
   const harnessVersion = probed.value;
