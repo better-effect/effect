@@ -10,9 +10,13 @@ import { childCheck } from './check/child-check.ts';
 import { ExitCode } from './exit-codes.ts';
 import type { Io } from './ports.ts';
 import { loadProject } from './project.ts';
+import type { DetectEnv } from './polish/launchers.ts';
 import { REPORT_DIR } from './report.ts';
+import { choosePolish } from './upgrade/polish-choice.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
 import { runPlan } from './upgrade/plan.ts';
+
+const NO_ENV: DetectEnv = Object.freeze({});
 
 export const COMMANDS: readonly string[] = Object.freeze(['upgrade', 'check', 'bench', 'report']);
 
@@ -53,13 +57,19 @@ async function runUpgrade(args: readonly string[], io: Io): Promise<ExitCode> {
     io.err(`${parsed.message}\n`);
     return ExitCode.USAGE;
   }
-  const options = { ...parsed.options, cwd: io.cwd };
+  const { polishHarness, ...parsedOptions } = parsed.options;
+  const options = { ...parsedOptions, cwd: io.cwd };
   if (options.plan !== undefined) {
     const planned = await runPlan(options, io, options.plan);
     io.out(planned.text);
     return planned.exitCode;
   }
-  const code = await upgrade(options, io);
+  const chosen =
+    polishHarness === undefined
+      ? undefined
+      : await choosePolish(polishHarness, io, io.env ?? NO_ENV);
+  if (chosen !== undefined) io.err(`${chosen.line}\n`);
+  const code = await upgrade({ ...options, ...chosen?.options }, io);
   io.out(await summaryOf(code, options.reportDir, io));
   return code;
 }

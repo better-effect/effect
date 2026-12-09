@@ -6,7 +6,7 @@ import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { DEFAULT_HARNESS_RUNS } from '../harness.ts';
-import { batchOf, execPolishGit } from '../polish.ts';
+import { batchOf, execPolishGit, PolishHarnessVersionError } from '../polish.ts';
 import type { PolishOutcome } from '../polish.ts';
 import {
   bundlerEntriesOf,
@@ -209,6 +209,18 @@ function polishCodes(polishExit: PolishOutcome['exitCode'], checkExit: ExitCode)
   return polishExit === ExitCode.TYPE_ERRORS ? [ExitCode.TYPE_ERRORS, checkExit] : [checkExit];
 }
 
+async function startPolish(
+  run: Run,
+  call: () => ReturnType<UpgradeStages['polish']>,
+): Promise<PolishOutcome | undefined> {
+  const outcome = await attempt(call);
+  if (outcome.ok) return outcome.value;
+  const failure = outcome.error;
+  if (!(failure instanceof PolishHarnessVersionError)) panic(failure);
+  run.notes.push(`Polish could not start ${failure.harness}: ${failure.message}`);
+  return undefined;
+}
+
 async function polishStage(
   run: Run,
   polish: UpgradePolish,
@@ -221,18 +233,20 @@ async function polishStage(
   if ((await git.changes(cwd)).length > 0) {
     await git.commit(cwd, 'better-effect: deterministic migration');
   }
-  const polished = await run.stages.polish(
-    {
-      cwd,
-      harness: polish.harness.name,
-      reportDir: options.reportDir,
-    },
-    {
-      harness: polish.harness,
-      git,
-      batch: async () => batchOf(await runCheck()),
-      ...(polish.markedTests === undefined ? {} : { markedTests: polish.markedTests }),
-    },
+  const polished = await startPolish(run, async () =>
+    run.stages.polish(
+      {
+        cwd,
+        harness: polish.harness.name,
+        reportDir: options.reportDir,
+      },
+      {
+        harness: polish.harness,
+        git,
+        batch: async () => batchOf(await runCheck()),
+        ...(polish.markedTests === undefined ? {} : { markedTests: polish.markedTests }),
+      },
+    ),
   );
   if (polished === undefined) {
     run.results.push(checked.exitCode);
