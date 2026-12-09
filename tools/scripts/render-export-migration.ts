@@ -145,9 +145,7 @@ export function renderIndex(
         ]),
     '',
     '',
-    'Columns: ' +
-      GROUPS.map((g, i) => `(${String(i + 1)}) ${g.title.toLowerCase()}`).join('; ') +
-      '.',
+    `Columns: ${GROUPS.map((g, i) => `(${String(i + 1)}) ${g.title.toLowerCase()}`).join('; ')}.`,
     '',
     '| Package | Modules | Exports | (1) | (2) | (3) | (4) | (5) |',
     '| --- | --- | --- | --- | --- | --- | --- | --- |',
