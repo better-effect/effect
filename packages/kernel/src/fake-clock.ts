@@ -1,3 +1,4 @@
+import { panic } from './panic.ts';
 import { REAL_CLOCK } from './internal/context.ts';
 import type { Clock, SleepOptions } from './types.ts';
 
@@ -34,7 +35,7 @@ function settle(): Promise<void> {
 
 function toMillis(time: number, what: string): number {
   if (!Number.isFinite(time)) {
-    throw new RangeError(`${what}: expected a finite time, got ${String(time)}`);
+    return panic(new RangeError(`${what}: expected a finite time, got ${String(time)}`));
   }
   return time;
 }
@@ -102,7 +103,7 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
 
   function advance(ms: number): Promise<void> {
     if (!Number.isFinite(ms) || ms < 0) {
-      throw new RangeError(`advance: invalid duration ${String(ms)}`);
+      return panic(new RangeError(`advance: invalid duration ${String(ms)}`));
     }
     return moveTo(time + ms);
   }

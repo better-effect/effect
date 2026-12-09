@@ -155,6 +155,13 @@
         "command": "node tools/scripts/check-no-stubs.ts"
       }
     },
+    "red-scope": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/check-red-scope.ts"
+      }
+    },
     "pr-size": {
       "cache": false,
       "executor": "nx:run-commands",
