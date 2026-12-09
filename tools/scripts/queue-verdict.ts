@@ -4,7 +4,7 @@ import { git } from './airlocks/git.ts';
 import type { GitError } from './airlocks/git.ts';
 import { getJson } from './airlocks/github-io.ts';
 import { ScriptIoError } from './script-io-error.ts';
-import { errorMessage } from '@better-effect/kernel/guards';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export const VERDICT_CONTEXT = 'review/verdict';
 export const GITHUB_API_ORIGIN = 'https://api.github.com';
@@ -88,21 +88,6 @@ function environmentOf(env: Variables): QueueEnvironment {
   };
 }
 
-export function causeOf(outcome: Result<unknown, { readonly message: string }>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return errorMessage(outcome.defect);
-    case 'aborted':
-      return errorMessage(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 const lookup = (
   sources: QueueSources,
   env: QueueEnvironment,
@@ -175,10 +160,10 @@ async function check(
   number: number,
 ): Promise<Checked> {
   const head = await headOf(sources, env, number);
-  if (head.kind !== 'ok') return unreadable(number, causeOf(head));
+  if (head.kind !== 'ok') return unreadable(number, outcomeMessage(head));
   const path = `/repos/${env.repository}/commits/${head.value}/statuses?per_page=${String(STATUS_PAGE_SIZE)}`;
   const statuses = await fetchJson(sources, env, path);
-  if (statuses.kind !== 'ok') return unreadable(number, causeOf(statuses));
+  if (statuses.kind !== 'ok') return unreadable(number, outcomeMessage(statuses));
   return Array.isArray(statuses.value)
     ? judged(number, head.value, statuses.value)
     : unreadable(number, 'the statuses answer is not a list');
@@ -260,3 +245,5 @@ export async function defaultSources(
   const subjects = log.value.split('\n').filter((subject) => subject !== '');
   return ok({ subjects, getJson });
 }
+
+export { outcomeMessage as causeOf } from '@better-effect/kernel/guards';

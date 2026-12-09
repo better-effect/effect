@@ -4,7 +4,7 @@ import { git, gitSucceeds, mergeTree, realPath, worktreeFile } from './airlocks/
 import type { GitError } from './airlocks/git.ts';
 import { filterEndpoints, frozenChanges, frozenFiles } from './frozen-diff.ts';
 import type { DiffEndpoints, DiffFailure } from './frozen-diff.ts';
-import { errorMessage } from '@better-effect/kernel/guards';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export class FrozenGateError extends NamedError('FrozenGateError')<{ readonly message: string }> {}
 
@@ -33,21 +33,6 @@ const SYMLINK = '120000';
 export const refuse = (message: string): Err<FrozenGateError> =>
   err(new FrozenGateError({ message }));
 
-export function describeOutcome(outcome: Result<unknown, GateFailure>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return errorMessage(outcome.defect);
-    case 'aborted':
-      return errorMessage(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function runAsEntry(
   script: string | undefined,
   own: string,
@@ -56,7 +41,7 @@ export async function runAsEntry(
   if (script === undefined) return undefined;
   const entry = await realPath(script);
   if (entry.kind !== 'ok') {
-    console.error(describeOutcome(entry));
+    console.error(outcomeMessage(entry));
     return EXIT_ERROR;
   }
   return entry.value === own ? start() : undefined;
@@ -219,3 +204,5 @@ export async function ownFrozenChanges(
   }
   return ok(frozenChanges(filterEndpoints(endpoints, (file) => !inherited.has(file))));
 }
+
+export { outcomeMessage as describeOutcome } from '@better-effect/kernel/guards';

@@ -1,8 +1,6 @@
 import path from 'node:path';
 import { pathExists, readJsonFile } from './airlocks/clean-room-io.ts';
-import type { CleanRoomError } from './errors.ts';
-import type { Result } from '@better-effect/kernel';
-import { errorMessage, isRecord } from '@better-effect/kernel/guards';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const DEFAULT_UPSTREAM = 'ai-plans/upstream/effect-src';
 
@@ -36,21 +34,6 @@ export interface AllowEntry {
 export interface Size {
   readonly minTokens: number;
   readonly minLines: number;
-}
-
-export function describeFailure(result: Result<unknown, CleanRoomError>): string {
-  switch (result.kind) {
-    case 'failure':
-      return result.error.message;
-    case 'defect':
-      return errorMessage(result.defect);
-    case 'aborted':
-      return errorMessage(result.reason);
-    case 'ok':
-      return '';
-    default:
-      return result satisfies never;
-  }
 }
 
 export function parseArgs(args: readonly string[]): Options | string {
@@ -87,7 +70,7 @@ function parseAllowEntry(entry: unknown): AllowEntry | undefined {
 export async function loadAllowed(file: string): Promise<readonly AllowEntry[] | string> {
   if (!(await pathExists(file))) return [];
   const data = await readJsonFile(file);
-  if (data.kind !== 'ok') return `${file}: ${describeFailure(data)}`;
+  if (data.kind !== 'ok') return `${file}: ${outcomeMessage(data)}`;
   const entries = isRecord(data.value) ? data.value['clones'] : undefined;
   if (!Array.isArray(entries)) {
     return `${file}: expected { "clones": [{ "ours", "upstream", "reason" }] }`;
@@ -105,7 +88,7 @@ export async function loadAllowed(file: string): Promise<readonly AllowEntry[] |
 
 export async function loadSize(): Promise<Size | string> {
   const data = await readJsonFile(path.join(repoRoot(), SIZE_CONFIG));
-  if (data.kind !== 'ok') return `${SIZE_CONFIG}: ${describeFailure(data)}`;
+  if (data.kind !== 'ok') return `${SIZE_CONFIG}: ${outcomeMessage(data)}`;
   if (!isRecord(data.value)) return `${SIZE_CONFIG}: expected an object`;
   const { minTokens, minLines } = data.value;
   if (typeof minTokens !== 'number' || typeof minLines !== 'number') {
@@ -113,3 +96,5 @@ export async function loadSize(): Promise<Size | string> {
   }
   return { minTokens, minLines };
 }
+
+export { outcomeMessage as describeFailure } from '@better-effect/kernel/guards';
