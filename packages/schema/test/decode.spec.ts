@@ -20,7 +20,10 @@ import { AllIssues, EarlyAbort, NumericText, User } from './airlocks/zod-fixture
 
 class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}
 
-type UserValue = { name: string; age: number };
+interface UserValue {
+  name: string;
+  age: number;
+}
 
 describe('schema/decode', () => {
   it('[D-32] valid input ends ok with the validator output', async () => {
