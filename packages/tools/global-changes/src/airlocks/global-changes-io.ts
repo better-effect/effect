@@ -4,11 +4,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { airlockSync } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
+import { errorMessage } from '@better-effect/kernel/guards';
 import { GlobalProbeError } from '../errors.ts';
 
 function failureOf(thrown: unknown): GlobalProbeError {
-  const message = thrown instanceof Error ? thrown.message : String(thrown);
-  return new GlobalProbeError(message, { cause: thrown });
+  return new GlobalProbeError(errorMessage(thrown), { cause: thrown });
 }
 
 export function execProbe<E>(
