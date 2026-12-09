@@ -1,13 +1,12 @@
 import { causeOf, panic } from '@better-effect/core';
 import { basename, extname, join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
+import { UNKNOWN_CODE } from '../check/fix-agent-scope.ts';
 import type { Ports } from '../ports.ts';
 import { configEntries } from './bundle.ts';
 import type { EntryMap } from './bundle.ts';
 import { BenchError } from './types.ts';
 import { errorCode, isRecord } from '@better-effect/kernel/guards';
-
-const UNKNOWN_CODE = 'unknown error';
 
 export const CONVENTIONAL_ENTRIES: readonly string[] = Object.freeze([
   'src/index.ts',

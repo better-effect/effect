@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { messagesOf } from '../scripts/dist-scan-gate.ts';
 
 const GATE = path.resolve(import.meta.dirname, '../scripts/dist-scan-gate.ts');
 const RUN_TIMEOUT_MS = 30_000;
@@ -276,4 +277,26 @@ describe('dist-scan-gate', () => {
     },
     CASE_TIMEOUT_MS,
   );
+
+  it('[DG-15] a cause is dropped only when an outer message equals it or ends with it after a colon and a space', () => {
+    expect(
+      messagesOf(new Error('read failed: ENOENT', { cause: new Error('ENOENT') })),
+    ).toStrictEqual(['read failed: ENOENT']);
+    expect(messagesOf(new Error('same', { cause: new Error('same') }))).toStrictEqual(['same']);
+  });
+
+  it('[DG-15] a cause that is only a substring of an outer message, or empty, is still printed (invalid)', () => {
+    expect(messagesOf(new Error('open failed', { cause: new Error('open') }))).toStrictEqual([
+      'open failed',
+      'open',
+    ]);
+    expect(messagesOf(new Error('cannot inspect', { cause: new Error('') }))).toStrictEqual([
+      'cannot inspect',
+      '',
+    ]);
+  });
+
+  it('[DG-15] a thrown value that is not an Error prints as text (exceptional)', () => {
+    expect(messagesOf('plain')).toStrictEqual(['plain']);
+  });
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chmod, mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { nodeIo } from '../src/airlocks/node.ts';
 import {
@@ -28,7 +28,7 @@ const PROGRAM: Readonly<Record<HarnessName, string>> = {
 };
 const BIN_A = '/usr/local/bin';
 const BIN_B = '/opt/tools/bin';
-const PATH = `${BIN_A}:${BIN_B}`;
+const PATH = `${BIN_A}${delimiter}${BIN_B}`;
 
 function installed(programs: readonly string[], folder: string = BIN_A): Record<string, string> {
   return Object.fromEntries(programs.map((program) => [`${folder}/${program}`, '']));
@@ -51,7 +51,9 @@ async function expectUnreadableFolderSkipped(): Promise<void> {
   await chmod(locked, 0o000);
   try {
     const io = nodeIo(dir);
-    expect(await detectHarness(io, { PATH: `${locked}:${join(dir, 'good')}` })).toBe('claude-code');
+    expect(await detectHarness(io, { PATH: `${locked}${delimiter}${join(dir, 'good')}` })).toBe(
+      'claude-code',
+    );
     expect(await detectHarness(io, { PATH: locked })).toBeUndefined();
   } finally {
     await chmod(locked, 0o700);

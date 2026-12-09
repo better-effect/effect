@@ -18,10 +18,12 @@ function chainOf(failure: unknown): readonly string[] {
   return [failure.message, ...(failure.cause === undefined ? [] : chainOf(failure.cause))];
 }
 
-function messagesOf(failure: unknown): readonly string[] {
+export function messagesOf(failure: unknown): readonly string[] {
   const shown: string[] = [];
   for (const message of chainOf(failure)) {
-    if (!shown.some((outer) => outer.includes(message))) shown.push(message);
+    if (!shown.some((outer) => outer === message || outer.endsWith(`: ${message}`))) {
+      shown.push(message);
+    }
   }
   return shown;
 }
