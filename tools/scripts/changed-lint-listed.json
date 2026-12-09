@@ -97,6 +97,8 @@
   "packages/tools/clean-room/src/index.ts",
   "packages/tools/clean-room/src/main.ts",
   "packages/tools/clean-room/src/options.ts",
+  "packages/tools/entry/src/index.ts",
+  "packages/tools/entry/src/run-tool.ts",
   "packages/wire/src/index.ts",
   "packages/wire/src/wire.ts",
   "tools/scripts/airlocks/api-report-io.ts",
