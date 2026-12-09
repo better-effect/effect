@@ -247,7 +247,7 @@ describe('wire/wiring-handle', () => {
       { eager: true },
     );
     await flush();
-    const disposing = early(app[Symbol.asyncDispose]());
+    const disposing = early(Promise.resolve(app[Symbol.asyncDispose]()));
     const disposal = watch(disposing);
     expect(seen.map((signal) => signal.aborted)).toEqual([true]);
     await flush();
