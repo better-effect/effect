@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { RuleNameError } from '../../src/airlocks/rule-spec.ts';
 import { defineYagniRule, readOptions } from '../../src/kit/create-rule.ts';
+import { optionsContextOf } from '../support/fakes.ts';
 import { lintWith } from '../support/parse.ts';
 
 interface PrefixOptions {
@@ -91,12 +92,12 @@ describe('defineYagniRule', () => {
 
 describe('readOptions', () => {
   it('returns the defaults when the context carries no options', () => {
-    const context = { options: [] } as unknown as Parameters<typeof readOptions>[0];
+    const context = optionsContextOf([]);
     expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'x' }]);
   });
 
   it('prefers the options of the context', () => {
-    const context = { options: [{ prefix: 'y' }] } as unknown as Parameters<typeof readOptions>[0];
+    const context = optionsContextOf([{ prefix: 'y' }]);
     expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'y' }]);
   });
 });

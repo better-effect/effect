@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { unreachable, unwrap } from '@better-effect/kernel';
+import { panic, unreachable } from '@better-effect/kernel';
 import { readTypeScript } from '../src/airlocks/typescript-api.ts';
 
 describe('TypeScript API airlock', () => {
@@ -13,7 +13,7 @@ describe('TypeScript API airlock', () => {
   });
 
   it('[TA-03] readTypeScript gives undefined when the read throws a value that is no Error (exceptional)', () => {
-    const read = (): string => unwrap({ kind: 'defect', defect: 'x' });
+    const read = (): string => panic('x');
     expect(readTypeScript(read)).toBeUndefined();
   });
 

@@ -10,8 +10,9 @@ import tseslint from 'typescript-eslint';
 import { getTypedServices } from '../../src/kit/typed.ts';
 import type { TypedServices } from '../../src/kit/typed.ts';
 import { TYPED_FIXTURE_DIR } from '../harness.ts';
-import { contextOf } from '../support/fakes.ts';
+import { bareContext, contextOf } from '../support/fakes.ts';
 import { parse } from '../support/parse.ts';
+import { isRecord } from '../../src/kit/ast.ts';
 
 const OWN_NODE = parse('const a = 1;').program;
 
@@ -22,7 +23,16 @@ function servicesFrom(parserServices: Record<string, unknown>): TypedServices {
 }
 
 function contextWith(parserServices: Record<string, unknown> | undefined): Context {
-  return { sourceCode: { parserServices } } as unknown as Context;
+  return contextOf({ parserServices });
+}
+
+function isEslintPlugin(value: unknown): value is ESLint.Plugin {
+  return isRecord(value);
+}
+
+function pluginOf(value: unknown): ESLint.Plugin {
+  assert(isEslintPlugin(value), 'the compat plugin is no object');
+  return value;
 }
 
 describe('getTypedServices', () => {
@@ -35,7 +45,7 @@ describe('getTypedServices', () => {
   });
 
   it('does not throw for a context without a source code', () => {
-    expect(getTypedServices({} as unknown as Context)).toBeUndefined();
+    expect(getTypedServices(bareContext())).toBeUndefined();
   });
 
   it('returns program, checker and node mapper under the typescript-eslint project service', () => {
@@ -69,7 +79,7 @@ describe('getTypedServices', () => {
               tsconfigRootDir: TYPED_FIXTURE_DIR,
             },
           },
-          plugins: { probe: plugin as unknown as ESLint.Plugin },
+          plugins: { probe: pluginOf(plugin) },
           rules: { 'probe/typed': 'error' },
         },
       ],
