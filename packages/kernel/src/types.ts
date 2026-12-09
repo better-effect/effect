@@ -42,7 +42,7 @@ export interface SleepOptions {
 export interface OpContext<E, R> {
   readonly deps: R;
   readonly signal: AbortSignal;
-  use<A, E2, R2>(sub: UseArg<A, E2, R2, E, R>): Promise<A>;
+  use<A>(sub: Op<A, E, R>): Promise<A>;
   fail(error: E): never;
   now(): number;
   sleep(ms: number, options?: SleepOptions): Promise<void>;
@@ -50,12 +50,6 @@ export interface OpContext<E, R> {
   readonly attempt: number;
   waitUntil(sub: Op<unknown, unknown, R>): void;
 }
-
-export type UseArg<A, E2, R2, E, R> = [Exclude<E2, E>] extends [never]
-  ? [R] extends [R2]
-    ? Op<A, E2, R2>
-    : `use: dep not declared: ${Exclude<keyof R2, keyof R> & string}`
-  : `use: error not declared: ${NameOf<Exclude<E2, E>>}`;
 
 export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R, ctx?: RunContext];
 

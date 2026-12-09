@@ -31,6 +31,7 @@ export default defineConfig([
     files: ['**/*.ts'],
     plugins: { import: importX, node, promise, unicorn },
   },
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   ...repoConfigs.eslint,
   {
     files: ['packages/*/src/**/*.ts'],

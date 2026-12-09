@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
+import { isStringLiteral, sourceFileOf } from './support/airlocks/source-file.ts';
 import { typescriptFilesUnder } from './support/files.ts';
 
 const KERNEL_SPECIFIER = '@better-effect/kernel';
@@ -124,7 +125,6 @@ const ROOT_TYPES_KEPT: readonly string[] = [
   'Task',
   'TimeoutOptions',
   'UnknownTags',
-  'UseArg',
   'ValueOf',
   'ValuesOf',
 ];
@@ -163,7 +163,7 @@ const KERNEL_FOLDER = new URL('../', import.meta.url);
 
 function readSource(url: URL): ts.SourceFile {
   const text = readFileSync(url, 'utf8');
-  return ts.createSourceFile(fileURLToPath(url), text, ts.ScriptTarget.Latest, true);
+  return sourceFileOf(fileURLToPath(url), text);
 }
 
 function exportedNames(source: ts.SourceFile, typeOnly: boolean): string[] {
@@ -186,8 +186,7 @@ function importedFrom(source: ts.SourceFile, specifier: string): string[] {
     .filter(ts.isImportDeclaration)
     .filter(
       (statement) =>
-        ts.isStringLiteral(statement.moduleSpecifier) &&
-        statement.moduleSpecifier.text === specifier,
+        isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === specifier,
     )
     .flatMap((statement) => {
       const bindings = statement.importClause?.namedBindings;
@@ -252,7 +251,7 @@ describe('kernel/entry-points', () => {
     const fromInternal = root.statements
       .filter(ts.isExportDeclaration)
       .map((statement) => statement.moduleSpecifier)
-      .filter((specifier) => specifier !== undefined && ts.isStringLiteral(specifier))
+      .filter((specifier) => specifier !== undefined && isStringLiteral(specifier))
       .map((specifier) => specifier.text)
       .filter((text) => text.includes('/internal/') || text.endsWith('/invoke.ts'));
     expect(fromInternal).toEqual([]);

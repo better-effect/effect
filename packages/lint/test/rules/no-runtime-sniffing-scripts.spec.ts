@@ -1,10 +1,10 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, it } from '@rstest/core';
 import { RuleTester as EslintRuleTester } from 'eslint';
-import type { Rule } from 'eslint';
 import { RuleTester as OxlintRuleTester } from 'oxlint/plugins-dev';
 import tseslint from 'typescript-eslint';
 import { noRuntimeSniffingRule } from '../../src/rules/no-runtime-sniffing.ts';
+import { forHost, ruleOf, validForHost } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import {
@@ -108,22 +108,18 @@ function runScriptCases(): void {
   const eslint = new EslintRuleTester({
     languageOptions: { parser: tseslint.parser, sourceType: 'script' },
   });
-  eslint.run(
-    `${NAME} script (eslint)`,
-    plugin.rules[NAME] as unknown as Rule.RuleModule,
-    {
-      valid: [...scriptValid],
-      invalid: [...scriptInvalid],
-    } as Parameters<EslintRuleTester['run']>[2],
-  );
+  eslint.run(`${NAME} script (eslint)`, ruleOf(plugin, NAME), {
+    valid: scriptValid.map(validForHost),
+    invalid: scriptInvalid.map(forHost),
+  });
   const oxlint = new OxlintRuleTester({
     eslintCompat: true,
     languageOptions: { sourceType: 'script', parserOptions: { lang: 'ts' } },
   });
   oxlint.run(`${NAME} script (oxlint)`, noRuntimeSniffingRule, {
-    valid: [...scriptValid],
-    invalid: [...scriptInvalid],
-  } as Parameters<OxlintRuleTester['run']>[2]);
+    valid: scriptValid.map(validForHost),
+    invalid: scriptInvalid.map(forHost),
+  });
 }
 
 runScriptCases();
