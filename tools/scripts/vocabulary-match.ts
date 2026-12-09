@@ -11,7 +11,7 @@ import { unquoted } from './vocabulary-parse.ts';
 const GLOB_SPECIALS: RegExp = /[.+?^${}()|[\]\\]/gu;
 
 function globRegExp(glob: string): RegExp {
-  return new RegExp(`^${glob.replace(GLOB_SPECIALS, '\\$&').replaceAll('*', '.*')}$`, 'u');
+  return new RegExp(`^${glob.replaceAll(GLOB_SPECIALS, '\\$&').replaceAll('*', '.*')}$`, 'u');
 }
 
 export function matchesGlob(globs: readonly string[], text: string): boolean {

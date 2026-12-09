@@ -17,12 +17,12 @@ export function maskAllowed(text: string, word: BannedWord): string {
     (masked, phrase) => masked.split(phrase.toLowerCase()).join(blank(phrase)),
     text.toLowerCase(),
   );
-  const withoutModules = withoutPhrases.replace(
+  const withoutModules = withoutPhrases.replaceAll(
     /(?:\b(?:import|export)\b[^'"]*?\bfrom\s+|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)(['"])([^'"]+)\1/g,
     (whole: string, _quote: string, specifier: string) =>
       specifier.startsWith('.') || specifier.startsWith(OWN_SCOPE) ? whole : blank(whole),
   );
-  return withoutModules.replace(/@[\w.~-]+\/[\w.~-]+/g, (name: string) =>
+  return withoutModules.replaceAll(/@[\w.~-]+\/[\w.~-]+/g, (name: string) =>
     name.startsWith(OWN_SCOPE) ? name : blank(name),
   );
 }

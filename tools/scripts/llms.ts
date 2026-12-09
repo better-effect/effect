@@ -275,7 +275,7 @@ function summaryOf(context: Context, symbol: ts.Symbol): string {
   const [firstLine = ''] = text.split(/\r?\n/);
   const stop = firstLine.indexOf('. ');
   const sentence = stop === -1 ? firstLine : firstLine.slice(0, stop + 1);
-  return sentence.replace(/\s+/g, ' ').trim();
+  return sentence.replaceAll(/\s+/g, ' ').trim();
 }
 
 function exportOf(context: Context, exported: ts.Symbol): ManifestExport {

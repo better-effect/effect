@@ -150,8 +150,8 @@ export function satisfiesRange(version: string, range: string): boolean {
   const parsed = parseTriple(version);
   if (parsed === undefined) return true;
   const normalised = range
-    .replace(/(\S+)\s+-\s+(\S+)/g, '>=$1 <=$2')
-    .replace(/(\^|~|>=|<=|>|<|=)\s+/g, '$1');
+    .replaceAll(/(\S+)\s+-\s+(\S+)/g, '>=$1 <=$2')
+    .replaceAll(/(\^|~|>=|<=|>|<|=)\s+/g, '$1');
   for (const alternative of normalised.split('||')) {
     const tokens = alternative
       .trim()

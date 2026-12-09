@@ -18,7 +18,7 @@ export interface Occurrence {
 }
 
 function normalise(text: string): string {
-  return text.replace(/\s+/g, '').replace(/(?<=\d)_(?=\d)/g, '');
+  return text.replaceAll(/\s+/g, '').replaceAll(/(?<=\d)_(?=\d)/g, '');
 }
 
 /** Normalised text of a policy-like chain, or undefined when an option is not a literal or there is none. */

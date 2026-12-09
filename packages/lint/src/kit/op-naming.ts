@@ -64,7 +64,7 @@ function arrowHolderNameOf(arrow: NodeRecord): string | undefined {
 
 export function siteNameOf(filename: string, line: number): string {
   const base = filename.split(/[\\/]/).pop() ?? 'file';
-  const stem = base.replace(/\.[^.]*$/, '').replace(/[^\w$]/g, '_');
+  const stem = base.replace(/\.[^.]*$/, '').replaceAll(/[^\w$]/g, '_');
   const safe = stem === '' ? 'file' : IDENTIFIER.test(stem) ? stem : `_${stem}`;
   return `${safe}_L${String(line)}`;
 }
@@ -111,7 +111,7 @@ export function withOpName(text: string, name: string, verbatim = false): string
   const rest = text.slice(at + OP_HEAD.length);
   let chosen = name;
   if (!verbatim && IDENTIFIER.test(name)) {
-    while (new RegExp(`(?<![\\w$.])${chosen.replace(/\$/g, '\\$')}(?![\\w$])`).test(rest)) {
+    while (new RegExp(`(?<![\\w$.])${chosen.replaceAll('$', '\\$')}(?![\\w$])`).test(rest)) {
       chosen = `${chosen}${OP_NAME_SUFFIX}`;
     }
   }

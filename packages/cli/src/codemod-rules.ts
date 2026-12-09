@@ -253,7 +253,7 @@ export function buildRules(
 }
 
 function literalGlob(file: string): string {
-  return file.replace(/[\\*?[\]{}()!+@]/gu, (char) => `\\${char}`);
+  return file.replaceAll(/[\\*?[\]{}()!+@]/gu, (char) => `\\${char}`);
 }
 
 export function hintEntries(

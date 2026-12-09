@@ -54,7 +54,7 @@ function cellNames(cell: string): readonly string[] {
   const head = cell.split('`')[0] ?? '';
   if (!head.startsWith('{')) return [head];
   return head
-    .replace(/[{}]/gu, '')
+    .replaceAll(/[{}]/gu, '')
     .split(',')
     .map((member) => (member.split(':').at(-1) ?? '').trim())
     .filter((member) => member !== '');

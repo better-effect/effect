@@ -22,7 +22,7 @@ export function isEdgePath(path: string, edgeFiles: readonly string[]): boolean 
 
 /** Milliseconds as a numeric literal, with `_` thousands separators from 1000 up. */
 export function formatMs(ms: number): string {
-  return String(ms).replace(/\B(?=(\d{3})+(?!\d))/g, '_');
+  return String(ms).replaceAll(/\B(?=(\d{3})+(?!\d))/g, '_');
 }
 
 function keyName(property: NodeRecord): string | undefined {

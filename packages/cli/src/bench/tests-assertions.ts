@@ -81,7 +81,7 @@ function growsUpward(node: Node): boolean {
   );
 }
 
-const squash = (text: string): string => text.replace(/\s+/g, ' ').trim();
+const squash = (text: string): string => text.replaceAll(/\s+/g, ' ').trim();
 
 interface Assertion {
   readonly text: string;
