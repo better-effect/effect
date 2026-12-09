@@ -22,7 +22,7 @@ export const copyOf = <Value>(value: Value): Value => structuredClone(value);
 
 export type Located = ParsedPath;
 
-export const delayed = (): Promise<number> =>
+export const delayed = async (): Promise<number> =>
   new Promise((resolve, reject) => {
     if (Math.random() > 1) {
       reject(new TypeError('never'));
