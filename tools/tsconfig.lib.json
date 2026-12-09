@@ -20,9 +20,6 @@
       "path": "../packages/tools/behaviour-coverage/tsconfig.lib.json"
     },
     {
-      "path": "../packages/kernel/tsconfig.lib.json"
-    },
-    {
       "path": "../packages/tools/banned-words/tsconfig.lib.json"
     },
     {
