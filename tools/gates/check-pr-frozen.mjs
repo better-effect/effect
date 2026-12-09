@@ -1056,7 +1056,6 @@ function explainChange(before, after, renames) {
 // tools/scripts/frozen-rename.ts
 var RENAME_PASS_NOTICE = "frozen paths changed only by Rename-only trailers";
 var RENAME_FAIL_HEADING = "frozen paths changed beyond the Rename-only trailers:";
-var SHORT_SHA_LENGTH = 7;
 function parseRenameTrailer(text) {
   const rename = renameOf(text);
   return rename === void 0 ? refuse(
