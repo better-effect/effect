@@ -1,11 +1,13 @@
-import { panic } from '@better-effect/core';
+import { causeOf, panic } from '@better-effect/core';
 import { basename, extname, join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { configEntries } from './bundle.ts';
 import type { EntryMap } from './bundle.ts';
 import { BenchError } from './types.ts';
-import { isRecord } from '@better-effect/kernel/guards';
+import { errorCode, isRecord } from '@better-effect/kernel/guards';
+
+const UNKNOWN_CODE = 'unknown error';
 
 export const CONVENTIONAL_ENTRIES: readonly string[] = Object.freeze([
   'src/index.ts',
@@ -61,7 +63,12 @@ export async function resolveBenchEntries(
   ports: Ports,
 ): Promise<EntryMap> {
   if (flag !== undefined) {
-    if (await ports.fs.exists(join(dir, flag))) return named(flag);
+    const probed = await attempt(async () => ports.fs.exists(join(dir, flag)));
+    if (probed.kind !== 'ok') {
+      const code = errorCode(causeOf(probed)) ?? UNKNOWN_CODE;
+      return panic(missing(`--entry ${flag}: cannot be read in ${dir} (${code})`));
+    }
+    if (probed.value) return named(flag);
     return panic(missing(`--entry ${flag}: no such file in ${dir}`));
   }
   const fromConfig = await configEntries({ path: dir, gitSha: '' }, ports);
