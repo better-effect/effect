@@ -114,7 +114,7 @@ function freshPerFile(name: string, make: () => YagniRule): YagniRule {
         rules: { [name]: make() },
       });
       const compat = plugin.rules[name];
-      if (compat === undefined || compat.create === undefined) return {};
+      if (compat?.create === undefined) return {};
       return compat.create(context);
     },
   };
