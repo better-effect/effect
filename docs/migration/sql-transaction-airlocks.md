@@ -23,7 +23,10 @@ export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db'
 ): NoInfer<Op<A, E | DatabaseFailure, R>> {
   return op<{ deps: R; errors: E | DatabaseFailure }>('transaction')(async (ctx) => {
     let commitSent = false;
-    let fromBody: { readonly failure?: E; readonly thrown?: unknown } | undefined;
+    let fromBody:
+      | { readonly kind: 'failure'; readonly error: E }
+      | { readonly kind: 'threw' }
+      | undefined;
     try {
       return await ctx.deps.db.transaction().execute(async (handle) => {
         try {
@@ -32,31 +35,29 @@ export function transaction<A, E, R extends { readonly db: KyselyDatabase<R['db'
             { signal: ctx.signal, attempt: ctx.attempt },
           );
           if (result.kind === 'failure') {
-            fromBody = { failure: result.error };
+            fromBody = { kind: 'failure', error: result.error };
             throw result.error;
           }
           if (result.kind !== 'ok') {
             const value: unknown = result.kind === 'defect' ? result.defect : result.reason;
-            fromBody = { thrown: value };
             throw value;
           }
           if (ctx.signal.aborted) {
             const reason: unknown = ctx.signal.reason;
-            fromBody = { thrown: reason };
             throw reason;
           }
           commitSent = true;
           return result.value;
         } catch (thrown) {
-          if (fromBody === undefined) fromBody = { thrown };
+          if (fromBody === undefined) fromBody = { kind: 'threw' };
           throw thrown;
         }
       });
     } catch (thrown) {
-      if (fromBody?.failure !== undefined && thrown === fromBody.failure) {
-        return ctx.fail(fromBody.failure);
+      if (fromBody?.kind === 'failure' && thrown === fromBody.error) {
+        return ctx.fail(fromBody.error);
       }
-      if (fromBody?.thrown !== undefined && thrown === fromBody.thrown) throw thrown;
+      if (fromBody?.kind === 'threw') throw thrown;
       return ctx.fail(toDatabaseFailure(thrown, { commitSent }));
     }
   });
@@ -92,7 +93,10 @@ export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db
 ): NoInfer<Op<A, E | DatabaseFailure, R>> {
   return op<{ deps: R; errors: E | DatabaseFailure }>('transaction')(async (ctx) => {
     let commitSent = false;
-    let fromBody: { readonly failure?: E; readonly thrown?: unknown } | undefined;
+    let fromBody:
+      | { readonly kind: 'failure'; readonly error: E }
+      | { readonly kind: 'threw' }
+      | undefined;
     try {
       return await ctx.deps.db.transaction(async (handle) => {
         try {
@@ -101,31 +105,29 @@ export function transaction<A, E, R extends { readonly db: DrizzleDatabase<R['db
             { signal: ctx.signal, attempt: ctx.attempt },
           );
           if (result.kind === 'failure') {
-            fromBody = { failure: result.error };
+            fromBody = { kind: 'failure', error: result.error };
             throw result.error;
           }
           if (result.kind !== 'ok') {
             const value: unknown = result.kind === 'defect' ? result.defect : result.reason;
-            fromBody = { thrown: value };
             throw value;
           }
           if (ctx.signal.aborted) {
             const reason: unknown = ctx.signal.reason;
-            fromBody = { thrown: reason };
             throw reason;
           }
           commitSent = true;
           return result.value;
         } catch (thrown) {
-          if (fromBody === undefined) fromBody = { thrown };
+          if (fromBody === undefined) fromBody = { kind: 'threw' };
           throw thrown;
         }
       });
     } catch (thrown) {
-      if (fromBody?.failure !== undefined && thrown === fromBody.failure) {
-        return ctx.fail(fromBody.failure);
+      if (fromBody?.kind === 'failure' && thrown === fromBody.error) {
+        return ctx.fail(fromBody.error);
       }
-      if (fromBody?.thrown !== undefined && thrown === fromBody.thrown) throw thrown;
+      if (fromBody?.kind === 'threw') throw thrown;
       return ctx.fail(toDatabaseFailure(thrown, { commitSent }));
     }
   });
