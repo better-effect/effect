@@ -36,6 +36,7 @@ const OXLINT_BORROWED = new Set([
   'import/namespace',
   'unicorn/no-thenable',
   'local/no-export-all',
+  'local/no-guard-copy',
 ]);
 const REMOVED_BORROWED = [
   'import/no-namespace',
@@ -46,6 +47,7 @@ const REMOVED_BORROWED = [
 ] as const;
 const RENAMED_ESLINT_IDS = new Set([
   'consistent-type-imports',
+  'consistent-type-assertions',
   'no-namespace',
   'no-floating-promises',
   'no-misused-promises',

@@ -19,11 +19,11 @@ import { directiveFindings, readListed } from './changed-lint-listed.ts';
 import { oxlintDirectiveSet } from './changed-lint-oxlint-directives.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
 import {
-  RULE_HINTS,
   changedBlocks,
+  changedHints,
   changedSet,
+  listedSkipSet,
   promiseAsyncSet,
-  repoRows,
 } from './changed-lint-rules.ts';
 import { SWEEP_TRAILER, missingFixOf, settled, verifySweeps } from './changed-lint-sweep.ts';
 import type { Outcome } from './changed-lint-sweep.ts';
@@ -41,10 +41,16 @@ const LINT_ENTRY = path.resolve(import.meta.dirname, '../../packages/lint/src/in
 type Configured =
   | {
       readonly ok: true;
-      readonly config: readonly Linter.Config[];
-      readonly listedConfig: readonly Linter.Config[];
+      readonly changed: Pass;
+      readonly listed: Pass;
     }
   | { readonly ok: false; readonly reason: string };
+
+interface Pass {
+  readonly root: string;
+  readonly config: readonly Linter.Config[];
+  readonly hints: Readonly<Record<string, string>>;
+}
 
 interface Linted {
   readonly code: number;
@@ -81,13 +87,13 @@ function baseOf(args: readonly string[]): string | undefined {
 }
 
 async function load(file: string): Promise<unknown> {
-  const onExit = (status: number): void => {
+  const noteExit = (status: number): void => {
     writeSync(process.stderr.fd, `${NAME}: ${file} did not load; nothing was linted\n`);
     if (status === 0) process.exitCode = EXIT_SETUP;
   };
-  process.once('exit', onExit);
+  process.once('exit', noteExit);
   const loaded: unknown = await import(pathToFileURL(file).href);
-  process.off('exit', onExit);
+  process.off('exit', noteExit);
   return loaded;
 }
 
@@ -107,12 +113,12 @@ function position({ line = 0, column = 0 }: Partial<Linter.LintMessage>): string
   return `${String(line)}:${String(column)}`;
 }
 
-function report(root: string, results: readonly ESLint.LintResult[]): readonly string[] {
+function report(pass: Pass, results: readonly ESLint.LintResult[]): readonly string[] {
   return results.flatMap(({ filePath, messages }) => {
-    const file = path.relative(root, filePath);
+    const file = path.relative(pass.root, filePath);
     return messages.map((found) => {
       const text = found.message.replaceAll(/\s*\n\s*/g, ' ');
-      const hint = found.ruleId === null ? undefined : RULE_HINTS[found.ruleId];
+      const hint = found.ruleId === null ? undefined : pass.hints[found.ruleId];
       const line = `${file}:${position(found)} ${found.ruleId ?? 'parse'} ${text}`;
       return hint === undefined ? line : `${line} ${hint}`;
     });
@@ -134,35 +140,35 @@ async function configOf(root: string): Promise<Configured> {
     };
   }
   const sources = { ours: entry.plugin, local, publicExports: publicExportsOf(root) };
-  const changed = changedSet({ ...sources, blocks: await changedBlocks(repoRows()) });
-  const listed = changedSet({ ...sources, blocks: await changedBlocks([]) });
+  const blocks = await changedBlocks([]);
+  const hints = await changedHints();
+  const rules = changedSet({ ...sources, blocks });
   const directives = oxlintDirectiveSet();
   return {
     ok: true,
-    config: [...base, ...changed, ...promiseAsyncSet(), ...directives],
-    listedConfig: [...base, ...listed, ...directives],
+    changed: { root, config: [...base, ...rules, ...promiseAsyncSet(), ...directives], hints },
+    listed: { root, config: [...base, ...rules, ...listedSkipSet(), ...directives], hints },
   };
 }
 
-async function lint(
-  root: string,
-  config: readonly Linter.Config[],
-  files: readonly string[],
-): Promise<number> {
+async function lint(pass: Pass, files: readonly string[]): Promise<number> {
   if (files.length === 0) {
     say(`${NAME}: 0 files, 0 findings`);
     return 0;
   }
-  const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: [...config] });
-  const findings = report(root, await eslint.lintFiles([...files]));
+  const eslint = new ESLint({
+    cwd: pass.root,
+    overrideConfigFile: true,
+    overrideConfig: [...pass.config],
+  });
+  const findings = report(pass, await eslint.lintFiles([...files]));
   for (const finding of findings) say(finding);
   say(`${NAME}: ${String(files.length)} files, ${String(findings.length)} findings`);
   return findings.length === 0 ? 0 : EXIT_FINDINGS;
 }
 
 async function lintChanged(
-  root: string,
-  config: readonly Linter.Config[],
+  pass: Pass,
   range: SweepRange,
   files: readonly string[],
 ): Promise<Outcome<Linted>> {
@@ -170,28 +176,31 @@ async function lintChanged(
     say(`${NAME}: 0 files`);
     return { ok: true, value: { code: 0, remaining: [] } };
   }
-  const sweeper = createSweeper(config, root);
-  const verified = await verifySweeps({ root, range, environment: env, sweeper }, files);
+  const sweeper = createSweeper(pass.config, pass.root);
+  const verified = await verifySweeps({ root: pass.root, range, environment: env, sweeper }, files);
   if (!verified.ok) return verified;
   const { notices, failures, remaining } = verified.value;
   for (const line of [...notices, ...failures]) say(line);
-  const code = await lint(root, config, remaining);
+  const code = await lint(pass, remaining);
   return { ok: true, value: { code: failures.length > 0 ? EXIT_FINDINGS : code, remaining } };
 }
 
 async function lintListed(
-  root: string,
-  config: readonly Linter.Config[],
+  pass: Pass,
   listed: readonly string[],
   linted: readonly string[],
 ): Promise<number> {
-  const problems = await directiveFindings(root, listed);
+  const problems = await directiveFindings(pass.root, listed);
   const present = listed.filter(
-    (file) => existsSync(path.join(root, file)) && !linted.includes(file),
+    (file) => existsSync(path.join(pass.root, file)) && !linted.includes(file),
   );
-  const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: [...config] });
+  const eslint = new ESLint({
+    cwd: pass.root,
+    overrideConfigFile: true,
+    overrideConfig: [...pass.config],
+  });
   const results = present.length === 0 ? [] : await eslint.lintFiles([...present]);
-  const lines = [...problems, ...report(root, results)];
+  const lines = [...problems, ...report(pass, results)];
   for (const line of lines) say(line);
   say(`${NAME}: listed ${String(listed.length)} files, ${String(lines.length)} findings`);
   return lines.length === 0 ? 0 : EXIT_FINDINGS;
@@ -222,7 +231,7 @@ function targetsOf(root: string, files: readonly string[]): Outcome<readonly Tar
 async function sweepFiles(root: string, rule: string, files: readonly string[]): Promise<number> {
   const configured = await configOf(root);
   if (!configured.ok) return refuse(configured.reason);
-  const sweeper = createSweeper(configured.config, root);
+  const sweeper = createSweeper(configured.changed.config, root);
   const targets = targetsOf(root, files);
   if (!targets.ok) return refuse(targets.reason);
   for (const { file } of targets.value) {
@@ -268,11 +277,11 @@ async function lintRun(root: string, range: SweepRange, files: readonly string[]
   }
   const configured = await configOf(root);
   if (!configured.ok) return refuse(configured.reason);
-  const outcome = await lintChanged(root, configured.config, range, files);
+  const outcome = await lintChanged(configured.changed, range, files);
   if (!outcome.ok) return refuse(outcome.reason);
   const { code, remaining } = outcome.value;
   if (listed.files.length === 0) return code;
-  const second = await lintListed(root, configured.listedConfig, listed.files, remaining);
+  const second = await lintListed(configured.listed, listed.files, remaining);
   return code === 0 ? second : EXIT_FINDINGS;
 }
 
