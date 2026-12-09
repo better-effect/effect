@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { panic } from '../../src/panic.ts';
 
 export type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -13,7 +14,7 @@ export function readText(path: string): string {
 
 export function parseJsonObject(text: string): JsonObject {
   const parsed: unknown = JSON.parse(text);
-  if (!isJsonObject(parsed)) throw new TypeError('expected a JSON object');
+  if (!isJsonObject(parsed)) return panic(new TypeError('expected a JSON object'));
   return parsed;
 }
 

@@ -1,8 +1,8 @@
+import { panic } from '@better-effect/core';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { refuse } from '../src/airlocks/refuse.ts';
 import { scanBuiltText } from '../src/dist-scan.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { exitCodeOf } from '../src/main.ts';
@@ -67,7 +67,7 @@ describe('the cli bin entry', () => {
     let calls = 0;
     const report = (): void => {
       calls += 1;
-      refuse(new Error('sink'));
+      panic(new Error('sink'));
     };
     expect(await exitCodeOf(Promise.reject(new Error('boom')), report)).toBe(ExitCode.INTERNAL);
     expect(calls).toBe(1);

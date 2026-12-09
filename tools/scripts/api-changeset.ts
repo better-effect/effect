@@ -1,18 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { argv, cwd, env } from 'node:process';
+import { NamedError, panic, settleSync } from '@better-effect/kernel';
 
-/** A committed API report of a package. */
 export const REPORT_FILE = /^packages\/[^/]+\/etc\/[^/]+\.api\.md$/;
 
-/** A changeset file: a Markdown file directly in `.changeset`, other than its README. */
 export const CHANGESET_FILE = /^\.changeset\/(?!README\.md$)[^/]+\.md$/;
 
 export const DEFAULT_CHANGESET_BASE = 'origin/main';
 
-/** Environment variable that names another base. */
 export const BASE_VARIABLE = 'API_CHANGESET_BASE';
 
-/** Said when the merge base holds no report: the pull request that adds the first ones. */
 export const NO_BASE_REPORTS_NOTICE = 'no API report on the base yet: nothing to compare';
 
 const ADDED_STATUS = 'A';
@@ -34,10 +31,10 @@ export interface ChangesetVerdict {
   readonly notice?: string;
 }
 
-/** Raised when the base cannot be compared with; the command exits 2. */
-export class ChangesetUsageError extends Error {}
+export class ChangesetUsageError extends NamedError('ChangesetUsageError')<{
+  readonly message: string;
+}> {}
 
-/** Judges one pull request from the paths it touches. */
 export function changesetVerdict(input: ChangesetInput): ChangesetVerdict {
   if (input.reportsOnBase.length === 0) {
     return { ok: true, message: NO_BASE_REPORTS_NOTICE, notice: NO_BASE_REPORTS_NOTICE };
@@ -69,14 +66,17 @@ function nulSeparated(text: string): readonly string[] {
 }
 
 function mergeBaseOf(root: string, base: string): string {
-  try {
+  const settled = settleSync(() => {
     git(root, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${base}^{commit}`]);
     return git(root, ['merge-base', '--end-of-options', base, 'HEAD']).trim();
-  } catch {
-    throw new ChangesetUsageError(
-      `base ${base} is not a commit here: fetch it, or set ${BASE_VARIABLE}`,
-    );
-  }
+  });
+  return settled.kind === 'ok'
+    ? settled.value
+    : panic(
+        new ChangesetUsageError({
+          message: `base ${base} is not a commit here: fetch it, or set ${BASE_VARIABLE}`,
+        }),
+      );
 }
 
 interface Records {
@@ -102,7 +102,6 @@ function parseNameStatus(text: string): Records {
   return { changed, added };
 }
 
-/** Reads, from git, what the working tree changes against the merge base with `base`. */
 export function gitChangeset(root: string, base: string): ChangesetInput {
   const mergeBase = mergeBaseOf(root, base);
   const records = parseNameStatus(
@@ -121,24 +120,23 @@ export function gitChangeset(root: string, base: string): ChangesetInput {
   };
 }
 
-/** Runs the command with an environment; returns the exit code. */
 export function main(environment: Readonly<Record<string, string | undefined>>): number {
   const base = environment[BASE_VARIABLE] ?? DEFAULT_CHANGESET_BASE;
-  try {
-    const verdict = changesetVerdict(gitChangeset(cwd(), base));
-    if (!verdict.ok) {
-      console.error(verdict.message);
-      return EXIT_FAILED;
-    }
-    console.log(verdict.notice ?? verdict.message);
-    return EXIT_OK;
-  } catch (error) {
-    if (error instanceof ChangesetUsageError) {
-      console.error(error.message);
+  const settled = settleSync(() => changesetVerdict(gitChangeset(cwd(), base)));
+  if (settled.kind !== 'ok') {
+    if (settled.kind === 'defect' && settled.defect instanceof ChangesetUsageError) {
+      console.error(settled.defect.message);
       return EXIT_USAGE;
     }
-    throw error;
+    return panic(settled.kind === 'defect' ? settled.defect : settled);
   }
+  const verdict = settled.value;
+  if (!verdict.ok) {
+    console.error(verdict.message);
+    return EXIT_FAILED;
+  }
+  console.log(verdict.notice ?? verdict.message);
+  return EXIT_OK;
 }
 
 if (argv[1] === import.meta.filename) {
