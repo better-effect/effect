@@ -6,7 +6,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-04',
     file: 'value-import-of-type.ts',
-    title: 'value import used only as a type is reported by every host',
+    title: 'value import used only as a type is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'typescript(consistent-type-imports)',
       eslint: '@typescript-eslint/consistent-type-imports',
@@ -15,7 +16,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-05',
     file: 'explicit-any.ts',
-    title: 'explicit any is reported by every host',
+    title: 'explicit any is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'typescript(no-explicit-any)',
       eslint: '@typescript-eslint/no-explicit-any',
@@ -24,7 +26,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-06',
     file: 'non-null-assertion.ts',
-    title: 'non-null assertion is reported by every host',
+    title: 'non-null assertion is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'typescript(no-non-null-assertion)',
       eslint: '@typescript-eslint/no-non-null-assertion',
@@ -33,7 +36,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-1787',
     file: 'prefer-nullish-coalescing.ts',
-    title: 'a nullable default written with || is reported by the typed hosts',
+    title: 'a nullable default written with || is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       eslint: '@typescript-eslint/prefer-nullish-coalescing',
     },
@@ -71,7 +75,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-1788',
     file: 'method-signature-style.ts',
-    title: 'a method signature in an interface is reported by both hosts',
+    title: 'a method signature in an interface is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'typescript(method-signature-style)',
       eslint: '@typescript-eslint/method-signature-style',
