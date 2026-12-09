@@ -4,17 +4,15 @@ import ts from 'typescript';
 import { airlock, run, unreachable } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { ScriptIoError } from '../script-io-error.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export interface ExportedNames {
   readonly values: readonly string[];
   readonly types: readonly string[];
 }
 
-const messageOf = (thrown: unknown): string =>
-  thrown instanceof Error ? thrown.message : String(thrown);
-
 const reader: Airlock<ScriptIoError> = airlock({
-  classify: (thrown) => new ScriptIoError({ message: messageOf(thrown) }),
+  classify: (thrown) => new ScriptIoError({ message: errorMessage(thrown) }),
   retryOnError: false,
 });
 

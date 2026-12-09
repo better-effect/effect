@@ -1,3 +1,5 @@
+import { isRecord } from '@better-effect/kernel/guards';
+
 export type LintTool = 'eslint' | 'oxlint';
 
 export interface MissingRow {
@@ -28,10 +30,6 @@ export function canonicalId(id: string): string {
   return id.startsWith(OXLINT_TYPESCRIPT_PREFIX)
     ? `${TYPESCRIPT_ESLINT_PREFIX}${id.slice(OXLINT_TYPESCRIPT_PREFIX.length)}`
     : id;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function listOf(value: unknown): readonly unknown[] {

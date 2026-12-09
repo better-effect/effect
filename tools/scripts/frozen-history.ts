@@ -4,6 +4,7 @@ import { git, gitSucceeds, mergeTree, realPath, worktreeFile } from './airlocks/
 import type { GitError } from './airlocks/git.ts';
 import { filterEndpoints, frozenChanges, frozenFiles } from './frozen-diff.ts';
 import type { DiffEndpoints, DiffFailure } from './frozen-diff.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export class FrozenGateError extends NamedError('FrozenGateError')<{ readonly message: string }> {}
 
@@ -32,10 +33,6 @@ const SYMLINK = '120000';
 export const refuse = (message: string): Err<FrozenGateError> =>
   err(new FrozenGateError({ message }));
 
-function messageOf(thrown: unknown): string {
-  return thrown instanceof Error ? thrown.message : String(thrown);
-}
-
 export function describeOutcome(outcome: Result<unknown, GateFailure>): string {
   switch (outcome.kind) {
     case 'ok':
@@ -43,9 +40,9 @@ export function describeOutcome(outcome: Result<unknown, GateFailure>): string {
     case 'failure':
       return outcome.error.message;
     case 'defect':
-      return messageOf(outcome.defect);
+      return errorMessage(outcome.defect);
     case 'aborted':
-      return messageOf(outcome.reason);
+      return errorMessage(outcome.reason);
     default:
       return outcome satisfies never;
   }

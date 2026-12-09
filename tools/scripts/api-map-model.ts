@@ -1,5 +1,6 @@
 import type { Links } from './api-map-links.ts';
 import type { ModuleDoc } from './render-export-migration.ts';
+export { isRecord } from '@better-effect/kernel/guards';
 
 export type ExportKind =
   | 'class'
@@ -93,10 +94,6 @@ export const MAPPING_SOURCE = 'packages/lint/src/mapping.ts';
 export const CATALOGUE_SOURCE = 'packages/lint/src/catalogue.ts';
 export const GUIDE_PATH = '../migration/effect-to-better-effect.md';
 export const ADOPT_ISSUES: readonly number[] = [320, 321, 369, 397];
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 export const byName = (left: string, right: string): number =>
   left < right ? -1 : left > right ? 1 : 0;

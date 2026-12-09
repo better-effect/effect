@@ -21,6 +21,7 @@ import {
   projectRootOf,
   reportPathOf,
 } from './api-report-settings.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const QUIET_MESSAGES: readonly string[] = ['ae-missing-release-tag', 'ae-undocumented'];
 
@@ -318,7 +319,7 @@ const program = (project: string, mode: Mode, cwd: string): Op<number, ApiReport
   });
 
 function firstLine(thrown: unknown): string {
-  const text = thrown instanceof Error ? thrown.message : String(thrown);
+  const text = errorMessage(thrown);
   return text.split(NEWLINE)[0] ?? '';
 }
 

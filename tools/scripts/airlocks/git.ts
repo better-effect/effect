@@ -3,6 +3,7 @@ import { lstatSync, readlinkSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { airlock, err, NamedError, ok, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export class GitError extends NamedError('GitError')<{ readonly message: string }> {}
 
@@ -29,8 +30,7 @@ const STATUS_NO = 1;
 
 const failing = (): Airlock<GitError> =>
   airlock({
-    classify: (thrown) =>
-      new GitError({ message: thrown instanceof Error ? thrown.message : String(thrown) }),
+    classify: (thrown) => new GitError({ message: errorMessage(thrown) }),
     retryOnError: false,
   });
 

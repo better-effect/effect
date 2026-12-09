@@ -3,6 +3,7 @@ import { request as httpsRequest } from 'node:https';
 import { airlock, err, ok, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { ScriptIoError } from '../script-io-error.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const GITHUB_TIMEOUT_MS = 30_000;
 export const GITHUB_ACCEPT = 'application/vnd.github+json';
@@ -23,9 +24,6 @@ const failing = (message: (thrown: unknown) => string): Airlock<ScriptIoError> =
     classify: (thrown) => new ScriptIoError({ message: message(thrown) }),
     retryOnError: false,
   });
-
-const reasonOf = (thrown: unknown): string =>
-  thrown instanceof Error ? thrown.message : String(thrown);
 
 function refused(origin: string, path: string): Result<URL, ScriptIoError> {
   return err(new ScriptIoError({ message: `GET ${path} is refused: it leaves ${origin}` }));
@@ -88,7 +86,7 @@ async function receive(
   token: string,
   timeoutMs: number,
 ): Promise<Result<Reply, ScriptIoError>> {
-  const call = failing((thrown) => `GET ${url.href} failed: ${reasonOf(thrown)}`);
+  const call = failing((thrown) => `GET ${url.href} failed: ${errorMessage(thrown)}`);
   return await run(call(async (signal) => await exchange(url, token, timeoutMs, signal)));
 }
 

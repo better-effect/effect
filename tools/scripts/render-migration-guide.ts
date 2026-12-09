@@ -11,6 +11,7 @@ import type {
   GuideInput,
   GuideMappingEntry,
 } from './render-guide-input.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export {
   CATALOGUE_SOURCE,
@@ -366,9 +367,9 @@ function describe(outcome: Result<number, MigrationGuideError>): string {
     case 'failure':
       return outcome.error.message;
     case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
+      return errorMessage(outcome.defect);
     case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
+      return errorMessage(outcome.reason);
     default:
       return outcome satisfies never;
   }

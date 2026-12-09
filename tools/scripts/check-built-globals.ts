@@ -3,6 +3,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { GlobalProbeError, globalChanges, packageEntries } from './global-changes.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const PACKAGES_DIR = 'packages';
 export const NODE_OPTIONS_VARIABLE = 'NODE_OPTIONS';
@@ -61,7 +62,7 @@ export function main(args: readonly string[], cwd: string): number {
       entries.flatMap((url) => findingsOf(cwd, url)),
     );
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(errorMessage(error));
     return EXIT_ERROR;
   }
 }

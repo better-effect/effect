@@ -15,6 +15,7 @@ import {
   TSCONFIG,
   TSCONFIG_SPEC,
 } from './new-package-templates.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export type PackageKind = 'core' | 'package' | 'plugin' | 'kit';
 
@@ -436,9 +437,9 @@ function describe(outcome: Result<number, ScaffoldFailure>): string {
     case 'failure':
       return outcome.error.message;
     case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
+      return errorMessage(outcome.defect);
     case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
+      return errorMessage(outcome.reason);
     default:
       return outcome satisfies never;
   }

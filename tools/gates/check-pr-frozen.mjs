@@ -477,6 +477,11 @@ function airlock(options) {
   };
 }
 
+// packages/kernel/src/guards.ts
+function errorMessage(thrown) {
+  return thrown instanceof Error ? thrown.message : String(thrown);
+}
+
 // tools/scripts/airlocks/git.ts
 import { execFileSync, spawnSync } from "node:child_process";
 import { lstatSync, readlinkSync, realpathSync } from "node:fs";
@@ -486,7 +491,7 @@ var GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
 var STATUS_YES = 0;
 var STATUS_NO = 1;
 var failing = () => airlock({
-  classify: (thrown) => new GitError({ message: thrown instanceof Error ? thrown.message : String(thrown) }),
+  classify: (thrown) => new GitError({ message: errorMessage(thrown) }),
   retryOnError: false
 });
 async function git(cwd, args, input) {
@@ -676,9 +681,6 @@ var FrozenGateError = class extends NamedError("FrozenGateError") {
 var REGULAR_FILE_TYPE = "blob";
 var EXIT_ERROR = 2;
 var refuse = (message) => err(new FrozenGateError({ message }));
-function messageOf(thrown) {
-  return thrown instanceof Error ? thrown.message : String(thrown);
-}
 function describeOutcome(outcome) {
   switch (outcome.kind) {
     case "ok":
@@ -686,9 +688,9 @@ function describeOutcome(outcome) {
     case "failure":
       return outcome.error.message;
     case "defect":
-      return messageOf(outcome.defect);
+      return errorMessage(outcome.defect);
     case "aborted":
-      return messageOf(outcome.reason);
+      return errorMessage(outcome.reason);
     default:
       return outcome;
   }

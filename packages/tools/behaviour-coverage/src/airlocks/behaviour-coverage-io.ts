@@ -6,6 +6,7 @@ import { airlock, run } from '@better-effect/kernel';
 import type { Airlock, Result } from '@better-effect/kernel';
 import ts from 'typescript';
 import { BehaviourCoverageError } from '../errors.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export type EntryKind = 'file' | 'directory' | 'link' | 'missing';
 
@@ -40,7 +41,7 @@ const door: Airlock<BehaviourCoverageError> = Object.freeze(
   airlock({
     classify: (thrown) =>
       new BehaviourCoverageError({
-        message: thrown instanceof Error ? thrown.message : String(thrown),
+        message: errorMessage(thrown),
       }),
     retryOnError: false,
   }),

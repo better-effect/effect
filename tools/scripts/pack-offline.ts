@@ -7,6 +7,7 @@ import type { Err, Op, Result } from '@better-effect/core';
 import { parseJson, readBytes, runCommand } from './airlocks/script-io.ts';
 import type { ScriptIoError } from './script-io-error.ts';
 import { isUnknownList } from './unknown-list.ts';
+import { errorMessage, isRecord } from '@better-effect/kernel/guards';
 
 export const DEFAULT_OUT_DIR = 'artifacts';
 
@@ -19,10 +20,6 @@ export const SOURCE_CONDITION = '@better-effect/source';
 export interface PackageDir {
   readonly dir: string;
   readonly name: string;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function listPublishable(packagesRoot: string): readonly PackageDir[] {
@@ -291,9 +288,9 @@ function describe(outcome: Result<number, PackFailure>): string {
     case 'failure':
       return outcome.error.message;
     case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
+      return errorMessage(outcome.defect);
     case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
+      return errorMessage(outcome.reason);
     default:
       return outcome satisfies never;
   }

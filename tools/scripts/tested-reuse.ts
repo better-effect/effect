@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process, { argv, cwd } from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const RSTEST_BIN = 'node_modules/.bin/rstest';
 
@@ -50,10 +51,6 @@ interface Finding {
 }
 
 type Manifest = Readonly<Record<string, unknown>>;
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function manifestOf(text: string): Manifest | undefined {
   const parsed: unknown = JSON.parse(text);

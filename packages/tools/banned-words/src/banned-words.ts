@@ -28,6 +28,7 @@ import {
 import type { AllowEntry, Finding, Hit, ScanOptions } from './model.ts';
 import { onExitProseHits, proseHits } from './prose-hits.ts';
 import ts from 'typescript';
+import { isRecord } from '@better-effect/kernel/guards';
 
 type Step<A> = SyncResult<A, AllowListError>;
 
@@ -223,10 +224,6 @@ function collectHits(root: string): Step<readonly Hit[]> {
     return fromDocs;
   }
   return ok([...fromPackages.value, ...fromDocs.value]);
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function allowEntryOf(entry: unknown, index: number): Step<AllowEntry> {

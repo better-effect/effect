@@ -8,6 +8,7 @@ import { gzip } from 'pako';
 import { parseJson } from './airlocks/script-io.ts';
 import { attemptMeasure, readBudgetsFile } from './airlocks/size-check-io.ts';
 import { MeasureError, SizeCheckError } from './size-check-error.ts';
+import { errorMessage, isRecord } from '@better-effect/kernel/guards';
 
 export interface SizeBudget {
   readonly entry: string;
@@ -40,10 +41,6 @@ export function gzipSize(code: string): number {
 export const EXTERNAL_IMPORTS: readonly string[] = ['@better-effect/*', 'node:*', 'zod', 'zod/*'];
 
 export const STANDALONE_EXTERNAL_IMPORTS: readonly string[] = ['node:*', 'zod', 'zod/*'];
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 const usageError = (message: string): Err<SizeCheckError> => err(new SizeCheckError({ message }));
 
@@ -222,9 +219,9 @@ function describe(outcome: Result<number, SizeFailure>): string {
     case 'failure':
       return outcome.error.message;
     case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
+      return errorMessage(outcome.defect);
     case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
+      return errorMessage(outcome.reason);
     default:
       return outcome satisfies never;
   }
