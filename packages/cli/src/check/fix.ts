@@ -6,6 +6,7 @@ import type { Ports } from '../ports.ts';
 import { airlockFixes } from './fix-airlock.ts';
 import { requireAwaitFixes } from './fix-require-await.ts';
 import { lintFixes } from './lint.ts';
+import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
 export interface FileEdit {
   readonly file: string;
@@ -84,10 +85,6 @@ interface Collected {
   readonly sites: FixSite[];
 }
 
-function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
 function keyOf(cwd: string, file: string): string {
   return relative(cwd, resolve(cwd, file)).split(sep).join('/');
 }
@@ -96,18 +93,12 @@ function isInside(key: string): boolean {
   return key !== '' && key !== '..' && !key.startsWith('../') && !isAbsolute(key);
 }
 
-function codeOf(error: unknown): string | undefined {
-  return error instanceof Error && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined;
-}
-
 function isMissing(error: unknown): boolean {
-  return codeOf(error) === 'ENOENT';
+  return errorCode(error) === 'ENOENT';
 }
 
 function isVanished(error: unknown): boolean {
-  const code = codeOf(error);
+  const code = errorCode(error);
   return code !== undefined && DRIFT_ERROR_CODES.includes(code);
 }
 
@@ -186,7 +177,7 @@ async function runGenerator(
   if (!generated.ok) {
     return panic(
       new CheckFixError({
-        message: `fix generator ${generator.id} failed: ${messageOf(generated.error)}`,
+        message: `fix generator ${generator.id} failed: ${errorMessage(generated.error)}`,
       }),
     );
   }
@@ -356,7 +347,7 @@ export async function applyMechanicalFixes(
     const written = await attempt(async () => writeAtomic(ports, target, text));
     if (!written.ok) {
       return panic(
-        new CheckFixError({ message: `could not write ${key}: ${messageOf(written.error)}` }),
+        new CheckFixError({ message: `could not write ${key}: ${errorMessage(written.error)}` }),
       );
     }
     lines.push(`fixed: ${key} (${(fixes.producers.get(key) ?? []).join(', ')})`);

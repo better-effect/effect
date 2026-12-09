@@ -7,6 +7,7 @@ import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { BenchError } from './types.ts';
 import type { Worktree } from './types.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export type EntryMap = Readonly<Record<string, string>>;
 
@@ -51,10 +52,6 @@ export function gzipSize(bytes: Uint8Array): number {
 export function brotliSize(bytes: Uint8Array): number {
   return brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY } })
     .length;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 async function findConfig(side: Worktree, ports: Ports): Promise<string | undefined> {

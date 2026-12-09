@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
-import { isRecord } from './deps-types.ts';
 import type { DependencyPlan } from './deps-types.ts';
 import type { Ports } from './ports.ts';
 import type { ScriptEdit } from './tooling-cleanup.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 import { removeTsconfigPlugins } from './tooling-cleanup.ts';
 import type { DependencyChange, ProjectInfo, ToolingChange } from './types.ts';
 
