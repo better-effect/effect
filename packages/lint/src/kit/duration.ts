@@ -31,7 +31,8 @@ export function formatNumber(value: number): string {
 }
 
 function unitKey(unit: string): string {
-  return unit === 'millis' ? unit : unit.endsWith('s') ? unit : `${unit}s`;
+  if (unit === 'millis' || unit.endsWith('s')) return unit;
+  return `${unit}s`;
 }
 
 export function scaled(operand: NodeRecord, multiplier: number, sourceCode: SourceCode): string {

@@ -127,9 +127,14 @@ export interface SumEntry {
   readonly sha256: string;
 }
 
+function byName(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
+
 export function formatSums(entries: readonly SumEntry[]): string {
   return [...entries]
-    .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
+    .toSorted((a, b) => byName(a.file, b.file))
     .map((entry) => `${entry.sha256}  ${entry.file}\n`)
     .join('');
 }
@@ -252,7 +257,7 @@ async function packAll(
   for (const pkg of packages) {
     const result = await packOne(pkg, out);
     if (result.kind !== 'ok') return result;
-    clean = clean && result.value.clean;
+    clean &&= result.value.clean;
     sums.push(result.value.sum);
   }
   return ok({ sums, clean });

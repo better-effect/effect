@@ -38,7 +38,6 @@ export const UNREACHABLE_SPEC: readonly string[] = Object.freeze([
   'packages/core/test/unreachable.spec.ts',
 ]);
 export const NAME_CLASS_EXEMPT: readonly string[] = Object.freeze([
-  'packages/kernel/src/named-error.ts',
   'packages/cli/src/**',
   'tools/scripts/**',
 ]);
