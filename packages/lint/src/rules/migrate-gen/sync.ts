@@ -156,10 +156,9 @@ function bodyOk(candidate: Candidate, all: readonly Candidate[], env: BodyEnv): 
 }
 
 function provenSet(all: readonly Candidate[], env: BodyEnv): ReadonlySet<number> {
-  const kept = new Set<number>();
-  for (const [index, candidate] of all.entries()) {
-    if (bodyOk(candidate, all, env)) kept.add(index);
-  }
+  const kept = new Set(
+    all.flatMap((candidate, index) => (bodyOk(candidate, all, env) ? [index] : [])),
+  );
   const refValid = (ref: NodeRecord): boolean => {
     if (isRunSyncOperand(ref, env)) return true;
     const call = parentOf(ref);

@@ -302,6 +302,7 @@ export function runMain(
   const exitTimeout = options.exitTimeout ?? DEFAULT_EXIT_TIMEOUT;
   checkMs(exitTimeout, EXIT_TIMEOUT_MESSAGE);
   const host = currentHost();
+  // eslint-disable-next-line promise/prefer-await-to-then -- the process edge ends the chain, nothing can await it
   supervise(host, main, options, exitTimeout).catch((error: unknown) => {
     crashed(host, error);
   });

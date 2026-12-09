@@ -13,10 +13,10 @@ function blank(part: string): string {
 }
 
 export function maskAllowed(text: string, word: BannedWord): string {
-  const withoutPhrases = word.allowedPhrases.reduce(
-    (masked, phrase) => masked.split(phrase.toLowerCase()).join(blank(phrase)),
-    text.toLowerCase(),
-  );
+  let withoutPhrases = text.toLowerCase();
+  for (const phrase of word.allowedPhrases) {
+    withoutPhrases = withoutPhrases.split(phrase.toLowerCase()).join(blank(phrase));
+  }
   const withoutModules = withoutPhrases.replaceAll(
     /(?:\b(?:import|export)\b[^'"]*?\bfrom\s+|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)(['"])([^'"]+)\1/g,
     (whole: string, _quote: string, specifier: string) =>

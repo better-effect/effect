@@ -96,6 +96,7 @@ async function runScope<A, E, R>(
       const done: Promise<Result<B, E>> = settle(target)(deps, {
         ...ctx,
         signal,
+        // eslint-disable-next-line promise/prefer-await-to-then -- the running set is updated when the child settles, with no awaiting caller
       }).then((outcome) => {
         const result = unwrap(outcome);
         running.delete(index);
@@ -138,6 +139,7 @@ async function runScope<A, E, R>(
     scopeSignal.addEventListener(
       'abort',
       () => {
+        // eslint-disable-next-line promise/prefer-await-to-then -- the abandon timer fires with no awaiting caller
         clock.sleep(abandonAfter, { signal: stop.signal }).then(() => {
           if (running.size > 0) {
             resolve(new AbandonedWork({ names: [...running.values()], ms: abandonAfter }));

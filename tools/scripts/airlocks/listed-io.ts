@@ -25,7 +25,9 @@ export async function readTextFile(file: string, label: string): Promise<Outcome
 
 export async function parseJsonText(text: string, label: string): Promise<Outcome<unknown>> {
   return settle(
-    Promise.resolve(text).then((raw): unknown => JSON.parse(raw)),
+    new Promise<unknown>((resolve) => {
+      resolve(JSON.parse(text));
+    }),
     () => `${label} is not valid JSON`,
   );
 }

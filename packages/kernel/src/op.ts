@@ -120,6 +120,7 @@ export function op<Spec extends OpSpec = {}>(
             }),
           );
           start(
+            // eslint-disable-next-line promise/prefer-await-to-then -- the detached run settles on its own, nothing awaits it
             invoke(settle(detached), deps, { ...resolved, signal: detachedSignal }).then(
               (r): Settled => (r.kind === 'ok' ? r.value : r.error),
             ),

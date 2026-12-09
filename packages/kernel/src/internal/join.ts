@@ -71,6 +71,7 @@ function startGrace(ctx: RunContext | undefined, controller: AbortController): (
     };
   const owner = AbortSignal.any(owners);
   const begin = (): void => {
+    // eslint-disable-next-line promise/prefer-await-to-then -- the grace timer settles with no caller to await it
     (ctx?.clock ?? REAL_CLOCK).sleep(grace, { signal: stop.signal }).then(
       () => {
         controller.abort(owner.reason);

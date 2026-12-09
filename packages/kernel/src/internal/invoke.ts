@@ -17,10 +17,12 @@ export function invoke<A, E, D, C>(
   ctx: C | undefined,
 ): Promise<OpResult<A, E>> {
   if (depth >= MAX_SYNC_DEPTH) {
+    // eslint-disable-next-line promise/prefer-await-to-then -- the trampoline keeps the settlement order of the chain
     return Promise.resolve().then(async () => direct(await op(deps, ctx)));
   }
   depth += 1;
   try {
+    // eslint-disable-next-line promise/prefer-await-to-then -- the trampoline keeps the settlement order of the chain
     return op(deps, ctx).then(direct);
   } catch (error) {
     return rejectWith<A, E>(error);
