@@ -134,7 +134,7 @@ export function isBeCall(
 ): boolean {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
   const callee = beCallee(node['callee'], names, namespaces);
-  return callee !== undefined && callee.pkg === pkg && callee.name === exportName;
+  return callee?.pkg === pkg && callee.name === exportName;
 }
 
 export type ImportedCallMatcher = (node: NodeRecord, exportName: string) => boolean;

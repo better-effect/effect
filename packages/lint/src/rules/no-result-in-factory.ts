@@ -41,16 +41,12 @@ function noResultInFactory(): YagniRule {
         const forms: OpFormContext = { context, names, namespaces };
         const isWire = (callee: unknown): boolean => {
           const found = visibleBeCallee(context, callee, names, namespaces);
-          return found !== undefined && found.pkg === 'wire' && found.name === 'wire';
+          return found?.pkg === 'wire' && found.name === 'wire';
         };
         const isResult = (node: NodeRecord): boolean => {
           if (node['type'] !== 'CallExpression') return isResultShapedObject(node);
           const found = visibleBeCallee(context, node['callee'], names, namespaces);
-          return (
-            found !== undefined &&
-            found.pkg === 'core' &&
-            (found.name === 'ok' || found.name === 'err')
-          );
+          return found?.pkg === 'core' && (found.name === 'ok' || found.name === 'err');
         };
         const messageIdOf = (expression: NodeRecord, found: Judged): string | undefined => {
           if (found.result && isResult(expression)) return 'resultInFactory';
