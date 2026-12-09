@@ -209,7 +209,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/changed-lint.ts --base origin/main"
+        "command": "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main"
       }
     },
     "lint-rule-rows": {
