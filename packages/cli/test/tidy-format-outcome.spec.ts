@@ -1,5 +1,5 @@
+import { panic } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { rethrow } from '../src/airlocks/rethrow.ts';
 import type { ExecResult } from '../src/ports.ts';
 import { formatFiles } from '../src/tidy.ts';
 import type { FormatOutcome } from '../src/tidy.ts';
@@ -34,14 +34,14 @@ describe('formatFiles outcome', () => {
   });
 
   it('[tidy-format-4] [regression] a thrown Error is reported by its message', async () => {
-    expect(await outcomeWhen(() => rethrow(new Error('boom')))).toStrictEqual({
+    expect(await outcomeWhen(() => panic(new Error('boom')))).toStrictEqual({
       formatter: 'oxfmt',
       formatError: 'boom',
     });
   });
 
   it('[tidy-format-5] [regression] another thrown value is reported as its text', async () => {
-    expect(await outcomeWhen(() => rethrow('plain'))).toStrictEqual({
+    expect(await outcomeWhen(() => panic('plain'))).toStrictEqual({
       formatter: 'oxfmt',
       formatError: 'plain',
     });

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import type { CodemodResult } from '../src/codemod.ts';
 import { ExitCode } from '../src/exit-codes.ts';
@@ -21,10 +22,10 @@ import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
+import { isRecord, readJson } from './support/json-read.ts';
 
 const CWD = '/work/app';
 
-/** What one scripted round does to the fake working tree. */
 interface Script {
   readonly after: number;
   readonly changes?: readonly FileChange[];
@@ -42,7 +43,6 @@ interface Fake {
 interface FakeChoices {
   readonly initial: number;
   readonly scripts: readonly Script[];
-  /** Used for every round after the scripts run out. */
   readonly step?: number;
   readonly marked?: ReadonlySet<string>;
   readonly head?: string;
@@ -60,8 +60,8 @@ function fake(choices: FakeChoices): Fake {
     name: 'claude-code',
     promptFile: 'prompts/claude-code.md',
     promptHash: 'abc123',
-    version: () => Promise.resolve('2.1.0'),
-    fix: (request) => {
+    version: async () => Promise.resolve('2.1.0'),
+    fix: async (request) => {
       requests.push({ ...request });
       const script = choices.scripts[request.round - 1];
       if (script === undefined) {
@@ -77,16 +77,16 @@ function fake(choices: FakeChoices): Fake {
     },
   };
   const git: PolishGit = {
-    head: () => Promise.resolve(choices.head ?? 'f00dcafe'),
-    changes: () => Promise.resolve(pending),
-    commit: (_cwd, message) => {
+    head: async () => Promise.resolve(choices.head ?? 'f00dcafe'),
+    changes: async () => Promise.resolve(pending),
+    commit: async (_cwd, message) => {
       if (choices.commitThrows === true) return Promise.reject(new Error('commit failed'));
       commits.push(message);
       state.committed = state.working;
       pending = [];
       return Promise.resolve(`sha${String(commits.length)}`);
     },
-    discard: () => {
+    discard: async () => {
       discards.push(1);
       state.working = state.committed;
       pending = [];
@@ -97,7 +97,7 @@ function fake(choices: FakeChoices): Fake {
     harness,
     git,
     ...(choices.marked === undefined ? {} : { markedTests: choices.marked }),
-    batch: () => {
+    batch: async () => {
       state.batchReads += 1;
       if (choices.batchThrows === true) return Promise.reject(new Error('check failed'));
       const batch: PolishBatch = {
@@ -114,7 +114,7 @@ const ON: PolishOptions = { cwd: CWD, harness: 'claude-code' };
 
 async function outcomeOf(options: PolishOptions, f: Fake) {
   const outcome = await runPolish(options, f.deps);
-  if (outcome === undefined) throw new Error('the loop did not run');
+  assert(outcome !== undefined, 'the loop did not run');
   return outcome;
 }
 
@@ -151,9 +151,12 @@ describe('[polish]', () => {
     expect(Object.keys(MIGRATION_DEFAULTS)).toEqual(['polishStallLimit']);
     expect(Reflect.get(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(3);
     expect(Object.isFrozen(MIGRATION_DEFAULTS)).toBe(true);
-    expect(() => {
-      Reflect.set(MIGRATION_DEFAULTS, 'polishStallLimit', 1);
-    }).toThrow();
+    expect(Reflect.set(MIGRATION_DEFAULTS, 'polishStallLimit', 1)).toBe(false);
+    expect(() => Object.assign(MIGRATION_DEFAULTS, { polishStallLimit: 1 })).toThrow(TypeError);
+    expect(Reflect.defineProperty(MIGRATION_DEFAULTS, 'polishStallLimit', { value: 1 })).toBe(
+      false,
+    );
+    expect(Reflect.deleteProperty(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(false);
     expect(Reflect.get(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(3);
   });
 
@@ -549,21 +552,20 @@ describe('[polish] inside upgrade', () => {
     exitCode: count === 0 ? 0 : 1,
   });
 
-  /** Stages whose check reads the number of findings left from `state`. */
   function stages(state: { findings: number }, log: string[]): Partial<UpgradeStages> {
     return {
-      codemod: () => Promise.resolve(CODEMOD),
-      compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-      generate: () => Promise.resolve([]),
+      codemod: async () => Promise.resolve(CODEMOD),
+      compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+      generate: async () => Promise.resolve([]),
       planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-      applyDependencies: (_project, plan) =>
+      applyDependencies: async (_project, plan) =>
         Promise.resolve({
           changes: plan.changes,
           installCode: undefined,
           installOutput: '',
           exitCode: 0,
         }),
-      repair: () =>
+      repair: async () =>
         Promise.resolve({
           rounds: 0,
           changedFiles: [],
@@ -571,7 +573,7 @@ describe('[polish] inside upgrade', () => {
           unknownFailureSites: [],
           exitCode: 0 as const,
         }),
-      check: () => {
+      check: async () => {
         log.push('check');
         return Promise.resolve(withFindings(state.findings));
       },
@@ -585,8 +587,8 @@ describe('[polish] inside upgrade', () => {
       name: 'codex',
       promptFile: 'p.md',
       promptHash: 'h',
-      version: () => Promise.resolve('1'),
-      fix: () => {
+      version: async () => Promise.resolve('1'),
+      fix: async () => {
         calls.push(state.findings);
         state.findings = 0;
         pending = [change];
@@ -594,13 +596,13 @@ describe('[polish] inside upgrade', () => {
       },
     };
     const git: PolishGit = {
-      head: () => Promise.resolve('abc1234'),
-      changes: () => Promise.resolve(pending),
-      commit: () => {
+      head: async () => Promise.resolve('abc1234'),
+      changes: async () => Promise.resolve(pending),
+      commit: async () => {
         pending = [];
         return Promise.resolve('sha');
       },
-      discard: () => {
+      discard: async () => {
         state.findings = 3;
         pending = [];
         return Promise.resolve();
@@ -610,7 +612,7 @@ describe('[polish] inside upgrade', () => {
   }
 
   const reportOf = (w: ReturnType<typeof fakeWorld>): Record<string, unknown> =>
-    JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as Record<string, unknown>;
+    readJson(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}', isRecord, 'report.json');
 
   it('[DL-31 DL-56] upgrade runs the loop only when asked, and checks again afterwards', async () => {
     const w = fakeWorld({ files: FILES });

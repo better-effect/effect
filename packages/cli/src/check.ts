@@ -36,7 +36,7 @@ import {
   scopedCount,
 } from './check/fix-agent.ts';
 import type { CheckAgentHooks, FixSteps, StepOne } from './check/fix-agent.ts';
-import { resolveScope } from './check/fix-agent-scope.ts';
+import { leftOutLines, resolveScope } from './check/fix-agent-scope.ts';
 import { siteFinding, siteLine } from './check/fix-sites.ts';
 import { lintSources } from './check/lint.ts';
 import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
@@ -407,7 +407,7 @@ async function confirmed(
   interaction: CheckInteraction | undefined,
   yes: boolean,
 ): Promise<boolean> {
-  if (yes || interaction === undefined || !interaction.interactive) return true;
+  if (yes || interaction?.interactive !== true) return true;
   const files = [...fixes.texts.keys()].toSorted();
   const listing = files.map(
     (file) => `  ${file} (${(fixes.producers.get(file) ?? []).join(', ')})`,
@@ -458,17 +458,24 @@ async function applyFixes(
   );
   const fixes = scopeFixes(collected, scope);
   const siteLines = (collected.sites ?? []).map(siteLine);
-  if (fixes.texts.size === 0) return { lines: [NO_FIXES_LINE, ...siteLines], written: [] };
+  const leftOut = leftOutLines(collected, scope);
+  if (fixes.texts.size === 0) {
+    return { lines: [NO_FIXES_LINE, ...leftOut, ...siteLines], written: [] };
+  }
   if (!(await confirmed(fixes, hooks?.interaction, yes))) {
-    return { lines: ['check --fix: no files changed'], written: [] };
+    return { lines: ['check --fix: no files changed', ...leftOut], written: [] };
   }
   const applied = await applyMechanicalFixes(project.cwd, ports, fixes);
   if (applied.written) {
-    return { lines: [...applied.lines, ...siteLines], written: [...fixes.texts.keys()] };
+    return {
+      lines: [...applied.lines, ...leftOut, ...siteLines],
+      written: [...fixes.texts.keys()],
+    };
   }
   return {
     lines: [
       `check --fix: ${applied.changed.join(', ')} changed after the fixes were computed; no files changed. Run better-effect check --fix again.`,
+      ...leftOut,
     ],
     written: [],
   };
@@ -504,18 +511,18 @@ async function countedResult(
   ports: Ports,
   hooks: CheckAgentHooks | undefined,
 ): Promise<CheckResult> {
-  if (steps === undefined || !steps.agent) return result;
+  if (steps?.agent !== true) return result;
   const sites = await siteFindings(project, ports, hooks, steps.scope);
   return { ...result, findings: [...result.findings, ...sites] };
 }
 
 function fixReport(steps: FixSteps | undefined, result: CheckResult): readonly string[] {
-  if (steps === undefined || !steps.agent) return [];
+  if (steps?.agent !== true) return [];
   return [dogfoodLine(steps, scopedCount(result, steps.scope))];
 }
 
 function exitCodeOf(steps: FixSteps | undefined, result: CheckResult): 0 | 1 {
-  if (steps === undefined || !steps.agent) return result.exitCode;
+  if (steps?.agent !== true) return result.exitCode;
   return scopedCount(result, steps.scope) === 0 ? 0 : 1;
 }
 
