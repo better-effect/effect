@@ -22,6 +22,7 @@ export interface HostRow {
   readonly id: string;
   readonly file: string;
   readonly title: string;
+  readonly owner?: HostName;
   readonly rules: Partial<Record<HostName, string>>;
 }
 
@@ -179,7 +180,43 @@ export const rejectionProblems = (
 export const noDiagnostic = (host: HostName, output: string): string =>
   `output does not match ${String(CONFIG_REJECTION[host].diagnostic)}: ${output}`;
 
+export const violationRuns = (): Readonly<Record<HostName, HostRun>> => ({
+  oxlint: runFor(key('oxlint', 'violations')),
+  eslint: runFor(key('eslint', 'violations')),
+});
+
+export const ownershipVerdict = (
+  expectation: HostRow & { readonly owner: HostName },
+  byHost: Readonly<Record<HostName, HostRun>>,
+) => ({
+  owner: violationVerdict(
+    expectation.owner,
+    byHost[expectation.owner],
+    expectation.file,
+    expectation.rules[expectation.owner] ?? unreachable(`${expectation.id} has no owner rule`),
+  ),
+  others: HOSTS.filter((host) => host !== expectation.owner).map((host) => ({
+    host,
+    reported: byHost[host].findings.some(
+      (finding) => finding.file === expectation.file && finding.rule === expectation.rules[host],
+    ),
+  })),
+});
+
+export const ownedViolation = (expectation: HostRow & { readonly owner: HostName }) => ({
+  owner: completedViolation(expectation.owner),
+  others: HOSTS.filter((host) => host !== expectation.owner).map((host) => ({
+    host,
+    reported: false,
+  })),
+});
+
 export const expectRowReported = (row: HostRow): void => {
+  if (row.owner !== undefined) {
+    const owned = { ...row, owner: row.owner };
+    expect(ownershipVerdict(owned, violationRuns())).toEqual(ownedViolation(owned));
+    return;
+  }
   for (const host of HOSTS) {
     const rule = row.rules[host];
     if (rule === undefined) {
