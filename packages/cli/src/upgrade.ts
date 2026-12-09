@@ -10,7 +10,7 @@ import { runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
 import { runInit } from './init/stage.ts';
 import { runPolish } from './polish.ts';
-import type { PolishGit, PolishHarness, PolishOutcome } from './polish.ts';
+import type { HarnessName, PolishGit, PolishHarness, PolishOutcome } from './polish.ts';
 import type { Ports } from './ports.ts';
 import { preflight } from './preflight.ts';
 import { buildReport, writeReport } from './report.ts';
@@ -76,11 +76,18 @@ export interface UpgradeOptions {
   readonly allowNodeMismatch: boolean;
   readonly nodeVersion?: string;
   readonly polish?: UpgradePolish;
+  readonly polishUnavailable?: string;
   readonly stages?: Partial<UpgradeStages>;
 }
 
 export type ParsedUpgradeArgs =
-  | { readonly ok: true; readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion'> }
+  | {
+      readonly ok: true;
+      readonly options: Omit<
+        UpgradeOptions,
+        'cwd' | 'stages' | 'nodeVersion' | 'polish' | 'polishUnavailable'
+      > & { readonly polishHarness?: 'auto' | HarnessName };
+    }
   | { readonly ok: false; readonly message: string };
 
 export interface UpgradeRecord {
