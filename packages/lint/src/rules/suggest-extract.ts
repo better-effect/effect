@@ -4,7 +4,8 @@ import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { DEFAULT_EDGE_DIRS, isEdgeFile } from '../kit/edges.ts';
-import { createRegistry } from '../kit/program-registry.ts';
+import { createProgramRegistries } from '../kit/program-registries.ts';
+import { programOf } from '../kit/program-of.ts';
 import { importSources } from '../kit/imports.ts';
 import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { collectOccurrences } from './suggest-extract/collect.ts';
@@ -49,7 +50,8 @@ export const createSuggestExtractRule = (): YagniRule =>
     },
     defaultOptions: [DEFAULT_SUGGEST_EXTRACT_OPTIONS],
     createOnce: (context) => {
-      const registry = createRegistry<string>();
+      const registries = createProgramRegistries<string>();
+      let registry = registries.forProgram(undefined);
       let options: SuggestExtractOptions = DEFAULT_SUGGEST_EXTRACT_OPTIONS;
       const isPolicyFile = (filename: string): boolean => {
         const segments = filename.replaceAll('\\', '/').split('/');
@@ -59,6 +61,7 @@ export const createSuggestExtractRule = (): YagniRule =>
 
       return {
         before(): void {
+          registry = registries.forProgram(programOf(context));
           [options] = readOptions<readonly [SuggestExtractOptions]>(context, [
             DEFAULT_SUGGEST_EXTRACT_OPTIONS,
           ]);
