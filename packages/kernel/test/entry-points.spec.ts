@@ -34,7 +34,6 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'restOfWait',
   'retryAfterOf',
   'rethrowDefect',
-  'runReturned',
   'sinkOf',
   'withSink',
 ];
@@ -133,11 +132,11 @@ const ROOT_TYPES_KEPT: readonly string[] = [
 const CORE_REMAINING: readonly (readonly [string, readonly string[]])[] = [
   ['all', ['endWith', 'isAborted', 'reportEnding', 'EndingKind', 'ObservedEnding']],
   ['race-any', ['endWith', 'isAborted', 'reportEnding', 'EndingKind', 'ObservedEnding']],
-  ['recover', ['runReturned']],
+  ['recover', ['invoke']],
   ['resource', ['NEVER_ABORTED_SIGNAL', 'checkMs', 'isAborted', 'reportEnding', 'resolveContext']],
   ['shield', ['NEVER_ABORTED_SIGNAL', 'reportEnding']],
-  ['timeout', ['checkMs', 'endWith', 'reportEnding', 'resolveContext', 'runReturned']],
-  ['transform', ['runReturned']],
+  ['timeout', ['checkMs', 'endWith', 'reportEnding', 'resolveContext']],
+  ['transform', ['invoke']],
 ];
 
 const EXPECTED_ROOT_MAP = {
@@ -258,13 +257,13 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[new] the internal entry exports exactly the 28 runtime and 8 type names', async () => {
+  it('[new] the internal entry exports exactly the 27 runtime and 8 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(28);
+    expect(PLUMBING_RUNTIME).toHaveLength(27);
     expect(PLUMBING_TYPES).toHaveLength(8);
   });
 
