@@ -109,6 +109,15 @@ describe('frozen airlocks git', () => {
     const failure = failureOf(result);
     expect(failure?.name).toBe(GIT_ERROR_NAME);
     expect(failure?.message).toContain(UNKNOWN_OBJECT);
+    expect(failure?.message.startsWith(`git cat-file -t ${UNKNOWN_OBJECT}: `)).toBe(true);
+  });
+
+  it('[ACL-86] gitBytesSync of a failing command without stderr names the command and the status (exceptional)', () => {
+    const dir = folder();
+    writeFileSync(path.join(dir, 'a.txt'), 'one\n');
+    writeFileSync(path.join(dir, 'b.txt'), 'two\n');
+    const failure = failureOf(gitBytesSync(dir, ['diff', '--no-index', '--', 'a.txt', 'b.txt']));
+    expect(failure?.message).toBe('git diff --no-index -- a.txt b.txt: ended with status 1');
   });
 
   it('[FA-03] a working folder that does not exist returns a GitError and does not reject (exceptional)', async () => {
@@ -250,7 +259,7 @@ describe('frozen airlocks git', () => {
     expect(failure?.message).toContain(UNKNOWN_OBJECT);
   });
 
-  it('[ACL-77] gitSync hands the given environment to git (valid)', () => {
+  it('[ACL-84] gitSync hands the given environment to git (valid)', () => {
     const env = {
       ...process.env,
       GIT_AUTHOR_NAME: 'Env Name',
@@ -261,7 +270,7 @@ describe('frozen airlocks git', () => {
     );
   });
 
-  it('[ACL-78] gitRunSync reports a non-zero status as a value, so a caller can accept it (exceptional)', () => {
+  it('[ACL-85] gitRunSync reports a non-zero status as a value, so a caller can accept it (exceptional)', () => {
     const dir = folder();
     writeFileSync(path.join(dir, 'a.txt'), 'one\n');
     writeFileSync(path.join(dir, 'b.txt'), 'two\n');

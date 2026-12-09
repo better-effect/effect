@@ -1,11 +1,10 @@
 import path from 'node:path';
-import { isRecord } from '@better-effect/kernel/guards';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 import { pathExists, readJsonFile, realPath, removePath, writeFile } from '@better-effect/tools-io';
 import { runJscpd, withTempDirectory } from './airlocks/clean-room-io.ts';
 import {
   DEFAULT_ALLOW_FILE,
   DEFAULT_UPSTREAM,
-  describeFailure,
   loadAllowed,
   loadSize,
   parseArgs,
@@ -129,14 +128,14 @@ async function scanClones(
 ): Promise<readonly CrossClone[] | undefined> {
   const shared = readJsonFile(path.join(repoRoot(), JSCPD_CONFIG));
   if (shared.kind !== 'ok') {
-    console.error(`${JSCPD_CONFIG}: ${describeFailure(shared)}`);
+    console.error(`${JSCPD_CONFIG}: ${outcomeMessage(shared)}`);
     return undefined;
   }
   const configFile = path.join(scan.dir, 'config.json');
   const reportFile = path.join(scan.dir, REPORT_FILE);
   const removed = removePath(reportFile);
   if (removed.kind !== 'ok') {
-    console.error(`jscpd failed: ${describeFailure(removed)}`);
+    console.error(`jscpd failed: ${outcomeMessage(removed)}`);
     return undefined;
   }
   const written = writeFile(
@@ -155,12 +154,12 @@ async function scanClones(
     }),
   );
   if (written.kind !== 'ok') {
-    console.error(`jscpd failed: ${describeFailure(written)}`);
+    console.error(`jscpd failed: ${outcomeMessage(written)}`);
     return undefined;
   }
   const ran = await runJscpd(['--config', configFile, scan.upstream, ...scan.roots], scan.cwd);
   if (ran.kind !== 'ok') {
-    console.error(`jscpd failed: ${describeFailure(ran)}`);
+    console.error(`jscpd failed: ${outcomeMessage(ran)}`);
     return undefined;
   }
   const { status, stderr } = ran.value;
@@ -219,7 +218,7 @@ function resolveRoots(options: Options, cwd: string): readonly string[] | string
       : DEFAULT_ROOTS.filter((candidate) => pathExists(path.resolve(cwd, candidate)));
   const resolved = names.map((root) => realPath(path.resolve(cwd, root)));
   const failed = resolved.find((entry) => entry.kind !== 'ok');
-  if (failed !== undefined) return describeFailure(failed);
+  if (failed !== undefined) return outcomeMessage(failed);
   return resolved.flatMap((entry) => (entry.kind === 'ok' ? [entry.value] : []));
 }
 
@@ -235,11 +234,11 @@ async function scanInTemp(
   const realCwd = realPath(cwd);
   const realUpstream = realPath(upstreamDir);
   if (realCwd.kind !== 'ok') {
-    console.error(describeFailure(realCwd));
+    console.error(outcomeMessage(realCwd));
     return 2;
   }
   if (realUpstream.kind !== 'ok') {
-    console.error(describeFailure(realUpstream));
+    console.error(outcomeMessage(realUpstream));
     return 2;
   }
   const clones = await findClones(
@@ -288,6 +287,6 @@ export async function main(args: readonly string[], cwd: string): Promise<number
     async (dir) => await scanInTemp(dir, size, options, roots, allowed, cwd, upstreamDir),
   );
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describeFailure(outcome));
+  console.error(outcomeMessage(outcome));
   return 2;
 }

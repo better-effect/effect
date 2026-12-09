@@ -125,8 +125,8 @@ function gitBytesSync(cwd, args, options = {}) {
   if (ran.kind !== "ok") return ran;
   if (ran.value.status === STATUS_YES) return ok(ran.value.stdout);
   const { status, stderr } = ran.value;
-  const message = stderr === "" ? `git ${args.join(" ")}: ended with status ${String(status)}` : stderr;
-  return err(new GitError({ message }));
+  const detail = stderr === "" ? `ended with status ${String(status)}` : stderr;
+  return err(new GitError({ message: `git ${args.join(" ")}: ${detail}` }));
 }
 function gitSync(cwd, args, options = {}) {
   const bytes = gitBytesSync(cwd, args, options);

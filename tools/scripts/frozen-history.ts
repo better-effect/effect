@@ -205,5 +205,3 @@ export async function ownFrozenChanges(
   }
   return ok(frozenChanges(filterEndpoints(endpoints, (file) => !inherited.has(file))));
 }
-
-export { outcomeMessage as describeOutcome } from '@better-effect/kernel/guards';

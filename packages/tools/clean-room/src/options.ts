@@ -96,5 +96,3 @@ export function loadSize(): Size | string {
   }
   return { minTokens, minLines };
 }
-
-export { outcomeMessage as describeFailure } from '@better-effect/kernel/guards';

@@ -193,7 +193,7 @@ describe('tools/api-map-check', () => {
     expect(snapshot()).toEqual(before);
   });
 
-  it('[ACL-75] [regression] ApiMapError carries its name and the given message (valid)', () => {
+  it('[ACL-83] [regression] ApiMapError carries its name and the given message (valid)', () => {
     const error = new ApiMapError({ message: 'api-map: nothing to read' });
     expect(error.name).toBe('ApiMapError');
     expect(error.message).toBe('api-map: nothing to read');

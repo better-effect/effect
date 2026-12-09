@@ -17,7 +17,7 @@ import type {
   Vocabulary,
   VocabularyEntry,
 } from './vocabulary-model.ts';
-import { isArray } from '@better-effect/kernel/guards';
+import { isArray, outcomeMessage } from '@better-effect/kernel/guards';
 
 const ALLOW_DATE: RegExp = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const GLOB_CHARACTERS: RegExp = /[*?[{]/u;
@@ -34,7 +34,7 @@ function isScopeKind(value: unknown): value is ScopeKind {
 function parseJson(text: string, what: string): unknown {
   const read = parseJsonSync(text, what);
   if (read.kind === 'ok') return read.value;
-  return fail(read.kind === 'failure' ? read.error.message : `${what} is not valid JSON`);
+  return fail(outcomeMessage(read));
 }
 
 function requireText(source: Json, key: string, at: string): string {

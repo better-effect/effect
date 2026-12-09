@@ -54,7 +54,7 @@ export function changesetVerdict(input: ChangesetInput): ChangesetVerdict {
 function git(root: string, args: readonly string[]): string {
   const out = gitSync(root, args);
   if (out.kind === 'ok') return out.value;
-  return panic(out.kind === 'failure' ? out.error : causeOf(out));
+  return panic(causeOf(out));
 }
 
 function nulSeparated(text: string): readonly string[] {

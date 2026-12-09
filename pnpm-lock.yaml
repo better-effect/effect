@@ -536,7 +536,7 @@ importers:
         version: link:../../kernel
 
   packages/tools/release-version:
-    devDependencies:
+    dependencies:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel

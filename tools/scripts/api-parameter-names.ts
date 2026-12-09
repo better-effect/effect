@@ -1,9 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
-import { causeOf, panic } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import type { ApiFinding, ApiRule, PublicParameter, PublicSignature } from './lint-api.ts';
-import { errorMessage } from '@better-effect/kernel/guards';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export const PARAMETER_NAMES_RULE = 'parameter-names';
 
@@ -63,7 +62,7 @@ export const parameterNames: ApiRule = {
 };
 
 export async function parameterNameReport(root: string): Promise<Result<readonly string[], never>> {
-  const { op, run } = await import('@better-effect/core');
+  const { causeOf, op, panic, run } = await import('@better-effect/core');
   const { checkRepository, formatFinding } = await import('./lint-api.ts');
   return run(
     op('api-parameter-names')(async () => {
@@ -93,7 +92,7 @@ function relaunchWithSourceCondition(): number {
 export async function main(root: string): Promise<number> {
   const outcome = await parameterNameReport(root);
   if (outcome.kind !== 'ok') {
-    process.stderr.write(`${errorMessage(causeOf(outcome))}\n`);
+    process.stderr.write(`${outcomeMessage(outcome)}\n`);
     return EXIT_UNREADABLE;
   }
   if (outcome.value.length > 0) process.stdout.write(`${outcome.value.join('\n')}\n`);
