@@ -56,6 +56,18 @@ function err(error) {
 }
 var UnwrapError = class extends NamedError("UnwrapError") {
 };
+function causeOf(result) {
+  switch (result.kind) {
+    case "failure":
+      return result.error;
+    case "defect":
+      return result.defect;
+    case "aborted":
+      return result.reason;
+    default:
+      return result;
+  }
+}
 
 // packages/kernel/src/internal/context.ts
 var NEVER_ABORTED_SIGNAL = new AbortController().signal;
@@ -217,7 +229,7 @@ function invoke(op, deps, ctx) {
 }
 function direct(result) {
   if (result.kind === "ok" || result.kind === "failure") return result;
-  return panic(result.kind === "defect" ? result.defect : result.reason);
+  return panic(causeOf(result));
 }
 function rejectWith(reason) {
   return new Promise((_resolve, reject) => {
@@ -245,18 +257,8 @@ function errorMessage(thrown) {
   return thrown instanceof Error ? thrown.message : String(thrown);
 }
 function outcomeMessage(outcome) {
-  switch (outcome.kind) {
-    case "ok":
-      return "";
-    case "failure":
-      return outcome.error.message;
-    case "defect":
-      return errorMessage(outcome.defect);
-    case "aborted":
-      return errorMessage(outcome.reason);
-    default:
-      return outcome;
-  }
+  if (outcome.kind === "ok") return "";
+  return outcome.kind === "failure" ? outcome.error.message : errorMessage(causeOf(outcome));
 }
 
 // packages/kernel/src/internal/join.ts

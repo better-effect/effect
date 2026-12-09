@@ -36,7 +36,7 @@ const SCRATCH_PROJECT: ScratchProject = {
   baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
   tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
 };
-const ENTRY_NAME_COUNT = 42;
+const ENTRY_NAME_COUNT = 43;
 
 const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['AIRLOCK_RETRY_BASE', 'number'],
@@ -114,6 +114,7 @@ const WAVE_A_NAMES = [
   'allSettled',
   'any',
   'asResult',
+  'causeOf',
   'err',
   'idempotent',
   'isTransient',
