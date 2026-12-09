@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 98 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 99 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -22,6 +22,13 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used
 - `airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
   - Fix: make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule
+
+## consistent-type-assertions
+
+Severity: error. Autofix: none. Presets: none. A configured third-party rule.
+
+- A type assertion overrides what the compiler knows about a value, so a wrong shape is not caught
+  - Fix: Check the shape at run time with a type guard, or write satisfies or a type annotation; as const stays allowed.
 
 ## consistent-type-imports
 

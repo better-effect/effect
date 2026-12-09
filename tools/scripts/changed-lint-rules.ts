@@ -13,51 +13,25 @@ export const GATE_BLOCKS_ENTRY = path.resolve(
 );
 
 export const TYPE_ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
-export const TYPE_ASSERTION_HINT =
-  'Check the shape at run time with a type guard, or write satisfies or a type annotation; as const stays allowed.';
-export const TYPE_ASSERTION_OPTIONS: Readonly<Record<string, string>> = Object.freeze({
-  assertionStyle: 'never',
-});
-export const DOT_NOTATION_RULE = '@typescript-eslint/dot-notation';
-export const REPO_ROWS: readonly RepoRow[] = Object.freeze<RepoRow[]>([
-  Object.freeze<RepoRow>({
-    id: TYPE_ASSERTION_RULE,
-    host: Object.freeze(['eslint']),
-    internal: Object.freeze<RepoSetting[]>([
-      Object.freeze<RepoSetting>({
-        gate: 'changed',
-        level: 'error',
-        options: Object.freeze([TYPE_ASSERTION_OPTIONS]),
-      }),
-    ]),
-  }),
-  Object.freeze<RepoRow>({
-    id: DOT_NOTATION_RULE,
-    host: Object.freeze(['eslint']),
-    internal: Object.freeze<RepoSetting[]>([
-      Object.freeze<RepoSetting>({ gate: 'changed', level: 'error' }),
-    ]),
-  }),
-]);
-export const RULE_HINTS: Readonly<Record<string, string>> = Object.freeze({
-  [TYPE_ASSERTION_RULE]: TYPE_ASSERTION_HINT,
-});
+export const LISTED_PASS_SKIPPED_RULES: readonly string[] = Object.freeze([TYPE_ASSERTION_RULE]);
 
-export const PROMISE_ASYNC_RULE = '@typescript-eslint/promise-function-async';
-export const SYNC_CONTRACT_FILES: readonly string[] = Object.freeze([
-  'packages/kernel/src/fake-clock.ts',
-  'packages/kernel/src/internal/invoke.ts',
-  'packages/kernel/test/fake-clock.spec.ts',
-  'packages/test/test/fake-clock.spec.ts',
-  'packages/core/test/transform.spec.ts',
-  'packages/test/test/support/async.ts',
-]);
+export function listedSkipSet(): readonly Linter.Config[] {
+  const rules: Record<string, Linter.RuleEntry> = {};
+  for (const rule of LISTED_PASS_SKIPPED_RULES) rules[rule] = 'off';
+  return [{ rules }];
+}
 
-export function promiseAsyncSet(): readonly Linter.Config[] {
-  return [
-    { rules: { [PROMISE_ASYNC_RULE]: 'error' } },
-    { files: [...SYNC_CONTRACT_FILES], rules: { [PROMISE_ASYNC_RULE]: 'off' } },
-  ];
+type ChangedHints = () => Readonly<Record<string, string>>;
+
+function isChangedHints(value: unknown): value is ChangedHints {
+  return typeof value === 'function';
+}
+
+export async function changedHints(): Promise<Readonly<Record<string, string>>> {
+  const loaded: unknown = await import(pathToFileURL(GATE_BLOCKS_ENTRY).href);
+  const getHints: unknown = Reflect.get(Object(loaded), 'changedHints');
+  if (!isChangedHints(getHints)) fail(`${GATE_BLOCKS_ENTRY} exports no changedHints function`);
+  return getHints();
 }
 
 type PluginRule = NonNullable<ESLint.Plugin['rules']>[string];
@@ -91,10 +65,6 @@ export interface ChangedSources {
   readonly local: ESLint.Plugin;
   readonly blocks: readonly ChangedBlock[];
   readonly publicExports?: PublicExports;
-}
-
-export function repoRows(): readonly RepoRow[] {
-  return REPO_ROWS;
 }
 
 function declaring(prefix: string, plugin: ESLint.Plugin): readonly string[] {
