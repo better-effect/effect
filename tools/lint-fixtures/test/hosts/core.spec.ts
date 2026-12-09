@@ -85,6 +85,12 @@ const ROWS: readonly HostRow[] = [
     title: 'a spread of the reduce accumulator is reported by oxlint',
     rules: { oxlint: 'oxc(no-accumulating-spread)' },
   },
+  {
+    id: 'LH-1805-01',
+    file: 'too-long-file.ts',
+    title: 'a file of 401 lines is reported by rslint',
+    rules: { rslint: 'max-lines' },
+  },
 ];
 
 describe('lint hosts', () => {
