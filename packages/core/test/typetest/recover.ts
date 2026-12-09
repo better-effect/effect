@@ -1,6 +1,7 @@
 import { map, mapError, op, orElse, recover, tap } from '../../src/index.ts';
 import type { Op } from '../../src/index.ts';
 import { expectType, typeOnly } from '../../../kernel/test/support/expect-type.ts';
+import { returns } from '../support/transform.ts';
 import { adminPage, loadUser } from './fixtures.ts';
 import type { Cache, Db, DbError, Forbidden, NotFound, User } from './fixtures.ts';
 
@@ -26,10 +27,10 @@ typeOnly(() => {
   const fallback = op<{ errors: Forbidden; deps: { cache: Cache } }>('fallback')(async () =>
     Promise.resolve('cached'),
   );
-  const viaOp = recover(loadUser('1'), { NotFound: () => fallback });
-  expectType<Op<User | string, DbError | Forbidden, { db: Db } & { cache: Cache }>>()(viaOp);
+  const viaOp = orElse(loadUser('1'), () => fallback);
+  expectType<Op<string | User, Forbidden, { db: Db } & { cache: Cache }>>()(viaOp);
 
-  const safe = orElse(loadUser('1'), () => undefined);
+  const safe = orElse(loadUser('1'), () => returns(undefined));
   expectType<Op<User | undefined, never, { db: Db }>>()(safe);
 
   expectType<Op<string, NotFound | DbError, { db: Db }>>()(map(loadUser('1'), (u) => u.id));

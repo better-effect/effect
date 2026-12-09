@@ -5,6 +5,7 @@ import { recover } from '../src/recover.ts';
 import { run } from '../../kernel/src/run.ts';
 import { NamedError } from '../../kernel/src/named-error.ts';
 import { map, mapError, orElse } from '../src/transform.ts';
+import { returns } from './support/transform.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import {
@@ -229,25 +230,26 @@ describe('core/all', () => {
     it(`[B-Effect-coreconc01-88] recovery never hides a defect that came with a typed failure: ${wrapper}`, async () => {
       const x = new Error('defect-x');
       const handler = spy((e: unknown) => `handled ${String(e)}`);
+      const orElseHandler = spy<[unknown], Op<string>>((e) => returns(`handled ${String(e)}`));
       const onSuccess = spy((value: string) => `folded ${value}`);
       const combined = all([failing('boom'), throwing(x)]);
       const taggedCombined = all([failing(new Boom({ n: 1 })), throwing(x)]);
       let target: Op<unknown, unknown>;
       switch (wrapper) {
         case 'orElse(all, spy)':
-          target = orElse(combined, handler.fn);
+          target = orElse(combined, orElseHandler.fn);
           break;
         case 'recover(all, { Boom: spy }) with a tagged failure':
           target = recover(taggedCombined, { Boom: handler.fn });
           break;
         case 'map(orElse(all, onFailure), onSuccess)':
           target = map(
-            orElse(combined, () => 'fallback'),
+            orElse(combined, () => returns('fallback')),
             (value) => onSuccess.fn(String(value)),
           );
           break;
         default:
-          target = orElse(combined, () => undefined);
+          target = orElse(combined, () => returns(undefined));
           break;
       }
       const outcome = await settledPlain(target);
@@ -260,10 +262,12 @@ describe('core/all', () => {
 
   it('[B-Effect-coreconc01-88] a failure together with a sibling abort is still recoverable', async () => {
     const make = () => all([failAfter(10, 'boom'), abortAware()]);
-    const onFailure = spy((e: string) => `f:${e}`);
+    const onFailure = spy<[string], Op<string>>((e) => returns(`f:${e}`));
     const onSuccess = spy((value: unknown) => `folded ${String(value)}`);
-    const plain = spy((e: string) => `recovered ${e}`);
-    const undef = spy((e: string) => (e === '' ? 'x' : undefined));
+    const plain = spy<[string], Op<string>>((e) => returns(`recovered ${e}`));
+    const undef = spy<[string], Op<string | undefined>>((e) =>
+      e === '' ? returns('x') : returns(undefined),
+    );
 
     const a = await start(orElse(make(), plain.fn));
     await a.clock.advance(10);

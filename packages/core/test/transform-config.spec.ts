@@ -4,6 +4,7 @@ import { op } from '../../kernel/src/op.ts';
 import { run } from '../../kernel/src/run.ts';
 import { NamedError } from '../../kernel/src/named-error.ts';
 import { map, mapError, orElse, tap } from '../src/transform.ts';
+import { returns } from './support/transform.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import { spy } from '../../kernel/test/support/ops.ts';
 
@@ -63,11 +64,15 @@ describe('core/transform', () => {
     { expression: 'tap(source, f)', build: (source, f) => tap(source, f) },
     {
       expression: 'orElse(source, f)',
-      build: (source, f) => orElse(source, f),
+      build: (source, f) => orElse(source, (v) => returns(f(v))),
     },
     {
       expression: 'map(orElse(mapError(source, g), f), h)',
-      build: (source, f, g, h) => map(orElse(mapError(source, g), f), h),
+      build: (source, f, g, h) =>
+        map(
+          orElse(mapError(source, g), (v) => returns(f(v))),
+          h,
+        ),
     },
   ];
   for (const row of lazyRows) {
@@ -111,7 +116,7 @@ describe('core/transform', () => {
         }),
         (e) => {
           counters.h += 1;
-          return e + 'h';
+          return returns(e + 'h');
         },
       ),
       (v) => {
@@ -131,7 +136,7 @@ describe('core/transform', () => {
     const recovered = (env: Env): Op<string> =>
       orElse(readKey('PORT', env), (error) => {
         seen.push(error);
-        return 'default for ' + error.message;
+        return returns('default for ' + error.message);
       });
     const missing = await run(recovered({}), {});
     expect(seen).toHaveLength(1);
@@ -170,7 +175,7 @@ describe('core/transform', () => {
     expect(problem).toBeInstanceOf(ConfigProblem);
     expect(problem?.path).toBe('PORT');
     const recovered = await run(
-      orElse(body, (e) => e.path),
+      orElse(body, (e) => returns(e.path)),
       {},
     );
     expect(recovered).toStrictEqual({ kind: 'ok', value: 'PORT' });
