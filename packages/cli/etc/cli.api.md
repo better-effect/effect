@@ -217,7 +217,7 @@ export interface CodemodWriteError {
 }
 
 // @public (undocumented)
-export function coldStart(entry: RuntimeEntry, event: unknown, runs: number, ports: Ports): Promise<Series>;
+export function coldStart(entry: RuntimeEntry, value: unknown, runs: number, ports: Ports): Promise<Series>;
 
 // @public (undocumented)
 export const COMMANDS: readonly string[];
@@ -1207,7 +1207,7 @@ export function runCodemod(options: CodemodOptions, ports: Ports): Promise<Codem
 export function runHarness(before: Worktree, after: Worktree, options: HarnessOptions, ports: Ports): Promise<HarnessResult>;
 
 // @public (undocumented)
-export function runInvocations(invoke: Invoke, event: unknown, plan: DrivePlan, clock: Clock): Promise<DriveResult>;
+export function runInvocations(invoke: Invoke, value: unknown, plan: DrivePlan, clock: Clock): Promise<DriveResult>;
 
 // @public (undocumented)
 export type RunnerName = 'rstest' | 'vitest' | 'jest' | 'node-test' | 'mocha';
