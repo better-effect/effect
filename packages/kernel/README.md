@@ -1,8 +1,10 @@
 # @better-effect/kernel
 
+Internal to better-effect. Import from `@better-effect/core`.
+
 The only better-effect code that may use raw primitives; @better-effect/core builds on it and re-exports its public names (DL-191, #854).
 
-Status: private, not published until the owner says so.
+Status: published as an internal package (DL-291).
 
 ## Members
 

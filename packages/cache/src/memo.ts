@@ -7,9 +7,11 @@ type Done<A, E> = Ok<A> | Err<E>;
 export const INVALID_MEMO_KEY_MESSAGE =
   'memo: a key must be a string, number, bigint, boolean, null or undefined; got ';
 
+export const INVALID_MEMO_IN_FLIGHT_MESSAGE = "memo: inFlight must be 'share' or 'separate', got ";
+
 export const DEFAULT_MEMO_CAPACITY = 1000;
 
-export const DEFAULT_SHARE_IN_FLIGHT = true;
+export const DEFAULT_MEMO_IN_FLIGHT = 'share';
 
 export type MemoKey = string | number | bigint | boolean | null | undefined;
 
@@ -22,7 +24,7 @@ export type KeyArg<K> = undefined extends K ? [key?: K] : [key: K];
 export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
   readonly ttl?: number | ((result: Result<A, E>, key: K) => number);
   readonly capacity?: number;
-  readonly shareInFlight?: boolean;
+  readonly inFlight?: 'share' | 'separate';
 }
 
 export type MemoOptions<
@@ -64,6 +66,19 @@ interface Consulted<A, E> {
   readonly result?: Done<A, E>;
   readonly ms: number;
   readonly settled: Result<A, E>;
+}
+
+function sharesInFlight(value: unknown): boolean {
+  if (value === undefined || value === DEFAULT_MEMO_IN_FLIGHT) return true;
+  if (value === 'separate') return false;
+  return panic(new TypeError(`${INVALID_MEMO_IN_FLIGHT_MESSAGE}${describeInFlight(value)}`));
+}
+
+function describeInFlight(value: unknown): string {
+  if (typeof value === 'string') return `'${value}'`;
+  if (typeof value === 'number') return String(value);
+  if (value === null) return 'null';
+  return typeof value;
 }
 
 function usableCapacity(capacity: number): boolean {
@@ -128,7 +143,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
       new RangeError(`memo: capacity must be a positive integer, got ${String(capacity)}`),
     );
   }
-  const share = options?.shareInFlight ?? DEFAULT_SHARE_IN_FLIGHT;
+  const share = sharesInFlight(options?.inFlight);
   const ttl = options?.ttl ?? Number.POSITIVE_INFINITY;
   const slots = new Map<MemoKey, Slot<A, E>>();
 
