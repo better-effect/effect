@@ -1,8 +1,12 @@
+import { ok } from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { op, run, settle, unreachable, yieldNow } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { decode, encode, ParseError } from '../../src/index.ts';
 import type { StandardSchema } from '../../src/index.ts';
+import { abortController } from '../../../kernel/test/support/abort-controller.ts';
+import { deadline } from '../../../kernel/test/support/host-timers.ts';
+import { throwNow } from '../../../kernel/test/support/ops.ts';
 import type {
   CaseSummary,
   ChildFamily,
@@ -18,8 +22,8 @@ const SECRET = 'hunter2';
 const ADOPTED = 'adopted';
 
 const LOADERS: Record<Family, () => Promise<{ readonly schemas: FamilySchemas }>> = {
-  zod: () => import('./conformance-zod.ts'),
-  'zod-mini': () => import('./conformance-zod-mini.ts'),
+  zod: async () => import('../airlocks/conformance-zod.ts'),
+  'zod-mini': async () => import('../airlocks/conformance-zod-mini.ts'),
 };
 
 type Field = 'value' | 'errorName' | 'issuePaths';
@@ -83,20 +87,6 @@ function counter(): { readonly check: () => boolean; readonly calls: () => numbe
   };
 }
 
-async function within<T>(pending: Promise<T>, ms: number): Promise<T | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => {
-      resolve(undefined);
-    }, ms);
-  });
-  try {
-    return await Promise.race([pending, expired]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 async function userCase(schema: StandardSchema): Promise<CaseSummary> {
   const target = decode(schema)(ADA);
   const result = await run(target, {});
@@ -112,12 +102,16 @@ async function wrongUserCase(schemas: FamilySchemas): Promise<CaseSummary> {
   return summary('K03', result, ['errorName', 'issuePaths']);
 }
 
+function serialised(value: unknown): string {
+  return JSON.stringify(value);
+}
+
 async function redactionCase(schemas: FamilySchemas): Promise<CaseSummary> {
   const result = await run(decode(schemas.password())({ password: SECRET }), {});
   let inputAbsent = false;
   if (result.kind === 'failure' && result.error instanceof ParseError) {
     const { message, issues } = result.error;
-    const texts = [message, ...issues.map((issue) => issue.message), JSON.stringify(result.error)];
+    const texts = [message, ...issues.map((issue) => issue.message), serialised(result.error)];
     inputAbsent = texts.every((text) => !text.includes(SECRET));
   }
   return summary('K04', result, ['errorName', 'issuePaths'], { inputAbsent });
@@ -125,9 +119,7 @@ async function redactionCase(schemas: FamilySchemas): Promise<CaseSummary> {
 
 async function throwingRefinementCase(schemas: FamilySchemas): Promise<CaseSummary> {
   const boom = new Error('boom');
-  const schema = schemas.refinedString(() => {
-    throw boom;
-  });
+  const schema = schemas.refinedString(() => throwNow(boom));
   const result = await run(decode(schema)('a'), {});
   return summary('K05', result, [], {
     sameThrown: result.kind === 'defect' && result.defect === boom,
@@ -135,7 +127,7 @@ async function throwingRefinementCase(schemas: FamilySchemas): Promise<CaseSumma
 }
 
 async function asyncRefinementCase(schemas: FamilySchemas): Promise<CaseSummary> {
-  const schema = schemas.refinedString(() => Promise.resolve(true));
+  const schema = schemas.refinedString(async () => Promise.resolve(true));
   return summary('K06', await run(decode(schema)('a'), {}), ['value']);
 }
 
@@ -283,12 +275,12 @@ async function abortedDuringCase(schemas: FamilySchemas): Promise<CaseSummary> {
     finished = true;
     return true;
   });
-  const controller = new AbortController();
+  const controller = abortController();
   const sentinel = new Error('sentinel');
   const running = run(decode(schema)('a'), {}, { signal: controller.signal });
   await Promise.race([started.promise, running]);
   controller.abort(sentinel);
-  const early = await within(running, IN_FLIGHT_DEADLINE_MS);
+  const early = await deadline(running, IN_FLIGHT_DEADLINE_MS);
   const exitBeforeRelease = early?.kind === 'aborted' && !finished;
   const reasonKept = early?.kind === 'aborted' && Object.is(early.reason, sentinel);
   release.resolve(undefined);
@@ -318,7 +310,7 @@ async function thenableOutputCase(schemas: FamilySchemas): Promise<CaseSummary> 
 }
 
 const CASES: readonly ((schemas: FamilySchemas) => Promise<CaseSummary>)[] = [
-  (schemas) => userCase(schemas.user()),
+  async (schemas) => userCase(schemas.user()),
   transformCase,
   wrongUserCase,
   redactionCase,
@@ -338,20 +330,25 @@ const CASES: readonly ((schemas: FamilySchemas) => Promise<CaseSummary>)[] = [
   thenableOutputCase,
 ];
 
+function isNullary(value: unknown): value is () => unknown {
+  return typeof value === 'function';
+}
+
 const codegenFixture: StandardSchema = {
   '~standard': {
     version: 1,
     vendor: 'fixture',
     validate: (value) => {
       // eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func -- generating code is what this fixture is for
-      const generated = new Function('return true') as () => boolean;
+      const generated: unknown = new Function('return true');
+      ok(isNullary(generated));
       generated();
       return { value };
     },
   },
 };
 
-const generate = op('generate')(() =>
+const generate = op('generate')(async () =>
   // eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func -- the probe for the Node flag
   Promise.resolve(new Function('return 1')),
 );

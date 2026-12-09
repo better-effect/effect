@@ -340,6 +340,9 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@better-effect/test':
         specifier: workspace:*
         version: link:../test
@@ -453,6 +456,33 @@ importers:
       '@better-effect/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/tools/banned-words:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  packages/tools/behaviour-coverage:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  packages/tools/clean-room:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      jscpd:
+        specifier: 'catalog:'
+        version: 5.4.3
 
   packages/tools/release-version:
     devDependencies:
