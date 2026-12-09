@@ -94,7 +94,7 @@ const SCENARIOS: Readonly<Record<string, () => void>> = Object.freeze({
   unmapped: startUnmapped,
   defect: () => {
     runTool(
-      op('defect')(() => Promise.reject(new TypeError('defect-marker'))),
+      op('defect')(async () => Promise.reject(new TypeError('defect-marker'))),
       {},
     );
   },
