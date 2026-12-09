@@ -23,7 +23,7 @@ const HUNG_DEADLINE = 15_000;
 const HUNG_LIMIT = 10_000;
 
 function mainTemplate(): Template {
-  const found = (Object.entries(TEMPLATES) as ReadonlyArray<readonly [string, Template]>).find(
+  const found = (Object.entries(TEMPLATES) as readonly (readonly [string, Template])[]).find(
     ([id]) => id === MAIN_ID,
   );
   if (found === undefined) throw new Error('no template for airlocks/main.ts');

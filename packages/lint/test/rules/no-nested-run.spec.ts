@@ -15,7 +15,7 @@ function nested(
   head: readonly string[],
   line: number,
   column: number,
-  fixes: ReadonlyArray<readonly [SuggestionId, readonly string[]]> = [],
+  fixes: readonly (readonly [SuggestionId, readonly string[]])[] = [],
 ): ExpectedReport {
   return {
     messageId: 'nestedRun',

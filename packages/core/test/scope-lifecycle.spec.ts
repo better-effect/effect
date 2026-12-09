@@ -53,7 +53,7 @@ describe('core/scope', () => {
   });
 
   type Build = (body: (s: Scope<never, NoDeps>) => Promise<number>) => Op<number>;
-  const defaultForms: ReadonlyArray<readonly [string, Build]> = [
+  const defaultForms: readonly (readonly [string, Build])[] = [
     ['scope(body)', (body) => scope(body)],
     ['scope(body, {})', (body) => scope(body, {})],
     ['scope(body, { abandonAfter: 1000 })', (body) => scope(body, { abandonAfter: 1000 })],

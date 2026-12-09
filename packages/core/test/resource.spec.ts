@@ -78,12 +78,12 @@ describe('core/resource', () => {
     expect(release.calls).toHaveLength(1);
   });
 
-  const endingRows: ReadonlyArray<{
+  const endingRows: readonly {
     readonly ending: string;
     readonly body: (ctx: Ctx) => unknown;
     readonly abort: boolean;
     readonly expected: (thrown: Error) => Result<unknown, unknown>;
-  }> = [
+  }[] = [
     {
       ending: 'returning "v"',
       body: () => 'v',

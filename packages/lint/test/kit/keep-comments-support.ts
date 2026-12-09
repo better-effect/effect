@@ -34,7 +34,7 @@ interface CommentParser {
   parseForESLint(
     code: string,
     options: Readonly<Record<string, unknown>>,
-  ): { readonly ast: { readonly comments: ReadonlyArray<{ readonly value: string }> } };
+  ): { readonly ast: { readonly comments: readonly { readonly value: string }[] } };
 }
 
 const commentParser = tseslint.parser as unknown as CommentParser;

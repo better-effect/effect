@@ -65,11 +65,11 @@ describe('core/resource', () => {
     '[B-Effect-coreconc01-09] shield(a scope with one child sleeping 100 ms) runs to completion (needs scope, wave B)',
   );
 
-  const shieldedRows: ReadonlyArray<{
+  const shieldedRows: readonly {
     readonly inner: string;
     readonly build: (log: string[], release: (value: Handle) => undefined) => Op<unknown, unknown>;
     readonly logged: readonly string[];
-  }> = [
+  }[] = [
     {
       inner: 'an acquisition of a resource that takes 100 ms',
       build: (log, release) =>

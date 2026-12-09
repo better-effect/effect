@@ -126,10 +126,10 @@ describe('core/resource', () => {
     expect(log).toStrictEqual(['y:release', 'x:release']);
   });
 
-  const tempRows: ReadonlyArray<{
+  const tempRows: readonly {
     readonly ending: string;
     readonly expected: Result<unknown, unknown>;
-  }> = [
+  }[] = [
     { ending: 'by returning "v"', expected: { kind: 'ok', value: 'v' } },
     {
       ending: 'by failing with "e"',

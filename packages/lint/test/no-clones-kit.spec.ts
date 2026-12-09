@@ -81,7 +81,7 @@ const reporting = (report: unknown): string => `write(${JSON.stringify(JSON.stri
 
 const counted = (sources: number): unknown => ({ total: { sources } });
 
-const BROKEN_RUNS: ReadonlyArray<readonly [string, RegExp]> = [
+const BROKEN_RUNS: readonly (readonly [string, RegExp])[] = [
   [`process.exit(${String(FAILED_EXIT)});`, /jscpd failed\njscpd exit 3/],
   ['', /jscpd wrote no report/],
   ["write('{ not json');", /malformed report/],

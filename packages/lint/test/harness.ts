@@ -23,10 +23,10 @@ export interface ValidCase {
 }
 
 export interface InvalidCase extends ValidCase {
-  readonly errors: ReadonlyArray<{
+  readonly errors: readonly {
     readonly messageId: string;
     readonly data?: Record<string, unknown>;
-  }>;
+  }[];
   readonly output?: string | null;
   readonly followUp?: boolean;
 }
@@ -37,7 +37,7 @@ export interface RuleCases {
 }
 
 export interface RunOptions {
-  readonly hosts: ReadonlyArray<'eslint' | 'oxlint'>;
+  readonly hosts: readonly ('eslint' | 'oxlint')[];
   readonly typed?: boolean;
   readonly cwd?: string;
 }

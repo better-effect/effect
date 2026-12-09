@@ -59,10 +59,10 @@ describe('core/all', () => {
     }
   });
 
-  const orderRows: ReadonlyArray<{
+  const orderRows: readonly {
     readonly name: string;
     readonly options?: AllOptions;
-  }> = [
+  }[] = [
     { name: 'concurrency 1', options: { concurrency: 1 } },
     { name: 'concurrency 2', options: { concurrency: 2 } },
     { name: "concurrency 'unbounded'", options: { concurrency: 'unbounded' } },
