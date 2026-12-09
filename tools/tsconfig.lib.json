@@ -11,6 +11,9 @@
   "exclude": ["scripts/test/**", "out-tsc/**"],
   "references": [
     {
+      "path": "../packages/tools/entry/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/release-version/tsconfig.lib.json"
     },
     {
