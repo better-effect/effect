@@ -48,7 +48,7 @@ Scenario: suggest-extract reports the recipe pointer on the third copy of a libr
   When ESLint runs
   Then it returns exactly one diagnostic
   And its rule id is "h/suggest-extract", at line 5, column 10, ending at line 5, column 31 (covering the third callee `stripe.charges.create`)
-  And its message is "The library call `stripe.charges.create` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted"
+  And its message is "The library call `stripe.charges.create` appears 3 times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted"
   And the message holds no "{{" placeholder
 ```
 

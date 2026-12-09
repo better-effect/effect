@@ -279,6 +279,18 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
+    name: '[suggest-extract] three git.isIgnored calls from a library other than typescript are reported',
+    code: lines(
+      "import git from 'simple-git';",
+      "export const a = git.isIgnored('a');",
+      "export const b = git.isIgnored('b');",
+      "export const c = git.isIgnored('c');",
+    ),
+    filename: 'src/is-ignored.ts',
+    errors: [reportAt('repeatedRawCall', 4, 18, { callee: 'git.isIgnored', count: 3 })],
+    output: null,
+  },
+  {
     name: '[suggest-extract] rstest calls repeated in a file that is not a test file are reported',
     code: lines(
       "import { rs } from '@rstest/core';",

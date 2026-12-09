@@ -8,6 +8,8 @@ export const OP_PLACEHOLDER = '·';
 
 export const TYPE_PREDICATE_NAME: RegExp = Object.freeze(/^is[A-Z]/);
 
+export const TYPE_PREDICATE_SOURCES: readonly string[] = Object.freeze(['typescript']);
+
 export const TEST_FRAMEWORK_SOURCES: readonly string[] = Object.freeze(['@rstest/core']);
 
 export interface RawCallPolicy {
@@ -82,6 +84,11 @@ function isLibrarySource(source: string): boolean {
   );
 }
 
+function isPureMember(from: string, last: string, policy: RawCallPolicy): boolean {
+  const typePredicate = TYPE_PREDICATE_SOURCES.includes(from) && TYPE_PREDICATE_NAME.test(last);
+  return typePredicate || policy.pureMembers.includes(last);
+}
+
 function rawOccurrence(
   node: NodeRecord,
   imports: ReadonlyMap<string, string>,
@@ -93,9 +100,7 @@ function rawOccurrence(
   if (member === undefined || !isRecord(callee) || from === undefined || !isLibrarySource(from)) {
     return undefined;
   }
-  if (TYPE_PREDICATE_NAME.test(member.last) || policy.pureMembers.includes(member.last)) {
-    return undefined;
-  }
+  if (isPureMember(from, member.last, policy)) return undefined;
   if (policy.testFile && TEST_FRAMEWORK_SOURCES.includes(from)) return undefined;
   return { kind: 'raw', text: member.text, node: callee, start: rangeOf(callee)[0] };
 }

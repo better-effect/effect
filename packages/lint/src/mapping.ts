@@ -161,6 +161,7 @@ export const KNOWN_NAMES: readonly KnownName[] = Object.freeze([
       'err',
       'unwrap',
       'causeOf',
+      'panic',
       'DEFAULT_RELEASE_DEADLINE_MS',
     ].map((name): KnownName => ({ name, from: '@better-effect/core', typeOnly: false })),
   ),

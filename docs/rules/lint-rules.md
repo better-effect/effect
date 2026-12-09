@@ -1057,7 +1057,7 @@ Severity: warn. Autofix: none. Presets: strict.
 - The wrapper combination `{{combination}}` appears {{count}} times
   - Fix: move it into a named policy in `policies.ts` and use that policy
 - The library call `{{callee}}` appears {{count}} times outside an airlock
-  - Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+  - Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
 
 ## unwrap-at-edges
 
