@@ -15,6 +15,7 @@ const CHECK_TARGETS = /\bnx run-many -t ([\w,:-]+)/;
 const PREFLIGHT_TARGETS = /^pnpm nx affected -t ([\w,:-]+) --base=origin\/main/m;
 const BUILD_TARGET = 'es2022';
 const SIZE_CHECK = 'tools/scripts/size-check.ts';
+const SIZE_CHECK_IO = 'tools/scripts/airlocks/size-check-io.ts';
 const SIZE_TARGET_NAME = 'SIZE_BUILD_TARGET';
 const LOAD_TIMEOUT_MS = 30_000;
 const PRINT_SYNTAXES = [
@@ -93,11 +94,15 @@ function pinnedTarget(options: ts.Expression | undefined): string | undefined {
   return only.initializer.getText();
 }
 
-function buildTargets(file: string): readonly (string | undefined)[] {
+function buildTargets(
+  file: string,
+  callee = 'build',
+  argument = 0,
+): readonly (string | undefined)[] {
   return treeOf(file)
     .filter(ts.isCallExpression)
-    .filter((call) => call.expression.getText() === 'build')
-    .map((call) => pinnedTarget(call.arguments[0]));
+    .filter((call) => call.expression.getText() === callee)
+    .map((call) => pinnedTarget(call.arguments[argument]));
 }
 
 function targetList(pattern: RegExp, text: string, separator: string): readonly string[] {
@@ -138,7 +143,8 @@ describe('dist scan gate wiring', () => {
       }
       const sizeTarget: unknown = Reflect.get(await import('../size-check.ts'), SIZE_TARGET_NAME);
       expect(sizeTarget).toBe(BUILD_TARGET);
-      expect(buildTargets(SIZE_CHECK)).toEqual([SIZE_TARGET_NAME]);
+      expect(buildTargets(SIZE_CHECK, 'bundleSize', 1)).toEqual([SIZE_TARGET_NAME]);
+      expect(buildTargets(SIZE_CHECK_IO)).toEqual([undefined]);
     },
     LOAD_TIMEOUT_MS,
   );
