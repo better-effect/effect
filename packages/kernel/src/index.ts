@@ -43,6 +43,13 @@ export { op } from './op.ts';
 export { asResult, settle } from './outcome.ts';
 export { settleSync } from './settle-sync.ts';
 export { run } from './run.ts';
+export { DEFAULT_CLOCK } from './clock.ts';
+export {
+  DEFAULT_ATTEMPT,
+  DEFAULT_DETACH_GRACE,
+  DEFAULT_RANDOM,
+  DEFAULT_SIGNAL,
+} from './defaults.ts';
 export { DEFAULT_EXIT_TIMEOUT, DEFAULT_SIGNALS, runMain } from './run-main.ts';
 export type { MainArgs, MainOptions, MainSignal } from './run-main.ts';
 export {
