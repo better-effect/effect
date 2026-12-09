@@ -30,6 +30,7 @@
     "../packages/tools/release-version/src/**/*.ts",
     "../packages/tools/banned-words/src/**/*.ts",
     "../packages/tools/behaviour-coverage/src/**/*.ts",
+    "../packages/tools/check-boundaries/src/**/*.ts",
     "../packages/tools/clean-room/src/**/*.ts",
     "../packages/tools/lint-parity/src/**/*.ts"
   ],

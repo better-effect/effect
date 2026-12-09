@@ -490,6 +490,12 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
+  packages/tools/check-boundaries:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+
   packages/tools/clean-room:
     dependencies:
       '@better-effect/kernel':
