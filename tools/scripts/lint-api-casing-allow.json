@@ -1,6 +1,6 @@
 [
   {
-    "file": "packages/cli/src/deps.ts",
+    "file": "packages/cli/src/deps-types.ts",
     "name": "DependencyPlan.packageJsonPath",
     "reason": "renamed by #864; remove this entry there",
     "expires": "2026-12-31"
