@@ -9,7 +9,7 @@ import { series } from './stats.ts';
 import type { Series } from './stats.ts';
 import { runTests } from './tests.ts';
 import type { Worktree } from './types.ts';
-import { errorMessage, propertyOf } from '@better-effect/kernel/guards';
+import { errorMessage, isFunction, propertyOf } from '@better-effect/kernel/guards';
 
 export interface RuntimeEntry {
   readonly name: string;
@@ -65,10 +65,6 @@ class ColdStartError extends NamedError('ColdStartError')<{ readonly message: st
 
 type Handler = (event: unknown, context: unknown) => Promise<unknown>;
 
-// oxlint-disable-next-line local/no-guard-copy -- narrows to a function with unknown[] args, so the handler can be called; the shared isFunction takes never[] args
-const isFunction = (value: unknown): value is (...args: readonly unknown[]) => unknown =>
-  typeof value === 'function';
-
 function percentile(sorted: readonly number[], fraction: number): number {
   const rank = Math.max(1, Math.ceil(fraction * sorted.length));
   return sorted[rank - 1] ?? 0;
@@ -85,7 +81,10 @@ async function loadHandler(entry: RuntimeEntry, side: Worktree): Promise<Handler
       }),
     );
   }
-  return async (event, context) => await handler(event, context);
+  return async (event, context) => {
+    const outcome: unknown = Reflect.apply(handler, undefined, [event, context]);
+    return await outcome;
+  };
 }
 
 function contextFor(entry: RuntimeEntry): unknown {

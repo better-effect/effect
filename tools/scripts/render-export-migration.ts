@@ -222,7 +222,7 @@ export function generate(
   const docs = parsed.value;
   const out = new Map<string, string>(docs.map((d) => [`${d.id}.md`, renderModule(d, guide)]));
   const recipes = [...bundles.values()].reduce(
-    (sum, text) => sum + (text.match(/^<!-- file: api\/ai-docs\//gm) ?? []).length,
+    (sum, body) => sum + (body.match(/^<!-- file: api\/ai-docs\//gm) ?? []).length,
     0,
   );
   out.set('README.md', renderIndex(docs, threeOnlyOf(docs, guide), recipes));

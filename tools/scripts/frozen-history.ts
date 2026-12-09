@@ -131,7 +131,7 @@ async function versionsOf(
 }
 
 function isRegularFile(entry: TreeEntry | undefined): entry is TreeEntry {
-  return entry !== undefined && entry.type === REGULAR_FILE_TYPE;
+  return entry?.type === REGULAR_FILE_TYPE;
 }
 
 function keepsBaseEntry({ red, fork, base, head }: Versions): boolean {

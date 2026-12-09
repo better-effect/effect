@@ -97,7 +97,7 @@ function noNodeBuiltins(target: RuntimeTarget): Plugin {
   };
 }
 
-export function bundleRootEntry(
+export async function bundleRootEntry(
   library: LibraryPackage,
   target: RuntimeTarget,
 ): Promise<BuildResult> {

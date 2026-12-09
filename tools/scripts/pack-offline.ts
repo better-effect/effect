@@ -82,10 +82,10 @@ function missingExports(
   exportTargets(record['exports'], targets);
   const problems: string[] = [];
   for (const target of targets) {
-    const path = target.replace(/^\.\//, '');
-    const present = path.includes('*')
-      ? files.some((file) => globToRegExp(path).test(file))
-      : known.has(path);
+    const relativePath = target.replace(/^\.\//, '');
+    const present = relativePath.includes('*')
+      ? files.some((file) => globToRegExp(relativePath).test(file))
+      : known.has(relativePath);
     if (!present) {
       problems.push(`exported file ${target} is not in the tarball`);
     }

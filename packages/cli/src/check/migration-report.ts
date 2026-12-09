@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { REPORT_DIR } from '../report.ts';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
@@ -39,12 +40,11 @@ function fallbacksOf(record: unknown): readonly FallbackSite[] {
 }
 
 export async function readReport(cwd: string, ports: Ports): Promise<ReportFacts | undefined> {
-  try {
+  const read = await attempt(async () => {
     const text = await ports.fs.readText(join(cwd, REPORT_DIR, REPORT_FILE));
     const parsed: unknown = JSON.parse(text);
-    if (!isRecord(parsed)) return undefined;
-    return { fallbacks: listOf(parsed['files']).flatMap(fallbacksOf) };
-  } catch {
-    return undefined;
-  }
+    return isRecord(parsed) ? parsed : undefined;
+  });
+  if (!read.ok || read.value === undefined) return undefined;
+  return { fallbacks: listOf(read.value['files']).flatMap(fallbacksOf) };
 }

@@ -80,13 +80,13 @@ function baseOf(args: readonly string[]): string | undefined {
 }
 
 async function load(file: string): Promise<unknown> {
-  const report = (status: number): void => {
+  const onExit = (status: number): void => {
     writeSync(process.stderr.fd, `${NAME}: ${file} did not load; nothing was linted\n`);
     if (status === 0) process.exitCode = EXIT_SETUP;
   };
-  process.once('exit', report);
+  process.once('exit', onExit);
   const loaded: unknown = await import(pathToFileURL(file).href);
-  process.off('exit', report);
+  process.off('exit', onExit);
   return loaded;
 }
 

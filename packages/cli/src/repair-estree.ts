@@ -38,6 +38,7 @@ import type {
   Statement,
   TypeChecker,
 } from 'typescript';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 import type { CoreCallee, NodeRecord, TextOf } from '@better-effect/lint';
 
 export interface EstreeView {
@@ -53,11 +54,6 @@ const CORE_SOURCES: ReadonlySet<string> = new Set(['@better-effect/core', '@bett
 
 function unsupported(): NodeRecord {
   return { type: 'Unsupported' };
-}
-
-// oxlint-disable-next-line local/no-guard-copy -- arrays pass here, unlike the shared isRecord
-function isRecord(value: unknown): value is NodeRecord {
-  return typeof value === 'object' && value !== null;
 }
 
 function keyOf(name: PropertyName, convert: Convert): NodeRecord {
@@ -214,7 +210,7 @@ function importBoundIn(file: SourceFile): (record: NodeRecord) => boolean {
 }
 
 function identifierName(node: unknown): string | undefined {
-  if (!isRecord(node) || node['type'] !== 'Identifier') return undefined;
+  if (!isRecordOrArray(node) || node['type'] !== 'Identifier') return undefined;
   const name = node['name'];
   return typeof name === 'string' ? name : undefined;
 }
@@ -224,7 +220,11 @@ function namespaceMember(
   namespaces: ReadonlySet<string>,
 ): { readonly namespace: NodeRecord; readonly member: string } | undefined {
   const object = callee['object'];
-  if (callee['type'] !== 'MemberExpression' || callee['computed'] === true || !isRecord(object)) {
+  if (
+    callee['type'] !== 'MemberExpression' ||
+    callee['computed'] === true ||
+    !isRecordOrArray(object)
+  ) {
     return undefined;
   }
   const namespace = identifierName(object);
@@ -245,7 +245,7 @@ export function coreCalleeOfFile(file: SourceFile): CoreCallee {
     return parts !== undefined && importBound(parts.namespace) ? parts.member : undefined;
   };
   return (callee) => {
-    if (!isRecord(callee)) return undefined;
+    if (!isRecordOrArray(callee)) return undefined;
     return callee['type'] === 'Identifier' ? identifier(callee) : member(callee);
   };
 }
