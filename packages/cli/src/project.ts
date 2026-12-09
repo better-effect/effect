@@ -1,4 +1,18 @@
 import { join, posix } from 'node:path';
+import {
+  ScriptTarget,
+  SyntaxKind,
+  createSourceFile,
+  forEachChild,
+  isCallExpression,
+  isExportDeclaration,
+  isExternalModuleReference,
+  isIdentifier,
+  isImportDeclaration,
+  isImportEqualsDeclaration,
+  isStringLiteralLike,
+} from 'typescript';
+import type { Node } from 'typescript';
 import { attempt } from './airlocks/attempt.ts';
 import { readEntries } from './bench/bundle.ts';
 import type { Ports } from './ports.ts';
@@ -123,9 +137,47 @@ export async function effectStillImported(
   return [...found].toSorted();
 }
 
-const EFFECT_USE = Object.freeze(
-  /(?:from|import|require)\s*\(?\s*['"](?:effect|@effect\/[^'"/]+)(?:\/[^'"]*)?['"]/,
-);
+const EFFECT_SPECIFIER = Object.freeze(/^(?:effect(?:\/|$)|@effect\/[^/]+(?:\/|$))/u);
+
+function isEffectSpecifier(specifier: string): boolean {
+  return EFFECT_SPECIFIER.test(specifier);
+}
+
+function textOfModuleSpecifier(node: Node | undefined): string | undefined {
+  return node !== undefined && isStringLiteralLike(node) ? node.text : undefined;
+}
+
+function moduleSpecifierOf(node: Node): string | undefined {
+  if (isImportDeclaration(node) || isExportDeclaration(node)) {
+    return textOfModuleSpecifier(node.moduleSpecifier);
+  }
+  if (isImportEqualsDeclaration(node)) {
+    return isExternalModuleReference(node.moduleReference)
+      ? textOfModuleSpecifier(node.moduleReference.expression)
+      : undefined;
+  }
+  if (isCallExpression(node)) {
+    const isDynamicImport = node.expression.kind === SyntaxKind.ImportKeyword;
+    const isRequire = isIdentifier(node.expression) && node.expression.text === 'require';
+    return isDynamicImport || isRequire ? textOfModuleSpecifier(node.arguments[0]) : undefined;
+  }
+  return undefined;
+}
+
+function hasEffectReference(text: string, fileName: string): boolean {
+  const source = createSourceFile(fileName, text, ScriptTarget.Latest, true);
+  let found = false;
+  const visit = (node: Node): void => {
+    const specifier = moduleSpecifierOf(node);
+    if (specifier !== undefined && isEffectSpecifier(specifier)) {
+      found = true;
+      return;
+    }
+    forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
 
 export async function filesImportingEffect(
   cwd: string,
@@ -134,7 +186,8 @@ export async function filesImportingEffect(
 ): Promise<readonly string[]> {
   const found: string[] = [];
   for (const file of files) {
-    if (EFFECT_USE.test(await readOrEmpty(ports, join(cwd, file)))) found.push(file);
+    const text = await readOrEmpty(ports, join(cwd, file));
+    if (text.includes('effect') && hasEffectReference(text, file)) found.push(file);
   }
   return found;
 }
