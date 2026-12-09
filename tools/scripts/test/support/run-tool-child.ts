@@ -34,10 +34,6 @@ function listenerCounts(): Readonly<Record<string, number>> {
   };
 }
 
-function explode(): never {
-  throw new TypeError('defect-marker');
-}
-
 function startFailing(error: FailureA | FailureB): void {
   runTool(failing(error), FAILURE_CODES);
 }
@@ -98,10 +94,7 @@ const SCENARIOS: Readonly<Record<string, () => void>> = Object.freeze({
   unmapped: startUnmapped,
   defect: () => {
     runTool(
-      op('defect')(async () => {
-        await Promise.resolve();
-        explode();
-      }),
+      op('defect')(() => Promise.reject(new TypeError('defect-marker'))),
       {},
     );
   },
