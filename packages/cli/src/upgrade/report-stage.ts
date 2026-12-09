@@ -8,8 +8,8 @@ import { OPS_SPANS_NOTE, definesOp } from '../op-definitions.ts';
 import { loadGeneratedNames, loadMappingTable } from '../mapping-table.ts';
 import type { MappingTable } from '../mapping-table.ts';
 import type { CheckResult, ProjectInfo, SiteDraft } from '../types.ts';
-import { REPORT_DIR, buildReport, renderMarkdown } from '../report.ts';
-import type { DependencyRecord, MappingRow, SiteInput } from '../report.ts';
+import { REPORT_DIR, renderMarkdown } from '../report.ts';
+import type { DependencyRecord, MappingRow, SiteInput, buildReport } from '../report.ts';
 import { resolveSite } from '../report-sites.ts';
 import type { DraftFate } from '../report-sites.ts';
 import type { UpgradeStages } from '../upgrade.ts';
@@ -161,7 +161,7 @@ async function buildRunReport(
   const repairNote = run.notes.find((note) => note.startsWith('repair:'));
   const spansNote = await spansNoteOf(run, inputs);
   const portable = await portableFor(run);
-  return buildReport({
+  return run.stages.buildReport({
     tool: { version: CLI_VERSION, mappingsHash: table.hash },
     startedAt: new Date(run.startedAt).toISOString(),
     finishedAt,
@@ -213,7 +213,10 @@ async function writeReports(
 
 export async function reportStage(run: Run, inputs: ReportInputs): Promise<ExitCode> {
   const built = await buildRunReport(run, inputs);
-  if (built.problems.length > 0) run.results.push(ExitCode.INTERNAL);
+  if (built.problems.length > 0) {
+    run.results.push(ExitCode.INTERNAL);
+    run.failure ??= built.problems.join('; ');
+  }
   const code = exitCodeOf(run.results.length === 0 ? [ExitCode.OK] : run.results);
   await writeReports(run, { ...built, exitCode: code });
   return code;

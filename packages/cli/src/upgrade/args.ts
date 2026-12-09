@@ -1,5 +1,8 @@
+import { REPORT_DIR } from '../report.ts';
 import type { ImportStyle } from '../types.ts';
 import type { AirlockTransientSemantics, ParsedUpgradeArgs, TimeoutSemantics } from '../upgrade.ts';
+
+export const DEFAULT_REPORT_DIR = REPORT_DIR;
 
 interface ArgState {
   only?: string;
@@ -7,11 +10,13 @@ interface ArgState {
   install: boolean;
   bench: boolean;
   gate: boolean;
-  reportDir: string;
+  reportDir?: string;
   timeout: TimeoutSemantics;
   airlockTransient: AirlockTransientSemantics;
   importStyle: ImportStyle;
   allowNodeMismatch: boolean;
+  plan: boolean;
+  json: boolean;
 }
 
 type ValueReader = (state: ArgState, value: string) => string | undefined;
@@ -39,6 +44,18 @@ const BOOLEAN_FLAGS: ReadonlyMap<string, (state: ArgState) => void> = new Map([
     '--allow-node-mismatch',
     (state) => {
       state.allowNodeMismatch = true;
+    },
+  ],
+  [
+    '--plan',
+    (state) => {
+      state.plan = true;
+    },
+  ],
+  [
+    '--json',
+    (state) => {
+      state.json = true;
     },
   ],
 ]);
@@ -127,7 +144,7 @@ function readFlag(
   if (readValue === undefined) {
     return {
       takesValue: false,
-      error: `Unknown option: ${arg}. Run better-effect --help for the options of upgrade.`,
+      error: `Unknown option: ${arg}. Run better-effect --help for the options of upgrade, for example --plan or --json.`,
     };
   }
   if (next === undefined || next.startsWith('--')) {
@@ -137,29 +154,47 @@ function readFlag(
   return error === undefined ? { takesValue: true } : { takesValue: true, error };
 }
 
+function planClash({ gate, depsFrom, reportDir }: ArgState): string | undefined {
+  if (gate) return '--gate';
+  if (depsFrom !== undefined) return '--deps-from';
+  return reportDir === undefined ? undefined : '--report-dir';
+}
+
+function planConflict(state: ArgState): string | undefined {
+  if (!state.plan) return state.json ? 'Option --json needs --plan.' : undefined;
+  const clash = planClash(state);
+  return clash === undefined ? undefined : `Options --plan and ${clash} cannot be used together.`;
+}
+
+function optionsOf(state: ArgState): Extract<ParsedUpgradeArgs, { readonly ok: true }>['options'] {
+  const { only, depsFrom, reportDir, plan, json, ...rest } = state;
+  return {
+    ...(only === undefined ? {} : { only }),
+    ...(depsFrom === undefined ? {} : { depsFrom }),
+    reportDir: reportDir ?? DEFAULT_REPORT_DIR,
+    ...(plan ? { plan: json ? 'json' : 'text' } : {}),
+    ...rest,
+  };
+}
+
 export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs {
   const state: ArgState = {
     install: true,
     bench: true,
     gate: false,
-    reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     airlockTransient: 'preserve',
     importStyle: 'packages',
     allowNodeMismatch: false,
+    plan: false,
+    json: false,
   };
   for (let index = 0; index < args.length; index += 1) {
     const read = readFlag(state, args[index] ?? '', args[index + 1]);
     if (read.error !== undefined) return { ok: false, message: read.error };
     if (read.takesValue) index += 1;
   }
-  const { only, depsFrom, ...rest } = state;
-  return {
-    ok: true,
-    options: {
-      ...(only === undefined ? {} : { only }),
-      ...(depsFrom === undefined ? {} : { depsFrom }),
-      ...rest,
-    },
-  };
+  const conflict = planConflict(state);
+  if (conflict !== undefined) return { ok: false, message: conflict };
+  return { ok: true, options: optionsOf(state) };
 }

@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import { attempt } from './airlocks/attempt.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
@@ -86,9 +85,6 @@ export interface UpgradeOutcome {
   readonly failure: string | undefined;
 }
 
-export const upgradeOutcome: (options: UpgradeOptions, ports: Ports) => Promise<UpgradeOutcome> =
-  notImplemented;
-
 export type ParsedUpgradeArgs =
   | { readonly ok: true; readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion'> }
   | { readonly ok: false; readonly message: string };
@@ -112,10 +108,18 @@ export { MAPPINGS_HASH_UNAVAILABLE };
 export { parseUpgradeArgs } from './upgrade/args.ts';
 export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
 
-export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<ExitCode> {
+export async function upgradeOutcome(
+  options: UpgradeOptions,
+  ports: Ports,
+): Promise<UpgradeOutcome> {
   const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages });
   const finished = await attempt(async () => runPipeline(run));
   const code = finished.ok ? finished.value : await failRun(run, finished.error);
   if (run.before !== undefined) await removeWorktree(run.cwd, run.before.root, ports);
-  return code;
+  return { exitCode: code, failure: run.failure };
+}
+
+export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<ExitCode> {
+  const { exitCode } = await upgradeOutcome(options, ports);
+  return exitCode;
 }

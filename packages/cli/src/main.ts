@@ -11,6 +11,7 @@ import type { Io } from './ports.ts';
 import { loadProject } from './project.ts';
 import { REPORT_DIR } from './report.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
+import { runPlan } from './upgrade/plan.ts';
 
 export const COMMANDS: readonly string[] = Object.freeze(['upgrade', 'check', 'bench', 'report']);
 
@@ -49,8 +50,14 @@ async function runUpgrade(args: readonly string[], io: Io): Promise<ExitCode> {
     io.err(`${parsed.message}\n`);
     return ExitCode.USAGE;
   }
-  const code = await upgrade({ ...parsed.options, cwd: io.cwd }, io);
-  io.out(await summaryOf(code, parsed.options.reportDir, io));
+  const options = { ...parsed.options, cwd: io.cwd };
+  if (options.plan !== undefined) {
+    const planned = await runPlan(options, io, options.plan);
+    io.out(planned.text);
+    return planned.exitCode;
+  }
+  const code = await upgrade(options, io);
+  io.out(await summaryOf(code, options.reportDir, io));
   return code;
 }
 

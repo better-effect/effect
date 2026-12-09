@@ -33,7 +33,6 @@
   },
   "dependencies": {
     "@better-effect/core": "workspace:*",
-    "@better-effect/kernel": "workspace:*",
     "@better-effect/lint": "workspace:*",
     "@rslib/core": "catalog:",
     "eslint": "catalog:",
