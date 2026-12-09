@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { causeOf, ok, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { readTextFile } from './airlocks/behaviour-coverage-io.ts';
-import { allowedId, collectSpecIds, loadRowsByPackage, readList } from './files.ts';
+import { readText } from '@better-effect/tools-io';
+import { allowedId, collectSpecIds, fromIo, loadRowsByPackage, readList } from './files.ts';
 import type { Failure, Options, Paths, Step } from './files.ts';
 import { computeCoverage, parseRows } from './ledger.ts';
 import type { LedgerRow, PackageCoverage } from './ledger.ts';
@@ -126,14 +126,14 @@ interface Lists {
   readonly enforced: ReadonlySet<string>;
 }
 
-async function readLists(options: Options, paths: Paths): Promise<Step<Lists>> {
-  const ledger = await readTextFile(paths.resolve(options.ledger));
+function readLists(options: Options, paths: Paths): Step<Lists> {
+  const ledger = fromIo(readText(paths.resolve(options.ledger)));
   if (ledger.kind !== 'ok') return ledger;
-  const rows = await parseRows(ledger.value, paths.display(options.ledger));
+  const rows = parseRows(ledger.value, paths.display(options.ledger));
   if (rows.kind !== 'ok') return rows;
-  const allowed = await readList(paths.resolve(options.allow), 'rows', allowedId);
+  const allowed = readList(paths.resolve(options.allow), 'rows', allowedId);
   if (allowed.kind !== 'ok') return allowed;
-  const enforced = await readList(paths.resolve(options.enforced), 'packages', (entry) =>
+  const enforced = readList(paths.resolve(options.enforced), 'packages', (entry) =>
     typeof entry === 'string' ? entry : undefined,
   );
   if (enforced.kind !== 'ok') return enforced;
@@ -150,14 +150,14 @@ interface Head {
   readonly rowsByPackage: ReadonlyMap<string, readonly LedgerRow[]>;
 }
 
-async function headCoverage(options: Options, paths: Paths, lists: Lists): Promise<Step<Head>> {
+function headCoverage(options: Options, paths: Paths, lists: Lists): Step<Head> {
   const { ledgerIds, allowed, enforced } = lists;
   const errors = [...allowed]
     .filter((id) => !ledgerIds.has(id))
     .map((id) => `unknown ledger id ${id} in allow-list`);
-  const specIds = await collectSpecIds(options, paths, ledgerIds, errors);
+  const specIds = collectSpecIds(options, paths, ledgerIds, errors);
   if (specIds.kind !== 'ok') return specIds;
-  const rows = await loadRowsByPackage(options, paths);
+  const rows = loadRowsByPackage(options, paths);
   if (rows.kind !== 'ok') return rows;
   const rowsByPackage = rows.value;
   const coverage = computeCoverage({ rowsByPackage, specIds: specIds.value, allowed, enforced });
@@ -169,25 +169,27 @@ async function headCoverage(options: Options, paths: Paths, lists: Lists): Promi
   return ok({ coverage, errors, rowsByPackage });
 }
 
-async function execute(options: Options, paths: Paths): Promise<Step<number>> {
+function execute(options: Options, paths: Paths): Step<number> {
   const ratchet =
-    options.base === undefined ? ok(undefined) : await openRatchet(options.base, options, paths);
+    options.base === undefined ? ok(undefined) : openRatchet(options.base, options, paths);
   if (ratchet.kind !== 'ok') return ratchet;
-  const lists = await readLists(options, paths);
+  const lists = readLists(options, paths);
   if (lists.kind !== 'ok') return lists;
-  const head = await headCoverage(options, paths, lists.value);
+  const head = headCoverage(options, paths, lists.value);
   if (head.kind !== 'ok') return head;
   const { coverage, errors, rowsByPackage } = head.value;
-  const compared = await ratchet.value?.({ rowsByPackage, allowed: lists.value.allowed });
+  const compared = ratchet.value?.({ rowsByPackage, allowed: lists.value.allowed });
   if (compared !== undefined && compared.kind !== 'ok') return compared;
   return ok(finish(options.json, coverage, errors, compared?.value));
 }
 
 const program = (options: Options, paths: Paths): Op<number, Failure> =>
+  // eslint-disable-next-line @typescript-eslint/require-await -- an op handler must return a promise, and the checks are synchronous
   op<{ errors: Failure }>('behaviour-coverage')(async (ctx) => {
-    const result = await execute(options, paths);
-    if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
+    const result = execute(options, paths);
+    if (result.kind === 'failure') return ctx.fail(result.error);
+    if (result.kind !== 'ok') return panic(causeOf(result));
+    return result.value;
   });
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {

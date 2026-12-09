@@ -2,7 +2,7 @@ import path from 'node:path';
 import { causeOf } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { argv } from 'node:process';
-import { realPath } from './airlocks/file-system.ts';
+import { realPath } from '@better-effect/tools-io';
 import { BOOTSTRAP_FLAG, EXIT_FAILURE, EXIT_PASS, EXIT_USAGE, USAGE } from './constants.ts';
 import { bootstrapAlpha, releaseVersion } from './release.ts';
 

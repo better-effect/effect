@@ -1,14 +1,7 @@
 import path from 'node:path';
 import { isRecord } from '@better-effect/kernel/guards';
-import {
-  pathExists,
-  readJsonFile,
-  removeFile,
-  resolveRealPath,
-  runJscpd,
-  withTempDirectory,
-  writeTextFile,
-} from './airlocks/clean-room-io.ts';
+import { pathExists, readJsonFile, realPath, removePath, writeFile } from '@better-effect/tools-io';
+import { runJscpd, withTempDirectory } from './airlocks/clean-room-io.ts';
 import {
   DEFAULT_ALLOW_FILE,
   DEFAULT_UPSTREAM,
@@ -83,8 +76,8 @@ function parseClone(value: unknown): Clone | undefined {
   return { first, second, lines, tokens };
 }
 
-async function parseReport(file: string): Promise<readonly Clone[] | undefined> {
-  const parsed = await readJsonFile(file);
+function parseReport(file: string): readonly Clone[] | undefined {
+  const parsed = readJsonFile(file);
   if (parsed.kind !== 'ok') return undefined;
   const contents = parsed.value;
   const duplicates = isRecord(contents) ? contents['duplicates'] : undefined;
@@ -134,19 +127,19 @@ async function scanClones(
   scan: Scan,
   extraIgnore: readonly string[],
 ): Promise<readonly CrossClone[] | undefined> {
-  const shared = await readJsonFile(path.join(repoRoot(), JSCPD_CONFIG));
+  const shared = readJsonFile(path.join(repoRoot(), JSCPD_CONFIG));
   if (shared.kind !== 'ok') {
     console.error(`${JSCPD_CONFIG}: ${describeFailure(shared)}`);
     return undefined;
   }
   const configFile = path.join(scan.dir, 'config.json');
   const reportFile = path.join(scan.dir, REPORT_FILE);
-  const removed = await removeFile(reportFile);
+  const removed = removePath(reportFile);
   if (removed.kind !== 'ok') {
     console.error(`jscpd failed: ${describeFailure(removed)}`);
     return undefined;
   }
-  const written = await writeTextFile(
+  const written = writeFile(
     configFile,
     JSON.stringify({
       ...(isRecord(shared.value) ? shared.value : {}),
@@ -171,11 +164,11 @@ async function scanClones(
     return undefined;
   }
   const { status, stderr } = ran.value;
-  if ((status !== 0 && status !== 1) || !(await pathExists(reportFile))) {
+  if ((status !== 0 && status !== 1) || !pathExists(reportFile)) {
     console.error(`jscpd failed: ${stderr}`);
     return undefined;
   }
-  const clones = await parseReport(reportFile);
+  const clones = parseReport(reportFile);
   if (clones === undefined) {
     console.error('jscpd report cannot be read');
     return undefined;
@@ -217,31 +210,14 @@ function report(clones: readonly CrossClone[]): number {
   return shared;
 }
 
-async function resolveRoots(options: Options, cwd: string): Promise<readonly string[] | string> {
-  const present = await Promise.all(
-    options.paths.map(async (root) => ({
-      root,
-      found: await pathExists(path.resolve(cwd, root)),
-    })),
-  );
-  const missing = present.find((entry) => !entry.found);
-  if (missing !== undefined) return `path not found: ${missing.root}`;
+function resolveRoots(options: Options, cwd: string): readonly string[] | string {
+  const missing = options.paths.find((root) => !pathExists(path.resolve(cwd, root)));
+  if (missing !== undefined) return `path not found: ${missing}`;
   const names =
     options.paths.length > 0
       ? options.paths
-      : (
-          await Promise.all(
-            DEFAULT_ROOTS.map(async (candidate) => ({
-              candidate,
-              found: await pathExists(path.resolve(cwd, candidate)),
-            })),
-          )
-        )
-          .filter((entry) => entry.found)
-          .map((entry) => entry.candidate);
-  const resolved = await Promise.all(
-    names.map(async (root) => await resolveRealPath(path.resolve(cwd, root))),
-  );
+      : DEFAULT_ROOTS.filter((candidate) => pathExists(path.resolve(cwd, candidate)));
+  const resolved = names.map((root) => realPath(path.resolve(cwd, root)));
   const failed = resolved.find((entry) => entry.kind !== 'ok');
   if (failed !== undefined) return describeFailure(failed);
   return resolved.flatMap((entry) => (entry.kind === 'ok' ? [entry.value] : []));
@@ -256,8 +232,8 @@ async function scanInTemp(
   cwd: string,
   upstreamDir: string,
 ): Promise<number> {
-  const realCwd = await resolveRealPath(cwd);
-  const realUpstream = await resolveRealPath(upstreamDir);
+  const realCwd = realPath(cwd);
+  const realUpstream = realPath(upstreamDir);
   if (realCwd.kind !== 'ok') {
     console.error(describeFailure(realCwd));
     return 2;
@@ -287,22 +263,22 @@ export async function main(args: readonly string[], cwd: string): Promise<number
     console.error(options);
     return 2;
   }
-  const allowed = await loadAllowed(path.resolve(cwd, options.allow));
+  const allowed = loadAllowed(path.resolve(cwd, options.allow));
   if (typeof allowed === 'string') {
     console.error(`invalid allow file: ${allowed}`);
     return 2;
   }
-  const roots = await resolveRoots(options, cwd);
+  const roots = resolveRoots(options, cwd);
   if (typeof roots === 'string') {
     console.error(roots);
     return 2;
   }
   const upstreamDir = path.resolve(cwd, options.upstream);
-  if (!(await pathExists(upstreamDir))) {
+  if (!pathExists(upstreamDir)) {
     console.warn(`warning: upstream not found at ${options.upstream}; clean-room check skipped`);
     return 0;
   }
-  const size = await loadSize();
+  const size = loadSize();
   if (typeof size === 'string') {
     console.error(size);
     return 2;

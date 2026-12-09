@@ -477,6 +477,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
@@ -486,6 +489,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
@@ -495,15 +501,27 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
 
   packages/tools/clean-room:
     dependencies:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
       jscpd:
         specifier: 'catalog:'
         version: 5.4.3
+
+  packages/tools/io:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
 
   packages/tools/lint-parity:
     dependencies:
@@ -516,6 +534,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
 
   packages/wire:
     devDependencies:

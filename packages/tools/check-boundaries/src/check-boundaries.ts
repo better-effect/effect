@@ -2,7 +2,8 @@ import path from 'node:path';
 import { isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 import { causeOf, err, ok, op, panic, run } from '@better-effect/kernel';
 import type { Err, Op, Result } from '@better-effect/kernel';
-import { exportGraph, readJsonFile } from './airlocks/boundaries-io.ts';
+import { mapIoError, readJsonFile } from '@better-effect/tools-io';
+import { exportGraph } from './airlocks/boundaries-io.ts';
 import { BoundaryCheckError } from './errors.ts';
 
 export interface ProjectNode {
@@ -53,6 +54,13 @@ function readString(value: unknown, key: string): string | undefined {
 
 const failed = (message: string): Err<BoundaryCheckError> =>
   err(new BoundaryCheckError({ message }));
+
+function readBoundaryJson(file: string): Result<unknown, BoundaryCheckError> {
+  return mapIoError(
+    readJsonFile(file),
+    (error) => new BoundaryCheckError({ message: error.message }),
+  );
+}
 
 function collect<A>(
   results: readonly Result<A, BoundaryCheckError>[],
@@ -266,27 +274,22 @@ async function loadGraph(
 ): Promise<Result<WorkspaceGraph, BoundaryCheckError>> {
   const json = await (file === undefined
     ? exportGraph(cwd)
-    : readJsonFile(path.resolve(cwd, file)));
+    : readBoundaryJson(path.resolve(cwd, file)));
   return json.kind === 'ok' ? parseGraph(json.value) : json;
 }
 
-async function loadRules(
-  file: string,
-  cwd: string,
-): Promise<Result<readonly BoundaryRule[], BoundaryCheckError>> {
-  const json = await readJsonFile(path.resolve(cwd, file));
+function loadRules(file: string, cwd: string): Result<readonly BoundaryRule[], BoundaryCheckError> {
+  const json = readBoundaryJson(path.resolve(cwd, file));
   return json.kind === 'ok' ? parseRules(json.value) : json;
 }
 
-async function loadManifests(
+function loadManifests(
   graph: WorkspaceGraph,
   cwd: string,
-): Promise<Result<ReadonlyMap<string, unknown>, BoundaryCheckError>> {
+): Result<ReadonlyMap<string, unknown>, BoundaryCheckError> {
   const roots = libraryProjects(graph).map((project) => project.root);
   const read = collect(
-    await Promise.all(
-      roots.map(async (root) => readJsonFile(path.resolve(cwd, root, 'package.json'))),
-    ),
+    roots.map((root) => readBoundaryJson(path.resolve(cwd, root, 'package.json'))),
   );
   if (read.kind !== 'ok') return read;
   return ok(new Map(roots.map((root, index) => [root, read.value[index]])));
@@ -308,9 +311,9 @@ async function execute(
   if (typeof options === 'string') return failed(options);
   const graph = await loadGraph(options.graph, cwd);
   if (graph.kind !== 'ok') return graph;
-  const rules = await loadRules(options.rules, cwd);
+  const rules = loadRules(options.rules, cwd);
   if (rules.kind !== 'ok') return rules;
-  const manifests = await loadManifests(graph.value, cwd);
+  const manifests = loadManifests(graph.value, cwd);
   if (manifests.kind !== 'ok') return manifests;
   return ok(
     report([
