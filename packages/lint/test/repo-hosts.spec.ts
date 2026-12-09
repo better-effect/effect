@@ -57,12 +57,12 @@ const entries = [...CATALOGUE, ...BORROWED_ROWS];
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const hostNames = (value: unknown): readonly string[] =>
-  typeof value === 'string'
-    ? [value]
-    : Array.isArray(value)
-      ? value.filter((host): host is string => typeof host === 'string')
-      : [];
+const hostNames = (value: unknown): readonly string[] => {
+  if (typeof value === 'string') return [value];
+  return Array.isArray(value)
+    ? value.filter((host): host is string => typeof host === 'string')
+    : [];
+};
 
 const moduleGraphUsesTypedKit = (file: string, visited = new Set<string>()): boolean => {
   const absolute = path.resolve(ROOT, file);
