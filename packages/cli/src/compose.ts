@@ -7,6 +7,7 @@ import type { EntryAnalysis } from './compose/analysis.ts';
 import { findHandler, isComposed, rewriteEntry } from './compose/rewrite.ts';
 import type { Ports } from './ports.ts';
 import type { ProjectInfo } from './types.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export interface EntryPoint {
   readonly file: string;
@@ -51,10 +52,6 @@ const ORIGIN_ORDER: readonly EntryPoint['origins'][number][] = Object.freeze([
   'exports',
   'bundler',
 ]);
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function stringLeaves(value: unknown): readonly string[] {
   if (typeof value === 'string') return [value];

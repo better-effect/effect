@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs';
 import { airlock, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { ScriptIoError } from '../script-io-error.ts';
+import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
 export interface RunCommandOptions {
   readonly cwd?: string;
 }
 
 function reasonOf(thrown: unknown): string {
-  if (!(thrown instanceof Error)) return String(thrown);
-  return 'code' in thrown && typeof thrown.code === 'string' ? thrown.code : thrown.message;
+  return errorCode(thrown) ?? errorMessage(thrown);
 }
 
 const failing = (message: (thrown: unknown) => string): Airlock<ScriptIoError> =>
@@ -19,27 +19,36 @@ const failing = (message: (thrown: unknown) => string): Airlock<ScriptIoError> =
     retryOnError: false,
   });
 
-export function readBytes(file: string, label: string): Promise<Result<Buffer, ScriptIoError>> {
+export async function readBytes(
+  file: string,
+  label: string,
+): Promise<Result<Buffer, ScriptIoError>> {
   const read = failing((thrown) => `${label} cannot be read: ${reasonOf(thrown)}`);
   return run(read(() => readFileSync(file)));
 }
 
-export function readText(file: string, label: string): Promise<Result<string, ScriptIoError>> {
+export async function readText(
+  file: string,
+  label: string,
+): Promise<Result<string, ScriptIoError>> {
   const read = failing((thrown) => `${label} cannot be read: ${reasonOf(thrown)}`);
   return run(read(() => readFileSync(file, 'utf8')));
 }
 
-export function parseJson(text: string, label: string): Promise<Result<unknown, ScriptIoError>> {
+export async function parseJson(
+  text: string,
+  label: string,
+): Promise<Result<unknown, ScriptIoError>> {
   const parse = failing(() => `${label} is not valid JSON`);
   return run(parse((): unknown => JSON.parse(text)));
 }
 
-export function runCommand(
+export async function runCommand(
   command: string,
   args: readonly string[],
   options: RunCommandOptions,
 ): Promise<Result<string, ScriptIoError>> {
-  const execute = failing((thrown) => (thrown instanceof Error ? thrown.message : String(thrown)));
+  const execute = failing((thrown) => errorMessage(thrown));
   return run(
     execute(() =>
       execFileSync(command, [...args], {

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { ok, op, run, unreachable } from '@better-effect/kernel';
-import type { Op, Result } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { readTextFile } from './airlocks/behaviour-coverage-io.ts';
 import { allowedId, collectSpecIds, loadRowsByPackage, readList } from './files.ts';
 import type { Failure, Options, Paths, Step } from './files.ts';
@@ -8,6 +8,7 @@ import { computeCoverage, parseRows } from './ledger.ts';
 import type { LedgerRow, PackageCoverage } from './ledger.ts';
 import { openRatchet } from './ratchet.ts';
 import type { Comparison } from './ratchet.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export const DEFAULT_ROWS_DIR = 'ai-plans/rows';
 export const DEFAULT_LEDGER = 'docs/specs/behaviour-ledger-all.jsonl';
@@ -189,19 +190,6 @@ const program = (options: Options, paths: Paths): Op<number, Failure> =>
     return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
   });
 
-function describe(outcome: Exclude<Result<number, Failure>, { readonly kind: 'ok' }>): string {
-  switch (outcome.kind) {
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
-    case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const options = parseArgs(args);
   if (typeof options === 'string') {
@@ -212,6 +200,6 @@ export async function main(args: readonly string[], cwd: string): Promise<number
   const display = (target: string): string => path.relative(cwd, resolve(target));
   const outcome = await run(program(options, { cwd, resolve, display }));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_USAGE;
 }
