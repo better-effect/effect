@@ -57,20 +57,20 @@ function memoryFs(failWrites = false): { fs: Fs; files: Map<string, string> } {
   const files = new Map<string, string>();
   const missing = (path: string): Error => new Error(`missing: ${path}`);
   const fs: Fs = {
-    readText: (path) => {
+    readText: async (path) => {
       const text = files.get(path);
       return text === undefined ? Promise.reject(missing(path)) : Promise.resolve(text);
     },
-    writeText: (path, content) => {
+    writeText: async (path, content) => {
       if (failWrites) {
         return Promise.reject(new Error('disk full'));
       }
       files.set(path, content);
       return Promise.resolve();
     },
-    exists: (path) => Promise.resolve(files.has(path)),
-    list: () => Promise.resolve([]),
-    rename: (from, to) => {
+    exists: async (path) => Promise.resolve(files.has(path)),
+    list: async () => Promise.resolve([]),
+    rename: async (from, to) => {
       const text = files.get(from);
       if (text === undefined) {
         return Promise.reject(missing(from));
@@ -79,7 +79,7 @@ function memoryFs(failWrites = false): { fs: Fs; files: Map<string, string> } {
       files.set(to, text);
       return Promise.resolve();
     },
-    remove: (path) => {
+    remove: async (path) => {
       files.delete(path);
       return Promise.resolve();
     },
