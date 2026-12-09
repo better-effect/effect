@@ -18,7 +18,7 @@ import { declarationEdits, reachesContextFail } from '../kit/op-spec.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `taggedModules` option: an imported class is not judged because nothing is known about it. */
-export const DEFAULT_TAGGED_MODULES: readonly string[] = [];
+export const DEFAULT_TAGGED_MODULES: readonly string[] = Object.freeze([]);
 
 /** Class declarations of the top level (exported or not), by name. */
 function classDeclarations(program: Node): ReadonlyMap<string, NodeRecord> {
@@ -184,196 +184,198 @@ export function reportedThrow(statement: NodeRecord, names: CoreNames): boolean 
 }
 
 /** Reports every `throw` of an op body: `return fail(...)` for an expected failure, `unreachable()` for a bug. */
-export const noThrowInOpRule: YagniRule = defineYagniRule({
-  name: 'no-throw-in-op',
-  meta: {
-    type: 'problem',
-    hasSuggestions: true,
-    schema: [
-      {
-        type: 'object',
-        properties: {
-          taggedModules: { type: 'array', items: { type: 'string' } },
+export const noThrowInOpRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-throw-in-op',
+    meta: {
+      type: 'problem',
+      hasSuggestions: true,
+      schema: [
+        {
+          type: 'object',
+          properties: {
+            taggedModules: { type: 'array', items: { type: 'string' } },
+          },
+          additionalProperties: false,
         },
-        additionalProperties: false,
+      ],
+      docs: {
+        description:
+          'Report a throw inside an op body; return the failure with fail or call unreachable.',
       },
-    ],
-    docs: {
-      description:
-        'Report a throw inside an op body; return the failure with fail or call unreachable.',
+      messages: messagesOf('no-throw-in-op'),
     },
-    messages: messagesOf('no-throw-in-op'),
-  },
-  defaultOptions: [{ taggedModules: DEFAULT_TAGGED_MODULES }],
-  createOnce: (context) => {
-    let modules: ReadonlySet<string> = new Set(DEFAULT_TAGGED_MODULES);
-    let names: CoreNames = new Map();
-    let classes: ReadonlyMap<string, NodeRecord> = new Map();
-    let tagged: ReadonlySet<string> = new Set();
-    let importedFromModules: ReadonlySet<string> = new Set();
-    let lastImport: NodeRecord | undefined;
+    defaultOptions: [{ taggedModules: DEFAULT_TAGGED_MODULES }],
+    createOnce: (context) => {
+      let modules: ReadonlySet<string> = new Set(DEFAULT_TAGGED_MODULES);
+      let names: CoreNames = new Map();
+      let classes: ReadonlyMap<string, NodeRecord> = new Map();
+      let tagged: ReadonlySet<string> = new Set();
+      let importedFromModules: ReadonlySet<string> = new Set();
+      let lastImport: NodeRecord | undefined;
 
-    /** Edits that make `fail` reachable in the body function; `text` is how to call it. */
-    const failAccess = (
-      fixer: Fixer,
-      fn: NodeRecord,
-    ):
-      | {
-          readonly text: string;
-          readonly edits: readonly ReturnType<Fixer['insertTextAfterRange']>[];
+      /** Edits that make `fail` reachable in the body function; `text` is how to call it. */
+      const failAccess = (
+        fixer: Fixer,
+        fn: NodeRecord,
+      ):
+        | {
+            readonly text: string;
+            readonly edits: readonly ReturnType<Fixer['insertTextAfterRange']>[];
+          }
+        | undefined => {
+        const params = fn['params'];
+        const first: unknown = Array.isArray(params) ? params[0] : undefined;
+        if (first === undefined) {
+          const parens = emptyParens(fn, context.sourceCode.text);
+          if (parens === undefined) return undefined;
+          return {
+            text: 'fail',
+            edits: [fixer.replaceTextRange(parens, '({ fail })')],
+          };
         }
-      | undefined => {
-      const params = fn['params'];
-      const first: unknown = Array.isArray(params) ? params[0] : undefined;
-      if (first === undefined) {
-        const parens = emptyParens(fn, context.sourceCode.text);
-        if (parens === undefined) return undefined;
-        return {
-          text: 'fail',
-          edits: [fixer.replaceTextRange(parens, '({ fail })')],
-        };
-      }
-      const existing = accessOfParam(first, 'fail');
-      if (existing !== undefined) return { text: existing.text, edits: [] };
-      if (!isRecord(first) || first['type'] !== 'ObjectPattern') return undefined;
-      return { text: 'fail', edits: [addToObjectPattern(fixer, first, 'fail')] };
-    };
-
-    /** Edits for `callUnreachable`: the local name of `unreachable` and the import edit when it is missing. */
-    const unreachableAccess = (
-      fixer: Fixer,
-    ):
-      | {
-          readonly text: string;
-          readonly edits: readonly ReturnType<Fixer['insertTextAfterRange']>[];
-        }
-      | undefined => {
-      for (const [local, imported] of names) {
-        if (imported === 'unreachable') return { text: local, edits: [] };
-      }
-      if (lastImport === undefined) return undefined;
-      return {
-        text: 'unreachable',
-        edits: [fixer.insertTextAfterRange(span(lastImport), ', unreachable')],
+        const existing = accessOfParam(first, 'fail');
+        if (existing !== undefined) return { text: existing.text, edits: [] };
+        if (!isRecord(first) || first['type'] !== 'ObjectPattern') return undefined;
+        return { text: 'fail', edits: [addToObjectPattern(fixer, first, 'fail')] };
       };
-    };
 
-    const returnFailSuggestions = (
-      statement: NodeRecord,
-      fn: NodeRecord,
-      replacement: (access: string) => string,
-      declared: readonly Edit[],
-    ) =>
-      reachesContextFail(context, statement, fn)
-        ? [
-            {
-              messageId: declared.length === 0 ? 'returnFail' : 'returnFailAndDeclare',
-              fix: (fixer: Fixer) => {
-                const access = failAccess(fixer, fn);
-                if (access === undefined) return [];
-                return [
-                  ...declared.map(({ range: [from, to], text }) =>
-                    fixer.replaceTextRange([from, to], text),
-                  ),
-                  ...access.edits,
-                  fixer.replaceTextRange(span(statement), replacement(access.text)),
-                ];
+      /** Edits for `callUnreachable`: the local name of `unreachable` and the import edit when it is missing. */
+      const unreachableAccess = (
+        fixer: Fixer,
+      ):
+        | {
+            readonly text: string;
+            readonly edits: readonly ReturnType<Fixer['insertTextAfterRange']>[];
+          }
+        | undefined => {
+        for (const [local, imported] of names) {
+          if (imported === 'unreachable') return { text: local, edits: [] };
+        }
+        if (lastImport === undefined) return undefined;
+        return {
+          text: 'unreachable',
+          edits: [fixer.insertTextAfterRange(span(lastImport), ', unreachable')],
+        };
+      };
+
+      const returnFailSuggestions = (
+        statement: NodeRecord,
+        fn: NodeRecord,
+        replacement: (access: string) => string,
+        declared: readonly Edit[],
+      ) =>
+        reachesContextFail(context, statement, fn)
+          ? [
+              {
+                messageId: declared.length === 0 ? 'returnFail' : 'returnFailAndDeclare',
+                fix: (fixer: Fixer) => {
+                  const access = failAccess(fixer, fn);
+                  if (access === undefined) return [];
+                  return [
+                    ...declared.map(({ range: [from, to], text }) =>
+                      fixer.replaceTextRange([from, to], text),
+                    ),
+                    ...access.edits,
+                    fixer.replaceTextRange(span(statement), replacement(access.text)),
+                  ];
+                },
               },
-            },
-          ]
-        : [];
+            ]
+          : [];
 
-    /** The `callUnreachable` suggestion for `throw new Error(...)`. */
-    const callUnreachableSuggestion = (
-      range: [number, number],
-      replacement: (access: string) => string,
-    ) => ({
-      messageId: 'callUnreachable',
-      fix: (fixer: Fixer) => {
-        const access = unreachableAccess(fixer);
-        if (access === undefined) return [];
-        return [...access.edits, fixer.replaceTextRange(range, replacement(access.text))];
-      },
-    });
-
-    const declarationOf = (
-      statement: NodeRecord,
-      argument: NodeRecord,
-      fn: NodeRecord,
-      className: string,
-    ): readonly Edit[] => {
-      const declaration = tagged.has(className) ? classes.get(className) : undefined;
-      if (declaration === undefined) return [];
-      const callee = argument['callee'] as NodeRecord;
-      return declarationEdits(context, { statement, callee, fn, declaration });
-    };
-
-    /** The editor suggestions for one reported throw: `returnFail`, `callUnreachable`, or none. */
-    const suggestionsFor = (
-      node: Node,
-      argument: NodeRecord,
-      fn: NodeRecord,
-      className: string | undefined,
-    ) => {
-      const range = span(asRecord(node));
-      const semicolon = context.sourceCode.getText(node).endsWith(';') ? ';' : '';
-      if (
-        className !== undefined &&
-        (tagged.has(className) || importedFromModules.has(className))
-      ) {
-        const argumentText = context.sourceCode.getText(asNode(argument));
-        return returnFailSuggestions(
-          asRecord(node),
-          fn,
-          (access) => `return ${access}(${argumentText})${semicolon}`,
-          declarationOf(asRecord(node), argument, fn, className),
-        );
-      }
-      const canCallUnreachable =
-        lastImport !== undefined || [...names.values()].includes('unreachable');
-      if (!canCallUnreachable || !isPlainErrorCall(argument, className)) return [];
-      const args: readonly unknown[] = Array.isArray(argument['arguments'])
-        ? argument['arguments']
-        : [];
-      const first = args[0];
-      const messageText = isRecord(first) ? context.sourceCode.getText(asNode(first)) : '';
-      return [
-        callUnreachableSuggestion(
-          range,
-          (access) => `return ${access}(${messageText})${semicolon}`,
-        ),
-      ];
-    };
-
-    const check = (node: Node): void => {
-      const parts = reportedThrowParts(asRecord(node), names);
-      if (parts === undefined) return;
-      const { argument, fn } = parts;
-      const className = thrownClass(argument);
-      context.report({
-        node,
-        messageId: 'throwInOp',
-        data: { name: className ?? 'value' },
-        suggest: suggestionsFor(node, argument, fn, className),
+      /** The `callUnreachable` suggestion for `throw new Error(...)`. */
+      const callUnreachableSuggestion = (
+        range: [number, number],
+        replacement: (access: string) => string,
+      ) => ({
+        messageId: 'callUnreachable',
+        fix: (fixer: Fixer) => {
+          const access = unreachableAccess(fixer);
+          if (access === undefined) return [];
+          return [...access.edits, fixer.replaceTextRange(range, replacement(access.text))];
+        },
       });
-    };
 
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [{ readonly taggedModules: readonly string[] }]>(
-          context,
-          [{ taggedModules: DEFAULT_TAGGED_MODULES }],
-        );
-        modules = new Set(options.taggedModules);
-      },
-      Program(program: Node): void {
-        names = coreNames(program);
-        classes = classDeclarations(program);
-        tagged = taggedClasses(classes, names);
-        importedFromModules = importedFrom(program, modules);
-        lastImport = lastCoreSpecifier(program);
-      },
-      ThrowStatement: check,
-    };
-  },
-});
+      const declarationOf = (
+        statement: NodeRecord,
+        argument: NodeRecord,
+        fn: NodeRecord,
+        className: string,
+      ): readonly Edit[] => {
+        const declaration = tagged.has(className) ? classes.get(className) : undefined;
+        if (declaration === undefined) return [];
+        const callee = argument['callee'] as NodeRecord;
+        return declarationEdits(context, { statement, callee, fn, declaration });
+      };
+
+      /** The editor suggestions for one reported throw: `returnFail`, `callUnreachable`, or none. */
+      const suggestionsFor = (
+        node: Node,
+        argument: NodeRecord,
+        fn: NodeRecord,
+        className: string | undefined,
+      ) => {
+        const range = span(asRecord(node));
+        const semicolon = context.sourceCode.getText(node).endsWith(';') ? ';' : '';
+        if (
+          className !== undefined &&
+          (tagged.has(className) || importedFromModules.has(className))
+        ) {
+          const argumentText = context.sourceCode.getText(asNode(argument));
+          return returnFailSuggestions(
+            asRecord(node),
+            fn,
+            (access) => `return ${access}(${argumentText})${semicolon}`,
+            declarationOf(asRecord(node), argument, fn, className),
+          );
+        }
+        const canCallUnreachable =
+          lastImport !== undefined || [...names.values()].includes('unreachable');
+        if (!canCallUnreachable || !isPlainErrorCall(argument, className)) return [];
+        const args: readonly unknown[] = Array.isArray(argument['arguments'])
+          ? argument['arguments']
+          : [];
+        const first = args[0];
+        const messageText = isRecord(first) ? context.sourceCode.getText(asNode(first)) : '';
+        return [
+          callUnreachableSuggestion(
+            range,
+            (access) => `return ${access}(${messageText})${semicolon}`,
+          ),
+        ];
+      };
+
+      const check = (node: Node): void => {
+        const parts = reportedThrowParts(asRecord(node), names);
+        if (parts === undefined) return;
+        const { argument, fn } = parts;
+        const className = thrownClass(argument);
+        context.report({
+          node,
+          messageId: 'throwInOp',
+          data: { name: className ?? 'value' },
+          suggest: suggestionsFor(node, argument, fn, className),
+        });
+      };
+
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [{ readonly taggedModules: readonly string[] }]>(
+            context,
+            [{ taggedModules: DEFAULT_TAGGED_MODULES }],
+          );
+          modules = new Set(options.taggedModules);
+        },
+        Program(program: Node): void {
+          names = coreNames(program);
+          classes = classDeclarations(program);
+          tagged = taggedClasses(classes, names);
+          importedFromModules = importedFrom(program, modules);
+          lastImport = lastCoreSpecifier(program);
+        },
+        ThrowStatement: check,
+      };
+    },
+  }),
+);

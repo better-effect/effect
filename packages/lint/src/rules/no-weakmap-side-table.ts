@@ -20,8 +20,10 @@ const CLIMBED: ReadonlySet<string> = new Set([
   'ChainExpression',
   'ParenthesizedExpression',
 ]);
-const DISABLE_NEXT_LINE: RegExp = /^(?:eslint|oxlint|rslint)-disable-next-line(?:\s|$)/u;
-const DECISION_ID: RegExp = /\bDL-[1-9]\d*\b/u;
+const DISABLE_NEXT_LINE: RegExp = Object.freeze(
+  /^(?:eslint|oxlint|rslint)-disable-next-line(?:\s|$)/u,
+);
+const DECISION_ID: RegExp = Object.freeze(/\bDL-[1-9]\d*\b/u);
 
 type ScopeVariable = Scope['variables'][number];
 type ScopeReference = ScopeVariable['references'][number];
@@ -254,21 +256,23 @@ function reportDirectives(context: Context): void {
 }
 
 /** Reports a module-level WeakMap or WeakSet side table. */
-export const noWeakmapSideTableRule: YagniRule = defineYagniRule({
-  name: RULE_NAME,
-  meta: {
-    type: 'problem',
-    schema: [],
-    docs: { description: 'Report a module-level WeakMap or WeakSet side table.' },
-    messages: messagesOf(RULE_NAME),
-  },
-  defaultOptions: [],
-  createOnce: (context) => ({
-    Program(): void {
-      reportDirectives(context);
-      const { globalScope } = context.sourceCode.scopeManager;
-      if (globalScope === null) return;
-      reportSideTables(context, globalScope);
+export const noWeakmapSideTableRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: RULE_NAME,
+    meta: {
+      type: 'problem',
+      schema: [],
+      docs: { description: 'Report a module-level WeakMap or WeakSet side table.' },
+      messages: messagesOf(RULE_NAME),
     },
+    defaultOptions: [],
+    createOnce: (context) => ({
+      Program(): void {
+        reportDirectives(context);
+        const { globalScope } = context.sourceCode.scopeManager;
+        if (globalScope === null) return;
+        reportSideTables(context, globalScope);
+      },
+    }),
   }),
-});
+);

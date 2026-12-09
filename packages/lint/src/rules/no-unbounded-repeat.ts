@@ -8,7 +8,7 @@ import { setsNoneOf } from '../kit/options.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Option keys of `repeat` that end it. */
-export const REPEAT_BOUND_KEYS: readonly string[] = ['times', 'until', 'while'];
+export const REPEAT_BOUND_KEYS: readonly string[] = Object.freeze(['times', 'until', 'while']);
 
 export const RUN_SIGNAL_KEY = 'signal';
 
@@ -24,23 +24,25 @@ function runWithSignal(
 }
 
 /** Reports a `repeat` that has no bound and no signal . */
-export const noUnboundedRepeatRule: YagniRule = defineYagniRule({
-  name: 'no-unbounded-repeat',
-  meta: {
-    type: 'suggestion',
-    schema: [],
-    docs: { description: 'Report a repeat with no times, until or while bound and no signal.' },
-    messages: messagesOf('no-unbounded-repeat'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => ({
-    Program(program: Node): void {
-      const isCallOf = importedCallMatcher(context, program);
-      for (const call of importedCallsOf(context, program, 'repeat')) {
-        if (setsNoneOf(call, 1, REPEAT_BOUND_KEYS) && !runWithSignal(call, isCallOf)) {
-          context.report({ node: asNode(call), messageId: 'unboundedRepeat' });
-        }
-      }
+export const noUnboundedRepeatRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-unbounded-repeat',
+    meta: {
+      type: 'suggestion',
+      schema: [],
+      docs: { description: 'Report a repeat with no times, until or while bound and no signal.' },
+      messages: messagesOf('no-unbounded-repeat'),
     },
+    defaultOptions: [],
+    createOnce: (context) => ({
+      Program(program: Node): void {
+        const isCallOf = importedCallMatcher(context, program);
+        for (const call of importedCallsOf(context, program, 'repeat')) {
+          if (setsNoneOf(call, 1, REPEAT_BOUND_KEYS) && !runWithSignal(call, isCallOf)) {
+            context.report({ node: asNode(call), messageId: 'unboundedRepeat' });
+          }
+        }
+      },
+    }),
   }),
-});
+);

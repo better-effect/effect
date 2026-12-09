@@ -8,7 +8,11 @@ import { importedNames, isImportedCallee } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
 
 /** Exported names of a schema module that throw on bad input. */
-export const THROWING_PARSE_NAMES: readonly string[] = ['parse', 'parseAsync', 'parser'];
+export const THROWING_PARSE_NAMES: readonly string[] = Object.freeze([
+  'parse',
+  'parseAsync',
+  'parser',
+]);
 
 /** Modules whose throwing parse functions are reported. */
 export const DEFAULT_PARSE_MODULES: readonly string[] = ['valibot'];
@@ -100,68 +104,70 @@ function decodeSuggestion(
 }
 
 /** Reports a throwing schema parse inside an op body . */
-export const noThrowingParseRule: YagniRule = defineYagniRule({
-  name: 'no-throwing-parse',
-  meta: {
-    type: 'suggestion',
-    hasSuggestions: true,
-    schema: [
-      {
-        type: 'object',
-        properties: { modules: { type: 'array', items: { type: 'string', minLength: 1 } } },
-        additionalProperties: false,
+export const noThrowingParseRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-throwing-parse',
+    meta: {
+      type: 'suggestion',
+      hasSuggestions: true,
+      schema: [
+        {
+          type: 'object',
+          properties: { modules: { type: 'array', items: { type: 'string', minLength: 1 } } },
+          additionalProperties: false,
+        },
+      ],
+      docs: { description: 'Report a schema parse that throws inside an op body.' },
+      messages: {
+        throwingParse:
+          '`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`',
+        useDecode:
+          'A typed `ParseError` replaces the thrown library error. Fix: Use `await use(decode(schema)(input))`',
       },
-    ],
-    docs: { description: 'Report a schema parse that throws inside an op body.' },
-    messages: {
-      throwingParse:
-        '`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`',
-      useDecode:
-        'A typed `ParseError` replaces the thrown library error. Fix: Use `await use(decode(schema)(input))`',
     },
-  },
-  defaultOptions: [{ modules: DEFAULT_PARSE_MODULES }],
-  createOnce: (context) => {
-    let modules: readonly string[] = DEFAULT_PARSE_MODULES;
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [NoThrowingParseOptions]>(context, [
-          { modules: DEFAULT_PARSE_MODULES },
-        ]);
-        modules = options.modules ?? DEFAULT_PARSE_MODULES;
-      },
-      Program(program: Node): void {
-        const opNames = coreNames(program);
-        const imports = importedNames(program);
-        const sourceCode = context.sourceCode;
-        const decodeLocal = [...imports].find(
-          ([, entry]) => entry.source === '@better-effect/schema' && entry.imported === 'decode',
-        )?.[0];
-        const parseNameOf = (callee: unknown): string | undefined =>
-          parseNameOfCallee({ context, imports, modules }, callee);
-        const suggestionFor = (
-          call: NodeRecord,
-          name: string,
-          body: NodeRecord,
-        ): ((fixer: Fixer) => ReturnType<Fixer['replaceText']>) | undefined =>
-          decodeSuggestion(sourceCode, decodeLocal, call, name, body);
-        const reportCall = (node: NodeRecord): void => {
-          const name = parseNameOf(node['callee']);
-          const body = name === undefined ? undefined : opBodyAt(node, opNames);
-          if (name === undefined || body === undefined) return;
-          const fix = suggestionFor(node, name, body);
-          context.report({
-            node: asNode(node),
-            messageId: 'throwingParse',
-            ...(fix === undefined ? {} : { suggest: [{ messageId: 'useDecode', fix }] }),
-          });
-        };
-        const visit = (node: NodeRecord): void => {
-          if (node['type'] === 'CallExpression') reportCall(node);
-          for (const child of childNodes(node)) visit(child);
-        };
-        visit(asRecord(program));
-      },
-    };
-  },
-});
+    defaultOptions: [{ modules: DEFAULT_PARSE_MODULES }],
+    createOnce: (context) => {
+      let modules: readonly string[] = DEFAULT_PARSE_MODULES;
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [NoThrowingParseOptions]>(context, [
+            { modules: DEFAULT_PARSE_MODULES },
+          ]);
+          modules = options.modules ?? DEFAULT_PARSE_MODULES;
+        },
+        Program(program: Node): void {
+          const opNames = coreNames(program);
+          const imports = importedNames(program);
+          const sourceCode = context.sourceCode;
+          const decodeLocal = [...imports].find(
+            ([, entry]) => entry.source === '@better-effect/schema' && entry.imported === 'decode',
+          )?.[0];
+          const parseNameOf = (callee: unknown): string | undefined =>
+            parseNameOfCallee({ context, imports, modules }, callee);
+          const suggestionFor = (
+            call: NodeRecord,
+            name: string,
+            body: NodeRecord,
+          ): ((fixer: Fixer) => ReturnType<Fixer['replaceText']>) | undefined =>
+            decodeSuggestion(sourceCode, decodeLocal, call, name, body);
+          const reportCall = (node: NodeRecord): void => {
+            const name = parseNameOf(node['callee']);
+            const body = name === undefined ? undefined : opBodyAt(node, opNames);
+            if (name === undefined || body === undefined) return;
+            const fix = suggestionFor(node, name, body);
+            context.report({
+              node: asNode(node),
+              messageId: 'throwingParse',
+              ...(fix === undefined ? {} : { suggest: [{ messageId: 'useDecode', fix }] }),
+            });
+          };
+          const visit = (node: NodeRecord): void => {
+            if (node['type'] === 'CallExpression') reportCall(node);
+            for (const child of childNodes(node)) visit(child);
+          };
+          visit(asRecord(program));
+        },
+      };
+    },
+  }),
+);
