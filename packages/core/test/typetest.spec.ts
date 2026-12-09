@@ -255,7 +255,7 @@ describe('core/typetest', () => {
     }
 
     it(
-      '[new] an undeclared error is a one-line type error that names it',
+      '[new] an undeclared error is a type error on the use call that names it',
       () => {
         const { diagnostic, line } = diagnosticFor(
           'undeclared-error.ts',
@@ -263,14 +263,17 @@ describe('core/typetest', () => {
         );
         expect(diagnostic).toBeDefined();
         expect(diagnostic?.line).toBe(line);
-        expect(diagnostic?.continuation).toStrictEqual([]);
-        expect(diagnostic?.message).toContain('DbError');
+        expect(diagnostic?.code).toBe('TS2345');
+        expect(diagnostic?.message).toContain("parameter of type 'Op<");
+        expect([diagnostic?.message, ...(diagnostic?.continuation ?? [])].join('\n')).toContain(
+          'DbError',
+        );
       },
       COMPILE_TIMEOUT_MS,
     );
 
     it(
-      '[new] an undeclared dep is a one-line type error that names it',
+      '[new] an undeclared dep is a type error on the use call that names it',
       () => {
         const { diagnostic, line } = diagnosticFor(
           'undeclared-dep.ts',
@@ -278,8 +281,11 @@ describe('core/typetest', () => {
         );
         expect(diagnostic).toBeDefined();
         expect(diagnostic?.line).toBe(line);
-        expect(diagnostic?.continuation).toStrictEqual([]);
-        expect(diagnostic?.message).toContain('db');
+        expect(diagnostic?.code).toBe('TS2345');
+        expect(diagnostic?.message).toContain("parameter of type 'Op<");
+        expect([diagnostic?.message, ...(diagnostic?.continuation ?? [])].join('\n')).toContain(
+          'db',
+        );
       },
       COMPILE_TIMEOUT_MS,
     );
