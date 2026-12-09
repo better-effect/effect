@@ -1,6 +1,7 @@
-import { panic, settleSync } from '@better-effect/kernel';
+import { unreachable } from '@better-effect/kernel';
 import type { Context, Node } from '@oxlint/plugins';
 import type { Node as TsNode, Program as TsProgram, TypeChecker } from 'typescript';
+import { readTypeScript } from '../airlocks/typescript-api.ts';
 import { isRecord } from './ast.ts';
 
 export interface TypedServices {
@@ -33,12 +34,11 @@ function typedServicesOf(context: Context): TypedServices | undefined {
     checker: program.getTypeChecker(),
     toTsNode(node) {
       const mapped = isNodeMap(map) ? map.get(node) : undefined;
-      return mapped ?? panic(new RangeError('no TypeScript node for this node'));
+      return mapped ?? unreachable('no TypeScript node for this node');
     },
   };
 }
 
 export function getTypedServices(context: Context): TypedServices | undefined {
-  const settled = settleSync(() => typedServicesOf(context));
-  return settled.kind === 'ok' ? settled.value : undefined;
+  return readTypeScript(() => typedServicesOf(context));
 }
