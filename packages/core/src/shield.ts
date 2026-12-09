@@ -1,27 +1,14 @@
-import { DEFAULT_SIGNAL, settle } from '@better-effect/kernel';
+import { DEFAULT_SIGNAL, causeOf, settle } from '@better-effect/kernel';
 import { invoke, reportEnding } from '@better-effect/kernel/internal';
 import { okValue } from './ok-value.ts';
-import type { Ok, Op, OpResult, Result, RunContext } from '@better-effect/kernel';
-
-function endingValue<A, E>(outcome: Exclude<Result<A, E>, Ok<A>>): unknown {
-  switch (outcome.kind) {
-    case 'failure':
-      return outcome.error;
-    case 'defect':
-      return outcome.defect;
-    case 'aborted':
-      return outcome.reason;
-    default:
-      return outcome satisfies never;
-  }
-}
+import type { Op, OpResult, Result, RunContext } from '@better-effect/kernel';
 
 function forwardEnding<A, E>(ctx: RunContext | undefined, outcome: Result<A, E>): void {
   if (outcome.kind === 'ok') {
     return;
   }
   const caller = ctx?.signal;
-  const value = endingValue(outcome);
+  const value = causeOf(outcome);
   if (outcome.kind !== 'failure' && caller?.aborted === true) {
     reportEnding(ctx, { kind: 'defect', value, errors: [caller.reason] });
     return;

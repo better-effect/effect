@@ -66,6 +66,9 @@ export type AnyOp = Op<unknown, unknown, never>;
 export function asResult<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
+export function causeOf(result: Exclude<Result<unknown, unknown>, Ok<unknown>>): unknown;
+
+// @public (undocumented)
 export interface Clock {
     // (undocumented)
     monotonic?(): number;
@@ -392,7 +395,10 @@ export interface ScopeOptions {
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
-export function settleSync<A>(call: () => A): Result<A, never>;
+export function settleSync<A>(call: () => A): Ok<A> | {
+    readonly kind: 'defect';
+    readonly defect: unknown;
+};
 
 // @public (undocumented)
 export interface SleepOptions {

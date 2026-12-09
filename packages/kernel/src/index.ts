@@ -35,7 +35,7 @@ export type {
   ValueOf,
   ValuesOf,
 } from './types.ts';
-export { err, ok, unwrap } from './result.ts';
+export { causeOf, err, ok, unwrap } from './result.ts';
 export type { Err, Ok, OpResult, Result } from './result.ts';
 export { NamedError, TimeoutLimitError } from './named-error.ts';
 export type { NamedErrorConstructor } from './named-error.ts';

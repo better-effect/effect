@@ -20,7 +20,7 @@ Why each file may use raw primitives (reason letters of #855):
 | File                          | Member                            | Reason     |
 | ----------------------------- | --------------------------------- | ---------- |
 | `src/types.ts`                | base types                        | f          |
-| `src/result.ts`               | `Result`                          | a, f       |
+| `src/result.ts`               | `Result`, `causeOf`               | a, f       |
 | `src/internal/fail-signal.ts` | fail marker                       | a          |
 | `src/named-error.ts`          | `NamedError`, `TimeoutLimitError` | f, d       |
 | `src/not-implemented.ts`      | `notImplemented`                  | a          |

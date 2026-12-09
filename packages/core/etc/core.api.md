@@ -17,6 +17,7 @@ import { airlockSync } from '@better-effect/kernel';
 import { AllOptions } from '@better-effect/kernel';
 import { AnyOp } from '@better-effect/kernel';
 import { asResult } from '@better-effect/kernel';
+import { causeOf } from '@better-effect/kernel';
 import { Clock } from '@better-effect/kernel';
 import { DEFAULT_ABANDON_AFTER } from '@better-effect/kernel';
 import { DEFAULT_ATTEMPT } from '@better-effect/kernel';
@@ -127,6 +128,8 @@ export function any<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 export { AnyOp }
 
 export { asResult }
+
+export { causeOf }
 
 export { Clock }
 
