@@ -4,7 +4,7 @@ import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
-import { isRecord } from '@better-effect/kernel/guards';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 export const JSCPD_DIRS: readonly string[] = Object.freeze(['src', 'airlocks', 'policies']);
 
@@ -66,9 +66,9 @@ function sideOf(cwd: string, value: unknown): Side | undefined {
 const place = (side: Side): string => `${side.file}:${String(side.start)}-${String(side.end)}`;
 
 function duplicatesOf(cwd: string, report: unknown): readonly CheckFinding[] | undefined {
-  if (!isRecord(report) || !Array.isArray(report['duplicates'])) return undefined;
+  if (!isRecord(report) || !isArray(report['duplicates'])) return undefined;
   const found: CheckFinding[] = [];
-  for (const clone of report['duplicates'] as readonly unknown[]) {
+  for (const clone of report['duplicates']) {
     if (!isRecord(clone)) continue;
     const first = sideOf(cwd, clone['firstFile']);
     const second = sideOf(cwd, clone['secondFile']);
@@ -130,7 +130,7 @@ export async function checkDuplicates(project: ProjectInfo, ports: Ports): Promi
       project.cwd,
     );
     if (result.code === 127) return unavailable('jscpd not found');
-    const report = await attempt(() => ports.fs.readText(reportPath));
+    const report = await attempt(async () => ports.fs.readText(reportPath));
     if (!report.ok) {
       return unavailable(`jscpd exited with code ${String(result.code)} and wrote no report`);
     }
@@ -141,6 +141,6 @@ export async function checkDuplicates(project: ProjectInfo, ports: Ports): Promi
       ? unavailable('the jscpd report has an unknown shape')
       : { duplicates, unavailable: [] };
   } finally {
-    await attempt(() => ports.fs.remove(output));
+    await attempt(async () => ports.fs.remove(output));
   }
 }

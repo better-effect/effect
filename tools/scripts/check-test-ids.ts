@@ -4,6 +4,7 @@ import { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { scanTestIds } from './test-id-map.ts';
 import type { TestIdMention } from './test-id-map.ts';
+import { settleSync } from '@better-effect/kernel';
 import { isRecordOrArray } from '@better-effect/kernel/guards';
 
 export const DEFAULT_SPECS_DIR = 'packages/lint/test/rules';
@@ -137,11 +138,10 @@ function codeOrText(error: unknown): string {
 }
 
 function attempt<T>(what: string, shown: string, action: () => T): Attempt<T> {
-  try {
-    return { ok: true, value: action() };
-  } catch (error) {
-    return { ok: false, line: `${PREFIX}cannot read ${what} ${shown}: ${codeOrText(error)}` };
-  }
+  const result = settleSync(action);
+  if (result.kind === 'ok') return { ok: true, value: result.value };
+  const error = result.kind === 'defect' ? result.defect : result;
+  return { ok: false, line: `${PREFIX}cannot read ${what} ${shown}: ${codeOrText(error)}` };
 }
 
 function checkFolder(folder: string, shown: string): string | undefined {

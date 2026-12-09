@@ -2,6 +2,7 @@ import { err, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import path from 'node:path';
 import {
+  isStringLiteral,
   listEntries,
   parseJson,
   parseSource,
@@ -112,7 +113,7 @@ function mappingHits(file: string, text: string): Hit[] {
   const hits: Hit[] = [];
   const visit = (node: ts.Node): void => {
     if (
-      ts.isStringLiteral(node) ||
+      isStringLiteral(node) ||
       ts.isNoSubstitutionTemplateLiteral(node) ||
       ts.isTemplateHead(node) ||
       ts.isTemplateMiddle(node) ||

@@ -233,7 +233,6 @@ export function rootIdentifier(node: unknown): NodeRecord | undefined {
   return undefined;
 }
 
-/** The nearest ancestor of a node, not the node itself, that passes a test. */
 export function enclosing(
   node: NodeRecord,
   test: (ancestor: NodeRecord) => boolean,
@@ -243,14 +242,12 @@ export function enclosing(
   return current;
 }
 
-/** The Program node that holds a node, or the node itself when it is the Program. */
 export function programOf(node: NodeRecord): NodeRecord | undefined {
   return node['type'] === 'Program'
     ? node
     : enclosing(node, (ancestor) => ancestor['type'] === 'Program');
 }
 
-/** The first item of a list value, such as call arguments or parameters; `undefined` for any other value. */
 export function firstOf(list: unknown): unknown {
   return isArray(list) ? list.at(0) : undefined;
 }

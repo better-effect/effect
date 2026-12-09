@@ -86,14 +86,14 @@ function reportsOf(
   tracking: Tracking,
 ): readonly ReturnType<typeof buildReport>[] {
   return entries.map((entry, index) => {
-    const main = mains[index];
-    const file = main?.file;
+    const entryMain = mains[index];
+    const file = entryMain?.file;
     return buildReport(
       entry,
       exported.get(path.join(specsDir, entry.spec)) ?? [],
       file === undefined ? undefined : exported.get(file),
       tracking,
-      main?.absent,
+      entryMain?.absent,
     );
   });
 }

@@ -14,11 +14,11 @@ const measurer: Airlock<MeasureError> = airlock({
   retryOnError: false,
 });
 
-export function readBudgetsFile(file: string): Promise<Result<string, SizeCheckError>> {
+export async function readBudgetsFile(file: string): Promise<Result<string, SizeCheckError>> {
   return run(budgetsReader(() => readFileSync(file, 'utf8')));
 }
 
-export function attemptMeasure<A>(
+export async function attemptMeasure<A>(
   call: () => PromiseLike<A> | A,
 ): Promise<Result<A, MeasureError>> {
   return run(measurer(call));
