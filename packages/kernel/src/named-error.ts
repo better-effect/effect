@@ -31,6 +31,7 @@ function isMessageHook(value: unknown): value is MessageHook {
 }
 
 export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag> {
+  // oxlint-disable-next-line @better-effect/no-name-class-mismatch -- the class takes its name from the tag at runtime, so the binding name cannot match it
   class NamedBase extends Error {
     constructor(fields: FieldRecord = {}) {
       const own = Reflect.get(fields, 'message');
