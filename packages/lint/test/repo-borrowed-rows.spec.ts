@@ -130,10 +130,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       gateBlocks('oxlint', 'root', []).flatMap((block) => Object.keys(block.rules)),
     );
     for (const [id, options] of ONE_WAY_TYPE_RULES) {
-      expect(
-        eslint.find(([name]) => name === id)?.[1],
-        id,
-      ).toStrictEqual(['error', ...options]);
+      expect(eslint.find(([name]) => name === id)?.[1], id).toStrictEqual(['error', ...options]);
       expect(oxlint.has(id), id).toBe(false);
       expect(oxlint.has(id.replace('@typescript-eslint/', 'typescript/')), id).toBe(false);
     }
