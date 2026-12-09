@@ -15,7 +15,7 @@ import {
   TSCONFIG,
   TSCONFIG_SPEC,
 } from './new-package-templates.ts';
-import { errorMessage } from '@better-effect/kernel/guards';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export type PackageKind = 'core' | 'package' | 'plugin' | 'kit';
 
@@ -430,25 +430,10 @@ const program = (args: readonly string[], cwd: string): Op<number, ScaffoldFailu
     return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
   });
 
-function describe(outcome: Result<number, ScaffoldFailure>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return errorMessage(outcome.defect);
-    case 'aborted':
-      return errorMessage(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return outcome.kind === 'failure' && outcome.error.name === 'UsageError'
     ? EXIT_USAGE
     : EXIT_FAILED;

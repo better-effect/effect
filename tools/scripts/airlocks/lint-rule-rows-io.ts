@@ -5,7 +5,7 @@ import { airlock, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import { LintRuleRowsError } from '../lint-rule-rows-error.ts';
-import { errorMessage } from '@better-effect/kernel/guards';
+import { errorMessage, isRecordOrArray } from '@better-effect/kernel/guards';
 
 export const SOURCE_GLOBS: readonly string[] = Object.freeze(['packages/*.ts', 'tools/*.ts']);
 export const OXLINT_BIN = 'node_modules/.bin/oxlint';
@@ -29,14 +29,10 @@ export async function reading<A>(
   return run(reader(label)(async () => work()));
 }
 
-// oxlint-disable-next-line local/no-guard-copy -- arrays pass here, unlike the shared isRecord
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
-
 const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
 
 const memberOf = (value: unknown, key: string): unknown =>
-  isRecord(value) ? value[key] : undefined;
+  isRecordOrArray(value) ? value[key] : undefined;
 
 const moduleAt = async (cwd: string, file: string): Promise<unknown> =>
   import(pathToFileURL(path.join(cwd, file)).href);
@@ -75,7 +71,7 @@ export async function oxlintRuleList(cwd: string): Promise<string> {
 
 const idsOfRow = (row: unknown): readonly unknown[] => {
   const perHost = memberOf(row, 'ids');
-  return [memberOf(row, 'id'), ...(isRecord(perHost) ? Object.values(perHost) : [])];
+  return [memberOf(row, 'id'), ...(isRecordOrArray(perHost) ? Object.values(perHost) : [])];
 };
 
 const idsOfBlocks = (rootBlocks: unknown): readonly string[] => {
@@ -83,7 +79,7 @@ const idsOfBlocks = (rootBlocks: unknown): readonly string[] => {
   return ROW_HOSTS.flatMap((host) => listOf(Reflect.apply(rootBlocks, undefined, [host]))).flatMap(
     (block) => {
       const rules = memberOf(block, 'rules');
-      return isRecord(rules) ? Object.keys(rules) : [];
+      return isRecordOrArray(rules) ? Object.keys(rules) : [];
     },
   );
 };

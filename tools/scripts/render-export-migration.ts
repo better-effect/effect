@@ -20,7 +20,7 @@ import {
 } from './render-export-parse.ts';
 import type { ExportRow, Group, GuideLink, ModuleDoc } from './render-export-parse.ts';
 import { isUnknownList } from './unknown-list.ts';
-import { errorMessage, isRecord } from '@better-effect/kernel/guards';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export { GUIDE_FILE, idsIn, OUT_DIR, parseBundle, splitRow } from './render-export-parse.ts';
 export type { ExportRow, Group, GuideLink, ModuleDoc } from './render-export-parse.ts';
@@ -325,25 +325,10 @@ const program = (args: readonly string[], cwd: string): Op<number, ExportMigrati
     return out.kind === 'failure' ? ctx.fail(out.error) : unreachable(out.kind);
   });
 
-function describe(outcome: Result<number, ExportMigrationError>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return errorMessage(outcome.defect);
-    case 'aborted':
-      return errorMessage(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 

@@ -14,7 +14,7 @@ import { refsOf, renderPackage } from './api-map-page.ts';
 import { buildReport, exportListsOf } from './api-map-report.ts';
 import { checkPartNames, checkParts, discoverEntries, SPEC_MAP } from './api-map-specs.ts';
 import { listExports, readPackages, resolveMainEntry } from './api-map-workspace.ts';
-import { errorMessage } from '@better-effect/kernel/guards';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export {
   buildReport,
@@ -241,25 +241,10 @@ const program = (args: readonly string[], cwd: string): Op<number, ApiMapError> 
     return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
   });
 
-function describe(outcome: Result<number, ApiMapError>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return errorMessage(outcome.defect);
-    case 'aborted':
-      return errorMessage(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 

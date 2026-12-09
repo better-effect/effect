@@ -8,7 +8,7 @@ import { gzip } from 'pako';
 import { parseJson } from './airlocks/script-io.ts';
 import { attemptMeasure, readBudgetsFile } from './airlocks/size-check-io.ts';
 import { MeasureError, SizeCheckError } from './size-check-error.ts';
-import { errorMessage, isRecord } from '@better-effect/kernel/guards';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export interface SizeBudget {
   readonly entry: string;
@@ -212,25 +212,10 @@ const program = (args: readonly string[], cwd: string): Op<number, SizeFailure> 
     return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
   });
 
-function describe(outcome: Result<number, SizeFailure>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return errorMessage(outcome.defect);
-    case 'aborted':
-      return errorMessage(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return outcome.kind === 'failure' && outcome.error instanceof SizeCheckError
     ? EXIT_USAGE
     : EXIT_FAILED;

@@ -1,4 +1,3 @@
-import { notImplemented } from './not-implemented.ts';
 import type { Result } from './result.ts';
 
 export type UnknownRecord = Readonly<Record<string, unknown>>;
@@ -11,9 +10,8 @@ export function isRecord(value: unknown): value is UnknownRecord {
 }
 
 /** Tells whether a value is a non-null object; arrays pass too, functions do not. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- RED stub: a type predicate names its parameter; GREEN removes this line
-export function isRecordOrArray(_value: unknown): _value is UnknownRecord {
-  return notImplemented();
+export function isRecordOrArray(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null;
 }
 
 /** Tells whether a value is an array, typed as a read-only list of unknown items. */
@@ -64,5 +62,17 @@ export function errorCode(thrown: unknown): string | undefined {
 }
 
 /** The text of a result that did not end ok: the failure's message, or the message of the defect or abort reason; empty for ok. */
-export const outcomeMessage: (outcome: Result<unknown, { readonly message: string }>) => string =
-  notImplemented;
+export function outcomeMessage(outcome: Result<unknown, { readonly message: string }>): string {
+  switch (outcome.kind) {
+    case 'ok':
+      return '';
+    case 'failure':
+      return outcome.error.message;
+    case 'defect':
+      return errorMessage(outcome.defect);
+    case 'aborted':
+      return errorMessage(outcome.reason);
+    default:
+      return outcome satisfies never;
+  }
+}

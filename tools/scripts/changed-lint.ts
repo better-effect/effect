@@ -26,6 +26,7 @@ import {
 } from './changed-lint-rules.ts';
 import { SWEEP_TRAILER, missingFixOf, settled, verifySweeps } from './changed-lint-sweep.ts';
 import type { Outcome } from './changed-lint-sweep.ts';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 
 const NAME = 'changed-lint';
 const NOT_ENFORCED = `${NAME}: not enforced until packages/kernel is on the base (DL-224)`;
@@ -89,21 +90,16 @@ async function load(file: string): Promise<unknown> {
   return loaded;
 }
 
-// oxlint-disable-next-line local/no-guard-copy -- arrays pass here, unlike the shared isRecord
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 function isConfigList(value: unknown): value is readonly Linter.Config[] {
-  return Array.isArray(value) && value.every(isRecord);
+  return Array.isArray(value) && value.every(isRecordOrArray);
 }
 
 function isPlugin(value: unknown): value is ESLint.Plugin {
-  return isRecord(value) && isRecord(value['rules']);
+  return isRecordOrArray(value) && isRecordOrArray(value['rules']);
 }
 
 function isLintEntry(value: unknown): value is LintEntry {
-  return isRecord(value) && isPlugin(value['plugin']);
+  return isRecordOrArray(value) && isPlugin(value['plugin']);
 }
 
 function position({ line = 0, column = 0 }: Partial<Linter.LintMessage>): string {
