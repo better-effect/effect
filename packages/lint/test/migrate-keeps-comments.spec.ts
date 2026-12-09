@@ -24,7 +24,7 @@ type Marked = (marker: string) => string;
 type Rules = NonNullable<ESLint.Plugin['rules']>;
 
 interface Parsed {
-  readonly comments: readonly { readonly value: string }[];
+  readonly comments: ReadonlyArray<{ readonly value: string }>;
   readonly tokenStarts: readonly number[];
 }
 

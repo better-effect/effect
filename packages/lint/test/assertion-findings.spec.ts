@@ -31,8 +31,8 @@ describe('scanAssertions', () => {
         ].join('\n'),
       );
       const scan = await scanAssertions(root, SOURCE_PATTERN);
-      expect(scan.files).toEqual(['src/x.ts']);
-      expect(scan.sites).toEqual([
+      expect(scan.files).toStrictEqual(['src/x.ts']);
+      expect(scan.sites).toStrictEqual([
         'src/x.ts:1:18',
         'src/x.ts:2:18',
         'src/x.ts:3:18',
@@ -56,8 +56,8 @@ describe('scanAssertions', () => {
         ].join('\n'),
       );
       const scan = await scanAssertions(root, ['src/allowed/**/*.ts']);
-      expect(scan.files).toEqual(['src/allowed/y.ts']);
-      expect(scan.sites).toEqual([]);
+      expect(scan.files).toStrictEqual(['src/allowed/y.ts']);
+      expect(scan.sites).toStrictEqual([]);
     },
     SCAN_TIMEOUT_MS,
   );
@@ -66,7 +66,7 @@ describe('scanAssertions', () => {
     '[AF-3] [regression] a pattern that matches no file gives no file and no site',
     async () => {
       const scan = await scanAssertions(root, ['nowhere/**/*.ts']);
-      expect(scan).toEqual({ files: [], sites: [] });
+      expect(scan).toStrictEqual({ files: [], sites: [] });
     },
     SCAN_TIMEOUT_MS,
   );
@@ -76,7 +76,7 @@ describe('scanAssertions', () => {
     async () => {
       write('src/broken/z.ts', 'export const = ;\n');
       const scan = await scanAssertions(root, ['src/broken/**/*.ts']);
-      expect(scan.files).toEqual(['src/broken/z.ts']);
+      expect(scan.files).toStrictEqual(['src/broken/z.ts']);
       expect(scan.sites).toHaveLength(1);
       expect(scan.sites[0]).toMatch(/^src\/broken\/z\.ts:\d+:\d+ parse$/);
     },

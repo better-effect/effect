@@ -162,13 +162,15 @@ export function groupKey(group: RawSite): string {
 }
 
 export function groupSites(sites: readonly RawSite[]): readonly RawGroup[] {
-  const counts: Map<string, RawGroup> = new Map();
+  const counts = new Map<string, RawGroup>();
   for (const site of sites) {
     const key = groupKey(site);
     const known = counts.get(key);
     counts.set(key, { ...site, count: (known?.count ?? 0) + 1 });
   }
-  return [...counts.values()].sort((left, right) => groupKey(left).localeCompare(groupKey(right)));
+  return [...counts.values()].toSorted((left, right) =>
+    groupKey(left).localeCompare(groupKey(right)),
+  );
 }
 
 function cellsOf(line: string): readonly string[] {
@@ -216,7 +218,7 @@ export function ledgerRowsOf(readme: string): readonly LedgerRow[] {
 }
 
 export function memberLettersOf(readme: string): ReadonlyMap<string, readonly string[]> {
-  const letters: Map<string, readonly string[]> = new Map();
+  const letters = new Map<string, readonly string[]>();
   for (const [file, , reason] of tableRows(readme, MEMBERS_HEADING).filter(
     (cells) => cells.length === MEMBER_CELLS,
   )) {

@@ -2201,7 +2201,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 | `Brand` | namespace-re-export | `standard` | `type UserId = string & { readonly __brand: 'UserId' }`, produced by the validator's brand feature through `@better-effect/schema` `decode(schema)` | Aligned with Brand.md (batch C08) |
 | `Bytes` | namespace-re-export | `platform` | `Uint8Array` with `toBase64` / `toHex`, `TextEncoder` / `TextDecoder` | Provisional (other batch) |
 | `ByteSize` | namespace-re-export | `not-needed` | `const bytes = 5 * 1024 ** 2`; display with `new Intl.NumberFormat('en', { style: 'unit', unit: 'megabyte' })` | Aligned with ByteSize.md (batch C08) |
-| `Cache` | namespace-re-export | `package` | `@better-effect/cache` `memo(op, { key, ttl(result), shareInFlight, capacity })` | G1 parity table (B-02) |
+| `Cache` | namespace-re-export | `package` | `@better-effect/cache` `memo(op, { key, ttl(result), inFlight, capacity })` | G1 parity table (B-02) |
 | `Cause` | namespace-re-export | `not-needed` | `Result` + `settle` outcome; `AggregateError` for concurrent failures | No cause tree (CC-01, DL-27) |
 | `Channel` | namespace-re-export | `not-needed` | `async function* (source) { for await (const x of source) yield f(x); }` or a `TransformStream` | Aligned with Channel.md (batch C08). Upstream's stream substrate; not the `channel` queue of `@better-effect/sync` |
 | `ChannelSchema` | namespace-re-export | `package` | `@better-effect/schema` `decode(schema)` applied per item in a `@better-effect/stream` pipeline | Provisional (other batch) |

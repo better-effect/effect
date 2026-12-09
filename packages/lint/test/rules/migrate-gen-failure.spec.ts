@@ -239,7 +239,7 @@ describe('failureStatementRange: hand-made and unusual nodes', () => {
     const text = parsed.text;
     const start = text.indexOf('yield*');
     const end = text.indexOf(';', start) + 1;
-    const statement: Record<string, unknown> = { type: 'ExpressionStatement', start, end };
+    const statement: { [key: string]: unknown } = { type: 'ExpressionStatement', start, end };
     const y: NodeRecord = {
       type: 'YieldExpression',
       delegate: true,

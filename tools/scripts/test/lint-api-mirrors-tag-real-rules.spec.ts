@@ -37,7 +37,7 @@ describe('lint:api/mirrors-tag', () => {
         '}',
       );
       const findings = check(root, syncTwinNaming);
-      expect(findings.map(bindingOf)).toEqual([
+      expect(findings.map(bindingOf)).toStrictEqual([
         {
           rule: 'sync-twin-naming',
           name: 'OwnFs.readSync',
@@ -47,7 +47,7 @@ describe('lint:api/mirrors-tag', () => {
           exportName: 'OwnFs',
         },
       ]);
-      expect(findings.map(({ message }) => message)).toEqual([
+      expect(findings.map(({ message }) => message)).toStrictEqual([
         'ends in "Sync": a twin that returns at once is named with the try prefix (tryRead), and there is no blocking twin (PC-031)',
       ]);
     },
@@ -81,7 +81,7 @@ describe('lint:api/mirrors-tag', () => {
         },
       });
       const findings = check(root, casing);
-      expect(findings.map(bindingOf)).toEqual([
+      expect(findings.map(bindingOf)).toStrictEqual([
         {
           rule: 'casing',
           name: 'OwnHttp.baseUrl',
@@ -91,7 +91,7 @@ describe('lint:api/mirrors-tag', () => {
           exportName: 'OwnHttp',
         },
       ]);
-      expect(findings.map(({ message }) => message)).toEqual([
+      expect(findings.map(({ message }) => message)).toStrictEqual([
         'breaks platform casing: write baseURL (initialisms in capitals, except at the start of a camelCase name; PC-063)',
       ]);
     },
@@ -121,7 +121,7 @@ describe('lint:api/mirrors-tag', () => {
           },
         },
       });
-      expect(check(root, casing)).toEqual([
+      expect(check(root, casing)).toStrictEqual([
         {
           rule: 'casing',
           packageName: '',

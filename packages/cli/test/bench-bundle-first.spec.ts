@@ -47,40 +47,38 @@ function typecheck(): TypecheckSeries {
   };
 }
 
-/** Fake measures that log `<side>:<measure>` and fail a side's test while that side has no bundle. */
 function recording(bundleError?: BenchError): {
   readonly log: string[];
   readonly measures: Partial<HarnessMeasures>;
 } {
   const log: string[] = [];
-  const built: Set<string> = new Set();
+  const built = new Set<string>();
   return {
     log,
     measures: {
-      readEntries: () => Promise.resolve({ lambda: 'src/lambda.ts' }),
-      measureBundles: (side) => {
+      readEntries: async () => Promise.resolve({ lambda: 'src/lambda.ts' }),
+      measureBundles: async (side) => {
         log.push(`${sideName(side)}:bundle`);
         if (bundleError !== undefined) return Promise.reject(bundleError);
         built.add(sideName(side));
         return Promise.resolve({ lambda: size() });
       },
-      runTests: (side) => {
+      runTests: async (side) => {
         log.push(`${sideName(side)}:tests`);
         return Promise.resolve(testRun(built.has(sideName(side)) ? 'passed' : 'failed'));
       },
-      measureTypecheck: (side) => {
+      measureTypecheck: async (side) => {
         log.push(`${sideName(side)}:typecheck`);
         return Promise.resolve(typecheck());
       },
-      measureRuntime: (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+      measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
     },
   };
 }
 
-/** Ports whose `rslib build` writes the next queued output to `/w/dist/lambda.mjs`. */
 function building(config: string, outputs: readonly string[]) {
   const queue = [...outputs];
-  const files: Map<string, string> = new Map([['/w/rslib.config.ts', config]]);
+  const files = new Map<string, string>([['/w/rslib.config.ts', config]]);
   const w = fakeWorld({
     exec: (call) => {
       if (call.args.includes('build')) files.set('/w/dist/lambda.mjs', queue.shift() ?? '');
@@ -91,17 +89,17 @@ function building(config: string, outputs: readonly string[]) {
     ...w.ports,
     fs: {
       ...w.ports.fs,
-      readText: (path: string) => {
+      readText: async (path: string) => {
         const text = files.get(path);
         return text === undefined ? w.ports.fs.readText(path) : Promise.resolve(text);
       },
-      exists: (path: string) =>
+      exists: async (path: string) =>
         Promise.resolve(
           files.has(path) ||
             [...files.keys()].some((key) => key.startsWith(`${path}/`)) ||
             w.files.has(path),
         ),
-      list: (dir: string) =>
+      list: async (dir: string) =>
         Promise.resolve(
           [...files.keys()]
             .filter((key) => key.startsWith(`${dir}/`))

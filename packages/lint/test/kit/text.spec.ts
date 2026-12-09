@@ -13,7 +13,7 @@ describe('textOf', () => {
 
 describe('contextDestructuring', () => {
   it('orders members as use, fail, deps, signal, now, sleep, random', () => {
-    const used: Set<ContextMember> = new Set(['random', 'sleep', 'use', 'deps']);
+    const used = new Set<ContextMember>(['random', 'sleep', 'use', 'deps']);
     expect(contextDestructuring(used)).toBe('{ use, deps, sleep, random }');
   });
 

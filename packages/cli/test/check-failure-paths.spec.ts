@@ -5,7 +5,7 @@ import { check, runCheckCommand } from '../src/check.ts';
 import { PROBE_SUFFIX } from '../src/check/airlocks.ts';
 import type { FileEdit, FixContext, FixGenerator } from '../src/check/fix.ts';
 import { checkDuplicates } from '../src/check/jscpd.ts';
-import { nodeFs } from '../src/node-ports.ts';
+import { nodeFs } from '../src/airlocks/node.ts';
 import type { Exec, ExecResult, Fs, Ports } from '../src/ports.ts';
 import {
   cleanupProjects,
@@ -70,7 +70,7 @@ function reportWriter(text: string, seen: string[] = []): Exec['run'] {
 }
 
 function laterFails(path: string, fails: (call: number) => boolean, error: Error): Ports {
-  const calls: Map<string, number> = new Map();
+  const calls = new Map<string, number>();
   return withFs({
     realpath: async (target) => {
       const count = (calls.get(target) ?? 0) + 1;
@@ -146,7 +146,7 @@ describe('cli/check-failure-paths', () => {
 
     const outcome = await checkDuplicates(await projectInfo(dir), ports);
 
-    expect(outcome).toEqual({ duplicates: [], unavailable: [] });
+    expect(outcome).toStrictEqual({ duplicates: [], unavailable: [] });
   });
 
   it('[regression] a report that is not JSON is one warning that says so', async () => {
@@ -157,7 +157,7 @@ describe('cli/check-failure-paths', () => {
       withExec(reportWriter('{ not json')),
     );
 
-    expect(outcome.duplicates).toEqual([]);
+    expect(outcome.duplicates).toStrictEqual([]);
     expect(outcome.unavailable).toHaveLength(1);
     expect(outcome.unavailable[0]?.message).toContain('the jscpd report is not valid JSON');
   });
@@ -172,7 +172,7 @@ describe('cli/check-failure-paths', () => {
 
     await checkDuplicates(await projectInfo(dir), withExec(reportWriter('{}', seen)));
 
-    expect(seen.slice(0, 2)).toEqual([
+    expect(seen.slice(0, 2)).toStrictEqual([
       process.execPath,
       await realpath(join(dir, 'node_modules', 'jscpd', FAKE_JSCPD_ENTRY)),
     ]);
@@ -186,7 +186,7 @@ describe('cli/check-failure-paths', () => {
       const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
 
       expect(outcome.exitCode).toBe(7);
-      expect(outcome.lines).toEqual([`${INTERNAL}no access`]);
+      expect(outcome.lines).toStrictEqual([`${INTERNAL}no access`]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -213,7 +213,7 @@ describe('cli/check-failure-paths', () => {
       const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
 
       expect(outcome.exitCode).toBe(7);
-      expect(outcome.lines).toEqual([`${INTERNAL}no access now`]);
+      expect(outcome.lines).toStrictEqual([`${INTERNAL}no access now`]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

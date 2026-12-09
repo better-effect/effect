@@ -28,6 +28,13 @@ import {
   pathsOf,
 } from './support/changed-lint.ts';
 
+const BRACKET_READ = [
+  'export function read(record: { readonly known: number }, key: string): number {',
+  "  return record['known'] + (Object.hasOwn(record, key) ? 1 : 0);",
+  '}',
+  '',
+].join('\n');
+
 const { changed, cleanup, repository, run } = createFixtures();
 
 afterAll(cleanup);
@@ -63,7 +70,7 @@ describe('[changed-lint] the full rule set on the changed files', () => {
           '../../packages/cache/src/other.ts',
         ),
       });
-      expect(pathsOf(expectFindings(run(fixture), 2))).toEqual([
+      expect(pathsOf(expectFindings(run(fixture), 2))).toStrictEqual([
         'packages/cache/test/memo.spec.ts',
         'tools/scripts/report.ts',
       ]);
@@ -82,7 +89,9 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       rmSync(path.join(source, 'gone.ts'));
       renameSync(path.join(source, 'before.ts'), path.join(source, 'after.ts'));
       commitAll(fixture.root, {}, fixture.environment);
-      expect(pathsOf(expectFindings(run(fixture), 1))).toEqual(['packages/cache/src/after.ts']);
+      expect(pathsOf(expectFindings(run(fixture), 1))).toStrictEqual([
+        'packages/cache/src/after.ts',
+      ]);
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -166,6 +175,18 @@ describe('[changed-lint] the full rule set on the changed files', () => {
   );
 
   it(
+    '[CL-1800] a bracket read of a declared property in a changed file is reported with its place',
+    () => {
+      const findings = expectFindings(run(changed({ [MEMO]: BRACKET_READ })), 1);
+      expectLine(
+        findings,
+        /^packages\/cache\/src\/memo\.ts:2:\d+ @typescript-eslint\/dot-notation /,
+      );
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
     '[CL-22] [regression] an unchanged file with an assertion passes while a clean change is linted',
     () => {
       const fixture = repository({ 'packages/cache/src/old.ts': ASSERTED });
@@ -179,7 +200,9 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     '[CL-1786-clean] [regression] an async function and a function without a promise pass this rule',
     () => {
       const result = run(changed({ [MEMO]: AWAITED }));
-      expect(linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC))).toEqual([]);
+      expect(linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC))).toStrictEqual(
+        [],
+      );
       expect(result.stdout).toMatch(PASS_LINE);
     },
     PROCESS_TIMEOUT_MS,
@@ -190,7 +213,7 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     () => {
       const result = run(changed({ [SYNC_CONTRACT]: PROMISED, [CHECKED_NEIGHBOUR]: PROMISED }));
       const reported = linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC));
-      expect(pathsOf(reported)).toEqual([CHECKED_NEIGHBOUR]);
+      expect(pathsOf(reported)).toStrictEqual([CHECKED_NEIGHBOUR]);
     },
     PROCESS_TIMEOUT_MS,
   );

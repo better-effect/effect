@@ -1,4 +1,4 @@
-const table: Map<string, number> = new Map([['a', 1]]);
+const table = new Map<string, number>([['a', 1]]);
 
 export const lookup = (key: string): number => {
   const value = table.get(key);

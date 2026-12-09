@@ -12,7 +12,7 @@ describe('core/unreachable', () => {
     expect(caught).toBeInstanceOf(Error);
     expect(caught instanceof Error ? caught.message : undefined).toBe('unreachable');
     expect(caught instanceof Error ? caught.name : undefined).toBe('Error');
-    expect(caught instanceof Error ? Object.keys(caught) : undefined).toEqual([]);
+    expect(caught instanceof Error ? Object.keys(caught) : undefined).toStrictEqual([]);
   });
 
   it('[DL-122] the message argument is appended', () => {

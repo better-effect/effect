@@ -23,10 +23,10 @@ export interface ValidCase {
 }
 
 export interface InvalidCase extends ValidCase {
-  readonly errors: readonly {
+  readonly errors: ReadonlyArray<{
     readonly messageId: string;
     readonly data?: Record<string, unknown>;
-  }[];
+  }>;
   readonly output?: string | null;
   readonly followUp?: boolean;
 }
@@ -37,13 +37,14 @@ export interface RuleCases {
 }
 
 export interface RunOptions {
-  readonly hosts: readonly ('eslint' | 'oxlint')[];
+  readonly hosts: ReadonlyArray<'eslint' | 'oxlint'>;
   readonly typed?: boolean;
+  readonly cwd?: string;
 }
 
 function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: InvalidCase[] } {
   const valid: ValidCase[] = [];
-  const seen: Set<string> = new Set();
+  const seen = new Set<string>();
   const add = (candidate: ValidCase): void => {
     const key = JSON.stringify([candidate.code, candidate.options, candidate.filename]);
     if (seen.has(key)) return;
@@ -64,7 +65,7 @@ function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: Inval
   return { valid, invalid: [...cases.invalid] };
 }
 
-const isRuleModule = (value: unknown): value is Rule.RuleModule =>
+export const isRuleModule = (value: unknown): value is Rule.RuleModule =>
   typeof value === 'object' && value !== null && 'create' in value;
 
 type EslintSuite = Parameters<EslintRuleTester['run']>[2];
@@ -159,6 +160,7 @@ export function runRuleCases(
     const tester = new OxlintRuleTester({
       eslintCompat: true,
       languageOptions: { parserOptions: { lang: 'ts' } },
+      ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     });
     const suite: unknown = { valid, invalid: invalid.map(forHost) };
     assert(isOxlintSuite(suite), 'the oxlint suite has no valid and invalid lists');

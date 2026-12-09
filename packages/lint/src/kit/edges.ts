@@ -55,10 +55,15 @@ const ROOTED = Object.freeze(/^(?:[A-Z]:)?\//);
 
 const RELATIVE_SPECIFIER = Object.freeze(/^\.{1,2}(?:\/|$)/);
 
-function resolvedPath(path: string): string {
+export function resolvedPath(path: string): string {
   const slashed = path.replaceAll('\\', '/');
   const drive = DRIVE.exec(slashed)?.[0] ?? '';
   return `${drive.toUpperCase()}${posix.normalize(slashed.slice(drive.length))}`;
+}
+
+export function absolutePath(path: string, base: string): string {
+  const resolved = resolvedPath(path);
+  return ROOTED.test(resolved) ? resolved : resolvedPath(`${resolvedPath(base)}/${resolved}`);
 }
 
 function pathBelowRoot(filename: string, cwd: string): string | undefined {
@@ -81,6 +86,10 @@ export function isUnderRootDir(filename: string, cwd: string, dirs: readonly str
   return dirs.some((dir) => startsWithPattern(directories, segmentsOf(dir.replaceAll('\\', '/'))));
 }
 
+export function isInFolder(file: string, folder: string): boolean {
+  return startsWithPattern(segmentsOf(file).slice(0, -1), segmentsOf(folder));
+}
+
 export function importsModule(
   filename: string,
   cwd: string,
@@ -90,8 +99,7 @@ export function importsModule(
   if (pathBelowRoot(filename, cwd) === undefined || !RELATIVE_SPECIFIER.test(specifier)) {
     return false;
   }
-  const file = resolvedPath(filename);
-  const absolute = ROOTED.test(file) ? file : resolvedPath(`${resolvedPath(cwd)}/${file}`);
+  const absolute = absolutePath(filename, cwd);
   const path = pathBelowRoot(resolvedPath(`${posix.dirname(absolute)}/${specifier}`), cwd);
   if (path === undefined) return false;
   return matchesModule(path, cwd, modules) || matchesModule(`${path}/index`, cwd, modules);
