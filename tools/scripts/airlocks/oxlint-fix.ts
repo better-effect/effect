@@ -5,7 +5,10 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
+import { airlockSync, err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { errorMessage } from '@better-effect/kernel/guards';
+import { SweepError } from '../sweep-error.ts';
 
 export const OXLINT_SUFFIX = ' (oxlint --fix-suggestions)';
 export const OXLINT_CONFIG_FILE = '.oxlintrc.json';
@@ -21,20 +24,15 @@ export const OXLINT_SCRATCH_PREFIX = 'oxlint-sweep-';
 const OFF_LEVELS: readonly unknown[] = Object.freeze(['allow', 'off', 0]);
 const NO_DEFAULT_RULES = Object.freeze({ correctness: 'off' });
 
-export interface SweepFailure {
-  readonly name: 'SweepError';
-  readonly message: string;
-}
-
-export type Format = (file: string, text: string) => Result<string, SweepFailure>;
+export type Format = (file: string, text: string) => Result<string, SweepError>;
 
 export interface OxlintReplay {
-  readonly hasReplay: (rule: string) => Promise<Result<boolean, SweepFailure>>;
+  readonly hasReplay: (rule: string) => Promise<Result<boolean, SweepError>>;
   readonly replayedText: (
     file: string,
     rule: string,
     text: string,
-  ) => Promise<Result<string, SweepFailure>>;
+  ) => Promise<Result<string, SweepError>>;
 }
 
 type Rules = Readonly<Record<string, unknown>>;
@@ -65,22 +63,9 @@ export const isOxlintEntry = (entry: string): boolean => entry.endsWith(OXLINT_S
 export const ruleOfEntry = (entry: string): string =>
   isOxlintEntry(entry) ? entry.slice(0, -OXLINT_SUFFIX.length) : entry;
 
-const succeeded = <T>(value: T): Result<T, SweepFailure> => ({ kind: 'ok', value });
-
-const failed = <T>(message: string): Result<T, SweepFailure> => ({
-  kind: 'failure',
-  error: { name: 'SweepError', message },
-});
-
-async function settledWork<T>(
-  work: () => Result<T, SweepFailure>,
-): Promise<Result<T, SweepFailure>> {
-  const [outcome] = await Promise.allSettled([
-    new Promise<Result<T, SweepFailure>>((resolve) => {
-      resolve(work());
-    }),
-  ]);
-  return outcome.status === 'fulfilled' ? outcome.value : failed(String(outcome.reason));
+async function settledWork<T>(work: () => Result<T, SweepError>): Promise<Result<T, SweepError>> {
+  const guarded = airlockSync(work, (thrown) => new SweepError({ message: errorMessage(thrown) }));
+  return await Promise.resolve(guarded.kind === 'ok' ? guarded.value : guarded);
 }
 
 function oxlint(folder: string, args: readonly string[]): SpawnSyncReturns<string> {
@@ -133,21 +118,25 @@ function carriesRule({ rules, overrides }: RuleConfig, rule: string): boolean {
   );
 }
 
-function printedConfig(root: string): Result<unknown, SweepFailure> {
+function printedConfig(root: string): Result<unknown, SweepError> {
   const printed = oxlint(root, [OXLINT_PRINT_FLAG]);
   if (printed.status !== OXLINT_EXIT_CLEAN) {
-    return failed(`oxlint cannot read ${OXLINT_CONFIG_FILE}: ${printed.stdout}${printed.stderr}`);
+    return err(
+      new SweepError({
+        message: `oxlint cannot read ${OXLINT_CONFIG_FILE}: ${printed.stdout}${printed.stderr}`,
+      }),
+    );
   }
   const value: unknown = JSON.parse(printed.stdout);
-  return succeeded(value);
+  return ok(value);
 }
 
-function fixedText(file: string, config: RuleConfig, text: string): Result<string, SweepFailure> {
+function fixedText(file: string, config: RuleConfig, text: string): Result<string, SweepError> {
   const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), OXLINT_SCRATCH_PREFIX)));
   try {
     const target = path.resolve(scratch, file);
     if (!target.startsWith(`${scratch}${path.sep}`)) {
-      return failed(`${file} is outside the repository`);
+      return err(new SweepError({ message: `${file} is outside the repository` }));
     }
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, text);
@@ -158,8 +147,8 @@ function fixedText(file: string, config: RuleConfig, text: string): Result<strin
       path.relative(scratch, target),
     ]);
     return run.status === OXLINT_EXIT_CLEAN || run.status === OXLINT_EXIT_FINDINGS
-      ? succeeded(readFileSync(target, 'utf8'))
-      : failed(`oxlint cannot replay ${file}: ${run.stderr}`);
+      ? ok(readFileSync(target, 'utf8'))
+      : err(new SweepError({ message: `oxlint cannot replay ${file}: ${run.stderr}` }));
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -167,20 +156,20 @@ function fixedText(file: string, config: RuleConfig, text: string): Result<strin
 
 export function createOxlintReplay(root: string, format: Format): OxlintReplay {
   const configs = new Map<string, RuleConfig>();
-  const configOf = (rule: string): Result<RuleConfig, SweepFailure> => {
+  const configOf = (rule: string): Result<RuleConfig, SweepError> => {
     const known = configs.get(rule);
-    if (known !== undefined) return succeeded(known);
+    if (known !== undefined) return ok(known);
     const printed = printedConfig(root);
     if (printed.kind !== 'ok') return printed;
     const derived = derivedConfig(printed.value, rule);
     configs.set(rule, derived);
-    return succeeded(derived);
+    return ok(derived);
   };
   return {
     hasReplay: async (rule) =>
       await settledWork(() => {
         const config = configOf(rule);
-        return config.kind === 'ok' ? succeeded(carriesRule(config.value, rule)) : config;
+        return config.kind === 'ok' ? ok(carriesRule(config.value, rule)) : config;
       }),
     replayedText: async (file, rule, text) =>
       await settledWork(() => {

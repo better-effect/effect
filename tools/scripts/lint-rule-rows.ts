@@ -1,4 +1,4 @@
-import { isRecord } from '@better-effect/kernel/guards';
+import { isRecord, isRecordOrArray } from '@better-effect/kernel/guards';
 
 export type LintTool = 'eslint' | 'oxlint';
 
@@ -57,6 +57,43 @@ function sortedUnique(ids: readonly string[]): readonly string[] {
 
 function rulesOf(config: unknown): unknown {
   return isRecord(config) ? config['rules'] : undefined;
+}
+
+function memberOf(value: unknown, key: string): unknown {
+  return isRecordOrArray(value) ? value[key] : undefined;
+}
+
+function idsOfRow(row: unknown): readonly unknown[] {
+  const perHost = memberOf(row, 'ids');
+  return [memberOf(row, 'id'), ...(isRecordOrArray(perHost) ? Object.values(perHost) : [])];
+}
+
+function idsOfBlocks(rootBlocks: unknown): readonly string[] {
+  if (typeof rootBlocks !== 'function') return [];
+  return LINT_TOOLS.flatMap((host) => listOf(Reflect.apply(rootBlocks, undefined, [host]))).flatMap(
+    (block) => {
+      const rules = memberOf(block, 'rules');
+      return isRecordOrArray(rules) ? Object.keys(rules) : [];
+    },
+  );
+}
+
+export interface CatalogueModules {
+  readonly catalogue: unknown;
+  readonly borrowed: unknown;
+  readonly rootBlocks: unknown;
+}
+
+export function rowIdsOf({ catalogue, borrowed, rootBlocks }: CatalogueModules): readonly string[] {
+  const rows = [
+    ...listOf(memberOf(catalogue, 'CATALOGUE')),
+    ...listOf(memberOf(borrowed, 'BORROWED_ROWS')),
+  ];
+  const ids = rows.flatMap(idsOfRow);
+  return [
+    ...ids.filter((id) => typeof id === 'string'),
+    ...idsOfBlocks(memberOf(rootBlocks, 'rootBlocks')),
+  ];
 }
 
 export function enabledFromEslint(configs: readonly unknown[]): readonly string[] {

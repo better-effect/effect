@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { join, posix } from 'node:path';
-import { NamedError, op, runMain } from '@better-effect/core';
+import { causeOf, NamedError, op, runMain } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { nodeIo } from './airlocks/node.ts';
 import { commandLineArgs, entryPath, workingDirectory, writeStderr } from './airlocks/process.ts';
@@ -95,7 +95,7 @@ async function summaryOf(code: ExitCode, reportDir: string, io: Io): Promise<str
   );
   const lines = [
     `better-effect upgrade: exit code ${String(code)}`,
-    read.ok ? read.value : NO_REPORT_LINE,
+    read.kind === 'ok' ? read.value : NO_REPORT_LINE,
     `report: ${posix.join(reportDir, 'report.md')}`,
   ];
   return `${lines.join('\n')}\n`;
@@ -142,7 +142,7 @@ async function internalErrorLine(error: unknown): Promise<string> {
   const detail = await attempt(() =>
     error instanceof Error ? (error.stack ?? error.message) : String(error),
   );
-  return `${INTERNAL_ERROR_PREFIX}${detail.ok ? detail.value : UNSHOWABLE_REJECTION}\n`;
+  return `${INTERNAL_ERROR_PREFIX}${detail.kind === 'ok' ? detail.value : UNSHOWABLE_REJECTION}\n`;
 }
 
 export async function exitCodeOf(
@@ -150,11 +150,11 @@ export async function exitCodeOf(
   report: (text: string) => void,
 ): Promise<number> {
   const settled = await attempt(async () => await pending);
-  if (settled.ok) {
+  if (settled.kind === 'ok') {
     return settled.value;
   }
   await attempt(async () => {
-    report(await internalErrorLine(settled.error));
+    report(await internalErrorLine(causeOf(settled)));
   });
   return ExitCode.INTERNAL;
 }

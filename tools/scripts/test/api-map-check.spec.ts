@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { staleMessages } from '../api-map-check.ts';
+import { ApiMapError } from '../api-map-error.ts';
 import { OUT_DIR, SPECS_DIR } from '../api-map-model.ts';
 import { generate, loadMigration, main, SPEC_MAP } from '../api-map.ts';
 import { valueOf } from './support/api-map-results.ts';
@@ -190,5 +191,12 @@ describe('tools/api-map-check', () => {
     expect(result.err[0]?.startsWith(`api-map: ${CORE_PAGE} cannot be read: `)).toBe(true);
     expect(result.err[0]).not.toContain('\n');
     expect(snapshot()).toEqual(before);
+  });
+
+  it('[ACL-83] [regression] ApiMapError carries its name and the given message (valid)', () => {
+    const error = new ApiMapError({ message: 'api-map: nothing to read' });
+    expect(error.name).toBe('ApiMapError');
+    expect(error.message).toBe('api-map: nothing to read');
+    expect(error).toBeInstanceOf(Error);
   });
 });

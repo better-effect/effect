@@ -1,6 +1,6 @@
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { NamedError, panic } from '@better-effect/core';
+import { causeOf, NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Clock, Ports } from '../ports.ts';
 import { runInvocations } from './driver.ts';
@@ -196,9 +196,9 @@ export async function measureRuntime(
     }
     return await measureLive(side, entry, fixtures, ports, options);
   });
-  return measured.ok
+  return measured.kind === 'ok'
     ? measured.value
-    : { entry: entry.name, proxy: fixtures.length === 0, failure: errorMessage(measured.error) };
+    : { entry: entry.name, proxy: fixtures.length === 0, failure: errorMessage(causeOf(measured)) };
 }
 
 const COLD_START_PROGRAM = `const { pathToFileURL } = await import('node:url');

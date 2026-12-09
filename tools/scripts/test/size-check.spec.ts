@@ -388,14 +388,13 @@ describe('size-check', () => {
     expect(capture.logs).toStrictEqual([]);
   });
 
-  it('[SZ-16] [regression] a missing budgets file exits 2 with the raw read message', async () => {
+  it('[SZ-16] [regression] a missing budgets file exits 2 with the file name and the ENOENT code', async () => {
     const workspace = makeWorkspace();
     const absent = path.join(workspace.tmp, 'absent.json');
     const result = await run(workspace, ['demo', '--budgets', absent], false);
     expect(result.code).toBe(EXIT_USAGE);
     expect(capture.errors).toHaveLength(1);
-    expect(result.text).toMatch(/^ENOENT: no such file or directory/);
-    expect(result.text).toContain(absent);
+    expect(result.text).toBe(`${absent} cannot be read: ENOENT`);
     expect(capture.logs).toStrictEqual([]);
   });
 

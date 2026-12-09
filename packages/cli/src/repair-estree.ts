@@ -22,7 +22,7 @@ import {
   isSpreadAssignment,
   isSpreadElement,
   isStringLiteral,
-} from './airlocks/typescript.ts';
+} from 'typescript';
 import type {
   CallExpression,
   CompilerHost,

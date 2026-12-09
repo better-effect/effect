@@ -1,17 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { execPath } from 'node:process';
+import { airlock, err, ok, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { oxfmtBin } from '../pr-size.ts';
 import { createOxlintReplay, isOxlintEntry, ruleOfEntry } from './oxlint-fix.ts';
-import { errorMessage } from '@better-effect/kernel/guards';
-
-export interface SweepError {
-  readonly name: 'SweepError';
-  readonly message: string;
-}
+import { errorMessage, propertyOf } from '@better-effect/kernel/guards';
+import { SweepError } from '../sweep-error.ts';
 
 export const CORE_PLUGIN_KEY = '@';
 export const FORMATTER_OUTPUT_LIMIT = 67_108_864;
@@ -26,24 +23,13 @@ export interface Sweeper {
   ) => Promise<Result<string, SweepError>>;
 }
 
-const sweepError = (message: string): SweepError => ({ name: 'SweepError', message });
-
-const settledOk = <T>(value: T): Result<T, SweepError> => ({ kind: 'ok', value });
-
-const settledFailure = <T>(message: string): Result<T, SweepError> => ({
-  kind: 'failure',
-  error: sweepError(message),
+const sweeping = airlock({
+  classify: (thrown) => new SweepError({ message: errorMessage(thrown) }),
+  retryOnError: false,
 });
 
 async function attempt<T>(work: () => Promise<T>): Promise<Result<T, SweepError>> {
-  const [outcome] = await Promise.allSettled([work()]);
-  return outcome.status === 'fulfilled'
-    ? settledOk(outcome.value)
-    : settledFailure<T>(errorMessage(outcome.reason));
-}
-
-function fieldOf(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+  return run(sweeping(work));
 }
 
 export function pluginKeyOf(rule: string): string {
@@ -56,9 +42,9 @@ export function ruleNameOf(rule: string): string {
 }
 
 function isFixable(calculated: unknown, rule: string): boolean {
-  const plugin = fieldOf(fieldOf(calculated, 'plugins'), pluginKeyOf(rule));
-  const meta = fieldOf(fieldOf(fieldOf(plugin, 'rules'), ruleNameOf(rule)), 'meta');
-  const fixable = fieldOf(meta, 'fixable');
+  const plugin = propertyOf(propertyOf(calculated, 'plugins'), pluginKeyOf(rule));
+  const meta = propertyOf(propertyOf(propertyOf(plugin, 'rules'), ruleNameOf(rule)), 'meta');
+  const fixable = propertyOf(meta, 'fixable');
   return typeof fixable === 'string' && FIXABLE_VALUES.includes(fixable);
 }
 
@@ -70,8 +56,8 @@ function formatted(root: string, file: string, text: string): Result<string, Swe
     maxBuffer: FORMATTER_OUTPUT_LIMIT,
   });
   return result.status === 0
-    ? settledOk(result.stdout)
-    : settledFailure(`the formatter cannot run on ${file}`);
+    ? ok(result.stdout)
+    : err(new SweepError({ message: `the formatter cannot run on ${file}` }));
 }
 
 export function createSweeper(config: readonly Linter.Config[], root: string): Sweeper {
@@ -97,7 +83,7 @@ export function createSweeper(config: readonly Linter.Config[], root: string): S
       const calculated = await attempt(
         async (): Promise<unknown> => await reader.calculateConfigForFile(path.join(root, file)),
       );
-      return calculated.kind === 'ok' ? settledOk(isFixable(calculated.value, rule)) : calculated;
+      return calculated.kind === 'ok' ? ok(isFixable(calculated.value, rule)) : calculated;
     },
     sweptText: async (file, rule, text) => {
       if (isOxlintEntry(rule)) return await oxlint.replayedText(file, ruleOfEntry(rule), text);

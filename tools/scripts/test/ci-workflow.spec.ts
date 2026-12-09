@@ -17,7 +17,8 @@ const PROJECT_FILE = 'tools/project.json';
 
 const CHANGED_LINT = 'changed-lint';
 
-const CHANGED_LINT_COMMAND = 'node tools/scripts/changed-lint.ts --base origin/main';
+const CHANGED_LINT_COMMAND =
+  'node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main';
 
 const CHECK_TARGETS = /\bnx run-many -t ([\w,:-]+)/;
 

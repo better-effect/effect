@@ -140,8 +140,7 @@ function codeOrText(error: unknown): string {
 function attempt<T>(what: string, shown: string, action: () => T): Attempt<T> {
   const result = settleSync(action);
   if (result.kind === 'ok') return { ok: true, value: result.value };
-  const error = result.kind === 'defect' ? result.defect : result;
-  return { ok: false, line: `${PREFIX}cannot read ${what} ${shown}: ${codeOrText(error)}` };
+  return { ok: false, line: `${PREFIX}cannot read ${what} ${shown}: ${codeOrText(result.defect)}` };
 }
 
 function checkFolder(folder: string, shown: string): string | undefined {

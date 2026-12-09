@@ -1,10 +1,10 @@
 import { Buffer, isUtf8 } from 'node:buffer';
 import path from 'node:path';
 import { ok } from '@better-effect/core';
-import type { Result } from '@better-effect/core';
-import { hasDirectoryEntry, listDirectory, readJson } from './airlocks/package-check-io.ts';
+import type { SyncResult } from '@better-effect/core';
+import { hasDirectoryEntry, listDirectory, readJsonFileSync } from './airlocks/script-io.ts';
 import { SOURCE_CONDITION } from './pack-offline.ts';
-import type { PackageCheckError } from './package-check-error.ts';
+import type { ScriptIoError } from './script-io-error.ts';
 import { privateDependencyFindings } from './package-check-private.ts';
 import type { WorkspacePackage } from './package-check-private.ts';
 import { isRecord } from '@better-effect/kernel/guards';
@@ -294,7 +294,7 @@ export function checkManifest(manifest: unknown, packageName: string): readonly 
   ];
 }
 
-type Checked<A> = Result<A, PackageCheckError>;
+type Checked<A> = SyncResult<A, ScriptIoError>;
 
 function allOk<A>(results: readonly Checked<A>[]): Checked<readonly A[]> {
   const broken = results.find((result) => result.kind !== 'ok');
@@ -302,18 +302,16 @@ function allOk<A>(results: readonly Checked<A>[]): Checked<readonly A[]> {
   return ok(results.flatMap((result) => (result.kind === 'ok' ? [result.value] : [])));
 }
 
-async function manifestSlot(root: string, folder: string): Promise<Checked<readonly string[]>> {
-  const found = await hasDirectoryEntry(path.join(root, folder, 'package.json'));
+function manifestSlot(root: string, folder: string): Checked<readonly string[]> {
+  const found = hasDirectoryEntry(path.join(root, folder, 'package.json'));
   if (found.kind !== 'ok') return found;
   return ok(found.value ? [folder] : []);
 }
 
-async function manifestFolders(root: string): Promise<Checked<readonly string[]>> {
-  const listed = await listDirectory(root);
+function manifestFolders(root: string): Checked<readonly string[]> {
+  const listed = listDirectory(root);
   if (listed.kind !== 'ok') return listed;
-  const looked = await Promise.all(
-    listed.value.toSorted().map(async (folder) => manifestSlot(root, folder)),
-  );
+  const looked = listed.value.toSorted().map((folder) => manifestSlot(root, folder));
   const slots = allOk(looked);
   return slots.kind === 'ok' ? ok(slots.value.flat()) : slots;
 }
@@ -338,8 +336,9 @@ function folderResult(folder: string, manifest: unknown): FolderCheck {
   };
 }
 
-async function checkFolder(root: string, folder: string): Promise<Checked<FolderCheck>> {
-  const manifest = await readJson(path.join(root, folder, 'package.json'));
+function checkFolder(root: string, folder: string): Checked<FolderCheck> {
+  const file = path.join(root, folder, 'package.json');
+  const manifest = readJsonFileSync(file, file);
   return manifest.kind === 'ok' ? ok(folderResult(folder, manifest.value)) : manifest;
 }
 
@@ -352,12 +351,10 @@ function joined(folders: readonly FolderCheck[]): PackageCheckResult {
   };
 }
 
-export async function checkPackages(packagesRoot: string): Promise<Checked<PackageCheckResult>> {
-  const folders = await manifestFolders(packagesRoot);
+export function checkPackages(packagesRoot: string): Checked<PackageCheckResult> {
+  const folders = manifestFolders(packagesRoot);
   if (folders.kind !== 'ok') return folders;
-  const checked = allOk(
-    await Promise.all(folders.value.map(async (folder) => checkFolder(packagesRoot, folder))),
-  );
+  const checked = allOk(folders.value.map((folder) => checkFolder(packagesRoot, folder)));
   return checked.kind === 'ok' ? ok(joined(checked.value)) : checked;
 }
 
