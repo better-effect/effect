@@ -96,6 +96,12 @@
       }
     },
     {
+      "files": ["packages/*/src/**/*.ts", "packages/tools/*/src/**/*.ts"],
+      "rules": {
+        "local/no-guard-copy": "error"
+      }
+    },
+    {
       "files": ["**/test/**", "**/*.spec.ts"],
       "rules": {
         "@better-effect/no-nonexhaustive-switch": "off",
@@ -127,9 +133,7 @@
         "packages/lint/src/catalogue/rows.ts",
         "packages/lint/src/presets.ts",
         "packages/lint/src/rules/migrate-gen/sync.ts",
-        "packages/wire/src/wire.ts",
-        "tools/scripts/check-boundaries.ts",
-        "tools/scripts/lint-parity.ts"
+        "packages/wire/src/wire.ts"
       ],
       "rules": {
         "@better-effect/no-generic-error": "off"
@@ -139,6 +143,18 @@
       "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
       "rules": {
         "@better-effect/no-raw-throw": "off"
+      }
+    },
+    {
+      "files": ["tools/scripts/**/*.ts"],
+      "rules": {
+        "local/no-guard-copy": "error"
+      }
+    },
+    {
+      "files": ["tools/scripts/test/**"],
+      "rules": {
+        "local/no-guard-copy": "off"
       }
     }
   ]

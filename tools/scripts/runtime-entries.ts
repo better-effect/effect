@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import type { BuildResult, Plugin } from 'esbuild';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 
 export type RuntimeTarget = 'browser' | 'workers';
 
@@ -39,10 +40,6 @@ export const RUNTIME_TARGETS: Readonly<Record<RuntimeTarget, RuntimeBuild>> = {
   },
 };
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 function stringsOf(value: unknown): readonly string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === 'string')
@@ -51,7 +48,7 @@ function stringsOf(value: unknown): readonly string[] {
 
 async function readJson(file: string): Promise<unknown> {
   const loaded: unknown = await import(pathToFileURL(file).href, { with: { type: 'json' } });
-  return isRecord(loaded) ? loaded['default'] : undefined;
+  return isRecordOrArray(loaded) ? loaded['default'] : undefined;
 }
 
 async function libraryOf(packages: string, name: string): Promise<LibraryPackage | undefined> {
@@ -59,14 +56,15 @@ async function libraryOf(packages: string, name: string): Promise<LibraryPackage
   const projectFile = path.join(folder, 'project.json');
   if (!existsSync(projectFile)) return undefined;
   const project = await readJson(projectFile);
-  if (!isRecord(project) || !stringsOf(project['tags']).includes(LIBRARY_TAG)) return undefined;
+  if (!isRecordOrArray(project) || !stringsOf(project['tags']).includes(LIBRARY_TAG))
+    return undefined;
   const manifest = await readJson(path.join(folder, 'package.json'));
-  const manifestName = isRecord(manifest) ? manifest['name'] : undefined;
-  const peerField = isRecord(manifest) ? manifest['peerDependencies'] : undefined;
+  const manifestName = isRecordOrArray(manifest) ? manifest['name'] : undefined;
+  const peerField = isRecordOrArray(manifest) ? manifest['peerDependencies'] : undefined;
   return {
     folder,
     name: typeof manifestName === 'string' ? manifestName : '',
-    peers: isRecord(peerField) ? Object.keys(peerField) : [],
+    peers: isRecordOrArray(peerField) ? Object.keys(peerField) : [],
   };
 }
 

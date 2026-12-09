@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import type { Result } from '@better-effect/core';
 import type { ApiFinding, ApiRule, PublicParameter, PublicSignature } from './lint-api.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const PARAMETER_NAMES_RULE = 'parameter-names';
 
@@ -66,7 +67,7 @@ export async function parameterNameReport(root: string): Promise<Result<readonly
   return run(
     op('api-parameter-names')(async () => {
       const { findings } = checkRepository(root, [parameterNames]);
-      return Promise.resolve([...new Set(findings.map(formatFinding))]);
+      return await Promise.resolve([...new Set(findings.map(formatFinding))]);
     }),
   );
 }
@@ -94,7 +95,7 @@ function describe(outcome: Result<readonly string[], never>): string {
     case 'failure':
       return outcome.error;
     case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
+      return errorMessage(outcome.defect);
     case 'aborted':
       return String(outcome.reason);
     default:

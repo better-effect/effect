@@ -1,5 +1,6 @@
 import { settleSync } from '@better-effect/core';
 import { parser } from 'typescript-eslint';
+import { isArray, isRecordOrArray } from '@better-effect/kernel/guards';
 
 export interface IdempotentCall {
   readonly line: number;
@@ -10,39 +11,31 @@ const NO_NAME = '-';
 
 type Node = Readonly<Record<string, unknown>>;
 
-function isNode(value: unknown): value is Node {
-  return typeof value === 'object' && value !== null;
-}
-
-function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
-}
-
 function argumentsOf(node: Node): readonly unknown[] {
   const list = node['arguments'];
-  return isList(list) ? list : [];
+  return isArray(list) ? list : [];
 }
 
 function isLocation(value: unknown): value is { readonly start: { readonly line: number } } {
-  if (!isNode(value)) return false;
+  if (!isRecordOrArray(value)) return false;
   const start = value['start'];
-  return isNode(start) && typeof start['line'] === 'number';
+  return isRecordOrArray(start) && typeof start['line'] === 'number';
 }
 
 function isRange(value: unknown): value is readonly [number, number] {
-  return isList(value) && typeof value[0] === 'number' && typeof value[1] === 'number';
+  return isArray(value) && typeof value[0] === 'number' && typeof value[1] === 'number';
 }
 
 function isNamed(node: unknown, name: string): boolean {
-  return isNode(node) && node['type'] === 'Identifier' && node['name'] === name;
+  return isRecordOrArray(node) && node['type'] === 'Identifier' && node['name'] === name;
 }
 
 function opNameOf(node: Node): string | undefined {
   const head = node['callee'];
-  if (node['type'] !== 'CallExpression' || !isNode(head)) return undefined;
+  if (node['type'] !== 'CallExpression' || !isRecordOrArray(head)) return undefined;
   if (head['type'] !== 'CallExpression' || !isNamed(head['callee'], 'op')) return undefined;
   const [first] = argumentsOf(head);
-  return isNode(first) && first['type'] === 'Literal' && typeof first['value'] === 'string'
+  return isRecordOrArray(first) && first['type'] === 'Literal' && typeof first['value'] === 'string'
     ? first['value']
     : undefined;
 }
@@ -52,7 +45,9 @@ function bindingNameOf(node: Node): string | undefined {
     node['type'] === 'VariableDeclarator' || node['type'] === 'FunctionDeclaration'
       ? (node['id'] ?? node['key'])
       : undefined;
-  return isNode(named) && named['type'] === 'Identifier' ? String(named['name']) : undefined;
+  return isRecordOrArray(named) && named['type'] === 'Identifier'
+    ? String(named['name'])
+    : undefined;
 }
 
 const SKIPPED_KEYS: ReadonlySet<string> = new Set(['parent', 'loc', 'range']);
@@ -90,7 +85,7 @@ function collect(node: unknown, ancestors: readonly Node[], found: IdempotentCal
     for (const item of node) collect(item, ancestors, found);
     return;
   }
-  if (!isNode(node) || typeof node['type'] !== 'string') return;
+  if (!isRecordOrArray(node) || typeof node['type'] !== 'string') return;
   const loc = node['loc'];
   if (isIdempotentCall(node) && isLocation(loc)) {
     found.push({ line: loc.start.line, op: enclosingName(ancestors) });
@@ -113,7 +108,7 @@ export interface RetryCall {
 function isRetryCallee(callee: unknown): boolean {
   if (isNamed(callee, 'retry')) return true;
   return (
-    isNode(callee) &&
+    isRecordOrArray(callee) &&
     callee['type'] === 'MemberExpression' &&
     callee['computed'] === false &&
     isNamed(callee['property'], 'retry')
@@ -128,7 +123,7 @@ function retryCallOf(node: Node, text: string): RetryCall | undefined {
   const [first] = args;
   return {
     text: text.slice(range[0], range[1]),
-    marked: isNode(first) && isIdempotentCall(first),
+    marked: isRecordOrArray(first) && isIdempotentCall(first),
   };
 }
 
@@ -137,7 +132,7 @@ function collectRetries(node: unknown, text: string, found: RetryCall[]): void {
     for (const item of node) collectRetries(item, text, found);
     return;
   }
-  if (!isNode(node) || typeof node['type'] !== 'string') return;
+  if (!isRecordOrArray(node) || typeof node['type'] !== 'string') return;
   const call = retryCallOf(node, text);
   if (call !== undefined) found.push(call);
   for (const child of childrenOf(node)) collectRetries(child, text, found);

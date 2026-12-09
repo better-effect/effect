@@ -2,6 +2,7 @@ import { err, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import path from 'node:path';
 import {
+  isStringLiteral,
   listEntries,
   parseJson,
   parseSource,
@@ -28,6 +29,7 @@ import {
 import type { AllowEntry, Finding, Hit, ScanOptions } from './model.ts';
 import { onExitProseHits, proseHits } from './prose-hits.ts';
 import ts from 'typescript';
+import { isRecord } from '@better-effect/kernel/guards';
 
 type Step<A> = SyncResult<A, AllowListError>;
 
@@ -111,7 +113,7 @@ function mappingHits(file: string, text: string): Hit[] {
   const hits: Hit[] = [];
   const visit = (node: ts.Node): void => {
     if (
-      ts.isStringLiteral(node) ||
+      isStringLiteral(node) ||
       ts.isNoSubstitutionTemplateLiteral(node) ||
       ts.isTemplateHead(node) ||
       ts.isTemplateMiddle(node) ||
@@ -223,10 +225,6 @@ function collectHits(root: string): Step<readonly Hit[]> {
     return fromDocs;
   }
   return ok([...fromPackages.value, ...fromDocs.value]);
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function allowEntryOf(entry: unknown, index: number): Step<AllowEntry> {
