@@ -238,8 +238,21 @@ function isNonNegativeSafeInteger(value) {
 function isNonNegativeFinite(value) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
-function propertyOf(value, key) {
-  return typeof value === "object" && value !== null ? Reflect.get(value, key) : void 0;
+function propertyOf(value, key, is) {
+  if (typeof value !== "object" || value === null) {
+    return void 0;
+  }
+  const found = Reflect.get(value, key);
+  return is(found) ? found : void 0;
+}
+function isString(value) {
+  return typeof value === "string";
+}
+function isNumber(value) {
+  return typeof value === "number";
+}
+function isBoolean(value) {
+  return typeof value === "boolean";
 }
 function errorMessage(thrown) {
   return thrown instanceof Error ? thrown.message : String(thrown);
@@ -262,8 +275,11 @@ function outcomeMessage(outcome) {
 // packages/kernel/src/internal/join.ts
 var DEFAULT_DETACH_GRACE_MS = 3e4;
 var JOIN_LIST = /* @__PURE__ */ Symbol.for("@better-effect/core/join");
+function isSet(candidate) {
+  return candidate instanceof Set;
+}
 function isJoin(value) {
-  return propertyOf(value, "work") instanceof Set && isFunction(propertyOf(value, "signal")) && isFunction(propertyOf(value, "stop")) && typeof propertyOf(value, "users") === "number";
+  return propertyOf(value, "work", isSet) !== void 0 && propertyOf(value, "signal", isFunction) !== void 0 && propertyOf(value, "stop", isFunction) !== void 0 && propertyOf(value, "users", isNumber) !== void 0;
 }
 function joinOf(ctx) {
   if (ctx === void 0) return void 0;
@@ -412,8 +428,8 @@ async function run(target, deps, ctx) {
 
 // packages/kernel/src/internal/retry-after.ts
 function retryAfterOf(failure) {
-  const hint = propertyOf(failure, "retryAfter");
-  return typeof hint === "number" && Number.isFinite(hint) && hint > 0 ? hint : 0;
+  const hint = propertyOf(failure, "retryAfter", isNumber);
+  return hint !== void 0 && Number.isFinite(hint) && hint > 0 ? hint : 0;
 }
 
 // packages/kernel/src/airlock.ts
@@ -425,7 +441,7 @@ var TIMES_MESSAGE = "airlock: times must be a count";
 var DELAY_MESSAGE = "airlock: delay must be whole milliseconds";
 var SPACING_MESSAGE = "airlock: give delay or policy, not both";
 var POLICY_MESSAGE = "airlock: policy must return milliseconds of 0 or more, or undefined";
-var isTransient = (failure) => propertyOf(failure, "transient") === true;
+var isTransient = (failure) => propertyOf(failure, "transient", isBoolean) === true;
 function isAbortEcho(thrown, signal) {
   return isAborted(signal) && (Object.is(thrown, signal.reason) || thrown instanceof Error && thrown.name === "AbortError");
 }
@@ -447,7 +463,7 @@ function selects(choice, error) {
   if (choice === false) return false;
   if (typeof choice === "function") return choice(error);
   const tags = typeof choice === "string" ? [choice] : choice;
-  return tags.includes(propertyOf(error, "name"));
+  return tags.includes(propertyOf(error, "name", isString));
 }
 function backoffWait(attempt, random) {
   const ceiling = Math.min(
