@@ -131,4 +131,14 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     ]);
     expect(found).toHaveLength(4);
   });
+
+  it('[BR-7] [regression] dot-notation is an eslint row with a root error and a changed error', () => {
+    const found = rowOf('@typescript-eslint/dot-notation');
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error' },
+      { gate: 'changed', level: 'error' },
+    ]);
+    expect(found?.internal).toHaveLength(2);
+  });
 });
