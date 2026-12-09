@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { RuleNameError } from '../../src/airlocks/rule-spec.ts';
 import { defineYagniRule, readOptions } from '../../src/kit/create-rule.ts';
 import { lintWith } from '../support/parse.ts';
 
@@ -73,6 +74,18 @@ describe('defineYagniRule', () => {
         createOnce: () => ({}),
       }),
     ).toThrow(/name/);
+  });
+
+  it('[CR-01] defineYagniRule throws a RuleNameError for a spec without a name (invalid)', () => {
+    const nameless = () =>
+      defineYagniRule({
+        name: '',
+        meta: { messages: {} },
+        defaultOptions: [],
+        createOnce: () => ({}),
+      });
+    expect(nameless).toThrow(RuleNameError);
+    expect(nameless).toThrow('defineYagniRule: a rule needs a name');
   });
 });
 
