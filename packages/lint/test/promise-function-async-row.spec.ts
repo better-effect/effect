@@ -15,15 +15,17 @@ const EXCEPTION_FILES: readonly string[] = [
   'packages/kernel/test/fake-clock.spec.ts',
   'packages/test/test/fake-clock.spec.ts',
   'packages/core/test/transform.spec.ts',
-  'packages/test/test/support/async.ts',
+];
+const ENDED_EXCEPTION_FILES: readonly string[] = [
   'packages/core/test/resource.spec.ts',
-  'tools/scripts/behaviour-coverage.ts',
+  'packages/test/test/support/async.ts',
   'tools/scripts/vocabulary-check.ts',
+  'packages/tools/behaviour-coverage/src/behaviour-coverage.ts',
 ];
 const OTHER_HOST_FILES: readonly string[] = [...NORMAL_FILES, FAKE_CLOCK];
 
 describe('the promise-function-async catalogue row', () => {
-  it('[PF-1] the eslint host holds the rule at error on code files and off on the nine exception files', async () => {
+  it('[PF-1] the eslint host holds the rule at error on code files and off on the five exception files', async () => {
     const normal = await Promise.all(
       NORMAL_FILES.map(async (file) => (await effectiveRules('eslint', file))[RULE]),
     );
@@ -32,6 +34,13 @@ describe('the promise-function-async catalogue row', () => {
       EXCEPTION_FILES.map(async (file) => (await effectiveRules('eslint', file))[RULE]),
     );
     expect(exceptions).toEqual(EXCEPTION_FILES.map(() => undefined));
+  });
+
+  it('[PF-4] the eslint host holds the rule at error on the files whose exceptions ended', async () => {
+    const ended = await Promise.all(
+      ENDED_EXCEPTION_FILES.map(async (file) => (await effectiveRules('eslint', file))[RULE]),
+    );
+    expect(ended).toEqual(ENDED_EXCEPTION_FILES.map(() => 'error'));
   });
 
   it('[PF-2] [regression] the oxlint host carries no entry for the rule', async () => {
