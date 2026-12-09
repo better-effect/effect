@@ -35,7 +35,7 @@ const BASE_ROW: CatalogueRow = {
   messages: {},
   status: 'built',
   docRow: 'test',
-  host: ['eslint', 'oxlint', 'rslint'],
+  host: ['eslint', 'oxlint'],
   internal: [],
 };
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { op, provide, run } from '@better-effect/core';
+import { op, panic, provide, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
-import { raise } from '../src/airlocks/raise.ts';
 import type { Factories } from '../src/index.ts';
 import { virtualClock } from './support/clock.ts';
 import { defectOf, valueOf } from './support/outcomes.ts';
@@ -137,7 +136,7 @@ describe('wire/build', () => {
   it('[Q-P3-24] a server fails fast by running the wiring at start', async () => {
     const app = wire({
       config: (): string => {
-        return raise(new Error('bad env'));
+        return panic(new Error('bad env'));
       },
     });
     const outcome = await run(app);

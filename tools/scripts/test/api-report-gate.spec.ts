@@ -31,6 +31,7 @@ interface GateTree {
   readonly checkDefault?: object;
   readonly writeDefault?: object;
   readonly tracked?: boolean;
+  readonly privateRootEntry?: boolean;
 }
 
 const PROJECT = 'packages/demo/project.json';
@@ -82,6 +83,11 @@ function projectText(tree: GateTree): string | null {
   return JSON.stringify({ name: 'demo', targets: tree.targets ?? BOTH_TARGETS });
 }
 
+function secretManifest(tree: GateTree): string {
+  const rootEntry = tree.privateRootEntry === true ? { exports: { '.': './src/index.ts' } } : {};
+  return JSON.stringify({ name: '@better-effect/secret', private: true, ...rootEntry });
+}
+
 function gateTree(tree: GateTree = {}): string {
   const root = tempDir('gate');
   const project = projectText(tree);
@@ -93,10 +99,7 @@ function gateTree(tree: GateTree = {}): string {
       },
     }),
     [MANIFEST]: DEMO_MANIFEST,
-    'packages/secret/package.json': JSON.stringify({
-      name: '@better-effect/secret',
-      private: true,
-    }),
+    'packages/secret/package.json': secretManifest(tree),
     ...(project === null ? {} : { [PROJECT]: project }),
   });
   git(root, 'init', '-q', '-b', 'main');
@@ -108,19 +111,30 @@ function gateTree(tree: GateTree = {}): string {
   return root;
 }
 
-function publishedFolders(): readonly string[] {
+function isReportable(manifest: unknown): boolean {
+  const published = field(field(manifest, 'publishConfig'), 'exports');
+  return (
+    field(manifest, 'private') !== true ||
+    field(field(manifest, 'exports'), '.') !== undefined ||
+    field(published, '.') !== undefined
+  );
+}
+
+function reportableFolders(): readonly string[] {
   const packages = path.join(REPOSITORY_ROOT, 'packages');
   return readdirSync(packages)
     .filter((folder) => existsSync(path.join(packages, folder, 'package.json')))
-    .filter((folder) => !/"private":\s*true/.test(read(packages, `${folder}/package.json`)))
+    .filter((folder) => isReportable(JSON.parse(read(packages, `${folder}/package.json`))))
     .toSorted();
 }
 
 useApiReportSandbox();
 
 describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () => {
-  it('[AR-09] every published package of the repository takes part in the report gate (valid)', async () => {
-    expect(valueOf(await reportedPackages(REPOSITORY_ROOT))).toEqual(publishedFolders());
+  it('[AR-09] every published package and every private package with a root entry takes part in the report gate (valid)', async () => {
+    const reported = valueOf(await reportedPackages(REPOSITORY_ROOT));
+    expect(reported).toStrictEqual(reportableFolders());
+    expect(reported).toContain('kernel');
     expect(valueOf(await reportProblems(REPOSITORY_ROOT))).toEqual([]);
   });
 
@@ -179,6 +193,38 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
     const result = await reportProblems(gateTree({ projectText: '{ not json' }));
     expect(result.kind === 'failure' ? result.error.name : result.kind).toBe('ApiReportUsageError');
     expect(messageOf(result)).toContain(PROJECT);
+  });
+
+  it('[AR-17] a private package with a root entry takes part in the report gate (invalid)', async () => {
+    const problems = valueOf(await reportProblems(gateTree({ privateRootEntry: true })));
+    expect(problems).toHaveLength(3);
+    expect(problems.filter((problem) => problem.startsWith('@better-effect/secret:'))).toHaveLength(
+      3,
+    );
+    expect(problems.some((problem) => CHECK_NAMED.test(problem))).toBe(true);
+    expect(problems.some((problem) => WRITE_NAMED.test(problem))).toBe(true);
+    expect(problems.some((problem) => problem.includes('packages/secret/etc/secret.api.md'))).toBe(
+      true,
+    );
+  });
+
+  it('[AR-18] [regression] a private package with no root entry stays out (valid)', async () => {
+    const root = gateTree();
+    expect(valueOf(await reportedPackages(root))).toStrictEqual(['demo']);
+    expect(valueOf(await reportProblems(root))).toStrictEqual([]);
+  });
+
+  it('[AR-19] the kernel is published and the kit package stays private (valid)', () => {
+    const privacy = ['kernel', 'kit'].map((folder) => {
+      const manifest: unknown = JSON.parse(
+        read(REPOSITORY_ROOT, `packages/${folder}/package.json`),
+      );
+      return [folder, field(manifest, 'private')];
+    });
+    expect(privacy).toStrictEqual([
+      ['kernel', undefined],
+      ['kit', true],
+    ]);
   });
 
   it('[AR-14] the report cache key covers every file the script loads and the core and kernel sources', () => {

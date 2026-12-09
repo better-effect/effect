@@ -1,15 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noManualReleaseRule } from '../../src/rules/no-manual-release.ts';
 
-// The rule never autofixes (`output: null`); the one editor suggestion `removeManualRelease` is asserted per
-// report. The feature shows each source without imports (stated in the Background): every case prepends `HEAD`
-// and the positions below are the feature's positions shifted by the head length. Each expected report names the
-// text it covers; `invalid1` checks that text at the position, so a wrong column fails at load. Syntax only, so
-// no typed table. Idempotency: the harness adds none for suggestions, so the second-pass scenario is a valid case.
 const lines = (...rows: string[]): string => rows.join('\n');
 const NAME = 'no-manual-release';
 
@@ -21,7 +17,6 @@ const HEAD = [
   'declare function removeDir(dir: string): Promise<void>;',
 ];
 
-/** One expected report: position in the feature source, covered text, and the suggestion output body (if any). */
 type Hit = readonly [line: number, column: number, covering: string, fixed?: readonly string[]];
 
 function reports(
@@ -32,7 +27,7 @@ function reports(
   return hits.map(([line, column, covering, fixed]) => {
     const row = body[line - 1] ?? '';
     if (!row.startsWith(covering, column - 1))
-      throw new Error(`bad position ${String(line)}:${String(column)} "${covering}"`);
+      panic(new Error(`bad position ${String(line)}:${String(column)} "${covering}"`));
     return {
       messageId: 'manualRelease',
       line: head.length + line,

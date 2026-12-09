@@ -209,12 +209,7 @@ export const BROKEN_ROOTS: readonly BrokenRoot[] = [
   {
     name: 'no packages',
     build: () => createFixtureRoot({}),
-    fragments: ['no published package', 'nothing to check'],
-  },
-  {
-    name: 'only private packages',
-    build: () => createFixtureRoot({ hidden: privatePackage }),
-    fragments: ['no published package', 'nothing to check'],
+    fragments: ['no package under packages/', 'nothing to check'],
   },
   {
     name: 'missing entry file',
@@ -311,13 +306,13 @@ export function shippedEntries(): ReadonlyArray<{
     .map((folder) => path.join(packages, folder, 'package.json'))
     .filter((file) => existsSync(file))
     .map((file) => readRecord(file))
-    .filter((manifest) => manifest['private'] !== true)
     .flatMap((manifest) => {
       const publish = manifest['publishConfig'];
       const map = (isRecord(publish) ? publish['exports'] : undefined) ?? manifest['exports'];
-      if (!isRecord(map)) return unreachable('a published package without an export map');
+      if (!isRecord(map)) return unreachable('a package without an export map');
       return Object.entries(map)
         .filter(([, value]) => !(typeof value === 'string' && value.endsWith('.json')))
+        .filter(([subpath]) => subpath !== './internal')
         .map(([subpath]) => ({ packageName: String(manifest['name']), subpath }));
     });
 }

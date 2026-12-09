@@ -6,54 +6,53 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-04',
     file: 'value-import-of-type.ts',
-    title: 'value import used only as a type is reported by every host',
+    title: 'value import used only as a type is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'typescript(consistent-type-imports)',
-      rslint: '@typescript-eslint/consistent-type-imports',
       eslint: '@typescript-eslint/consistent-type-imports',
     },
   },
   {
     id: 'LH-05',
     file: 'explicit-any.ts',
-    title: 'explicit any is reported by every host',
+    title: 'explicit any is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'typescript(no-explicit-any)',
-      rslint: '@typescript-eslint/no-explicit-any',
       eslint: '@typescript-eslint/no-explicit-any',
     },
   },
   {
     id: 'LH-06',
     file: 'non-null-assertion.ts',
-    title: 'non-null assertion is reported by every host',
+    title: 'non-null assertion is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'typescript(no-non-null-assertion)',
-      rslint: '@typescript-eslint/no-non-null-assertion',
       eslint: '@typescript-eslint/no-non-null-assertion',
     },
   },
   {
     id: 'LH-1787',
     file: 'prefer-nullish-coalescing.ts',
-    title: 'a nullable default written with || is reported by the typed hosts',
+    title: 'a nullable default written with || is reported by its owning tool',
+    owner: 'eslint',
     rules: {
-      rslint: '@typescript-eslint/prefer-nullish-coalescing',
       eslint: '@typescript-eslint/prefer-nullish-coalescing',
     },
   },
   {
     id: 'LH-1800-01',
     file: 'dot-notation.ts',
-    title: 'known property in bracket form is reported by rslint',
-    rules: { rslint: '@typescript-eslint/dot-notation' },
+    title: 'known property in bracket form is reported by eslint',
+    rules: { eslint: '@typescript-eslint/dot-notation' },
   },
   {
     id: 'LH-1782-01',
     file: 'switch-missing-member.ts',
     title: 'a union switch that leaves out a member is reported by the typed hosts',
     rules: {
-      rslint: '@typescript-eslint/switch-exhaustiveness-check',
       eslint: '@typescript-eslint/switch-exhaustiveness-check',
     },
   },
@@ -62,7 +61,6 @@ const ROWS: readonly HostRow[] = [
     file: 'switch-default-hides-member.ts',
     title: 'a default does not stand in for a missing union member',
     rules: {
-      rslint: '@typescript-eslint/switch-exhaustiveness-check',
       eslint: '@typescript-eslint/switch-exhaustiveness-check',
     },
   },
@@ -71,7 +69,6 @@ const ROWS: readonly HostRow[] = [
     file: 'switch-non-union.ts',
     title: 'a switch on a non-union value without a default is reported by the typed hosts',
     rules: {
-      rslint: '@typescript-eslint/switch-exhaustiveness-check',
       eslint: '@typescript-eslint/switch-exhaustiveness-check',
     },
   },

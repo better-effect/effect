@@ -17,7 +17,7 @@ const DIST_TYPES = './dist/internal/index.d.ts';
 const PLUGIN_PREFIX = '@better-effect';
 const INTERNAL_SPECIFIER = '@better-effect/lint/internal';
 const GENERATOR_SCRIPT = 'gen:repo-config';
-const HOSTS: readonly (keyof RepoConfigs)[] = ['eslint', 'rslint'];
+const HOSTS: readonly (keyof RepoConfigs)[] = ['eslint'];
 const SAMPLE_FILES: readonly string[] = [
   'packages/core/src/index.ts',
   'packages/core/test/named-error.spec.ts',
@@ -104,7 +104,8 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     expect(Object.keys(loaded)).not.toContain('findUndeclaredUses');
   });
 
-  it('[IE-04] repoConfigs.eslint and repoConfigs.rslint hold the root-gate blocks of the generator, each entry named and carrying the plugin, with typescript-eslint rows spelled with the prefix and no-empty bare', () => {
+  it('[IE-04] repoConfigs has one eslint key whose root-gate blocks carry the named plugin config', () => {
+    expect(Object.keys(repoConfigs).toSorted()).toStrictEqual(['eslint']);
     for (const host of HOSTS) {
       const entries = repoConfigs[host];
       expect(entries.length, host).toBeGreaterThan(0);
@@ -128,7 +129,6 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
 
   it('[IE-05][regression] repoConfigs has no internal key: the old shape is gone', () => {
     expect('internal' in repoConfigs).toBe(false);
-    expect(Object.keys(repoConfigs).toSorted()).toStrictEqual(['eslint', 'rslint']);
   });
 
   it('[IE-06] repoConfigs and its entries are deeply frozen, so a caller cannot change them', () => {
@@ -140,8 +140,8 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     }
   });
 
-  it('[IE-07] eslint.config.ts and rslint.config.ts import @better-effect/lint/internal and no longer name configs.recommended, and the package has the gen:repo-config script', () => {
-    for (const file of ['eslint.config.ts', 'rslint.config.ts']) {
+  it('[IE-07] eslint.config.ts imports the internal config and the package has the generator script', () => {
+    for (const file of ['eslint.config.ts']) {
       const text = textOf(file);
       expect(text, file).toContain(`'${INTERNAL_SPECIFIER}'`);
       expect(text, file).not.toContain('configs.recommended');

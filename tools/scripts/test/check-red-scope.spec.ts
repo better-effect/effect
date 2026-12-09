@@ -1,0 +1,231 @@
+import { rmSync } from 'node:fs';
+import { afterEach, describe, expect, it } from '@rstest/core';
+import { isRedScopePath } from '../check-red-scope.ts';
+import {
+  RED_SPEC,
+  SECOND_RED_SPEC,
+  PLAIN_BODY,
+  tempDirs,
+  git,
+  commit,
+  makeRepo,
+  remove,
+  expectEnding,
+} from './support/pr-frozen.ts';
+import {
+  GENERATED_ATTRIBUTES,
+  GENERATED_FILE,
+  HINT_LINE,
+  NOT_CHECKED,
+  UNKNOWN_SHA,
+  USAGE_LINE,
+  headOf,
+  headerLine,
+  listedFiles,
+  passedLine,
+  runRedScope,
+} from './support/red-scope.ts';
+
+const STUB_TEXT = 'export const stub = 1;\n';
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('check-red-scope on the files of the RED commits', () => {
+  it('[RS-01] a RED commit with specs, a src stub, a tools script stub and a changeset passes (valid)', () => {
+    const repo = makeRepo({
+      red: {
+        'packages/core/src/new.ts': STUB_TEXT,
+        'tools/scripts/new-check.ts': STUB_TEXT,
+        '.changeset/brave-owls.md': '---\n"@better-effect/core": patch\n---\n\nNew.\n',
+      },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 0, passedLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([]);
+  });
+
+  it('[RS-02] a file under a pattern with linguist-generated, generator and gate on the base is not listed (valid)', () => {
+    const repo = makeRepo({
+      base: { '.gitattributes': GENERATED_ATTRIBUTES },
+      red: { [GENERATED_FILE]: '{}\n' },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 0, passedLine(repo.redSha));
+    expect(result.output).not.toContain(GENERATED_FILE);
+  });
+
+  it('[RS-03] a hand-edited package.json in the RED commit exits 1 and names it (invalid)', () => {
+    const repo = makeRepo({ red: { 'packages/core/package.json': '{}\n' } });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual(['packages/core/package.json']);
+  });
+
+  it('[RS-04] out-of-scope files are listed sorted and in-scope files are not (invalid)', () => {
+    const repo = makeRepo({
+      red: {
+        'docs/process.md': 'text\n',
+        'package.json': '{}\n',
+        'apps/web/main.ts': STUB_TEXT,
+        'packages/core/src/ok.ts': STUB_TEXT,
+        'tools/scripts/ok.ts': STUB_TEXT,
+      },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual(['apps/web/main.ts', 'docs/process.md', 'package.json']);
+  });
+
+  it('[RS-05] a generated pattern with no gate attribute gives no exemption (invalid)', () => {
+    const repo = makeRepo({
+      base: { '.gitattributes': 'gen/** linguist-generated=true generator=tool:nx\n' },
+      red: { [GENERATED_FILE]: '{}\n' },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([GENERATED_FILE]);
+  });
+
+  it('[RS-06] a generated pattern with no generator attribute gives no exemption (invalid)', () => {
+    const repo = makeRepo({
+      base: { '.gitattributes': 'gen/** linguist-generated=true gate=ci:sync:check\n' },
+      red: { [GENERATED_FILE]: '{}\n' },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([GENERATED_FILE]);
+  });
+
+  it('[RS-07] a RED commit that adds the generated pattern and the file together is not exempt, and .gitattributes is listed (invalid)', () => {
+    const repo = makeRepo({
+      red: { '.gitattributes': GENERATED_ATTRIBUTES, [GENERATED_FILE]: '{}\n' },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual(['.gitattributes', GENERATED_FILE]);
+  });
+
+  it('[RS-08] a generated pattern does not exempt a path it does not cover (invalid)', () => {
+    const repo = makeRepo({
+      base: { '.gitattributes': GENERATED_ATTRIBUTES },
+      red: { [GENERATED_FILE]: '{}\n', 'other/out.json': '{}\n' },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual(['other/out.json']);
+  });
+
+  it('[RS-09] a deleted file outside RED scope is listed (exceptional)', () => {
+    const repo = makeRepo({ base: { 'docs/old.md': 'old\n' } });
+    const sha = remove(repo.cwd, 'drop a doc', ['docs/old.md']);
+    const result = runRedScope(repo, [sha]);
+    expectEnding(result, 1, headerLine(sha));
+    expect(listedFiles(result)).toEqual(['docs/old.md']);
+  });
+
+  it('[RS-10] a second RED commit is checked together with the first (exceptional)', () => {
+    const repo = makeRepo({ red: { 'docs/a.md': 'a\n' } });
+    const sha = commit(repo.cwd, 'second red', {
+      'docs/b.md': 'b\n',
+      'packages/core/src/ok.ts': STUB_TEXT,
+    });
+    const result = runRedScope(repo, [sha]);
+    expectEnding(result, 1, headerLine(sha));
+    expect(listedFiles(result)).toEqual(['docs/a.md', 'docs/b.md']);
+  });
+
+  it('[RS-11] a RED-SHA that is already in the base history gives an empty diff and passes (exceptional)', () => {
+    const repo = makeRepo();
+    const result = runRedScope(repo, [repo.baseSha]);
+    expectEnding(result, 0, passedLine(repo.baseSha));
+    expect(listedFiles(result)).toEqual([]);
+  });
+});
+
+describe('check-red-scope on its input', () => {
+  it('[RS-12] no RED-SHA line in PR_BODY exits 0 and says the scope is not checked (valid)', () => {
+    const repo = makeRepo({ red: { 'package.json': '{}\n' } });
+    const result = runRedScope(repo, [], { PR_BODY: PLAIN_BODY });
+    expectEnding(result, 0, NOT_CHECKED);
+    expect(listedFiles(result)).toEqual([]);
+  });
+
+  it('[RS-19] a RED-SHA line in PR_BODY is read when no argument is given (valid, invalid)', () => {
+    const repo = makeRepo({ red: { 'package.json': '{}\n' } });
+    const result = runRedScope(repo, [], {
+      PR_BODY: `${PLAIN_BODY}\n\nRED-SHA: ${repo.redSha}\n`,
+    });
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual(['package.json']);
+  });
+
+  it('[RS-13] two different RED-SHA lines exit 2 and name both (invalid)', () => {
+    const repo = makeRepo();
+    const body = `${PLAIN_BODY}\n\nRED-SHA: ${repo.redSha}\nRED-SHA: ${repo.baseSha}\n`;
+    const result = runRedScope(repo, [], { PR_BODY: body });
+    expect(result.status).toBe(2);
+    expect(result.output).toContain(repo.redSha);
+    expect(result.output).toContain(repo.baseSha);
+  });
+
+  it('[RS-14] an unknown commit exits 2 and names it (exceptional)', () => {
+    const repo = makeRepo();
+    expectEnding(runRedScope(repo, [UNKNOWN_SHA]), 2, UNKNOWN_SHA);
+  });
+
+  it('[RS-15] a second argument exits 2 with the usage line (invalid)', () => {
+    const repo = makeRepo();
+    expectEnding(runRedScope(repo, [repo.redSha, repo.baseSha]), 2, USAGE_LINE);
+  });
+
+  it('[RS-16] the check leaves the working tree and the index unchanged (exceptional)', () => {
+    const repo = makeRepo({ red: { 'package.json': '{}\n' } });
+    const head = headOf(repo);
+    const before = git(repo.cwd, ['status', '--porcelain=v1', '--ignored']);
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(git(repo.cwd, ['status', '--porcelain=v1', '--ignored'])).toBe(before);
+    expect(git(repo.cwd, ['diff', '--cached', '--name-only'])).toBe('');
+    expect(headOf(repo)).toBe(head);
+  });
+});
+
+describe('check-red-scope paths and message', () => {
+  it('[RS-17] isRedScopePath accepts tools/scripts/not-implemented.d.ts and rejects tools/scripts/test-helper/x.ts, packages/core/package.json and docs/process.md (valid, invalid)', () => {
+    const inScope = [
+      'tools/scripts/not-implemented.d.ts',
+      'tools/scripts/check-red-scope.ts',
+      'packages/core/src/op.ts',
+      'packages/core/src/deep/op.ts',
+      'packages/core/test/op.spec.ts',
+      '.changeset/brave-owls.md',
+      RED_SPEC,
+      SECOND_RED_SPEC,
+    ];
+    const outOfScope = [
+      'tools/scripts/test-helper/x.ts',
+      'tools/scripts/data.json',
+      'packages/core/package.json',
+      'packages/core/src/notes.md',
+      'docs/process.md',
+      'package.json',
+      '.changeset/config.json',
+      'other/x.ts',
+    ];
+    expect(inScope.filter((file) => !isRedScopePath(file))).toEqual([]);
+    expect(outOfScope.filter((file) => isRedScopePath(file))).toEqual([]);
+  });
+
+  it('[RS-18] the error output ends with a hint that a stub belongs in tools/scripts/*.ts, and a stub in tools/scripts/airlocks/x.ts is listed (invalid)', () => {
+    const repo = makeRepo({ red: { 'tools/scripts/airlocks/x.ts': STUB_TEXT } });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual(['tools/scripts/airlocks/x.ts']);
+    const lines = result.output.split('\n').filter((line) => line.trim() !== '');
+    expect(lines.at(-1)).toBe(HINT_LINE);
+  });
+});

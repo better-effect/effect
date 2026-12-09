@@ -7,14 +7,12 @@ import {
   oxlintPrintedConfig,
   oxlintRuleList,
   reading,
-  rslintEntries,
 } from './airlocks/lint-rule-rows-io.ts';
 import type { LintRuleRowsError } from './lint-rule-rows-error.ts';
 import {
   checkedRules,
   enabledFromEslint,
   enabledFromOxlint,
-  enabledFromRslint,
   formatMissing,
   missingRows,
 } from './lint-rule-rows.ts';
@@ -25,7 +23,6 @@ export const EXIT_ERROR = 2;
 
 export interface ConfigSources {
   readonly eslint: (cwd: string) => Promise<readonly unknown[]>;
-  readonly rslint: (cwd: string) => Promise<unknown>;
   readonly oxlintConfig: (cwd: string) => Promise<string>;
   readonly oxlintRules: (cwd: string) => Promise<string>;
   readonly rowIds: (cwd: string) => Promise<readonly string[]>;
@@ -33,7 +30,6 @@ export interface ConfigSources {
 
 export const REPOSITORY_SOURCES: ConfigSources = Object.freeze({
   eslint: eslintConfigs,
-  rslint: rslintEntries,
   oxlintConfig: oxlintPrintedConfig,
   oxlintRules: oxlintRuleList,
   rowIds: catalogueRowIds,
@@ -49,7 +45,6 @@ const enabledReaders = (
   cwd: string,
 ): Readonly<Record<LintTool, () => Promise<readonly string[]>>> => ({
   eslint: async () => enabledFromEslint(await sources.eslint(cwd)),
-  rslint: async () => enabledFromRslint(await sources.rslint(cwd)),
   oxlint: async () =>
     enabledFromOxlint(await sources.oxlintConfig(cwd), await sources.oxlintRules(cwd)),
 });
@@ -83,13 +78,11 @@ async function judge(sources: ConfigSources, cwd: string): Promise<number> {
   const readers = enabledReaders(sources, cwd);
   const eslint = valueOf('eslint', await reading('eslint', readers.eslint));
   if (typeof eslint === 'string') return stop(eslint);
-  const rslint = valueOf('rslint', await reading('rslint', readers.rslint));
-  if (typeof rslint === 'string') return stop(rslint);
   const oxlint = valueOf('oxlint', await reading('oxlint', readers.oxlint));
   if (typeof oxlint === 'string') return stop(oxlint);
   const rows = valueOf('rows', await reading('rows', async () => sources.rowIds(cwd)));
   if (typeof rows === 'string') return stop(rows);
-  return report({ eslint, rslint, oxlint }, rows);
+  return report({ eslint, oxlint }, rows);
 }
 
 export async function main(

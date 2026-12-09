@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { checkRepository, formatFinding } from '../lint-api.ts';
+import { checkRepository, formatFinding, publicEntries } from '../lint-api.ts';
 import type { PublicApi } from '../lint-api.ts';
+import { signalInOptions } from '../lint-api/signal-in-options.ts';
 import {
   CHECK_TIMEOUT_MS,
   INDEX_FILE,
@@ -21,6 +22,7 @@ import {
   required,
   shippedEntries,
   sourceShape,
+  thrownBy,
 } from './support/lint-api-spec-helpers.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 
@@ -222,11 +224,13 @@ describe('lint-api', () => {
       ).toEqual([
         entry('demo', '.', 'index.ts'),
         entry('demo', './extra', 'extra.ts'),
+        entry('hidden', '.', 'index.ts'),
         entry('other', '.', 'index.ts'),
       ]);
       expect(report.signatures.map(({ packageName, name }) => ({ packageName, name }))).toEqual([
         { packageName: '@better-effect/demo', name: 'two' },
         { packageName: '@better-effect/demo', name: 'one' },
+        { packageName: '@better-effect/hidden', name: 'four' },
         { packageName: '@better-effect/other', name: 'three' },
       ]);
     },
@@ -258,6 +262,92 @@ describe('lint-api', () => {
       expect(api.entries).toEqual(report.entries);
       expect(api.signatures).toEqual(report.signatures);
       expect(api.program.getSourceFile(at(report.entries, 0).file)).toBeDefined();
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-16] a private package is checked like a published one',
+    () => {
+      const hidden = rawPackage(
+        'hidden',
+        { private: true, exports: { '.': sourceShape('index') } },
+        'export function abortWhen(cancelCall: AbortSignal): void {}\n',
+      );
+      const report = checkRepository(createFixtureRoot({ hidden }), [signalInOptions]);
+      expect(entryNames(report)).toStrictEqual([
+        { packageName: '@better-effect/hidden', subpath: '.' },
+      ]);
+      expect(
+        report.findings.map(({ rule, file, line, name }) => ({ rule, file, line, name })),
+      ).toStrictEqual([
+        {
+          rule: 'signal-in-options',
+          file: 'packages/hidden/src/index.ts',
+          line: 1,
+          name: 'abortWhen',
+        },
+      ]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-17] the subpath ./internal of a package is not read as public API',
+    () => {
+      const root = createFixtureRoot({
+        demo: {
+          files: {
+            'src/index.ts': ONE,
+            'src/internal.ts':
+              'export function isAborted(signal: AbortSignal): boolean { return signal.aborted; }\n',
+          },
+          exports: { '.': './src/index.ts', './internal': './src/internal.ts' },
+        },
+      });
+      const report = checkRepository(root, [signalInOptions]);
+      expect(report.findings).toStrictEqual([]);
+      expect(entryNames(report)).toStrictEqual([
+        { packageName: '@better-effect/demo', subpath: '.' },
+      ]);
+      expect(report.signatures.map(({ name }) => name)).toStrictEqual(['one']);
+      expect(publicEntries(root).map(({ subpath }) => subpath)).toStrictEqual(['.']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-18] [regression] publicEntries lists published packages only',
+    () => {
+      const mixed = createFixtureRoot({ demo: ONE, hidden: privatePackage });
+      expect(
+        publicEntries(mixed).map(({ packageName, subpath }) => ({ packageName, subpath })),
+      ).toStrictEqual([{ packageName: '@better-effect/demo', subpath: '.' }]);
+      const allPrivate = createFixtureRoot({ hidden: privatePackage });
+      const error = thrownBy(() => publicEntries(allPrivate));
+      expect(error.name).toBe('ApiCheckError');
+      expect(error.message).toContain('no published package');
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[LA-19] [regression] only the exact subpath ./internal is skipped, a longer name is read',
+    () => {
+      const root = createFixtureRoot({
+        demo: {
+          files: {
+            'src/index.ts': ONE,
+            'src/internals.ts': 'export function abortWhen(cancelCall: AbortSignal): void {}\n',
+          },
+          exports: { '.': './src/index.ts', './internals': './src/internals.ts' },
+        },
+      });
+      const report = checkRepository(root, [signalInOptions]);
+      expect(entryNames(report).map(({ subpath }) => subpath)).toStrictEqual(['.', './internals']);
+      expect(report.findings.map(({ file, name }) => ({ file, name }))).toStrictEqual([
+        { file: 'packages/demo/src/internals.ts', name: 'abortWhen' },
+      ]);
     },
     CHECK_TIMEOUT_MS,
   );

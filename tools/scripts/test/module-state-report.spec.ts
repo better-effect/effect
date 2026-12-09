@@ -9,7 +9,7 @@ const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
 const FIXTURES = path.join(WORKSPACE, 'tools/fixtures/module-state');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const GLOB = 'packages/*/src/**/*.ts';
-const ROOT_CONFIGS = ['.oxlintrc.json', 'eslint.config.ts', 'rslint.config.ts'];
+const ROOT_CONFIGS = ['.oxlintrc.json', 'eslint.config.ts'];
 const ALPHA = 'packages/alpha/src/state.ts';
 const BETA = 'packages/beta/src/tables.ts';
 const LITERAL_MESSAGE =

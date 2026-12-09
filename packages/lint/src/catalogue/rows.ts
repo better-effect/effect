@@ -1,8 +1,9 @@
 import type { CatalogueRow } from '../catalogue.ts';
-import { GENERIC_ERROR_DEBT, KERNEL, NAME_CLASS_EXEMPT, SRC, TS } from './globs.ts';
+import { GENERIC_ERROR_DEBT, KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
 import {
   CHANGED_ON,
   GENERIC_ERROR_REASON,
+  THROW_FIXTURES_REASON,
   OLD_TAG_REASON,
   RUNTIME_SOURCES_ONLY,
   SOURCES_ONLY,
@@ -42,7 +43,7 @@ const CODE_AS_STRING_BAN = Object.freeze({
 } as const);
 
 const OUTCOME_LOSS_BAN = Object.freeze({
-  internal: Object.freeze([CHANGED_ON]),
+  internal: CODE_AS_STRING_BAN.internal,
   goal: 'Borrowed: no outcome is lost to a statement in finally or an async executor (G1)',
   severity: 'error',
   needs: 'syntax',
@@ -51,6 +52,17 @@ const OUTCOME_LOSS_BAN = Object.freeze({
   kind: 'borrowed',
   status: 'built',
   docRow: 'lint-and-tooling-plan §4.2',
+} as const);
+
+const DROPPED_VALUE_BAN = Object.freeze({
+  internal: Object.freeze([CHANGED_ON]),
+  goal: 'Borrowed: no value or cause is dropped in a promise executor or a rethrow (G1)',
+  needs: 'syntax',
+  fix: 'none',
+  letter: 'S',
+  kind: 'borrowed',
+  status: 'built',
+  docRow: 'kernel-types and lint-strictness review of 5 Dec 2026 (epic #1747)',
 } as const);
 
 const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
@@ -1339,17 +1351,13 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
     plan({
       id: 'kernel-boundary',
       internal: [{ gate: 'changed', level: 'off', files: KERNEL }],
-      goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
+      goal: 'Raw catch, rejection handlers, the cancellation graph and host schedulers are used only in `@better-effect/kernel` (DL-191)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
       letter: 'flag',
       docRow: 'D1 DL-191',
       messages: {
-        rawThrow: [
-          'a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
-          'return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`',
-        ],
         rawCatch: [
           'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
           'read the outcome with `settle`, or with `settleSync` for a synchronous call, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
@@ -1365,6 +1373,29 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         hostScheduler: [
           '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
           'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-raw-throw',
+      internal: [
+        { gate: 'root', level: 'error', files: TS },
+        rootOff(THROW_FIXTURES, THROW_FIXTURES_REASON),
+        { gate: 'changed', level: 'off', files: THROW_FIXTURES },
+      ],
+      goal: 'Only the kernel function `panic` throws; every other throw calls it (#2593)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'flag',
+      docRow: '#2593',
+      messages: {
+        rawThrow: [
+          'a `throw` statement is banned: `panic` is the one place that throws, so every throw is easy to find',
+          'return the failure with `fail` in an op; for a bug, a broken argument contract or a rethrow, write `return panic(new RangeError(...))` or `return panic(thrown)`; for a branch that cannot happen, call `unreachable()`',
         ],
       },
       status: 'built',
@@ -1539,7 +1570,15 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-floating-promises',
-      internal: [changedError({ ignoreVoid: false, ignoreIIFE: false })],
+      internal: [
+        {
+          gate: 'root',
+          level: 'error',
+          files: TS,
+          options: [{ ignoreVoid: false, ignoreIIFE: false }],
+        },
+        changedError({ ignoreVoid: false, ignoreIIFE: false }),
+      ],
       goal: 'Borrowed: promises are awaited or handled',
       severity: 'error',
       needs: 'types',
@@ -1655,6 +1694,24 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       ...OUTCOME_LOSS_BAN,
       what: 'The executor of `new Promise` is `async`, so a throw inside it is not a rejection and the promise stays pending',
       how: 'Remove `async` from the executor, or write an `async` function and return its promise',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-promise-executor-return',
+      ...DROPPED_VALUE_BAN,
+      severity: 'error',
+      what: 'The executor of `new Promise` returns a value, which is ignored, so the promise is never resolved with it',
+      how: 'Call `resolve(value)` inside a block body and return nothing',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'preserve-caught-error',
+      ...DROPPED_VALUE_BAN,
+      severity: 'warn',
+      what: 'A `throw` inside `catch` drops the caught error, so the original failure is lost',
+      how: 'Pass the caught error as `{ cause: error }` to the new error',
     }),
   ),
 ]);

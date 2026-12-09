@@ -10,7 +10,6 @@ import type { HostBlock, RuleRow } from './rule-blocks.ts';
 
 export interface RepoConfigs {
   readonly eslint: readonly FlatConfigEntry[];
-  readonly rslint: readonly FlatConfigEntry[];
 }
 
 const TYPESCRIPT_ESLINT_ROW_IDS: readonly string[] = Object.freeze([
@@ -57,5 +56,4 @@ function entriesFor(host: LintHost): readonly FlatConfigEntry[] {
 
 export const repoConfigs: RepoConfigs = Object.freeze({
   eslint: Object.freeze(entriesFor('eslint')),
-  rslint: Object.freeze(entriesFor('rslint')),
 });

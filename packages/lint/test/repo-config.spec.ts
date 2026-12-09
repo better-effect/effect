@@ -16,7 +16,7 @@ import type {
 } from '../src/repo/rule-blocks.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const HOSTS: readonly LintHost[] = ['eslint', 'rslint', 'oxlint'];
+const HOSTS: readonly LintHost[] = ['eslint', 'oxlint'];
 const GATES: readonly InternalGate[] = ['root', 'changed'];
 const PLUGIN_PREFIX = '@better-effect';
 const CODE: readonly string[] = ['packages/**/*.ts', 'tools/**/*.ts'];
@@ -133,13 +133,13 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
   it('[RC-01] a row limited to ESLint appears in the ESLint blocks only', () => {
     const rows = [row('no-eval', [setting()], ['eslint'])];
     const seen = HOSTS.map((host) => ruleNames(buildHostBlocks(host, [], rows, 'root')));
-    expect(seen).toStrictEqual([['no-eval'], [], []]);
+    expect(seen).toStrictEqual([['no-eval'], []]);
   });
 
-  it('[RC-02] a setting limited to rslint is dropped for the other two hosts', () => {
-    const rows = [row('no-eval', [setting({ hosts: ['rslint'] })])];
+  it('[RC-02] [regression] a setting limited to eslint is dropped for oxlint', () => {
+    const rows = [row('no-eval', [setting({ hosts: ['eslint'] })])];
     const seen = HOSTS.map((host) => ruleNames(buildHostBlocks(host, [], rows, 'root')));
-    expect(seen).toStrictEqual([[], ['no-eval'], []]);
+    expect(seen).toStrictEqual([['no-eval'], []]);
   });
 
   it('[RC-03] of two settings of one rule the later one decides for a file that matches both', async () => {
@@ -161,7 +161,10 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
     const entries = HOSTS.map((host) =>
       entryOf(buildHostBlocks(host, [], rows, 'root'), 'complexity'),
     );
-    expect(entries).toStrictEqual([['error', 10], undefined, ['error', { max: 10 }]]);
+    expect(entries).toStrictEqual([
+      ['error', 10],
+      ['error', { max: 10 }],
+    ]);
   });
 
   it('[RC-05] oxlint spells a typescript-eslint rule with its own prefix and honours an explicit spelling', () => {

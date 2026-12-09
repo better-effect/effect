@@ -16,7 +16,7 @@ export const STATUSES: readonly string[] = ['built', 'backlog'];
 
 export const PRESETS: readonly string[] = ['recommended', 'strict', 'migrate-from-effect', 'typed'];
 
-export const HOSTS: readonly string[] = ['eslint', 'rslint', 'oxlint'];
+export const HOSTS: readonly string[] = ['eslint', 'oxlint'];
 
 export const GATES: readonly string[] = ['root', 'changed'];
 
@@ -171,6 +171,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-unused-deps': 'lint-and-tooling-plan §3.2c #59',
   'no-runtime-sniffing': 'G8-platform-conventions PC-011',
   'kernel-boundary': 'D1 DL-191',
+  'no-raw-throw': '#2593',
   'airlock-at-edges': 'D1 DL-196',
   'no-foreign-fail': 'D1 DL-333',
   'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
@@ -194,6 +195,7 @@ export const REPO_ONLY_IDS: readonly string[] = [
   'no-top-level-await',
   'no-runtime-sniffing',
   'kernel-boundary',
+  'no-raw-throw',
   'airlock-at-edges',
   'no-magic-option-values',
   'no-weakmap-side-table',

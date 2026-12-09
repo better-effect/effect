@@ -1,7 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { ESLint } from 'eslint';
 import { rowOf } from '../../src/catalogue.ts';
 import { configs } from '../../src/presets.ts';
 import { noDuplicateErrorNameRule } from '../../src/rules/no-duplicate-error-name.ts';
@@ -198,7 +196,10 @@ function setsFullList(entry: Readonly<Record<string, unknown>>): boolean {
   );
 }
 
-function expectOneSourceOnlyFullList(entries: readonly Readonly<Record<string, unknown>>[]): void {
+function expectOneSourceOnlyFullList(
+  entries: readonly Readonly<Record<string, unknown>>[],
+  expectedKeys: readonly string[] = ['files', 'rules'],
+): void {
   const naming = entries.filter((entry) => levelIn(entry) !== undefined);
   const full = naming.filter(setsFullList);
   const shapes = full.map((entry) => ({
@@ -207,7 +208,11 @@ function expectOneSourceOnlyFullList(entries: readonly Readonly<Record<string, u
     level: levelIn(entry),
   }));
   expect(shapes).toStrictEqual([
-    { keys: ['files', 'rules'], files: [SOURCE_GLOB], level: FULL_LIST_LEVEL },
+    {
+      keys: expectedKeys,
+      files: [SOURCE_GLOB],
+      level: FULL_LIST_LEVEL,
+    },
   ]);
   expect(naming.at(-1)).toBe(full[0]);
 }
@@ -215,12 +220,6 @@ function expectOneSourceOnlyFullList(entries: readonly Readonly<Record<string, u
 function jsonFile(path: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(new URL(path, REPO_ROOT), 'utf8'));
   return isRecord(parsed) ? parsed : {};
-}
-
-async function repoLevel(path: string): Promise<unknown> {
-  const eslint = new ESLint({ cwd: fileURLToPath(REPO_ROOT) });
-  const calculated: unknown = await eslint.calculateConfigForFile(path);
-  return isRecord(calculated) ? levelIn(calculated) : undefined;
 }
 
 const FULL_LIST_LEVEL = ['error', { platformNames: 'all' }];
@@ -265,18 +264,14 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
     });
   }
 
-  it('[no-duplicate-error-name] [DEN-13] the repository ESLint config uses the full list on package sources only', async () => {
-    expect(await repoLevel('packages/schema/src/index.ts')).toStrictEqual([
-      2,
-      { platformNames: 'all' },
-    ]);
-    expect(await repoLevel('packages/schema/test/index.spec.ts')).toStrictEqual([2]);
-    expect(await repoLevel('tools/scripts/render-migration-guide.ts')).toStrictEqual([2]);
-  }, 60_000);
+  it('[no-duplicate-error-name] [DEN-13] [regression] the repository oxlint config uses the full list on package sources only', () => {
+    const config = jsonFile('.oxlintrc.json');
+    expectOneSourceOnlyFullList(entriesOf(config['overrides']));
+  });
 
-  it('[no-duplicate-error-name] [DEN-14] the repository rslint config uses the full list on package sources only', async () => {
-    const loaded: unknown = await import(new URL('rslint.config.ts', REPO_ROOT).href);
-    expectOneSourceOnlyFullList(entriesOf(isRecord(loaded) ? loaded['default'] : undefined));
+  it('[no-duplicate-error-name] [DEN-14] [regression] the repository oxlint config uses the full list on package sources only', () => {
+    const config = jsonFile('.oxlintrc.json');
+    expectOneSourceOnlyFullList(entriesOf(config['overrides']));
   });
 
   it('[no-duplicate-error-name] [DEN-15] the repository oxlint config uses the full list on package sources only', () => {

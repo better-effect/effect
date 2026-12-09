@@ -5,6 +5,8 @@ import type { Result } from '@better-effect/core';
 import { hasDirectoryEntry, listDirectory, readJson } from './airlocks/package-check-io.ts';
 import { SOURCE_CONDITION } from './pack-offline.ts';
 import type { PackageCheckError } from './package-check-error.ts';
+import { privateDependencyFindings } from './package-check-private.ts';
+import type { WorkspacePackage } from './package-check-private.ts';
 
 export const DEV_MAP_CONDITIONS: readonly string[] = [
   SOURCE_CONDITION,
@@ -48,7 +50,6 @@ export interface PackageFinding {
 
 export interface PackageCheckResult {
   readonly checked: readonly string[];
-  readonly skipped: readonly string[];
   readonly findings: readonly PackageFinding[];
 }
 
@@ -320,28 +321,37 @@ async function manifestFolders(root: string): Promise<Checked<readonly string[]>
   return slots.kind === 'ok' ? ok(slots.value.flat()) : slots;
 }
 
-function folderResult(folder: string, manifest: unknown): PackageCheckResult {
+interface FolderCheck {
+  readonly result: PackageCheckResult;
+  readonly packages: readonly WorkspacePackage[];
+}
+
+function folderResult(folder: string, manifest: unknown): FolderCheck {
   if (!isObjectRecord(manifest)) {
     const fix = 'replace the file with a manifest object that has "name" and "exports"';
     const broken = { packageName: folder, field: 'package.json', problem: 'is not a JSON object' };
-    return { checked: [], skipped: [], findings: [{ ...broken, fix }] };
+    return { result: { checked: [], findings: [{ ...broken, fix }] }, packages: [] };
   }
   const declared = manifest['name'];
   const name = typeof declared === 'string' ? declared : folder;
-  if (manifest['private'] === true) return { checked: [], skipped: [name], findings: [] };
-  return { checked: [name], skipped: [], findings: checkManifest(manifest, name) };
+  const workspacePackage = { name, isPrivate: manifest['private'] === true, manifest };
+  return {
+    result: { checked: [name], findings: checkManifest(manifest, name) },
+    packages: [workspacePackage],
+  };
 }
 
-async function checkFolder(root: string, folder: string): Promise<Checked<PackageCheckResult>> {
+async function checkFolder(root: string, folder: string): Promise<Checked<FolderCheck>> {
   const manifest = await readJson(path.join(root, folder, 'package.json'));
   return manifest.kind === 'ok' ? ok(folderResult(folder, manifest.value)) : manifest;
 }
 
-function joined(results: readonly PackageCheckResult[]): PackageCheckResult {
+function joined(folders: readonly FolderCheck[]): PackageCheckResult {
+  const exportFindings = folders.flatMap((folder) => folder.result.findings);
+  const privateFindings = privateDependencyFindings(folders.flatMap((folder) => folder.packages));
   return {
-    checked: results.flatMap((result) => result.checked),
-    skipped: results.flatMap((result) => result.skipped),
-    findings: results.flatMap((result) => result.findings),
+    checked: folders.flatMap((folder) => folder.result.checked),
+    findings: [...exportFindings, ...privateFindings],
   };
 }
 

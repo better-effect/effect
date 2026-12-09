@@ -1,4 +1,4 @@
-import { ok, op, scope, settle } from '@better-effect/kernel';
+import { ok, op, panic, scope, settle } from '@better-effect/kernel';
 import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
 import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
@@ -15,9 +15,8 @@ import type {
   Task,
   ValueOf,
 } from '@better-effect/kernel';
-import { refuseEmptyRace } from './airlocks/race-any.ts';
 
-export { EMPTY_RACE_MESSAGE } from './airlocks/race-any.ts';
+export const EMPTY_RACE_MESSAGE = 'race and any need at least one op';
 
 export const LOSER_ABORT_MESSAGE = 'a competing op has already decided the race';
 export const START_SETTLE_TURNS = 8;
@@ -196,7 +195,7 @@ function newRace(
   return async (racers) => {
     await drive(racers);
     if (started === 0 && endings.length === 0 && !isAborted(caller)) {
-      refuseEmptyRace();
+      panic(new RangeError(EMPTY_RACE_MESSAGE));
     }
     await Promise.all(watchers);
     return conclude();

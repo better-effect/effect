@@ -42,8 +42,8 @@ describe('[repo-config-resolved][DL-361] the root configs are checked against th
   });
 
   it('[RC-25] a rule at another level is named with its row, both levels and the tool (invalid)', () => {
-    expect(missingRules('rslint', 'a.ts', { alpha: 'error' }, { alpha: 'warn' })).toStrictEqual([
-      'row alpha is warn in rslint for a.ts, the generator says error',
+    expect(missingRules('eslint', 'a.ts', { alpha: 'error' }, { alpha: 'warn' })).toStrictEqual([
+      'row alpha is warn in eslint for a.ts, the generator says error',
     ]);
     expect(missingRules('eslint', 'a.ts', { alpha: ['error', {}] }, { alpha: 1 })).toStrictEqual([
       'row alpha is warn in eslint for a.ts, the generator says error',

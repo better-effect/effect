@@ -8,7 +8,6 @@ import {
   canonicalId,
   enabledFromEslint,
   enabledFromOxlint,
-  enabledFromRslint,
   formatMissing,
   missingRows,
 } from '../lint-rule-rows.ts';
@@ -47,11 +46,13 @@ const printed = (fields: Readonly<Record<string, unknown>>): string =>
 
 const rulesList = (...rules: readonly OxlintRule[]): string => JSON.stringify(rules);
 
-const none: Readonly<Record<LintTool, readonly string[]>> = { eslint: [], rslint: [], oxlint: [] };
+const unusedRslintNames: { readonly rslint: readonly string[] } = { rslint: [] };
+const none = { ...unusedRslintNames, eslint: [], oxlint: [] };
+const unusedRslintSource = { rslint: async () => Promise.resolve([{ rules: { 'no-eval': [2] } }]) };
 
 const healthySources = (overrides: Partial<ConfigSources> = {}): ConfigSources => ({
+  ...unusedRslintSource,
   eslint: async () => Promise.resolve([{ rules: { 'no-eval': [2] } }]),
-  rslint: async () => Promise.resolve([{ rules: { 'no-eval': 'error' } }]),
   oxlintConfig: async () =>
     Promise.resolve(printed({ categories: { correctness: 'deny' }, rules: { 'no-eval': 'deny' } })),
   oxlintRules: async () => Promise.resolve(rulesList(oxlintRule('eslint', 'no-debugger'))),
@@ -204,16 +205,6 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
     ]);
   });
 
-  it('[LR-07] rslint: the union of the non-off rules of all entries, string and numeric levels read', () => {
-    const entries = [
-      { ignores: ['dist/**'] },
-      { rules: { a: 'error', b: 'off', c: ['warn', { x: 1 }], d: 2, e: 0, f: 'warn' } },
-      { files: ['**/*.ts'], rules: { b: 'error' } },
-      { rules: { a: 'off' } },
-    ];
-    expect(enabledFromRslint(entries)).toEqual(['a', 'b', 'c', 'd', 'f']);
-  });
-
   it('[LR-08] @better-effect rules are skipped and local rules need a row', () => {
     const enabled = { ...none, oxlint: ['@better-effect/no-floating-op', 'local/no-export-all'] };
     expect(missingRows(enabled, [])).toEqual([{ rule: 'local/no-export-all', tools: ['oxlint'] }]);
@@ -222,15 +213,15 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
 
   it('[LR-09] a row for a rule nobody enables is not an error', () => {
     expect(missingRows(none, ['no-eval', 'no-unused-row'])).toEqual([]);
-    expect(missingRows({ ...none, rslint: ['no-eval'] }, ['no-eval', 'no-unused-row'])).toEqual([]);
+    expect(missingRows({ ...none, eslint: ['no-eval'] }, ['no-eval', 'no-unused-row'])).toEqual([]);
   });
 
   it('[LR-10] the message names the rule, the tools and the file to edit', () => {
     expect(formatMissing({ rule: 'no-debugger', tools: ['eslint', 'oxlint'] })).toBe(
       `lint-rule-rows: no-debugger is enabled by eslint and oxlint and has no row; add a row to ${ROWS_FILE}`,
     );
-    expect(formatMissing({ rule: 'no-eval', tools: ['rslint'] })).toBe(
-      `lint-rule-rows: no-eval is enabled by rslint and has no row; add a row to ${ROWS_FILE}`,
+    expect(formatMissing({ rule: 'no-eval', tools: ['eslint'] })).toBe(
+      `lint-rule-rows: no-eval is enabled by eslint and has no row; add a row to ${ROWS_FILE}`,
     );
   });
 
@@ -258,7 +249,6 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
         { eslint: async () => Promise.reject(new TypeError('config exploded')) },
         'eslint',
       ],
-      ['rslint', { rslint: async () => Promise.resolve({}) }, 'rslint'],
     ];
     for (const [tool, overrides, name] of broken) {
       const result = await gate([], healthySources(overrides));
@@ -278,9 +268,8 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
 
   it('[LR-13] a tool that reports no rules at all is an error, never success', async () => {
     const empty: readonly [LintTool, Partial<ConfigSources>][] = [
-      ['eslint', { eslint: async () => Promise.resolve([]) }],
       ['eslint', { eslint: async () => Promise.resolve([{ rules: {} }]) }],
-      ['rslint', { rslint: async () => Promise.resolve([]) }],
+      ['eslint', { eslint: async () => Promise.resolve([]) }],
       [
         'oxlint',
         {
@@ -294,6 +283,19 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
       expect({ tool, code: result.code, out: result.out }).toEqual({ tool, code: 2, out: '' });
       expect(result.err).toContain(tool);
     }
+  });
+
+  it('[LR-30] the gate does not read the removed configuration', async () => {
+    let reads = 0;
+    const removedReader = {
+      rslint: async () => {
+        reads += 1;
+        return Promise.resolve([{ rules: { 'no-eval': 'error' } }]);
+      },
+    };
+    const sources = { ...healthySources(), ...removedReader };
+    expect(await gate([], sources)).toMatchObject({ code: 0 });
+    expect(reads).toBe(0);
   });
 
   it(

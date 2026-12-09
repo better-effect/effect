@@ -67,6 +67,16 @@ export function createReusableSources(): ReusableSources {
 
 const LIBRARY_FOLDER = `${path.sep}node_modules${path.sep}`;
 
+export const INTERNAL_SUBPATH = './internal';
+
+type EntryScope = 'published' | 'all';
+
+const NO_CODE_EXPORTS = Object.freeze({
+  published:
+    'no published package under packages/ has a code export: the API check has nothing to check',
+  all: 'no package under packages/ has a code export: the API check has nothing to check',
+} as const);
+
 function hostReusing(options: ts.CompilerOptions, reusable: ReusableSources): ts.CompilerHost {
   const host = ts.createCompilerHost(options);
   const readSource = host.getSourceFile.bind(host);
@@ -147,11 +157,16 @@ function toEntry(
   });
 }
 
-function codeEntries(root: string, folder: string): Result<readonly ApiEntry[], ApiCheckError> {
+function codeEntries(
+  root: string,
+  folder: string,
+  scope: EntryScope,
+): Result<readonly ApiEntry[], ApiCheckError> {
   const manifest: unknown = JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8'));
-  if (!isRecord(manifest) || manifest['private'] === true) return ok([]);
+  if (!isRecord(manifest) || (scope === 'published' && manifest['private'] === true)) return ok([]);
   const entries: ApiEntry[] = [];
   const subpaths = Object.entries(shippedMap(manifest))
+    .filter(([subpath]) => subpath !== INTERNAL_SUBPATH)
     .filter(([, target]) => !(typeof target === 'string' && METADATA_EXPORT.test(target)))
     .map(([subpath]) => subpath);
   for (const subpath of subpaths) {
@@ -162,23 +177,28 @@ function codeEntries(root: string, folder: string): Result<readonly ApiEntry[], 
   return ok(entries);
 }
 
-function collectEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
+function collectEntries(
+  root: string,
+  scope: EntryScope,
+): Result<readonly ApiEntry[], ApiCheckError> {
   const entries: ApiEntry[] = [];
   for (const folder of packageFolders(root)) {
-    const found = codeEntries(root, folder);
+    const found = codeEntries(root, folder, scope);
     if (found.kind !== 'ok') return found;
     entries.push(...found.value);
   }
   if (entries.length === 0) {
-    return failed(
-      'no published package under packages/ has a code export: the API check has nothing to check',
-    );
+    return failed(NO_CODE_EXPORTS[scope]);
   }
   return ok(entries);
 }
 
 export function publicEntries(root: string): readonly ApiEntry[] {
-  return valueOrThrow(collectEntries(root));
+  return valueOrThrow(collectEntries(root, 'published'));
+}
+
+export function checkedEntries(root: string): readonly ApiEntry[] {
+  return valueOrThrow(collectEntries(root, 'all'));
 }
 
 function compilerOptions(root: string): Result<ts.CompilerOptions, ApiCheckError> {
@@ -438,7 +458,7 @@ export function checkRepository(
   rules: readonly ApiRule[] = API_RULES,
   reusable?: ReusableSources,
 ): ApiCheckReport {
-  const api = readPublicApi(root, publicEntries(root), reusable);
+  const api = readPublicApi(root, checkedEntries(root), reusable);
   const mirrored = mirroredDeclarations(api);
   const findings = rules
     .flatMap((rule) => rule.check(api))
