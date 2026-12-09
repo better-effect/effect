@@ -11,6 +11,7 @@ import {
   STRICT_BOOLEAN_SCOPE,
   STRICT_EQUAL_SPECS,
   TOOL_SCRIPT_TESTS,
+  TOOL_SCRIPTS,
   TS,
   UNREACHABLE_SPEC,
 } from './globs.ts';
@@ -26,8 +27,7 @@ import {
 
 export type PresetSource =
   | 'typescript-eslint/strict-type-checked'
-  | 'typescript-eslint/eslint-recommended'
-  | 'oxlint/correctness';
+  | 'typescript-eslint/eslint-recommended';
 
 export interface BorrowedRow {
   readonly id: string;
@@ -37,7 +37,6 @@ export interface BorrowedRow {
   readonly enabledBy?: PresetSource;
 }
 
-const ALL: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'oxlint']);
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const STRICT_BOOLEAN_OPTIONS = Object.freeze({
@@ -56,6 +55,8 @@ const SHADOW_OPTIONS = Object.freeze({
   ignoreFunctionTypeParameterNameValueShadow: true,
 });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
+const GUARD_COPY_TESTS_REASON =
+  'spec files are frozen paths; their guard copies move in a follow-up';
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
 const DEPTH_LIMIT = 3;
@@ -93,29 +94,14 @@ function specRule(id: string, options?: readonly unknown[]): BorrowedRow {
 }
 
 function limit(id: string, everywhere: number, library?: number): BorrowedRow {
-  const forOthers = (files: readonly string[], max: number): InternalSetting => ({
-    ...on(files, [max]),
-    hosts: ESLINT,
-  });
-  const oxlint = (max: number, files?: readonly string[]): InternalSetting => ({
-    gate: 'root',
-    level: 'error',
-    options: [{ max }],
-    hosts: OXLINT,
-    ...(files === undefined ? {} : { files }),
-  });
-  const narrower = library === undefined ? [] : [forOthers(LIB, library), oxlint(library, LIB)];
-  return {
-    id,
-    host: ALL,
-    internal: [forOthers(CODE, everywhere), oxlint(everywhere), ...narrower],
-  };
+  const narrower = library === undefined ? [] : [on(LIB, [library])];
+  return { id, host: ESLINT, internal: [on(CODE, [everywhere]), ...narrower] };
 }
 
 export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
   deepFreeze<BorrowedRow[]>([
-    plain('@typescript-eslint/no-explicit-any', ALL),
-    plain('@typescript-eslint/no-non-null-assertion', ALL),
+    plain('@typescript-eslint/no-explicit-any', ESLINT),
+    plain('@typescript-eslint/no-non-null-assertion', ESLINT),
     plain('@typescript-eslint/prefer-nullish-coalescing', ESLINT),
     plain('@typescript-eslint/prefer-readonly', ESLINT),
     {
@@ -142,17 +128,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       host: ESLINT,
       internal: [on(['packages/kernel/src/internal/context.ts'])],
     },
-    { ...plain('@typescript-eslint/no-implied-eval', ALL), ids: { oxlint: 'no-implied-eval' } },
-    {
-      id: 'import/consistent-type-specifier-style',
-      host: OXLINT,
-      internal: [on(TS, ['prefer-top-level'])],
-    },
-    {
-      id: 'import/no-namespace',
-      host: OXLINT,
-      internal: [on(TS), rootOff(UNREACHABLE_SPEC, UNREACHABLE_REASON)],
-    },
+    plain('@typescript-eslint/no-implied-eval', ESLINT),
     { id: 'import/no-cycle', host: OXLINT, internal: [on(TS, [{ ignoreTypes: true }])] },
     {
       id: 'no-restricted-syntax',
@@ -170,25 +146,19 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     limit('complexity', COMPLEXITY_LIMIT, LIBRARY_COMPLEXITY_LIMIT),
     limit('max-depth', DEPTH_LIMIT),
     {
-      id: '@typescript-eslint/method-signature-style',
-      host: ALL,
-      ids: { oxlint: 'typescript/method-signature-style' },
-      internal: [
-        on(TS, ['property']),
-        rootOff(
-          ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
-          'temporary until #2286 (DL-384)',
-        ),
-        rootOff(['packages/kernel/src/named-error.ts'], 'temporary until #2399 (DL-384)'),
-        rootOff(['packages/wire/src/wire.ts'], 'temporary until #2400 (DL-384)'),
-      ],
+      id: 'local/no-export-all',
+      host: OXLINT,
+      internal: [on(TS), CHANGED_ON],
     },
     {
-      id: 'local/no-export-all',
-      host: ALL,
+      id: 'local/no-guard-copy',
+      host: OXLINT,
       internal: [
-        { ...on(TS), hosts: OXLINT },
-        { ...CHANGED_ON, hosts: ESLINT },
+        on(CHANGED_SOURCES),
+        on(TOOL_SCRIPTS),
+        rootOff(TOOL_SCRIPT_TESTS, GUARD_COPY_TESTS_REASON),
+        { ...CHANGED_ON, files: [...CHANGED_SOURCES, ...TOOL_SCRIPTS] },
+        { gate: 'changed', level: 'off', files: TOOL_SCRIPT_TESTS },
       ],
     },
     {
@@ -227,8 +197,8 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [on(TS), testOff(TEMPLATE_TEXT_REASON)],
     },
     plain('oxc/no-accumulating-spread', OXLINT),
-    { id: 'unicorn/no-array-sort', host: OXLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
-    { id: 'unicorn/no-array-reverse', host: OXLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
+    { id: 'unicorn/no-array-sort', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
+    { id: 'unicorn/no-array-reverse', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     {
       id: 'import/no-default-export',
       host: ESLINT,

@@ -6,11 +6,17 @@ import { nodeIo } from './airlocks/node.ts';
 import { commandLineArgs, entryPath, workingDirectory, writeStderr } from './airlocks/process.ts';
 import { runBenchCommand } from './bench-command.ts';
 import { runCheckCommand, parseCheckArgs } from './check.ts';
+import { childCheck } from './check/child-check.ts';
 import { ExitCode } from './exit-codes.ts';
 import type { Io } from './ports.ts';
 import { loadProject } from './project.ts';
+import type { DetectEnv } from './polish/launchers.ts';
 import { REPORT_DIR } from './report.ts';
+import { choosePolish } from './upgrade/polish-choice.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
+import { propertyOf } from '@better-effect/kernel/guards';
+
+const NO_ENV: DetectEnv = Object.freeze({});
 
 export const COMMANDS: readonly string[] = Object.freeze(['upgrade', 'check', 'bench', 'report']);
 
@@ -34,8 +40,10 @@ async function runCheck(args: readonly string[], io: Io): Promise<ExitCode> {
   }
   const project = await loadProject(io.cwd, 'packages', io);
   const ask = io.ask;
-  const hooks =
-    ask === undefined ? undefined : { interaction: { interactive: io.interactive === true, ask } };
+  const hooks = {
+    check: childCheck,
+    ...(ask === undefined ? {} : { interaction: { interactive: io.interactive === true, ask } }),
+  };
   const outcome = await runCheckCommand(args, project, io, hooks);
   const text = `${outcome.lines.join('\n')}\n`;
   if (outcome.exitCode === ExitCode.USAGE || outcome.exitCode === ExitCode.INTERNAL) io.err(text);
@@ -49,8 +57,14 @@ async function runUpgrade(args: readonly string[], io: Io): Promise<ExitCode> {
     io.err(`${parsed.message}\n`);
     return ExitCode.USAGE;
   }
-  const code = await upgrade({ ...parsed.options, cwd: io.cwd }, io);
-  io.out(await summaryOf(code, parsed.options.reportDir, io));
+  const { polishHarness, ...options } = parsed.options;
+  const chosen =
+    polishHarness === undefined
+      ? undefined
+      : await choosePolish(polishHarness, io, io.env ?? NO_ENV);
+  if (chosen !== undefined) io.err(`${chosen.line}\n`);
+  const code = await upgrade({ ...options, cwd: io.cwd, ...chosen?.options }, io);
+  io.out(await summaryOf(code, options.reportDir, io));
   return code;
 }
 
@@ -61,10 +75,6 @@ const SITE_OUTCOMES: readonly string[] = Object.freeze([
   'defaulted',
   'fallback',
 ]);
-
-function propertyOf(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
-}
 
 function sitesLine(report: string): string {
   const parsed: unknown = JSON.parse(report);

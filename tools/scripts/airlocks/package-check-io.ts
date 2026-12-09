@@ -2,6 +2,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { airlock, ok, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { PackageCheckError } from '../package-check-error.ts';
+import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
 const MISSING_CODE = 'ENOENT';
 const NOT_DIRECTORY_CODE = 'ENOTDIR';
@@ -10,14 +11,9 @@ const ABSENT_SLOT_CODES: readonly (string | undefined)[] = Object.freeze([
   NOT_DIRECTORY_CODE,
 ]);
 
-function codeOf(thrown: unknown): string | undefined {
-  if (!(thrown instanceof Error) || !('code' in thrown)) return undefined;
-  return typeof thrown.code === 'string' ? thrown.code : undefined;
-}
-
 function classified(thrown: unknown): PackageCheckError {
-  const message = thrown instanceof Error ? thrown.message : String(thrown);
-  return new PackageCheckError({ message, code: codeOf(thrown) });
+  const message = errorMessage(thrown);
+  return new PackageCheckError({ message, code: errorCode(thrown) });
 }
 
 async function attempt<A>(read: () => A): Promise<Result<A, PackageCheckError>> {

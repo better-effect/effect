@@ -3,6 +3,9 @@ import {
   identifierText,
   isExportDeclaration,
   isInterface,
+  isPropertyAssignment,
+  isShorthandPropertyAssignment,
+  isStringLiteral,
   isTypeAlias,
   parseSource,
   visitChildren,
@@ -95,8 +98,8 @@ const NAMED_DECLARATION_GUARDS: readonly ((node: ts.Node) => boolean)[] = Object
   ts.isPropertyDeclaration,
   ts.isMethodSignature,
   ts.isMethodDeclaration,
-  ts.isPropertyAssignment,
-  ts.isShorthandPropertyAssignment,
+  isPropertyAssignment,
+  isShorthandPropertyAssignment,
   ts.isParameter,
   ts.isVariableDeclaration,
   ts.isFunctionDeclaration,
@@ -133,7 +136,7 @@ function isScopeOptionsMember(node: ts.Node): boolean {
 }
 
 function isScopeCallOptions(node: ts.Node): boolean {
-  if (!ts.isPropertyAssignment(node) && !ts.isShorthandPropertyAssignment(node)) {
+  if (!isPropertyAssignment(node) && !isShorthandPropertyAssignment(node)) {
     return false;
   }
   const literal = node.parent;
@@ -181,9 +184,9 @@ export function onExitCodeHits(file: string, text: string, firstLine: number): H
 export function isMappingDataKey(node: ts.Node): boolean {
   const parent = node.parent;
   return (
-    ts.isStringLiteral(node) &&
+    isStringLiteral(node) &&
     node.text === ON_EXIT.word &&
-    ts.isPropertyAssignment(parent) &&
+    isPropertyAssignment(parent) &&
     parent.initializer === node &&
     MAPPING_DATA_KEYS.includes(identifierText(parent.name) ?? '')
   );

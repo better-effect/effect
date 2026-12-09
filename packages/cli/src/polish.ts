@@ -7,6 +7,7 @@ import { formatFinding } from './check/output.ts';
 import { PolishGitError, PolishHarnessVersionError } from './polish/errors.ts';
 import type { Ports } from './ports.ts';
 import type { CheckResult } from './types.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze({
   polishStallLimit: 3,
@@ -26,8 +27,8 @@ export interface PolishHarness {
   readonly name: HarnessName;
   readonly promptFile: string;
   readonly promptHash: string;
-  version: () => Promise<string>;
-  fix: (request: PolishRequest) => Promise<void>;
+  version(): Promise<string>;
+  fix(request: PolishRequest): Promise<void>;
 }
 
 export interface FileChange {
@@ -37,10 +38,10 @@ export interface FileChange {
 }
 
 export interface PolishGit {
-  head: (cwd: string) => Promise<string>;
-  changes: (cwd: string) => Promise<readonly FileChange[]>;
-  commit: (cwd: string, message: string) => Promise<string>;
-  discard: (cwd: string) => Promise<void>;
+  head(cwd: string): Promise<string>;
+  changes(cwd: string): Promise<readonly FileChange[]>;
+  commit(cwd: string, message: string): Promise<string>;
+  discard(cwd: string): Promise<void>;
 }
 
 export interface PolishBatch {
@@ -51,7 +52,7 @@ export interface PolishBatch {
 export interface PolishDeps {
   readonly harness: PolishHarness;
   readonly git: PolishGit;
-  batch: () => Promise<PolishBatch>;
+  batch(): Promise<PolishBatch>;
   readonly markedTests?: ReadonlySet<string>;
 }
 
@@ -108,10 +109,6 @@ const weakMatchers = (): RegExp =>
   /\.(?:toBeTruthy|toBeFalsy|toBeDefined)\(|\bexpect\.(?:anything|any)\(/g;
 
 const countOf = (text: string, pattern: RegExp): number => text.match(pattern)?.length ?? 0;
-
-function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
 
 function assertionLines(text: string): Map<string, number> {
   const lines = new Map<string, number>();
@@ -346,7 +343,7 @@ export async function runPolish(
   const probed = await attempt(async () => harness.version());
   if (!probed.ok) {
     return panic(
-      new PolishHarnessVersionError({ harness: harness.name, message: messageOf(probed.error) }),
+      new PolishHarnessVersionError({ harness: harness.name, message: errorMessage(probed.error) }),
     );
   }
   const harnessVersion = probed.value;

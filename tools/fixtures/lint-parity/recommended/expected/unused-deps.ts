@@ -1,10 +1,10 @@
 import { op } from '@better-effect/core';
 
 interface Db {
-  read: () => Promise<string>;
+  read(): Promise<string>;
 }
 interface Clock {
-  now: () => number;
+  now(): number;
 }
 
 export const stamp = op<{ deps: { db: Db; clock: Clock } }>('stamp')(async ({ deps }) => {

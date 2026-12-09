@@ -5,7 +5,6 @@ import {
   CONFIG_REJECTION,
   FOLDERS,
   HOSTS,
-  TYPED_HOSTS,
   completedViolation,
   fixturesRoot,
   key,
@@ -58,26 +57,29 @@ describe('lint hosts', () => {
     ).toEqual([]);
   });
 
-  it('[LH-13] string-typed handler of setTimeout is reported by the typed hosts', () => {
-    for (const host of TYPED_HOSTS) {
-      const run = runFor(key(host, 'violations'));
-      const verdict = violationVerdict(
-        host,
-        run,
-        'implied-eval-variable.ts',
-        '@typescript-eslint/no-implied-eval',
-      );
-      expect(verdict).toEqual(completedViolation(host));
-    }
+  it('[LH-13] string-typed handler of setTimeout is reported by ESLint only', () => {
+    const file = 'implied-eval-variable.ts';
+    const rule = '@typescript-eslint/no-implied-eval';
+    expect(violationVerdict('eslint', runFor(key('eslint', 'violations')), file, rule)).toEqual(
+      completedViolation('eslint'),
+    );
+    expect(violationVerdict('oxlint', runFor(key('oxlint', 'violations')), file, rule)).toEqual({
+      host: 'oxlint',
+      problems: [],
+      reported: false,
+    });
   });
 
-  it('[LH-1782-04] [regression] a switch on a kind without a default is an error in the typed hosts', async () => {
-    for (const host of TYPED_HOSTS) {
-      const file = 'nonexhaustive-kind-switch.ts';
-      const run = await runHost(host, `${fixturesRoot}/violations/${file}`);
-      const verdict = violationVerdict(host, run, file, '@better-effect/no-nonexhaustive-switch');
-      expect(verdict).toEqual(completedViolation(host));
-    }
+  it('[LH-1782-04] [regression] a switch on a kind without a default is an error in oxlint', async () => {
+    const file = 'nonexhaustive-kind-switch.ts';
+    const run = await runHost('oxlint', `${fixturesRoot}/violations/${file}`);
+    const verdict = violationVerdict(
+      'oxlint',
+      run,
+      file,
+      '@better-effect(no-nonexhaustive-switch)',
+    );
+    expect(verdict).toEqual(completedViolation('oxlint'));
   });
 
   it('[LH-07][regression] code that follows the rules passes every host', () => {

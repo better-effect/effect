@@ -19,10 +19,7 @@ import type {
 
 export interface Template {
   readonly path: GeneratedModuleId;
-  text: (options: {
-    readonly importStyle: ImportStyle;
-    readonly extension: ImportExtension;
-  }) => string;
+  text(options: { readonly importStyle: ImportStyle; readonly extension: ImportExtension }): string;
 }
 
 export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.freeze({
