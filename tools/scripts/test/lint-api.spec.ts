@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { checkRepository, formatFinding, publicEntries } from '../lint-api.ts';
+import { formatFinding, publicEntries } from '../lint-api.ts';
 import type { PublicApi } from '../lint-api.ts';
 import { signalInOptions } from '../lint-api/signal-in-options.ts';
 import {
@@ -22,9 +22,9 @@ import {
   required,
   shippedEntries,
   sourceShape,
-  thrownBy,
 } from './support/lint-api-spec-helpers.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { entriesOk, reportOk } from './support/lint-api-entries.ts';
 
 describe('lint-api', () => {
   afterEach(removeFixtureRoots);
@@ -40,7 +40,7 @@ describe('lint-api', () => {
           'export const LIMIT = 3;',
         ),
       });
-      const report = checkRepository(root, []);
+      const report = reportOk(root, []);
       expect(entryNames(report)).toEqual([{ packageName: '@better-effect/demo', subpath: '.' }]);
       const shared = { packageName: '@better-effect/demo', kind: 'function', file: INDEX_FILE };
       expect(report.signatures.map(brief)).toEqual([
@@ -79,7 +79,7 @@ describe('lint-api', () => {
         'export function leadUnion(limit: number | undefined = 3, source: string): void {}',
         'export function tailAnn(source: string, limit: number = 3): void {}',
       );
-      const report = checkRepository(createFixtureRoot({ demo: source }), []);
+      const report = reportOk(createFixtureRoot({ demo: source }), []);
       const sourceParameter = { name: 'source', typeText: 'string', optional: false };
       const leading = [
         { name: 'limit', typeText: 'number | undefined', optional: false },
@@ -115,7 +115,7 @@ describe('lint-api', () => {
           'export interface PickOptions { readonly trim?: boolean }',
         ),
       });
-      const report = checkRepository(root, []);
+      const report = reportOk(root, []);
       expect(
         report.signatures.map(({ name, line, parameters }) => [name, line, parameters.length]),
       ).toEqual([
@@ -150,7 +150,7 @@ describe('lint-api', () => {
           },
         },
       });
-      const report = checkRepository(root, []);
+      const report = reportOk(root, []);
       expect(report.signatures.map(({ name, kind }) => ({ name, kind }))).toEqual([
         { name: 'Base.start', kind: 'method' },
         { name: 'Clock.sleep', kind: 'method' },
@@ -180,7 +180,7 @@ describe('lint-api', () => {
           },
         },
       });
-      const report = checkRepository(root, []);
+      const report = reportOk(root, []);
       expect(report.signatures.map(({ name, file, line }) => ({ name, file, line }))).toEqual([
         { name: 'start', file: 'packages/demo/src/run.ts', line: 1 },
       ]);
@@ -213,7 +213,7 @@ describe('lint-api', () => {
         ),
         hidden: privatePackage,
       });
-      const report = checkRepository(root, []);
+      const report = reportOk(root, []);
       const entry = (name: string, subpath: string, file: string): unknown => ({
         packageName: `@better-effect/${name}`,
         subpath,
@@ -244,7 +244,7 @@ describe('lint-api', () => {
         demo: lines('export function good(): void {}', 'export function bad(): void {}'),
       });
       const seen: PublicApi[] = [];
-      const report = checkRepository(root, [
+      const report = reportOk(root, [
         reporting('flag', 'bad', 'rename it to good'),
         reporting('early', 'good', 'first'),
         recorder(seen),
@@ -274,7 +274,7 @@ describe('lint-api', () => {
         { private: true, exports: { '.': sourceShape('index') } },
         'export function abortWhen(cancelCall: AbortSignal): void {}\n',
       );
-      const report = checkRepository(createFixtureRoot({ hidden }), [signalInOptions]);
+      const report = reportOk(createFixtureRoot({ hidden }), [signalInOptions]);
       expect(entryNames(report)).toStrictEqual([
         { packageName: '@better-effect/hidden', subpath: '.' },
       ]);
@@ -305,13 +305,23 @@ describe('lint-api', () => {
           exports: { '.': './src/index.ts', './internal': './src/internal.ts' },
         },
       });
-      const report = checkRepository(root, [signalInOptions]);
+      const report = reportOk(root, [signalInOptions]);
       expect(report.findings).toStrictEqual([]);
       expect(entryNames(report)).toStrictEqual([
         { packageName: '@better-effect/demo', subpath: '.' },
       ]);
       expect(report.signatures.map(({ name }) => name)).toStrictEqual(['one']);
-      expect(publicEntries(root).map(({ subpath }) => subpath)).toStrictEqual(['.']);
+      expect(entriesOk(root).map(({ subpath }) => subpath)).toStrictEqual(['.']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[ACL-54] publicEntries of a folder with no code exports is a failure, not a throw',
+    () => {
+      const empty = createFixtureRoot({ hidden: privatePackage });
+      expect(() => publicEntries(empty)).not.toThrow();
+      expect(publicEntries(empty).kind).toBe('failure');
     },
     CHECK_TIMEOUT_MS,
   );
@@ -321,12 +331,14 @@ describe('lint-api', () => {
     () => {
       const mixed = createFixtureRoot({ demo: ONE, hidden: privatePackage });
       expect(
-        publicEntries(mixed).map(({ packageName, subpath }) => ({ packageName, subpath })),
+        entriesOk(mixed).map(({ packageName, subpath }) => ({ packageName, subpath })),
       ).toStrictEqual([{ packageName: '@better-effect/demo', subpath: '.' }]);
       const allPrivate = createFixtureRoot({ hidden: privatePackage });
-      const error = thrownBy(() => publicEntries(allPrivate));
-      expect(error.name).toBe('ApiCheckError');
-      expect(error.message).toContain('no published package');
+      const result = publicEntries(allPrivate);
+      expect(result.kind).toBe('failure');
+      const error = result.kind === 'failure' ? result.error : undefined;
+      expect(error?.name).toBe('ApiCheckError');
+      expect(error?.message).toContain('no published package');
     },
     CHECK_TIMEOUT_MS,
   );
@@ -343,7 +355,7 @@ describe('lint-api', () => {
           exports: { '.': './src/index.ts', './internals': './src/internals.ts' },
         },
       });
-      const report = checkRepository(root, [signalInOptions]);
+      const report = reportOk(root, [signalInOptions]);
       expect(entryNames(report).map(({ subpath }) => subpath)).toStrictEqual(['.', './internals']);
       expect(report.findings.map(({ file, name }) => ({ file, name }))).toStrictEqual([
         { file: 'packages/demo/src/internals.ts', name: 'abortWhen' },
@@ -357,11 +369,11 @@ describe('lint-api', () => {
     () => {
       const expected = shippedEntries();
       expect(expected.length).toBeGreaterThan(0);
-      const report = checkRepository(REPO_ROOT);
+      const report = reportOk(REPO_ROOT);
       expect([...entryNames(report)].toSorted(byEntry)).toEqual([...expected].toSorted(byEntry));
       expect(report.findings.map(formatFinding)).toEqual([]);
       const seen: PublicApi[] = [];
-      const read = checkRepository(REPO_ROOT, [recorder(seen)]);
+      const read = reportOk(REPO_ROOT, [recorder(seen)]);
       expect(read.signatures.length).toBeGreaterThan(0);
       const { program } = at(seen, 0);
       const unread = read.entries.filter(

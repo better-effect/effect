@@ -15,10 +15,11 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { panic, settleSync } from '@better-effect/kernel';
 import ts from 'typescript';
-import { SOURCE_CONDITION, publicEntries } from '../lint-api.ts';
+import { SOURCE_CONDITION } from '../lint-api.ts';
 import type { ApiEntry } from '../lint-api.ts';
 import { ManifestError, buildManifest, main, renderLlms } from '../llms.ts';
 import type { ApiManifest, ManifestExport } from '../llms.ts';
+import { entriesOk } from './support/lint-api-entries.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import type { FixturePackage } from './support/lint-api-root.ts';
 
@@ -472,7 +473,7 @@ describe('llms command', () => {
 describe('llms on the repository', () => {
   it('[LL-09] on the repository the manifest lists the whole public surface with the shipped values (valid) [CC-15]', () => {
     const manifest = buildManifest(REPO_ROOT);
-    const entries = publicEntries(REPO_ROOT);
+    const entries = entriesOk(REPO_ROOT);
     expect(manifest.packages.map((found) => found.name)).toEqual(
       [...new Set(entries.map((entry) => entry.packageName))].toSorted(),
     );

@@ -2,11 +2,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
 import { NamedError, panic, settleSync } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
 import ts from 'typescript';
 import { publicEntries, readPublicApi } from './lint-api.ts';
 import type { ApiEntry } from './lint-api.ts';
 import { isTypeOnly } from './lint-api-symbols.ts';
-import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
+import { errorMessage, isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 import { isIdentifier, isStringLiteral } from './airlocks/ts-nodes.ts';
 import {
   isCallExpression,
@@ -355,9 +356,17 @@ function packageOf(
   };
 }
 
+function apiFailure(result: Result<unknown, { readonly message: string }>): never {
+  return panic(new ManifestError({ message: outcomeMessage(result) }));
+}
+
 export function buildManifest(root: string): ApiManifest {
-  const entries = publicEntries(root);
-  const { program } = readPublicApi(root, entries);
+  const found = publicEntries(root);
+  if (found.kind !== 'ok') return apiFailure(found);
+  const entries = found.value;
+  const api = readPublicApi(root, entries);
+  if (api.kind !== 'ok') return apiFailure(api);
+  const { program } = api.value;
   const context: Context = { program, checker: program.getTypeChecker(), active: new Set() };
   const byPackage = Map.groupBy(entries, (entry) => entry.packageName);
   const packages = [...byPackage]

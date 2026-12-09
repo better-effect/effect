@@ -2,7 +2,6 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { causeOf, ok, op, panic, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
-import { treeFailures } from './airlocks/export-drift-io.ts';
 import { TreeError } from './export-drift-error.ts';
 import type { ExportMigrationError } from './export-migration-error.ts';
 import { releaseExports } from './export-drift-release.ts';
@@ -124,11 +123,13 @@ function section(title: string, entries: readonly string[]): readonly string[] {
   return [`${title}: ${String(sorted.length)}`, ...sorted.map((entry) => `  ${entry}`)];
 }
 
-async function report({ root, upstream, pin }: Options): Promise<Result<string, Failure>> {
+function report({ root, upstream, pin }: Options): Result<string, Failure> {
   const found = tablesOf(root);
   if (found.kind !== 'ok') return found;
   const tables = found.value;
-  const read = await treeFailures(() => releaseExports(readPinnedTree(upstream, pin)));
+  const tree = readPinnedTree(upstream, pin);
+  if (tree.kind !== 'ok') return tree;
+  const read = releaseExports(tree.value);
   if (read.kind !== 'ok') return read;
   const release = read.value;
   const lacking = [...tables.keys()].filter((id) => !release.has(id));
@@ -159,7 +160,7 @@ function problem(error: unknown, args: readonly string[], cwd: string): string {
 
 const program = (args: readonly string[], cwd: string): Op<string, Failure> =>
   op<{ errors: Failure }>('export-drift')(async (ctx) => {
-    const result = await report(options(args, cwd));
+    const result = await Promise.resolve(report(options(args, cwd)));
     if (result.kind === 'ok') return result.value;
     return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });

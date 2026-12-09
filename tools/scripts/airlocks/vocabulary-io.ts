@@ -16,6 +16,6 @@ export function compileRegExp(source: string): SyncResult<RegExp, SyntaxError> {
   );
 }
 
-export function guardedRun(execute: () => number): SyncResult<number, VocabularyError> {
+export function checkVocabulary(execute: () => number): SyncResult<number, VocabularyError> {
   return airlockSync(execute, (thrown) => (thrown instanceof VocabularyError ? thrown : undefined));
 }

@@ -1,4 +1,3 @@
-import { err, ok, settleSync } from '@better-effect/core';
 import type { SyncResult } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import {
@@ -6,7 +5,6 @@ import {
   parseJson,
   pathKind,
   readText,
-  valueOrThrow,
 } from '../../../packages/tools/banned-words/src/airlocks/banned-words-io.ts';
 import type { DirectoryEntry } from '../../../packages/tools/banned-words/src/airlocks/banned-words-io.ts';
 import { AllowListError } from '../../../packages/tools/banned-words/src/errors.ts';
@@ -63,15 +61,5 @@ describe('banned-words airlocks', () => {
     expect(result.kind).toBe('failure');
     expect(messageOf(result)).toBe('x');
     expect(result.kind === 'failure' && result.error instanceof AllowListError).toBe(true);
-  });
-
-  it('[BWIO-08] valueOrThrow gives the value of ok and throws the defect it got (exceptional)', () => {
-    expect(valueOrThrow(ok(5))).toBe(5);
-    const defect = new Error('disk failure');
-    const outcome = settleSync(() => valueOrThrow({ kind: 'defect', defect }));
-    expect(outcome.kind === 'defect' && outcome.defect === defect).toBe(true);
-    const failure = new AllowListError({ message: 'bad list' });
-    const failed = settleSync(() => valueOrThrow(err(failure)));
-    expect(failed.kind === 'defect' && failed.defect === failure).toBe(true);
   });
 });

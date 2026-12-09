@@ -1,4 +1,4 @@
-import { err, ok } from '@better-effect/kernel';
+import { causeOf, err, ok, panic } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import path from 'node:path';
 import {
@@ -8,7 +8,6 @@ import {
   parseSource,
   pathKind,
   readText,
-  valueOrThrow,
   visitChildren,
 } from './airlocks/banned-words-io.ts';
 import type { DirectoryEntry } from './airlocks/banned-words-io.ts';
@@ -330,7 +329,8 @@ export function main(args: readonly string[], cwd: string, today: string = today
     console.error(result.error.message);
     return 2;
   }
-  const findings = valueOrThrow(result);
+  if (result.kind !== 'ok') return panic(causeOf(result));
+  const findings = result.value;
   if (args.includes('--json')) {
     console.log(JSON.stringify(findings));
   } else {
