@@ -54,6 +54,17 @@ const OUTCOME_LOSS_BAN = Object.freeze({
   docRow: 'lint-and-tooling-plan §4.2',
 } as const);
 
+const DROPPED_VALUE_BAN = Object.freeze({
+  internal: Object.freeze([CHANGED_ON]),
+  goal: 'Borrowed: no value or cause is dropped in a promise executor or a rethrow (G1)',
+  needs: 'syntax',
+  fix: 'none',
+  letter: 'S',
+  kind: 'borrowed',
+  status: 'built',
+  docRow: 'kernel-types and lint-strictness review of 5 Dec 2026 (epic #1747)',
+} as const);
+
 const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
@@ -1683,6 +1694,24 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       ...OUTCOME_LOSS_BAN,
       what: 'The executor of `new Promise` is `async`, so a throw inside it is not a rejection and the promise stays pending',
       how: 'Remove `async` from the executor, or write an `async` function and return its promise',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-promise-executor-return',
+      ...DROPPED_VALUE_BAN,
+      severity: 'error',
+      what: 'The executor of `new Promise` returns a value, which is ignored, so the promise is never resolved with it',
+      how: 'Call `resolve(value)` inside a block body and return nothing',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'preserve-caught-error',
+      ...DROPPED_VALUE_BAN,
+      severity: 'warn',
+      what: 'A `throw` inside `catch` drops the caught error, so the original failure is lost',
+      how: 'Pass the caught error as `{ cause: error }` to the new error',
     }),
   ),
   Object.freeze(

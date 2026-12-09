@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 97 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 99 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -806,6 +806,13 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 - Run the ops through the core combinator instead of the `Promise` one
   - Fix: Replace the call with `use(<combinator>([...]))` of the matching core combinator
 
+## no-promise-executor-return
+
+Severity: error. Autofix: none. Presets: strict. A configured third-party rule.
+
+- The executor of `new Promise` returns a value, which is ignored, so the promise is never resolved with it
+  - Fix: Call `resolve(value)` inside a block body and return nothing
+
 ## no-raw-library-call
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -1019,6 +1026,13 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first
 - this directive turns `no-weakmap-side-table` off without an owner decision id
   - Fix: add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property
+
+## preserve-caught-error
+
+Severity: warn. Autofix: none. Presets: strict. A configured third-party rule.
+
+- A `throw` inside `catch` drops the caught error, so the original failure is lost
+  - Fix: Pass the caught error as `{ cause: error }` to the new error
 
 ## race-semantics
 
