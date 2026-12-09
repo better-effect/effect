@@ -1,10 +1,15 @@
 import { join, posix, relative, sep } from 'node:path';
 import { NamedError, panic } from '@better-effect/core';
-import { writeAtomic } from './atomic-write.ts';
+import { cleanTsconfigs, packageManager, writeManifest } from './deps-manifest.ts';
+import type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
+import { isRecord, isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
 import type { Ports } from './ports.ts';
-import { isNote, planScript, removeTsconfigPlugins, TOOLING_BINARIES } from './tooling-cleanup.ts';
+import { isNote, planScript, TOOLING_BINARIES } from './tooling-cleanup.ts';
 import type { ScriptEdit } from './tooling-cleanup.ts';
 import type { DependencyChange, ProjectInfo, ToolingChange } from './types.ts';
+
+export { isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
+export type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
 
 export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
   '@better-effect/core': '0.1.0-alpha.0',
@@ -15,46 +20,6 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze(
   '@better-effect/kit': '0.1.0-alpha.0',
   '@better-effect/schema': '0.1.0-alpha.0',
 });
-
-export const ZOD_RANGE = '^4.6.7';
-
-export function isZodSpecifier(specifier: string): boolean {
-  return specifier === 'zod' || specifier.startsWith('zod/');
-}
-
-export type DepSource =
-  | { readonly kind: 'registry' }
-  | {
-      readonly kind: 'tarballs';
-      readonly dir: string;
-      readonly files: readonly string[];
-    };
-
-export interface UsedImport {
-  readonly specifier: string;
-  readonly production: boolean;
-}
-
-export interface DependencyPlan {
-  readonly packageJsonPath: string;
-  readonly changes: readonly DependencyChange[];
-  readonly install: boolean;
-  readonly kept?: readonly string[];
-  readonly tooling?: readonly ToolingChange[];
-  readonly scriptEdits?: readonly ScriptEdit[];
-  readonly removedTooling?: readonly string[];
-  readonly notes?: readonly string[];
-}
-
-export interface DependencyOutcome {
-  readonly changes: readonly DependencyChange[];
-  readonly installCode: number | undefined;
-  readonly installOutput: string;
-  readonly tooling?: readonly ToolingChange[];
-  readonly exitCode: 0 | 7;
-}
-
-export const PACKAGE_JSON = 'package.json';
 
 const SCOPE_PREFIX = '@better-effect/';
 const KIT_PACKAGE = '@better-effect/kit';
@@ -73,10 +38,6 @@ const TOP_LEVEL_FIELDS = Object.freeze([
   'overrides',
   'resolutions',
 ] as const);
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function entriesOf(
   packageJson: Readonly<Record<string, unknown>>,
@@ -318,173 +279,6 @@ function planToolingCleanup(
     });
   }
   return { tooling, scriptEdits: edits, removedTooling };
-}
-
-function indentOf(text: string): string {
-  return /^([ \t]+)\S/m.exec(text)?.[1] ?? '  ';
-}
-
-function isSorted(keys: readonly string[]): boolean {
-  return keys.every((key, index) => index === 0 || (keys[index - 1] ?? '') <= key);
-}
-
-function sortedIfSorted(
-  existing: Readonly<Record<string, unknown>>,
-  added: Readonly<Record<string, string>>,
-): Record<string, unknown> {
-  const merged: Record<string, unknown> = { ...existing };
-  const addedNames = Object.keys(added).toSorted();
-  for (const name of addedNames) merged[name] = added[name];
-  if (!isSorted(Object.keys(existing))) return merged;
-  return Object.fromEntries(
-    Object.entries(merged).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-  );
-}
-
-function pnpmWithout(pnpm: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
-  return Object.fromEntries(
-    Object.entries(pnpm).filter(([key, value]) => !(key === 'overrides' && isEmptyRecord(value))),
-  );
-}
-
-function isEmptyRecord(value: unknown): boolean {
-  return isRecord(value) && Object.keys(value).length === 0;
-}
-
-function dropEntry(
-  holder: Readonly<Record<string, unknown>>,
-  key: string,
-  name: string,
-): Readonly<Record<string, unknown>> {
-  const map = holder[key];
-  if (!isRecord(map)) return holder;
-  const rest = Object.fromEntries(Object.entries(map).filter(([entry]) => entry !== name));
-  return { ...holder, [key]: rest };
-}
-
-function withRemovals(
-  manifest: Readonly<Record<string, unknown>>,
-  removed: readonly DependencyChange[],
-): Record<string, unknown> {
-  let top: Readonly<Record<string, unknown>> = manifest;
-  let pnpm: Readonly<Record<string, unknown>> = isRecord(manifest['pnpm']) ? manifest['pnpm'] : {};
-  for (const change of removed) {
-    if (change.field === 'pnpm.overrides') pnpm = dropEntry(pnpm, 'overrides', change.name);
-    else top = dropEntry(top, change.field, change.name);
-  }
-  const touched = new Set<string>(removed.map((change) => change.field.split('.')[0] ?? ''));
-  const withPnpm = {
-    ...top,
-    ...(isRecord(manifest['pnpm']) ? { pnpm: pnpmWithout(pnpm) } : {}),
-  };
-  return Object.fromEntries(
-    Object.entries(withPnpm).filter(([key, value]) => !(touched.has(key) && isEmptyRecord(value))),
-  );
-}
-
-function withScriptEdits(
-  manifest: Record<string, unknown>,
-  edits: readonly ScriptEdit[],
-): Record<string, unknown> {
-  const scripts = manifest['scripts'];
-  if (edits.length === 0 || !isRecord(scripts)) return manifest;
-  const next: Record<string, unknown> = {};
-  for (const [name, command] of Object.entries(scripts)) {
-    const edit = edits.find((candidate) => candidate.name === name);
-    if (edit === undefined) next[name] = command;
-    else if (edit.command !== undefined) next[name] = edit.command;
-  }
-  if (Object.keys(next).length > 0) return { ...manifest, scripts: next };
-  return Object.fromEntries(Object.entries(manifest).filter(([key]) => key !== 'scripts'));
-}
-
-function applyToManifest(
-  manifest: Readonly<Record<string, unknown>>,
-  changes: readonly DependencyChange[],
-  edits: readonly ScriptEdit[] = [],
-): Record<string, unknown> {
-  const result = withScriptEdits(
-    withRemovals(
-      manifest,
-      changes.filter((change) => change.action === 'removed'),
-    ),
-    edits,
-  );
-  for (const field of ['dependencies', 'devDependencies'] as const) {
-    const added: Record<string, string> = {};
-    for (const change of changes) {
-      if (change.action === 'added' && change.field === field) added[change.name] = change.spec;
-    }
-    if (Object.keys(added).length === 0) continue;
-    const existing = isRecord(result[field]) ? result[field] : {};
-    result[field] = sortedIfSorted(existing, added);
-  }
-  return result;
-}
-
-type Manager = 'pnpm' | 'yarn' | 'npm' | 'bun';
-
-const LOCKFILES: Readonly<Record<string, Manager>> = Object.freeze({
-  'pnpm-lock.yaml': 'pnpm',
-  'yarn.lock': 'yarn',
-  'package-lock.json': 'npm',
-  'bun.lock': 'bun',
-  'bun.lockb': 'bun',
-});
-
-async function packageManager(
-  project: ProjectInfo,
-  manifest: Readonly<Record<string, unknown>>,
-  ports: Ports,
-): Promise<Manager> {
-  for (const [lockfile, manager] of Object.entries(LOCKFILES)) {
-    if (await ports.fs.exists(join(project.cwd, lockfile))) return manager;
-  }
-  const declared = manifest['packageManager'];
-  const name = typeof declared === 'string' ? declared.split('@')[0] : undefined;
-  return name === 'pnpm' || name === 'yarn' || name === 'bun' ? name : 'npm';
-}
-
-async function cleanTsconfigs(
-  project: ProjectInfo,
-  removedTooling: readonly string[],
-  ports: Ports,
-): Promise<readonly ToolingChange[]> {
-  if (removedTooling.length === 0) return [];
-  const names = new Set(removedTooling);
-  const tsconfigName = /^(tsconfig(\..+)?|jsconfig)\.json$/;
-  const changes: ToolingChange[] = [];
-  for (const file of [...(await ports.fs.list(project.cwd))].toSorted()) {
-    if (!tsconfigName.test(file)) continue;
-    const path = join(project.cwd, file);
-    const text = await ports.fs.readText(path);
-    const result = removeTsconfigPlugins(file, text, names);
-    if (result.removed.length === 0) continue;
-    await writeAtomic(ports, path, result.text);
-    for (const name of result.removed) {
-      changes.push({
-        kind: 'tsconfig-plugin-removed',
-        file,
-        name,
-        before: name,
-        reason: 'compilerOptions.plugins entry of a removed package',
-      });
-    }
-  }
-  return changes;
-}
-
-async function writeManifest(
-  path: string,
-  text: string,
-  parsed: Readonly<Record<string, unknown>>,
-  plan: DependencyPlan,
-  ports: Ports,
-): Promise<void> {
-  const edits = plan.scriptEdits ?? [];
-  if (plan.changes.length === 0 && edits.length === 0) return;
-  const next = JSON.stringify(applyToManifest(parsed, plan.changes, edits), null, indentOf(text));
-  await writeAtomic(ports, path, text.endsWith('\n') ? `${next}\n` : next);
 }
 
 export async function applyDependencies(
