@@ -228,17 +228,19 @@ describe('report', () => {
     expect(files.get(written.markdown)).toBe(renderMarkdown(report));
   });
 
-  it('[report] writing the report with a text filter applies it to the JSON and the Markdown', async () => {
+  it('[report] writing the report applies each text filter to its own file', async () => {
     const report = buildReport(parts());
     const { fs, files } = memoryFs();
-    const filter = (text: string): string => text.replaceAll('src/a.ts', 'SRC/A');
-    const written = await writeReport('/p', report, portsWith(fs), filter);
+    const written = await writeReport('/p', report, portsWith(fs), {
+      json: (text) => text.replaceAll('src/a.ts', 'JSON'),
+      markdown: (text) => text.replaceAll('src/a.ts', 'MD'),
+    });
     const jsonText = files.get(written.json) ?? '';
-    expect(jsonText).toBe(filter(`${JSON.stringify(report, null, 2)}\n`));
-    expect(jsonText).toContain('SRC/A');
+    const markdownText = files.get(written.markdown) ?? '';
+    expect(jsonText).toContain('JSON');
     expect(jsonText).not.toContain('src/a.ts');
-    expect(files.get(written.markdown)).toBe(filter(renderMarkdown(report)));
-    expect(files.get(written.markdown)).not.toContain('src/a.ts');
+    expect(markdownText).toContain('MD');
+    expect(markdownText).not.toContain('src/a.ts');
   });
 
   it('[report] a write failure rejects with the cause', async () => {

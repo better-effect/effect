@@ -1643,7 +1643,10 @@ export interface Worktree {
 }
 
 // @public (undocumented)
-export function writeReport(dir: string, report: MigrationReport, ports: Ports): Promise<{
+export function writeReport(dir: string, report: MigrationReport, ports: Ports, scrub?: {
+    readonly json: (text: string) => string;
+    readonly markdown: (text: string) => string;
+}): Promise<{
     readonly json: string;
     readonly markdown: string;
 }>;

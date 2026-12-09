@@ -1,6 +1,7 @@
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
+import { notImplementedText } from '../airlocks/not-implemented.ts';
 import type { Ports } from '../ports.ts';
 
 interface Swap {
@@ -18,7 +19,6 @@ export interface Portable {
   readonly root: string;
   readonly text: (value: string) => string;
   readonly scrub: <T>(value: T) => T;
-  /** JSON text with every absolute path of this machine made relative, keys and values alike. */
   readonly scrubJson: (json: string) => string;
 }
 
@@ -117,8 +117,6 @@ export async function portableOf(
     root: root === '' ? '.' : root,
     text,
     scrub: <T>(value: T): T => walk(value, text),
-    scrubJson: (json: string): string => {
-      throw notImplemented(json);
-    },
+    scrubJson: notImplementedText,
   };
 }

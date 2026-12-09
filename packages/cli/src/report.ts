@@ -1,4 +1,6 @@
 import { unreachable } from '@better-effect/core';
+// eslint-disable-next-line import/no-extraneous-dependencies, node/no-unpublished-import -- RED stub, GREEN removes the import
+import { notImplemented } from '@better-effect/kernel';
 import { join } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
 import type { Ports } from './ports.ts';
@@ -373,9 +375,12 @@ export async function writeReport(
   dir: string,
   report: MigrationReport,
   ports: Ports,
-  scrubText?: (text: string) => string,
+  scrub?: {
+    readonly json: (text: string) => string;
+    readonly markdown: (text: string) => string;
+  },
 ): Promise<{ readonly json: string; readonly markdown: string }> {
-  if (scrubText !== undefined) throw notImplemented(dir, report, ports, scrubText);
+  if (scrub !== undefined) return notImplemented();
   const json = join(dir, REPORT_DIR, 'report.json');
   const markdown = join(dir, REPORT_DIR, 'report.md');
   await writeAtomic(ports, json, `${JSON.stringify(report, null, 2)}\n`);
