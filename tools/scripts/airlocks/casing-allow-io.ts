@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { airlockSync } from '@better-effect/kernel';
-import type { SyncResult } from '@better-effect/core';
+import type { SyncResult } from '@better-effect/kernel';
 import { CASING_ALLOW_FILE, CasingAllowError } from '../lint-api-casing-allow-error.ts';
 
 export function readJsonFile(file: string): SyncResult<unknown, CasingAllowError> {

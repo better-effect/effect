@@ -107,6 +107,7 @@
   "packages/wire/src/index.ts",
   "packages/wire/src/wire.ts",
   "tools/scripts/airlocks/api-report-io.ts",
+  "tools/scripts/airlocks/casing-allow-io.ts",
   "tools/scripts/airlocks/export-drift-io.ts",
   "tools/scripts/airlocks/ts-nodes.ts",
   "tools/scripts/api-report-error.ts",
