@@ -10,6 +10,7 @@ import { series } from './stats.ts';
 import type { Series } from './stats.ts';
 import { runTests } from './tests.ts';
 import type { Worktree } from './types.ts';
+import { errorMessage, propertyOf } from '@better-effect/kernel/guards';
 
 export interface RuntimeEntry {
   readonly name: string;
@@ -68,10 +69,6 @@ type Handler = (event: unknown, context: unknown) => Promise<unknown>;
 const isFunction = (value: unknown): value is (...args: readonly unknown[]) => unknown =>
   typeof value === 'function';
 
-function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
 function percentile(sorted: readonly number[], fraction: number): number {
   const rank = Math.max(1, Math.ceil(fraction * sorted.length));
   return sorted[rank - 1] ?? 0;
@@ -80,8 +77,7 @@ function percentile(sorted: readonly number[], fraction: number): number {
 async function loadHandler(entry: RuntimeEntry, side: Worktree): Promise<Handler> {
   const file = isAbsolute(entry.file) ? entry.file : join(side.path, entry.file);
   const loaded: unknown = await import(`${pathToFileURL(file).href}?bench=${String(Date.now())}`);
-  const handler: unknown =
-    typeof loaded === 'object' && loaded !== null ? Reflect.get(loaded, 'handler') : undefined;
+  const handler = propertyOf(loaded, 'handler');
   if (!isFunction(handler)) {
     return refuse(
       new HandlerMissingError({
@@ -203,7 +199,7 @@ export async function measureRuntime(
   });
   return measured.ok
     ? measured.value
-    : { entry: entry.name, proxy: fixtures.length === 0, failure: messageOf(measured.error) };
+    : { entry: entry.name, proxy: fixtures.length === 0, failure: errorMessage(measured.error) };
 }
 
 const COLD_START_PROGRAM = `const { pathToFileURL } = await import('node:url');
@@ -234,10 +230,7 @@ export async function coldStart(
     }
     const last = result.stdout.trim().split('\n').pop() ?? '';
     const parsed: unknown = JSON.parse(last);
-    const value: unknown =
-      typeof parsed === 'object' && parsed !== null
-        ? Reflect.get(parsed, 'coldStartMs')
-        : undefined;
+    const value = propertyOf(parsed, 'coldStartMs');
     if (typeof value !== 'number') {
       refuse(
         new ColdStartError({

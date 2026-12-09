@@ -1,5 +1,6 @@
 import { settleSync } from '@better-effect/core';
 import { parser } from 'typescript-eslint';
+import { isArray } from '@better-effect/kernel/guards';
 
 export interface IdempotentCall {
   readonly line: number;
@@ -14,13 +15,9 @@ function isNode(value: unknown): value is Node {
   return typeof value === 'object' && value !== null;
 }
 
-function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
-}
-
 function argumentsOf(node: Node): readonly unknown[] {
   const list = node['arguments'];
-  return isList(list) ? list : [];
+  return isArray(list) ? list : [];
 }
 
 function isLocation(value: unknown): value is { readonly start: { readonly line: number } } {
@@ -30,7 +27,7 @@ function isLocation(value: unknown): value is { readonly start: { readonly line:
 }
 
 function isRange(value: unknown): value is readonly [number, number] {
-  return isList(value) && typeof value[0] === 'number' && typeof value[1] === 'number';
+  return isArray(value) && typeof value[0] === 'number' && typeof value[1] === 'number';
 }
 
 function isNamed(node: unknown, name: string): boolean {

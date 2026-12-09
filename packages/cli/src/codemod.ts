@@ -9,7 +9,6 @@ import {
   buildRules,
   createEslint,
   draftOf,
-  errorMessage,
   hintEntries,
   isPlugin,
   isRecord,
@@ -28,6 +27,7 @@ import type { Ports } from './ports.ts';
 import { formatFiles, mergeImports } from './tidy.ts';
 import type { FormatOutcome, FormatterName } from './tidy.ts';
 import type { IdempotentMark, SiteDraft } from './types.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export { DEFAULT_MAX_PASSES, hintRuleOptions } from './codemod-rules.ts';
 export type { CodemodWriteError, FileHintOptions } from './codemod-rules.ts';

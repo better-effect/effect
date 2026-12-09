@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { Ports } from '../ports.ts';
 import { REPORT_DIR } from '../report.ts';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 export interface FallbackSite {
   readonly file: string;
@@ -14,12 +15,8 @@ export interface ReportFacts {
 
 const REPORT_FILE = 'report.json';
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function listOf(value: unknown): readonly unknown[] {
-  return Array.isArray(value) ? value : [];
+  return isArray(value) ? value : [];
 }
 
 function whyOf(fallback: unknown): string {

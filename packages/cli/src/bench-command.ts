@@ -10,6 +10,7 @@ import { ExitCode } from './exit-codes.ts';
 import type { Io } from './ports.ts';
 import { REPORT_DIR } from './report.ts';
 import { addBeforeWorktree, removeWorktree } from './worktree.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export interface BenchOptions {
   readonly runs: number;
@@ -67,7 +68,7 @@ export function parseBenchArgs(args: readonly string[]): ParsedBenchArgs {
 }
 
 function reportFailure(cause: unknown, io: Io): ExitCode {
-  io.err(`better-effect bench: ${cause instanceof Error ? cause.message : String(cause)}\n`);
+  io.err(`better-effect bench: ${errorMessage(cause)}\n`);
   return cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL;
 }
 

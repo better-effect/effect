@@ -3,6 +3,7 @@ import { NamedError } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { refuse } from '../airlocks/refuse.ts';
 import type { Ports } from '../ports.ts';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 class RunnerOutputError extends NamedError('RunnerOutputError')<{ readonly message: string }> {}
 
@@ -76,11 +77,7 @@ export interface Observed {
   readonly durationMs: number;
 }
 
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-const asArray = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
+const asArray = (value: unknown): readonly unknown[] => (isArray(value) ? value : []);
 const asText = (value: unknown): string => (typeof value === 'string' ? value : '');
 const asNumber = (value: unknown): number => (typeof value === 'number' ? value : 0);
 
