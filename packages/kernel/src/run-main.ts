@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no deps" type, as in types.ts: `{} extends R` detects optional deps */
+import { panic } from './panic.ts';
 import { REAL_CLOCK, checkMs } from './internal/context.ts';
 import { TimeoutLimitError } from './named-error.ts';
 import type { Result } from './result.ts';
@@ -75,7 +76,7 @@ function isHostProcess(value: unknown): value is HostProcess {
 function currentHost(): HostProcess {
   const candidate: unknown = Reflect.get(globalThis, 'process');
   if (!isHostProcess(candidate)) {
-    throw new TypeError(NO_PROCESS_MESSAGE);
+    return panic(new TypeError(NO_PROCESS_MESSAGE));
   }
   return candidate;
 }
@@ -186,7 +187,7 @@ function listen(host: HostProcess, names: readonly MainSignal[]): Listening {
     }
   } catch (thrown) {
     release();
-    throw thrown;
+    return panic(thrown);
   }
   return { signal: controller.signal, received, arrival: arrival.promise, release };
 }

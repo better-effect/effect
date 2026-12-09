@@ -1,8 +1,10 @@
-// Internal ending side channel: lets an op report endings that a thrown value cannot carry (errors ones, abort kinds).
+import { panic } from '../panic.ts';
 import type { RunContext } from '../types.ts';
 import { isAborted } from './context.ts';
 
 export const ENDING_SINK: unique symbol = Symbol.for('@better-effect/core/ending');
+
+const ENDING_LISTENERS: unique symbol = Symbol.for('@better-effect/kernel/ending-listeners');
 
 export type EndingKind = 'failure' | 'defect' | 'aborted';
 
@@ -19,17 +21,17 @@ export type EndingContext = RunContext & {
 };
 
 export function reportEnding(ctx: RunContext | undefined, record: EndingRecord): void {
-  const sink: SinkFn | undefined = (ctx as EndingContext | undefined)?.[ENDING_SINK];
+  const ending: EndingContext | undefined = ctx;
+  const sink: SinkFn | undefined = ending?.[ENDING_SINK];
   sink?.(record);
 }
 
-// A defect thrown while the caller is aborted wins over the abort, which is kept as errors; the defect is rethrown.
 export function rethrowDefect(ctx: RunContext | undefined, thrown: unknown): never {
   const caller = ctx?.signal;
   if (isAborted(caller)) {
     reportEnding(ctx, { kind: 'defect', value: thrown, errors: [caller?.reason] });
   }
-  throw thrown;
+  return panic(thrown);
 }
 
 export interface EndingSink {
@@ -38,32 +40,43 @@ export interface EndingSink {
   readonly release: () => void;
 }
 
-// One dispatcher per context object: concurrent runs that share a context object each get their own record list.
-const DISPATCHERS = new WeakMap<object, Set<SinkFn>>();
+function isListeners(value: unknown): value is Set<SinkFn> {
+  return value instanceof Set;
+}
 
-// Installs the dispatcher on the caller's own context object so the op sees that very object; a frozen object gets a copy.
+function listenersOf(ctx: RunContext): Set<SinkFn> {
+  const held: unknown = Object.hasOwn(ctx, ENDING_LISTENERS)
+    ? Reflect.get(ctx, ENDING_LISTENERS)
+    : undefined;
+  if (isListeners(held)) {
+    return held;
+  }
+  const fresh = new Set<SinkFn>();
+  Object.defineProperty(ctx, ENDING_LISTENERS, {
+    value: fresh,
+    writable: false,
+    configurable: false,
+    enumerable: false,
+  });
+  Object.defineProperty(ctx, ENDING_SINK, {
+    value: (record: EndingRecord): void => {
+      for (const each of fresh) {
+        each(record);
+      }
+    },
+    writable: true,
+    configurable: true,
+    enumerable: true,
+  });
+  return fresh;
+}
+
 function attach(
   ctx: RunContext | undefined,
   listener: SinkFn,
 ): { ctx: EndingContext; detach: () => void } {
   if (ctx !== undefined && Object.isExtensible(ctx)) {
-    let listeners = DISPATCHERS.get(ctx);
-    if (listeners === undefined) {
-      const fresh = new Set<SinkFn>();
-      listeners = fresh;
-      DISPATCHERS.set(ctx, fresh);
-      Object.defineProperty(ctx, ENDING_SINK, {
-        value: (record: EndingRecord): void => {
-          for (const each of fresh) {
-            each(record);
-          }
-        },
-        writable: true,
-        configurable: true,
-        enumerable: true,
-      });
-    }
-    const active = listeners;
+    const active = listenersOf(ctx);
     active.add(listener);
     return {
       ctx,
@@ -75,7 +88,6 @@ function attach(
   return { ctx: { ...ctx, [ENDING_SINK]: listener }, detach: () => undefined };
 }
 
-// The record is only trusted for the very value it was written for, so a stale record of a recovered ending is never used.
 export function withSink(ctx: RunContext | undefined): EndingSink {
   const records: EndingRecord[] = [];
   const attached = attach(ctx, (record) => {

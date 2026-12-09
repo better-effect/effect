@@ -1,6 +1,5 @@
 import { join, posix, relative, sep } from 'node:path';
-import { NamedError } from '@better-effect/core';
-import { refuse } from './airlocks/refuse.ts';
+import { NamedError, panic } from '@better-effect/core';
 import { writeAtomic } from './atomic-write.ts';
 import type { Ports } from './ports.ts';
 import { isNote, planScript, removeTsconfigPlugins, TOOLING_BINARIES } from './tooling-cleanup.ts';
@@ -116,7 +115,7 @@ function tarballSpec(
   const file =
     candidates.find((candidate) => candidate === exact) ?? candidates[candidates.length - 1];
   if (file === undefined) {
-    return refuse(
+    return panic(
       new MissingTarballError({
         message: `no tarball for ${name} in ${source.dir} (expected ${prefix}<version>.tgz)`,
       }),
@@ -173,7 +172,7 @@ function specFor(project: ProjectInfo, source: DepSource, name: string): string 
   const version = RELEASE_VERSIONS[name];
   if (source.kind !== 'registry') return tarballSpec(project, source, name, version);
   if (version === undefined) {
-    return refuse(
+    return panic(
       new UnknownPackageError({
         message: `unknown better-effect package ${name}: no release version`,
       }),
@@ -497,7 +496,7 @@ export async function applyDependencies(
   const text = await ports.fs.readText(path);
   const parsed: unknown = JSON.parse(text);
   if (!isRecord(parsed)) {
-    return refuse(
+    return panic(
       new ManifestShapeError({ message: `${plan.packageJsonPath} is not a JSON object` }),
     );
   }
