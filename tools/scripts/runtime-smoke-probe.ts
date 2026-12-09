@@ -11,6 +11,7 @@ interface Core {
   readonly run: Callable;
 }
 
+// oxlint-disable-next-line local/no-guard-copy -- runtime-smoke runs this file alone under bun, deno and node, so it imports only node:process
 function isCallable(value: unknown): value is Callable {
   return typeof value === 'function';
 }
@@ -31,6 +32,7 @@ async function opProblem(loaded: unknown): Promise<string | undefined> {
 }
 
 function failureText(error: unknown): string {
+  // oxlint-disable-next-line local/no-guard-copy -- runtime-smoke runs this file alone under bun, deno and node, so it imports only node:process
   return error instanceof Error ? error.message : String(error);
 }
 

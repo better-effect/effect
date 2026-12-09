@@ -17,7 +17,7 @@ function fixOf(name: string): string | undefined {
   return `${rest.slice(0, 1).toLowerCase()}${rest.slice(1)}`;
 }
 
-function messageOf(name: string): string {
+function breachMessage(name: string): string {
   const fix = fixOf(name);
   return `${BREACH} ${fix === undefined ? NO_FIX : `write "${fix}"`} ${CITATION}`;
 }
@@ -33,7 +33,7 @@ function bindingKey({ packageName, subpath, exportName }: PublicSignature): stri
 function findingOf(signature: PublicSignature): ApiFinding {
   const { packageName, subpath, exportName, name, file, line } = signature;
   const binding = { packageName, subpath, exportName };
-  return { rule: FACTORY_NAMING_RULE, ...binding, file, line, name, message: messageOf(name) };
+  return { rule: FACTORY_NAMING_RULE, ...binding, file, line, name, message: breachMessage(name) };
 }
 
 function check({ signatures }: PublicApi): readonly ApiFinding[] {

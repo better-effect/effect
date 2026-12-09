@@ -45,6 +45,7 @@ type Parsed =
   | { readonly ok: true; readonly dir: string }
   | { readonly ok: false; readonly line: string };
 
+// oxlint-disable-next-line local/no-guard-copy -- arrays pass here, unlike the shared isRecord
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
 }
@@ -133,7 +134,7 @@ function parseArgs(args: readonly string[]): Parsed {
   return { ok: false, line: `${PREFIX}unknown argument: ${unknown ?? ''}` };
 }
 
-function errorCode(error: unknown): string {
+function codeOrText(error: unknown): string {
   return isRecord(error) && typeof error['code'] === 'string' ? error['code'] : String(error);
 }
 
@@ -141,7 +142,7 @@ function attempt<T>(what: string, shown: string, action: () => T): Attempt<T> {
   try {
     return { ok: true, value: action() };
   } catch (error) {
-    return { ok: false, line: `${PREFIX}cannot read ${what} ${shown}: ${errorCode(error)}` };
+    return { ok: false, line: `${PREFIX}cannot read ${what} ${shown}: ${codeOrText(error)}` };
   }
 }
 

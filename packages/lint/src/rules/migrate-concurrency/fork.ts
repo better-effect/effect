@@ -35,7 +35,7 @@ const FUNCTION_TYPES: ReadonlySet<string> = new Set([
   'FunctionDeclaration',
 ]);
 
-function isFunction(node: NodeRecord | undefined): node is NodeRecord {
+function isFunctionNode(node: NodeRecord | undefined): node is NodeRecord {
   return node !== undefined && FUNCTION_TYPES.has(String(node['type']));
 }
 
@@ -116,7 +116,7 @@ function returnsValue(nodes: readonly NodeRecord[]): boolean {
     const current = stack.pop();
     if (current === undefined) break;
     if (current['type'] === 'ReturnStatement' && current['argument'] !== null) return true;
-    if (!isFunction(current)) stack.push(...childNodes(current));
+    if (!isFunctionNode(current)) stack.push(...childNodes(current));
   }
   return false;
 }
@@ -165,7 +165,7 @@ function forkSite(call: NodeRecord): ForkSite | undefined {
   }
   const block = parentOf(holder.statement);
   const fn = block === undefined ? undefined : parentOf(block);
-  if (block === undefined || block['type'] !== 'BlockStatement' || !isFunction(fn)) {
+  if (block === undefined || block['type'] !== 'BlockStatement' || !isFunctionNode(fn)) {
     return undefined;
   }
   const statements = block['body'] as readonly NodeRecord[];

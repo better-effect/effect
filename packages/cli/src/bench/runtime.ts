@@ -66,6 +66,7 @@ class ColdStartError extends NamedError('ColdStartError')<{ readonly message: st
 
 type Handler = (event: unknown, context: unknown) => Promise<unknown>;
 
+// oxlint-disable-next-line local/no-guard-copy -- narrows to a function with unknown[] args, so the handler can be called; the shared isFunction takes never[] args
 const isFunction = (value: unknown): value is (...args: readonly unknown[]) => unknown =>
   typeof value === 'function';
 

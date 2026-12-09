@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { Err, Result } from '@better-effect/kernel';
+import { isArray } from '@better-effect/kernel/guards';
 import {
   listEntries,
   parseJsonText,
@@ -41,10 +42,6 @@ export function failed(message: string): Err<BehaviourCoverageError> {
   return err(new BehaviourCoverageError({ message }));
 }
 
-function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
-}
-
 export function listFrom(
   data: unknown,
   source: string,
@@ -52,7 +49,7 @@ export function listFrom(
   pick: (entry: unknown) => string | undefined,
 ): Step<readonly string[]> {
   const list = isRecord(data) ? data[key] : undefined;
-  if (!isList(list)) return failed(`${source}: expected a "${key}" array`);
+  if (!isArray(list)) return failed(`${source}: expected a "${key}" array`);
   const entries: string[] = [];
   for (const entry of list) {
     const picked = pick(entry);

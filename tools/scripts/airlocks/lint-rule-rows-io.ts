@@ -29,6 +29,7 @@ export async function reading<A>(
   return run(reader(label)(async () => work()));
 }
 
+// oxlint-disable-next-line local/no-guard-copy -- arrays pass here, unlike the shared isRecord
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null;
 

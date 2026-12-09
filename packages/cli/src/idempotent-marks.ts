@@ -11,6 +11,7 @@ const NO_NAME = '-';
 
 type Node = Readonly<Record<string, unknown>>;
 
+// oxlint-disable-next-line local/no-guard-copy -- AST node check: arrays pass here, unlike the shared isRecord
 function isNode(value: unknown): value is Node {
   return typeof value === 'object' && value !== null;
 }

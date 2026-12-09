@@ -89,6 +89,7 @@ async function load(file: string): Promise<unknown> {
   return loaded;
 }
 
+// oxlint-disable-next-line local/no-guard-copy -- arrays pass here, unlike the shared isRecord
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
 }

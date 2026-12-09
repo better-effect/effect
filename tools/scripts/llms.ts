@@ -77,6 +77,7 @@ function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
+// oxlint-disable-next-line local/no-guard-copy -- narrows a JsonValue to a JSON object type
 function isJsonObject(value: JsonValue): value is { readonly [key: string]: JsonValue } {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

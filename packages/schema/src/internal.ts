@@ -2,6 +2,7 @@ import { refuseNotStandard } from './airlocks/refuse.ts';
 import { ParseError, formatIssues } from './parse-error.ts';
 import type { Issue, StandardIssue, StandardPathSegment } from './types.ts';
 
+// oxlint-disable-next-line local/no-guard-copy -- functions pass here, unlike the shared isRecord
 function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
   return (typeof value === 'object' && value !== null) || typeof value === 'function';
 }

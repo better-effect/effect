@@ -55,6 +55,7 @@ function unsupported(): NodeRecord {
   return { type: 'Unsupported' };
 }
 
+// oxlint-disable-next-line local/no-guard-copy -- arrays pass here, unlike the shared isRecord
 function isRecord(value: unknown): value is NodeRecord {
   return typeof value === 'object' && value !== null;
 }
@@ -66,7 +67,7 @@ function keyOf(name: PropertyName, convert: Convert): NodeRecord {
   return isComputedPropertyName(name) ? convert(name.expression) : unsupported();
 }
 
-function propertyOf(node: ObjectLiteralElementLike, convert: Convert): NodeRecord {
+function propertyNode(node: ObjectLiteralElementLike, convert: Convert): NodeRecord {
   if (isSpreadAssignment(node)) return { type: 'SpreadElement' };
   const name = node.name;
   const value = isPropertyAssignment(node) ? convert(node.initializer) : unsupported();
@@ -121,7 +122,7 @@ const CONVERTERS: readonly Converter[] = Object.freeze([
     isObjectLiteralExpression(node)
       ? {
           type: 'ObjectExpression',
-          properties: node.properties.map((member) => propertyOf(member, convert)),
+          properties: node.properties.map((member) => propertyNode(member, convert)),
         }
       : undefined,
   (node, convert) =>

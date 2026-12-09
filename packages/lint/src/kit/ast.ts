@@ -15,6 +15,7 @@ const SKIPPED_KEYS: ReadonlySet<string> = new Set([
   'end',
 ]);
 
+// oxlint-disable-next-line local/no-guard-copy -- kit contract: arrays pass here, unlike the shared isRecord
 export function isRecord(value: unknown): value is NodeRecord {
   return typeof value === 'object' && value !== null;
 }
