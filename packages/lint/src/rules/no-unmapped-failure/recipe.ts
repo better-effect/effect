@@ -5,10 +5,10 @@ import { importedNames } from '../../kit/imports.ts';
 import { nameOfCallee, objectProperty } from '../../kit/options.ts';
 
 /** Route function names recognised as recipe calls; a given list replaces this one. */
-export const DEFAULT_ROUTE_FUNCTIONS: readonly string[] = ['opRoute', 'opHandler'];
+export const DEFAULT_ROUTE_FUNCTIONS: readonly string[] = Object.freeze(['opRoute', 'opHandler']);
 
 /** Directory names whose modules export recipe functions; a given list replaces this one. */
-export const DEFAULT_RECIPE_DIRS: readonly string[] = ['airlocks'];
+export const DEFAULT_RECIPE_DIRS: readonly string[] = Object.freeze(['airlocks']);
 
 /** Recipe recognition options shared by `no-unmapped-failure` and `no-leaky-failure-body`. */
 export interface RecipeOptions {
@@ -17,16 +17,16 @@ export interface RecipeOptions {
 }
 
 /** Default recipe options. */
-export const DEFAULT_RECIPE_OPTIONS: RecipeOptions = {
+export const DEFAULT_RECIPE_OPTIONS: RecipeOptions = Object.freeze({
   routeFunctions: DEFAULT_ROUTE_FUNCTIONS,
   recipeDirs: DEFAULT_RECIPE_DIRS,
-};
+});
 
 /** Schema fragment of the two recipe options. */
-export const RECIPE_OPTION_PROPERTIES = {
-  routeFunctions: { type: 'array', items: { type: 'string' } },
-  recipeDirs: { type: 'array', items: { type: 'string' } },
-} as const;
+export const RECIPE_OPTION_PROPERTIES = Object.freeze({
+  routeFunctions: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }) }),
+  recipeDirs: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }) }),
+} as const);
 
 function programOf(node: NodeRecord): NodeRecord | undefined {
   let current: NodeRecord | undefined = node;

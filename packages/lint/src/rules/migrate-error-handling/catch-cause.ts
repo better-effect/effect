@@ -20,7 +20,7 @@ export type CausePlan =
   | { readonly kind: 'fix'; readonly range: readonly [number, number]; readonly text: string };
 
 /** The names of an op context that is written together with the body (`{ use, fail }`). */
-const DEFAULT_NAMES: ContextNames = { use: 'use', fail: 'fail' };
+const DEFAULT_NAMES: ContextNames = Object.freeze({ use: 'use', fail: 'fail' });
 
 /** The `return` statement that holds `await <use>(<call>)`, when `use` is the call's own wrapper callee. */
 function returnedUseOf(call: NodeRecord, useName: string): NodeRecord | undefined {
@@ -62,7 +62,7 @@ function opSpec(errors: readonly string[], operand: NodeRecord): string {
   return `<{ errors: ${errors.join(' | ')}${deps} }>`;
 }
 
-const FALLBACK: CausePlan = { kind: 'fallback' };
+const FALLBACK: CausePlan = Object.freeze({ kind: 'fallback' });
 
 /**
  * Renders the settle body with the context names `names`. With an inline `site` the statements replace its `return`;

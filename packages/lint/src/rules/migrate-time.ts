@@ -41,7 +41,9 @@ import type { Plan } from './migrate-time/plan.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 type Options = readonly [{ readonly runtimeFactoryImports: readonly string[] }];
-const DEFAULT_OPTIONS: Options = [{ runtimeFactoryImports: [] }];
+const DEFAULT_OPTIONS: Options = Object.freeze([
+  Object.freeze({ runtimeFactoryImports: Object.freeze([]) }),
+]);
 
 /** Source text of an op that reads the clock through the context. */
 export function nowOpText(opName: string): string {
@@ -250,94 +252,96 @@ function callPlan(
 }
 
 /** Rewrites Duration and Clock usage to plain milliseconds, op context members and fake clocks. */
-export const migrateTimeRule: YagniRule = defineYagniRule({
-  name: 'migrate-time',
-  meta: {
-    type: 'problem',
-    fixable: 'code',
-    schema: [
-      {
-        type: 'object',
-        properties: { runtimeFactoryImports: { type: 'array', items: { type: 'string' } } },
-        additionalProperties: false,
+export const migrateTimeRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'migrate-time',
+    meta: {
+      type: 'problem',
+      fixable: 'code',
+      schema: [
+        {
+          type: 'object',
+          properties: { runtimeFactoryImports: { type: 'array', items: { type: 'string' } } },
+          additionalProperties: false,
+        },
+      ],
+      docs: {
+        description:
+          'Replace Effect durations and clock access with milliseconds, op context members and fake clocks.',
+        url: guideUrl('time'),
       },
-    ],
-    docs: {
-      description:
-        'Replace Effect durations and clock access with milliseconds, op context members and fake clocks.',
-      url: guideUrl('time'),
+      messages: messagesOf('migrate-time'),
     },
-    messages: messagesOf('migrate-time'),
-  },
-  defaultOptions: DEFAULT_OPTIONS,
-  createOnce: (context) => {
-    let factories: ReadonlySet<string> = new Set();
-    let clock: ClockContext | undefined;
-    let movers: ReadonlyMap<NodeRecord, Plan> = new Map();
-    const planOf = (node: NodeRecord, current: ClockContext): Plan | undefined => {
-      const type = node['type'];
-      if (type === 'TSQualifiedName') return typePlan(node, current);
-      if (type === 'MemberExpression') return memberPlan(node, current);
-      if (type === 'Property') return clockEntryPlan(node, current, factories);
-      return type === 'CallExpression' ? callPlan(node, current, movers, factories) : undefined;
-    };
-    const hasPlannedDescendant = (root: NodeRecord, current: ClockContext): boolean => {
-      const stack: NodeRecord[] = [...childNodes(root)];
-      while (stack.length > 0) {
-        const next = stack.pop();
-        if (next === undefined) break;
-        if (planOf(next, current)?.auto === true) return true;
-        stack.push(...childNodes(next));
-      }
-      return false;
-    };
-    const check = (node: Node): void => {
-      if (clock === undefined) return;
-      const record = asRecord(node);
-      const plan = planOf(record, clock);
-      if (plan === undefined) return;
-      const fix = plan.fix;
-      if (fix === undefined || hasPlannedDescendant(record, clock)) {
-        context.report({ node, messageId: plan.messageId });
-        return;
-      }
-      context.report({
-        node,
-        messageId: plan.messageId,
-        fix: (fixer: Fixer) => fixer.replaceTextRange([fix.range[0], fix.range[1]], fix.text),
-      });
-    };
-    return {
-      before(): void {
-        const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
-        factories = new Set(options.runtimeFactoryImports);
-      },
-      Program(program: Node): void {
-        const sourceCode: SourceCode = context.sourceCode;
-        const bindings: Bindings = withTestingBindings(
-          collectBindingsWithGlobals(sourceCode, program as unknown as ESTree.Program),
-          program as unknown as ESTree.Program,
-        );
-        const root = asRecord(program);
-        const current: ClockContext = {
-          bindings,
-          sourceCode,
-          filename: context.filename,
-          clockName: singleFakeClockName(root, bindings),
-        };
-        clock = current;
-        movers = new Map();
-        movers = planMovers(
-          root,
-          current,
-          (argument) =>
-            hasPlannedDescendant(argument, current) || planOf(argument, current)?.auto === true,
-        );
-      },
-      CallExpression: check,
-      MemberExpression: check,
-      Property: check,
-      TSQualifiedName: check,
-    };
-  },
-});
+    defaultOptions: DEFAULT_OPTIONS,
+    createOnce: (context) => {
+      let factories: ReadonlySet<string> = new Set();
+      let clock: ClockContext | undefined;
+      let movers: ReadonlyMap<NodeRecord, Plan> = new Map();
+      const planOf = (node: NodeRecord, current: ClockContext): Plan | undefined => {
+        const type = node['type'];
+        if (type === 'TSQualifiedName') return typePlan(node, current);
+        if (type === 'MemberExpression') return memberPlan(node, current);
+        if (type === 'Property') return clockEntryPlan(node, current, factories);
+        return type === 'CallExpression' ? callPlan(node, current, movers, factories) : undefined;
+      };
+      const hasPlannedDescendant = (root: NodeRecord, current: ClockContext): boolean => {
+        const stack: NodeRecord[] = [...childNodes(root)];
+        while (stack.length > 0) {
+          const next = stack.pop();
+          if (next === undefined) break;
+          if (planOf(next, current)?.auto === true) return true;
+          stack.push(...childNodes(next));
+        }
+        return false;
+      };
+      const check = (node: Node): void => {
+        if (clock === undefined) return;
+        const record = asRecord(node);
+        const plan = planOf(record, clock);
+        if (plan === undefined) return;
+        const fix = plan.fix;
+        if (fix === undefined || hasPlannedDescendant(record, clock)) {
+          context.report({ node, messageId: plan.messageId });
+          return;
+        }
+        context.report({
+          node,
+          messageId: plan.messageId,
+          fix: (fixer: Fixer) => fixer.replaceTextRange([fix.range[0], fix.range[1]], fix.text),
+        });
+      };
+      return {
+        before(): void {
+          const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
+          factories = new Set(options.runtimeFactoryImports);
+        },
+        Program(program: Node): void {
+          const sourceCode: SourceCode = context.sourceCode;
+          const bindings: Bindings = withTestingBindings(
+            collectBindingsWithGlobals(sourceCode, program as unknown as ESTree.Program),
+            program as unknown as ESTree.Program,
+          );
+          const root = asRecord(program);
+          const current: ClockContext = {
+            bindings,
+            sourceCode,
+            filename: context.filename,
+            clockName: singleFakeClockName(root, bindings),
+          };
+          clock = current;
+          movers = new Map();
+          movers = planMovers(
+            root,
+            current,
+            (argument) =>
+              hasPlannedDescendant(argument, current) || planOf(argument, current)?.auto === true,
+          );
+        },
+        CallExpression: check,
+        MemberExpression: check,
+        Property: check,
+        TSQualifiedName: check,
+      };
+    },
+  }),
+);

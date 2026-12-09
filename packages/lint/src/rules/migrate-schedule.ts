@@ -29,8 +29,8 @@ type RetriedMember = 'retry' | 'repeat';
 type Part = { readonly slot: 'times' | 'delay' | 'policy' | 'filter'; readonly text: string };
 type Problem = { readonly problem: 'schedule' | 'duration' };
 
-const SCHEDULE_PROBLEM: Problem = { problem: 'schedule' };
-const DURATION_PROBLEM: Problem = { problem: 'duration' };
+const SCHEDULE_PROBLEM: Problem = Object.freeze({ problem: 'schedule' });
+const DURATION_PROBLEM: Problem = Object.freeze({ problem: 'duration' });
 
 /** Filter written on every migrated `retry`: Effect retries every typed failure when no filter is given. */
 export const RETRY_ALL_FAILURES = 'retryOnError: () => true';
@@ -41,7 +41,7 @@ export const UNBOUNDED_NO_WAIT_POLICY = 'policy: () => 0';
 /** Unit comment written after a small number that was written in milliseconds (read by `no-suspicious-duration`). */
 const MS_UNIT_COMMENT = ' /* ms */';
 
-const MILLIS_STRING = /^\d+ millis$/;
+const MILLIS_STRING = Object.freeze(/^\d+ millis$/);
 
 /** Core combinators that keep the error type of the op they wrap, so a deadline inside them still reaches `retry`. */
 const KEEPS_ERRORS: ReadonlySet<string> = new Set(['map', 'tap', 'provide', 'shield']);
@@ -390,55 +390,57 @@ function checkCall(context: Context, file: ScheduleFile, modernize: boolean, nod
 }
 
 /** Effect `retry` / `repeat` into better-effect options, plus the fake-error retry pattern suggestion. */
-export const migrateScheduleRule: YagniRule = defineYagniRule({
-  name: 'migrate-schedule',
-  meta: {
-    type: 'problem',
-    fixable: 'code',
-    hasSuggestions: true,
-    schema: [
-      {
-        type: 'object',
-        properties: { modernize: { type: 'boolean' } },
-        additionalProperties: false,
+export const migrateScheduleRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'migrate-schedule',
+    meta: {
+      type: 'problem',
+      fixable: 'code',
+      hasSuggestions: true,
+      schema: [
+        {
+          type: 'object',
+          properties: { modernize: { type: 'boolean' } },
+          additionalProperties: false,
+        },
+      ],
+      docs: {
+        description: 'Replace Effect retry and repeat with Schedule by retry and repeat options.',
+        url: guideUrl('retry'),
       },
-    ],
-    docs: {
-      description: 'Replace Effect retry and repeat with Schedule by retry and repeat options.',
-      url: guideUrl('retry'),
+      messages: messagesOf('migrate-schedule'),
     },
-    messages: messagesOf('migrate-schedule'),
-  },
-  defaultOptions: [{ modernize: DEFAULT_MODERNIZE }],
-  createOnce: (context) => {
-    let modernize = DEFAULT_MODERNIZE;
-    let file: ScheduleFile | undefined;
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [{ readonly modernize: boolean }]>(context, [
-          { modernize: DEFAULT_MODERNIZE },
-        ]);
-        modernize = options.modernize;
-      },
-      Program(program: Node): void {
-        file = {
-          sourceCode: context.sourceCode,
-          bindings: collectBindingsWithGlobals(
-            context.sourceCode,
-            program as unknown as ESTree.Program,
-          ),
-          beNames: betterEffectNames(program),
-          beNamespaces: betterEffectNamespaces(program),
-          unbound: new Set(
-            (context.sourceCode.scopeManager.globalScope?.through ?? []).map(
-              (reference) => reference.identifier.name,
+    defaultOptions: [{ modernize: DEFAULT_MODERNIZE }],
+    createOnce: (context) => {
+      let modernize = DEFAULT_MODERNIZE;
+      let file: ScheduleFile | undefined;
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [{ readonly modernize: boolean }]>(context, [
+            { modernize: DEFAULT_MODERNIZE },
+          ]);
+          modernize = options.modernize;
+        },
+        Program(program: Node): void {
+          file = {
+            sourceCode: context.sourceCode,
+            bindings: collectBindingsWithGlobals(
+              context.sourceCode,
+              program as unknown as ESTree.Program,
             ),
-          ),
-        };
-      },
-      CallExpression(node: Node): void {
-        if (file !== undefined) checkCall(context, file, modernize, node);
-      },
-    };
-  },
-});
+            beNames: betterEffectNames(program),
+            beNamespaces: betterEffectNamespaces(program),
+            unbound: new Set(
+              (context.sourceCode.scopeManager.globalScope?.through ?? []).map(
+                (reference) => reference.identifier.name,
+              ),
+            ),
+          };
+        },
+        CallExpression(node: Node): void {
+          if (file !== undefined) checkCall(context, file, modernize, node);
+        },
+      };
+    },
+  }),
+);

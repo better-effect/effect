@@ -10,7 +10,7 @@ export const FUNCTIONS: ReadonlySet<string> = new Set([
   'ArrowFunctionExpression',
 ]);
 
-const SERVICE_NAME = /^[A-Z]/;
+const SERVICE_NAME = Object.freeze(/^[A-Z]/);
 
 /** True for a `yield` expression. */
 export function isYield(node: unknown): node is NodeRecord {

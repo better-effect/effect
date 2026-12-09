@@ -36,7 +36,7 @@ export type MakeProblem =
   | { readonly kind: 'ttl'; readonly value: NodeRecord };
 
 /** The problem of a construction whose shape has no `memo` form. */
-export const SHAPE_PROBLEM: MakeProblem = { kind: 'shape' };
+export const SHAPE_PROBLEM: MakeProblem = Object.freeze({ kind: 'shape' });
 
 /** What one option entry contributes: the lookup, an option part, nothing, or a problem. */
 type OptionEntry =

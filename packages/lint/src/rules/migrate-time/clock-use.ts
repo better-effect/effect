@@ -18,7 +18,10 @@ const RUN_NAME = 'run';
 const USE_MEMBER = 'use';
 
 /** Mover of the fake clock for each `TestClock` member. */
-const MOVER_OF: Readonly<Record<string, string>> = { adjust: 'advance', setTime: 'set' };
+const MOVER_OF: Readonly<Record<string, string>> = Object.freeze({
+  adjust: 'advance',
+  setTime: 'set',
+});
 
 function isEffectRunner(node: NodeRecord, context: ClockContext): boolean {
   const use = memberOf(node['callee'], context.bindings);

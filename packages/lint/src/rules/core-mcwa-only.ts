@@ -62,7 +62,7 @@ function judgedSource(node: NodeRecord): NodeRecord | undefined {
 }
 
 /** Extra global names allowed in addition to the MCWA allow-list; empty by default. */
-export const DEFAULT_ALLOW: readonly string[] = [];
+export const DEFAULT_ALLOW: readonly string[] = Object.freeze([]);
 
 /** Options of `core-mcwa-only`. */
 export interface CoreMcwaOnlyOptions {
@@ -71,69 +71,77 @@ export interface CoreMcwaOnlyOptions {
 }
 
 /** Default options (stub: the visitor is empty until GREEN, T-981). */
-export const DEFAULT_CORE_MCWA_ONLY_OPTIONS: CoreMcwaOnlyOptions = { allow: DEFAULT_ALLOW };
+export const DEFAULT_CORE_MCWA_ONLY_OPTIONS: CoreMcwaOnlyOptions = Object.freeze({
+  allow: DEFAULT_ALLOW,
+});
 
 /** Reports a global outside the WinterTC Minimum Common Web API and imports of Node modules. */
-export const coreMcwaOnlyRule: YagniRule = defineYagniRule({
-  name: 'core-mcwa-only',
-  meta: {
-    type: 'problem',
-    schema: [
-      {
-        type: 'object',
-        properties: { allow: { type: 'array', items: { type: 'string' } } },
-        additionalProperties: false,
-      },
-    ],
-    docs: { description: 'Report non-MCWA globals and Node imports in core.' },
-    messages: messagesOf('core-mcwa-only'),
-  },
-  defaultOptions: [DEFAULT_CORE_MCWA_ONLY_OPTIONS],
-  createOnce: (context) => {
-    let allowed: ReadonlySet<string> = new Set(MCWA_GLOBALS);
+export const coreMcwaOnlyRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'core-mcwa-only',
+    meta: {
+      type: 'problem',
+      schema: [
+        {
+          type: 'object',
+          properties: { allow: { type: 'array', items: { type: 'string' } } },
+          additionalProperties: false,
+        },
+      ],
+      docs: { description: 'Report non-MCWA globals and Node imports in core.' },
+      messages: messagesOf('core-mcwa-only'),
+    },
+    defaultOptions: [DEFAULT_CORE_MCWA_ONLY_OPTIONS],
+    createOnce: (context) => {
+      let allowed: ReadonlySet<string> = new Set(MCWA_GLOBALS);
 
-    const checkSource = (node: NodeRecord): void => {
-      const source = judgedSource(node);
-      if (source !== undefined && isNodeModule(String(source['value']))) {
-        context.report({
-          node: asNode(source),
-          messageId: 'nonMcwaImport',
-          data: { source: String(source['value']) },
-        });
-      }
-    };
-
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [CoreMcwaOnlyOptions]>(context, [
-          DEFAULT_CORE_MCWA_ONLY_OPTIONS,
-        ]);
-        allowed = new Set([...MCWA_GLOBALS, ...options.allow]);
-      },
-      Program(): void {
-        const through = context.sourceCode.scopeManager.globalScope?.through ?? [];
-        const seen = new Set<unknown>();
-        for (const reference of through) {
-          const identifier = reference.identifier as unknown as NodeRecord;
-          const name = String(identifier['name']);
-          if (seen.has(identifier) || allowed.has(name)) continue;
-          seen.add(identifier);
-          if (inTypePosition(identifier) || isTypeofOperand(identifier)) continue;
-          context.report({ node: asNode(identifier), messageId: 'nonMcwaGlobal', data: { name } });
+      const checkSource = (node: NodeRecord): void => {
+        const source = judgedSource(node);
+        if (source !== undefined && isNodeModule(String(source['value']))) {
+          context.report({
+            node: asNode(source),
+            messageId: 'nonMcwaImport',
+            data: { source: String(source['value']) },
+          });
         }
-      },
-      ImportDeclaration(node: Node): void {
-        checkSource(asRecord(node));
-      },
-      ExportNamedDeclaration(node: Node): void {
-        checkSource(asRecord(node));
-      },
-      ExportAllDeclaration(node: Node): void {
-        checkSource(asRecord(node));
-      },
-      ImportExpression(node: Node): void {
-        checkSource(asRecord(node));
-      },
-    };
-  },
-});
+      };
+
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [CoreMcwaOnlyOptions]>(context, [
+            DEFAULT_CORE_MCWA_ONLY_OPTIONS,
+          ]);
+          allowed = new Set([...MCWA_GLOBALS, ...options.allow]);
+        },
+        Program(): void {
+          const through = context.sourceCode.scopeManager.globalScope?.through ?? [];
+          const seen = new Set<unknown>();
+          for (const reference of through) {
+            const identifier = reference.identifier as unknown as NodeRecord;
+            const name = String(identifier['name']);
+            if (seen.has(identifier) || allowed.has(name)) continue;
+            seen.add(identifier);
+            if (inTypePosition(identifier) || isTypeofOperand(identifier)) continue;
+            context.report({
+              node: asNode(identifier),
+              messageId: 'nonMcwaGlobal',
+              data: { name },
+            });
+          }
+        },
+        ImportDeclaration(node: Node): void {
+          checkSource(asRecord(node));
+        },
+        ExportNamedDeclaration(node: Node): void {
+          checkSource(asRecord(node));
+        },
+        ExportAllDeclaration(node: Node): void {
+          checkSource(asRecord(node));
+        },
+        ImportExpression(node: Node): void {
+          checkSource(asRecord(node));
+        },
+      };
+    },
+  }),
+);

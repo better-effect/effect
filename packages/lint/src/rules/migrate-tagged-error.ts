@@ -34,9 +34,9 @@ export interface MigrateTaggedErrorOptions {
 }
 
 /** Default options: the rule alone leaves a switch as it is. */
-export const DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS: MigrateTaggedErrorOptions = {
+export const DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS: MigrateTaggedErrorOptions = Object.freeze({
   closeTagSwitch: false,
-};
+});
 
 function resolve(node: unknown, bindings: Bindings): EffectMember | undefined {
   if (!isRecord(node)) return undefined;
@@ -90,163 +90,170 @@ function isSchemaTaggedError(callee: unknown, bindings: Bindings): boolean {
 }
 
 /** Rewrites Effect tagged errors and data classes into `NamedError(tag)` classes and plain classes. */
-export const migrateTaggedErrorRule: YagniRule = defineYagniRule({
-  name: 'migrate-tagged-error',
-  meta: {
-    type: 'problem',
-    fixable: 'code',
-    schema: [
-      {
-        type: 'object',
-        properties: { closeTagSwitch: { type: 'boolean' } },
-        additionalProperties: false,
+export const migrateTaggedErrorRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'migrate-tagged-error',
+    meta: {
+      type: 'problem',
+      fixable: 'code',
+      schema: [
+        {
+          type: 'object',
+          properties: { closeTagSwitch: { type: 'boolean' } },
+          additionalProperties: false,
+        },
+      ],
+      docs: {
+        description:
+          'Replace Effect tagged error and data classes with NamedError and plain classes.',
+        url: guideUrl('tagged-errors'),
       },
-    ],
-    docs: {
-      description:
-        'Replace Effect tagged error and data classes with NamedError and plain classes.',
-      url: guideUrl('tagged-errors'),
+      messages: messagesOf('migrate-tagged-error'),
     },
-    messages: messagesOf('migrate-tagged-error'),
-  },
-  defaultOptions: [DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS],
-  createOnce: (context) => {
-    let closeTagSwitch = false;
-    let universe: TagUniverse = EMPTY_UNIVERSE;
-    let bindings: Bindings = new Map();
-    let scope: FailureScope = { classes: new Set(), types: new Set(), bindings, names: new Map() };
-    const replaceRange = (
-      node: Node,
-      messageId: string,
-      start: number,
-      end: number,
-      text: string,
-    ): void => {
-      context.report({
-        node,
-        messageId,
-        fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], text),
-      });
-    };
-    const plainClass = (
-      klass: NodeRecord,
-      superClass: NodeRecord,
-      tag: string | undefined,
-      messageId: string,
-    ): void => {
-      const rewrite = plainClassRewrite(klass, superClass, tag, context.sourceCode);
-      const node = asNode(superClass);
-      if (rewrite === undefined) {
-        context.report({ node, messageId: 'fallbackDataFields' });
-        return;
-      }
-      const [start, end] = rewrite.range;
-      replaceRange(node, messageId, start, end, rewrite.text);
-      if (tag === undefined) context.report({ node, messageId: 'noteEquality' });
-    };
-    const visitTaggedClass = (klass: NodeRecord, superClass: NodeRecord): void => {
-      const args = superClass['arguments'];
-      const tag =
-        Array.isArray(args) && args.length === 1 && isRecord(args[0]) ? args[0] : undefined;
-      if (tag === undefined) {
-        context.report({ node: asNode(superClass), messageId: 'fallbackDataFields' });
-        return;
-      }
-      plainClass(klass, superClass, context.sourceCode.getText(asNode(tag)), 'autoTaggedClass');
-    };
-    const visitCallHeritage = (klass: NodeRecord, superClass: NodeRecord): void => {
-      const callee = superClass['callee'];
-      const used = resolve(callee, bindings);
-      if (isDataMember(used, 'TaggedError') && isRecord(callee)) {
-        const [start, end] = rangeOf(callee);
-        replaceRange(
-          asNode(superClass),
-          'autoTaggedError',
-          start,
-          end,
-          emittedName(context.sourceCode, 'NamedError'),
-        );
-      } else if (isDataMember(used, 'TaggedClass')) {
-        visitTaggedClass(klass, superClass);
-      } else if (isSchemaTaggedError(callee, bindings)) {
-        context.report({ node: asNode(superClass), messageId: 'fallbackSchemaError' });
-      }
-    };
-    const visitBareHeritage = (klass: NodeRecord, superClass: NodeRecord): void => {
-      const used = resolve(superClass, bindings);
-      if (isDataMember(used, 'Class')) {
-        plainClass(klass, superClass, undefined, 'autoDataClass');
-        return;
-      }
-      if (!isDataMember(used, 'Error')) return;
-      const name = tagName(klass);
-      if (name === undefined) {
-        context.report({ node: asNode(superClass), messageId: 'fallbackAnonymous' });
-        return;
-      }
-      const [start, end] = rangeOf(superClass);
-      replaceRange(
-        asNode(superClass),
-        'autoDataError',
-        start,
-        end,
-        `${emittedName(context.sourceCode, 'NamedError')}('${name}')`,
-      );
-    };
-    const visitClass = (node: Node): void => {
-      const klass = asRecord(node);
-      const superClass = klass['superClass'];
-      if (!isRecord(superClass)) return;
-      if (superClass['type'] === 'CallExpression') visitCallHeritage(klass, superClass);
-      else visitBareHeritage(klass, superClass);
-    };
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [MigrateTaggedErrorOptions]>(context, [
-          DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS,
-        ]);
-        closeTagSwitch = options.closeTagSwitch;
-      },
-      Program(program: Node): void {
-        bindings = collectBindingsWithGlobals(
-          context.sourceCode,
-          program as unknown as ESTree.Program,
-        );
-        const names = coreNames(program);
-        const classes = failureClassNames(program, bindings, names);
-        scope = { classes, types: failureTypeNames(program, classes), bindings, names };
-        universe = tagUniverse(program, classes);
-      },
-      MemberExpression(node: Node): void {
-        const member = asRecord(node);
-        const property = member['property'];
-        if (!isRecord(property) || !isTagKey(property, member['computed'])) return;
-        if (!isComparedRead(member) || !isProvenFailure(member['object'], scope)) return;
-        const [start, end, text] = renameTagRead(context.sourceCode.text, member, property);
-        const close = closeTagSwitch
-          ? closingInsertion(member, universe, context.sourceCode.text)
-          : undefined;
-        if (close === undefined) {
-          replaceRange(asNode(property), 'autoErrorTagRead', start, end, text);
+    defaultOptions: [DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS],
+    createOnce: (context) => {
+      let closeTagSwitch = false;
+      let universe: TagUniverse = EMPTY_UNIVERSE;
+      let bindings: Bindings = new Map();
+      let scope: FailureScope = {
+        classes: new Set(),
+        types: new Set(),
+        bindings,
+        names: new Map(),
+      };
+      const replaceRange = (
+        node: Node,
+        messageId: string,
+        start: number,
+        end: number,
+        text: string,
+      ): void => {
+        context.report({
+          node,
+          messageId,
+          fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], text),
+        });
+      };
+      const plainClass = (
+        klass: NodeRecord,
+        superClass: NodeRecord,
+        tag: string | undefined,
+        messageId: string,
+      ): void => {
+        const rewrite = plainClassRewrite(klass, superClass, tag, context.sourceCode);
+        const node = asNode(superClass);
+        if (rewrite === undefined) {
+          context.report({ node, messageId: 'fallbackDataFields' });
           return;
         }
-        context.report({
-          node: asNode(property),
-          messageId: 'autoErrorTagRead',
-          fix: (fixer: Fixer) => [
-            fixer.replaceTextRange([start, end], text),
-            fixer.insertTextAfterRange([close[0], close[0]], close[1]),
-          ],
-        });
-      },
-      CallExpression(node: Node): void {
-        const call = asRecord(node);
-        const args = call['arguments'];
-        if (!isJsonStringify(call['callee']) || !Array.isArray(args)) return;
-        if (isProvenFailure(args[0], scope)) context.report({ node, messageId: 'noteErrorWire' });
-      },
-      ClassDeclaration: visitClass,
-      ClassExpression: visitClass,
-    };
-  },
-});
+        const [start, end] = rewrite.range;
+        replaceRange(node, messageId, start, end, rewrite.text);
+        if (tag === undefined) context.report({ node, messageId: 'noteEquality' });
+      };
+      const visitTaggedClass = (klass: NodeRecord, superClass: NodeRecord): void => {
+        const args = superClass['arguments'];
+        const tag =
+          Array.isArray(args) && args.length === 1 && isRecord(args[0]) ? args[0] : undefined;
+        if (tag === undefined) {
+          context.report({ node: asNode(superClass), messageId: 'fallbackDataFields' });
+          return;
+        }
+        plainClass(klass, superClass, context.sourceCode.getText(asNode(tag)), 'autoTaggedClass');
+      };
+      const visitCallHeritage = (klass: NodeRecord, superClass: NodeRecord): void => {
+        const callee = superClass['callee'];
+        const used = resolve(callee, bindings);
+        if (isDataMember(used, 'TaggedError') && isRecord(callee)) {
+          const [start, end] = rangeOf(callee);
+          replaceRange(
+            asNode(superClass),
+            'autoTaggedError',
+            start,
+            end,
+            emittedName(context.sourceCode, 'NamedError'),
+          );
+        } else if (isDataMember(used, 'TaggedClass')) {
+          visitTaggedClass(klass, superClass);
+        } else if (isSchemaTaggedError(callee, bindings)) {
+          context.report({ node: asNode(superClass), messageId: 'fallbackSchemaError' });
+        }
+      };
+      const visitBareHeritage = (klass: NodeRecord, superClass: NodeRecord): void => {
+        const used = resolve(superClass, bindings);
+        if (isDataMember(used, 'Class')) {
+          plainClass(klass, superClass, undefined, 'autoDataClass');
+          return;
+        }
+        if (!isDataMember(used, 'Error')) return;
+        const name = tagName(klass);
+        if (name === undefined) {
+          context.report({ node: asNode(superClass), messageId: 'fallbackAnonymous' });
+          return;
+        }
+        const [start, end] = rangeOf(superClass);
+        replaceRange(
+          asNode(superClass),
+          'autoDataError',
+          start,
+          end,
+          `${emittedName(context.sourceCode, 'NamedError')}('${name}')`,
+        );
+      };
+      const visitClass = (node: Node): void => {
+        const klass = asRecord(node);
+        const superClass = klass['superClass'];
+        if (!isRecord(superClass)) return;
+        if (superClass['type'] === 'CallExpression') visitCallHeritage(klass, superClass);
+        else visitBareHeritage(klass, superClass);
+      };
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [MigrateTaggedErrorOptions]>(context, [
+            DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS,
+          ]);
+          closeTagSwitch = options.closeTagSwitch;
+        },
+        Program(program: Node): void {
+          bindings = collectBindingsWithGlobals(
+            context.sourceCode,
+            program as unknown as ESTree.Program,
+          );
+          const names = coreNames(program);
+          const classes = failureClassNames(program, bindings, names);
+          scope = { classes, types: failureTypeNames(program, classes), bindings, names };
+          universe = tagUniverse(program, classes);
+        },
+        MemberExpression(node: Node): void {
+          const member = asRecord(node);
+          const property = member['property'];
+          if (!isRecord(property) || !isTagKey(property, member['computed'])) return;
+          if (!isComparedRead(member) || !isProvenFailure(member['object'], scope)) return;
+          const [start, end, text] = renameTagRead(context.sourceCode.text, member, property);
+          const close = closeTagSwitch
+            ? closingInsertion(member, universe, context.sourceCode.text)
+            : undefined;
+          if (close === undefined) {
+            replaceRange(asNode(property), 'autoErrorTagRead', start, end, text);
+            return;
+          }
+          context.report({
+            node: asNode(property),
+            messageId: 'autoErrorTagRead',
+            fix: (fixer: Fixer) => [
+              fixer.replaceTextRange([start, end], text),
+              fixer.insertTextAfterRange([close[0], close[0]], close[1]),
+            ],
+          });
+        },
+        CallExpression(node: Node): void {
+          const call = asRecord(node);
+          const args = call['arguments'];
+          if (!isJsonStringify(call['callee']) || !Array.isArray(args)) return;
+          if (isProvenFailure(args[0], scope)) context.report({ node, messageId: 'noteErrorWire' });
+        },
+        ClassDeclaration: visitClass,
+        ClassExpression: visitClass,
+      };
+    },
+  }),
+);

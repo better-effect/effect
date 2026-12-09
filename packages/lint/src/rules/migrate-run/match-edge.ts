@@ -18,10 +18,10 @@ type Handler =
   | { readonly kind: 'reference'; readonly callee: string };
 
 type Branch = 'ok' | 'failure';
-const HANDLER_KEYS: Readonly<Record<string, Branch>> = {
+const HANDLER_KEYS: Readonly<Record<string, Branch>> = Object.freeze({
   onSuccess: 'ok',
   onFailure: 'failure',
-};
+});
 const INDENT = '  ';
 
 function propertyKey(property: NodeRecord): string | undefined {

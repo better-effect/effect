@@ -17,7 +17,7 @@ function keyName(property: NodeRecord): string | undefined {
   return key['type'] === 'Literal' && typeof key['value'] === 'string' ? key['value'] : undefined;
 }
 
-const MANUAL: OptionsPlan = { kind: 'manual' };
+const MANUAL: OptionsPlan = Object.freeze({ kind: 'manual' });
 
 function isLiteral(value: unknown): value is NodeRecord {
   return isRecord(value) && value['type'] === 'Literal';

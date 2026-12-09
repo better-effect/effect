@@ -3,7 +3,7 @@ import { asNode, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 /** Logger method of each Effect log function. */
-export const LEVEL_OF: Readonly<Record<string, string>> = {
+export const LEVEL_OF: Readonly<Record<string, string>> = Object.freeze({
   log: 'info',
   logDebug: 'debug',
   logTrace: 'debug',
@@ -11,7 +11,7 @@ export const LEVEL_OF: Readonly<Record<string, string>> = {
   logWarning: 'warn',
   logError: 'error',
   logFatal: 'error',
-};
+});
 
 function isString(node: NodeRecord): boolean {
   return node['type'] === 'Literal' && typeof node['value'] === 'string';

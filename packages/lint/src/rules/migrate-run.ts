@@ -36,66 +36,70 @@ function fakeClockNames(
 type Options = readonly [
   { readonly factoryMapImports: readonly string[]; readonly opImports: readonly string[] },
 ];
-const DEFAULT_OPTIONS: Options = [{ factoryMapImports: [], opImports: [] }];
+const DEFAULT_OPTIONS: Options = Object.freeze([
+  Object.freeze({ factoryMapImports: Object.freeze([]), opImports: Object.freeze([]) }),
+]);
 
 /** Rewrites Effect run functions into `run` wrapped in `unwrap` where the caller relied on the rejection. */
-export const migrateRunRule: YagniRule = defineYagniRule({
-  name: 'migrate-run',
-  meta: {
-    type: 'problem',
-    fixable: 'code',
-    schema: [
-      {
-        type: 'object',
-        properties: {
-          factoryMapImports: { type: 'array', items: { type: 'string' } },
-          opImports: { type: 'array', items: { type: 'string' } },
+export const migrateRunRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'migrate-run',
+    meta: {
+      type: 'problem',
+      fixable: 'code',
+      schema: [
+        {
+          type: 'object',
+          properties: {
+            factoryMapImports: { type: 'array', items: { type: 'string' } },
+            opImports: { type: 'array', items: { type: 'string' } },
+          },
+          additionalProperties: false,
         },
-        additionalProperties: false,
+      ],
+      docs: {
+        description:
+          'Replace Effect run functions with run, wrapped in unwrap where the caller relied on the rejection.',
+        url: guideUrl('running'),
       },
-    ],
-    docs: {
-      description:
-        'Replace Effect run functions with run, wrapped in unwrap where the caller relied on the rejection.',
-      url: guideUrl('running'),
+      messages: messagesOf('migrate-run'),
     },
-    messages: messagesOf('migrate-run'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    const state = emptyRunState();
-    const env = createRunEnv(context, state);
-    const runners = runnerChecks(env);
-    const provide = provideCheck(env);
+    defaultOptions: [],
+    createOnce: (context) => {
+      const state = emptyRunState();
+      const env = createRunEnv(context, state);
+      const runners = runnerChecks(env);
+      const provide = provideCheck(env);
 
-    const checkCall = (node: Node): void => {
-      const record = asRecord(node);
-      if (!isRecord(record['callee'])) return;
-      if (provide(record)) return;
-      const use = effectMemberOf(record['callee'], state.bindings);
-      if (use?.module === 'Effect') runners.get(use.member)?.(record);
-    };
+      const checkCall = (node: Node): void => {
+        const record = asRecord(node);
+        if (!isRecord(record['callee'])) return;
+        if (provide(record)) return;
+        const use = effectMemberOf(record['callee'], state.bindings);
+        if (use?.module === 'Effect') runners.get(use.member)?.(record);
+      };
 
-    return {
-      before(): void {
-        state.testFile = isTestFile(context.filename);
-        const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
-        state.hinted = new Set(options.factoryMapImports);
-        state.hintedOps = new Set(options.opImports);
-      },
-      Program(program: Node): void {
-        state.bindings = withTestingBindings(
-          collectBindingsWithGlobals(context.sourceCode, program as unknown as ESTree.Program),
-          program as unknown as ESTree.Program,
-        );
-        state.runMaps = countRunMaps(asRecord(program), env.runName());
-        state.clockNames = fakeClockNames(
-          asRecord(program),
-          emittedName(context.sourceCode, 'fakeClock'),
-          (callee) => isMember(effectMemberOf(callee, state.bindings), 'TestClock', 'layer'),
-        );
-      },
-      CallExpression: checkCall,
-    };
-  },
-});
+      return {
+        before(): void {
+          state.testFile = isTestFile(context.filename);
+          const [options] = readOptions<Options>(context, DEFAULT_OPTIONS);
+          state.hinted = new Set(options.factoryMapImports);
+          state.hintedOps = new Set(options.opImports);
+        },
+        Program(program: Node): void {
+          state.bindings = withTestingBindings(
+            collectBindingsWithGlobals(context.sourceCode, program as unknown as ESTree.Program),
+            program as unknown as ESTree.Program,
+          );
+          state.runMaps = countRunMaps(asRecord(program), env.runName());
+          state.clockNames = fakeClockNames(
+            asRecord(program),
+            emittedName(context.sourceCode, 'fakeClock'),
+            (callee) => isMember(effectMemberOf(callee, state.bindings), 'TestClock', 'layer'),
+          );
+        },
+        CallExpression: checkCall,
+      };
+    },
+  }),
+);

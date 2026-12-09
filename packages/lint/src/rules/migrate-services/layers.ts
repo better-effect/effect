@@ -10,7 +10,7 @@ export type Bindings = ReadonlyMap<string, EffectBinding>;
 /** Local names of imported plain deps factories (T-1187) to their dependency key (option `plainDepsImports`, T-1270). */
 export type PlainDeps = ReadonlyMap<string, string>;
 
-export const NO_PLAIN_DEPS: PlainDeps = new Map();
+export const NO_PLAIN_DEPS: ReadonlyMap<string, string> = new Map();
 
 /**
  * Reads the `plainDepsImports` entries (`"<local name>:<Service>"`) into local name to dependency key; an entry without
