@@ -47,7 +47,7 @@ async function manifestEntry(dir: string, ports: Ports): Promise<EntryMap | unde
   const manifest = await attempt(async (): Promise<unknown> =>
     JSON.parse(await ports.fs.readText(join(dir, 'package.json'))),
   );
-  if (!manifest.ok) return undefined;
+  if (manifest.kind !== 'ok') return undefined;
   for (const target of manifestTargets(manifest.value)) {
     const source = `src/${basename(target, extname(target))}.ts`;
     if (await ports.fs.exists(join(dir, source))) return named(source);

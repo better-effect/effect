@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { access } from 'node:fs/promises';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
@@ -21,7 +22,9 @@ function manifest(fields: Readonly<Record<string, unknown>>): string {
 
 async function failureOf(run: Promise<unknown>): Promise<BenchError | undefined> {
   const caught = await attempt(async () => run);
-  return !caught.ok && caught.error instanceof BenchError ? caught.error : undefined;
+  if (caught.kind === 'ok') return undefined;
+  const cause = causeOf(caught);
+  return cause instanceof BenchError ? cause : undefined;
 }
 
 describe('bench entry detection', () => {

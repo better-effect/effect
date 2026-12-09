@@ -14,7 +14,7 @@ import {
   isPropertySignature,
   isTypeAliasDeclaration,
   isTypeLiteralNode,
-} from './airlocks/typescript.ts';
+} from 'typescript';
 import type { ImportExtension } from './types.ts';
 
 export interface TextEdit {
@@ -119,7 +119,7 @@ function widenSpecText(
       : createSourceFile('spec.ts', `type S = ${text};`, ScriptTarget.Latest, true);
   const current = spec === undefined ? undefined : specMember(spec, kind);
   const existing = current?.type?.getText(spec);
-  const fresh = types.filter((type) => existing === undefined || !existing.includes(type));
+  const fresh = types.filter((type) => existing?.includes(type) !== true);
   if (fresh.length === 0) return undefined;
   return withMember(text, spec, current?.type, kind, joinTypes(existing, fresh, kind));
 }
