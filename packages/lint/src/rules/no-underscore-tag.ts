@@ -14,13 +14,10 @@ import { coreNames } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Options of `no-underscore-tag`. */
 export interface NoUnderscoreTagOptions {
-  /** Tag values left to `no-effect-data-shape`; a use with one of these literals is not reported. */
   readonly ignoreTags: readonly string[];
 }
 
-/** Default of `ignoreTags`: the six Effect data-shape tags. */
 export const DEFAULT_IGNORE_TAGS: readonly string[] = Object.freeze([
   'Some',
   'None',
@@ -30,14 +27,12 @@ export const DEFAULT_IGNORE_TAGS: readonly string[] = Object.freeze([
   'Failure',
 ]);
 
-/** Default options. */
 export const DEFAULT_NO_UNDERSCORE_TAG_OPTIONS: NoUnderscoreTagOptions = Object.freeze({
   ignoreTags: DEFAULT_IGNORE_TAGS,
 });
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
-/** Reports every use of the `_tag` discriminant (DL-58: `name` is the discriminant); autofixes the three shapes whose provenance is certain, suggests `name` on other member access. */
 export const noUnderscoreTagRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-underscore-tag',
@@ -61,7 +56,6 @@ export const noUnderscoreTagRule: YagniRule = Object.freeze(
       let skip = false;
       let names: CoreNames = new Map();
 
-      /** Edit that renames the member access to `name`, keeping everything before the key. */
       const rename = (member: NodeRecord, property: NodeRecord): ((fixer: Fixer) => Edit) => {
         const [start, end, text] = renameTagRead(context.sourceCode.text, member, property);
         return (fixer) => fixer.replaceTextRange([start, end], text);

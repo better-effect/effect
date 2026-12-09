@@ -1,6 +1,7 @@
 import type { Context, Scope } from '@oxlint/plugins';
 import { asNode, identifierName, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { declaredVariablesAt } from '../kit/node-guards.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { ERASED_WRAPPERS, globalRoots } from '../kit/platform-globals.ts';
@@ -85,8 +86,7 @@ function written(reference: ScopeReference): NodeRecord | undefined {
 }
 
 function declaredVariables(context: Context, declarator: NodeRecord): readonly ScopeVariable[] {
-  const node = asNode(declarator) as Parameters<Context['sourceCode']['getDeclaredVariables']>[0];
-  return context.sourceCode.getDeclaredVariables(node);
+  return declaredVariablesAt(context.sourceCode, declarator);
 }
 
 function enqueueReads(
@@ -96,8 +96,9 @@ function enqueueReads(
 ): void {
   for (const reference of variable.references) {
     if (!reference.isRead()) continue;
+    if (!isRecord(reference.identifier)) continue;
     pending.push({
-      node: reference.identifier as unknown as NodeRecord,
+      node: reference.identifier,
       globalName,
     });
   }
@@ -182,8 +183,8 @@ function pruneUnstable(
 function recordResolved(variable: ScopeVariable, found: Map<NodeRecord, ScopeVariable>): void {
   for (const reference of variable.references) {
     const bound = reference.resolved;
-    if (bound === null) continue;
-    found.set(reference.identifier as unknown as NodeRecord, bound);
+    if (bound === null || !isRecord(reference.identifier)) continue;
+    found.set(reference.identifier, bound);
   }
 }
 
@@ -226,7 +227,9 @@ function reportSideTables(context: Context, globalScope: GlobalScope): void {
   for (const [variable, globalName] of aliases) {
     for (const reference of variable.references) {
       if (!reference.isRead()) continue;
-      reportConstruction(context, reference.identifier as unknown as NodeRecord, globalName, seen);
+      if (isRecord(reference.identifier)) {
+        reportConstruction(context, reference.identifier, globalName, seen);
+      }
     }
   }
 }
@@ -255,7 +258,6 @@ function reportDirectives(context: Context): void {
   }
 }
 
-/** Reports a module-level WeakMap or WeakSet side table. */
 export const noWeakmapSideTableRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: RULE_NAME,

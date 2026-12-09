@@ -7,7 +7,6 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { setsNoneOf } from '../kit/options.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Option keys of `repeat` that end it. */
 export const REPEAT_BOUND_KEYS: readonly string[] = Object.freeze(['times', 'until', 'while']);
 
 export const RUN_SIGNAL_KEY = 'signal';
@@ -17,13 +16,12 @@ function runWithSignal(
   isCallOf: (node: NodeRecord, exportName: string) => boolean,
 ): boolean {
   const parent = parentOf(call);
-  if (parent === undefined || parent['type'] !== 'CallExpression') return false;
+  if (parent?.['type'] !== 'CallExpression') return false;
   const args = parent['arguments'];
   if (!Array.isArray(args) || args[0] !== call || !isCallOf(parent, 'run')) return false;
   return !setsNoneOf(parent, 2, [RUN_SIGNAL_KEY]);
 }
 
-/** Reports a `repeat` that has no bound and no signal . */
 export const noUnboundedRepeatRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-unbounded-repeat',

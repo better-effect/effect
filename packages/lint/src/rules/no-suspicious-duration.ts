@@ -1,6 +1,7 @@
-import type { Context, Fixer, Node, Scope } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, rangeOf } from '../kit/ast.ts';
+import type { Fixer, Node, Scope } from '@oxlint/plugins';
+import { asNode, asRecord, childNodes, isRecord, nodesOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { listOf, scopeAt } from '../kit/node-guards.ts';
 import {
   beCallee,
   betterEffectNames,
@@ -13,10 +14,8 @@ import { isImportedCallee } from '../kit/imports.ts';
 import { propertyKeyName } from '../kit/options.ts';
 import { thousandfold } from './no-suspicious-duration/seconds.ts';
 
-/** Numbers below this many milliseconds are reported as probably meant in seconds. */
 export const DEFAULT_MIN_MS = 50;
 
-/** Option keys whose number is a duration in milliseconds. */
 export const MS_KEYS: readonly string[] = Object.freeze([
   'delay',
   'maxDelay',
@@ -30,22 +29,16 @@ export const MS_KEYS: readonly string[] = Object.freeze([
   'releaseDeadline',
 ]);
 
-/** A block comment reading exactly `ms`, after nothing but spaces or tabs (sticky: matched at `lastIndex`). */
-const UNIT_COMMENT = /[ \t]*\/\*\s*ms\s*\*\//y;
-
-/** True when the unit comment `/* ms *\/` starts right after `end` in `text`. */
 function hasUnitCommentAt(text: string, end: number): boolean {
-  UNIT_COMMENT.lastIndex = end;
-  return UNIT_COMMENT.test(text);
+  const unitComment = /[ \t]*\/\*\s*ms\s*\*\//y;
+  unitComment.lastIndex = end;
+  return unitComment.test(text);
 }
 
-/** Options of `no-suspicious-duration`. */
 export interface NoSuspiciousDurationOptions {
-  /** Smallest number of milliseconds that is not suspicious; `0` accepts every number. */
   readonly minMs?: number;
 }
 
-/** Reports a small non-zero number in a milliseconds position . */
 export const noSuspiciousDurationRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-suspicious-duration',
@@ -86,14 +79,13 @@ export const noSuspiciousDurationRule: YagniRule = Object.freeze(
           const namespaces = betterEffectNamespaces(program);
           const opNames = coreNames(program);
           const sourceCode = context.sourceCode;
-          const scopeOf = (node: NodeRecord): Scope | null =>
-            sourceCode.getScope(asNode(node) as Parameters<Context['sourceCode']['getScope']>[0]);
+          const scopeOf = (node: NodeRecord): Scope | null => scopeAt(sourceCode, node);
           const importedExport = (callee: unknown): string | undefined => {
             const found = beCallee(callee, names, namespaces);
             if (found === undefined || !isRecord(callee)) return undefined;
             return isImportedCallee(context, callee) ? found.name : undefined;
           };
-          /** `sleep` bound by destructuring the parameter of an op body. */
+
           const isContextSleep = (callee: unknown): boolean => {
             if (
               !isRecord(callee) ||
@@ -105,9 +97,7 @@ export const noSuspiciousDurationRule: YagniRule = Object.freeze(
             for (let scope = scopeOf(callee); scope !== null; scope = scope.upper) {
               const variable = scope.set.get('sleep');
               if (variable === undefined) continue;
-              const def = variable.defs[0] as
-                | { readonly type?: unknown; readonly node?: unknown }
-                | undefined;
+              const def = variable.defs.at(0);
               return def?.type === 'Parameter' && isRecord(def.node) && isOpBody(def.node, opNames);
             }
             return false;
@@ -140,16 +130,14 @@ export const noSuspiciousDurationRule: YagniRule = Object.freeze(
           const checkMsKeys = (args: readonly unknown[]): void => {
             for (const arg of args) {
               if (!isRecord(arg) || arg['type'] !== 'ObjectExpression') continue;
-              for (const property of arg['properties'] as readonly NodeRecord[]) {
+              for (const property of nodesOf(arg['properties'])) {
                 const key = propertyKeyName(property);
                 if (key !== undefined && MS_KEYS.includes(key)) check(property['value']);
               }
             }
           };
           const visitCall = (call: NodeRecord): void => {
-            const args = Array.isArray(call['arguments'])
-              ? (call['arguments'] as readonly unknown[])
-              : [];
+            const args = listOf(call['arguments']);
             const callee = call['callee'];
             const exported = importedExport(callee);
             if (exported === 'sleep' || (exported === undefined && isContextSleep(callee)))

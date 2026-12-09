@@ -1,6 +1,7 @@
-import type { Context, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import type { Fixer, Node } from '@oxlint/plugins';
+import { asNode, asRecord, isRecord, nodesOf, parentOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { childOf, declaredVariablesAt, listOf } from '../kit/node-guards.ts';
 import { coreNames, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -10,33 +11,26 @@ import { importRemoval } from './no-platform-duplicate/edits.ts';
 import { DEFAULT_PAIRS, FIX_ARITY, OP_ONLY_PAIRS, pairKey } from './no-platform-duplicate/pairs.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** One known library function that the platform already provides. */
 export interface PlatformPair {
-  /** Module the function is imported from. */
   readonly module: string;
-  /** Imported name, or `default` for a default import. */
+
   readonly name: string;
-  /** What to use instead. */
+
   readonly platform: string;
-  /** True when a call can be rewritten 1:1. */
+
   readonly fixable: boolean;
 }
 
-/** Extra pairs added to the default table; empty by default. */
 export const DEFAULT_EXTRA_PAIRS: readonly PlatformPair[] = Object.freeze([]);
 
-/** Options of `no-platform-duplicate`. */
 export interface NoPlatformDuplicateOptions {
-  /** Extra known pairs; an entry for the same module and name replaces the default one. */
   readonly pairs: readonly PlatformPair[];
 }
 
-/** Default options (stub: the visitor is empty until GREEN, T-979). */
 export const DEFAULT_NO_PLATFORM_DUPLICATE_OPTIONS: NoPlatformDuplicateOptions = Object.freeze({
   pairs: DEFAULT_EXTRA_PAIRS,
 });
 
-/** Reports an import of a library function that the platform (or core) already provides. */
 export const noPlatformDuplicateRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-platform-duplicate',
@@ -73,7 +67,6 @@ export const noPlatformDuplicateRule: YagniRule = Object.freeze(
       let table: ReadonlyMap<string, PlatformPair & { readonly extra: boolean }> = new Map();
       let core: CoreNames = new Map();
 
-      /** True when the first identifier of `platform` is bound by a non-global scope at `node`. */
       const shadowed = (node: NodeRecord, platform: string): boolean => {
         const first = /^[A-Za-z_$][\w$]*/.exec(platform)?.[0];
         let scope = scopeOf(context, node);
@@ -91,11 +84,11 @@ export const noPlatformDuplicateRule: YagniRule = Object.freeze(
           : undefined;
       };
 
-      /** Imported name of a value specifier, or undefined for namespace and other specifier kinds. */
       const importedNameOf = (specifier: NodeRecord): string | undefined => {
         if (specifier['type'] === 'ImportDefaultSpecifier') return 'default';
         if (specifier['type'] !== 'ImportSpecifier') return undefined;
-        const imported = specifier['imported'] as NodeRecord;
+        const imported = childOf(specifier, 'imported');
+        if (imported === undefined) return undefined;
         return String(imported['name'] ?? imported['value']);
       };
 
@@ -135,18 +128,13 @@ export const noPlatformDuplicateRule: YagniRule = Object.freeze(
         });
         const safe = calls.filter(
           (call) =>
-            (arity === undefined || (call['arguments'] as readonly unknown[]).length === arity) &&
+            (arity === undefined || listOf(call['arguments']).length === arity) &&
             !shadowed(call, pair.platform),
         );
         const removable = references.length === safe.length;
-        const fix = (
-          fixer: Parameters<NonNullable<Parameters<Context['report']>[0]['fix']>>[0],
-        ) => {
+        const fix = (fixer: Fixer) => {
           const edits = safe.map((call) =>
-            fixer.replaceTextRange(
-              rangeOf(call['callee'] as NodeRecord) as [number, number],
-              pair.platform,
-            ),
+            fixer.replaceTextRange(span(childOf(call, 'callee') ?? call), pair.platform),
           );
           if (removable) {
             const range = importRemoval(declaration, specifier, context.sourceCode.text);
@@ -175,18 +163,18 @@ export const noPlatformDuplicateRule: YagniRule = Object.freeze(
         const key = pairKey(source, name);
         const pair = table.get(key);
         if (pair === undefined) return;
-        const variable = context.sourceCode.getDeclaredVariables(
-          specifier as unknown as Parameters<Context['sourceCode']['getDeclaredVariables']>[0],
-        )[0];
+        const variable = declaredVariablesAt(context.sourceCode, specifier)[0];
         if (variable === undefined) return;
         const usage: Usage = {
           declaration,
           specifier,
           key,
           pair,
-          references: variable.references.map((r) => r.identifier as unknown as NodeRecord),
+          references: variable.references.flatMap((reference) =>
+            isRecord(reference.identifier) ? [reference.identifier] : [],
+          ),
           data: {
-            name: String((specifier['local'] as NodeRecord)['name']),
+            name: String(childOf(specifier, 'local')?.['name']),
             module: source,
             platform: pair.platform,
           },
@@ -196,9 +184,9 @@ export const noPlatformDuplicateRule: YagniRule = Object.freeze(
       };
 
       const handle = (declaration: NodeRecord): void => {
-        const source = (declaration['source'] as NodeRecord)['value'];
+        const source = childOf(declaration, 'source')?.['value'];
         if (typeof source !== 'string' || declaration['importKind'] === 'type') return;
-        for (const specifier of declaration['specifiers'] as readonly NodeRecord[]) {
+        for (const specifier of nodesOf(declaration['specifiers'])) {
           handleSpecifier(declaration, specifier, source);
         }
       };
@@ -222,7 +210,7 @@ export const noPlatformDuplicateRule: YagniRule = Object.freeze(
           core = coreNames(program);
           const body = asRecord(program)['body'];
           if (!Array.isArray(body)) return;
-          for (const statement of body as readonly unknown[]) {
+          for (const statement of listOf(body)) {
             if (isRecord(statement) && statement['type'] === 'ImportDeclaration') handle(statement);
           }
         },

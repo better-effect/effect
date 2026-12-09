@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { asRecord, isRecord, nodesOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -11,7 +11,6 @@ type Edit = ReturnType<Fixer['replaceTextRange']>;
 
 const SOURCE_EXTENSION = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
 
-/** True when the project-relative path (extension and a final `index` ignored) ends with an edge entry at a segment boundary. */
 export function isEdgePath(path: string, edgeFiles: readonly string[]): boolean {
   const bare = path.replace(SOURCE_EXTENSION, '');
   const candidates = bare.endsWith('/index') ? [bare, bare.slice(0, -'/index'.length)] : [bare];
@@ -20,7 +19,6 @@ export function isEdgePath(path: string, edgeFiles: readonly string[]): boolean 
   );
 }
 
-/** Milliseconds as a numeric literal, with `_` thousands separators from 1000 up. */
 export function formatMs(ms: number): string {
   return String(ms).replace(/\B(?=(\d{3})+(?!\d))/g, '_');
 }
@@ -33,31 +31,24 @@ function keyName(property: NodeRecord): string | undefined {
   return typeof name === 'string' ? name : undefined;
 }
 
-/** Options of `require-abandon-after`. */
 export interface RequireAbandonAfterOptions {
-  /** Edge files (project-relative path without extension, matched at a segment boundary); a custom list replaces the default. */
   readonly edgeFiles: readonly string[];
-  /** Milliseconds written by the suggestion. */
   readonly suggestMs: number;
 }
 
-/** Default hard-deadline edge files (Q-P3-17, LB-11). */
 export const DEFAULT_EDGE_FILES: readonly string[] = Object.freeze([
   'airlocks/lambda',
   'airlocks/workers',
   'airlocks/main',
 ]);
 
-/** Default bound the suggestion writes, in milliseconds. */
 export const DEFAULT_SUGGEST_MS = 5000;
 
-/** Default options. */
 export const DEFAULT_REQUIRE_ABANDON_AFTER_OPTIONS: RequireAbandonAfterOptions = Object.freeze({
   edgeFiles: DEFAULT_EDGE_FILES,
   suggestMs: DEFAULT_SUGGEST_MS,
 });
 
-/** Reports a `scope` at a hard-deadline edge without `abandonAfter` . */
 export const requireAbandonAfterRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'require-abandon-after',
@@ -85,16 +76,15 @@ export const requireAbandonAfterRule: YagniRule = Object.freeze(
       let edge = false;
       let suggestMs = DEFAULT_SUGGEST_MS;
 
-      /** Edit that adds the key to an object literal without spread; undefined for a literal that cannot be edited. */
       const addToObject = (object: NodeRecord, value: string): ((fixer: Fixer) => Edit) => {
         const text = context.sourceCode.text;
-        const [start, end] = rangeOf(object) as [number, number];
-        const properties = object['properties'] as readonly NodeRecord[];
+        const [start, end] = span(object);
+        const properties = nodesOf(object['properties']);
         const last = properties[properties.length - 1];
         const entry = `abandonAfter: ${value}`;
         if (last === undefined)
           return (fixer) => fixer.replaceTextRange([start, end], `{ ${entry} }`);
-        const [lastStart, lastEnd] = rangeOf(last) as [number, number];
+        const [lastStart, lastEnd] = span(last);
         const comma = /^\s*,/.exec(text.slice(lastEnd, end));
         const multiline = text.slice(start, lastStart).includes('\n');
         const lineStart = text.lastIndexOf('\n', lastStart - 1) + 1;
@@ -105,7 +95,6 @@ export const requireAbandonAfterRule: YagniRule = Object.freeze(
         return (fixer) => fixer.insertTextAfterRange([at, at], `,${added}`);
       };
 
-      /** The fix to offer (when there is one), or undefined when the call needs no report. */
       const planFix = (
         first: NodeRecord | undefined,
         second: NodeRecord | undefined,
@@ -114,15 +103,11 @@ export const requireAbandonAfterRule: YagniRule = Object.freeze(
         if (second === undefined) {
           if (first === undefined || first['type'] === 'SpreadElement') return { fix: undefined };
           return {
-            fix: (fixer) =>
-              fixer.insertTextAfterRange(
-                rangeOf(first) as [number, number],
-                `, { abandonAfter: ${value} }`,
-              ),
+            fix: (fixer) => fixer.insertTextAfterRange(span(first), `, { abandonAfter: ${value} }`),
           };
         }
         if (second['type'] !== 'ObjectExpression') return undefined;
-        const properties = second['properties'] as readonly NodeRecord[];
+        const properties = nodesOf(second['properties']);
         if (properties.some((property) => keyName(property) === 'abandonAfter')) return undefined;
         if (properties.some((property) => property['type'] === 'SpreadElement')) {
           return { fix: undefined };
@@ -145,7 +130,7 @@ export const requireAbandonAfterRule: YagniRule = Object.freeze(
           if (!edge) return;
           const call = asRecord(node);
           if (!core.isImported(call['callee'], 'scope')) return;
-          const args = call['arguments'] as readonly NodeRecord[];
+          const args = nodesOf(call['arguments']);
           const plan = planFix(args[0], args[1], formatMs(suggestMs));
           if (plan === undefined) return;
           const { fix } = plan;

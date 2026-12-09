@@ -10,7 +10,6 @@ import { isCollectionInit, writtenIdentifiers } from './no-shared-op-state/targe
 import { isTestFile } from '../kit/test-file.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Collection methods that count as a write to the binding they are called on. */
 export const DEFAULT_MUTATING_METHODS: readonly string[] = Object.freeze([
   'set',
   'add',
@@ -23,18 +22,14 @@ export const DEFAULT_MUTATING_METHODS: readonly string[] = Object.freeze([
   'splice',
 ]);
 
-/** Options of `no-shared-op-state`. */
 export interface NoSharedOpStateOptions {
-  /** Method names that mutate a collection; a given list replaces the default. */
   readonly mutatingMethods: readonly string[];
 }
 
-/** Default options. */
 export const DEFAULT_NO_SHARED_OP_STATE_OPTIONS: NoSharedOpStateOptions = Object.freeze({
   mutatingMethods: DEFAULT_MUTATING_METHODS,
 });
 
-/** Reports a write from an op body to state that outlives one run; test files (fakes that record calls) are not judged. */
 export const noSharedOpStateRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-shared-op-state',
@@ -58,7 +53,6 @@ export const noSharedOpStateRule: YagniRule = Object.freeze(
       let mutating: ReadonlySet<string> = new Set(DEFAULT_MUTATING_METHODS);
       let exempt = false;
 
-      /** The variable `identifier` names when it is declared outside `body`. */
       const outerVariable = (
         node: Node,
         identifier: NodeRecord,
@@ -92,7 +86,6 @@ export const noSharedOpStateRule: YagniRule = Object.freeze(
         }
       };
 
-      /** The identifier a mutating-method call `object.method(...)` is made on, or undefined. */
       const mutatedObject = (call: NodeRecord): NodeRecord | undefined => {
         const callee = call['callee'];
         if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return undefined;

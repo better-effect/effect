@@ -1,6 +1,7 @@
 import type { Fix, Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, nodesOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { listOf } from '../kit/node-guards.ts';
 import {
   beCallee,
   betterEffectNames,
@@ -24,13 +25,11 @@ function strip(node: unknown): NodeRecord | undefined {
   return isRecord(current) ? current : undefined;
 }
 
-/** True when the subtree (nested functions excluded) contains an `await`. */
 function containsAwait(node: NodeRecord): boolean {
   if (node['type'] === 'AwaitExpression') return true;
   return childNodes(node).some((child) => !isFunctionNode(child) && containsAwait(child));
 }
 
-/** Reports `use(...)` inside a stream element callback; the fix returns the op instead. */
 export const noUseInStreamCallbackRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-use-in-stream-callback',
@@ -47,7 +46,6 @@ export const noUseInStreamCallbackRule: YagniRule = Object.freeze(
       let namespaces: ReadonlyMap<string, string> = new Map();
       let core: CoreNames = new Map();
 
-      /** Whether a definition of `name` makes it core `use` or the destructured `use` of an op context. */
       const isUseDefinition = (
         def: { readonly type?: unknown; readonly node?: unknown } | undefined,
         name: string,
@@ -60,7 +58,6 @@ export const noUseInStreamCallbackRule: YagniRule = Object.freeze(
         return false;
       };
 
-      /** True when the identifier `use` names core `use` or the `use` of an op context. */
       const isUse = (callee: unknown): boolean => {
         if (!isRecord(callee) || callee['type'] !== 'Identifier') return false;
         const name = String(callee['name']);
@@ -73,7 +70,6 @@ export const noUseInStreamCallbackRule: YagniRule = Object.freeze(
         return call?.['type'] === 'CallExpression' && isUse(call['callee']) ? call : undefined;
       };
 
-      /** The `use(E)` call of `use(E)` / `await use(E)`, with the wrapper that spans the whole expression. */
       const unwrap = (node: unknown): { call: NodeRecord; whole: NodeRecord } | undefined => {
         const whole = strip(node);
         if (whole === undefined) return undefined;
@@ -82,7 +78,6 @@ export const noUseInStreamCallbackRule: YagniRule = Object.freeze(
         return call === undefined ? undefined : { call, whole };
       };
 
-      /** The `use` return of a callback body, whether the body is an expression, and whether it is a lone statement. */
       const returnedUse = (
         body: NodeRecord,
       ): {
@@ -93,7 +88,7 @@ export const noUseInStreamCallbackRule: YagniRule = Object.freeze(
         if (body['type'] !== 'BlockStatement') {
           return { found: unwrap(body), expressionBody: true, alone: true };
         }
-        const statements = Array.isArray(body['body']) ? (body['body'] as readonly unknown[]) : [];
+        const statements = listOf(body['body']);
         for (const statement of statements) {
           if (!isRecord(statement) || statement['type'] !== 'ReturnStatement') continue;
           const found = unwrap(statement['argument']);
@@ -104,7 +99,6 @@ export const noUseInStreamCallbackRule: YagniRule = Object.freeze(
         return { found: undefined, expressionBody: false, alone: statements.length === 1 };
       };
 
-      /** Edits that replace the `use(E)` expression by `E`, dropping a now useless `async`. */
       const editsFor = (
         fixer: Fixer,
         callback: NodeRecord,
@@ -131,9 +125,7 @@ export const noUseInStreamCallbackRule: YagniRule = Object.freeze(
         const { found, expressionBody, alone } = returnedUse(body);
         if (found === undefined) return;
         const { call, whole } = found;
-        const args = Array.isArray(call['arguments'])
-          ? (call['arguments'] as readonly NodeRecord[])
-          : [];
+        const args = nodesOf(call['arguments']);
         const candidate: NodeRecord | undefined = args.length === 1 ? args[0] : undefined;
         const only = alone && candidate?.['type'] !== 'SpreadElement' ? candidate : undefined;
         if (only === undefined) {
@@ -163,9 +155,7 @@ export const noUseInStreamCallbackRule: YagniRule = Object.freeze(
           const callee = beCallee(call['callee'], names, namespaces);
           if (callee?.pkg !== 'stream' || !STREAM_HELPERS.includes(callee.name)) return;
           const args = call['arguments'];
-          const callback: unknown = Array.isArray(args)
-            ? (args as readonly unknown[])[1]
-            : undefined;
+          const callback = listOf(args)[1];
           if (isRecord(callback) && isFunctionNode(callback)) check(callback);
         },
       };

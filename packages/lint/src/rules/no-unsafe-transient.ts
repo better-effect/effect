@@ -1,6 +1,7 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -8,10 +9,8 @@ import { importedLocalNames } from '../kit/imports.ts';
 import { memberName } from '../kit/scan.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Expression wrappers that are looked through to reach an array literal or a literal value. */
 const WRAPPERS: ReadonlySet<string> = new Set(['TSAsExpression', 'TSSatisfiesExpression']);
 
-/** Entry names that denote a deadlock or a serialization failure (one statement of a lost transaction). */
 const DEADLOCK_NAME = Object.freeze(/deadlock|serializ/i);
 
 function unwrap(node: NodeRecord): NodeRecord {
@@ -39,13 +38,11 @@ function isLiteral(node: unknown, value: boolean): boolean {
   return inner['type'] === 'Literal' && inner['value'] === value;
 }
 
-/** Name and node of a class declaration with a name, or undefined. */
 function declaredClass(declaration: NodeRecord): readonly [string, NodeRecord] | undefined {
   const id = declaration['id'];
   return isRecord(id) && typeof id['name'] === 'string' ? [id['name'], declaration] : undefined;
 }
 
-/** Name and class expression of a declarator `X = class ...`, or undefined. */
 function declaratorClass(declarator: unknown): readonly [string, NodeRecord] | undefined {
   if (!isRecord(declarator)) return undefined;
   const id = declarator['id'];
@@ -58,23 +55,21 @@ function declaratorClass(declarator: unknown): readonly [string, NodeRecord] | u
     : undefined;
 }
 
-/** The class a same-file declaration binds, or undefined. */
 function classOf(statement: NodeRecord): readonly [string, NodeRecord] | undefined {
   const declaration = isRecord(statement['declaration']) ? statement['declaration'] : statement;
   if (declaration['type'] === 'ClassDeclaration') return declaredClass(declaration);
   if (declaration['type'] !== 'VariableDeclaration') return undefined;
-  for (const declarator of declaration['declarations'] as readonly unknown[]) {
+  for (const declarator of listOf(declaration['declarations'])) {
     const found = declaratorClass(declarator);
     if (found !== undefined) return found;
   }
   return undefined;
 }
 
-/** The value of the `transient` flag a class declares itself, or undefined when it has no such field. */
 function ownFlag(cls: NodeRecord): boolean | undefined {
   const body = cls['body'];
   const members = isRecord(body) && Array.isArray(body['body']) ? body['body'] : [];
-  for (const member of members as readonly unknown[]) {
+  for (const member of listOf(members)) {
     if (!isRecord(member) || member['type'] !== 'PropertyDefinition') continue;
     if (keyNameOf(member) === 'transient') return isLiteral(member['value'], true);
   }
@@ -88,7 +83,6 @@ function nameOfEntry(element: NodeRecord): string | undefined {
   return memberName(element);
 }
 
-/** True when a call of a function or method named `transaction` occurs below `root`. */
 function containsTransactionCall(root: NodeRecord): boolean {
   if (root['type'] === 'CallExpression') {
     const callee = root['callee'];
@@ -102,7 +96,6 @@ function containsTransactionCall(root: NodeRecord): boolean {
   return childNodes(root).some(containsTransactionCall);
 }
 
-/** Requires every `transient` list entry to be a class flagged `transient: true`, and deadlocks only on transaction airlocks. */
 export const noUnsafeTransientRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-unsafe-transient',
@@ -121,7 +114,6 @@ export const noUnsafeTransientRule: YagniRule = Object.freeze(
       let classes: ReadonlyMap<string, NodeRecord> = new Map();
       let imported: ReadonlySet<string> = new Set();
 
-      /** Same-file classes carry the flag, or may inherit it from a base that cannot be resolved here. */
       const mayCarryFlag = (cls: NodeRecord, seen: ReadonlySet<NodeRecord>): boolean => {
         const own = ownFlag(cls);
         if (own !== undefined) return own;
@@ -129,7 +121,7 @@ export const noUnsafeTransientRule: YagniRule = Object.freeze(
         if (!isRecord(base)) return false;
         const baseName = base['type'] === 'Identifier' ? String(base['name']) : undefined;
         const target = baseName === undefined ? undefined : classes.get(baseName);
-        // A global base (`Error`) carries no flag; an imported or computed base may.
+
         if (target === undefined) return baseName === undefined || imported.has(baseName);
         if (seen.has(target)) return true;
         return mayCarryFlag(target, new Set([...seen, cls]));
@@ -137,7 +129,7 @@ export const noUnsafeTransientRule: YagniRule = Object.freeze(
 
       const isStatementLevel = (airlockCall: NodeRecord): boolean => {
         const parent = parentOf(airlockCall);
-        if (parent === undefined || parent['type'] !== 'CallExpression') return false;
+        if (parent?.['type'] !== 'CallExpression') return false;
         const callee = parent['callee'];
         if (!isRecord(callee)) return false;
         const [start, end] = rangeOf(callee);
@@ -167,7 +159,7 @@ export const noUnsafeTransientRule: YagniRule = Object.freeze(
           context.report({ node: asNode(value), messageId: 'transientNotLiteral' });
           return;
         }
-        for (const element of list['elements'] as readonly unknown[]) {
+        for (const element of listOf(list['elements'])) {
           if (!isRecord(element)) continue;
           if (element['type'] === 'SpreadElement') {
             context.report({ node: asNode(element), messageId: 'transientNotLiteral' });
@@ -183,7 +175,7 @@ export const noUnsafeTransientRule: YagniRule = Object.freeze(
           const found = new Map<string, NodeRecord>();
           const locals = new Set<string>();
           const body = asRecord(program)['body'];
-          for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
+          for (const statement of listOf(body)) {
             for (const local of importedLocalNames(statement)) locals.add(local);
             const entry = isRecord(statement) ? classOf(statement) : undefined;
             if (entry !== undefined) found.set(entry[0], entry[1]);
@@ -197,7 +189,7 @@ export const noUnsafeTransientRule: YagniRule = Object.freeze(
           const args = call['arguments'];
           const first: unknown = Array.isArray(args) ? args[0] : undefined;
           if (!isRecord(first) || first['type'] !== 'ObjectExpression') return;
-          const properties = (first['properties'] as readonly unknown[]).filter(isRecord);
+          const properties = nodesOf(first['properties']);
           if (properties.some((p) => isNamedProperty(p, 'retry') && isLiteral(p['value'], false))) {
             return;
           }

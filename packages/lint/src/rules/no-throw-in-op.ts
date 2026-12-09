@@ -1,6 +1,7 @@
 import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nameOrValueOf, parentOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { childOf, listOf } from '../kit/node-guards.ts';
 import {
   accessOfParam,
   coreNames,
@@ -17,15 +18,13 @@ import { importDeclarations, importedLocalNames } from '../kit/imports.ts';
 import { declarationEdits, reachesContextFail } from '../kit/op-spec.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Default of the `taggedModules` option: an imported class is not judged because nothing is known about it. */
 export const DEFAULT_TAGGED_MODULES: readonly string[] = Object.freeze([]);
 
-/** Class declarations of the top level (exported or not), by name. */
 function classDeclarations(program: Node): ReadonlyMap<string, NodeRecord> {
   const classes = new Map<string, NodeRecord>();
   const body = asRecord(program)['body'];
   if (!Array.isArray(body)) return classes;
-  for (const statement of body as readonly unknown[]) {
+  for (const statement of listOf(body)) {
     if (!isRecord(statement)) continue;
     const declaration =
       statement['type'] === 'ExportNamedDeclaration' ||
@@ -39,20 +38,17 @@ function classDeclarations(program: Node): ReadonlyMap<string, NodeRecord> {
   return classes;
 }
 
-/** Local names bound by an import declaration whose module is listed in `modules`. */
 function importLocals(statement: NodeRecord, modules: ReadonlySet<string>): readonly string[] {
   const source = nameOrValueOf(statement['source']);
   return source !== undefined && modules.has(source) ? importedLocalNames(statement) : [];
 }
 
-/** Local names of classes imported from a module listed in `modules`. */
 function importedFrom(program: Node, modules: ReadonlySet<string>): ReadonlySet<string> {
   return new Set(
     importDeclarations(program).flatMap((statement) => importLocals(statement, modules)),
   );
 }
 
-/** The base class expression of a class, looking through an instantiation wrapper. */
 function baseOf(declaration: NodeRecord): NodeRecord | undefined {
   const base = declaration['superClass'];
   if (!isRecord(base)) return undefined;
@@ -60,7 +56,6 @@ function baseOf(declaration: NodeRecord): NodeRecord | undefined {
   return base['type'] === 'TSInstantiationExpression' && isRecord(inner) ? inner : base;
 }
 
-/** True when `base` is a core `NamedError(...)` call (or its old name `Tagged`) or an identifier of an already tagged class. */
 function isTaggedBase(base: NodeRecord, tagged: ReadonlySet<string>, names: CoreNames): boolean {
   const callee = base['type'] === 'CallExpression' ? base['callee'] : undefined;
   const viaCore =
@@ -70,7 +65,6 @@ function isTaggedBase(base: NodeRecord, tagged: ReadonlySet<string>, names: Core
   return viaCore || (base['type'] === 'Identifier' && tagged.has(String(base['name'])));
 }
 
-/** Names of same-file classes that extend `NamedError(...)` from core, directly or through another such class. */
 function taggedClasses(
   classes: ReadonlyMap<string, NodeRecord>,
   names: CoreNames,
@@ -90,7 +84,6 @@ function taggedClasses(
   return tagged;
 }
 
-/** Nearest enclosing function of a node; undefined when a class body is reached first or there is none. */
 function nearestFunction(node: NodeRecord): NodeRecord | undefined {
   let current = parentOf(node);
   while (current !== undefined) {
@@ -101,7 +94,6 @@ function nearestFunction(node: NodeRecord): NodeRecord | undefined {
   return undefined;
 }
 
-/** True when the throw rethrows the parameter of the `catch` clause that encloses it (inside `fn`). */
 function rethrowsCatchParameter(
   statement: NodeRecord,
   argument: NodeRecord,
@@ -121,7 +113,6 @@ function rethrowsCatchParameter(
   return false;
 }
 
-/** True for a value import declaration of `@better-effect/core` that has a specifier list. */
 function isCoreValueImport(statement: unknown): statement is NodeRecord {
   if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') return false;
   const source = statement['source'];
@@ -133,7 +124,6 @@ function isCoreValueImport(statement: unknown): statement is NodeRecord {
   );
 }
 
-/** True for a value `ImportSpecifier` (not a namespace, default or type specifier). */
 function isValueSpecifier(specifier: unknown): specifier is NodeRecord {
   return (
     isRecord(specifier) &&
@@ -142,24 +132,21 @@ function isValueSpecifier(specifier: unknown): specifier is NodeRecord {
   );
 }
 
-/** The last named specifier of a value import of core, or undefined when there is no such import. */
 function lastCoreSpecifier(program: Node): NodeRecord | undefined {
   const body = asRecord(program)['body'];
   const statements: readonly unknown[] = Array.isArray(body) ? body : [];
   const specifiers = statements
     .filter(isCoreValueImport)
-    .flatMap((statement) => statement['specifiers'] as readonly unknown[])
+    .flatMap((statement) => listOf(statement['specifiers']))
     .filter(isValueSpecifier);
   return specifiers[specifiers.length - 1];
 }
 
-/** What the thrown expression says about its class: the class name of `new X(...)`, else undefined. */
 function thrownClass(argument: NodeRecord): string | undefined {
   const callee = argument['type'] === 'NewExpression' ? argument['callee'] : undefined;
   return isRecord(callee) && callee['type'] === 'Identifier' ? String(callee['name']) : undefined;
 }
 
-/** True for `new Error()` and `new Error(message)`: at most one argument, and not a spread. */
 function isPlainErrorCall(argument: NodeRecord, className: string | undefined): boolean {
   if (className !== 'Error') return false;
   const args: readonly unknown[] = Array.isArray(argument['arguments'])
@@ -183,7 +170,6 @@ export function reportedThrow(statement: NodeRecord, names: CoreNames): boolean 
   return reportedThrowParts(statement, names) !== undefined;
 }
 
-/** Reports every `throw` of an op body: `return fail(...)` for an expected failure, `unreachable()` for a bug. */
 export const noThrowInOpRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-throw-in-op',
@@ -214,7 +200,6 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
       let importedFromModules: ReadonlySet<string> = new Set();
       let lastImport: NodeRecord | undefined;
 
-      /** Edits that make `fail` reachable in the body function; `text` is how to call it. */
       const failAccess = (
         fixer: Fixer,
         fn: NodeRecord,
@@ -240,7 +225,6 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
         return { text: 'fail', edits: [addToObjectPattern(fixer, first, 'fail')] };
       };
 
-      /** Edits for `callUnreachable`: the local name of `unreachable` and the import edit when it is missing. */
       const unreachableAccess = (
         fixer: Fixer,
       ):
@@ -284,7 +268,6 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
             ]
           : [];
 
-      /** The `callUnreachable` suggestion for `throw new Error(...)`. */
       const callUnreachableSuggestion = (
         range: [number, number],
         replacement: (access: string) => string,
@@ -305,11 +288,11 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
       ): readonly Edit[] => {
         const declaration = tagged.has(className) ? classes.get(className) : undefined;
         if (declaration === undefined) return [];
-        const callee = argument['callee'] as NodeRecord;
+        const callee = childOf(argument, 'callee');
+        if (callee === undefined) return [];
         return declarationEdits(context, { statement, callee, fn, declaration });
       };
 
-      /** The editor suggestions for one reported throw: `returnFail`, `callUnreachable`, or none. */
       const suggestionsFor = (
         node: Node,
         argument: NodeRecord,
