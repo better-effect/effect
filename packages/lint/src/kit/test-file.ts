@@ -1,7 +1,6 @@
 const TEST_DIRECTORIES: ReadonlySet<string> = new Set(['test', '__tests__']);
-const TEST_SUFFIX = /\.(test|spec)\.[^./]+$/;
+const TEST_SUFFIX = Object.freeze(/\.(test|spec)\.[^./]+$/);
 
-/** True for test files: `*.test.*`, `*.spec.*`, or any file under a `test/` or `__tests__/` directory. */
 export function isTestFile(filename: string): boolean {
   const segments = filename.replaceAll('\\', '/').split('/');
   const base = segments[segments.length - 1] ?? '';

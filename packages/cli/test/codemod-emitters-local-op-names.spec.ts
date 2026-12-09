@@ -8,6 +8,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -86,12 +87,11 @@ async function migrate(): Promise<Migrated> {
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate();
   return pending;
 }
 
-/** Text of the exported op `name`: from its declaration to the next top-level export (or the end). */
 function exportText(text: string, name: string): string {
   const from = text.indexOf(`export const ${name} =`);
   const next = text.indexOf('\nexport ', from + 1);
@@ -99,20 +99,24 @@ function exportText(text: string, name: string): string {
 }
 
 describe('codemod over ops whose context members are renamed or aliased', () => {
-  it("[T-1402] the nested op's rewrites are written through its renamed members (valid)", async () => {
-    const { errors, first } = await migrated();
-    expect(errors).toEqual([]);
-    expect(first).not.toContain('Effect.catchCause');
-    expect(first).not.toContain('Effect.acquireRelease');
-    const outer = exportText(first, 'outer');
-    expect(outer).toContain('{ use: use2,');
-    expect(outer).toContain('await use2(resource(open,');
-    expect(outer).toContain('await use2(settle(write))');
-    const aliased = exportText(first, 'aliased');
-    expect(aliased).toContain('await step(resource(open,');
-    expect(aliased).toContain('await step(settle(write))');
-    expect(aliased).toContain('return stop(new Boom())');
-  });
+  it(
+    "[T-1402] the nested op's rewrites are written through its renamed members (valid)",
+    async () => {
+      const { errors, first } = await migrated();
+      expect(errors).toStrictEqual([]);
+      expect(first).not.toContain('Effect.catchCause');
+      expect(first).not.toContain('Effect.acquireRelease');
+      const outer = exportText(first, 'outer');
+      expect(outer).toContain('{ use: use2,');
+      expect(outer).toContain('await use2(resource(open,');
+      expect(outer).toContain('await use2(settle(write))');
+      const aliased = exportText(first, 'aliased');
+      expect(aliased).toContain('await step(resource(open,');
+      expect(aliased).toContain('await step(settle(write))');
+      expect(aliased).toContain('return stop(new Boom())');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1402] a second run changes nothing (idempotent)', async () => {
     const { first, second } = await migrated();

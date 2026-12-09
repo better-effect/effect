@@ -856,7 +856,7 @@ Three functions over `Uint8Array`; the platform had opinions on these already.
 
 # packages/effect/Cache → better-effect
 Upstream purpose: A keyed, capacity-bounded cache whose values come from an effectful lookup, with fixed or result-dependent TTL, shared in-flight lookups, manual set/invalidate/refresh and inspection of entries.
-Module disposition: package → `@better-effect/cache` `memo(op, { key, ttl(result), shareInFlight, capacity })`
+Module disposition: package → `@better-effect/cache` `memo(op, { key, ttl(result), inFlight, capacity })`
 Package fate: see package summary
 
 ## Exports (17)
@@ -864,7 +864,7 @@ Package fate: see package summary
 |---|---|---|---|---|
 | `Cache` | interface | `package` | the memoised op returned by `@better-effect/cache` `memo(…)` | No separate cache object type; the wrapper is the cache |
 | `Entry` | interface | `not-needed` | nothing to write: `memoised.peek(key)` (N-C08-01) is the only view of an entry | Internal entry record (deferred + expiry); not public in `memo` |
-| `makeWith` | const | `package` | `memo(op, { key, ttl: (result) => ms, shareInFlight: true, capacity })` | B-02: TTL from the result |
+| `makeWith` | const | `package` | `memo(op, { key, ttl: (result) => ms, inFlight: 'share', capacity })` | B-02: TTL from the result |
 | `make` | const | `package` | `memo(op, { key, ttl: () => ms, capacity })` | Fixed TTL is the constant-function case |
 | `get` | const | `package` | `await use(memoised(key))` | Calling the memoised op is the lookup |
 | `getOption` | const | `new-in-be` | N-C08-01: `memoised.peek(key)` → cached `Result` or `undefined`, never triggers the loader | No Option; `undefined` means absent |
@@ -889,7 +889,7 @@ Package fate: see package summary
 - Covered by G1 parity row "Cache" and gap B-02 (result-dependent TTL, shared in-flight calls). Reading through the cache is simply calling the memoised op with `use`.
 - N-C08-01 (new-in-be): G2 describes `memo` only as a wrapper. Upstream also offers manual control. Proposal: the value returned by `memo` is the op function plus a small handle: `invalidate(key)`, `clear()`, `refresh(key)`, `peek(key)`, `set(key, value)`. Rationale: R3's router needs to drop a secret after a signature rejection; without `invalidate` the only way is a zero TTL trick.
 - Q-C08-09 (open): should the memo handle expose introspection (`size`, key/value/entry iteration, `has`) for metrics and debugging, or stay opaque and report through `@better-effect/opentelemetry` only? Opaque keeps the surface small (QG-01); introspection eases cache-hit dashboards.
-- Sketch (example only): `const getSecret = memo(loadSecret, { key: (id: string) => id, ttl: (r) => (r.kind === 'ok' && r.value ? 300_000 : 0), shareInFlight: true, capacity: 100 }); const s = await use(getSecret(id)); getSecret.invalidate(id);`
+- Sketch (example only): `const getSecret = memo(loadSecret, { key: (id: string) => id, ttl: (r) => (r.kind === 'ok' && r.value ? 300_000 : 0), inFlight: 'share', capacity: 100 }); const s = await use(getSecret(id)); getSecret.invalidate(id);`
 
 ---
 <!-- file: api/packages/effect/Cause.md -->
@@ -1921,7 +1921,7 @@ Dependency injection, re-imagined as passing an object. Again.
 - Service tags and class-expression service patterns are excluded by constraint (C-07, CC-08 bans `Tag`). A port is a TypeScript interface; its address is its property name in `deps` (ST-09: by name only).
 - Container operations become object operations: add/merge → spread, pick/omit → destructuring, get → property access. Type safety comes from the declared `deps` type and the subset check at `use` (DL-02).
 - `Reference` (a key with a default value, used upstream for runtime settings such as the clock, log level or concurrency) has two replacements: ambient context values that better-effect defines itself (`signal`, `now`, `sleep`, overridable per `run`), and optional deps with a default in user code (`deps.pageSize ?? 50`). User-defined ambient values are not offered; if AsyncContext standardises this may be revisited (G3 BP-01).
-- Sketch (example only): `type Deps = { db: Db; log: Log }; const getDeps = lazy(() => wire({ db: () => connect(), log: () => consoleLog })); await run(provide(job, { log: fakeLog }), { db });`
+- Sketch (example only): `type Deps = { db: Db; log: Log }; const app = wire({ db: () => connect(), log: () => consoleLog }, { retryFailedBuild: false }); await run(provide(job, { log: fakeLog }), { db });`
 
 ---
 <!-- file: api/packages/effect/Cron.md -->
@@ -2618,7 +2618,7 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `onExitIf` | const | `core` | `const o = await use(settle(sub)); await report(o)` then continue with `o` | `onExitPrimitive` is the interpreter-level form of the same thing |
 | `onExitFilter` | const | `core` | `const o = await use(settle(sub)); await report(o)` then continue with `o` | `onExitPrimitive` is the interpreter-level form of the same thing |
 | `cached` | const | `package` | `memo(() => sub)` from `@better-effect/cache`; for deps built once per container: `lazy()` from `@better-effect/wire` |  |
-| `cachedWithTTL` | const | `package` | `memo(() => sub, { ttl: () => 60_000, shareInFlight: true })` | B-02 |
+| `cachedWithTTL` | const | `package` | `memo(() => sub, { ttl: () => 60_000, inFlight: 'share' })` | B-02 |
 | `cachedInvalidateWithTTL` | const | `package` | `const cached = memo(() => sub, { ttl: () => 60_000 }); cached.invalidate()` | `invalidate` is proposal N-C08-01 (Cache module) |
 | `interrupt` | const | `platform` | `controller.abort(reason)` from outside; inside a body `signal.throwIfAborted()` | CC-02 |
 | `interruptible` | const | `not-needed` | nothing to write: an op that forwards `signal` is abortable by default | Cooperative cancellation (RISK-02) |

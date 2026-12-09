@@ -80,7 +80,7 @@ app.post('/agent', async (c) => {
   const parsed = z.safeParse(RunAgentInputSchema, await c.req.json());
   if (!parsed.success) return c.json({ error: 'Invalid AG-UI run input' }, 400);
   const input: RunAgentInput = parsed.data;
-  const started = await run(stream({ messages: toModelMessages(input.messages), tools }), await getDeps(), { signal: c.req.raw.signal });
+  const started = await run(stream({ messages: toModelMessages(input.messages), tools }), unwrap(await run(wired)), { signal: c.req.raw.signal });
   if (!started.ok) return c.json({ error: started.error.name }, 502);
   const encoder = new EventEncoder();
   const events = toAgUiEvents(started.value, input);
@@ -2033,12 +2033,12 @@ export const buildServer = (deps: { db: Db }) => {
 };
 
 // HTTP on any fetch runtime, with deps built once per warm container (RT-04)
-const getDeps = lazy(() => wire({ db: () => connect(config.databaseUrl) }));
-const mcp = createMcpHandler(async () => buildServer(await getDeps()));
+const wired = wire({ db: () => connect(config.databaseUrl) }, { retryFailedBuild: false });
+const mcp = createMcpHandler(async () => buildServer(unwrap(await run(wired))));
 app.all('/mcp', (c) => mcp.fetch(c.req.raw));
 
 // stdio
-serveStdio(async () => buildServer(await getDeps()));
+serveStdio(async () => buildServer(unwrap(await run(wired))));
 ```
 
 ## Notes and gaps
@@ -3286,7 +3286,7 @@ A collection with `make`, `merge`, `empty`, `of`, `toLayer` and four type utilit
 
 Upstream purpose: Builds an HTTP-client transform that authenticates provider requests with a short-lived access token obtained by exchanging a workload identity token (for example a platform OIDC token) at an HTTPS token endpoint. The access token is cached until shortly before it expires; the identity token is never sent anywhere but the validated endpoint, redirects are refused and error messages are scrubbed of the token.
 
-Module disposition: package → a `fetch` wrapper given to the provider (`createAnthropic({ fetch })`) whose token comes from a `memo`-ised exchange op (`@better-effect/cache`): `memo(() => exchange, { ttl: (t) => t.expiresInMs - 60_000, shareInFlight: true })`
+Module disposition: package → a `fetch` wrapper given to the provider (`createAnthropic({ fetch })`) whose token comes from a `memo`-ised exchange op (`@better-effect/cache`): `memo(() => exchange, { ttl: (t) => t.expiresInMs - 60_000, inFlight: 'share' })`
 
 Package fate: see package summary (`ai/index`): the `effect/unstable/ai` subpath becomes the AI recipe (`airlocks/ai.ts`) over the Vercel AI SDK (proposed, N-C07-01) and the MCP recipes (`airlocks/mcp-client.ts`, `airlocks/mcp-server.ts`) over the official MCP SDK (proposed, N-C07-06); AG-UI, tokenizers and agent frameworks are out of scope. There is no `@better-effect/ai` (DL-05)
 
@@ -3294,7 +3294,7 @@ Package fate: see package summary (`ai/index`): the `effect/unstable/ai` subpath
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `make` | const | `package` | `createAnthropic({ fetch: authFetch(deps) })`, where `authFetch` sets `authorization` from `memo(() => exchange, { ttl: (t) => t.expiresInMs - 60_000, shareInFlight: true })` (`@better-effect/cache`); see the recipe | The three safety rules carry over as code, not as a package: HTTPS-only token URL (check once at wiring; a bad URL is a defect), `redirect: 'error'` on the exchange request, and no `cause` on the failure because it may contain the identity token. `ttl(result)` is B-02; a failed exchange is not cached |
+| `make` | const | `package` | `createAnthropic({ fetch: authFetch(deps) })`, where `authFetch` sets `authorization` from `memo(() => exchange, { ttl: (t) => t.expiresInMs - 60_000, inFlight: 'share' })` (`@better-effect/cache`); see the recipe | The three safety rules carry over as code, not as a package: HTTPS-only token URL (check once at wiring; a bad URL is a defect), `redirect: 'error'` on the exchange request, and no `cause` on the failure because it may contain the identity token. `ttl(result)` is B-02; a failed exchange is not cached |
 
 ## You already have this
 
@@ -3302,7 +3302,7 @@ Keyless auth, done carefully. The careful part is worth keeping; the HttpClient 
 
 **Provided by another `@better-effect/*` package** (`package`, 1)
 
-- `WorkloadIdentity.make` → `createAnthropic({ fetch: authFetch(deps) })`, where `authFetch` sets `authorization` from `memo(() => exchange, { ttl: (t) => t.expiresInMs - 60_000, shareInFlight: true })` (`@better-effect/cache`); see the recipe
+- `WorkloadIdentity.make` → `createAnthropic({ fetch: authFetch(deps) })`, where `authFetch` sets `authorization` from `memo(() => exchange, { ttl: (t) => t.expiresInMs - 60_000, inFlight: 'share' })` (`@better-effect/cache`); see the recipe
 
 ## Use these instead
 
@@ -3328,7 +3328,7 @@ const exchange = op<{ errors: TokenExchangeFailed; deps: { identityToken: () => 
   },
 );
 
-const accessToken = memo(exchange, { key: () => 'accessToken', ttl: (t) => t.expiresInMs - 60_000, shareInFlight: true });
+const accessToken = memo(exchange, { key: () => 'accessToken', ttl: (t) => t.expiresInMs - 60_000, inFlight: 'share' });
 
 const authFetch = (deps: Deps): typeof fetch => async (input, init) => {
   const { token } = unwrap(await run(accessToken, deps, { signal: init?.signal ?? undefined }));
@@ -3342,7 +3342,7 @@ const authFetch = (deps: Deps): typeof fetch => async (input, init) => {
 ## Notes and gaps
 
 - The identity token is a secret: declare it as `redacted` in `@better-effect/config` when it comes from the environment (C08 pages), and read it through a function dep when the platform rotates it.
-- Concurrent first calls share one exchange through `shareInFlight`; upstream gets the same effect from its cache.
+- Concurrent first calls share one exchange through `inFlight`; upstream gets the same effect from its cache.
 
 ---
 <!-- file: api/packages/effect/ai/index.md -->

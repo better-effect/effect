@@ -1,0 +1,7 @@
+{
+  "name": "member",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

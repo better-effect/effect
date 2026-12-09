@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
@@ -41,7 +42,7 @@ function isRecord(value: unknown): value is Json {
 
 function readJson(file: string): Json {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  if (!isRecord(parsed)) throw new Error(`${file} is not a JSON object`);
+  assert(isRecord(parsed), `${file} is not a JSON object`);
   return parsed;
 }
 
@@ -81,11 +82,6 @@ function smallSource(): Files {
   return { 'packages/demo/src/index.ts': 'export const answer = 42;' };
 }
 
-/**
- * The environment of every fixture process: no inherited `GIT_*` variable (a run inside a git hook
- * cannot write into this repository), and no global or system git config. jscpd reads the global
- * ignore file from the home folders itself, so those point nowhere too.
- */
 function gitEnv(): NodeJS.ProcessEnv {
   const inherited = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
@@ -101,9 +97,7 @@ function gitEnv(): NodeJS.ProcessEnv {
 
 function git(cwd: string, args: readonly string[]): void {
   const result = spawnSync('git', [...args], { cwd, env: gitEnv(), encoding: 'utf8' });
-  if (result.status !== 0) {
-    throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
-  }
+  assert.equal(result.status, 0, `git ${args.join(' ')} failed: ${result.stderr}`);
 }
 
 function writeFiles(root: string, files: Files): void {
@@ -259,7 +253,7 @@ describe('[jscpd-gate] behaviour on git fixtures', () => {
   });
 
   it('[JG-10] an edit inside a clone that origin/main already has fails as new, and the gate says to remove the clone', () => {
-    if (typeof targetCommand !== 'string') throw new Error('the jscpd target has no command');
+    assert(typeof targetCommand === 'string', 'the jscpd target has no command');
     const edited = runTarget(
       workspace({
         base: clonePair(),
@@ -269,10 +263,9 @@ describe('[jscpd-gate] behaviour on git fixtures', () => {
     );
     expect(edited.status).toBe(1);
     expect(edited.output).toContain(FAILURE_HINT);
-    // The hint itself says [NEW], so jscpd's own report is checked without it.
-    const report = edited.output.replace(FAILURE_HINT, '');
-    expect(report).toContain('[NEW]');
-    expect(report).toContain('new clones not in the baseline');
+    const reportWithoutHint = edited.output.replace(FAILURE_HINT, '');
+    expect(reportWithoutHint).toContain('[NEW]');
+    expect(reportWithoutHint).toContain('new clones not in the baseline');
 
     const unchanged = runTarget(workspace({ base: clonePair() }), targetCommand);
     expect(unchanged.status).toBe(0);

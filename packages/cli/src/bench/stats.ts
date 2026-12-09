@@ -1,4 +1,4 @@
-import { refuse } from '../airlocks/refuse.ts';
+import { panic } from '@better-effect/core';
 
 export interface Series {
   readonly n: number;
@@ -22,8 +22,8 @@ function middle(sorted: readonly number[]): number {
 }
 
 export function series(values: readonly number[], unit: string): Series {
-  if (values.length === 0) return refuse(new RangeError('series needs at least one value'));
-  const sorted = [...values].sort((a, b) => a - b);
+  if (values.length === 0) return panic(new RangeError('series needs at least one value'));
+  const sorted = [...values].toSorted((a, b) => a - b);
   const median = middle(sorted);
   const mean = values.reduce((total, value) => total + value, 0) / values.length;
   const variance = values.reduce((total, value) => total + (value - mean) ** 2, 0) / values.length;
@@ -33,7 +33,7 @@ export function series(values: readonly number[], unit: string): Series {
     n: values.length,
     median,
     p95: sorted[rank - 1] ?? median,
-    mad: middle(sorted.map((value) => Math.abs(value - median)).sort((a, b) => a - b)),
+    mad: middle(sorted.map((value) => Math.abs(value - median)).toSorted((a, b) => a - b)),
     cv,
     noisy: cv > NOISE_CV,
     unit,

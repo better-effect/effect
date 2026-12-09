@@ -14,7 +14,6 @@ const TAGLESS =
   "const e = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));";
 const FILENAME = 'src/sample.test.ts';
 
-/** One flip followed by `before`, expected to become `flipped` followed by `after`. */
 const flipCase = (
   name: string,
   flipped: string,
@@ -28,7 +27,6 @@ const flipCase = (
   output: lines(HEADER, flipped, ...after),
 });
 
-/** A single `toBe` argument whose text is written as the escaped literal `literal`; the read becomes `e.name`. */
 const escapedCase = (name: string, argument: string, literal: string): InvalidCase =>
   flipCase(
     name,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import type { Node } from '@oxlint/plugins';
+import { panic } from '@better-effect/kernel';
+import { asNode, asRecord, isRecord } from '../../src/kit/ast.ts';
 import { durationToMs } from '../../src/kit/duration.ts';
 import { collectEffectBindings } from '../../src/kit/effect-bindings.ts';
 import { migrateCacheRule } from '../../src/rules/migrate-cache.ts';
@@ -9,24 +10,23 @@ import { migrateScheduleRule } from '../../src/rules/migrate-schedule.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
-import { parse } from '../support/parse.ts';
+import { findAll, parse } from '../support/parse.ts';
 
 const HEADER = "import { Cache, Duration, Effect, Schedule } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 
-/** Milliseconds text of `expression`, or undefined when it has no conversion. */
 function convert(expression: string): string | undefined {
   const parsed = parse(withHeader(`const d = ${expression};`));
   const bindings = collectEffectBindings(parsed.program);
-  const declaration = parsed.program.body[1] as unknown as {
-    declarations: ReadonlyArray<{ init: Node }>;
-  };
-  const init = declaration.declarations[0]?.init;
-  if (init === undefined) throw new Error('no initializer');
-  return durationToMs(init, bindings, parsed.sourceCode);
+  const [declarator] = findAll(
+    parsed.program,
+    (node) => Reflect.get(node, 'type') === 'VariableDeclarator',
+  );
+  const init = declarator === undefined ? undefined : asRecord(declarator)['init'];
+  if (!isRecord(init)) return panic(new Error('no initializer'));
+  return durationToMs(asNode(init), bindings, parsed.sourceCode);
 }
 
-/** A fallback: one report of `messageId` and no fix. */
 const fallback = (name: string, code: string, messageId: string): InvalidCase => ({
   name: `[T-1380] ${name}`,
   code: withHeader(code),

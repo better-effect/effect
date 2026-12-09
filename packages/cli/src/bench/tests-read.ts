@@ -1,7 +1,6 @@
 import { relative, sep } from 'node:path';
-import { NamedError } from '@better-effect/core';
+import { NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { refuse } from '../airlocks/refuse.ts';
 import type { Ports } from '../ports.ts';
 
 class RunnerOutputError extends NamedError('RunnerOutputError')<{ readonly message: string }> {}
@@ -97,7 +96,7 @@ async function parseJson(text: string): Promise<unknown> {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) {
-    return refuse(new RunnerOutputError({ message: 'no JSON object in the output' }));
+    return panic(new RunnerOutputError({ message: 'no JSON object in the output' }));
   }
   return JSON.parse(text.slice(start, end + 1));
 }
@@ -122,7 +121,8 @@ function readJestShape(
     if (!isRecord(file)) continue;
     for (const test of asArray(file['assertionResults'])) {
       if (!isRecord(test)) continue;
-      const name = asText(test['fullName']) || asText(test['title']);
+      const fullName = asText(test['fullName']);
+      const name = fullName === '' ? asText(test['title']) : fullName;
       found.set(`${relativeId(root, asText(file['name']))} > ${name}`, {
         status: statusOf(test['status']),
         durationMs: asNumber(test['duration']),
@@ -137,7 +137,8 @@ function readRstestShape(data: Readonly<Record<string, unknown>>): Map<string, O
   const visit = (file: string, entries: readonly unknown[]): void => {
     for (const entry of entries) {
       if (!isRecord(entry)) continue;
-      const name = asText(entry['fullName']) || asText(entry['name']);
+      const fullName = asText(entry['fullName']);
+      const name = fullName === '' ? asText(entry['name']) : fullName;
       found.set(`${file} > ${name}`, {
         status: statusOf(entry['status']),
         durationMs: asNumber(entry['duration']),
@@ -215,7 +216,7 @@ function readTap(text: string): Map<string, Observed> {
     if (match !== null) applyTapResult(state, match);
   }
   if (!state.sawPlan) {
-    return refuse(new RunnerOutputError({ message: 'no TAP lines in the output' }));
+    return panic(new RunnerOutputError({ message: 'no TAP lines in the output' }));
   }
   return state.found;
 }
@@ -228,7 +229,7 @@ export async function readOutput(
   if (runner === 'node-test') return readTap(stdout);
   const data = await parseJson(stdout);
   if (!isRecord(data)) {
-    return refuse(new RunnerOutputError({ message: 'the result is not a JSON object' }));
+    return panic(new RunnerOutputError({ message: 'the result is not a JSON object' }));
   }
   if (runner === 'rstest') return readRstestShape(data);
   if (runner === 'mocha') return readMochaShape(data, root);
