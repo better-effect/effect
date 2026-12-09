@@ -1,8 +1,7 @@
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { NamedError } from '@better-effect/core';
+import { NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { refuse } from '../airlocks/refuse.ts';
 import type { Clock, Ports } from '../ports.ts';
 import { runInvocations } from './driver.ts';
 import { startFakeUpstreams } from './fakes-http.ts';
@@ -80,7 +79,7 @@ async function loadHandler(entry: RuntimeEntry, side: Worktree): Promise<Handler
   const loaded: unknown = await import(`${pathToFileURL(file).href}?bench=${String(Date.now())}`);
   const handler = propertyOf(loaded, 'handler');
   if (!isFunction(handler)) {
-    return refuse(
+    return panic(
       new HandlerMissingError({
         message: `entry \`${entry.name}\` exports no \`handler\` function`,
       }),
@@ -114,10 +113,10 @@ async function measureLive(
   const context = contextFor(entry);
   const events = fixtures.map((fixture) => fixture.event);
   let turn = 0;
-  const invoke = (): Promise<unknown> => {
+  const invoke = async (): Promise<unknown> => {
     const event = events[turn % events.length];
     turn += 1;
-    return handler(event, context);
+    return await handler(event, context);
   };
   await invoke();
   const upstream = await startFakeUpstreams(options.latencyMs);
@@ -223,7 +222,7 @@ export async function coldStart(
       process.cwd(),
     );
     if (result.code !== 0) {
-      refuse(
+      panic(
         new ColdStartError({
           message: `cold start of \`${entry.name}\` failed (exit ${String(result.code)}): ${result.stderr.trim()}`,
         }),
@@ -233,7 +232,7 @@ export async function coldStart(
     const parsed: unknown = JSON.parse(last);
     const value = propertyOf(parsed, 'coldStartMs');
     if (typeof value !== 'number') {
-      refuse(
+      panic(
         new ColdStartError({
           message: `cold start of \`${entry.name}\` printed no coldStartMs: ${last}`,
         }),

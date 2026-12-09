@@ -1,4 +1,4 @@
-import { op } from '@better-effect/core';
+import { op, panic } from '@better-effect/core';
 import {
   isNonNegativeFinite,
   isNonNegativeInteger,
@@ -6,7 +6,6 @@ import {
   propertyOf,
 } from '@better-effect/kernel/guards';
 import { retryAfterOf } from '@better-effect/kernel/internal';
-import { refuseDelay, refusePolicyResult, refuseTimes } from './airlocks/retry.ts';
 import type {
   AnyOp,
   Deps,
@@ -19,6 +18,11 @@ import type {
   NameOf,
   ValueOf,
 } from '@better-effect/core';
+
+const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
+const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
+const INVALID_POLICY_RESULT_MESSAGE =
+  'retry needs a policy result of 0 or more milliseconds, or undefined to stop';
 
 export interface PolicyInfo<E = unknown, A = unknown> {
   readonly attempt: number;
@@ -101,7 +105,7 @@ function waitOf<A, E>(
   const planned = policy === undefined ? (delay ?? 0) : policy(info);
   if (planned === undefined) return undefined;
   if (policy !== undefined && !isNonNegativeFinite(planned)) {
-    return refusePolicyResult();
+    return panic(new RangeError(INVALID_POLICY_RESULT_MESSAGE));
   }
   const asked = result.kind === 'ok' ? 0 : retryAfterOf(result.error);
   return Math.ceil(Math.max(planned, asked));
@@ -122,8 +126,12 @@ export function retry<O extends AnyOp>(
 ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>): Op<A, E, R> {
   const { times, delay, onAttempt } = options;
-  if (times !== undefined && !isNonNegativeSafeInteger(times)) return refuseTimes();
-  if (delay !== undefined && !isNonNegativeInteger(delay)) return refuseDelay();
+  if (times !== undefined && !isNonNegativeSafeInteger(times)) {
+    return panic(new RangeError(INVALID_TIMES_MESSAGE));
+  }
+  if (delay !== undefined && !isNonNegativeInteger(delay)) {
+    return panic(new RangeError(INVALID_DELAY_MESSAGE));
+  }
   return async (deps: R, ctx?: RunContext) => {
     const seen = await readEnvironment({}, ctx);
     if (seen.kind !== 'ok') return seen;

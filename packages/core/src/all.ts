@@ -1,4 +1,4 @@
-import { err, ok, op, scope, settle } from '@better-effect/kernel';
+import { err, ok, op, panic, scope, settle } from '@better-effect/kernel';
 import { isPositiveSafeInteger } from '@better-effect/kernel/guards';
 import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
 import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
@@ -20,9 +20,9 @@ import type {
   Task,
   ValuesOf,
 } from '@better-effect/kernel';
-import { refuseInvalidConcurrency } from './airlocks/all.ts';
 
-export { INVALID_CONCURRENCY_MESSAGE } from './airlocks/all.ts';
+export const INVALID_CONCURRENCY_MESSAGE =
+  "concurrency must be 'unbounded' or a positive safe integer";
 
 export const UNBOUNDED_CONCURRENCY = 'unbounded';
 
@@ -60,7 +60,7 @@ function limitOf(options: AllOptions | undefined): number {
   if (isPositiveSafeInteger(wanted)) {
     return wanted;
   }
-  return refuseInvalidConcurrency();
+  return panic(new RangeError(INVALID_CONCURRENCY_MESSAGE));
 }
 
 function isIterable(input: OpInput): input is Iterable<RunnableOp> {

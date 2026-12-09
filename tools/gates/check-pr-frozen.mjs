@@ -1,14 +1,6 @@
 // tools/scripts/check-pr-frozen.ts
 import { argv } from "node:process";
 
-// packages/kernel/src/result.ts
-function ok(value) {
-  return { kind: "ok", value };
-}
-function err(error) {
-  return { kind: "failure", error };
-}
-
 // packages/kernel/src/named-error.ts
 var messageHooks = /* @__PURE__ */ new WeakMap();
 function NamedError(tag) {
@@ -49,6 +41,21 @@ messageHooks.set(
   TimeoutLimitError,
   (fields) => `timed out after ${String(Reflect.get(fields, "ms"))} ms`
 );
+
+// packages/kernel/src/panic.ts
+function panic(thrown) {
+  throw thrown;
+}
+
+// packages/kernel/src/result.ts
+function ok(value) {
+  return { kind: "ok", value };
+}
+function err(error) {
+  return { kind: "failure", error };
+}
+var UnwrapError = class extends NamedError("UnwrapError") {
+};
 
 // packages/kernel/src/internal/context.ts
 var NEVER_ABORTED_SIGNAL = new AbortController().signal;
@@ -104,7 +111,7 @@ var DEFAULT_RANDOM = () => Math.random();
 function wholeAttempt(ctx) {
   const attempt = ctx?.attempt ?? 1;
   if (!Number.isInteger(attempt) || attempt < 1) {
-    throw new RangeError("attempt must be a whole number of 1 or more");
+    return panic(new RangeError("attempt must be a whole number of 1 or more"));
   }
   return attempt;
 }
@@ -126,30 +133,42 @@ function isAborted(signal) {
 
 // packages/kernel/src/internal/ending.ts
 var ENDING_SINK = /* @__PURE__ */ Symbol.for("@better-effect/core/ending");
+var ENDING_LISTENERS = /* @__PURE__ */ Symbol.for("@better-effect/kernel/ending-listeners");
 function reportEnding(ctx, record) {
-  const sink = ctx?.[ENDING_SINK];
+  const ending = ctx;
+  const sink = ending?.[ENDING_SINK];
   sink?.(record);
 }
-var DISPATCHERS = /* @__PURE__ */ new WeakMap();
+function isListeners(value) {
+  return value instanceof Set;
+}
+function listenersOf(ctx) {
+  const held = Object.hasOwn(ctx, ENDING_LISTENERS) ? Reflect.get(ctx, ENDING_LISTENERS) : void 0;
+  if (isListeners(held)) {
+    return held;
+  }
+  const fresh = /* @__PURE__ */ new Set();
+  Object.defineProperty(ctx, ENDING_LISTENERS, {
+    value: fresh,
+    writable: false,
+    configurable: false,
+    enumerable: false
+  });
+  Object.defineProperty(ctx, ENDING_SINK, {
+    value: (record) => {
+      for (const each of fresh) {
+        each(record);
+      }
+    },
+    writable: true,
+    configurable: true,
+    enumerable: true
+  });
+  return fresh;
+}
 function attach(ctx, listener) {
   if (ctx !== void 0 && Object.isExtensible(ctx)) {
-    let listeners = DISPATCHERS.get(ctx);
-    if (listeners === void 0) {
-      const fresh = /* @__PURE__ */ new Set();
-      listeners = fresh;
-      DISPATCHERS.set(ctx, fresh);
-      Object.defineProperty(ctx, ENDING_SINK, {
-        value: (record) => {
-          for (const each of fresh) {
-            each(record);
-          }
-        },
-        writable: true,
-        configurable: true,
-        enumerable: true
-      });
-    }
-    const active = listeners;
+    const active = listenersOf(ctx);
     active.add(listener);
     return {
       ctx,
@@ -198,7 +217,7 @@ function invoke(op, deps, ctx) {
 }
 function direct(result) {
   if (result.kind === "ok" || result.kind === "failure") return result;
-  throw result.kind === "defect" ? result.defect : result.reason;
+  return panic(result.kind === "defect" ? result.defect : result.reason);
 }
 function rejectWith(reason) {
   return new Promise((_resolve, reject) => {
@@ -221,7 +240,7 @@ function joinOf(ctx) {
 function checkedGrace(ctx) {
   const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE_MS;
   if (!(grace >= 0)) {
-    throw new RangeError("detachGraceMs must be 0 or more (Infinity waits)");
+    return panic(new RangeError("detachGraceMs must be 0 or more (Infinity waits)"));
   }
   return grace;
 }
@@ -376,16 +395,16 @@ function isAbortEcho(thrown, signal) {
 }
 function checkTimes(times) {
   if (!Number.isSafeInteger(times) || times < 0) {
-    throw new RangeError(TIMES_MESSAGE);
+    return panic(new RangeError(TIMES_MESSAGE));
   }
 }
 function checkSpacing(delay, policy) {
   if (delay === void 0) return;
   if (policy !== void 0) {
-    throw new RangeError(SPACING_MESSAGE);
+    return panic(new RangeError(SPACING_MESSAGE));
   }
   if (!Number.isInteger(delay) || delay < 0) {
-    throw new RangeError(DELAY_MESSAGE);
+    return panic(new RangeError(DELAY_MESSAGE));
   }
 }
 function selects(choice, error) {
@@ -405,7 +424,7 @@ function plannedWait(rules, info) {
   if (rules.policy === void 0) return rules.delay ?? backoffWait(info.attempt, info.random);
   const asked = rules.policy(info);
   if (asked !== void 0 && !(Number.isFinite(asked) && asked >= 0)) {
-    throw new RangeError(POLICY_MESSAGE);
+    return panic(new RangeError(POLICY_MESSAGE));
   }
   return asked;
 }
@@ -462,7 +481,7 @@ function airlock(options) {
         value = await call(signal);
       } catch (thrown) {
         if (isAbortEcho(thrown, signal)) {
-          throw signal.reason;
+          return panic(signal.reason);
         }
         const error = classify(thrown);
         if (await waitedForRetry(rules, current, attempt, error)) continue;

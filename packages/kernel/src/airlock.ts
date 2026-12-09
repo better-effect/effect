@@ -4,6 +4,7 @@ import {
   isNonNegativeSafeInteger,
   propertyOf,
 } from './guards.ts';
+import { panic } from './panic.ts';
 import { isAborted, monotonicNow, resolveContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
 import { retryAfterOf } from './internal/retry-after.ts';
@@ -73,17 +74,17 @@ function isAbortEcho(thrown: unknown, signal: AbortSignal): boolean {
 
 function checkTimes(times: number): void {
   if (!isNonNegativeSafeInteger(times)) {
-    throw new RangeError(TIMES_MESSAGE);
+    return panic(new RangeError(TIMES_MESSAGE));
   }
 }
 
 function checkSpacing(delay: number | undefined, policy: unknown): void {
   if (delay === undefined) return;
   if (policy !== undefined) {
-    throw new RangeError(SPACING_MESSAGE);
+    return panic(new RangeError(SPACING_MESSAGE));
   }
   if (!isNonNegativeInteger(delay)) {
-    throw new RangeError(DELAY_MESSAGE);
+    return panic(new RangeError(DELAY_MESSAGE));
   }
 }
 
@@ -106,7 +107,7 @@ function plannedWait<E>(rules: RetryRules<E>, info: AirlockPolicyInfo<E>): numbe
   if (rules.policy === undefined) return rules.delay ?? backoffWait(info.attempt, info.random);
   const asked = rules.policy(info);
   if (asked !== undefined && !isNonNegativeFinite(asked)) {
-    throw new RangeError(POLICY_MESSAGE);
+    return panic(new RangeError(POLICY_MESSAGE));
   }
   return asked;
 }
@@ -175,7 +176,7 @@ export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
           value = await call(signal);
         } catch (thrown) {
           if (isAbortEcho(thrown, signal)) {
-            throw signal.reason;
+            return panic(signal.reason);
           }
           const error = classify(thrown);
           if (await waitedForRetry(rules, current, attempt, error)) continue;

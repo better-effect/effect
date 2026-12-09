@@ -1,7 +1,6 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { NamedError } from '@better-effect/core';
+import { NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { refuse, rethrow } from '../airlocks/refuse.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
 import { airlockFixes } from './fix-airlock.ts';
@@ -106,7 +105,7 @@ function isVanished(error: unknown): boolean {
 async function resolveTarget(realpath: Realpath, file: string): Promise<string> {
   const resolved = await attempt(async () => realpath(file));
   if (resolved.ok) return resolved.value;
-  if (!isMissing(resolved.error)) return rethrow(resolved.error);
+  if (!isMissing(resolved.error)) return panic(resolved.error);
   return join(await realpath(dirname(file)), basename(file));
 }
 
@@ -117,7 +116,7 @@ async function readIfPresent(ports: Ports, file: string): Promise<string | undef
 function realpathOf(ports: Ports): Realpath {
   const { realpath, createText } = ports.fs;
   if (realpath === undefined || createText === undefined) {
-    return refuse(
+    return panic(
       new CheckFixError({
         message: 'check --fix needs a file system port with realpath and createText',
       }),
@@ -136,7 +135,7 @@ function snapshotReader(
     const outcome = await attempt(async () => readIfPresent(ports, resolve(cwd, file)));
     if (outcome.ok) return outcome.value;
     collected.snapshot.delete(key);
-    return rethrow(outcome.error);
+    return panic(outcome.error);
   };
   return async (file) => {
     const key = keyOf(cwd, file);
@@ -176,7 +175,7 @@ async function runGenerator(
     }),
   );
   if (!generated.ok) {
-    return refuse(
+    return panic(
       new CheckFixError({
         message: `fix generator ${generator.id} failed: ${errorMessage(generated.error)}`,
       }),
@@ -185,7 +184,7 @@ async function runGenerator(
   for (const edit of generated.value) {
     const key = keyOf(cwd, edit.file);
     if (!read.has(key)) {
-      return refuse(
+      return panic(
         new CheckFixError({
           message: `fix ${generator.id} edits ${key} without reading it through context.read`,
         }),
@@ -219,7 +218,7 @@ async function targetsOf(
   for (const key of [...producers.keys()].toSorted()) {
     const producer = producers.get(key)?.[0] ?? LINT_PRODUCER;
     if (!isInside(key)) {
-      return refuse(
+      return panic(
         new CheckFixError({
           message: `fix ${producer} targets ${key}, which is outside the project`,
         }),
@@ -227,7 +226,7 @@ async function targetsOf(
     }
     const target = await resolveTarget(realpath, join(cwd, key));
     if (!isInside(relative(root, target))) {
-      return refuse(
+      return panic(
         new CheckFixError({
           message: `fix ${producer} targets ${key}, which resolves outside the project to ${target}`,
         }),
@@ -243,7 +242,7 @@ function refuseSharedTarget(targets: ReadonlyMap<string, string>): void {
   for (const [key, target] of targets) {
     const first = seen.get(target);
     if (first !== undefined) {
-      return refuse(
+      return panic(
         new CheckFixError({
           message: `fixes for ${first} and ${key} resolve to the same file ${target}; edit it through one path only`,
         }),
@@ -322,7 +321,7 @@ async function isUnchanged(
 ): Promise<boolean> {
   const checked = await attempt(async () => matchesOriginal(ports, file, target, original));
   if (checked.ok) return checked.value;
-  return isVanished(checked.error) ? false : rethrow(checked.error);
+  return isVanished(checked.error) ? false : panic(checked.error);
 }
 
 async function changedFiles(cwd: string, ports: Ports, fixes: MechanicalFixes): Promise<string[]> {
@@ -347,7 +346,7 @@ export async function applyMechanicalFixes(
     if (text === undefined) continue;
     const written = await attempt(async () => writeAtomic(ports, target, text));
     if (!written.ok) {
-      return refuse(
+      return panic(
         new CheckFixError({ message: `could not write ${key}: ${errorMessage(written.error)}` }),
       );
     }
