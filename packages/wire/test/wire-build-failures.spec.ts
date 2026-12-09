@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import { describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/core';
+import { panic, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
 import { DISPOSED_MESSAGE } from '../src/wire.ts';
-import { raise } from '../src/airlocks/raise.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, flushAll, gate } from './support/async.ts';
 import { defectOf, reasonOf, valueOf } from './support/outcomes.ts';
@@ -18,7 +17,7 @@ describe('wire/build', () => {
       a: () => acquire(log, 'a'),
       b: (_deps: { readonly a: unknown }) => {
         attempts += 1;
-        if (attempts === 1) return raise(new Error('transient'));
+        if (attempts === 1) return panic(new Error('transient'));
         const made = acquire(log, 'b');
         lastB = made;
         return made;
@@ -61,7 +60,7 @@ describe('wire/build', () => {
       one: () => acquire(failedLog, 'one'),
       two: (_deps: { readonly one: unknown }) => acquire(failedLog, 'two'),
       three: (_deps: { readonly two: unknown }): string => {
-        return raise(new Error('late failure'));
+        return panic(new Error('late failure'));
       },
     });
     const outcome = await run(failing);
@@ -74,7 +73,7 @@ describe('wire/build', () => {
     const app = wire({
       a: () => acquire(log, 'a'),
       b: (_deps: { readonly a: unknown }): string => {
-        return raise(new Error('boom'));
+        return panic(new Error('boom'));
       },
     });
     const outcome = await run(app);
