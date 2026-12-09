@@ -10,8 +10,12 @@ import {
   isNonNegativeSafeInteger,
   isPositiveSafeInteger,
   isRecord,
+  isRecordOrArray,
+  outcomeMessage,
   propertyOf,
 } from '../src/guards.ts';
+import { err, ok } from '../src/result.ts';
+import type { Result } from '../src/result.ts';
 import type { UnknownFunction, UnknownRecord } from '../src/guards.ts';
 import { expectEqual } from './support/expect-type.ts';
 
@@ -67,6 +71,33 @@ describe('isRecord', () => {
   it('[KG-03] isRecord narrows unknown to a read-only record of unknown values', () => {
     const value: unknown = { a: 1 };
     if (!isRecord(value)) return panic(new Error('expected a record'));
+    expectEqual<typeof value, UnknownRecord>();
+    expect(value['a']).toBe(1);
+  });
+});
+
+describe('isRecordOrArray', () => {
+  it('[KG-24] plain objects, class instances, null-prototype objects and arrays pass', () => {
+    expect(
+      misjudged(
+        isRecordOrArray,
+        [{}, { a: 1 }, new Plain(), Object.create(null), Object.freeze({ b: 2 }), new Map()],
+        true,
+      ),
+    ).toStrictEqual([]);
+    expect(misjudged(isRecordOrArray, [[], [1, 2], Object.freeze([])], true)).toStrictEqual([]);
+  });
+
+  it('[KG-25] null, functions and primitives do not pass', () => {
+    expect(misjudged(isRecordOrArray, PRIMITIVES, false)).toStrictEqual([]);
+    expect(misjudged(isRecordOrArray, [() => 1, function named() {}, Plain], false)).toStrictEqual(
+      [],
+    );
+  });
+
+  it('[KG-26] isRecordOrArray narrows unknown to a read-only record of unknown values', () => {
+    const value: unknown = { a: 1 };
+    if (!isRecordOrArray(value)) return panic(new Error('expected an object'));
     expectEqual<typeof value, UnknownRecord>();
     expect(value['a']).toBe(1);
   });
@@ -266,5 +297,34 @@ describe('errorCode', () => {
     expect(errorCode({ code: 'ENOENT' })).toBeUndefined();
     expect(errorCode('ENOENT')).toBeUndefined();
     expect(errorCode(null)).toBeUndefined();
+  });
+});
+
+type Outcome = Result<number, { readonly message: string }>;
+
+describe('outcomeMessage', () => {
+  it('[KG-27] an ok outcome gives the empty string', () => {
+    const outcome: Outcome = ok(1);
+    expect(outcomeMessage(outcome)).toBe('');
+  });
+
+  it('[KG-28] a failure gives the message of its error', () => {
+    const outcome: Outcome = err({ message: 'no such file' });
+    expect(outcomeMessage(outcome)).toBe('no such file');
+  });
+
+  it('[KG-29] a defect or an abort gives the message of an Error, or the string form of another value', () => {
+    const outcomes: readonly Outcome[] = [
+      { kind: 'defect', defect: new TypeError('broken') },
+      { kind: 'defect', defect: 'plain text' },
+      { kind: 'aborted', reason: new Error('stopped') },
+      { kind: 'aborted', reason: 42 },
+    ];
+    expect(outcomes.map(outcomeMessage)).toStrictEqual(['broken', 'plain text', 'stopped', '42']);
+  });
+
+  it('[KG-30] a defect with no string form makes outcomeMessage throw a TypeError', () => {
+    const outcome: Outcome = { kind: 'defect', defect: Object.create(null) };
+    expect(() => outcomeMessage(outcome)).toThrow(TypeError);
   });
 });
