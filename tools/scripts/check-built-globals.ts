@@ -4,6 +4,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { panic, settleSync } from '@better-effect/kernel';
 import { GlobalProbeError, globalChanges, packageEntries } from './global-changes.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const PACKAGES_DIR = 'packages';
 export const NODE_OPTIONS_VARIABLE = 'NODE_OPTIONS';
@@ -64,7 +65,7 @@ export function main(args: readonly string[], cwd: string): number {
   });
   if (settled.kind === 'ok') return settled.value;
   const thrown = settled.kind === 'defect' ? settled.defect : settled;
-  console.error(thrown instanceof Error ? thrown.message : String(thrown));
+  console.error(errorMessage(thrown));
   return EXIT_ERROR;
 }
 

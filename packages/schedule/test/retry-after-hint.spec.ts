@@ -1,6 +1,7 @@
 import { run } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { retry } from '../src/index.ts';
 import type { RetryOptions } from '../src/index.ts';
 import { driven, failWith, flush, scripted, sequence, succeed } from './support/ops.ts';
@@ -22,16 +23,14 @@ const throttled = (retryAfter: unknown): Throttled => ({ name: 'Throttled', retr
 const failsOnce = (retryAfter: unknown): Target =>
   scripted<string, Throttled>(sequence([failWith(throttled(retryAfter)), succeed(VALUE)]));
 
-/** Starts the retry on a fresh clock and lets it move as far as it can without time passing. */
 async function start(target: Target, options: Options) {
   const clock = fakeClock();
-  const controller = new AbortController();
+  const controller = abortController();
   const outcome = run(retry(target.op, options), {}, { clock, signal: controller.signal });
   await flush();
   return { clock, controller, outcome, waits: [...clock.pending], runs: target.runs() };
 }
 
-/** The pending sleeps and the runs after the first flush, and the outcome once the clock was driven. */
 async function firstWait(retryAfter: unknown, options: Options) {
   const started = await start(failsOnce(retryAfter), options);
   const outcome = await driven(started.clock, started.outcome, DRIVE_STEP);

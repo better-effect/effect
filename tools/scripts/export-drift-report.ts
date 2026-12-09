@@ -10,6 +10,7 @@ import { releaseExports } from './export-drift-release.ts';
 import type { ModuleExports } from './export-drift-release.ts';
 import { readPinnedTree } from './export-drift-tree.ts';
 import { parseBundle, readBundles } from './render-export-migration.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const EFFECT_PIN = '713030eef4e7151d84fde7cdd122917988b2bae9';
 export const DEFAULT_UPSTREAM_DIR = 'ai-plans/upstream/effect-4.2.0';
@@ -150,7 +151,7 @@ const shellWord = (word: string): string =>
   PLAIN_WORD.test(word) ? word : `'${word.replaceAll("'", String.raw`'\''`)}'`;
 
 function problem(error: unknown, args: readonly string[], cwd: string): string {
-  const message = `export-drift: ${error instanceof Error ? error.message : String(error)}`;
+  const message = `export-drift: ${errorMessage(error)}`;
   if (!(error instanceof TreeError) || !error.checkout) return message;
   const { upstream, pin } = options(args, cwd);
   const folder = shellWord(upstream);

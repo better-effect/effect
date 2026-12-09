@@ -6,17 +6,12 @@ const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
 const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const LINT_SOURCE = 'packages/lint/src/';
-const NOT_SWEPT_YET: readonly string[] = Object.freeze([
-  'rules/',
-  'catalogue',
-  'mapping',
-  'presets.ts:',
-]);
+const NOT_SWEPT_YET: readonly string[] = Object.freeze(['rules/', 'catalogue', 'mapping']);
 const REPORT_TIMEOUT_MS = 120_000;
 
 describe('tools/lint-module-state-kit', () => {
   it(
-    '[MS-01] the module-state report names no file of the lint package outside the files not swept yet',
+    '[MS-01][regression] the module-state report names no file of the lint package outside the files not swept yet',
     () => {
       const { status, stdout } = spawnSync(
         process.execPath,
