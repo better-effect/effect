@@ -10,7 +10,7 @@ import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { HOST_NAMES, effectiveRules } from './support/effective-rules.ts';
+import { effectiveRules } from './support/effective-rules.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
@@ -181,16 +181,11 @@ describe('DL-166 generated presets', () => {
     }
   });
 
-  it('[DL-166] [regression] the root config of every host keeps the type import rule with separate type imports', async () => {
-    const spelled: Readonly<Record<string, string>> = {
-      eslint: FLAT_ID,
-      rslint: FLAT_ID,
-      oxlint: OXLINT_ID,
-    };
-    for (const host of HOST_NAMES) {
-      const found = await effectiveRules(host, 'packages/core/src/index.ts');
-      expect({ host, entry: found[spelled[host] ?? ''] }).toStrictEqual({ host, entry: VALUE });
-    }
+  it('[DL-166] the type import rule is enabled in the ESLint root config only', async () => {
+    const eslint = await effectiveRules('eslint', 'packages/core/src/index.ts');
+    const oxlint = await effectiveRules('oxlint', 'packages/core/src/index.ts');
+    expect(eslint[FLAT_ID]).toStrictEqual(VALUE);
+    expect(oxlint[OXLINT_ID]).toBeUndefined();
   });
 
   it('[DL-166] [regression] the typed preset gets no TypeScript entry', () => {

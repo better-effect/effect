@@ -4,6 +4,7 @@ import { rm, symlink } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
+import { childCheck } from '../src/check/child-check.ts';
 import type { CheckAgentHooks } from '../src/check/fix-agent.ts';
 import type { CheckInteraction } from '../src/check/fix.ts';
 import { nodeExec } from '../src/airlocks/node.ts';
@@ -476,6 +477,45 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
     ]);
     expect([outcome.exitCode, status(dir)]).toStrictEqual([0, '']);
     expectNoCheckout(dir, requests);
+  });
+
+  it('[CC-02] the loop commits a batch when every check runs as a child process', async () => {
+    const children: Process[] = [];
+    const { dir, outcome } = await drive({
+      hooks: () => ({ check: childCheck }),
+      ports: () =>
+        interceptingPorts(async (call) => {
+          if (!call.args.includes('--format=json')) return undefined;
+          children.push(call);
+          const result = await check(
+            await projectInfo(call.cwd),
+            { strict: call.args.includes('--strict'), json: true },
+            quickPorts,
+          );
+          return { code: result.exitCode, stdout: JSON.stringify(result.findings), stderr: '' };
+        }),
+    });
+    expect([outcome.exitCode, status(dir)]).toStrictEqual([0, '']);
+    expect(subjects(dir)).toStrictEqual(['base', batchSubject(1, 1, 0)]);
+    expect(children.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(children.map((call) => call.command))).toStrictEqual(
+      new Set([process.execPath]),
+    );
+  });
+
+  it('[CC-03] the loop stops without a commit when the child check fails', async () => {
+    const { dir, base, requests, outcome } = await drive({
+      hooks: () => ({ check: childCheck }),
+      ports: () =>
+        interceptingPorts(async (call) =>
+          call.args.includes('--format=json')
+            ? Promise.resolve({ code: 2, stdout: '', stderr: 'child exploded' })
+            : undefined,
+        ),
+    });
+    expect(outcome.exitCode).toBe(7);
+    expect(outcome.lines.join('\n')).toContain('child exploded');
+    expect([requests, head(dir), status(dir)]).toStrictEqual([[], base, '']);
   });
 
   const ag12Cases: readonly [string, (request: PolishRequest) => Promise<void>][] = [

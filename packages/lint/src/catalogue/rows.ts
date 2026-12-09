@@ -43,7 +43,7 @@ const CODE_AS_STRING_BAN = Object.freeze({
 } as const);
 
 const OUTCOME_LOSS_BAN = Object.freeze({
-  internal: Object.freeze([CHANGED_ON]),
+  internal: CODE_AS_STRING_BAN.internal,
   goal: 'Borrowed: no outcome is lost to a statement in finally or an async executor (G1)',
   severity: 'error',
   needs: 'syntax',
