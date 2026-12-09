@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { airlockSync } from '../src/airlock-sync.ts';
 import type { SyncResult } from '../src/airlock-sync.ts';
+import { panic } from '../src/panic.ts';
 import { expectEqual, typeOnly } from './support/expect-type.ts';
 
 function valueOfOk(result: SyncResult<unknown, unknown>): unknown {
@@ -89,9 +90,7 @@ describe('kernel/airlock-sync', () => {
   it('[new] the mapper is called once, with the very value the call threw', () => {
     const boom = new Error('boom');
     const mapper = recordingMapper();
-    const result = airlockSync(() => {
-      throw boom;
-    }, mapper.toFailure);
+    const result = airlockSync(() => panic(boom), mapper.toFailure);
     expect(result).toStrictEqual({ kind: 'failure', error: 'mapped' });
     expect(mapper.seen).toHaveLength(1);
     expect(mapper.seen[0]).toBe(boom);
@@ -100,9 +99,7 @@ describe('kernel/airlock-sync', () => {
   for (const [label, answer] of FALSY_ANSWERS) {
     it(`[new] only undefined means not mapped, so a falsy mapper answer is a failure: ${label}`, () => {
       const result = airlockSync(
-        () => {
-          throw new Error('boom');
-        },
+        () => panic(new Error('boom')),
         () => answer,
       );
       expect(result).toStrictEqual({ kind: 'failure', error: answer });
@@ -111,9 +108,7 @@ describe('kernel/airlock-sync', () => {
 
   for (const [label, thrown] of UNMAPPED_THROWS) {
     it(`[new] a throw the mapper does not map is a defect holding the thrown value itself: ${label}`, () => {
-      const result = airlockSync(() => {
-        throw thrown;
-      }, notMapped);
+      const result = airlockSync(() => panic(thrown), notMapped);
       expect(result).toStrictEqual({ kind: 'defect', defect: thrown });
       expect(Object.is(defectOfResult(result), thrown)).toBe(true);
     });
@@ -121,9 +116,7 @@ describe('kernel/airlock-sync', () => {
 
   it('[new] an unmapped abort-shaped DOMException is a defect, never aborted', () => {
     const stop = new DOMException('stop', 'AbortError');
-    const result = airlockSync(() => {
-      throw stop;
-    }, notMapped);
+    const result = airlockSync(() => panic(stop), notMapped);
     expect(result.kind).toBe('defect');
     expect(defectOfResult(result)).toBe(stop);
   });
@@ -132,12 +125,8 @@ describe('kernel/airlock-sync', () => {
     const original = new Error('from the call');
     const broken = new Error('from the mapper');
     const result = airlockSync(
-      () => {
-        throw original;
-      },
-      () => {
-        throw broken;
-      },
+      () => panic(original),
+      () => panic(broken),
     );
     expect(result).toStrictEqual({ kind: 'defect', defect: broken, errors: [original] });
     expect(defectOfResult(result)).toBe(broken);
