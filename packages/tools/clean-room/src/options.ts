@@ -2,6 +2,7 @@ import path from 'node:path';
 import { pathExists, readJsonFile } from './airlocks/clean-room-io.ts';
 import type { CleanRoomError } from './errors.ts';
 import type { Result } from '@better-effect/kernel';
+import { errorMessage, isRecord } from '@better-effect/kernel/guards';
 
 export const DEFAULT_UPSTREAM = 'ai-plans/upstream/effect-src';
 
@@ -37,22 +38,14 @@ export interface Size {
   readonly minLines: number;
 }
 
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function describeValue(value: unknown): string {
-  return value instanceof Error ? value.message : String(value);
-}
-
 export function describeFailure(result: Result<unknown, CleanRoomError>): string {
   switch (result.kind) {
     case 'failure':
       return result.error.message;
     case 'defect':
-      return describeValue(result.defect);
+      return errorMessage(result.defect);
     case 'aborted':
-      return describeValue(result.reason);
+      return errorMessage(result.reason);
     case 'ok':
       return '';
     default:
