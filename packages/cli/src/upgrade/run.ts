@@ -52,7 +52,7 @@ export function newRun(options: UpgradeOptions, ports: Ports, stages: UpgradeSta
     reportRoot: join(options.cwd, options.reportDir),
     startedAt: ports.clock.nowMs(),
     ran: [],
-    notes: [],
+    notes: options.polishUnavailable === undefined ? [] : [options.polishUnavailable],
     results: [],
     changed: new Set<string>(),
     node: {
@@ -87,6 +87,6 @@ export async function writeRecord(run: Run, code: ExitCode): Promise<void> {
   await writeAtomic(
     run.ports,
     join(run.reportRoot, 'upgrade.json'),
-    `${JSON.stringify(portable.scrub(record), null, 2)}\n`,
+    `${portable.scrubJson(JSON.stringify(record, null, 2))}\n`,
   );
 }
