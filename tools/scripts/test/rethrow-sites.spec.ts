@@ -23,7 +23,7 @@ const DEAD_DEFECT_BRANCH = /kind === 'defect' \?/u;
 const DEAD_BRANCH_SOURCES: readonly string[] = [
   'tools/scripts/api-changeset.ts',
   'packages/tools/check-boundaries/src/check-boundaries.ts',
-  'tools/scripts/check-built-globals.ts',
+  'packages/tools/global-changes/src/check-built-globals.ts',
   'tools/scripts/check-test-ids.ts',
   'tools/scripts/llms.ts',
 ];
