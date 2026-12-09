@@ -146,6 +146,7 @@ export const execOp = (
   command: string,
   args: readonly string[],
   cwd: string,
+  options?: Parameters<Exec['run']>[3],
 ): Op<ExecResult, NodeProcessError> =>
   airlock({
     classify: (thrown: unknown) =>
@@ -158,7 +159,7 @@ export const execOp = (
   })(
     async () =>
       new Promise<ExecResult>((resolve) => {
-        execFile(command, [...args], { cwd }, (error, stdout, stderr) => {
+        execFile(command, [...args], { cwd, ...options }, (error, stdout, stderr) => {
           const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 1;
           resolve({ code, stdout, stderr });
         });
@@ -186,7 +187,7 @@ async function settled<Value>(operation: Op<Value, NodeFailure>): Promise<Value>
 }
 
 export const nodeExec: Exec = Object.freeze<Exec>({
-  run: async (command, args, cwd) => settled(execOp(command, args, cwd)),
+  run: async (command, args, cwd, options) => settled(execOp(command, args, cwd, options)),
 });
 
 export const nodeFs: Fs = Object.freeze<Fs>({
