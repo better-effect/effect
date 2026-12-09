@@ -43,6 +43,11 @@ describe('scopeOf', () => {
     const sourceCode = { getScope: (): unknown => structuredClone(Symbol('no scope')) };
     expect(() => scopeOf(contextOf(sourceCode), {})).toThrow('no scope');
   });
+
+  it('[SO-04] an invalid host node has no scope (invalid)', () => {
+    const sourceCode = { getScope: (): unknown => structuredClone(Symbol('no scope')) };
+    expect(scopeOf(contextOf(sourceCode), {})).toBeNull();
+  });
 });
 
 const declarationsOf = (code: string, type: string): readonly unknown[] =>
