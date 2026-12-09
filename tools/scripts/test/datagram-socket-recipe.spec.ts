@@ -96,28 +96,34 @@ const PROBE_LINES: readonly string[] = Object.freeze([
   '',
 ]);
 
-interface Seen {
-  readonly className: string;
-  readonly name: string;
-  readonly isError: boolean;
-  readonly keepsCause: boolean;
-  readonly hasOwnCode: boolean;
-  readonly code: string | null;
-  readonly kind: string | null;
-  readonly host: string | null;
-  readonly port: number | null;
-}
-
 interface Built {
-  readonly read: Seen;
-  readonly write: Seen;
-  readonly open: Seen;
+  readonly read: unknown;
+  readonly write: unknown;
+  readonly open: unknown;
 }
 
 interface Report {
   readonly errno: Readonly<Record<string, Built>>;
   readonly bare: Readonly<Record<string, Built>>;
-  readonly closed: Seen;
+  readonly closed: unknown;
+}
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const isBuilt = (value: unknown): value is Built =>
+  isRecord(value) && 'read' in value && 'write' in value && 'open' in value;
+
+const isBuiltGroup = (value: unknown): value is Readonly<Record<string, Built>> =>
+  isRecord(value) && Object.values(value).every(isBuilt);
+
+function reportOf(text: string): Report | undefined {
+  const parsed: unknown = JSON.parse(text);
+  if (!isRecord(parsed)) return undefined;
+  const { errno, bare, closed } = parsed;
+  return isBuiltGroup(errno) && isBuiltGroup(bare) && closed !== undefined
+    ? { errno, bare, closed }
+    : undefined;
 }
 
 type Observed =
@@ -177,7 +183,10 @@ function compileAndRun(directory: string): Observed {
     return unavailable(`the example does not type-check:\n${compiled.stdout}`);
   const ran = runNode(directory, [SOURCE_CONDITION, PROBE_FILE]);
   if (ran.status !== 0) return unavailable(`the example does not run:\n${ran.stderr}`);
-  return { kind: 'ran', report: JSON.parse(ran.stdout) as Report };
+  const report = reportOf(ran.stdout);
+  if (report === undefined)
+    return unavailable(`the probe printed an unexpected shape:\n${ran.stdout}`);
+  return { kind: 'ran', report };
 }
 
 function observeExample(): Observed {
@@ -356,7 +365,7 @@ describe('the rendered DatagramSocket page', () => {
   }
 
   it('[DS-05] no replaced recipe identifier is left on the page', () => {
-    expect(readPage().match(OLD_IDENTIFIERS) ?? []).toEqual([]);
+    expect(readPage().match(OLD_IDENTIFIERS) ?? []).toStrictEqual([]);
   });
 
   it('[DS-05] [regression] a close caused by the caller abort stays aborted', () => {

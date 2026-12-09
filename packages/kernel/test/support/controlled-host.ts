@@ -1,3 +1,5 @@
+import { panic } from '../../src/panic.ts';
+
 export const HOST_START = 5_000;
 
 export const DRAIN_TURNS = 50;
@@ -30,10 +32,10 @@ export function controlledHost(): Host {
   const timers: ArmedTimer[] = [];
   let reading = HOST_START;
 
-  globalThis.setTimeout = ((callback: () => void, delay: number) => {
+  Reflect.set(globalThis, 'setTimeout', (callback: () => void, delay: number) => {
     timers.push({ delay, armedAt: reading, callback, state: 'live' });
     return timers.length - 1;
-  }) as unknown as typeof setTimeout;
+  });
   globalThis.clearTimeout = (handle: unknown) => {
     const timer = typeof handle === 'number' ? timers[handle] : undefined;
     if (timer?.state === 'live') timer.state = 'cleared';
@@ -42,7 +44,7 @@ export function controlledHost(): Host {
 
   const newest = (): ArmedTimer => {
     const timer = timers.at(-1);
-    if (timer?.state !== 'live') throw new Error('no live timer to fire');
+    if (timer?.state !== 'live') return panic(new Error('no live timer to fire'));
     return timer;
   };
   const fire = async (timer: ArmedTimer, at: number): Promise<void> => {

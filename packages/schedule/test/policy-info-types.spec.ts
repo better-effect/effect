@@ -6,13 +6,11 @@ import { describe, expect, it } from '@rstest/core';
 
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
 const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
-// Outside the folders that repository-wide scans walk, so a scan running beside the tests never sees a vanishing file.
 const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
 const COMPILE_TIMEOUT_MS = 120_000;
 
 const FILE_DIAGNOSTIC = /^(.+?)\(\d+,\d+\): error (TS\d+): (.*)$/u;
 const PROJECT_DIAGNOSTIC = /^error (TS\d+): (.*)$/u;
-/** The member a TS2305 or TS2724 message calls missing, not the one it may suggest instead. */
 const MISSING_MEMBER = /has no exported member(?: named)? '([^']+)'/u;
 
 const VALID_SOURCE = `import type { Policy, PolicyInfo } from '../../src/index.ts';
@@ -125,7 +123,6 @@ function parseOutput(output: string): Pick<CompileResult, 'diagnostics' | 'unpar
   return { diagnostics, unparsed };
 }
 
-/** A project of one file that emits nothing, with the repository's strict flags. */
 function scratchConfig(fileName: string): string {
   return JSON.stringify({
     extends: '../../../../tsconfig.base.json',
@@ -139,15 +136,20 @@ function scratchConfig(fileName: string): string {
       rewriteRelativeImportExtensions: false,
       types: ['node'],
     },
-    files: [fileName],
+    include: [fileName],
   });
 }
 
-/** Compiles one consumer in a scratch folder under `SCRATCH_ROOT`, and removes the folder. */
-function compileScratch(fileName: string, source: string): CompileResult {
+function compileScratch(
+  fileName: string,
+  source: string,
+  extraFiles: Readonly<Record<string, string>> = {},
+): CompileResult {
   const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
   try {
-    writeFileSync(join(dir, fileName), source);
+    for (const [file, text] of Object.entries({ ...extraFiles, [fileName]: source })) {
+      writeFileSync(join(dir, file), text);
+    }
     const config = join(dir, 'tsconfig.json');
     writeFileSync(config, scratchConfig(fileName));
     const child = spawnSync(process.execPath, [TSC_PATH, '-p', config, '--pretty', 'false'], {
@@ -165,7 +167,6 @@ function compileScratch(fileName: string, source: string): CompileResult {
   }
 }
 
-/** The compiler ran, exited 0 and printed nothing. */
 function expectClean(result: CompileResult): void {
   expect(result).toEqual({
     spawnError: undefined,
@@ -176,7 +177,6 @@ function expectClean(result: CompileResult): void {
   });
 }
 
-/** The compiler ran and failed with diagnostics of these codes in this file, and printed nothing else. */
 function expectOnly(result: CompileResult, fileName: string, codes: readonly string[]): void {
   expect(result.spawnError).toBeUndefined();
   expect(result.timedOut).toBe(false);
@@ -189,7 +189,6 @@ function expectOnly(result: CompileResult, fileName: string, codes: readonly str
   expect(strays).toEqual([]);
 }
 
-/** What each diagnostic calls missing, sorted; a message without that clause stays whole. */
 function missingMembers(result: CompileResult): readonly string[] {
   return result.diagnostics
     .map(({ message }) => MISSING_MEMBER.exec(message)?.[1] ?? message)

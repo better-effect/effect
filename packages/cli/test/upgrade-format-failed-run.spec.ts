@@ -48,7 +48,7 @@ describe('[upgrade-format-failrun] a failed run with fake ports', () => {
     expect(code).toBe(ExitCode.INTERNAL);
     const args = formattedArgs(w);
     expect(args).toContainEqual([inSrc('src/index.ts'), inSrc('src/migrated/log.ts')]);
-    expect(args.at(-1)).toEqual([RECORD]);
+    expect(args.at(-1)).toStrictEqual([RECORD]);
     expect(w.writes.lastIndexOf(RECORD)).toBeGreaterThanOrEqual(0);
     expect(args.flat()).not.toContain(inSrc('src/keep.ts'));
   });
@@ -76,7 +76,7 @@ describe('[upgrade-format-failrun] a failed run with fake ports', () => {
       w.ports,
     );
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(formatterCalls(w)).toEqual([]);
+    expect(formatterCalls(w)).toStrictEqual([]);
     expect(isPlainJson(w.files.get(RECORD))).toBe(true);
   });
 });
@@ -107,7 +107,7 @@ describe('[upgrade-format-failrun] with the real oxfmt', () => {
       await upgrade(failingOptions(dir, ports), ports);
       const first = await sourceTree(dir);
       expect(await upgrade(failingOptions(dir, ports), ports)).toBe(ExitCode.INTERNAL);
-      expect(await sourceTree(dir)).toEqual(first);
+      expect(await sourceTree(dir)).toStrictEqual(first);
       await expectFormatCheckPasses(dir);
     },
     REAL_OXFMT_TEST_TIMEOUT_MS,

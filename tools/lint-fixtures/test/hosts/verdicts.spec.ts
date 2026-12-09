@@ -1,0 +1,67 @@
+import { describe, expect, it } from '@rstest/core';
+import type { HostRunResult } from '../../../scripts/lint-host-run.ts';
+import {
+  HOSTS,
+  completedViolation,
+  noDiagnostic,
+  rejectionProblems,
+  syntheticRun,
+  violationVerdict,
+} from './expectations.ts';
+import type { HostName } from './expectations.ts';
+
+describe('lint host verdicts', () => {
+  it('[LH-14] [regression] an unrelated failure is not a config rejection', () => {
+    const named = "Error: ENOENT: no such file or directory, stat '/repo/does-not-exist.ts'";
+    const unrelated = 'Error: no files matched';
+    const spawnFailure = 'Error: spawn EAGAIN';
+    const problems = (fields: Partial<HostRunResult>) => rejectionProblems('eslint', fields);
+    expect(problems({ stderr: named, status: 2 })).toEqual([]);
+    expect(problems({ stderr: named, status: 1 })).toEqual(['exit status 1, expected 2']);
+    expect(problems({ stderr: unrelated, status: 2 })).toEqual([noDiagnostic('eslint', unrelated)]);
+    expect(problems({ status: 137 })).toEqual([
+      'exit status 137, expected 2',
+      noDiagnostic('eslint', '(empty)'),
+    ]);
+    expect(problems({ status: 128 })).toEqual([
+      'exit status 128, expected 2',
+      noDiagnostic('eslint', '(empty)'),
+    ]);
+    expect(problems({ status: 1, stderr: spawnFailure })).toEqual([
+      'exit status 1, expected 2',
+      noDiagnostic('eslint', spawnFailure),
+    ]);
+    expect(problems({ stderr: named, status: 2, attempts: 2 })).toEqual(['attempts 2, expected 1']);
+  });
+
+  it('[LH-15] a config rejection at a path with spaces is accepted', () => {
+    const rejections: Readonly<Record<HostName, Partial<HostRunResult>>> = {
+      oxlint: { stdout: 'Failed to parse config /tmp/repo with space/does-not-exist.json' },
+      eslint: {
+        status: 2,
+        stdout:
+          "Error: ENOENT: no such file or directory, stat '/tmp/repo with space/does-not-exist.ts'",
+      },
+    };
+    for (const host of HOSTS) {
+      expect({ host, problems: rejectionProblems(host, rejections[host]) }).toEqual({
+        host,
+        problems: [],
+      });
+    }
+  });
+
+  it('[LH-16] findings printed before an engine crash do not prove a completed run', () => {
+    const finding = { file: 'export-all.ts', rule: 'no-restricted-syntax' };
+    const verdict = (status: number) => {
+      const run = { result: syntheticRun({ status }), findings: [finding] };
+      return violationVerdict('eslint', run, finding.file, finding.rule);
+    };
+    expect(verdict(1)).toEqual(completedViolation('eslint'));
+    expect(verdict(137)).toEqual({
+      host: 'eslint',
+      problems: ['exit status 137, expected 1'],
+      reported: true,
+    });
+  });
+});

@@ -1,9 +1,9 @@
+import { panic } from '@better-effect/core';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { refuse } from '../src/airlocks/refuse.ts';
 
 const GATE = path.resolve(import.meta.dirname, '../scripts/dist-scan-gate.ts');
 const RUN_TIMEOUT_MS = 30_000;
@@ -51,7 +51,7 @@ function runGate(root: string, args: readonly string[]): Run {
     timeout: RUN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
   });
-  if (run.error !== undefined) refuse(run.error);
+  if (run.error !== undefined) panic(run.error);
   return { status: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 
@@ -64,7 +64,7 @@ function runGateAt(gate: string, root: string, args: readonly string[]): Run {
     timeout: RUN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
   });
-  if (run.error !== undefined) refuse(run.error);
+  if (run.error !== undefined) panic(run.error);
   return { status: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 
@@ -82,7 +82,7 @@ describe('dist-scan-gate', () => {
     '[DG-01] a clean build passes (valid)',
     () => {
       const run = runGate(demoRoot({ files: { 'dist/index.js': CLEAN_SOURCE } }), ['demo']);
-      expect(run).toEqual({ status: 0, stdout: 'dist scan demo: 0 findings\n', stderr: '' });
+      expect(run).toStrictEqual({ status: 0, stdout: 'dist scan demo: 0 findings\n', stderr: '' });
     },
     CASE_TIMEOUT_MS,
   );
@@ -218,6 +218,61 @@ describe('dist-scan-gate', () => {
       expect(
         startingWith(real, 'packages/demo/dist/index.js:1: be/no-top-level-await:'),
       ).toHaveLength(1);
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[DG-12] [regression] no argument prints the usage line and nothing else (invalid)',
+    () => {
+      const run = runGate(demoRoot({ files: { 'dist/index.js': CLEAN_SOURCE } }), []);
+      expect(run).toStrictEqual({ status: 2, stdout: '', stderr: `${USAGE}\n` });
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[DG-13] [regression] an unknown project is the only line printed (invalid)',
+    () => {
+      const run = runGate(demoRoot(), ['ghost']);
+      expect(run).toStrictEqual({
+        status: 2,
+        stdout: '',
+        stderr: 'ghost: no packages/ghost/package.json\n',
+      });
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[DG-14] [regression] a symbolic link is refused with one line (exceptional)',
+    () => {
+      const root = demoRoot({ files: { 'dist/index.js': CLEAN_SOURCE } });
+      const dist = path.join(root, 'packages/demo/dist');
+      symlinkSync(path.join(dist, 'index.js'), path.join(dist, 'link.js'));
+      const run = runGate(root, ['demo']);
+      expect(run).toStrictEqual({
+        status: 2,
+        stdout: '',
+        stderr:
+          'dist scan: dist/link.js is a symbolic link; replace it with the real file or folder\n',
+      });
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[DG-15] [regression] a failure with a cause prints each message, outermost first (exceptional)',
+    () => {
+      const root = realpathSync(demoRoot({ files: { 'dist/index.js': CLEAN_SOURCE } }));
+      const loop = path.join(root, 'packages/demo/dist/loop.js');
+      symlinkSync(loop, loop);
+      const run = runGate(root, ['demo']);
+      expect(run).toStrictEqual({
+        status: 2,
+        stdout: '',
+        stderr: `dist scan: cannot inspect dist/loop.js\nELOOP: too many symbolic links encountered, stat '${loop}'\n`,
+      });
     },
     CASE_TIMEOUT_MS,
   );

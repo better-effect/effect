@@ -34,7 +34,7 @@ export function importBlock(
   const externals = groups.filter((group) => !group.generated && !packageOrder.includes(group.pkg));
   const generatedSources = [
     ...new Set(groups.filter((group) => group.generated).map((group) => group.source)),
-  ].sort();
+  ].toSorted();
   for (const source of generatedSources) {
     lines.push(...groupLines(groups, (group) => group.generated && group.source === source));
   }
@@ -82,7 +82,7 @@ export function mergeEditsOf(
     edits.set(declaration, {
       start: rangeOf(first)[0],
       end: rangeOf(last)[1],
-      text: texts.sort().join(', '),
+      text: texts.toSorted().join(', '),
     });
   }
   return edits;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
@@ -6,13 +7,9 @@ import { acceptsOptions } from '../support/options.ts';
 import { coreMcwaOnlyRule } from '../../src/rules/core-mcwa-only.ts';
 import { MCWA_EDITION, MCWA_GLOBALS } from '../../src/rules/core-mcwa-only/mcwa-globals.ts';
 
-// Every case is one Scenario of the feature above; the sources carry their own imports, so the positions are the
-// feature's positions. Each expected report names the text it covers: `invalid1` checks that text at the
-// position when the file loads, so a wrong column fails before any host runs.
 const NAME = 'core-mcwa-only';
 const lines = (...rows: string[]): string => rows.join('\n');
 
-/** One expected report; `covering` is the text the feature says the report starts at. */
 interface Hit {
   readonly report: ExpectedReport;
   readonly covering: string;
@@ -56,8 +53,8 @@ function invalid1(
     const { line, column } = hit.report;
     const row = rows[(line ?? 1) - 1] ?? '';
     if (!row.startsWith(hit.covering, (column ?? 1) - 1))
-      throw new Error(
-        `bad position ${String(line)}:${String(column)} "${hit.covering}" in ${title}`,
+      panic(
+        new Error(`bad position ${String(line)}:${String(column)} "${hit.covering}" in ${title}`),
       );
   }
   return {
@@ -243,7 +240,11 @@ describe('core-mcwa-only options', () => {
     for (const accepted of [{}, { allow: ['Buffer'] }]) {
       expect(acceptsOptions(NAME, coreMcwaOnlyRule, [accepted])).toBe(true);
     }
-    for (const rejected of [{ allow: 'Buffer' }, { allow: [1] }, { unknown: [] }] as unknown[]) {
+    for (const rejected of [
+      { allow: 'Buffer' },
+      { allow: [1] },
+      { unknown: [] },
+    ] satisfies unknown[]) {
       expect(acceptsOptions(NAME, coreMcwaOnlyRule, [rejected])).toBe(false);
     }
   });

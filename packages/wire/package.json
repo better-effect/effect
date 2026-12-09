@@ -29,7 +29,8 @@
     }
   },
   "devDependencies": {
-    "@better-effect/core": "workspace:*"
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*"
   },
   "peerDependencies": {
     "@better-effect/core": "workspace:^"

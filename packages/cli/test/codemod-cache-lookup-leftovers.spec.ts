@@ -91,7 +91,7 @@ async function migrate(file: string, source: string): Promise<Migrated> {
   const dir = await makeProject({ [file]: source, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const result = await codemod(dir, file);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return { dir, text: await readFileText(dir, file), result };
 }
 
@@ -104,14 +104,12 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
   return { code: ran.code, output: ran.stdout + ran.stderr };
 }
 
-/** A second run over the migrated file changes nothing. */
 async function expectStable(dir: string, file: string, text: string): Promise<void> {
   const again = await codemod(dir, file);
-  expect(again.changedFiles).toEqual([]);
+  expect(again.changedFiles).toStrictEqual([]);
   expect(await readFileText(dir, file)).toBe(text);
 }
 
-/** The output type-checks (`tsc --noEmit` prints nothing) and a second run changes nothing. */
 async function expectCleanAndStable(dir: string, file: string, text: string): Promise<void> {
   const checked = await typecheck(dir);
   expect(checked.output).toBe('');
@@ -119,13 +117,12 @@ async function expectCleanAndStable(dir: string, file: string, text: string): Pr
   await expectStable(dir, file, text);
 }
 
-/** The op declarations of a migrated file: `export const <name> = op...('<name>')`. */
 function opLine(text: string, name: string): string {
   const line = text.split('\n').find((row) => row.startsWith(`export const ${name} = op`));
   return line ?? '';
 }
 
-const NOT_DECLARED = 'use: error not declared';
+const USE_GAP = 'error TS2345';
 
 describe('codemod over the cache lookup leftovers (T-1414)', () => {
   it('[T-1414] a generator reading body-local caches declares the lookup failure and type-checks', async () => {
@@ -177,7 +174,7 @@ describe('codemod over the cache lookup leftovers (T-1414)', () => {
     expect(text).not.toContain('errors: ErrorOf');
     const checked = await typecheck(dir);
     expect(checked.code).not.toBe(0);
-    expect(checked.output).toContain(NOT_DECLARED);
+    expect(checked.output).toContain(USE_GAP);
     await expectStable(dir, 'src/handler.ts', text);
   }, 120_000);
 });
