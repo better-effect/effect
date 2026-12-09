@@ -72,7 +72,7 @@ function memberChain(
   if (!isRecord(current) || current['type'] !== 'Identifier' || parts.length === 0)
     return undefined;
   const root = String(current['name']);
-  return { text: [root, ...parts].join('.'), root, last: parts[parts.length - 1] ?? '' };
+  return { text: [root, ...parts].join('.'), root, last: parts.at(-1) ?? '' };
 }
 
 function isLibrarySource(source: string): boolean {
