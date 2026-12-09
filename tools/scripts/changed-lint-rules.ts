@@ -1,5 +1,6 @@
 import { fail } from 'node:assert/strict';
 import path from 'node:path';
+import { cwd } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import type { ESLint, Linter } from 'eslint';
 import type { PublicExports } from './changed-lint-public.ts';
@@ -11,6 +12,7 @@ export const GATE_BLOCKS_ENTRY = path.resolve(
   import.meta.dirname,
   '../../packages/lint/src/repo/repo-configs.ts',
 );
+const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
 
 export const TYPE_ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
 export const TYPE_ASSERTION_HINT =
@@ -133,7 +135,11 @@ export interface ChangedSources {
 }
 
 export function repoRows(): readonly RepoRow[] {
-  return REPO_ROWS;
+  const root = path.resolve(cwd());
+  if (root === REPOSITORY_ROOT || root.startsWith(`${REPOSITORY_ROOT}${path.sep}`)) {
+    return REPO_ROWS;
+  }
+  return REPO_ROWS.filter((row) => !ONE_WAY_TYPE_RULES.some((rule) => rule.id === row.id));
 }
 
 function declaring(prefix: string, plugin: ESLint.Plugin): readonly string[] {
