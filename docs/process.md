@@ -589,6 +589,7 @@ Each behaviour is described once, in its spec ([owner decision DL-216](https://g
    - the diff holds only the listed names, the API reports and the changeset.
 6. A reviewer from another vendor checks the proof (row I14), and the PR goes on to code review and merge as usual.
 7. The `frozen-tests` gate accepts the commit only when its `Rename-only` trailers explain every changed token in the frozen files (#2262).
+8. The `pr-size` gate does not count the added lines of a commit whose `Rename-only` trailers explain every changed token (the same proof as step 7), so a large rename is not counted ([#2426](https://github.com/better-effect/effect/issues/2426)). A commit that fails the proof counts every added line, and the gate output names the first extra token.
 
 A rename that also changes behaviour is not a rename repair. Split it: the rename repair first, then the behaviour change through RED and GREEN.
 
