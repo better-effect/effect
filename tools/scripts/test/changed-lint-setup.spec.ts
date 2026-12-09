@@ -78,8 +78,8 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       const inherited = callerRepository(caller, fixture.environment);
       const before = repositoryState(caller, fixture.environment);
       const result = run({ ...fixture, environment: inherited });
-      expect(pathsOf(expectFindings(result, 1))).toEqual([MEMO]);
-      expect(repositoryState(caller, fixture.environment)).toEqual(before);
+      expect(pathsOf(expectFindings(result, 1))).toStrictEqual([MEMO]);
+      expect(repositoryState(caller, fixture.environment)).toStrictEqual(before);
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -97,11 +97,11 @@ describe('[changed-lint] the full rule set on the changed files', () => {
         expect(result.stdout).not.toMatch(PASS_LINE);
       }
       for (const result of [...thrown, bare]) {
-        expect(result.status).toEqual(expect.any(Number));
+        expect(result.status).toStrictEqual(expect.any(Number));
         expect(result.status).not.toBe(0);
       }
       for (const result of thrown) expect(result.stderr).toContain('config boom');
-      expect([silent.status, loud.status]).toEqual([2, 3]);
+      expect([silent.status, loud.status]).toStrictEqual([2, 3]);
     },
     PROCESS_TIMEOUT_MS,
   );

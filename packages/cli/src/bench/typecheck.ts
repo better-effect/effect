@@ -1,4 +1,4 @@
-import { refuse } from '../airlocks/refuse.ts';
+import { panic } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
 import { tscCommand } from '../repair.ts';
 import { MAX_RERUNS, series } from './stats.ts';
@@ -48,7 +48,7 @@ export function parseExtendedDiagnostics(text: string): TypecheckStats {
     check === undefined ||
     total === undefined
   ) {
-    return refuse(
+    return panic(
       new BenchError(
         'typecheck/no-diagnostics',
         7,
@@ -72,7 +72,7 @@ interface Round {
 }
 
 async function runRound(side: Worktree, runs: number, ports: Ports): Promise<Round> {
-  const { command, args } = tscCommand(side.path);
+  const { command, args } = await tscCommand(side.path);
   const stats: TypecheckStats[] = [];
   let typeErrors = false;
   for (let index = 0; index < runs; index += 1) {

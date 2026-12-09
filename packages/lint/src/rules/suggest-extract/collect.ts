@@ -121,5 +121,5 @@ export function collectOccurrences(
     for (const child of childNodes(node)) visit(child);
   };
   visit(program);
-  return found.sort((left, right) => left.start - right.start);
+  return found.toSorted((left, right) => left.start - right.start);
 }

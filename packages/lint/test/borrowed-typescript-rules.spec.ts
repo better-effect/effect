@@ -10,7 +10,7 @@ import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { HOST_NAMES, effectiveRules } from './support/effective-rules.ts';
+import { effectiveRules } from './support/effective-rules.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
@@ -25,8 +25,8 @@ const VALUE = ['error', OPTIONS];
 const TYPESCRIPT_FILES = ['**/*.ts'];
 const USER_PRESETS = ['recommended', 'strict', 'migrate-from-effect'] as const;
 const OXLINT_PRESETS = [
-  ['recommended', 54],
-  ['migrate-from-effect', 68],
+  ['recommended', 55],
+  ['migrate-from-effect', 69],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;
@@ -35,12 +35,16 @@ const FINALLY_RULES = {
   'no-unsafe-finally': 'error',
   'no-async-promise-executor': 'error',
 } as const;
+const PROMISE_RUN = {
+  'no-promise-executor-return': 'error',
+  'preserve-caught-error': 'warn',
+} as const;
 
 const CORE_BORROWED: Readonly<
   Record<(typeof USER_PRESETS)[number], Readonly<Record<string, RuleEntry>>>
 > = {
   recommended: { 'no-empty': EMPTY_CATCH, ...STRING_RUN, ...FINALLY_RULES },
-  strict: { 'no-empty': EMPTY_CATCH, ...STRING_RUN, ...FINALLY_RULES },
+  strict: { 'no-empty': EMPTY_CATCH, ...STRING_RUN, ...FINALLY_RULES, ...PROMISE_RUN },
   'migrate-from-effect': { 'no-empty': EMPTY_CATCH },
 };
 
@@ -132,7 +136,7 @@ describe('DL-166 borrowed list and catalogue', () => {
   it('[DL-166] the borrowed recommended list carries the type import rule', () => {
     const entry = borrowed.recommended.find((rule) => rule.id === FLAT_ID);
     expect(entry?.level).toBe('error');
-    expect(entry?.options).toEqual([OPTIONS]);
+    expect(entry?.options).toStrictEqual([OPTIONS]);
     expect(entry?.note).toContain('import type');
     expect(borrowed.typed.some((rule) => rule.id === FLAT_ID)).toBe(false);
   });
@@ -149,8 +153,8 @@ describe('DL-166 borrowed list and catalogue', () => {
       engine: 'L1',
       docRow: 'lint-and-tooling-plan §4.1',
     });
-    expect(row?.presets).toEqual(USER_PRESETS);
-    expect(Object.keys(row?.messages ?? {})).toEqual(['found']);
+    expect(row?.presets).toStrictEqual(USER_PRESETS);
+    expect(Object.keys(row?.messages ?? {})).toStrictEqual(['found']);
     const what = row?.messages['found']?.what ?? '';
     expect(what).toMatch(/type/i);
     expect(what).toMatch(/value/i);
@@ -165,37 +169,32 @@ describe('DL-166 generated presets', () => {
       const entries = flatEntries(name);
       expect(entries[0]?.files, name).toBeUndefined();
       expect(entries, name).toHaveLength(2);
-      expect(entries[0]?.rules, name).toEqual({ ...presets[name], ...CORE_BORROWED[name] });
+      expect(entries[0]?.rules, name).toStrictEqual({ ...presets[name], ...CORE_BORROWED[name] });
       const second = entries[1];
       expect(second?.name, name).toBe(`@better-effect/${name}/typescript`);
-      expect(second?.files, name).toEqual(TYPESCRIPT_FILES);
+      expect(second?.files, name).toStrictEqual(TYPESCRIPT_FILES);
       expect(second?.plugins['@better-effect'], name).toBe(plugin);
-      expect(second?.rules, name).toEqual({ [FLAT_ID]: VALUE });
+      expect(second?.rules, name).toStrictEqual({ [FLAT_ID]: VALUE });
     }
     for (const entry of Object.values(configs).flat()) {
       expect(Object.keys(entry.rules), entry.name).not.toContain('@typescript-eslint/no-namespace');
     }
   });
 
-  it('[DL-166] [regression] the root config of every host keeps the type import rule with separate type imports', async () => {
-    const spelled: Readonly<Record<string, string>> = {
-      eslint: FLAT_ID,
-      rslint: FLAT_ID,
-      oxlint: OXLINT_ID,
-    };
-    for (const host of HOST_NAMES) {
-      const found = await effectiveRules(host, 'packages/core/src/index.ts');
-      expect({ host, entry: found[spelled[host] ?? ''] }).toEqual({ host, entry: VALUE });
-    }
+  it('[DL-166] the type import rule is enabled in the ESLint root config only', async () => {
+    const eslint = await effectiveRules('eslint', 'packages/core/src/index.ts');
+    const oxlint = await effectiveRules('oxlint', 'packages/core/src/index.ts');
+    expect(eslint[FLAT_ID]).toStrictEqual(VALUE);
+    expect(oxlint[OXLINT_ID]).toBeUndefined();
   });
 
   it('[DL-166] [regression] the typed preset gets no TypeScript entry', () => {
     expect(configs.typed).toHaveLength(1);
-    expect(configs.typed[0]?.rules).toEqual(presets.typed);
+    expect(configs.typed[0]?.rules).toStrictEqual(presets.typed);
     const borrowedKeys = Object.keys(configs.typed[0]?.rules ?? {}).filter((key) =>
       key.startsWith('@typescript-eslint/'),
     );
-    expect(borrowedKeys).toEqual([]);
+    expect(borrowedKeys).toStrictEqual([]);
   });
 
   it("[DL-166] the oxlint presets switch the rule on under oxlint's own id", () => {
@@ -203,11 +202,11 @@ describe('DL-166 generated presets', () => {
       const shipped = readFileSync(path.join(PACKAGE_ROOT, `presets/oxlint/${name}.json`), 'utf8');
       for (const text of [shipped, renderOxlintPreset(name)]) {
         const rules = oxlintRulesOf(text);
-        expect(rules[OXLINT_ID], name).toEqual(VALUE);
+        expect(rules[OXLINT_ID], name).toStrictEqual(VALUE);
         const stray = Object.keys(rules).filter(
           (key) => key.startsWith('@typescript-eslint/') || key.includes('no-namespace'),
         );
-        expect(stray, name).toEqual([]);
+        expect(stray, name).toStrictEqual([]);
         expect(Object.keys(rules), name).toHaveLength(count);
       }
     }
@@ -224,7 +223,7 @@ describe('DL-166 hosts', () => {
       /^import type \{ Foo \} from '\.\/b\.ts';/,
     );
     for (const valid of [VALUE_USE, TYPED]) {
-      expect(typeImportReports(linter.verify(valid, config, options)), valid).toEqual([]);
+      expect(typeImportReports(linter.verify(valid, config, options)), valid).toStrictEqual([]);
     }
   });
 
@@ -252,7 +251,7 @@ describe('DL-166 hosts', () => {
     };
     inScratch(files, (folder) => {
       const run = runLinter('rslint', ['--format', 'jsonline', 'a.ts', 'c.ts'], folder);
-      expect(rslintFiles(run.stdout), run.stdout).toEqual(['a.ts']);
+      expect(rslintFiles(run.stdout), run.stdout).toStrictEqual(['a.ts']);
       expect(run.status).toBe(1);
     });
   });
@@ -264,7 +263,9 @@ describe('DL-166 hosts', () => {
       /Could not find plugin "@typescript-eslint"/,
     );
     const inJavaScript = linter.verify(JS_EVAL, config, { filename: 'a.js' });
-    expect(inJavaScript.map((message) => message.ruleId ?? message.message)).toEqual(['no-eval']);
+    expect(inJavaScript.map((message) => message.ruleId ?? message.message)).toStrictEqual([
+      'no-eval',
+    ]);
   });
 });
 
@@ -272,6 +273,6 @@ describe('DL-166 package entry', () => {
   it('[DL-166] the package entry exports the file filter', async () => {
     const entry: Readonly<Record<string, unknown>> = await import('../src/index.ts');
     expect(Object.keys(entry)).toContain('BORROWED_TYPESCRIPT_FILES');
-    expect(entry['BORROWED_TYPESCRIPT_FILES']).toEqual(TYPESCRIPT_FILES);
+    expect(entry['BORROWED_TYPESCRIPT_FILES']).toStrictEqual(TYPESCRIPT_FILES);
   });
 });

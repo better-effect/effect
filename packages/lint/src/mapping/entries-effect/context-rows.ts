@@ -219,7 +219,7 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'cachedWithTTL',
     type: false,
     core: false,
-    replacement: "`memo(sub, { key: () => 'only', ttl: () => 60_000, shareInFlight: true })`",
+    replacement: "`memo(sub, { key: () => 'only', ttl: () => 60_000, inFlight: 'share' })`",
     line: 2621,
   }),
   Object.freeze({

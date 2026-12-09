@@ -4928,7 +4928,7 @@ flowchart TD
   C["run(getUser(id), deps, ctx)"] --> K["key = options.key(...args)"]
   K --> H{"live entry?"}
   H -->|"yes"| HIT["touch LRU; return stored Result"]
-  H -->|"no, load in flight (shareInFlight)"| J["join: wait for the shared load (ref-counted)"]
+  H -->|"no, load in flight (inFlight)"| J["join: wait for the shared load (ref-counted)"]
   H -->|"no"| S{"store given?"}
   S -->|"valid stored entry"| SH["install in memory; return it"]
   S -->|"miss or invalid"| L["start load: make(...args)(deps, { ...ctx, signal: shared })"]
@@ -4946,7 +4946,7 @@ flowchart TD
 | `memo` | function | Caches the outcome of `make(...args)` per key with result-dependent TTL, shared loads, LRU capacity and a handle | stable | 19 (C01:109, C03:160, C07:110, C07:111, C07:947, C08:350, … (+13)) | S-cache-01, S-cache-02, S-cache-03, S-cache-04, S-cache-05, S-cache-06, S-cache-07, S-cache-08, S-cache-09, S-cache-12 | 32 |
 | `batch` | function | Coalesces single-key calls in a window into one loader call; per-key `Result`s; ref-counted shared signal | stable | 39 (C01:112, C02:40, C02:43, C02:52, C02:55, C07:82, … (+33)) | S-cache-13, S-cache-14, S-cache-15, S-cache-16, S-cache-17, S-cache-18, S-cache-19 | 19 |
 | `Memoised` | type | The memoised function plus `invalidate`, `clear`, `refresh`, `peek`, `set`, `has`, `size` (N-C08-01, ⚑ D-23) | stable (`has`/`size` ⚑ D-23) | 9 (C08:351, C08:356, C08:357, C08:358, C08:360, C08:361, … (+3)) | S-cache-10, S-cache-11 | 9 |
-| `MemoOptions` | type | `{ key?, ttl?(result, key), shareInFlight?, capacity?, clock?, store? }` | stable (`store` beta) | 1 (C25:69) | S-cache-05, S-cache-06, S-cache-07 | 10 |
+| `MemoOptions` | type | `{ key?, ttl?(result, key), inFlight?, capacity?, clock?, store? }` | stable (`store` beta) | 1 (C25:69) | S-cache-05, S-cache-06, S-cache-07 | 10 |
 | `MemoKey` | type | Primitive key: `string \| number \| bigint \| boolean \| null \| undefined` | stable | 0 | S-cache-01 | 2 |
 | `DefaultKey` | type | Key when `key` is omitted: first argument, or `undefined` | stable | 0 | S-cache-01, S-cache-02 | 4 |
 | `KeyArg` | type | Handle argument list; optional when the key can be `undefined` | stable | 0 | S-cache-02 | 2 |
@@ -5068,8 +5068,8 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
    * `0`, a negative number or `NaN`: delivered to the waiting callers, not kept.
    */
   readonly ttl?: (result: Result<A, E>, key: K) => number;
-  /** Concurrent calls for one key share one load (default `true`, ⚑ Q-API-cache-03). */
-  readonly shareInFlight?: boolean;
+  /** Concurrent calls for one key share one load (default `'share'`, ⚑ Q-API-cache-03). */
+  readonly inFlight?: 'share' | 'separate';
   /** Most entries kept; least recently used leaves first. Positive integer or `Infinity`. Default 1 000 (⚑ Q-API-cache-03). */
   readonly capacity?: number;
   /** The clock that dates entries and checks their expiry. Default: the real clock (⚑ Q-API-cache-06). */
@@ -5196,7 +5196,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 - **S-cache-01** Entry identity is the primitive returned by `key(...args)`; without `key` it is the first argument (which must then be a `MemoKey`), and `undefined` for a zero-argument factory. Keys are compared as `Map` keys (`1` and `"1"` differ). The memo keeps only the derived key and the outcome, never the argument objects. B-ids: B-Cache-coreconc01-01, B-Cache-coreconc01-22.
 - **S-cache-02** A single op is memoised as `memo(() => op)`; its key is `undefined`, so `invalidate()`, `peek()` and `has()` take no argument (⚑ Q-API-cache-02; older snippets that pass `key: () => 'only'` re-spell to this). B-ids: B-Effect-coreconc01-91, B-Effect-coreconc01-05.
-- **S-cache-03** With `shareInFlight` (default `true`, ⚑ Q-API-cache-03), concurrent calls for one key share one load: the loader runs once and every waiting caller settles with the same outcome (same value, same failure object, same defect value). The pending entry is registered before the load starts, so a caller woken synchronously by the load itself joins it. Thousands of concurrent callers cost one load and linear bookkeeping. Without sharing, each call that misses starts its own load and the latest completion is stored. B-ids: B-Cache-coreconc01-02, B-Effect-coreconc01-91, B-Request-coreother04-09, B-Request-coreother04-11.
+- **S-cache-03** With `inFlight: 'share'` (the default, ⚑ Q-API-cache-03), concurrent calls for one key share one load: the loader runs once and every waiting caller settles with the same outcome (same value, same failure object, same defect value). The pending entry is registered before the load starts, so a caller woken synchronously by the load itself joins it. Thousands of concurrent callers cost one load and linear bookkeeping. Without sharing, each call that misses starts its own load and the latest completion is stored. B-ids: B-Cache-coreconc01-02, B-Effect-coreconc01-91, B-Request-coreother04-09, B-Request-coreother04-11.
 
 ### What is kept, and for how long
 
@@ -5511,7 +5511,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 |---|---|---|---|
 | Q-API-cache-01 | May a batch loader return the wrapped form `Result<Result<V, E>[], E>` as well as a plain array? | Yes: `run(loadOp(keys), deps, { signal })` then works as a loader without glue (since DL-27 `run` resolves to a `Result`, which `BatchResult` accepts as a third form: `failure` is the whole-batch failure, `defect` ends every waiting call with that defect), and a whole-batch typed failure has a spelling | Array only: op loaders need a three-line wrapper; whole-batch failure is `keys.map(() => err(e))` |
 | Q-API-cache-02 | Single-op spelling: `memo(() => op)` (one call shape) or an overload `memo(op, options)`? | `memo(() => op)`: an op and a factory are both functions and cannot be told apart at run time | An overload needs a marker option; 6 ledger rows and 2 behaviour statements keep their spelling |
-| Q-API-cache-03 | Defaults: `shareInFlight: true`, `capacity: 1_000` | Yes | `shareInFlight: false` makes stampedes the default; unbounded capacity makes leaks the default |
+| Q-API-cache-03 | Defaults: `inFlight: 'share'`, `capacity: 1_000` | Yes | `inFlight: 'separate'` makes stampedes the default; unbounded capacity makes leaks the default |
 | Q-API-cache-04 | D-23 says `store: Kv`; the behaviour batch needs a namespace and validators. Object form `store: { kv, namespace, value, failure? }`? | Yes (beta) | `store: kv` plus separate `namespace` / `schema` options |
 | Q-API-cache-05 | D-49 says shared loaders close over their deps. Should `memo` also drop `R` (memoised ops take no deps)? | No: `memo` wraps ops and keeps `R`; the load uses the starting caller's deps; built inside `wire` it has `R = {}` anyway | Yes: `memo` requires `Op<A, E, {}>`; B-Cache-coreconc01-23 re-bases |
 | Q-API-cache-06 | Which clock dates entries: the memo's own `clock` option, or the clock of the run that stored the entry? | The memo's option: entries outlive runs, and `set` has no run | The storing run's clock; `set` and `peek` would need a context |
@@ -14325,7 +14325,7 @@ export type WiredDeps<F> = Wired<F>;
  */
 export interface Wiring<F> extends Op<WiredDeps<F>, BuildError<F>, {}>, AsyncDisposable {
   /** `true` once a build has completed and its deps are current. Never builds. */
-  readonly isBuilt: boolean;
+  readonly built: boolean;
 }
 
 /** What a call with a bad map returns instead of a wiring; running or disposing it is a type error naming the keys. */
@@ -14997,7 +14997,7 @@ Counts: not-needed 3, out-of-scope 6, merge 2, keep 4. They are not replaced by 
 | **Q-API-wire-06** (new) | Calls on a disposed handle reject with an `AbortError` `DOMException`; R5 (Q-B-coreconc03-07) says they "settle aborted". Recommended (consistency pass, 29 Nov, not decided): keep the `AbortError` and read R5's wording as "rejects with `AbortError`; `aborted` during shutdown". Core S-core-12 now states the rule both specs use: `settle` reports `aborted` only when the run's own signal is aborted (shutdown aborts the root signal first, so calls then settle `aborted`); a call on a disposed handle from a run that is not aborted is a `defect` (a use-after-dispose bug, DL-27) | A named thrown error (`HandleDisposed`, still a defect) for clearer reports; or core classifies every `AbortError` as `aborted` (hides use-after-dispose bugs and breaks S-core-12) |
 | **Q-API-wire-07** (new) | `keyed.clear()` kept (beta): B-ScopedCache statements assume it and disposing the handle is terminal | Drop it: `for (const k of h.keys()) h.invalidate(k)` |
 | **Q-API-wire-08** (new) | No per-key `idleTtl` function | Allow `idleTtl: number \| ((key) => number)`; 2 statements become tests |
-| **Q-API-wire-10** (new, propagation pass) | The call form of the wiring. DL-32 and DL-61 fix the behaviour, not the shape | `wire(map)` returns a `Wiring`: an op (`run(app)` / `use(app)`, `E` = union of declared build failures) that is also `AsyncDisposable`, plus `isBuilt`. No second runner, no new verb; a factory declares failures with `FactoryContext<E>` and raises them with `fail` / `use`, like an op body | (b) A handle with `app.run(op, { signal })`: one call per request, but a second runner beside `run` (against DL-27 "one runner"). (c) `await wire(map)` stays a promise of proxied deps built per key on first property read: keeps old call sites, needs a Proxy and makes every dep access async or throwing. (d) Factories return an op instead of using `fail`: ambiguous for deps that are functions (ops have no brand) |
+| **Q-API-wire-10** (new, propagation pass) | The call form of the wiring. DL-32 and DL-61 fix the behaviour, not the shape | `wire(map)` returns a `Wiring`: an op (`run(app)` / `use(app)`, `E` = union of declared build failures) that is also `AsyncDisposable`, plus `built`. No second runner, no new verb; a factory declares failures with `FactoryContext<E>` and raises them with `fail` / `use`, like an op body | (b) A handle with `app.run(op, { signal })`: one call per request, but a second runner beside `run` (against DL-27 "one runner"). (c) `await wire(map)` stays a promise of proxied deps built per key on first property read: keeps old call sites, needs a Proxy and makes every dep access async or throwing. (d) Factories return an op instead of using `fail`: ambiguous for deps that are functions (ops have no brand) |
 | **Q-API-wire-11** (**closed 30 Nov, DL-61 / Q-P3-35**) | Do `lazy` and `keyed` factories get typed failures too? | **Yes.** `keyed<K, V, E>` with `get(key): Op<Lease<V>, KeyedAtCapacity \| E, {}>`; `lazy<T, E>` returns a handle that is an op | — |
 | **Q-API-wire-12** (new, pass 4) | The shape of a `lazy` handle now that its build can end in a typed failure. A typed failure travels in a `Result`, never as a rejection (DL-27), so the earlier promise-returning getter (`await handle(signal)`) cannot carry it | The handle is an op, like a wiring: `await use(handle)` in an op, `unwrap(await run(handle, {}, { signal }))` at an edge; `lease` and `refresh` are ops too; the build function takes `FactoryContext<E>` instead of a bare signal | (b) Keep the promise getter for builds that declare no failure and add op members for the typed case: two ways for one task. (c) Keep the getter and reject with the typed failure: breaks "typed failures never reject" |
 | **Q-API-wire-13** (new, pass 4) | `retryFailedBuild` is an option of `wire` (DL-61). `lazy` and `keyed` never keep a failed build (S-wire-10, S-wire-19). Do they get the option too, for code migrated from the upstream cached-failure types? | No: `wire` only. Upstream keeps a failed `keyed` entry only while its first borrower's scope is open, which the migration cannot reproduce with a flag; those call sites are listed in the migration report | The same option on `lazy` and `keyed` |

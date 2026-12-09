@@ -21,6 +21,11 @@ import {
   STATUSES,
   registeredNames,
 } from './support/catalogue-constants.ts';
+import {
+  MIN_SENTENCE_LENGTH,
+  normaliseSentence,
+  sentencesUnder,
+} from './support/upstream-sentences.ts';
 
 function rowsOfRegistered(name: string): readonly CatalogueRow[] {
   return CATALOGUE.filter((row) => row.id === name || row.renamedFrom === name);
@@ -29,19 +34,6 @@ function rowsOfRegistered(name: string): readonly CatalogueRow[] {
 function isRegisteredByRow(row: CatalogueRow): boolean {
   return registeredNames.includes(row.id) || registeredNames.includes(row.renamedFrom ?? '');
 }
-
-interface CleanRoomScript {
-  readonly collectLines: (root: string, min: number) => ReadonlyMap<string, unknown>;
-  readonly normaliseLine: (line: string) => string;
-}
-
-const isCleanRoomScript = (value: unknown): value is CleanRoomScript =>
-  typeof value === 'object' &&
-  value !== null &&
-  'collectLines' in value &&
-  typeof value.collectLines === 'function' &&
-  'normaliseLine' in value &&
-  typeof value.normaliseLine === 'function';
 
 function firstWord(text: string): string {
   return (text.trim().split(/\s+/)[0] ?? '').toLowerCase();
@@ -111,12 +103,12 @@ describe('catalogue rows', () => {
   it('[catalogue] looks up nothing for an unknown id (exceptional)', () => {
     expect(CATALOGUE.length).toBeGreaterThan(0);
     expect(rowOf('no-such-rule-anywhere')).toBeUndefined();
-    expect(messagesOf('no-such-rule-anywhere')).toEqual({});
+    expect(messagesOf('no-such-rule-anywhere')).toStrictEqual({});
   });
 
   it('[Q22] the dropped no-effect-construct is unknown to rowOf and messagesOf (exceptional)', () => {
     expect(rowOf('no-effect-construct')).toBeUndefined();
-    expect(messagesOf('no-effect-construct')).toEqual({});
+    expect(messagesOf('no-effect-construct')).toStrictEqual({});
   });
 });
 
@@ -127,7 +119,7 @@ describe('catalogue and the registered rules', () => {
       expect(found.length, name).toBeGreaterThan(0);
       for (const row of found) {
         expect(Object.keys(row.messages).length, row.id).toBeGreaterThan(0);
-        expect(Object.keys(messagesOf(row.id)), row.id).toEqual(Object.keys(row.messages));
+        expect(Object.keys(messagesOf(row.id)), row.id).toStrictEqual(Object.keys(row.messages));
       }
     }
   });
@@ -157,7 +149,7 @@ describe('catalogue and the registered rules', () => {
     const builtBorrowed = CATALOGUE.filter(
       (row) => row.kind === 'borrowed' && row.status === 'built',
     );
-    expect(builtBorrowed.map((row) => row.id).sort()).toEqual([
+    expect(builtBorrowed.map((row) => row.id).toSorted()).toStrictEqual([
       'consistent-type-imports',
       'no-async-promise-executor',
       'no-empty',
@@ -166,14 +158,18 @@ describe('catalogue and the registered rules', () => {
       'no-misused-promises',
       'no-namespace',
       'no-new-func',
+      'no-promise-executor-return',
       'no-unsafe-finally',
+      'preserve-caught-error',
     ]);
     const CORE_IDS: ReadonlySet<string> = new Set([
       'no-async-promise-executor',
       'no-empty',
       'no-eval',
       'no-new-func',
+      'no-promise-executor-return',
       'no-unsafe-finally',
+      'preserve-caught-error',
     ]);
     const thirdPartyId = (id: string): string =>
       CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
@@ -185,7 +181,7 @@ describe('catalogue and the registered rules', () => {
     for (const name of registeredNames) {
       if (rowOf(name) === undefined) continue;
       const messages = rules[name]?.meta?.messages;
-      expect(messages).toEqual(messagesOf(name));
+      expect(messages).toStrictEqual(messagesOf(name));
       compared += 1;
     }
     expect(compared).toBeGreaterThan(0);
@@ -212,16 +208,15 @@ describe('catalogue messages', () => {
     expect(CATALOGUE.length).toBeGreaterThan(0);
     for (const row of CATALOGUE) {
       const texts = messagesOf(row.id);
-      expect(Object.keys(texts).sort()).toEqual(Object.keys(row.messages).sort());
+      expect(Object.keys(texts).toSorted()).toStrictEqual(Object.keys(row.messages).toSorted());
       for (const [messageId, message] of Object.entries(row.messages)) {
         expect(texts[messageId]).toBe(`${message.what}. Fix: ${message.fix}`);
       }
     }
   });
 
-  it('[catalogue] shares no sentence of 40 characters or more with the upstream test tree', async () => {
+  it('[catalogue][regression] shares no sentence of 40 characters or more with the upstream test tree', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..');
-    const script = join(root, 'tools', 'scripts', 'clean-room-check.ts');
     const upstreamRoot = join(
       root,
       'ai-plans',
@@ -231,20 +226,17 @@ describe('catalogue messages', () => {
       'effect',
       'test',
     );
-    const loaded: unknown = await import(script);
-    expect(isCleanRoomScript(loaded)).toBe(true);
-    if (!isCleanRoomScript(loaded)) return;
-    const api = loaded;
     const sentences: string[] = [];
     for (const row of CATALOGUE) {
       for (const message of Object.values(row.messages)) {
-        sentences.push(api.normaliseLine(message.what), api.normaliseLine(message.fix));
+        sentences.push(normaliseSentence(message.what), normaliseSentence(message.fix));
       }
     }
     expect(sentences.length).toBeGreaterThan(0);
-    const upstream = existsSync(upstreamRoot) ? api.collectLines(upstreamRoot, 40) : new Map();
-    for (const sentence of sentences) {
-      if (sentence.length >= 40) expect(upstream.has(sentence)).toBe(false);
-    }
+    const upstream = existsSync(upstreamRoot) ? sentencesUnder(upstreamRoot) : new Set<string>();
+    const shared = sentences.filter(
+      (sentence) => sentence.length >= MIN_SENTENCE_LENGTH && upstream.has(sentence),
+    );
+    expect(shared).toEqual([]);
   });
 });

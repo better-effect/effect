@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
+import { isStringLiteral, sourceFileOf } from './support/airlocks/source-file.ts';
 import { typescriptFilesUnder } from './support/files.ts';
 
 const KERNEL_SPECIFIER = '@better-effect/kernel';
@@ -31,6 +32,7 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'reportEnding',
   'resolveContext',
   'restOfWait',
+  'retryAfterOf',
   'rethrowDefect',
   'runReturned',
   'sinkOf',
@@ -124,7 +126,6 @@ const ROOT_TYPES_KEPT: readonly string[] = [
   'Task',
   'TimeoutOptions',
   'UnknownTags',
-  'UseArg',
   'ValueOf',
   'ValuesOf',
 ];
@@ -163,7 +164,7 @@ const KERNEL_FOLDER = new URL('../', import.meta.url);
 
 function readSource(url: URL): ts.SourceFile {
   const text = readFileSync(url, 'utf8');
-  return ts.createSourceFile(fileURLToPath(url), text, ts.ScriptTarget.Latest, true);
+  return sourceFileOf(fileURLToPath(url), text);
 }
 
 function exportedNames(source: ts.SourceFile, typeOnly: boolean): string[] {
@@ -178,7 +179,7 @@ function exportedNames(source: ts.SourceFile, typeOnly: boolean): string[] {
         .filter((element) => (statement.isTypeOnly || element.isTypeOnly) === typeOnly)
         .map((element) => element.name.text);
     })
-    .sort();
+    .toSorted();
 }
 
 function importedFrom(source: ts.SourceFile, specifier: string): string[] {
@@ -186,8 +187,7 @@ function importedFrom(source: ts.SourceFile, specifier: string): string[] {
     .filter(ts.isImportDeclaration)
     .filter(
       (statement) =>
-        ts.isStringLiteral(statement.moduleSpecifier) &&
-        statement.moduleSpecifier.text === specifier,
+        isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === specifier,
     )
     .flatMap((statement) => {
       const bindings = statement.importClause?.namedBindings;
@@ -196,7 +196,7 @@ function importedFrom(source: ts.SourceFile, specifier: string): string[] {
       }
       return bindings.elements.map((element) => (element.propertyName ?? element.name).text);
     })
-    .sort();
+    .toSorted();
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -235,7 +235,7 @@ function missingFrom(expected: readonly string[], actual: readonly string[]): st
 }
 
 function sorted(names: readonly string[]): string[] {
-  return [...names].sort();
+  return [...names].toSorted();
 }
 
 describe('kernel/entry-points', () => {
@@ -252,19 +252,19 @@ describe('kernel/entry-points', () => {
     const fromInternal = root.statements
       .filter(ts.isExportDeclaration)
       .map((statement) => statement.moduleSpecifier)
-      .filter((specifier) => specifier !== undefined && ts.isStringLiteral(specifier))
+      .filter((specifier) => specifier !== undefined && isStringLiteral(specifier))
       .map((specifier) => specifier.text)
       .filter((text) => text.includes('/internal/') || text.endsWith('/invoke.ts'));
     expect(fromInternal).toEqual([]);
   });
 
-  it('[new] the internal entry exports exactly the 27 runtime and 8 type names', async () => {
+  it('[new] the internal entry exports exactly the 28 runtime and 8 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(27);
+    expect(PLUMBING_RUNTIME).toHaveLength(28);
     expect(PLUMBING_TYPES).toHaveLength(8);
   });
 

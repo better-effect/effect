@@ -1,17 +1,10 @@
 import { err, NamedError, ok } from '@better-effect/core';
 import type { Err, Result } from '@better-effect/core';
-import {
-  git,
-  gitBlob,
-  gitSucceeds,
-  hashBytes,
-  mergeFile,
-  realPath,
-  worktreeFile,
-} from './airlocks/git.ts';
+import { git, gitSucceeds, mergeTree, realPath, worktreeFile } from './airlocks/git.ts';
 import type { GitError } from './airlocks/git.ts';
 import { filterEndpoints, frozenChanges, frozenFiles } from './frozen-diff.ts';
 import type { DiffEndpoints, DiffFailure } from './frozen-diff.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export class FrozenGateError extends NamedError('FrozenGateError')<{ readonly message: string }> {}
 
@@ -40,25 +33,6 @@ const SYMLINK = '120000';
 export const refuse = (message: string): Err<FrozenGateError> =>
   err(new FrozenGateError({ message }));
 
-function messageOf(thrown: unknown): string {
-  return thrown instanceof Error ? thrown.message : String(thrown);
-}
-
-export function describeOutcome(outcome: Result<unknown, GateFailure>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return messageOf(outcome.defect);
-    case 'aborted':
-      return messageOf(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function runAsEntry(
   script: string | undefined,
   own: string,
@@ -67,13 +41,13 @@ export async function runAsEntry(
   if (script === undefined) return undefined;
   const entry = await realPath(script);
   if (entry.kind !== 'ok') {
-    console.error(describeOutcome(entry));
+    console.error(outcomeMessage(entry));
     return EXIT_ERROR;
   }
   return entry.value === own ? start() : undefined;
 }
 
-export function knowsCommit(cwd: string, sha: string): Promise<Result<boolean, GitError>> {
+export async function knowsCommit(cwd: string, sha: string): Promise<Result<boolean, GitError>> {
   return gitSucceeds(cwd, ['rev-parse', '--verify', '--quiet', `${sha}^{commit}`]);
 }
 
@@ -157,40 +131,37 @@ async function versionsOf(
 }
 
 function isRegularFile(entry: TreeEntry | undefined): entry is TreeEntry {
-  return entry !== undefined && entry.type === REGULAR_FILE_TYPE;
+  return entry?.type === REGULAR_FILE_TYPE;
 }
 
 function keepsBaseEntry({ red, fork, base, head }: Versions): boolean {
   return sameEntry(red, fork) && !sameEntry(fork, base) && sameEntry(head, base);
 }
 
-async function cleanMergeId(
-  cwd: string,
-  ids: { readonly red: string; readonly fork: string; readonly base: string },
-): Promise<Result<string | undefined, GitError>> {
-  const ours = await gitBlob(cwd, ids.red);
-  if (ours.kind !== 'ok') return ours;
-  const base = await gitBlob(cwd, ids.fork);
-  if (base.kind !== 'ok') return base;
-  const theirs = await gitBlob(cwd, ids.base);
-  if (theirs.kind !== 'ok') return theirs;
-  const merged = await mergeFile(cwd, { ours: ours.value, base: base.value, theirs: theirs.value });
-  if (merged.kind !== 'ok' || merged.value === undefined)
-    return merged.kind === 'ok' ? ok(undefined) : merged;
-  return hashBytes(cwd, merged.value);
+function isMergeCandidate({ red, fork, base, head }: Versions): boolean {
+  if (!isRegularFile(red) || !isRegularFile(fork) || !isRegularFile(base) || !isRegularFile(head)) {
+    return false;
+  }
+  const sameMode = [fork, base, head].every((entry) => entry.mode === red.mode);
+  return sameMode && !sameEntry(red, fork) && !sameEntry(fork, base);
 }
 
 async function isCleanMergeOfBase(
   cwd: string,
-  { red, fork, base, head }: Versions,
-): Promise<Result<boolean, GitError>> {
-  if (!isRegularFile(red) || !isRegularFile(fork) || !isRegularFile(base) || !isRegularFile(head)) {
-    return ok(false);
-  }
-  const sameMode = [fork, base, head].every((entry) => entry.mode === red.mode);
-  if (!sameMode || sameEntry(red, fork) || sameEntry(fork, base)) return ok(false);
-  const merged = await cleanMergeId(cwd, { red: red.id, fork: fork.id, base: base.id });
-  return merged.kind === 'ok' ? ok(merged.value === head.id) : merged;
+  file: string,
+  history: History,
+  versions: Versions,
+): Promise<Result<boolean, GateFailure>> {
+  if (!isMergeCandidate(versions)) return ok(false);
+  const merged = await mergeTree(cwd, {
+    ours: history.red,
+    base: history.redFork,
+    theirs: history.mergedBase,
+  });
+  if (merged.kind !== 'ok') return merged;
+  if (merged.value.conflicted.includes(file)) return ok(false);
+  const entry = await entryOf(cwd, merged.value.tree, file);
+  return entry.kind === 'ok' ? ok(sameEntry(entry.value, versions.head)) : entry;
 }
 
 export async function isInheritedFromBase(
@@ -201,7 +172,7 @@ export async function isInheritedFromBase(
   const versions = await versionsOf(cwd, file, history);
   if (versions.kind !== 'ok') return versions;
   if (keepsBaseEntry(versions.value)) return ok(true);
-  return isCleanMergeOfBase(cwd, versions.value);
+  return isCleanMergeOfBase(cwd, file, history, versions.value);
 }
 
 export async function worktreeEntry(
@@ -233,3 +204,5 @@ export async function ownFrozenChanges(
   }
   return ok(frozenChanges(filterEndpoints(endpoints, (file) => !inherited.has(file))));
 }
+
+export { outcomeMessage as describeOutcome } from '@better-effect/kernel/guards';

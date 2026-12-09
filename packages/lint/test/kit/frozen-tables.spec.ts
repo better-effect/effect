@@ -51,7 +51,7 @@ function scaledText(expression: string, multiplier: number): string {
 }
 
 function declaredIn(text: string, type: string): readonly string[] {
-  return [...declaredBy(asRecord(nodeOf(parse(text), type)))].sort();
+  return [...declaredBy(asRecord(nodeOf(parse(text), type)))].toSorted();
 }
 
 const CORE_RUN = "import { run } from '@better-effect/core';\nexport const f = (x) => run(x);\n";
@@ -93,38 +93,44 @@ describe('lint/frozen-tables', () => {
   });
 
   it('[MS-09][regression] declaredBy reads the parameters of the three function kinds', () => {
-    expect(declaredIn('function f(a, { b }, ...c) {}', 'FunctionDeclaration')).toEqual([
+    expect(declaredIn('function f(a, { b }, ...c) {}', 'FunctionDeclaration')).toStrictEqual([
       'a',
       'b',
       'c',
     ]);
-    expect(declaredIn('const g = function named(x) {};', 'FunctionExpression')).toEqual([
+    expect(declaredIn('const g = function named(x) {};', 'FunctionExpression')).toStrictEqual([
       'named',
       'x',
     ]);
-    expect(declaredIn('const h = (p, [q]) => 1;', 'ArrowFunctionExpression')).toEqual(['p', 'q']);
+    expect(declaredIn('const h = (p, [q]) => 1;', 'ArrowFunctionExpression')).toStrictEqual([
+      'p',
+      'q',
+    ]);
   });
 
   it('[MS-09][regression] declaredBy reads the declarations of the four body kinds', () => {
     expect(
       declaredIn('const a = 1; function f() {} class K {} export const e = 2;', 'Program'),
-    ).toEqual(['K', 'a', 'e', 'f']);
-    expect(declaredIn('if (c) { const x = 1; let y = 2; }', 'BlockStatement')).toEqual(['x', 'y']);
-    expect(declaredIn('class C { static { const s = 1; } }', 'StaticBlock')).toEqual(['s']);
-    expect(declaredIn('namespace N { export const m = 1; const n = 2; }', 'TSModuleBlock')).toEqual(
-      ['m', 'n'],
-    );
+    ).toStrictEqual(['K', 'a', 'e', 'f']);
+    expect(declaredIn('if (c) { const x = 1; let y = 2; }', 'BlockStatement')).toStrictEqual([
+      'x',
+      'y',
+    ]);
+    expect(declaredIn('class C { static { const s = 1; } }', 'StaticBlock')).toStrictEqual(['s']);
+    expect(
+      declaredIn('namespace N { export const m = 1; const n = 2; }', 'TSModuleBlock'),
+    ).toStrictEqual(['m', 'n']);
   });
 
   it('[MS-09][regression] declaredBy gives nothing for a node that is not a scope', () => {
-    expect(declaredIn('foo;', 'Identifier')).toEqual([]);
+    expect(declaredIn('foo;', 'Identifier')).toStrictEqual([]);
   });
 
   it('[MS-10][regression] typeofRoots gives the same roots on every call', () => {
     const type = 'ReturnType<typeof svc.load> | typeof other';
-    expect(typeofRoots(type)).toEqual(['svc', 'other']);
-    expect(typeofRoots(type)).toEqual(['svc', 'other']);
-    expect(typeofRoots('string')).toEqual([]);
+    expect(typeofRoots(type)).toStrictEqual(['svc', 'other']);
+    expect(typeofRoots(type)).toStrictEqual(['svc', 'other']);
+    expect(typeofRoots('string')).toStrictEqual([]);
   });
 
   it('[MS-11][regression] emittedName agrees on two calls for one source', () => {
@@ -137,9 +143,9 @@ describe('lint/frozen-tables', () => {
   it('[MS-11][regression] declaredNames agrees on two calls and differs between sources', () => {
     const first = parse('const a = 1;').sourceCode;
     const second = parse('const b = 2;').sourceCode;
-    expect([...declaredNames(first)]).toEqual(['a']);
-    expect([...declaredNames(first)]).toEqual(['a']);
-    expect([...declaredNames(second)]).toEqual(['b']);
+    expect([...declaredNames(first)]).toStrictEqual(['a']);
+    expect([...declaredNames(first)]).toStrictEqual(['a']);
+    expect([...declaredNames(second)]).toStrictEqual(['b']);
   });
 
   it('[MS-11][regression] coreCalleeOf agrees on two calls and reads the binding of each source', () => {

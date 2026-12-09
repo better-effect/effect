@@ -376,11 +376,11 @@ describe('no-retry-if beyond the case tables', () => {
   });
 
   it('[no-retry-if] the report texts come from the catalogue', () => {
-    expect(Object.keys(messagesOf(NAME))).toEqual([
+    expect(Object.keys(messagesOf(NAME))).toStrictEqual([
       'retryIfTakesError',
       'retryIfDoesNotFitRetryOnError',
       'retryOnErrorAlreadySet',
     ]);
-    expect(noRetryIfRule.meta?.messages).toEqual(messagesOf(NAME));
+    expect(noRetryIfRule.meta?.messages).toStrictEqual(messagesOf(NAME));
   });
 });

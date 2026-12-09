@@ -5,6 +5,8 @@ import type { Result } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { oxfmtBin } from '../pr-size.ts';
+import { createOxlintReplay, isOxlintEntry, ruleOfEntry } from './oxlint-fix.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export interface SweepError {
   readonly name: 'SweepError';
@@ -33,14 +35,11 @@ const settledFailure = <T>(message: string): Result<T, SweepError> => ({
   error: sweepError(message),
 });
 
-const messageOf = (thrown: unknown): string =>
-  thrown instanceof Error ? thrown.message : String(thrown);
-
 async function attempt<T>(work: () => Promise<T>): Promise<Result<T, SweepError>> {
   const [outcome] = await Promise.allSettled([work()]);
   return outcome.status === 'fulfilled'
     ? settledOk(outcome.value)
-    : settledFailure<T>(messageOf(outcome.reason));
+    : settledFailure<T>(errorMessage(outcome.reason));
 }
 
 function fieldOf(value: unknown, key: string): unknown {
@@ -91,14 +90,17 @@ export function createSweeper(config: readonly Linter.Config[], root: string): S
     fixers.set(rule, created);
     return created;
   };
+  const oxlint = createOxlintReplay(root, (file, text) => formatted(root, file, text));
   return {
     hasAutofix: async (file, rule) => {
+      if (isOxlintEntry(rule)) return await oxlint.hasReplay(ruleOfEntry(rule));
       const calculated = await attempt(
         async (): Promise<unknown> => await reader.calculateConfigForFile(path.join(root, file)),
       );
       return calculated.kind === 'ok' ? settledOk(isFixable(calculated.value, rule)) : calculated;
     },
     sweptText: async (file, rule, text) => {
+      if (isOxlintEntry(rule)) return await oxlint.replayedText(file, ruleOfEntry(rule), text);
       const linted = await attempt(
         async () => await fixerOf(rule).lintText(text, { filePath: path.join(root, file) }),
       );

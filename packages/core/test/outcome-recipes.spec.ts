@@ -59,7 +59,7 @@ describe('core/outcome', () => {
     const log: string[] = [];
     const failure = 'e1';
     const result = await run(logging(failing(failure), log));
-    expect(log).toEqual(['failure']);
+    expect(log).toStrictEqual(['failure']);
     expect(result.kind).toBe('failure');
     expect(result.kind === 'failure' ? result.error : undefined).toBe(failure);
   });
@@ -68,7 +68,7 @@ describe('core/outcome', () => {
     const log: string[] = [];
     const thrown = new Error('E');
     const outcome = await settledPlain(logging(throwing(thrown), log));
-    expect(log).toEqual(['defect']);
+    expect(log).toStrictEqual(['defect']);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(thrown);
   });
@@ -76,25 +76,25 @@ describe('core/outcome', () => {
   it('[B-Effect-coreconc01-76] the same recipe sees an abort and passes it on', async () => {
     const log: string[] = [];
     const outcome = await settleAborted(logging(abortAware(), log), 'halt');
-    expect(log).toEqual(['aborted']);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(log).toStrictEqual(['aborted']);
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   it('[B-Effect-coreconc01-76] the same recipe passes an ok value on', async () => {
     const log: string[] = [];
     const result = await run(logging(returning(7), log));
-    expect(log).toEqual(['ok']);
-    expect(result).toEqual({ kind: 'ok', value: 7 });
+    expect(log).toStrictEqual(['ok']);
+    expect(result).toStrictEqual({ kind: 'ok', value: 7 });
   });
 
   it('[B-Effect-coreconc01-87] conditional recovery on a matching failure', async () => {
-    const recipe = onlyFailureE1(failing('e1'), (error) => `recovered: ${error}`);
-    expect(await run(recipe)).toEqual({ kind: 'ok', value: 'recovered: e1' });
+    const recipe = onlyFailureE1(failing('e1'), (error) => 'recovered: ' + error);
+    expect(await run(recipe)).toStrictEqual({ kind: 'ok', value: 'recovered: e1' });
   });
 
   it('[B-Effect-coreconc01-87] conditional replacement with a new failure', async () => {
     const recipe = onlyFailureE1(failing('e1'), (_error, ctx) => ctx.fail('e2'));
-    expect(await run(recipe)).toEqual({ kind: 'failure', error: 'e2' });
+    expect(await run(recipe)).toStrictEqual({ kind: 'failure', error: 'e2' });
   });
 
   it('[B-Effect-coreconc01-87] a tap-like step runs once and the failure passes on as e1', async () => {
@@ -104,8 +104,8 @@ describe('core/outcome', () => {
       return ctx.fail(error);
     });
     const result = await run(recipe);
-    expect(log).toEqual(['tap']);
-    expect(result).toEqual({ kind: 'failure', error: 'e1' });
+    expect(log).toStrictEqual(['tap']);
+    expect(result).toStrictEqual({ kind: 'failure', error: 'e1' });
   });
 
   it('[B-Effect-coreconc01-87] a non-matching failure triggers nothing', async () => {
@@ -115,8 +115,8 @@ describe('core/outcome', () => {
       return ctx.fail(error);
     });
     const result = await run(recipe);
-    expect(log).toEqual([]);
-    expect(result).toEqual({ kind: 'failure', error: 'other' });
+    expect(log).toStrictEqual([]);
+    expect(result).toStrictEqual({ kind: 'failure', error: 'other' });
   });
 
   it('[B-Effect-coreconc01-87] on success no failure handler runs', async () => {
@@ -126,8 +126,8 @@ describe('core/outcome', () => {
       return 'unexpected';
     });
     const result = await run(recipe);
-    expect(log).toEqual([]);
-    expect(result).toEqual({ kind: 'ok', value: 42 });
+    expect(log).toStrictEqual([]);
+    expect(result).toStrictEqual({ kind: 'ok', value: 42 });
   });
 
   const exitRows: [string, () => Op<unknown, string>, string, unknown][] = [
@@ -140,13 +140,13 @@ describe('core/outcome', () => {
       const recipe = op<{ errors: string }>('recipe')(async (ctx) => {
         const outcome = await ctx.use(settle(build()));
         log.push(
-          outcome.kind === 'ok' ? `success:${String(outcome.value)}` : `other:${outcome.kind}`,
+          outcome.kind === 'ok' ? 'success:' + String(outcome.value) : 'other:' + outcome.kind,
         );
         return passOn(outcome, ctx);
       });
       const result = await run(recipe);
-      expect(log).toEqual([entry]);
-      expect(result).toEqual(ending);
+      expect(log).toStrictEqual([entry]);
+      expect(result).toStrictEqual(ending);
     });
   }
 
@@ -156,7 +156,7 @@ describe('core/outcome', () => {
       expect(dropped.kind).toBe('defect');
       return 'continued';
     });
-    expect(await run(body)).toEqual({ kind: 'ok', value: 'continued' });
+    expect(await run(body)).toStrictEqual({ kind: 'ok', value: 'continued' });
   });
 
   it('[B-Effect-coreconc01-80] dropping the outcome swallows an abort of the sub-op', async () => {
@@ -170,17 +170,17 @@ describe('core/outcome', () => {
     const pending = early(run(body, {}, { signal: controller.signal }));
     await flush();
     controller.abort('stop');
-    expect(await pending).toEqual({ kind: 'ok', value: true });
-    expect(seen).toEqual(['aborted']);
+    expect(await pending).toStrictEqual({ kind: 'ok', value: true });
+    expect(seen).toStrictEqual(['aborted']);
   });
 
   it('[B-Effect-coreconc01-80] dropping the outcome of a successful sub-op changes nothing', async () => {
     const body = op('body')(async (ctx) => {
       const dropped = await ctx.use(settle(returning(1)));
-      expect(dropped).toEqual({ kind: 'ok', value: 1 });
+      expect(dropped).toStrictEqual({ kind: 'ok', value: 1 });
       return 'done';
     });
-    expect(await run(body)).toEqual({ kind: 'ok', value: 'done' });
+    expect(await run(body)).toStrictEqual({ kind: 'ok', value: 'done' });
   });
 
   function counter() {
@@ -221,14 +221,14 @@ describe('core/outcome', () => {
   it('[B-Metric-coreother03-01] counting outcomes by kind with one counter and an attribute', async () => {
     const c = counter();
     const first = await run(counted(returning(1), c));
-    expect([c.sum(), c.sum('failure'), c.sum('defect')]).toEqual([1, 0, 0]);
+    expect([c.sum(), c.sum('failure'), c.sum('defect')]).toStrictEqual([1, 0, 0]);
     const second = await run(counted(failing(1), c));
-    expect([c.sum(), c.sum('failure'), c.sum('defect')]).toEqual([2, 1, 0]);
+    expect([c.sum(), c.sum('failure'), c.sum('defect')]).toStrictEqual([2, 1, 0]);
     const third = await run(counted(throwing(1), c));
-    expect([c.sum(), c.sum('failure'), c.sum('defect')]).toEqual([3, 1, 1]);
-    expect(first).toEqual({ kind: 'ok', value: 1 });
-    expect(second).toEqual({ kind: 'failure', error: 1 });
-    expect(third).toEqual({ kind: 'defect', defect: 1 });
+    expect([c.sum(), c.sum('failure'), c.sum('defect')]).toStrictEqual([3, 1, 1]);
+    expect(first).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(second).toStrictEqual({ kind: 'failure', error: 1 });
+    expect(third).toStrictEqual({ kind: 'defect', defect: 1 });
   });
 
   it('[B-Metric-coreother03-01] an aborted op is counted as aborted and not as a failure', async () => {
@@ -244,6 +244,6 @@ describe('core/outcome', () => {
     const outcome = await pending;
     expect(c.sum('aborted')).toBe(1);
     expect(c.sum('failure')).toBe(0);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 });

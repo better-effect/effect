@@ -1,5 +1,4 @@
 import path from 'node:path';
-import process from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { runCaptured, runInherited } from './airlocks/hook-io.ts';
@@ -12,10 +11,10 @@ export const STAGED_USAGE = 'usage: node tools/scripts/run-staged-checks.ts (no 
 export const REPORT_PREFIX = 'staged-checks:';
 export const EXIT_CLEAN = 0;
 export const BIN_FOLDER = 'node_modules/.bin';
-export const RSLINT_ARGS: readonly string[] = Object.freeze([
-  '--conditions=@better-effect/source',
-  'tools/scripts/run-rslint.ts',
-  '--quiet',
+export const ESLINT_ARGS: readonly string[] = Object.freeze([
+  '--max-warnings',
+  '0',
+  '--no-warn-ignored',
   '--',
 ]);
 export const FORMAT_ARGS: readonly string[] = Object.freeze([
@@ -48,7 +47,7 @@ export interface Tools {
   readonly format: (files: readonly string[]) => Promise<ToolRun>;
   readonly formatText: (file: string, text: string) => Promise<TextRun>;
   readonly oxlint: (files: readonly string[]) => Promise<ToolRun>;
-  readonly rslint: (files: readonly string[]) => Promise<ToolRun>;
+  readonly eslint: (files: readonly string[]) => Promise<ToolRun>;
 }
 
 interface Checkout {
@@ -82,6 +81,7 @@ async function toolRun(command: string, args: readonly string[], root: string): 
 export function defaultTools(root: string): Tools {
   const oxfmt = path.join(root, BIN_FOLDER, 'oxfmt');
   const oxlint = path.join(root, BIN_FOLDER, 'oxlint');
+  const eslint = path.join(root, BIN_FOLDER, 'eslint');
   return {
     format: async (files) => toolRun(oxfmt, [...FORMAT_ARGS, ...files], root),
     formatText: async (file, text) => {
@@ -95,7 +95,7 @@ export function defaultTools(root: string): Tools {
         : { kind: 'rejected', status: ended.value.status };
     },
     oxlint: async (files) => toolRun(oxlint, [...LINT_ARGS, ...files], root),
-    rslint: async (files) => toolRun(process.execPath, [...RSLINT_ARGS, ...files], root),
+    eslint: async (files) => toolRun(eslint, [...ESLINT_ARGS, ...files], root),
   };
 }
 
@@ -178,7 +178,7 @@ async function lintStep({ tools }: Checkout, files: StagedPartition): Promise<nu
   let status = EXIT_CLEAN;
   for (const [name, lint] of [
     ['oxlint', tools.oxlint],
-    ['rslint', tools.rslint],
+    ['eslint', tools.eslint],
   ] as const) {
     const ended = await lint(targets);
     if (ended.kind === 'missing') status = cannotStart(name, ended.detail);

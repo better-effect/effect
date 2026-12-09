@@ -36,7 +36,7 @@ function decodeLike(
 
 describe('core/outcome', () => {
   it('[B-SchemaParser-schema05-04] asResult turns a typed failure into a value', async () => {
-    expect(await run(asResult(failing('bad')))).toEqual({
+    expect(await run(asResult(failing('bad')))).toStrictEqual({
       kind: 'ok',
       value: { kind: 'failure', error: 'bad' },
     });
@@ -53,7 +53,7 @@ describe('core/outcome', () => {
   });
 
   it('[B-SchemaParser-schema05-04] asResult of a success is the success data', async () => {
-    expect(await run(asResult(returning(5)))).toEqual({
+    expect(await run(asResult(returning(5)))).toStrictEqual({
       kind: 'ok',
       value: { kind: 'ok', value: 5 },
     });
@@ -65,7 +65,7 @@ describe('core/outcome', () => {
     expect(defect.kind).toBe('defect');
     expect(defectOf(defect)).toBe(thrown);
     const aborted = await settleAborted(asResult(abortAware()), 'halt');
-    expect(aborted).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(aborted).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   it('[B-SchemaParser-schema05-04] a rejected input is a failure tagged ParseError', async () => {
@@ -84,15 +84,15 @@ describe('core/outcome', () => {
     expect(viaRun.kind).toBe('failure');
     const error = viaRun.kind === 'failure' ? viaRun.error : undefined;
     expect(error).toBeInstanceOf(ParseError);
-    expect(error).toEqual(failureOf(outcome));
+    expect(error).toStrictEqual(failureOf(outcome));
   });
 
   it('[B-SchemaParser-schema05-04] valid input gives the validator output through all three shapes', async () => {
     const target = decodeLike(() => 'OK')('good');
-    expect(await settledPlain(target)).toEqual({ kind: 'ok', value: 'OK' });
+    expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 'OK' });
     const asRun = await run(asResult(target));
-    expect(asRun).toEqual({ kind: 'ok', value: { kind: 'ok', value: 'OK' } });
-    expect(await run(target)).toEqual({ kind: 'ok', value: 'OK' });
+    expect(asRun).toStrictEqual({ kind: 'ok', value: { kind: 'ok', value: 'OK' } });
+    expect(await run(target)).toStrictEqual({ kind: 'ok', value: 'OK' });
     const r = asRun.kind === 'ok' ? asRun.value : undefined;
     expect(r?.kind === 'ok' ? r.value : undefined).toBe('OK');
   });
@@ -104,7 +104,7 @@ describe('core/outcome', () => {
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(thrown);
     const viaRun = await run(target);
-    expect(viaRun).toEqual({ kind: 'defect', defect: thrown });
+    expect(viaRun).toStrictEqual({ kind: 'defect', defect: thrown });
     expect(viaRun.kind === 'defect' && Object.is(viaRun.defect, thrown)).toBe(true);
   });
 
@@ -112,9 +112,9 @@ describe('core/outcome', () => {
     const validator = spy((): string | null => throwNow(new Error('V')));
     const decode = decodeLike(validator.fn);
     const built = decode('input');
-    expect(validator.calls.length).toBe(0);
+    expect(validator.calls).toHaveLength(0);
     const outcome = await settledPlain(built);
-    expect(validator.calls.length).toBe(1);
+    expect(validator.calls).toHaveLength(1);
     expect(outcome.kind).toBe('defect');
   });
 
@@ -126,7 +126,7 @@ describe('core/outcome', () => {
     const outcome = await settledPlain(target);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(thrown);
-    expect(memberB.calls.length).toBe(0);
+    expect(memberB.calls).toHaveLength(0);
   });
 
   it('[B-SchemaParser-schema05-03] a throw inside a nested element is a defect, a rejection inside it is a failure', async () => {
@@ -161,11 +161,11 @@ describe('core/outcome', () => {
       return s;
     });
     const viaCheck = await run(asResult(check('x')));
-    expect(viaCheck).toEqual({ kind: 'defect', defect: thrown });
+    expect(viaCheck).toStrictEqual({ kind: 'defect', defect: thrown });
     const viaTransform = await run(
       asResult(map(decodeLike((s) => s)('x'), () => throwNow(thrown))),
     );
-    expect(viaTransform).toEqual({ kind: 'defect', defect: thrown });
+    expect(viaTransform).toStrictEqual({ kind: 'defect', defect: thrown });
   });
 
   it('[B-Data-coreother02-03] a tagged failure instance is reported as the failure and can be recovered', async () => {
@@ -180,7 +180,7 @@ describe('core/outcome', () => {
     const recovered = recover(source, {
       NotFound: (e) => `caught: ${e.resource}`,
     });
-    expect(await run(recovered)).toEqual({
+    expect(await run(recovered)).toStrictEqual({
       kind: 'ok',
       value: 'caught: /test',
     });
