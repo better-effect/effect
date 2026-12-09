@@ -85,11 +85,11 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(2);
   });
 
-  it('[BR-3] local/no-export-all has a root setting for oxlint and a changed setting for eslint', () => {
+  it('[BR-3] local/no-export-all is an oxlint row with a root and changed setting', () => {
     const found = rowOf(EXPORT_ALL);
-    expect([...(found?.host ?? [])].toSorted()).toStrictEqual(['eslint', 'oxlint']);
+    expect(found?.host).toStrictEqual(['oxlint']);
     expect(found?.internal).toMatchObject([
-      { gate: 'root', level: 'error', hosts: ['oxlint'] },
+      { gate: 'root', level: 'error' },
       { gate: 'changed', level: 'error' },
     ]);
   });

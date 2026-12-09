@@ -32,7 +32,6 @@ export type {
   Task,
   TimeoutOptions,
   UnknownTags,
-  UseArg,
   ValueOf,
   ValuesOf,
 } from './types.ts';
