@@ -8,13 +8,7 @@ import { ExitCode } from '../exit-codes.ts';
 import { DEFAULT_HARNESS_RUNS } from '../harness.ts';
 import { batchOf, execPolishGit } from '../polish.ts';
 import type { PolishOutcome } from '../polish.ts';
-import {
-  bundlerEntriesOf,
-  effectStillImported,
-  listSourceFiles,
-  loadProject,
-  manifestBundlerEntriesOf,
-} from '../project.ts';
+import { bundlerEntriesOf, effectStillImported, listSourceFiles, loadProject } from '../project.ts';
 import type { CheckResult, ProjectInfo } from '../types.ts';
 import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
@@ -40,16 +34,17 @@ async function preflightStage(
   { readonly stop: ExitCode } | { readonly project: ProjectInfo; readonly gitSha: string }
 > {
   const { options, ports, cwd } = run;
-  const entriesOf = options.plan === undefined ? bundlerEntriesOf : manifestBundlerEntriesOf;
-  const project = await loadProject(cwd, options.importStyle, ports, await entriesOf(cwd, ports));
+  const project = await loadProject(
+    cwd,
+    options.importStyle,
+    ports,
+    await bundlerEntriesOf(cwd, ports),
+  );
   const refusal = await run.stages.preflight(project, ports, {
     allowNodeMismatch: options.allowNodeMismatch,
     ...(options.nodeVersion === undefined ? {} : { nodeVersion: options.nodeVersion }),
   });
-  if (!refusal.ok) {
-    run.failure ??= refusal.problems.join(' ');
-    return { stop: refusal.exitCode };
-  }
+  if (!refusal.ok) return { stop: refusal.exitCode };
   run.ran.push('preflight');
   run.node = nodeOf(refusal);
   run.notes.push(
@@ -77,12 +72,7 @@ async function codemodStage(run: Run, files: readonly string[]): Promise<Codemod
   run.ran.push('codemod');
   const { only } = run.options;
   const codemod = await run.stages.codemod(
-    {
-      cwd: run.cwd,
-      files,
-      ...(only === undefined ? {} : { only }),
-      ...(run.options.plan === undefined ? {} : ({ format: 'none' } as const)),
-    },
+    { cwd: run.cwd, files, ...(only === undefined ? {} : { only }) },
     run.ports,
   );
   for (const file of codemod.changedFiles) run.changed.add(file);
@@ -333,7 +323,6 @@ export async function failRun(run: Run, cause: unknown): Promise<ExitCode> {
     cause instanceof StageFailure ? stageFailureExit(cause) : ExitCode.INTERNAL,
   ]);
   run.notes.push(messageOf(cause));
-  run.failure ??= messageOf(cause);
   await attempt(async () => formatChanged(run));
   const written = await attempt(async () => writeRecord(run, code));
   if (written.ok) await attempt(async () => formatRecord(run));

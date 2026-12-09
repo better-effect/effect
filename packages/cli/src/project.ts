@@ -1,6 +1,6 @@
 import { join, posix } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
-import { manifestEntries, readEntries } from './bench/bundle.ts';
+import { readEntries } from './bench/bundle.ts';
 import type { Ports } from './ports.ts';
 import type { ImportStyle, ProjectInfo } from './types.ts';
 
@@ -31,24 +31,9 @@ export async function readPackageJson(
   return parsed.ok && isRecord(parsed.value) ? parsed.value : {};
 }
 
-async function entryPaths(
-  read: typeof readEntries,
-  cwd: string,
-  ports: Ports,
-): Promise<readonly string[]> {
-  const entries = await attempt(async () => read({ path: cwd, gitSha: '' }, ports));
-  return entries.ok ? Object.values(entries.value) : [];
-}
-
 export async function bundlerEntriesOf(cwd: string, ports: Ports): Promise<readonly string[]> {
-  return entryPaths(readEntries, cwd, ports);
-}
-
-export async function manifestBundlerEntriesOf(
-  cwd: string,
-  ports: Ports,
-): Promise<readonly string[]> {
-  return entryPaths(manifestEntries, cwd, ports);
+  const entries = await attempt(async () => readEntries({ path: cwd, gitSha: '' }, ports));
+  return entries.ok ? Object.values(entries.value) : [];
 }
 
 export async function loadProject(
