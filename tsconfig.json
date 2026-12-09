@@ -16,6 +16,7 @@
     { "path": "./packages/tools/banned-words" },
     { "path": "./packages/tools/behaviour-coverage" },
     { "path": "./packages/tools/clean-room" },
+    { "path": "./packages/tools/lint-parity" },
     { "path": "./packages/tools/release-version" },
     { "path": "./packages/wire" },
     { "path": "./tools" }
