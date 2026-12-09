@@ -11,6 +11,8 @@ const ROOT = path.resolve(import.meta.dirname, '../../../..');
 
 const COMMAND = path.join(ROOT, 'tools/scripts/changed-lint.ts');
 
+export const SOURCE_CONDITION = '--conditions=@better-effect/source';
+
 export const BASE_REF = 'refs/remotes/origin/main';
 
 export const NO_CONFIG = '';
@@ -230,7 +232,7 @@ export function createFixtures(): FixtureSet {
   }
 
   function run({ root, environment }: Fixture, ...args: readonly string[]): Run {
-    const result = spawnSync(execPath, [COMMAND, ...args], {
+    const result = spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
       cwd: root,
       env: environment,
       encoding: 'utf8',
