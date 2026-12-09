@@ -365,11 +365,20 @@ describe('check', () => {
   );
 
   it('[check] arguments are read', () => {
-    expect(parseCheckArgs(['--strict', '--format=json'])).toStrictEqual({
+    expect(parseCheckArgs(['--format=json'])).toStrictEqual({
       ok: true,
-      options: { strict: true, json: true },
+      options: { strict: false, json: true },
     });
     expect(parseCheckArgs([])).toStrictEqual({ ok: true, options: { strict: false, json: false } });
+  });
+
+  it('[AC4] --strict is an unknown option that lists the valid ones', () => {
+    const parsed = parseCheckArgs(['--strict', '--format=json']);
+
+    expect(parsed.ok).toBe(false);
+    expect(parsed.ok ? '' : parsed.message).toContain(
+      'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]',
+    );
   });
 
   it('[FA-07] --json names --format=json', async () => {

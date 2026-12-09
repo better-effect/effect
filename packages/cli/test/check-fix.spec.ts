@@ -97,31 +97,43 @@ const changedLine = (file: string): string =>
   `check --fix: ${file} changed after the fixes were computed; no files changed. Run better-effect check --fix again.`;
 
 describe('check --fix [Q35] [Q37] [DL-49]', () => {
-  it.each([
+  const ACCEPTED: readonly (readonly [readonly string[], object])[] = [
     [['--fix'], { fix: true, strict: false }],
-    [['--fix', '--yes', '--strict'], { fix: true, yes: true, strict: true }],
+    [['--fix', '--yes'], { fix: true, yes: true, strict: false }],
     [['--fix', '--format=text'], { fix: true, json: false }],
-  ])('[CF-01] the arguments %j are accepted', (args, options) => {
-    const parsed = parseCheckArgs(args);
+  ];
 
-    expect(parsed).toMatchObject({ ok: true, options });
-    expect(parsed).not.toHaveProperty('options.agent');
-    expect(Object.keys(parsed.ok ? parsed.options : {}).includes('yes')).toBe(
-      args.includes('--yes'),
-    );
-  });
+  for (const [args, options] of ACCEPTED) {
+    it(`[CF-01] the arguments ${JSON.stringify(args)} are accepted`, () => {
+      const parsed = parseCheckArgs(args);
 
-  it.each([
+      expect(parsed).toMatchObject({ ok: true, options });
+      expect(parsed).not.toHaveProperty('options.agent');
+      expect(Object.keys(parsed.ok ? parsed.options : {}).includes('yes')).toBe(
+        args.includes('--yes'),
+      );
+    });
+  }
+
+  const USAGE_ERRORS: readonly (readonly [readonly string[], string])[] = [
     [['--yes'], '--yes needs --fix'],
     [['--fix', '--format=json'], '--fix cannot be combined with --format=json'],
     [['--fix', '--format=agent'], '--fix cannot be combined with --format=agent'],
     [['--fix', '--json'], '--json is now --format=json'],
-  ])('[CF-01] the arguments %j are a usage error', (args, message) => {
-    const parsed = parseCheckArgs(args);
+    [
+      ['--fix', '--yes', '--strict'],
+      'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]',
+    ],
+  ];
 
-    expect(parsed.ok).toBe(false);
-    expect(parsed.ok ? '' : parsed.message).toContain(message);
-  });
+  for (const [args, message] of USAGE_ERRORS) {
+    it(`[CF-01] the arguments ${JSON.stringify(args)} are a usage error`, () => {
+      const parsed = parseCheckArgs(args);
+
+      expect(parsed.ok).toBe(false);
+      expect(parsed.ok ? '' : parsed.message).toContain(message);
+    });
+  }
 
   it(
     '[CF-02] check alone only reports, and --fix without a terminal applies the lint fixes',

@@ -7,10 +7,8 @@ const LISTED_FILE = path.join(ROOT, 'tools/scripts/changed-lint-listed.json');
 const BASELINE: readonly string[] = Object.freeze([
   'packages/cache/src/index.ts',
   'packages/cache/src/memo.ts',
-  'packages/cli/src/bench-command.ts',
   'packages/cli/src/bench/bundle.ts',
   'packages/cli/src/bench/driver.ts',
-  'packages/cli/src/bench/entry.ts',
   'packages/cli/src/bench/fakes-http.ts',
   'packages/cli/src/bench/runtime.ts',
   'packages/cli/src/bench/stats.ts',

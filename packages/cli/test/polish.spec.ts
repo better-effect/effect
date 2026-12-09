@@ -525,7 +525,6 @@ describe('[polish] inside upgrade', () => {
     cwd: CWD,
     install: true,
     bench: false,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',

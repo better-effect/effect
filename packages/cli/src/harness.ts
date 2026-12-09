@@ -40,7 +40,7 @@ export interface HarnessMeasures {
 
 export interface HarnessOptions {
   readonly runs: number;
-  readonly gate: boolean;
+  readonly gate?: boolean | undefined;
   readonly measures?: Partial<HarnessMeasures>;
   readonly runtime?: RuntimeOptions;
 }
@@ -278,6 +278,6 @@ export async function runHarness(
     typecheck: { before: was.typecheck, after: now.typecheck },
     runtime: { before: was.runtime, after: now.runtime },
     gateMisses: misses,
-    exitCode: comparison.exitCode === 4 ? 4 : options.gate && misses.length > 0 ? 5 : 0,
+    exitCode: comparison.exitCode === 4 ? 4 : options.gate === true && misses.length > 0 ? 5 : 0,
   };
 }
