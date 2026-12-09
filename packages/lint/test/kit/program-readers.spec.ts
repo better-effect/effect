@@ -41,7 +41,8 @@ describe('scopeOf', () => {
 
   it('[SO-03] a failing host lookup is not swallowed (exceptional)', () => {
     const sourceCode = { getScope: (): unknown => structuredClone(Symbol('no scope')) };
-    expect(() => scopeOf(contextOf(sourceCode), {})).toThrow('no scope');
+    const node = asRecord(nodeOf(parse('const value = 1;'), 'Program'));
+    expect(() => scopeOf(contextOf(sourceCode), node)).toThrow('no scope');
   });
 
   it('[SO-04] an invalid host node has no scope (invalid)', () => {
