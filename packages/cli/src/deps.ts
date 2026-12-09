@@ -3,20 +3,24 @@ import { NamedError } from '@better-effect/core';
 import { refuse } from './airlocks/refuse.ts';
 import { cleanTsconfigs, packageManager, writeManifest } from './deps-manifest.ts';
 import type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
-import {
-  isRecord,
-  isZodSpecifier,
-  PACKAGE_JSON,
-  RELEASE_VERSIONS,
-  ZOD_RANGE,
-} from './deps-types.ts';
+import { isRecord, isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
 import type { Ports } from './ports.ts';
 import { isNote, planScript, TOOLING_BINARIES } from './tooling-cleanup.ts';
 import type { ScriptEdit } from './tooling-cleanup.ts';
 import type { DependencyChange, ProjectInfo, ToolingChange } from './types.ts';
 
-export { isZodSpecifier, PACKAGE_JSON, RELEASE_VERSIONS, ZOD_RANGE } from './deps-types.ts';
+export { isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
 export type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
+
+export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
+  '@better-effect/core': '0.1.0-alpha.0',
+  '@better-effect/wire': '0.1.0-alpha.0',
+  '@better-effect/cache': '0.1.0-alpha.0',
+  '@better-effect/schedule': '0.1.0-alpha.0',
+  '@better-effect/test': '0.1.0-alpha.0',
+  '@better-effect/kit': '0.1.0-alpha.0',
+  '@better-effect/schema': '0.1.0-alpha.0',
+});
 
 const SCOPE_PREFIX = '@better-effect/';
 const KIT_PACKAGE = '@better-effect/kit';

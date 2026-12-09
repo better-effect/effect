@@ -1,16 +1,6 @@
 import type { ScriptEdit } from './tooling-cleanup.ts';
 import type { DependencyChange, ToolingChange } from './types.ts';
 
-export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
-  '@better-effect/core': '0.1.0-alpha.0',
-  '@better-effect/wire': '0.1.0-alpha.0',
-  '@better-effect/cache': '0.1.0-alpha.0',
-  '@better-effect/schedule': '0.1.0-alpha.0',
-  '@better-effect/test': '0.1.0-alpha.0',
-  '@better-effect/kit': '0.1.0-alpha.0',
-  '@better-effect/schema': '0.1.0-alpha.0',
-});
-
 export const ZOD_RANGE = '^4.6.7';
 
 export function isZodSpecifier(specifier: string): boolean {
