@@ -1,10 +1,10 @@
+import { panic } from '@better-effect/core';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
 import { nodeDistFs } from '../src/airlocks/node.ts';
-import { refuse } from '../src/airlocks/refuse.ts';
 import { scanDist } from '../src/dist-scan.ts';
 import type { DistFinding, DistFs, EntryKind } from '../src/dist-scan.ts';
 import { awaitAt, sideFinding } from './support/dist-scan-fixtures.ts';
@@ -113,11 +113,11 @@ function memoryFs(files: Readonly<Record<string, string>>, options: MemoryOption
 async function rejectionOf(pending: Promise<unknown>): Promise<Error> {
   const caught = await attempt(async () => pending);
   if (caught.ok) {
-    return refuse(new Error('expected a rejection'));
+    return panic(new Error('expected a rejection'));
   }
   return caught.error instanceof Error
     ? caught.error
-    : refuse(new Error('rejected with a value that is not an Error', { cause: caught.error }));
+    : panic(new Error('rejected with a value that is not an Error', { cause: caught.error }));
 }
 
 function touched(fs: MemoryFs, name: string): readonly string[] {

@@ -1,6 +1,7 @@
 import { writeSync } from 'node:fs';
 import { NamedError, TimeoutLimitError } from '../../src/named-error.ts';
 import { op } from '../../src/op.ts';
+import { panic } from '../../src/panic.ts';
 import type { Result } from '../../src/result.ts';
 import { runMain } from '../../src/run-main.ts';
 
@@ -91,7 +92,7 @@ const configOp = op<{ errors: ConfigInvalid }>('config')((context) =>
 
 const defectOp = op('defect')(async () => {
   await Promise.resolve();
-  throw new TypeError('defect-marker');
+  return panic(new TypeError('defect-marker'));
 });
 
 const killOp = (signal: NodeJS.Signals) =>
@@ -131,9 +132,7 @@ const asyncCell: Cell & AsyncDisposable = {
 
 const throwingCell: Cell & Disposable = {
   name: 'cell',
-  [Symbol.dispose]: (): void => {
-    throw new Boom({ message: 'dispose-marker' });
-  },
+  [Symbol.dispose]: (): void => panic(new Boom({ message: 'dispose-marker' })),
 };
 
 const hungCell: Cell & AsyncDisposable = {
@@ -181,7 +180,7 @@ function startHungDisposal(reportThrows: boolean): void {
     exitTimeout: HUNG_EXIT_TIMEOUT_MS,
     report: (result) => {
       report(result);
-      if (reportThrows) throw new Boom({ message: 'report-marker' });
+      if (reportThrows) panic(new Boom({ message: 'report-marker' }));
     },
   });
 }
@@ -207,7 +206,7 @@ function startShutdown(deps: Cell, throwing: boolean): void {
     deps,
     onShutdown: () => {
       emit({ event: 'shutdown' });
-      if (throwing) throw new Boom({ message: 'shutdown-marker' });
+      if (throwing) panic(new Boom({ message: 'shutdown-marker' }));
     },
     report,
   });
@@ -235,9 +234,7 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = Object.freeze({
   },
   'code-throws': () => {
     runMain(failOp, {
-      exitCode: () => {
-        throw new Boom({ message: 'exitcode-marker' });
-      },
+      exitCode: () => panic(new Boom({ message: 'exitcode-marker' })),
       report,
     });
   },
@@ -249,9 +246,7 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = Object.freeze({
   },
   'report-throws': () => {
     runMain(okOp, {
-      report: () => {
-        throw new Boom({ message: 'report-marker' });
-      },
+      report: () => panic(new Boom({ message: 'report-marker' })),
     });
   },
   'timeout-ok': (argument) => {
