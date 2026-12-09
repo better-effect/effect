@@ -801,8 +801,8 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
       ['base', batchSubject(1, 1, 0)],
     ]);
     expect(committedFiles(dir).toSorted()).toStrictEqual([
-      AIRLOCK_FILE,
       KERNEL_HELPER,
+      AIRLOCK_FILE,
       SPEC_CONFIG,
     ]);
     await expectBytes(dir, { [SPEC_CONFIG]: SPEC_REFERENCED, [KERNEL_HELPER]: HELPER_CHANGED });
