@@ -47,7 +47,7 @@ describe('core/all', () => {
     expect(await started.pending).toStrictEqual({ kind: 'failure', error: 'boom' });
     expect(started.clock.monotonic()).toBe(300);
     expect(recorded).toStrictEqual([1, 2, 3]);
-    expect(aborted.toSorted()).toStrictEqual([4, 5]);
+    expect(aborted.toSorted((left, right) => left - right)).toStrictEqual([4, 5]);
   });
 
   it('[B-Effect-coreconc01-24] bounded fail-fast aborts the running children in start order and never starts the rest', async () => {
