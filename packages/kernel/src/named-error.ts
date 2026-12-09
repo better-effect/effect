@@ -18,8 +18,6 @@ export interface NamedErrorConstructor<Tag extends string> {
 type FieldRecord = Readonly<Record<PropertyKey, unknown>>;
 type MessageHook = (fields: FieldRecord) => string;
 
-const NativeErrorClass: ErrorConstructor = Error;
-
 const MESSAGE_HOOK: unique symbol = Symbol.for('@better-effect/kernel/named-error-message');
 
 function isNamedErrorConstructor<Tag extends string>(
@@ -33,7 +31,7 @@ function isMessageHook(value: unknown): value is MessageHook {
 }
 
 export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag> {
-  class NamedBase extends NativeErrorClass {
+  class NamedBase extends Error {
     constructor(fields: FieldRecord = {}) {
       const own = Reflect.get(fields, 'message');
       const hook: unknown = Object.getOwnPropertyDescriptor(new.target, MESSAGE_HOOK)?.value;
