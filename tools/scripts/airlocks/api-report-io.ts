@@ -5,6 +5,7 @@ import type { Airlock, Result } from '@better-effect/core';
 import { Extractor } from '@microsoft/api-extractor';
 import type { ExtractorConfig, ExtractorMessage, ExtractorResult } from '@microsoft/api-extractor';
 import { ApiReportUsageError } from '../api-report-error.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 const GIT_DIFFERS = 1;
 const GIT_LIST_LIMIT = 268_435_456;
@@ -22,7 +23,7 @@ const GIT_DIFF_ARGUMENTS: readonly string[] = [
 const NEWLINE = /\r?\n/;
 
 function firstLine(thrown: unknown): string {
-  const text = thrown instanceof Error ? thrown.message : String(thrown);
+  const text = errorMessage(thrown);
   return text.split(NEWLINE)[0] ?? '';
 }
 

@@ -2,12 +2,9 @@ import { panic } from '@better-effect/core';
 import { randomUUID } from 'node:crypto';
 import { attempt } from './airlocks/attempt.ts';
 import type { Ports } from './ports.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const ATOMIC_TEMP_SUFFIX = '.be-tmp-';
-
-function messageOf(value: unknown): string {
-  return value instanceof Error ? value.message : String(value);
-}
 
 export function incompleteFileError(
   path: string,
@@ -16,7 +13,7 @@ export function incompleteFileError(
 ): AggregateError {
   return new AggregateError(
     [cause, removal],
-    `${messageOf(cause)}; the incomplete file ${path} could not be removed: ${messageOf(removal)}; delete it by hand`,
+    `${errorMessage(cause)}; the incomplete file ${path} could not be removed: ${errorMessage(removal)}; delete it by hand`,
   );
 }
 

@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import { isStringLiteral } from './airlocks/ts-nodes.ts';
+import { isIdentifier, isStringLiteral } from './airlocks/ts-nodes.ts';
 import type { ModuleFile, PinnedTree } from './export-drift-tree.ts';
 
 export interface ModuleExports {
@@ -40,7 +40,7 @@ const hasModifier = (node: ts.Node, kind: ts.SyntaxKind): boolean =>
   ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((mod) => mod.kind === kind);
 
 function boundNames(name: ts.BindingName): readonly string[] {
-  if (ts.isIdentifier(name)) return [name.text];
+  if (isIdentifier(name)) return [name.text];
   return name.elements.flatMap((element) =>
     ts.isBindingElement(element) ? boundNames(element.name) : [],
   );
@@ -71,7 +71,7 @@ function declaredNames(statement: ts.Statement): readonly string[] {
   if (!isNamed(statement)) return [];
   const { name } = statement;
   if (name === undefined) return [DEFAULT];
-  return ts.isIdentifier(name) ? [name.text] : [];
+  return isIdentifier(name) ? [name.text] : [];
 }
 
 function own(file: string, local: string, internal: boolean): Source {

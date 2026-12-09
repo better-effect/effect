@@ -6,7 +6,7 @@ import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { DEFAULT_HARNESS_RUNS } from '../harness.ts';
-import { batchOf, execPolishGit } from '../polish.ts';
+import { batchOf, execPolishGit, PolishHarnessVersionError } from '../polish.ts';
 import type { PolishOutcome } from '../polish.ts';
 import { bundlerEntriesOf, effectStillImported, listSourceFiles, loadProject } from '../project.ts';
 import type { CheckResult, ProjectInfo } from '../types.ts';
@@ -21,8 +21,9 @@ import {
   keptRounds,
 } from './format-stage.ts';
 import { reportStage } from './report-stage.ts';
-import { StageFailure, exitCodeOf, messageOf, stageFailureExit, writeRecord } from './run.ts';
+import { StageFailure, exitCodeOf, stageFailureExit, writeRecord } from './run.ts';
 import type { Run } from './run.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 type Preflighted = Awaited<ReturnType<UpgradeStages['preflight']>>;
 type Plan = ReturnType<UpgradeStages['planDependencies']>;
@@ -199,6 +200,18 @@ function polishCodes(polishExit: PolishOutcome['exitCode'], checkExit: ExitCode)
   return polishExit === ExitCode.TYPE_ERRORS ? [ExitCode.TYPE_ERRORS, checkExit] : [checkExit];
 }
 
+async function startPolish(
+  run: Run,
+  call: () => ReturnType<UpgradeStages['polish']>,
+): Promise<PolishOutcome | undefined> {
+  const outcome = await attempt(call);
+  if (outcome.ok) return outcome.value;
+  const failure = outcome.error;
+  if (!(failure instanceof PolishHarnessVersionError)) panic(failure);
+  run.notes.push(`Polish could not start ${failure.harness}: ${failure.message}`);
+  return undefined;
+}
+
 async function polishStage(
   run: Run,
   polish: UpgradePolish,
@@ -211,18 +224,20 @@ async function polishStage(
   if ((await git.changes(cwd)).length > 0) {
     await git.commit(cwd, 'better-effect: deterministic migration');
   }
-  const polished = await run.stages.polish(
-    {
-      cwd,
-      harness: polish.harness.name,
-      reportDir: options.reportDir,
-    },
-    {
-      harness: polish.harness,
-      git,
-      batch: async () => batchOf(await runCheck()),
-      ...(polish.markedTests === undefined ? {} : { markedTests: polish.markedTests }),
-    },
+  const polished = await startPolish(run, async () =>
+    run.stages.polish(
+      {
+        cwd,
+        harness: polish.harness.name,
+        reportDir: options.reportDir,
+      },
+      {
+        harness: polish.harness,
+        git,
+        batch: async () => batchOf(await runCheck()),
+        ...(polish.markedTests === undefined ? {} : { markedTests: polish.markedTests }),
+      },
+    ),
   );
   if (polished === undefined) {
     run.results.push(checked.exitCode);
@@ -270,7 +285,7 @@ async function harnessStage(run: Run): Promise<void> {
   }
   const cause = outcome.error;
   run.results.push(cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL);
-  run.notes.push(`harness: ${messageOf(cause)}`);
+  run.notes.push(`harness: ${errorMessage(cause)}`);
 }
 
 export async function runPipeline(run: Run): Promise<ExitCode> {
@@ -322,7 +337,7 @@ export async function failRun(run: Run, cause: unknown): Promise<ExitCode> {
     ...run.results,
     cause instanceof StageFailure ? stageFailureExit(cause) : ExitCode.INTERNAL,
   ]);
-  run.notes.push(messageOf(cause));
+  run.notes.push(errorMessage(cause));
   await attempt(async () => formatChanged(run));
   const written = await attempt(async () => writeRecord(run, code));
   if (written.ok) await attempt(async () => formatRecord(run));
