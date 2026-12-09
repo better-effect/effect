@@ -6,7 +6,7 @@ This guide is for an agent or a person who has run the codemod and now has to fi
 
 1. Start from a clean git tree with a lockfile and a Node that satisfies the project's engines; otherwise the run stops with exit code 6.
 2. Run `better-effect upgrade`. It rewrites imports and call sites, repairs types from the compiler's own diagnostics, runs the project's tests before and after, and writes a report. It never asks a question.
-3. Run `better-effect check`. It reports every place where Effect is still present or where migrated code breaks a rule (the rules of the preset migrate-from-effect, listed below). Each finding links to a section of this guide and ends with a line that starts with "Fix:".
+3. Run `better-effect check`. It reports every place where Effect is still present or where migrated code breaks a rule (the rules of the presets migrate-from-effect and strict run while a file still imports Effect; only the rules of strict run on code without Effect; the migrate-from-effect rules are listed below). Each finding links to a section of this guide and ends with a line that starts with "Fix:".
 4. Fix the findings, then repeat step 3 until it is clean. Run the tests again.
 
 Exit code of the commands:

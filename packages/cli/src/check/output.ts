@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
-import type { CheckFinding, CheckResult } from '../types.ts';
+import type { CheckFinding, CheckPreset, CheckResult } from '../types.ts';
 
 export const CHECK_OUTPUT_LIMIT = 200;
 
@@ -95,4 +95,8 @@ export function writeWarningLines(reason: string | undefined): readonly string[]
   return [
     `warning: ${CHECK_REPORT_FILE} was not written: ${reason}; an existing ${CHECK_REPORT_FILE} is from an earlier run`,
   ];
+}
+
+export function presetsLine(presets: readonly CheckPreset[] | undefined): readonly string[] {
+  return presets === undefined ? [] : [`presets: ${presets.join(', ')}`];
 }

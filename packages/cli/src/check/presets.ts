@@ -1,7 +1,8 @@
-// eslint-disable-next-line import/no-extraneous-dependencies, node/no-unpublished-import -- RED stub, GREEN removes the notImplemented import
-import { notImplemented } from '@better-effect/kernel';
+import { relative, resolve, sep } from 'node:path';
+import { filesImportingEffect, listLintableFiles } from '../project.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckPreset } from '../types.ts';
+import { isInScope } from './fix-agent-scope.ts';
 
 export type PresetLevel = 'error' | 'warn' | 'off';
 
@@ -23,22 +24,85 @@ export const EFFECT_PRESETS: readonly CheckPreset[] = Object.freeze([
 
 export const UPGRADE_PRESETS: readonly CheckPreset[] = Object.freeze([MIGRATE_PRESET]);
 
-export const scopeOf: (cwd: string, files: readonly string[]) => readonly string[] = notImplemented;
+const LEVEL_RANK: Readonly<Record<PresetLevel, number>> = Object.freeze({
+  off: 0,
+  warn: 1,
+  error: 2,
+});
 
-export const choosePresets: (
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isList(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
+}
+
+function isLevel(value: unknown): value is PresetLevel {
+  return value === 'error' || value === 'warn' || value === 'off';
+}
+
+export function scopeOf(cwd: string, files: readonly string[]): readonly string[] {
+  return files.map((file) => relative(cwd, resolve(cwd, file)).split(sep).join('/'));
+}
+
+export function choosePresets(
   effectFiles: readonly string[],
   scope: readonly string[],
-) => readonly CheckPreset[] = notImplemented;
+): readonly CheckPreset[] {
+  return effectFiles.some((file) => isInScope(file, scope)) ? EFFECT_PRESETS : PLAIN_PRESETS;
+}
 
-export const detectPresets: (
+export async function detectPresets(
   cwd: string,
   ports: Ports,
   scope: readonly string[],
-) => Promise<DetectedPresets> = notImplemented;
+): Promise<DetectedPresets> {
+  const listed = await listLintableFiles(cwd, ports);
+  const inside = listed.filter((file) => isInScope(file, scope));
+  const effectFiles = await filesImportingEffect(cwd, inside, ports);
+  return { presets: choosePresets(effectFiles, scope), effectFiles };
+}
 
-export const stricterLevel: (left: PresetLevel, right: PresetLevel) => PresetLevel = notImplemented;
+export function stricterLevel(left: PresetLevel, right: PresetLevel): PresetLevel {
+  return LEVEL_RANK[left] >= LEVEL_RANK[right] ? left : right;
+}
 
-export const mergedLevels: (
+function levelOf(value: unknown): PresetLevel | undefined {
+  const level = isList(value) ? value[0] : value;
+  return isLevel(level) ? level : undefined;
+}
+
+function entryRules(entry: unknown): readonly (readonly [string, PresetLevel])[] {
+  const rules = isRecord(entry) ? entry['rules'] : undefined;
+  if (!isRecord(rules)) return [];
+  const named: (readonly [string, PresetLevel])[] = [];
+  for (const [id, value] of Object.entries(rules)) {
+    const level = levelOf(value);
+    if (level !== undefined) named.push([id.slice(id.lastIndexOf('/') + 1), level]);
+  }
+  return named;
+}
+
+function configEntries(plugin: Readonly<Record<string, unknown>>, preset: CheckPreset): unknown {
+  const configs = plugin['configs'];
+  return isRecord(configs) ? configs[preset] : undefined;
+}
+
+export function mergedLevels(
   plugin: Readonly<Record<string, unknown>>,
   presets: readonly CheckPreset[],
-) => ReadonlyMap<string, PresetLevel> = notImplemented;
+): ReadonlyMap<string, PresetLevel> {
+  const merged = new Map<string, PresetLevel>();
+  for (const preset of presets) {
+    const entries = configEntries(plugin, preset);
+    if (!isList(entries)) continue;
+    for (const entry of entries) {
+      for (const [name, level] of entryRules(entry)) {
+        const known = merged.get(name);
+        merged.set(name, known === undefined ? level : stricterLevel(known, level));
+      }
+    }
+  }
+  return merged;
+}

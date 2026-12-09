@@ -14,6 +14,7 @@ export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
 ]);
 
 const SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/);
+const LINT_FILE = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
 const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
 const MARKDOWN_FILE = Object.freeze(/\.md$/);
 
@@ -56,6 +57,10 @@ function isSourceFile(name: string): boolean {
   return SOURCE_FILE.test(name) && !DECLARATION_FILE.test(name);
 }
 
+function isLintFile(name: string): boolean {
+  return LINT_FILE.test(name) && !DECLARATION_FILE.test(name);
+}
+
 async function walk(
   dir: string,
   relative: string,
@@ -79,6 +84,12 @@ async function walk(
 export async function listSourceFiles(cwd: string, ports: Ports): Promise<readonly string[]> {
   const found: string[] = [];
   await walk(cwd, '', ports, isSourceFile, found);
+  return found;
+}
+
+export async function listLintableFiles(cwd: string, ports: Ports): Promise<readonly string[]> {
+  const found: string[] = [];
+  await walk(cwd, '', ports, isLintFile, found);
   return found;
 }
 
@@ -113,4 +124,20 @@ export async function effectStillImported(
     }
   }
   return [...found].toSorted();
+}
+
+const EFFECT_USE = Object.freeze(
+  /(?:from|import|require)\s*\(?\s*['"](?:effect|@effect\/[^'"/]+)(?:\/[^'"]*)?['"]/,
+);
+
+export async function filesImportingEffect(
+  cwd: string,
+  files: readonly string[],
+  ports: Ports,
+): Promise<readonly string[]> {
+  const found: string[] = [];
+  for (const file of files) {
+    if (EFFECT_USE.test(await readOrEmpty(ports, join(cwd, file)))) found.push(file);
+  }
+  return found;
 }
