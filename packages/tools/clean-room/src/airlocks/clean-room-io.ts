@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
+import { errorMessage } from '@better-effect/kernel/guards';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
@@ -24,7 +25,7 @@ const JSCPD_MANIFEST = 'jscpd/package.json';
 const JSCPD_BINARY = 'run-jscpd.js';
 
 function classified(thrown: unknown): CleanRoomError {
-  const message = thrown instanceof Error ? thrown.message : String(thrown);
+  const message = errorMessage(thrown);
   return new CleanRoomError({ message });
 }
 

@@ -395,7 +395,9 @@ export interface EntryPoint {
 // @public (undocumented)
 export interface Exec {
     // (undocumented)
-    run(command: string, args: readonly string[], cwd: string): Promise<ExecResult>;
+    run(command: string, args: readonly string[], cwd: string, options?: {
+        readonly maxBuffer?: number;
+    }): Promise<ExecResult>;
 }
 
 // @public (undocumented)
@@ -905,7 +907,9 @@ export type ParsedCheckArgs = {
 // @public (undocumented)
 export type ParsedUpgradeArgs = {
     readonly ok: true;
-    readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion'>;
+    readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion' | 'polish' | 'polishUnavailable'> & {
+        readonly polishHarness?: 'auto' | HarnessName;
+    };
 } | {
     readonly ok: false;
     readonly message: string;
@@ -1549,6 +1553,8 @@ export interface UpgradeOptions {
     // (undocumented)
     readonly polish?: UpgradePolish;
     // (undocumented)
+    readonly polishUnavailable?: string;
+    // (undocumented)
     readonly reportDir: string;
     // (undocumented)
     readonly stages?: Partial<UpgradeStages>;
@@ -1637,7 +1643,10 @@ export interface Worktree {
 }
 
 // @public (undocumented)
-export function writeReport(dir: string, report: MigrationReport, ports: Ports): Promise<{
+export function writeReport(dir: string, report: MigrationReport, ports: Ports, scrub?: {
+    readonly json: (text: string) => string;
+    readonly markdown: (text: string) => string;
+}): Promise<{
     readonly json: string;
     readonly markdown: string;
 }>;

@@ -266,6 +266,31 @@ describe('what the written files may quote', () => {
     expect(record).not.toContain(where.project);
     expect(record).not.toContain(MARKER);
   });
+
+  it('[portable-report] [regression] report.md quotes no machine path in the default and in a custom report directory', async () => {
+    for (const reportDir of ['be-migration', 'out/rep']) {
+      const where = await place('root');
+      const reason = `see ${where.project}/scripts/x.sh`;
+      const base = stubs();
+      const stages: Partial<UpgradeStages> = {
+        ...base,
+        applyDependencies: async (_project, plan) =>
+          Promise.resolve({
+            changes: plan.changes,
+            installCode: undefined,
+            installOutput: '',
+            exitCode: 0,
+            tooling: [
+              { kind: 'script-left', file: 'package.json', name: 'build', before: 'tsc', reason },
+            ],
+          }),
+      };
+      await upgrade({ ...optionsFor(where.project, { reportDir }), stages }, REAL_PORTS);
+      const written = await readReportDir(where.project, reportDir);
+      expectNoLeak(written, where);
+      expect(written['report.md']).toContain('see scripts/x.sh');
+    }
+  });
 });
 
 describe('--deps-from and the config hash', () => {

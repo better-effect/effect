@@ -158,14 +158,18 @@ describe('catalogue and the registered rules', () => {
       'no-misused-promises',
       'no-namespace',
       'no-new-func',
+      'no-promise-executor-return',
       'no-unsafe-finally',
+      'preserve-caught-error',
     ]);
     const CORE_IDS: ReadonlySet<string> = new Set([
       'no-async-promise-executor',
       'no-empty',
       'no-eval',
       'no-new-func',
+      'no-promise-executor-return',
       'no-unsafe-finally',
+      'preserve-caught-error',
     ]);
     const thirdPartyId = (id: string): string =>
       CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;

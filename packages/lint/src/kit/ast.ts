@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { ESTree, Node } from '@oxlint/plugins';
 
 export type NodeRecord = { readonly [key: string]: unknown };
@@ -14,6 +15,7 @@ const SKIPPED_KEYS: ReadonlySet<string> = new Set([
   'end',
 ]);
 
+// oxlint-disable-next-line local/no-guard-copy -- kit contract: arrays pass here, unlike the shared isRecord
 export function isRecord(value: unknown): value is NodeRecord {
   return typeof value === 'object' && value !== null;
 }
@@ -71,12 +73,8 @@ export function nodesOf(list: unknown): readonly NodeRecord[] {
   return Array.isArray(list) ? list.filter(isRecord) : [];
 }
 
-function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
-}
-
 function nodesIn(value: unknown): readonly NodeRecord[] {
-  if (isList(value)) return value.filter(isNode);
+  if (isArray(value)) return value.filter(isNode);
   return isNode(value) ? [value] : [];
 }
 
@@ -143,7 +141,7 @@ export function variableDeclarationOf(statement: unknown): NodeRecord | undefine
 
 export function declaratorsOf(statement: unknown): readonly unknown[] {
   const declarations = variableDeclarationOf(statement)?.['declarations'];
-  return isList(declarations) ? declarations : [];
+  return isArray(declarations) ? declarations : [];
 }
 
 export function isInside(node: NodeRecord, outer: NodeRecord): boolean {
@@ -233,4 +231,23 @@ export function rootIdentifier(node: unknown): NodeRecord | undefined {
     else return undefined;
   }
   return undefined;
+}
+
+export function enclosing(
+  node: NodeRecord,
+  test: (ancestor: NodeRecord) => boolean,
+): NodeRecord | undefined {
+  let current = parentOf(node);
+  while (current !== undefined && !test(current)) current = parentOf(current);
+  return current;
+}
+
+export function programOf(node: NodeRecord): NodeRecord | undefined {
+  return node['type'] === 'Program'
+    ? node
+    : enclosing(node, (ancestor) => ancestor['type'] === 'Program');
+}
+
+export function firstOf(list: unknown): unknown {
+  return isArray(list) ? list.at(0) : undefined;
 }

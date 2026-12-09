@@ -6,6 +6,7 @@ import { err, NamedError, ok } from '@better-effect/core';
 import type { SyncResult } from '@better-effect/core';
 import { execProbe, parseJsonText, readJsonFile } from './airlocks/global-changes-io.ts';
 import { valueOrThrow } from './airlocks/unwrap-edge.ts';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 export { diffSnapshots, snapshotObjects, watchedObjects } from './global-changes-probe.ts';
 export type {
@@ -63,10 +64,6 @@ const MANIFEST_SUBPATH = './package.json';
 const PROBE_FILE = join(import.meta.dirname, 'global-changes-probe.ts');
 const MANIFEST_FILE = 'package.json';
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function probeBound(moduleUrl: string, timeoutMs: number): Probed<number> {
   if (Number.isSafeInteger(timeoutMs) && timeoutMs >= 1) return ok(timeoutMs);
   return err(
@@ -108,7 +105,7 @@ function runProbe(
 }
 
 function isLines(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && value.every((line) => typeof line === 'string');
+  return isArray(value) && value.every((line) => typeof line === 'string');
 }
 
 function parseLines(moduleUrl: string, output: string): Probed<readonly string[]> {

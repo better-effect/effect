@@ -1,6 +1,7 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import type { NodeRecord } from '../../src/kit/ast.ts';
-import { isRecord } from '../../src/kit/ast.ts';
+import { asNode, asRecord, isRecord } from '../../src/kit/ast.ts';
 import type { CoreCallee } from '../../src/kit/core-callee.ts';
 import { callSpecOf, queryOf } from '../../src/rules/migrate-combinators/suggest.ts';
 import { depReadsOf } from '../../src/rules/no-unused-deps/reads.ts';
@@ -34,10 +35,11 @@ function expressionOf(code: string): {
   readonly text: (node: NodeRecord) => string;
 } {
   const parsed = parse(code);
-  const statement = nodeOf(parsed, 'ExpressionStatement') as unknown as NodeRecord;
+  const expression = asRecord(nodeOf(parsed, 'ExpressionStatement'))['expression'];
+  assert(isRecord(expression), 'the statement has no expression');
   return {
-    node: statement['expression'] as NodeRecord,
-    text: (node) => parsed.sourceCode.getText(node as never),
+    node: expression,
+    text: (node) => parsed.sourceCode.getText(asNode(node)),
   };
 }
 
@@ -126,10 +128,7 @@ describe('queryOf (characterization)', () => {
 });
 
 function readsOf(fn: string): readonly string[] | 'whole' {
-  const node = nodeOf(
-    parse(`const f = ${fn};`),
-    'ArrowFunctionExpression',
-  ) as unknown as NodeRecord;
+  const node = asRecord(nodeOf(parse(`const f = ${fn};`), 'ArrowFunctionExpression'));
   const reads: DepReads = depReadsOf(node);
   return reads === 'whole' ? reads : [...reads].toSorted();
 }
@@ -177,8 +176,9 @@ describe('depReadsOf (characterization)', () => {
 
 function entry(member: string, value: string, plain = false): string | undefined {
   const parsed = parse(`const v = ${value};`);
-  const declarator = nodeOf(parsed, 'VariableDeclarator') as unknown as NodeRecord;
-  return typedEntry(parsed.sourceCode, member, 'k', declarator['init'] as NodeRecord, 'Svc', plain);
+  const init = asRecord(nodeOf(parsed, 'VariableDeclarator'))['init'];
+  assert(isRecord(init), 'the declarator has no initialiser');
+  return typedEntry(parsed.sourceCode, member, 'k', init, 'Svc', plain);
 }
 
 describe('typedEntry (characterization)', () => {
