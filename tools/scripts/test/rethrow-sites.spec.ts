@@ -22,7 +22,7 @@ const RETHROWING_SOURCES: readonly string[] = [
 const DEAD_DEFECT_BRANCH = /kind === 'defect' \?/u;
 const DEAD_BRANCH_SOURCES: readonly string[] = [
   'tools/scripts/api-changeset.ts',
-  'tools/scripts/check-boundaries.ts',
+  'packages/tools/check-boundaries/src/check-boundaries.ts',
   'tools/scripts/check-built-globals.ts',
   'tools/scripts/check-test-ids.ts',
   'tools/scripts/llms.ts',

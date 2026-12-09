@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
-import { err, ok, op, run, unreachable } from '@better-effect/kernel';
+import { isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
+import { causeOf, err, ok, op, panic, run } from '@better-effect/kernel';
 import type { Err, Op, Result } from '@better-effect/kernel';
 import { exportGraph, readJsonFile } from './airlocks/boundaries-io.ts';
 import { BoundaryCheckError } from './errors.ts';
@@ -325,25 +325,12 @@ const program = (args: readonly string[], cwd: string): Op<number, BoundaryCheck
   op<{ errors: BoundaryCheckError }>('check-boundaries')(async (ctx) => {
     const result = await execute(args, cwd);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
-
-function describe(outcome: Exclude<Result<number, BoundaryCheckError>, { kind: 'ok' }>): string {
-  switch (outcome.kind) {
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return errorMessage(outcome.defect);
-    case 'aborted':
-      return errorMessage(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ENVIRONMENT;
 }
