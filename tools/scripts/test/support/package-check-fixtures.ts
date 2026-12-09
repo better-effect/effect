@@ -55,15 +55,21 @@ export const BASE_EXPORTS = {
 };
 export const BASE_PUBLISHED = { '.': ROOT_PUBLISHED, './package.json': './package.json' };
 
-export const manifest = (
+export const manifestRecord = (
   name: string,
   extras: Entries = {},
   published: Entries = extras,
-): unknown => ({
+): Entries => ({
   name,
   exports: { ...BASE_EXPORTS, ...extras },
   publishConfig: { exports: { ...BASE_PUBLISHED, ...published } },
 });
+
+export const manifest = (
+  name: string,
+  extras: Entries = {},
+  published: Entries = extras,
+): unknown => manifestRecord(name, extras, published);
 
 export const manifestWith = (devExtra: unknown, publishExtra: unknown = devExtra): unknown =>
   manifest(PACKAGE_NAME, { './extra': devExtra }, { './extra': publishExtra });

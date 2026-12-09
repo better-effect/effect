@@ -4,17 +4,18 @@ import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { NamedError, panic } from '@better-effect/kernel';
 
-/** The three lint hosts that must agree. */
+export class LintParityError extends NamedError('LintParityError')<{
+  readonly message: string;
+}> {}
+
 export type HostName = 'rslint' | 'eslint' | 'oxlint';
 
-/** `lint` only reports; `fix` runs the host's `--fix` and rewrites the files in place. */
 export type RunMode = 'lint' | 'fix';
 
-/** Name of a fixture project: one per preset under test. */
 export type FixtureName = 'migrate' | 'recommended';
 
-/** One normalised finding, comparable across hosts. */
 export interface ParityFinding {
   readonly rule: string;
   readonly file: string;
@@ -22,29 +23,23 @@ export interface ParityFinding {
   readonly col: number;
 }
 
-/** One finding that not every host reported. */
 export interface ParityDifference {
   readonly finding: ParityFinding;
   readonly presentIn: readonly HostName[];
   readonly missingIn: readonly HostName[];
 }
 
-/** Result of comparing the findings of the hosts. */
 export interface ParityReport {
   readonly identical: boolean;
   readonly differences: readonly ParityDifference[];
 }
 
-/** File contents of a tree keyed by path relative to its root. */
 export type FileTree = Readonly<Record<string, string>>;
 
-/** Every host, in report order. */
 export const HOSTS: readonly HostName[] = ['rslint', 'eslint', 'oxlint'];
 
-/** Folder of the fixture projects (`<name>/src` sources, `<name>/expected` fixed tree). */
 export const FIXTURE_ROOT: string = path.resolve(import.meta.dirname, '../fixtures/lint-parity');
 
-/** Allow-list of documented host differences (typed-only rules, borrowed wildcard rule ids). */
 export const ALLOW_LIST_FILE: string = path.resolve(import.meta.dirname, 'lint-parity-allow.json');
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
@@ -59,11 +54,14 @@ const PRESET_OF: Readonly<Record<FixtureName, string>> = {
 const MAX_OUTPUT = 64 * 1024 * 1024;
 const MAX_FIX_PASSES = 5;
 
-/** Path of a host's executable under `nodeModulesRoot`; throws a message naming the host when it is not installed. */
 export function resolveHostBin(host: HostName, nodeModulesRoot: string): string {
   const bin = path.join(nodeModulesRoot, '.bin', host);
   if (!existsSync(bin)) {
-    throw new Error(`lint host "${host}" is not installed: ${bin} is missing (run pnpm install)`);
+    return panic(
+      new LintParityError({
+        message: `lint host "${host}" is not installed: ${bin} is missing (run pnpm install)`,
+      }),
+    );
   }
   return bin;
 }
@@ -73,7 +71,7 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 }
 
 function asArray(value: unknown): readonly unknown[] {
-  return Array.isArray(value) ? (value as readonly unknown[]) : [];
+  return Array.isArray(value) ? value : [];
 }
 
 function toPosix(file: string): string {
@@ -84,7 +82,9 @@ async function oxlintRules(fixture: FixtureName): Promise<Readonly<Record<string
   const text = await readFile(path.join(OXLINT_PRESET_DIR, `${PRESET_OF[fixture]}.json`), 'utf8');
   const parsed: unknown = JSON.parse(text);
   if (!isRecord(parsed) || !isRecord(parsed['rules'])) {
-    throw new Error(`oxlint preset ${PRESET_OF[fixture]} has no rules`);
+    return panic(
+      new LintParityError({ message: `oxlint preset ${PRESET_OF[fixture]} has no rules` }),
+    );
   }
   return parsed['rules'];
 }
@@ -143,7 +143,6 @@ export default [
   ];
 }
 
-/** Copies the fixture sources into `destDir`, writes the host's config for the fixture's preset, returns the project folder. */
 export async function prepareHostProject(
   host: HostName,
   fixture: FixtureName,
@@ -162,8 +161,7 @@ interface Run {
   readonly stderr: string;
 }
 
-/** Runs a CLI and keeps its output even when it exits non-zero (a host exits 1 when it has findings). */
-function execute(bin: string, args: readonly string[], cwd: string): Promise<Run> {
+async function execute(bin: string, args: readonly string[], cwd: string): Promise<Run> {
   return new Promise((resolve, reject) => {
     execFile(
       bin,
@@ -171,7 +169,7 @@ function execute(bin: string, args: readonly string[], cwd: string): Promise<Run
       { cwd, maxBuffer: MAX_OUTPUT, encoding: 'utf8' },
       (error, stdout, stderr) => {
         if (error !== null && typeof error.code === 'string') {
-          reject(new Error(`could not run ${bin}: ${error.message}`));
+          reject(new LintParityError({ message: `could not run ${bin}: ${error.message}` }));
           return;
         }
         resolve({ stdout, stderr });
@@ -219,7 +217,7 @@ function parseEslint(stdout: string, cwd: string): readonly ParityFinding[] {
     for (const message of asArray(file['messages'])) {
       if (!isRecord(message)) continue;
       out.push({
-        rule: stringOf(message['ruleId']) || 'fatal',
+        rule: ruleIdOf(message['ruleId']),
         file: relativeFile(cwd, stringOf(file['filePath'])),
         line: numberOf(message['line']),
         col: numberOf(message['column']),
@@ -229,10 +227,14 @@ function parseEslint(stdout: string, cwd: string): readonly ParityFinding[] {
   return out;
 }
 
+function ruleIdOf(value: unknown): string {
+  const id = stringOf(value);
+  return id === '' ? 'fatal' : id;
+}
+
 function oxlintRuleId(code: string): string {
   const match = /^(.*)\((.*)\)$/.exec(code);
   if (match === null) return code;
-  // Core rules (`eslint(no-empty)`) carry no plugin namespace in the other hosts.
   return match[1] === 'eslint' ? String(match[2]) : `${String(match[1])}/${String(match[2])}`;
 }
 
@@ -292,7 +294,6 @@ async function treeText(cwd: string): Promise<string> {
   return JSON.stringify(await readTree(path.join(cwd, 'src')));
 }
 
-/** Runs the real CLI of a host in `cwd` and returns its normalised findings (after the fix in `fix` mode). */
 export async function runHost(
   host: HostName,
   cwd: string,
@@ -305,7 +306,6 @@ export async function runHost(
     return sortFindings(cli.parse(stdout, cwd));
   };
   if (mode === 'lint') return once();
-  // A host may apply only the first round of fixes (rslint, oxlint); repeat until the tree is stable.
   let findings = await once();
   for (let pass = 1; pass < MAX_FIX_PASSES; pass++) {
     const before = await treeText(cwd);
@@ -315,7 +315,6 @@ export async function runHost(
   return findings;
 }
 
-/** Compares the findings of every host; order of findings does not matter. */
 export function compareHosts(
   results: Readonly<Record<HostName, readonly ParityFinding[]>>,
 ): ParityReport {
@@ -342,7 +341,6 @@ export function compareHosts(
   return { identical: differences.length === 0, differences };
 }
 
-/** Shape of `lint-parity-allow.json`. */
 export interface AllowList {
   readonly typedOnly: {
     readonly note: string;
@@ -352,7 +350,6 @@ export interface AllowList {
   readonly hostSpecificIds: readonly { readonly rule: string; readonly note: string }[];
 }
 
-/** Drops the differences the allow-list documents: a typed-only rule missing from a host that cannot run it. */
 export function applyAllowList(report: ParityReport, allow: AllowList): ParityReport {
   const differences = report.differences.filter(
     (difference) =>
@@ -372,7 +369,6 @@ async function walk(root: string, dir: string, tree: Record<string, string>): Pr
   }
 }
 
-/** Reads every file under `dir` (recursively) into a tree keyed by relative path with `/` separators. */
 export async function readTree(dir: string): Promise<FileTree> {
   const tree: Record<string, string> = {};
   await walk(dir, dir, tree);

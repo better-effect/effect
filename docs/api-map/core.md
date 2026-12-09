@@ -7,22 +7,23 @@ Built 72, missing 10, extra 18.
 
 | Kind | Exports | Built | Missing | Extra |
 | --- | --- | --- | --- | --- |
-| [Functions](#functions) | 29 | 25 | 0 | 4 |
+| [Functions](#functions) | 30 | 25 | 0 | 5 |
 | [Classes](#classes) | 3 | 1 | 1 | 1 |
 | [Constants](#constants) | 13 | 3 | 3 | 7 |
 | [Interfaces](#interfaces) | 25 | 18 | 5 | 2 |
-| [Types](#types) | 30 | 25 | 1 | 4 |
+| [Types](#types) | 29 | 25 | 1 | 3 |
 
 Upgrade from Effect: 147 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
 ## Functions
 
-29 exports: built 25, missing 0, extra 4.
+30 exports: built 25, missing 0, extra 5.
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | airlockSync | function |  | function [airlock-sync.ts](../../packages/kernel/src/airlock-sync.ts) |  |  |  |  |
 | asResult | function |  | function [outcome.ts](../../packages/kernel/src/outcome.ts) | [`Effect.flip`](upgrade.md#), [`Effect.result`](upgrade.md#), [`Effect.either`](upgrade.md#) |  |  |  |
+| panic | function |  | function [panic.ts](../../packages/kernel/src/panic.ts) |  |  |  |  |
 | runMain | function |  | function [run-main.ts](../../packages/kernel/src/run-main.ts) | [`Runtime.InterruptExitCode`](../migration/exports/effect/Runtime.md#InterruptExitCode), [`Runtime.defaultTeardown`](../migration/exports/effect/Runtime.md#defaultTeardown), [`Runtime.errorReported`](../migration/exports/effect/Runtime.md#errorReported), [`Runtime.errorReported`](../migration/exports/effect/Runtime.md#errorReported), 10 more, used in 16 more |  |  |  |
 | settleSync | function |  | function [settle-sync.ts](../../packages/kernel/src/settle-sync.ts) |  |  |  |  |
 | NamedError | function+interface | [core.d.ts:506](../specs/api-sources/core.d.ts#L506) | function+interface [named-error.ts](../../packages/kernel/src/named-error.ts) | [`Cause.YieldableError`](../migration/exports/effect/Cause.md#YieldableError), [`IgnoreFile.ParseError`](../migration/exports/effect/IgnoreFile.md#ParseError), [`index.Data`](../migration/exports/effect/index.md#Data), [`index.PlatformError`](../migration/exports/effect/index.md#PlatformError), 4 more, used in 154 more | [#261](https://github.com/better-effect/effect/issues/261) | [D-29](https://docs.google.com/document/d/1RlWigM97SjYph3cfPMggpZnRiwIizi7cy5eXC7VBxaI/edit) (offset 224, line 4), [DL-118](https://docs.google.com/document/d/1XbgBukg8eA8EFLukyQCVyZ_zrjdOEuRoCNuGCmBv0kM/edit) (offset 12909, line 62), [D-35](https://docs.google.com/document/d/1hBVIDTP_qWGmlGKgppmLriSg-j318UXxHPnMqyfPSqY/edit) (offset 2788, line 27), [DL-54](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 11498, line 53) |  |
@@ -115,7 +116,7 @@ Upgrade from Effect: 147 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
 ## Types
 
-30 exports: built 25, missing 1, extra 4.
+29 exports: built 25, missing 1, extra 3.
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -123,7 +124,6 @@ Upgrade from Effect: 147 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | MainArgs | type |  | type [run-main.ts](../../packages/kernel/src/run-main.ts) |  |  |  |  |
 | MainSignal | type |  | type [run-main.ts](../../packages/kernel/src/run-main.ts) |  |  |  |  |
 | SyncResult | type |  | type [airlock-sync.ts](../../packages/kernel/src/airlock-sync.ts) |  |  |  |  |
-| UseArg | type |  | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
 | AnyOp | type | [core.d.ts:189](../specs/api-sources/core.d.ts#L189) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |
 | Deps | type | [core.d.ts:198](../specs/api-sources/core.d.ts#L198) | type [types.ts](../../packages/kernel/src/types.ts) | [`Tool.HandlerServices`](../migration/exports/effect/ai/Tool.md#HandlerServices), [`Context.ServiceClass`](../migration/exports/effect/Context.md#ServiceClass), [`Context.Service`](../migration/exports/effect/Context.md#Service), [`Effect.Services`](../migration/exports/effect/Effect.md#Services), 5 more, used in 24 more |  |  |  |
 | DepsOfAll | type | [core.d.ts:773](../specs/api-sources/core.d.ts#L773) | type [types.ts](../../packages/kernel/src/types.ts) |  |  |  |  |

@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '../src/panic.ts';
 import { unwrap } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
 import { settleSync } from '../src/settle-sync.ts';
@@ -49,9 +50,7 @@ describe('kernel/settle-sync', () => {
 
   it('[new] a thrown Error is a defect holding that same Error, with exactly the keys kind and defect', () => {
     const boom = new Error('boom');
-    const result = settleSync(() => {
-      throw boom;
-    });
+    const result = settleSync(() => panic(boom));
     expect(result.kind).toBe('defect');
     expect(Object.is(defectOfResult(result), boom)).toBe(true);
     expect(keysOf(result)).toEqual(['defect', 'kind']);
@@ -59,9 +58,7 @@ describe('kernel/settle-sync', () => {
 
   for (const [label, thrown] of NOT_ERRORS) {
     it(`[new] a thrown value that is not an Error stays as it is in a defect: ${label}`, () => {
-      const result = settleSync(() => {
-        throw thrown;
-      });
+      const result = settleSync(() => panic(thrown));
       expect(result.kind).toBe('defect');
       expect(keysOf(result)).toEqual(['defect', 'kind']);
       expect(Object.is(defectOfResult(result), thrown)).toBe(true);
@@ -70,9 +67,7 @@ describe('kernel/settle-sync', () => {
 
   it('[new] a thrown abort-shaped DOMException is a defect, never aborted', () => {
     const stop = new DOMException('stop', 'AbortError');
-    const result = settleSync(() => {
-      throw stop;
-    });
+    const result = settleSync(() => panic(stop));
     expect(result.kind).toBe('defect');
     expect(Object.is(defectOfResult(result), stop)).toBe(true);
   });
@@ -91,7 +86,7 @@ describe('kernel/settle-sync', () => {
     const log: string[] = [];
     const result = settleSync(() => {
       log.push('first');
-      throw new Error('stop');
+      return panic(new Error('stop'));
     });
     expect(log).toEqual(['first']);
     expect(result.kind).toBe('defect');
@@ -115,11 +110,7 @@ describe('kernel/settle-sync', () => {
 
   it('[new] settleSync inside settleSync gives the inner defect as the ok value of the outer result', () => {
     const boom = new Error('inner');
-    const outer = settleSync(() =>
-      settleSync(() => {
-        throw boom;
-      }),
-    );
+    const outer = settleSync(() => settleSync(() => panic(boom)));
     expect(outer.kind).toBe('ok');
     const inner = valueOfOk(outer);
     expect(inner).toEqual({ kind: 'defect', defect: boom });
@@ -130,13 +121,7 @@ describe('kernel/settle-sync', () => {
     expect(result.kind === 'ok' ? unwrap(result) : undefined).toBe(5);
 
     const boom = new Error('strict');
-    const thrown = await thrownBy(() =>
-      unwrap(
-        settleSync(() => {
-          throw boom;
-        }),
-      ),
-    );
+    const thrown = await thrownBy(() => unwrap(settleSync(() => panic(boom))));
     expect(Object.is(thrown, boom)).toBe(true);
   });
 

@@ -17,13 +17,12 @@ import {
 import type { FileHandle } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { airlock, NamedError, run } from '@better-effect/core';
+import { airlock, NamedError, panic, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import { incompleteFileError } from '../atomic-write.ts';
 import type { DistFs, EntryKind } from '../dist-scan.ts';
 import type { Clock, Exec, ExecResult, Fs, Git, Io } from '../ports.ts';
 import { attempt } from './attempt.ts';
-import { rethrow } from './refuse.ts';
 
 export class NodeFsError extends NamedError('NodeFsError')<{
   readonly message: string;
@@ -53,9 +52,13 @@ function codeOf(thrown: unknown): string | undefined {
 
 const MISSING_PATH_CODES: readonly string[] = Object.freeze(['ENOENT', 'ENOTDIR']);
 
-function isMissingPath(thrown: unknown): boolean {
+export function isMissingPath(thrown: unknown): boolean {
   const code = codeOf(thrown);
   return code !== undefined && MISSING_PATH_CODES.includes(code);
+}
+
+export function isNotDirectory(thrown: unknown): boolean {
+  return codeOf(thrown) === 'ENOTDIR';
 }
 
 function fsOp<Value>(
@@ -110,7 +113,7 @@ export const entryExistsOp = (path: string): Op<boolean, NodeFsError> =>
   fsOp('entryExists', path, async () => {
     const found = await attempt(async () => lstat(path));
     if (found.ok) return true;
-    return isMissingPath(found.error) ? false : rethrow(found.error);
+    return isMissingPath(found.error) ? false : panic(found.error);
   });
 
 export const createTextOp = (path: string, content: string): Op<void, NodeFsError> =>
@@ -125,17 +128,25 @@ export const linkOp = (target: string, path: string): Op<void, NodeFsError> =>
     await symlink(target, path, 'dir');
   });
 
+export const createDirOp = (path: string): Op<boolean, NodeFsError> =>
+  fsOp('createDir', path, async () => {
+    const made = await attempt(async () => mkdir(path));
+    if (made.ok) return true;
+    return codeOf(made.error) === 'EEXIST' ? false : panic(made.error);
+  });
+
 export const entryKindOp = (path: string): Op<EntryKind, NodeFsError> =>
   fsOp('entryKind', path, async () => {
     const found = await attempt(async () => stat(path));
     if (found.ok) return kindOf(found.value);
-    return isMissingPath(found.error) ? 'missing' : rethrow(found.error);
+    return isMissingPath(found.error) ? 'missing' : panic(found.error);
   });
 
 export const execOp = (
   command: string,
   args: readonly string[],
   cwd: string,
+  options?: Parameters<Exec['run']>[3],
 ): Op<ExecResult, NodeProcessError> =>
   airlock({
     classify: (thrown: unknown) =>
@@ -148,7 +159,7 @@ export const execOp = (
   })(
     async () =>
       new Promise<ExecResult>((resolve) => {
-        execFile(command, [...args], { cwd }, (error, stdout, stderr) => {
+        execFile(command, [...args], { cwd, ...options }, (error, stdout, stderr) => {
           const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 1;
           resolve({ code, stdout, stderr });
         });
@@ -172,11 +183,11 @@ function rawFailureOf(
 
 async function settled<Value>(operation: Op<Value, NodeFailure>): Promise<Value> {
   const result = await run(operation);
-  return result.kind === 'ok' ? result.value : rethrow(rawFailureOf(result));
+  return result.kind === 'ok' ? result.value : panic(rawFailureOf(result));
 }
 
 export const nodeExec: Exec = Object.freeze<Exec>({
-  run: async (command, args, cwd) => settled(execOp(command, args, cwd)),
+  run: async (command, args, cwd, options) => settled(execOp(command, args, cwd, options)),
 });
 
 export const nodeFs: Fs = Object.freeze<Fs>({
@@ -190,6 +201,7 @@ export const nodeFs: Fs = Object.freeze<Fs>({
   entryExists: async (path) => settled(entryExistsOp(path)),
   createText: async (path, content) => settled(createTextOp(path, content)),
   link: async (target, path) => settled(linkOp(target, path)),
+  createDir: async (path) => settled(createDirOp(path)),
 });
 
 export interface ExclusiveWriteSteps {
@@ -216,7 +228,7 @@ export async function writeExclusive(
   if (written.ok) return;
   await attempt(async () => handle.close());
   const removed = await attempt(async () => remove(path));
-  return rethrow(
+  return panic(
     removed.ok ? written.error : incompleteFileError(path, written.error, removed.error),
   );
 }

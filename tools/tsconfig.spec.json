@@ -27,7 +27,10 @@
     "../packages/cache/src/**/*.ts",
     "../packages/wire/src/**/*.ts",
     "../packages/test/src/**/*.ts",
-    "../packages/tools/release-version/src/**/*.ts"
+    "../packages/tools/release-version/src/**/*.ts",
+    "../packages/tools/banned-words/src/**/*.ts",
+    "../packages/tools/behaviour-coverage/src/**/*.ts",
+    "../packages/tools/clean-room/src/**/*.ts"
   ],
   "references": [{ "path": "./tsconfig.lib.json" }]
 }

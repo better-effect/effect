@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design */
+import { panic } from '../panic.ts';
 import type { Clock, RunContext, SleepOptions } from '../types.ts';
 
 export const NEVER_ABORTED_SIGNAL: AbortSignal = new AbortController().signal;
@@ -83,7 +84,7 @@ export interface ResolvedContext extends RunContext {
 function wholeAttempt(ctx: RunContext | undefined): number {
   const attempt = ctx?.attempt ?? 1;
   if (!Number.isInteger(attempt) || attempt < 1) {
-    throw new RangeError('attempt must be a whole number of 1 or more');
+    return panic(new RangeError('attempt must be a whole number of 1 or more'));
   }
   return attempt;
 }
@@ -100,7 +101,7 @@ export function resolveContext(ctx?: RunContext): ResolvedContext {
 
 export function checkMs(ms: number, message: string): void {
   if (Number.isNaN(ms) || ms < 0) {
-    throw new RangeError(message);
+    return panic(new RangeError(message));
   }
 }
 

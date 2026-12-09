@@ -9,11 +9,13 @@ import {
   isAncestor,
   isInheritedFromBase,
   knowsCommit,
+  mergeBase,
   ownFrozenChanges,
   refuse,
   runAsEntry,
 } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
+import { RENAME_FAIL_HEADING, RENAME_PASS_NOTICE, renameRepair } from './frozen-rename.ts';
 
 const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
 const ENV_BODY = 'PR_BODY';
@@ -70,7 +72,26 @@ async function checkWithoutBaseline(
   const endpoints = await readDiffEndpoints(cwd, [`${baseSha}...HEAD`]);
   if (endpoints.kind !== 'ok') return endpoints;
   const prFrozen = frozenChanges(endpoints.value);
-  return ok(prFrozen.length === 0 ? pass(NOT_NEEDED_NOTICE) : report(NEEDS_BASELINE, prFrozen));
+  if (prFrozen.length === 0) return ok(pass(NOT_NEEDED_NOTICE));
+  return checkRenameRepair(cwd, baseSha, prFrozen);
+}
+
+async function checkRenameRepair(
+  cwd: string,
+  baseSha: string,
+  prFrozen: readonly string[],
+): Promise<Result<number, GateFailure>> {
+  const from = await mergeBase(cwd, baseSha, 'HEAD');
+  if (from.kind !== 'ok') return from;
+  const verdict = await renameRepair(cwd, from.value);
+  if (verdict.kind !== 'ok') return verdict;
+  if (verdict.value === undefined) return ok(report(NEEDS_BASELINE, prFrozen));
+  const { names, problems } = verdict.value;
+  return ok(
+    problems.length === 0
+      ? pass(`${RENAME_PASS_NOTICE} (${String(names)} names)`)
+      : report(RENAME_FAIL_HEADING, problems),
+  );
 }
 
 async function verifyBaseline(

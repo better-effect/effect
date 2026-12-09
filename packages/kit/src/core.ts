@@ -25,6 +25,7 @@ export {
   ok,
   op,
   orElse,
+  panic,
   provide,
   race,
   recover,
@@ -88,7 +89,6 @@ export type {
   Task,
   TimeoutOptions,
   UnknownTags,
-  UseArg,
   ValueOf,
   ValuesOf,
 } from '@better-effect/core';

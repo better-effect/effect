@@ -1,6 +1,6 @@
+import { panic } from '@better-effect/core';
 import { createHash } from 'node:crypto';
 import { delimiter, join } from 'node:path';
-import { refuse } from '../airlocks/refuse.ts';
 import { PolishLaunchError } from '../polish.ts';
 import type { HarnessName, PolishHarness, PolishRequest } from '../polish.ts';
 import type { Ports } from '../ports.ts';
@@ -54,7 +54,7 @@ export function launcherFor(name: HarnessName, ports: Ports): PolishHarness {
     const result = await ports.exec.run(program, args, cwd);
     return result.code === 0
       ? result.stdout
-      : refuse(
+      : panic(
           new PolishLaunchError({
             program,
             status: result.code,

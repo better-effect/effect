@@ -246,4 +246,24 @@ describe('release-versions: the literal sync', () => {
       expect(snapshot(root)).toStrictEqual(before);
     });
   }
+
+  it('[RV-24] a version record written with Object.freeze ends at its own closing brace', () => {
+    const frozenRecord = [
+      'export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({',
+      `  '@better-effect/core': '${OLD}',`,
+      '});',
+      '',
+      "export const DepSource = { kind: 'registry', mode: 'tarballs' };",
+      '',
+    ].join('\n');
+    const root = makeTree({ ...literalSites(OLD, OLD), [DEPS]: frozenRecord });
+    syncVersionConstants(root, NEXT);
+    expect(read(root, DEPS)).toBe(frozenRecord.replaceAll(`'${OLD}'`, `'${NEXT}'`));
+  });
+
+  it('[RV-25] [regression] a plain object record still ends at its closing brace', () => {
+    const root = makeTree(literalSites(OLD, OLD));
+    syncVersionConstants(root, NEXT);
+    expect(read(root, DEPS)).toBe(literalSites(NEXT, OLD)[DEPS]);
+  });
 });

@@ -48,7 +48,7 @@ describe('schema/sync-doors', () => {
   it('[regression] [D-33] strict mode lets the error of the converter reach the caller', () => {
     const broken = withConverter(() => unreachable('cannot express refine'));
     expect(() => jsonSchema(broken, { strict: true })).toThrow(
-      new Error('unreachable: cannot express refine'),
+      /^unreachable: cannot express refine$/,
     );
     expect(broken.calls).toHaveLength(1);
   });

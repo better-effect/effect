@@ -255,7 +255,7 @@ describe('core/typetest', () => {
     }
 
     it(
-      '[new] an undeclared error is a one-line type error that names it',
+      '[new] an undeclared error is a type error on the use call that names it',
       () => {
         const { diagnostic, line } = diagnosticFor(
           'undeclared-error.ts',
@@ -263,14 +263,17 @@ describe('core/typetest', () => {
         );
         expect(diagnostic).toBeDefined();
         expect(diagnostic?.line).toBe(line);
-        expect(diagnostic?.continuation).toStrictEqual([]);
-        expect(diagnostic?.message).toContain('DbError');
+        expect(diagnostic?.code).toBe('TS2345');
+        expect(diagnostic?.message).toContain("parameter of type 'Op<");
+        expect([diagnostic?.message, ...(diagnostic?.continuation ?? [])].join('\n')).toContain(
+          'DbError',
+        );
       },
       COMPILE_TIMEOUT_MS,
     );
 
     it(
-      '[new] an undeclared dep is a one-line type error that names it',
+      '[new] an undeclared dep is a type error on the use call that names it',
       () => {
         const { diagnostic, line } = diagnosticFor(
           'undeclared-dep.ts',
@@ -278,8 +281,11 @@ describe('core/typetest', () => {
         );
         expect(diagnostic).toBeDefined();
         expect(diagnostic?.line).toBe(line);
-        expect(diagnostic?.continuation).toStrictEqual([]);
-        expect(diagnostic?.message).toContain('db');
+        expect(diagnostic?.code).toBe('TS2345');
+        expect(diagnostic?.message).toContain("parameter of type 'Op<");
+        expect([diagnostic?.message, ...(diagnostic?.continuation ?? [])].join('\n')).toContain(
+          'db',
+        );
       },
       COMPILE_TIMEOUT_MS,
     );
@@ -318,23 +324,6 @@ describe('core/typetest', () => {
       expect(basename(dirname(file))).toMatch(/^\.work-/);
       expect(dirname(dirname(file))).toBe(join(TEST_DIR, '..', 'node_modules'));
       expect(existsSync(dirname(file))).toBe(false);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] a scratch probe that imports a notImplemented() stub compiles clean',
-    () => {
-      const compiled = compileSource(
-        'probe.ts',
-        "import { greet } from './stubbed.ts'; export const greeting: string = greet('x');\n",
-        {
-          'stubbed.ts':
-            'export function greet(name: string): string { throw notImplemented(name); }\n',
-        },
-      );
-      expect(compiled.diagnostics).toStrictEqual([]);
-      expect(compiled.status).toBe(0);
     },
     COMPILE_TIMEOUT_MS,
   );

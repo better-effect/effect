@@ -1,6 +1,6 @@
-import { NamedError, err, ok, unreachable } from '@better-effect/core';
+import { NamedError, err, ok, panic, unreachable } from '@better-effect/core';
 import type { Op, Result, RunContext } from '@better-effect/core';
-import { raise, refuseFactories, valueOrRaise } from './airlocks/raise.ts';
+import { valueOrRaise } from './airlocks/raise.ts';
 import { cancellation } from './cancellation.ts';
 import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
@@ -84,6 +84,9 @@ export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposa
 }
 
 export const DISPOSED_MESSAGE = 'wire: disposed';
+
+export const INVALID_INPUT_MESSAGE = 'wire: factories must be functions';
+
 const CLOSED_WITHOUT_ENDING = 'wire: a closed build has no ending';
 
 const ENDING_SINK = Symbol.for('@better-effect/core/ending');
@@ -170,9 +173,9 @@ function startBuild(
   };
   const contextFor = (touched: readonly string[]): FactoryContext<unknown> => {
     const fail = (error: unknown): never => {
-      if (touched.length > 0) raise(PARK);
+      if (touched.length > 0) panic(PARK);
       close({ kind: 'failure', value: error });
-      return raise(signal.reason);
+      return panic(signal.reason);
     };
     const use = async <A>(sub: Op<A, unknown>): Promise<A> => {
       const result = await sub({}, { ...starter, signal });
@@ -217,7 +220,7 @@ function startBuild(
             if (typeof name !== 'string' || !Object.hasOwn(factories, name)) return undefined;
             if (built.has(name)) return built.get(name);
             touched.push(name);
-            if (started.has(name)) raise(PARK);
+            if (started.has(name)) panic(PARK);
             return undefined;
           },
         },
@@ -307,7 +310,7 @@ function conclude(ctx: RunContext | undefined, final: Final): Result<DepsRecord,
   const sink: unknown = ctx === undefined ? undefined : Reflect.get(ctx, ENDING_SINK);
   if (isEndingSink(sink)) sink(final);
   if (final.kind === 'failure') return err(final.value);
-  return raise(final.value);
+  return panic(final.value);
 }
 
 export function wire<const F extends FactoryRecord>(
@@ -316,7 +319,7 @@ export function wire<const F extends FactoryRecord>(
 ): WireResult<F>;
 export function wire(factories: Readonly<Record<string, Factory>>, options?: WireOptions): unknown {
   for (const factory of Object.values(factories)) {
-    if (typeof factory !== 'function') refuseFactories();
+    if (typeof factory !== 'function') panic(new TypeError(INVALID_INPUT_MESSAGE));
   }
   const retryFailedBuild = options?.retryFailedBuild ?? WIRE_DEFAULTS.retryFailedBuild;
   const eager = options?.eager ?? WIRE_DEFAULTS.eager;
@@ -330,7 +333,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
       build.abort(reason);
       await build.result;
     }
-    return raise(reason);
+    return panic(reason);
   };
 
   const forget = (build: Build): void => {
@@ -363,7 +366,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
 
   const deps = async (_deps: object, ctx?: RunContext): Promise<Result<DepsRecord, unknown>> => {
     const signal = ctx?.signal;
-    if (signal?.aborted === true) return raise(signal.reason);
+    if (signal?.aborted === true) return panic(signal.reason);
     if (disposed) {
       return conclude(ctx, {
         kind: 'aborted',
