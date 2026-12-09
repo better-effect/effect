@@ -490,6 +490,12 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
+  packages/tools/check-boundaries:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+
   packages/tools/clean-room:
     dependencies:
       '@better-effect/kernel':
@@ -498,6 +504,12 @@ importers:
       jscpd:
         specifier: 'catalog:'
         version: 5.4.3
+
+  packages/tools/global-changes:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
 
   packages/tools/lint-parity:
     dependencies:
@@ -510,7 +522,6 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
-
   packages/wire:
     devDependencies:
       '@better-effect/core':

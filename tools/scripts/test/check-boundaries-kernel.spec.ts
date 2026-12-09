@@ -1,8 +1,14 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from '@rstest/core';
-import { checkEdges, parseRules } from '../check-boundaries.ts';
-import type { ProjectNode, WorkspaceGraph } from '../check-boundaries.ts';
+import { beforeAll, describe, expect, it } from '@rstest/core';
+import { checkEdges, parseRules } from '../../../packages/tools/check-boundaries/src/index.ts';
+import type {
+  BoundaryRule,
+  ProjectNode,
+  WorkspaceGraph,
+} from '../../../packages/tools/check-boundaries/src/index.ts';
+import { parseJson, readText } from '../airlocks/script-io.ts';
+import { valueOf } from './support/api-map-results.ts';
 
 type Edge = readonly [source: string, target: string];
 
@@ -24,9 +30,9 @@ function field(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
 }
 
-function readJson(file: string): unknown {
-  const parsed: unknown = JSON.parse(readFileSync(path.join(ROOT, file), 'utf8'));
-  return parsed;
+async function readJson(file: string): Promise<unknown> {
+  const text = valueOf(await readText(path.join(ROOT, file), file));
+  return valueOf(await parseJson(text, file));
 }
 
 function tagsOf(value: unknown): readonly string[] {
@@ -48,21 +54,24 @@ function projectFiles(): readonly ProjectFile[] {
   );
 }
 
-function loadProjects(): ReadonlyMap<string, ProjectNode> {
-  const projects = new Map<string, ProjectNode>();
+const PROJECTS = new Map<string, ProjectNode>();
+const RULES: BoundaryRule[] = [];
+
+async function loadProjects(): Promise<void> {
   for (const { file, root } of projectFiles()) {
-    const project = readJson(file);
+    const project = await readJson(file);
     const name = field(project, 'name');
     if (typeof name === 'string') {
-      projects.set(name, { name, root, tags: tagsOf(field(project, 'tags')) });
+      PROJECTS.set(name, { name, root, tags: tagsOf(field(project, 'tags')) });
     }
   }
-  projects.set('elsewhere', { name: 'elsewhere', root: 'elsewhere', tags: ['scope:other'] });
-  return projects;
+  PROJECTS.set('elsewhere', { name: 'elsewhere', root: 'elsewhere', tags: ['scope:other'] });
 }
 
-const PROJECTS = loadProjects();
-const RULES = parseRules(readJson('tools/scripts/boundaries.json'));
+beforeAll(async () => {
+  await loadProjects();
+  RULES.push(...valueOf(parseRules(await readJson('tools/scripts/boundaries.json'))));
+});
 
 function violationsOf(edges: readonly Edge[]): readonly string[] {
   const graph: WorkspaceGraph = {
@@ -84,8 +93,8 @@ function refusedOf(edges: readonly Edge[]): readonly string[] {
     .map(([source, target]) => `${source} -> ${target}`);
 }
 
-function kernelEntries(file: string): Readonly<Record<string, unknown>> {
-  const manifest = readJson(file);
+async function kernelEntries(file: string): Promise<Readonly<Record<string, unknown>>> {
+  const manifest = await readJson(file);
   return Object.fromEntries(
     MANIFEST_SECTIONS.map((section) => [section, field(field(manifest, section), KERNEL_PACKAGE)]),
   );
@@ -160,17 +169,20 @@ describe('check-boundaries with the shipped rules and every project of the repos
     expect(acceptedOf(edges)).toStrictEqual([]);
   });
 
-  it('[BK-07] wire, schema and the root manifest list the kernel only as a workspace development dependency', () => {
+  it('[BK-07] wire, schema and the root manifest list the kernel only as a workspace development dependency', async () => {
     const files = ['package.json', 'packages/wire/package.json', 'packages/schema/package.json'];
-    expect(Object.fromEntries(files.map((file) => [file, kernelEntries(file)]))).toStrictEqual(
+    const entries = await Promise.all(
+      files.map(async (file) => [file, await kernelEntries(file)] as const),
+    );
+    expect(Object.fromEntries(entries)).toStrictEqual(
       Object.fromEntries(files.map((file) => [file, KERNEL_AS_DEV_DEPENDENCY])),
     );
   });
 
-  it('[BK-08] cache lists the kernel only as a workspace development dependency, and cli, whose src imports it, as a runtime dependency', () => {
+  it('[BK-08] cache lists the kernel only as a workspace development dependency, and cli, whose src imports it, as a runtime dependency', async () => {
     expect({
-      cache: kernelEntries('packages/cache/package.json'),
-      cli: kernelEntries('packages/cli/package.json'),
+      cache: await kernelEntries('packages/cache/package.json'),
+      cli: await kernelEntries('packages/cli/package.json'),
     }).toStrictEqual({ cache: KERNEL_AS_DEV_DEPENDENCY, cli: KERNEL_AS_RUNTIME_DEPENDENCY });
   });
 
@@ -178,15 +190,18 @@ describe('check-boundaries with the shipped rules and every project of the repos
     expect(acceptedOf([['lint', 'elsewhere']])).toStrictEqual([]);
   });
 
-  it('[BK-10] [regression] cache, cli and lint reference the kernel library config', () => {
+  it('[BK-10] [regression] cache, cli and lint reference the kernel library config', async () => {
     const packages = ['cache', 'cli', 'lint'];
-    const referenced = packages.map((name) => {
-      const references = field(readJson(`packages/${name}/tsconfig.lib.json`), 'references');
-      const paths = Array.isArray(references)
-        ? references.map((reference: unknown) => field(reference, 'path'))
-        : [];
-      return [name, paths.includes('../kernel/tsconfig.lib.json')];
-    });
+    const referenced = await Promise.all(
+      packages.map(async (name) => {
+        const config = await readJson(`packages/${name}/tsconfig.lib.json`);
+        const references = field(config, 'references');
+        const paths = Array.isArray(references)
+          ? references.map((reference: unknown) => field(reference, 'path'))
+          : [];
+        return [name, paths.includes('../kernel/tsconfig.lib.json')] as const;
+      }),
+    );
     expect(Object.fromEntries(referenced)).toStrictEqual({ cache: true, cli: true, lint: true });
   });
 });
