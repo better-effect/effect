@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { callbackify } from 'node:util';
 
 export type PropertyState = PropertyDescriptor & { readonly current?: unknown };
 
@@ -12,7 +13,7 @@ export type Snapshot = ReadonlyMap<object, OwnerState>;
 
 export type WatchedObjects = ReadonlyMap<object, string>;
 
-const COMPARED_FIELDS = [
+const COMPARED_FIELDS = Object.freeze([
   'value',
   'get',
   'set',
@@ -20,54 +21,68 @@ const COMPARED_FIELDS = [
   'enumerable',
   'configurable',
   'current',
-] as const;
+] as const);
 
 type ComparedState = Readonly<Partial<Record<(typeof COMPARED_FIELDS)[number], unknown>>>;
+
+function descriptionGetter(): () => unknown {
+  const getter = Reflect.getOwnPropertyDescriptor(Symbol.prototype, 'description')?.get;
+  return typeof getter === 'function' ? getter : () => undefined;
+}
 
 const KeptMap = Map;
 const KeptString = String;
 const globalObject: object = globalThis;
 const { apply, ownKeys, getOwnPropertyDescriptor, getPrototypeOf, isExtensible, setPrototypeOf } =
   Reflect;
-const sameValue: (left: unknown, right: unknown) => boolean = Reflect.get(Object, 'is');
-const stringify: (value: string) => string = Reflect.get(JSON, 'stringify');
-const mapGet: <K, V>(this: ReadonlyMap<K, V>, key: K) => V | undefined = Reflect.get(
-  Map.prototype,
-  'get',
+const sameValue: (left: unknown, right: unknown) => boolean = Object.freeze(
+  Reflect.get(Object, 'is').bind(undefined),
 );
-const mapSet: (key: unknown, value: unknown) => unknown = Reflect.get(Map.prototype, 'set');
-const mapHas: (key: unknown) => boolean = Reflect.get(Map.prototype, 'has');
-const mapForEach: (visit: (value: unknown, key: unknown) => void) => void = Reflect.get(
-  Map.prototype,
-  'forEach',
+const stringify: (value: string) => string = Object.freeze(
+  Reflect.get(JSON, 'stringify').bind(undefined),
 );
-const arrayPush: (item: string) => number = Reflect.get(Array.prototype, 'push');
-const arraySort: () => unknown = Reflect.get(Array.prototype, 'sort');
-const symbolDescription: (() => unknown) | undefined = Reflect.getOwnPropertyDescriptor(
-  Symbol.prototype,
-  'description',
-)?.get;
-const writeOut = process.stdout.write.bind(process.stdout);
-const exit = process.exit.bind(process);
+const mapGet: <K, V>(map: ReadonlyMap<K, V>, key: K) => V | undefined = Object.freeze(
+  Function.prototype.call.bind(Reflect.get(Map.prototype, 'get')),
+);
+const mapSet: (map: unknown, key: unknown, value: unknown) => unknown = Object.freeze(
+  Function.prototype.call.bind(Reflect.get(Map.prototype, 'set')),
+);
+const mapHas: (map: unknown, key: unknown) => boolean = Object.freeze(
+  Function.prototype.call.bind(Reflect.get(Map.prototype, 'has')),
+);
+const mapForEach: <K, V>(map: ReadonlyMap<K, V>, visit: (value: V, key: K) => void) => void =
+  Object.freeze(Function.prototype.call.bind(Reflect.get(Map.prototype, 'forEach')));
+const arrayPush: (lines: unknown, item: string) => number = Object.freeze(
+  Function.prototype.call.bind(Reflect.get(Array.prototype, 'push')),
+);
+const arraySort: (lines: unknown) => unknown = Object.freeze(
+  Function.prototype.call.bind(Reflect.get(Array.prototype, 'sort')),
+);
+const symbolDescription: (symbol: symbol) => unknown = Object.freeze(
+  Function.prototype.call.bind(descriptionGetter()),
+);
+const writeOut = Object.freeze(process.stdout.write.bind(process.stdout));
+const exit = Object.freeze(process.exit.bind(process));
+const writeErr = Object.freeze(process.stderr.write.bind(process.stderr));
 
 function lookup<K, V>(map: ReadonlyMap<K, V>, key: K): V | undefined {
-  return apply(mapGet, map, [key]);
+  return mapGet(map, key);
 }
 
 function has<K, V>(map: ReadonlyMap<K, V>, key: K): boolean {
-  return apply(mapHas, map, [key]);
+  return mapHas(map, key);
 }
 
 function store<K, V>(map: Map<K, V>, key: K, value: V): void {
-  apply(mapSet, map, [key, value]);
+  mapSet(map, key, value);
 }
 
 function visitEach<K, V>(map: ReadonlyMap<K, V>, visit: (value: V, key: K) => void): void {
-  apply(mapForEach, map, [visit]);
+  mapForEach(map, visit);
 }
 
 function append(lines: string[], line: string): void {
-  apply(arrayPush, lines, [line]);
+  arrayPush(lines, line);
 }
 
 function isObject(value: unknown): value is object {
@@ -184,8 +199,7 @@ function differs(before: ComparedState, after: ComparedState | undefined): boole
 
 function keyText(key: PropertyKey): string {
   if (typeof key !== 'symbol') return `.${KeptString(key)}`;
-  const description =
-    symbolDescription === undefined ? undefined : apply(symbolDescription, key, []);
+  const description = symbolDescription(key);
   return `[Symbol(${typeof description === 'string' ? description : ''})]`;
 }
 
@@ -219,8 +233,16 @@ export function diffSnapshots(
     if (now === undefined) append(lines, `removed ${label}`);
     else diffOwner(lines, label, was, now);
   });
-  apply(arraySort, lines, []);
+  arraySort(lines);
   return lines;
+}
+
+function report(lines: readonly string[]): void {
+  let text = '';
+  for (let index = 0; index < lines.length; index += 1) {
+    text += `${index === 0 ? '' : ','}${stringify(lines[index] ?? '')}`;
+  }
+  writeOut(`[${text}]`, () => exit(0));
 }
 
 async function probe(moduleUrl: string): Promise<void> {
@@ -229,14 +251,14 @@ async function probe(moduleUrl: string): Promise<void> {
   const owners = Array.from(labels.keys());
   const before = snapshotObjects(owners);
   await import(moduleUrl);
-  const lines = diffSnapshots(before, snapshotObjects(owners), labels);
-  let text = '';
-  for (let index = 0; index < lines.length; index += 1) {
-    text += `${index === 0 ? '' : ','}${stringify(lines[index] ?? '')}`;
-  }
-  writeOut(`[${text}]`, () => exit(0));
+  report(diffSnapshots(before, snapshotObjects(owners), labels));
+}
+
+function fail(error: Error | null): void {
+  if (error === null) return;
+  writeErr(`${error.stack ?? error.message}\n`, () => exit(1));
 }
 
 if (process.argv[1] === import.meta.filename && process.argv[2] !== undefined) {
-  await probe(process.argv[2]);
+  callbackify(probe)(process.argv[2], fail);
 }

@@ -14,7 +14,16 @@
       "path": "../packages/tools/release-version/tsconfig.lib.json"
     },
     {
+      "path": "../packages/tools/check-boundaries/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/lint-parity/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/clean-room/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/global-changes/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/behaviour-coverage/tsconfig.lib.json"
