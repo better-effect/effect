@@ -17,9 +17,6 @@
       "path": "../packages/tools/clean-room/tsconfig.lib.json"
     },
     {
-      "path": "../packages/tools/global-changes/tsconfig.lib.json"
-    },
-    {
       "path": "../packages/tools/behaviour-coverage/tsconfig.lib.json"
     },
     {
