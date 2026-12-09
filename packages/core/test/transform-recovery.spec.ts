@@ -21,7 +21,7 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc02-05] orElse with a plain value handler recovers', async () => {
     const result = await run(
-      orElse(failsWith('original error'), (e) => 'recovered: ' + e),
+      orElse(failsWith('original error'), (e) => `recovered: ${e}`),
       {},
     );
     expect(result).toStrictEqual({ kind: 'ok', value: 'recovered: original error' });
@@ -29,7 +29,7 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc02-05] orElse after a delay on the manual clock', async () => {
     const clock = manualClock();
-    const h = spy((e: string) => 'recovered: ' + e);
+    const h = spy((e: string) => `recovered: ${e}`);
     const source = op<{ errors: string }>('source')(async ({ sleep, fail }) => {
       await sleep(20);
       return fail('slow');
@@ -195,8 +195,8 @@ describe('core/transform', () => {
   const describeFailure = (e: unknown): string => (e instanceof Error ? e.message : String(e));
   for (const row of foldRows) {
     it(`[B-Effect-coreconc01-84] folding both outcomes into one value (${row.sub})`, async () => {
-      const onFailure = spy((e: unknown) => 'failed with ' + describeFailure(e));
-      const onSuccess = spy((v: string) => 'got ' + v);
+      const onFailure = spy((e: unknown) => `failed with ${describeFailure(e)}`);
+      const onSuccess = spy((v: string) => `got ${v}`);
       const recipe = map(
         orElse(row.build(), (e) => onFailure.fn(e)),
         (v) => onSuccess.fn(v),
@@ -215,8 +215,8 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc02-06] folding outcomes after a delay on the manual clock', async () => {
     const clock = manualClock();
-    const onFailure = spy((e: string) => 'failed with ' + e);
-    const onSuccess = spy((v: string) => 'got ' + v);
+    const onFailure = spy((e: string) => `failed with ${e}`);
+    const onSuccess = spy((v: string) => `got ${v}`);
     const sub = op<{ errors: string }>('sub')(async ({ sleep, fail }) => {
       await sleep(5);
       return fail('bad');
@@ -244,8 +244,8 @@ describe('core/transform', () => {
       calls += 1;
       return calls === 1 ? Promise.resolve('a') : fail('b');
     });
-    const onFailure = spy((e: string) => 'failed with ' + e);
-    const onSuccess = spy((v: string) => 'got ' + v);
+    const onFailure = spy((e: string) => `failed with ${e}`);
+    const onSuccess = spy((v: string) => `got ${v}`);
     const recipe = map(
       orElse(sub, (e) => onFailure.fn(e)),
       (v) => onSuccess.fn(v),

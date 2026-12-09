@@ -81,7 +81,9 @@ describe('size check airlocks', () => {
 
   it('[SIO-05] attemptMeasure returns the value of a call that returns a promise (valid)', async () => {
     const { attemptMeasure } = await loadIo();
-    expect(valueOf(await attemptMeasure(() => Promise.resolve({ raw: 7 })))).toEqual({ raw: 7 });
+    expect(valueOf(await attemptMeasure(async () => Promise.resolve({ raw: 7 })))).toEqual({
+      raw: 7,
+    });
   });
 
   it('[SIO-06] a call that throws or rejects gives a MeasureError with its own message (invalid)', async () => {
@@ -89,7 +91,9 @@ describe('size check airlocks', () => {
     const thrown = errorOf(await attemptMeasure(() => 'x'.repeat(-1)));
     expect(thrown.name).toBe('MeasureError');
     expect(thrown.message).toBe(NEGATIVE_REPEAT_TEXT);
-    const rejected = errorOf(await attemptMeasure(() => Promise.reject(new Error(REJECTED_TEXT))));
+    const rejected = errorOf(
+      await attemptMeasure(async () => Promise.reject(new Error(REJECTED_TEXT))),
+    );
     expect(rejected.name).toBe('MeasureError');
     expect(rejected.message).toBe(REJECTED_TEXT);
   });
@@ -97,7 +101,7 @@ describe('size check airlocks', () => {
   it('[SIO-07] a call that rejects with a string gives a MeasureError with that string (exceptional)', async () => {
     const { attemptMeasure } = await loadIo();
     const error = errorOf(
-      await attemptMeasure(() => {
+      await attemptMeasure(async () => {
         const pending = Promise.withResolvers<never>();
         pending.reject(THROWN_TEXT);
         return pending.promise;
@@ -110,7 +114,7 @@ describe('size check airlocks', () => {
   it('[SIO-08] a failing call runs once and is not retried (exceptional)', async () => {
     const { attemptMeasure } = await loadIo();
     const calls: string[] = [];
-    const result = await attemptMeasure(() => {
+    const result = await attemptMeasure(async () => {
       calls.push('call');
       return Promise.reject(new Error(REJECTED_TEXT));
     });

@@ -18,13 +18,7 @@ import type { SweepRange } from './changed-lint-files.ts';
 import { directiveFindings, readListed } from './changed-lint-listed.ts';
 import { oxlintDirectiveSet } from './changed-lint-oxlint-directives.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
-import {
-  changedBlocks,
-  changedHints,
-  changedSet,
-  listedSkipSet,
-  promiseAsyncSet,
-} from './changed-lint-rules.ts';
+import { changedBlocks, changedHints, changedSet, listedSkipSet } from './changed-lint-rules.ts';
 import { SWEEP_TRAILER, missingFixOf, settled, verifySweeps } from './changed-lint-sweep.ts';
 import type { Outcome } from './changed-lint-sweep.ts';
 import { isRecordOrArray } from '@better-effect/kernel/guards';
@@ -146,7 +140,7 @@ async function configOf(root: string): Promise<Configured> {
   const directives = oxlintDirectiveSet();
   return {
     ok: true,
-    changed: { root, config: [...base, ...rules, ...promiseAsyncSet(), ...directives], hints },
+    changed: { root, config: [...base, ...rules, ...directives], hints },
     listed: { root, config: [...base, ...rules, ...listedSkipSet(), ...directives], hints },
   };
 }

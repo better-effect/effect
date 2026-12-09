@@ -80,10 +80,13 @@ export function hintRuleOptions(
     }
   }
   return new Map(
-    [...options.keys()]
-      .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-      .map((file) => [file, options.get(file) ?? {}]),
+    [...options.keys()].toSorted(byFile).map((file) => [file, options.get(file) ?? {}]),
   );
+}
+
+function byFile(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
 }
 
 function withGenOpImports(

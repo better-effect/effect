@@ -65,7 +65,8 @@ function arrowHolderNameOf(arrow: NodeRecord): string | undefined {
 export function siteNameOf(filename: string, line: number): string {
   const base = filename.split(/[\\/]/).pop() ?? 'file';
   const stem = base.replace(/\.[^.]*$/, '').replaceAll(/[^\w$]/g, '_');
-  const safe = stem === '' ? 'file' : IDENTIFIER.test(stem) ? stem : `_${stem}`;
+  const named = IDENTIFIER.test(stem) ? stem : `_${stem}`;
+  const safe = stem === '' ? 'file' : named;
   return `${safe}_L${String(line)}`;
 }
 
