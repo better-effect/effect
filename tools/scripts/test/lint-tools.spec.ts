@@ -83,7 +83,7 @@ describe('[lint-tools][DL-366] lint targets use ESLint and oxlint', () => {
     expect(missing).toEqual([]);
   });
 
-  it('[LT-04] [regression] ESLint reports an unused disable directive as a warning', async () => {
+  it('[LT-04] ESLint reports an unused disable directive as an error', async () => {
     const eslint = new ESLint({
       cwd: ROOT,
       overrideConfigFile: path.join(ROOT, 'eslint.config.ts'),
@@ -92,7 +92,9 @@ describe('[lint-tools][DL-366] lint targets use ESLint and oxlint', () => {
       '// eslint-disable-next-line @typescript-eslint/no-explicit-any\nexport const value = 1;\n',
       { filePath: path.join(ROOT, 'tools/scripts/test/lint-tools.spec.ts') },
     );
-    expect(results[0]?.warningCount).toBe(1);
+    expect(results[0]?.errorCount).toBe(1);
+    expect(results[0]?.warningCount).toBe(0);
+    expect(results[0]?.messages[0]?.severity).toBe(2);
   });
 
   it('[LT-05] [regression] ESLint does not enable the two syntax rules already covered by selectors', async () => {
