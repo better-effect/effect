@@ -6,6 +6,7 @@ import { nodeIo } from './airlocks/node.ts';
 import { commandLineArgs, entryPath, workingDirectory, writeStderr } from './airlocks/process.ts';
 import { runBenchCommand } from './bench-command.ts';
 import { runCheckCommand, parseCheckArgs } from './check.ts';
+import { childCheck } from './check/child-check.ts';
 import { ExitCode } from './exit-codes.ts';
 import type { Io } from './ports.ts';
 import { loadProject } from './project.ts';
@@ -35,8 +36,10 @@ async function runCheck(args: readonly string[], io: Io): Promise<ExitCode> {
   }
   const project = await loadProject(io.cwd, 'packages', io);
   const ask = io.ask;
-  const hooks =
-    ask === undefined ? undefined : { interaction: { interactive: io.interactive === true, ask } };
+  const hooks = {
+    check: childCheck,
+    ...(ask === undefined ? {} : { interaction: { interactive: io.interactive === true, ask } }),
+  };
   const outcome = await runCheckCommand(args, project, io, hooks);
   const text = `${outcome.lines.join('\n')}\n`;
   if (outcome.exitCode === ExitCode.USAGE || outcome.exitCode === ExitCode.INTERNAL) io.err(text);
