@@ -19,6 +19,7 @@ export interface Fs {
   readonly createText?: ((path: string, content: string) => Promise<void>) | undefined;
   readonly entryExists?: ((path: string) => Promise<boolean>) | undefined;
   readonly link?: ((target: string, path: string) => Promise<void>) | undefined;
+  readonly createDir?: ((path: string) => Promise<boolean>) | undefined;
 }
 
 export interface Git {

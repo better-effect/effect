@@ -122,7 +122,7 @@ function splice(sourceCode: SourceCode, call: NodeRecord, edits: readonly Edit[]
   const [start, end] = rangeOf(call);
   let out = '';
   let position = start;
-  for (const edit of [...edits].sort((left, right) => left.range[0] - right.range[0])) {
+  for (const edit of [...edits].toSorted((left, right) => left.range[0] - right.range[0])) {
     out += text.slice(position, edit.range[0]) + edit.text;
     position = edit.range[1];
   }
@@ -169,7 +169,7 @@ function planOrElse(
     site.opNameFor(call, 'rethrow'),
   );
   let chain = rethrow;
-  for (const entry of [...entries].reverse()) {
+  for (const entry of [...entries].toReversed()) {
     const test = entry.names.map((tag) => `${name}.name === ${tag}`).join(' || ');
     chain = `${test} ? ${callable(site, entry.handler, name)} : ${chain}`;
   }

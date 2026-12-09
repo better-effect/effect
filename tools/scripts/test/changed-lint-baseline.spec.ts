@@ -106,7 +106,9 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
       `[CLB-1] the changed-file rules of ${file} equal the rules of the old set`,
       async () => {
         const set = [...(await setOf(repoRows())), ...promiseAsyncSet()];
-        expect(fingerprint(await effectiveRules(set, file))).toEqual(expectedFor('changed', file));
+        expect(fingerprint(await effectiveRules(set, file))).toStrictEqual(
+          expectedFor('changed', file),
+        );
       },
       CASE_TIMEOUT_MS,
     );
@@ -123,19 +125,19 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
         ['alpha', [2]],
         ['gamma', [0]],
       ]),
-    ).toEqual(base);
+    ).toStrictEqual(base);
     expect(
       fingerprint([
         ['alpha', [1]],
         ['beta', [1, { max: 8, min: 1 }]],
       ]),
-    ).not.toEqual(base);
+    ).not.toStrictEqual(base);
     expect(
       fingerprint([
         ['alpha', [2]],
         ['beta', [1, { max: 9, min: 1 }]],
       ]),
-    ).not.toEqual(base);
+    ).not.toStrictEqual(base);
   });
 
   it(
@@ -153,7 +155,7 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
           .filter(isOn)
           .map(([name]) => name)
           .toSorted(),
-      ).toEqual([...new Set(everywhere)].toSorted());
+      ).toStrictEqual([...new Set(everywhere)].toSorted());
     },
     CASE_TIMEOUT_MS,
   );
@@ -162,7 +164,7 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
     '[CLB-4] the listed-file rules, with no repository rows, equal the rules of the old listed set',
     async () => {
       const rules = await effectiveRules(await setOf([]), LISTED_SAMPLE);
-      expect(fingerprint(rules)).toEqual(expectedFor('listed', LISTED_SAMPLE));
+      expect(fingerprint(rules)).toStrictEqual(expectedFor('listed', LISTED_SAMPLE));
     },
     CASE_TIMEOUT_MS,
   );
@@ -175,7 +177,10 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
         encoding: 'utf8',
         timeout: PROCESS_TIMEOUT_MS,
       });
-      expect({ status: ran.status, stdout: ran.stdout }).toEqual({ status: 0, stdout: '[]\n' });
+      expect({ status: ran.status, stdout: ran.stdout }).toStrictEqual({
+        status: 0,
+        stdout: '[]\n',
+      });
     },
     PROCESS_TIMEOUT_MS,
   );

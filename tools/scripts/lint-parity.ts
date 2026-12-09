@@ -279,7 +279,9 @@ const CLI: Readonly<
 function sortFindings(findings: readonly ParityFinding[]): readonly ParityFinding[] {
   const seen = new Map<string, ParityFinding>();
   for (const finding of findings) seen.set(findingKey(finding), finding);
-  return [...seen.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, finding]) => finding);
+  return [...seen.entries()]
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([, finding]) => finding);
 }
 
 function findingKey(finding: ParityFinding): string {
@@ -327,7 +329,9 @@ export function compareHosts(
     }
   }
   const differences: ParityDifference[] = [];
-  for (const [, { finding, hosts }] of [...seen.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [, { finding, hosts }] of [...seen.entries()].toSorted(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
     if (hosts.size === HOSTS.length) continue;
     differences.push({
       finding,

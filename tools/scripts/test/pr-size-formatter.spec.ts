@@ -107,8 +107,8 @@ describe('[pr-size] formatter-only commits', () => {
   it('[PS-15] a credit is capped by the whitespace-only part of its own path', () => {
     expect(
       reconcile(new Map([['a.ts', 10]]), new Map([['a.ts', 4]]), new Map([['a.ts', 100]])),
-    ).toEqual({ total: 4, applied: 6 });
-    expect(reconcile(new Map([['a.ts', 300]]), new Map(), new Map([['a.ts', 300]]))).toEqual({
+    ).toStrictEqual({ total: 4, applied: 6 });
+    expect(reconcile(new Map([['a.ts', 300]]), new Map(), new Map([['a.ts', 300]]))).toStrictEqual({
       total: 0,
       applied: 300,
     });
@@ -117,7 +117,7 @@ describe('[pr-size] formatter-only commits', () => {
   it('[PS-15] a credit on a path that the final diff does not have is dropped', () => {
     expect(
       reconcile(new Map([['b.ts', 5]]), new Map([['b.ts', 5]]), new Map([['a.ts', 300]])),
-    ).toEqual({ total: 5, applied: 0 });
+    ).toStrictEqual({ total: 5, applied: 0 });
   });
 
   const refusedKinds: readonly (readonly [string, RegExp, number])[] = [

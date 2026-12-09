@@ -25,21 +25,21 @@ const COMBINATORS: readonly (readonly [string, Combinator])[] = [
 ];
 
 function readsAttempt(seen: number[]): Op<number> {
-  return op('reads-attempt')((ctx) => {
+  return op('reads-attempt')(async (ctx) => {
     seen.push(ctx.attempt);
     return Promise.resolve(ctx.attempt);
   });
 }
 
 function keepsSignal(kept: AbortSignal[]): Op<number> {
-  return op('keeps-signal')((ctx) => {
+  return op('keeps-signal')(async (ctx) => {
     kept.push(ctx.signal);
     return Promise.resolve(1);
   });
 }
 
 function countsStart(count: { started: number }): Op<number> {
-  return op('counts-start')(() => {
+  return op('counts-start')(async () => {
     count.started += 1;
     return Promise.resolve(count.started);
   });
@@ -52,7 +52,7 @@ describe('all and allSettled endings', () => {
       const nested = all([failing(LOST), throwing(boom)]);
       const outcome = await settledPlain(combine([nested]));
       expect(defectOf(outcome)).toBe(boom);
-      expect(suppressedOf(outcome)).toEqual([LOST]);
+      expect(suppressedOf(outcome)).toStrictEqual([LOST]);
     });
   }
 
@@ -64,7 +64,7 @@ describe('all and allSettled endings', () => {
         { attempt: ATTEMPT },
       );
       expect(outcome.kind).toBe('ok');
-      expect(seen).toEqual([ATTEMPT, ATTEMPT, ATTEMPT]);
+      expect(seen).toStrictEqual([ATTEMPT, ATTEMPT, ATTEMPT]);
     });
   }
 
@@ -73,7 +73,7 @@ describe('all and allSettled endings', () => {
       const kept: AbortSignal[] = [];
       const outcome = await settledPlain(combine([keepsSignal(kept), keepsSignal(kept)]));
       expect(outcome.kind).toBe('ok');
-      expect(kept.map((signal) => signal.aborted)).toEqual([false, false]);
+      expect(kept.map((signal) => signal.aborted)).toStrictEqual([false, false]);
     });
   }
 

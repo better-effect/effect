@@ -26,7 +26,7 @@ describe('core/attempt-waituntil', () => {
       kind: 'ok',
       value: 'parent',
     });
-    expect(seen.length).toBe(1);
+    expect(seen).toHaveLength(1);
     expect(await seen[0]).toEqual({ kind: 'ok', value: 'later' });
   });
 
@@ -144,7 +144,7 @@ describe('core/attempt-waituntil', () => {
     expect(typeof wrongDeps).toBe('function');
     expect(typeof declaredDeps).toBe('function');
     await parent({}, { waitUntil: sink });
-    expect(seen.length).toBe(1);
+    expect(seen).toHaveLength(1);
   });
 
   it('[DL-102] detached work gets the owner’s signal, not a fresh one', async () => {
@@ -270,7 +270,7 @@ describe('core/attempt-waituntil', () => {
     const { sink, seen } = recordingSink();
     await run(parent, {}, { waitUntil: sink });
     expect(() => kept.fn?.(detached)).toThrow(TypeError);
-    expect(seen.length).toBe(0);
+    expect(seen).toHaveLength(0);
     await run(parent, {});
     expect(() => kept.fn?.(detached)).toThrow(TypeError);
   });

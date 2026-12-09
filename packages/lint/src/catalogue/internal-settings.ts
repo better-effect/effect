@@ -1,5 +1,5 @@
 import type { InternalSetting } from '../catalogue.ts';
-import { SRC, TEST, TOOLING_PACKAGES } from './globs.ts';
+import { CHANGED_SOURCES, TEST, TOOLING_PACKAGES } from './globs.ts';
 
 export const TEST_SHAPES_REASON =
   'test code builds floating ops, Effect-shaped data and plain failure classes on purpose';
@@ -30,7 +30,11 @@ export function changedError(options: Readonly<Record<string, unknown>>): Intern
 export const CHANGED_ON: InternalSetting = Object.freeze({ gate: 'changed', level: 'error' });
 
 const OFF_EVERYWHERE: InternalSetting = Object.freeze({ gate: 'changed', level: 'off' });
-const ON_SOURCES: InternalSetting = Object.freeze({ gate: 'changed', level: 'error', files: SRC });
+const ON_SOURCES: InternalSetting = Object.freeze({
+  gate: 'changed',
+  level: 'error',
+  files: CHANGED_SOURCES,
+});
 const OFF_IN_TOOLING: InternalSetting = Object.freeze({
   gate: 'changed',
   level: 'off',

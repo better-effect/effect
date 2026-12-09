@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { noRawThrowingCallRule } from '../../src/rules/no-raw-throwing-call.ts';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
+import { rules } from '../../src/rules/index.ts';
 import { createSuggestExtractRule } from '../../src/rules/suggest-extract.ts';
 import { reportedDiagnostics } from '../support/options.ts';
 
@@ -32,20 +33,26 @@ export async function pay() {
 }
 `;
 
-const RAW_THROWING_FIX =
-  "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`";
+const RAW_LIBRARY_MESSAGE =
+  "Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed. Fix: Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`";
+
+const ID = 'no-raw-library-call';
+
+function registered(): YagniRule {
+  const rule = rules[ID];
+  if (rule === undefined) return expect.unreachable(`the rule ${ID} is not registered`);
+  return rule;
+}
 
 const REPEATED_RAW_CALL_FIX =
   'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock';
 
 describe('lint/recipe-fix-text', () => {
-  it('[recipe-fix-text:1] no-raw-throwing-call reports the recipe pointer on a raw SDK call in an op', () => {
-    expect(
-      reportedDiagnostics('no-raw-throwing-call', noRawThrowingCallRule, RAW, 'src/save.js'),
-    ).toEqual([
+  it('[recipe-fix-text:1] no-raw-library-call reports the recipe pointer on a raw SDK call in an op', () => {
+    expect(reportedDiagnostics(ID, registered(), RAW, 'src/save.js')).toStrictEqual([
       {
-        ruleId: 'h/no-raw-throwing-call',
-        message: `A third-party call inside an op does not go through an airlock, so its errors arrive untyped. Fix: ${RAW_THROWING_FIX}`,
+        ruleId: 'h/no-raw-library-call',
+        message: RAW_LIBRARY_MESSAGE,
         line: 4,
         column: 9,
         endLine: 4,
@@ -61,7 +68,7 @@ describe('lint/recipe-fix-text', () => {
       THREE_COPIES,
       'src/pay.js',
     );
-    expect(found).toEqual([
+    expect(found).toStrictEqual([
       {
         ruleId: 'h/suggest-extract',
         message: `The library call \`stripe.charges.create\` appears 3 times outside an airlock. Fix: ${REPEATED_RAW_CALL_FIX}`,
@@ -75,31 +82,28 @@ describe('lint/recipe-fix-text', () => {
   });
 
   it('[recipe-fix-text:3] the same SDK call inside an inline airlock is not reported', () => {
-    expect(
-      reportedDiagnostics('no-raw-throwing-call', noRawThrowingCallRule, INLINE, 'src/save.js'),
-    ).toEqual([]);
+    expect(reportedDiagnostics(ID, registered(), INLINE, 'src/save.js')).toStrictEqual([]);
   });
 
   it('[recipe-fix-text:4] two copies of a library call are not reported', () => {
     expect(
       reportedDiagnostics('suggest-extract', createSuggestExtractRule(), TWO_COPIES, 'src/pay.js'),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[recipe-fix-text:5] a source ESLint cannot parse makes the helper throw (exceptional)', () => {
-    expect(() =>
-      reportedDiagnostics(
-        'no-raw-throwing-call',
-        noRawThrowingCallRule,
-        'const = ;',
-        'src/broken.js',
-      ),
-    ).toThrow(/Parsing error/);
+    const rule = registered();
+
+    expect(() => reportedDiagnostics(ID, rule, 'const = ;', 'src/broken.js')).toThrow(
+      /Parsing error/,
+    );
   });
 
   it('[recipe-fix-text:6] a file the config does not match makes the helper throw (exceptional)', () => {
-    expect(() =>
-      reportedDiagnostics('no-raw-throwing-call', noRawThrowingCallRule, RAW, 'src/save.md'),
-    ).toThrow(/No matching configuration/);
+    const rule = registered();
+
+    expect(() => reportedDiagnostics(ID, rule, RAW, 'src/save.md')).toThrow(
+      /No matching configuration/,
+    );
   });
 });

@@ -1,8 +1,10 @@
 # @better-effect/kernel
 
+Internal to better-effect. Import from `@better-effect/core`.
+
 The only better-effect code that may use raw primitives; @better-effect/core builds on it and re-exports its public names (DL-191, #854).
 
-Status: private, not published until the owner says so.
+Status: published as an internal package (DL-291).
 
 ## Members
 
@@ -33,6 +35,7 @@ Why each file may use raw primitives (reason letters of #855):
 | `src/run.ts`                  | `run`                             | a          |
 | `src/run-main.ts`             | `runMain`                         | a, b, c, e |
 | `src/airlock.ts`              | `airlock`                         | a, e       |
+| `src/airlock-sync.ts`         | `airlockSync`                     | e          |
 | `src/scope.ts`                | `scope`                           | a, b, c, f |
 | `src/internal/returned.ts`    | returned-op runner                | a          |
 | `src/unreachable.ts`          | `unreachable`                     | a          |

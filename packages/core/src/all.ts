@@ -123,7 +123,7 @@ function shapeOf(
     if (settled) {
       return slot;
     }
-    return slot !== undefined && slot.kind === 'ok' ? slot.value : undefined;
+    return slot?.kind === 'ok' ? slot.value : undefined;
   });
   if (keys === undefined) {
     return values;
@@ -296,7 +296,7 @@ async function runCollection(
   const source = sourceOf(input);
   const settled = mode === 'settled';
   const { signal: caller, ...inner } = ctx ?? {};
-  if (source.keys !== undefined && source.keys.length === 0) {
+  if (source.keys?.length === 0) {
     return ok(shapeOf([], source.keys, settled));
   }
   caller?.throwIfAborted();

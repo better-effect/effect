@@ -240,7 +240,9 @@ function rewrittenBody(
   const start = rangeOf(holder.statement)[0];
   const lastStatement = statements[statements.length - 1] ?? holder.statement;
   const end = rangeOf(lastStatement)[1];
-  const ordered = [...edits].sort((leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0]);
+  const ordered = [...edits].toSorted(
+    (leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0],
+  );
   let cursor = start;
   let body = indentBefore(sourceCode, holder.statement);
   for (const edit of ordered) {

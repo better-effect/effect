@@ -9,7 +9,6 @@ const ROWS: readonly HostRow[] = [
     title: 'value import used only as a type is reported by every host',
     rules: {
       oxlint: 'typescript(consistent-type-imports)',
-      rslint: '@typescript-eslint/consistent-type-imports',
       eslint: '@typescript-eslint/consistent-type-imports',
     },
   },
@@ -19,7 +18,6 @@ const ROWS: readonly HostRow[] = [
     title: 'explicit any is reported by every host',
     rules: {
       oxlint: 'typescript(no-explicit-any)',
-      rslint: '@typescript-eslint/no-explicit-any',
       eslint: '@typescript-eslint/no-explicit-any',
     },
   },
@@ -29,7 +27,6 @@ const ROWS: readonly HostRow[] = [
     title: 'non-null assertion is reported by every host',
     rules: {
       oxlint: 'typescript(no-non-null-assertion)',
-      rslint: '@typescript-eslint/no-non-null-assertion',
       eslint: '@typescript-eslint/no-non-null-assertion',
     },
   },
@@ -38,23 +35,45 @@ const ROWS: readonly HostRow[] = [
     file: 'prefer-nullish-coalescing.ts',
     title: 'a nullable default written with || is reported by the typed hosts',
     rules: {
-      rslint: '@typescript-eslint/prefer-nullish-coalescing',
       eslint: '@typescript-eslint/prefer-nullish-coalescing',
     },
   },
   {
     id: 'LH-1800-01',
     file: 'dot-notation.ts',
-    title: 'known property in bracket form is reported by rslint',
-    rules: { rslint: '@typescript-eslint/dot-notation' },
+    title: 'known property in bracket form is reported by eslint',
+    rules: { eslint: '@typescript-eslint/dot-notation' },
+  },
+  {
+    id: 'LH-1782-01',
+    file: 'switch-missing-member.ts',
+    title: 'a union switch that leaves out a member is reported by the typed hosts',
+    rules: {
+      eslint: '@typescript-eslint/switch-exhaustiveness-check',
+    },
+  },
+  {
+    id: 'LH-1782-02',
+    file: 'switch-default-hides-member.ts',
+    title: 'a default does not stand in for a missing union member',
+    rules: {
+      eslint: '@typescript-eslint/switch-exhaustiveness-check',
+    },
+  },
+  {
+    id: 'LH-1782-03',
+    file: 'switch-non-union.ts',
+    title: 'a switch on a non-union value without a default is reported by the typed hosts',
+    rules: {
+      eslint: '@typescript-eslint/switch-exhaustiveness-check',
+    },
   },
   {
     id: 'LH-1788',
     file: 'method-signature-style.ts',
-    title: 'a method signature in an interface is reported by every host',
+    title: 'a method signature in an interface is reported by both hosts',
     rules: {
       oxlint: 'typescript(method-signature-style)',
-      rslint: '@typescript-eslint/method-signature-style',
       eslint: '@typescript-eslint/method-signature-style',
     },
   },

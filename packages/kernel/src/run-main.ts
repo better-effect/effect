@@ -92,7 +92,7 @@ function textOf(value: unknown): string {
 }
 
 function print(value: unknown): void {
-  // rslint-disable-next-line no-console -- runMain prints a failure, a defect or a misuse once (DL-240)
+  // eslint-disable-next-line no-console -- runMain prints a failure, a defect or a misuse once (DL-240)
   console.error(textOf(value));
 }
 

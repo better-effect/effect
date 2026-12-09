@@ -51,7 +51,7 @@ describe('core/types', () => {
       const bad: RunContext = { random: 4 };
       void bad;
     });
-    expect(Object.keys(ctx)).toEqual(['signal', 'clock', 'random']);
+    expect(Object.keys(ctx)).toStrictEqual(['signal', 'clock', 'random']);
   });
 
   it('[types:RunContext] RunContext is open to declaration merging', () => {
@@ -128,7 +128,7 @@ describe('core/types', () => {
       const bad: SleepOptions = { signal: 'x' };
       void bad;
     });
-    expect([a, b, c, d].length).toBe(4);
+    expect([a, b, c, d]).toHaveLength(4);
   });
 
   it('[types:Scope] scope handle and task shapes', () => {

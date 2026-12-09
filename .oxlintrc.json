@@ -15,6 +15,7 @@
     "@better-effect/forward-signal": "error",
     "@better-effect/no-nonexhaustive-switch": "error",
     "@better-effect/no-duplicate-error-name": "error",
+    "@better-effect/no-foreign-fail": "error",
     "@better-effect/no-fail-without-return": "error",
     "@better-effect/no-throw-in-op": "error",
     "@better-effect/no-nested-run": "error",
@@ -50,7 +51,7 @@
     "@better-effect/max-wrapper-depth": "error",
     "@better-effect/no-platform-duplicate": "error",
     "@better-effect/no-unsafe-transient": "error",
-    "@better-effect/no-raw-throwing-call": "warn",
+    "@better-effect/no-raw-library-call": "warn",
     "@better-effect/explicit-scope-exit": "error",
     "@better-effect/no-instant-network-retry": "warn",
     "@better-effect/no-duration-string": "error",
@@ -76,14 +77,17 @@
     "no-implied-eval": "error",
     "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
     "import/no-namespace": "error",
-    "typescript/method-signature-style": ["error", "property"],
+    "import/no-cycle": ["error", { "ignoreTypes": true }],
     "local/no-export-all": "error",
-    "oxc/no-accumulating-spread": "error"
+    "oxc/no-accumulating-spread": "error",
+    "unicorn/no-array-sort": ["error", { "allowExpressionStatement": false }],
+    "unicorn/no-array-reverse": ["error", { "allowExpressionStatement": false }]
   },
   "overrides": [
     {
       "files": ["packages/*/src/**/*.ts"],
       "rules": {
+        "@better-effect/explicit-return-type": "error",
         "@better-effect/no-duplicate-error-name": ["error", { "platformNames": "all" }]
       }
     },
@@ -119,11 +123,8 @@
       "files": [
         "packages/cli/src/bench/runtime.ts",
         "packages/cli/src/bench/tests-read.ts",
-        "packages/cli/src/codemod.ts",
-        "packages/cli/src/deps.ts",
         "packages/cli/src/polish.ts",
         "packages/cli/src/polish/launchers.ts",
-        "packages/cli/src/repair.ts",
         "packages/cli/src/worktree.ts",
         "packages/core/src/resource.ts",
         "packages/kernel/src/result.ts",
@@ -135,10 +136,8 @@
         "packages/lint/src/presets.ts",
         "packages/lint/src/rules/migrate-gen/sync.ts",
         "packages/wire/src/wire.ts",
-        "tools/scripts/behaviour-coverage.ts",
         "tools/scripts/check-boundaries.ts",
-        "tools/scripts/lint-parity.ts",
-        "tools/scripts/release-version.ts"
+        "tools/scripts/lint-parity.ts"
       ],
       "rules": {
         "@better-effect/no-generic-error": "off"
@@ -148,24 +147,6 @@
       "files": ["packages/core/test/unreachable.spec.ts"],
       "rules": {
         "import/no-namespace": "off"
-      }
-    },
-    {
-      "files": ["packages/kernel/src/fake-clock.ts", "packages/kernel/src/types.ts"],
-      "rules": {
-        "typescript/method-signature-style": "off"
-      }
-    },
-    {
-      "files": ["packages/kernel/src/named-error.ts"],
-      "rules": {
-        "typescript/method-signature-style": "off"
-      }
-    },
-    {
-      "files": ["packages/wire/src/wire.ts"],
-      "rules": {
-        "typescript/method-signature-style": "off"
       }
     }
   ],
