@@ -149,7 +149,7 @@ const packageOf = (name: string, source: string, fields: object = {}): void => {
 };
 
 const pagesOf = (name: string): readonly string[] =>
-  readdirSync(at(`packages/${name}/docs`)).sort();
+  readdirSync(at(`packages/${name}/docs`)).toSorted();
 
 const writeSamples = (file: string, samples: string): string => {
   const page = read(file);
@@ -159,7 +159,7 @@ const writeSamples = (file: string, samples: string): string => {
 };
 
 const walk = (directory: string, visit: (file: string) => void): void => {
-  for (const name of readdirSync(directory).sort()) {
+  for (const name of readdirSync(directory).toSorted()) {
     const file = path.join(directory, name);
     visit(file);
     if (lstatSync(file).isDirectory()) walk(file, visit);
