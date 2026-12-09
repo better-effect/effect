@@ -27,8 +27,8 @@ export interface PolishHarness {
   readonly name: HarnessName;
   readonly promptFile: string;
   readonly promptHash: string;
-  version(): Promise<string>;
-  fix(request: PolishRequest): Promise<void>;
+  version: () => Promise<string>;
+  fix: (request: PolishRequest) => Promise<void>;
 }
 
 export interface FileChange {
@@ -38,10 +38,10 @@ export interface FileChange {
 }
 
 export interface PolishGit {
-  head(cwd: string): Promise<string>;
-  changes(cwd: string): Promise<readonly FileChange[]>;
-  commit(cwd: string, message: string): Promise<string>;
-  discard(cwd: string): Promise<void>;
+  head: (cwd: string) => Promise<string>;
+  changes: (cwd: string) => Promise<readonly FileChange[]>;
+  commit: (cwd: string, message: string) => Promise<string>;
+  discard: (cwd: string) => Promise<void>;
 }
 
 export interface PolishBatch {
@@ -52,7 +52,7 @@ export interface PolishBatch {
 export interface PolishDeps {
   readonly harness: PolishHarness;
   readonly git: PolishGit;
-  batch(): Promise<PolishBatch>;
+  batch: () => Promise<PolishBatch>;
   readonly markedTests?: ReadonlySet<string>;
 }
 
