@@ -6,7 +6,7 @@ export async function turns(count: number): Promise<void> {
 
 export type Captured<A> = PromiseSettledResult<Awaited<A>>;
 
-export function captured<A>(work: () => A): Promise<[Captured<A>]> {
+export async function captured<A>(work: () => A): Promise<[Captured<A>]> {
   const call = async (): Promise<Awaited<A>> => await work();
   return Promise.allSettled([call()]);
 }

@@ -17,7 +17,7 @@ export function deferred<T>(): Deferred<T> {
 }
 
 /** Lets promise continuations and one queued macrotask run. */
-export function flush(): Promise<void> {
+export async function flush(): Promise<void> {
   return new Promise((resolve) => {
     setImmediate(resolve);
   });
@@ -31,7 +31,7 @@ export async function flushAll(times = 5): Promise<void> {
 }
 
 /** Marks a promise as handled so an early rejection fails the test at its own await. */
-export function early<T>(pending: PromiseLike<T>): Promise<T> {
+export async function early<T>(pending: PromiseLike<T>): Promise<T> {
   const wrapped = Promise.resolve(pending);
   void wrapped.catch(() => undefined);
   return wrapped;
@@ -52,7 +52,7 @@ export function watch<T>(pending: Promise<T>): { readonly isDone: () => boolean 
 }
 
 /** Rejects with the signal's reason as soon as it fires (an abort-aware wait). */
-export function untilAborted(signal: AbortSignal): Promise<never> {
+export async function untilAborted(signal: AbortSignal): Promise<never> {
   const waiting = deferred<never>();
   if (signal.aborted) {
     waiting.reject(signal.reason);
@@ -84,7 +84,7 @@ export function gate(): Gate {
   };
 }
 
-export function sleep(ms: number): Promise<undefined> {
+export async function sleep(ms: number): Promise<undefined> {
   return new Promise((resolve) => {
     setTimeout(() => {
       resolve(undefined);

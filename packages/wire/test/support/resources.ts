@@ -11,7 +11,7 @@ export function acquire(log: string[], name: string): Res {
   const value: Res = {
     name,
     live: true,
-    [Symbol.asyncDispose]: () => {
+    [Symbol.asyncDispose]: async () => {
       value.live = false;
       log.push(`release ${name}`);
       return Promise.resolve();
@@ -26,7 +26,7 @@ export function failingRelease(log: string[], name: string, thrown: unknown): Re
   const value: Res = {
     name,
     live: true,
-    [Symbol.asyncDispose]: () => {
+    [Symbol.asyncDispose]: async () => {
       value.live = false;
       log.push(`release ${name}`);
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- the scenarios throw plain strings on purpose
