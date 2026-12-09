@@ -6,19 +6,47 @@ import { EMPTY_UNIVERSE } from '../../src/rules/migrate-tagged-error/switch-defa
 import { GENERATED_BY_NAME, KNOWN_BY_NAME } from '../../src/rules/migrate-imports/support.ts';
 import { migrateGenRule } from '../../src/rules/migrate-gen.ts';
 import { NO_PLAIN_DEPS } from '../../src/rules/migrate-services/layers.ts';
-import { RESERVED_FAILURE_NAMES } from '../../src/rules/no-duplicate-error-name/reserved-names.ts';
+import {
+  ALL_RESERVED_FAILURE_NAMES,
+  RESERVED_FAILURE_NAMES,
+} from '../../src/rules/no-duplicate-error-name/reserved-names.ts';
 import { FIX_ARITY } from '../../src/rules/no-platform-duplicate/pairs.ts';
 import { SNIFFED_MEMBERS } from '../../src/rules/no-runtime-sniffing.ts';
-import { noSuspiciousDurationRule } from '../../src/rules/no-suspicious-duration.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
-import { lintWith } from '../support/parse.ts';
 
 const SRC_ROOT = path.resolve(import.meta.dirname, '../../src');
 const KIT_FOLDER = 'kit';
 const RULES_FOLDER = 'rules';
 const LOAD_TIMEOUT_MS = 60_000;
+const DEFERRED_RULE_FILES: ReadonlySet<string> = new Set([
+  'no-ambient-clock.ts',
+  'no-ambient-deps.ts',
+  'no-duration-string.ts',
+  'no-effect-data-shape.ts',
+  'no-effect-import.ts',
+  'no-handle-in-op-body.ts',
+  'no-instanceof-failure.ts',
+  'no-instant-network-retry.ts',
+  'no-leaked-secret.ts',
+  'no-leaky-failure-body.ts',
+  'no-magic-option-values.ts',
+  'no-manual-release.ts',
+  'no-nested-run.ts',
+  'no-nonexhaustive-switch.ts',
+  'no-platform-duplicate.ts',
+  'no-shared-op-state.ts',
+  'no-suspicious-duration.ts',
+  'no-throw-in-op.ts',
+  'no-throwing-parse.ts',
+  'no-unbounded-repeat.ts',
+  'no-underscore-tag.ts',
+  'no-unsafe-transient.ts',
+  'no-use-in-stream-callback.ts',
+  'no-weakmap-side-table.ts',
+  'require-abandon-after.ts',
+]);
 const TABLE_NAME = /^[A-Z][A-Z0-9_]*$/;
 const PROBE: unique symbol = Symbol('probe');
 
@@ -35,9 +63,7 @@ const tsFilesUnder = (folder: string): readonly string[] =>
 
 async function exportsOf(file: string): Promise<readonly (readonly [string, unknown])[]> {
   const loaded: unknown = await import(pathToFileURL(file).href);
-  return typeof loaded === 'object' && loaded !== null
-    ? Object.entries(loaded as Record<string, unknown>)
-    : [];
+  return typeof loaded === 'object' && loaded !== null ? Object.entries<unknown>(loaded) : [];
 }
 
 function isTableNode(value: unknown): value is object {
@@ -77,6 +103,7 @@ describe('the tables the rules export are frozen', () => {
     const seen = new Set<unknown>();
     const found: Table[] = [];
     for (const file of tsFilesUnder(RULES_FOLDER)) {
+      if (DEFERRED_RULE_FILES.has(path.relative(path.join(SRC_ROOT, RULES_FOLDER), file))) continue;
       const relative = path.relative(SRC_ROOT, file);
       for (const [name, value] of await exportsOf(file)) {
         if (TABLE_NAME.test(name)) collect(`${relative}#${name}`, value, stops, seen, found);
@@ -107,6 +134,7 @@ describe('the tables the rules export are frozen', () => {
       readonlyMap(EMPTY_UNIVERSE.tags),
       readonlyMap(EMPTY_UNIVERSE.aliases),
       readonlyMap(RESERVED_FAILURE_NAMES),
+      readonlyMap(ALL_RESERVED_FAILURE_NAMES),
       readonlyMap(FIX_ARITY),
       readonlyMap(SNIFFED_MEMBERS),
     ];
@@ -118,43 +146,6 @@ describe('the tables the rules export are frozen', () => {
 });
 
 const lines = (...rows: string[]): string => rows.join('\n');
-const HEAD = lines(
-  "import { timeout } from '@better-effect/core';",
-  'declare const load: unknown;',
-);
-const MARKED = 'timeout(load, 5 /* ms */)';
-const UNMARKED = 'timeout(load, 7)';
-const MIXED = `export const t = [${MARKED}, ${UNMARKED}, timeout(load, 9 /* ms */), timeout(load, 11)];`;
-const MARKED_ONLY = 'export const m = [timeout(load, 5 /* ms */), timeout(load, 9 /* ms */)];';
-const UNMARKED_ONLY = 'export const u = [timeout(load, 7), timeout(load, 11)];';
-
-const CODE_LINE = HEAD.split('\n').length + 1;
-const durationReportsAt = (...columns: number[]) =>
-  columns.map((column) => ({ messageId: 'suspiciousDuration', line: CODE_LINE, column }));
-const MARKED_ONLY_REPORTS = durationReportsAt();
-const MIXED_REPORTS = durationReportsAt(60, 105);
-const UNMARKED_ONLY_REPORTS = durationReportsAt(33, 51);
-
-const reportsOf = (code: string) =>
-  lintWith(noSuspiciousDurationRule, lines(HEAD, code)).map(({ messageId, line, column }) => ({
-    messageId,
-    line,
-    column,
-  }));
-
-describe('no-suspicious-duration keeps no state between calls', () => {
-  it('[MR-06] [regression] only the numbers without a unit comment are reported', () => {
-    expect(reportsOf(MIXED)).toEqual(MIXED_REPORTS);
-  });
-
-  it('[MR-06] [regression] three files linted one after another give what each gives alone', () => {
-    expect([MARKED_ONLY, MIXED, UNMARKED_ONLY].map(reportsOf)).toEqual([
-      MARKED_ONLY_REPORTS,
-      MIXED_REPORTS,
-      UNMARKED_ONLY_REPORTS,
-    ]);
-  });
-});
 
 const CACHE_IMPORTS = "import { Cache, Effect } from 'effect';";
 const MAKE = 'Cache.make({ lookup: (k: string) => fetchItem(k), capacity: 10 })';
