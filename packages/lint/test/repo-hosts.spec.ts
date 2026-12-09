@@ -47,6 +47,7 @@ const REMOVED_BORROWED = [
 ] as const;
 const RENAMED_ESLINT_IDS = new Set([
   'consistent-type-imports',
+  'consistent-type-assertions',
   'no-namespace',
   'no-floating-promises',
   'no-misused-promises',
