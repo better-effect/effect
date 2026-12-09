@@ -1,17 +1,16 @@
 import { causeOf, err, ok, panic } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import path from 'node:path';
-import {
-  isStringLiteral,
-  listEntries,
-  parseJson,
-  parseSource,
-  pathKind,
-  readText,
-  visitChildren,
-} from './airlocks/banned-words-io.ts';
+import { listEntries, parseJson, pathKind, readText } from './airlocks/banned-words-io.ts';
 import type { DirectoryEntry } from './airlocks/banned-words-io.ts';
-import { exportHits, isMappingDataKey, lineOf, onExitCodeHits, sourceLines } from './code-hits.ts';
+import {
+  exportHits,
+  isMappingDataKey,
+  lineOf,
+  onExitCodeHits,
+  parseSource,
+  sourceLines,
+} from './code-hits.ts';
 import { AllowListError } from './errors.ts';
 import {
   ALLOW_LIST_FILE,
@@ -112,7 +111,7 @@ function mappingHits(file: string, text: string): Hit[] {
   const hits: Hit[] = [];
   const visit = (node: ts.Node): void => {
     if (
-      isStringLiteral(node) ||
+      ts.isStringLiteral(node) ||
       ts.isNoSubstitutionTemplateLiteral(node) ||
       ts.isTemplateHead(node) ||
       ts.isTemplateMiddle(node) ||
@@ -125,7 +124,7 @@ function mappingHits(file: string, text: string): Hit[] {
         hits.push(...onExitProseHits(file, lines, lineOf(source, start)));
       }
     }
-    visitChildren(node, visit);
+    ts.forEachChild(node, visit);
   };
   visit(source);
   return [...hits, ...onExitCodeHits(file, text, 1)];

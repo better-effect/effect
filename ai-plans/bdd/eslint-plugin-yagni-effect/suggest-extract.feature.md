@@ -6,10 +6,10 @@ The same wrapper combination copied three times is a policy that deserves a name
 
 Rule contract:
 - Message `repeatedPolicy` (report): "The wrapper combination `{{combination}}` appears {{count}} times. Fix: move it into a named policy in `policies.ts` and use that policy."
-- Message `repeatedRawCall` (report): "The library call `{{callee}}` appears {{count}} times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock".
-- Options: `minRepeats: number` (default `DEFAULT_MIN_REPEATS = 3`; integer of at least 2); `policyFiles: string[]` (default `DEFAULT_POLICY_FILES = ['policies']`; non-empty strings). Schema: an object with these optional properties, no other properties.
+- Message `repeatedRawCall` (report): "The library call `{{callee}}` appears {{count}} times outside an airlock. Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted".
+- Options: `minRepeats: number` (default `DEFAULT_MIN_REPEATS = 3`; integer of at least 2); `policyFiles: string[]` (default `DEFAULT_POLICY_FILES = ['policies']`; non-empty strings); `pureMembers: string[]` (default `DEFAULT_PURE_MEMBERS = ['forEachChild', 'getNameOfDeclaration', 'getCombinedModifierFlags']`; non-empty strings). Schema: an object with these optional properties, no other properties.
 - Wrapper combination (kit `wrapperChain`, the same wrapper recognition and chain walk as `max-wrapper-depth`): the chain of wrapper calls imported from `@better-effect/*` packages. It is policy-like when every argument of every wrapper on the chain, except the argument that continues the chain or ends it (the wrapped op), is a literal (number, string, boolean, null, or an object or array literal made only of literals) and at least one literal argument exists. The wrapped op at the end of the chain is replaced by `·`. Normalised text: the chain with whitespace removed, numeric separators removed (`5_000` equals `5000`), and the wrapped op replaced by `·`; for example `retry(timeout(·,5000),{times:3,delay:100})`. Chains with a function argument, an identifier option, or no literal at all (a bare `shield(op)`) are not policy-like and are never counted.
-- Raw library call: a call whose callee is a member chain (`a.b.c`) whose root identifier is a binding imported from a package that is not `@better-effect/*`, not relative (`./`, `../`) and not a `node:` builtin. Counted per normalised callee text (`stripe.charges.create`). Files in an `airlocks` directory are not judged (raw calls belong there).
+- Raw library call: a call whose callee is a member chain (`a.b.c`) whose root identifier is a binding imported from a package that is not `@better-effect/*`, not relative (`./`, `../`) and not a `node:` builtin. Counted per normalised callee text (`stripe.charges.create`). Files in an `airlocks` directory are not judged (raw calls belong there). The rule has no type checker (it must give the same answer in every host), so it is not counted when the last member name matches `is` plus a capital letter (the TypeScript naming of type predicates, for example `ts.isIdentifier`) or is listed in `pureMembers`. In a test file (`isTestFile`) a call rooted at a binding imported from `@rstest/core` (`rs.spyOn`, `it.each`, `expect.*`) is not counted either.
 - Counting: occurrences are counted in lint order across all files linted by one process (kit program-registry; the registry is reset between test cases), in source order within a file. Both messages are reported on every occurrence from the `minRepeats`-th on (the third, the fourth, ...), with `{{count}}` the running number; the earlier ones stay silent. `repeatedPolicy` is reported on the outermost wrapper call, `repeatedRawCall` on the callee member expression, each covering its text.
 - Policy files are exempt: a file is a policy file when its base name without extension, or one of its directory names, equals an entry of `policyFiles`. Occurrences there are neither reported nor counted (they are the extracted home).
 - Hosts: oxlint and rslint may lint files in separate workers, so the cross-file count there can be lower than in ESLint; the in-file count is identical everywhere. `better-effect check` gives the same answer in all cases.
@@ -268,4 +268,25 @@ declare const x: never;
 export const s1 = shield(timeout(x, 800));
 export const s2 = shield(timeout(x, 800));
 export const s3 = shield(timeout(x, 800));
+```
+
+```gherkin
+@rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
+Scenario: valid, type predicate calls and listed pure members are not counted
+  Given three `ts.isIdentifier(node)` calls, three `ts.forEachChild(node, visit)` calls, or three calls of a member named in the `pureMembers` option
+  Then nothing is reported, and three `ts.createSourceFile(...)` calls are still reported on the third
+```
+
+```gherkin
+@rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
+Scenario: rstest calls are not counted in a test file
+  Given three `rs.spyOn(...)` calls and three `rs.restoreAllMocks()` calls in `src/x.spec.ts`
+  Then nothing is reported; the same calls in `src/x.ts` are reported on the third, and a call of another library in a test file is reported on the third
+```
+
+```gherkin
+@rule:suggest-extract @phase3 @catalogue:46 @fix:none @QG-11 @DL-42
+Scenario: invalid pureMembers values are rejected by the schema
+  Given the option objects `{ pureMembers: [''] }` and `{ pureMembers: 'forEachChild' }`
+  Then each is rejected, and `{ pureMembers: ['forEachChild'] }` is accepted
 ```

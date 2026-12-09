@@ -3,14 +3,7 @@ import path from 'node:path';
 import { ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import {
-  isComputedPropertyName,
-  isMethodDeclaration,
-  isPrivateIdentifier,
-  isTypeAliasDeclaration,
-  modifierFlagsOf,
-  nameOfDeclaration,
-} from './airlocks/ts-nodes.ts';
+import { baseCompilerOptions, programOf } from './typescript-source.ts';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
 import {
   AMBIENT_TYPE_ROOT,
@@ -205,19 +198,14 @@ export function checkedEntries(root: string): Result<readonly ApiEntry[], ApiChe
 }
 
 function compilerOptions(root: string): Result<ts.CompilerOptions, ApiCheckError> {
-  const read = ts.readConfigFile(path.join(root, 'tsconfig.base.json'), (file) =>
-    ts.sys.readFile(file),
-  );
-  const config: unknown = read.config;
-  const raw = read.error === undefined && isRecord(config) ? config['compilerOptions'] : undefined;
-  const converted = isRecord(raw) ? ts.convertCompilerOptionsFromJson(raw, root) : undefined;
-  if (converted === undefined || converted.errors.length > 0) {
+  const base = baseCompilerOptions(root);
+  if (base === undefined) {
     return failed(
       `tsconfig.base.json not found or not valid in ${root}: the API check reads its compilerOptions`,
     );
   }
   return ok({
-    ...converted.options,
+    ...base,
     types: [...AMBIENT_TYPES],
     typeRoots: [AMBIENT_TYPE_ROOT],
     noEmit: true,
@@ -314,16 +302,16 @@ function isOwnMethod(
   node: ts.Declaration,
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
-  if (!ts.isMethodSignature(node) && !isMethodDeclaration(node)) return false;
-  return owners.has(node.parent) && !isHidden(node) && !isPrivateIdentifier(node.name);
+  if (!ts.isMethodSignature(node) && !ts.isMethodDeclaration(node)) return false;
+  return owners.has(node.parent) && !isHidden(node) && !ts.isPrivateIdentifier(node.name);
 }
 
 function isOwnStaticMethod(
   node: ts.Declaration,
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
-  const isStatic = (modifierFlagsOf(node) & ts.ModifierFlags.Static) !== 0;
-  return isStatic && isOwnMethod(node, owners) && !isComputedPropertyName(node.name);
+  const isStatic = (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0;
+  return isStatic && isOwnMethod(node, owners) && !ts.isComputedPropertyName(node.name);
 }
 
 function keptMethods(
@@ -335,7 +323,7 @@ function keptMethods(
   return reader.checker.getPropertiesOfType(type).flatMap((member) => {
     const method = member.declarations?.find(keeps);
     if (method === undefined) return [];
-    const name = `${exportName}.${nameOfDeclaration(method)?.getText() ?? member.name}`;
+    const name = `${exportName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
     return signaturesOf(reader, { exportName, name }, 'method', member);
   });
 }
@@ -347,7 +335,7 @@ function methodSignatures(
   withStatics: boolean,
 ): readonly PublicSignature[] {
   const owners = new Set<ts.Node>(
-    (symbol.declarations ?? []).map((node) => (isTypeAliasDeclaration(node) ? node.type : node)),
+    (symbol.declarations ?? []).map((node) => (ts.isTypeAliasDeclaration(node) ? node.type : node)),
   );
   const { checker } = reader;
   const declared = checker.getDeclaredTypeOfSymbol(symbol);
@@ -431,7 +419,7 @@ export function readPublicApi(
   const options = compilerOptions(root);
   if (options.kind !== 'ok') return options;
   const host = reusable === undefined ? undefined : hostReusing(options.value, reusable);
-  const program = ts.createProgram(
+  const program = programOf(
     entries.map((entry) => entry.file),
     options.value,
     host,

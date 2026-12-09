@@ -14,10 +14,10 @@ import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { panic, settleSync } from '@better-effect/kernel';
-import ts from 'typescript';
 import { SOURCE_CONDITION } from '../lint-api.ts';
 import type { ApiEntry } from '../lint-api.ts';
 import { ManifestError, buildManifest, main, renderLlms } from '../llms.ts';
+import { baseCompilerOptions, programOf } from '../typescript-source.ts';
 import type { ApiManifest, ManifestExport } from '../llms.ts';
 import { entriesOk } from './support/lint-api-entries.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
@@ -234,15 +234,9 @@ function valuesOf(manifest: ApiManifest): Readonly<Record<string, unknown>> {
 }
 
 function checkerNames(entries: readonly ApiEntry[]): ReadonlyMap<string, readonly string[]> {
-  const read = ts.readConfigFile(path.join(REPO_ROOT, 'tsconfig.base.json'), (file) =>
-    ts.sys.readFile(file),
-  );
-  const config: unknown = read.config;
-  const raw = isRecord(config) ? config['compilerOptions'] : undefined;
-  const { options } = ts.convertCompilerOptionsFromJson(raw, REPO_ROOT);
-  const program = ts.createProgram(
+  const program = programOf(
     entries.map((entry) => entry.file),
-    options,
+    baseCompilerOptions(REPO_ROOT) ?? {},
   );
   const checker = program.getTypeChecker();
   return new Map(
