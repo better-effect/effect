@@ -112,11 +112,29 @@ export interface LintFix {
   readonly text: string;
 }
 
+function readingOnce(ports: Ports): Ports {
+  const texts = new Map<string, string>();
+  return {
+    ...ports,
+    fs: {
+      ...ports.fs,
+      readText: async (path) => {
+        const known = texts.get(path);
+        if (known !== undefined) return known;
+        const text = await ports.fs.readText(path);
+        texts.set(path, text);
+        return text;
+      },
+    },
+  };
+}
+
 export async function lintFixes(
   cwd: string,
-  ports: Ports,
+  uncached: Ports,
   scope: readonly string[],
 ): Promise<ReadonlyMap<string, LintFix>> {
+  const ports = readingOnce(uncached);
   const { presets } = await detectPresets(cwd, ports, scope);
   const eslint = await sourceLinter(cwd, true, scope.length > 0, presets);
   const inputs = scope.length === 0 ? [resolve(cwd)] : scope.map((entry) => resolve(cwd, entry));
