@@ -5,6 +5,7 @@ import type { SpawnSyncReturns } from 'node:child_process';
 import { airlock, err, ok, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { ScriptIoError } from '../script-io-error.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const CAPTURE_LIMIT = 67_108_864;
 export const STANDARD_INPUT = 0;
@@ -25,7 +26,7 @@ const failing = (command: string): Airlock<ScriptIoError> =>
   airlock({
     classify: (thrown) =>
       new ScriptIoError({
-        message: `${command}: ${thrown instanceof Error ? thrown.message : String(thrown)}`,
+        message: `${command}: ${errorMessage(thrown)}`,
       }),
     retryOnError: false,
   });

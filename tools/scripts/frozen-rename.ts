@@ -1,6 +1,6 @@
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { git, mergeTree } from './airlocks/git.ts';
+import { git, mergeTree, SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import { frozenChanges, readDiffEndpoints } from './frozen-diff.ts';
 import { entryOf, mergeBase, refuse, sameEntry } from './frozen-history.ts';
 import type { GateFailure, TreeEntry } from './frozen-history.ts';
@@ -26,8 +26,6 @@ export type { Rename, Unexplained } from './rename-text.ts';
 
 export const RENAME_PASS_NOTICE = 'frozen paths changed only by Rename-only trailers';
 export const RENAME_FAIL_HEADING = 'frozen paths changed beyond the Rename-only trailers:';
-
-const SHORT_SHA_LENGTH = 7;
 
 export type RenameFailure = GateFailure;
 

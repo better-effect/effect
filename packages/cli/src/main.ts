@@ -14,6 +14,7 @@ import type { DetectEnv } from './polish/launchers.ts';
 import { REPORT_DIR } from './report.ts';
 import { choosePolish } from './upgrade/polish-choice.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
+import { propertyOf } from '@better-effect/kernel/guards';
 
 const NO_ENV: DetectEnv = Object.freeze({});
 
@@ -74,10 +75,6 @@ const SITE_OUTCOMES: readonly string[] = Object.freeze([
   'defaulted',
   'fallback',
 ]);
-
-function propertyOf(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
-}
 
 function sitesLine(report: string): string {
   const parsed: unknown = JSON.parse(report);

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isRecord } from '@better-effect/kernel/guards';
 import {
   pathExists,
   readJsonFile,
@@ -12,7 +13,6 @@ import {
   DEFAULT_ALLOW_FILE,
   DEFAULT_UPSTREAM,
   describeFailure,
-  isRecord,
   loadAllowed,
   loadSize,
   parseArgs,

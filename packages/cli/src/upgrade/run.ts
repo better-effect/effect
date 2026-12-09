@@ -43,10 +43,6 @@ export interface Run {
   before?: BeforeWorktree;
 }
 
-export function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
 export function newRun(options: UpgradeOptions, ports: Ports, stages: UpgradeStages): Run {
   return {
     options,
@@ -91,6 +87,6 @@ export async function writeRecord(run: Run, code: ExitCode): Promise<void> {
   await writeAtomic(
     run.ports,
     join(run.reportRoot, 'upgrade.json'),
-    `${JSON.stringify(portable.scrub(record), null, 2)}\n`,
+    `${portable.scrubJson(JSON.stringify(record, null, 2))}\n`,
   );
 }

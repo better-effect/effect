@@ -73,7 +73,12 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
       out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
     }
   }
-  return out;
+  return Object.freeze({
+    recommended: Object.freeze(out.recommended),
+    strict: Object.freeze(out.strict),
+    'migrate-from-effect': Object.freeze(out['migrate-from-effect']),
+    typed: Object.freeze(out.typed),
+  });
 }
 
 export const presets: Presets = Object.freeze(buildPresets(CATALOGUE));
@@ -205,9 +210,12 @@ function switchedOn(
     if (row?.kind !== 'borrowed' || row.status !== 'built' || !row.presets.includes(name)) {
       continue;
     }
-    out[rule.id] = rule.options.length === 0 ? rule.level : [rule.level, ...rule.options];
+    out[rule.id] =
+      rule.options.length === 0
+        ? rule.level
+        : Object.freeze<[RuleLevel, ...unknown[]]>([rule.level, ...rule.options]);
   }
-  return out;
+  return Object.freeze(out);
 }
 
 function coreBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
@@ -226,22 +234,22 @@ function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
   const typescriptRules = typescriptBorrowedRules(name);
   if (Object.keys(typescriptRules).length === 0) return [];
   return [
-    {
+    Object.freeze({
       name: `${PLUGIN_PREFIX}/${name}/typescript`,
       files: BORROWED_TYPESCRIPT_FILES,
-      plugins: { [PLUGIN_PREFIX]: plugin },
-      rules: typescriptRules,
-    },
+      plugins: Object.freeze({ [PLUGIN_PREFIX]: plugin }),
+      rules: Object.freeze(typescriptRules),
+    }),
   ];
 }
 
 function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
   return [
-    {
+    Object.freeze({
       name: `${PLUGIN_PREFIX}/${name}`,
-      plugins: { [PLUGIN_PREFIX]: plugin },
-      rules: { ...presets[name], ...coreBorrowedRules(name) },
-    },
+      plugins: Object.freeze({ [PLUGIN_PREFIX]: plugin }),
+      rules: Object.freeze({ ...presets[name], ...coreBorrowedRules(name) }),
+    }),
     ...typescriptEntries(name),
   ];
 }
