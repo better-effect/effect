@@ -1,7 +1,9 @@
+import { isArray } from '@better-effect/kernel/guards';
 import { isRecord, literalOf, parentOf, rangeOf, stringTextOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { coreExportOf, isFunctionNode } from './core-ops.ts';
 import type { CoreNames } from './core-ops.ts';
+import { listOf } from './node-guards.ts';
 
 /** The discriminant key this rule hunts. */
 const UNDERSCORE_TAG = '_tag';
@@ -120,11 +122,7 @@ function isRecoverHandler(fn: NodeRecord, names: CoreNames): boolean {
   const call = parentOf(handlers);
   if (call?.['type'] !== 'CallExpression') return false;
   const args = call['arguments'];
-  return (
-    Array.isArray(args) &&
-    (args as readonly unknown[])[1] === handlers &&
-    coreExportOf(call['callee'], names) === 'recover'
-  );
+  return isArray(args) && args[1] === handlers && coreExportOf(call['callee'], names) === 'recover';
 }
 
 /** True when identifier `name` read at `node` is the first parameter of a `recover` handler. */
@@ -132,9 +130,7 @@ function isHandlerParam(node: NodeRecord, name: string, names: CoreNames): boole
   let ancestor = parentOf(node);
   while (ancestor !== undefined) {
     if (isFunctionNode(ancestor)) {
-      const params: readonly unknown[] = Array.isArray(ancestor['params'])
-        ? (ancestor['params'] as readonly unknown[])
-        : [];
+      const params = listOf(ancestor['params']);
       const index = params.findIndex((param) => isRecord(param) && param['name'] === name);
       if (index === 0) return isRecoverHandler(ancestor, names);
       if (index > 0) return false;

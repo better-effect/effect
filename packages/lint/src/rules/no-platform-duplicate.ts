@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Context, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -214,8 +215,8 @@ export const noPlatformDuplicateRule: YagniRule = defineYagniRule({
       Program(program: Node): void {
         core = coreNames(program);
         const body = asRecord(program)['body'];
-        if (!Array.isArray(body)) return;
-        for (const statement of body as readonly unknown[]) {
+        if (!isArray(body)) return;
+        for (const statement of body) {
           if (isRecord(statement) && statement['type'] === 'ImportDeclaration') handle(statement);
         }
       },

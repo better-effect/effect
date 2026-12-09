@@ -3,6 +3,7 @@ import { asNode, identifierName, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isDocBlock } from './doc-shape.ts';
 import type { NoCommentsOptions } from './options.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 export const DEFAULT_EXPORT_NAME = 'default';
 
@@ -26,7 +27,7 @@ export function publicNamesOf(options: NoCommentsOptions, filename: string): Rea
 function namesOfDeclaration(node: NodeRecord): readonly string[] {
   if (node['type'] === 'VariableDeclaration') {
     const declarations = node['declarations'];
-    const list: readonly unknown[] = Array.isArray(declarations) ? declarations : [];
+    const list: readonly unknown[] = listOf(declarations);
     return list.flatMap((declarator) => {
       const name = isRecord(declarator) ? identifierName(declarator['id']) : undefined;
       return name === undefined ? [] : [name];

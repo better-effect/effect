@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -37,8 +38,8 @@ export const noIgnoredOutcomeRule: YagniRule = defineYagniRule({
     const isProducer = (node: unknown): boolean => {
       if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
       if (coreExportOf(node['callee'], names) === 'run') return true;
-      if (!isUseCall(node) || !Array.isArray(node['arguments'])) return false;
-      const inner = (node['arguments'] as readonly unknown[])[0];
+      if (!isUseCall(node) || !isArray(node['arguments'])) return false;
+      const inner = node['arguments'][0];
       return (
         isRecord(inner) &&
         inner['type'] === 'CallExpression' &&

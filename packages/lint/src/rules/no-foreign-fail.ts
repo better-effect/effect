@@ -1,7 +1,7 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { asNode, asRecord, isRecord, parentOf } from '../kit/ast.ts';
+import { asNode, asRecord, firstOf, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   accessOfParam,
@@ -44,7 +44,7 @@ function opNameOf(body: NodeRecord): string {
   const build = parentOf(body);
   const factory = build === undefined ? undefined : build['callee'];
   const args = isRecord(factory) ? factory['arguments'] : undefined;
-  const first: unknown = Array.isArray(args) ? args[0] : undefined;
+  const first = firstOf(args);
   return isRecord(first) && typeof first['value'] === 'string' ? first['value'] : UNNAMED_OP;
 }
 

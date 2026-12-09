@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import { childNodes, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isContextCallee } from '../../kit/core-ops.ts';
@@ -13,8 +14,8 @@ function isFailCall(node: unknown, access: OpContextAccess): boolean {
 
 /** True when the block ends with `return fail(...)`. */
 export function endsWithReturnedFail(block: unknown, access: OpContextAccess): boolean {
-  if (!isRecord(block) || !Array.isArray(block['body'])) return false;
-  const body = block['body'] as readonly unknown[];
+  if (!isRecord(block) || !isArray(block['body'])) return false;
+  const body = block['body'];
   const last = body[body.length - 1];
   return (
     isRecord(last) && last['type'] === 'ReturnStatement' && isFailCall(last['argument'], access)

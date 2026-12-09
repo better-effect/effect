@@ -1,5 +1,5 @@
 import type { Fix, Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, isRecord, nodesOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   beCallee,
@@ -13,6 +13,7 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { scopeOf, variableNamed } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
+import { listOf } from '../kit/node-guards.ts';
 
 const STREAM_HELPERS: readonly string[] = ['forEach', 'mapOp'];
 
@@ -92,7 +93,7 @@ export const noUseInStreamCallbackRule: YagniRule = defineYagniRule({
       if (body['type'] !== 'BlockStatement') {
         return { found: unwrap(body), expressionBody: true, alone: true };
       }
-      const statements = Array.isArray(body['body']) ? (body['body'] as readonly unknown[]) : [];
+      const statements = listOf(body['body']);
       for (const statement of statements) {
         if (!isRecord(statement) || statement['type'] !== 'ReturnStatement') continue;
         const found = unwrap(statement['argument']);
@@ -130,9 +131,7 @@ export const noUseInStreamCallbackRule: YagniRule = defineYagniRule({
       const { found, expressionBody, alone } = returnedUse(body);
       if (found === undefined) return;
       const { call, whole } = found;
-      const args = Array.isArray(call['arguments'])
-        ? (call['arguments'] as readonly NodeRecord[])
-        : [];
+      const args = nodesOf(call['arguments']);
       const candidate: NodeRecord | undefined = args.length === 1 ? args[0] : undefined;
       const only = alone && candidate?.['type'] !== 'SpreadElement' ? candidate : undefined;
       if (only === undefined) {
@@ -162,7 +161,7 @@ export const noUseInStreamCallbackRule: YagniRule = defineYagniRule({
         const callee = beCallee(call['callee'], names, namespaces);
         if (callee?.pkg !== 'stream' || !STREAM_HELPERS.includes(callee.name)) return;
         const args = call['arguments'];
-        const callback: unknown = Array.isArray(args) ? (args as readonly unknown[])[1] : undefined;
+        const callback = listOf(args)[1];
         if (isRecord(callback) && isFunctionNode(callback)) check(callback);
       },
     };

@@ -1,11 +1,12 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { asRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { projectRelativePath } from '../kit/generated.ts';
 import { messagesOf } from '../catalogue.ts';
+import { propertyKeyName } from '../kit/options.ts';
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
@@ -23,14 +24,6 @@ export function isEdgePath(path: string, edgeFiles: readonly string[]): boolean 
 /** Milliseconds as a numeric literal, with `_` thousands separators from 1000 up. */
 export function formatMs(ms: number): string {
   return String(ms).replace(/\B(?=(\d{3})+(?!\d))/g, '_');
-}
-
-function keyName(property: NodeRecord): string | undefined {
-  if (property['type'] !== 'Property' || property['computed'] === true) return undefined;
-  const key = property['key'];
-  if (!isRecord(key)) return undefined;
-  const name = key['type'] === 'Identifier' ? key['name'] : key['value'];
-  return typeof name === 'string' ? name : undefined;
 }
 
 /** Options of `require-abandon-after`. */
@@ -120,7 +113,13 @@ export const requireAbandonAfterRule: YagniRule = defineYagniRule({
       }
       if (second['type'] !== 'ObjectExpression') return undefined;
       const properties = second['properties'] as readonly NodeRecord[];
-      if (properties.some((property) => keyName(property) === 'abandonAfter')) return undefined;
+      if (
+        properties.some(
+          (property) =>
+            property['computed'] !== true && propertyKeyName(property) === 'abandonAfter',
+        )
+      )
+        return undefined;
       if (properties.some((property) => property['type'] === 'SpreadElement')) {
         return { fix: undefined };
       }

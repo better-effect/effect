@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, childNodes, isRecord, stringTextOf } from '../../kit/ast.ts';
+import { asRecord, childNodes, firstOf, isRecord, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../../kit/better-effect-imports.ts';
 import { taggedHeritage } from '../../kit/failure-tag.ts';
@@ -46,7 +46,7 @@ function addTaggedClasses(
     const call = heritageOf(cls, program);
     if (name === undefined || call === undefined) continue;
     const args = call['arguments'];
-    const first: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
+    const first = firstOf(args);
     found.set(name, { tag: stringTextOf(first), derived: false });
   }
 }

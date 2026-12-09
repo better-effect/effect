@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Scope } from '@oxlint/plugins';
 import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -15,9 +16,9 @@ function isFailureType(type: unknown, classes: ReadonlyMap<string, FailureClass>
   if (type['type'] === 'TSUnionType') {
     const members = type['types'];
     return (
-      Array.isArray(members) &&
+      isArray(members) &&
       members.length > 0 &&
-      (members as readonly unknown[]).every((member) => isFailureType(member, classes))
+      members.every((member) => isFailureType(member, classes))
     );
   }
   if (type['type'] !== 'TSTypeReference') return false;

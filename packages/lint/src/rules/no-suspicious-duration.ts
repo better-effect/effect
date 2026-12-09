@@ -12,6 +12,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { isImportedCallee } from '../kit/imports.ts';
 import { propertyKeyName } from '../kit/options.ts';
 import { thousandfold } from './no-suspicious-duration/seconds.ts';
+import { listOf } from '../kit/node-guards.ts';
 
 /** Numbers below this many milliseconds are reported as probably meant in seconds. */
 export const DEFAULT_MIN_MS = 50;
@@ -142,9 +143,7 @@ export const noSuspiciousDurationRule: YagniRule = defineYagniRule({
           }
         };
         const visitCall = (call: NodeRecord): void => {
-          const args = Array.isArray(call['arguments'])
-            ? (call['arguments'] as readonly unknown[])
-            : [];
+          const args = listOf(call['arguments']);
           const callee = call['callee'];
           const exported = importedExport(callee);
           if (exported === 'sleep' || (exported === undefined && isContextSleep(callee)))

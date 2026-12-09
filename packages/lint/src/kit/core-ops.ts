@@ -1,5 +1,6 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Context, Node } from '@oxlint/plugins';
-import { asRecord, declaratorsOf, isRecord, parentOf, rangeOf } from './ast.ts';
+import { asRecord, declaratorsOf, enclosing, firstOf, isRecord, parentOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { isImportedCallee } from './imports.ts';
 
@@ -11,11 +12,11 @@ export type CoreNames = ReadonlyMap<string, string>;
 /** Specifier records of the value imports of `@better-effect/core` (type-only declarations skipped). */
 function coreSpecifiers(program: Node): readonly NodeRecord[] {
   const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return [];
+  if (!isArray(body)) return [];
   const found: NodeRecord[] = [];
-  for (const statement of body as readonly unknown[]) {
-    if (isCoreValueImport(statement) && Array.isArray(statement['specifiers'])) {
-      found.push(...(statement['specifiers'] as readonly unknown[]).filter(isRecord));
+  for (const statement of body) {
+    if (isCoreValueImport(statement) && isArray(statement['specifiers'])) {
+      found.push(...statement['specifiers'].filter(isRecord));
     }
   }
   return found;
@@ -100,8 +101,8 @@ export function accessOfParam(param: unknown, member: string): OpContextAccess |
     const name = String(param['name']);
     return { text: `${name}.${member}`, kind: 'member', name };
   }
-  if (param['type'] !== 'ObjectPattern' || !Array.isArray(param['properties'])) return undefined;
-  for (const property of param['properties'] as readonly unknown[]) {
+  if (param['type'] !== 'ObjectPattern' || !isArray(param['properties'])) return undefined;
+  for (const property of param['properties']) {
     const name = destructuredName(property, member);
     if (name !== undefined) return { text: name, kind: 'destructured', name };
   }
@@ -112,7 +113,7 @@ export function accessOfParam(param: unknown, member: string): OpContextAccess |
 export function isOpBody(fn: NodeRecord, names: CoreNames): boolean {
   const call = parentOf(fn);
   const args = call?.['arguments'];
-  if (call === undefined || !Array.isArray(args) || args[0] !== fn || !isOpBuild(call, names)) {
+  if (call === undefined || !isArray(args) || args[0] !== fn || !isOpBuild(call, names)) {
     return false;
   }
   const factory = call['callee'];
@@ -122,7 +123,7 @@ export function isOpBody(fn: NodeRecord, names: CoreNames): boolean {
 /** How the context parameter of a body function exposes `use` (or any named member), by parameter shape. */
 export function contextAccessOf(fn: NodeRecord, member = 'use'): OpContextAccess | undefined {
   const params = fn['params'];
-  return accessOfParam(Array.isArray(params) ? (params[0] as unknown) : undefined, member);
+  return accessOfParam(firstOf(params), member);
 }
 
 /**
@@ -156,12 +157,7 @@ export function opContextAt(node: NodeRecord, names: CoreNames): OpContextAccess
 
 /** Nearest enclosing function, or undefined at module top level. */
 export function enclosingFunction(node: NodeRecord): NodeRecord | undefined {
-  let current = parentOf(node);
-  while (current !== undefined) {
-    if (isFunctionNode(current)) return current;
-    current = parentOf(current);
-  }
-  return undefined;
+  return enclosing(node, isFunctionNode);
 }
 
 /** Name of a declarator initialised by an `airlock(...)` call. */
@@ -178,8 +174,8 @@ function airlockDeclaratorName(declarator: unknown, names: CoreNames): string | 
 export function airlockWrappers(program: Node, names: CoreNames): ReadonlySet<string> {
   const wrappers = new Set<string>();
   const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return wrappers;
-  for (const statement of body as readonly unknown[]) {
+  if (!isArray(body)) return wrappers;
+  for (const statement of body) {
     for (const declarator of declaratorsOf(statement)) {
       const name = airlockDeclaratorName(declarator, names);
       if (name !== undefined) wrappers.add(name);
@@ -197,7 +193,7 @@ export function isAirlockCallback(
   const call = parentOf(fn);
   const args = call?.['arguments'];
   if (call === undefined || call['type'] !== 'CallExpression') return false;
-  if (!Array.isArray(args) || args[0] !== fn) return false;
+  if (!isArray(args) || args[0] !== fn) return false;
   const callee = call['callee'];
   if (!isRecord(callee)) return false;
   if (callee['type'] === 'Identifier') return wrappers.has(String(callee['name']));

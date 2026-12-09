@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, firstOf, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { contextAccessOf, coreNames, enclosingFunction, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
@@ -27,7 +27,7 @@ function catchProperty(call: NodeRecord): NodeRecord | undefined {
 /** The function-expression callback passed to a one-argument call, or undefined. */
 function catchCallback(call: NodeRecord): NodeRecord | undefined {
   const args: unknown = call['arguments'];
-  const callback: unknown = Array.isArray(args) ? args[0] : undefined;
+  const callback = firstOf(args);
   if (!isRecord(callback)) return undefined;
   const isFunction =
     callback['type'] === 'ArrowFunctionExpression' || callback['type'] === 'FunctionExpression';
@@ -58,7 +58,7 @@ export function reportedCatchCall(call: NodeRecord, names: CoreNames): boolean {
   const access = failAccessAt(call, names);
   if (access === undefined || !bodyYieldsFail(callback['body'], access)) return false;
   const params = callback['params'];
-  const first: unknown = Array.isArray(params) ? params[0] : undefined;
+  const first = firstOf(params);
   return !narrowsCaught(callback['body'], nameOfParam(first));
 }
 
@@ -103,7 +103,7 @@ export const noCatchAllInOpRule: YagniRule = defineYagniRule({
           return;
         }
         const params = callback['params'];
-        const first: unknown = Array.isArray(params) ? params[0] : undefined;
+        const first = firstOf(params);
         const suggestion =
           first === undefined
             ? undefined
