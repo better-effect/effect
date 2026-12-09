@@ -14,7 +14,7 @@ Status: skeleton — no public API yet.
 
 `better-effect check` and `check --fix` choose the lint presets from the files in scope. If no file in scope imports `effect` or `@effect/*`, the run uses `strict`. If one file in scope imports it, the run uses `migrate-from-effect` and `strict` together. The step 1 fixes and the agent step use the same rule.
 
-Scope is the whole project, or the `files` arguments of `check --fix`. A plain file in scope gets `strict` even when another file of the project imports Effect. The `upgrade` command runs its check stage with `migrate-from-effect` only.
+Scope is the whole project, or the `files` arguments of `check --fix`. A plain file in scope gets `strict` even when another file of the project imports Effect. The `upgrade` command runs its check stage with `migrate-from-effect` only. When the CLI runs the agent step, each check runs in a child process that has no file arguments, so its presets come from the whole project.
 
 The presets that ran are named in three places:
 
