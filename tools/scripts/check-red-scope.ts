@@ -3,7 +3,7 @@ import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { settleSync } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import { git } from './airlocks/git.ts';
+import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import { isFrozenPath, nulPaths } from './frozen-diff.ts';
 import {
   describeOutcome,
@@ -22,7 +22,6 @@ export const DEFAULT_BASE_REF = 'origin/main';
 const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
 const ENV_BODY = 'PR_BODY';
 const ENV_BASE = 'RED_SCOPE_BASE';
-const SHORT_SHA_LENGTH = 7;
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
 const GENERATED_ATTRIBUTE = 'linguist-generated';

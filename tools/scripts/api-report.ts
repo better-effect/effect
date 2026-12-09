@@ -6,7 +6,7 @@ import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { ExtractorConfig, ExtractorLogLevel } from '@microsoft/api-extractor';
 import type { ExtractorMessage } from '@microsoft/api-extractor';
-import { gitDiff, invokeExtractor, readJsonFile } from './airlocks/api-report-io.ts';
+import { invokeExtractor } from './airlocks/api-report-io.ts';
 import { ApiReportUsageError } from './api-report-error.ts';
 import {
   API_REPORT_FOLDER,
@@ -17,8 +17,10 @@ import {
   WRITE_FLAG,
   WRITE_TARGET,
   field,
+  gitDiff,
   posix,
   projectRootOf,
+  readJsonFile,
   reportPathOf,
 } from './api-report-settings.ts';
 import { errorMessage } from '@better-effect/kernel/guards';

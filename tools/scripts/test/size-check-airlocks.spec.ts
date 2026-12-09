@@ -1,22 +1,20 @@
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import type { MeasureError, SizeCheckError } from '../size-check-error.ts';
+import type { MeasureError } from '../size-check-error.ts';
 import { valueOf } from './support/api-map-results.ts';
 
 const IO_PATH = path.resolve(import.meta.dirname, '../airlocks/size-check-io.ts');
-const BUDGETS_TEXT = '{"demo":{"entry":"dist/index.js"}}\n';
 const SETTINGS: { readonly external: readonly string[]; readonly target: string } = {
   external: [],
   target: 'es2022',
 };
 
 interface SizeCheckIo {
-  readonly readBudgetsFile: (file: string) => Promise<Result<string, SizeCheckError>>;
   readonly bundleSize: (
     entry: string,
     settings: { readonly external: readonly string[]; readonly target: string },
@@ -27,14 +25,13 @@ function isSizeCheckIo(value: unknown): value is SizeCheckIo {
   return (
     typeof value === 'object' &&
     value !== null &&
-    typeof Reflect.get(value, 'readBudgetsFile') === 'function' &&
     typeof Reflect.get(value, 'bundleSize') === 'function'
   );
 }
 
 async function loadIo(): Promise<SizeCheckIo> {
   const loaded: unknown = await import(pathToFileURL(IO_PATH).href);
-  return isSizeCheckIo(loaded) ? loaded : unreachable(`${IO_PATH} does not export the two doors`);
+  return isSizeCheckIo(loaded) ? loaded : unreachable(`${IO_PATH} does not export bundleSize`);
 }
 
 function errorOf<A, E>(result: Result<A, E>): E {
@@ -53,31 +50,6 @@ afterEach(() => {
 });
 
 describe('size check airlocks', () => {
-  it('[SIO-01] readBudgetsFile returns the text of an existing file (valid)', async () => {
-    const { readBudgetsFile } = await loadIo();
-    const file = path.join(root, 'budgets.json');
-    writeFileSync(file, BUDGETS_TEXT);
-    expect(valueOf(await readBudgetsFile(file))).toBe(BUDGETS_TEXT);
-  });
-
-  it('[SIO-02] a missing file gives a SizeCheckError with the raw read message (invalid)', async () => {
-    const { readBudgetsFile } = await loadIo();
-    const file = path.join(root, 'absent.json');
-    const error = errorOf(await readBudgetsFile(file));
-    expect(error.name).toBe('SizeCheckError');
-    expect(error.message).toMatch(/^ENOENT: no such file or directory/);
-    expect(error.message).toContain(file);
-  });
-
-  it('[SIO-03] a folder gives a SizeCheckError with the EISDIR message (exceptional)', async () => {
-    const { readBudgetsFile } = await loadIo();
-    const folder = path.join(root, 'folder.json');
-    mkdirSync(folder);
-    const error = errorOf(await readBudgetsFile(folder));
-    expect(error.name).toBe('SizeCheckError');
-    expect(error.message).toMatch(/^EISDIR/);
-  });
-
   it('[SIO-04] bundleSize gives the minified code and the raw size of a real entry (valid)', async () => {
     const { bundleSize } = await loadIo();
     const entry = path.join(root, 'entry.js');

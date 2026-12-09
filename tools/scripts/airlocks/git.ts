@@ -1,8 +1,8 @@
-import { execFileSync, spawnSync } from 'node:child_process';
-import { lstatSync, readlinkSync, realpathSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { lstatSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
-import { airlock, err, NamedError, ok, run } from '@better-effect/core';
-import type { Airlock, Result } from '@better-effect/core';
+import { airlock, airlockSync, err, NamedError, ok, run } from '@better-effect/core';
+import type { Airlock, Result, SyncResult } from '@better-effect/core';
 import { errorMessage } from '@better-effect/kernel/guards';
 
 export class GitError extends NamedError('GitError')<{ readonly message: string }> {}
@@ -23,7 +23,7 @@ export interface MergeCommits {
 }
 
 export const SHORT_SHA_LENGTH = 7;
-export const GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
+export const GIT_OUTPUT_LIMIT = 256 * 1024 * 1024;
 
 const EXECUTABLE_BITS = 0o111;
 const STATUS_YES = 0;
@@ -35,76 +35,79 @@ const failing = (): Airlock<GitError> =>
     retryOnError: false,
   });
 
+export interface GitOptions {
+  readonly input?: string | Buffer | undefined;
+  readonly env?: NodeJS.ProcessEnv | undefined;
+}
+
+export interface GitRun {
+  readonly status: number | null;
+  readonly stdout: Buffer;
+  readonly stderr: string;
+}
+
+export function gitRunSync(
+  cwd: string,
+  args: readonly string[],
+  options: GitOptions = {},
+): SyncResult<GitRun, GitError> {
+  const spawned = airlockSync(
+    () =>
+      spawnSync('git', [...args], {
+        cwd,
+        env: options.env,
+        input: options.input,
+        maxBuffer: GIT_OUTPUT_LIMIT,
+      }),
+    (thrown) => new GitError({ message: errorMessage(thrown) }),
+  );
+  if (spawned.kind !== 'ok') return spawned;
+  const { error, status, stdout, stderr } = spawned.value;
+  if (error !== undefined) return err(new GitError({ message: error.message }));
+  return ok({ status, stdout, stderr: stderr.toString('utf8').trim() });
+}
+
+export function gitBytesSync(
+  cwd: string,
+  args: readonly string[],
+  options: GitOptions = {},
+): SyncResult<Buffer, GitError> {
+  const ran = gitRunSync(cwd, args, options);
+  if (ran.kind !== 'ok') return ran;
+  if (ran.value.status === STATUS_YES) return ok(ran.value.stdout);
+  const { status, stderr } = ran.value;
+  const message =
+    stderr === '' ? `git ${args.join(' ')}: ended with status ${String(status)}` : stderr;
+  return err(new GitError({ message }));
+}
+
+export function gitSync(
+  cwd: string,
+  args: readonly string[],
+  options: GitOptions = {},
+): SyncResult<string, GitError> {
+  const bytes = gitBytesSync(cwd, args, options);
+  return bytes.kind === 'ok' ? ok(bytes.value.toString('utf8')) : bytes;
+}
+
 export async function git(
   cwd: string,
   args: readonly string[],
   input?: string,
 ): Promise<Result<string, GitError>> {
-  const call = failing();
-  return run(
-    call(() =>
-      execFileSync('git', [...args], {
-        cwd,
-        encoding: 'utf8',
-        input,
-        stdio: ['pipe', 'pipe', 'pipe'],
-        maxBuffer: GIT_OUTPUT_LIMIT,
-      }),
-    ),
-  );
+  return Promise.resolve(gitSync(cwd, args, { input }));
 }
 
-async function statusOf(
-  cwd: string,
-  args: readonly string[],
-): Promise<Result<number | null, GitError>> {
-  const probe = failing();
-  return run(probe(() => spawnSync('git', [...args], { cwd, stdio: 'ignore' }).status));
-}
-
-export async function gitSucceeds(
-  cwd: string,
-  args: readonly string[],
-): Promise<Result<boolean, GitError>> {
-  const status = await statusOf(cwd, args);
-  if (status.kind !== 'ok') return status;
-  if (status.value === STATUS_YES) return ok(true);
-  if (status.value === STATUS_NO) return ok(false);
-  const message = `git ${args.join(' ')}: ended with status ${String(status.value)}`;
+function succeeded(cwd: string, args: readonly string[]): SyncResult<boolean, GitError> {
+  const ran = gitRunSync(cwd, args);
+  if (ran.kind !== 'ok') return ran;
+  if (ran.value.status === STATUS_YES) return ok(true);
+  if (ran.value.status === STATUS_NO) return ok(false);
+  const message = `git ${args.join(' ')}: ended with status ${String(ran.value.status)}`;
   return err(new GitError({ message }));
 }
 
-export async function gitBlob(cwd: string, id: string): Promise<Result<Buffer, GitError>> {
-  const call = failing();
-  return run(
-    call(() =>
-      execFileSync('git', ['cat-file', 'blob', id], {
-        cwd,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        maxBuffer: GIT_OUTPUT_LIMIT,
-      }),
-    ),
-  );
-}
-
-export async function hashBytes(cwd: string, content: Buffer): Promise<Result<string, GitError>> {
-  const call = failing();
-  return run(
-    call(() =>
-      execFileSync('git', ['hash-object', '--stdin'], {
-        cwd,
-        input: content,
-        encoding: 'utf8',
-        maxBuffer: GIT_OUTPUT_LIMIT,
-      }).trim(),
-    ),
-  );
-}
-
-export async function mergeTree(
-  cwd: string,
-  commits: MergeCommits,
-): Promise<Result<TreeMerge, GitError>> {
+function merged(cwd: string, commits: MergeCommits): SyncResult<TreeMerge, GitError> {
   const args = [
     'merge-tree',
     '--write-tree',
@@ -114,21 +117,31 @@ export async function mergeTree(
     commits.ours,
     commits.theirs,
   ];
-  const call = failing();
-  const merged = await run(
-    call(() => spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: GIT_OUTPUT_LIMIT })),
-  );
-  if (merged.kind !== 'ok') return merged;
-  const { status, stdout, stderr } = merged.value;
+  const ran = gitRunSync(cwd, args);
+  if (ran.kind !== 'ok') return ran;
+  const { status, stdout, stderr } = ran.value;
   if (status !== STATUS_YES && status !== STATUS_NO) {
-    const detail = stderr.trim();
-    const reason = detail === '' ? `ended with status ${String(status)}` : detail;
+    const reason = stderr === '' ? `ended with status ${String(status)}` : stderr;
     return err(new GitError({ message: `git merge-tree: ${reason}` }));
   }
-  const [tree = '', ...names] = stdout.split('\0');
+  const [tree = '', ...names] = stdout.toString('utf8').split('\0');
   const firstBreak = names.indexOf('');
   const conflicted = firstBreak === -1 ? names : names.slice(0, firstBreak);
   return ok({ tree, conflicted });
+}
+
+export async function gitSucceeds(
+  cwd: string,
+  args: readonly string[],
+): Promise<Result<boolean, GitError>> {
+  return Promise.resolve(succeeded(cwd, args));
+}
+
+export async function mergeTree(
+  cwd: string,
+  commits: MergeCommits,
+): Promise<Result<TreeMerge, GitError>> {
+  return Promise.resolve(merged(cwd, commits));
 }
 
 export async function worktreeFile(
@@ -146,9 +159,4 @@ export async function worktreeFile(
       return { kind: 'file', executable: (stats.mode & EXECUTABLE_BITS) !== 0 };
     }),
   );
-}
-
-export async function realPath(file: string): Promise<Result<string, GitError>> {
-  const resolve = failing();
-  return run(resolve(() => realpathSync(file)));
 }

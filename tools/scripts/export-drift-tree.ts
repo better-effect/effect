@@ -1,8 +1,9 @@
 import path from 'node:path';
 import process from 'node:process';
 import { err, ok, settleSync } from '@better-effect/core';
-import type { Result, SyncResult } from '@better-effect/core';
-import { gitBytes, realFolder } from './airlocks/export-drift-io.ts';
+import type { Result } from '@better-effect/core';
+import { gitBytesSync } from './airlocks/git.ts';
+import { realPath } from './airlocks/script-io.ts';
 import { TreeError } from './export-drift-error.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
@@ -43,8 +44,9 @@ function refused(message: string, checkout: boolean): Result<never, TreeError> {
   return err(new TreeError({ message, checkout }));
 }
 
-function childEnvironment(): SyncResult<NodeJS.ProcessEnv, never> {
-  const listing = gitBytes({ args: ['rev-parse', '--local-env-vars'] });
+function childEnvironment(): Result<NodeJS.ProcessEnv, TreeError> {
+  const listing = gitBytesSync(process.cwd(), ['rev-parse', '--local-env-vars']);
+  if (listing.kind === 'failure') return refused(listing.error.message, false);
   if (listing.kind !== 'ok') return listing;
   const bound = listing.value.toString('utf8').split('\n');
   const inherited = Object.entries(process.env).filter(([name]) => !bound.includes(name));
@@ -55,10 +57,16 @@ function childEnvironment(): SyncResult<NodeJS.ProcessEnv, never> {
   });
 }
 
-function git(dir: string, args: readonly string[], input = ''): SyncResult<Buffer, never> {
+function git(dir: string, args: readonly string[], input = ''): Result<Buffer, TreeError> {
   const env = childEnvironment();
   if (env.kind !== 'ok') return env;
-  return gitBytes({ args: ['-C', dir, ...args], input, env: env.value });
+  const out = gitBytesSync(dir, args, { input, env: env.value });
+  return out.kind === 'failure' ? refused(out.error.message, true) : out;
+}
+
+function realFolder(folder: string): Result<string, TreeError> {
+  const real = realPath(folder);
+  return real.kind === 'failure' ? refused(real.error.message, true) : real;
 }
 
 function revision(dir: string, what: string): Result<string, TreeError> {

@@ -1,8 +1,8 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
 import { panic } from '@better-effect/core';
+import { gitSync } from './airlocks/git.ts';
 import { checkVocabulary } from './airlocks/vocabulary-io.ts';
 import { docOccurrences, subpathOccurrences } from './vocabulary-docs.ts';
 import { applyAllow, findBanned, formatFinding, isLive, matchesGlob } from './vocabulary-match.ts';
@@ -60,13 +60,13 @@ const LLMS_FILE: RegExp = /(^|\/)llms[^/]*\.txt$/u;
 const DOC_FILE: RegExp = /^docs\/.*\.md$/u;
 
 function trackedDocuments(root: string): readonly string[] {
-  const listed = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' });
-  if (listed.status !== 0) {
+  const listed = gitSync(root, ['ls-files', '-z']);
+  if (listed.kind !== 'ok') {
     return fail(
       `listing the tracked files failed in ${root}: the vocabulary check reads the tracked documents`,
     );
   }
-  return listed.stdout
+  return listed.value
     .split('\0')
     .filter((file) => DOC_FILE.test(file) || LLMS_FILE.test(file))
     .filter((file) => !matchesGlob(EXCLUDED_DOCS, file));

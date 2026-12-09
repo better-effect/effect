@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { settleSync } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { readJson } from '../airlocks/vocabulary-io.ts';
+import { parseJsonSync } from '../airlocks/script-io.ts';
 import { main, parseVocabulary, VocabularyError } from '../vocabulary-check.ts';
 import { useConsoleCapture } from './support/console.ts';
 import { useIsolatedGit } from './support/git-environment.ts';
@@ -70,7 +71,7 @@ describe('vocabulary check edges', () => {
     writeUnder(root, VOCABULARY, NOT_JSON);
     expect(await main([], root, TODAY)).toBe(EXIT_FAILED_INPUT);
     expect(output.errors).toHaveLength(1);
-    expect(output.errors[0]).toMatch(/^tools\/scripts\/vocabulary\.json is not valid JSON: .+/u);
+    expect(output.errors[0]).toBe(`${VOCABULARY} is not valid JSON`);
     expect(output.logs).toStrictEqual([]);
   });
 
@@ -99,9 +100,10 @@ describe('vocabulary check edges', () => {
 
   it('[V-37] [regression] parseVocabulary throws a VocabularyError, an Error named VocabularyError, synchronously (exceptional)', () => {
     expect(() => parseVocabulary(NOT_JSON)).toThrow(VocabularyError);
-    expect(() => parseVocabulary(NOT_JSON)).toThrow(
-      expect.objectContaining({ name: 'VocabularyError' }),
-    );
+    const settled = settleSync(() => parseVocabulary(NOT_JSON));
+    expect(
+      settled.kind === 'defect' && settled.defect instanceof Error ? settled.defect.name : '',
+    ).toBe('VocabularyError');
     expect(() => parseVocabulary(NOT_JSON)).toThrow(/is not valid JSON/u);
     expect(VocabularyError.prototype).toBeInstanceOf(Error);
   });
@@ -122,7 +124,7 @@ describe('vocabulary check edges', () => {
   });
 
   it('[V-40] tools:test and tools:vocabulary build core before they run (valid)', () => {
-    const read = readJson(readFileSync(PROJECT_FILE, 'utf8'));
+    const read = parseJsonSync(readFileSync(PROJECT_FILE, 'utf8'), 'project.json');
     expect(read.kind).toBe('ok');
     const project = read.kind === 'ok' ? read.value : undefined;
     expect(project).toHaveProperty('targets.test.dependsOn', CORE_BUILD);

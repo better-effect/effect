@@ -4,8 +4,8 @@ import { argv } from 'node:process';
 import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { gzip } from 'pako';
-import { parseJson } from './airlocks/script-io.ts';
-import { bundleSize, readBudgetsFile } from './airlocks/size-check-io.ts';
+import { parseJson, readText } from './airlocks/script-io.ts';
+import { bundleSize } from './airlocks/size-check-io.ts';
 import { MeasureError, SizeCheckError } from './size-check-error.ts';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
@@ -134,8 +134,9 @@ async function resolveRows(
   project: string,
   cwd: string,
 ): Promise<Result<readonly SizeRow[], SizeCheckError>> {
-  const text = await readBudgetsFile(path.resolve(cwd, options.budgets));
-  if (text.kind !== 'ok') return text;
+  const text = await readText(path.resolve(cwd, options.budgets), options.budgets);
+  if (text.kind === 'failure') return usageError(text.error.message);
+  if (text.kind !== 'ok') return panic(causeOf(text));
   const budgets = await parseBudgets(text.value);
   if (budgets.kind !== 'ok') return budgets;
   const exact = budgets.value.get(project);
