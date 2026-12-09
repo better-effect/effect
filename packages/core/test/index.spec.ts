@@ -36,7 +36,7 @@ const SCRATCH_PROJECT: ScratchProject = {
   baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
   tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
 };
-const ENTRY_NAME_COUNT = 42;
+const ENTRY_NAME_COUNT = 48;
 
 const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['AIRLOCK_RETRY_BASE', 'number'],
@@ -44,9 +44,14 @@ const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['AIRLOCK_RETRY_MAX_DELAY', 'number'],
   ['AIRLOCK_RETRY_TIMES', 'number'],
   ['DEFAULT_ABANDON_AFTER', 'number'],
+  ['DEFAULT_ATTEMPT', 'number'],
+  ['DEFAULT_CLOCK', 'object'],
+  ['DEFAULT_CONCURRENCY', 'string'],
+  ['DEFAULT_DETACH_GRACE', 'number'],
   ['DEFAULT_EXIT_TIMEOUT', 'number'],
   ['DEFAULT_ON_EXIT', 'string'],
   ['DEFAULT_RELEASE_DEADLINE_MS', 'number'],
+  ['DEFAULT_SIGNAL', 'object'],
   ['DEFAULT_SIGNALS', 'object'],
 ]);
 
@@ -61,6 +66,8 @@ const SOURCE_BINDINGS: [string, 'airlock' | 'scope'][] = [
   ['scope', 'scope'],
 ];
 
+const HOST_OBJECTS: readonly string[] = Object.freeze(['DEFAULT_CLOCK', 'DEFAULT_SIGNAL']);
+
 const REMOVED_NAMES: readonly string[] = [
   'runOrThrow',
   'OpFailure',
@@ -73,7 +80,6 @@ const INTERNAL_NAMES: readonly string[] = [
   'FailSignal',
   'invoke',
   'NEVER_ABORTED_SIGNAL',
-  'DEFAULT_CONCURRENCY',
   'MAX_SYNC_DEPTH',
   'LOSER_ABORT_MESSAGE',
   'linkAbort',
@@ -102,9 +108,15 @@ const WAVE_A_NAMES = [
   'AIRLOCK_RETRY_TIMES',
   'AbandonedWork',
   'DEFAULT_ABANDON_AFTER',
+  'DEFAULT_ATTEMPT',
+  'DEFAULT_CLOCK',
+  'DEFAULT_CONCURRENCY',
+  'DEFAULT_DETACH_GRACE',
   'DEFAULT_EXIT_TIMEOUT',
   'DEFAULT_ON_EXIT',
+  'DEFAULT_RANDOM',
   'DEFAULT_RELEASE_DEADLINE_MS',
+  'DEFAULT_SIGNAL',
   'DEFAULT_SIGNALS',
   'NamedError',
   'TimeoutLimitError',
@@ -145,7 +157,7 @@ function moduleUrl(path: string): string {
 }
 
 describe('core/index', () => {
-  it('[new] the entry exports exactly the 42 runtime names', async () => {
+  it('[new] the entry exports exactly the 48 runtime names', async () => {
     const keys = Object.keys(await entryNamespace()).toSorted();
     expect(keys).toStrictEqual([...WAVE_A_NAMES].toSorted());
     expect(keys).toHaveLength(ENTRY_NAME_COUNT);
@@ -202,7 +214,7 @@ describe('core/index', () => {
   it('[new] every exported default constant is a named constant with its documented value', async () => {
     const ns = await entryNamespace();
     const constants = Object.entries(ns)
-      .filter(([, value]) => typeof value !== 'function')
+      .filter(([name, value]) => typeof value !== 'function' && !HOST_OBJECTS.includes(name))
       .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
     expect(constants).toStrictEqual([
       ['AIRLOCK_RETRY_BASE', 100],
@@ -210,6 +222,9 @@ describe('core/index', () => {
       ['AIRLOCK_RETRY_MAX_DELAY', 2000],
       ['AIRLOCK_RETRY_TIMES', 3],
       ['DEFAULT_ABANDON_AFTER', Infinity],
+      ['DEFAULT_ATTEMPT', 1],
+      ['DEFAULT_CONCURRENCY', 'unbounded'],
+      ['DEFAULT_DETACH_GRACE', 30000],
       ['DEFAULT_EXIT_TIMEOUT', 10000],
       ['DEFAULT_ON_EXIT', 'abort'],
       ['DEFAULT_RELEASE_DEADLINE_MS', 30000],
