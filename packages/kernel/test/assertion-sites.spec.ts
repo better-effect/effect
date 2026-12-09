@@ -61,7 +61,7 @@ describe('type assertion sites', () => {
   });
 
   for (const [file, ceiling] of NEW_CEILINGS) {
-    it(`[new] ${file} holds at most ${String(ceiling)} type assertions`, () => {
+    it(`[regression] ${file} holds at most ${String(ceiling)} type assertions`, () => {
       expect(sources.some((source) => source.file === file)).toBe(true);
       expect(sitesIn(file)).toBeLessThanOrEqual(ceiling);
     });
@@ -74,7 +74,7 @@ describe('type assertion sites', () => {
     });
   }
 
-  it('[new] the kernel sources hold at most the assertions that the kernel decisions still need', () => {
+  it('[regression] the kernel sources hold at most the assertions that the kernel decisions still need', () => {
     const total = sources.flatMap((source) => assertionSitesOf(source.file, source.text)).length;
     expect(total).toBeLessThanOrEqual(TOTAL_CEILING);
   });

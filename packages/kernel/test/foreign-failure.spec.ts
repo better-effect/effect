@@ -50,7 +50,7 @@ async function takeForeignFail(error: Gone) {
 }
 
 describe('foreign failures', () => {
-  it('[new] a fail taken from another op ends the op as a defect', async () => {
+  it('[regression] a fail taken from another op ends the op as a defect', async () => {
     const outcome = await takeForeignFail(new Gone({ id: '1' }));
     expect(outcome.kind).toBe('defect');
   });
@@ -80,7 +80,7 @@ describe('foreign failures', () => {
     );
   });
 
-  it('[new] a foreign fail after a swallowed own fail is a defect that reports the own failure as lost', async () => {
+  it('[regression] a foreign fail after a swallowed own fail is a defect that reports the own failure as lost', async () => {
     const own = new Gone({ id: 'own' });
     const foreign = new Gone({ id: 'foreign' });
     const leak: Leak = {};
