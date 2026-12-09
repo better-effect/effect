@@ -28,6 +28,89 @@ export function renameOf(text: string): Rename | undefined {
   return valid ? { oldName, newName } : undefined;
 }
 
+const isQuote = (char: string): boolean => char === "'" || char === '"';
+const BACKSLASH = '\\';
+const BLOCK_COMMENT_END = '*/';
+
+function markTo(mask: Uint8Array, from: number, to: number): number {
+  mask.fill(1, from, Math.min(to, mask.length));
+  return to;
+}
+
+function endOfQuoted(text: string, start: number, quote: string): number {
+  let index = start + 1;
+  while (index < text.length && text[index] !== '\n') {
+    if (text[index] === BACKSLASH) index += 1;
+    else if (text[index] === quote) return index + 1;
+    index += 1;
+  }
+  return Math.min(index, text.length);
+}
+
+function endOfLine(text: string, start: number): number {
+  const end = text.indexOf('\n', start);
+  return end === -1 ? text.length : end;
+}
+
+function endOfBlock(text: string, start: number): number {
+  const end = text.indexOf(BLOCK_COMMENT_END, start + 2);
+  return end === -1 ? text.length : end + BLOCK_COMMENT_END.length;
+}
+
+function scanTemplate(text: string, start: number, mask: Uint8Array): number {
+  let index = start + 1;
+  let opaque = start;
+  while (index < text.length) {
+    const char = text[index];
+    if (char === BACKSLASH) {
+      index += 2;
+    } else if (char === '`') {
+      return markTo(mask, opaque, index + 1);
+    } else if (char === '$' && text[index + 1] === '{') {
+      markTo(mask, opaque, index + 2);
+      index = scanCode(text, index + 2, mask, true);
+      opaque = index;
+    } else {
+      index += 1;
+    }
+  }
+  return markTo(mask, opaque, index);
+}
+
+function opaqueEnd(text: string, index: number, mask: Uint8Array): number | undefined {
+  const char = text[index] ?? '';
+  const next = text[index + 1];
+  if (isQuote(char)) return markTo(mask, index, endOfQuoted(text, index, char));
+  if (char === '`') return scanTemplate(text, index, mask);
+  if (char === '/' && next === '/') return markTo(mask, index, endOfLine(text, index));
+  if (char === '/' && next === '*') return markTo(mask, index, endOfBlock(text, index));
+  return undefined;
+}
+
+function scanCode(text: string, from: number, mask: Uint8Array, nested: boolean): number {
+  let index = from;
+  let depth = 0;
+  while (index < text.length) {
+    const skipped = opaqueEnd(text, index, mask);
+    if (skipped !== undefined) {
+      index = skipped;
+      continue;
+    }
+    const char = text[index];
+    if (nested && char === '}' && depth === 0) return index + 1;
+    if (char === '{') depth += 1;
+    if (char === '}') depth -= 1;
+    index += 1;
+  }
+  return index;
+}
+
+function opaqueMask(text: string): Uint8Array {
+  const mask = new Uint8Array(text.length);
+  scanCode(text, 0, mask, false);
+  return mask;
+}
+
 export function applyRenames(text: string, renames: readonly Rename[]): string {
   if (renames.length === 0) return text;
   const replacement = new Map(renames.map((rename) => [rename.oldName, rename.newName]));
@@ -35,7 +118,10 @@ export function applyRenames(text: string, renames: readonly Rename[]): string {
     .toSorted((left, right) => right.length - left.length)
     .map((name) => name.replaceAll('$', String.raw`\$`));
   const pattern = new RegExp(`(?<![\\w$])(?:${names.join('|')})(?![\\w$])`, 'gu');
-  return text.replace(pattern, (name) => replacement.get(name) ?? name);
+  const mask = opaqueMask(text);
+  return text.replace(pattern, (name, offset: number) =>
+    mask[offset] === 1 ? name : (replacement.get(name) ?? name),
+  );
 }
 
 function linesOf(text: string): readonly string[] {

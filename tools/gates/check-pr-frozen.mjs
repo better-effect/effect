@@ -823,12 +823,90 @@ function renameOf(text) {
   const valid = parts.length === 2 && IDENTIFIER.test(oldName) && IDENTIFIER.test(newName) && oldName !== newName;
   return valid ? { oldName, newName } : void 0;
 }
+var isQuote = (char) => char === "'" || char === '"';
+var BACKSLASH = "\\";
+var BLOCK_COMMENT_END = "*/";
+function markTo(mask, from, to) {
+  mask.fill(1, from, Math.min(to, mask.length));
+  return to;
+}
+function endOfQuoted(text, start, quote) {
+  let index = start + 1;
+  while (index < text.length && text[index] !== "\n") {
+    if (text[index] === BACKSLASH) index += 1;
+    else if (text[index] === quote) return index + 1;
+    index += 1;
+  }
+  return Math.min(index, text.length);
+}
+function endOfLine(text, start) {
+  const end = text.indexOf("\n", start);
+  return end === -1 ? text.length : end;
+}
+function endOfBlock(text, start) {
+  const end = text.indexOf(BLOCK_COMMENT_END, start + 2);
+  return end === -1 ? text.length : end + BLOCK_COMMENT_END.length;
+}
+function scanTemplate(text, start, mask) {
+  let index = start + 1;
+  let opaque = start;
+  while (index < text.length) {
+    const char = text[index];
+    if (char === BACKSLASH) {
+      index += 2;
+    } else if (char === "`") {
+      return markTo(mask, opaque, index + 1);
+    } else if (char === "$" && text[index + 1] === "{") {
+      markTo(mask, opaque, index + 2);
+      index = scanCode(text, index + 2, mask, true);
+      opaque = index;
+    } else {
+      index += 1;
+    }
+  }
+  return markTo(mask, opaque, index);
+}
+function opaqueEnd(text, index, mask) {
+  const char = text[index] ?? "";
+  const next = text[index + 1];
+  if (isQuote(char)) return markTo(mask, index, endOfQuoted(text, index, char));
+  if (char === "`") return scanTemplate(text, index, mask);
+  if (char === "/" && next === "/") return markTo(mask, index, endOfLine(text, index));
+  if (char === "/" && next === "*") return markTo(mask, index, endOfBlock(text, index));
+  return void 0;
+}
+function scanCode(text, from, mask, nested) {
+  let index = from;
+  let depth2 = 0;
+  while (index < text.length) {
+    const skipped = opaqueEnd(text, index, mask);
+    if (skipped !== void 0) {
+      index = skipped;
+      continue;
+    }
+    const char = text[index];
+    if (nested && char === "}" && depth2 === 0) return index + 1;
+    if (char === "{") depth2 += 1;
+    if (char === "}") depth2 -= 1;
+    index += 1;
+  }
+  return index;
+}
+function opaqueMask(text) {
+  const mask = new Uint8Array(text.length);
+  scanCode(text, 0, mask, false);
+  return mask;
+}
 function applyRenames(text, renames) {
   if (renames.length === 0) return text;
   const replacement = new Map(renames.map((rename) => [rename.oldName, rename.newName]));
   const names = [...replacement.keys()].toSorted((left, right) => right.length - left.length).map((name) => name.replaceAll("$", String.raw`\$`));
   const pattern = new RegExp(`(?<![\\w$])(?:${names.join("|")})(?![\\w$])`, "gu");
-  return text.replace(pattern, (name) => replacement.get(name) ?? name);
+  const mask = opaqueMask(text);
+  return text.replace(
+    pattern,
+    (name, offset) => mask[offset] === 1 ? name : replacement.get(name) ?? name
+  );
 }
 function linesOf(text) {
   const lines = text.split("\n");
