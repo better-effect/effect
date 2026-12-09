@@ -168,9 +168,9 @@ describe('core/transform', () => {
       );
       expect(kept).toStrictEqual({ kind: 'ok', value: 1 });
     } finally {
-      methods.forEach((name, index) => {
+      for (const [index, name] of methods.entries()) {
         Reflect.set(console, name, originals[index]);
-      });
+      }
     }
     expect(called).toStrictEqual([]);
   });
