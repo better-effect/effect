@@ -5,7 +5,9 @@ export async function nextTask(): Promise<void> {
 }
 
 export async function hostWait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 export function afterTask(run: () => void): void {
