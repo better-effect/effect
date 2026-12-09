@@ -1,10 +1,9 @@
-import { isRecord, nodesOf } from './ast.ts';
-import { listOf } from './node-guards.ts';
+import { isRecord } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 
 function argumentsOf(call: NodeRecord): readonly unknown[] {
   const args = call['arguments'];
-  return listOf(args);
+  return Array.isArray(args) ? (args as readonly unknown[]) : [];
 }
 
 /** The last argument of a call when it is an object literal. */
@@ -44,7 +43,7 @@ export function propertyKeyName(property: NodeRecord): string | undefined {
 /** The record entries of an object literal's `properties`; empty when there is no list. */
 function entriesOf(object: NodeRecord): readonly NodeRecord[] {
   const properties = object['properties'];
-  return nodesOf(properties);
+  return Array.isArray(properties) ? (properties as readonly unknown[]).filter(isRecord) : [];
 }
 
 /** The property named `key` (identifier, string-literal or bracketed string-literal key) of an object literal. */

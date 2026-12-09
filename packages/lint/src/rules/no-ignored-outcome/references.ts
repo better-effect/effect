@@ -1,4 +1,3 @@
-import { isArray } from '@better-effect/kernel/guards';
 import { isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
@@ -43,8 +42,8 @@ const HANDING_SLOTS: ReadonlyMap<string, string> = new Map([
 /** True when the identifier is one of the arguments of a call or `new`. */
 function isArgument(parent: NodeRecord, identifier: NodeRecord): boolean {
   return (
-    isArray(parent['arguments']) &&
-    parent['arguments'].some((argument) => sameNode(argument, identifier))
+    Array.isArray(parent['arguments']) &&
+    (parent['arguments'] as readonly unknown[]).some((argument) => sameNode(argument, identifier))
   );
 }
 
@@ -64,8 +63,8 @@ export function isCheckingReference(identifier: NodeRecord): boolean {
 
 /** True when an object pattern names `kind` as a property key. */
 export function patternNamesKind(pattern: NodeRecord): boolean {
-  if (pattern['type'] !== 'ObjectPattern' || !isArray(pattern['properties'])) return false;
-  return pattern['properties'].some((property) => {
+  if (pattern['type'] !== 'ObjectPattern' || !Array.isArray(pattern['properties'])) return false;
+  return (pattern['properties'] as readonly unknown[]).some((property) => {
     if (!isRecord(property) || property['type'] !== 'Property') return false;
     const key = property['key'];
     if (!isRecord(key)) return false;

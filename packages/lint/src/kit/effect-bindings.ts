@@ -1,7 +1,6 @@
 import type { ESTree, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nameOrValueOf, nodesOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { isProgramNode } from './node-guards.ts';
 
 type Program = ESTree.Program;
 
@@ -282,6 +281,8 @@ export function isInsideEffectGenerator(
   return false;
 }
 
+const isProgram = (node: Node): node is Node & Program => asRecord(node)['type'] === 'Program';
+
 export function effectBindingsOf(program: Node): ReadonlyMap<string, EffectBinding> {
-  return isProgramNode(program) ? collectEffectBindings(program) : new Map();
+  return isProgram(program) ? collectEffectBindings(program) : new Map();
 }

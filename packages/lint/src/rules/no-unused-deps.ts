@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, firstOf, isRecord, nodesOf, rangeOf, stringTextOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { coreExportOf, coreNames, isFunctionNode } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
@@ -26,14 +26,19 @@ function literalTypeOf(member: NodeRecord): NodeRecord | undefined {
   return isRecord(type) && type['type'] === 'TSTypeLiteral' ? type : undefined;
 }
 
+function membersOf(literal: NodeRecord): readonly NodeRecord[] {
+  const members = literal['members'];
+  return Array.isArray(members) ? (members as readonly unknown[]).filter(isRecord) : [];
+}
+
 /** The `deps` type literal of `op<{ deps: { ... } }>()`, when the spec and its deps are literals written in place. */
 function depsLiteralOf(factory: NodeRecord, names: CoreNames): NodeRecord | undefined {
   if (coreExportOf(factory['callee'], names) !== 'op') return undefined;
   const typeArguments = factory['typeArguments'] ?? factory['typeParameters'];
   const params = isRecord(typeArguments) ? typeArguments['params'] : undefined;
-  const spec = firstOf(params);
+  const spec: unknown = Array.isArray(params) ? params[0] : undefined;
   if (!isRecord(spec) || spec['type'] !== 'TSTypeLiteral') return undefined;
-  const deps = nodesOf(spec['members']).find((member) => signatureName(member) === 'deps');
+  const deps = membersOf(spec).find((member) => signatureName(member) === 'deps');
   return deps === undefined ? undefined : literalTypeOf(deps);
 }
 
@@ -87,11 +92,11 @@ export const noUnusedDepsRule: YagniRule = defineYagniRule({
         const factory = call['callee'];
         const args = call['arguments'];
         if (!isRecord(factory) || factory['type'] !== 'CallExpression') return;
-        const body = firstOf(args);
+        const body: unknown = Array.isArray(args) ? args[0] : undefined;
         if (!isRecord(body) || !isFunctionNode(body)) return;
         const literal = depsLiteralOf(factory, names);
         if (literal === undefined) return;
-        const members = nodesOf(literal['members']);
+        const members = membersOf(literal);
         if (members.some((member) => signatureName(member) === undefined)) return;
         const reads = depReadsOf(body);
         if (reads === 'whole') return;

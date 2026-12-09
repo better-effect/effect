@@ -1,4 +1,3 @@
-import { isArray } from '@better-effect/kernel/guards';
 import type { Context, Scope, SourceCode } from '@oxlint/plugins';
 import {
   asNode,
@@ -32,8 +31,8 @@ const UNION_BREAKERS: ReadonlySet<string> = new Set([
 export function typeArgsOf(node: NodeRecord): readonly NodeRecord[] {
   for (const key of ['typeArguments', 'typeParameters']) {
     const holder = node[key];
-    if (isRecord(holder) && isArray(holder['params'])) {
-      return holder['params'].filter(isRecord);
+    if (isRecord(holder) && Array.isArray(holder['params'])) {
+      return (holder['params'] as readonly unknown[]).filter(isRecord);
     }
   }
   return [];
@@ -152,7 +151,7 @@ const definitionOf = (variable: Variable | undefined): Definition | undefined =>
   variable?.defs[0] as Definition | undefined;
 
 const firstParamOf = (fn: NodeRecord): unknown =>
-  isArray(fn['params']) ? fn['params'][0] : undefined;
+  Array.isArray(fn['params']) ? (fn['params'] as readonly unknown[])[0] : undefined;
 
 function hasPlainContext(fn: NodeRecord): boolean {
   const first = firstParamOf(fn);

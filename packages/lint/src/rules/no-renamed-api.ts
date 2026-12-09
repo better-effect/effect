@@ -1,5 +1,5 @@
 import type { Fixer, Node, Scope } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -22,6 +22,16 @@ function sourceOf(declaration: NodeRecord): string | undefined {
 
 function rowFor(source: string | undefined, name: string | undefined): RenamedApi | undefined {
   return RENAMED_API.find((row) => row.module === source && row.from === name);
+}
+
+function statementsOf(program: Node): readonly NodeRecord[] {
+  const body = asRecord(program)['body'];
+  return Array.isArray(body) ? (body as readonly unknown[]).filter(isRecord) : [];
+}
+
+function specifiersOf(declaration: NodeRecord): readonly NodeRecord[] {
+  const specifiers = declaration['specifiers'];
+  return Array.isArray(specifiers) ? (specifiers as readonly unknown[]).filter(isRecord) : [];
 }
 
 /** Rewrites a renamed public name of a better-effect package to its new name (the table is `RENAMED_API`). */
@@ -93,7 +103,7 @@ export const noRenamedApiRule: YagniRule = defineYagniRule({
     };
 
     const checkReExport = (statement: NodeRecord, source: string): void => {
-      for (const specifier of nodesOf(statement['specifiers'])) {
+      for (const specifier of specifiersOf(statement)) {
         const local = specifier['local'];
         const row = rowFor(source, nameOf(local));
         if (row !== undefined && isRecord(local)) report(local, row, true);
@@ -106,7 +116,7 @@ export const noRenamedApiRule: YagniRule = defineYagniRule({
       moduleScope: Scope | undefined,
       fixableFor: (row: RenamedApi) => boolean,
     ): void => {
-      for (const specifier of nodesOf(statement['specifiers'])) {
+      for (const specifier of specifiersOf(statement)) {
         if (specifier['type'] === 'ImportNamespaceSpecifier') {
           const namespace = nameOf(specifier['local']);
           if (namespace !== undefined) checkNamespace(namespace, moduleScope, source, fixableFor);
@@ -127,7 +137,7 @@ export const noRenamedApiRule: YagniRule = defineYagniRule({
           (scope) => scope.type === 'module',
         );
         const fixableFor = (row: RenamedApi): boolean => !declared.has(row.to);
-        for (const statement of nodesOf(asRecord(program)['body'])) {
+        for (const statement of statementsOf(program)) {
           const source = sourceOf(statement);
           if (source === undefined || !RENAMED_API.some((row) => row.module === source)) continue;
           if (statement['type'] === 'ExportNamedDeclaration') checkReExport(statement, source);

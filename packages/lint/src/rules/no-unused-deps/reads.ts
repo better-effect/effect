@@ -1,5 +1,4 @@
-import { isArray } from '@better-effect/kernel/guards';
-import { childNodes, firstOf, isRecord, parentOf, stringTextOf } from '../../kit/ast.ts';
+import { childNodes, isRecord, parentOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 /** Dep names a body reads, or `'whole'` when deps (or the context) escape as a whole. */
@@ -65,8 +64,8 @@ class Reads {
   /** Keys of an object pattern bound from deps. */
   pattern(pattern: NodeRecord): void {
     const properties = pattern['properties'];
-    if (!isArray(properties)) return;
-    for (const property of properties) {
+    if (!Array.isArray(properties)) return;
+    for (const property of properties as readonly unknown[]) {
       if (!isRecord(property) || property['type'] !== 'Property') {
         this.whole = true;
         continue;
@@ -146,13 +145,13 @@ function patternReads(reads: Reads, properties: readonly unknown[]): void {
 export function depReadsOf(fn: NodeRecord): DepReads {
   const reads = new Reads(fn);
   const params = fn['params'];
-  const param = firstOf(params);
+  const param: unknown = Array.isArray(params) ? params[0] : undefined;
   const context = isRecord(param) && param['type'] === 'AssignmentPattern' ? param['left'] : param;
   if (!isRecord(context)) return reads.names;
   if (context['type'] === 'Identifier') {
     contextReads(reads, String(context['name']));
-  } else if (context['type'] === 'ObjectPattern' && isArray(context['properties'])) {
-    patternReads(reads, context['properties']);
+  } else if (context['type'] === 'ObjectPattern' && Array.isArray(context['properties'])) {
+    patternReads(reads, context['properties'] as readonly unknown[]);
   } else {
     reads.whole = true;
   }

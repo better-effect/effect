@@ -1,6 +1,5 @@
-import { listOf } from '../kit/node-guards.ts';
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, firstOf, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { accessOfParam, coreNames, namesContextMember, opBodyAt } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
@@ -12,7 +11,6 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { importedNames } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
-import { propertyKeyName } from '../kit/options.ts';
 
 /** Default of the `timeKeys` option: option keys of better-effect calls that hold a duration in milliseconds. */
 export const DEFAULT_TIME_KEYS: readonly string[] = ['delay', 'ttl', 'abandonAfter', 'max'];
@@ -29,6 +27,15 @@ export const EFFECT_DURATION_CALLS: readonly string[] = [
   'Schedule.windowed',
   'Schedule.exponential',
 ];
+
+function keyOf(property: NodeRecord): string | undefined {
+  const key = property['key'];
+  if (property['type'] !== 'Property' || property['computed'] === true || !isRecord(key)) {
+    return undefined;
+  }
+  const name = key['name'] ?? key['value'];
+  return typeof name === 'string' ? name : undefined;
+}
 
 /** Reports durations written as strings in time positions and rewrites the ones the grammar understands. */
 export const noDurationStringRule: YagniRule = defineYagniRule({
@@ -81,7 +88,10 @@ export const noDurationStringRule: YagniRule = defineYagniRule({
     const isContextSleep = (call: NodeRecord, callee: NodeRecord): boolean => {
       const body = opBodyAt(call, names);
       const params = body?.['params'];
-      const access = accessOfParam(firstOf(params), 'sleep');
+      const access = accessOfParam(
+        Array.isArray(params) ? (params[0] as unknown) : undefined,
+        'sleep',
+      );
       return access !== undefined && namesContextMember(callee, access, 'sleep');
     };
 
@@ -89,7 +99,7 @@ export const noDurationStringRule: YagniRule = defineYagniRule({
       for (const argument of args) {
         if (!isRecord(argument) || argument['type'] !== 'ObjectExpression') continue;
         for (const property of argument['properties'] as readonly NodeRecord[]) {
-          const key = property['computed'] === true ? undefined : propertyKeyName(property);
+          const key = keyOf(property);
           if (key !== undefined && timeKeys.includes(key)) reportString(property['value']);
         }
       }
@@ -136,7 +146,11 @@ export const noDurationStringRule: YagniRule = defineYagniRule({
         const call = asRecord(node);
         const callee = call['callee'];
         if (!isRecord(callee)) return;
-        checkCall(call, callee, listOf(call['arguments']));
+        checkCall(
+          call,
+          callee,
+          Array.isArray(call['arguments']) ? (call['arguments'] as readonly unknown[]) : [],
+        );
       },
     };
   },

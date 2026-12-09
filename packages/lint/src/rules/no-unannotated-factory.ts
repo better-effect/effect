@@ -1,4 +1,3 @@
-import { isArray } from '@better-effect/kernel/guards';
 import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -98,8 +97,8 @@ export const noUnannotatedFactoryRule: YagniRule = defineYagniRule({
 /** True when the program declares a `type` alias or `interface` with this name at its top level. */
 function declaresType(program: NodeRecord, name: string): boolean {
   const body = program['body'];
-  if (!isArray(body)) return false;
-  return body.some((statement) => {
+  if (!Array.isArray(body)) return false;
+  return (body as readonly unknown[]).some((statement) => {
     if (!isRecord(statement)) return false;
     const declaration =
       statement['type'] === 'ExportNamedDeclaration' ? statement['declaration'] : statement;

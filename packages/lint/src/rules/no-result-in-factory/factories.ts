@@ -1,4 +1,4 @@
-import { firstOf, isRecord } from '../../kit/ast.ts';
+import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 function isFunctionValue(value: unknown): value is NodeRecord {
@@ -12,7 +12,7 @@ function isFunctionValue(value: unknown): value is NodeRecord {
 function wireMapOf(call: NodeRecord, isWire: (callee: unknown) => boolean): NodeRecord | undefined {
   if (call['type'] !== 'CallExpression' || !isWire(call['callee'])) return undefined;
   const args = call['arguments'];
-  const map = firstOf(args);
+  const map: unknown = Array.isArray(args) ? args[0] : undefined;
   return isRecord(map) && map['type'] === 'ObjectExpression' ? map : undefined;
 }
 

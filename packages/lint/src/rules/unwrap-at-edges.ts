@@ -29,7 +29,6 @@ import { scopeOf } from '../kit/imports.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { messagesOf } from '../catalogue.ts';
 import { DEFAULT_AIRLOCK_DIRS } from './airlock-at-edges.ts';
-import { listOf } from '../kit/node-guards.ts';
 
 export interface UnwrapAtEdgesOptions {
   readonly edgeDirs: readonly string[];
@@ -89,7 +88,7 @@ function definitionOf(raw: unknown): DefinitionView | undefined {
 
 function argumentsOf(call: NodeRecord): readonly unknown[] {
   const args = call['arguments'];
-  return listOf(args);
+  return Array.isArray(args) ? args : [];
 }
 
 function hasTypeArguments(call: NodeRecord): boolean {

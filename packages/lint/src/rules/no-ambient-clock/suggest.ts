@@ -1,5 +1,5 @@
 import type { Context, Fixer, Scope, Variable } from '@oxlint/plugins';
-import { asNode, firstOf, isRecord, nodesOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { accessOfParam } from '../../kit/core-ops.ts';
 
@@ -43,7 +43,9 @@ function destructuredAddRewrite(
   member: ClockMember,
   replace: Replace,
 ): FixBuilder | undefined {
-  const properties = nodesOf(param['properties']);
+  const properties = Array.isArray(param['properties'])
+    ? (param['properties'] as readonly NodeRecord[])
+    : [];
   if (properties.some((property) => property['type'] === 'RestElement')) return undefined;
   const last = properties.at(-1);
   if (last === undefined) {
@@ -67,7 +69,7 @@ export function contextRewrite(
   replacement: (callText: string) => string,
 ): FixBuilder | undefined {
   const params = body['params'];
-  const param = firstOf(params);
+  const param: unknown = Array.isArray(params) ? params[0] : undefined;
   if (!isRecord(param)) return undefined;
   const scope = context.sourceCode.getScope(
     asNode(target) as Parameters<Context['sourceCode']['getScope']>[0],

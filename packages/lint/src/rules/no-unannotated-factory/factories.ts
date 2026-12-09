@@ -1,6 +1,5 @@
-import { isArray } from '@better-effect/kernel/guards';
 import type { Context } from '@oxlint/plugins';
-import { firstOf, isRecord } from '../../kit/ast.ts';
+import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 /** The object-literal map of a `wire(map)` call with no type arguments, or undefined for any other node. */
@@ -11,7 +10,7 @@ export function wireMapOf(
   if (node['type'] !== 'CallExpression' || !isWire(node['callee'])) return undefined;
   if (isRecord(node['typeArguments']) || isRecord(node['typeParameters'])) return undefined;
   const args = node['arguments'];
-  const first = firstOf(args);
+  const first: unknown = Array.isArray(args) ? args[0] : undefined;
   return isRecord(first) && first['type'] === 'ObjectExpression' ? first : undefined;
 }
 
@@ -48,12 +47,12 @@ function needsAnnotation(context: Context, factory: NodeRecord, first: NodeRecor
 export function unannotatedParams(map: NodeRecord, context: Context): readonly NodeRecord[] {
   const found: NodeRecord[] = [];
   const properties = map['properties'];
-  if (!isArray(properties)) return found;
-  for (const property of properties) {
+  if (!Array.isArray(properties)) return found;
+  for (const property of properties as readonly unknown[]) {
     if (!isRecord(property)) continue;
     const factory = factoryOf(property);
     const params = factory?.['params'];
-    const first = firstOf(params);
+    const first: unknown = Array.isArray(params) ? params[0] : undefined;
     if (factory === undefined || !isRecord(first)) continue;
     if (needsAnnotation(context, factory, first)) found.push(first);
   }

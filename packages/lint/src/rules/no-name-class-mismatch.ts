@@ -1,4 +1,4 @@
-import type { Fixer, Node } from '@oxlint/plugins';
+import type { ESTree, Fixer, Node } from '@oxlint/plugins';
 import {
   asNode,
   asRecord,
@@ -21,7 +21,6 @@ import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
 import { constBaseOf } from './no-name-class-mismatch/const-base.ts';
 import type { BetterEffectImports } from './no-name-class-mismatch/const-base.ts';
-import { isProgramNode } from '../kit/node-guards.ts';
 
 const RULE_NAME = 'no-name-class-mismatch';
 
@@ -55,6 +54,10 @@ interface HeldBase {
 
 function isErrorLike(name: string): boolean {
   return NATIVE_ERRORS.includes(name) || name.endsWith('Error');
+}
+
+function isProgram(node: Node): node is ESTree.Program {
+  return asRecord(node)['type'] === 'Program';
 }
 
 function quoteOf(tag: NodeRecord): string {
@@ -202,7 +205,7 @@ const createNoNameClassMismatchRule = (): YagniRule =>
             names: betterEffectNames(program),
             namespaces: betterEffectNamespaces(program),
           };
-          bindings = isProgramNode(program)
+          bindings = isProgram(program)
             ? collectBindingsWithGlobals(context.sourceCode, program)
             : new Map();
         },

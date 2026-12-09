@@ -1,4 +1,3 @@
-import { isArray } from '@better-effect/kernel/guards';
 import type { ESTree, Scope, SourceCode, Variable } from '@oxlint/plugins';
 import { isHostNode, isNode } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
@@ -15,8 +14,12 @@ const NO_ITEMS: readonly unknown[] = Object.freeze([]);
 
 const NO_VARIABLES: readonly Variable[] = Object.freeze([]);
 
+function isList(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
+}
+
 export function listOf(value: unknown): readonly unknown[] {
-  return isArray(value) ? value : NO_ITEMS;
+  return isList(value) ? value : NO_ITEMS;
 }
 
 export function childOf(node: NodeRecord, key: string): NodeRecord | undefined {
@@ -25,7 +28,7 @@ export function childOf(node: NodeRecord, key: string): NodeRecord | undefined {
 }
 
 export function isProgramNode(value: unknown): value is ESTree.Program {
-  return isHostNode(value) && value.type === 'Program' && isArray(Reflect.get(value, 'body'));
+  return isHostNode(value) && value.type === 'Program' && isList(Reflect.get(value, 'body'));
 }
 
 export function isCallNode(value: unknown): value is CallNode {
@@ -33,7 +36,7 @@ export function isCallNode(value: unknown): value is CallNode {
     isNode(value) &&
     value.type === 'CallExpression' &&
     isNode(value['callee']) &&
-    isArray(value['arguments']) &&
+    isList(value['arguments']) &&
     value['arguments'].every(isNode)
   );
 }

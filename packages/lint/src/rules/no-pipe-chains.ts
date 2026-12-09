@@ -8,7 +8,6 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { importedNames, isImportedCallee, resolvesToImport, scopeOf } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
-import { listOf } from '../kit/node-guards.ts';
 
 /** Names of the free helpers that build a chain. */
 export const CHAIN_HELPERS: ReadonlySet<string> = new Set(['pipe', 'flow']);
@@ -92,7 +91,9 @@ export const noPipeChainsRule: YagniRule = defineYagniRule({
         ) {
           return;
         }
-        const args = listOf(call['arguments']);
+        const args = Array.isArray(call['arguments'])
+          ? (call['arguments'] as readonly unknown[])
+          : [];
         if (isRooted(callee['object']) || args.some((argument) => isRooted(argument))) {
           context.report({ node: asNode(property), messageId: 'pipeChain' });
         }

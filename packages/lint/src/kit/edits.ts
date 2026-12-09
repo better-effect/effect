@@ -1,5 +1,5 @@
 import type { Fix, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { nodesOf, rangeOf, span } from './ast.ts';
+import { rangeOf, span } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { importDeclarations } from './imports.ts';
 
@@ -33,7 +33,9 @@ export function importLineEdit(fixer: Fixer, program: Node, line: string): Fix {
 
 /** Adds `name` to an object pattern: as its only property, before a rest element, or after the last property. */
 export function addToObjectPattern(fixer: Fixer, pattern: NodeRecord, name: string): Fix {
-  const properties = nodesOf(pattern['properties']);
+  const properties = Array.isArray(pattern['properties'])
+    ? (pattern['properties'] as readonly NodeRecord[])
+    : [];
   const last = properties.at(-1);
   if (last === undefined) return fixer.replaceTextRange(span(pattern), `{ ${name} }`);
   if (last['type'] === 'RestElement') return fixer.insertTextBeforeRange(span(last), `${name}, `);

@@ -1,5 +1,5 @@
 import type { Context } from '@oxlint/plugins';
-import { asNode, childNodes, firstOf, isRecord, nodesOf, rootIdentifier } from './ast.ts';
+import { asNode, childNodes, isRecord, nodesOf, rootIdentifier } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import {
   coreMemberOf,
@@ -86,7 +86,7 @@ export function createHandleMatcher(context: Context, program: NodeRecord): Hand
         ? callee['name'] === 'use' || callee['name'] === localNameOf(enclosingFunction(call), 'use')
         : memberName(callee) === 'use';
     const args = call['arguments'];
-    const first = firstOf(args);
+    const first: unknown = Array.isArray(args) ? args[0] : undefined;
     if (!calls || !isRecord(first)) return false;
     return (
       isResourceCall(first) ||

@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, firstOf, isRecord } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   beCallee,
@@ -61,7 +61,7 @@ export const noDynamicSpanNameRule: YagniRule = defineYagniRule({
 
     const firstArgument = (call: NodeRecord): NodeRecord | undefined => {
       const args = call['arguments'];
-      const first = firstOf(args);
+      const first: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
       return isRecord(first) ? first : undefined;
     };
 

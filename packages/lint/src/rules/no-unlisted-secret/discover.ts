@@ -1,5 +1,3 @@
-import { isArray } from '@better-effect/kernel/guards';
-import { listOf } from '../../kit/node-guards.ts';
 import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { beCallee } from '../../kit/better-effect-imports.ts';
@@ -37,7 +35,9 @@ function returnedExpression(fn: NodeRecord): NodeRecord | undefined {
   if (!isRecord(body)) return undefined;
   if (body['type'] !== 'BlockStatement') return body;
   const statements = body['body'];
-  const last = listOf(statements).at(-1);
+  const last: unknown = Array.isArray(statements)
+    ? (statements as readonly unknown[]).at(-1)
+    : undefined;
   if (!isRecord(last) || last['type'] !== 'ReturnStatement') return undefined;
   const argument = last['argument'];
   return isRecord(argument) ? argument : undefined;
@@ -57,8 +57,8 @@ function discoverInObject(
   found: FoundSecret[],
 ): void {
   const properties = node['properties'];
-  if (!isArray(properties)) return;
-  for (const property of properties) {
+  if (!Array.isArray(properties)) return;
+  for (const property of properties as readonly unknown[]) {
     if (!isRecord(property) || !isPlainProperty(property)) continue;
     const key = propertyKeyName(property);
     if (key !== undefined)
@@ -112,5 +112,6 @@ export function discoverSecrets(
     return;
   }
   const args = node['arguments'];
-  if (isArray(args)) discoverInArguments(args, path, holder, context, found);
+  if (Array.isArray(args))
+    discoverInArguments(args as readonly unknown[], path, holder, context, found);
 }

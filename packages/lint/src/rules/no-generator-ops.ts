@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, firstOf, isRecord } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -54,7 +54,7 @@ export const noGeneratorOpsRule: YagniRule = defineYagniRule({
           return;
         }
         const args = call['arguments'];
-        const body = firstOf(args);
+        const body: unknown = Array.isArray(args) ? args[0] : undefined;
         if (
           isOpFactory(callee) &&
           isRecord(body) &&

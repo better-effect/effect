@@ -1,6 +1,5 @@
-import { isArray } from '@better-effect/kernel/guards';
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, programOf } from '../../kit/ast.ts';
+import { asNode, asRecord, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { importedNames } from '../../kit/imports.ts';
 import { nameOfCallee, objectProperty } from '../../kit/options.ts';
@@ -29,6 +28,12 @@ export const RECIPE_OPTION_PROPERTIES = {
   recipeDirs: { type: 'array', items: { type: 'string' } },
 } as const;
 
+function programOf(node: NodeRecord): NodeRecord | undefined {
+  let current: NodeRecord | undefined = node;
+  while (current !== undefined && current['type'] !== 'Program') current = parentOf(current);
+  return current;
+}
+
 /** True when `call` is a recipe call: its callee is named in `routeFunctions`, or is imported from a module under one of `recipeDirs`. */
 export function isRecipeCall(call: Node, options: RecipeOptions): boolean {
   const record = asRecord(call);
@@ -48,8 +53,8 @@ export function isRecipeCall(call: Node, options: RecipeOptions): boolean {
 export function failuresProperties(call: Node): readonly NodeRecord[] {
   const args = asRecord(call)['arguments'];
   const found: NodeRecord[] = [];
-  if (!isArray(args)) return found;
-  for (const argument of args) {
+  if (!Array.isArray(args)) return found;
+  for (const argument of args as readonly unknown[]) {
     if (!isRecord(argument) || argument['type'] !== 'ObjectExpression') continue;
     const property = objectProperty(argument, 'failures');
     if (property !== undefined) found.push(property);

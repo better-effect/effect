@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, childNodes, firstOf, isRecord, stringTextOf } from '../../kit/ast.ts';
+import { asRecord, childNodes, isRecord, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
 import { taggedHeritage } from '../../kit/failure-tag.ts';
@@ -25,7 +25,7 @@ export function tagUses(
       const call = taggedHeritage(node, names, namespaces);
       if (call !== undefined) {
         const args = call['arguments'];
-        const first = firstOf(args);
+        const first: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
         found.push({
           node,
           tag: stringTextOf(first),

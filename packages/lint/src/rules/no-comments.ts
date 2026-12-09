@@ -1,6 +1,6 @@
 import type { Comment, SourceCode } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { asRecord, nodesOf } from '../kit/ast.ts';
+import { asRecord, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -87,7 +87,9 @@ export const noCommentsRule: YagniRule = defineYagniRule({
       Program(program): void {
         const { sourceCode } = context;
         const body = asRecord(program)['body'];
-        const statements = nodesOf(body);
+        const statements = (Array.isArray(body) ? (body as readonly unknown[]) : []).filter(
+          isRecord,
+        );
         const attached = attachedStarts(statements, sourceCode, publicNames);
         for (const comment of sourceCode.getAllComments()) {
           const found = judge(comment, attached.has(comment.range[0]));

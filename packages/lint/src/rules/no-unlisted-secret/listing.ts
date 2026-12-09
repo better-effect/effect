@@ -1,7 +1,6 @@
 import { isRecord, rangeOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { hasOpaqueKey, hasSpread, objectProperty } from '../../kit/options.ts';
-import { listOf } from '../../kit/node-guards.ts';
 
 /** What the rule can read of the `secrets` option of a `config(...)` call. */
 export type SecretsListing =
@@ -17,7 +16,7 @@ export type SecretsListing =
 
 function elementsOf(array: NodeRecord): readonly unknown[] {
   const elements = array['elements'];
-  return listOf(elements);
+  return Array.isArray(elements) ? (elements as readonly unknown[]) : [];
 }
 
 function readPaths(array: NodeRecord): readonly (readonly string[])[] | undefined {
@@ -53,7 +52,7 @@ function valueListing(value: unknown): SecretsListing {
 /** Reads the third argument of a `config(...)` call. */
 export function readListing(call: NodeRecord): SecretsListing {
   const args = call['arguments'];
-  const list = listOf(args);
+  const list: readonly unknown[] = Array.isArray(args) ? (args as readonly unknown[]) : [];
   if (list.length < 3) return { kind: 'missing', call };
   const options = list[2];
   if (!isRecord(options) || options['type'] !== 'ObjectExpression') return { kind: 'unknown' };
@@ -90,7 +89,7 @@ export function editFor(listing: SecretsListing, path: readonly string[]): TextE
       return undefined;
     case 'missing': {
       const args = listing.call['arguments'];
-      const last = listOf(args).at(-1);
+      const last: unknown = Array.isArray(args) ? (args as readonly unknown[]).at(-1) : undefined;
       if (!isRecord(last)) return undefined;
       const end = rangeOf(last)[1];
       return { range: [end, end], text: `, { secrets: [${literal}] }` };
