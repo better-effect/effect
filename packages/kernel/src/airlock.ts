@@ -174,11 +174,11 @@ export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
         let value: A;
         try {
           value = await call(signal);
-        } catch (thrown) {
-          if (isAbortEcho(thrown, signal)) {
+        } catch (error_) {
+          if (isAbortEcho(error_, signal)) {
             return panic(signal.reason);
           }
-          const error = classify(thrown);
+          const error = classify(error_);
           if (await waitedForRetry(rules, current, attempt, error)) continue;
           if (isAborted(signal)) {
             reportEnding(ctx, { kind: 'failure', value: error, errors: [signal.reason] });

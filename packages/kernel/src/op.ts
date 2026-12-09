@@ -152,8 +152,8 @@ export function op<Spec extends OpSpec = {}>(
       let pending: Promise<A>;
       try {
         pending = body(bodyCtx);
-      } catch (thrown) {
-        pending = Promise.reject(thrown);
+      } catch (error) {
+        pending = Promise.reject(error);
       }
       const failure = (error: E): OpResult<A, E> => {
         if (resolved.signal.aborted) {
@@ -169,13 +169,13 @@ export function op<Spec extends OpSpec = {}>(
       try {
         value = await pending;
         settled = true;
-      } catch (thrown) {
+      } catch (error) {
         settled = true;
-        const own = raised.find((signal) => signal === thrown);
+        const own = raised.find((signal) => signal === error);
         if (own !== undefined) {
           return failure(own.error);
         }
-        const escaped = isFailSignal(thrown) ? foreignFailure(thrown, name) : thrown;
+        const escaped = isFailSignal(error) ? foreignFailure(error, name) : error;
         return panic(boundaryDefect(escaped, raised.at(-1), resolved));
       }
       const last = raised.at(-1);

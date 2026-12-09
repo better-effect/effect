@@ -99,8 +99,8 @@ function print(value: unknown): void {
 function guardedCode<T>(call: () => T): Attempt<T> {
   try {
     return { done: true, value: call() };
-  } catch (thrown) {
-    return { done: false, thrown };
+  } catch (error) {
+    return { done: false, thrown: error };
   }
 }
 
@@ -108,8 +108,8 @@ async function afterStep(step: () => unknown): Promise<Attempt<void>> {
   try {
     await step();
     return { done: true, value: undefined };
-  } catch (thrown) {
-    return { done: false, thrown };
+  } catch (error) {
+    return { done: false, thrown: error };
   }
 }
 
@@ -184,9 +184,9 @@ function listen(host: HostProcess, names: readonly MainSignal[]): Listening {
       host.on(name, listener);
       installed.push([name, listener]);
     }
-  } catch (thrown) {
+  } catch (error) {
     release();
-    return panic(thrown);
+    return panic(error);
   }
   return { signal: controller.signal, received, arrival: arrival.promise, release };
 }
@@ -302,7 +302,7 @@ export function runMain(
   const exitTimeout = options.exitTimeout ?? DEFAULT_EXIT_TIMEOUT;
   checkMs(exitTimeout, EXIT_TIMEOUT_MESSAGE);
   const host = currentHost();
-  supervise(host, main, options, exitTimeout).catch((thrown: unknown) => {
-    crashed(host, thrown);
+  supervise(host, main, options, exitTimeout).catch((error: unknown) => {
+    crashed(host, error);
   });
 }

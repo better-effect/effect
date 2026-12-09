@@ -4,7 +4,7 @@ import type { Result } from './result.ts';
 export function settleSync<A>(call: () => A): Result<A, never> {
   try {
     return ok(call());
-  } catch (thrown) {
-    return { kind: 'defect', defect: thrown };
+  } catch (error) {
+    return { kind: 'defect', defect: error };
   }
 }

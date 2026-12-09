@@ -155,13 +155,13 @@ async function runScope<A, E, R>(
       if (!join) {
         halt(new DOMException('the scope body has returned', 'AbortError'));
       }
-    } catch (thrown) {
-      if (!scopeSignal.aborted || !Object.is(thrown, scopeSignal.reason)) {
-        observed.push({ kind: 'defect', value: thrown });
+    } catch (error) {
+      if (!scopeSignal.aborted || !Object.is(error, scopeSignal.reason)) {
+        observed.push({ kind: 'defect', value: error });
       } else if (observed.length === 0 && !isAborted(caller)) {
-        observed.push({ kind: 'aborted', value: thrown });
+        observed.push({ kind: 'aborted', value: error });
       }
-      halt(thrown);
+      halt(error);
     }
     await drain();
     return undefined;

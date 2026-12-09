@@ -22,8 +22,8 @@ export function invoke<A, E, D, C>(
   depth += 1;
   try {
     return op(deps, ctx).then(direct);
-  } catch (thrown) {
-    return rejectWith<A, E>(thrown);
+  } catch (error) {
+    return rejectWith<A, E>(error);
   } finally {
     depth -= 1;
   }
