@@ -5,16 +5,17 @@ import type { NodeRecord } from '../kit/ast.ts';
 import {
   FLOATING_RESULT_EXPORTS,
   airlockWrappers,
-  coreMemberOf,
   coreNames,
-  coreNamespaces,
-  isAirlockCallback,
   isFunctionNode,
-  isOpBody,
-  opContextAt,
 } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
-import { floatingOwnedCall } from '../kit/core-callee.ts';
+import {
+  coreCalleeOf,
+  floatingOwnedCall,
+  isImportedAirlockCallback,
+  isImportedOpBody,
+} from '../kit/core-callee.ts';
+import type { CoreCallee } from '../kit/core-callee.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { getTypedServices } from '../kit/typed.ts';
@@ -57,16 +58,16 @@ export const noOrphanPromiseRule: YagniRule = defineYagniRule({
   defaultOptions: [],
   createOnce: (context) => {
     let names: CoreNames = new Map();
-    let namespaces: ReadonlySet<string> = new Set();
     let wrappers: ReadonlySet<string> = new Set();
+    let coreOf: CoreCallee = () => undefined;
 
     /** True when the nearest op body or airlock callback around the node is an op body. */
     const inOpBody = (node: NodeRecord): boolean => {
       let current = parentOf(node);
       while (current !== undefined) {
         if (isFunctionNode(current)) {
-          if (isOpBody(current, names)) return true;
-          if (isAirlockCallback(current, names, wrappers)) return false;
+          if (isImportedOpBody(context.sourceCode, current, names)) return true;
+          if (isImportedAirlockCallback(context.sourceCode, current, names, wrappers)) return false;
         }
         current = parentOf(current);
       }
@@ -75,17 +76,11 @@ export const noOrphanPromiseRule: YagniRule = defineYagniRule({
 
     /** The call is an op-context `use` or a core `run`, `settle` or `asResult`. */
     const isOwnedCall = (call: NodeRecord): boolean => {
+      if (floatingOwnedCall(context.sourceCode, call, names) !== undefined) return true;
       const callee = call['callee'];
-      const access = opContextAt(call, names);
-      if (
-        isRecord(callee) &&
-        access !== undefined &&
-        context.sourceCode.getText(asNode(callee)) === access.text
-      ) {
-        return true;
-      }
-      const member = coreMemberOf(callee, names, namespaces);
-      return member !== undefined && FLOATING_RESULT_EXPORTS.has(member);
+      if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return false;
+      const exported = coreOf(callee);
+      return exported !== undefined && FLOATING_RESULT_EXPORTS.has(exported);
     };
 
     /** True when the chain starts at an op-context `use` or a core `run`, `settle` or `asResult`. */
@@ -134,8 +129,8 @@ export const noOrphanPromiseRule: YagniRule = defineYagniRule({
     return {
       Program(program: Node): void {
         names = coreNames(program);
-        namespaces = coreNamespaces(program);
         wrappers = airlockWrappers(program, names);
+        coreOf = coreCalleeOf(context.sourceCode);
       },
       ExpressionStatement(node: Node): void {
         const statement = asRecord(node);
