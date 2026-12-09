@@ -28,6 +28,10 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isList(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
+}
+
 async function jscpdCommand(cwd: string): Promise<{ command: string; args: readonly string[] }> {
   for (const root of [join(cwd, 'package.json'), import.meta.url]) {
     const resolved = await attempt(() => createRequire(root).resolve('jscpd/package.json'));
@@ -69,9 +73,10 @@ function sideOf(cwd: string, value: unknown): Side | undefined {
 const place = (side: Side): string => `${side.file}:${String(side.start)}-${String(side.end)}`;
 
 function duplicatesOf(cwd: string, report: unknown): readonly CheckFinding[] | undefined {
-  if (!isRecord(report) || !Array.isArray(report['duplicates'])) return undefined;
+  const clones = isRecord(report) ? report['duplicates'] : undefined;
+  if (!isList(clones)) return undefined;
   const found: CheckFinding[] = [];
-  for (const clone of report['duplicates'] as readonly unknown[]) {
+  for (const clone of clones) {
     if (!isRecord(clone)) continue;
     const first = sideOf(cwd, clone['firstFile']);
     const second = sideOf(cwd, clone['secondFile']);
