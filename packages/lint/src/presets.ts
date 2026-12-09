@@ -121,18 +121,6 @@ export const borrowed: Borrowed = Object.freeze({
       note: 'A throw in an `async` promise executor is not a rejection and the promise stays pending: remove `async` from the executor.',
     }),
     Object.freeze({
-      id: 'no-promise-executor-return',
-      level: 'error',
-      options: Object.freeze([]),
-      note: 'A value returned from the executor is lost: call resolve(value) in a block body and return nothing.',
-    }),
-    Object.freeze({
-      id: 'preserve-caught-error',
-      level: 'warn',
-      options: Object.freeze([]),
-      note: 'A throw in catch drops the caught error: pass it as { cause: error }. A NamedError carries its cause in its own way, so this rule only warns.',
-    }),
-    Object.freeze({
       id: '@typescript-eslint/no-namespace',
       level: 'warn',
       options: Object.freeze([]),
@@ -196,10 +184,10 @@ export const plugin: YagniPlugin = Object.freeze({
 
 function switchedOn(
   name: PresetName,
-  candidates: readonly BorrowedRule[],
+  rules: readonly BorrowedRule[],
 ): Readonly<Record<string, RuleEntry>> {
   const out: Record<string, RuleEntry> = {};
-  for (const rule of candidates) {
+  for (const rule of rules) {
     const rowId = rule.id.replace(TYPESCRIPT_ESLINT_PREFIX, '');
     const row = CATALOGUE.find((candidate) => candidate.id === rowId);
     if (row?.kind !== 'borrowed' || row.status !== 'built' || !row.presets.includes(name)) {
