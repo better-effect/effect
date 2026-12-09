@@ -9,8 +9,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { DEFAULT_UPSTREAM, main } from '../clean-room-check.ts';
+import { afterEach, describe, expect, it } from '@rstest/core';
+import { DEFAULT_UPSTREAM, main } from '../../../packages/tools/clean-room/src/index.ts';
+import { parseJson } from '../airlocks/script-io.ts';
+import { valueOf } from './support/api-map-results.ts';
+import { useConsoleCapture } from './support/console-capture.ts';
 
 interface Output {
   readonly code: number;
@@ -24,7 +27,6 @@ interface Layout {
   readonly allow: string;
 }
 
-const CAPTURED_METHODS: readonly ('log' | 'error' | 'warn')[] = ['log', 'error', 'warn'];
 const JSCPD_TIMEOUT_MS = 60_000;
 const BLOCK_LINES = 9;
 const BLOCK_TOKENS = 73;
@@ -72,7 +74,7 @@ const SHARED_LINE_UPSTREAM = `export function start(): void {\n  ${ONE_LINER}\n 
 const FORTY_NINE_TOKENS = stepsBlock('v0 + 1');
 const FIFTY_TOKENS = stepsBlock('+v0 + 1');
 const tempDirs: string[] = [];
-let logged: string[] = [];
+const capture = useConsoleCapture();
 
 function stepsBlock(result: string): string {
   const steps = Array.from(
@@ -103,13 +105,21 @@ function makeLayout(): Layout {
   };
 }
 
+function clearOutput(): void {
+  capture.lines.splice(0);
+}
+
+function outputText(): string {
+  return capture.lines.join('\n');
+}
+
 async function run(layout: Layout, extra: readonly string[] = []): Promise<Output> {
-  logged = [];
+  clearOutput();
   const code = await main(
     ['--upstream', layout.upstream, '--root', layout.ours, '--allow', layout.allow, ...extra],
     layout.tmp,
   );
-  return { code, text: logged.join('\n') };
+  return { code, text: outputText() };
 }
 
 function writeAllow(layout: Layout, content: unknown): void {
@@ -120,15 +130,7 @@ function entry(ours: string, upstream: string, reason: string): unknown {
   return { clones: [{ ours, upstream, reason }] };
 }
 
-beforeEach(() => {
-  const capture = (...parts: readonly unknown[]): void => {
-    logged.push(parts.map(String).join(' '));
-  };
-  for (const method of CAPTURED_METHODS) rs.spyOn(console, method).mockImplementation(capture);
-});
-
 afterEach(() => {
-  rs.restoreAllMocks();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -243,8 +245,9 @@ describe('clean-room-check', () => {
     JSCPD_TIMEOUT_MS,
   );
 
-  it('[CRJ-07] the shipped allow file has no entry', () => {
-    expect(JSON.parse(readFileSync(ALLOW_FILE, 'utf8'))).toEqual({ clones: [] });
+  it('[CRJ-07] the shipped allow file has no entry', async () => {
+    const parsed = valueOf(await parseJson(readFileSync(ALLOW_FILE, 'utf8'), ALLOW_FILE));
+    expect(parsed).toEqual({ clones: [] });
   });
 
   it('[CRJ-08] an allow entry with no issue, a wrong field or a wrong file shape exits 2', async () => {
@@ -286,16 +289,16 @@ describe('clean-room-check', () => {
       write(layout.upstream, 'u.ts', BLOCK);
       const base = ['--upstream', layout.upstream, '--allow', layout.allow];
 
-      logged = [];
+      clearOutput();
       const onlyFile = await main([...base, path.join('ours', 'b', 'y.ts')], layout.tmp);
-      const fileText = logged.join('\n');
+      const fileText = outputText();
       expect(onlyFile).toBe(1);
       expect(fileText).toContain('b/y.ts');
       expect(fileText).not.toContain('a/x.ts');
 
-      logged = [];
+      clearOutput();
       const onlyDir = await main([...base, path.join('ours', 'a')], layout.tmp);
-      const dirText = logged.join('\n');
+      const dirText = outputText();
       expect(onlyDir).toBe(1);
       expect(dirText).toContain('a/x.ts');
       expect(dirText).not.toContain('b/y.ts');
@@ -323,12 +326,24 @@ describe('clean-room-check', () => {
     '[CRJ-12][regression] the repository tree shares no line with the pinned clone',
     async () => {
       expect(existsSync(path.join(REPO_ROOT, DEFAULT_UPSTREAM))).toBe(true);
-      logged = [];
+      clearOutput();
       const code = await main([], REPO_ROOT);
-      const text = logged.join('\n');
+      const text = outputText();
       expect(code, text).toBe(0);
       expect(text).toContain('clean-room: 0 shared lines');
     },
     JSCPD_TIMEOUT_MS,
   );
+
+  it('[CRJ-13][regression] an allow file that is a folder exits 2 with one invalid allow file line', async () => {
+    const layout = makeLayout();
+    write(layout.ours, 'a.ts', BLOCK);
+    write(layout.upstream, 'u.ts', BLOCK);
+    mkdirSync(layout.allow);
+    const result = await run(layout);
+    const lines = result.text.split('\n').filter((line) => line !== '');
+    expect(result.code).toBe(2);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('invalid allow file');
+  });
 });
