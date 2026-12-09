@@ -1,6 +1,9 @@
+import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { RuleNameError } from '../../src/airlocks/rule-spec.ts';
 import { defineYagniRule, readOptions } from '../../src/kit/create-rule.ts';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
+import { guideUrl } from '../../src/mapping.ts';
 import { optionsContextOf } from '../support/fakes.ts';
 import { lintWith } from '../support/parse.ts';
 
@@ -8,10 +11,32 @@ interface PrefixOptions {
   readonly prefix: string;
 }
 
-function prefixRule() {
+const PROBE: unique symbol = Symbol('probe');
+const OWN_URL = 'https://example.test/own-url';
+const RULE_NAME = 'prefix';
+const FOUND_CODE = 'const fooA = 1;';
+
+const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null;
+
+function frozenTargets(rule: YagniRule): readonly object[] {
+  const targets = [rule, rule.meta, rule.meta?.docs].filter(isObject);
+  expect(targets).toHaveLength(3);
+  return targets;
+}
+
+const secondPass = (rule: YagniRule): void => {
+  eslintCompatPlugin({ meta: { name: 'second-pass' }, rules: { [RULE_NAME]: rule } });
+};
+
+function prefixRule(url?: string) {
   return defineYagniRule<[PrefixOptions], 'found'>({
-    name: 'prefix',
-    meta: { type: 'problem', messages: { found: 'found {{name}}' }, schema: [{ type: 'object' }] },
+    name: RULE_NAME,
+    meta: {
+      type: 'problem',
+      messages: { found: 'found {{name}}' },
+      schema: [{ type: 'object' }],
+      ...(url === undefined ? {} : { docs: { url } }),
+    },
     defaultOptions: [{ prefix: 'foo' }],
     createOnce(context) {
       let prefix = 'foo';
@@ -87,6 +112,43 @@ describe('defineYagniRule', () => {
       });
     expect(nameless).toThrow(RuleNameError);
     expect(nameless).toThrow('defineYagniRule: a rule needs a name');
+  });
+});
+
+describe('defineYagniRule returns a finished frozen rule', () => {
+  it('[MR-02] freezes the rule, its meta and its docs, and attaches create', () => {
+    const rule = prefixRule();
+    expect(frozenTargets(rule).every((target) => Object.isFrozen(target))).toBe(true);
+    expect(typeof rule.create).toBe('function');
+  });
+
+  it('[MR-02] a write to the rule, its meta or its docs throws a TypeError (invalid)', () => {
+    for (const target of frozenTargets(prefixRule())) {
+      expect(() => Object.assign(target, { [PROBE]: true })).toThrow(TypeError);
+    }
+  });
+
+  it('[MR-03] a second pass through eslintCompatPlugin leaves create as it was and does not throw', () => {
+    const rule = prefixRule();
+    const before = rule.create;
+    expect(typeof before).toBe('function');
+    expect(() => {
+      secondPass(rule);
+    }).not.toThrow();
+    expect(rule.create).toBe(before);
+  });
+
+  it('[MR-03][regression] the rule reports the same diagnostics after the second pass', () => {
+    const rule = prefixRule();
+    const before = lintWith(rule, FOUND_CODE).map((m) => m.messageId);
+    secondPass(rule);
+    expect(lintWith(rule, FOUND_CODE).map((m) => m.messageId)).toEqual(before);
+    expect(before).toEqual(['found']);
+  });
+
+  it('[MR-04][regression] the default docs url is the guide url of the rule, and a given url is kept', () => {
+    expect(prefixRule().meta?.docs?.url).toBe(guideUrl(`rule-${RULE_NAME}`));
+    expect(prefixRule(OWN_URL).meta?.docs?.url).toBe(OWN_URL);
   });
 });
 

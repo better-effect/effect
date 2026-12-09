@@ -4,6 +4,7 @@ import ts from 'typescript';
 import { attempt } from './airlocks/attempt.ts';
 import { createSourceFile } from './airlocks/typescript.ts';
 import type { Fs } from './ports.ts';
+import { propertyOf } from '@better-effect/kernel/guards';
 
 export const NO_TOP_LEVEL_AWAIT_ID = 'be/no-top-level-await';
 export const SIDE_EFFECTS_ID = 'be/side-effects';
@@ -123,9 +124,7 @@ function sideEffectsFinding(file: string, message: string): DistFinding {
 }
 
 function declaredSideEffects(manifest: unknown): unknown {
-  return typeof manifest === 'object' && manifest !== null && 'sideEffects' in manifest
-    ? manifest.sideEffects
-    : undefined;
+  return propertyOf(manifest, 'sideEffects');
 }
 
 function isPackageRelative(entry: string): boolean {
