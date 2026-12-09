@@ -105,6 +105,10 @@ function printedOf(result: CheckResult): string[] {
   ];
 }
 
+function jsonLine(result: CheckResult): string {
+  return JSON.stringify({ presets: result.presets, findings: result.findings });
+}
+
 function footerOf(lines: readonly string[]): readonly string[] {
   return lines.slice(-2);
 }
@@ -145,7 +149,7 @@ describe('check text output cap and be-check.jsonl', () => {
       const printed = printedOf(result);
       expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(printed.slice(0, OUTPUT_LIMIT));
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(noteOf(100, WRITTEN, `${SOURCE_RULE} ×100`));
-      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 3);
+      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 4);
       expect(footerOf(outcome.lines)[0]).toMatch(/ of \d+ files still use Effect$/);
       expect(footerOf(outcome.lines)[1]).toBe('300 errors, 0 warnings, 0 autofixable.');
       expect(outcome.exitCode).toBe(1);
@@ -159,7 +163,7 @@ describe('check text output cap and be-check.jsonl', () => {
       const exact = await projectWith(OUTPUT_LIMIT, 0);
       const full = await runCheckCommand([], exact.project, ports);
       expect(full.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(printedOf(exact.result));
-      expect(full.lines).toHaveLength(OUTPUT_LIMIT + 2);
+      expect(full.lines).toHaveLength(OUTPUT_LIMIT + 3);
       expect(full.lines.some((line) => line.includes('more not shown'))).toBe(false);
 
       const over = await projectWith(OUTPUT_LIMIT + 1, 0);
@@ -168,7 +172,7 @@ describe('check text output cap and be-check.jsonl', () => {
         printedOf(over.result).slice(0, OUTPUT_LIMIT),
       );
       expect(capped.lines[OUTPUT_LIMIT]).toBe(noteOf(1, WRITTEN, `${SOURCE_RULE} ×1`));
-      expect(capped.lines).toHaveLength(OUTPUT_LIMIT + 3);
+      expect(capped.lines).toHaveLength(OUTPUT_LIMIT + 4);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -185,7 +189,7 @@ describe('check text output cap and be-check.jsonl', () => {
         outcome.lines.slice(150, OUTPUT_LIMIT).every((line) => line.startsWith('warning: ')),
       ).toBe(true);
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(noteOf(50, WRITTEN, `${LOCKFILE_RULE} ×50`));
-      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 3);
+      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 4);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -371,13 +375,13 @@ describe('check text output cap and be-check.jsonl', () => {
   );
 
   it(
-    '[CO-09b] [regression] json output stays one array when the file cannot be written',
+    '[CO-09b] [regression] json output stays one object when the file cannot be written',
     async () => {
       const { project, result } = await projectWith(5, 0);
       const asked: string[] = [];
       const outcome = await runCheckCommand(['--format=json'], project, failingReport(asked));
       expect(outcome.exitCode).toBe(1);
-      expect(outcome.lines).toStrictEqual([JSON.stringify(result.findings)]);
+      expect(outcome.lines).toStrictEqual([jsonLine(result)]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -387,8 +391,8 @@ describe('check text output cap and be-check.jsonl', () => {
     async () => {
       const { project, result } = await projectWith(300, 0);
       const json = await runCheckCommand(['--format=json'], project, ports);
-      expect(json.lines).toStrictEqual([JSON.stringify(result.findings)]);
-      expect(JSON.parse(json.lines[0] ?? '[]')).toHaveLength(300);
+      expect(json.lines).toStrictEqual([jsonLine(result)]);
+      expect(Reflect.get(Object(JSON.parse(json.lines[0] ?? '{}')), 'findings')).toHaveLength(300);
 
       const agent = await runCheckCommand(['--format=agent'], project, ports);
       expect(agent.lines).toHaveLength(11);
@@ -419,7 +423,7 @@ describe('check text output cap and be-check.jsonl', () => {
         true,
       );
       expect(outcome.lines[OUTPUT_LIMIT + 1]).toBe(noteOf(1, WRITTEN, `${SOURCE_RULE} ×1`));
-      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 4);
+      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 5);
       const remaining = await reportOf(dir);
       expect(remaining).toHaveLength(201);
       expect(remaining.some((line) => line.includes('"file":"f001.ts"'))).toBe(false);
@@ -446,7 +450,7 @@ describe('check text output cap and be-check.jsonl', () => {
       await expect(readFileText(dir, REPORT_FILE)).resolves.toBe(STALE_REPORT);
 
       const json = await runCheckCommand(['--format=json'], project, failingReport([]));
-      expect(json.lines).toStrictEqual([JSON.stringify(result.findings)]);
+      expect(json.lines).toStrictEqual([jsonLine(result)]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

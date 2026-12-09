@@ -133,10 +133,15 @@ export interface CheckOptions {
     // (undocumented)
     readonly json: boolean;
     // (undocumented)
+    readonly presets?: readonly CheckPreset[];
+    // (undocumented)
     readonly strict: boolean;
     // (undocumented)
     readonly yes?: boolean;
 }
+
+// @public (undocumented)
+export type CheckPreset = 'migrate-from-effect' | 'strict';
 
 // @public (undocumented)
 export interface CheckResult {
@@ -148,6 +153,8 @@ export interface CheckResult {
     readonly findings: readonly CheckFinding[];
     // (undocumented)
     readonly notes?: readonly CheckFinding[];
+    // (undocumented)
+    readonly presets?: readonly CheckPreset[];
     // (undocumented)
     readonly progress: {
         readonly files: number;

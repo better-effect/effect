@@ -122,7 +122,7 @@ describe('check H7 presets', () => {
   it(
     '[T-1139][DV-11] a `race` of ops is a race-semantics finding',
     async () => {
-      const result = await run({ 'src/race.ts': RACE_SOURCE });
+      const result = await run({ 'src/race.ts': RACE_SOURCE, 'src/late.ts': LATE_SOURCE });
       expect(rulesOf(result, 'src/race.ts')).toStrictEqual(['@better-effect/race-semantics']);
       expect(result.exitCode).toBe(1);
     },

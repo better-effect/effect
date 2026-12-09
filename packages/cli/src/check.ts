@@ -49,7 +49,7 @@ import { effectStillImported, listSourceFiles } from './project.ts';
 import type { HarnessName } from './polish.ts';
 import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
-import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
+import type { CheckFinding, CheckPreset, CheckResult, ProjectInfo } from './types.ts';
 
 export { PROBE_SUFFIX, agentBatch, formatFinding, sortFindings };
 export type { AgentBatch };
@@ -64,6 +64,7 @@ export interface CheckOptions {
   readonly fixAgent?: HarnessName;
   readonly files?: readonly string[];
   readonly duplicates?: boolean;
+  readonly presets?: readonly CheckPreset[];
 }
 
 export type ParsedCheckArgs =
