@@ -1,50 +1,55 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- RED stubs: a type predicate names its parameter; GREEN removes this line */
-import { notImplemented } from './not-implemented.ts';
-
 export type UnknownRecord = Readonly<Record<string, unknown>>;
 
 export type UnknownFunction = (...args: never[]) => unknown;
 
 /** Tells whether a value is a non-null object that is not an array. */
-export function isRecord(_value: unknown): _value is UnknownRecord {
-  return notImplemented();
+export function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Tells whether a value is an array, typed as a read-only list of unknown items. */
-export function isArray(_value: unknown): _value is readonly unknown[] {
-  return notImplemented();
+export function isArray(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
 }
 
 /** Tells whether a value can be called. */
-export function isFunction(_value: unknown): _value is UnknownFunction {
-  return notImplemented();
+export function isFunction(value: unknown): value is UnknownFunction {
+  return typeof value === 'function';
 }
 
 /** Tells whether a value is an integer of 0 or more. */
-export function isNonNegativeInteger(_value: unknown): _value is number {
-  return notImplemented();
+export function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
 /** Tells whether a value is a safe integer of 0 or more. */
-export function isNonNegativeSafeInteger(_value: unknown): _value is number {
-  return notImplemented();
+export function isNonNegativeSafeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 /** Tells whether a value is a safe integer of 1 or more. */
-export function isPositiveSafeInteger(_value: unknown): _value is number {
-  return notImplemented();
+export function isPositiveSafeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 }
 
 /** Tells whether a value is a finite number of 0 or more. */
-export function isNonNegativeFinite(_value: unknown): _value is number {
-  return notImplemented();
+export function isNonNegativeFinite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
 /** Reads a property of an object value; any other value gives `undefined`. */
-export const propertyOf: (value: unknown, key: PropertyKey) => unknown = notImplemented;
+export function propertyOf(value: unknown, key: PropertyKey): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+}
 
 /** The message of an `Error`, or the string form of any other thrown value. */
-export const errorMessage: (thrown: unknown) => string = notImplemented;
+export function errorMessage(thrown: unknown): string {
+  return thrown instanceof Error ? thrown.message : String(thrown);
+}
 
 /** The string `code` of an `Error`, such as `ENOENT`; `undefined` when it has none. */
-export const errorCode: (thrown: unknown) => string | undefined = notImplemented;
+export function errorCode(thrown: unknown): string | undefined {
+  return thrown instanceof Error && 'code' in thrown && typeof thrown.code === 'string'
+    ? thrown.code
+    : undefined;
+}
