@@ -1,10 +1,15 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { err, NamedError, ok, settleSync } from '@better-effect/core';
-import type { SyncResult } from '@better-effect/core';
+import { err, ok } from '@better-effect/kernel';
+import type { SyncResult } from '@better-effect/kernel';
+import {
+  execProbe,
+  listPackageDirectories,
+  parseJsonText,
+  readJsonFile,
+} from './airlocks/global-changes-io.ts';
+import { GlobalProbeError } from './errors.ts';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 export { diffSnapshots, snapshotObjects, watchedObjects } from './global-changes-probe.ts';
@@ -29,38 +34,34 @@ type ProbeSettings = Required<GlobalChangesOptions>;
 
 type Probed<A> = SyncResult<A, GlobalProbeError>;
 
-export class GlobalProbeError extends NamedError('GlobalProbeError')<{
-  readonly message: string;
-  readonly cause?: unknown;
-}> {
-  constructor(message: string, options?: { readonly cause?: unknown }) {
-    super(options === undefined ? { message } : { message, cause: options.cause });
-  }
-}
-
 export const SOURCE_CONDITION = '@better-effect/source';
 
-export const ENTRY_CONDITIONS: readonly string[] = [SOURCE_CONDITION, 'import', 'default'];
+export const ENTRY_CONDITIONS: readonly string[] = Object.freeze([
+  SOURCE_CONDITION,
+  'import',
+  'default',
+]);
 
 export const PROBE_TIMEOUT_MS = 30_000;
 
-export const PROBE_CONDITIONS: readonly string[] = [SOURCE_CONDITION];
+export const PROBE_CONDITIONS: readonly string[] = Object.freeze([SOURCE_CONDITION]);
 
-export const FOLLOWED_CONDITIONS: readonly string[] = ['node', 'import', 'default'];
+export const FOLLOWED_CONDITIONS: readonly string[] = Object.freeze(['node', 'import', 'default']);
 
-export const IGNORED_CONDITIONS: readonly string[] = [
+export const IGNORED_CONDITIONS: readonly string[] = Object.freeze([
   SOURCE_CONDITION,
   'development',
   'types',
   'require',
-];
+]);
 
-export const PLAIN_TARGET: RegExp =
-  /^(?!.*\/node_modules(?:\/|$))\.\/[\w@+*-][\w.@+*-]*(?:\/[\w@+*-][\w.@+*-]*)*$/iu;
+export const PLAIN_TARGET: RegExp = Object.freeze(
+  /^(?!.*\/node_modules(?:\/|$))\.\/[\w@+*-][\w.@+*-]*(?:\/[\w@+*-][\w.@+*-]*)*$/iu,
+);
 
 const MANIFEST_SUBPATH = './package.json';
 
-const PROBE_FILE = join(import.meta.dirname, 'global-changes-probe.ts');
+const PROBE_FILE: string = Object.freeze(join(import.meta.dirname, 'global-changes-probe.ts'));
 const MANIFEST_FILE = 'package.json';
 
 function probeBound(moduleUrl: string, timeoutMs: number): Probed<number> {
@@ -89,20 +90,18 @@ function runProbe(
   moduleUrl: string,
   { timeoutMs, conditions, env }: ProbeSettings,
 ): Probed<string> {
-  const ran = settleSync(() =>
-    execFileSync(
-      process.execPath,
-      [...conditions.map((name) => `--conditions=${name}`), PROBE_FILE, moduleUrl],
-      {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-        timeout: timeoutMs,
-        killSignal: 'SIGKILL',
-        env,
-      },
-    ),
+  return execProbe(
+    process.execPath,
+    [...conditions.map((name) => `--conditions=${name}`), PROBE_FILE, moduleUrl],
+    {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: timeoutMs,
+      killSignal: 'SIGKILL',
+      env,
+    },
+    (thrown) => probeFailure(moduleUrl, timeoutMs, thrown),
   );
-  return ran.kind === 'ok' ? ran : err(probeFailure(moduleUrl, timeoutMs, ran.defect));
 }
 
 function isLines(value: unknown): value is readonly string[] {
@@ -111,8 +110,8 @@ function isLines(value: unknown): value is readonly string[] {
 
 function parseLines(moduleUrl: string, output: string): Probed<readonly string[]> {
   const message = `cannot probe ${moduleUrl}: bad probe output`;
-  const parsed = settleSync((): unknown => JSON.parse(output));
-  if (parsed.kind !== 'ok') return err(new GlobalProbeError(message, { cause: parsed.defect }));
+  const parsed = parseJsonText(output, (cause) => new GlobalProbeError(message, { cause }));
+  if (parsed.kind !== 'ok') return parsed;
   return isLines(parsed.value) ? ok(parsed.value) : err(new GlobalProbeError(message));
 }
 
@@ -214,16 +213,12 @@ function entriesOfPackage(
   directory: string,
   published: boolean,
 ): Probed<readonly string[]> {
-  const manifest = settleSync((): unknown =>
-    JSON.parse(readFileSync(join(packagesDir, directory, MANIFEST_FILE), 'utf8')),
+  const manifest = readJsonFile(
+    join(packagesDir, directory, MANIFEST_FILE),
+    (cause) =>
+      new GlobalProbeError(`${directory}: ${MANIFEST_FILE} cannot be read as JSON`, { cause }),
   );
-  if (manifest.kind !== 'ok') {
-    return err(
-      new GlobalProbeError(`${directory}: ${MANIFEST_FILE} cannot be read as JSON`, {
-        cause: manifest.defect,
-      }),
-    );
-  }
+  if (manifest.kind !== 'ok') return manifest;
   const exported = exportsOf(manifest.value, published);
   if (!isRecord(exported)) return err(new GlobalProbeError(`${directory}: no exports map`));
   const urls: string[] = [];
@@ -242,16 +237,14 @@ export function packageEntries(
   options?: PackageEntriesOptions,
 ): Probed<readonly string[]> {
   const published = options?.published ?? false;
-  const directories = ['.', ...(published ? [] : ['tools'])]
-    .filter((group) => existsSync(join(packagesDir, group)))
-    .flatMap((group) =>
-      readdirSync(join(packagesDir, group), { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => join(group, entry.name)),
-    )
-    .filter((directory) => existsSync(join(packagesDir, directory, MANIFEST_FILE)));
+  const directories = listPackageDirectories(
+    packagesDir,
+    ['.', ...(published ? [] : ['tools'])],
+    MANIFEST_FILE,
+  );
+  if (directories.kind !== 'ok') return directories;
   const urls: string[] = [];
-  for (const directory of directories) {
+  for (const directory of directories.value) {
     const found = entriesOfPackage(packagesDir, directory, published);
     if (found.kind !== 'ok') return found;
     urls.push(...found.value);

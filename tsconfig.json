@@ -18,6 +18,7 @@
     { "path": "./packages/tools/check-boundaries" },
     { "path": "./packages/tools/clean-room" },
     { "path": "./packages/tools/io" },
+    { "path": "./packages/tools/global-changes" },
     { "path": "./packages/tools/lint-parity" },
     { "path": "./packages/tools/release-version" },
     { "path": "./packages/wire" },

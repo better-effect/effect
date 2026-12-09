@@ -517,6 +517,12 @@ importers:
         specifier: 'catalog:'
         version: 5.4.3
 
+  packages/tools/global-changes:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+
   packages/tools/io:
     dependencies:
       '@better-effect/kernel':

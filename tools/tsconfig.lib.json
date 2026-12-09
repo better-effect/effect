@@ -26,6 +26,9 @@
       "path": "../packages/tools/check-boundaries/tsconfig.lib.json"
     },
     {
+      "path": "../packages/tools/global-changes/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/behaviour-coverage/tsconfig.lib.json"
     },
     {

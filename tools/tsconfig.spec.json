@@ -33,6 +33,7 @@
     "../packages/tools/check-boundaries/src/**/*.ts",
     "../packages/tools/clean-room/src/**/*.ts",
     "../packages/tools/io/src/**/*.ts",
+    "../packages/tools/global-changes/src/**/*.ts",
     "../packages/tools/lint-parity/src/**/*.ts"
   ],
   "references": [{ "path": "./tsconfig.lib.json" }]
