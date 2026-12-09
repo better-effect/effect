@@ -206,12 +206,31 @@ function rejectWith(reason) {
   });
 }
 
+// packages/kernel/src/guards.ts
+function isFunction(value) {
+  return typeof value === "function";
+}
+function isNonNegativeInteger(value) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+function isNonNegativeSafeInteger(value) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+function isNonNegativeFinite(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+function propertyOf(value, key) {
+  return typeof value === "object" && value !== null ? Reflect.get(value, key) : void 0;
+}
+function errorMessage(thrown) {
+  return thrown instanceof Error ? thrown.message : String(thrown);
+}
+
 // packages/kernel/src/internal/join.ts
 var DEFAULT_DETACH_GRACE_MS = 3e4;
 var JOIN_LIST = /* @__PURE__ */ Symbol.for("@better-effect/core/join");
 function isJoin(value) {
-  if (typeof value !== "object" || value === null) return false;
-  return Reflect.get(value, "work") instanceof Set && typeof Reflect.get(value, "signal") === "function" && typeof Reflect.get(value, "stop") === "function" && typeof Reflect.get(value, "users") === "number";
+  return propertyOf(value, "work") instanceof Set && isFunction(propertyOf(value, "signal")) && isFunction(propertyOf(value, "stop")) && typeof propertyOf(value, "users") === "number";
 }
 function joinOf(ctx) {
   if (ctx === void 0) return void 0;
@@ -358,6 +377,12 @@ async function run(target, deps, ctx) {
   return { kind: "defect", defect: new TypeError("settle failed") };
 }
 
+// packages/kernel/src/internal/retry-after.ts
+function retryAfterOf(failure) {
+  const hint = propertyOf(failure, "retryAfter");
+  return typeof hint === "number" && Number.isFinite(hint) && hint > 0 ? hint : 0;
+}
+
 // packages/kernel/src/airlock.ts
 var AIRLOCK_RETRY_TIMES = 3;
 var AIRLOCK_RETRY_BASE = 100;
@@ -367,15 +392,12 @@ var TIMES_MESSAGE = "airlock: times must be a count";
 var DELAY_MESSAGE = "airlock: delay must be whole milliseconds";
 var SPACING_MESSAGE = "airlock: give delay or policy, not both";
 var POLICY_MESSAGE = "airlock: policy must return milliseconds of 0 or more, or undefined";
-function propertyOf(value, key) {
-  return typeof value === "object" && value !== null ? Reflect.get(value, key) : void 0;
-}
 var isTransient = (failure) => propertyOf(failure, "transient") === true;
 function isAbortEcho(thrown, signal) {
   return isAborted(signal) && (Object.is(thrown, signal.reason) || thrown instanceof Error && thrown.name === "AbortError");
 }
 function checkTimes(times) {
-  if (!Number.isSafeInteger(times) || times < 0) {
+  if (!isNonNegativeSafeInteger(times)) {
     throw new RangeError(TIMES_MESSAGE);
   }
 }
@@ -384,7 +406,7 @@ function checkSpacing(delay, policy) {
   if (policy !== void 0) {
     throw new RangeError(SPACING_MESSAGE);
   }
-  if (!Number.isInteger(delay) || delay < 0) {
+  if (!isNonNegativeInteger(delay)) {
     throw new RangeError(DELAY_MESSAGE);
   }
 }
@@ -404,18 +426,14 @@ function backoffWait(attempt, random) {
 function plannedWait(rules, info) {
   if (rules.policy === void 0) return rules.delay ?? backoffWait(info.attempt, info.random);
   const asked = rules.policy(info);
-  if (asked !== void 0 && !(Number.isFinite(asked) && asked >= 0)) {
+  if (asked !== void 0 && !isNonNegativeFinite(asked)) {
     throw new RangeError(POLICY_MESSAGE);
   }
   return asked;
 }
-function hintedWait(error) {
-  const hint = propertyOf(error, "retryAfter");
-  return typeof hint === "number" && Number.isFinite(hint) && hint > 0 ? hint : 0;
-}
 function waitOf(rules, info) {
   const planned = plannedWait(rules, info);
-  return planned === void 0 ? void 0 : Math.ceil(Math.max(planned, hintedWait(info.error)));
+  return planned === void 0 ? void 0 : Math.ceil(Math.max(planned, retryAfterOf(info.error)));
 }
 function startRun(ctx) {
   const { signal, clock, random } = resolveContext(ctx);
@@ -477,16 +495,12 @@ function airlock(options) {
   };
 }
 
-// packages/kernel/src/guards.ts
-function errorMessage(thrown) {
-  return thrown instanceof Error ? thrown.message : String(thrown);
-}
-
 // tools/scripts/airlocks/git.ts
 import { execFileSync, spawnSync } from "node:child_process";
 import { lstatSync, readlinkSync, realpathSync } from "node:fs";
 var GitError = class extends NamedError("GitError") {
 };
+var SHORT_SHA_LENGTH = 7;
 var GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
 var STATUS_YES = 0;
 var STATUS_NO = 1;
@@ -801,7 +815,6 @@ var RENAME_PASS_NOTICE = "frozen paths changed only by Rename-only trailers";
 var RENAME_FAIL_HEADING = "frozen paths changed beyond the Rename-only trailers:";
 var ARROW = "->";
 var IDENTIFIER = Object.freeze(/^[A-Za-z_$][\w$]*$/u);
-var SHORT_SHA_LENGTH = 7;
 var NO_TOKEN = "";
 function parseRenameTrailer(text) {
   const parts = text.split(ARROW).map((part) => part.trim());
@@ -1048,7 +1061,6 @@ var ENV_DRAFT = "PR_DRAFT";
 var ENV_BASE = "BASE_SHA";
 var EXIT_PASS = 0;
 var EXIT_VIOLATION = 1;
-var SHORT_SHA_LENGTH2 = 7;
 var DRAFT_NOTICE = "draft pull request without RED-SHA: frozen paths are not locked yet";
 var NOT_NEEDED_NOTICE = "no frozen path changed; no RED-SHA needed";
 var NEEDS_BASELINE = "a ready pull request that changes frozen paths needs a RED-SHA line from RED review";
@@ -1126,7 +1138,7 @@ async function checkAgainstBaseline(cwd, redSha, baseSha) {
     async (file) => isInheritedFromBase(cwd, file, history.value)
   );
   if (violations.kind !== "ok") return violations;
-  const short = redSha.slice(0, SHORT_SHA_LENGTH2);
+  const short = redSha.slice(0, SHORT_SHA_LENGTH);
   return ok(
     violations.value.length === 0 ? pass(`frozen paths unchanged since ${short}`) : report(`frozen paths changed since ${short}:`, violations.value)
   );
